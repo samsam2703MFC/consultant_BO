@@ -7,7 +7,7 @@
  * back to sane local-dev defaults otherwise.
  */
 
-return [
+$config = [
     'db' => [
         'host'    => getenv('DB_HOST')    ?: '127.0.0.1',
         'port'    => getenv('DB_PORT')    ?: '3306',
@@ -24,3 +24,22 @@ return [
     'demo_mode'    => getenv('DEMO_MODE') === '0' ? false : true,
     'demo_candidate_id' => 1,
 ];
+
+// Optional local override (NOT committed) — put DB credentials here on hosts
+// without environment variables. See config.local.example.php.
+$localFile = __DIR__ . '/config.local.php';
+if (is_file($localFile)) {
+    $local = require $localFile;
+    if (is_array($local)) {
+        if (isset($local['db']) && is_array($local['db'])) {
+            $config['db'] = array_merge($config['db'], $local['db']);
+        }
+        foreach (['cors_origins', 'demo_mode', 'demo_candidate_id'] as $k) {
+            if (array_key_exists($k, $local)) {
+                $config[$k] = $local[$k];
+            }
+        }
+    }
+}
+
+return $config;

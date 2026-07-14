@@ -9,3 +9,6 @@ web/node_modules/
 # local env / secrets / logs
 api/.env
 *.log
+
+# local DB credentials (never commit)
+api/config.local.php

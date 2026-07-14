@@ -7,7 +7,7 @@
     RewriteRule ^ index.php [QSA,L]
 </IfModule>
 
-# Never serve config with DB credentials directly.
-<Files "config.php">
+# Never serve config files (they hold DB credentials) directly.
+<FilesMatch "^config.*\.php$">
     Require all denied
-</Files>
+</FilesMatch>
