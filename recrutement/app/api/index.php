@@ -62,17 +62,13 @@ function body(): array
     return is_array($decoded) ? $decoded : [];
 }
 
-/** Resolve the current candidate id (demo mode auto-logs candidate #1). */
+/** Resolve the logged-in candidate id from the session, or 401. */
 function current_candidate_id(array $config): int
 {
     if (!empty($_SESSION['candidate_id'])) {
         return (int) $_SESSION['candidate_id'];
     }
-    if ($config['demo_mode']) {
-        $_SESSION['candidate_id'] = $config['demo_candidate_id'];
-        return (int) $config['demo_candidate_id'];
-    }
-    json_out(['error' => 'unauthenticated'], 401);
+    json_out(['error' => 'unauthenticated', 'demoMode' => (bool) $config['demo_mode']], 401);
 }
 
 /* ------------------------------------------------------------ routing --- */
@@ -82,6 +78,28 @@ $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = preg_replace('#^.*/api#', '', $path);
 $path = '/' . trim($path, '/');
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+/* --- auth endpoints (no session required) --- */
+try {
+    if ($method === 'POST' && $path === '/login') {
+        json_out(login_candidate(body()));
+    }
+    if ($method === 'POST' && $path === '/logout') {
+        $_SESSION = [];
+        session_destroy();
+        json_out(['ok' => true]);
+    }
+    if ($method === 'POST' && $path === '/demo-login') {
+        if (empty($config['demo_mode'])) {
+            json_out(['error' => 'demo_disabled'], 403);
+        }
+        $_SESSION['candidate_id'] = (int) $config['demo_candidate_id'];
+        json_out(['ok' => true, 'candidate' => candidate_payload((int) $config['demo_candidate_id'])]);
+    }
+} catch (Throwable $e) {
+    json_out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
+}
+
 $cid = current_candidate_id($config);
 
 try {
@@ -154,10 +172,50 @@ function candidate_row(int $cid): array
     return $c;
 }
 
+/** Authenticate a candidate by e-mail + password → set the session. */
+function login_candidate(array $b): array
+{
+    $email = strtolower(trim((string) ($b['email'] ?? '')));
+    $pw = (string) ($b['password'] ?? '');
+    $st = db()->prepare('SELECT id, password_hash FROM cd_candidates WHERE email = ?');
+    $st->execute([$email]);
+    $r = $st->fetch();
+    if (!$r || !password_verify($pw, (string) $r['password_hash'])) {
+        json_out(['error' => 'bad_credentials'], 401);
+    }
+    $_SESSION['candidate_id'] = (int) $r['id'];
+    return ['ok' => true, 'candidate' => candidate_payload((int) $r['id'])];
+}
+
+/**
+ * Effective portal state — a candidate created from the landing starts at
+ * Niveau 1; once staff advance the linked CRM candidate (same e-mail) past
+ * "Dossier reçu", the portal opens to Niveau 2. Falls back to the stored
+ * cd_candidates values (and never downgrades a form-validated level 2).
+ */
+function derived_state(array $c): array
+{
+    $level = (int) $c['level'];
+    $step = (int) $c['current_step'];
+    $comp = (int) $c['completion'];
+    if ($level < 2 && !empty($c['email'])) {
+        try {
+            $st = db()->prepare('SELECT stage_idx FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
+            $st->execute([$c['email']]);
+            $sidx = $st->fetchColumn();
+            if ($sidx !== false && (int) $sidx >= 1) {
+                $level = 2; $step = max($step, 3); $comp = max($comp, 90);
+            }
+        } catch (Throwable $e) { /* crm table/column may be absent — ignore */ }
+    }
+    return ['level' => $level, 'step' => $step, 'completion' => $comp];
+}
+
 function candidate_payload(int $cid): array
 {
     $c = candidate_row($cid);
-    $level = (int) $c['level'];
+    $d = derived_state($c);
+    $level = $d['level'];
     $n2 = $level === 2;
     return [
         'id'           => (int) $c['id'],
@@ -167,13 +225,13 @@ function candidate_payload(int $cid): array
         'age'          => $c['age'] !== null ? (int) $c['age'] : null,
         'zone'         => $c['zone'],
         'level'        => $level,
-        'currentStep'  => (int) $c['current_step'],
-        'completion'   => (int) $c['completion'],
+        'currentStep'  => $d['step'],
+        'completion'   => $d['completion'],
         'appliedOn'    => $c['applied_on'],
         'interlocutor' => $c['interlocutor'],
         'statusLabel'  => $n2 ? 'Candidat validé' : "Dossier en cours d'analyse",
         'agendaMeta'   => $n2 ? 'Entretien confirmé · 9 juil' : 'Entretien à planifier',
-        'profilDone'   => ((int) $c['level'] === 2) && application_exists($cid),
+        'profilDone'   => ($level === 2) && application_exists($cid),
     ];
 }
 
@@ -187,7 +245,9 @@ function application_exists(int $cid): bool
 function journey(int $cid): array
 {
     $c = candidate_row($cid);
-    $active = (int) $c['current_step']; // 1-indexed active step
+    $d = derived_state($c);
+    $c['level'] = $d['level']; // reflect CRM-synced level in the subtitle overrides
+    $active = $d['step']; // 1-indexed active step
     $sql = 'SELECT s.id, s.position, s.name, s.subtitle, s.is_final,
                    cs.subtitle AS override_subtitle
               FROM cd_journey_steps s

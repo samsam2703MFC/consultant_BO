@@ -42,6 +42,7 @@ CREATE TABLE crm_candidates (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   position      INT UNSIGNED NOT NULL,
   name          VARCHAR(160) NOT NULL,
+  email         VARCHAR(190) NULL,               -- links to the portal account + lead
   zone          VARCHAR(160) NOT NULL,
   stage_idx     INT UNSIGNED NOT NULL DEFAULT 0,   -- 0-based index into ordered stages
   waiting       TINYINT(1) NOT NULL DEFAULT 0,
@@ -49,7 +50,8 @@ CREATE TABLE crm_candidates (
   closed        TINYINT(1) NOT NULL DEFAULT 0,
   closure_note  TEXT NULL,
   closed_date   VARCHAR(60) NULL,
-  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_crm_candidates_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE crm_notes (
@@ -108,15 +110,15 @@ INSERT INTO crm_zones (position, name, type, kind, meta) VALUES
  (3,'Wavre','Boutique existante','shop','depuis 2021'),
  (4,'Charleroi','Zone ciblée','target','En prospection');
 
-INSERT INTO crm_candidates (position, name, zone, stage_idx, waiting, updated_label) VALUES
- (0,'Thomas Lemaire','Nivelles — Grand-Place',5,1,'aujourd''hui'),
- (1,'Sophie Marchal','Louvain-la-Neuve — Agora',2,0,'hier'),
- (2,'Karim Haddad','Namur',1,1,'il y a 2 j'),
- (3,'Élise Dubois','Nivelles — Grand-Place',3,0,'il y a 3 j'),
- (4,'Marc Ferolli','Wavre',6,1,'hier'),
- (5,'Nadia Ben Salah','Charleroi',0,0,'aujourd''hui'),
- (6,'Julien Piret','Louvain-la-Neuve — Agora',4,0,'il y a 5 j'),
- (7,'Amélie Renard','Namur',7,0,'il y a 1 j');
+INSERT INTO crm_candidates (position, name, email, zone, stage_idx, waiting, updated_label) VALUES
+ (0,'Thomas Lemaire','thomas.lemaire@example.be','Nivelles — Grand-Place',5,1,'aujourd''hui'),
+ (1,'Sophie Marchal','sophie.marchal@example.be','Louvain-la-Neuve — Agora',2,0,'hier'),
+ (2,'Karim Haddad','karim.haddad@example.be','Namur',1,1,'il y a 2 j'),
+ (3,'Élise Dubois','elise.dubois@example.be','Nivelles — Grand-Place',3,0,'il y a 3 j'),
+ (4,'Marc Ferolli','marc.ferolli@example.be','Wavre',6,1,'hier'),
+ (5,'Nadia Ben Salah','nadia.bensalah@example.be','Charleroi',0,0,'aujourd''hui'),
+ (6,'Julien Piret','julien.piret@example.be','Louvain-la-Neuve — Agora',4,0,'il y a 5 j'),
+ (7,'Amélie Renard','amelie.renard@example.be','Namur',7,0,'il y a 1 j');
 
 INSERT INTO crm_notes (candidate_id, position, body, is_private, author, date_label) VALUES
  ((SELECT id FROM crm_candidates WHERE position=0),0,'Très motivé, apport confirmé. Relancer pour le contrat signé.',0,'Pierre B.','hier'),

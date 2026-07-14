@@ -51,6 +51,19 @@ export default function App() {
     return () => clearTimeout(t)
   }, [s.stages, s.candidates, s.zones])
 
+  // reload when the tab regains focus (so candidates created by the landing
+  // form show up) — but not while a drawer/modal is open mid-edit
+  const editingRef = useRef(false)
+  editingRef.current = s.openIdx != null || s.openCand != null || s.stageModalOpen || s.showClosure
+  useEffect(() => {
+    const onFocus = () => {
+      if (editingRef.current) return
+      getState().then((d) => { if (d) set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES }) })
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [])
+
   useEffect(() => {
     if (s.stageModalOpen && modalRef.current) {
       try { modalRef.current.focus({ preventScroll: true }) } catch { modalRef.current.focus() }

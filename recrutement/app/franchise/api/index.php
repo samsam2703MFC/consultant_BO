@@ -1,6 +1,11 @@
 <?php
 /**
- * Franchise Landing — minimal API. Only endpoint: POST /lead (contact form).
+ * Franchise Landing — API.
+ *   POST /lead : contact form. Creates, in ONE transaction:
+ *     1. a raw lead      -> fl_leads
+ *     2. a portal account -> cd_candidates (Niveau 1, e-mail + mot de passe)
+ *     3. a CRM candidate  -> crm_candidates (étape « Dossier reçu »)
+ *   All three share the e-mail, so the same person flows landing → CRM → portail.
  */
 declare(strict_types=1);
 
@@ -25,31 +30,66 @@ $path = preg_replace('#^.*/api#', '', $path);
 $path = '/' . trim($path, '/');
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-if ($method === 'POST' && $path === '/lead') {
-    $raw = file_get_contents('php://input');
-    $b = json_decode($raw ?: '[]', true);
-    if (!is_array($b)) $b = $_POST;
-    $first = trim((string) ($b['first'] ?? ''));
-    $last  = trim((string) ($b['last'] ?? ''));
-    $email = trim((string) ($b['email'] ?? ''));
-    if ($first === '' || $last === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        out(['error' => 'invalid', 'message' => 'Prénom, nom et e-mail valides requis.'], 422);
-    }
-    try {
-        $st = db()->prepare(
-            'INSERT INTO fl_leads (first_name, last_name, email, phone, message, source, created_at)
-             VALUES (?,?,?,?,?,?, NOW())'
-        );
-        $st->execute([
-            $first, $last, $email,
-            trim((string) ($b['phone'] ?? '')),
-            trim((string) ($b['message'] ?? '')),
-            'franchise-landing',
-        ]);
-        out(['ok' => true, 'id' => (int) db()->lastInsertId()]);
-    } catch (Throwable $e) {
-        out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
-    }
+if (!($method === 'POST' && $path === '/lead')) {
+    out(['error' => 'not_found', 'path' => $path], 404);
 }
 
-out(['error' => 'not_found', 'path' => $path], 404);
+$b = json_decode(file_get_contents('php://input') ?: '[]', true);
+if (!is_array($b)) $b = $_POST;
+$first = trim((string) ($b['first'] ?? ''));
+$last  = trim((string) ($b['last'] ?? ''));
+$email = strtolower(trim((string) ($b['email'] ?? '')));
+$phone = trim((string) ($b['phone'] ?? ''));
+$message = trim((string) ($b['message'] ?? ''));
+$zone = trim((string) ($b['zone'] ?? '')) ?: 'À préciser';
+
+if ($first === '' || $last === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    out(['error' => 'invalid', 'message' => 'Prénom, nom et e-mail valides requis.'], 422);
+}
+
+$pdo = db();
+$pdo->beginTransaction();
+try {
+    // 1. raw lead
+    $pdo->prepare('INSERT INTO fl_leads (first_name,last_name,email,phone,message,source,created_at) VALUES (?,?,?,?,?,?,NOW())')
+        ->execute([$first, $last, $email, $phone, $message, 'franchise-landing']);
+
+    // 2. portal account (idempotent on e-mail)
+    $st = $pdo->prepare('SELECT id FROM cd_candidates WHERE email = ?');
+    $st->execute([$email]);
+    $existing = $st->fetchColumn();
+    $account = ['email' => $email, 'created' => false, 'password' => null];
+    if (!$existing) {
+        $password = gen_password();
+        $pdo->prepare(
+            'INSERT INTO cd_candidates
+               (first_name,last_name,email,password_hash,zone,level,current_step,completion,applied_on,interlocutor)
+             VALUES (?,?,?,?,?,1,2,20,CURDATE(),?)'
+        )->execute([$first, $last, $email, password_hash($password, PASSWORD_BCRYPT), $zone, 'Pierre Boseret']);
+        $account = ['email' => $email, 'created' => true, 'password' => $password];
+    }
+
+    // 3. CRM candidate at stage 0 (skip if this e-mail is already tracked)
+    $st = $pdo->prepare('SELECT 1 FROM crm_candidates WHERE email = ? LIMIT 1');
+    $st->execute([$email]);
+    if (!$st->fetchColumn()) {
+        $pos = (int) $pdo->query('SELECT COALESCE(MAX(position),-1)+1 FROM crm_candidates')->fetchColumn();
+        $pdo->prepare(
+            'INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label)
+             VALUES (?,?,?,?,0,0,?)'
+        )->execute([$pos, trim($first . ' ' . $last), $email, $zone, "aujourd'hui"]);
+    }
+
+    $pdo->commit();
+} catch (Throwable $e) {
+    $pdo->rollBack();
+    out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
+}
+
+out(['ok' => true, 'account' => $account, 'portalUrl' => '/espace-candidat/']);
+
+function gen_password(): string
+{
+    // readable temp password, e.g. "atelier-4821"
+    return 'atelier-' . str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+}

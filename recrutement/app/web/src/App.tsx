@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api } from './lib/api'
+import { api, ApiError } from './lib/api'
 import { RUBY, MUT } from './lib/theme'
 import type { Bootstrap } from './lib/types'
 import Header from './components/Header'
+import LoginScreen from './components/LoginScreen'
 import Footer from './components/Footer'
 import QuizModal from './components/QuizModal'
 import Dashboard from './views/Dashboard'
@@ -21,18 +22,23 @@ export type View =
 export default function App() {
   const [data, setData] = useState<Bootstrap | null>(null)
   const [error, setError] = useState(false)
+  const [needLogin, setNeedLogin] = useState(false)
   const [view, setView] = useState<View>('dashboard')
   const [quiz, setQuiz] = useState(false)
 
   const load = useCallback(async () => {
     try {
+      setError(false); setNeedLogin(false)
       setData(await api.bootstrap())
-    } catch {
-      setError(true)
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) setNeedLogin(true)
+      else setError(true)
     }
   }, [])
 
   useEffect(() => { load() }, [load])
+
+  if (needLogin) return <LoginScreen onDone={load} />
 
   const nav = (v: View) => {
     setView(v)

@@ -33,6 +33,19 @@ export const api = {
   bootstrap: () =>
     MOCK ? delay(mock.bootstrap()) : req<Bootstrap>('/bootstrap'),
 
+  login: (email: string, password: string) =>
+    req<{ ok: boolean; candidate: Candidate }>('/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+
+  demoLogin: () =>
+    MOCK
+      ? delay({ ok: true } as { ok: boolean })
+      : req<{ ok: boolean; candidate: Candidate }>('/demo-login', { method: 'POST' }),
+
+  logout: () => req<{ ok: boolean }>('/logout', { method: 'POST' }),
+
   submitApplication: (form: Record<string, string>) =>
     MOCK
       ? delay(mock.submitApplication())

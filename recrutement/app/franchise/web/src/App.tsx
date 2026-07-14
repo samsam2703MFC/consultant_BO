@@ -3,6 +3,7 @@ import { NL } from './i18n'
 
 const RUBY = '#8D1D2C'
 const API = (import.meta.env.VITE_API_BASE as string) || './api'
+type Account = { email: string; created: boolean; password: string | null; portalUrl: string }
 
 const NAV = [
   ['reseau', 'nav.reseau', 'Notre réseau'],
@@ -28,6 +29,7 @@ export default function App() {
   const [lang, setLang] = useState<'fr' | 'nl'>('fr')
   const [menu, setMenu] = useState(false)
   const [modal, setModal] = useState(false)
+  const [account, setAccount] = useState<Account | null>(null)
   const [sending, setSending] = useState(false)
   const [condensed, setCondensed] = useState(false)
   const [active, setActive] = useState('')
@@ -74,8 +76,13 @@ export default function App() {
     if (!f.checkValidity()) { f.reportValidity(); return }
     const data = Object.fromEntries(new FormData(f).entries())
     setSending(true)
-    try { await fetch(`${API}/lead`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) } catch { /* show modal anyway */ }
-    setSending(false); setModal(true); f.reset()
+    let acct: Account | null = null
+    try {
+      const r = await fetch(`${API}/lead`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      const j = await r.json().catch(() => null)
+      if (j && j.account) acct = { email: j.account.email, created: !!j.account.created, password: j.account.password, portalUrl: j.portalUrl || '/espace-candidat/' }
+    } catch { /* show modal anyway */ }
+    setAccount(acct); setSending(false); setModal(true); f.reset()
   }
 
   const navLinkStyle = (id: string): React.CSSProperties => ({
@@ -440,7 +447,20 @@ export default function App() {
             <p style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '.24em', textTransform: 'uppercase', color: '#8A847C', margin: '0 0 12px' }}>{L('modal.eyebrow', 'Merci')}</p>
             <h3 style={{ fontWeight: 400, fontSize: '25px', letterSpacing: '-.01em', lineHeight: 1.2, margin: '0 auto', maxWidth: '18ch' }}>{L('modal.title', 'Votre demande est bien reçue.')}</h3>
             <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: '14px auto 0', maxWidth: '36ch' }}>{L('modal.body', 'Nous vous recontactons dans les plus brefs délais pour organiser une présentation détaillée de la franchise.')}</p>
-            <button onClick={() => setModal(false)} style={{ marginTop: 26, display: 'inline-flex', alignItems: 'center', gap: 9, fontSize: '13px', letterSpacing: '.03em', color: '#232220', background: 'transparent', border: '1px solid rgba(35,34,32,.16)', borderRadius: 999, padding: '12px 24px', cursor: 'pointer' }}>{L('modal.close', 'Fermer')}</button>
+
+            {account && account.created && account.password && (
+              <div style={{ marginTop: 20, background: '#F7EFE6', border: '1px solid rgba(141,29,44,.16)', borderRadius: 14, padding: '18px 20px', textAlign: 'left' }}>
+                <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: RUBY, fontWeight: 600, marginBottom: 10 }}>Votre espace candidat est créé</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: '13px', padding: '4px 0' }}><span style={{ color: '#8A847C' }}>E-mail</span><b style={{ color: '#232220', fontWeight: 600 }}>{account.email}</b></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: '13px', padding: '4px 0' }}><span style={{ color: '#8A847C' }}>Mot de passe temporaire</span><b style={{ color: '#232220', fontWeight: 600, fontFamily: 'monospace' }}>{account.password}</b></div>
+                <a href={account.portalUrl} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 14, background: RUBY, color: '#fff', borderRadius: 999, padding: '11px 20px', fontSize: '13px', fontWeight: 600, textDecoration: 'none' }}>Accéder à mon espace candidat<Arrow /></a>
+              </div>
+            )}
+            {account && !account.created && (
+              <p style={{ marginTop: 14, fontSize: '13px', color: '#8A847C' }}>Un espace candidat existe déjà pour cet e-mail — <a href={account.portalUrl} style={{ color: RUBY, fontWeight: 600 }}>connectez-vous</a>.</p>
+            )}
+
+            <button onClick={() => setModal(false)} style={{ marginTop: 22, display: 'inline-flex', alignItems: 'center', gap: 9, fontSize: '13px', letterSpacing: '.03em', color: '#232220', background: 'transparent', border: '1px solid rgba(35,34,32,.16)', borderRadius: 999, padding: '12px 24px', cursor: 'pointer' }}>{L('modal.close', 'Fermer')}</button>
           </div>
         </div>
       )}

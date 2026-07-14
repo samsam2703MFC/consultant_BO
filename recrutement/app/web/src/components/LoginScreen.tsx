@@ -1,0 +1,61 @@
+import { useState } from 'react'
+import { api } from '../lib/api'
+import { RUBY, INK, MUT, FONT } from '../lib/theme'
+
+export default function LoginScreen({ onDone }: { onDone: () => void }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setBusy(true); setErr('')
+    try {
+      await api.login(email.trim(), password)
+      onDone()
+    } catch {
+      setErr('E-mail ou mot de passe incorrect.')
+      setBusy(false)
+    }
+  }
+  const demo = async () => {
+    setBusy(true); setErr('')
+    try { await api.demoLogin(); onDone() } catch { setErr('Mode démo indisponible.'); setBusy(false) }
+  }
+
+  const input: React.CSSProperties = {
+    width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: INK,
+    background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '12px 14px',
+  }
+
+  return (
+    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, fontFamily: FONT, background: '#FCFBF8' }}>
+      <div style={{ width: '100%', maxWidth: 400 }}>
+        <div style={{ textAlign: 'center', marginBottom: 26 }}>
+          <img src="img/logo.png" alt="L'Atelier By" style={{ height: 22, marginBottom: 18 }} />
+          <div style={{ fontSize: '11px', letterSpacing: '.2em', textTransform: 'uppercase', color: MUT, fontWeight: 600 }}>Espace candidat</div>
+          <h1 style={{ fontWeight: 400, fontSize: '26px', letterSpacing: '-.02em', margin: '10px 0 0' }}>Connexion à votre espace</h1>
+        </div>
+        <form onSubmit={submit} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 28, boxShadow: '0 1px 2px rgba(28,59,46,.04),0 10px 30px -18px rgba(28,59,46,.3)' }}>
+          <label style={{ display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 8 }}>E-mail</label>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" placeholder="vous@exemple.be" style={{ ...input, marginBottom: 16 }} />
+          <label style={{ display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 8 }}>Mot de passe</label>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" style={{ ...input, marginBottom: err ? 10 : 20 }} />
+          {err && <div style={{ fontSize: '12.5px', color: RUBY, marginBottom: 16 }}>{err}</div>}
+          <button type="submit" disabled={busy} style={{ width: '100%', background: RUBY, color: '#fff', border: 'none', borderRadius: 999, padding: '13px', fontSize: '14px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: FONT }}>
+            {busy ? 'Connexion…' : 'Se connecter'}
+          </button>
+        </form>
+        <div style={{ textAlign: 'center', marginTop: 16 }}>
+          <button onClick={demo} disabled={busy} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12.5px', color: MUT, fontFamily: FONT, textDecoration: 'underline', textUnderlineOffset: 3 }}>
+            Continuer en démo (Thomas Lambert)
+          </button>
+        </div>
+        <p style={{ textAlign: 'center', fontSize: '11.5px', color: '#B8B2A8', margin: '18px auto 0', maxWidth: '34ch', lineHeight: 1.5 }}>
+          Vous venez d'envoyer le formulaire franchise ? Utilisez l'e-mail et le mot de passe temporaire qui vous ont été communiqués.
+        </p>
+      </div>
+    </div>
+  )
+}
