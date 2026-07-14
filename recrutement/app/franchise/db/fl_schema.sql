@@ -1,0 +1,16 @@
+-- Franchise Landing — lead capture table (loads into the existing atelierby_db).
+-- phpMyAdmin: select atelierby_db → Import; or: mysql -u sam -p atelierby_db < fl_schema.sql
+USE atelierby_db;
+
+CREATE TABLE IF NOT EXISTS fl_leads (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  first_name VARCHAR(120) NOT NULL,
+  last_name  VARCHAR(120) NOT NULL,
+  email      VARCHAR(190) NOT NULL,
+  phone      VARCHAR(60)  NULL,
+  message    TEXT NULL,
+  source     VARCHAR(60)  NOT NULL DEFAULT 'franchise-landing',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX (email),
+  INDEX (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

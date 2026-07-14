@@ -1,0 +1,531 @@
+import { useEffect, useRef, useState } from 'react'
+import { NL } from './i18n'
+
+const RUBY = '#8D1D2C'
+const API = (import.meta.env.VITE_API_BASE as string) || './api'
+
+const NAV = [
+  ['reseau', 'nav.reseau', 'Notre réseau'],
+  ['offre', 'nav.offre', 'Notre offre'],
+  ['videos', 'nav.videos', 'Vidéos'],
+  ['chiffres', 'nav.chiffres', 'Chiffres clés'],
+  ['equipe', 'nav.equipe', "L'équipe"],
+  ['parcours', 'nav.parcours', 'Le parcours'],
+  ['profil', 'nav.profil', 'Profil'],
+  ['zones', 'nav.zones', 'Implantations'],
+] as const
+
+const SHOPS = [
+  ['Halle', 'Brabant flamand · depuis 2016', 'Karim Vandenberghe', '+18 %', 'croissant.png', '#F6E7D6', 118],
+  ['Corbais', 'Brabant wallon · depuis 2018', 'Sophie Dumont', '+24 %', 'cake.png', '#EFE7DA', 118],
+  ['Gosselies', 'Hainaut · depuis 2020', 'Laurent Piret', '+31 %', 'bread-1.png', '#F1E3D0', 118],
+  ['Sombreffe', 'Namur · depuis 2019', 'Nathalie Lambert', '+21 %', 'savoury-tart.png', '#F5E9DC', 118],
+  ['Gembloux', 'Namur · depuis 2021', 'Thomas Gilson', '+27 %', 'sandwiches.png', '#EFE6D6', 120],
+  ['Wavre', 'Brabant wallon · depuis 2022', 'Émilie Renard', '+34 %', 'cupcake.png', '#F6E7D6', 112],
+] as const
+
+export default function App() {
+  const [lang, setLang] = useState<'fr' | 'nl'>('fr')
+  const [menu, setMenu] = useState(false)
+  const [modal, setModal] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [condensed, setCondensed] = useState(false)
+  const [active, setActive] = useState('')
+  const root = useRef<HTMLDivElement>(null)
+  const L = (key: string, fr: string) => (lang === 'fr' ? fr : NL[key] ?? fr)
+
+  // scroll-reveal + counters (imperative classList persists across lang re-renders
+  // because the className prop itself never changes)
+  useEffect(() => {
+    const r = root.current
+    if (!r) return
+    const io = new IntersectionObserver(
+      (ents) => ents.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target) } }),
+      { threshold: 0.16, rootMargin: '0px 0px -8% 0px' },
+    )
+    r.querySelectorAll('.la-rev').forEach((el) => io.observe(el))
+
+    const spy = new IntersectionObserver(
+      (ents) => ents.forEach((e) => { if (e.isIntersecting) setActive((e.target as HTMLElement).id) }),
+      { rootMargin: '-14% 0px -80% 0px', threshold: 0 },
+    )
+    NAV.forEach(([id]) => { const s = document.getElementById(id); if (s) spy.observe(s) })
+
+    const sentinel = document.getElementById('la-hero-end')
+    const hobs = new IntersectionObserver(
+      (ents) => ents.forEach((e) => setCondensed(e.boundingClientRect.top <= 78)),
+      { rootMargin: '-78px 0px 0px 0px', threshold: 0 },
+    )
+    if (sentinel) hobs.observe(sentinel)
+
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setModal(false) }
+    document.addEventListener('keydown', esc)
+    return () => { io.disconnect(); spy.disconnect(); hobs.disconnect(); document.removeEventListener('keydown', esc) }
+  }, [])
+
+  const nav = (id: string) => (e: React.MouseEvent) => {
+    e.preventDefault(); setMenu(false)
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const f = e.currentTarget
+    if (!f.checkValidity()) { f.reportValidity(); return }
+    const data = Object.fromEntries(new FormData(f).entries())
+    setSending(true)
+    try { await fetch(`${API}/lead`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) } catch { /* show modal anyway */ }
+    setSending(false); setModal(true); f.reset()
+  }
+
+  const navLinkStyle = (id: string): React.CSSProperties => ({
+    position: 'relative', fontSize: '12.5px', letterSpacing: '.02em', textDecoration: 'none',
+    transition: 'color .2s', whiteSpace: 'nowrap', padding: '2px 0',
+    color: active === id ? RUBY : '#8A847C', fontWeight: active === id ? 600 : 400,
+  })
+
+  const eyebrow = (n: string, key: string, fr: string) => (
+    <p style={{ fontSize: '11px', letterSpacing: '.24em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 500, margin: '0 0 14px', display: 'flex', alignItems: 'baseline', gap: 12 }}>
+      <span style={{ color: RUBY, fontWeight: 600 }}>{n}</span><span>{L(key, fr)}</span>
+    </p>
+  )
+
+  return (
+    <div ref={root} style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', background: '#FCFBF8', WebkitFontSmoothing: 'antialiased' }}>
+      {/* HEADER */}
+      <header id="la-header" style={{ position: 'sticky', top: 0, zIndex: 60, background: condensed ? 'rgba(252,251,248,.92)' : 'rgba(252,251,248,.72)', backdropFilter: 'blur(12px)', borderBottom: '1px solid ' + (condensed ? 'rgba(35,34,32,.1)' : 'rgba(35,34,32,.06)'), boxShadow: condensed ? '0 6px 24px -14px rgba(35,34,32,.4)' : 'none', transition: 'background .3s ease,box-shadow .3s ease,border-color .3s ease' }}>
+        <div className="la-pad" style={{ maxWidth: 1240, margin: '0 auto', padding: '12px 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20 }}>
+          <a href="#top" onClick={nav('top')} style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', flex: '0 0 auto' }}><img src="img/logo.png" alt="L'Atelier By" style={{ height: 22, width: 'auto', display: 'block' }} /></a>
+          <nav className="la-nav-wrap" style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+            {NAV.map(([id, key, fr]) => (
+              <a key={id} className="la-nav" href={'#' + id} onClick={nav(id)} style={navLinkStyle(id)}>
+                {L(key, fr)}
+                <span style={{ position: 'absolute', left: 0, bottom: -5, height: 2, width: active === id ? '100%' : 0, background: RUBY, borderRadius: 2, transition: 'width .3s ease' }} />
+              </a>
+            ))}
+          </nav>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '0 0 auto' }}>
+            <div className="la-lang-hd" style={{ display: 'inline-flex', gap: 2, border: '1px solid rgba(35,34,32,.12)', borderRadius: 999, padding: 3 }}>
+              <LangBtn on={lang === 'fr'} onClick={() => setLang('fr')}>FR</LangBtn>
+              <LangBtn on={lang === 'nl'} onClick={() => setLang('nl')}>NL</LangBtn>
+            </div>
+            <a href="/espace-candidat/" className="la-cta" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: RUBY, color: '#fff', borderRadius: 999, padding: '10px 18px', fontSize: '12.5px', fontWeight: 500, letterSpacing: '.02em', textDecoration: 'none', transition: 'filter .25s,gap .3s', whiteSpace: 'nowrap' }}>{L('cta', 'Se connecter')}</a>
+            <button className="la-burger" aria-label="Menu" onClick={() => setMenu((m) => !m)} style={{ display: 'none', width: 40, height: 40, borderRadius: 10, border: '1px solid rgba(35,34,32,.14)', background: '#fff', cursor: 'pointer', alignItems: 'center', justifyContent: 'center', padding: 0, flex: '0 0 auto' }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#232220" strokeWidth={1.7} strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+            </button>
+          </div>
+        </div>
+        {menu && (
+          <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', background: 'rgba(252,251,248,.98)', backdropFilter: 'blur(12px)' }}>
+            <div style={{ maxWidth: 1240, margin: '0 auto', padding: '12px 24px 20px', display: 'flex', flexDirection: 'column' }}>
+              {[...NAV, ['contact', 'nav.contact', 'Contact'] as const].map(([id, key, fr]) => (
+                <a key={id} href={'#' + id} onClick={nav(id)} style={{ fontSize: '15px', color: '#8A847C', textDecoration: 'none', padding: '12px 4px', borderBottom: '1px solid rgba(35,34,32,.06)' }}>{L(key, fr)}</a>
+              ))}
+              <div style={{ display: 'inline-flex', gap: 2, border: '1px solid rgba(35,34,32,.12)', borderRadius: 999, padding: 3, marginTop: 16, alignSelf: 'flex-start' }}>
+                <LangBtn on={lang === 'fr'} onClick={() => setLang('fr')} big>FR</LangBtn>
+                <LangBtn on={lang === 'nl'} onClick={() => setLang('nl')} big>NL</LangBtn>
+              </div>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* HERO */}
+      <section id="top" style={{ position: 'relative', overflow: 'hidden' }}>
+        <div id="la-hero-end" style={{ position: 'absolute', left: 0, bottom: 0, width: 1, height: 1, pointerEvents: 'none' }} />
+        <img src="img/swirl.svg" alt="" aria-hidden style={{ position: 'absolute', top: -40, right: -60, width: 340, opacity: 0.06, pointerEvents: 'none' }} />
+        <div className="la-pad la-2col" style={{ maxWidth: 1180, margin: '0 auto', padding: '76px 32px 68px', display: 'grid', gridTemplateColumns: '1.12fr .88fr', gap: 56, alignItems: 'center' }}>
+          <div className="la-rev in">
+            <p style={{ fontSize: '11px', letterSpacing: '.24em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 500, margin: '0 0 20px', display: 'flex', alignItems: 'baseline', gap: 11 }}>
+              <span style={{ color: RUBY, fontWeight: 600 }}>Franchise</span><span style={{ width: 26, height: 1, background: 'rgba(35,34,32,.25)' }} /><span>{L('hero.kicker', 'Belgique · depuis 2004')}</span>
+            </p>
+            <h1 className="la-hero-h" style={{ fontWeight: 400, fontSize: 'clamp(34px,4.6vw,54px)', lineHeight: 1.06, letterSpacing: '-.025em', margin: '0 0 22px', maxWidth: '15ch' }}>
+              {L('hero.title.a', 'Rejoindre les franchises')} <span style={{ color: RUBY }}>{L('hero.title.b', 'Atelier By')}</span>
+            </h1>
+            <p style={{ fontSize: '17px', lineHeight: 1.62, color: '#5C5950', margin: '0 0 30px', maxWidth: '52ch' }}>{L('hero.lede', 'Enseigne belge de boulangerie sucré-salé fondée en 2004, développée en franchise depuis 2021 — et accessible sans aucune expérience en boulangerie.')}</p>
+            <div style={{ display: 'inline-flex', flexDirection: 'column', gap: 6, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderLeft: '3px solid ' + RUBY, borderRadius: 12, padding: '16px 22px', margin: '0 0 30px' }}>
+              <span style={{ fontSize: '16.5px', fontWeight: 500, color: '#232220', letterSpacing: '-.01em' }}>{L('hero.hook', "Démarrez votre boutique dès 15 000 € d'apport")}<span style={{ color: RUBY }}>*</span></span>
+              <span style={{ fontSize: '12px', color: '#8A847C' }}>{L('hero.hooknote', '*sous conditions, selon dossier')}</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
+              <a href="#contact" onClick={nav('contact')} className="la-cta" style={ctaStyle}>{L('cta.contact', 'Contactez-nous')}<Arrow /></a>
+              <a href="#offre" onClick={nav('offre')} style={{ fontSize: '14px', color: '#8A847C', textDecoration: 'none', borderBottom: '1px solid rgba(35,34,32,.18)', paddingBottom: 2 }}>{L('hero.discover', "Découvrir l'offre")}</a>
+            </div>
+          </div>
+          <div className="la-hero-art la-rev in" style={{ position: 'relative', minHeight: 420 }}>
+            <div style={{ width: '100%', height: '100%', minHeight: 420, borderRadius: 18, overflow: 'hidden', boxShadow: '0 34px 70px -40px rgba(35,34,32,.5)', background: 'linear-gradient(150deg,#F6E7D6,#Eddfce)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <img src="img/bread-1.png" alt="Boutique L'Atelier By" style={{ width: '68%', height: 'auto', filter: 'drop-shadow(0 20px 40px rgba(35,34,32,.25))' }} />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 01 · RÉSEAU */}
+      <section id="reseau" style={{ padding: '64px 0', borderTop: '1px solid rgba(35,34,32,.08)', background: '#F7F2EA' }}>
+        <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
+          <div className="la-rev" style={{ maxWidth: '60ch' }}>
+            {eyebrow('01', 'reseau.eyebrow', 'Notre réseau')}
+            <h2 style={h2Style}>{L('reseau.title', '6 boutiques en Wallonie et Brabant')}</h2>
+            <p style={ledeStyle}>{L('reseau.lede', 'De Halle à Wavre, nos boutiques sont alimentées chaque jour par ProdAtelier, notre atelier de production centralisé. Un maillage régional, une seule cuisine.')}</p>
+          </div>
+          <div className="la-rev" style={{ margin: '38px 0 34px', background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 20, padding: '34px 30px', overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '14px 26px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, margin: '0 8px' }}>
+                <div style={{ width: 96, height: 96, borderRadius: '50%', background: RUBY, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 18px 40px -16px rgba(141,29,44,.6)' }}>
+                  <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#F2C9A0" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round"><path d="M4 9l1.5-4h13L20 9M4 9v10h16V9M4 9h16" /><path d="M9 19v-6h6v6" /></svg>
+                </div>
+                <div style={{ textAlign: 'center' }}><div style={{ fontSize: '13px', fontWeight: 600 }}>ProdAtelier</div><div style={{ fontSize: '11px', color: '#8A847C' }}>{L('reseau.prod', 'Production centralisée')}</div></div>
+              </div>
+            </div>
+            <div style={{ textAlign: 'center', marginTop: 16 }}><span style={{ fontSize: 'clamp(16px,2vw,20px)', fontWeight: 400, color: '#232220', letterSpacing: '-.01em', maxWidth: '40ch', lineHeight: 1.4, display: 'inline-block' }}>{L('reseau.key', '« Un modèle éprouvé, réplicable, avec une production 100 % maîtrisée en interne. »')}</span></div>
+          </div>
+          <div className="la-shops la-rev" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
+            {SHOPS.map(([name, loc, op, growth, img, bg, w]) => (
+              <a key={name} href="#contact" onClick={nav('contact')} className="la-shop" style={{ textDecoration: 'none', color: 'inherit', background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', transition: 'transform .3s', display: 'block' }}>
+                <div style={{ height: 132, background: bg as string, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}><img className="la-shop-img" src={`img/${img}`} alt="" style={{ width: w as number, height: 'auto', transition: 'transform .4s' }} /></div>
+                <div style={{ padding: '14px 16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}><div style={{ fontSize: '15px', fontWeight: 600, letterSpacing: '-.01em' }}>{name}</div><span style={{ fontSize: '11.5px', fontWeight: 600, color: '#1E7A4B', background: '#E7F2EA', borderRadius: 20, padding: '2px 8px', whiteSpace: 'nowrap' }}>↗ {growth}</span></div>
+                  <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{loc}</div>
+                  <div style={{ fontSize: '12px', color: '#5C5950', marginTop: 6 }}>{op}</div>
+                </div>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 02 · OFFRE */}
+      <section id="offre" style={{ padding: '70px 0', borderTop: '1px solid rgba(35,34,32,.08)' }}>
+        <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
+          <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 34 }}>
+            {eyebrow('02', 'offre.eyebrow', 'Ce que nous offrons')}
+            <h2 style={h2Style}>{L('offre.title', "Un accompagnement complet, du premier contact à l'ouverture")}</h2>
+            <p style={ledeStyle}>{L('offre.lede', "Tout ce dont vous avez besoin pour lancer et piloter votre boutique — la production, les outils, le financement et l'humain.")}</p>
+          </div>
+          <div className="la-offer" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
+            <OfferCard icon={<path d="M4 9l1.5-4h13L20 9M4 9v10h16V9M4 9h16M9 19v-6h6v6" />} t={L('offre.c1t', 'Production 100 % interne')} b={L('offre.c1b', 'Des produits exclusifs, préparés et livrés par le franchiseur. Vous vendez, nous produisons.')} />
+            <OfferCard icon={<><path d="M3 3v18h18" /><path d="M7 15l3-4 3 2 5-7" /></>} t={L('offre.c2t', 'Outil de gestion en temps réel')} b={L('offre.c2b', 'Franchise Buddy : pilotage financier quotidien, food-cost et planification, en un coup d’œil.')} />
+            <OfferCard icon={<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>} t={L('offre.c3t', 'Accompagnement de bout en bout')} b={L('offre.c3b', "Un interlocuteur dédié, du premier contact jusqu'au jour de l'ouverture — et au-delà.")} />
+            {/* highlight card */}
+            <div className="la-card la-rev span2" style={{ background: RUBY, color: '#fff', border: '1px solid ' + RUBY, borderRadius: 16, padding: '26px 24px', transition: 'transform .3s', gridColumn: 'span 2', position: 'relative', overflow: 'hidden' }}>
+              <img src="img/loops-a.svg" alt="" style={{ position: 'absolute', right: -30, bottom: -30, width: 180, opacity: 0.12 }} />
+              <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(242,201,160,.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F2C9A0" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg></div>
+              <div style={{ display: 'inline-block', fontSize: '10px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#F2C9A0', fontWeight: 600, marginBottom: 8 }}>{L('offre.c4label', 'Financement facilité')}</div>
+              <h3 style={{ fontWeight: 600, fontSize: '19px', letterSpacing: '-.01em', margin: '0 0 8px', maxWidth: '24ch' }}>{L('offre.c4t', "Démarrez dès 15 000 € d'apport")}</h3>
+              <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: 'rgba(255,255,255,.85)', margin: 0, maxWidth: '52ch' }}>{L('offre.c4b', "Grâce à un système de prêts subordonnés accordés par le franchiseur, l'apport de départ peut descendre à 15 000 € — sous conditions, selon dossier (apport standard : 100 000 €).")}</p>
+            </div>
+            <OfferCard icon={<path d="M3 11l19-9-9 19-2-8-8-2z" />} t={L('offre.c5t', 'Marketing commun & liberté locale')} b={L('offre.c5b', 'Une marque forte et des campagnes nationales, avec la liberté de communiquer localement.')} />
+            <OfferCard icon={<><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></>} t={L('offre.c6t', "Étude d'implantation experte")} b={L('offre.c6b', "Analyse d'emplacement par Geoconsulting, conforme à la loi Laruelle et au DIP.")} />
+            <OfferCard icon={<><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>} t={L('offre.c7t', 'Contrat éthique et transparent')} b={L('offre.c7b', 'Conforme à la Fédération Belge et Européenne de la Franchise.')} />
+            <OfferCard icon={<path d="M3 11l19-9-9 19-2-8-8-2z" />} t={L('offre.c8t', 'Suivi marketing par des agences de qualité')} b={L('offre.c8b', 'Un accompagnement marketing assuré par des agences partenaires reconnues, au service de votre boutique.')} />
+          </div>
+          <div className="la-rev" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 18, flexWrap: 'wrap', marginTop: 38 }}>
+            <span style={{ fontSize: '15px', color: '#5C5950' }}>{L('cta.line1', "Envie d'en savoir plus sur notre modèle ?")}</span>
+            <a href="#contact" onClick={nav('contact')} className="la-cta" style={{ ...ctaStyle, padding: '14px 26px' }}>{L('cta.contact', 'Contactez-nous')}<Arrow /></a>
+          </div>
+        </div>
+      </section>
+
+      {/* 03 · VIDÉOS */}
+      <section id="videos" style={{ padding: '64px 0', borderTop: '1px solid rgba(35,34,32,.08)', background: '#F7F2EA' }}>
+        <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
+          <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 30 }}>
+            {eyebrow('03', 'videos.eyebrow', 'En vidéo')}
+            <h2 style={h2Style}>{L('videos.title', 'Le réseau, raconté par ceux qui le vivent')}</h2>
+            <p style={ledeStyle}>{L('videos.lede', 'Immersion en boutique, parcours de franchisés, coulisses de la production. Les vidéos seront intégrées ici.')}</p>
+          </div>
+          <div className="la-vids" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
+            {[['videos.v1', 'Bienvenue chez L\'Atelier By', 'videos.v1s', "Présentation de l'enseigne", 'linear-gradient(135deg,#3a2f2b,#1f1a18)'],
+              ['videos.v2', 'Paroles de franchisés', 'videos.v2s', 'Ils ont ouvert leur boutique', 'linear-gradient(135deg,#5a3a2a,#2a1c16)'],
+              ['videos.v3', 'Dans les coulisses de ProdAtelier', 'videos.v3s', 'Notre production centralisée', 'linear-gradient(135deg,#4a3f38,#211c19)']].map(([tk, tf, sk, sf, bg]) => (
+              <div key={tk} className="la-vid la-rev" style={{ cursor: 'pointer' }}>
+                <div style={{ position: 'relative', aspectRatio: '16/9', borderRadius: 14, overflow: 'hidden', background: bg, border: '1px solid rgba(35,34,32,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div className="la-play" style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(255,255,255,.92)', color: RUBY, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'transform .3s,background .3s,color .3s' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></div>
+                </div>
+                <div style={{ marginTop: 11, fontSize: '14px', fontWeight: 600, color: '#232220' }}>{L(tk, tf)}</div>
+                <div style={{ fontSize: '12px', color: '#8A847C' }}>{L(sk, sf)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* TÉMOIGNAGE */}
+      <section id="temoignages" style={{ padding: '60px 0', borderTop: '1px solid rgba(35,34,32,.08)' }}>
+        <div className="la-pad" style={{ maxWidth: 1080, margin: '0 auto', padding: '0 32px' }}>
+          <p className="la-rev" style={{ fontSize: '11px', letterSpacing: '.24em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 500, margin: '0 0 20px' }}>{L('temoin.eyebrow', "Elles & ils l'ont fait")}</p>
+          <div className="la-rev">
+            <div style={{ background: '#F7EFE6', border: '1px solid rgba(141,29,44,.14)', borderRadius: 18, padding: '34px 36px', display: 'flex', gap: 26, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+              <svg width="36" height="36" viewBox="0 0 24 24" fill={RUBY} style={{ opacity: 0.5, flex: '0 0 auto' }}><path d="M7 7h4v4a4 4 0 0 1-4 4V7zm8 0h4v4a4 4 0 0 1-4 4V7z" /></svg>
+              <div style={{ flex: 1, minWidth: 260 }}>
+                <p style={{ fontWeight: 400, fontSize: 'clamp(19px,2.3vw,25px)', lineHeight: 1.45, letterSpacing: '-.01em', color: '#232220', margin: '0 0 18px', maxWidth: '44ch' }}>{L('equipe.quote', "« On m'a accompagnée à chaque étape. Je ne suis pas boulangère, et pourtant j'ai ouvert ma boutique sereinement. »")}</p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><div style={{ width: 44, height: 44, borderRadius: '50%', background: RUBY, color: '#F2C9A0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', fontWeight: 600 }}>H</div><div><div style={{ fontSize: '14.5px', fontWeight: 600 }}>Harmonie</div><div style={{ fontSize: '12.5px', color: '#8A847C' }}>{L('equipe.qrole', 'Franchisée à Sombreffe')}</div></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 04 · CHIFFRES (dark) */}
+      <section id="chiffres" style={{ padding: '72px 0', background: '#232220', color: '#fff', position: 'relative', overflow: 'hidden' }}>
+        <img src="img/sprig.svg" alt="" style={{ position: 'absolute', top: 24, right: 30, width: 120, opacity: 0.1 }} />
+        <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px', position: 'relative' }}>
+          <div className="la-rev" style={{ textAlign: 'center', marginBottom: 44 }}>
+            <p style={{ fontSize: '11px', letterSpacing: '.24em', textTransform: 'uppercase', color: '#F2C9A0', fontWeight: 500, margin: '0 0 12px' }}>{L('chiffres.eyebrow', 'Chiffres clés')}</p>
+            <h2 style={{ fontWeight: 400, fontSize: 'clamp(24px,3vw,34px)', lineHeight: 1.15, letterSpacing: '-.02em', margin: '0 auto', maxWidth: '24ch' }}>{L('chiffres.title', 'Un modèle qui a fait ses preuves')}</h2>
+          </div>
+          <div className="la-nums" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 20 }}>
+            <Num target={5} suffix=" %" label={L('chiffres.n1', 'de royalties')} first />
+            <Num target={20000} suffix=" €" label={L('chiffres.n2', "de droit d'entrée")} />
+            <Num target={9} suffix=" ans" label={L('chiffres.n3', 'de durée de contrat')} />
+            <Num target={15000} suffix=" €" label={L('chiffres.n4', 'pour démarrer votre boutique*')} accent />
+          </div>
+          <p style={{ textAlign: 'center', fontSize: '12px', color: 'rgba(255,255,255,.5)', margin: '30px auto 0', maxWidth: '60ch', lineHeight: 1.6 }}>{L('chiffres.note', '*grâce à notre système de prêts subordonnés, sous conditions et selon dossier (apport standard : 100 000 €).')}</p>
+        </div>
+      </section>
+
+      {/* 05 · ÉQUIPE */}
+      <section id="equipe" style={{ padding: '70px 0', borderTop: '1px solid rgba(35,34,32,.08)' }}>
+        <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
+          <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 34 }}>
+            {eyebrow('04', 'equipe.eyebrow', "L'équipe")}
+            <h2 style={h2Style}>{L('equipe.title', 'Des personnes réelles derrière chaque étape')}</h2>
+            <p style={ledeStyle}>{L('equipe.lede', 'De la direction à la production, une équipe qui vous accompagne à chaque instant de votre projet.')}</p>
+          </div>
+          <TeamRow label={L('equipe.g1', 'Notre équipe')} members={[['SV', 'Sam Verheyden', L('equipe.r1', 'Stratégie'), RUBY, '#F2C9A0'], ['PB', 'Pierre Boseret', L('equipe.r2', 'Recrutement'), '#EFE1D2', RUBY], ['LV', 'Loïc Verheyden', L('equipe.r3', 'Opérations'), '#EFE1D2', RUBY]]} />
+          <TeamRow label={L('equipe.g2', 'Les consultants')} members={[['S', 'Stephano', L('equipe.c1', 'Formation'), '#EFE1D2', RUBY], ['JB', 'Jean-Luc Bourchant', L('equipe.c2', 'Produit'), '#EFE1D2', RUBY], ['net', 'Collectif Marketing', L('equipe.c3', 'Réseaux sociaux'), '#232220', '#F2C9A0']]} last />
+        </div>
+      </section>
+
+      {/* 06 · PARCOURS */}
+      <section id="parcours" style={{ padding: '70px 0', borderTop: '1px solid rgba(35,34,32,.08)', background: '#F7F2EA' }}>
+        <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
+          <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 40 }}>
+            {eyebrow('05', 'parcours.eyebrow', 'Le parcours de lancement')}
+            <h2 style={h2Style}>{L('parcours.title', "Neuf étapes, de la découverte à l'ouverture")}</h2>
+            <p style={ledeStyle}>{L('parcours.lede', 'Un chemin clair et balisé — vous savez toujours où vous en êtes et ce qui vient ensuite.')}</p>
+          </div>
+          <div style={{ position: 'relative', maxWidth: 820, margin: '0 auto' }}>
+            <div style={{ position: 'absolute', left: 23, top: 14, bottom: 14, width: 2, background: 'rgba(141,29,44,.18)' }} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
+                const last = n === 9
+                return (
+                  <div key={n} className="la-rev" style={{ display: 'flex', gap: 22, alignItems: 'flex-start', padding: '12px 0' }}>
+                    <div style={{ width: 48, height: 48, borderRadius: '50%', background: last ? RUBY : '#fff', border: '2px solid ' + RUBY, color: last ? '#F2C9A0' : RUBY, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', fontWeight: 600, flex: '0 0 auto', position: 'relative', zIndex: 2 }}>
+                      {last ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M4 9l1.5-4h13L20 9M4 9v10h16V9M4 9h16" /><path d="M9 19v-6h6v6" /></svg> : n}
+                    </div>
+                    <div style={{ paddingTop: 4 }}>
+                      <div style={{ fontSize: '16px', fontWeight: 600, letterSpacing: '-.01em', color: last ? RUBY : '#232220' }}>{L(`parcours.s${n}`, PARCOURS_FR[n - 1][0])}</div>
+                      <div style={{ fontSize: '14px', color: '#7A756C', lineHeight: 1.55, marginTop: 3, maxWidth: '60ch' }}>{L(`parcours.s${n}b`, PARCOURS_FR[n - 1][1])}</div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+          <div className="la-rev" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 18, flexWrap: 'wrap', marginTop: 34 }}>
+            <span style={{ fontSize: '15px', color: '#5C5950' }}>{L('cta.line2', 'Prêt à démarrer votre parcours ?')}</span>
+            <a href="#contact" onClick={nav('contact')} className="la-cta" style={{ ...ctaStyle, padding: '14px 26px' }}>{L('cta.contact', 'Contactez-nous')}<Arrow /></a>
+          </div>
+        </div>
+      </section>
+
+      {/* 07 · PROFIL */}
+      <section id="profil" style={{ padding: '70px 0', borderTop: '1px solid rgba(35,34,32,.08)' }}>
+        <div className="la-pad la-2col" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px', display: 'grid', gridTemplateColumns: '.9fr 1.1fr', gap: 48, alignItems: 'start' }}>
+          <div className="la-rev">
+            {eyebrow('06', 'profil.eyebrow', 'Profil recherché')}
+            <h2 style={{ ...h2Style, maxWidth: '16ch' }}>{L('profil.title', 'Et si c\'était vous ?')}</h2>
+            <p style={{ ...ledeStyle, marginBottom: 24, maxWidth: '46ch' }}>{L('profil.lede', 'Nous cherchons avant tout des personnalités. Voici ce qui compte vraiment pour réussir avec L\'Atelier By.')}</p>
+            <div style={{ background: RUBY, color: '#fff', borderRadius: 16, padding: '24px 26px', position: 'relative', overflow: 'hidden' }}>
+              <img src="img/swirl.svg" alt="" style={{ position: 'absolute', right: -24, bottom: -24, width: 150, opacity: 0.12 }} />
+              <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#F2C9A0', fontWeight: 600, marginBottom: 10 }}>{L('profil.hl', 'Bonne nouvelle')}</div>
+              <p style={{ fontSize: '16.5px', lineHeight: 1.5, margin: 0, fontWeight: 500, maxWidth: '34ch' }}>{L('profil.hlbody', "Aucune formation en boulangerie n'est nécessaire — nous vous formons. Ne pas être boulanger est même un avantage.")}</p>
+            </div>
+          </div>
+          <div className="la-rev la-chips" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, paddingTop: 8 }}>
+            {[['profil.p1', 'Motivé et rayonnant'], ['profil.p2', 'Autonome'], ['profil.p3', 'Investi dans un projet stimulant'], ['profil.p4', 'Courageux'], ['profil.p5', "Sensible au détail et aux normes d'hygiène"], ['profil.p6', 'Capable de gérer une petite équipe']].map(([k, fr]) => (
+              <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 9, background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 999, padding: '12px 20px', fontSize: '14.5px' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: RUBY }} />{L(k, fr)}</span>
+            ))}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, background: '#F7EFE6', border: '1px solid rgba(141,29,44,.18)', borderRadius: 999, padding: '12px 20px', fontSize: '14.5px' }}>{L('profil.p7', 'Expérience commerciale')}<span style={{ fontSize: '11px', color: '#8A847C', textTransform: 'uppercase', letterSpacing: '.08em' }}>{L('profil.p7t', 'Atout')}</span></span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, background: '#232220', color: '#fff', border: '1px solid #232220', borderRadius: 999, padding: '12px 20px', fontSize: '14.5px' }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F2C9A0" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>{L('profil.p8', 'Certificat de gestion')}<span style={{ fontSize: '11px', color: '#F2C9A0', textTransform: 'uppercase', letterSpacing: '.08em' }}>{L('profil.p8t', 'Requis')}</span></span>
+          </div>
+        </div>
+      </section>
+
+      {/* 08 · ZONES */}
+      <section id="zones" style={{ padding: '64px 0', borderTop: '1px solid rgba(35,34,32,.08)', background: '#F7F2EA' }}>
+        <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
+          <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 30 }}>
+            {eyebrow('07', 'zones.eyebrow', "Opportunités d'implantation")}
+            <h2 style={h2Style}>{L('zones.title', 'Des zones disponibles, partout en Belgique')}</h2>
+            <p style={ledeStyle}>{L('zones.lede', 'Nous étudions les implantations dans toute la Wallonie, le Brabant et la Flandre. Voici quelques zones prioritaires — dites-nous la vôtre.')}</p>
+          </div>
+          <div className="la-2col" style={{ display: 'grid', gridTemplateColumns: '1.1fr .9fr', gap: 20, alignItems: 'stretch' }}>
+            <div className="la-rev" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 12, position: 'relative', overflow: 'hidden', minHeight: 300, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ position: 'absolute', inset: 12, borderRadius: 12, background: 'repeating-linear-gradient(45deg,#F3ECE1,#F3ECE1 12px,#F7F2EA 12px,#F7F2EA 24px)', opacity: 0.7 }} />
+              <div style={{ position: 'relative', textAlign: 'center', color: '#8A847C' }}><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke={RUBY} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7 }}><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg><div style={{ fontSize: '13px', marginTop: 12, maxWidth: '24ch', lineHeight: 1.5 }}>{L('zones.mapph', 'Carte interactive des zones disponibles — à intégrer')}</div></div>
+            </div>
+            <div className="la-rev" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: '24px 26px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '.12em', textTransform: 'uppercase', color: RUBY, margin: '0 0 16px' }}>{L('zones.avail', 'Zones prioritaires')}</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                {['Bruxelles', 'Namur', 'Liège', 'Charleroi', 'Mons', 'Nivelles', 'Louvain-la-Neuve', 'Tournai'].map((z) => (
+                  <span key={z} style={{ background: '#F7F2EA', border: '1px solid rgba(35,34,32,.1)', borderRadius: 999, padding: '9px 16px', fontSize: '14px' }}>{z}</span>
+                ))}
+              </div>
+              <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '18px 0 0' }}>{L('zones.note', "Votre commune n'est pas dans la liste ? Elle est peut-être disponible. Parlons-en.")}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 09 · CONTACT */}
+      <section id="contact" style={{ padding: '74px 0', borderTop: '1px solid rgba(35,34,32,.08)' }}>
+        <div className="la-pad la-2col" style={{ maxWidth: 1080, margin: '0 auto', padding: '0 32px', display: 'grid', gridTemplateColumns: '.95fr 1.05fr', gap: 52, alignItems: 'start' }}>
+          <div className="la-rev">
+            {eyebrow('08', 'contact.eyebrow', 'Contact')}
+            <h2 style={{ fontWeight: 400, fontSize: 'clamp(28px,3.6vw,42px)', lineHeight: 1.1, letterSpacing: '-.02em', margin: '0 0 18px', maxWidth: '14ch' }}>{L('contact.title', 'Parlons de votre projet')}</h2>
+            <p style={{ fontSize: '16.5px', lineHeight: 1.62, color: '#5C5950', margin: '0 0 28px', maxWidth: '44ch' }}>{L('contact.lede', 'Contactez-nous et nous vous recontacterons dans les plus brefs délais pour organiser une présentation détaillée.')}</p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <ContactLine label={L('contact.email', 'E-mail')} value="franchise@latelierby.be" icon={<><path d="M4 4h16v16H4z" /><path d="M22 6l-10 7L2 6" /></>} />
+              <ContactLine label={L('contact.phone', 'Téléphone')} value="+32 (0)2 000 00 00" icon={<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.6A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L8 9.6a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2z" />} />
+            </div>
+          </div>
+          <form className="la-rev" onSubmit={submit} noValidate style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 'clamp(24px,3vw,36px)', boxShadow: '0 30px 70px -46px rgba(35,34,32,.4)' }}>
+            <div className="la-frow" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+              <Field label={L('form.firstname', 'Prénom')}><input type="text" name="first" required autoComplete="given-name" style={inputStyle} /></Field>
+              <Field label={L('form.lastname', 'Nom')}><input type="text" name="last" required autoComplete="family-name" style={inputStyle} /></Field>
+            </div>
+            <Field label={L('form.email', 'E-mail')} mb><input type="email" name="email" required autoComplete="email" placeholder="vous@exemple.be" style={inputStyle} /></Field>
+            <Field label={L('form.phone', 'Téléphone')} mb><input type="tel" name="phone" autoComplete="tel" placeholder="+32 …" style={inputStyle} /></Field>
+            <Field label={L('form.message', 'Message')} mb><textarea name="message" rows={4} placeholder="Votre projet, votre zone, vos questions…" style={{ ...inputStyle, resize: 'vertical' }} /></Field>
+            <button type="submit" disabled={sending} className="la-cta" style={{ width: '100%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: RUBY, color: '#fff', border: 'none', cursor: sending ? 'default' : 'pointer', fontSize: '15px', fontWeight: 500, letterSpacing: '.02em', borderRadius: 999, padding: '15px 24px', transition: 'filter .25s,gap .3s', opacity: sending ? 0.75 : 1 }}>{sending ? L('form.sending', 'Envoi…') : L('form.submit', 'Envoyer ma demande')}<Arrow /></button>
+            <p style={{ textAlign: 'center', fontSize: '12px', color: '#B8B2A8', margin: '14px 0 0' }}>{L('form.note', 'Sans engagement. Vos données restent confidentielles et ne sont jamais partagées.')}</p>
+          </form>
+        </div>
+      </section>
+
+      {/* FOOTER */}
+      <footer style={{ background: '#232220', color: '#fff', padding: '56px 0 32px' }}>
+        <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
+          <div className="la-2col" style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 36, alignItems: 'start', paddingBottom: 36, borderBottom: '1px solid rgba(255,255,255,.12)' }}>
+            <div>
+              <img src="img/logo-white.png" alt="L'Atelier By" style={{ height: 24, width: 'auto', display: 'block', marginBottom: 16 }} />
+              <p style={{ fontSize: '14px', lineHeight: 1.6, color: 'rgba(255,255,255,.65)', margin: '0 0 22px', maxWidth: '38ch' }}>{L('footer.tag', 'Enseigne belge de boulangerie sucré-salé depuis 2004, en franchise depuis 2021. Une production 100 % maîtrisée en interne.')}</p>
+              <div style={{ display: 'flex', gap: 12 }}>
+                <a href="#" aria-label="Instagram" className="la-soc" style={socStyle}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg></a>
+                <a href="#" aria-label="Facebook" className="la-soc" style={socStyle}><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M14 9h3V6h-3c-2.2 0-4 1.8-4 4v2H7v3h3v6h3v-6h3l1-3h-4v-2c0-.6.4-1 1-1z" /></svg></a>
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 16 }}>
+              <div style={{ fontSize: '15px', color: 'rgba(255,255,255,.8)', maxWidth: '30ch', lineHeight: 1.5 }}>{L('footer.cta', 'Recevez notre brochure franchise complète, avec chiffres, contrat-type et parcours détaillé.')}</div>
+              <a href="#" className="la-cta" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, background: '#F2C9A0', color: '#6b4420', borderRadius: 999, padding: '14px 24px', fontSize: '14.5px', fontWeight: 600, textDecoration: 'none', transition: 'filter .25s,gap .3s' }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5M12 15V3" /></svg>{L('footer.brochure', 'Télécharger notre brochure')}</a>
+            </div>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginTop: 24 }}>
+            <span style={{ fontSize: '12px', color: 'rgba(255,255,255,.45)' }}>{L('footer.copy', '© 2026 L\'Atelier By — Tous droits réservés.')}</span>
+            <span style={{ fontSize: '12px', color: 'rgba(255,255,255,.45)' }}>{L('footer.legal', 'Mentions légales · Confidentialité · Conditions')}</span>
+          </div>
+        </div>
+      </footer>
+
+      {/* MODAL */}
+      {modal && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div onClick={() => setModal(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(27,26,24,.55)', backdropFilter: 'blur(3px)' }} />
+          <div style={{ position: 'relative', background: '#FCFBF8', width: '100%', maxWidth: 440, borderRadius: 18, boxShadow: '0 40px 90px -30px rgba(0,0,0,.5)', padding: '38px 36px', textAlign: 'center' }}>
+            <button onClick={() => setModal(false)} aria-label="Fermer" style={{ position: 'absolute', top: 14, right: 14, width: 36, height: 36, borderRadius: '50%', border: 'none', background: 'transparent', color: '#8A847C', fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
+            <div style={{ width: 56, height: 56, margin: '0 auto 20px', borderRadius: '50%', background: RUBY, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F2C9A0" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg></div>
+            <p style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '.24em', textTransform: 'uppercase', color: '#8A847C', margin: '0 0 12px' }}>{L('modal.eyebrow', 'Merci')}</p>
+            <h3 style={{ fontWeight: 400, fontSize: '25px', letterSpacing: '-.01em', lineHeight: 1.2, margin: '0 auto', maxWidth: '18ch' }}>{L('modal.title', 'Votre demande est bien reçue.')}</h3>
+            <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: '14px auto 0', maxWidth: '36ch' }}>{L('modal.body', 'Nous vous recontactons dans les plus brefs délais pour organiser une présentation détaillée de la franchise.')}</p>
+            <button onClick={() => setModal(false)} style={{ marginTop: 26, display: 'inline-flex', alignItems: 'center', gap: 9, fontSize: '13px', letterSpacing: '.03em', color: '#232220', background: 'transparent', border: '1px solid rgba(35,34,32,.16)', borderRadius: 999, padding: '12px 24px', cursor: 'pointer' }}>{L('modal.close', 'Fermer')}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const PARCOURS_FR: [string, string][] = [
+  ['Découverte mutuelle', 'Un premier échange pour faire connaissance et vérifier que nos visions se rejoignent.'],
+  ["Journée d'immersion", 'Une journée en boutique pour vivre le métier de l\'intérieur.'],
+  ['Analyse approfondie', 'Étude de votre profil, de votre projet et de votre montage financier.'],
+  ["Recherche et analyse de l'emplacement", 'Étude d\'implantation par nos experts (Geoconsulting), conforme au cadre légal.'],
+  ['Signature du contrat de franchise', 'Un contrat éthique et transparent, conforme au DIP et à la loi Laruelle.'],
+  ['Formation et planification', 'Vous vous formez au métier et au pilotage ; nous préparons l\'ouverture ensemble.'],
+  ['Aménagement du point de vente', 'Agencement aux standards de l\'enseigne, clé en main.'],
+  ['Test avant ouverture', 'Une répétition générale pour roder l\'équipe et les process.'],
+  ['Ouverture accompagnée', 'Le jour J, nous sommes à vos côtés — et nous le restons après.'],
+]
+
+const ctaStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 10, background: RUBY, color: '#fff', borderRadius: 999, padding: '15px 28px', fontSize: '14.5px', fontWeight: 500, letterSpacing: '.02em', textDecoration: 'none', transition: 'filter .25s,gap .3s' }
+const h2Style: React.CSSProperties = { fontWeight: 400, fontSize: 'clamp(26px,3.4vw,38px)', lineHeight: 1.12, letterSpacing: '-.02em', margin: '0 0 14px', maxWidth: '20ch' }
+const ledeStyle: React.CSSProperties = { fontSize: '16px', lineHeight: 1.62, color: '#5C5950', margin: 0, maxWidth: '56ch' }
+const inputStyle: React.CSSProperties = { fontFamily: "'Gotham'", fontSize: '15px', color: '#232220', background: '#FCFBF8', border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, padding: '13px 15px', width: '100%', transition: 'border-color .2s,box-shadow .2s', boxSizing: 'border-box' }
+const socStyle: React.CSSProperties = { width: 42, height: 42, borderRadius: '50%', border: '1px solid rgba(255,255,255,.2)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .25s,border-color .25s,color .25s' }
+
+function LangBtn({ on, onClick, children, big }: { on: boolean; onClick: () => void; children: React.ReactNode; big?: boolean }) {
+  return <button onClick={onClick} style={{ border: 'none', background: on ? '#232220' : 'transparent', color: on ? '#FCFBF8' : '#8A847C', font: 'inherit', fontSize: big ? '12px' : '11px', letterSpacing: '.06em', padding: big ? '7px 16px' : '5px 10px', borderRadius: 999, cursor: 'pointer' }}>{children}</button>
+}
+function Arrow() { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 5l7 7-7 7" /></svg> }
+function OfferCard({ icon, t, b }: { icon: React.ReactNode; t: string; b: string }) {
+  return (
+    <div className="la-card la-rev" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '26px 24px', transition: 'transform .3s,border-color .3s' }}>
+      <div style={{ width: 44, height: 44, borderRadius: 12, background: '#F7EFE6', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={RUBY} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">{icon}</svg></div>
+      <h3 style={{ fontWeight: 600, fontSize: '16.5px', letterSpacing: '-.01em', margin: '0 0 8px' }}>{t}</h3>
+      <p style={{ fontSize: '14px', lineHeight: 1.6, color: '#7A756C', margin: 0 }}>{b}</p>
+    </div>
+  )
+}
+function TeamRow({ label, members, last }: { label: string; members: (readonly [string, string, string, string, string])[]; last?: boolean }) {
+  return (
+    <div className="la-rev" style={{ marginBottom: last ? 30 : 26 }}>
+      <p style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '.12em', textTransform: 'uppercase', color: RUBY, margin: '0 0 16px', paddingBottom: 12, borderBottom: '1px solid rgba(35,34,32,.12)' }}>{label}</p>
+      <div className="la-team" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
+        {members.map(([ini, name, role, bg, fg]) => (
+          <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 16, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px' }}>
+            <div style={{ width: 58, height: 58, borderRadius: '50%', background: bg, color: fg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '19px', fontWeight: 600, flex: '0 0 auto' }}>
+              {ini === 'net' ? <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" /></svg> : ini}
+            </div>
+            <div><div style={{ fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>{name}</div><div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 2 }}>{role}</div></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+function ContactLine({ label, value, icon }: { label: string; value: string; icon: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+      <div style={{ width: 40, height: 40, borderRadius: 11, background: '#F7EFE6', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={RUBY} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{icon}</svg></div>
+      <div><div style={{ fontSize: '11px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C' }}>{label}</div><div style={{ fontSize: '14.5px', fontWeight: 500 }}>{value}</div></div>
+    </div>
+  )
+}
+function Field({ label, children, mb }: { label: string; children: React.ReactNode; mb?: boolean }) {
+  return <label style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: mb ? 16 : 0 }}><span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '.12em', textTransform: 'uppercase', color: '#8A847C' }}>{label}</span>{children}</label>
+}
+function Num({ target, suffix, label, accent, first }: { target: number; suffix: string; label: string; accent?: boolean; first?: boolean }) {
+  const [val, setVal] = useState(0)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current; if (!el) return
+    const io = new IntersectionObserver((ents) => ents.forEach((e) => {
+      if (e.isIntersecting) {
+        io.unobserve(el); const t0 = performance.now(), dur = 1500
+        const tick = (now: number) => { let p = Math.min(1, (now - t0) / dur); p = 1 - Math.pow(1 - p, 3); setVal(target * p); if (p < 1) requestAnimationFrame(tick) }
+        requestAnimationFrame(tick)
+      }
+    }), { threshold: 0.16 })
+    io.observe(el); return () => io.disconnect()
+  }, [target])
+  const s = Math.round(val).toLocaleString('fr-BE').replace(/[  ]/g, ' ').replace(/,/g, ' ')
+  return (
+    <div ref={ref} className="la-rev" style={{ textAlign: 'center', padding: '0 8px', borderLeft: first ? undefined : '1px solid rgba(255,255,255,.12)' }}>
+      <div style={{ fontWeight: 600, fontSize: 'clamp(24px,2.9vw,32px)', lineHeight: 1.15, color: accent ? '#F2C9A0' : '#fff', letterSpacing: '-.02em' }}>{s}{suffix}</div>
+      <div style={{ fontSize: '13.5px', color: 'rgba(255,255,255,.72)', marginTop: 12, lineHeight: 1.5, maxWidth: '20ch', marginLeft: 'auto', marginRight: 'auto' }}>{label}</div>
+    </div>
+  )
+}

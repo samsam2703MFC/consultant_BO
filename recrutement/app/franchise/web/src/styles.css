@@ -1,0 +1,31 @@
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Thin.otf') format('opentype'); font-weight:100; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Extra_Light.otf') format('opentype'); font-weight:200; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Light.otf') format('opentype'); font-weight:300; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Regular_New.otf') format('opentype'); font-weight:400; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Medium.otf') format('opentype'); font-weight:500; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Regular.otf') format('opentype'); font-weight:600; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Black.otf') format('opentype'); font-weight:700; font-style:normal; font-display:swap; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; background: #FCFBF8; scroll-behavior: smooth; }
+#root { min-height: 100vh; }
+section[id] { scroll-margin-top: 88px; }
+::selection { background: #8D1D2C; color: #fff; }
+button, input, select, textarea { font-family: inherit; }
+
+.la-rev { opacity: 0; transform: translateY(18px); transition: opacity .9s cubic-bezier(.4,0,.2,1), transform .9s cubic-bezier(.4,0,.2,1); }
+.la-rev.in { opacity: 1; transform: none; }
+.la-nav:hover { color: #232220 !important; }
+.la-cta:hover { filter: brightness(1.09); gap: 14px !important; }
+.la-card:hover { transform: translateY(-4px); border-color: rgba(35,34,32,.2) !important; }
+.la-shop:hover { transform: translateY(-4px); }
+.la-shop:hover .la-shop-img { transform: scale(1.05); }
+.la-vid:hover .la-play { transform: scale(1.08); background: #8D1D2C !important; color: #fff !important; }
+.la-foot-link:hover { color: #8D1D2C !important; }
+.la-soc:hover { background: #8D1D2C !important; color: #fff !important; border-color: #8D1D2C !important; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: #8D1D2C !important; box-shadow: 0 0 0 3px rgba(141,29,44,.13) !important; }
+
+@media (max-width:1024px) { .la-nav-wrap { display: none !important; } .la-lang-hd { display: none !important; } .la-burger { display: flex !important; } }
+@media (max-width:840px) { .la-2col { grid-template-columns: 1fr !important; } .la-hero-art { display: none !important; } }
+@media (max-width:760px) { .la-offer { grid-template-columns: 1fr !important; } .la-shops { grid-template-columns: 1fr 1fr !important; } .la-team { grid-template-columns: 1fr !important; } .la-nums { grid-template-columns: 1fr 1fr !important; } .la-vids { grid-template-columns: 1fr !important; } .la-frow { grid-template-columns: 1fr !important; } .la-offer .span2 { grid-column: auto !important; } }
+@media (max-width:540px) { .la-pad { padding-left: 20px !important; padding-right: 20px !important; } .la-hero-h { font-size: 33px !important; } .la-shops { grid-template-columns: 1fr !important; } .la-chips { gap: 9px !important; } }
