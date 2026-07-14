@@ -1,7 +1,7 @@
-# Route every /api/* request through the front controller.
+# Route every request through the front controller. No RewriteBase, so this
+# works no matter what path the API is mounted at (/api, /espace-candidat/api…).
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteBase /api/
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^ index.php [QSA,L]

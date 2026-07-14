@@ -1,7 +1,10 @@
 import type { Bootstrap, Candidate } from './types'
 import { mock } from './mock'
 
-const BASE = (import.meta.env.VITE_API_BASE as string) || '/api'
+// Relative by default ('./api') so the app works whether it is served at the
+// document root or under a per-project subpath (e.g. /espace-candidat/ via an
+// Apache Alias). Override with VITE_API_BASE for a cross-origin API.
+const BASE = (import.meta.env.VITE_API_BASE as string) || './api'
 const MOCK = import.meta.env.VITE_MOCK === '1'
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
