@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/l-atelier-by-8504a4e3-7796-44da-b087-3fbd9dcb8dcd/global.css">
+<script src="_ds/l-atelier-by-8504a4e3-7796-44da-b087-3fbd9dcb8dcd/_ds_bundle.js"></script>
+<script src="image-slot.js"></script>
+<style>
+  html,body{margin:0;background:#FCFBF8}
+  ::selection{background:#8D1D2C;color:#fff}
+  @keyframes laPulse{0%,100%{box-shadow:0 0 0 6px rgba(141,29,44,.15)}50%{box-shadow:0 0 0 12px rgba(141,29,44,.03)}}
+  @keyframes laUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  @keyframes laShine{0%{transform:translateX(-120%) rotate(20deg)}60%,100%{transform:translateX(240%) rotate(20deg)}}
+  @keyframes laPop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+  .la-pin:hover{filter:brightness(1.1)}
+  .la-badge:hover{transform:translateY(-3px)}
+  .la-drow:hover{background:#FBFAF7}
+  .la-slot:hover{border-color:#8D1D2C!important}
+  @media(max-width:560px){.la-drow{flex-wrap:wrap!important}.la-dright{width:100%;justify-content:flex-end;padding-left:58px;margin-top:4px}}
+  .la-mod:hover{border-color:rgba(35,34,32,.28)!important;transform:translateY(-3px)}
+  .la-cta:hover{filter:brightness(1.08);gap:14px}
+  .la-ghost:hover{border-color:#232220!important;color:#8D1D2C!important}
+  .la-nav:hover{color:#232220!important}
+  @media(max-width:900px){.la-nav-wrap{display:none!important}}
+  @media(max-width:820px){.la-cols{grid-template-columns:1fr!important}.la-mods{grid-template-columns:1fr 1fr!important}}
+  @media(max-width:520px){.la-mods{grid-template-columns:1fr!important}.la-hero-h{font-size:30px!important}.la-pad{padding-left:18px!important;padding-right:18px!important}}
+</style>
+</helmet>
+<div style="font-family:'Gotham',-apple-system,system-ui,sans-serif;color:#232220;background:#FCFBF8;min-height:100vh;-webkit-font-smoothing:antialiased">
+
+  <header style="position:sticky;top:0;z-index:50;background:rgba(252,251,248,.9);backdrop-filter:blur(12px);border-bottom:1px solid rgba(35,34,32,.07)">
+    <div class="la-pad" style="max-width:1180px;margin:0 auto;padding:13px 28px;display:flex;align-items:center;justify-content:space-between;gap:18px">
+      <div style="display:flex;align-items:center;gap:18px;min-width:0">
+        <img src="img/logo.png" alt="L'Atelier By" style="height:19px;width:auto;display:block"/>
+        <span style="width:1px;height:20px;background:rgba(35,34,32,.14)"></span>
+        <span style="font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:#8A847C;font-weight:500;white-space:nowrap">Espace candidat</span>
+      </div>
+      <nav class="la-nav-wrap" style="display:flex;align-items:center;gap:30px">
+        <button onClick="{{ goDash }}" style="{{ navDash }}">Tableau de bord</button>
+        <button onClick="{{ goVideos }}" style="{{ navVideos }}">Vidéothèque</button>
+        <button onClick="{{ goMapG }}" style="{{ navMap }}">Emplacements<sc-if value="{{ isN1 }}" hint-placeholder-val="{{ true }}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="margin-left:5px;vertical-align:-1px;opacity:.6"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></sc-if></button>
+        <button onClick="{{ goDocs }}" style="{{ navDocs }}">Documents</button>
+      </nav>
+      <div style="display:flex;align-items:center;gap:12px">
+        <button aria-label="Notifications" style="position:relative;width:34px;height:34px;border-radius:50%;border:1px solid rgba(35,34,32,.12);background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C5950" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span style="position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:#8D1D2C;border:1.5px solid #fff"></span>
+        </button>
+        <button onClick="{{ goProfil }}" title="Ma fiche profil" style="width:34px;height:34px;border-radius:50%;background:#8D1D2C;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;letter-spacing:.02em;border:2px solid transparent;cursor:pointer;transition:border-color .2s" style-hover="border-color:#F2C9A0">TL</button>
+      </div>
+    </div>
+  </header>
+
+  <sc-if value="{{ isDash }}" hint-placeholder-val="{{ true }}">
+  <sc-if value="{{ isN2 }}" hint-placeholder-val="{{ false }}">
+    <div style="background:#8D1D2C;color:#fff;overflow:hidden;position:relative;animation:laUp .5s ease both">
+      <div class="la-pad" style="max-width:1180px;margin:0 auto;padding:16px 28px;display:flex;align-items:center;gap:16px">
+        <svg width="34" height="34" viewBox="0 0 48 48" fill="none" stroke="#F2C9A0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex:0 0 auto"><path d="M24 6c-2 8-2 20 0 36M24 6c2 8 2 20 0 36"/><path d="M18 12c-1 6-1 15 1 24M30 12c1 6 1 15-1 24M13 20c0 6 1 12 3 17M35 20c0 6-1 12-3 17"/></svg>
+        <div style="min-width:0">
+          <div style="font-size:15px;font-weight:600;letter-spacing:-.01em">Félicitations Thomas — votre dossier est validé.</div>
+          <div style="font-size:12.5px;color:rgba(255,255,255,.82);margin-top:2px">Votre espace complet est ouvert : emplacements, montage financier et investisseurs sont désormais accessibles.</div>
+        </div>
+        <span style="margin-left:auto;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#F2C9A0;font-weight:500;white-space:nowrap">Candidat validé</span>
+      </div>
+    </div>
+  </sc-if>
+
+  <main class="la-pad" style="max-width:1180px;margin:0 auto;padding:40px 28px 72px">
+
+    <!-- HERO -->
+    <section style="display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:36px">
+      <div style="max-width:640px">
+        <p style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8A847C;font-weight:500;margin:0 0 16px">Espace candidat · {{ zone }}</p>
+        <h1 class="la-hero-h" style="font-family:'Gotham';font-weight:400;font-size:40px;line-height:1.12;letter-spacing:-.02em;margin:0 0 16px">Bonjour {{ name }},<br><span style="color:#8D1D2C">bienvenue dans votre parcours.</span></h1>
+        <p style="font-size:15.5px;line-height:1.6;color:#8A847C;margin:0;max-width:52ch">Voici où vous en êtes dans votre projet L'Atelier By. Chaque étape vous rapproche un peu plus de l'ouverture de votre boutique en Belgique.</p>
+      </div>
+      <div style="display:inline-flex;align-items:center;gap:10px;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:999px;padding:9px 18px 9px 14px;white-space:nowrap;align-self:flex-end">
+        <span style="{{ statusDotStyle }}"></span>
+        <span style="font-size:12.5px;color:#232220;font-weight:500;white-space:nowrap">{{ statusLabel }}</span>
+      </div>
+    </section>
+
+    <!-- TRACKER -->
+    <section id="parcours" style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:18px;padding:26px 26px 24px;box-shadow:0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.05);margin-bottom:26px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:14px;margin-bottom:8px">
+        <h2 style="font-family:'Gotham';font-weight:400;font-size:19px;letter-spacing:-.01em;margin:0">Votre parcours en 8 étapes</h2>
+        <span style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#B8B2A8;font-weight:500">De la candidature à l'ouverture</span>
+      </div>
+      <div style="overflow-x:auto;padding:14px 2px 4px">
+        <div style="position:relative;min-width:812px">
+          <div style="position:absolute;left:28px;right:28px;top:25px;height:2px;background:rgba(35,34,32,.12)"></div>
+          <div style="{{ fillStyle }}"></div>
+          <div style="position:relative;display:flex;justify-content:space-between">
+            <sc-for list="{{ steps }}" as="s" hint-placeholder-count="8">
+              <div style="display:flex;flex-direction:column;align-items:center;width:12.5%;text-align:center">
+                <div style="{{ s.dotStyle }}">
+                  <sc-if value="{{ s.isCheck }}" hint-placeholder-val="{{ true }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4 4L19 7"/></svg></sc-if>
+                  <sc-if value="{{ s.isNum }}" hint-placeholder-val="{{ false }}"><span style="font-size:14px;font-weight:600">{{ s.n }}</span></sc-if>
+                  <sc-if value="{{ s.isLock }}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></sc-if>
+                  <sc-if value="{{ s.isShop }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9l1.4-4h13.2L20 9M4 9v10h16V9M4 9h16"/><path d="M9 19v-5h6v5"/></svg></sc-if>
+                </div>
+                <div style="{{ s.nameStyle }}">{{ s.name }}</div>
+                <div style="{{ s.subStyle }}">{{ s.sub }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- NEXT ACTION + COMPLETION -->
+    <section class="la-cols" style="display:grid;grid-template-columns:1.5fr 1fr;gap:22px;margin-bottom:26px">
+      <div style="background:#8D1D2C;color:#fff;border-radius:18px;padding:28px 30px;position:relative;overflow:hidden;display:flex;flex-direction:column">
+        <svg viewBox="0 0 200 200" style="position:absolute;right:-30px;bottom:-40px;width:210px;height:210px;opacity:.14" fill="none" stroke="#fff" stroke-width="2"><circle cx="100" cy="100" r="70"/><path d="M85 70l50 30-50 30z"/></svg>
+        <span style="font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:#F2C9A0;font-weight:500;margin-bottom:14px">Votre prochaine action</span>
+        <h3 style="font-family:'Gotham';font-weight:400;font-size:24px;line-height:1.22;letter-spacing:-.01em;margin:0 0 8px;max-width:22ch">Regardez la vidéo « Le concept L'Atelier By » avant votre entretien.</h3>
+        <p style="font-size:13.5px;line-height:1.55;color:rgba(255,255,255,.8);margin:0 0 22px;max-width:40ch">Trois minutes pour comprendre la production centralisée, le modèle et l'accompagnement. Indispensable pour préparer votre échange.</p>
+        <button class="la-cta" style="margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:9px;background:#fff;color:#8D1D2C;border:none;border-radius:999px;padding:13px 22px;font-size:13.5px;font-weight:600;cursor:pointer;transition:filter .2s,gap .25s">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>Regarder maintenant · 3 min</button>
+      </div>
+      <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:18px;padding:26px 26px 22px;display:flex;flex-direction:column">
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <span style="font-size:12.5px;color:#5C5950;font-weight:500">Profil candidat</span>
+          <span style="font-family:'Gotham';font-size:30px;font-weight:400;color:#8D1D2C;letter-spacing:-.02em">{{ completion }}%</span>
+        </div>
+        <div style="height:7px;border-radius:999px;background:#F4EFE8;overflow:hidden;margin:12px 0 18px"><div style="{{ completionFill }}"></div></div>
+        <sc-for list="{{ checklist }}" as="c" hint-placeholder-count="4">
+          <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid rgba(35,34,32,.06)">
+            <span style="{{ c.tick }}"><sc-if value="{{ c.done }}" hint-placeholder-val="{{ true }}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#232220" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4 4L19 7"/></svg></sc-if></span>
+            <span style="{{ c.label }}">{{ c.text }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <sc-if value="{{ isN1 }}" hint-placeholder-val="{{ true }}">
+    <div style="margin:38px 0 16px">
+      <p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#B8B2A8;font-weight:500;margin:0 0 4px">Découverte</p>
+      <h2 style="font-family:'Gotham';font-weight:400;font-size:20px;letter-spacing:-.01em;margin:0">L'essentiel de la franchise L'Atelier By</h2>
+    </div>
+
+    <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:18px;padding:24px 28px;display:flex;flex-wrap:wrap;gap:24px;margin-bottom:16px">
+      <div style="flex:1;min-width:130px"><div style="font-family:'Gotham';font-size:30px;font-weight:400;letter-spacing:-.02em;color:#8D1D2C;line-height:1">2004</div><div style="font-size:12px;color:#8A847C;margin-top:5px">Enseigne belge fondée</div></div>
+      <div style="flex:1;min-width:130px;border-left:1px solid rgba(35,34,32,.08);padding-left:24px"><div style="font-family:'Gotham';font-size:30px;font-weight:400;letter-spacing:-.02em;color:#8D1D2C;line-height:1">2021</div><div style="font-size:12px;color:#8A847C;margin-top:5px">Développée en franchise</div></div>
+      <div style="flex:1;min-width:130px;border-left:1px solid rgba(35,34,32,.08);padding-left:24px"><div style="font-family:'Gotham';font-size:30px;font-weight:400;letter-spacing:-.02em;color:#8D1D2C;line-height:1">100 %</div><div style="font-size:12px;color:#8A847C;margin-top:5px">Production interne</div></div>
+      <div style="flex:1;min-width:130px;border-left:1px solid rgba(35,34,32,.08);padding-left:24px"><div style="font-family:'Gotham';font-size:30px;font-weight:400;letter-spacing:-.02em;color:#8D1D2C;line-height:1">Aucune</div><div style="font-size:12px;color:#8A847C;margin-top:5px">Expérience boulangerie requise</div></div>
+    </div>
+
+    <div class="la-mods" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px">
+      <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px">
+        <span style="width:40px;height:40px;border-radius:50%;background:#F9EEF0;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 7h7a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h8"/></svg></span>
+        <div style="font-size:15px;font-weight:600">Investissement maîtrisé</div>
+        <div style="font-size:13px;line-height:1.55;color:#8A847C">Un ticket d'entrée réduit et un modèle pensé pour la rentabilité dès les premières années.</div>
+      </div>
+      <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px">
+        <span style="width:40px;height:40px;border-radius:50%;background:#F9EEF0;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9l1.4-4h13.2L20 9M4 9v10h16V9M4 9h16"/><path d="M9 19v-5h6v5"/></svg></span>
+        <div style="font-size:15px;font-weight:600">Production 100 % interne</div>
+        <div style="font-size:13px;line-height:1.55;color:#8A847C">Des produits exclusifs, fabriqués et fournis par le franchiseur — une qualité constante, sans sous-traitance.</div>
+      </div>
+      <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px">
+        <span style="width:40px;height:40px;border-radius:50%;background:#F9EEF0;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 4-6"/></svg></span>
+        <div style="font-size:15px;font-weight:600">Pilotage en temps réel</div>
+        <div style="font-size:13px;line-height:1.55;color:#8A847C">Un outil de gestion simple qui allège l'administratif et vous donne la main sur vos finances au quotidien.</div>
+      </div>
+    </div>
+
+    <div style="background:#F9F8F5;border:1px solid rgba(35,34,32,.08);border-radius:18px;padding:24px 28px;margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px">
+        <span style="font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#8A847C;font-weight:600">Le profil recherché</span>
+        <span style="font-size:12px;color:#8A847C">Aucune formation en boulangerie nécessaire — nous vous formons.</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <span style="font-size:12.5px;color:#232220;background:#fff;border:1px solid rgba(35,34,32,.12);border-radius:999px;padding:7px 14px">Commerçant dans l'âme</span>
+        <span style="font-size:12.5px;color:#232220;background:#fff;border:1px solid rgba(35,34,32,.12);border-radius:999px;padding:7px 14px">Autonome &amp; motivé</span>
+        <span style="font-size:12.5px;color:#232220;background:#fff;border:1px solid rgba(35,34,32,.12);border-radius:999px;padding:7px 14px">Sens du détail &amp; de l'hygiène</span>
+        <span style="font-size:12.5px;color:#232220;background:#fff;border:1px solid rgba(35,34,32,.12);border-radius:999px;padding:7px 14px">Gestion d'une petite équipe</span>
+        <span style="font-size:12.5px;color:#6b4420;background:#F3E7D8;border:1px solid rgba(193,122,42,.3);border-radius:999px;padding:7px 14px">Expérience commerciale — atout</span>
+        <span style="font-size:12.5px;color:#8D1D2C;background:#F9EEF0;border:1px solid rgba(141,29,44,.2);border-radius:999px;padding:7px 14px">Certificat de gestion — requis</span>
+      </div>
+      <p style="font-size:11.5px;line-height:1.5;color:#B8B2A8;margin:16px 0 0;border-top:1px solid rgba(35,34,32,.07);padding-top:14px">Chaque emplacement fait l'objet d'une étude de marché approfondie (Geoconsulting), dans le respect de la loi Laruelle et du DIP. Contrat conforme à l'éthique des Fédérations Belge et Européenne de la Franchise.</p>
+    </div>
+    </sc-if>
+
+    <!-- MODULES -->
+    <div id="modules" style="display:flex;align-items:baseline;justify-content:space-between;margin:36px 0 16px">
+      <h2 style="font-family:'Gotham';font-weight:400;font-size:20px;letter-spacing:-.01em;margin:0">Votre espace</h2>
+      <span style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#B8B2A8;font-weight:500">6 modules</span>
+    </div>
+    <section class="la-mods" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:34px">
+
+      <button onClick="{{ goBadges }}" class="la-mod" style="text-align:left;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:22px;cursor:pointer;transition:border-color .25s,transform .25s;display:flex;flex-direction:column;gap:14px">
+        <span style="width:44px;height:44px;border-radius:50%;background:#F9EEF0;display:flex;align-items:center;justify-content:center"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5"/><path d="M9 13.5L7.5 21l4.5-2.6L16.5 21 15 13.5"/></svg></span>
+        <div><div style="font-size:15px;font-weight:600;margin-bottom:3px">Mes badges</div><div style="font-size:12.5px;color:#8A847C">3 badges débloqués sur 9</div></div>
+        <span style="margin-top:auto;font-size:12px;color:#8D1D2C;display:inline-flex;align-items:center;gap:6px">Voir ma collection →</span>
+      </button>
+
+      <button onClick="{{ goVideos }}" class="la-mod" style="text-align:left;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:22px;cursor:pointer;transition:border-color .25s,transform .25s;display:flex;flex-direction:column;gap:14px">
+        <span style="width:44px;height:44px;border-radius:50%;background:#F9EEF0;display:flex;align-items:center;justify-content:center"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4-2.5z" fill="#8D1D2C" stroke="none"/></svg></span>
+        <div><div style="font-size:15px;font-weight:600;margin-bottom:3px">Vidéothèque</div><div style="font-size:12.5px;color:#8A847C">2 / 7 vidéos vues · « Comment ça marche »</div></div>
+        <span style="margin-top:auto;font-size:12px;color:#8D1D2C;display:inline-flex;align-items:center;gap:6px">Continuer à regarder →</span>
+      </button>
+
+      <button onClick="{{ goDocs }}" class="la-mod" style="text-align:left;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:22px;cursor:pointer;transition:border-color .25s,transform .25s;display:flex;flex-direction:column;gap:14px">
+        <span style="width:44px;height:44px;border-radius:50%;background:#F9EEF0;display:flex;align-items:center;justify-content:center"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg></span>
+        <div><div style="font-size:15px;font-weight:600;margin-bottom:3px">Mes documents</div><div style="font-size:12.5px;color:#8A847C">5 documents · 1 à lire</div></div>
+        <span style="margin-top:auto;font-size:12px;color:#8D1D2C;display:inline-flex;align-items:center;gap:6px">Consulter →</span>
+      </button>
+
+      <div onClick="{{ goInvestG }}" class="la-mod" style="text-align:left;position:relative;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:14px;overflow:hidden;cursor:pointer;transition:border-color .25s,transform .25s">
+        <span style="width:44px;height:44px;border-radius:50%;background:#F9EEF0;display:flex;align-items:center;justify-content:center"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 14c0 1.2 1.1 2 2.5 2s2.5-.7 2.5-1.8-1-1.5-2.5-1.8-2.5-.8-2.5-1.8S10.6 8 12 8s2.5.8 2.5 2"/></svg></span>
+        <div><div style="font-size:15px;font-weight:600;margin-bottom:3px">Investisseurs</div><div style="font-size:12.5px;color:#8A847C">Co-financement de votre ouverture</div></div>
+        <span style="margin-top:auto;font-size:12px;color:#8D1D2C;display:inline-flex;align-items:center;gap:6px">Voir les partenaires →</span>
+        <sc-if value="{{ isN1 }}" hint-placeholder-val="{{ true }}">
+          <div style="position:absolute;inset:0;background:rgba(252,251,248,.72);backdrop-filter:blur(4px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:18px;gap:9px">
+            <span style="width:40px;height:40px;border-radius:50%;background:#8D1D2C;display:flex;align-items:center;justify-content:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+            <span style="font-size:12px;color:#232220;font-weight:500;line-height:1.4;max-width:22ch">Débloqué après validation de votre dossier</span>
+          </div>
+        </sc-if>
+      </div>
+
+      <div onClick="{{ goMapG }}" class="la-mod" style="text-align:left;position:relative;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:14px;overflow:hidden;cursor:pointer;transition:border-color .25s,transform .25s">
+        <span style="width:44px;height:44px;border-radius:50%;background:#F9EEF0;display:flex;align-items:center;justify-content:center"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg></span>
+        <div><div style="font-size:15px;font-weight:600;margin-bottom:3px">Emplacements</div><div style="font-size:12.5px;color:#8A847C">2 disponibles · Brabant wallon</div></div>
+        <span style="margin-top:auto;font-size:12px;color:#8D1D2C;display:inline-flex;align-items:center;gap:6px">Explorer la carte →</span>
+        <sc-if value="{{ isN1 }}" hint-placeholder-val="{{ true }}">
+          <div style="position:absolute;inset:0;background:rgba(252,251,248,.72);backdrop-filter:blur(4px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:18px;gap:9px">
+            <span style="width:40px;height:40px;border-radius:50%;background:#8D1D2C;display:flex;align-items:center;justify-content:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+            <span style="font-size:12px;color:#232220;font-weight:500;line-height:1.4;max-width:22ch">Débloqué après validation de votre dossier</span>
+          </div>
+        </sc-if>
+      </div>
+
+      <div onClick="{{ goAgendaG }}" class="la-mod" style="text-align:left;position:relative;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:14px;overflow:hidden;cursor:pointer;transition:border-color .25s,transform .25s">
+        <span style="width:44px;height:44px;border-radius:50%;background:#F9EEF0;display:flex;align-items:center;justify-content:center"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="2.5"/><path d="M4 9h16M8 3v4M16 3v4M9 14l2 2 4-4"/></svg></span>
+        <div><div style="font-size:15px;font-weight:600;margin-bottom:3px">Agenda</div><div style="font-size:12.5px;color:#8A847C">{{ agendaMeta }}</div></div>
+        <span style="margin-top:auto;font-size:12px;color:#8D1D2C;display:inline-flex;align-items:center;gap:6px">Réserver un créneau →</span>
+        <sc-if value="{{ isN1 }}" hint-placeholder-val="{{ true }}">
+          <div style="position:absolute;inset:0;background:rgba(252,251,248,.72);backdrop-filter:blur(4px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:18px;gap:9px">
+            <span style="width:40px;height:40px;border-radius:50%;background:#8D1D2C;display:flex;align-items:center;justify-content:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+            <span style="font-size:12px;color:#232220;font-weight:500;line-height:1.4;max-width:22ch">Débloqué après validation de votre dossier</span>
+          </div>
+        </sc-if>
+      </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section style="background:#F9F8F5;border:1px solid rgba(35,34,32,.08);border-radius:18px;padding:26px 30px;display:flex;align-items:center;gap:22px;flex-wrap:wrap">
+      <div style="width:64px;height:64px;border-radius:50%;background:#F2C9A0;display:flex;align-items:center;justify-content:center;flex:0 0 auto;color:#6b4420;font-size:20px;font-weight:600">PB</div>
+      <div style="min-width:0;flex:1">
+        <span style="font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#8A847C;font-weight:500">Votre interlocuteur recrutement</span>
+        <div style="font-family:'Gotham';font-size:20px;font-weight:400;letter-spacing:-.01em;margin-top:3px">Pierre Boseret</div>
+        <div style="font-size:13px;color:#8A847C;margin-top:2px">Une question sur votre parcours ? Il vous répond sous 24 h.</div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="la-cta" style="display:inline-flex;align-items:center;gap:8px;background:#8D1D2C;color:#fff;border:none;border-radius:999px;padding:12px 20px;font-size:13px;font-weight:600;cursor:pointer;transition:filter .2s,gap .25s"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v12H7l-3 3z"/></svg>Envoyer un message</button>
+        <button class="la-ghost" style="display:inline-flex;align-items:center;gap:8px;background:transparent;color:#232220;border:1px solid rgba(35,34,32,.2);border-radius:999px;padding:12px 20px;font-size:13px;font-weight:500;cursor:pointer;transition:border-color .2s,color .2s"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3l2 5-2 1a11 11 0 0 0 6 6l1-2 5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>WhatsApp</button>
+      </div>
+    </section>
+
+  </main>
+  </sc-if>
+  <sc-if value="{{ isBadges }}" hint-placeholder-val="{{ false }}">
+  <main class="la-pad" style="max-width:1180px;margin:0 auto;padding:32px 28px 72px;animation:laUp .35s ease both">
+    <button onClick="{{ goDash }}" style="display:inline-flex;align-items:center;gap:7px;background:none;border:none;cursor:pointer;font-family:'Gotham';font-size:12.5px;color:#8A847C;padding:0;margin-bottom:22px;white-space:nowrap">← Tableau de bord</button>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:30px">
+      <div>
+        <p style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8A847C;font-weight:500;margin:0 0 12px">Votre collection</p>
+        <h1 style="font-family:'Gotham';font-weight:400;font-size:32px;letter-spacing:-.02em;margin:0">Mes badges</h1>
+      </div>
+      <span style="font-size:12.5px;color:#8A847C">3 débloqués sur 9 — chaque étape de votre parcours en révèle un nouveau.</span>
+    </div>
+    <div class="la-mods" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:26px 18px">
+
+      <div class="la-badge" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;transition:transform .25s">
+        <div style="position:relative;width:88px;height:88px;border-radius:50%;background:#F9EEF0;border:2px solid #8D1D2C;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 6px 18px rgba(141,29,44,.14)"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(-32 12 12)"/><path d="M8 13.5l1.4-2M11 11.5l1.4-2M14 9.5l1.4-2"/></svg><div style="position:absolute;top:-50%;left:0;width:26%;height:200%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);animation:laShine 4s ease-in-out infinite"></div></div>
+        <div><div style="font-size:13.5px;font-weight:600;color:#232220">Premier Pas</div><div style="font-size:11px;color:#8A847C;margin-top:2px">Débloqué · 14 juin</div></div>
+      </div>
+
+      <div class="la-badge" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;transition:transform .25s">
+        <div style="position:relative;width:88px;height:88px;border-radius:50%;background:#F9EEF0;border:2px solid #8D1D2C;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 6px 18px rgba(141,29,44,.14)"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg><div style="position:absolute;top:-50%;left:0;width:26%;height:200%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);animation:laShine 4s ease-in-out infinite .6s"></div></div>
+        <div><div style="font-size:13.5px;font-weight:600;color:#232220">Curieux</div><div style="font-size:11px;color:#8A847C;margin-top:2px">Débloqué · 20 juin</div></div>
+      </div>
+
+      <div class="la-badge" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;transition:transform .25s">
+        <div style="position:relative;width:88px;height:88px;border-radius:50%;background:#F9EEF0;border:2px solid #8D1D2C;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 6px 18px rgba(141,29,44,.14)"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 4 5.5v12c3-1 6-.5 8 1 2-1.5 5-2 8-1v-12c-3-1-6-.5-8 1z"/><path d="M12 6.5v12"/></svg><div style="position:absolute;top:-50%;left:0;width:26%;height:200%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);animation:laShine 4s ease-in-out infinite 1.2s"></div></div>
+        <div><div style="font-size:13.5px;font-weight:600;color:#232220">Connaisseur</div><div style="font-size:11px;color:#8A847C;margin-top:2px">Quiz réussi · 88 %</div></div>
+      </div>
+
+      <div class="la-badge" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;transition:transform .25s">
+        <div style="position:relative;width:88px;height:88px;border-radius:50%;background:#F4EFE8;border:2px solid rgba(35,34,32,.1);display:flex;align-items:center;justify-content:center"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#BDB6A9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path d="M12 11V4M9 6.5h6"/></svg><div style="position:absolute;bottom:0;right:0;width:22px;height:22px;border-radius:50%;background:#fff;border:1px solid rgba(35,34,32,.1);display:flex;align-items:center;justify-content:center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8A847C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div></div>
+        <div><div style="font-size:13.5px;font-weight:600;color:#B8B2A8">Wrocław Insider</div><div style="font-size:11px;color:#8A847C;margin-top:2px">Regardez la vidéo Wrocław</div></div>
+      </div>
+
+      <sc-if value="{{ isN2 }}" hint-placeholder-val="{{ false }}">
+      <div class="la-badge" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;transition:transform .25s">
+        <div style="position:relative;width:88px;height:88px;border-radius:50%;background:#F9EEF0;border:2px solid #8D1D2C;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 6px 18px rgba(141,29,44,.14);animation:laPop .5s ease both"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9.5" r="5.5"/><path d="M8.5 14l-1 7 4.5-2.4L16.5 21l-1-7"/></svg><div style="position:absolute;top:-50%;left:0;width:26%;height:200%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);animation:laShine 4s ease-in-out infinite"></div></div>
+        <div><div style="font-size:13.5px;font-weight:600;color:#232220">Candidat Validé</div><div style="font-size:11px;color:#8A847C;margin-top:2px">Débloqué · 28 juin</div></div>
+      </div>
+      </sc-if>
+      <sc-if value="{{ isN1 }}" hint-placeholder-val="{{ true }}">
+      <div class="la-badge" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;transition:transform .25s">
+        <div style="position:relative;width:88px;height:88px;border-radius:50%;background:#F4EFE8;border:2px solid rgba(35,34,32,.1);display:flex;align-items:center;justify-content:center"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#BDB6A9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9.5" r="5.5"/><path d="M8.5 14l-1 7 4.5-2.4L16.5 21l-1-7"/></svg><div style="position:absolute;bottom:0;right:0;width:22px;height:22px;border-radius:50%;background:#fff;border:1px solid rgba(35,34,32,.1);display:flex;align-items:center;justify-content:center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8A847C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div></div>
+        <div><div style="font-size:13.5px;font-weight:600;color:#B8B2A8">Candidat Validé</div><div style="font-size:11px;color:#8A847C;margin-top:2px">À la validation de votre dossier</div></div>
+      </div>
+      </sc-if>
+
+      <div class="la-badge" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;transition:transform .25s">
+        <div style="position:relative;width:88px;height:88px;border-radius:50%;background:#F4EFE8;border:2px solid rgba(35,34,32,.1);display:flex;align-items:center;justify-content:center"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#BDB6A9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0 6 0M8 4.5C5 5.5 4.2 8 4 11h4M16 4.5C19 5.5 19.8 8 20 11h-4M8 10v8a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-8"/></svg><div style="position:absolute;bottom:0;right:0;width:22px;height:22px;border-radius:50%;background:#fff;border:1px solid rgba(35,34,32,.1);display:flex;align-items:center;justify-content:center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8A847C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div></div>
+        <div><div style="font-size:13.5px;font-weight:600;color:#B8B2A8">Immergé</div><div style="font-size:11px;color:#8A847C;margin-top:2px">Après votre mois d'immersion</div></div>
+      </div>
+
+      <div class="la-badge" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;transition:transform .25s">
+        <div style="position:relative;width:88px;height:88px;border-radius:50%;background:#F4EFE8;border:2px solid rgba(35,34,32,.1);display:flex;align-items:center;justify-content:center"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#BDB6A9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 13a4 4 0 0 1-1-7.8A4 4 0 0 1 13 3.4 4 4 0 0 1 18 5.2 4 4 0 0 1 17 13M7 13v5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-5"/></svg><div style="position:absolute;bottom:0;right:0;width:22px;height:22px;border-radius:50%;background:#fff;border:1px solid rgba(35,34,32,.1);display:flex;align-items:center;justify-content:center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8A847C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div></div>
+        <div><div style="font-size:13.5px;font-weight:600;color:#B8B2A8">Trois Métiers</div><div style="font-size:11px;color:#8A847C;margin-top:2px">Après la formation aux 3 métiers</div></div>
+      </div>
+
+      <div class="la-badge" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;transition:transform .25s">
+        <div style="position:relative;width:88px;height:88px;border-radius:50%;background:#F4EFE8;border:2px solid rgba(35,34,32,.1);display:flex;align-items:center;justify-content:center"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#BDB6A9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4C11 6 6.5 11.5 5.5 20M20 4c-.4 8-5 12.5-12.5 13.8M11.5 13H8.5"/></svg><div style="position:absolute;bottom:0;right:0;width:22px;height:22px;border-radius:50%;background:#fff;border:1px solid rgba(35,34,32,.1);display:flex;align-items:center;justify-content:center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8A847C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div></div>
+        <div><div style="font-size:13.5px;font-weight:600;color:#B8B2A8">Signataire</div><div style="font-size:11px;color:#8A847C;margin-top:2px">À la signature du contrat</div></div>
+      </div>
+
+      <div class="la-badge" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;transition:transform .25s">
+        <div style="position:relative;width:88px;height:88px;border-radius:50%;background:#F4EFE8;border:2px solid rgba(35,34,32,.1);display:flex;align-items:center;justify-content:center"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#BDB6A9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="3.8"/><path d="M11.8 12H21M18 12v3M15 12v2.2"/></svg><div style="position:absolute;bottom:0;right:0;width:22px;height:22px;border-radius:50%;background:#fff;border:1px solid rgba(35,34,32,.1);display:flex;align-items:center;justify-content:center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8A847C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div></div>
+        <div><div style="font-size:13.5px;font-weight:600;color:#B8B2A8">Franchisé L'Atelier By</div><div style="font-size:11px;color:#8A847C;margin-top:2px">Le jour de l'ouverture</div></div>
+      </div>
+
+    </div>
+  </main>
+  </sc-if>
+  <sc-if value="{{ isVideos }}" hint-placeholder-val="{{ false }}">
+  <main class="la-pad" style="max-width:1180px;margin:0 auto;padding:32px 28px 72px;animation:laUp .35s ease both">
+    <button onClick="{{ goDash }}" style="display:inline-flex;align-items:center;gap:7px;background:none;border:none;cursor:pointer;font-family:'Gotham';font-size:12.5px;color:#8A847C;padding:0;margin-bottom:22px;white-space:nowrap">← Tableau de bord</button>
+    <div style="margin-bottom:26px">
+      <p style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8A847C;font-weight:500;margin:0 0 12px">Comment ça marche</p>
+      <h1 style="font-family:'Gotham';font-weight:400;font-size:32px;letter-spacing:-.02em;margin:0">Vidéothèque</h1>
+    </div>
+    <div class="la-cols" style="display:grid;grid-template-columns:1.5fr 1fr;gap:24px;align-items:start">
+      <div>
+        <div style="position:relative;aspect-ratio:16/9;background:#F4EFE8;border:1px solid rgba(35,34,32,.1);border-radius:16px;display:flex;align-items:center;justify-content:center;overflow:hidden">
+          {{ vselImgEl }}
+          <button style="position:absolute;inset:0;margin:auto;width:64px;height:64px;border-radius:50%;background:#8D1D2C;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 30px rgba(141,29,44,.35)"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></button>
+          <span style="position:absolute;bottom:12px;right:12px;background:rgba(35,34,32,.82);color:#fff;font-size:11px;padding:3px 8px;border-radius:6px">{{ vselD }}</span>
+        </div>
+        <h2 style="font-family:'Gotham';font-weight:400;font-size:22px;letter-spacing:-.01em;margin:18px 0 8px">{{ vselT }}</h2>
+        <p style="font-size:14px;line-height:1.6;color:#8A847C;margin:0 0 20px;max-width:56ch">Une vidéo courte du parcours « Comment ça marche ». Regardez-la en entier, puis validez vos acquis avec un court quiz pour débloquer un badge.</p>
+        <div style="display:flex;align-items:center;gap:16px;background:#F9EEF0;border:1px solid rgba(141,29,44,.16);border-radius:14px;padding:18px 20px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <div style="font-size:14px;font-weight:600;color:#232220;margin-bottom:3px">Quiz express · 3 questions</div>
+            <div style="font-size:12.5px;color:#8A847C">Réussissez pour gagner le badge « Connaisseur ».</div>
+          </div>
+          <button onClick="{{ openQuiz }}" class="la-cta" style="display:inline-flex;align-items:center;gap:8px;background:#F2C9A0;color:#6b4420;border:none;border-radius:999px;padding:12px 20px;font-size:13px;font-weight:600;cursor:pointer;transition:filter .2s,gap .25s">Commencer le quiz →</button>
+        </div>
+      </div>
+      <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:12px">
+        <div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#B8B2A8;font-weight:500;padding:8px 9px 10px">7 vidéos · 2 vues</div>
+        <sc-for list="{{ vitems }}" as="v" hint-placeholder-count="7">
+          <div onClick="{{ v.onSel }}" style="{{ v.rowStyle }}">
+            <div style="{{ v.thumbStyle }}">{{ v.imgEl }}</div>
+            <div style="min-width:0;flex:1">
+              <div style="font-size:12.5px;font-weight:500;color:#232220;line-height:1.3">{{ v.t }}</div>
+              <div style="height:3px;border-radius:999px;background:#F0EBE2;overflow:hidden;margin-top:6px"><div style="{{ v.progStyle }}"></div></div>
+            </div>
+            <span style="font-size:10.5px;color:#8A847C;flex:0 0 auto;white-space:nowrap">{{ v.status }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </main>
+  </sc-if>
+
+  <sc-if value="{{ quizOpen }}" hint-placeholder-val="{{ false }}">
+  <div style="position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(27,26,24,.5);backdrop-filter:blur(4px)">
+    <div style="position:relative;background:#FCFBF8;width:100%;max-width:460px;border-radius:18px;box-shadow:0 40px 90px -30px rgba(0,0,0,.5);padding:32px;animation:laPop .3s ease both">
+      <button onClick="{{ closeQuiz }}" style="position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:50%;border:none;background:transparent;color:#8A847C;font-size:22px;line-height:1;cursor:pointer">×</button>
+      <sc-if value="{{ quizIsQ }}" hint-placeholder-val="{{ true }}">
+        <p style="font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:#8D1D2C;font-weight:500;margin:0 0 14px">Quiz · question {{ quizNum }}</p>
+        <h3 style="font-family:'Gotham';font-weight:400;font-size:21px;line-height:1.25;letter-spacing:-.01em;margin:0 0 20px">{{ quizQ.q }}</h3>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <sc-for list="{{ quizQ.opts }}" as="o" hint-placeholder-count="3">
+            <button onClick="{{ answer }}" class="la-ghost" style="text-align:left;background:#fff;border:1px solid rgba(35,34,32,.14);border-radius:12px;padding:14px 16px;font-family:'Gotham';font-size:13.5px;color:#232220;cursor:pointer;transition:border-color .2s,color .2s">{{ o }}</button>
+          </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ quizDone }}" hint-placeholder-val="{{ false }}">
+        <div style="text-align:center;padding:8px 0">
+          <div style="position:relative;width:96px;height:96px;margin:0 auto 18px;border-radius:50%;background:#F9EEF0;border:2px solid #8D1D2C;display:flex;align-items:center;justify-content:center;overflow:hidden;animation:laPop .5s ease both"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 4 5.5v12c3-1 6-.5 8 1 2-1.5 5-2 8-1v-12c-3-1-6-.5-8 1z"/><path d="M12 6.5v12"/></svg><div style="position:absolute;top:-50%;left:0;width:26%;height:200%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),transparent);animation:laShine 3.5s ease-in-out infinite"></div></div>
+          <p style="font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:#8A847C;font-weight:500;margin:0 0 8px">Badge débloqué</p>
+          <h3 style="font-family:'Gotham';font-weight:400;font-size:24px;letter-spacing:-.01em;margin:0 0 8px">Connaisseur</h3>
+          <p style="font-size:13.5px;line-height:1.55;color:#8A847C;margin:0 0 22px;max-width:34ch;margin-inline:auto">Bravo Thomas — vous maîtrisez le concept L'Atelier By. Ce badge rejoint votre collection.</p>
+          <button onClick="{{ goBadges }}" class="la-cta" style="display:inline-flex;align-items:center;gap:8px;background:#8D1D2C;color:#fff;border:none;border-radius:999px;padding:12px 22px;font-size:13px;font-weight:600;cursor:pointer;transition:filter .2s,gap .25s">Voir ma collection →</button>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+  </sc-if>
+  <sc-if value="{{ isMap }}" hint-placeholder-val="{{ false }}">
+  <main class="la-pad" style="max-width:1180px;margin:0 auto;padding:32px 28px 72px;animation:laUp .35s ease both">
+    <button onClick="{{ goDash }}" style="display:inline-flex;align-items:center;gap:7px;background:none;border:none;cursor:pointer;font-family:'Gotham';font-size:12.5px;color:#8A847C;padding:0;margin-bottom:22px;white-space:nowrap">← Tableau de bord</button>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:22px">
+      <div>
+        <p style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8A847C;font-weight:500;margin:0 0 12px">Réseau & développement · Belgique</p>
+        <h1 style="font-family:'Gotham';font-weight:400;font-size:32px;letter-spacing:-.02em;margin:0">Carte des emplacements</h1>
+      </div>
+      <span style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:999px;padding:9px 16px;font-size:12.5px;color:#232220"><span style="width:9px;height:9px;border-radius:50%;background:#F2C9A0;border:1px solid #c17a2a"></span>2 emplacements disponibles en Brabant wallon</span>
+    </div>
+    <div class="la-cols" style="display:grid;grid-template-columns:240px 1fr;gap:20px;align-items:start">
+      <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:18px">
+        <div>
+          <div style="font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#8A847C;font-weight:500;margin-bottom:8px">Province</div>
+          <div style="position:relative"><select style="width:100%;appearance:none;font-family:'Gotham';font-size:13px;color:#232220;background:#F9F8F5;border:1px solid rgba(35,34,32,.12);border-radius:10px;padding:11px 14px"><option>Toutes les provinces</option><option>Brabant wallon</option><option>Namur</option><option>Hainaut</option><option>Bruxelles</option></select><span style="position:absolute;right:13px;top:14px;pointer-events:none;color:#8A847C">▾</span></div>
+        </div>
+        <div>
+          <div style="font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#8A847C;font-weight:500;margin-bottom:10px">Disponibilité</div>
+          <label style="display:flex;align-items:center;gap:9px;font-size:13px;color:#232220;padding:5px 0;cursor:pointer"><input type="checkbox" checked style="accent-color:#8D1D2C"/>Boutiques existantes</label>
+          <label style="display:flex;align-items:center;gap:9px;font-size:13px;color:#232220;padding:5px 0;cursor:pointer"><input type="checkbox" checked style="accent-color:#8D1D2C"/>Emplacements disponibles</label>
+          <label style="display:flex;align-items:center;gap:9px;font-size:13px;color:#232220;padding:5px 0;cursor:pointer"><input type="checkbox" checked style="accent-color:#8D1D2C"/>Zones cibles 2029</label>
+        </div>
+        <div>
+          <div style="font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#8A847C;font-weight:500;margin-bottom:10px">Surface</div>
+          <input type="range" min="60" max="150" value="95" style="width:100%;accent-color:#8D1D2C"/>
+          <div style="font-size:12px;color:#8A847C;margin-top:4px">60 – 150 m²</div>
+        </div>
+        <div style="border-top:1px solid rgba(35,34,32,.08);padding-top:14px;display:flex;flex-direction:column;gap:9px">
+          <div style="display:flex;align-items:center;gap:9px;font-size:12px;color:#5C5950"><span style="width:14px;height:14px;border-radius:50%;background:#8D1D2C"></span>Boutique du réseau</div>
+          <div style="display:flex;align-items:center;gap:9px;font-size:12px;color:#5C5950"><span style="width:14px;height:14px;border-radius:50%;background:#F2C9A0;border:1px solid #c17a2a"></span>Disponible</div>
+          <div style="display:flex;align-items:center;gap:9px;font-size:12px;color:#5C5950"><span style="width:14px;height:14px;border-radius:50%;border:1.5px dashed #8A847C"></span>Zone cible</div>
+        </div>
+      </div>
+
+      <div style="position:relative;background:#F4EFE8;border:1px solid rgba(35,34,32,.1);border-radius:16px;overflow:hidden;aspect-ratio:4/3;min-height:420px">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><path d="M18 30 Q26 20 38 22 Q46 16 56 22 Q66 20 70 30 Q80 34 76 46 Q82 58 72 66 Q70 80 56 82 Q46 90 38 82 Q26 82 24 70 Q14 62 20 50 Q12 40 18 30 Z" fill="#FBF3EC" stroke="rgba(141,29,44,.16)" stroke-width="0.5"/></svg>
+        <sc-for list="{{ targets }}" as="t" hint-placeholder-count="3">
+          <div style="{{ t.style }}"><div style="width:56px;height:56px;border-radius:50%;border:1.5px dashed rgba(141,29,44,.4)"></div></div>
+        </sc-for>
+        <sc-for list="{{ clickPins }}" as="p" hint-placeholder-count="8">
+          <button class="la-pin" onClick="{{ p.onSel }}" style="{{ p.mStyle }}">
+            <sc-if value="{{ p.isShop }}" hint-placeholder-val="{{ true }}"><svg width="26" height="32" viewBox="0 0 24 30" fill="#8D1D2C"><path d="M12 0C6 0 2 4 2 10c0 7 10 20 10 20s10-13 10-20C22 4 18 0 12 0z"/><circle cx="12" cy="10" r="4" fill="#fff"/></svg></sc-if>
+            <sc-if value="{{ p.isAvail }}" hint-placeholder-val="{{ false }}"><svg width="28" height="34" viewBox="0 0 24 30" fill="#F2C9A0" stroke="#c17a2a" stroke-width="1.2"><path d="M12 0C6 0 2 4 2 10c0 7 10 20 10 20s10-13 10-20C22 4 18 0 12 0z"/><circle cx="12" cy="10" r="3.6" fill="#fff" stroke="none"/></svg></sc-if>
+            <sc-if value="{{ p.showLabel }}" hint-placeholder-val="{{ false }}"><span style="{{ p.labelStyle }}">{{ p.name }}</span></sc-if>
+          </button>
+        </sc-for>
+
+        <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ false }}">
+        <div style="position:absolute;top:14px;right:14px;width:290px;max-width:calc(100% - 28px);background:#fff;border:1px solid rgba(35,34,32,.12);border-radius:14px;box-shadow:0 20px 50px -18px rgba(35,34,32,.35);overflow:hidden;animation:laUp .25s ease both">
+          <sc-if value="{{ selIsShop }}" hint-placeholder-val="{{ false }}">
+            <div style="padding:20px">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+                <span style="display:inline-flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#8D1D2C;font-weight:600"><span style="width:8px;height:8px;border-radius:50%;background:#8D1D2C"></span>Boutique du réseau</span>
+                <button onClick="{{ closePin }}" style="background:none;border:none;cursor:pointer;color:#8A847C;font-size:18px;line-height:1;padding:0">×</button>
+              </div>
+              <h3 style="font-family:'Gotham';font-weight:400;font-size:21px;letter-spacing:-.01em;margin:10px 0 4px">{{ sel.name }}</h3>
+              <div style="font-size:12.5px;color:#8D1D2C;font-weight:500;margin-bottom:8px">Ouverte en {{ sel.year }}</div>
+              <p style="font-size:13px;line-height:1.55;color:#8A847C;margin:0">{{ sel.note }}</p>
+            </div>
+          </sc-if>
+          <sc-if value="{{ selIsAvail }}" hint-placeholder-val="{{ false }}">
+            <div style="position:relative">
+              <div style="padding:20px">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+                  <span style="display:inline-flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#c17a2a;font-weight:600"><span style="width:8px;height:8px;border-radius:50%;background:#F2C9A0;border:1px solid #c17a2a"></span>Emplacement disponible</span>
+                  <button onClick="{{ closePin }}" style="background:none;border:none;cursor:pointer;color:#8A847C;font-size:18px;line-height:1;padding:0">×</button>
+                </div>
+                <h3 style="font-family:'Gotham';font-weight:400;font-size:20px;letter-spacing:-.01em;margin:10px 0 12px">{{ sel.name }}</h3>
+                <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
+                  <div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:#8A847C">Surface</span><span style="color:#232220;font-weight:500">{{ sel.surf }}</span></div>
+                  <div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:#8A847C">Disponibilité</span><span style="color:#232220;font-weight:500">{{ sel.dispo }}</span></div>
+                  <div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:#8A847C">Loyer estimé</span><span style="color:#232220;font-weight:500">{{ sel.loyer }}</span></div>
+                  <div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:#8A847C">Bail</span><span style="color:#232220;font-weight:500">{{ sel.bail }}</span></div>
+                  <div style="display:flex;justify-content:space-between;gap:12px;font-size:12.5px"><span style="color:#8A847C">Chalandise</span><span style="color:#232220;font-weight:500;text-align:right">{{ sel.chal }}</span></div>
+                </div>
+                <button class="la-cta" style="width:100%;justify-content:center;display:inline-flex;align-items:center;gap:8px;background:#8D1D2C;color:#fff;border:none;border-radius:999px;padding:12px;font-size:13px;font-weight:600;cursor:pointer;transition:filter .2s,gap .25s">Je suis intéressé par cet emplacement</button>
+              </div>
+              <sc-if value="{{ selLocked }}" hint-placeholder-val="{{ false }}">
+                <div style="position:absolute;inset:0;background:rgba(252,251,248,.82);backdrop-filter:blur(5px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:10px">
+                  <span style="width:42px;height:42px;border-radius:50%;background:#8D1D2C;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+                  <span style="font-size:12.5px;color:#232220;font-weight:500;line-height:1.4;max-width:24ch">Détails et loyers dévoilés après validation de votre dossier</span>
+                </div>
+              </sc-if>
+            </div>
+          </sc-if>
+        </div>
+        </sc-if>
+      </div>
+    </div>
+
+    <div style="margin-top:34px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:16px">
+        <div>
+          <p style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8A847C;font-weight:500;margin:0 0 10px">Opportunités d'ouverture</p>
+          <h2 style="font-family:'Gotham';font-weight:400;font-size:22px;letter-spacing:-.01em;margin:0">7 projets prêts à démarrer en Belgique</h2>
+        </div>
+        <div style="display:flex;gap:8px;flex:0 0 auto">
+          <button onClick="{{ oppPrev }}" aria-label="Précédent" style="width:38px;height:38px;border-radius:50%;border:1px solid rgba(35,34,32,.14);background:#fff;color:#232220;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:border-color .2s" style-hover="border-color:#8D1D2C"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <button onClick="{{ oppNext }}" aria-label="Suivant" style="width:38px;height:38px;border-radius:50%;border:1px solid rgba(35,34,32,.14);background:#fff;color:#232220;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:border-color .2s" style-hover="border-color:#8D1D2C"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+      </div>
+      <div id="oppTrack" style="display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;scrollbar-width:none">
+        <sc-for list="{{ opps }}" as="o" hint-placeholder-count="7">
+          <div style="flex:0 0 288px;scroll-snap-align:start;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(28,59,46,.04)">
+            <div style="position:relative;aspect-ratio:16/10;background:#F4EFE8">
+              <image-slot id="{{ o.photoId }}" shape="rect" placeholder="Glissez une photo" style="width:100%;height:100%;display:block"></image-slot>
+              <span style="{{ o.badgeStyle }}">{{ o.status }}</span>
+            </div>
+            <div style="padding:16px 18px;display:flex;flex-direction:column;gap:14px;flex:1">
+              <div>
+                <div style="font-family:'Gotham';font-size:17px;font-weight:400;letter-spacing:-.01em">{{ o.city }}</div>
+                <div style="font-size:12px;color:#8A847C;margin-top:2px">{{ o.spot }}</div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:13px 12px">
+                <div>
+                  <div style="font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#B8B2A8;font-weight:500;margin-bottom:3px">CA prévu · an 2</div>
+                  <sc-if value="{{ o.finOpen }}" hint-placeholder-val="{{ true }}"><div style="font-size:14.5px;font-weight:600;color:#8D1D2C">{{ o.ca }}</div></sc-if>
+                  <sc-if value="{{ o.finLocked }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#8A847C"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8A847C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Niveau 2</span></sc-if>
+                </div>
+                <div>
+                  <div style="font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#B8B2A8;font-weight:500;margin-bottom:3px">Investissement</div>
+                  <sc-if value="{{ o.finOpen }}" hint-placeholder-val="{{ true }}"><div style="font-size:14.5px;font-weight:600;color:#232220">{{ o.inv }}</div></sc-if>
+                  <sc-if value="{{ o.finLocked }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#8A847C"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8A847C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Niveau 2</span></sc-if>
+                </div>
+                <div>
+                  <div style="font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#B8B2A8;font-weight:500;margin-bottom:3px">Surface</div>
+                  <div style="font-size:14.5px;font-weight:600;color:#232220">{{ o.surf }}</div>
+                </div>
+                <div>
+                  <div style="font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#B8B2A8;font-weight:500;margin-bottom:3px">Fin des travaux</div>
+                  <div style="font-size:14.5px;font-weight:600;color:#232220">{{ o.fin }}</div>
+                </div>
+              </div>
+              <button class="la-cta" style="margin-top:auto;justify-content:center;display:inline-flex;align-items:center;gap:7px;background:#8D1D2C;color:#fff;border:none;border-radius:999px;padding:10px;font-family:'Gotham';font-size:12.5px;font-weight:600;cursor:pointer;transition:filter .2s,gap .25s">Je suis intéressé →</button>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </main>
+  </sc-if>
+  <sc-if value="{{ isInvest }}" hint-placeholder-val="{{ false }}">
+  <main class="la-pad" style="max-width:1180px;margin:0 auto;padding:32px 28px 72px;animation:laUp .35s ease both">
+    <button onClick="{{ goDash }}" style="display:inline-flex;align-items:center;gap:7px;background:none;border:none;cursor:pointer;font-family:'Gotham';font-size:12.5px;color:#8A847C;padding:0;margin-bottom:22px;white-space:nowrap">← Tableau de bord</button>
+    <div style="max-width:620px;margin-bottom:28px">
+      <p style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8A847C;font-weight:500;margin:0 0 12px">Financement</p>
+      <h1 style="font-family:'Gotham';font-weight:400;font-size:32px;letter-spacing:-.02em;margin:0 0 14px">Investisseurs disponibles pour votre entreprise</h1>
+      <p style="font-size:15px;line-height:1.6;color:#8A847C;margin:0">Chez L'Atelier By, votre apport n'est pas une barrière. La marque et ses partenaires co-financent votre ouverture — vous n'êtes jamais seul face à la banque.</p>
+    </div>
+
+    <div style="position:relative">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:26px" class="la-mods">
+        <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:center;justify-content:space-between"><span style="width:38px;height:38px;border-radius:50%;background:#78554B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600">A</span><span style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#8A847C">Anonymisé</span></div>
+          <div style="font-size:12px;color:#8A847C">Prêt subordonné</div>
+          <div style="font-family:'Gotham';font-size:22px;font-weight:400;letter-spacing:-.01em;color:#232220">50 – 100 k€</div>
+          <div style="font-size:12.5px;color:#5C5950;border-top:1px solid rgba(35,34,32,.07);padding-top:11px">Zones : Brabant wallon · Namur</div>
+          <button class="la-cta" style="margin-top:6px;justify-content:center;display:inline-flex;align-items:center;gap:8px;background:#8D1D2C;color:#fff;border:none;border-radius:999px;padding:11px;font-size:12.5px;font-weight:600;cursor:pointer;transition:filter .2s,gap .25s">Demander une mise en relation</button>
+        </div>
+        <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:center;justify-content:space-between"><span style="width:38px;height:38px;border-radius:50%;background:#78554B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600">B</span><span style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#8A847C">Anonymisé</span></div>
+          <div style="font-size:12px;color:#8A847C">Participation minoritaire</div>
+          <div style="font-family:'Gotham';font-size:22px;font-weight:400;letter-spacing:-.01em;color:#232220">30 – 60 k€</div>
+          <div style="font-size:12.5px;color:#5C5950;border-top:1px solid rgba(35,34,32,.07);padding-top:11px">Zones : toute la Wallonie</div>
+          <button class="la-cta" style="margin-top:6px;justify-content:center;display:inline-flex;align-items:center;gap:8px;background:#8D1D2C;color:#fff;border:none;border-radius:999px;padding:11px;font-size:12.5px;font-weight:600;cursor:pointer;transition:filter .2s,gap .25s">Demander une mise en relation</button>
+        </div>
+        <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:center;justify-content:space-between"><span style="width:38px;height:38px;border-radius:50%;background:#78554B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600">C</span><span style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#8A847C">Anonymisé</span></div>
+          <div style="font-size:12px;color:#8A847C">Prêt subordonné · réseau</div>
+          <div style="font-family:'Gotham';font-size:22px;font-weight:400;letter-spacing:-.01em;color:#232220">40 – 80 k€</div>
+          <div style="font-size:12.5px;color:#5C5950;border-top:1px solid rgba(35,34,32,.07);padding-top:11px">Zones : Brabant wallon · Bruxelles</div>
+          <button class="la-cta" style="margin-top:6px;justify-content:center;display:inline-flex;align-items:center;gap:8px;background:#8D1D2C;color:#fff;border:none;border-radius:999px;padding:11px;font-size:12.5px;font-weight:600;cursor:pointer;transition:filter .2s,gap .25s">Demander une mise en relation</button>
+        </div>
+      </div>
+
+      <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:18px;padding:28px 30px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap;margin-bottom:22px">
+          <div>
+            <h2 style="font-family:'Gotham';font-weight:400;font-size:20px;letter-spacing:-.01em;margin:0 0 4px">Simulateur de montage</h2>
+            <p style="font-size:13px;color:#8A847C;margin:0">Projet type d'ouverture — {{ totalDisplay }}. Déplacez votre apport pour voir le montage se recomposer.</p>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#8A847C;font-weight:500">Votre apport</div>
+            <div style="font-family:'Gotham';font-size:36px;font-weight:400;letter-spacing:-.02em;color:#8D1D2C;line-height:1.1">{{ apportDisplay }}</div>
+          </div>
+        </div>
+        <input type="range" min="20" max="100" step="5" value="{{ apport }}" onInput="{{ setApport }}" style="width:100%;accent-color:#8D1D2C;margin-bottom:6px"/>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#B8B2A8;margin-bottom:22px"><span>20 000 €</span><span>100 000 €</span></div>
+        <div style="display:flex;height:30px;border-radius:8px;overflow:hidden;margin-bottom:18px">
+          <sc-for list="{{ segs }}" as="s" hint-placeholder-count="4">
+            <div style="{{ s.barStyle }}"></div>
+          </sc-for>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 24px">
+          <sc-for list="{{ segs }}" as="s" hint-placeholder-count="4">
+            <div style="display:flex;align-items:center;gap:10px">
+              <span style="{{ s.swStyle }}"></span>
+              <span style="font-size:12.5px;color:#5C5950;flex:1">{{ s.label }}</span>
+              <span style="font-size:13px;color:#232220;font-weight:600">{{ s.amount }}</span>
+            </div>
+          </sc-for>
+        </div>
+        <p style="font-size:11px;line-height:1.5;color:#B8B2A8;margin:22px 0 0;border-top:1px solid rgba(35,34,32,.07);padding-top:14px">Montages indicatifs, sous réserve de validation bancaire et du document d'information précontractuelle (DIP).</p>
+      </div>
+
+      <sc-if value="{{ isN1 }}" hint-placeholder-val="{{ true }}">
+        <div style="position:absolute;inset:0;background:rgba(252,251,248,.7);backdrop-filter:blur(6px);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;gap:14px">
+          <span style="width:52px;height:52px;border-radius:50%;background:#8D1D2C;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+          <h3 style="font-family:'Gotham';font-weight:400;font-size:22px;letter-spacing:-.01em;margin:0;max-width:26ch">Le montage financier s'ouvre après validation</h3>
+          <p style="font-size:13.5px;color:#8A847C;margin:0;max-width:42ch;line-height:1.55">Investisseurs partenaires et simulateur de co-financement sont dévoilés dès que votre dossier est validé. Vous y êtes presque.</p>
+        </div>
+      </sc-if>
+    </div>
+  </main>
+  </sc-if>
+  <sc-if value="{{ isDocs }}" hint-placeholder-val="{{ false }}">
+  <main class="la-pad" style="max-width:920px;margin:0 auto;padding:32px 28px 72px;animation:laUp .35s ease both">
+    <button onClick="{{ goDash }}" style="display:inline-flex;align-items:center;gap:7px;background:none;border:none;cursor:pointer;font-family:'Gotham';font-size:12.5px;color:#8A847C;padding:0;margin-bottom:22px;white-space:nowrap">← Tableau de bord</button>
+    <div style="margin-bottom:22px">
+      <p style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8A847C;font-weight:500;margin:0 0 12px">Votre dossier</p>
+      <h1 style="font-family:'Gotham';font-weight:400;font-size:32px;letter-spacing:-.02em;margin:0 0 10px">Mes documents</h1>
+      <p style="font-size:14.5px;line-height:1.55;color:#8A847C;margin:0;max-width:52ch">Tout ce qu'il vous faut pour avancer, réuni au même endroit.</p>
+    </div>
+    <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(28,59,46,.04)">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 22px;background:#F9F8F5;border-bottom:1px solid rgba(35,34,32,.07)">
+        <span style="font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#8A847C;font-weight:600">5 documents</span>
+        <span style="font-size:11.5px;color:#B8B2A8">Mis à jour le 28 juin</span>
+      </div>
+
+      <div class="la-drow" style="display:flex;align-items:center;gap:16px;padding:16px 22px;border-bottom:1px solid rgba(35,34,32,.06);transition:background .2s">
+        <span style="width:42px;height:42px;border-radius:11px;background:#F9EEF0;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg></span>
+        <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">Brochure franchise</div><div style="font-size:12px;color:#8A847C">PDF · 3,2 Mo</div></div>
+        <div class="la-dright" style="display:flex;align-items:center;gap:12px;flex:0 0 auto">
+          <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#F3E7D8;color:#6b4420;font-size:11px;font-weight:500;white-space:nowrap"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#6b4420" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4 4L19 7"/></svg>Lu</span>
+          <button class="la-ghost" style="background:none;border:1px solid rgba(35,34,32,.16);border-radius:999px;padding:8px 16px;font-family:'Gotham';font-size:12px;color:#232220;cursor:pointer;transition:border-color .2s,color .2s;white-space:nowrap">Ouvrir</button>
+        </div>
+      </div>
+
+      <div class="la-drow" style="display:flex;align-items:center;gap:16px;padding:16px 22px;border-bottom:1px solid rgba(35,34,32,.06);transition:background .2s">
+        <span style="width:42px;height:42px;border-radius:11px;background:#F9EEF0;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3M12 17h.01"/></svg></span>
+        <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">FAQ candidat</div><div style="font-size:12px;color:#8A847C">Les 20 questions les plus fréquentes</div></div>
+        <div class="la-dright" style="display:flex;align-items:center;gap:12px;flex:0 0 auto">
+          <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#F9EEF0;color:#8D1D2C;font-size:11px;font-weight:500;white-space:nowrap"><span style="width:6px;height:6px;border-radius:50%;background:#8D1D2C"></span>À lire</span>
+          <button class="la-ghost" style="background:none;border:1px solid rgba(35,34,32,.16);border-radius:999px;padding:8px 16px;font-family:'Gotham';font-size:12px;color:#232220;cursor:pointer;transition:border-color .2s,color .2s;white-space:nowrap">Ouvrir</button>
+        </div>
+      </div>
+
+      <sc-if value="{{ isN2 }}" hint-placeholder-val="{{ false }}">
+      <div class="la-drow" style="display:flex;align-items:center;gap:16px;padding:16px 22px;transition:background .2s">
+        <span style="width:42px;height:42px;border-radius:11px;background:#F9EEF0;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M10 13h5M10 16h3"/></svg></span>
+        <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">Document d'Information Précontractuelle (DIP)</div><div style="font-size:12px;color:#8A847C">À lire attentivement avant la signature</div></div>
+        <div class="la-dright" style="display:flex;align-items:center;gap:12px;flex:0 0 auto">
+          <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#F9EEF0;color:#8D1D2C;font-size:11px;font-weight:500;white-space:nowrap"><span style="width:6px;height:6px;border-radius:50%;background:#8D1D2C"></span>À lire</span>
+          <button class="la-cta" style="background:#8D1D2C;color:#fff;border:none;border-radius:999px;padding:8px 16px;font-family:'Gotham';font-size:12px;font-weight:600;cursor:pointer;transition:filter .2s,gap .25s;white-space:nowrap">Lire &amp; accuser</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:flex-start;gap:9px;padding:12px 22px 16px 80px;border-bottom:1px solid rgba(35,34,32,.06);background:#FBF7F0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.6" style="flex:0 0 auto;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5l3 2"/></svg><span style="font-size:11.5px;color:#6b4420;line-height:1.5">Accusé de lecture horodaté — un délai de réflexion légal d'un mois s'ouvre à la signature de l'accusé.</span></div>
+      <div class="la-drow" style="display:flex;align-items:center;gap:16px;padding:16px 22px;border-bottom:1px solid rgba(35,34,32,.06);transition:background .2s">
+        <span style="width:42px;height:42px;border-radius:11px;background:#F9EEF0;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M10 12h5M10 15h5"/></svg></span>
+        <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">Modèle de contrat de franchise</div><div style="font-size:12px;color:#8A847C">Pour relecture avant signature</div></div>
+        <div class="la-dright" style="display:flex;align-items:center;gap:12px;flex:0 0 auto">
+          <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#F9EEF0;color:#8D1D2C;font-size:11px;font-weight:500;white-space:nowrap"><span style="width:6px;height:6px;border-radius:50%;background:#8D1D2C"></span>À lire</span>
+          <button class="la-ghost" style="background:none;border:1px solid rgba(35,34,32,.16);border-radius:999px;padding:8px 16px;font-family:'Gotham';font-size:12px;color:#232220;cursor:pointer;transition:border-color .2s,color .2s;white-space:nowrap">Ouvrir</button>
+        </div>
+      </div>
+      </sc-if>
+      <sc-if value="{{ isN1 }}" hint-placeholder-val="{{ true }}">
+      <div class="la-drow" style="display:flex;align-items:center;gap:16px;padding:16px 22px;border-bottom:1px solid rgba(35,34,32,.06)">
+        <span style="width:42px;height:42px;border-radius:11px;background:#F4EFE8;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#B8B2A8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+        <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600;color:#8A847C">Document d'Information Précontractuelle (DIP)</div><div style="font-size:12px;color:#B8B2A8">Débloqué après validation de votre dossier</div></div>
+        <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#F2EFE9;color:#8A847C;font-size:11px;font-weight:500;white-space:nowrap;flex:0 0 auto"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#8A847C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Niveau 2</span>
+      </div>
+      <div class="la-drow" style="display:flex;align-items:center;gap:16px;padding:16px 22px;border-bottom:1px solid rgba(35,34,32,.06)">
+        <span style="width:42px;height:42px;border-radius:11px;background:#F4EFE8;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#B8B2A8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+        <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600;color:#8A847C">Modèle de contrat de franchise</div><div style="font-size:12px;color:#B8B2A8">Débloqué après validation de votre dossier</div></div>
+        <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#F2EFE9;color:#8A847C;font-size:11px;font-weight:500;white-space:nowrap;flex:0 0 auto"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#8A847C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Niveau 2</span>
+      </div>
+      </sc-if>
+
+      <div class="la-drow" style="display:flex;align-items:center;gap:16px;padding:16px 22px;transition:background .2s">
+        <span style="width:42px;height:42px;border-radius:11px;background:#F9EEF0;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M10 11h5M10 14h5M10 17h3"/></svg></span>
+        <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">Sommaire du parcours de formation</div><div style="font-size:12px;color:#8A847C">Les 12 mois, étape par étape</div></div>
+        <div class="la-dright" style="display:flex;align-items:center;gap:12px;flex:0 0 auto">
+          <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#F3E7D8;color:#6b4420;font-size:11px;font-weight:500;white-space:nowrap"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#6b4420" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4 4L19 7"/></svg>Lu</span>
+          <button class="la-ghost" style="background:none;border:1px solid rgba(35,34,32,.16);border-radius:999px;padding:8px 16px;font-family:'Gotham';font-size:12px;color:#232220;cursor:pointer;transition:border-color .2s,color .2s;white-space:nowrap">Ouvrir</button>
+        </div>
+      </div>
+    </div>
+  </main>
+  </sc-if>
+
+  <sc-if value="{{ isAgenda }}" hint-placeholder-val="{{ false }}">
+  <main class="la-pad" style="max-width:920px;margin:0 auto;padding:32px 28px 72px;animation:laUp .35s ease both">
+    <button onClick="{{ goDash }}" style="display:inline-flex;align-items:center;gap:7px;background:none;border:none;cursor:pointer;font-family:'Gotham';font-size:12.5px;color:#8A847C;padding:0;margin-bottom:22px;white-space:nowrap">← Tableau de bord</button>
+    <div style="margin-bottom:24px">
+      <p style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8A847C;font-weight:500;margin:0 0 12px">Rendez-vous</p>
+      <h1 style="font-family:'Gotham';font-weight:400;font-size:32px;letter-spacing:-.02em;margin:0 0 10px">Réservez votre entretien découverte</h1>
+      <p style="font-size:14.5px;line-height:1.55;color:#8A847C;margin:0;max-width:56ch">Un premier échange pour parler de votre projet, votre zone et vos questions.</p>
+    </div>
+    <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:18px;overflow:hidden;box-shadow:0 1px 2px rgba(28,59,46,.04);margin-bottom:20px">
+      <div class="la-cols" style="display:grid;grid-template-columns:280px 1fr">
+        <div style="background:#F9F8F5;border-right:1px solid rgba(35,34,32,.07);padding:26px 26px">
+          <span style="font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#8A847C;font-weight:600">L'entretien</span>
+          <h2 style="font-family:'Gotham';font-weight:400;font-size:21px;letter-spacing:-.01em;margin:8px 0 20px">Entretien découverte</h2>
+          <div style="display:flex;flex-direction:column;gap:15px">
+            <div style="display:flex;align-items:center;gap:12px"><span style="width:34px;height:34px;border-radius:9px;background:#fff;border:1px solid rgba(35,34,32,.1);display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5l3 2"/></svg></span><span style="font-size:13.5px;color:#232220">45 minutes</span></div>
+            <div style="display:flex;align-items:center;gap:12px"><span style="width:34px;height:34px;border-radius:9px;background:#fff;border:1px solid rgba(35,34,32,.1);display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg></span><span style="font-size:13.5px;color:#232220">Visioconférence</span></div>
+            <div style="display:flex;align-items:center;gap:12px"><span style="width:34px;height:34px;border-radius:50%;background:#F2C9A0;color:#6b4420;display:flex;align-items:center;justify-content:center;flex:0 0 auto;font-size:12px;font-weight:600">PB</span><span style="font-size:13.5px;color:#232220">avec Pierre Boseret</span></div>
+          </div>
+        </div>
+        <div style="padding:26px 28px">
+          <span style="font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#8A847C;font-weight:600">Créneaux disponibles</span>
+          <div style="margin-top:16px;display:flex;flex-direction:column;gap:16px">
+            <sc-for list="{{ agendaDays }}" as="d" hint-placeholder-count="4">
+              <div>
+                <div style="font-size:12px;color:#8A847C;font-weight:500;margin-bottom:9px">{{ d.day }}</div>
+                <div style="display:flex;flex-wrap:wrap;gap:9px">
+                  <sc-for list="{{ d.times }}" as="t" hint-placeholder-count="2">
+                    <button class="la-slot" onClick="{{ t.on }}" style="{{ t.style }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5l3 2"/></svg>{{ t.label }}</button>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+      <sc-if value="{{ slotChosen }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;align-items:center;gap:12px;margin:0 22px 22px;background:#F9EEF0;border:1px solid rgba(141,29,44,.16);border-radius:12px;padding:15px 18px;animation:laUp .25s ease both">
+          <span style="width:34px;height:34px;border-radius:50%;background:#8D1D2C;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4 4L19 7"/></svg></span>
+          <div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600;color:#232220">Créneau réservé — {{ slotChosen }}</div><div style="font-size:12.5px;color:#8A847C">Un lien de visioconférence vous a été envoyé par e-mail.</div></div>
+        </div>
+      </sc-if>
+    </div>
+    <sc-if value="{{ isN2 }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;align-items:center;gap:22px;background:#8D1D2C;color:#fff;border-radius:18px;padding:26px 30px;flex-wrap:wrap">
+        <div style="flex:1;min-width:220px">
+          <span style="font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:#F2C9A0;font-weight:500">Prochaine invitation</span>
+          <h3 style="font-family:'Gotham';font-weight:400;font-size:23px;letter-spacing:-.01em;margin:8px 0 6px">Discovery Day en boutique</h3>
+          <p style="font-size:13.5px;line-height:1.55;color:rgba(255,255,255,.82);margin:0;max-width:46ch">Passez une matinée à Wavre : rencontrez l'équipe, mettez la main à la pâte et vivez une vraie journée L'Atelier By.</p>
+        </div>
+        <button class="la-cta" style="display:inline-flex;align-items:center;gap:8px;background:#fff;color:#8D1D2C;border:none;border-radius:999px;padding:13px 22px;font-size:13px;font-weight:600;cursor:pointer;transition:filter .2s,gap .25s">Choisir une date →</button>
+      </div>
+    </sc-if>
+  </main>
+  </sc-if>
+  <sc-if value="{{ isProfil }}" hint-placeholder-val="{{ false }}">
+  <main class="la-pad" style="max-width:1000px;margin:0 auto;padding:32px 28px 72px;animation:laUp .35s ease both">
+    <button onClick="{{ goDash }}" style="display:inline-flex;align-items:center;gap:7px;background:none;border:none;cursor:pointer;font-family:'Gotham';font-size:12.5px;color:#8A847C;padding:0;margin-bottom:22px;white-space:nowrap">← Tableau de bord</button>
+    <div style="margin-bottom:22px">
+      <p style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8A847C;font-weight:500;margin:0 0 12px">Candidat</p>
+      <sc-if value="{{ isN1 }}" hint-placeholder-val="{{ true }}"><h1 style="font-family:'Gotham';font-weight:400;font-size:32px;letter-spacing:-.02em;margin:0 0 10px">Complétez votre candidature</h1><p style="font-size:14.5px;line-height:1.55;color:#8A847C;margin:0;max-width:56ch">Renseignez l'ensemble des champs pour débloquer votre badge et accéder au Niveau 2 de votre espace.</p></sc-if>
+      <sc-if value="{{ isN2 }}" hint-placeholder-val="{{ false }}"><h1 style="font-family:'Gotham';font-weight:400;font-size:32px;letter-spacing:-.02em;margin:0 0 10px">Ma fiche profil</h1><p style="font-size:14.5px;line-height:1.55;color:#8A847C;margin:0;max-width:56ch">Dossier complet et validé — votre espace est déverrouillé.</p></sc-if>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:20px;background:#F9F8F5;border:1px solid rgba(35,34,32,.08);border-radius:18px;padding:22px 26px;flex-wrap:wrap;margin-bottom:20px">
+      <div style="width:62px;height:62px;border-radius:50%;background:#8D1D2C;color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:600;flex:0 0 auto">TL</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-family:'Gotham';font-size:22px;font-weight:400;letter-spacing:-.01em">Thomas Lambert</div>
+        <div style="font-size:13px;color:#8A847C;margin-top:3px">34 ans · Brabant wallon · Candidat depuis le 14 juin 2026</div>
+      </div>
+      <span style="display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:999px;padding:9px 16px;white-space:nowrap"><span style="{{ statusDotStyle }}"></span><span style="font-size:12.5px;color:#232220;font-weight:500">{{ statusLabel }}</span></span>
+    </div>
+
+    <sc-if value="{{ isN1 }}" hint-placeholder-val="{{ true }}">
+    <div style="display:flex;flex-direction:column;gap:16px">
+
+      <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:18px 22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;box-shadow:0 1px 2px rgba(28,59,46,.04)">
+        <div style="flex:1;min-width:180px">
+          <div style="font-size:13px;font-weight:600;color:#232220;margin-bottom:9px">Progression du dossier · {{ formFilled }} / {{ formTotal }} champs</div>
+          <div style="height:7px;border-radius:999px;background:#F4EFE8;overflow:hidden"><div style="{{ formBarStyle }}"></div></div>
+        </div>
+        <span style="font-family:'Gotham';font-size:26px;font-weight:400;letter-spacing:-.02em;color:#8D1D2C">{{ formPct }}</span>
+      </div>
+
+      <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:24px 26px">
+        <span style="font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#8A847C;font-weight:600">Expérience &amp; profil</span>
+        <div style="margin-top:18px;display:flex;flex-direction:column;gap:18px">
+          <div>
+            <label style="display:block;font-size:12px;color:#5C5950;font-weight:500;margin-bottom:8px">Parcours professionnel</label>
+            <input value="{{ form.parcours }}" onInput="{{ setParcours }}" placeholder="Ex. 12 ans dans le retail — responsable de magasin" style="width:100%;font-family:'Gotham';font-size:14px;color:#232220;background:#F9F8F5;border:1px solid rgba(35,34,32,.12);border-radius:10px;padding:12px 14px;box-sizing:border-box" style-focus="border-color:#8D1D2C;background:#fff"/>
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;color:#5C5950;font-weight:500;margin-bottom:8px">Expérience en boulangerie</label>
+            <div style="display:flex;flex-wrap:wrap;gap:9px">
+              <sc-for list="{{ expOpts }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.on }}" style="{{ o.style }}">{{ o.label }}</button></sc-for>
+            </div>
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;color:#5C5950;font-weight:500;margin-bottom:8px">Disponibilité</label>
+            <input value="{{ form.dispo }}" onInput="{{ setDispo }}" placeholder="Ex. Temps plein dès septembre 2026" style="width:100%;font-family:'Gotham';font-size:14px;color:#232220;background:#F9F8F5;border:1px solid rgba(35,34,32,.12);border-radius:10px;padding:12px 14px;box-sizing:border-box" style-focus="border-color:#8D1D2C;background:#fff"/>
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;color:#5C5950;font-weight:500;margin-bottom:8px">Zone géographique souhaitée</label>
+            <input value="{{ form.zone }}" onInput="{{ setZone }}" placeholder="Ex. Brabant wallon" style="width:100%;font-family:'Gotham';font-size:14px;color:#232220;background:#F9F8F5;border:1px solid rgba(35,34,32,.12);border-radius:10px;padding:12px 14px;box-sizing:border-box" style-focus="border-color:#8D1D2C;background:#fff"/>
+          </div>
+        </div>
+      </div>
+
+      <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:24px 26px">
+        <span style="font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#8A847C;font-weight:600">Profil financier</span>
+        <div style="margin-top:18px;display:flex;flex-direction:column;gap:18px">
+          <div>
+            <label style="display:block;font-size:12px;color:#5C5950;font-weight:500;margin-bottom:8px">Apport personnel disponible (€)</label>
+            <input value="{{ form.apport }}" onInput="{{ setApportF }}" inputmode="numeric" placeholder="Ex. 45 000" style="width:100%;font-family:'Gotham';font-size:14px;color:#232220;background:#F9F8F5;border:1px solid rgba(35,34,32,.12);border-radius:10px;padding:12px 14px;box-sizing:border-box" style-focus="border-color:#8D1D2C;background:#fff"/>
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;color:#5C5950;font-weight:500;margin-bottom:8px">Avez-vous besoin d'un financement bancaire ?</label>
+            <div style="display:flex;gap:9px">
+              <sc-for list="{{ bankOpts }}" as="o" hint-placeholder-count="2"><button onClick="{{ o.on }}" style="{{ o.style }}">{{ o.label }}</button></sc-for>
+            </div>
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;color:#5C5950;font-weight:500;margin-bottom:4px">Besoin d'un prêt subordonné pour compléter votre apport ?</label>
+            <div style="font-size:11.5px;color:#8A847C;margin-bottom:9px">Prêteur subordonné : la marque ou un investisseur partenaire.</div>
+            <div style="display:flex;gap:9px">
+              <sc-for list="{{ subordOpts }}" as="o" hint-placeholder-count="2"><button onClick="{{ o.on }}" style="{{ o.style }}">{{ o.label }}</button></sc-for>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:24px 26px">
+        <span style="font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#8A847C;font-weight:600">Motivation</span>
+        <label style="display:block;font-size:12px;color:#5C5950;font-weight:500;margin:18px 0 8px">Pourquoi voulez-vous ouvrir une boutique L'Atelier By ?</label>
+        <textarea value="{{ form.motivation }}" onInput="{{ setMotiv }}" placeholder="En quelques lignes…" style="width:100%;font-family:'Gotham';font-size:14px;color:#232220;background:#F9F8F5;border:1px solid rgba(35,34,32,.12);border-radius:10px;padding:12px 14px;box-sizing:border-box;resize:vertical;min-height:92px;line-height:1.5" style-focus="border-color:#8D1D2C;background:#fff"></textarea>
+      </div>
+
+      <div style="background:#F9F8F5;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+        <div style="max-width:46ch">
+          <div style="font-size:14.5px;font-weight:600;color:#232220">Valider ma candidature</div>
+          <sc-if value="{{ formComplete }}" hint-placeholder-val="{{ false }}"><div style="font-size:12.5px;color:#1A6629;margin-top:2px">Tout est complété — validez pour débloquer votre badge et le Niveau 2.</div></sc-if>
+          <sc-if value="{{ isN1 }}" hint-placeholder-val="{{ true }}"><div style="font-size:12.5px;color:#8A847C;margin-top:2px" hidden="{{ formComplete }}">Complétez tous les champs pour pouvoir valider votre dossier.</div></sc-if>
+        </div>
+        <button onClick="{{ validateProfil }}" style="{{ formValidateStyle }}">Valider ma candidature →</button>
+      </div>
+
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ isN2 }}" hint-placeholder-val="{{ false }}">
+    <sc-if value="{{ profilDone }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;align-items:center;gap:18px;background:#8D1D2C;color:#fff;border-radius:18px;padding:20px 24px;margin-bottom:18px;animation:laUp .4s ease both">
+        <div style="position:relative;width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid #F2C9A0;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:0 0 auto;animation:laPop .5s ease both"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F2C9A0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9.5" r="5.5"/><path d="M8.5 14l-1 7 4.5-2.4L16.5 21l-1-7"/></svg><div style="position:absolute;top:-50%;left:0;width:26%;height:200%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);animation:laShine 3.5s ease-in-out infinite"></div></div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:#F2C9A0;font-weight:600">Badge débloqué</div>
+          <div style="font-family:'Gotham';font-size:20px;font-weight:400;letter-spacing:-.01em;margin-top:3px">Candidat Validé</div>
+          <div style="font-size:12.5px;color:rgba(255,255,255,.82);margin-top:2px">Félicitations Thomas — votre dossier est complet. Le Niveau 2 de votre espace est désormais ouvert.</div>
+        </div>
+        <button onClick="{{ goBadges }}" style="flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;background:#fff;color:#8D1D2C;border:none;border-radius:999px;padding:11px 18px;font-family:'Gotham';font-size:12.5px;font-weight:600;cursor:pointer">Voir mes badges →</button>
+      </div>
+    </sc-if>
+    <div class="la-cols" style="display:grid;grid-template-columns:1fr 1.12fr;gap:18px;align-items:start;margin-bottom:18px">
+
+      <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:18px;padding:24px 26px">
+        <span style="font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#8A847C;font-weight:600">Expérience &amp; profil</span>
+        <div style="margin-top:16px;display:flex;flex-direction:column">
+          <div style="padding:12px 0;border-bottom:1px solid rgba(35,34,32,.06)">
+            <div style="font-size:11.5px;color:#8A847C;margin-bottom:3px">Parcours professionnel</div>
+            <div style="font-size:14px;color:#232220;line-height:1.5">12 ans dans le retail alimentaire — responsable de magasin</div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid rgba(35,34,32,.06)">
+            <div style="font-size:14px;color:#232220">Expérience en boulangerie</div>
+            <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#F3E7D8;color:#6b4420;font-size:11px;font-weight:500;white-space:nowrap;text-align:right">Aucune — formation par la marque</span>
+          </div>
+          <div style="padding:12px 0;border-bottom:1px solid rgba(35,34,32,.06)">
+            <div style="font-size:11.5px;color:#8A847C;margin-bottom:8px">Atouts</div>
+            <div style="display:flex;flex-wrap:wrap;gap:7px">
+              <span style="font-size:12px;color:#232220;background:#F9F8F5;border:1px solid rgba(35,34,32,.1);border-radius:999px;padding:5px 12px">Management d'équipe</span>
+              <span style="font-size:12px;color:#232220;background:#F9F8F5;border:1px solid rgba(35,34,32,.1);border-radius:999px;padding:5px 12px">Gestion de stock</span>
+              <span style="font-size:12px;color:#232220;background:#F9F8F5;border:1px solid rgba(35,34,32,.1);border-radius:999px;padding:5px 12px">Relation client</span>
+              <span style="font-size:12px;color:#232220;background:#F9F8F5;border:1px solid rgba(35,34,32,.1);border-radius:999px;padding:5px 12px">Rigueur budgétaire</span>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid rgba(35,34,32,.06)">
+            <div style="font-size:14px;color:#232220">Disponibilité</div>
+            <div style="font-size:13px;color:#5C5950;text-align:right">Temps plein dès sept. 2026</div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0">
+            <div style="font-size:14px;color:#232220">Mobilité</div>
+            <div style="font-size:13px;color:#5C5950;text-align:right">Brabant wallon · rayon 20 km</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:18px;padding:24px 26px">
+        <span style="font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#8A847C;font-weight:600">Profil financier</span>
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin:14px 0 18px;padding-bottom:18px;border-bottom:1px solid rgba(35,34,32,.08)">
+          <div>
+            <div style="font-size:12.5px;color:#5C5950;margin-bottom:4px">Apport personnel disponible</div>
+            <div style="font-family:'Gotham';font-size:34px;font-weight:400;letter-spacing:-.02em;color:#8D1D2C;line-height:1">{{ appPersoDisp }}</div>
+          </div>
+          <sc-if value="{{ financeValide }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#D4EDDA;color:#1A6629;font-size:11px;font-weight:600;white-space:nowrap"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#1A6629" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4 4L19 7"/></svg>Confirmé</span></sc-if>
+          <sc-if value="{{ isN1 }}" hint-placeholder-val="{{ true }}"><span style="padding:5px 11px;border-radius:999px;background:#FFF3CD;color:#7A5800;font-size:11px;font-weight:600;white-space:nowrap">À valider</span></sc-if>
+        </div>
+
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid rgba(35,34,32,.06)">
+          <div style="min-width:0"><div style="font-size:14px;color:#232220">Financement bancaire nécessaire</div></div>
+          <div style="display:flex;align-items:center;gap:10px;flex:0 0 auto"><span style="padding:4px 10px;border-radius:999px;background:#F9EEF0;color:#8D1D2C;font-size:11px;font-weight:600">Oui</span><span style="font-size:14px;font-weight:600;color:#232220">{{ bankDisp }}</span></div>
+        </div>
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid rgba(35,34,32,.06)">
+          <div style="min-width:0"><div style="font-size:14px;color:#232220">Prêt subordonné — renfort d'apport</div><div style="font-size:11.5px;color:#8A847C;margin-top:2px">Prêteur subordonné : la marque / investisseur partenaire</div></div>
+          <div style="display:flex;align-items:center;gap:10px;flex:0 0 auto"><span style="padding:4px 10px;border-radius:999px;background:#F9EEF0;color:#8D1D2C;font-size:11px;font-weight:600">Oui</span><span style="font-size:14px;font-weight:600;color:#232220">{{ subordDisp }}</span></div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0 0">
+          <div><div style="font-size:14px;color:#232220;font-weight:600">Apport consolidé</div><div style="font-size:11.5px;color:#8A847C;margin-top:2px">Apport + prêt subordonné · {{ appConsoPct }} du projet</div></div>
+          <div style="display:flex;align-items:center;gap:10px;flex:0 0 auto"><span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:#F3E7D8;color:#6b4420;font-size:11px;font-weight:600;white-space:nowrap"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#6b4420" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4 4L19 7"/></svg>Seuil atteint</span><span style="font-size:15px;font-weight:600;color:#8D1D2C">{{ appConsoDisp }}</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:18px;padding:24px 26px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:14px;margin-bottom:16px">
+        <span style="font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#8A847C;font-weight:600">Couverture du projet</span>
+        <span style="font-size:13px;color:#5C5950">Coût d'ouverture estimé · <b style="color:#232220;font-weight:600">{{ projDisp }}</b></span>
+      </div>
+      <div style="display:flex;height:30px;border-radius:8px;overflow:hidden;margin-bottom:16px">
+        <sc-for list="{{ cover }}" as="c" hint-placeholder-count="3"><div style="{{ c.barStyle }}"></div></sc-for>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px" class="la-mods">
+        <sc-for list="{{ cover }}" as="c" hint-placeholder-count="3">
+          <div style="display:flex;align-items:center;gap:9px"><span style="{{ c.swStyle }}"></span><span style="font-size:12px;color:#5C5950;flex:1">{{ c.label }}</span><span style="font-size:13px;color:#232220;font-weight:600">{{ c.amount }}</span></div>
+        </sc-for>
+      </div>
+      <p style="font-size:11.5px;line-height:1.5;color:#B8B2A8;margin:18px 0 0;border-top:1px solid rgba(35,34,32,.07);padding-top:14px">Ajustez le montage dans le module Investisseurs. Montages indicatifs, sous réserve de validation bancaire et du DIP.</p>
+    </div>
+    </sc-if>
+  </main>
+  </sc-if>
+  <footer style="border-top:1px solid rgba(35,34,32,.08);margin-top:12px">
+    <div class="la-pad" style="max-width:1180px;margin:0 auto;padding:26px 28px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+      <span style="font-family:'Gotham';font-size:15px;color:#232220;font-style:italic;letter-spacing:.01em">« Ceci n'est pas une boulangerie »</span>
+      <span style="font-size:11px;color:#B8B2A8;letter-spacing:.04em">L'Atelier By · Espace candidat franchisé · Belgique</span>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1180,&quot;height&quot;:1400},&quot;name&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;Thomas&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;zone&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;Brabant wallon&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;startLevel&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;1&quot;,&quot;2&quot;],&quot;default&quot;:&quot;1&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Démo&quot;}}">
+class Component extends DCLogic {
+  state = { level: null, view:'dashboard', vid:0, pin:null, apport:40, quiz:-1, earned:false, slot:null,
+    form:{ parcours:'', expBoul:'', dispo:'', zone:'', apport:'', needBank:'', needSubord:'', motivation:'' }, profilDone:false };
+  go(v){ this.setState({ view:v, pin:null, quiz:-1 }); try{ window.scrollTo(0,0); }catch(e){} }
+  renderVals() {
+    const RUBY='#8D1D2C', ABR='#F2C9A0', INK='#232220', MUT='#8A847C', FNT='#B8B2A8', HAIR='rgba(35,34,32,.14)', PLUM='#78554B';
+    const L = this.state.level ?? (this.props.startLevel === '2' ? 2 : 1);
+    const N2 = L === 2;
+    const view = this.state.view;
+    const fmt = k => Math.round(k*1000).toLocaleString('fr-FR')+' €';
+    const name = this.props.name || 'Thomas';
+    const zone = this.props.zone || 'Brabant wallon';
+    const active = N2 ? 2 : 1; // zero-based index of active step
+
+    const defs = [
+      { n:1, name:'Dossier envoyé', sub:'14 juin' },
+      { n:2, name:'Dossier validé', sub: N2 ? '28 juin' : 'En analyse' },
+      { n:3, name:'Entretien', sub: N2 ? '9 juil · 14h' : 'À planifier' },
+      { n:4, name:'Immersion', sub:'1 mois' },
+      { n:5, name:'3 métiers', sub:'3 mois' },
+      { n:6, name:'DIP & signature', sub:'délai 1 mois' },
+      { n:7, name:'Manager', sub:'6 mois' },
+      { n:8, name:'Ouverture', sub:'boutique' },
+    ];
+    const steps = defs.map((d,i) => {
+      const done = i < active, isAct = i === active;
+      const dot = { width:'38px', height:'38px', borderRadius:'50%', display:'flex', alignItems:'center', justifyContent:'center', flex:'0 0 auto', transition:'all .3s ease' };
+      if (done) Object.assign(dot, { background:ABR, color:INK });
+      else if (isAct) Object.assign(dot, { background:RUBY, color:'#fff', boxShadow:'0 0 0 6px rgba(141,29,44,.15)', animation:'laPulse 2.2s ease-in-out infinite' });
+      else Object.assign(dot, { background:'#fff', color:FNT, border:'1.5px solid '+HAIR });
+      let icon = done ? 'check' : (isAct ? 'num' : (d.n === 8 ? 'shop' : 'lock'));
+      return {
+        n:d.n, name:d.name, sub:d.sub,
+        dotStyle:dot,
+        nameStyle:{ fontSize:'11.5px', fontWeight:600, lineHeight:1.2, color: isAct?RUBY:(done?INK:FNT), margin:'11px 0 3px', padding:'0 2px', whiteSpace:'nowrap' },
+        subStyle:{ fontSize:'10px', letterSpacing:'.01em', color: isAct?RUBY:MUT, opacity: (done||isAct)?1:.75, padding:'0 2px', whiteSpace:'nowrap' },
+        isCheck:icon==='check', isNum:icon==='num', isLock:icon==='lock', isShop:icon==='shop',
+      };
+    });
+    const fillPct = (active/(defs.length-1))*100;
+
+    const checklist = [
+      { text:'Coordonnées & zone', done:true },
+      { text:'Motivation & profil', done:true },
+      { text:'Capacité de financement', done: N2 },
+      { text:'Entretien découverte', done:false },
+    ].map(c => ({
+      text:c.text, done:c.done,
+      tick:{ width:'18px', height:'18px', borderRadius:'50%', flex:'0 0 auto', display:'flex', alignItems:'center', justifyContent:'center', background: c.done?ABR:'#F4EFE8', border: c.done?'none':'1px solid '+HAIR },
+      label:{ fontSize:'12.5px', color: c.done?INK:MUT, whiteSpace:'nowrap' },
+    }));
+
+    // ---- nav ----
+    const nav = v => ({ fontSize:'12.5px', letterSpacing:'.02em', padding:'5px 0', cursor:'pointer', background:'none', border:'none', fontFamily:'Gotham', whiteSpace:'nowrap', borderBottom:'1.5px solid '+(view===v?RUBY:'transparent'), color: view===v?RUBY:MUT, fontWeight: view===v?500:400, transition:'color .2s' });
+
+    // ---- vidéothèque ----
+    const videos = [
+      { t:'Le concept L\u2019Atelier By', d:'2:45', prog:100, img:'img/croissant.png' },
+      { t:'La production centralisée à Wroc\u0142aw', d:'3:30', prog:60, img:'img/bread-1.png' },
+      { t:'Une journée en boutique', d:'3:10', prog:0, img:'img/savoury-tart.png' },
+      { t:'Le modèle financier expliqué', d:'4:00', prog:0, img:'img/cake.png', locked:!N2 },
+      { t:'Témoignage : Harmonie, franchisée à Sombreffe', d:'1:30', prog:0, img:'img/cupcake.png' },
+      { t:'Votre parcours de formation en 12 mois', d:'2:50', prog:0, img:'img/bread-3.png' },
+      { t:'Franchise Buddy : vous n\u2019êtes jamais seul', d:'2:20', prog:0, img:'img/sandwiches.png' },
+    ];
+    const vsel = videos[this.state.vid] || videos[0];
+    const vitems = videos.map((v,i) => {
+      const on = i===this.state.vid && !v.locked;
+      return { t:v.t, d:v.d, img:v.img, locked:!!v.locked, on, i,
+        imgEl: React.createElement('img', { src:v.img, alt:'', style:{ maxWidth:'74%', maxHeight:'74%', opacity:.85 } }),
+        onSel: v.locked ? (()=>{}) : (()=>this.setState({vid:i})),
+        rowStyle:{ display:'flex', gap:'12px', alignItems:'center', padding:'9px', borderRadius:'12px', cursor: v.locked?'default':'pointer', background: on?'#F9EEF0':'transparent', border:'1px solid '+(on?'rgba(141,29,44,.22)':'transparent'), opacity: v.locked?.55:1, transition:'background .2s' },
+        thumbStyle:{ width:'62px', height:'44px', borderRadius:'8px', background:'#F4EFE8', flex:'0 0 auto', display:'flex', alignItems:'center', justifyContent:'center', overflow:'hidden' },
+        progStyle:{ height:'3px', borderRadius:'999px', width:Math.max(v.prog,0)+'%', background:RUBY, marginTop:'5px' },
+        status: v.locked ? 'Niveau 2' : (v.prog>=100 ? 'Vu' : (v.prog>0 ? v.prog+' %' : v.d)),
+        statusColor: v.prog>=100 ? '#1A6629' : MUT,
+      };
+    });
+
+    // ---- simulateur investisseurs ----
+    const apport = this.state.apport, total = 220;
+    const rem = Math.max(0, total-apport);
+    const bank = Math.round(rem*0.50), marque = Math.round(rem*0.28), invest = Math.max(0, rem-bank-marque);
+    const segs = [
+      { label:'Votre apport personnel', k:apport, color:RUBY },
+      { label:'Prêt bancaire', k:bank, color:INK },
+      { label:'Prêt subordonné — la marque', k:marque, color:ABR, dark:true },
+      { label:'Investisseur partenaire', k:invest, color:PLUM },
+    ].map(s => ({ label:s.label, amount:fmt(s.k),
+      barStyle:{ width:(s.k/total*100)+'%', background:s.color, height:'100%', transition:'width .25s ease' },
+      swStyle:{ width:'11px', height:'11px', borderRadius:'3px', background:s.color, flex:'0 0 auto' } }));
+
+    // ---- carte des emplacements ----
+    const RUBYPIN = { color:RUBY }, ABRPIN = { color:ABR };
+    const pins = [
+      { name:'Halle', type:'shop', x:29, y:44, year:'2019', note:'Première boutique du réseau — Brabant flamand.' },
+      { name:'Wavre', type:'shop', x:52, y:50, year:'2021', note:'Cœur du Brabant wallon.' },
+      { name:'Corbais', type:'shop', x:55, y:58, year:'2022', note:'Mont-Saint-Guibert.' },
+      { name:'Gembloux', type:'shop', x:59, y:66, year:'2023', note:'Namur.' },
+      { name:'Sombreffe', type:'shop', x:51, y:70, year:'2023', note:'Boutique d\u2019Harmonie.' },
+      { name:'Gosselies', type:'shop', x:45, y:78, year:'2024', note:'Charleroi.' },
+      { name:'Nivelles — Grand-Place', type:'available', x:42, y:63, surf:'95 m²', dispo:'T4 2026', loyer:'≈ 3 200 €/mois', bail:'9 ans · disponible', chal:'42 000 habitants · 8 min à pied' },
+      { name:'Louvain-la-Neuve — Agora', type:'available', x:61, y:55, surf:'78 m²', dispo:'T1 2027', loyer:'≈ 2 700 €/mois', bail:'En négociation', chal:'Zone universitaire · fort passage' },
+    ];
+    const clickPins = pins.map((p,i) => ({ ...p, i,
+      onSel: ()=>this.setState({pin:p}),
+      mStyle:{ position:'absolute', left:p.x+'%', top:p.y+'%', transform:'translate(-50%,-100%)', cursor:'pointer', background:'none', border:'none', padding:0, zIndex: (this.state.pin&&this.state.pin.name===p.name)?3:2 },
+      isAvail:p.type==='available', isShop:p.type==='shop',
+      showLabel: p.type==='available' || (this.state.pin && this.state.pin.name===p.name),
+      labelStyle:{ position:'absolute', top:'2px', left:'50%', transform:'translateX(-50%)', fontSize:'9.5px', fontWeight:600, color: p.type==='available'?'#6b4420':'#8D1D2C', whiteSpace:'nowrap', pointerEvents:'none', textShadow:'0 1px 2px rgba(252,251,248,.9)' } }));
+    const targets = [ { name:'Namur', x:66, y:72 }, { name:'Bruxelles Sud', x:44, y:40 }, { name:'Louvain', x:64, y:44 } ]
+      .map(t => ({ name:t.name, style:{ position:'absolute', left:t.x+'%', top:t.y+'%', transform:'translate(-50%,-50%)' } }));
+    const sel = this.state.pin;
+    const selLocked = sel && sel.type==='available' && !N2;
+
+    // ---- quiz ----
+    const QQ = [
+      { q:'Où sont fabriqués les pains L\u2019Atelier By ?', opts:['Dans chaque boutique','À Wroc\u0142aw, en production centralisée','Chez un sous-traitant local'] },
+      { q:'Faut-il être boulanger de métier pour se lancer ?', opts:['Oui, un CAP est exigé','Non, la marque forme entièrement','Seulement pour la pâtisserie'] },
+      { q:'Combien de temps dure le parcours de formation ?', opts:['12 mois, jusqu\u2019à l\u2019ouverture','Une semaine','Trois ans'] },
+    ];
+    const qs = this.state.quiz;
+    const answer = ()=> this.setState(s => ({ quiz: s.quiz>=2 ? 3 : s.quiz+1, earned: s.quiz>=2 }));
+
+    // ---- agenda ----
+    const agDays = [
+      { day:'Mardi 8 juillet', times:['10h00','14h30'] },
+      { day:'Mercredi 9 juillet', times:['14h00','16h30'] },
+      { day:'Jeudi 10 juillet', times:['11h00'] },
+      { day:'Vendredi 11 juillet', times:['09h30','16h00'] },
+    ];
+    const chip = sel => ({ display:'inline-flex', alignItems:'center', gap:'7px', padding:'10px 15px', borderRadius:'999px', border:'1px solid '+(sel?RUBY:HAIR), background: sel?'#F9EEF0':'#fff', color: sel?RUBY:INK, fontSize:'13px', fontWeight:500, cursor:'pointer', fontFamily:'Gotham', transition:'all .2s', whiteSpace:'nowrap' });
+
+    // ---- opportunités d'ouverture (carrousel) ----
+    const oppBadge = { avail:{bg:'#F2C9A0',c:'#6b4420'}, signed:{bg:'#D4EDDA',c:'#1A6629'}, works:{bg:'#DDEEFF',c:'#1558A0'}, prospect:{bg:'#EFECE6',c:'#8A847C'} };
+    const oppRaw = [
+      { city:'Nivelles', spot:'Grand-Place', surf:'95 m²', ca:'640 k€', inv:'220 k€', fin:'T4 2026', status:'Disponible', kind:'avail' },
+      { city:'Louvain-la-Neuve', spot:'Place de l\u2019Agora', surf:'78 m²', ca:'580 k€', inv:'195 k€', fin:'T1 2027', status:'Disponible', kind:'avail' },
+      { city:'Waterloo', spot:'Chaussée de Bruxelles', surf:'100 m²', ca:'690 k€', inv:'235 k€', fin:'T1 2027', status:'Bail signé', kind:'signed' },
+      { city:'Wavre', spot:'Rue du Commerce', surf:'88 m²', ca:'610 k€', inv:'210 k€', fin:'T3 2026', status:'Travaux en cours', kind:'works' },
+      { city:'Namur', spot:'Rue de Fer', surf:'110 m²', ca:'720 k€', inv:'250 k€', fin:'T2 2027', status:'Prospection avancée', kind:'prospect' },
+      { city:'Ottignies', spot:'Quartier de la gare', surf:'72 m²', ca:'540 k€', inv:'185 k€', fin:'T2 2027', status:'Disponible', kind:'avail' },
+      { city:'Bruxelles Sud', spot:'Uccle — Ch. d\u2019Alsemberg', surf:'120 m²', ca:'760 k€', inv:'265 k€', fin:'T3 2027', status:'Prospection', kind:'prospect' },
+    ];
+    const opps = oppRaw.map((o,i) => ({ city:o.city, spot:o.spot, surf:o.surf, fin:o.fin, ca:o.ca, inv:o.inv, status:o.status,
+      photoId:'opp-photo-'+(i+1), finLocked:!N2, finOpen:N2,
+      badgeStyle:{ position:'absolute', top:'10px', left:'10px', fontSize:'10px', fontWeight:600, letterSpacing:'.02em', padding:'5px 10px', borderRadius:'999px', background:oppBadge[o.kind].bg, color:oppBadge[o.kind].c, boxShadow:'0 1px 5px rgba(0,0,0,.14)' } }));
+
+    // ---- fiche profil : montage financier du candidat ----
+    const proj = 220, appPerso = 45, subord = 35, pbank = proj - appPerso - subord; // 140
+    const appConso = appPerso + subord; // 80
+    const cover = [
+      { label:'Apport personnel', k:appPerso, color:RUBY },
+      { label:'Prêt subordonné — renfort d\u2019apport', k:subord, color:ABR },
+      { label:'Prêt bancaire', k:pbank, color:INK },
+    ].map(s => ({ label:s.label, amount:fmt(s.k),
+      barStyle:{ width:(s.k/proj*100)+'%', background:s.color, height:'100%' },
+      swStyle:{ width:'11px', height:'11px', borderRadius:'3px', background:s.color, flex:'0 0 auto' } }));
+
+    // ---- formulaire de candidature ----
+    const F = this.state.form || {};
+    const fkeys = ['parcours','expBoul','dispo','zone','apport','needBank','needSubord','motivation'];
+    const filled = fkeys.filter(k => F[k] && String(F[k]).trim() !== '').length;
+    const formComplete = filled === fkeys.length;
+    const upd = (k,v) => this.setState(s => ({ form:{ ...(s.form||{}), [k]:v } }));
+    const segBtn = on => ({ padding:'9px 15px', borderRadius:'999px', border:'1px solid '+(on?RUBY:HAIR), background: on?'#F9EEF0':'#fff', color: on?RUBY:INK, fontSize:'13px', fontWeight:500, cursor:'pointer', fontFamily:'Gotham', transition:'all .2s' });
+
+    return {
+      isN1:!N2, isN2:N2, name, zone, view,
+      form:F, formFilled:filled, formTotal:fkeys.length, formPct: Math.round(filled/fkeys.length*100)+' %',
+      formBarStyle:{ height:'100%', width:(filled/fkeys.length*100)+'%', background:'linear-gradient(90deg,#8D1D2C,#c23a4b)', borderRadius:'999px', transition:'width .3s ease' },
+      formComplete,
+      formValidateStyle:{ display:'inline-flex', alignItems:'center', gap:'8px', border:'none', borderRadius:'999px', padding:'13px 24px', fontFamily:'Gotham', fontSize:'13.5px', fontWeight:600, cursor: formComplete?'pointer':'not-allowed', background: formComplete?'#8D1D2C':'#E8E4DA', color: formComplete?'#fff':'#9A9488', transition:'all .2s' },
+      setParcours:(e)=>upd('parcours', e.target.value), setDispo:(e)=>upd('dispo', e.target.value),
+      setZone:(e)=>upd('zone', e.target.value), setApportF:(e)=>upd('apport', e.target.value), setMotiv:(e)=>upd('motivation', e.target.value),
+      expOpts:['Aucune','Quelques mois','Confirmée'].map(v=>({ label:v, on:()=>upd('expBoul',v), style:segBtn(F.expBoul===v) })),
+      bankOpts:['Oui','Non'].map(v=>({ label:v, on:()=>upd('needBank',v), style:segBtn(F.needBank===v) })),
+      subordOpts:['Oui','Non'].map(v=>({ label:v, on:()=>upd('needSubord',v), style:segBtn(F.needSubord===v) })),
+      validateProfil:()=> formComplete && this.setState({ level:2, profilDone:true }),
+      profilDone: this.state.profilDone,
+      isDash: view==='dashboard', isBadges: view==='badges', isVideos: view==='videos', isMap: view==='map', isInvest: view==='investisseurs', isDocs: view==='documents', isAgenda: view==='agenda',
+      goDash:()=>this.go('dashboard'), goBadges:()=>this.go('badges'), goVideos:()=>this.go('videos'), goMap:()=>this.go('map'), goInvest:()=>this.go('investisseurs'), goDocs:()=>this.go('documents'), goAgenda:()=>this.go('agenda'),
+      goMapG:()=> N2 && this.go('map'), goAgendaG:()=> N2 && this.go('agenda'), goInvestG:()=> N2 && this.go('investisseurs'),
+      navDash:nav('dashboard'), navVideos:nav('videos'), navMap:nav('map'), navDocs:nav('documents'),
+      statusLabel: N2 ? 'Candidat validé' : 'Dossier en cours d\u2019analyse',
+      statusDotStyle:{ width:'8px', height:'8px', borderRadius:'50%', background: N2?'#1A6629':'#8D1D2C', flex:'0 0 auto' },
+      steps,
+      fillStyle:{ position:'absolute', left:'28px', top:'25px', height:'2px', width:'calc((100% - 56px) * '+fillPct+' / 100)', background:'linear-gradient(90deg,#F2C9A0,#8D1D2C)', borderRadius:'999px', transition:'width .4s ease' },
+      completion: N2 ? '90' : '65',
+      completionFill:{ height:'100%', width:(N2?90:65)+'%', background:'linear-gradient(90deg,#8D1D2C,#c23a4b)', borderRadius:'999px', transition:'width .4s ease' },
+      checklist,
+      agendaMeta: N2 ? 'Entretien confirmé · 9 juil' : 'Entretien à planifier',
+      // videos
+      vitems, vselT:vsel.t, vselD:vsel.d,
+      vselImgEl: React.createElement('img', { src:vsel.img, alt:'', style:{ maxWidth:'44%', maxHeight:'70%', opacity:.9 } }),
+      // simulator
+      apportDisplay:fmt(apport), totalDisplay:fmt(total), apport, segs,
+      setApport:(e)=>this.setState({apport: parseInt(e.target.value,10)}),
+      // map
+      clickPins, targets, sel, selLocked, hasSel: !!sel,
+      selIsShop: sel && sel.type==='shop', selIsAvail: sel && sel.type==='available',
+      closePin:()=>this.setState({pin:null}),
+      // quiz
+      quizOpen: qs>=0, quizIsQ: qs>=0 && qs<=2, quizDone: qs===3,
+      quizQ: QQ[Math.min(Math.max(qs,0),2)], quizNum:(Math.min(Math.max(qs,0),2)+1)+' / 3',
+      openQuiz:()=>this.setState({quiz:0, earned:false}), closeQuiz:()=>this.setState({quiz:-1}), answer,
+      // agenda
+      agendaDays: agDays.map(d => ({ day:d.day,
+        times: d.times.map(t => { const id = d.day+' · '+t; return { label:t, id, on:()=>this.setState({slot:id}), style:chip(id===this.state.slot) }; }) })),
+      slotChosen: this.state.slot,
+      // fiche profil
+      isProfil: view==='profil', goProfil:()=>this.go('profil'),
+      cover, projDisp:fmt(proj), appPersoDisp:fmt(appPerso), bankDisp:fmt(pbank), subordDisp:fmt(subord),
+      appConsoDisp:fmt(appConso), appConsoPct: Math.round(appConso/proj*100)+' %',
+      financeValide: N2,
+      opps,
+      oppPrev:()=>{ const t=document.getElementById('oppTrack'); if(t) t.scrollBy({left:-320,behavior:'smooth'}); },
+      oppNext:()=>{ const t=document.getElementById('oppTrack'); if(t) t.scrollBy({left:320,behavior:'smooth'}); },
+    };
+  }
+}
+</script>
+</body>
+</html>

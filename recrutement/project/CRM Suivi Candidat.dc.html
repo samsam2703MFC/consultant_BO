@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/l-atelier-by-8504a4e3-7796-44da-b087-3fbd9dcb8dcd/global.css">
+<script src="_ds/l-atelier-by-8504a4e3-7796-44da-b087-3fbd9dcb8dcd/_ds_bundle.js"></script>
+<style>
+  html,body{margin:0;background:#FCFBF8}
+  ::selection{background:#8D1D2C;color:#fff}
+  @keyframes crmUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  @keyframes crmSlide{from{transform:translateX(30px);opacity:.4}to{transform:none;opacity:1}}
+  .crm-row:hover{background:#FBFAF7!important}
+  .crm-card:hover{border-color:rgba(35,34,32,.24)!important;box-shadow:0 2px 4px rgba(28,59,46,.05),0 10px 26px rgba(28,59,46,.06)!important}
+  .crm-gear:hover{background:#8D1D2C!important;color:#fff!important;border-color:#8D1D2C!important}
+  .crm-gear:hover svg{stroke:#fff!important}
+  .crm-cta:hover{filter:brightness(1.08)}
+  .crm-add:hover{border-color:#8D1D2C!important;color:#8D1D2C!important;background:#fff!important}
+  .crm-trash:hover{background:#F9EEF0!important}
+  .crm-trash:hover svg{stroke:#8D1D2C!important}
+  .crm-in:focus{border-color:#8D1D2C!important;background:#fff!important}
+  .crm-tab:hover{color:#232220!important}
+  input,textarea{font-family:inherit}
+  @media(max-width:720px){.crm-hidecol{display:none!important}}
+  .crm-print{display:none}
+  @media print{
+    html,body{background:#fff!important}
+    .crm-app{display:none!important}
+    .crm-print{display:block!important}
+    @page{margin:16mm}
+  }
+</style>
+</helmet>
+<div class="crm-app" style="font-family:'Gotham',-apple-system,system-ui,sans-serif;color:#232220;background:#FCFBF8;min-height:100vh;-webkit-font-smoothing:antialiased">
+
+  <header style="position:sticky;top:0;z-index:50;background:rgba(252,251,248,.92);backdrop-filter:blur(12px);border-bottom:1px solid rgba(35,34,32,.07)">
+    <div style="max-width:1120px;margin:0 auto;padding:13px 28px;display:flex;align-items:center;justify-content:space-between;gap:18px">
+      <div style="display:flex;align-items:center;gap:16px;min-width:0">
+        <img src="img/logo.png" alt="L'Atelier By" style="height:19px;width:auto;display:block"/>
+        <span style="width:1px;height:20px;background:rgba(35,34,32,.14)"></span>
+        <span style="font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:#8A847C;font-weight:600;white-space:nowrap">CRM · Recrutement</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button class="crm-tab" onClick="{{ goCandidates }}" style="{{ tabCandStyle }}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11"/></svg>
+          Candidats
+        </button>
+        <button class="crm-tab" onClick="{{ goLocations }}" style="{{ tabLocStyle }}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+          Par localisation
+        </button>
+        <span style="width:1px;height:22px;background:rgba(35,34,32,.12);margin:0 6px"></span>
+        <button class="crm-gear" onClick="{{ goSettings }}" aria-label="Paramètres des étapes" style="{{ settingsBtnStyle }}">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main style="max-width:1120px;margin:0 auto;padding:38px 28px 90px">
+
+    <!-- ===== VUE CANDIDATS ===== -->
+    <sc-if value="{{ isCandidates }}" hint-placeholder-val="{{ true }}">
+      <div style="animation:crmUp .3s ease">
+        <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px">
+          <div>
+            <p style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8A847C;font-weight:600;margin:0 0 10px">Pipeline de recrutement</p>
+            <h1 style="font-family:'Gotham';font-weight:400;font-size:32px;line-height:1.1;letter-spacing:-.02em;margin:0">Candidats en suivi</h1>
+          </div>
+          <div style="display:flex;gap:20px">
+            <div style="text-align:right"><div style="font-family:'Gotham';font-size:26px;font-weight:600;letter-spacing:-.02em">{{ countTotal }}</div><div style="font-size:11.5px;color:#8A847C">en cours</div></div>
+            <div style="text-align:right"><div style="font-family:'Gotham';font-size:26px;font-weight:600;letter-spacing:-.02em;color:#8D1D2C">{{ countWaiting }}</div><div style="font-size:11.5px;color:#8A847C">en attente</div></div>
+          </div>
+        </div>
+
+        <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)">
+          <div style="display:flex;align-items:center;gap:16px;padding:12px 22px;background:#F9F8F5;border-bottom:1px solid rgba(35,34,32,.08);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#8A847C;font-weight:600">
+            <span style="flex:1;min-width:0">Candidat</span>
+            <span class="crm-hidecol" style="width:150px;flex:0 0 auto">Localisation</span>
+            <span style="width:210px;flex:0 0 auto">Étape actuelle</span>
+            <span style="width:120px;flex:0 0 auto">Statut</span>
+            <span class="crm-hidecol" style="width:34px;flex:0 0 auto"></span>
+          </div>
+          <sc-for list="{{ candidates }}" as="c" hint-placeholder-count="6">
+            <div class="crm-row" onClick="{{ c.onOpen }}" style="display:flex;align-items:center;gap:16px;padding:15px 22px;border-bottom:1px solid rgba(35,34,32,.06);cursor:pointer;transition:background .18s">
+              <div style="flex:1;min-width:0;display:flex;align-items:center;gap:13px">
+                <span style="{{ c.avatarStyle }}">{{ c.initials }}</span>
+                <div style="min-width:0">
+                  <div style="font-size:14.5px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.name }}</div>
+                  <div style="font-size:12px;color:#8A847C;margin-top:1px">Mis à jour {{ c.updated }}</div>
+                </div>
+              </div>
+              <div class="crm-hidecol" style="width:150px;flex:0 0 auto;font-size:12.5px;color:#5C5950;display:flex;align-items:center;gap:6px">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#B8B2A8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:0 0 auto"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.zoneShort }}</span>
+              </div>
+              <div style="width:210px;flex:0 0 auto">
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px"><span style="font-size:12.5px;font-weight:600;color:#232220;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.stageName }}</span><span style="font-size:11px;color:#B8B2A8;flex:0 0 auto">{{ c.stageNum }}/{{ c.stageTotal }}</span></div>
+                <div style="height:5px;border-radius:5px;background:#EFEAE1;overflow:hidden"><div style="{{ c.progressStyle }}"></div></div>
+              </div>
+              <div style="width:120px;flex:0 0 auto"><span style="{{ c.statusStyle }}">{{ c.statusLabel }}</span></div>
+              <div class="crm-hidecol" style="width:34px;flex:0 0 auto;display:flex;justify-content:flex-end"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C7C1B7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ===== VUE LOCALISATION ===== -->
+    <sc-if value="{{ isLocations }}" hint-placeholder-val="{{ false }}">
+      <div style="animation:crmUp .3s ease">
+        <div style="margin-bottom:24px">
+          <p style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8A847C;font-weight:600;margin:0 0 10px">Répartition géographique</p>
+          <h1 style="font-family:'Gotham';font-weight:400;font-size:32px;line-height:1.1;letter-spacing:-.02em;margin:0 0 10px">Candidats par localisation</h1>
+          <p style="font-size:14.5px;line-height:1.6;color:#8A847C;margin:0;max-width:58ch">Quels candidats sont positionnés sur quel emplacement ou quelle zone de développement.</p>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px">
+          <sc-for list="{{ zones }}" as="z" hint-placeholder-count="4">
+            <div class="crm-card" style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:20px;box-shadow:0 1px 2px rgba(28,59,46,.04);transition:border-color .2s,box-shadow .25s">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px">
+                <div style="min-width:0">
+                  <div style="font-size:15.5px;font-weight:600;letter-spacing:-.01em">{{ z.name }}</div>
+                  <div style="display:inline-flex;align-items:center;gap:6px;margin-top:6px"><span style="{{ z.typeStyle }}">{{ z.type }}</span><span style="font-size:11.5px;color:#B8B2A8">{{ z.meta }}</span></div>
+                </div>
+                <span style="width:34px;height:34px;flex:0 0 auto;border-radius:10px;background:#232220;color:#FCFBF8;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600">{{ z.count }}</span>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:9px">
+                <sc-for list="{{ z.list }}" as="m" hint-placeholder-count="2">
+                  <div onClick="{{ m.onOpen }}" class="crm-row" style="display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:10px;cursor:pointer;transition:background .18s">
+                    <span style="{{ m.avatarStyle }}">{{ m.initials }}</span>
+                    <div style="flex:1;min-width:0">
+                      <div style="font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ m.name }}</div>
+                      <div style="font-size:11.5px;color:#8A847C">{{ m.stageName }} · {{ m.stageNum }}/{{ m.stageTotal }}</div>
+                    </div>
+                    <span style="{{ m.dotStyle }}"></span>
+                  </div>
+                </sc-for>
+                <sc-if value="{{ z.empty }}" hint-placeholder-val="{{ false }}"><div style="font-size:12.5px;color:#B8B2A8;padding:6px 10px">Aucun candidat positionné.</div></sc-if>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ===== VUE PARAMÈTRES DES ÉTAPES ===== -->
+    <sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+      <div style="animation:crmUp .3s ease">
+        <div style="margin-bottom:24px">
+          <p style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8A847C;font-weight:600;margin:0 0 10px">Paramètres</p>
+          <h1 style="font-family:'Gotham';font-weight:400;font-size:32px;line-height:1.1;letter-spacing:-.02em;margin:0 0 10px">Les étapes du parcours</h1>
+          <p style="font-size:14.5px;line-height:1.6;color:#8A847C;margin:0;max-width:60ch">Un modèle d'e-mail, les documents à fournir et le caractère bloquant — configurés une fois, appliqués à tous les candidats. Cliquez sur l'engrenage d'une étape.</p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <sc-for list="{{ stages }}" as="s" hint-placeholder-count="8">
+            <div class="crm-card" style="position:relative;display:flex;align-items:center;gap:18px;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:16px;padding:18px 20px;box-shadow:0 1px 2px rgba(28,59,46,.04);transition:border-color .2s,box-shadow .25s">
+              <sc-if value="{{ s.active }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:#8D1D2C"></span></sc-if>
+              <div style="{{ s.numStyle }}">{{ s.num }}</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:15.5px;font-weight:600;letter-spacing:-.01em">{{ s.name }}</div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px">
+                  <span style="display:inline-flex;align-items:center;gap:7px;max-width:340px;background:#F9F8F5;border:1px solid rgba(35,34,32,.08);border-radius:8px;padding:5px 11px;font-size:12px;color:#5C5950;min-width:0">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A847C" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:0 0 auto"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ s.subject }}</span>
+                  </span>
+                  <span style="{{ s.docChipStyle }}">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:0 0 auto"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+                    {{ s.docLabel }}
+                  </span>
+                  <sc-if value="{{ s.blocking }}" hint-placeholder-val="{{ true }}">
+                    <span style="display:inline-flex;align-items:center;gap:6px;background:#F9EEF0;border:1px solid rgba(141,29,44,.16);border-radius:8px;padding:5px 11px;font-size:12px;font-weight:600;color:#8D1D2C">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+                      Bloquant
+                    </span>
+                  </sc-if>
+                  <sc-if value="{{ s.notBlocking }}" hint-placeholder-val="{{ false }}">
+                    <span style="display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:5px 4px;font-size:12px;color:#B8B2A8">Non bloquant</span>
+                  </sc-if>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:2px;flex:0 0 auto">
+                <button onClick="{{ s.onUp }}" aria-label="Monter" style="{{ s.upStyle }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></button>
+                <button onClick="{{ s.onDown }}" aria-label="Descendre" style="{{ s.downStyle }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+              </div>
+              <button class="crm-gear" onClick="{{ s.onGear }}" aria-label="Configurer l'étape" style="width:38px;height:38px;flex:0 0 auto;border-radius:10px;border:1px solid rgba(35,34,32,.12);background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5C5950" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              </button>
+            </div>
+          </sc-for>
+          <button class="crm-add" onClick="{{ addStage }}" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px dashed rgba(35,34,32,.2);background:#F9F8F5;color:#8A847C;border-radius:16px;padding:16px;font-size:13.5px;font-weight:600;cursor:pointer;transition:all .2s">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Ajouter une étape
+          </button>
+        </div>
+      </div>
+    </sc-if>
+
+  </main>
+
+  <!-- ===== DRAWER CONFIG ÉTAPE ===== -->
+  <sc-if value="{{ open }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;inset:0;z-index:100">
+      <div onClick="{{ close }}" style="position:absolute;inset:0;background:rgba(35,34,32,.34);backdrop-filter:blur(2px)"></div>
+      <div style="position:absolute;top:0;right:0;bottom:0;width:min(468px,94vw);background:#FCFBF8;box-shadow:-16px 0 40px rgba(28,59,46,.14);overflow-y:auto;animation:crmSlide .28s ease">
+        <div style="position:sticky;top:0;z-index:2;background:rgba(252,251,248,.94);backdrop-filter:blur(10px);border-bottom:1px solid rgba(35,34,32,.08);padding:20px 24px;display:flex;align-items:flex-start;justify-content:space-between;gap:14px">
+          <div style="min-width:0">
+            <div style="font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:#8A847C;font-weight:600;margin-bottom:6px">Étape {{ curNum }} · Paramètres</div>
+            <div style="font-family:'Gotham';font-weight:400;font-size:21px;letter-spacing:-.01em">{{ curName }}</div>
+          </div>
+          <button onClick="{{ close }}" aria-label="Fermer" style="width:34px;height:34px;flex:0 0 auto;border-radius:9px;border:1px solid rgba(35,34,32,.12);background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C5950" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div style="padding:24px">
+          <section style="margin-bottom:24px">
+            <label style="display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8A847C;font-weight:600;margin-bottom:8px">Nom de l'étape</label>
+            <input class="crm-in" value="{{ curName }}" onInput="{{ setStageName }}" style="width:100%;box-sizing:border-box;border:1px solid rgba(35,34,32,.14);background:#fff;border-radius:10px;padding:11px 13px;font-size:15px;font-weight:600;color:#232220;outline:none;transition:border-color .2s"/>
+          </section>
+          <section style="margin-bottom:28px">
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:14px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+              <span style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8A847C;font-weight:600">Modèle d'e-mail</span>
+            </div>
+            <label style="display:block;font-size:12px;color:#8A847C;margin-bottom:6px">Objet</label>
+            <input class="crm-in" value="{{ curSubject }}" onInput="{{ setSubject }}" style="width:100%;box-sizing:border-box;border:1px solid rgba(35,34,32,.14);background:#fff;border-radius:10px;padding:11px 13px;font-size:14px;font-weight:600;color:#232220;outline:none;transition:border-color .2s;margin-bottom:14px"/>
+            <label style="display:block;font-size:12px;color:#8A847C;margin-bottom:6px">Corps du message</label>
+            <textarea class="crm-in" rows="8" value="{{ curBody }}" onInput="{{ setBody }}" style="width:100%;box-sizing:border-box;border:1px solid rgba(35,34,32,.14);background:#fff;border-radius:10px;padding:12px 13px;font-size:13.5px;line-height:1.6;color:#5C5950;outline:none;resize:vertical;transition:border-color .2s"></textarea>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
+              <span style="font-size:11px;color:#B8B2A8;margin-right:2px">Variables :</span>
+              <code style="font-size:11px;background:#F4EFE8;color:#6b4420;border-radius:5px;padding:2px 7px">{prenom}</code>
+              <code style="font-size:11px;background:#F4EFE8;color:#6b4420;border-radius:5px;padding:2px 7px">{nom}</code>
+              <code style="font-size:11px;background:#F4EFE8;color:#6b4420;border-radius:5px;padding:2px 7px">{zone}</code>
+              <code style="font-size:11px;background:#F4EFE8;color:#6b4420;border-radius:5px;padding:2px 7px">{date}</code>
+            </div>
+          </section>
+          <section style="margin-bottom:28px;border-top:1px solid rgba(35,34,32,.08);padding-top:24px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px">
+              <div style="display:flex;align-items:center;gap:9px">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+                <span style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8A847C;font-weight:600">Documents à fournir</span>
+              </div>
+              <span style="font-size:11.5px;color:#B8B2A8">{{ curDocLabel }}</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <sc-for list="{{ curDocs }}" as="d" hint-placeholder-count="2">
+                <div style="display:flex;align-items:center;gap:12px;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:12px;padding:11px 12px 11px 14px">
+                  <span style="width:32px;height:32px;flex:0 0 auto;border-radius:9px;background:#F4EFE8;display:flex;align-items:center;justify-content:center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6b4420" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
+                  <div style="flex:1;min-width:0">
+                    <input class="crm-in" value="{{ d.name }}" onInput="{{ d.onName }}" style="width:100%;box-sizing:border-box;border:1px solid transparent;background:none;border-radius:7px;font-size:14px;font-weight:600;color:#232220;outline:none;padding:3px 6px;margin:-3px -6px 3px;transition:border-color .2s,background .2s"/>
+                    <sc-if value="{{ d.required }}" hint-placeholder-val="{{ true }}">
+                      <button onClick="{{ d.onToggle }}" style="display:inline-flex;align-items:center;gap:6px;border:none;cursor:pointer;background:#F9EEF0;color:#8D1D2C;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600"><span style="width:6px;height:6px;border-radius:50%;background:#8D1D2C"></span>Obligatoire</button>
+                    </sc-if>
+                    <sc-if value="{{ d.notRequired }}" hint-placeholder-val="{{ false }}">
+                      <button onClick="{{ d.onToggle }}" style="display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(35,34,32,.14);cursor:pointer;background:#fff;color:#8A847C;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:500"><span style="width:6px;height:6px;border-radius:50%;border:1.5px solid #B8B2A8"></span>Facultatif</button>
+                    </sc-if>
+                  </div>
+                  <button class="crm-trash" onClick="{{ d.onRemove }}" aria-label="Supprimer" style="width:32px;height:32px;flex:0 0 auto;border-radius:8px;border:none;background:#F9F8F5;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .2s"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8A847C" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button>
+                </div>
+              </sc-for>
+              <sc-if value="{{ curNoDocs }}" hint-placeholder-val="{{ false }}">
+                <div style="text-align:center;padding:14px;font-size:13px;color:#B8B2A8;border:1px dashed rgba(35,34,32,.14);border-radius:12px">Aucun document requis à cette étape.</div>
+              </sc-if>
+              <button class="crm-add" onClick="{{ addDoc }}" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px dashed rgba(35,34,32,.2);background:#F9F8F5;color:#8A847C;border-radius:12px;padding:12px;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                Ajouter un document
+              </button>
+            </div>
+          </section>
+          <section style="border-top:1px solid rgba(35,34,32,.08);padding-top:24px;margin-bottom:26px">
+            <div style="display:flex;align-items:center;gap:14px;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:14px;padding:16px 18px">
+              <span style="width:38px;height:38px;flex:0 0 auto;border-radius:10px;background:#F9EEF0;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:14.5px;font-weight:600">Étape bloquante</div>
+                <div style="font-size:12px;color:#8A847C;margin-top:2px;line-height:1.45">Le candidat ne peut pas avancer tant que cette étape n'est pas validée.</div>
+              </div>
+              <sc-if value="{{ curBlocking }}" hint-placeholder-val="{{ true }}">
+                <button onClick="{{ toggleBlocking }}" aria-label="Désactiver" style="width:46px;height:27px;flex:0 0 auto;border-radius:999px;border:none;cursor:pointer;background:#8D1D2C;position:relative;transition:background .2s"><span style="position:absolute;top:3px;left:22px;width:21px;height:21px;border-radius:50%;background:#fff;transition:left .2s"></span></button>
+              </sc-if>
+              <sc-if value="{{ curNotBlocking }}" hint-placeholder-val="{{ false }}">
+                <button onClick="{{ toggleBlocking }}" aria-label="Activer" style="width:46px;height:27px;flex:0 0 auto;border-radius:999px;border:none;cursor:pointer;background:#DDD8CF;position:relative;transition:background .2s"><span style="position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:left .2s"></span></button>
+              </sc-if>
+            </div>
+          </section>
+          <button class="crm-cta" onClick="{{ close }}" style="width:100%;background:#8D1D2C;color:#fff;border:none;border-radius:999px;padding:14px;font-size:14px;font-weight:600;cursor:pointer;transition:filter .2s">Terminé</button>
+          <sc-if value="{{ canDeleteStage }}" hint-placeholder-val="{{ true }}">
+            <button class="crm-trash" onClick="{{ deleteStage }}" style="width:100%;margin-top:10px;background:none;border:none;color:#8A847C;border-radius:999px;padding:10px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:background .2s"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>Supprimer cette étape</button>
+          </sc-if>
+          <p style="text-align:center;font-size:11.5px;color:#B8B2A8;margin:12px 0 0">Les modifications sont enregistrées automatiquement.</p>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ===== DRAWER FICHE CANDIDAT ===== -->
+  <sc-if value="{{ candOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;inset:0;z-index:100">
+      <div onClick="{{ closeCand }}" style="position:absolute;inset:0;background:rgba(35,34,32,.34);backdrop-filter:blur(2px)"></div>
+      <div style="position:absolute;top:0;right:0;bottom:0;width:min(468px,94vw);background:#FCFBF8;box-shadow:-16px 0 40px rgba(28,59,46,.14);overflow-y:auto;animation:crmSlide .28s ease">
+        <div style="position:sticky;top:0;z-index:2;background:rgba(252,251,248,.94);backdrop-filter:blur(10px);border-bottom:1px solid rgba(35,34,32,.08);padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:14px">
+          <div style="display:flex;align-items:center;gap:13px;min-width:0">
+            <span style="{{ candAvatarStyle }}">{{ candInitials }}</span>
+            <div style="min-width:0">
+              <div style="font-family:'Gotham';font-weight:400;font-size:20px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ candName }}</div>
+              <div style="font-size:12px;color:#8A847C;display:flex;align-items:center;gap:5px;margin-top:2px"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#B8B2A8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z"/><circle cx="12" cy="10" r="3"/></svg>{{ candZone }}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex:0 0 auto">
+            <button class="crm-gear" onClick="{{ printParcours }}" aria-label="Imprimer le parcours" style="width:34px;height:34px;border-radius:9px;border:1px solid rgba(35,34,32,.12);background:#fff;color:#5C5950;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
+            </button>
+            <button onClick="{{ closeCand }}" aria-label="Fermer" style="width:34px;height:34px;border-radius:9px;border:1px solid rgba(35,34,32,.12);background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C5950" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
+        <div style="padding:24px">
+          <sc-if value="{{ candClosed }}" hint-placeholder-val="{{ false }}">
+            <div style="background:#E7F2EA;border:1px solid rgba(26,102,41,.2);border-radius:14px;padding:16px 18px;margin-bottom:20px">
+              <div style="display:flex;align-items:center;gap:9px;margin-bottom:8px"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#1A6629" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg><span style="font-size:13.5px;font-weight:600;color:#1A6629">Parcours clôturé · {{ candClosedDate }}</span></div>
+              <div style="font-size:13px;line-height:1.55;color:#3F5B4C">{{ candClosureNote }}</div>
+              <button class="crm-add" onClick="{{ printParcours }}" style="margin-top:12px;display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(26,102,41,.3);background:#fff;color:#1A6629;border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:600;cursor:pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>Imprimer le dossier complet</button>
+            </div>
+          </sc-if>
+          <button class="crm-card" onClick="{{ openStageModal }}" style="width:100%;text-align:left;display:flex;align-items:center;gap:12px;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:14px;padding:15px 18px;margin-bottom:24px;cursor:pointer;transition:border-color .2s,box-shadow .25s">
+            <span style="{{ candStatusStyle }}">{{ candStatusLabel }}</span>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:13px;color:#5C5950">Étape {{ candStageNum }}/{{ candStageTotal }} · <b style="color:#232220;font-weight:600">{{ candStageName }}</b></div>
+              <div style="font-size:11.5px;color:#8A847C;margin-top:2px">Gérer les documents & annotations</div>
+            </div>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C7C1B7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:0 0 auto"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+
+          <div style="display:flex;align-items:center;gap:9px;margin-bottom:16px">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+            <span style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8A847C;font-weight:600">Progression du parcours</span>
+          </div>
+          <div style="display:flex;flex-direction:column">
+            <sc-for list="{{ candSteps }}" as="t" hint-placeholder-count="8">
+              <div style="display:flex;gap:14px">
+                <div style="display:flex;flex-direction:column;align-items:center;flex:0 0 auto">
+                  <span style="{{ t.dotStyle }}"><sc-if value="{{ t.done }}" hint-placeholder-val="{{ true }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></sc-if><sc-if value="{{ t.current }}" hint-placeholder-val="{{ false }}"><span style="width:8px;height:8px;border-radius:50%;background:#fff"></span></sc-if></span>
+                  <sc-if value="{{ t.line }}" hint-placeholder-val="{{ true }}"><span style="{{ t.lineStyle }}"></span></sc-if>
+                </div>
+                <div style="padding-bottom:16px;min-width:0">
+                  <div style="{{ t.labelStyle }}">{{ t.name }}</div>
+                  <sc-if value="{{ t.current }}" hint-placeholder-val="{{ false }}"><div style="font-size:12px;color:#8D1D2C;margin-top:2px">Étape en cours</div></sc-if>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+
+          <div style="border-top:1px solid rgba(35,34,32,.08);padding-top:22px;margin-top:6px">
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:14px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+              <span style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8A847C;font-weight:600">Documents · étape en cours</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:9px">
+              <sc-for list="{{ candDocs }}" as="d" hint-placeholder-count="2">
+                <div style="display:flex;align-items:center;gap:11px;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:11px;padding:11px 14px">
+                  <span style="width:30px;height:30px;flex:0 0 auto;border-radius:8px;background:#F4EFE8;display:flex;align-items:center;justify-content:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6b4420" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
+                  <div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ d.name }}</div></div>
+                  <span style="{{ d.badgeStyle }}">{{ d.badge }}</span>
+                </div>
+              </sc-for>
+              <sc-if value="{{ candNoDocs }}" hint-placeholder-val="{{ false }}"><div style="font-size:12.5px;color:#B8B2A8;padding:4px 2px">Aucun document requis à cette étape.</div></sc-if>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ===== MODAL ÉTAPE EN COURS (documents + annotations) ===== -->
+  <sc-if value="{{ stageModalOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:20px">
+      <div onClick="{{ closeStageModal }}" style="position:absolute;inset:0;background:rgba(35,34,32,.46);backdrop-filter:blur(3px)"></div>
+      <div ref="{{ modalRef }}" tabindex="-1" style="position:relative;width:min(560px,96vw);max-height:88vh;overflow-y:auto;background:#FCFBF8;border-radius:16px;box-shadow:0 24px 60px rgba(28,59,46,.26);outline:none;animation:crmUp .25s ease">
+        <div style="position:sticky;top:0;z-index:2;background:rgba(252,251,248,.96);backdrop-filter:blur(10px);border-bottom:1px solid rgba(35,34,32,.08);padding:20px 24px;display:flex;align-items:flex-start;justify-content:space-between;gap:14px">
+          <div style="min-width:0">
+            <div style="font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:#8A847C;font-weight:600;margin-bottom:6px">Étape en cours · {{ candName }}</div>
+            <div style="font-family:'Gotham';font-weight:400;font-size:20px;letter-spacing:-.01em">Étape {{ modalStageNum }} · {{ modalStageName }}</div>
+          </div>
+          <button onClick="{{ closeStageModal }}" aria-label="Fermer" style="width:34px;height:34px;flex:0 0 auto;border-radius:9px;border:1px solid rgba(35,34,32,.12);background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C5950" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div style="padding:22px 24px">
+          <!-- Documents -->
+          <section style="margin-bottom:26px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px">
+              <div style="display:flex;align-items:center;gap:9px">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+                <span style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8A847C;font-weight:600">Documents</span>
+              </div>
+              <span style="font-size:11.5px;color:#8A847C">{{ modalMissingLabel }}</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:9px">
+              <sc-for list="{{ modalDocs }}" as="d" hint-placeholder-count="2">
+                <div style="display:flex;align-items:center;gap:12px;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:12px;padding:11px 14px">
+                  <sc-if value="{{ d.received }}" hint-placeholder-val="{{ false }}"><span style="width:30px;height:30px;flex:0 0 auto;border-radius:8px;background:#E7F2EA;display:flex;align-items:center;justify-content:center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1A6629" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></sc-if>
+                  <sc-if value="{{ d.notReceived }}" hint-placeholder-val="{{ true }}"><span style="width:30px;height:30px;flex:0 0 auto;border-radius:8px;background:#F9EEF0;display:flex;align-items:center;justify-content:center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></span></sc-if>
+                  <div style="flex:1;min-width:0">
+                    <div style="display:flex;align-items:center;gap:8px"><span style="font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ d.name }}</span><span style="{{ d.reqBadgeStyle }}">{{ d.reqBadge }}</span></div>
+                    <sc-if value="{{ d.received }}" hint-placeholder-val="{{ false }}"><div style="font-size:11.5px;color:#1A6629;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Reçu · {{ d.fileName }}</div></sc-if>
+                    <sc-if value="{{ d.notReceived }}" hint-placeholder-val="{{ true }}"><div style="font-size:11.5px;color:#8D1D2C;margin-top:2px">Manquant</div></sc-if>
+                  </div>
+                  <sc-if value="{{ d.received }}" hint-placeholder-val="{{ false }}"><button onClick="{{ d.onRemove }}" style="flex:0 0 auto;border:1px solid rgba(35,34,32,.14);background:#fff;color:#8A847C;border-radius:8px;padding:6px 11px;font-size:12px;font-weight:600;cursor:pointer">Retirer</button></sc-if>
+                  <sc-if value="{{ d.notReceived }}" hint-placeholder-val="{{ true }}"><label style="flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;border:none;background:#8D1D2C;color:#fff;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05 12.25 20.24a5 5 0 0 1-7.07-7.07l9.19-9.19a3 3 0 0 1 4.24 4.24l-9.2 9.19a1 1 0 0 1-1.41-1.41l8.49-8.49"/></svg>Joindre<input type="file" onChange="{{ d.onAttach }}" style="display:none"/></label></sc-if>
+                </div>
+              </sc-for>
+              <sc-if value="{{ modalNoDocs }}" hint-placeholder-val="{{ false }}"><div style="text-align:center;padding:14px;font-size:13px;color:#B8B2A8;border:1px dashed rgba(35,34,32,.14);border-radius:12px">Aucun document requis à cette étape.</div></sc-if>
+            </div>
+          </section>
+
+          <!-- Annotations -->
+          <section style="border-top:1px solid rgba(35,34,32,.08);padding-top:22px">
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:14px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8A847C;font-weight:600">Annotations</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px">
+              <sc-for list="{{ modalNotes }}" as="n" hint-placeholder-count="2">
+                <div style="background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:12px;padding:12px 14px">
+                  <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+                    <span style="font-size:12.5px;font-weight:600;color:#232220">{{ n.author }}</span>
+                    <span style="font-size:11px;color:#B8B2A8">{{ n.date }}</span>
+                    <span style="flex:1"></span>
+                    <span style="{{ n.badgeStyle }}"><sc-if value="{{ n.isPrivate }}" hint-placeholder-val="{{ false }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Privée</sc-if><sc-if value="{{ n.isPublic }}" hint-placeholder-val="{{ true }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>Publique</sc-if></span>
+                  </div>
+                  <div style="font-size:13px;line-height:1.5;color:#5C5950">{{ n.text }}</div>
+                </div>
+              </sc-for>
+              <sc-if value="{{ modalNoNotes }}" hint-placeholder-val="{{ true }}"><div style="font-size:12.5px;color:#B8B2A8;padding:2px">Aucune annotation pour le moment.</div></sc-if>
+            </div>
+            <div style="background:#fff;border:1px solid rgba(35,34,32,.12);border-radius:12px;padding:12px">
+              <textarea class="crm-in" rows="2" value="{{ noteDraft }}" onInput="{{ setNoteDraft }}" placeholder="Ajouter une annotation…" style="width:100%;box-sizing:border-box;border:none;background:none;font-size:13.5px;line-height:1.5;color:#232220;outline:none;resize:vertical"></textarea>
+              <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+                <div style="display:flex;gap:3px;background:#F4EFE8;border-radius:9px;padding:3px;flex:1;max-width:230px">
+                  <button onClick="{{ setNotePublic }}" style="{{ notePubStyle }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>Publique</button>
+                  <button onClick="{{ setNotePrivate }}" style="{{ notePrivStyle }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Privée</button>
+                </div>
+                <span style="flex:1"></span>
+                <button class="crm-cta" onClick="{{ submitNote }}" style="border:none;background:#232220;color:#fff;border-radius:9px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;transition:filter .2s">Ajouter</button>
+              </div>
+              <div style="font-size:11px;color:#B8B2A8;margin-top:8px;line-height:1.4">Une annotation <b style="color:#1A6629;font-weight:600">publique</b> est visible par le candidat ; une <b style="color:#5C5950;font-weight:600">privée</b> reste interne à l'équipe.</div>
+            </div>
+          </section>
+
+          <!-- Faire avancer / clôturer -->
+          <section style="border-top:1px solid rgba(35,34,32,.08);padding-top:20px;margin-top:22px">
+            <sc-if value="{{ canAdvance }}" hint-placeholder-val="{{ true }}"><button class="crm-cta" onClick="{{ advanceStage }}" style="width:100%;background:#8D1D2C;color:#fff;border:none;border-radius:999px;padding:14px;font-size:14px;font-weight:600;cursor:pointer;transition:filter .2s;display:inline-flex;align-items:center;justify-content:center;gap:8px">Valider l'étape & passer à la suivante<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></sc-if>
+            <sc-if value="{{ canCloseParcours }}" hint-placeholder-val="{{ false }}"><button class="crm-cta" onClick="{{ openClosure }}" style="width:100%;background:#1A6629;color:#fff;border:none;border-radius:999px;padding:14px;font-size:14px;font-weight:600;cursor:pointer;transition:filter .2s;display:inline-flex;align-items:center;justify-content:center;gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>Clôturer le parcours</button></sc-if>
+            <sc-if value="{{ cannotClose }}" hint-placeholder-val="{{ false }}"><div style="width:100%;box-sizing:border-box;background:#F4EFE8;color:#8A847C;border-radius:999px;padding:13px;font-size:13px;font-weight:600;text-align:center">{{ advanceHint }}</div></sc-if>
+            <sc-if value="{{ cannotAdvance }}" hint-placeholder-val="{{ false }}"><div style="width:100%;box-sizing:border-box;background:#F4EFE8;color:#8A847C;border-radius:999px;padding:13px;font-size:13px;font-weight:600;text-align:center">{{ advanceHint }}</div></sc-if>
+          </section>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ===== MODAL CLÔTURE ===== -->
+  <sc-if value="{{ showClosure }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;inset:0;z-index:130;display:flex;align-items:center;justify-content:center;padding:20px">
+      <div onClick="{{ closeClosure }}" style="position:absolute;inset:0;background:rgba(35,34,32,.46);backdrop-filter:blur(3px)"></div>
+      <div style="position:relative;width:min(460px,96vw);background:#FCFBF8;border-radius:16px;box-shadow:0 24px 60px rgba(28,59,46,.26);overflow:hidden;animation:crmUp .25s ease">
+        <div style="padding:24px 24px 0">
+          <span style="width:44px;height:44px;border-radius:12px;background:#E7F2EA;display:flex;align-items:center;justify-content:center;margin-bottom:14px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A6629" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg></span>
+          <div style="font-family:'Gotham';font-weight:400;font-size:21px;letter-spacing:-.01em;margin-bottom:6px">Clôturer le parcours</div>
+          <div style="font-size:13.5px;line-height:1.55;color:#8A847C;margin-bottom:18px">Le parcours de <b style="color:#232220;font-weight:600">{{ candName }}</b> sera marqué comme terminé. Ajoutez une note de clôture (visible dans le dossier imprimé).</div>
+          <label style="display:block;font-size:12px;color:#8A847C;margin-bottom:6px">Note de clôture</label>
+          <textarea class="crm-in" rows="4" value="{{ closureNote }}" onInput="{{ setClosureNote }}" placeholder="Ex. : Boutique ouverte le 12/09. Dossier complet, franchisé opérationnel." style="width:100%;box-sizing:border-box;border:1px solid rgba(35,34,32,.14);background:#fff;border-radius:10px;padding:12px 13px;font-size:13.5px;line-height:1.55;color:#232220;outline:none;resize:vertical;transition:border-color .2s"></textarea>
+        </div>
+        <div style="display:flex;gap:10px;padding:18px 24px 22px">
+          <button onClick="{{ closeClosure }}" style="flex:0 0 auto;border:1px solid rgba(35,34,32,.14);background:#fff;color:#5C5950;border-radius:999px;padding:12px 20px;font-size:13.5px;font-weight:600;cursor:pointer">Annuler</button>
+          <button class="crm-cta" onClick="{{ confirmClosure }}" style="flex:1;background:#1A6629;color:#fff;border:none;border-radius:999px;padding:12px;font-size:13.5px;font-weight:600;cursor:pointer;transition:filter .2s">Clôturer & valider</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+</div>
+
+<!-- ===== VUE IMPRESSION — dossier complet ===== -->
+<div class="crm-print" style="font-family:'Gotham',-apple-system,system-ui,sans-serif;color:#232220">
+  <sc-if value="{{ candOpen }}" hint-placeholder-val="{{ true }}">
+    <div>
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:20px;border-bottom:2px solid #232220;padding-bottom:16px;margin-bottom:24px">
+        <div>
+          <div style="font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#8A847C;font-weight:700;margin-bottom:8px">L'Atelier By · Dossier candidat</div>
+          <div style="font-family:'Gotham';font-size:26px;letter-spacing:-.01em">{{ candName }}</div>
+          <div style="font-size:13px;color:#5C5950;margin-top:4px">{{ candZone }} · Étape {{ candStageNum }}/{{ candStageTotal }} — {{ candStageName }}</div>
+        </div>
+        <div style="text-align:right;font-size:12px;color:#8A847C">Édité le {{ printDate }}</div>
+      </div>
+
+      <sc-if value="{{ candClosed }}" hint-placeholder-val="{{ false }}">
+        <div style="border:1px solid rgba(26,102,41,.3);border-radius:10px;padding:14px 16px;margin-bottom:24px">
+          <div style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#1A6629;margin-bottom:6px">Parcours clôturé · {{ candClosedDate }}</div>
+          <div style="font-size:13px;line-height:1.55;color:#3F5B4C">{{ candClosureNote }}</div>
+        </div>
+      </sc-if>
+
+      <sc-for list="{{ printSteps }}" as="p" hint-placeholder-count="8">
+        <div style="page-break-inside:avoid;margin-bottom:22px">
+          <div style="display:flex;align-items:baseline;gap:12px;border-bottom:1px solid rgba(35,34,32,.15);padding-bottom:8px;margin-bottom:12px">
+            <span style="font-family:'Gotham';font-size:16px;font-weight:600">Étape {{ p.num }} — {{ p.name }}</span>
+            <span style="flex:1"></span>
+            <span style="{{ p.statusStyle }}">{{ p.statusText }}</span>
+          </div>
+          <div style="font-size:12px;color:#8A847C;margin-bottom:4px">E-mail type — objet</div>
+          <div style="font-size:13.5px;font-weight:600;margin-bottom:12px">{{ p.subject }}</div>
+          <sc-if value="{{ p.hasDocs }}" hint-placeholder-val="{{ true }}">
+            <div style="font-size:12px;color:#8A847C;margin-bottom:6px">Documents</div>
+            <sc-for list="{{ p.docs }}" as="d" hint-placeholder-count="2">
+              <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dotted rgba(35,34,32,.14)">
+                <span style="font-size:13px;font-weight:600;flex:1">{{ d.name }} <span style="font-weight:400;color:#8A847C">· {{ d.reqLabel }}</span></span>
+                <sc-if value="{{ d.received }}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;color:#5C5950">{{ d.fileName }}</span></sc-if>
+                <span style="{{ d.statusStyle }}">{{ d.statusLabel }}</span>
+              </div>
+            </sc-for>
+          </sc-if>
+        </div>
+
+        <!-- PDF interposés : une page de garde par document joint -->
+        <sc-for list="{{ p.attachedDocs }}" as="a" hint-placeholder-count="0">
+          <div style="page-break-before:always;border:1.5px solid #232220;border-radius:12px;min-height:220mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px">
+            <div style="font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#8A847C;font-weight:700;margin-bottom:18px">Pièce jointe — Étape {{ p.num }} · {{ p.name }}</div>
+            <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:18px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+            <div style="font-family:'Gotham';font-size:22px;letter-spacing:-.01em;margin-bottom:8px">{{ a.name }}</div>
+            <div style="font-size:14px;color:#5C5950">{{ a.fileName }}</div>
+            <div style="font-size:12px;color:#B8B2A8;margin-top:24px">Le document PDF est inséré ici dans le dossier relié.</div>
+          </div>
+        </sc-for>
+      </sc-for>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1120,&quot;height&quot;:800},&quot;accent&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#8D1D2C&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Style&quot;}}">
+class Component extends DCLogic {
+  state = {
+    view: 'candidates',
+    openIdx: null,
+    openCand: null,
+    stageModalOpen: false,
+    noteDraft: '',
+    notePrivate: false,
+    showClosure: false,
+    closureNote: '',
+    stages: [
+      { name:'Dossier reçu', blocking:false,
+        subject:'Bonne réception de votre candidature',
+        body:"Bonjour {prenom},\n\nNous avons bien reçu votre candidature pour L'Atelier By et vous en remercions. Notre équipe l'étudie et revient vers vous sous 5 jours ouvrés.\n\nÀ très vite,\nL'équipe recrutement",
+        docs:[{name:'CV',required:true},{name:'Lettre de motivation',required:true}] },
+      { name:'Analyse & validation du dossier', blocking:true,
+        subject:'Votre dossier est validé',
+        body:"Bonjour {prenom},\n\nBonne nouvelle : votre dossier est validé ! Nous aimerions vous rencontrer. Répondez à cet e-mail pour convenir d'un créneau d'entretien.\n\nPierre Boseret — L'Atelier By",
+        docs:[{name:"Pièce d'identité",required:true},{name:"Justificatif de capacité d'apport",required:true}] },
+      { name:'Entretien découverte', blocking:true,
+        subject:'Confirmation de votre entretien découverte',
+        body:"Bonjour {prenom},\n\nVotre entretien découverte est confirmé le {date}. Nous parlerons de votre projet, de votre zone ({zone}) et répondrons à toutes vos questions.\n\nÀ bientôt,\nL'équipe recrutement",
+        docs:[] },
+      { name:'Immersion en boutique', blocking:false,
+        subject:"Votre programme d'immersion",
+        body:"Bonjour {prenom},\n\nVoici le programme de votre immersion en boutique. Merci de nous retourner la convention signée avant votre premier jour.\n\nL'équipe L'Atelier By",
+        docs:[{name:"Convention d'immersion signée",required:true}] },
+      { name:'Formation aux 3 métiers', blocking:false,
+        subject:'Votre planning de formation',
+        body:"Bonjour {prenom},\n\nVotre formation aux 3 métiers démarre bientôt. Vous trouverez le planning détaillé en pièce jointe.\n\nL'équipe formation",
+        docs:[{name:"Attestation sur l'honneur",required:false}] },
+      { name:'DIP & signature du contrat', blocking:true,
+        subject:'Remise du DIP et du contrat de franchise',
+        body:"Bonjour {prenom},\n\nVeuillez trouver le Document d'Information Précontractuelle (DIP) et le contrat de franchise. Le délai légal de réflexion est de 1 mois avant la signature.\n\nL'équipe L'Atelier By",
+        docs:[{name:'DIP signé',required:true},{name:'Contrat de franchise signé',required:true},{name:"Justificatif d'apport",required:true}] },
+      { name:'Montage financier', blocking:true,
+        subject:'Validation de votre montage financier',
+        body:"Bonjour {prenom},\n\nFélicitations, votre montage financier est validé. Nous pouvons avancer vers la signature du bail et la préparation de l'ouverture.\n\nL'équipe L'Atelier By",
+        docs:[{name:'Business plan',required:true},{name:'Accord de principe bancaire',required:true}] },
+      { name:'Ouverture de la boutique', blocking:false,
+        subject:"Félicitations — préparons l'ouverture",
+        body:"Bonjour {prenom},\n\nLe grand jour approche ! Voici la checklist finale avant l'ouverture de votre boutique ({zone}).\n\nToute l'équipe L'Atelier By",
+        docs:[{name:'Bail commercial',required:true},{name:"Attestations d'assurance",required:true},{name:'Enregistrement AFSCA',required:true}] },
+    ],
+    zonesMeta: [
+      { name:'Nivelles — Grand-Place', type:'Emplacement disponible', kind:'available', meta:'95 m² · T4 2026' },
+      { name:'Louvain-la-Neuve — Agora', type:'Emplacement disponible', kind:'available', meta:'78 m² · T1 2027' },
+      { name:'Namur', type:'Zone ciblée', kind:'target', meta:'En prospection' },
+      { name:'Wavre', type:'Boutique existante', kind:'shop', meta:'depuis 2021' },
+      { name:'Charleroi', type:'Zone ciblée', kind:'target', meta:'En prospection' },
+    ],
+    candidates: [
+      { name:'Thomas Lemaire', zone:'Nivelles — Grand-Place', stageIdx:5, waiting:true, updated:"aujourd'hui",
+        docState:{ '5|DIP signé':{received:true,file:'DIP-lemaire-signe.pdf'} },
+        notes:[ {text:"Très motivé, apport confirmé. Relancer pour le contrat signé.",private:false,author:'Pierre B.',date:'hier'},
+                {text:"Note interne : négocie encore le loyer avec le bailleur.",private:true,author:'Pierre B.',date:'il y a 3 j'} ] },
+      { name:'Sophie Marchal', zone:'Louvain-la-Neuve — Agora', stageIdx:2, waiting:false, updated:'hier', docState:{}, notes:[] },
+      { name:'Karim Haddad', zone:'Namur', stageIdx:1, waiting:true, updated:'il y a 2 j', docState:{}, notes:[] },
+      { name:'Élise Dubois', zone:'Nivelles — Grand-Place', stageIdx:3, waiting:false, updated:'il y a 3 j', docState:{}, notes:[] },
+      { name:'Marc Ferolli', zone:'Wavre', stageIdx:6, waiting:true, updated:'hier', docState:{}, notes:[] },
+      { name:'Nadia Ben Salah', zone:'Charleroi', stageIdx:0, waiting:false, updated:'aujourd\u2019hui', docState:{}, notes:[] },
+      { name:'Julien Piret', zone:'Louvain-la-Neuve — Agora', stageIdx:4, waiting:false, updated:'il y a 5 j', docState:{}, notes:[] },
+      { name:'Amélie Renard', zone:'Namur', stageIdx:7, waiting:false, updated:'il y a 1 j', docState:{}, notes:[] },
+    ],
+  };
+
+  _AV = ['#8D1D2C','#232220','#7A2E4A','#6b4420','#3F5B4C'];
+  _initials(n){ return n.trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase(); }
+  _avatar(i, sz){ const s = sz||36; return { width:s+'px', height:s+'px', borderRadius:'50%', background:this._AV[i%this._AV.length], color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', fontSize:(s<32?'11px':'12.5px'), fontWeight:600, flex:'0 0 auto', letterSpacing:'.02em' }; }
+  _zoneShort(z){ return z.split(' — ')[0]; }
+  docLabel(n){ return n===0 ? 'Aucun document' : (n + (n>1 ? ' documents' : ' document')); }
+
+  _clamp(i){ const n=this.state.stages.length; return Math.max(0, Math.min(i, n-1)); }
+  _status(c){
+    const last = this.state.stages.length-1;
+    const idx = this._clamp(c.stageIdx);
+    const stg = this.state.stages[idx];
+    if(idx>=last) return { label:'Ouverture', bg:'#F7EFE6', fg:'#6b4420', dot:'#C9821E' };
+    if(c.waiting && stg.blocking) return { label:'En attente', bg:'#F9EEF0', fg:'#8D1D2C', dot:'#8D1D2C' };
+    if(idx===0) return { label:'Nouveau', bg:'#EFEDF6', fg:'#4B3F7A', dot:'#6C5CC4' };
+    return { label:'En cours', bg:'#E7F2EA', fg:'#1A6629', dot:'#1A6629' };
+  }
+  _chip(st){ return { display:'inline-flex', alignItems:'center', gap:'6px', background:st.bg, color:st.fg, borderRadius:'999px', padding:'4px 11px', fontSize:'11.5px', fontWeight:600, whiteSpace:'nowrap' }; }
+
+  _patchCur(patch){ this.setState(s => { const i=s.openIdx; if(i==null) return {}; const stages=s.stages.slice(); const cur={...stages[i]}; Object.assign(cur, typeof patch==='function'?patch(cur):patch); stages[i]=cur; return {stages}; }); }
+  _patchDocs(fn){ this.setState(s => { const i=s.openIdx; if(i==null) return {}; const stages=s.stages.slice(); const cur={...stages[i]}; cur.docs=fn(cur.docs.slice()); stages[i]=cur; return {stages}; }); }
+  setStageName = e => this._patchCur({ name: e.target.value });
+  setSubject = e => this._patchCur({ subject: e.target.value });
+  addStage = () => this.setState(s => {
+    const stages = s.stages.concat([{ name:'Nouvelle étape', blocking:false, subject:"Objet de l'e-mail", body:"Bonjour {prenom},\n\n", docs:[] }]);
+    return { stages, view:'settings', openIdx: stages.length-1 };
+  });
+  deleteStage = () => this.setState(s => {
+    const i=s.openIdx; if(i==null || s.stages.length<=1) return {};
+    const stages=s.stages.slice(); stages.splice(i,1);
+    const candidates=s.candidates.map(c=>({ ...c, stageIdx: Math.max(0, Math.min(c.stageIdx, stages.length-1)) }));
+    return { stages, candidates, openIdx:null };
+  });
+  moveStage = (i, dir) => this.setState(s => {
+    const j=i+dir; if(j<0 || j>=s.stages.length) return {};
+    const stages=s.stages.slice(); const tmp=stages[i]; stages[i]=stages[j]; stages[j]=tmp;
+    const candidates=s.candidates.map(c=>{ let k=c.stageIdx; if(k===i)k=j; else if(k===j)k=i; return {...c, stageIdx:k}; });
+    let openIdx=s.openIdx; if(openIdx===i)openIdx=j; else if(openIdx===j)openIdx=i;
+    return { stages, candidates, openIdx };
+  });
+  setBody = e => this._patchCur({ body: e.target.value });
+  toggleBlocking = () => this._patchCur(c => ({ blocking: !c.blocking }));
+  addDoc = () => this._patchDocs(docs => { docs.push({ name:'Nouveau document', required:true }); return docs; });
+  close = () => this.setState({ openIdx: null });
+  closeCand = () => this.setState({ openCand: null, stageModalOpen:false });
+
+  _patchCand(fn){ this.setState(s => { const i=s.openCand; if(i==null) return {}; const candidates=s.candidates.slice(); const c={...candidates[i]}; fn(c); candidates[i]=c; return {candidates}; }); }
+  openStageModal = () => this.setState({ stageModalOpen:true });
+  modalRef = el => { this._modalEl = el; };
+  componentDidUpdate(prevProps, prevState){
+    if(this.state.stageModalOpen && prevState && !prevState.stageModalOpen && this._modalEl){
+      const el = this._modalEl;
+      try { el.focus({ preventScroll:true }); } catch(e) { el.focus(); }
+      el.scrollTop = 0;
+    }
+  }
+  closeStageModal = () => this.setState({ stageModalOpen:false, noteDraft:'', notePrivate:false });
+  setNoteDraft = e => this.setState({ noteDraft: e.target.value });
+  setNotePublic = () => this.setState({ notePrivate:false });
+  setNotePrivate = () => this.setState({ notePrivate:true });
+  submitNote = () => {
+    const t = (this.state.noteDraft||'').trim(); if(!t) return;
+    const priv = this.state.notePrivate;
+    this._patchCand(c => { c.notes = [{ text:t, private:priv, author:'Vous', date:"à l'instant" }, ...(c.notes||[])]; });
+    this.setState({ noteDraft:'', notePrivate:false });
+  };
+  advanceStage = () => { this._patchCand(c => { c.stageIdx = Math.min(this.state.stages.length-1, c.stageIdx+1); }); this.setState({ stageModalOpen:false }); };
+  openClosure = () => this.setState({ showClosure:true, closureNote:'' });
+  closeClosure = () => this.setState({ showClosure:false });
+  setClosureNote = e => this.setState({ closureNote: e.target.value });
+  confirmClosure = () => {
+    const note = (this.state.closureNote||'').trim();
+    const d = new Date().toLocaleDateString('fr-BE', { day:'2-digit', month:'long', year:'numeric' });
+    this._patchCand(c => { c.closed=true; c.closureNote=note; c.closedDate=d; c.waiting=false; });
+    this.setState({ showClosure:false, stageModalOpen:false, closureNote:'' });
+  };
+  printParcours = () => { window.print(); };
+  goCandidates = () => this.setState({ view:'candidates', openIdx:null, openCand:null });
+  goLocations = () => this.setState({ view:'locations', openIdx:null, openCand:null });
+  goSettings = () => this.setState({ view:'settings', openIdx:null, openCand:null });
+
+  renderVals(){
+    const st = this.state;
+    const accent = this.props.accent ?? '#8D1D2C';
+    const N = st.stages.length;
+
+    const tabBase = { display:'inline-flex', alignItems:'center', gap:'7px', border:'none', background:'none', cursor:'pointer', font:'inherit', fontSize:'13px', fontWeight:600, padding:'8px 12px', borderRadius:'9px', transition:'color .2s,background .2s' };
+    const tab = active => active ? { ...tabBase, color:'#232220', background:'#F1ECE4' } : { ...tabBase, color:'#8A847C' };
+    const settingsBtn = active => ({ width:'38px', height:'38px', flex:'0 0 auto', borderRadius:'10px', border:'1px solid '+(active?'#8D1D2C':'rgba(35,34,32,.12)'), background:active?'#8D1D2C':'#fff', color:active?'#fff':'#5C5950', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', transition:'all .2s' });
+
+    // Candidates table
+    const candidates = st.candidates.map((c,i) => {
+      const sidx = this._clamp(c.stageIdx);
+      const stg = st.stages[sidx];
+      const status = this._status(c);
+      return {
+        name:c.name, initials:this._initials(c.name), avatarStyle:this._avatar(i),
+        zoneShort:this._zoneShort(c.zone), updated:c.updated,
+        stageName:stg.name, stageNum:sidx+1, stageTotal:N,
+        progressStyle:{ width:((sidx+1)/N*100)+'%', height:'100%', background:accent, borderRadius:'5px', transition:'width .3s' },
+        statusLabel:status.label, statusStyle:this._chip(status),
+        onOpen: () => this.setState({ openCand:i }),
+      };
+    });
+
+    // Locations
+    const zones = st.zonesMeta.map(z => {
+      const list = st.candidates.map((c,i)=>({c,i})).filter(o=>o.c.zone===z.name).map(({c,i}) => {
+        const sidx=this._clamp(c.stageIdx); const stg=st.stages[sidx]; const status=this._status(c);
+        return { name:c.name, initials:this._initials(c.name), avatarStyle:this._avatar(i,30),
+          stageName:stg.name, stageNum:sidx+1, stageTotal:N,
+          dotStyle:{ width:'9px', height:'9px', borderRadius:'50%', background:status.dot, flex:'0 0 auto' },
+          onOpen:()=>this.setState({ openCand:i }) };
+      });
+      const typeStyle = z.kind==='available'
+        ? { fontSize:'11px', fontWeight:600, color:'#6b4420', background:'#F7EFE6', borderRadius:'6px', padding:'2px 8px' }
+        : (z.kind==='shop' ? { fontSize:'11px', fontWeight:600, color:'#1A6629', background:'#E7F2EA', borderRadius:'6px', padding:'2px 8px' }
+        : { fontSize:'11px', fontWeight:600, color:'#8A847C', background:'#F1ECE4', borderRadius:'6px', padding:'2px 8px' });
+      return { name:z.name, type:z.type, meta:z.meta, typeStyle, count:list.length, list, empty:list.length===0 };
+    });
+
+    // Settings stage list
+    const numBase = { width:'40px', height:'40px', borderRadius:'50%', display:'flex', alignItems:'center', justifyContent:'center', fontWeight:600, fontSize:'15px', flex:'0 0 auto', letterSpacing:'-.01em' };
+    const stages = st.stages.map((s,i) => ({
+      num:i+1, name:s.name, subject:s.subject, blocking:s.blocking, notBlocking:!s.blocking,
+      active: st.openIdx===i, isFirst:i===0, isLast:i===N-1,
+      docLabel:this.docLabel(s.docs.length),
+      numStyle:{ ...numBase, background: st.openIdx===i ? accent : '#232220', color:'#FCFBF8' },
+      docChipStyle: s.docs.length===0
+        ? { display:'inline-flex', alignItems:'center', gap:'7px', borderRadius:'8px', padding:'5px 11px', fontSize:'12px', color:'#B8B2A8' }
+        : { display:'inline-flex', alignItems:'center', gap:'7px', background:'#F7EFE6', border:'1px solid rgba(107,68,32,.14)', borderRadius:'8px', padding:'5px 11px', fontSize:'12px', fontWeight:500, color:'#6b4420' },
+      onGear: () => this.setState({ openIdx:i }),
+      onUp: () => this.moveStage(i,-1),
+      onDown: () => this.moveStage(i,1),
+      upStyle: { width:'26px', height:'18px', borderRadius:'6px', border:'1px solid rgba(35,34,32,.12)', background:'#fff', cursor: i===0?'default':'pointer', color: i===0?'#D8D3CA':'#8A847C', display:'flex', alignItems:'center', justifyContent:'center', padding:0 },
+      downStyle: { width:'26px', height:'18px', borderRadius:'6px', border:'1px solid rgba(35,34,32,.12)', background:'#fff', cursor: i===N-1?'default':'pointer', color: i===N-1?'#D8D3CA':'#8A847C', display:'flex', alignItems:'center', justifyContent:'center', padding:0 },
+    }));
+
+    // Stage config drawer
+    const cur = st.openIdx==null ? null : st.stages[st.openIdx];
+    let curDocs = [];
+    if(cur){
+      curDocs = cur.docs.map((d,di) => ({
+        name:d.name, required:d.required, notRequired:!d.required,
+        onName:e=>this._patchDocs(docs=>{docs[di]={...docs[di],name:e.target.value};return docs;}),
+        onToggle:()=>this._patchDocs(docs=>{docs[di]={...docs[di],required:!docs[di].required};return docs;}),
+        onRemove:()=>this._patchDocs(docs=>{docs.splice(di,1);return docs;}),
+      }));
+    }
+
+    // Candidate drawer
+    const ci = st.openCand;
+    const cd = ci==null ? null : st.candidates[ci];
+    let candSteps=[], candDocs=[], candStatus={label:'',bg:'',fg:''};
+    let candStageName='', candStageNum='', candStageTotal=N, candName='', candZone='', candInitials='', candAvatarStyle={}, candNoDocs=false;
+    if(cd){
+      candName=cd.name; candZone=cd.zone; candInitials=this._initials(cd.name); candAvatarStyle=this._avatar(ci,44);
+      candStatus=this._status(cd);
+      const csidx=this._clamp(cd.stageIdx);
+      const stg=st.stages[csidx]; candStageName=stg.name; candStageNum=csidx+1;
+      candSteps = st.stages.map((s,i)=>{
+        const done=i<csidx, current=i===csidx;
+        return { name:s.name, done, current, line:i<st.stages.length-1,
+          dotStyle:{ width:'24px', height:'24px', borderRadius:'50%', flex:'0 0 auto', display:'flex', alignItems:'center', justifyContent:'center', background: done?'#1A6629':(current?accent:'#EFEAE1'), border: (done||current)?'none':'1px solid rgba(35,34,32,.12)' },
+          lineStyle:{ width:'2px', flex:1, minHeight:'14px', background: done?'#1A6629':'#EFEAE1', margin:'2px 0' },
+          labelStyle:{ fontSize:'13.5px', fontWeight: current?600:500, color: current?'#232220':(done?'#5C5950':'#B8B2A8') } };
+      });
+      candDocs = stg.docs.map(d=>({ name:d.name,
+        badge: d.required?'Requis':'Facultatif',
+        badgeStyle: d.required
+          ? { fontSize:'11px', fontWeight:600, color:'#8D1D2C', background:'#F9EEF0', borderRadius:'999px', padding:'3px 10px', flex:'0 0 auto' }
+          : { fontSize:'11px', fontWeight:500, color:'#8A847C', background:'#F1ECE4', borderRadius:'999px', padding:'3px 10px', flex:'0 0 auto' } }));
+      candNoDocs = stg.docs.length===0;
+    }
+
+    // Closure + print data
+    const candClosed = cd ? !!cd.closed : false;
+    const candClosureNote = cd && cd.closureNote ? cd.closureNote : '';
+    const candClosedDate = cd && cd.closedDate ? cd.closedDate : '';
+    let printSteps = [];
+    if(cd){
+      printSteps = st.stages.map((s,i) => {
+        const done = i < this._clamp(cd.stageIdx) || candClosed;
+        const current = i === this._clamp(cd.stageIdx) && !candClosed;
+        const statusText = done ? 'Terminée' : (current ? 'En cours' : 'À venir');
+        const docs = s.docs.map(d => {
+          const ds = cd.docState && cd.docState[i+'|'+d.name];
+          const received = !!(ds && ds.received);
+          return { name:d.name, required:d.required, received, notReceived:!received, fileName: received ? ds.file : '',
+            statusLabel: received ? 'Joint' : (d.required ? 'Manquant' : 'Non fourni'),
+            statusStyle: received
+              ? { fontSize:'11px', fontWeight:600, color:'#1A6629', border:'1px solid rgba(26,102,41,.3)', borderRadius:'999px', padding:'2px 9px' }
+              : { fontSize:'11px', fontWeight:600, color:'#8D1D2C', border:'1px solid rgba(141,29,44,.3)', borderRadius:'999px', padding:'2px 9px' },
+            reqLabel: d.required ? 'Requis' : 'Facultatif' };
+        });
+        return { num:i+1, name:s.name, subject:s.subject, statusText,
+          statusStyle: done
+            ? { fontSize:'11px', fontWeight:700, letterSpacing:'.08em', textTransform:'uppercase', color:'#1A6629' }
+            : (current ? { fontSize:'11px', fontWeight:700, letterSpacing:'.08em', textTransform:'uppercase', color:'#8D1D2C' }
+            : { fontSize:'11px', fontWeight:700, letterSpacing:'.08em', textTransform:'uppercase', color:'#B8B2A8' }),
+          docs, hasDocs: s.docs.length>0,
+          attachedDocs: docs.filter(x=>x.received) };
+      });
+    }
+
+    // Stage action modal (documents + annotations) for current candidate/current stage
+    const mStage = cd ? st.stages[this._clamp(cd.stageIdx)] : null;
+    const mIdx = cd ? this._clamp(cd.stageIdx) : 0;
+    let modalDocs=[], modalNotes=[], missingReq=0;
+    if(cd && st.stageModalOpen){
+      modalDocs = mStage.docs.map(d => {
+        const key = mIdx+'|'+d.name;
+        const ds = cd.docState && cd.docState[key];
+        const received = !!(ds && ds.received);
+        if(d.required && !received) missingReq++;
+        return { name:d.name, required:d.required, received, notReceived:!received,
+          fileName: ds ? ds.file : '',
+          reqBadge: d.required?'Requis':'Facultatif',
+          reqBadgeStyle: d.required
+            ? { fontSize:'10.5px', fontWeight:600, color:'#8D1D2C', background:'#F9EEF0', borderRadius:'999px', padding:'2px 8px' }
+            : { fontSize:'10.5px', fontWeight:500, color:'#8A847C', background:'#F1ECE4', borderRadius:'999px', padding:'2px 8px' },
+          onAttach: e => { const f = e.target.files && e.target.files[0]; if(f){ const nm=f.name; this._patchCand(c=>{ c.docState={...c.docState,[key]:{received:true,file:nm}}; }); } },
+          onRemove: () => this._patchCand(c=>{ const o={...c.docState}; delete o[key]; c.docState=o; }),
+        };
+      });
+      modalNotes = (cd.notes||[]).map(n => ({ text:n.text, author:n.author, date:n.date, isPrivate:n.private, isPublic:!n.private,
+        badgeStyle: n.private
+          ? { display:'inline-flex', alignItems:'center', gap:'5px', fontSize:'10.5px', fontWeight:600, color:'#8A847C', background:'#F1ECE4', borderRadius:'999px', padding:'2px 9px' }
+          : { display:'inline-flex', alignItems:'center', gap:'5px', fontSize:'10.5px', fontWeight:600, color:'#1A6629', background:'#E7F2EA', borderRadius:'999px', padding:'2px 9px' } }));
+    }
+    const segBase = { flex:1, textAlign:'center', border:'none', cursor:'pointer', font:'inherit', fontSize:'12.5px', fontWeight:600, padding:'8px 10px', borderRadius:'8px', transition:'all .18s', display:'inline-flex', alignItems:'center', justifyContent:'center', gap:'6px' };
+    const canAdvance = cd ? (this._clamp(cd.stageIdx)<N-1 && !(mStage.blocking && missingReq>0) && !candClosed) : false;
+    const atLastStage = cd ? (this._clamp(cd.stageIdx)>=N-1 && !candClosed) : false;
+    const canCloseParcours = atLastStage && !(mStage.blocking && missingReq>0);
+    let advanceHint = '';
+    if(cd){ if(atLastStage && mStage.blocking && missingReq>0) advanceHint='Étape bloquante : '+missingReq+' document(s) requis manquant(s).'; else if(!atLastStage && mStage.blocking && missingReq>0) advanceHint='Étape bloquante : '+missingReq+' document(s) requis manquant(s).'; }
+
+    return {
+      modalStageName: mStage ? mStage.name : '', modalStageNum: cd ? cd.stageIdx+1 : '',
+      modalDocs, modalNotes, modalNoDocs: mStage ? mStage.docs.length===0 : false, modalNoNotes: cd ? (cd.notes||[]).length===0 : false,
+      modalMissingLabel: missingReq===0 ? 'Tous les documents requis sont réunis' : (missingReq+' document(s) requis manquant(s)'),
+      stageModalOpen: st.stageModalOpen, openStageModal:this.openStageModal, closeStageModal:this.closeStageModal, modalRef:this.modalRef,
+      noteDraft: st.noteDraft, setNoteDraft:this.setNoteDraft, submitNote:this.submitNote,
+      setNotePublic:this.setNotePublic, setNotePrivate:this.setNotePrivate,
+      notePubStyle: st.notePrivate ? { ...segBase, color:'#8A847C', background:'transparent' } : { ...segBase, color:'#1A6629', background:'#E7F2EA' },
+      notePrivStyle: st.notePrivate ? { ...segBase, color:'#5C5950', background:'#F1ECE4' } : { ...segBase, color:'#8A847C', background:'transparent' },
+      advanceStage:this.advanceStage, canAdvance, cannotAdvance: !canAdvance && !atLastStage, advanceHint,
+      atLastStage, canCloseParcours, cannotClose: atLastStage && !canCloseParcours,
+      openClosure:this.openClosure, printParcours:this.printParcours,
+      showClosure: st.showClosure, closeClosure:this.closeClosure, setClosureNote:this.setClosureNote, closureNote: st.closureNote, confirmClosure:this.confirmClosure,
+      candClosed, candClosureNote, candClosedDate, candNotClosed: cd ? !candClosed : false,
+      printSteps,
+      printDate: new Date().toLocaleDateString('fr-BE', { day:'2-digit', month:'long', year:'numeric' }),
+      isCandidates: st.view==='candidates', isLocations: st.view==='locations', isSettings: st.view==='settings',
+      tabCandStyle: tab(st.view==='candidates'), tabLocStyle: tab(st.view==='locations'), settingsBtnStyle: settingsBtn(st.view==='settings'),
+      goCandidates:this.goCandidates, goLocations:this.goLocations, goSettings:this.goSettings,
+      countTotal: st.candidates.length,
+      countWaiting: st.candidates.filter(c=>c.waiting && st.stages[c.stageIdx].blocking).length,
+      candidates, zones, stages,
+      open: st.openIdx!=null, close:this.close,
+      curNum: cur ? st.openIdx+1 : '', curName: cur?cur.name:'', curSubject: cur?cur.subject:'', curBody: cur?cur.body:'',
+      curBlocking: cur?cur.blocking:false, curNotBlocking: cur?!cur.blocking:false,
+      curDocs, curNoDocs: cur?cur.docs.length===0:false, curDocLabel: cur?this.docLabel(cur.docs.length):'',
+      setSubject:this.setSubject, setBody:this.setBody, toggleBlocking:this.toggleBlocking, addDoc:this.addDoc,
+      setStageName:this.setStageName, addStage:this.addStage, deleteStage:this.deleteStage, canDeleteStage: N>1,
+      candOpen: ci!=null, closeCand:this.closeCand,
+      candName, candZone, candInitials, candAvatarStyle, candStageTotal,
+      candStatusLabel:candStatus.label, candStatusStyle:this._chip(candStatus),
+      candStageName, candStageNum, candSteps, candDocs, candNoDocs,
+    };
+  }
+}
+</script>
+</body>
+</html>
