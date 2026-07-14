@@ -145,7 +145,7 @@ try {
 
 function candidate_row(int $cid): array
 {
-    $st = db()->prepare('SELECT * FROM candidates WHERE id = ?');
+    $st = db()->prepare('SELECT * FROM cd_candidates WHERE id = ?');
     $st->execute([$cid]);
     $c = $st->fetch();
     if (!$c) {
@@ -179,7 +179,7 @@ function candidate_payload(int $cid): array
 
 function application_exists(int $cid): bool
 {
-    $st = db()->prepare('SELECT 1 FROM applications WHERE candidate_id = ? LIMIT 1');
+    $st = db()->prepare('SELECT 1 FROM cd_applications WHERE candidate_id = ? LIMIT 1');
     $st->execute([$cid]);
     return (bool) $st->fetchColumn();
 }
@@ -190,8 +190,8 @@ function journey(int $cid): array
     $active = (int) $c['current_step']; // 1-indexed active step
     $sql = 'SELECT s.id, s.position, s.name, s.subtitle, s.is_final,
                    cs.subtitle AS override_subtitle
-              FROM journey_steps s
-              LEFT JOIN candidate_steps cs
+              FROM cd_journey_steps s
+              LEFT JOIN cd_candidate_steps cs
                      ON cs.step_id = s.id AND cs.candidate_id = ?
              ORDER BY s.position';
     $st = db()->prepare($sql);
@@ -221,8 +221,8 @@ function badges(int $cid): array
     $level = (int) candidate_row($cid)['level'];
     $st = db()->prepare(
         'SELECT b.*, cb.earned_label
-           FROM badges b
-           LEFT JOIN candidate_badges cb
+           FROM cd_badges b
+           LEFT JOIN cd_candidate_badges cb
                   ON cb.badge_id = b.id AND cb.candidate_id = ?
           ORDER BY b.position'
     );
@@ -248,8 +248,8 @@ function videos(int $cid): array
     $level = (int) candidate_row($cid)['level'];
     $st = db()->prepare(
         'SELECT v.*, COALESCE(vp.progress, 0) AS progress
-           FROM videos v
-           LEFT JOIN video_progress vp
+           FROM cd_videos v
+           LEFT JOIN cd_video_progress vp
                   ON vp.video_id = v.id AND vp.candidate_id = ?
           ORDER BY v.position'
     );
@@ -273,7 +273,7 @@ function videos(int $cid): array
 function documents(int $cid): array
 {
     $level = (int) candidate_row($cid)['level'];
-    $rows = db()->query('SELECT * FROM documents ORDER BY position')->fetchAll();
+    $rows = db()->query('SELECT * FROM cd_documents ORDER BY position')->fetchAll();
     $out = [];
     foreach ($rows as $r) {
         $out[] = [
@@ -291,7 +291,7 @@ function documents(int $cid): array
 
 function locations(): array
 {
-    $rows = db()->query('SELECT * FROM locations ORDER BY id')->fetchAll();
+    $rows = db()->query('SELECT * FROM cd_locations ORDER BY id')->fetchAll();
     return array_map(function ($r) {
         return [
             'name'      => $r['name'],
@@ -311,7 +311,7 @@ function locations(): array
 
 function opportunities(): array
 {
-    $rows = db()->query('SELECT * FROM opportunities ORDER BY position')->fetchAll();
+    $rows = db()->query('SELECT * FROM cd_opportunities ORDER BY position')->fetchAll();
     return array_map(function ($r) {
         return [
             'city'       => $r['city'],
@@ -328,7 +328,7 @@ function opportunities(): array
 
 function investors(): array
 {
-    $rows = db()->query('SELECT * FROM investors ORDER BY position')->fetchAll();
+    $rows = db()->query('SELECT * FROM cd_investors ORDER BY position')->fetchAll();
     return array_map(function ($r) {
         return [
             'letter' => $r['letter'],
@@ -341,7 +341,7 @@ function investors(): array
 
 function agenda(int $cid): array
 {
-    $rows = db()->query('SELECT * FROM agenda_slots ORDER BY day_order, time_label')->fetchAll();
+    $rows = db()->query('SELECT * FROM cd_agenda_slots ORDER BY day_order, time_label')->fetchAll();
     $days = [];
     foreach ($rows as $r) {
         $days[$r['day_label']][] = [
@@ -356,7 +356,7 @@ function agenda(int $cid): array
     // current booking, if any
     $st = db()->prepare(
         'SELECT s.day_label, s.time_label
-           FROM appointments a JOIN agenda_slots s ON s.id = a.slot_id
+           FROM cd_appointments a JOIN cd_agenda_slots s ON s.id = a.slot_id
           WHERE a.candidate_id = ? ORDER BY a.id DESC LIMIT 1'
     );
     $st->execute([$cid]);
@@ -398,7 +398,7 @@ function submit_application(int $cid, array $b): array
     $pdo->beginTransaction();
     try {
         $st = $pdo->prepare(
-            'INSERT INTO applications
+            'INSERT INTO cd_applications
                (candidate_id, parcours, exp_boul, dispo, zone, apport, need_bank, need_subord, motivation)
              VALUES (?,?,?,?,?,?,?,?,?)'
         );
@@ -415,7 +415,7 @@ function submit_application(int $cid, array $b): array
         ]);
 
         // Unlock level 2: advance active step to "Entretien", bump completion.
-        $pdo->prepare('UPDATE candidates SET level = 2, current_step = 3, completion = 90 WHERE id = ?')
+        $pdo->prepare('UPDATE cd_candidates SET level = 2, current_step = 3, completion = 90 WHERE id = ?')
             ->execute([$cid]);
 
         award_badge($cid, 'valide', 'Débloqué · ' . date('j') . ' ' . fr_month((int) date('n')));
@@ -440,14 +440,14 @@ function pass_quiz(int $cid): array
 
 function award_badge(int $cid, string $code, string $label): void
 {
-    $st = db()->prepare('SELECT id FROM badges WHERE code = ?');
+    $st = db()->prepare('SELECT id FROM cd_badges WHERE code = ?');
     $st->execute([$code]);
     $bid = $st->fetchColumn();
     if (!$bid) {
         return;
     }
     db()->prepare(
-        'INSERT INTO candidate_badges (candidate_id, badge_id, earned_label)
+        'INSERT INTO cd_candidate_badges (candidate_id, badge_id, earned_label)
          VALUES (?,?,?)
          ON DUPLICATE KEY UPDATE earned_label = VALUES(earned_label)'
     )->execute([$cid, $bid, $label]);
@@ -459,15 +459,15 @@ function book_appointment(int $cid, array $b): array
     if ($slotId <= 0) {
         json_out(['error' => 'missing_slot'], 422);
     }
-    $st = db()->prepare('SELECT * FROM agenda_slots WHERE id = ?');
+    $st = db()->prepare('SELECT * FROM cd_agenda_slots WHERE id = ?');
     $st->execute([$slotId]);
     $slot = $st->fetch();
     if (!$slot) {
         json_out(['error' => 'slot_not_found'], 404);
     }
-    db()->prepare('INSERT INTO appointments (candidate_id, slot_id) VALUES (?,?)')
+    db()->prepare('INSERT INTO cd_appointments (candidate_id, slot_id) VALUES (?,?)')
         ->execute([$cid, $slotId]);
-    db()->prepare('UPDATE agenda_slots SET is_booked = 1 WHERE id = ?')->execute([$slotId]);
+    db()->prepare('UPDATE cd_agenda_slots SET is_booked = 1 WHERE id = ?')->execute([$slotId]);
     return [
         'ok'     => true,
         'booked' => $slot['day_label'] . ' · ' . $slot['time_label'],
@@ -486,7 +486,7 @@ function set_level(int $cid, array $b): array
     $level = $level === 2 ? 2 : 1;
     $step = $level === 2 ? 3 : 2;
     $completion = $level === 2 ? 90 : 65;
-    db()->prepare('UPDATE candidates SET level = ?, current_step = ?, completion = ? WHERE id = ?')
+    db()->prepare('UPDATE cd_candidates SET level = ?, current_step = ?, completion = ? WHERE id = ?')
         ->execute([$level, $step, $completion, $cid]);
     return ['ok' => true, 'candidate' => candidate_payload($cid)];
 }

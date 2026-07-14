@@ -13,26 +13,26 @@ CREATE DATABASE IF NOT EXISTS atelier_candidat
 USE atelier_candidat;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS candidate_badges;
-DROP TABLE IF EXISTS video_progress;
-DROP TABLE IF EXISTS candidate_steps;
-DROP TABLE IF EXISTS appointments;
-DROP TABLE IF EXISTS applications;
-DROP TABLE IF EXISTS agenda_slots;
-DROP TABLE IF EXISTS opportunities;
-DROP TABLE IF EXISTS locations;
-DROP TABLE IF EXISTS investors;
-DROP TABLE IF EXISTS documents;
-DROP TABLE IF EXISTS videos;
-DROP TABLE IF EXISTS badges;
-DROP TABLE IF EXISTS journey_steps;
-DROP TABLE IF EXISTS candidates;
+DROP TABLE IF EXISTS cd_candidate_badges;
+DROP TABLE IF EXISTS cd_video_progress;
+DROP TABLE IF EXISTS cd_candidate_steps;
+DROP TABLE IF EXISTS cd_appointments;
+DROP TABLE IF EXISTS cd_applications;
+DROP TABLE IF EXISTS cd_agenda_slots;
+DROP TABLE IF EXISTS cd_opportunities;
+DROP TABLE IF EXISTS cd_locations;
+DROP TABLE IF EXISTS cd_investors;
+DROP TABLE IF EXISTS cd_documents;
+DROP TABLE IF EXISTS cd_videos;
+DROP TABLE IF EXISTS cd_badges;
+DROP TABLE IF EXISTS cd_journey_steps;
+DROP TABLE IF EXISTS cd_candidates;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ---------------------------------------------------------------------
 --  Candidates  (level 1 = "Découverte", level 2 = "Candidat validé")
 -- ---------------------------------------------------------------------
-CREATE TABLE candidates (
+CREATE TABLE cd_candidates (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   first_name    VARCHAR(80)  NOT NULL,
   last_name     VARCHAR(80)  NOT NULL,
@@ -51,7 +51,7 @@ CREATE TABLE candidates (
 -- ---------------------------------------------------------------------
 --  Journey — the 8 signature steps
 -- ---------------------------------------------------------------------
-CREATE TABLE journey_steps (
+CREATE TABLE cd_journey_steps (
   id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   position   TINYINT UNSIGNED NOT NULL,     -- 1..N
   name       VARCHAR(80)  NOT NULL,
@@ -60,19 +60,19 @@ CREATE TABLE journey_steps (
 ) ENGINE=InnoDB;
 
 -- Per-candidate override for a step subtitle (e.g. planned date once validated)
-CREATE TABLE candidate_steps (
+CREATE TABLE cd_candidate_steps (
   candidate_id INT UNSIGNED NOT NULL,
   step_id      INT UNSIGNED NOT NULL,
   subtitle     VARCHAR(80) NULL,            -- overrides journey_steps.subtitle when set
   PRIMARY KEY (candidate_id, step_id),
-  FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE CASCADE,
-  FOREIGN KEY (step_id)      REFERENCES journey_steps(id) ON DELETE CASCADE
+  FOREIGN KEY (candidate_id) REFERENCES cd_candidates(id) ON DELETE CASCADE,
+  FOREIGN KEY (step_id)      REFERENCES cd_journey_steps(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
 --  Badges (9-piece collection)
 -- ---------------------------------------------------------------------
-CREATE TABLE badges (
+CREATE TABLE cd_badges (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   code        VARCHAR(40)  NOT NULL UNIQUE,   -- premier-pas, curieux, ...
   name        VARCHAR(80)  NOT NULL,
@@ -82,20 +82,20 @@ CREATE TABLE badges (
   requires_n2 TINYINT(1)   NOT NULL DEFAULT 0 -- only obtainable at level 2
 ) ENGINE=InnoDB;
 
-CREATE TABLE candidate_badges (
+CREATE TABLE cd_candidate_badges (
   candidate_id INT UNSIGNED NOT NULL,
   badge_id     INT UNSIGNED NOT NULL,
   earned_label VARCHAR(80) NOT NULL,          -- "Débloqué · 14 juin" / "Quiz réussi · 88 %"
   earned_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (candidate_id, badge_id),
-  FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE CASCADE,
-  FOREIGN KEY (badge_id)     REFERENCES badges(id) ON DELETE CASCADE
+  FOREIGN KEY (candidate_id) REFERENCES cd_candidates(id) ON DELETE CASCADE,
+  FOREIGN KEY (badge_id)     REFERENCES cd_badges(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
 --  Vidéothèque
 -- ---------------------------------------------------------------------
-CREATE TABLE videos (
+CREATE TABLE cd_videos (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   position    TINYINT UNSIGNED NOT NULL,
   title       VARCHAR(140) NOT NULL,
@@ -104,19 +104,19 @@ CREATE TABLE videos (
   requires_n2 TINYINT(1)   NOT NULL DEFAULT 0
 ) ENGINE=InnoDB;
 
-CREATE TABLE video_progress (
+CREATE TABLE cd_video_progress (
   candidate_id INT UNSIGNED NOT NULL,
   video_id     INT UNSIGNED NOT NULL,
   progress     TINYINT UNSIGNED NOT NULL DEFAULT 0,  -- 0..100
   PRIMARY KEY (candidate_id, video_id),
-  FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE CASCADE,
-  FOREIGN KEY (video_id)     REFERENCES videos(id) ON DELETE CASCADE
+  FOREIGN KEY (candidate_id) REFERENCES cd_candidates(id) ON DELETE CASCADE,
+  FOREIGN KEY (video_id)     REFERENCES cd_videos(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
 --  Documents
 -- ---------------------------------------------------------------------
-CREATE TABLE documents (
+CREATE TABLE cd_documents (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   position    TINYINT UNSIGNED NOT NULL,
   title       VARCHAR(160) NOT NULL,
@@ -131,7 +131,7 @@ CREATE TABLE documents (
 --  Carte des emplacements — pins
 --  type: shop | available | target
 -- ---------------------------------------------------------------------
-CREATE TABLE locations (
+CREATE TABLE cd_locations (
   id        INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name      VARCHAR(120) NOT NULL,
   type      ENUM('shop','available','target') NOT NULL,
@@ -150,7 +150,7 @@ CREATE TABLE locations (
 --  Opportunités d'ouverture (carrousel)
 --  kind: avail | signed | works | prospect
 -- ---------------------------------------------------------------------
-CREATE TABLE opportunities (
+CREATE TABLE cd_opportunities (
   id        INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   position  TINYINT UNSIGNED NOT NULL,
   city      VARCHAR(80)  NOT NULL,
@@ -166,7 +166,7 @@ CREATE TABLE opportunities (
 -- ---------------------------------------------------------------------
 --  Investisseurs (anonymised partners)
 -- ---------------------------------------------------------------------
-CREATE TABLE investors (
+CREATE TABLE cd_investors (
   id       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   position TINYINT UNSIGNED NOT NULL,
   letter   CHAR(1) NOT NULL,
@@ -178,7 +178,7 @@ CREATE TABLE investors (
 -- ---------------------------------------------------------------------
 --  Agenda — bookable slots + booked appointments
 -- ---------------------------------------------------------------------
-CREATE TABLE agenda_slots (
+CREATE TABLE cd_agenda_slots (
   id        INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   day_label VARCHAR(40) NOT NULL,             -- "Mardi 8 juillet"
   time_label VARCHAR(12) NOT NULL,            -- "10h00"
@@ -186,19 +186,19 @@ CREATE TABLE agenda_slots (
   is_booked TINYINT(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB;
 
-CREATE TABLE appointments (
+CREATE TABLE cd_appointments (
   id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   candidate_id INT UNSIGNED NOT NULL,
   slot_id      INT UNSIGNED NOT NULL,
   created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE CASCADE,
-  FOREIGN KEY (slot_id)      REFERENCES agenda_slots(id) ON DELETE CASCADE
+  FOREIGN KEY (candidate_id) REFERENCES cd_candidates(id) ON DELETE CASCADE,
+  FOREIGN KEY (slot_id)      REFERENCES cd_agenda_slots(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
 --  Candidature form submissions
 -- ---------------------------------------------------------------------
-CREATE TABLE applications (
+CREATE TABLE cd_applications (
   id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   candidate_id INT UNSIGNED NOT NULL,
   parcours     VARCHAR(255) NULL,
@@ -210,7 +210,7 @@ CREATE TABLE applications (
   need_subord  ENUM('Oui','Non') NULL,
   motivation   TEXT NULL,
   submitted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE CASCADE
+  FOREIGN KEY (candidate_id) REFERENCES cd_candidates(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- =====================================================================
@@ -218,12 +218,12 @@ CREATE TABLE applications (
 -- =====================================================================
 
 -- password is 'atelier' (bcrypt). Replace in production.
-INSERT INTO candidates (id, first_name, last_name, email, password_hash, age, zone, level, current_step, completion, applied_on)
+INSERT INTO cd_candidates (id, first_name, last_name, email, password_hash, age, zone, level, current_step, completion, applied_on)
 VALUES (1, 'Thomas', 'Lambert', 'thomas.lambert@example.be',
         '$2y$12$XDdDXCp/kg7I8amgxvcwSuYkQKP1uEe9hDeMhTaf6APVM1/Evrk/.',
         34, 'Brabant wallon', 1, 2, 65, '2026-06-14');
 
-INSERT INTO journey_steps (position, name, subtitle, is_final) VALUES
+INSERT INTO cd_journey_steps (position, name, subtitle, is_final) VALUES
   (1, 'Dossier envoyé',   '14 juin',      0),
   (2, 'Dossier validé',   'En analyse',   0),
   (3, 'Entretien',        'À planifier',  0),
@@ -234,11 +234,11 @@ INSERT INTO journey_steps (position, name, subtitle, is_final) VALUES
   (8, 'Ouverture',        'boutique',     1);
 
 -- Level-2 subtitles for the first three steps (revealed once validated)
-INSERT INTO candidate_steps (candidate_id, step_id, subtitle) VALUES
+INSERT INTO cd_candidate_steps (candidate_id, step_id, subtitle) VALUES
   (1, 2, '28 juin'),
   (1, 3, '9 juil · 14h');
 
-INSERT INTO badges (code, name, icon, position, locked_hint, requires_n2) VALUES
+INSERT INTO cd_badges (code, name, icon, position, locked_hint, requires_n2) VALUES
   ('premier-pas',   'Premier Pas',           'baguette', 1, 'Envoyez votre dossier',                 0),
   ('curieux',       'Curieux',               'eye',      2, 'Regardez 3 vidéos',                     0),
   ('connaisseur',   'Connaisseur',           'book',     3, 'Réussissez le quiz concept',            0),
@@ -250,12 +250,12 @@ INSERT INTO badges (code, name, icon, position, locked_hint, requires_n2) VALUES
   ('franchise',     'Franchisé L''Atelier By','key',     9, 'Le jour de l''ouverture',               0);
 
 -- Thomas already holds the first three
-INSERT INTO candidate_badges (candidate_id, badge_id, earned_label) VALUES
-  (1, (SELECT id FROM badges WHERE code='premier-pas'), 'Débloqué · 14 juin'),
-  (1, (SELECT id FROM badges WHERE code='curieux'),     'Débloqué · 20 juin'),
-  (1, (SELECT id FROM badges WHERE code='connaisseur'), 'Quiz réussi · 88 %');
+INSERT INTO cd_candidate_badges (candidate_id, badge_id, earned_label) VALUES
+  (1, (SELECT id FROM cd_badges WHERE code='premier-pas'), 'Débloqué · 14 juin'),
+  (1, (SELECT id FROM cd_badges WHERE code='curieux'),     'Débloqué · 20 juin'),
+  (1, (SELECT id FROM cd_badges WHERE code='connaisseur'), 'Quiz réussi · 88 %');
 
-INSERT INTO videos (position, title, duration, thumb, requires_n2) VALUES
+INSERT INTO cd_videos (position, title, duration, thumb, requires_n2) VALUES
   (1, 'Le concept L''Atelier By',                    '2:45', 'croissant.png',   0),
   (2, 'La production centralisée à Wrocław',         '3:30', 'bread-1.png',     0),
   (3, 'Une journée en boutique',                     '3:10', 'savoury-tart.png',0),
@@ -264,11 +264,11 @@ INSERT INTO videos (position, title, duration, thumb, requires_n2) VALUES
   (6, 'Votre parcours de formation en 12 mois',      '2:50', 'bread-3.png',     0),
   (7, 'Franchise Buddy : vous n''êtes jamais seul',  '2:20', 'sandwiches.png',  0);
 
-INSERT INTO video_progress (candidate_id, video_id, progress) VALUES
-  (1, (SELECT id FROM videos WHERE position=1), 100),
-  (1, (SELECT id FROM videos WHERE position=2), 60);
+INSERT INTO cd_video_progress (candidate_id, video_id, progress) VALUES
+  (1, (SELECT id FROM cd_videos WHERE position=1), 100),
+  (1, (SELECT id FROM cd_videos WHERE position=2), 60);
 
-INSERT INTO documents (position, title, meta, status, icon, requires_n2, legal_note) VALUES
+INSERT INTO cd_documents (position, title, meta, status, icon, requires_n2, legal_note) VALUES
   (1, 'Brochure franchise',                                  'PDF · 3,2 Mo',                       'lu',     'file',    0, NULL),
   (2, 'FAQ candidat',                                        'Les 20 questions les plus fréquentes','a_lire', 'help',    0, NULL),
   (3, 'Document d''Information Précontractuelle (DIP)',      'À lire attentivement avant la signature','a_lire','file-lines',1,
@@ -276,7 +276,7 @@ INSERT INTO documents (position, title, meta, status, icon, requires_n2, legal_n
   (4, 'Modèle de contrat de franchise',                      'Pour relecture avant signature',      'a_lire', 'file-lines',1, NULL),
   (5, 'Sommaire du parcours de formation',                  'Les 12 mois, étape par étape',        'lu',     'file-list',0, NULL);
 
-INSERT INTO locations (name, type, pos_x, pos_y, open_year, note, surface, dispo, rent, lease, catchment) VALUES
+INSERT INTO cd_locations (name, type, pos_x, pos_y, open_year, note, surface, dispo, rent, lease, catchment) VALUES
   ('Halle',    'shop', 29, 44, '2019', 'Première boutique du réseau — Brabant flamand.', NULL,NULL,NULL,NULL,NULL),
   ('Wavre',    'shop', 52, 50, '2021', 'Cœur du Brabant wallon.',                        NULL,NULL,NULL,NULL,NULL),
   ('Corbais',  'shop', 55, 58, '2022', 'Mont-Saint-Guibert.',                            NULL,NULL,NULL,NULL,NULL),
@@ -289,7 +289,7 @@ INSERT INTO locations (name, type, pos_x, pos_y, open_year, note, surface, dispo
   ('Bruxelles Sud','target', 44, 40, NULL,NULL,NULL,NULL,NULL,NULL,NULL),
   ('Louvain',      'target', 64, 44, NULL,NULL,NULL,NULL,NULL,NULL,NULL);
 
-INSERT INTO opportunities (position, city, spot, surface, revenue, investment, completion, status, kind) VALUES
+INSERT INTO cd_opportunities (position, city, spot, surface, revenue, investment, completion, status, kind) VALUES
   (1, 'Nivelles',         'Grand-Place',                '95 m²',  '640 k€', '220 k€', 'T4 2026', 'Disponible',           'avail'),
   (2, 'Louvain-la-Neuve', 'Place de l''Agora',          '78 m²',  '580 k€', '195 k€', 'T1 2027', 'Disponible',           'avail'),
   (3, 'Waterloo',         'Chaussée de Bruxelles',      '100 m²', '690 k€', '235 k€', 'T1 2027', 'Bail signé',           'signed'),
@@ -298,12 +298,12 @@ INSERT INTO opportunities (position, city, spot, surface, revenue, investment, c
   (6, 'Ottignies',        'Quartier de la gare',        '72 m²',  '540 k€', '185 k€', 'T2 2027', 'Disponible',           'avail'),
   (7, 'Bruxelles Sud',    'Uccle — Ch. d''Alsemberg',   '120 m²', '760 k€', '265 k€', 'T3 2027', 'Prospection',          'prospect');
 
-INSERT INTO investors (position, letter, kind, amount, zones) VALUES
+INSERT INTO cd_investors (position, letter, kind, amount, zones) VALUES
   (1, 'A', 'Prêt subordonné',          '50 – 100 k€', 'Brabant wallon · Namur'),
   (2, 'B', 'Participation minoritaire', '30 – 60 k€',  'toute la Wallonie'),
   (3, 'C', 'Prêt subordonné · réseau',  '40 – 80 k€',  'Brabant wallon · Bruxelles');
 
-INSERT INTO agenda_slots (day_label, time_label, day_order) VALUES
+INSERT INTO cd_agenda_slots (day_label, time_label, day_order) VALUES
   ('Mardi 8 juillet',    '10h00', 1),
   ('Mardi 8 juillet',    '14h30', 1),
   ('Mercredi 9 juillet', '14h00', 2),
