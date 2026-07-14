@@ -1,0 +1,36 @@
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Thin.otf') format('opentype'); font-weight:100; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Extra_Light.otf') format('opentype'); font-weight:200; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Light.otf') format('opentype'); font-weight:300; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Regular_New.otf') format('opentype'); font-weight:400; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Medium.otf') format('opentype'); font-weight:500; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Regular.otf') format('opentype'); font-weight:600; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Black.otf') format('opentype'); font-weight:700; font-style:normal; font-display:swap; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; background: #FCFBF8; }
+#root { min-height: 100vh; }
+::selection { background: #8D1D2C; color: #fff; }
+button, input, select, textarea { font-family: inherit; }
+
+@keyframes crmUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes crmSlide { from { transform: translateX(30px); opacity: .4; } to { transform: none; opacity: 1; } }
+.crm-row:hover { background: #FBFAF7 !important; }
+.crm-card:hover { border-color: rgba(35,34,32,.24) !important; box-shadow: 0 2px 4px rgba(28,59,46,.05),0 10px 26px rgba(28,59,46,.06) !important; }
+.crm-gear:hover { background: #8D1D2C !important; color: #fff !important; border-color: #8D1D2C !important; }
+.crm-gear:hover svg { stroke: #fff !important; }
+.crm-cta:hover { filter: brightness(1.08); }
+.crm-add:hover { border-color: #8D1D2C !important; color: #8D1D2C !important; background: #fff !important; }
+.crm-trash:hover { background: #F9EEF0 !important; }
+.crm-trash:hover svg { stroke: #8D1D2C !important; }
+.crm-in:focus { border-color: #8D1D2C !important; background: #fff !important; }
+.crm-tab:hover { color: #232220 !important; }
+
+@media (max-width: 720px) { .crm-hidecol { display: none !important; } }
+
+.crm-print { display: none; }
+@media print {
+  html, body { background: #fff !important; }
+  .crm-app { display: none !important; }
+  .crm-print { display: block !important; }
+  @page { margin: 16mm; }
+}
