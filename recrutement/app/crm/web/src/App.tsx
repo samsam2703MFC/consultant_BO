@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  STAGES, ZONES, CANDIDATES, type Stage, type Candidate, type Note,
+  STAGES, ZONES, CANDIDATES, type Stage, type Candidate, type Note, type Zone,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
+import { getState, saveState } from './api'
 
 const ACCENT = '#8D1D2C'
 type View = 'candidates' | 'locations' | 'settings'
@@ -18,6 +19,7 @@ interface State {
   closureNote: string
   stages: Stage[]
   candidates: Candidate[]
+  zones: Zone[]
 }
 
 const today = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
@@ -28,11 +30,26 @@ export default function App() {
     noteDraft: '', notePrivate: false, showClosure: false, closureNote: '',
     stages: STAGES.map((x) => ({ ...x, docs: x.docs.map((d) => ({ ...d })) })),
     candidates: CANDIDATES.map((c) => ({ ...c, docState: { ...c.docState }, notes: c.notes.map((n) => ({ ...n })) })),
+    zones: ZONES.map((z) => ({ ...z })),
   })
   const modalRef = useRef<HTMLDivElement>(null)
   const N = s.stages.length
   const set = (patch: Partial<State> | ((st: State) => Partial<State>)) =>
     setS((st) => ({ ...st, ...(typeof patch === 'function' ? patch(st) : patch) }))
+
+  // ---- persistence: load from server on mount, save (debounced) on change ----
+  const loaded = useRef(false)
+  useEffect(() => {
+    getState().then((d) => {
+      if (d) set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES })
+      loaded.current = true
+    })
+  }, [])
+  useEffect(() => {
+    if (!loaded.current) return
+    const t = setTimeout(() => { saveState({ stages: s.stages, candidates: s.candidates, zones: s.zones }) }, 600)
+    return () => clearTimeout(t)
+  }, [s.stages, s.candidates, s.zones])
 
   useEffect(() => {
     if (s.stageModalOpen && modalRef.current) {
@@ -183,7 +200,7 @@ export default function App() {
                 <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '58ch' }}>Quels candidats sont positionnés sur quel emplacement ou quelle zone de développement.</p>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))', gap: 16 }}>
-                {ZONES.map((z) => {
+                {s.zones.map((z) => {
                   const list = s.candidates.map((c, i) => ({ c, i })).filter((o) => o.c.zone === z.name)
                   const typeStyle: React.CSSProperties = z.kind === 'available'
                     ? { fontSize: '11px', fontWeight: 600, color: '#6b4420', background: '#F7EFE6', borderRadius: 6, padding: '2px 8px' }
