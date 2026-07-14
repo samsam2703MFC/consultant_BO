@@ -1,0 +1,13 @@
+# Route every /api/* request through the front controller.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /api/
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+# Never serve config with DB credentials directly.
+<Files "config.php">
+    Require all denied
+</Files>

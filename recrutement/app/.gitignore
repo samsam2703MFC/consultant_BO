@@ -1,0 +1,11 @@
+# dependencies
+web/node_modules/
+
+# build output — `npm run build` (in web/) regenerates the whole /public/ dir
+# (SPA bundle + copied fonts/img). Source assets live in web/public/ and ARE tracked.
+/public/
+*.tsbuildinfo
+
+# local env / secrets / logs
+api/.env
+*.log

@@ -1,0 +1,44 @@
+/* L'Atelier By — self-hosted Gotham (the only UI family the portal uses).
+   Weight ladder mapped to the available cuts, matching the design system. */
+@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Thin.otf') format('opentype'); font-weight:100; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Extra_Light.otf') format('opentype'); font-weight:200; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Light.otf') format('opentype'); font-weight:300; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Regular_New.otf') format('opentype'); font-weight:400; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Italic.otf') format('opentype'); font-weight:400; font-style:italic; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Medium.otf') format('opentype'); font-weight:500; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Regular.otf') format('opentype'); font-weight:600; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Black.otf') format('opentype'); font-weight:700; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Ultra.otf') format('opentype'); font-weight:900; font-style:normal; font-display:swap; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; background: #FCFBF8; }
+#root { min-height: 100vh; }
+::selection { background: #8D1D2C; color: #fff; }
+
+button { font-family: inherit; }
+input, select, textarea { font-family: inherit; }
+
+/* Keyframes ported from the prototype */
+@keyframes laPulse { 0%,100%{ box-shadow:0 0 0 6px rgba(141,29,44,.15) } 50%{ box-shadow:0 0 0 12px rgba(141,29,44,.03) } }
+@keyframes laUp { from{ opacity:0; transform:translateY(16px) } to{ opacity:1; transform:none } }
+@keyframes laShine { 0%{ transform:translateX(-120%) rotate(20deg) } 60%,100%{ transform:translateX(240%) rotate(20deg) } }
+@keyframes laPop { 0%{ transform:scale(.7); opacity:0 } 60%{ transform:scale(1.08) } 100%{ transform:scale(1); opacity:1 } }
+
+/* Hover affordances (ported from the prototype's <style> block) */
+.la-pin:hover { filter: brightness(1.1); }
+.la-badge:hover { transform: translateY(-3px); }
+.la-drow:hover { background: #FBFAF7; }
+.la-slot:hover { border-color: #8D1D2C !important; }
+.la-mod:hover { border-color: rgba(35,34,32,.28) !important; transform: translateY(-3px); }
+.la-cta:hover { filter: brightness(1.08); gap: 14px; }
+.la-ghost:hover { border-color: #232220 !important; color: #8D1D2C !important; }
+.la-nav:hover { color: #232220 !important; }
+
+/* Hide carousel scrollbar */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+@media (max-width: 900px) { .la-nav-wrap { display: none !important; } }
+@media (max-width: 820px) { .la-cols { grid-template-columns: 1fr !important; } .la-mods { grid-template-columns: 1fr 1fr !important; } }
+@media (max-width: 560px) { .la-drow { flex-wrap: wrap !important; } .la-dright { width: 100%; justify-content: flex-end; padding-left: 58px; margin-top: 4px; } }
+@media (max-width: 520px) { .la-mods { grid-template-columns: 1fr !important; } .la-hero-h { font-size: 30px !important; } .la-pad { padding-left: 18px !important; padding-right: 18px !important; } }

@@ -1,0 +1,101 @@
+export interface Candidate {
+  id: number
+  firstName: string
+  lastName: string
+  initials: string
+  age: number | null
+  zone: string
+  level: number
+  currentStep: number
+  completion: number
+  appliedOn: string | null
+  interlocutor: string
+  statusLabel: string
+  agendaMeta: string
+  profilDone: boolean
+}
+
+export interface Step {
+  position: number
+  name: string
+  subtitle: string
+  isFinal: boolean
+  state: 'done' | 'active' | 'future'
+}
+
+export interface Badge {
+  code: string
+  name: string
+  icon: string
+  position: number
+  earned: boolean
+  label: string
+  requiresN2: boolean
+}
+
+export interface Video {
+  title: string
+  duration: string
+  thumb: string
+  progress: number
+  locked: boolean
+  status: string
+}
+
+export interface Doc {
+  title: string
+  meta: string
+  status: 'lu' | 'a_lire' | 'signe'
+  icon: string
+  requiresN2: boolean
+  locked: boolean
+  legalNote: string | null
+}
+
+export interface MapLocation {
+  name: string
+  type: 'shop' | 'available' | 'target'
+  x: number
+  y: number
+  year: string | null
+  note: string | null
+  surf: string | null
+  dispo: string | null
+  loyer: string | null
+  bail: string | null
+  chal: string | null
+}
+
+export interface Opportunity {
+  city: string
+  spot: string
+  surf: string
+  ca: string
+  inv: string
+  fin: string
+  status: string
+  kind: 'avail' | 'signed' | 'works' | 'prospect'
+}
+
+export interface Investor {
+  letter: string
+  kind: string
+  amount: string
+  zones: string
+}
+
+export interface AgendaSlot { id: number; label: string }
+export interface AgendaDay { day: string; times: AgendaSlot[] }
+export interface Agenda { days: AgendaDay[]; booked: string | null }
+
+export interface Bootstrap {
+  candidate: Candidate
+  journey: Step[]
+  badges: Badge[]
+  videos: Video[]
+  documents: Doc[]
+  locations: MapLocation[]
+  opportunities: Opportunity[]
+  investors: Investor[]
+  agenda: Agenda
+}

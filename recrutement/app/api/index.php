@@ -1,0 +1,500 @@
+<?php
+/**
+ * L'Atelier By — Espace Candidat : JSON API front controller.
+ *
+ * Routes (all prefixed by /api when deployed under the document root):
+ *   GET  /bootstrap                 full portal payload for the logged-in candidate
+ *   GET  /candidate                 candidate + derived state
+ *   GET  /journey                   the 8 journey steps
+ *   GET  /badges                    badge collection + earned state
+ *   GET  /videos                    vidéothèque + progress
+ *   GET  /documents                 documents (level-filtered)
+ *   GET  /locations                 map pins
+ *   GET  /opportunities             opening opportunities carousel
+ *   GET  /investors                 anonymised investor partners
+ *   GET  /agenda                    bookable slots grouped by day + current booking
+ *   POST /application               submit candidature form -> unlock level 2
+ *   POST /quiz                       pass the concept quiz -> award "Connaisseur"
+ *   POST /appointments  {slot_id}    book an interview slot
+ *   POST /interest      {kind,ref}   register interest in a location/opportunity
+ *   POST /demo/level    {level}      demo control: force level 1 or 2
+ */
+
+declare(strict_types=1);
+
+require __DIR__ . '/db.php';
+$config = require __DIR__ . '/config.php';
+
+session_start();
+
+/* ---------------------------------------------------------------- CORS --- */
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+$allowed = array_map('trim', explode(',', (string) $config['cors_origins']));
+if ($origin && in_array($origin, $allowed, true)) {
+    header('Access-Control-Allow-Origin: ' . $origin);
+    header('Vary: Origin');
+    header('Access-Control-Allow-Credentials: true');
+    header('Access-Control-Allow-Headers: Content-Type');
+    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+}
+header('Content-Type: application/json; charset=utf-8');
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
+
+/* ------------------------------------------------------------ helpers --- */
+function json_out($data, int $code = 200): void
+{
+    http_response_code($code);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function body(): array
+{
+    $raw = file_get_contents('php://input');
+    if ($raw === '' || $raw === false) {
+        return $_POST;
+    }
+    $decoded = json_decode($raw, true);
+    return is_array($decoded) ? $decoded : [];
+}
+
+/** Resolve the current candidate id (demo mode auto-logs candidate #1). */
+function current_candidate_id(array $config): int
+{
+    if (!empty($_SESSION['candidate_id'])) {
+        return (int) $_SESSION['candidate_id'];
+    }
+    if ($config['demo_mode']) {
+        $_SESSION['candidate_id'] = $config['demo_candidate_id'];
+        return (int) $config['demo_candidate_id'];
+    }
+    json_out(['error' => 'unauthenticated'], 401);
+}
+
+/* ------------------------------------------------------------ routing --- */
+$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+// Strip an optional /api prefix and the script directory so the router works
+// whether the API is mounted at /api or served directly.
+$path = preg_replace('#^.*/api#', '', $path);
+$path = '/' . trim($path, '/');
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$cid = current_candidate_id($config);
+
+try {
+    switch ("$method $path") {
+        case 'GET /':
+        case 'GET /bootstrap':
+            json_out(bootstrap($cid));
+
+        case 'GET /candidate':
+            json_out(candidate_payload($cid));
+
+        case 'GET /journey':
+            json_out(['steps' => journey($cid)]);
+
+        case 'GET /badges':
+            json_out(['badges' => badges($cid)]);
+
+        case 'GET /videos':
+            json_out(['videos' => videos($cid)]);
+
+        case 'GET /documents':
+            json_out(['documents' => documents($cid)]);
+
+        case 'GET /locations':
+            json_out(['locations' => locations()]);
+
+        case 'GET /opportunities':
+            json_out(['opportunities' => opportunities()]);
+
+        case 'GET /investors':
+            json_out(['investors' => investors()]);
+
+        case 'GET /agenda':
+            json_out(agenda($cid));
+
+        case 'POST /application':
+            json_out(submit_application($cid, body()));
+
+        case 'POST /quiz':
+            json_out(pass_quiz($cid));
+
+        case 'POST /appointments':
+            json_out(book_appointment($cid, body()));
+
+        case 'POST /interest':
+            json_out(register_interest($cid, body()));
+
+        case 'POST /demo/level':
+            json_out(set_level($cid, body()));
+
+        default:
+            json_out(['error' => 'not_found', 'path' => $path], 404);
+    }
+} catch (Throwable $e) {
+    json_out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
+}
+
+/* =====================================================================
+ *  Data builders
+ * ===================================================================== */
+
+function candidate_row(int $cid): array
+{
+    $st = db()->prepare('SELECT * FROM candidates WHERE id = ?');
+    $st->execute([$cid]);
+    $c = $st->fetch();
+    if (!$c) {
+        json_out(['error' => 'candidate_not_found'], 404);
+    }
+    return $c;
+}
+
+function candidate_payload(int $cid): array
+{
+    $c = candidate_row($cid);
+    $level = (int) $c['level'];
+    $n2 = $level === 2;
+    return [
+        'id'           => (int) $c['id'],
+        'firstName'    => $c['first_name'],
+        'lastName'     => $c['last_name'],
+        'initials'     => mb_strtoupper(mb_substr($c['first_name'], 0, 1) . mb_substr($c['last_name'], 0, 1)),
+        'age'          => $c['age'] !== null ? (int) $c['age'] : null,
+        'zone'         => $c['zone'],
+        'level'        => $level,
+        'currentStep'  => (int) $c['current_step'],
+        'completion'   => (int) $c['completion'],
+        'appliedOn'    => $c['applied_on'],
+        'interlocutor' => $c['interlocutor'],
+        'statusLabel'  => $n2 ? 'Candidat validé' : "Dossier en cours d'analyse",
+        'agendaMeta'   => $n2 ? 'Entretien confirmé · 9 juil' : 'Entretien à planifier',
+        'profilDone'   => ((int) $c['level'] === 2) && application_exists($cid),
+    ];
+}
+
+function application_exists(int $cid): bool
+{
+    $st = db()->prepare('SELECT 1 FROM applications WHERE candidate_id = ? LIMIT 1');
+    $st->execute([$cid]);
+    return (bool) $st->fetchColumn();
+}
+
+function journey(int $cid): array
+{
+    $c = candidate_row($cid);
+    $active = (int) $c['current_step']; // 1-indexed active step
+    $sql = 'SELECT s.id, s.position, s.name, s.subtitle, s.is_final,
+                   cs.subtitle AS override_subtitle
+              FROM journey_steps s
+              LEFT JOIN candidate_steps cs
+                     ON cs.step_id = s.id AND cs.candidate_id = ?
+             ORDER BY s.position';
+    $st = db()->prepare($sql);
+    $st->execute([$cid]);
+    $out = [];
+    foreach ($st->fetchAll() as $r) {
+        $pos = (int) $r['position'];
+        $state = $pos < $active ? 'done' : ($pos === $active ? 'active' : 'future');
+        // level-2 overrides only apply once the candidate reached level 2
+        $sub = $r['subtitle'];
+        if ($c['level'] == 2 && $r['override_subtitle'] !== null) {
+            $sub = $r['override_subtitle'];
+        }
+        $out[] = [
+            'position' => $pos,
+            'name'     => $r['name'],
+            'subtitle' => $sub,
+            'isFinal'  => (bool) $r['is_final'],
+            'state'    => $state,
+        ];
+    }
+    return $out;
+}
+
+function badges(int $cid): array
+{
+    $level = (int) candidate_row($cid)['level'];
+    $st = db()->prepare(
+        'SELECT b.*, cb.earned_label
+           FROM badges b
+           LEFT JOIN candidate_badges cb
+                  ON cb.badge_id = b.id AND cb.candidate_id = ?
+          ORDER BY b.position'
+    );
+    $st->execute([$cid]);
+    $out = [];
+    foreach ($st->fetchAll() as $r) {
+        $earned = $r['earned_label'] !== null;
+        $out[] = [
+            'code'        => $r['code'],
+            'name'        => $r['name'],
+            'icon'        => $r['icon'],
+            'position'    => (int) $r['position'],
+            'earned'      => $earned,
+            'label'       => $earned ? $r['earned_label'] : $r['locked_hint'],
+            'requiresN2'  => (bool) $r['requires_n2'],
+        ];
+    }
+    return $out;
+}
+
+function videos(int $cid): array
+{
+    $level = (int) candidate_row($cid)['level'];
+    $st = db()->prepare(
+        'SELECT v.*, COALESCE(vp.progress, 0) AS progress
+           FROM videos v
+           LEFT JOIN video_progress vp
+                  ON vp.video_id = v.id AND vp.candidate_id = ?
+          ORDER BY v.position'
+    );
+    $st->execute([$cid]);
+    $out = [];
+    foreach ($st->fetchAll() as $r) {
+        $locked = ((int) $r['requires_n2'] === 1) && $level < 2;
+        $prog = (int) $r['progress'];
+        $out[] = [
+            'title'    => $r['title'],
+            'duration' => $r['duration'],
+            'thumb'    => $r['thumb'],
+            'progress' => $prog,
+            'locked'   => $locked,
+            'status'   => $locked ? 'Niveau 2' : ($prog >= 100 ? 'Vu' : ($prog > 0 ? $prog . ' %' : $r['duration'])),
+        ];
+    }
+    return $out;
+}
+
+function documents(int $cid): array
+{
+    $level = (int) candidate_row($cid)['level'];
+    $rows = db()->query('SELECT * FROM documents ORDER BY position')->fetchAll();
+    $out = [];
+    foreach ($rows as $r) {
+        $out[] = [
+            'title'      => $r['title'],
+            'meta'       => $r['meta'],
+            'status'     => $r['status'],
+            'icon'       => $r['icon'],
+            'requiresN2' => (bool) $r['requires_n2'],
+            'locked'     => ((int) $r['requires_n2'] === 1) && $level < 2,
+            'legalNote'  => $r['legal_note'],
+        ];
+    }
+    return $out;
+}
+
+function locations(): array
+{
+    $rows = db()->query('SELECT * FROM locations ORDER BY id')->fetchAll();
+    return array_map(function ($r) {
+        return [
+            'name'      => $r['name'],
+            'type'      => $r['type'],
+            'x'         => (float) $r['pos_x'],
+            'y'         => (float) $r['pos_y'],
+            'year'      => $r['open_year'],
+            'note'      => $r['note'],
+            'surf'      => $r['surface'],
+            'dispo'     => $r['dispo'],
+            'loyer'     => $r['rent'],
+            'bail'      => $r['lease'],
+            'chal'      => $r['catchment'],
+        ];
+    }, $rows);
+}
+
+function opportunities(): array
+{
+    $rows = db()->query('SELECT * FROM opportunities ORDER BY position')->fetchAll();
+    return array_map(function ($r) {
+        return [
+            'city'       => $r['city'],
+            'spot'       => $r['spot'],
+            'surf'       => $r['surface'],
+            'ca'         => $r['revenue'],
+            'inv'        => $r['investment'],
+            'fin'        => $r['completion'],
+            'status'     => $r['status'],
+            'kind'       => $r['kind'],
+        ];
+    }, $rows);
+}
+
+function investors(): array
+{
+    $rows = db()->query('SELECT * FROM investors ORDER BY position')->fetchAll();
+    return array_map(function ($r) {
+        return [
+            'letter' => $r['letter'],
+            'kind'   => $r['kind'],
+            'amount' => $r['amount'],
+            'zones'  => $r['zones'],
+        ];
+    }, $rows);
+}
+
+function agenda(int $cid): array
+{
+    $rows = db()->query('SELECT * FROM agenda_slots ORDER BY day_order, time_label')->fetchAll();
+    $days = [];
+    foreach ($rows as $r) {
+        $days[$r['day_label']][] = [
+            'id'    => (int) $r['id'],
+            'label' => $r['time_label'],
+        ];
+    }
+    $out = [];
+    foreach ($days as $day => $times) {
+        $out[] = ['day' => $day, 'times' => $times];
+    }
+    // current booking, if any
+    $st = db()->prepare(
+        'SELECT s.day_label, s.time_label
+           FROM appointments a JOIN agenda_slots s ON s.id = a.slot_id
+          WHERE a.candidate_id = ? ORDER BY a.id DESC LIMIT 1'
+    );
+    $st->execute([$cid]);
+    $booking = $st->fetch();
+    return [
+        'days'    => $out,
+        'booked'  => $booking ? ($booking['day_label'] . ' · ' . $booking['time_label']) : null,
+    ];
+}
+
+function bootstrap(int $cid): array
+{
+    return [
+        'candidate'     => candidate_payload($cid),
+        'journey'       => journey($cid),
+        'badges'        => badges($cid),
+        'videos'        => videos($cid),
+        'documents'     => documents($cid),
+        'locations'     => locations(),
+        'opportunities' => opportunities(),
+        'investors'     => investors(),
+        'agenda'        => agenda($cid),
+    ];
+}
+
+/* =====================================================================
+ *  Mutations
+ * ===================================================================== */
+
+function submit_application(int $cid, array $b): array
+{
+    $required = ['parcours', 'expBoul', 'dispo', 'zone', 'apport', 'needBank', 'needSubord', 'motivation'];
+    foreach ($required as $k) {
+        if (!isset($b[$k]) || trim((string) $b[$k]) === '') {
+            json_out(['error' => 'incomplete', 'missing' => $k], 422);
+        }
+    }
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $st = $pdo->prepare(
+            'INSERT INTO applications
+               (candidate_id, parcours, exp_boul, dispo, zone, apport, need_bank, need_subord, motivation)
+             VALUES (?,?,?,?,?,?,?,?,?)'
+        );
+        $st->execute([
+            $cid,
+            (string) $b['parcours'],
+            (string) $b['expBoul'],
+            (string) $b['dispo'],
+            (string) $b['zone'],
+            (int) preg_replace('/\D/', '', (string) $b['apport']),
+            $b['needBank'] === 'Oui' ? 'Oui' : 'Non',
+            $b['needSubord'] === 'Oui' ? 'Oui' : 'Non',
+            (string) $b['motivation'],
+        ]);
+
+        // Unlock level 2: advance active step to "Entretien", bump completion.
+        $pdo->prepare('UPDATE candidates SET level = 2, current_step = 3, completion = 90 WHERE id = ?')
+            ->execute([$cid]);
+
+        award_badge($cid, 'valide', 'Débloqué · ' . date('j') . ' ' . fr_month((int) date('n')));
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+    return [
+        'ok'        => true,
+        'candidate' => candidate_payload($cid),
+        'badge'     => ['code' => 'valide', 'name' => 'Candidat Validé'],
+    ];
+}
+
+function pass_quiz(int $cid): array
+{
+    award_badge($cid, 'connaisseur', 'Quiz réussi · 88 %');
+    return ['ok' => true, 'badge' => ['code' => 'connaisseur', 'name' => 'Connaisseur']];
+}
+
+function award_badge(int $cid, string $code, string $label): void
+{
+    $st = db()->prepare('SELECT id FROM badges WHERE code = ?');
+    $st->execute([$code]);
+    $bid = $st->fetchColumn();
+    if (!$bid) {
+        return;
+    }
+    db()->prepare(
+        'INSERT INTO candidate_badges (candidate_id, badge_id, earned_label)
+         VALUES (?,?,?)
+         ON DUPLICATE KEY UPDATE earned_label = VALUES(earned_label)'
+    )->execute([$cid, $bid, $label]);
+}
+
+function book_appointment(int $cid, array $b): array
+{
+    $slotId = (int) ($b['slot_id'] ?? 0);
+    if ($slotId <= 0) {
+        json_out(['error' => 'missing_slot'], 422);
+    }
+    $st = db()->prepare('SELECT * FROM agenda_slots WHERE id = ?');
+    $st->execute([$slotId]);
+    $slot = $st->fetch();
+    if (!$slot) {
+        json_out(['error' => 'slot_not_found'], 404);
+    }
+    db()->prepare('INSERT INTO appointments (candidate_id, slot_id) VALUES (?,?)')
+        ->execute([$cid, $slotId]);
+    db()->prepare('UPDATE agenda_slots SET is_booked = 1 WHERE id = ?')->execute([$slotId]);
+    return [
+        'ok'     => true,
+        'booked' => $slot['day_label'] . ' · ' . $slot['time_label'],
+    ];
+}
+
+function register_interest(int $cid, array $b): array
+{
+    // Lightweight lead capture — in this demo we simply acknowledge.
+    return ['ok' => true, 'kind' => $b['kind'] ?? null, 'ref' => $b['ref'] ?? null];
+}
+
+function set_level(int $cid, array $b): array
+{
+    $level = (int) ($b['level'] ?? 1);
+    $level = $level === 2 ? 2 : 1;
+    $step = $level === 2 ? 3 : 2;
+    $completion = $level === 2 ? 90 : 65;
+    db()->prepare('UPDATE candidates SET level = ?, current_step = ?, completion = ? WHERE id = ?')
+        ->execute([$level, $step, $completion, $cid]);
+    return ['ok' => true, 'candidate' => candidate_payload($cid)];
+}
+
+/* ------------------------------------------------------------- utils --- */
+function fr_month(int $m): string
+{
+    $names = [1 => 'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin',
+        'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    return $names[$m] ?? '';
+}
