@@ -1,6 +1,8 @@
 import type { Bootstrap, Candidate } from './types'
+import { mock } from './mock'
 
 const BASE = (import.meta.env.VITE_API_BASE as string) || '/api'
+const MOCK = import.meta.env.VITE_MOCK === '1'
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(BASE + path, {
@@ -22,33 +24,46 @@ export class ApiError extends Error {
   }
 }
 
+const delay = <T>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 120))
+
 export const api = {
-  bootstrap: () => req<Bootstrap>('/bootstrap'),
+  bootstrap: () =>
+    MOCK ? delay(mock.bootstrap()) : req<Bootstrap>('/bootstrap'),
 
   submitApplication: (form: Record<string, string>) =>
-    req<{ ok: boolean; candidate: Candidate; badge: { code: string; name: string } }>(
-      '/application',
-      { method: 'POST', body: JSON.stringify(form) },
-    ),
+    MOCK
+      ? delay(mock.submitApplication())
+      : req<{ ok: boolean; candidate: Candidate; badge: { code: string; name: string } }>(
+          '/application',
+          { method: 'POST', body: JSON.stringify(form) },
+        ),
 
   passQuiz: () =>
-    req<{ ok: boolean; badge: { code: string; name: string } }>('/quiz', { method: 'POST' }),
+    MOCK
+      ? delay(mock.passQuiz())
+      : req<{ ok: boolean; badge: { code: string; name: string } }>('/quiz', { method: 'POST' }),
 
   book: (slotId: number) =>
-    req<{ ok: boolean; booked: string }>('/appointments', {
-      method: 'POST',
-      body: JSON.stringify({ slot_id: slotId }),
-    }),
+    MOCK
+      ? delay(mock.book(slotId))
+      : req<{ ok: boolean; booked: string }>('/appointments', {
+          method: 'POST',
+          body: JSON.stringify({ slot_id: slotId }),
+        }),
 
   interest: (kind: string, ref: string) =>
-    req<{ ok: boolean }>('/interest', {
-      method: 'POST',
-      body: JSON.stringify({ kind, ref }),
-    }),
+    MOCK
+      ? delay(mock.interest())
+      : req<{ ok: boolean }>('/interest', {
+          method: 'POST',
+          body: JSON.stringify({ kind, ref }),
+        }),
 
   setLevel: (level: 1 | 2) =>
-    req<{ ok: boolean; candidate: Candidate }>('/demo/level', {
-      method: 'POST',
-      body: JSON.stringify({ level }),
-    }),
+    MOCK
+      ? delay(mock.setLevel(level))
+      : req<{ ok: boolean; candidate: Candidate }>('/demo/level', {
+          method: 'POST',
+          body: JSON.stringify({ level }),
+        }),
 }

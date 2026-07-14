@@ -1,14 +1,14 @@
 /* L'Atelier By — self-hosted Gotham (the only UI family the portal uses).
    Weight ladder mapped to the available cuts, matching the design system. */
-@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Thin.otf') format('opentype'); font-weight:100; font-style:normal; font-display:swap; }
-@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Extra_Light.otf') format('opentype'); font-weight:200; font-style:normal; font-display:swap; }
-@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Light.otf') format('opentype'); font-weight:300; font-style:normal; font-display:swap; }
-@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Regular_New.otf') format('opentype'); font-weight:400; font-style:normal; font-display:swap; }
-@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Italic.otf') format('opentype'); font-weight:400; font-style:italic; font-display:swap; }
-@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Medium.otf') format('opentype'); font-weight:500; font-style:normal; font-display:swap; }
-@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Regular.otf') format('opentype'); font-weight:600; font-style:normal; font-display:swap; }
-@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Black.otf') format('opentype'); font-weight:700; font-style:normal; font-display:swap; }
-@font-face { font-family:'Gotham'; src:url('/fonts/Gotham_Ultra.otf') format('opentype'); font-weight:900; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Thin.otf') format('opentype'); font-weight:100; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Extra_Light.otf') format('opentype'); font-weight:200; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Light.otf') format('opentype'); font-weight:300; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Regular_New.otf') format('opentype'); font-weight:400; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Italic.otf') format('opentype'); font-weight:400; font-style:italic; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Medium.otf') format('opentype'); font-weight:500; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Regular.otf') format('opentype'); font-weight:600; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Black.otf') format('opentype'); font-weight:700; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Ultra.otf') format('opentype'); font-weight:900; font-style:normal; font-display:swap; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; background: #FCFBF8; }

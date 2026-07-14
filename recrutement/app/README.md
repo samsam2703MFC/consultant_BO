@@ -43,6 +43,17 @@ All 8 views of the prototype, both access states, and every interaction:
 A discreet **Démo** toggle (bottom-right) switches Niveau 1 / 2 for presentations
 (mirrors the prototype's Tweaks `startLevel`; backed by `POST /api/demo/level`).
 
+## Live preview
+
+A static demo (seeded data, no backend — the front end runs against a bundled
+mock API) is published to GitHub Pages so the UI can be viewed without a server:
+
+**https://samsam2703mfc.github.io/atelier-espace-candidat-preview/**
+
+Both Niveau 1 / 2 states (via the demo toggle, bottom-right), all views, and the
+form/quiz/booking interactions work client-side. Build it yourself with:
+`cd web && VITE_MOCK=1 npm run build`.
+
 ## Quick start — Docker (recommended)
 
 The entire stack (MySQL + PHP/Apache + built SPA) runs with one command:
