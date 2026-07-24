@@ -10,6 +10,7 @@ import Documents from './Documents'
 import Appointments from './Appointments'
 import Messagerie from './Messagerie'
 import Archives from './Archives'
+import SettingsHub from './SettingsHub'
 
 const ACCENT = '#8D1D2C'
 type View = 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'settings'
@@ -260,7 +261,7 @@ export default function App() {
                     </div>
                     <button role="menuitem" onClick={() => { setAcctOpen(false); set({ view: 'settings', openIdx: null, openCand: null }) }} className="crm-menuitem" style={acctItem(s.view === 'settings')}>
                       <Gear stroke={s.view === 'settings' ? ACCENT : '#5C5950'} />
-                      <span>Paramètres des étapes</span>
+                      <span>Paramètres</span>
                     </button>
                     <button role="menuitem" onClick={() => { setAcctOpen(false); doLogout() }} className="crm-menuitem" style={acctItem(false)}>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
@@ -407,12 +408,16 @@ export default function App() {
 
           {s.view === 'settings' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
-              <div style={{ marginBottom: 24 }}>
+              <div style={{ marginBottom: 20 }}>
                 <p style={eyebrow}>Paramètres</p>
-                <h1 style={{ ...h1, marginBottom: 10 }}>Les étapes du parcours</h1>
-                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '60ch' }}>Un modèle d'e-mail, les documents à fournir et le caractère bloquant — configurés une fois, appliqués à tous les candidats. Cliquez sur l'engrenage d'une étape.</p>
+                <h1 style={{ ...h1, marginBottom: 10 }}>Paramètres</h1>
+                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '60ch' }}>Toutes les intégrations et réglages de L'Atelier By, regroupés ici : contacts, e-mail, agenda, IA, signature — puis les étapes du parcours.</p>
               </div>
-              {settings && <ContactsSettings settings={settings} onSaved={setSettings} />}
+              {settings && <SettingsHub settings={settings} onSaved={setSettings} />}
+              <div style={{ margin: '30px 0 12px' }}>
+                <h2 style={{ fontSize: '20px', fontWeight: 500, letterSpacing: '-.01em', margin: 0 }}>Étapes du parcours</h2>
+                <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '6px 0 0', maxWidth: '60ch' }}>Un modèle d'e-mail, les documents à fournir et le caractère bloquant — configurés une fois, appliqués à tous les candidats. Cliquez sur l'engrenage d'une étape.</p>
+              </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {s.stages.map((stg, i) => (
                   <div key={i} className="crm-card" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 18, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px', boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
@@ -721,43 +726,6 @@ export default function App() {
   )
 }
 
-/* ===== Contacts & e-mails utilisés comme variables dans les e-mails d'étape ===== */
-function ContactsSettings({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
-  const [recruiter, setRecruiter] = useState(settings.recruiterEmail ?? '')
-  const [repName, setRepName] = useState(settings.brandRepName ?? '')
-  const [repEmail, setRepEmail] = useState(settings.brandRepEmail ?? '')
-  const [saving, setSaving] = useState(false)
-  const [msg, setMsg] = useState('')
-  const dirty = recruiter !== (settings.recruiterEmail ?? '') || repName !== (settings.brandRepName ?? '') || repEmail !== (settings.brandRepEmail ?? '')
-  const save = async () => {
-    setSaving(true); setMsg('')
-    const res = await saveSettings({ recruiterEmail: recruiter.trim(), brandRepName: repName.trim(), brandRepEmail: repEmail.trim() })
-    setSaving(false)
-    if (res) { onSaved(res); setMsg('Enregistré ✓') } else setMsg('Échec')
-  }
-  const f: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 10, padding: '10px 12px', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit' }
-  const lab: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
-  return (
-    <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px', marginBottom: 18 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 4 }}>
-        <MailSm />
-        <span style={{ fontSize: '14.5px', fontWeight: 600 }}>Contacts &amp; variables e-mail</span>
-      </div>
-      <p style={{ fontSize: '12.5px', color: '#8A847C', margin: '0 0 14px', lineHeight: 1.5 }}>
-        Ces adresses alimentent les variables <code style={{ background: '#F4EFE8', color: '#6b4420', borderRadius: 4, padding: '1px 5px' }}>{'{email_recruteur}'}</code>, <code style={{ background: '#F4EFE8', color: '#6b4420', borderRadius: 4, padding: '1px 5px' }}>{'{email_marque}'}</code> et <code style={{ background: '#F4EFE8', color: '#6b4420', borderRadius: 4, padding: '1px 5px' }}>{'{representant}'}</code> dans les e-mails d'étape.
-      </p>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }} className="crm-contacts-grid">
-        <div><label style={lab}>E-mail recruteur</label><input style={f} type="email" value={recruiter} onChange={(e) => setRecruiter(e.target.value)} placeholder="franchise@atelierby.be" /></div>
-        <div><label style={lab}>Représentant marque — nom</label><input style={f} value={repName} onChange={(e) => setRepName(e.target.value)} placeholder="Loïc / Sam" /></div>
-        <div><label style={lab}>Représentant marque — e-mail</label><input style={f} type="email" value={repEmail} onChange={(e) => setRepEmail(e.target.value)} placeholder="sam@atelierby.be" /></div>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginTop: 12 }}>
-        {msg && <span style={{ fontSize: '12.5px', fontWeight: 500, color: msg.includes('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
-        <button onClick={save} disabled={saving || !dirty} style={{ background: dirty ? ACCENT : '#DDD8CF', color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: dirty ? 'pointer' : 'default', fontFamily: 'inherit', opacity: saving ? 0.6 : 1 }}>{saving ? 'Enregistrement…' : 'Enregistrer les contacts'}</button>
-      </div>
-    </div>
-  )
-}
 
 /* ===== rendez-vous requis par l'étape (alimente le Module 5 + Google Agenda) ===== */
 function StageAppointmentCard({ candidate, stage }: { candidate: string; stage: Stage }) {

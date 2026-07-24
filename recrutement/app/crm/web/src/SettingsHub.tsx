@@ -1,0 +1,261 @@
+import { useState } from 'react'
+import { saveSettings, testEmail, type AiSettings } from './api'
+
+const ACCENT = '#8D1D2C'
+const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
+
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
+const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
+const btn: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 8, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+
+function Dot({ on }: { on: boolean }) {
+  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, color: on ? '#1A6629' : '#B8B2A8' }}>
+    <span style={{ width: 8, height: 8, borderRadius: 999, background: on ? '#1A6629' : '#CFC8BC' }} />{on ? 'Configuré' : 'Non configuré'}
+  </span>
+}
+
+/** Un bloc pliable pour une intégration. */
+function Section({ icon, title, subtitle, status, children, defaultOpen }: {
+  icon: string; title: string; subtitle: string; status?: React.ReactNode; children: React.ReactNode; defaultOpen?: boolean
+}) {
+  const [open, setOpen] = useState(!!defaultOpen)
+  return (
+    <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden' }}>
+      <button onClick={() => setOpen((v) => !v)} style={{ width: '100%', textAlign: 'left', border: 'none', background: 'none', cursor: 'pointer', fontFamily: FONT, display: 'flex', alignItems: 'center', gap: 14, padding: '16px 20px' }}>
+        <span style={{ fontSize: 20, flex: '0 0 auto' }}>{icon}</span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '15.5px', fontWeight: 600, color: '#232220' }}>{title}</span>
+            {status}
+          </span>
+          <span style={{ display: 'block', fontSize: '12.5px', color: '#8A847C', marginTop: 2 }}>{subtitle}</span>
+        </span>
+        <span style={{ fontSize: 14, color: '#8A847C', flex: '0 0 auto', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>
+      </button>
+      {open && <div style={{ padding: '4px 20px 20px', borderTop: '1px solid rgba(35,34,32,.07)' }}>{children}</div>}
+    </div>
+  )
+}
+
+function Saved({ msg }: { msg: { ok: boolean; text: string } | null }) {
+  if (!msg) return null
+  return <div style={{ fontSize: '12.5px', fontWeight: 500, color: msg.ok ? '#1A6629' : '#9B2C2C' }}>{msg.ok ? '✓ ' : '⚠ '}{msg.text}</div>
+}
+
+export default function SettingsHub({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <ContactsBlock settings={settings} onSaved={onSaved} />
+      <EmailBlock settings={settings} onSaved={onSaved} />
+      <GoogleBlock settings={settings} onSaved={onSaved} />
+      <AiBlock settings={settings} onSaved={onSaved} />
+      <DocusignBlock />
+    </div>
+  )
+}
+
+/* ---------------- Contacts ---------------- */
+function ContactsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [rec, setRec] = useState(settings.recruiterEmail ?? '')
+  const [rep, setRep] = useState(settings.brandRepEmail ?? '')
+  const [name, setName] = useState(settings.brandRepName ?? '')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const r = await saveSettings({ recruiterEmail: rec.trim(), brandRepEmail: rep.trim(), brandRepName: name.trim() })
+    setSaving(false)
+    if (r) { onSaved(r); setMsg({ ok: true, text: 'Contacts enregistrés.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
+  }
+  const ok = !!(settings.recruiterEmail || settings.brandRepEmail)
+  return (
+    <Section icon="👤" title="Contacts" subtitle="Recruteur et représentant de la marque — utilisés comme variables dans les e-mails." status={<Dot on={ok} />} defaultOpen>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 10 }} className="crm-contacts-grid">
+        <div><label style={label}>E-mail du recruteur</label><input style={input} type="email" value={rec} onChange={(e) => setRec(e.target.value)} placeholder="franchise@atelierby.be" /></div>
+        <div><label style={label}>E-mail du représentant</label><input style={input} type="email" value={rep} onChange={(e) => setRep(e.target.value)} placeholder="sam@atelierby.be" /></div>
+        <div><label style={label}>Nom du représentant</label><input style={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="Sam / Loïc" /></div>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14 }}>
+        <Saved msg={msg} />
+        <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- E-mail (SMTP + IMAP) ---------------- */
+function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [host, setHost] = useState(settings.smtpHost ?? '')
+  const [port, setPort] = useState(settings.smtpPort ?? '587')
+  const [secure, setSecure] = useState(settings.smtpSecure ?? 'tls')
+  const [secureEdited, setSecureEdited] = useState(false)
+  const [userName, setUserName] = useState(settings.smtpUser ?? '')
+  const [pass, setPass] = useState('')
+  const [from, setFrom] = useState(settings.smtpFrom ?? '')
+  const [fromEdited, setFromEdited] = useState(!!settings.smtpFrom)
+  const [fromName, setFromName] = useState(settings.smtpFromName || "L'Atelier By")
+  const [imapEnabled, setImapEnabled] = useState(!!settings.imapEnabled)
+  const [imapHost, setImapHost] = useState(settings.imapHost ?? '')
+  const [imapPort, setImapPort] = useState(settings.imapPort ?? '993')
+  const [testTo, setTestTo] = useState(settings.smtpFrom ?? '')
+  const [testTouched, setTestTouched] = useState(!!settings.smtpFrom)
+  const [saving, setSaving] = useState(false)
+  const [testing, setTesting] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const onUser = (v: string) => { setUserName(v); if (!fromEdited) setFrom(v); if (!testTouched) setTestTo(v) }
+  const onPort = (v: string) => { setPort(v); if (!secureEdited) { const p = parseInt(v, 10); setSecure(p === 465 ? 'ssl' : p === 25 ? 'none' : 'tls') } }
+
+  const payload = () => {
+    const p: Record<string, string | boolean> = { smtpHost: host.trim(), smtpPort: port.trim(), smtpSecure: secure, smtpUser: userName.trim(), smtpFrom: (from || userName).trim(), smtpFromName: fromName.trim(), imapEnabled, imapHost: imapHost.trim(), imapPort: imapPort.trim() }
+    if (pass.trim()) p.smtpPass = pass
+    return p as Parameters<typeof saveSettings>[0]
+  }
+  const persist = async () => { const r = await saveSettings(payload()); if (r) onSaved(r); return r }
+  const save = async () => {
+    if (!host.trim() || !(from || userName).trim()) { setMsg({ ok: false, text: 'Serveur et adresse expéditeur requis.' }); return }
+    setSaving(true); setMsg(null)
+    const r = await persist(); setSaving(false)
+    if (r) { setPass(''); setMsg({ ok: true, text: 'Connexion e-mail enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
+  }
+  const runTest = async () => {
+    if (!host.trim() || !(from || userName).trim()) { setMsg({ ok: false, text: 'Renseignez serveur et expéditeur avant de tester.' }); return }
+    setTesting(true); setMsg(null)
+    const r = await persist()
+    if (!r) { setTesting(false); setMsg({ ok: false, text: 'Impossible d\'enregistrer avant le test.' }); return }
+    const t = await testEmail(testTo.trim() || undefined)
+    setTesting(false); setPass('')
+    setMsg(t.ok ? { ok: true, text: `E-mail de test envoyé à ${t.to || testTo}.` } : { ok: false, text: `Échec de l'envoi : ${t.error || 'erreur'}` })
+  }
+
+  return (
+    <Section icon="✉️" title="E-mail (envoi & réception)" subtitle="Serveur SMTP pour envoyer, IMAP pour recevoir les réponses des candidats." status={<Dot on={!!settings.smtpConfigured} />}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 10 }}>
+          <div><label style={label}>Serveur SMTP</label><input style={input} value={host} onChange={(e) => setHost(e.target.value)} placeholder="ssl0.ovh.net" /></div>
+          <div><label style={label}>Port</label><input style={input} value={port} onChange={(e) => onPort(e.target.value)} placeholder="587" /></div>
+          <div><label style={label}>Sécurité</label>
+            <select style={input} value={secure} onChange={(e) => { setSecureEdited(true); setSecure(e.target.value) }}>
+              <option value="tls">STARTTLS</option><option value="ssl">SSL</option><option value="none">Aucune</option>
+            </select>
+          </div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div><label style={label}>Utilisateur</label><input style={input} value={userName} onChange={(e) => onUser(e.target.value)} placeholder="franchise@atelierby.be" /></div>
+          <div><label style={label}>Mot de passe {settings.smtpConfigured ? '(laisser vide pour conserver)' : ''}</label><input style={input} type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="••••••••" autoComplete="new-password" /></div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div><label style={label}>Adresse expéditeur</label><input style={input} type="email" value={from} onChange={(e) => { setFromEdited(true); setFrom(e.target.value) }} placeholder="franchise@atelierby.be" /></div>
+          <div><label style={label}>Nom affiché</label><input style={input} value={fromName} onChange={(e) => setFromName(e.target.value)} placeholder="L'Atelier By" /></div>
+        </div>
+
+        <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Recevoir les réponses (IMAP)</div>
+              <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>{settings.imapAvailable === false ? 'Indisponible : extension IMAP absente du serveur.' : 'Relève la boîte et affiche les e-mails reçus. Réutilise les identifiants ci-dessus.'}</div>
+            </div>
+            <button onClick={() => setImapEnabled((v) => !v)} disabled={settings.imapAvailable === false} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: settings.imapAvailable === false ? 'not-allowed' : 'pointer', background: imapEnabled ? ACCENT : '#DDD8CF', position: 'relative', opacity: settings.imapAvailable === false ? 0.5 : 1 }}><span style={{ position: 'absolute', top: 3, left: imapEnabled ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
+          </div>
+          {imapEnabled && (
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10, marginTop: 12 }}>
+              <div><label style={label}>Serveur IMAP</label><input style={input} value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="ssl0.ovh.net (défaut : serveur SMTP)" /></div>
+              <div><label style={label}>Port</label><input style={input} value={imapPort} onChange={(e) => setImapPort(e.target.value)} placeholder="993" /></div>
+            </div>
+          )}
+        </div>
+
+        <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 12 }}>
+          <label style={label}>Tester l'envoi</label>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <input style={{ ...input, flex: '1 1 200px' }} type="email" value={testTo} onChange={(e) => { setTestTouched(true); setTestTo(e.target.value) }} placeholder="destinataire du test" />
+            <button style={{ ...btn, opacity: testing ? 0.6 : 1 }} disabled={testing} onClick={runTest}>{testing ? 'Envoi…' : '✉ Envoyer un test'}</button>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Saved msg={msg} />
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </div>
+        <div style={{ fontSize: '11px', color: '#B8B2A8' }}>Le mot de passe est stocké côté serveur et n'est jamais réaffiché.</div>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Google Agenda ---------------- */
+function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [json, setJson] = useState('')
+  const [cal, setCal] = useState(settings.gcalCalendarId ?? '')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const data: Parameters<typeof saveSettings>[0] = { googleCalendarId: cal.trim() }
+    if (json.trim()) data.googleServiceAccount = json.trim()
+    const r = await saveSettings(data)
+    setSaving(false)
+    if (r) { setJson(''); onSaved(r); setMsg({ ok: true, text: 'Google Agenda enregistré.' }) } else setMsg({ ok: false, text: 'Échec (vérifiez le JSON du compte de service).' })
+  }
+  return (
+    <Section icon="📅" title="Google Agenda" subtitle="Compte de service Google pour créer les rendez-vous dans l'agenda partagé." status={<Dot on={!!settings.gcalConfigured} />}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <div>
+          <label style={label}>Compte de service (JSON) {settings.gcalConfigured ? '— laisser vide pour conserver' : ''}</label>
+          <textarea style={{ ...input, minHeight: 96, resize: 'vertical', fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px' }} value={json} onChange={(e) => setJson(e.target.value)} placeholder='{ "type": "service_account", "project_id": … }' />
+        </div>
+        <div><label style={label}>ID de l'agenda</label><input style={input} value={cal} onChange={(e) => setCal(e.target.value)} placeholder="agenda@group.calendar.google.com" /></div>
+        <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px' }}>
+          Créez un compte de service dans Google Cloud, activez l'API Calendar, puis partagez l'agenda avec l'adresse du compte de service (droit « Apporter des modifications »).
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Saved msg={msg} />
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </div>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Intelligence artificielle ---------------- */
+function AiBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [key, setKey] = useState('')
+  const [model, setModel] = useState(settings.aiModel || 'claude-opus-5')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const data: Parameters<typeof saveSettings>[0] = { aiModel: model.trim() }
+    if (key.trim()) data.anthropicApiKey = key.trim()
+    const r = await saveSettings(data)
+    setSaving(false)
+    if (r) { setKey(''); onSaved(r); setMsg({ ok: true, text: 'Intelligence artificielle enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
+  }
+  return (
+    <Section icon="🤖" title="Intelligence artificielle" subtitle="Clé Anthropic pour la lecture et l'interprétation des documents." status={<Dot on={!!settings.aiConfigured} />}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div><label style={label}>Clé API Anthropic {settings.aiConfigured ? '(laisser vide pour conserver)' : ''}</label><input style={input} type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" autoComplete="new-password" /></div>
+          <div><label style={label}>Modèle</label><input style={input} value={model} onChange={(e) => setModel(e.target.value)} placeholder="claude-opus-5" /></div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Saved msg={msg} />
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </div>
+        <div style={{ fontSize: '11px', color: '#B8B2A8' }}>La clé est stockée côté serveur et n'est jamais réaffichée.</div>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- DocuSign (phase 2) ---------------- */
+function DocusignBlock() {
+  return (
+    <Section icon="✍️" title="Signature électronique (DocuSign)" subtitle="Envoi des contrats à signer — prévu en phase 2.">
+      <div style={{ fontSize: '13px', color: '#8A847C', lineHeight: 1.6, marginTop: 12, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '12px 14px' }}>
+        Module à venir : connexion du compte DocuSign (clé d'intégration, compte, utilisateur) et envoi des documents à signer directement depuis une étape. Cette section accueillera ces réglages.
+      </div>
+    </Section>
+  )
+}
