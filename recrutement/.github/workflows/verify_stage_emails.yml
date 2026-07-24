@@ -1,0 +1,89 @@
+name: Verify stage email wiring
+
+# Non-destructive checks: crm_candidates has the email column; GET /state
+# candidates expose `email`; PUT /settings round-trips the recruiter/brand-rep
+# contacts (backed up + restored). Never PUT /state (would replace real data).
+
+on:
+  push:
+    branches: [claude/admin-password-y0wnxp]
+    paths: ['.github/workflows/verify_stage_emails.yml']
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Exercise API
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set +e
+          BASE=http://127.0.0.1/crm/api
+
+          echo "== crm_candidates a bien la colonne email =="
+          php -r '
+            $c=require "/var/www/crm/public/api/config.php";$d=$c["db"];
+            $p=new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s",$d["host"],$d["port"],$d["name"],$d["charset"]),$d["user"],$d["pass"]);
+            $has=false; foreach($p->query("SHOW COLUMNS FROM crm_candidates") as $r){ if($r["Field"]==="email")$has=true; }
+            echo $has ? "colonne email: OK\n" : "colonne email: MANQUANTE\n";'
+
+          echo "== temp consultant + login =="
+          php -r '
+            $c=require "/var/www/crm/public/api/config.php";$d=$c["db"];
+            $p=new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s",$d["host"],$d["port"],$d["name"],$d["charset"]),$d["user"],$d["pass"],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+            $p->prepare("INSERT INTO crm_users (email,password_hash,name,role,active) VALUES (?,?,?,?,1) ON DUPLICATE KEY UPDATE password_hash=VALUES(password_hash),active=1")
+              ->execute(["__m8test@local",password_hash("Test1234!",PASSWORD_DEFAULT),"M8 Test","consultant"]); echo "ok\n";'
+          curl -s -c /tmp/cj.txt -H "Content-Type: application/json" --data "{\"email\":\"__m8test@local\",\"password\":\"Test1234!\"}" -o /dev/null -w "login HTTP %{http_code}\n" "$BASE/login"
+
+          echo "== GET /state : les candidats exposent le champ email =="
+          curl -s -b /tmp/cj.txt "$BASE/state" | php -r '$s=json_decode(stream_get_contents(STDIN),true);$c=$s["candidates"][0]??null;echo $c===null?"(aucun candidat)\n":("candidat[0] a la clé email: ".(array_key_exists("email",$c)?"OUI":"NON")."\n");'
+
+          echo "== back up + PUT /settings contacts, puis GET =="
+          php -r '
+            $c=require "/var/www/crm/public/api/config.php";$d=$c["db"];
+            $p=new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s",$d["host"],$d["port"],$d["name"],$d["charset"]),$d["user"],$d["pass"]);
+            $b=[]; foreach(["recruiter_email","brand_rep_email","brand_rep_name"] as $k){ $st=$p->prepare("SELECT svalue FROM crm_settings WHERE skey=?");$st->execute([$k]);$b[$k]=$st->fetchColumn();}
+            file_put_contents("/tmp/set_bak.json", json_encode($b));echo "sauvegardé\n";'
+          curl -s -b /tmp/cj.txt -X PUT -H "Content-Type: application/json" \
+            --data "{\"recruiterEmail\":\"__m8_rec@local\",\"brandRepEmail\":\"__m8_rep@local\",\"brandRepName\":\"__M8 Rep\"}" \
+            "$BASE/settings" >/dev/null
+          curl -s -b /tmp/cj.txt "$BASE/settings" | php -r '$s=json_decode(stream_get_contents(STDIN),true);echo "  recruiterEmail=".($s["recruiterEmail"]??"?")." brandRepEmail=".($s["brandRepEmail"]??"?")." brandRepName=".($s["brandRepName"]??"?")."\n";'
+
+          echo "== restauration des contacts =="
+          php -r '
+            $c=require "/var/www/crm/public/api/config.php";$d=$c["db"];
+            $p=new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s",$d["host"],$d["port"],$d["name"],$d["charset"]),$d["user"],$d["pass"],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+            $b=json_decode(file_get_contents("/tmp/set_bak.json"),true);
+            foreach($b as $k=>$v){ if($v===null||$v===false){ $p->prepare("DELETE FROM crm_settings WHERE skey=?")->execute([$k]); } else { $p->prepare("INSERT INTO crm_settings (skey,svalue) VALUES (?,?) ON DUPLICATE KEY UPDATE svalue=VALUES(svalue)")->execute([$k,$v]); } }
+            echo "restauré\n";'
+
+          echo "== cleanup =="
+          php -r '
+            $c=require "/var/www/crm/public/api/config.php";$d=$c["db"];
+            $p=new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s",$d["host"],$d["port"],$d["name"],$d["charset"]),$d["user"],$d["pass"],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+            $p->exec("DELETE FROM crm_login_log WHERE email=\"__m8test@local\"");
+            $p->exec("DELETE FROM crm_users WHERE email=\"__m8test@local\"");
+            echo "cleaned\n";'
+          rm -f /tmp/cj.txt /tmp/set_bak.json
+          echo "done"
+          REMOTE
