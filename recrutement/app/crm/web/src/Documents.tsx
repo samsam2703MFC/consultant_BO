@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   listDocTypes, listTemplates, saveTemplate, deleteTemplate,
   listDocuments, getDocument, saveDocument, setDocumentStatus, deleteDocument,
+  uploadDocument, analyzeDocument, getSettings, saveSettings,
   type DocType, type DocTemplate, type TemplateVar, type DocItem, type DocFull, type DocStatus,
+  type DocAI, type AiSettings,
 } from './api'
 
 const ACCENT = '#8D1D2C'
@@ -65,13 +67,16 @@ export default function Documents({ candidates, stages, user }: { candidates: Pr
   const [editing, setEditing] = useState<Partial<DocTemplate> | null>(null)
   const [generating, setGenerating] = useState<DocTemplate | null>(null)
   const [viewing, setViewing] = useState<DocFull | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
+  const [settings, setSettings] = useState<AiSettings>({ aiConfigured: false, aiModel: 'claude-opus-5' })
 
   const typeLabel = (id: number | null) => types.find((t) => t.id === id)?.label ?? '—'
 
   const loadTypes = () => listDocTypes().then(setTypes)
   const loadTemplates = () => listTemplates().then(setTemplates)
   const loadDocs = () => listDocuments({ typeId: filter.typeId, status: filter.status || undefined, prospect: filter.prospect || undefined }).then(setDocs)
-  useEffect(() => { loadTypes(); loadTemplates() }, [])
+  useEffect(() => { loadTypes(); loadTemplates(); getSettings().then(setSettings) }, [])
   useEffect(() => { loadDocs() }, [filter.typeId, filter.status, filter.prospect])
 
   return (
@@ -82,9 +87,15 @@ export default function Documents({ candidates, stages, user }: { candidates: Pr
           <h1 style={h1}>Documents & contrats</h1>
           <p style={{ fontSize: '14px', color: '#8A847C', margin: '8px 0 0', maxWidth: '64ch', lineHeight: 1.5 }}>Créez des modèles avec des variables de fusion, générez les documents d'un prospect, et retrouvez tout classé par type dans le Lexique.</p>
         </div>
-        {sub === 'modeles'
-          ? <button onClick={() => setEditing({ name: '', typeId: null, body: '<h1>Titre</h1>\n<p>Bonjour {{nom_prospect}},</p>\n', variables: [] })} style={primary}>+ Nouveau modèle</button>
-          : null}
+        {sub === 'modeles' && (
+          <button onClick={() => setEditing({ name: '', typeId: null, body: '<h1>Titre</h1>\n<p>Bonjour {{nom_prospect}},</p>\n', variables: [] })} style={primary}>+ Nouveau modèle</button>
+        )}
+        {sub === 'lexique' && (
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <button onClick={() => setShowSettings(true)} style={btn()} title="Configurer l'interprétation IA">⚙ IA {settings.aiConfigured ? '✓' : '—'}</button>
+            <button onClick={() => setUploading(true)} style={primary}>+ Téléverser</button>
+          </div>
+        )}
       </div>
 
       <div style={{ display: 'inline-flex', gap: 4, background: '#F1ECE4', borderRadius: 999, padding: 4, marginBottom: 20 }}>
@@ -135,6 +146,8 @@ export default function Documents({ candidates, stages, user }: { candidates: Pr
                   <div style={{ fontSize: '14.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</div>
                   <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{[d.typeLabel, d.prospect, d.stageLabel].filter(Boolean).join(' · ') || '—'}</div>
                 </div>
+                {d.sourceKind === 'televerse' && <span style={{ ...statusStyle('x'), background: '#EEF3FA', color: '#3A5A8A' }}>Fichier</span>}
+                {d.analyzed && <span style={{ ...statusStyle('x'), background: '#E7F2EA', color: '#1A6629' }}>IA ✓</span>}
                 <span style={statusStyle(d.status)}>{statusLabel(d.status)}</span>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <button onClick={async () => { const full = await getDocument(d.id); if (full) setViewing(full) }} style={btn()}>Voir</button>
@@ -161,9 +174,117 @@ export default function Documents({ candidates, stages, user }: { candidates: Pr
         />
       )}
       {viewing && (
-        <DocViewer doc={viewing} onClose={() => setViewing(null)} onStatus={async (st) => { await setDocumentStatus(viewing.id, st); setViewing({ ...viewing, status: st }); loadDocs() }} />
+        <DocViewer
+          doc={viewing} aiConfigured={settings.aiConfigured}
+          onClose={() => setViewing(null)}
+          onOpenSettings={() => setShowSettings(true)}
+          onStatus={async (st) => { await setDocumentStatus(viewing.id, st); setViewing({ ...viewing, status: st }); loadDocs() }}
+          onAnalyzed={(ai) => { setViewing({ ...viewing, ai }); loadDocs() }}
+        />
+      )}
+      {uploading && (
+        <UploadModal types={types} candidates={candidates} stages={stages}
+          onClose={() => setUploading(false)}
+          onDone={() => { setUploading(false); setSub('lexique'); loadDocs() }} />
+      )}
+      {showSettings && (
+        <SettingsModal value={settings} onClose={() => setShowSettings(false)} onSaved={(s) => { setSettings(s); setShowSettings(false) }} />
       )}
     </div>
+  )
+}
+
+// ---------- Upload a document file into the Lexique ----------
+function UploadModal({ types, candidates, stages, onClose, onDone }: { types: DocType[]; candidates: ProspectLite[]; stages: { name: string }[]; onClose: () => void; onDone: () => void }) {
+  const [file, setFile] = useState<File | null>(null)
+  const [name, setName] = useState('')
+  const [typeId, setTypeId] = useState<number | null>(null)
+  const [prospect, setProspect] = useState('')
+  const [stageName, setStageName] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const submit = async () => {
+    if (!file || busy) return
+    setBusy(true)
+    const id = await uploadDocument(file, { name: name || file.name, typeId, prospect: prospect || undefined, stageLabel: stageName || undefined })
+    setBusy(false)
+    if (id != null) onDone(); else window.alert('Échec du téléversement (type accepté : PDF, image, txt · 25 Mo max).')
+  }
+  return (
+    <Modal onClose={onClose} width={560}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <div style={{ fontSize: '19px', fontWeight: 600 }}>Téléverser un document</div>
+        <button onClick={onClose} aria-label="Fermer" style={{ ...btn(), fontSize: '16px' }}>✕</button>
+      </div>
+      <div style={{ display: 'grid', gap: 12 }}>
+        <div><label style={label}>Fichier (PDF, image ou .txt — 25 Mo max)</label>
+          <input type="file" accept=".pdf,image/*,.txt" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !name) setName(f.name) }} style={{ fontSize: '13px' }} /></div>
+        <Field label="Nom du document"><input style={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="ex. Bail — Nivelles" /></Field>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <Field label="Type (Lexique)">
+            <select style={{ ...input, appearance: 'auto' }} value={typeId ?? ''} onChange={(e) => setTypeId(e.target.value ? parseInt(e.target.value, 10) : null)}>
+              <option value="">— Aucun —</option>
+              {types.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+          </Field>
+          <Field label="Prospect">
+            <select style={{ ...input, appearance: 'auto' }} value={prospect} onChange={(e) => setProspect(e.target.value)}>
+              <option value="">—</option>
+              {candidates.map((c, i) => <option key={i} value={c.name}>{c.name}</option>)}
+            </select>
+          </Field>
+        </div>
+        <Field label="Étape (facultatif)">
+          <select style={{ ...input, appearance: 'auto' }} value={stageName} onChange={(e) => setStageName(e.target.value)}>
+            <option value="">—</option>
+            {stages.map((s, i) => <option key={i} value={s.name}>{s.name}</option>)}
+          </select>
+        </Field>
+      </div>
+      <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+        <button onClick={submit} disabled={!file || busy} style={{ ...primary, flex: 1, padding: 13, opacity: (!file || busy) ? 0.6 : 1 }}>{busy ? 'Téléversement…' : 'Téléverser dans le Lexique'}</button>
+        <button onClick={onClose} style={{ ...btn(), padding: '13px 22px', borderRadius: 999 }}>Annuler</button>
+      </div>
+    </Modal>
+  )
+}
+
+// ---------- AI settings (Anthropic key + model) ----------
+function SettingsModal({ value, onClose, onSaved }: { value: AiSettings; onClose: () => void; onSaved: (s: AiSettings) => void }) {
+  const [key, setKey] = useState('')
+  const [model, setModel] = useState(value.aiModel || 'claude-opus-5')
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    if (busy) return
+    setBusy(true)
+    const s = await saveSettings({ anthropicApiKey: key.trim() || undefined, aiModel: model })
+    setBusy(false)
+    if (s) onSaved(s); else window.alert('Échec de l’enregistrement.')
+  }
+  return (
+    <Modal onClose={onClose} width={520}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+        <div style={{ fontSize: '19px', fontWeight: 600 }}>Interprétation IA — configuration</div>
+        <button onClick={onClose} aria-label="Fermer" style={{ ...btn(), fontSize: '16px' }}>✕</button>
+      </div>
+      <p style={{ fontSize: '13px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 14px' }}>
+        L’interprétation des documents utilise l’API Claude (Anthropic). Collez votre clé API pour l’activer — elle est stockée côté serveur et n’est jamais réaffichée. État actuel : <b style={{ color: value.aiConfigured ? '#1A6629' : ACCENT }}>{value.aiConfigured ? 'configurée ✓' : 'non configurée'}</b>.
+      </p>
+      <div style={{ display: 'grid', gap: 12 }}>
+        <Field label="Clé API Anthropic (sk-ant-…)"><input style={input} type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={value.aiConfigured ? '•••••••• (laisser vide pour conserver)' : 'sk-ant-...'} autoComplete="off" /></Field>
+        <Field label="Modèle">
+          <select style={{ ...input, appearance: 'auto' }} value={model} onChange={(e) => setModel(e.target.value)}>
+            <option value="claude-opus-5">Claude Opus 5 (le plus capable)</option>
+            <option value="claude-sonnet-5">Claude Sonnet 5 (équilibré, moins cher)</option>
+            <option value="claude-haiku-4-5">Claude Haiku 4.5 (rapide, économique)</option>
+          </select>
+        </Field>
+      </div>
+      <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+        <button onClick={save} disabled={busy} style={{ ...primary, flex: 1, padding: 13, opacity: busy ? 0.7 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+        <button onClick={onClose} style={{ ...btn(), padding: '13px 22px', borderRadius: 999 }}>Fermer</button>
+      </div>
+    </Modal>
   )
 }
 
@@ -343,8 +464,18 @@ function Generate({ template, types, candidates, stages, user, onClose, onDone }
 }
 
 // ---------- Document viewer (Lexique) ----------
-function DocViewer({ doc, onClose, onStatus }: { doc: DocFull; onClose: () => void; onStatus: (s: DocStatus) => void }) {
+function DocViewer({ doc, aiConfigured, onClose, onStatus, onOpenSettings, onAnalyzed }: {
+  doc: DocFull; aiConfigured: boolean; onClose: () => void; onStatus: (s: DocStatus) => void
+  onOpenSettings: () => void; onAnalyzed: (ai: DocAI) => void
+}) {
+  const [ai, setAi] = useState<DocAI | null>(doc.ai ?? null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const isFile = !!doc.fileUrl
+  const isImage = isFile && (doc.mime ?? '').startsWith('image/')
+
   const download = () => {
+    if (doc.fileUrl) { window.open(doc.fileUrl, '_blank'); return }
     const blob = new Blob([doc.body], { type: 'text/html;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -353,8 +484,19 @@ function DocViewer({ doc, onClose, onStatus }: { doc: DocFull; onClose: () => vo
     a.click()
     URL.revokeObjectURL(url)
   }
+  const analyze = async () => {
+    if (busy) return
+    setErr(null)
+    if (!aiConfigured) { setErr('IA non configurée'); return }
+    setBusy(true)
+    const r = await analyzeDocument(doc.id)
+    setBusy(false)
+    if (r.ai) { setAi(r.ai); onAnalyzed(r.ai) }
+    else setErr(r.error ?? 'Échec de l’analyse')
+  }
+
   return (
-    <Modal onClose={onClose} width={820}>
+    <Modal onClose={onClose} width={900}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: '18px', fontWeight: 600 }}>{doc.name}</div>
@@ -368,11 +510,54 @@ function DocViewer({ doc, onClose, onStatus }: { doc: DocFull; onClose: () => vo
           {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
         </select>
         <div style={{ flex: 1 }} />
-        <button onClick={download} style={btn()}>Télécharger (.html)</button>
+        <button onClick={analyze} disabled={busy} style={{ ...btn(), color: ACCENT, borderColor: 'rgba(141,29,44,.3)', opacity: busy ? 0.6 : 1 }}>{busy ? 'Analyse…' : (ai ? 'Ré-interpréter (IA)' : 'Interpréter (IA)')}</button>
+        <button onClick={download} style={btn()}>{isFile ? 'Ouvrir le fichier' : 'Télécharger (.html)'}</button>
       </div>
-      <iframe title="document" srcDoc={doc.body} sandbox="" style={{ width: '100%', height: 460, border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
+
+      {err && (
+        <div style={{ background: '#F9EEF0', color: ACCENT, borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', marginBottom: 12 }}>
+          {err === 'IA non configurée' || err.startsWith('ai_not_configured')
+            ? <>L’interprétation IA n’est pas configurée. <button onClick={onOpenSettings} style={{ ...btn(), padding: '3px 9px', marginLeft: 6 }}>Configurer la clé</button></>
+            : <>Erreur : {err}</>}
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: ai ? '1fr 1fr' : '1fr', gap: 14 }}>
+        <div style={{ minWidth: 0 }}>
+          {isImage
+            ? <img src={doc.fileUrl!} alt={doc.name} style={{ width: '100%', maxHeight: 460, objectFit: 'contain', border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
+            : <iframe title="document" src={isFile ? doc.fileUrl! : undefined} srcDoc={isFile ? undefined : doc.body} sandbox="" style={{ width: '100%', height: 460, border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />}
+        </div>
+        {ai && (
+          <div style={{ minWidth: 0, overflowY: 'auto', maxHeight: 460, paddingRight: 4 }}>
+            <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, marginBottom: 6 }}>Interprétation IA {ai.model ? `· ${ai.model}` : ''}</div>
+            <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#232220', whiteSpace: 'pre-wrap', marginBottom: 14 }}>{ai.summary}</div>
+            {ai.alerts.length > 0 && (
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ fontSize: '12px', fontWeight: 600, color: ACCENT, marginBottom: 6 }}>⚠ Alertes</div>
+                {ai.alerts.map((a, i) => <div key={i} style={{ fontSize: '12.5px', color: '#5C5950', padding: '4px 0', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none' }}>{a}</div>)}
+              </div>
+            )}
+            {ai.fields.length > 0 && (
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: 600, color: '#5C5950', marginBottom: 6 }}>Champs extraits</div>
+                {ai.fields.map((f, i) => (
+                  <div key={i} style={{ display: 'flex', gap: 8, fontSize: '12.5px', padding: '5px 0', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none' }}>
+                    <span style={{ color: '#8A847C', flex: '0 0 42%' }}>{f.libelle}</span>
+                    <span style={{ color: '#232220', fontWeight: 500 }}>{f.valeur}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </Modal>
   )
+}
+
+function Field({ label: l, children }: { label: string; children: React.ReactNode }) {
+  return <div><label style={label}>{l}</label>{children}</div>
 }
 
 // ---------- shared modal shell ----------

@@ -3,6 +3,7 @@
 USE atelierby_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS crm_settings;
 DROP TABLE IF EXISTS crm_documents;
 DROP TABLE IF EXISTS crm_doc_variables;
 DROP TABLE IF EXISTS crm_doc_templates;
@@ -150,6 +151,14 @@ CREATE TABLE crm_documents (
   stage_label VARCHAR(160) NULL,
   status      ENUM('brouillon','genere','envoye','signe') NOT NULL DEFAULT 'genere',
   body        MEDIUMTEXT NOT NULL,
+  file_path   VARCHAR(255) NULL,                  -- chemin web d'un fichier téléversé
+  mime        VARCHAR(100) NULL,
+  source_kind ENUM('genere','televerse') NOT NULL DEFAULT 'genere',
+  ai_summary  MEDIUMTEXT NULL,                    -- synthèse IA (Module 3)
+  ai_fields   MEDIUMTEXT NULL,                    -- JSON [{libelle,valeur}]
+  ai_alerts   MEDIUMTEXT NULL,                    -- JSON ["…"]
+  ai_model    VARCHAR(80) NULL,
+  ai_at       TIMESTAMP NULL DEFAULT NULL,
   created_by  VARCHAR(160) NULL,
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_crm_documents_type (type_id),
@@ -157,6 +166,13 @@ CREATE TABLE crm_documents (
   INDEX idx_crm_documents_created (created_at),
   FOREIGN KEY (type_id) REFERENCES crm_doc_types(id) ON DELETE SET NULL,
   FOREIGN KEY (template_id) REFERENCES crm_doc_templates(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Réglages CRM (clé/valeur) — clé API IA, modèle, etc.
+CREATE TABLE crm_settings (
+  skey       VARCHAR(64) NOT NULL PRIMARY KEY,
+  svalue     TEXT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ===================== SEED =====================

@@ -220,7 +220,7 @@ function documents_all(array $q): array
     if (!empty($q['type_id'])) { $where[] = 'd.type_id = ?'; $args[] = (int) $q['type_id']; }
     if (!empty($q['prospect'])) { $where[] = 'd.prospect = ?'; $args[] = (string) $q['prospect']; }
     if (!empty($q['status'])) { $where[] = 'd.status = ?'; $args[] = (string) $q['status']; }
-    $sql = 'SELECT d.id, d.type_id, d.template_id, d.name, d.prospect, d.stage_label, d.status, d.created_by, d.created_at, t.label AS type_label
+    $sql = 'SELECT d.id, d.type_id, d.template_id, d.name, d.prospect, d.stage_label, d.status, d.source_kind, d.file_path, d.ai_at, d.created_by, d.created_at, t.label AS type_label
             FROM crm_documents d LEFT JOIN crm_doc_types t ON t.id = d.type_id';
     if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
     $sql .= ' ORDER BY d.created_at DESC, d.id DESC';
@@ -235,6 +235,9 @@ function documents_all(array $q): array
         'prospect'   => $r['prospect'],
         'stageLabel' => $r['stage_label'],
         'status'     => $r['status'],
+        'sourceKind' => $r['source_kind'] ?? 'genere',
+        'fileUrl'    => $r['file_path'] ?: null,
+        'analyzed'   => !empty($r['ai_at']),
         'createdBy'  => $r['created_by'],
         'createdAt'  => $r['created_at'],
     ], $st->fetchAll());
@@ -256,9 +259,169 @@ function document_get(int $id): ?array
         'stageLabel' => $r['stage_label'],
         'status'     => $r['status'],
         'body'       => $r['body'],
+        'sourceKind' => $r['source_kind'] ?? 'genere',
+        'fileUrl'    => $r['file_path'] ?: null,
+        'mime'       => $r['mime'] ?: null,
+        'ai'         => empty($r['ai_at']) ? null : [
+            'summary' => $r['ai_summary'],
+            'fields'  => json_decode((string) ($r['ai_fields'] ?? '[]'), true) ?: [],
+            'alerts'  => json_decode((string) ($r['ai_alerts'] ?? '[]'), true) ?: [],
+            'model'   => $r['ai_model'],
+            'at'      => $r['ai_at'],
+        ],
         'createdBy'  => $r['created_by'],
         'createdAt'  => $r['created_at'],
     ];
+}
+
+/* ---- réglages (crm_settings) + interprétation IA (Module 3) ---- */
+
+/** Read a single setting value, or null. */
+function setting(string $key): ?string
+{
+    try {
+        $st = db()->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
+        $st->execute([$key]);
+        $v = $st->fetchColumn();
+        return ($v === false || $v === null || $v === '') ? null : (string) $v;
+    } catch (Throwable $e) { return null; }
+}
+
+function setting_put(string $key, string $value): void
+{
+    db()->prepare('INSERT INTO crm_settings (skey, svalue) VALUES (?, ?) ON DUPLICATE KEY UPDATE svalue = VALUES(svalue)')
+        ->execute([$key, $value]);
+}
+
+/** Non-secret view of the settings the UI needs. */
+function settings_public(): array
+{
+    return ['aiConfigured' => ai_key() !== null, 'aiModel' => ai_model()];
+}
+
+/** Resolve the Anthropic API key: DB setting, then env, then config.local. */
+function ai_key(): ?string
+{
+    global $config;
+    return setting('anthropic_api_key')
+        ?: (getenv('ANTHROPIC_API_KEY') ?: null)
+        ?: ($config['anthropic_api_key'] ?? null);
+}
+
+function ai_model(): string
+{
+    global $config;
+    return setting('ai_model') ?: ($config['ai_model'] ?? 'claude-opus-5');
+}
+
+/** Store an uploaded document file + metadata in the Lexique; returns its id. */
+function doc_upload(array $b, ?string $user): int
+{
+    if (empty($_FILES['file']) || ($_FILES['file']['error'] ?? 1) !== UPLOAD_ERR_OK) {
+        out(['error' => 'no_file'], 422);
+    }
+    $f = $_FILES['file'];
+    $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+    $allowed = ['pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'gif' => 'image/gif', 'txt' => 'text/plain'];
+    if (!isset($allowed[$ext])) out(['error' => 'bad_type'], 422);
+    if ((int) $f['size'] > 25 * 1024 * 1024) out(['error' => 'too_large'], 422);
+    $dir = __DIR__ . '/../uploads/documents';
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) out(['error' => 'mkdir_failed'], 500);
+    $name = bin2hex(random_bytes(6)) . '.' . $ext;
+    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
+    $web = '/crm/uploads/documents/' . $name;
+    $typeId = isset($b['typeId']) && $b['typeId'] !== '' && $b['typeId'] !== null ? (int) $b['typeId'] : null;
+    $label = mb_substr(trim((string) ($b['name'] ?? ($f['name'] ?? 'Document'))), 0, 200) ?: 'Document';
+    db()->prepare('INSERT INTO crm_documents (type_id, name, prospect, stage_label, status, body, file_path, mime, source_kind, created_by) VALUES (?,?,?,?,?,?,?,?,\'televerse\',?)')
+        ->execute([
+            $typeId, $label,
+            isset($b['prospect']) && $b['prospect'] !== '' ? mb_substr((string) $b['prospect'], 0, 200) : null,
+            isset($b['stageLabel']) && $b['stageLabel'] !== '' ? mb_substr((string) $b['stageLabel'], 0, 160) : null,
+            'genere', '', $web, $allowed[$ext], $user !== null ? mb_substr($user, 0, 160) : null,
+        ]);
+    return (int) db()->lastInsertId();
+}
+
+/** Call the Anthropic Messages API to read + structure a document. */
+function ai_analyze(int $id): array
+{
+    $key = ai_key();
+    if (!$key) out(['error' => 'ai_not_configured'], 400);
+    $doc = document_get($id);
+    if (!$doc) out(['error' => 'not_found'], 404);
+
+    // Build the document/image/text content block from the stored file or HTML body.
+    $block = null;
+    if (!empty($doc['fileUrl'])) {
+        $path = __DIR__ . '/../uploads/documents/' . basename((string) $doc['fileUrl']);
+        if (!is_file($path)) out(['error' => 'file_missing'], 404);
+        $mime = (string) ($doc['mime'] ?? 'application/pdf');
+        $data = base64_encode((string) file_get_contents($path));
+        if ($mime === 'application/pdf') {
+            $block = ['type' => 'document', 'source' => ['type' => 'base64', 'media_type' => 'application/pdf', 'data' => $data]];
+        } elseif (strpos($mime, 'image/') === 0) {
+            $block = ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $mime, 'data' => $data]];
+        } else {
+            $block = ['type' => 'text', 'text' => "Document:\n" . mb_substr((string) file_get_contents($path), 0, 120000)];
+        }
+    } else {
+        $txt = trim(preg_replace('/\s+/', ' ', strip_tags((string) ($doc['body'] ?? ''))) ?? '');
+        if ($txt === '') out(['error' => 'nothing_to_analyze'], 422);
+        $block = ['type' => 'text', 'text' => "Document:\n" . mb_substr($txt, 0, 120000)];
+    }
+
+    $prompt = "Tu es un assistant juridique pour une enseigne de franchise. Lis le document ci-dessus et réponds UNIQUEMENT par un objet JSON valide, sans aucun texte autour, de la forme :\n"
+        . '{"resume":"synthèse claire en français, 3 à 6 phrases","champs":[{"libelle":"…","valeur":"…"}],"alertes":["…"]}' . "\n"
+        . "Extrais les informations clés (parties, dates, montants, loyer, durée et échéance de bail, conditions particulières). "
+        . "Dans \"alertes\", signale les échéances proches ou points de vigilance. N'invente aucune information absente du document.";
+
+    $payload = json_encode([
+        'model'      => ai_model(),
+        'max_tokens' => 8000,
+        'messages'   => [[
+            'role'    => 'user',
+            'content' => [$block, ['type' => 'text', 'text' => $prompt]],
+        ]],
+    ], JSON_UNESCAPED_UNICODE);
+
+    $ch = curl_init('https://api.anthropic.com/v1/messages');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST           => true,
+        CURLOPT_HTTPHEADER     => ['x-api-key: ' . $key, 'anthropic-version: 2023-06-01', 'content-type: application/json'],
+        CURLOPT_POSTFIELDS     => $payload,
+        CURLOPT_TIMEOUT        => 180,
+    ]);
+    $resp = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $cerr = curl_error($ch);
+    curl_close($ch);
+
+    if ($resp === false) out(['error' => 'ai_request_failed', 'detail' => $cerr], 502);
+    $data = json_decode((string) $resp, true);
+    if ($code >= 400) out(['error' => 'ai_error', 'status' => $code, 'detail' => $data['error']['message'] ?? mb_substr((string) $resp, 0, 300)], 502);
+    if (($data['stop_reason'] ?? '') === 'refusal') out(['error' => 'ai_refusal'], 200);
+
+    $text = '';
+    foreach (($data['content'] ?? []) as $blk) {
+        if (($blk['type'] ?? '') === 'text') $text .= $blk['text'];
+    }
+    // Tolerant JSON extraction: take the outermost {...}.
+    $parsed = null;
+    $s = strpos($text, '{');
+    $e = strrpos($text, '}');
+    if ($s !== false && $e !== false && $e > $s) {
+        $parsed = json_decode(substr($text, $s, $e - $s + 1), true);
+    }
+    $summary = is_array($parsed) && isset($parsed['resume']) ? (string) $parsed['resume'] : trim($text);
+    $fields  = is_array($parsed) && isset($parsed['champs']) && is_array($parsed['champs']) ? array_values($parsed['champs']) : [];
+    $alerts  = is_array($parsed) && isset($parsed['alertes']) && is_array($parsed['alertes']) ? array_values($parsed['alertes']) : [];
+    $model   = (string) ($data['model'] ?? ai_model());
+
+    db()->prepare('UPDATE crm_documents SET ai_summary = ?, ai_fields = ?, ai_alerts = ?, ai_model = ?, ai_at = NOW() WHERE id = ?')
+        ->execute([$summary, json_encode($fields, JSON_UNESCAPED_UNICODE), json_encode($alerts, JSON_UNESCAPED_UNICODE), $model, $id]);
+
+    return ['ok' => true, 'ai' => ['summary' => $summary, 'fields' => $fields, 'alerts' => $alerts, 'model' => $model]];
 }
 
 /** Store a generated (client-merged) document in the Lexique; returns its id. */
@@ -441,9 +604,32 @@ try {
         db()->prepare('UPDATE crm_documents SET status = ? WHERE id = ?')->execute([$status, (int) $m[1]]);
         out(['ok' => true]);
     }
+    if ($method === 'POST' && $path === '/documents/upload') {
+        $u = crm_current_user();
+        out(['ok' => true, 'id' => doc_upload($_POST, $u['name'] ?? null)]);
+    }
+    if ($method === 'POST' && preg_match('#^/documents/(\d+)/analyze$#', $path, $m)) {
+        out(ai_analyze((int) $m[1]));
+    }
     if ($method === 'DELETE' && preg_match('#^/documents/(\d+)$#', $path, $m)) {
         db()->prepare('DELETE FROM crm_documents WHERE id = ?')->execute([(int) $m[1]]);
         out(['ok' => true]);
+    }
+
+    /* --- réglages (dont l'intégration IA) --- */
+    if ($method === 'GET' && $path === '/settings') {
+        out(settings_public());
+    }
+    if ($method === 'PUT' && $path === '/settings') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        if (isset($b['anthropicApiKey']) && trim((string) $b['anthropicApiKey']) !== '') {
+            setting_put('anthropic_api_key', trim((string) $b['anthropicApiKey']));
+        }
+        if (isset($b['aiModel']) && trim((string) $b['aiModel']) !== '') {
+            setting_put('ai_model', trim((string) $b['aiModel']));
+        }
+        out(settings_public());
     }
 
     out(['error' => 'not_found', 'path' => $path], 404);

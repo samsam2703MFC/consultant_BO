@@ -176,12 +176,15 @@ export type VarSource = 'manual' | 'system.today' | 'system.user' | 'candidate.n
 export type TemplateVar = { key: string; label: string; source: VarSource | string; required: boolean }
 export type DocTemplate = { id: number; typeId: number | null; name: string; body: string; variables: TemplateVar[]; updatedAt: string }
 export type DocStatus = 'brouillon' | 'genere' | 'envoye' | 'signe'
+export type DocField = { libelle: string; valeur: string }
+export type DocAI = { summary: string; fields: DocField[]; alerts: string[]; model: string; at?: string }
 export type DocItem = {
   id: number; typeId: number | null; typeLabel: string | null; templateId: number | null
   name: string; prospect: string | null; stageLabel: string | null; status: DocStatus
+  sourceKind?: 'genere' | 'televerse'; fileUrl?: string | null; analyzed?: boolean
   createdBy: string | null; createdAt: string
 }
-export type DocFull = DocItem & { body: string }
+export type DocFull = DocItem & { body: string; mime?: string | null; ai?: DocAI | null }
 
 export async function listDocTypes(): Promise<DocType[]> {
   try {
@@ -269,6 +272,48 @@ export async function setDocumentStatus(id: number, status: DocStatus): Promise<
 
 export async function deleteDocument(id: number): Promise<boolean> {
   try { const r = await apiFetch(`/documents/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
+/** Upload a document file (PDF/image/txt) into the Lexique. Returns its id. */
+export async function uploadDocument(file: File, meta: { name?: string; typeId?: number | null; prospect?: string; stageLabel?: string }): Promise<number | null> {
+  try {
+    const fd = new FormData()
+    fd.append('file', file)
+    if (meta.name) fd.append('name', meta.name)
+    if (meta.typeId) fd.append('typeId', String(meta.typeId))
+    if (meta.prospect) fd.append('prospect', meta.prospect)
+    if (meta.stageLabel) fd.append('stageLabel', meta.stageLabel)
+    const r = await apiFetch('/documents/upload', { method: 'POST', body: fd })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.id) ?? null
+  } catch { return null }
+}
+
+/** Run the AI reading/interpretation on a document. Returns {ai} or {error}. */
+export async function analyzeDocument(id: number): Promise<{ ai?: DocAI; error?: string }> {
+  try {
+    const r = await apiFetch(`/documents/${id}/analyze`, { method: 'POST' })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d && d.ai) return { ai: d.ai }
+    return { error: (d && (d.error + (d.detail ? ' — ' + d.detail : ''))) || 'error' }
+  } catch { return { error: 'network' } }
+}
+
+export type AiSettings = { aiConfigured: boolean; aiModel: string }
+export async function getSettings(): Promise<AiSettings> {
+  try {
+    const r = await apiFetch('/settings')
+    if (!r.ok) return { aiConfigured: false, aiModel: 'claude-opus-5' }
+    return await r.json()
+  } catch { return { aiConfigured: false, aiModel: 'claude-opus-5' } }
+}
+export async function saveSettings(data: { anthropicApiKey?: string; aiModel?: string }): Promise<AiSettings | null> {
+  try {
+    const r = await apiFetch('/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    return await r.json()
+  } catch { return null }
 }
 
 /** Upload a photo for an opportunity; returns the stored web path or null. */

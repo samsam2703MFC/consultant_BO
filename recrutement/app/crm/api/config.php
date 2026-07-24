@@ -36,7 +36,7 @@ if (is_file($localFile)) {
         if (isset($local['db']) && is_array($local['db'])) {
             $config['db'] = array_merge($config['db'], $local['db']);
         }
-        foreach (['cors_origins', 'demo_mode', 'demo_candidate_id'] as $k) {
+        foreach (['cors_origins', 'demo_mode', 'demo_candidate_id', 'anthropic_api_key', 'ai_model'] as $k) {
             if (array_key_exists($k, $local)) {
                 $config[$k] = $local[$k];
             }
