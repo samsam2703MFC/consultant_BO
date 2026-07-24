@@ -56,6 +56,15 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
     else alert('Relève impossible : ' + (r.error || 'erreur'))
   }
   useEffect(() => { void reload() }, [])
+  // Relève IMAP automatique toutes les 3 min tant que la réception est active.
+  useEffect(() => {
+    if (!imapConfigured) return
+    const iv = setInterval(async () => {
+      const r = await fetchInbox()
+      if (r.ok && r.added) void reload()
+    }, 180000)
+    return () => clearInterval(iv)
+  }, [imapConfigured])
 
   // Prospects that have at least one message, plus all known candidates.
   const prospects = useMemo(() => {

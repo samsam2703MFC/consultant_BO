@@ -9,9 +9,10 @@ import Emplacements from './Emplacements'
 import Documents from './Documents'
 import Appointments from './Appointments'
 import Messagerie from './Messagerie'
+import Archives from './Archives'
 
 const ACCENT = '#8D1D2C'
-type View = 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'settings'
+type View = 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'settings'
 
 // ---- variables de fusion des e-mails d'étape ----
 const firstName = (name: string) => (name || '').trim().split(/\s+/)[0] || ''
@@ -278,6 +279,7 @@ export default function App() {
                 <Tab active={s.view === 'documents'} onClick={() => set({ view: 'documents', openIdx: null, openCand: null })} icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></>}>Documents</Tab>
                 <Tab active={s.view === 'rendezvous'} onClick={() => set({ view: 'rendezvous', openIdx: null, openCand: null })} icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous</Tab>
                 <Tab active={s.view === 'messagerie'} onClick={() => set({ view: 'messagerie', openIdx: null, openCand: null })} icon={<><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m22 6-10 7L2 6" /></>}>Messagerie</Tab>
+                <Tab active={s.view === 'archives'} onClick={() => set({ view: 'archives', openIdx: null, openCand: null })} icon={<><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" /></>}>Archives</Tab>
               </div>
             </nav>
           </div>
@@ -400,6 +402,8 @@ export default function App() {
           {s.view === 'rendezvous' && <Appointments candidates={s.candidates} />}
 
           {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} />}
+
+          {s.view === 'archives' && <Archives candidates={s.candidates} stages={s.stages} />}
 
           {s.view === 'settings' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
