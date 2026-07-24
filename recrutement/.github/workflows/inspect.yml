@@ -39,32 +39,22 @@ jobs:
           PORT="${SSH_PORT:-22}"
           ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "DEPLOY_PATH='$DEPLOY_PATH' bash -s" <<'REMOTE'
           set +e
-          echo "===== whoami / paths ====="
-          whoami; echo "HOME=$HOME"; echo "DEPLOY_PATH=$DEPLOY_PATH"
+          echo "===== apache Alias / DocumentRoot directives ====="
+          grep -rniE "alias|documentroot" /etc/apache2/sites-enabled/ /etc/apache2/conf-enabled/ 2>/dev/null | grep -v '#' | head -50
           echo
-          echo "===== ls DEPLOY_PATH ====="
-          ls -la "$DEPLOY_PATH"
+          echo "===== all config.local.php under /var/www (depth<=6) ====="
+          find /var/www -maxdepth 6 -name config.local.php 2>/dev/null
           echo
-          echo "===== ls /var/www/html ====="
-          ls -la /var/www/html 2>&1
-          echo
-          echo "===== all index.html under /var/www/html (depth<=3) ====="
-          find /var/www/html -maxdepth 3 -name index.html 2>/dev/null
-          echo
-          echo "===== JS bundle referenced by each candidate crm/index.html ====="
-          for f in /var/www/html/crm/index.html "$DEPLOY_PATH"/crm/index.html /var/www/html/franchise_landing/crm/index.html; do
-            echo "--- $f ---"
-            grep -oE 'assets/index-[A-Za-z0-9_.-]+\.js' "$f" 2>&1 | head -2
+          echo "===== every crm/index.html under /var/www + its JS bundle ====="
+          for f in $(find /var/www -maxdepth 6 -path '*crm*' -name index.html 2>/dev/null); do
+            echo "-- $f"
+            grep -oE 'assets/index-[A-Za-z0-9_.-]+\.js' "$f" 2>/dev/null | head -1
           done
           echo
-          echo "===== web server document roots (best effort) ====="
-          grep -rniE "documentroot" /etc/apache2/sites-enabled/ /etc/apache2/apache2.conf 2>/dev/null | head
-          grep -rniE "root[[:space:]]" /etc/nginx/sites-enabled/ /etc/nginx/nginx.conf 2>/dev/null | head
+          echo "===== ls /var/www ====="
+          ls -la /var/www 2>&1
           echo
-          echo "===== API probe: POST /login with dummy creds (reveals API + crm_users state) ====="
-          for base in http://127.0.0.1/crm/api http://127.0.0.1/franchise_landing/crm/api; do
-            echo "--- $base/login ---"
-            curl -s -m 10 -w "\nHTTP %{http_code}\n" -X POST -H "Content-Type: application/json" -d '{"email":"probe@x","password":"x"}' "$base/login" 2>&1 | head -4
-          done
+          echo "===== resolve what 127.0.0.1/crm serves (headers) ====="
+          curl -s -m 10 -I http://127.0.0.1/crm/ 2>&1 | head -6
           echo "===== end ====="
           REMOTE
