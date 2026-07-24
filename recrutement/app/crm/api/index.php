@@ -670,13 +670,22 @@ function smtp_configured(): bool
  */
 function smtp_send(string $to, string $subject, string $bodyText, ?string &$err): bool
 {
-    $host = (string) setting('smtp_host');
+    $host = trim((string) setting('smtp_host'));
     $port = (int) (setting('smtp_port') ?: 587);
     $user = setting('smtp_user');
     $pass = setting('smtp_pass');
     $from = (string) setting('smtp_from');
     $secure = strtolower((string) (setting('smtp_secure') ?: 'tls'));   // tls | ssl | none
     $fromName = (string) (setting('smtp_from_name') ?: "L'Atelier By");
+
+    // Tolerate a scheme prefix pasted from hosting docs (e.g. "tls://smtp.host",
+    // "ssl://smtp.host"): derive the secure mode from it and keep only the host.
+    if (preg_match('#^(tls|ssl|smtps|smtp)://#i', $host, $mm)) {
+        $scheme = strtolower($mm[1]);
+        if ($scheme === 'ssl' || $scheme === 'smtps') $secure = 'ssl';
+        elseif ($scheme === 'tls') $secure = 'tls';
+        $host = (string) preg_replace('#^\w+://#', '', $host);
+    }
 
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) { $err = 'destinataire invalide'; return false; }
 
