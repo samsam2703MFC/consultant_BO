@@ -36,7 +36,7 @@ CREATE TABLE crm_login_log (
   id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id    INT UNSIGNED NULL,                 -- NULL when the e-mail matched no account
   email      VARCHAR(190) NOT NULL,             -- the e-mail that was submitted
-  event      ENUM('success','failure','logout') NOT NULL,
+  event      ENUM('success','failure','logout','reset') NOT NULL,
   ip         VARCHAR(45) NULL,
   user_agent VARCHAR(255) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

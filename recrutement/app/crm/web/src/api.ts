@@ -45,6 +45,23 @@ export async function login(email: string, password: string): Promise<CrmUser | 
   }
 }
 
+/** Set/reset a consultant password from the login form, guarded by the admin code. */
+export async function resetPassword(email: string, password: string, code: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const r = await fetch(`${BASE}/reset-password`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, code }),
+    })
+    const d = await r.json().catch(() => null)
+    if (r.ok) return { ok: true }
+    return { ok: false, error: (d && d.error) || 'error' }
+  } catch {
+    return { ok: false, error: 'network' }
+  }
+}
+
 /** Drop the consultant session. */
 export async function logout(): Promise<void> {
   try {
