@@ -145,6 +145,143 @@ function opp_photo(int $id): array
     return ['ok' => true, 'photo' => $web];
 }
 
+/* ---- documents : Lexique (types) + modèles (publipostage) + documents générés ---- */
+
+/** All document types (the Lexique taxonomy). */
+function doc_types_all(): array
+{
+    return db()->query('SELECT id, type_key, label, position FROM crm_doc_types ORDER BY position, id')->fetchAll();
+}
+
+/** Create or rename a document type; returns its id. */
+function doc_type_save(array $b): int
+{
+    $key = mb_substr(trim((string) ($b['key'] ?? '')), 0, 40);
+    $label = mb_substr(trim((string) ($b['label'] ?? '')), 0, 120);
+    if ($key === '' || $label === '') out(['error' => 'bad_body'], 422);
+    $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_doc_types')->fetchColumn();
+    db()->prepare('INSERT INTO crm_doc_types (type_key, label, position) VALUES (?,?,?) ON DUPLICATE KEY UPDATE label = VALUES(label)')
+        ->execute([$key, $label, $pos]);
+    $st = db()->prepare('SELECT id FROM crm_doc_types WHERE type_key = ?');
+    $st->execute([$key]);
+    return (int) $st->fetchColumn();
+}
+
+/** All templates, each with its ordered list of merge variables. */
+function templates_all(): array
+{
+    $tpls = db()->query('SELECT * FROM crm_doc_templates ORDER BY name')->fetchAll();
+    $byTpl = [];
+    foreach (db()->query('SELECT template_id, var_key, label, source, required FROM crm_doc_variables ORDER BY position, id') as $v) {
+        $byTpl[(int) $v['template_id']][] = [
+            'key' => $v['var_key'], 'label' => $v['label'], 'source' => $v['source'], 'required' => (int) $v['required'] === 1,
+        ];
+    }
+    return array_map(fn ($t) => [
+        'id'        => (int) $t['id'],
+        'typeId'    => $t['type_id'] !== null ? (int) $t['type_id'] : null,
+        'name'      => $t['name'],
+        'body'      => $t['body'],
+        'variables' => $byTpl[(int) $t['id']] ?? [],
+        'updatedAt' => $t['updated_at'],
+    ], $tpls);
+}
+
+/** Insert (id null) or update a template, replacing its variables. Returns id. */
+function template_save(?int $id, array $b): int
+{
+    $pdo = db();
+    $typeId = isset($b['typeId']) && $b['typeId'] !== null && $b['typeId'] !== '' ? (int) $b['typeId'] : null;
+    $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 160);
+    $body = (string) ($b['body'] ?? '');
+    if ($id === null) {
+        $pdo->prepare('INSERT INTO crm_doc_templates (type_id, name, body) VALUES (?,?,?)')->execute([$typeId, $name, $body]);
+        $id = (int) $pdo->lastInsertId();
+    } else {
+        $pdo->prepare('UPDATE crm_doc_templates SET type_id = ?, name = ?, body = ? WHERE id = ?')->execute([$typeId, $name, $body, $id]);
+    }
+    $pdo->prepare('DELETE FROM crm_doc_variables WHERE template_id = ?')->execute([$id]);
+    $ins = $pdo->prepare('INSERT INTO crm_doc_variables (template_id, var_key, label, source, required, position) VALUES (?,?,?,?,?,?)');
+    $pos = 0;
+    foreach ((is_array($b['variables'] ?? null) ? $b['variables'] : []) as $v) {
+        if (!is_array($v)) continue;
+        $key = mb_substr(trim((string) ($v['key'] ?? '')), 0, 60);
+        if ($key === '') continue;
+        $ins->execute([$id, $key, mb_substr((string) ($v['label'] ?? $key), 0, 160), mb_substr((string) ($v['source'] ?? 'manual'), 0, 40), !empty($v['required']) ? 1 : 0, $pos++]);
+    }
+    return $id;
+}
+
+/** Generated documents (the Lexique), newest first, with optional filters. */
+function documents_all(array $q): array
+{
+    $where = [];
+    $args = [];
+    if (!empty($q['type_id'])) { $where[] = 'd.type_id = ?'; $args[] = (int) $q['type_id']; }
+    if (!empty($q['prospect'])) { $where[] = 'd.prospect = ?'; $args[] = (string) $q['prospect']; }
+    if (!empty($q['status'])) { $where[] = 'd.status = ?'; $args[] = (string) $q['status']; }
+    $sql = 'SELECT d.id, d.type_id, d.template_id, d.name, d.prospect, d.stage_label, d.status, d.created_by, d.created_at, t.label AS type_label
+            FROM crm_documents d LEFT JOIN crm_doc_types t ON t.id = d.type_id';
+    if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
+    $sql .= ' ORDER BY d.created_at DESC, d.id DESC';
+    $st = db()->prepare($sql);
+    $st->execute($args);
+    return array_map(fn ($r) => [
+        'id'         => (int) $r['id'],
+        'typeId'     => $r['type_id'] !== null ? (int) $r['type_id'] : null,
+        'typeLabel'  => $r['type_label'],
+        'templateId' => $r['template_id'] !== null ? (int) $r['template_id'] : null,
+        'name'       => $r['name'],
+        'prospect'   => $r['prospect'],
+        'stageLabel' => $r['stage_label'],
+        'status'     => $r['status'],
+        'createdBy'  => $r['created_by'],
+        'createdAt'  => $r['created_at'],
+    ], $st->fetchAll());
+}
+
+/** One generated document, including its merged HTML body, or null. */
+function document_get(int $id): ?array
+{
+    $st = db()->prepare('SELECT * FROM crm_documents WHERE id = ?');
+    $st->execute([$id]);
+    $r = $st->fetch();
+    if (!$r) return null;
+    return [
+        'id'         => (int) $r['id'],
+        'typeId'     => $r['type_id'] !== null ? (int) $r['type_id'] : null,
+        'templateId' => $r['template_id'] !== null ? (int) $r['template_id'] : null,
+        'name'       => $r['name'],
+        'prospect'   => $r['prospect'],
+        'stageLabel' => $r['stage_label'],
+        'status'     => $r['status'],
+        'body'       => $r['body'],
+        'createdBy'  => $r['created_by'],
+        'createdAt'  => $r['created_at'],
+    ];
+}
+
+/** Store a generated (client-merged) document in the Lexique; returns its id. */
+function document_save(array $b, ?string $user): int
+{
+    $statuses = ['brouillon', 'genere', 'envoye', 'signe'];
+    $typeId = isset($b['typeId']) && $b['typeId'] !== null && $b['typeId'] !== '' ? (int) $b['typeId'] : null;
+    $tplId  = isset($b['templateId']) && $b['templateId'] !== null && $b['templateId'] !== '' ? (int) $b['templateId'] : null;
+    $status = in_array($b['status'] ?? '', $statuses, true) ? $b['status'] : 'genere';
+    db()->prepare('INSERT INTO crm_documents (type_id, template_id, name, prospect, stage_label, status, body, created_by) VALUES (?,?,?,?,?,?,?,?)')
+        ->execute([
+            $typeId,
+            $tplId,
+            mb_substr(trim((string) ($b['name'] ?? 'Document')), 0, 200),
+            isset($b['prospect']) && $b['prospect'] !== null && $b['prospect'] !== '' ? mb_substr((string) $b['prospect'], 0, 200) : null,
+            isset($b['stageLabel']) && $b['stageLabel'] !== null && $b['stageLabel'] !== '' ? mb_substr((string) $b['stageLabel'], 0, 160) : null,
+            $status,
+            (string) ($b['body'] ?? ''),
+            $user !== null ? mb_substr($user, 0, 160) : null,
+        ]);
+    return (int) db()->lastInsertId();
+}
+
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = preg_replace('#^.*/api#', '', $path);
 $path = '/' . trim($path, '/');
@@ -249,6 +386,64 @@ try {
     }
     if ($method === 'POST' && preg_match('#^/opportunities/(\d+)/photo$#', $path, $m)) {
         out(opp_photo((int) $m[1]));
+    }
+
+    /* --- Lexique documentaire : types --- */
+    if ($method === 'GET' && $path === '/doc-types') {
+        out(['types' => doc_types_all()]);
+    }
+    if ($method === 'POST' && $path === '/doc-types') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        out(['ok' => true, 'id' => doc_type_save($b)]);
+    }
+
+    /* --- Publipostage : modèles + variables --- */
+    if ($method === 'GET' && $path === '/doc-templates') {
+        out(['templates' => templates_all()]);
+    }
+    if ($method === 'POST' && $path === '/doc-templates') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        out(['ok' => true, 'id' => template_save(null, $b)]);
+    }
+    if ($method === 'PUT' && preg_match('#^/doc-templates/(\d+)$#', $path, $m)) {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        template_save((int) $m[1], $b);
+        out(['ok' => true]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/doc-templates/(\d+)$#', $path, $m)) {
+        db()->prepare('DELETE FROM crm_doc_templates WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
+    }
+
+    /* --- Documents générés (le Lexique) --- */
+    if ($method === 'GET' && $path === '/documents') {
+        out(['documents' => documents_all($_GET)]);
+    }
+    if ($method === 'GET' && preg_match('#^/documents/(\d+)$#', $path, $m)) {
+        $d = document_get((int) $m[1]);
+        if (!$d) out(['error' => 'not_found'], 404);
+        out(['document' => $d]);
+    }
+    if ($method === 'POST' && $path === '/documents') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $u = crm_current_user();
+        out(['ok' => true, 'id' => document_save($b, $u['name'] ?? null)]);
+    }
+    if ($method === 'PUT' && preg_match('#^/documents/(\d+)/status$#', $path, $m)) {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $statuses = ['brouillon', 'genere', 'envoye', 'signe'];
+        $status = (is_array($b) && in_array($b['status'] ?? '', $statuses, true)) ? $b['status'] : null;
+        if ($status === null) out(['error' => 'bad_status'], 422);
+        db()->prepare('UPDATE crm_documents SET status = ? WHERE id = ?')->execute([$status, (int) $m[1]]);
+        out(['ok' => true]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/documents/(\d+)$#', $path, $m)) {
+        db()->prepare('DELETE FROM crm_documents WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
     }
 
     out(['error' => 'not_found', 'path' => $path], 404);

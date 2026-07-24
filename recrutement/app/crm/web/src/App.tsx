@@ -6,9 +6,10 @@ import {
 import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, type CrmUser, type Opportunity } from './api'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
+import Documents from './Documents'
 
 const ACCENT = '#8D1D2C'
-type View = 'candidates' | 'locations' | 'emplacements' | 'settings'
+type View = 'candidates' | 'locations' | 'emplacements' | 'documents' | 'settings'
 
 interface State {
   view: View
@@ -171,6 +172,7 @@ export default function App() {
               <Tab active={s.view === 'candidates'} onClick={() => set({ view: 'candidates', openIdx: null, openCand: null })} icon={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>}>Candidats</Tab>
               <Tab active={s.view === 'locations'} onClick={() => set({ view: 'locations', openIdx: null, openCand: null })} icon={<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></>}>Par localisation</Tab>
               <Tab active={s.view === 'emplacements'} onClick={() => set({ view: 'emplacements', openIdx: null, openCand: null })} icon={<><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /></>}>Emplacements</Tab>
+              <Tab active={s.view === 'documents'} onClick={() => set({ view: 'documents', openIdx: null, openCand: null })} icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></>}>Documents</Tab>
               <span style={{ width: 1, height: 22, background: 'rgba(35,34,32,.12)', margin: '0 6px' }} />
               <button className="crm-gear" onClick={() => set({ view: 'settings', openIdx: null, openCand: null })} aria-label="Paramètres des étapes" style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid ' + (s.view === 'settings' ? ACCENT : 'rgba(35,34,32,.12)'), background: s.view === 'settings' ? ACCENT : '#fff', color: s.view === 'settings' ? '#fff' : '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}>
                 <Gear />
@@ -296,6 +298,8 @@ export default function App() {
           )}
 
           {s.view === 'emplacements' && <Emplacements />}
+
+          {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} />}
 
           {s.view === 'settings' && (
             <div style={{ animation: 'crmUp .3s ease' }}>

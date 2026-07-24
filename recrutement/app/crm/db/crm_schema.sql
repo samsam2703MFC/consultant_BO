@@ -3,6 +3,10 @@
 USE atelierby_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS crm_documents;
+DROP TABLE IF EXISTS crm_doc_variables;
+DROP TABLE IF EXISTS crm_doc_templates;
+DROP TABLE IF EXISTS crm_doc_types;
 DROP TABLE IF EXISTS crm_login_log;
 DROP TABLE IF EXISTS crm_users;
 DROP TABLE IF EXISTS crm_candidate_docs;
@@ -105,7 +109,64 @@ CREATE TABLE crm_login_log (
   FOREIGN KEY (user_id) REFERENCES crm_users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- ---- Publipostage & Lexique documentaire (Modules 1 & 4) ----
+-- Tables indépendantes du cycle /state : un document référence le prospect par
+-- son nom (dénormalisé), car les id de crm_candidates changent à chaque save.
+CREATE TABLE crm_doc_types (
+  id        INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  type_key  VARCHAR(40) NOT NULL,
+  label     VARCHAR(120) NOT NULL,
+  position  INT UNSIGNED NOT NULL DEFAULT 0,
+  UNIQUE KEY uq_crm_doc_types_key (type_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE crm_doc_templates (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  type_id    INT UNSIGNED NULL,
+  name       VARCHAR(160) NOT NULL,
+  body       MEDIUMTEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (type_id) REFERENCES crm_doc_types(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE crm_doc_variables (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  template_id INT UNSIGNED NOT NULL,
+  var_key     VARCHAR(60) NOT NULL,
+  label       VARCHAR(160) NOT NULL,
+  source      VARCHAR(40) NOT NULL DEFAULT 'manual',
+  required    TINYINT(1) NOT NULL DEFAULT 0,
+  position    INT UNSIGNED NOT NULL DEFAULT 0,
+  FOREIGN KEY (template_id) REFERENCES crm_doc_templates(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE crm_documents (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  type_id     INT UNSIGNED NULL,
+  template_id INT UNSIGNED NULL,
+  name        VARCHAR(200) NOT NULL,
+  prospect    VARCHAR(200) NULL,
+  stage_label VARCHAR(160) NULL,
+  status      ENUM('brouillon','genere','envoye','signe') NOT NULL DEFAULT 'genere',
+  body        MEDIUMTEXT NOT NULL,
+  created_by  VARCHAR(160) NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_crm_documents_type (type_id),
+  INDEX idx_crm_documents_prospect (prospect),
+  INDEX idx_crm_documents_created (created_at),
+  FOREIGN KEY (type_id) REFERENCES crm_doc_types(id) ON DELETE SET NULL,
+  FOREIGN KEY (template_id) REFERENCES crm_doc_templates(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ===================== SEED =====================
+INSERT INTO crm_doc_types (type_key, label, position) VALUES
+ ('officiel', 'Document officiel', 0),
+ ('dip',      'DIP (information précontractuelle)', 1),
+ ('contrat',  'Contrat', 2),
+ ('location', 'Location', 3),
+ ('bail',     'Bail', 4);
+
 INSERT INTO crm_stages (position, name, blocking, email_subject, email_body) VALUES
  (0,'Dossier reçu',0,'Bonne réception de votre candidature','Bonjour {prenom},\n\nNous avons bien reçu votre candidature pour L''Atelier By et vous en remercions. Notre équipe l''étudie et revient vers vous sous 5 jours ouvrés.\n\nÀ très vite,\nL''équipe recrutement'),
  (1,'Analyse & validation du dossier',1,'Votre dossier est validé','Bonjour {prenom},\n\nBonne nouvelle : votre dossier est validé ! Nous aimerions vous rencontrer. Répondez à cet e-mail pour convenir d''un créneau d''entretien.\n\nPierre Boseret — L''Atelier By'),

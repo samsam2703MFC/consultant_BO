@@ -170,6 +170,107 @@ async function shrinkImage(file: File, maxSide = 1600, quality = 0.82): Promise<
   }
 }
 
+// ---- Documents : Lexique + publipostage (Modules 1 & 4) ----
+export type DocType = { id: number; type_key: string; label: string; position: number }
+export type VarSource = 'manual' | 'system.today' | 'system.user' | 'candidate.name' | 'candidate.zone' | 'candidate.stage'
+export type TemplateVar = { key: string; label: string; source: VarSource | string; required: boolean }
+export type DocTemplate = { id: number; typeId: number | null; name: string; body: string; variables: TemplateVar[]; updatedAt: string }
+export type DocStatus = 'brouillon' | 'genere' | 'envoye' | 'signe'
+export type DocItem = {
+  id: number; typeId: number | null; typeLabel: string | null; templateId: number | null
+  name: string; prospect: string | null; stageLabel: string | null; status: DocStatus
+  createdBy: string | null; createdAt: string
+}
+export type DocFull = DocItem & { body: string }
+
+export async function listDocTypes(): Promise<DocType[]> {
+  try {
+    const r = await apiFetch('/doc-types')
+    if (!r.ok) return []
+    const d = await r.json()
+    return (d && Array.isArray(d.types)) ? d.types : []
+  } catch { return [] }
+}
+
+export async function addDocType(key: string, label: string): Promise<number | null> {
+  try {
+    const r = await apiFetch('/doc-types', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, label }) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.id) ?? null
+  } catch { return null }
+}
+
+export async function listTemplates(): Promise<DocTemplate[]> {
+  try {
+    const r = await apiFetch('/doc-templates')
+    if (!r.ok) return []
+    const d = await r.json()
+    return (d && Array.isArray(d.templates)) ? d.templates : []
+  } catch { return [] }
+}
+
+export async function saveTemplate(id: number | null, data: Partial<DocTemplate>): Promise<number | null> {
+  try {
+    const r = id == null
+      ? await apiFetch('/doc-templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      : await apiFetch(`/doc-templates/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return id == null ? ((d && d.id) ?? null) : id
+  } catch { return null }
+}
+
+export async function deleteTemplate(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/doc-templates/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
+export async function listDocuments(filters?: { typeId?: number | null; prospect?: string; status?: string }): Promise<DocItem[]> {
+  try {
+    const q = new URLSearchParams()
+    if (filters?.typeId) q.set('type_id', String(filters.typeId))
+    if (filters?.prospect) q.set('prospect', filters.prospect)
+    if (filters?.status) q.set('status', filters.status)
+    const qs = q.toString()
+    const r = await apiFetch('/documents' + (qs ? `?${qs}` : ''))
+    if (!r.ok) return []
+    const d = await r.json()
+    return (d && Array.isArray(d.documents)) ? d.documents : []
+  } catch { return [] }
+}
+
+export async function getDocument(id: number): Promise<DocFull | null> {
+  try {
+    const r = await apiFetch(`/documents/${id}`)
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.document) || null
+  } catch { return null }
+}
+
+export async function saveDocument(data: {
+  templateId?: number | null; typeId?: number | null; name: string
+  prospect?: string | null; stageLabel?: string | null; status?: DocStatus; body: string
+}): Promise<number | null> {
+  try {
+    const r = await apiFetch('/documents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.id) ?? null
+  } catch { return null }
+}
+
+export async function setDocumentStatus(id: number, status: DocStatus): Promise<boolean> {
+  try {
+    const r = await apiFetch(`/documents/${id}/status`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) })
+    return r.ok
+  } catch { return false }
+}
+
+export async function deleteDocument(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/documents/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
 /** Upload a photo for an opportunity; returns the stored web path or null. */
 export async function uploadOpportunityPhoto(id: number, file: File): Promise<string | null> {
   try {

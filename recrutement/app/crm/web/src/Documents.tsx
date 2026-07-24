@@ -1,0 +1,389 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  listDocTypes, listTemplates, saveTemplate, deleteTemplate,
+  listDocuments, getDocument, saveDocument, setDocumentStatus, deleteDocument,
+  type DocType, type DocTemplate, type TemplateVar, type DocItem, type DocFull, type DocStatus,
+} from './api'
+
+const ACCENT = '#8D1D2C'
+const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
+
+/** Candidate/stage data the CRM already holds — passed down so generation can
+ *  resolve the prospect-based merge variables without a second fetch. */
+export type ProspectLite = { name: string; zone: string; stageIdx: number }
+
+const SOURCES: { value: string; label: string }[] = [
+  { value: 'manual', label: 'Saisie manuelle' },
+  { value: 'candidate.name', label: 'Prospect — nom' },
+  { value: 'candidate.zone', label: 'Prospect — emplacement / zone' },
+  { value: 'candidate.stage', label: 'Étape courante' },
+  { value: 'system.today', label: 'Date du jour' },
+  { value: 'system.user', label: 'Consultant connecté' },
+]
+const sourceLabel = (s: string) => SOURCES.find((x) => x.value === s)?.label ?? s
+
+const STATUSES: { value: DocStatus; label: string; bg: string; fg: string }[] = [
+  { value: 'brouillon', label: 'Brouillon', bg: '#F1ECE4', fg: '#5C5950' },
+  { value: 'genere', label: 'Généré', bg: '#F7EFE6', fg: '#6b4420' },
+  { value: 'envoye', label: 'Envoyé', bg: '#EFEDF6', fg: '#4B3F7A' },
+  { value: 'signe', label: 'Signé', bg: '#E7F2EA', fg: '#1A6629' },
+]
+const statusStyle = (s: string): React.CSSProperties => {
+  const o = STATUSES.find((x) => x.value === s)
+  return { display: 'inline-flex', borderRadius: 999, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: o?.bg ?? '#EFEAE1', color: o?.fg ?? '#5C5950', whiteSpace: 'nowrap' }
+}
+const statusLabel = (s: string) => STATUSES.find((x) => x.value === s)?.label ?? s
+
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
+/** Replace {{ key }} placeholders with (HTML-escaped) resolved values. */
+const merge = (body: string, values: Record<string, string>): string =>
+  body.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_, k: string) => (k in values ? escapeHtml(values[k]) : `{{${k}}}`))
+/** Merge keys referenced in a template body (for the "detect variables" helper). */
+const keysInBody = (body: string): string[] => {
+  const set = new Set<string>()
+  let m: RegExpExecArray | null
+  const re = /\{\{\s*([\w.-]+)\s*\}\}/g
+  while ((m = re.exec(body))) set.add(m[1])
+  return [...set]
+}
+const todayFR = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
+
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
+const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
+const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
+const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+
+export default function Documents({ candidates, stages, user }: { candidates: ProspectLite[]; stages: { name: string }[]; user: string }) {
+  const [sub, setSub] = useState<'lexique' | 'modeles'>('lexique')
+  const [types, setTypes] = useState<DocType[]>([])
+  const [templates, setTemplates] = useState<DocTemplate[]>([])
+  const [docs, setDocs] = useState<DocItem[]>([])
+  const [filter, setFilter] = useState<{ typeId: number | null; status: string; prospect: string }>({ typeId: null, status: '', prospect: '' })
+
+  const [editing, setEditing] = useState<Partial<DocTemplate> | null>(null)
+  const [generating, setGenerating] = useState<DocTemplate | null>(null)
+  const [viewing, setViewing] = useState<DocFull | null>(null)
+
+  const typeLabel = (id: number | null) => types.find((t) => t.id === id)?.label ?? '—'
+
+  const loadTypes = () => listDocTypes().then(setTypes)
+  const loadTemplates = () => listTemplates().then(setTemplates)
+  const loadDocs = () => listDocuments({ typeId: filter.typeId, status: filter.status || undefined, prospect: filter.prospect || undefined }).then(setDocs)
+  useEffect(() => { loadTypes(); loadTemplates() }, [])
+  useEffect(() => { loadDocs() }, [filter.typeId, filter.status, filter.prospect])
+
+  return (
+    <div style={{ animation: 'crmUp .3s ease' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 20 }}>
+        <div>
+          <p style={eyebrow}>Publipostage & lexique</p>
+          <h1 style={h1}>Documents & contrats</h1>
+          <p style={{ fontSize: '14px', color: '#8A847C', margin: '8px 0 0', maxWidth: '64ch', lineHeight: 1.5 }}>Créez des modèles avec des variables de fusion, générez les documents d'un prospect, et retrouvez tout classé par type dans le Lexique.</p>
+        </div>
+        {sub === 'modeles'
+          ? <button onClick={() => setEditing({ name: '', typeId: null, body: '<h1>Titre</h1>\n<p>Bonjour {{nom_prospect}},</p>\n', variables: [] })} style={primary}>+ Nouveau modèle</button>
+          : null}
+      </div>
+
+      <div style={{ display: 'inline-flex', gap: 4, background: '#F1ECE4', borderRadius: 999, padding: 4, marginBottom: 20 }}>
+        {(['lexique', 'modeles'] as const).map((v) => (
+          <button key={v} onClick={() => setSub(v)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '13px', fontWeight: 600, borderRadius: 999, padding: '7px 16px', background: sub === v ? '#fff' : 'transparent', color: sub === v ? '#232220' : '#8A847C', boxShadow: sub === v ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>
+            {v === 'lexique' ? 'Lexique' : 'Modèles'}
+          </button>
+        ))}
+      </div>
+
+      {sub === 'modeles' && (
+        <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
+          {templates.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun modèle. Cliquez sur « Nouveau modèle » pour en créer un.</div>}
+          {templates.map((t, i) => (
+            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: '14.5px', fontWeight: 600 }}>{t.name || '(sans nom)'}</div>
+                <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{typeLabel(t.typeId)} · {t.variables.length} variable{t.variables.length > 1 ? 's' : ''}</div>
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button onClick={() => setGenerating(t)} style={{ ...btn(), color: ACCENT, borderColor: 'rgba(141,29,44,.3)' }}>Générer</button>
+                <button onClick={() => setEditing({ ...t })} style={btn()}>Éditer</button>
+                <button onClick={async () => { if (window.confirm(`Supprimer le modèle « ${t.name} » ?`)) { await deleteTemplate(t.id); loadTemplates() } }} title="Supprimer" style={{ ...btn(), color: ACCENT }}>✕</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {sub === 'lexique' && (
+        <>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+            <select value={filter.typeId ?? ''} onChange={(e) => setFilter((f) => ({ ...f, typeId: e.target.value ? parseInt(e.target.value, 10) : null }))} style={{ ...input, width: 'auto', appearance: 'auto' }}>
+              <option value="">Tous les types</option>
+              {types.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+            <select value={filter.status} onChange={(e) => setFilter((f) => ({ ...f, status: e.target.value }))} style={{ ...input, width: 'auto', appearance: 'auto' }}>
+              <option value="">Tous les statuts</option>
+              {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+            </select>
+            <input value={filter.prospect} onChange={(e) => setFilter((f) => ({ ...f, prospect: e.target.value }))} placeholder="Filtrer par prospect (nom exact)" style={{ ...input, width: 'auto', minWidth: 220, flex: 1 }} />
+          </div>
+          <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
+            {docs.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun document. Générez-en un depuis un modèle (onglet « Modèles »).</div>}
+            {docs.map((d, i) => (
+              <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none' }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: '14.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</div>
+                  <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{[d.typeLabel, d.prospect, d.stageLabel].filter(Boolean).join(' · ') || '—'}</div>
+                </div>
+                <span style={statusStyle(d.status)}>{statusLabel(d.status)}</span>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button onClick={async () => { const full = await getDocument(d.id); if (full) setViewing(full) }} style={btn()}>Voir</button>
+                  <button onClick={async () => { if (window.confirm(`Supprimer « ${d.name} » ?`)) { await deleteDocument(d.id); loadDocs() } }} title="Supprimer" style={{ ...btn(), color: ACCENT }}>✕</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {editing && (
+        <TemplateEditor
+          value={editing} types={types}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); loadTemplates() }}
+        />
+      )}
+      {generating && (
+        <Generate
+          template={generating} types={types} candidates={candidates} stages={stages} user={user}
+          onClose={() => setGenerating(null)}
+          onDone={() => { setGenerating(null); setSub('lexique'); loadDocs() }}
+        />
+      )}
+      {viewing && (
+        <DocViewer doc={viewing} onClose={() => setViewing(null)} onStatus={async (st) => { await setDocumentStatus(viewing.id, st); setViewing({ ...viewing, status: st }); loadDocs() }} />
+      )}
+    </div>
+  )
+}
+
+// ---------- Template editor (name + type + body + variables) ----------
+function TemplateEditor({ value, types, onClose, onSaved }: { value: Partial<DocTemplate>; types: DocType[]; onClose: () => void; onSaved: () => void }) {
+  const [t, setT] = useState<Partial<DocTemplate>>({ variables: [], ...value })
+  const [busy, setBusy] = useState(false)
+  const set = (patch: Partial<DocTemplate>) => setT((x) => ({ ...x, ...patch }))
+  const vars = t.variables ?? []
+  const setVars = (v: TemplateVar[]) => set({ variables: v })
+
+  const detect = () => {
+    const have = new Set(vars.map((v) => v.key))
+    const add = keysInBody(t.body ?? '').filter((k) => !have.has(k)).map((k) => ({ key: k, label: k, source: 'manual', required: false }))
+    if (add.length) setVars([...vars, ...add])
+  }
+  const save = async () => {
+    if (busy) return
+    if (!(t.name ?? '').trim()) { window.alert('Donnez un nom au modèle.'); return }
+    setBusy(true)
+    await saveTemplate(t.id ?? null, { name: t.name, typeId: t.typeId ?? null, body: t.body ?? '', variables: vars })
+    setBusy(false)
+    onSaved()
+  }
+
+  return (
+    <Modal onClose={onClose} width={720}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <div style={{ fontSize: '19px', fontWeight: 600 }}>{t.id ? 'Éditer le modèle' : 'Nouveau modèle'}</div>
+        <button onClick={onClose} aria-label="Fermer" style={{ ...btn(), fontSize: '16px' }}>✕</button>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
+        <div><label style={label}>Nom du modèle</label><input style={input} value={t.name ?? ''} onChange={(e) => set({ name: e.target.value })} placeholder="ex. Contrat de franchise" /></div>
+        <div><label style={label}>Type (Lexique)</label>
+          <select style={{ ...input, appearance: 'auto' }} value={t.typeId ?? ''} onChange={(e) => set({ typeId: e.target.value ? parseInt(e.target.value, 10) : null })}>
+            <option value="">— Aucun —</option>
+            {types.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+          </select>
+        </div>
+      </div>
+      <div style={{ marginBottom: 14 }}>
+        <label style={label}>Corps du document (HTML, variables entre <code style={{ background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>{'{{ }}'}</code>)</label>
+        <textarea value={t.body ?? ''} onChange={(e) => set({ body: e.target.value })} spellCheck={false}
+          style={{ ...input, minHeight: 180, fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', fontSize: '12.5px', lineHeight: 1.5, resize: 'vertical' }} />
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+        <label style={{ ...label, marginBottom: 0 }}>Variables de fusion</label>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button onClick={detect} style={btn()}>Détecter dans le corps</button>
+          <button onClick={() => setVars([...vars, { key: '', label: '', source: 'manual', required: false }])} style={btn()}>+ Variable</button>
+        </div>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
+        {vars.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Aucune variable. « Détecter » scanne le corps, ou ajoutez-en manuellement.</div>}
+        {vars.map((v, i) => (
+          <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr auto auto', gap: 8, alignItems: 'center' }}>
+            <input value={v.key} onChange={(e) => setVars(vars.map((x, j) => j === i ? { ...x, key: e.target.value } : x))} placeholder="clé (ex. nom_prospect)" style={{ ...input, padding: '8px 10px', fontSize: '12.5px' }} />
+            <input value={v.label} onChange={(e) => setVars(vars.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} placeholder="libellé" style={{ ...input, padding: '8px 10px', fontSize: '12.5px' }} />
+            <select value={v.source} onChange={(e) => setVars(vars.map((x, j) => j === i ? { ...x, source: e.target.value } : x))} style={{ ...input, padding: '8px 10px', fontSize: '12.5px', appearance: 'auto' }}>
+              {SOURCES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+            </select>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11.5px', color: '#5C5950' }} title="Obligatoire">
+              <input type="checkbox" checked={v.required} onChange={(e) => setVars(vars.map((x, j) => j === i ? { ...x, required: e.target.checked } : x))} /> req.
+            </label>
+            <button onClick={() => setVars(vars.filter((_, j) => j !== i))} title="Retirer" style={{ ...btn(), color: ACCENT }}>✕</button>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 10 }}>
+        <button onClick={save} disabled={busy} style={{ ...primary, flex: 1, padding: 13, opacity: busy ? 0.7 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer le modèle'}</button>
+        <button onClick={onClose} style={{ ...btn(), padding: '13px 22px', borderRadius: 999 }}>Annuler</button>
+      </div>
+    </Modal>
+  )
+}
+
+// ---------- Generation (individual publipostage) ----------
+function Generate({ template, types, candidates, stages, user, onClose, onDone }: {
+  template: DocTemplate; types: DocType[]; candidates: ProspectLite[]; stages: { name: string }[]; user: string
+  onClose: () => void; onDone: () => void
+}) {
+  const [candIdx, setCandIdx] = useState<number>(candidates.length ? 0 : -1)
+  const cand = candIdx >= 0 ? candidates[candIdx] : null
+  const [prospect, setProspect] = useState<string>(cand?.name ?? '')
+  const [stageName, setStageName] = useState<string>(stages[cand?.stageIdx ?? 0]?.name ?? stages[0]?.name ?? '')
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+
+  const auto = (source: string): string | null => {
+    switch (source) {
+      case 'candidate.name': return prospect
+      case 'candidate.zone': return cand?.zone ?? ''
+      case 'candidate.stage': return stageName
+      case 'system.today': return todayFR()
+      case 'system.user': return user
+      default: return null // manual
+    }
+  }
+  // (re)seed values whenever the prospect/stage context changes
+  useEffect(() => {
+    setValues((prev) => {
+      const next: Record<string, string> = {}
+      for (const v of template.variables) {
+        const a = auto(v.source)
+        next[v.key] = a !== null ? a : (prev[v.key] ?? '')
+      }
+      return next
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candIdx, prospect, stageName, template])
+
+  const missing = template.variables.filter((v) => v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
+  const html = useMemo(() => merge(template.body, values), [template.body, values])
+
+  const generate = async () => {
+    if (busy) return
+    if (missing.length) { window.alert('Variables obligatoires manquantes : ' + missing.join(', ')); return }
+    setBusy(true)
+    const name = `${template.name}${prospect ? ' — ' + prospect : ''}`
+    const id = await saveDocument({ templateId: template.id, typeId: template.typeId, name, prospect: prospect || null, stageLabel: stageName || null, status: 'genere', body: html })
+    setBusy(false)
+    if (id != null) onDone(); else window.alert('Échec de la génération.')
+  }
+
+  return (
+    <Modal onClose={onClose} width={860}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <div style={{ fontSize: '19px', fontWeight: 600 }}>Générer — {template.name}</div>
+        <button onClick={onClose} aria-label="Fermer" style={{ ...btn(), fontSize: '16px' }}>✕</button>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 18 }}>
+        <div>
+          <div style={{ display: 'grid', gap: 12, marginBottom: 14 }}>
+            <div><label style={label}>Prospect (pré-remplit les variables)</label>
+              <select style={{ ...input, appearance: 'auto' }} value={candIdx} onChange={(e) => { const i = parseInt(e.target.value, 10); setCandIdx(i); const c = i >= 0 ? candidates[i] : null; if (c) { setProspect(c.name); setStageName(stages[c.stageIdx]?.name ?? stageName) } }}>
+                <option value={-1}>— Aucun / saisie libre —</option>
+                {candidates.map((c, i) => <option key={i} value={i}>{c.name}</option>)}
+              </select>
+            </div>
+            <div><label style={label}>Nom du prospect (enregistré)</label><input style={input} value={prospect} onChange={(e) => setProspect(e.target.value)} placeholder="ex. Popo Verheyden" /></div>
+            <div><label style={label}>Étape</label>
+              <select style={{ ...input, appearance: 'auto' }} value={stageName} onChange={(e) => setStageName(e.target.value)}>
+                {stages.map((s, i) => <option key={i} value={s.name}>{s.name}</option>)}
+              </select>
+            </div>
+          </div>
+          <label style={label}>Variables</label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 260, overflowY: 'auto' }}>
+            {template.variables.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Ce modèle n'a pas de variable.</div>}
+            {template.variables.map((v) => {
+              const isAuto = auto(v.source) !== null
+              return (
+                <div key={v.key}>
+                  <label style={{ ...label, marginBottom: 4, display: 'flex', gap: 6, alignItems: 'center' }}>
+                    {v.label || v.key}{v.required && <span style={{ color: ACCENT }}>*</span>}
+                    <span style={{ fontSize: '10px', color: '#B8B2A8', fontWeight: 500 }}>({sourceLabel(v.source)})</span>
+                  </label>
+                  <input style={{ ...input, padding: '8px 10px', fontSize: '13px', background: isAuto ? '#F1ECE4' : '#F9F8F5' }}
+                    value={values[v.key] ?? ''} onChange={(e) => setValues((x) => ({ ...x, [v.key]: e.target.value }))} placeholder={isAuto ? 'auto' : 'à saisir'} />
+                </div>
+              )
+            })}
+          </div>
+        </div>
+        <div style={{ minWidth: 0 }}>
+          <label style={label}>Aperçu</label>
+          <iframe title="aperçu" srcDoc={html} sandbox="" style={{ width: '100%', height: 380, border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
+          {missing.length > 0 && <div style={{ fontSize: '12px', color: ACCENT, marginTop: 8 }}>Variables obligatoires manquantes : {missing.join(', ')}</div>}
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+        <button onClick={generate} disabled={busy || missing.length > 0} style={{ ...primary, flex: 1, padding: 13, opacity: (busy || missing.length > 0) ? 0.6 : 1 }}>{busy ? 'Génération…' : 'Générer & classer dans le Lexique'}</button>
+        <button onClick={onClose} style={{ ...btn(), padding: '13px 22px', borderRadius: 999 }}>Annuler</button>
+      </div>
+    </Modal>
+  )
+}
+
+// ---------- Document viewer (Lexique) ----------
+function DocViewer({ doc, onClose, onStatus }: { doc: DocFull; onClose: () => void; onStatus: (s: DocStatus) => void }) {
+  const download = () => {
+    const blob = new Blob([doc.body], { type: 'text/html;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = doc.name.replace(/[^\w\-. ]+/g, '_') + '.html'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+  return (
+    <Modal onClose={onClose} width={820}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: '18px', fontWeight: 600 }}>{doc.name}</div>
+          <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 3 }}>{[doc.prospect, doc.stageLabel, doc.createdBy].filter(Boolean).join(' · ')}</div>
+        </div>
+        <button onClick={onClose} aria-label="Fermer" style={{ ...btn(), fontSize: '16px' }}>✕</button>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: '12px', color: '#5C5950' }}>Statut</span>
+        <select value={doc.status} onChange={(e) => onStatus(e.target.value as DocStatus)} style={{ ...input, width: 'auto', padding: '7px 10px', fontSize: '12.5px', appearance: 'auto' }}>
+          {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+        </select>
+        <div style={{ flex: 1 }} />
+        <button onClick={download} style={btn()}>Télécharger (.html)</button>
+      </div>
+      <iframe title="document" srcDoc={doc.body} sandbox="" style={{ width: '100%', height: 460, border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
+    </Modal>
+  )
+}
+
+// ---------- shared modal shell ----------
+function Modal({ children, onClose, width }: { children: React.ReactNode; onClose: () => void; width: number }) {
+  const ref = useRef<HTMLDivElement>(null)
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 120, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '40px 16px' }}>
+      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(28,25,22,.42)', backdropFilter: 'blur(2px)' }} />
+      <div ref={ref} style={{ position: 'relative', width: '100%', maxWidth: width, background: '#FCFBF8', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 26, boxShadow: '0 30px 60px -20px rgba(28,25,22,.4)' }}>
+        {children}
+      </div>
+    </div>
+  )
+}
