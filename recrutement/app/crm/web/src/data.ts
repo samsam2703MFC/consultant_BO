@@ -46,19 +46,8 @@ export const ZONES: Zone[] = [
   { name: 'Charleroi', type: 'Zone ciblée', kind: 'target', meta: 'En prospection' },
 ]
 
-export const CANDIDATES: Candidate[] = [
-  { name: 'Thomas Lemaire', zone: 'Nivelles — Grand-Place', stageIdx: 5, waiting: true, updated: "aujourd'hui",
-    docState: { '5|DIP signé': { received: true, file: 'DIP-lemaire-signe.pdf' } },
-    notes: [ { text: 'Très motivé, apport confirmé. Relancer pour le contrat signé.', private: false, author: 'Pierre B.', date: 'hier' },
-             { text: 'Note interne : négocie encore le loyer avec le bailleur.', private: true, author: 'Pierre B.', date: 'il y a 3 j' } ] },
-  { name: 'Sophie Marchal', zone: 'Louvain-la-Neuve — Agora', stageIdx: 2, waiting: false, updated: 'hier', docState: {}, notes: [] },
-  { name: 'Karim Haddad', zone: 'Namur', stageIdx: 1, waiting: true, updated: 'il y a 2 j', docState: {}, notes: [] },
-  { name: 'Élise Dubois', zone: 'Nivelles — Grand-Place', stageIdx: 3, waiting: false, updated: 'il y a 3 j', docState: {}, notes: [] },
-  { name: 'Marc Ferolli', zone: 'Wavre', stageIdx: 6, waiting: true, updated: 'hier', docState: {}, notes: [] },
-  { name: 'Nadia Ben Salah', zone: 'Charleroi', stageIdx: 0, waiting: false, updated: "aujourd'hui", docState: {}, notes: [] },
-  { name: 'Julien Piret', zone: 'Louvain-la-Neuve — Agora', stageIdx: 4, waiting: false, updated: 'il y a 5 j', docState: {}, notes: [] },
-  { name: 'Amélie Renard', zone: 'Namur', stageIdx: 7, waiting: false, updated: 'il y a 1 j', docState: {}, notes: [] },
-]
+// No demo candidates — the CRM loads real candidates from the API.
+export const CANDIDATES: Candidate[] = []
 
 export const initials = (n: string) => n.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
 export const zoneShort = (z: string) => z.split(' — ')[0]

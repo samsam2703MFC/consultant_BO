@@ -139,22 +139,8 @@ INSERT INTO crm_zones (position, name, type, kind, meta) VALUES
  (3,'Wavre','Boutique existante','shop','depuis 2021'),
  (4,'Charleroi','Zone ciblée','target','En prospection');
 
-INSERT INTO crm_candidates (position, name, email, zone, stage_idx, waiting, updated_label) VALUES
- (0,'Thomas Lemaire','thomas.lemaire@example.be','Nivelles — Grand-Place',5,1,'aujourd''hui'),
- (1,'Sophie Marchal','sophie.marchal@example.be','Louvain-la-Neuve — Agora',2,0,'hier'),
- (2,'Karim Haddad','karim.haddad@example.be','Namur',1,1,'il y a 2 j'),
- (3,'Élise Dubois','elise.dubois@example.be','Nivelles — Grand-Place',3,0,'il y a 3 j'),
- (4,'Marc Ferolli','marc.ferolli@example.be','Wavre',6,1,'hier'),
- (5,'Nadia Ben Salah','nadia.bensalah@example.be','Charleroi',0,0,'aujourd''hui'),
- (6,'Julien Piret','julien.piret@example.be','Louvain-la-Neuve — Agora',4,0,'il y a 5 j'),
- (7,'Amélie Renard','amelie.renard@example.be','Namur',7,0,'il y a 1 j');
-
-INSERT INTO crm_notes (candidate_id, position, body, is_private, author, date_label) VALUES
- ((SELECT id FROM crm_candidates WHERE position=0),0,'Très motivé, apport confirmé. Relancer pour le contrat signé.',0,'Pierre B.','hier'),
- ((SELECT id FROM crm_candidates WHERE position=0),1,'Note interne : négocie encore le loyer avec le bailleur.',1,'Pierre B.','il y a 3 j');
-
-INSERT INTO crm_candidate_docs (candidate_id, stage_idx, doc_name, file_name, received) VALUES
- ((SELECT id FROM crm_candidates WHERE position=0),5,'DIP signé','DIP-lemaire-signe.pdf',1);
+-- No demo candidates / notes / documents — the CRM starts empty and is filled
+-- with real candidates through the app.
 
 -- Seed consultants. Both passwords are 'atelier-crm' (bcrypt) — CHANGE THEM in
 -- production (UPDATE crm_users SET password_hash = ... , or create real accounts).
