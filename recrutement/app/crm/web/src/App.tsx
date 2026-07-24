@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  STAGES, ZONES, CANDIDATES, type Stage, type Candidate, type Note, type Zone,
+  STAGES, ZONES, CANDIDATES, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
 import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, type CrmUser, type Opportunity, type AiSettings } from './api'
@@ -579,6 +579,7 @@ export default function App() {
                   <input type="email" value={cd.email ?? ''} onChange={(e) => patchCand((c) => { c.email = e.target.value })} placeholder="e-mail du candidat (pour l'envoi automatique des étapes)"
                     className="crm-in" style={{ flex: 1, minWidth: 0, border: '1px solid transparent', background: 'none', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '5px 7px', margin: '-3px 0', borderRadius: 8 }} />
                 </div>
+                <CandidateProfile portal={cd.portal} />
                 <button className="crm-card" onClick={() => set({ stageModalOpen: true })} style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '15px 18px', marginBottom: 24, cursor: 'pointer', transition: 'border-color .2s,box-shadow .25s' }}>
                   <span style={chip(status(cd, s.stages))}>{status(cd, s.stages).label}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -892,6 +893,46 @@ function Tab({ active, onClick, icon, children, notify }: { active: boolean; onC
     {children}
   </button>
 }
+
+/** Fiche candidat : données du portail par familles (onglets). Lecture seule. */
+function CandidateProfile({ portal }: { portal?: PortalProfile | null }) {
+  const [tab, setTab] = useState<'info' | 'exp' | 'fin' | 'mot'>('info')
+  if (!portal) {
+    return (
+      <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, padding: '13px 16px', marginBottom: 20 }}>
+        <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.5 }}>Aucune donnée du portail candidat pour cette adresse e-mail. Les informations saisies en ligne (expérience, financement, motivation) apparaîtront ici dès que le candidat aura complété son dossier.</div>
+      </div>
+    )
+  }
+  const eur = (n?: number | null) => (n === null || n === undefined) ? null : new Intl.NumberFormat('fr-BE').format(n) + ' €'
+  const rowK: React.CSSProperties = { fontSize: '12px', color: '#8A847C', flex: '0 0 42%' }
+  const rowV: React.CSSProperties = { fontSize: '13px', color: '#232220', fontWeight: 500, flex: 1, textAlign: 'right' }
+  const Row = ({ k, v }: { k: string; v?: string | number | null }) => (v === null || v === undefined || v === '') ? null
+    : <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: '8px 0', borderBottom: '1px solid rgba(35,34,32,.06)' }}><span style={rowK}>{k}</span><span style={rowV}>{v}</span></div>
+  const TABS: { k: typeof tab; label: string }[] = [
+    { k: 'info', label: 'Informations' }, { k: 'exp', label: 'Expérience' }, { k: 'fin', label: 'Financement' }, { k: 'mot', label: 'Motivation' },
+  ]
+  const seg = (on: boolean): React.CSSProperties => ({ border: 'none', background: on ? '#fff' : 'transparent', color: on ? ACCENT : '#8A847C', boxShadow: on ? '0 1px 3px rgba(35,34,32,.12)' : 'none', cursor: 'pointer', font: 'inherit', fontSize: '12.5px', fontWeight: 600, padding: '7px 13px', borderRadius: 8, whiteSpace: 'nowrap', transition: 'all .2s' })
+  const info = [portal.age, portal.zone, portal.dispo, portal.completion, portal.appliedOn].some((x) => x !== null && x !== undefined && x !== '')
+  const exp = !!(portal.parcours || portal.expBoul)
+  const fin = [portal.apport, portal.needBank, portal.needSubord].some((x) => x !== null && x !== undefined && x !== '')
+  const emptyTab = (tab === 'info' && !info) || (tab === 'exp' && !exp) || (tab === 'fin' && !fin) || (tab === 'mot' && !portal.motivation)
+  return (
+    <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, marginBottom: 20, overflow: 'hidden' }}>
+      <div className="crm-navtoggle" style={{ display: 'flex', gap: 3, background: '#F1ECE4', padding: 5, overflowX: 'auto' }}>
+        {TABS.map((t) => <button key={t.k} style={seg(tab === t.k)} onClick={() => setTab(t.k)}>{t.label}</button>)}
+      </div>
+      <div style={{ padding: '6px 16px 14px' }}>
+        {tab === 'info' && <><Row k="Âge" v={portal.age ? portal.age + ' ans' : null} /><Row k="Zone souhaitée" v={portal.zone} /><Row k="Disponibilité" v={portal.dispo} /><Row k="Avancement du dossier" v={portal.completion !== null && portal.completion !== undefined ? portal.completion + ' %' : null} /><Row k="Candidature déposée" v={portal.appliedOn} /></>}
+        {tab === 'exp' && <><Row k="Parcours professionnel" v={portal.parcours} /><Row k="Expérience en boulangerie" v={portal.expBoul} /></>}
+        {tab === 'fin' && <><Row k="Apport personnel" v={eur(portal.apport)} /><Row k="Prêt bancaire nécessaire" v={portal.needBank} /><Row k="Prêt subordonné nécessaire" v={portal.needSubord} /></>}
+        {tab === 'mot' && portal.motivation && <div style={{ fontSize: '13px', lineHeight: 1.6, color: '#3A3833', whiteSpace: 'pre-wrap', padding: '8px 0' }}>{portal.motivation}</div>}
+        {emptyTab && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '10px 0' }}>Non renseigné.</div>}
+      </div>
+    </div>
+  )
+}
+
 function Drawer({ onClose, title, eyebrowText, children }: { onClose: () => void; title: string; eyebrowText: string; children: React.ReactNode }) {
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 100 }}>

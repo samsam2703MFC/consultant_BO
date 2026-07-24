@@ -5,10 +5,17 @@ export type Stage = {
 }
 export type Note = { text: string; private: boolean; author: string; date: string }
 export type DocState = Record<string, { received: boolean; file: string }>
+/** Données saisies par le candidat dans le portail (lecture seule côté CRM). */
+export type PortalProfile = {
+  parcours?: string | null; expBoul?: string | null; dispo?: string | null; zone?: string | null
+  apport?: number | null; needBank?: string | null; needSubord?: string | null; motivation?: string | null
+  age?: number | null; level?: number | null; completion?: number | null; appliedOn?: string | null
+}
 export type Candidate = {
   name: string; email?: string; zone: string; stageIdx: number; waiting: boolean; updated: string
   docState: DocState; notes: Note[]
   closed?: boolean; closureNote?: string; closedDate?: string
+  portal?: PortalProfile | null
 }
 export type Zone = { name: string; type: string; kind: 'available' | 'shop' | 'target'; meta: string }
 

@@ -1405,8 +1405,41 @@ function read_state(): array
     foreach ($pdo->query('SELECT * FROM crm_candidate_docs')->fetchAll() as $d) {
         $docsByCand[$d['candidate_id']][$d['stage_idx'] . '|' . $d['doc_name']] = ['received' => (bool) $d['received'], 'file' => $d['file_name']];
     }
+    // Profil rempli dans le portail candidat (cd_candidates + cd_applications),
+    // rattaché par e-mail. Lecture seule et tolérante (tables portail absentes -> ignoré).
+    $portalByEmail = [];
+    try {
+        $rows = $pdo->query(
+            'SELECT cc.email, cc.age, cc.level, cc.completion, cc.applied_on,
+                    app.parcours, app.exp_boul, app.dispo, app.zone AS app_zone,
+                    app.apport, app.need_bank, app.need_subord, app.motivation
+               FROM cd_candidates cc
+               JOIN cd_applications app ON app.candidate_id = cc.id
+              ORDER BY app.id ASC'
+        )->fetchAll();
+        foreach ($rows as $r) {
+            $em = strtolower(trim((string) ($r['email'] ?? '')));
+            if ($em === '') continue;
+            $portalByEmail[$em] = [        // dernier dossier gagne (ORDER BY id ASC)
+                'parcours'   => $r['parcours'],
+                'expBoul'    => $r['exp_boul'],
+                'dispo'      => $r['dispo'],
+                'zone'       => $r['app_zone'],
+                'apport'     => $r['apport'] !== null ? (int) $r['apport'] : null,
+                'needBank'   => $r['need_bank'],
+                'needSubord' => $r['need_subord'],
+                'motivation' => $r['motivation'],
+                'age'        => $r['age'] !== null ? (int) $r['age'] : null,
+                'level'      => $r['level'] !== null ? (int) $r['level'] : null,
+                'completion' => $r['completion'] !== null ? (int) $r['completion'] : null,
+                'appliedOn'  => $r['applied_on'],
+            ];
+        }
+    } catch (Throwable $e) { /* portail non joignable — pas de profil */ }
+
     $candidates = [];
     foreach ($pdo->query('SELECT * FROM crm_candidates ORDER BY position')->fetchAll() as $c) {
+        $em = strtolower(trim((string) ($c['email'] ?? '')));
         $candidates[] = [
             'name' => $c['name'], 'zone' => $c['zone'], 'stageIdx' => (int) $c['stage_idx'],
             'email' => $c['email'] ?? '',
@@ -1414,6 +1447,7 @@ function read_state(): array
             'docState' => $docsByCand[$c['id']] ?? (object) [],
             'notes' => $notesByCand[$c['id']] ?? [],
             'closed' => (bool) $c['closed'], 'closureNote' => $c['closure_note'] ?? '', 'closedDate' => $c['closed_date'] ?? '',
+            'portal' => ($em !== '' && isset($portalByEmail[$em])) ? $portalByEmail[$em] : null,
         ];
     }
     return ['stages' => $stages, 'candidates' => $candidates, 'zones' => $zones];
