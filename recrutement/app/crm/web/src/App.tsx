@@ -164,30 +164,36 @@ export default function App() {
       <div className="crm-app" style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', background: '#FCFBF8', minHeight: '100vh', WebkitFontSmoothing: 'antialiased' }}>
         {/* HEADER */}
         <header style={{ position: 'sticky', top: 0, zIndex: 50, background: 'rgba(252,251,248,.92)', backdropFilter: 'blur(12px)', borderBottom: '1px solid rgba(35,34,32,.07)' }}>
-          <div style={{ maxWidth: 1120, margin: '0 auto', padding: '13px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 18 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
-              <img src="img/logo.png" alt="L'Atelier By" style={{ height: 19, width: 'auto', display: 'block' }} />
-              <span style={{ width: 1, height: 20, background: 'rgba(35,34,32,.14)' }} />
-              <span style={{ fontSize: '10.5px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, whiteSpace: 'nowrap' }}>CRM · Recrutement</span>
+          <div style={{ maxWidth: 1120, margin: '0 auto', padding: '13px 28px 11px' }}>
+            {/* top row : logo + compte */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 18 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
+                <img src="img/logo.png" alt="L'Atelier By" style={{ height: 19, width: 'auto', display: 'block' }} />
+                <span style={{ width: 1, height: 20, background: 'rgba(35,34,32,.14)' }} />
+                <span style={{ fontSize: '10.5px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, whiteSpace: 'nowrap' }}>CRM · Recrutement</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
+                <button className="crm-gear" onClick={() => set({ view: 'settings', openIdx: null, openCand: null })} aria-label="Paramètres des étapes" title="Paramètres des étapes" style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid ' + (s.view === 'settings' ? ACCENT : 'rgba(35,34,32,.12)'), background: s.view === 'settings' ? ACCENT : '#fff', color: s.view === 'settings' ? '#fff' : '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}>
+                  <Gear />
+                </button>
+                {user && <span className="crm-hidecol" title={user.email} style={{ fontSize: '12.5px', fontWeight: 600, color: '#5C5950', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name || user.email}</span>}
+                <button className="crm-gear" onClick={doLogout} aria-label="Se déconnecter" title="Se déconnecter" style={{ height: 38, padding: '0 13px', flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 7, fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', transition: 'all .2s' }}>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+                  <span className="crm-hidecol">Déconnexion</span>
+                </button>
+              </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Tab active={s.view === 'candidates'} onClick={() => set({ view: 'candidates', openIdx: null, openCand: null })} icon={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>}>Candidats</Tab>
-              <Tab active={s.view === 'locations'} onClick={() => set({ view: 'locations', openIdx: null, openCand: null })} icon={<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></>}>Par localisation</Tab>
-              <Tab active={s.view === 'emplacements'} onClick={() => set({ view: 'emplacements', openIdx: null, openCand: null })} icon={<><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /></>}>Emplacements</Tab>
-              <Tab active={s.view === 'documents'} onClick={() => set({ view: 'documents', openIdx: null, openCand: null })} icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></>}>Documents</Tab>
-              <Tab active={s.view === 'rendezvous'} onClick={() => set({ view: 'rendezvous', openIdx: null, openCand: null })} icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous</Tab>
-              <Tab active={s.view === 'messagerie'} onClick={() => set({ view: 'messagerie', openIdx: null, openCand: null })} icon={<><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m22 6-10 7L2 6" /></>}>Messagerie</Tab>
-              <span style={{ width: 1, height: 22, background: 'rgba(35,34,32,.12)', margin: '0 6px' }} />
-              <button className="crm-gear" onClick={() => set({ view: 'settings', openIdx: null, openCand: null })} aria-label="Paramètres des étapes" style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid ' + (s.view === 'settings' ? ACCENT : 'rgba(35,34,32,.12)'), background: s.view === 'settings' ? ACCENT : '#fff', color: s.view === 'settings' ? '#fff' : '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}>
-                <Gear />
-              </button>
-              <span style={{ width: 1, height: 22, background: 'rgba(35,34,32,.12)', margin: '0 4px' }} />
-              {user && <span className="crm-hidecol" title={user.email} style={{ fontSize: '12.5px', fontWeight: 600, color: '#5C5950', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name || user.email}</span>}
-              <button className="crm-gear" onClick={doLogout} aria-label="Se déconnecter" title="Se déconnecter" style={{ height: 38, padding: '0 13px', flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 7, fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', transition: 'all .2s' }}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
-                <span className="crm-hidecol">Déconnexion</span>
-              </button>
-            </div>
+            {/* nav toggle : les vignettes sur une ligne, style segmenté */}
+            <nav style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
+              <div className="crm-navtoggle" style={{ display: 'inline-flex', gap: 3, background: '#F1ECE4', border: '1px solid rgba(35,34,32,.07)', borderRadius: 13, padding: 4, maxWidth: '100%', overflowX: 'auto' }}>
+                <Tab active={s.view === 'candidates'} onClick={() => set({ view: 'candidates', openIdx: null, openCand: null })} icon={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>}>Candidats</Tab>
+                <Tab active={s.view === 'locations'} onClick={() => set({ view: 'locations', openIdx: null, openCand: null })} icon={<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></>}>Par localisation</Tab>
+                <Tab active={s.view === 'emplacements'} onClick={() => set({ view: 'emplacements', openIdx: null, openCand: null })} icon={<><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /></>}>Emplacements</Tab>
+                <Tab active={s.view === 'documents'} onClick={() => set({ view: 'documents', openIdx: null, openCand: null })} icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></>}>Documents</Tab>
+                <Tab active={s.view === 'rendezvous'} onClick={() => set({ view: 'rendezvous', openIdx: null, openCand: null })} icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous</Tab>
+                <Tab active={s.view === 'messagerie'} onClick={() => set({ view: 'messagerie', openIdx: null, openCand: null })} icon={<><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m22 6-10 7L2 6" /></>}>Messagerie</Tab>
+              </div>
+            </nav>
           </div>
         </header>
 
@@ -741,7 +747,7 @@ const segOff: React.CSSProperties = { ...segBase, color: '#8A847C', background: 
 const arrowBtn = (dis: boolean): React.CSSProperties => ({ width: 26, height: 18, borderRadius: 6, border: '1px solid rgba(35,34,32,.12)', background: '#fff', cursor: dis ? 'default' : 'pointer', color: dis ? '#D8D3CA' : '#8A847C', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 })
 
 function Tab({ active, onClick, icon, children }: { active: boolean; onClick: () => void; icon: React.ReactNode; children: React.ReactNode }) {
-  return <button className="crm-tab" onClick={onClick} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: active ? '#F1ECE4' : 'none', cursor: 'pointer', font: 'inherit', fontSize: '13px', fontWeight: 600, padding: '8px 12px', borderRadius: 9, color: active ? '#232220' : '#8A847C', transition: 'color .2s,background .2s' }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{icon}</svg>{children}</button>
+  return <button className="crm-tab" onClick={onClick} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: active ? '#fff' : 'transparent', cursor: 'pointer', font: 'inherit', fontSize: '13px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, whiteSpace: 'nowrap', color: active ? ACCENT : '#8A847C', boxShadow: active ? '0 1px 3px rgba(35,34,32,.12)' : 'none', transition: 'color .2s,background .2s,box-shadow .2s' }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{icon}</svg>{children}</button>
 }
 function Drawer({ onClose, title, eyebrowText, children }: { onClose: () => void; title: string; eyebrowText: string; children: React.ReactNode }) {
   return (
