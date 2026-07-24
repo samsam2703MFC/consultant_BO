@@ -1,0 +1,84 @@
+name: Probe opportunity uploads
+
+# One-off: after the permissions fix, photos still don't show. Inspect the live
+# state — files on disk, DB photo values, web-server error log, and an HTTP
+# fetch of any uploaded file — to find where it breaks. Read-only except for a
+# tiny self-test file it writes as the ssh user then deletes.
+
+on:
+  push:
+    branches: [claude/admin-password-y0wnxp]
+    paths: ['.github/workflows/probe_uploads.yml']
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Inspect disk + logs
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set +e
+          PUB=/var/www/crm/public
+          echo "== uploads dir + files on disk =="
+          ls -la "$PUB/uploads/opportunities" 2>&1
+          echo
+          echo "== newest files anywhere under uploads =="
+          find "$PUB/uploads" -type f -printf '%TY-%Tm-%Td %TH:%TM  %10s  %p\n' 2>/dev/null | sort | tail -20
+          echo
+          echo "== which vhost/docroot serves /crm ? =="
+          grep -RniE 'DocumentRoot|ServerName|Alias' /etc/apache2/sites-enabled/ 2>/dev/null | grep -iE 'crm|/var/www' | head -20
+          echo
+          echo "== recent apache error log (upload/php related) =="
+          for L in /var/log/apache2/error.log /var/log/apache2/crm-error.log /var/log/apache2/*error*.log; do
+            [ -f "$L" ] && { echo "--- $L ---"; tail -30 "$L" 2>/dev/null | grep -iE 'opportun|upload|photo|move_upload|permission|denied|PHP (Warning|Fatal|Notice)' | tail -20; }
+          done
+          echo
+          echo "== fetch newest uploaded file over HTTP (if any) =="
+          NEW=$(find "$PUB/uploads/opportunities" -type f 2>/dev/null | head -1)
+          if [ -n "$NEW" ]; then
+            REL="/crm/uploads/opportunities/$(basename "$NEW")"
+            echo "trying $REL"
+            curl -s -m 10 -o /dev/null -w "HTTP %{http_code}  type=%{content_type}  size=%{size_download}\n" "http://127.0.0.1$REL"
+          else
+            echo "(no files on disk — nothing to fetch)"
+          fi
+          REMOTE
+
+      - name: DB photo values
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'php /dev/stdin' <<'PHP'
+          <?php
+          $cfg = require '/var/www/crm/public/api/config.php';
+          $db  = $cfg['db'];
+          $pdo = new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s", $db['host'], $db['port'], $db['name'], $db['charset']), $db['user'], $db['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+          echo "id | city | photo\n";
+          foreach ($pdo->query("SELECT id, city, photo FROM cd_opportunities ORDER BY id") as $r) {
+            echo $r['id']." | ".$r['city']." | ".($r['photo'] ?? 'NULL')."\n";
+          }
+          PHP
