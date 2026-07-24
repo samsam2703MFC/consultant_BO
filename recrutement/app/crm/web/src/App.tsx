@@ -3,7 +3,8 @@ import {
   STAGES, ZONES, CANDIDATES, type Stage, type Candidate, type Note, type Zone,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
-import { getState, saveState } from './api'
+import { getState, saveState, checkSession, logout, setUnauthorizedHandler } from './api'
+import LoginGate from './LoginGate'
 
 const ACCENT = '#8D1D2C'
 type View = 'candidates' | 'locations' | 'settings'
@@ -33,18 +34,29 @@ export default function App() {
     zones: ZONES.map((z) => ({ ...z })),
   })
   const modalRef = useRef<HTMLDivElement>(null)
+  const [auth, setAuth] = useState<'checking' | 'in' | 'out'>('checking')
+  const authRef = useRef(auth); authRef.current = auth
   const N = s.stages.length
   const set = (patch: Partial<State> | ((st: State) => Partial<State>)) =>
     setS((st) => ({ ...st, ...(typeof patch === 'function' ? patch(st) : patch) }))
 
-  // ---- persistence: load from server on mount, save (debounced) on change ----
+  // ---- auth gate: verify the consultant session before loading anything ----
   const loaded = useRef(false)
   useEffect(() => {
+    setUnauthorizedHandler(() => { loaded.current = false; setAuth('out') })
+    checkSession().then((ok) => setAuth(ok ? 'in' : 'out'))
+    return () => setUnauthorizedHandler(null)
+  }, [])
+
+  // ---- persistence: load from server once authenticated, save (debounced) on change ----
+  useEffect(() => {
+    if (auth !== 'in') return
     getState().then((d) => {
       if (d) set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES })
       loaded.current = true
     })
-  }, [])
+  }, [auth])
+  const doLogout = async () => { await logout(); loaded.current = false; setAuth('out') }
   useEffect(() => {
     if (!loaded.current) return
     const t = setTimeout(() => { saveState({ stages: s.stages, candidates: s.candidates, zones: s.zones }) }, 600)
@@ -57,7 +69,7 @@ export default function App() {
   editingRef.current = s.openIdx != null || s.openCand != null || s.stageModalOpen || s.showClosure
   useEffect(() => {
     const onFocus = () => {
-      if (editingRef.current) return
+      if (authRef.current !== 'in' || editingRef.current) return
       getState().then((d) => { if (d) set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES }) })
     }
     window.addEventListener('focus', onFocus)
@@ -135,6 +147,9 @@ export default function App() {
   const advanceHint = cd && mStage!.blocking && missingReq > 0 ? `Étape bloquante : ${missingReq} document(s) requis manquant(s).` : ''
   const countWaiting = s.candidates.filter((c) => c.waiting && s.stages[clamp(c.stageIdx, N)].blocking).length
 
+  if (auth === 'checking') return <div style={{ minHeight: '100vh', background: '#FCFBF8' }} />
+  if (auth === 'out') return <LoginGate onDone={() => setAuth('in')} />
+
   return (
     <>
       <div className="crm-app" style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', background: '#FCFBF8', minHeight: '100vh', WebkitFontSmoothing: 'antialiased' }}>
@@ -152,6 +167,11 @@ export default function App() {
               <span style={{ width: 1, height: 22, background: 'rgba(35,34,32,.12)', margin: '0 6px' }} />
               <button className="crm-gear" onClick={() => set({ view: 'settings', openIdx: null, openCand: null })} aria-label="Paramètres des étapes" style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid ' + (s.view === 'settings' ? ACCENT : 'rgba(35,34,32,.12)'), background: s.view === 'settings' ? ACCENT : '#fff', color: s.view === 'settings' ? '#fff' : '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}>
                 <Gear />
+              </button>
+              <span style={{ width: 1, height: 22, background: 'rgba(35,34,32,.12)', margin: '0 4px' }} />
+              <button className="crm-gear" onClick={doLogout} aria-label="Se déconnecter" title="Se déconnecter" style={{ height: 38, padding: '0 13px', flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 7, fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', transition: 'all .2s' }}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+                <span className="crm-hidecol">Déconnexion</span>
               </button>
             </div>
           </div>

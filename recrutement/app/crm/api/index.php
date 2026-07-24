@@ -12,6 +12,11 @@ declare(strict_types=1);
 require __DIR__ . '/db.php';
 $config = require __DIR__ . '/config.php';
 
+// Dedicated session name so the consultant login never collides with the
+// candidate portal session on a shared domain.
+session_name('crm_sid');
+session_start();
+
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $allowed = array_map('trim', explode(',', (string) ($config['cors_origins'] ?? '')));
 if ($origin && in_array($origin, $allowed, true)) {
@@ -19,12 +24,34 @@ if ($origin && in_array($origin, $allowed, true)) {
     header('Vary: Origin');
     header('Access-Control-Allow-Credentials: true');
     header('Access-Control-Allow-Headers: Content-Type');
-    header('Access-Control-Allow-Methods: GET, PUT, OPTIONS');
+    header('Access-Control-Allow-Methods: GET, PUT, POST, OPTIONS');
 }
 header('Content-Type: application/json; charset=utf-8');
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') { http_response_code(204); exit; }
 
 function out($d, int $c = 200): void { http_response_code($c); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
+
+/**
+ * Verify a submitted password against the configured consultant password.
+ * Prefers a bcrypt hash (crm_password_hash) when set, otherwise falls back to
+ * a constant-time comparison against the plaintext password (crm_password).
+ */
+function crm_check_password(array $config, string $pw): bool
+{
+    if ($pw === '') return false;
+    $hash = (string) ($config['crm_password_hash'] ?? '');
+    if ($hash !== '') return password_verify($pw, $hash);
+    $plain = (string) ($config['crm_password'] ?? '');
+    return $plain !== '' && hash_equals($plain, $pw);
+}
+
+function crm_authenticated(): bool { return !empty($_SESSION['crm_auth']); }
+
+/** Stop the request with 401 unless the consultant session is authenticated. */
+function require_crm_auth(): void
+{
+    if (!crm_authenticated()) out(['error' => 'unauthenticated'], 401);
+}
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = preg_replace('#^.*/api#', '', $path);
@@ -32,6 +59,30 @@ $path = '/' . trim($path, '/');
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 try {
+    /* --- auth endpoints (no session required) --- */
+    if ($method === 'POST' && $path === '/login') {
+        $body = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $pw = is_array($body) ? (string) ($body['password'] ?? '') : '';
+        if (!crm_check_password($config, $pw)) {
+            usleep(300000); // small delay to blunt brute-force attempts
+            out(['error' => 'bad_password'], 401);
+        }
+        session_regenerate_id(true);
+        $_SESSION['crm_auth'] = true;
+        out(['ok' => true]);
+    }
+    if ($method === 'POST' && $path === '/logout') {
+        $_SESSION = [];
+        session_destroy();
+        out(['ok' => true]);
+    }
+    if ($method === 'GET' && $path === '/session') {
+        out(['authenticated' => crm_authenticated()]);
+    }
+
+    /* --- everything below requires an authenticated consultant --- */
+    require_crm_auth();
+
     if ($method === 'GET' && ($path === '/state' || $path === '/')) {
         out(read_state());
     }

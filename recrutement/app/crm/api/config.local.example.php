@@ -17,4 +17,10 @@ return [
     'cors_origins' => '',
     // true = auto-login the demo candidate (no login screen).
     'demo_mode' => true,
+    // Consultant space (CRM) password — anyone with it can access the whole
+    // back-office. Prefer a bcrypt hash in production; generate one with:
+    //   php -r "echo password_hash('votre-mot-de-passe', PASSWORD_BCRYPT), PHP_EOL;"
+    'crm_password_hash' => '',
+    // Or, simpler but less safe, a plaintext password (ignored when a hash is set):
+    'crm_password' => 'CHANGE_ME',
 ];
