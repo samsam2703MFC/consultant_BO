@@ -139,11 +139,45 @@ export async function deleteOpportunity(id: number): Promise<boolean> {
   try { const r = await apiFetch(`/opportunities/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
 }
 
+/**
+ * Downscale + re-encode an image in the browser before upload. Phone photos are
+ * often several MB, which can exceed the server's PHP upload limits and get
+ * silently rejected. Capping the largest side and re-encoding to JPEG keeps
+ * every upload comfortably small (typically < 500 KB) and fast to serve.
+ * Falls back to the original file if anything goes wrong (e.g. SVG, decode
+ * failure). GIFs are left untouched so animation is preserved.
+ */
+async function shrinkImage(file: File, maxSide = 1600, quality = 0.82): Promise<Blob> {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif') return file
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
+    // Already small enough and not huge on disk → keep as-is.
+    if (scale === 1 && file.size <= 1_500_000) { bitmap.close?.(); return file }
+    const w = Math.round(bitmap.width * scale)
+    const h = Math.round(bitmap.height * scale)
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')
+    if (!ctx) { bitmap.close?.(); return file }
+    ctx.drawImage(bitmap, 0, 0, w, h)
+    bitmap.close?.()
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', quality))
+    return blob && blob.size < file.size ? blob : file
+  } catch {
+    return file
+  }
+}
+
 /** Upload a photo for an opportunity; returns the stored web path or null. */
 export async function uploadOpportunityPhoto(id: number, file: File): Promise<string | null> {
   try {
+    const blob = await shrinkImage(file)
+    // Keep a .jpg name when we re-encoded to JPEG so the server's extension check passes.
+    const name = blob !== file ? file.name.replace(/\.[^.]+$/, '') + '.jpg' : file.name
     const fd = new FormData()
-    fd.append('photo', file)
+    fd.append('photo', blob, name)
     const r = await apiFetch(`/opportunities/${id}/photo`, { method: 'POST', body: fd })
     if (!r.ok) return null
     const d = await r.json().catch(() => null)
