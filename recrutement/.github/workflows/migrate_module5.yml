@@ -1,0 +1,68 @@
+name: Migrate Module 5 (rendez-vous)
+
+# One-off: create the crm_appointments table (Module 5) on the live atelierby_db.
+# Additive & idempotent (CREATE TABLE IF NOT EXISTS).
+
+on:
+  push:
+    branches: [claude/admin-password-y0wnxp]
+    paths: ['.github/workflows/migrate_module5.yml']
+  workflow_dispatch:
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Apply migration
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'php /dev/stdin' <<'PHP'
+          <?php
+          $cfg = require '/var/www/crm/public/api/config.php';
+          $db  = $cfg['db'];
+          $pdo = new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s", $db['host'], $db['port'], $db['name'], $db['charset']), $db['user'], $db['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+          echo "db: {$db['name']}\n";
+          $sql = "CREATE TABLE IF NOT EXISTS crm_appointments (
+              id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+              prospect      VARCHAR(200) NULL,
+              title         VARCHAR(200) NOT NULL,
+              starts_at     DATETIME NOT NULL,
+              ends_at       DATETIME NULL,
+              location      VARCHAR(200) NULL,
+              notes         TEXT NULL,
+              status        ENUM('prevu','confirme','annule','termine') NOT NULL DEFAULT 'prevu',
+              gcal_event_id VARCHAR(255) NULL,
+              gcal_link     VARCHAR(500) NULL,
+              created_by    VARCHAR(160) NULL,
+              created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              updated_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+              INDEX idx_crm_appts_start (starts_at),
+              INDEX idx_crm_appts_prospect (prospect)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+          try { $pdo->exec($sql); echo "OK   : crm_appointments\n"; }
+          catch (Throwable $e) { echo "SKIP : ".substr($e->getMessage(), 0, 90)."\n"; }
+          echo "table: ";
+          foreach ($pdo->query("SHOW TABLES LIKE 'crm_appointments'") as $r) echo array_values($r)[0]." ";
+          echo "\ncolumns: ";
+          foreach ($pdo->query("SHOW COLUMNS FROM crm_appointments") as $r) echo $r['Field']." ";
+          echo "\n";
+          PHP
