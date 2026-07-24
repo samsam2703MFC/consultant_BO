@@ -39,22 +39,17 @@ jobs:
           PORT="${SSH_PORT:-22}"
           ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "DEPLOY_PATH='$DEPLOY_PATH' bash -s" <<'REMOTE'
           set +e
-          echo "===== apache Alias / DocumentRoot directives ====="
-          grep -rniE "alias|documentroot" /etc/apache2/sites-enabled/ /etc/apache2/conf-enabled/ 2>/dev/null | grep -v '#' | head -50
+          echo "===== VERIFY: live /crm/ bundle (expect index-jq_OpApi.js = latest) ====="
+          grep -oE 'assets/index-[A-Za-z0-9_.-]+\.js' /var/www/crm/public/index.html 2>&1 | head -1
           echo
-          echo "===== all config.local.php under /var/www (depth<=6) ====="
-          find /var/www -maxdepth 6 -name config.local.php 2>/dev/null
+          echo "===== VERIFY: does the deployed CRM front carry the reset link? ====="
+          B=$(grep -oE 'assets/index-[A-Za-z0-9_.-]+\.js' /var/www/crm/public/index.html 2>/dev/null | head -1)
+          grep -c "Mot de passe oubli" "/var/www/crm/public/$B" 2>/dev/null
           echo
-          echo "===== every crm/index.html under /var/www + its JS bundle ====="
-          for f in $(find /var/www -maxdepth 6 -path '*crm*' -name index.html 2>/dev/null); do
-            echo "-- $f"
-            grep -oE 'assets/index-[A-Za-z0-9_.-]+\.js' "$f" 2>/dev/null | head -1
-          done
+          echo "===== VERIFY: /crm/api/login (expect bad_credentials, NOT db error) ====="
+          curl -s -m 10 -w "\nHTTP %{http_code}\n" -X POST -H "Content-Type: application/json" -d '{"email":"probe@x","password":"x"}' http://127.0.0.1/crm/api/login 2>&1 | head -3
           echo
-          echo "===== ls /var/www ====="
-          ls -la /var/www 2>&1
-          echo
-          echo "===== resolve what 127.0.0.1/crm serves (headers) ====="
-          curl -s -m 10 -I http://127.0.0.1/crm/ 2>&1 | head -6
+          echo "===== VERIFY: /crm/api/reset-password with bogus email (expect user_not_found) ====="
+          curl -s -m 10 -w "\nHTTP %{http_code}\n" -X POST -H "Content-Type: application/json" -d '{"email":"nobody-xyz-not-real@x","password":"abcdef"}' http://127.0.0.1/crm/api/reset-password 2>&1 | head -3
           echo "===== end ====="
           REMOTE
