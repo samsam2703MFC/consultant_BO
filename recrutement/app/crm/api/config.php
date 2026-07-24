@@ -25,11 +25,6 @@ $config = [
     'demo_candidate_id' => 1,
     // NB: consultant access to the CRM is managed by the `crm_users` table
     // (per-account e-mail + bcrypt password), not by config here.
-    // Break-glass code that authorises setting/resetting a consultant password
-    // from the login form (POST /reset-password). Prefer CRM_ADMIN_CODE_HASH
-    // (a bcrypt hash) in production; CRM_ADMIN_CODE (plaintext) is a dev default.
-    'crm_admin_code'      => getenv('CRM_ADMIN_CODE') ?: 'atelier-admin',
-    'crm_admin_code_hash' => getenv('CRM_ADMIN_CODE_HASH') ?: '',
 ];
 
 // Optional local override (NOT committed) — put DB credentials here on hosts
@@ -41,7 +36,7 @@ if (is_file($localFile)) {
         if (isset($local['db']) && is_array($local['db'])) {
             $config['db'] = array_merge($config['db'], $local['db']);
         }
-        foreach (['cors_origins', 'demo_mode', 'demo_candidate_id', 'crm_admin_code', 'crm_admin_code_hash'] as $k) {
+        foreach (['cors_origins', 'demo_mode', 'demo_candidate_id'] as $k) {
             if (array_key_exists($k, $local)) {
                 $config[$k] = $local[$k];
             }

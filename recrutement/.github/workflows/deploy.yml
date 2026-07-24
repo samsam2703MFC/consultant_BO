@@ -34,7 +34,7 @@ name: Deploy to server
 
 on:
   push:
-    branches: [main, claude/admin-password-y0wnxp]
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:

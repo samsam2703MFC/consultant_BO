@@ -67,16 +67,6 @@ function crm_log(?int $userId, string $email, string $event): void
 
 function crm_authenticated(): bool { return !empty($_SESSION['crm_auth']); }
 
-/** Verify the break-glass admin code (bcrypt hash preferred, plaintext fallback). */
-function crm_check_admin_code(array $config, string $code): bool
-{
-    if ($code === '') return false;
-    $hash = (string) ($config['crm_admin_code_hash'] ?? '');
-    if ($hash !== '') return password_verify($code, $hash);
-    $plain = (string) ($config['crm_admin_code'] ?? '');
-    return $plain !== '' && hash_equals($plain, $code);
-}
-
 /** Stop the request with 401 unless a still-active consultant is signed in. */
 function require_crm_auth(): void
 {
@@ -124,25 +114,27 @@ try {
             'user' => $u ? ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']] : null,
         ]);
     }
-    // Set/reset a consultant's password from the login form. Guarded by the
-    // admin code so a wrong login can't be turned into an account takeover.
+    // Set/reset a consultant's password from the login form, then sign them in.
+    // NOTE: no secondary check — anyone who knows a consultant's e-mail can reset
+    // that account's password (account-takeover risk accepted for convenience).
+    // Re-introduce a guard (admin code / e-mail link) to harden this.
     if ($method === 'POST' && $path === '/reset-password') {
         $body = json_decode(file_get_contents('php://input') ?: 'null', true);
         $email = is_array($body) ? strtolower(trim((string) ($body['email'] ?? ''))) : '';
         $pw    = is_array($body) ? (string) ($body['password'] ?? '') : '';
-        $code  = is_array($body) ? (string) ($body['code'] ?? '') : '';
-        if (!crm_check_admin_code($config, $code)) {
-            crm_log(null, $email, 'failure');
-            usleep(300000); // slow down code guessing
-            out(['error' => 'bad_code'], 403);
-        }
         if (strlen($pw) < 6) out(['error' => 'weak_password'], 422);
         $u = $email !== '' ? crm_find_user($email) : null;
         if (!$u) out(['error' => 'user_not_found'], 404);
-        db()->prepare('UPDATE crm_users SET password_hash = ?, active = 1 WHERE id = ?')
-            ->execute([password_hash($pw, PASSWORD_BCRYPT), (int) $u['id']]);
-        crm_log((int) $u['id'], $email, 'reset');
-        out(['ok' => true]);
+        $uid = (int) $u['id'];
+        db()->prepare('UPDATE crm_users SET password_hash = ?, active = 1, last_login_at = NOW() WHERE id = ?')
+            ->execute([password_hash($pw, PASSWORD_BCRYPT), $uid]);
+        crm_log($uid, $email, 'reset');
+        // sign the consultant in immediately
+        session_regenerate_id(true);
+        $_SESSION['crm_auth'] = true;
+        $_SESSION['crm_user_id'] = $uid;
+        crm_log($uid, $email, 'success');
+        out(['ok' => true, 'user' => ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']]]);
     }
 
     /* --- everything below requires an authenticated consultant --- */

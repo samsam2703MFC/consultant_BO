@@ -22,9 +22,4 @@ return [
     //   php -r "echo password_hash('votre-mot-de-passe', PASSWORD_BCRYPT), PHP_EOL;"
     //   INSERT INTO crm_users (email, password_hash, name, role)
     //     VALUES ('vous@latelierby.be', '<hash>', 'Votre Nom', 'admin');
-    //
-    // Code administrateur qui autorise la (ré)initialisation d'un mot de passe
-    // depuis l'écran de login. Changez-le ! (bcrypt de préférence)
-    'crm_admin_code_hash' => '',   // php -r "echo password_hash('votre-code', PASSWORD_BCRYPT);"
-    // 'crm_admin_code'   => 'CHANGE_ME',   // ou en clair (ignoré si le hash est défini)
 ];
