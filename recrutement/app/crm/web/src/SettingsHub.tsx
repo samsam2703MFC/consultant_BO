@@ -48,6 +48,7 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <ContactsBlock settings={settings} onSaved={onSaved} />
       <EmailBlock settings={settings} onSaved={onSaved} />
+      <NotificationsBlock />
       <GoogleBlock settings={settings} onSaved={onSaved} />
       <AiBlock settings={settings} onSaved={onSaved} />
       <DocusignBlock settings={settings} onSaved={onSaved} />
@@ -132,7 +133,7 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
   return (
     <Section icon="✉️" title="E-mail (envoi & réception)" subtitle="Serveur SMTP pour envoyer, IMAP pour recevoir les réponses des candidats." status={<Dot on={!!settings.smtpConfigured} />}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
           <div><label style={label}>Serveur SMTP</label><input style={input} value={host} onChange={(e) => setHost(e.target.value)} placeholder="ssl0.ovh.net" /></div>
           <div><label style={label}>Port</label><input style={input} value={port} onChange={(e) => onPort(e.target.value)} placeholder="587" /></div>
           <div><label style={label}>Sécurité</label>
@@ -141,11 +142,11 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
             </select>
           </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
           <div><label style={label}>Utilisateur</label><input style={input} value={userName} onChange={(e) => onUser(e.target.value)} placeholder="franchise@atelierby.be" /></div>
           <div><label style={label}>Mot de passe {settings.smtpConfigured ? '(laisser vide pour conserver)' : ''}</label><input style={input} type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="••••••••" autoComplete="new-password" /></div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
           <div><label style={label}>Adresse expéditeur</label><input style={input} type="email" value={from} onChange={(e) => { setFromEdited(true); setFrom(e.target.value) }} placeholder="franchise@atelierby.be" /></div>
           <div><label style={label}>Nom affiché</label><input style={input} value={fromName} onChange={(e) => setFromName(e.target.value)} placeholder="L'Atelier By" /></div>
         </div>
@@ -180,6 +181,34 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
         </div>
         <div style={{ fontSize: '11px', color: '#B8B2A8' }}>Le mot de passe est stocké côté serveur et n'est jamais réaffiché.</div>
       </div>
+    </Section>
+  )
+}
+
+/* ---------------- Notifications navigateur ---------------- */
+function NotificationsBlock() {
+  const supported = typeof window !== 'undefined' && 'Notification' in window
+  const [on, setOn] = useState(supported && localStorage.getItem('crm_notif') === '1' && Notification.permission === 'granted')
+  const [msg, setMsg] = useState('')
+  const toggle = async () => {
+    setMsg('')
+    if (!supported) { setMsg('Ce navigateur ne supporte pas les notifications.'); return }
+    if (on) { localStorage.setItem('crm_notif', ''); setOn(false); return }
+    let perm = Notification.permission
+    if (perm !== 'granted') perm = await Notification.requestPermission()
+    if (perm === 'granted') { localStorage.setItem('crm_notif', '1'); setOn(true); try { new Notification("L'Atelier By", { body: 'Notifications activées 🔔' }) } catch { /* ignore */ } }
+    else { localStorage.setItem('crm_notif', ''); setOn(false); setMsg('Permission refusée — activez les notifications pour ce site dans le navigateur.') }
+  }
+  return (
+    <Section icon="🔔" title="Notifications" subtitle="Alerte du navigateur à l'arrivée d'un e-mail (onglet ouvert)." status={<Dot on={on} />}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>Notifications à l'arrivée d'un e-mail</div>
+          <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Affiche une notification du navigateur quand un nouvel e-mail est reçu, tant que le CRM est ouvert (même en arrière-plan). Les notifications lorsque l'app est fermée nécessiteraient un service worker (push) — à ajouter si besoin.</div>
+        </div>
+        <button onClick={toggle} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: on ? ACCENT : '#DDD8CF', position: 'relative' }}><span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
+      </div>
+      {msg && <div style={{ fontSize: '12px', color: '#9B2C2C', fontWeight: 500, marginTop: 8 }}>{msg}</div>}
     </Section>
   )
 }
@@ -235,7 +264,7 @@ function AiBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiS
   return (
     <Section icon="🤖" title="Intelligence artificielle" subtitle="Clé Anthropic pour la lecture et l'interprétation des documents." status={<Dot on={!!settings.aiConfigured} />}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
           <div><label style={label}>Clé API Anthropic {settings.aiConfigured ? '(laisser vide pour conserver)' : ''}</label><input style={input} type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" autoComplete="new-password" /></div>
           <div><label style={label}>Modèle</label><input style={input} value={model} onChange={(e) => setModel(e.target.value)} placeholder="claude-opus-5" /></div>
         </div>
@@ -270,7 +299,7 @@ function DocusignBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
   return (
     <Section icon="✍️" title="Signature électronique (DocuSign)" subtitle="Envoi des documents à signer depuis une fiche ou une étape." status={<Dot on={!!settings.dsConfigured} />}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
           <div><label style={label}>Clé d'intégration (Integration Key)</label><input style={input} value={ik} onChange={(e) => setIk(e.target.value)} placeholder="xxxxxxxx-xxxx-…" /></div>
           <div><label style={label}>User ID (API Username, GUID)</label><input style={input} value={uid} onChange={(e) => setUid(e.target.value)} placeholder="xxxxxxxx-xxxx-…" /></div>
           <div><label style={label}>Account ID</label><input style={input} value={acc} onChange={(e) => setAcc(e.target.value)} placeholder="xxxxxxxx-xxxx-…" /></div>

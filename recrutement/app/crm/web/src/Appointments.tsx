@@ -263,7 +263,7 @@ function ApptDrawer({ draft, candidates, stages, gcalConfigured, onClose, onSave
             <label style={label}>Titre *</label>
             <input style={input} value={d.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Entretien découverte, visite d'emplacement…" />
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
             <div>
               <label style={label}>Prospect</label>
               <input style={input} list="crm-prospects" value={d.prospect} onChange={(e) => onProspect(e.target.value)} placeholder="Nom du prospect (facultatif)" />
@@ -279,7 +279,7 @@ function ApptDrawer({ draft, candidates, stages, gcalConfigured, onClose, onSave
               </select>
             </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
             <div>
               <label style={label}>Début *</label>
               <input type="datetime-local" style={input} value={d.startsAt} onChange={(e) => patch({ startsAt: e.target.value })} />
@@ -289,7 +289,7 @@ function ApptDrawer({ draft, candidates, stages, gcalConfigured, onClose, onSave
               <input type="datetime-local" style={input} value={d.endsAt} onChange={(e) => patch({ endsAt: e.target.value })} />
             </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
             <div>
               <label style={label}>Lieu</label>
               <input style={input} value={d.location} onChange={(e) => patch({ location: e.target.value })} placeholder="Adresse, visio…" />

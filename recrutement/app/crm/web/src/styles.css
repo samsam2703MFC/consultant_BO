@@ -30,6 +30,16 @@ button, input, select, textarea { font-family: inherit; }
 @media (max-width: 720px) { .crm-hidecol { display: none !important; } }
 @media (max-width: 620px) { .crm-contacts-grid { grid-template-columns: 1fr !important; } }
 
+/* ---- Responsive (mobile & tablette) ---- */
+.crm-main { padding: 38px 28px 90px; }
+@media (max-width: 640px) { .crm-main { padding: 20px 14px 78px !important; } }
+/* Messagerie : la barre latérale passe au-dessus du fil sur petit écran. */
+@media (max-width: 820px) { .crm-msg-grid { grid-template-columns: 1fr !important; } }
+/* Grilles de formulaire : une colonne sous 560px. */
+@media (max-width: 560px) { .crm-rgrid { grid-template-columns: 1fr !important; } }
+/* En-tête : réduire les marges sur mobile. */
+@media (max-width: 640px) { .crm-topbar { padding-left: 14px !important; padding-right: 14px !important; } }
+
 /* Titre d'e-mail replié : demi-largeur (aligné gauche/droite), pleine largeur en étroit. */
 .crm-bubblehead { width: 60%; min-width: 240px; }
 @media (max-width: 760px) { .crm-bubblehead { width: 100% !important; min-width: 0 !important; } }

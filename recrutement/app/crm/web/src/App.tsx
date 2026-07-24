@@ -147,18 +147,25 @@ export default function App() {
     return () => window.removeEventListener('focus', onFocus)
   }, [])
 
-  // ---- e-mails reçus non lus : pastille apricot sur l'onglet Messagerie ----
+  // ---- e-mails reçus non lus : pastille apricot + notification navigateur ----
+  const prevUnread = useRef(0)
   useEffect(() => {
     if (auth !== 'in') return
     let alive = true
-    const refresh = () => { if (s.view !== 'messagerie') unreadMessages().then((n) => { if (alive) setUnread(n) }) }
+    const refresh = () => { if (s.view !== 'messagerie') unreadMessages().then((n) => {
+      if (!alive) return
+      if (n > prevUnread.current && localStorage.getItem('crm_notif') === '1' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try { new Notification("L'Atelier By — nouvel e-mail", { body: `${n} e-mail(s) reçu(s) non lu(s).`, tag: 'crm-mail' }) } catch { /* ignore */ }
+      }
+      prevUnread.current = n; setUnread(n)
+    }) }
     refresh()
     const iv = setInterval(refresh, 90000)
     return () => { alive = false; clearInterval(iv) }
   }, [auth, s.view])
   // À l'ouverture de la Messagerie, tout marquer lu et éteindre la pastille.
   useEffect(() => {
-    if (auth === 'in' && s.view === 'messagerie') { void markMessagesRead(); setUnread(0) }
+    if (auth === 'in' && s.view === 'messagerie') { void markMessagesRead(); setUnread(0); prevUnread.current = 0 }
   }, [auth, s.view])
   // Replier la fiche d'infos + charger les e-mails du candidat à l'ouverture.
   useEffect(() => {
@@ -274,7 +281,7 @@ export default function App() {
       <div className="crm-app" style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', background: '#FCFBF8', minHeight: '100vh', WebkitFontSmoothing: 'antialiased' }}>
         {/* HEADER */}
         <header style={{ position: 'sticky', top: 0, zIndex: 50, background: 'rgba(252,251,248,.92)', backdropFilter: 'blur(12px)', borderBottom: '1px solid rgba(35,34,32,.07)' }}>
-          <div style={{ maxWidth: 1120, margin: '0 auto', padding: '13px 28px 11px' }}>
+          <div className="crm-topbar" style={{ maxWidth: 1120, margin: '0 auto', padding: '13px 28px 11px' }}>
             {/* top row : logo + compte */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 18 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
@@ -322,7 +329,7 @@ export default function App() {
           </div>
         </header>
 
-        <main style={{ maxWidth: 1120, margin: '0 auto', padding: '38px 28px 90px' }}>
+        <main className="crm-main" style={{ maxWidth: 1120, margin: '0 auto' }}>
           {s.view === 'candidates' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
               <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 24 }}>
