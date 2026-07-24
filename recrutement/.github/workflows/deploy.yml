@@ -5,31 +5,27 @@ name: Deploy to server
 # set, and the rsync steps are written defensively (see "Safety" further down).
 #
 # ── Required repo secrets (Settings → Secrets and variables → Actions) ────────
-#   SSH_HOST      server hostname or IP           (e.g. 51.83.x.x  or  ftp.mon-domaine.be)
-#   SSH_USER      SSH user                        (e.g. atelierby)
-#   SSH_KEY       the PRIVATE SSH key (full text, incl. BEGIN/END lines)
-#   DEPLOY_PATH   absolute path of the document root on the server
-#                 (e.g. /home/atelierby/www  — NO trailing slash)
+#   SSH_HOST      server hostname or IP
+#   SSH_USER      SSH user
+#   SSH_KEY       the PRIVATE SSH key — raw PEM or its base64 encoding
 # ── Optional ─────────────────────────────────────────────────────────────────
 #   SSH_PORT      SSH port (defaults to 22)
 #
 # Add the matching PUBLIC key to ~/.ssh/authorized_keys on the server.
 #
-# ── Assumed server layout (adjust the rsync targets if yours differs) ─────────
-#   $DEPLOY_PATH/                     ← home hub          (app/home/htdocs/)
-#   $DEPLOY_PATH/espace-candidat/     ← portal SPA        (app/public/)
-#   $DEPLOY_PATH/espace-candidat/api/ ← portal PHP API    (app/api/)
-#   $DEPLOY_PATH/crm/                 ← CRM SPA           (app/crm/public/)
-#   $DEPLOY_PATH/crm/api/             ← CRM PHP API       (app/crm/api/)
-#   $DEPLOY_PATH/franchise-landing/       ← franchise SPA (app/franchise/public/)
-#   $DEPLOY_PATH/franchise-landing/api/   ← franchise API (app/franchise/api/)
+# ── Server layout (this server: apps live under /var/www/<app>/public) ────────
+#   /var/www/espace-candidat/public/      ← portal SPA     (app/public/)
+#   /var/www/espace-candidat/public/api/  ← portal API     (app/api/)
+#   /var/www/crm/public/                  ← CRM SPA        (app/crm/public/)   -> served at /crm/
+#   /var/www/crm/public/api/              ← CRM API        (app/crm/api/)
+#   /var/www/franchise-landing/public/    ← franchise SPA  (app/franchise/public/)
+#   /var/www/franchise-landing/public/api/← franchise API  (app/franchise/api/)
 #
 # ── Safety ───────────────────────────────────────────────────────────────────
-#   • SPA folders sync with --delete (they are fully generated) but EXCLUDE the
-#     nested api/ dir so the API is never wiped.
-#   • API folders sync WITHOUT --delete and EXCLUDE config.local.php, so your
+#   • SPA folders sync with --delete (fully generated) but EXCLUDE the nested
+#     api/ dir so the API is never wiped.
+#   • API folders sync WITHOUT --delete and EXCLUDE config.local.php, so the
 #     server-only DB credentials are never overwritten or removed.
-#   • The hub syncs WITHOUT --delete so it never removes the app sub-folders.
 #   • Trigger it manually with "Run workflow" and dry_run=true to preview first.
 
 on:
@@ -55,13 +51,11 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
           missing=""
           [ -z "$SSH_HOST" ] && missing="$missing SSH_HOST"
           [ -z "$SSH_USER" ] && missing="$missing SSH_USER"
           [ -z "$SSH_KEY" ] && missing="$missing SSH_KEY"
-          [ -z "$DEPLOY_PATH" ] && missing="$missing DEPLOY_PATH"
           if [ -n "$missing" ]; then
             echo "::error::Secrets manquants :$missing — ajoutez-les dans Settings → Secrets and variables → Actions."
             exit 1
@@ -112,7 +106,6 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
           set -euo pipefail
@@ -120,23 +113,25 @@ jobs:
           SSH="ssh -i ~/.ssh/id_deploy -p $PORT -o StrictHostKeyChecking=yes"
           DRY=""
           [ "${DRY_RUN:-false}" = "true" ] && DRY="--dry-run" && echo "== DRY RUN — aucune écriture réelle =="
-          DEST="$SSH_USER@$SSH_HOST:$DEPLOY_PATH"
+          # Each app lives in its own dir under /var/www, with public/ and
+          # public/api/. Those already hold a working config.local.php, which
+          # we never overwrite. This matches how Apache actually serves the site
+          # (/crm/ -> /var/www/crm/public, etc.).
+          BASE=/var/www
+          DEST="$SSH_USER@$SSH_HOST:$BASE"
 
           # SPA bundles (generated) → prune stale assets, but never the api/ dir
           spa() { rsync -az --delete --exclude 'api/' $DRY -e "$SSH" "$1" "$DEST/$2"; }
           # PHP API (source) → update only, keep server-only secrets
           php() { rsync -az --exclude 'config.local.php' $DRY -e "$SSH" "$1" "$DEST/$2"; }
 
-          # Home hub → docroot root (no --delete: it must not remove the sub-apps)
-          rsync -az $DRY -e "$SSH" app/home/htdocs/ "$DEST/"
+          spa app/public/            espace-candidat/public/
+          php app/api/               espace-candidat/public/api/
 
-          spa app/public/            espace-candidat/
-          php app/api/               espace-candidat/api/
+          spa app/crm/public/        crm/public/
+          php app/crm/api/           crm/public/api/
 
-          spa app/crm/public/        crm/
-          php app/crm/api/           crm/api/
-
-          spa app/franchise/public/  franchise-landing/
-          php app/franchise/api/     franchise-landing/api/
+          spa app/franchise/public/  franchise-landing/public/
+          php app/franchise/api/     franchise-landing/public/api/
 
           echo "Déploiement terminé."
