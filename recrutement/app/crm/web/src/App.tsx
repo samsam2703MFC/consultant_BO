@@ -84,6 +84,7 @@ export default function App() {
   const [settings, setSettings] = useState<AiSettings | null>(null)
   const [stageFiles, setStageFiles] = useState<StageFile[]>([])
   const [unread, setUnread] = useState(0)
+  const [candInfoOpen, setCandInfoOpen] = useState(false)
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -157,6 +158,8 @@ export default function App() {
   useEffect(() => {
     if (auth === 'in' && s.view === 'messagerie') { void markMessagesRead(); setUnread(0) }
   }, [auth, s.view])
+  // Replier la fiche d'infos quand on change de candidat.
+  useEffect(() => { setCandInfoOpen(false) }, [s.openCand])
 
   useEffect(() => {
     if (s.stageModalOpen && modalRef.current) {
@@ -567,13 +570,13 @@ export default function App() {
             <div onClick={() => set({ openCand: null, stageModalOpen: false })} style={overlay} />
             <div style={drawerPanel}>
               <div style={{ ...drawerHead, alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0 }}>
-                  <span style={avatar(ci!, 44)}>{initials(cd.name)}</span>
+                <button onClick={() => setCandInfoOpen((v) => !v)} title="Voir la fiche du candidat" style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0, border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', padding: 0 }}>
+                  <span style={{ ...avatar(ci!, 44), position: 'relative' }}>{initials(cd.name)}<span style={{ position: 'absolute', bottom: -2, right: -2, width: 16, height: 16, borderRadius: '50%', background: '#fff', border: '1px solid rgba(35,34,32,.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, color: '#5C5950', transform: candInfoOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}>▾</span></span>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cd.name}</div>
-                    <div style={{ fontSize: '12px', color: '#8A847C', display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}><Pin sm />{cd.zone}</div>
+                    <div style={{ fontSize: '12px', color: '#8A847C', display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}><Pin sm />{cd.zone} · <span style={{ color: ACCENT, fontWeight: 600 }}>{candInfoOpen ? 'masquer la fiche' : 'voir la fiche'}</span></div>
                   </div>
-                </div>
+                </button>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
                   <button className="crm-gear" onClick={() => window.print()} aria-label="Imprimer le parcours" style={{ width: 34, height: 34, borderRadius: 9, border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}><Printer /></button>
                   <button onClick={() => set({ openCand: null, stageModalOpen: false })} aria-label="Fermer" style={closeBtn}><Close /></button>
@@ -587,12 +590,16 @@ export default function App() {
                     <button className="crm-add" onClick={() => window.print()} style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(26,102,41,.3)', background: '#fff', color: '#1A6629', borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}><Printer sm />Imprimer le dossier complet</button>
                   </div>
                 )}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '9px 12px', marginBottom: 16 }}>
-                  <MailSm />
-                  <input type="email" value={cd.email ?? ''} onChange={(e) => patchCand((c) => { c.email = e.target.value })} placeholder="e-mail du candidat (pour l'envoi automatique des étapes)"
-                    className="crm-in" style={{ flex: 1, minWidth: 0, border: '1px solid transparent', background: 'none', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '5px 7px', margin: '-3px 0', borderRadius: 8 }} />
-                </div>
-                <CandidateProfile portal={cd.portal} />
+                {candInfoOpen && (
+                  <div style={{ animation: 'crmUp .2s ease' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '9px 12px', marginBottom: 16 }}>
+                      <MailSm />
+                      <input type="email" value={cd.email ?? ''} onChange={(e) => patchCand((c) => { c.email = e.target.value })} placeholder="e-mail du candidat (pour l'envoi automatique des étapes)"
+                        className="crm-in" style={{ flex: 1, minWidth: 0, border: '1px solid transparent', background: 'none', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '5px 7px', margin: '-3px 0', borderRadius: 8 }} />
+                    </div>
+                    <CandidateProfile portal={cd.portal} />
+                  </div>
+                )}
                 <button className="crm-card" onClick={() => set({ stageModalOpen: true })} style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '15px 18px', marginBottom: 24, cursor: 'pointer', transition: 'border-color .2s,box-shadow .25s' }}>
                   <span style={chip(status(cd, s.stages))}>{status(cd, s.stages).label}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
