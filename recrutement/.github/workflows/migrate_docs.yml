@@ -1,0 +1,107 @@
+name: Migrate documents tables
+
+# One-off: create the Module 1+4 tables (crm_doc_types, crm_doc_templates,
+# crm_doc_variables, crm_documents) on the live atelierby_db, reusing the
+# server's config.php for credentials. Additive & idempotent (IF NOT EXISTS /
+# INSERT IGNORE), safe to re-run.
+
+on:
+  push:
+    branches: [claude/admin-password-y0wnxp]
+    paths: ['.github/workflows/migrate_docs.yml']
+  workflow_dispatch:
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Apply migration
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'php /dev/stdin' <<'PHP'
+          <?php
+          $cfg = require '/var/www/crm/public/api/config.php';
+          $db  = $cfg['db'];
+          $pdo = new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s", $db['host'], $db['port'], $db['name'], $db['charset']), $db['user'], $db['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+          echo "db: {$db['name']}\n";
+          $stmts = [
+            "CREATE TABLE IF NOT EXISTS crm_doc_types (
+               id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+               type_key VARCHAR(40) NOT NULL,
+               label VARCHAR(120) NOT NULL,
+               position INT UNSIGNED NOT NULL DEFAULT 0,
+               UNIQUE KEY uq_crm_doc_types_key (type_key)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS crm_doc_templates (
+               id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+               type_id INT UNSIGNED NULL,
+               name VARCHAR(160) NOT NULL,
+               body MEDIUMTEXT NOT NULL,
+               created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+               FOREIGN KEY (type_id) REFERENCES crm_doc_types(id) ON DELETE SET NULL
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS crm_doc_variables (
+               id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+               template_id INT UNSIGNED NOT NULL,
+               var_key VARCHAR(60) NOT NULL,
+               label VARCHAR(160) NOT NULL,
+               source VARCHAR(40) NOT NULL DEFAULT 'manual',
+               required TINYINT(1) NOT NULL DEFAULT 0,
+               position INT UNSIGNED NOT NULL DEFAULT 0,
+               FOREIGN KEY (template_id) REFERENCES crm_doc_templates(id) ON DELETE CASCADE
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS crm_documents (
+               id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+               type_id INT UNSIGNED NULL,
+               template_id INT UNSIGNED NULL,
+               name VARCHAR(200) NOT NULL,
+               prospect VARCHAR(200) NULL,
+               stage_label VARCHAR(160) NULL,
+               status ENUM('brouillon','genere','envoye','signe') NOT NULL DEFAULT 'genere',
+               body MEDIUMTEXT NOT NULL,
+               created_by VARCHAR(160) NULL,
+               created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               INDEX idx_crm_documents_type (type_id),
+               INDEX idx_crm_documents_prospect (prospect),
+               INDEX idx_crm_documents_created (created_at),
+               FOREIGN KEY (type_id) REFERENCES crm_doc_types(id) ON DELETE SET NULL,
+               FOREIGN KEY (template_id) REFERENCES crm_doc_templates(id) ON DELETE SET NULL
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "INSERT IGNORE INTO crm_doc_types (type_key, label, position) VALUES
+               ('officiel','Document officiel',0),
+               ('dip','DIP (information précontractuelle)',1),
+               ('contrat','Contrat',2),
+               ('location','Location',3),
+               ('bail','Bail',4)",
+          ];
+          foreach ($stmts as $s) {
+            try { $pdo->exec($s); echo "OK   : ".substr(preg_replace('/\s+/', ' ', $s), 0, 60)."\n"; }
+            catch (Throwable $e) { echo "ERR  : ".substr($e->getMessage(), 0, 90)."\n"; }
+          }
+          echo "tables: ";
+          foreach ($pdo->query("SHOW TABLES LIKE 'crm_doc%'") as $r) echo array_values($r)[0]." ";
+          foreach ($pdo->query("SHOW TABLES LIKE 'crm_documents'") as $r) echo array_values($r)[0]." ";
+          echo "\ntypes: ";
+          foreach ($pdo->query("SELECT label FROM crm_doc_types ORDER BY position") as $r) echo "[".$r['label']."] ";
+          echo "\n";
+          PHP
