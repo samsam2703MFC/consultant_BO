@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, type CrmUser, type Opportunity, type AiSettings, type StageFile } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, listMessages, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message } from './api'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 import Documents from './Documents'
@@ -85,6 +85,8 @@ export default function App() {
   const [stageFiles, setStageFiles] = useState<StageFile[]>([])
   const [unread, setUnread] = useState(0)
   const [candInfoOpen, setCandInfoOpen] = useState(false)
+  const [candMsgs, setCandMsgs] = useState<Message[]>([])
+  const [openStageEmail, setOpenStageEmail] = useState<number | null>(null)
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -158,8 +160,13 @@ export default function App() {
   useEffect(() => {
     if (auth === 'in' && s.view === 'messagerie') { void markMessagesRead(); setUnread(0) }
   }, [auth, s.view])
-  // Replier la fiche d'infos quand on change de candidat.
-  useEffect(() => { setCandInfoOpen(false) }, [s.openCand])
+  // Replier la fiche d'infos + charger les e-mails du candidat à l'ouverture.
+  useEffect(() => {
+    setCandInfoOpen(false); setOpenStageEmail(null)
+    const c = s.openCand != null ? s.candidates[s.openCand] : null
+    if (c?.name) listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))
+    else setCandMsgs([])
+  }, [s.openCand])
 
   useEffect(() => {
     if (s.stageModalOpen && modalRef.current) {
@@ -226,6 +233,7 @@ export default function App() {
     if (res.ok && res.status === 'envoye') showFlash(true, `E-mail « ${subject} » envoyé à ${c.name} (documents de l'étape joints le cas échéant).`)
     else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status}. À vérifier dans Messagerie.`)
     else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)
+    listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))   // rafraîchir l'indicateur ✉
   }
   const advanceStage = () => {
     if (!cd) return
@@ -615,6 +623,8 @@ export default function App() {
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   {s.stages.map((stg, i) => {
                     const done = i < csidx, current = i === csidx
+                    const mail = candMsgs.find((m) => m.direction === 'sortant' && (m.tags ?? []).includes('Étape') && (m.tags ?? []).includes(stg.name))
+                    const mailOpen = openStageEmail === i
                     return (
                       <div key={i} style={{ display: 'flex', gap: 14 }}>
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: '0 0 auto' }}>
@@ -623,9 +633,19 @@ export default function App() {
                           </span>
                           {i < N - 1 && <span style={{ width: 2, flex: 1, minHeight: 14, background: done ? '#1A6629' : '#EFEAE1', margin: '2px 0' }} />}
                         </div>
-                        <div style={{ paddingBottom: 16, minWidth: 0 }}>
-                          <div style={{ fontSize: '13.5px', fontWeight: current ? 600 : 500, color: current ? '#232220' : done ? '#5C5950' : '#B8B2A8' }}>{stg.name}</div>
+                        <div style={{ paddingBottom: 16, minWidth: 0, flex: 1 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <div style={{ fontSize: '13.5px', fontWeight: current ? 600 : 500, color: current ? '#232220' : done ? '#5C5950' : '#B8B2A8' }}>{stg.name}</div>
+                            {mail && <button onClick={() => setOpenStageEmail(mailOpen ? null : i)} title={`E-mail envoyé le ${mail.createdAt.slice(0, 10)} — cliquer pour voir`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid rgba(26,102,41,.22)', background: mailOpen ? '#E7F2EA' : '#fff', color: '#1A6629', borderRadius: 999, padding: '1px 8px', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}><MailSm />envoyé</button>}
+                          </div>
                           {current && <div style={{ fontSize: '12px', color: ACCENT, marginTop: 2 }}>Étape en cours</div>}
+                          {mail && mailOpen && (
+                            <div style={{ marginTop: 8, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '10px 12px' }}>
+                              <div style={{ fontSize: '11px', color: '#8A847C', marginBottom: 4 }}>À {mail.to} · {mail.createdAt.slice(0, 16).replace('T', ' ')}</div>
+                              {mail.subject && <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', marginBottom: 4 }}>{mail.subject}</div>}
+                              <div style={{ fontSize: '12px', lineHeight: 1.5, color: '#5C5950', whiteSpace: 'pre-wrap', maxHeight: 160, overflowY: 'auto' }}>{mail.body}</div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     )
