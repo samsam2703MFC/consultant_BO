@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { saveSettings, testEmail, type AiSettings } from './api'
+import { saveSettings, testEmail, enableWebPush, disableWebPush, testWebPush, type AiSettings } from './api'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -48,7 +48,7 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <ContactsBlock settings={settings} onSaved={onSaved} />
       <EmailBlock settings={settings} onSaved={onSaved} />
-      <NotificationsBlock />
+      <NotificationsBlock settings={settings} />
       <GoogleBlock settings={settings} onSaved={onSaved} />
       <AiBlock settings={settings} onSaved={onSaved} />
       <DocusignBlock settings={settings} onSaved={onSaved} />
@@ -185,30 +185,49 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
   )
 }
 
-/* ---------------- Notifications navigateur ---------------- */
-function NotificationsBlock() {
+/* ---------------- Notifications navigateur + Web Push ---------------- */
+function NotificationsBlock({ settings }: { settings: AiSettings }) {
   const supported = typeof window !== 'undefined' && 'Notification' in window
   const [on, setOn] = useState(supported && localStorage.getItem('crm_notif') === '1' && Notification.permission === 'granted')
-  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const cronUrl = settings.cronToken ? new URL('api/cron/fetch?token=' + settings.cronToken, document.baseURI).href : ''
   const toggle = async () => {
-    setMsg('')
-    if (!supported) { setMsg('Ce navigateur ne supporte pas les notifications.'); return }
-    if (on) { localStorage.setItem('crm_notif', ''); setOn(false); return }
+    setMsg(null)
+    if (!supported) { setMsg({ ok: false, text: 'Ce navigateur ne supporte pas les notifications.' }); return }
+    if (on) { localStorage.setItem('crm_notif', ''); setOn(false); await disableWebPush(); return }
+    setBusy(true)
     let perm = Notification.permission
     if (perm !== 'granted') perm = await Notification.requestPermission()
-    if (perm === 'granted') { localStorage.setItem('crm_notif', '1'); setOn(true); try { new Notification("L'Atelier By", { body: 'Notifications activées 🔔' }) } catch { /* ignore */ } }
-    else { localStorage.setItem('crm_notif', ''); setOn(false); setMsg('Permission refusée — activez les notifications pour ce site dans le navigateur.') }
+    if (perm !== 'granted') { setBusy(false); localStorage.setItem('crm_notif', ''); setOn(false); setMsg({ ok: false, text: 'Permission refusée dans le navigateur.' }); return }
+    localStorage.setItem('crm_notif', '1'); setOn(true)
+    const p = await enableWebPush()   // abonnement Web Push (app fermée)
+    setBusy(false)
+    try { new Notification("L'Atelier By", { body: 'Notifications activées 🔔' }) } catch { /* ignore */ }
+    setMsg(p.ok ? { ok: true, text: 'Notifications activées (y compris app fermée si le cron est en place).' } : { ok: true, text: 'Notifications en page activées. Push app-fermée indisponible : ' + (p.error || '') + '.' })
   }
+  const test = async () => { setBusy(true); const r = await testWebPush(); setBusy(false); setMsg(r.ok ? { ok: true, text: `Push de test envoyé à ${r.sent ?? 0} appareil(s).` } : { ok: false, text: 'Échec du push de test.' }) }
   return (
-    <Section icon="🔔" title="Notifications" subtitle="Alerte du navigateur à l'arrivée d'un e-mail (onglet ouvert)." status={<Dot on={on} />}>
+    <Section icon="🔔" title="Notifications" subtitle="Alerte à l'arrivée d'un e-mail — en page et push (app fermée)." status={<Dot on={on} />}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>Notifications à l'arrivée d'un e-mail</div>
-          <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Affiche une notification du navigateur quand un nouvel e-mail est reçu, tant que le CRM est ouvert (même en arrière-plan). Les notifications lorsque l'app est fermée nécessiteraient un service worker (push) — à ajouter si besoin.</div>
+          <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Notification du navigateur quand un nouvel e-mail est reçu — CRM ouvert, et même fermé via Web Push (service worker) sur cet appareil.</div>
         </div>
-        <button onClick={toggle} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: on ? ACCENT : '#DDD8CF', position: 'relative' }}><span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
+        <button onClick={toggle} disabled={busy} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: busy ? 'default' : 'pointer', background: on ? ACCENT : '#DDD8CF', position: 'relative', opacity: busy ? 0.6 : 1 }}><span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
       </div>
-      {msg && <div style={{ fontSize: '12px', color: '#9B2C2C', fontWeight: 500, marginTop: 8 }}>{msg}</div>}
+      {on && (
+        <div style={{ marginTop: 12 }}>
+          <button onClick={test} disabled={busy} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>🔔 Envoyer un push de test</button>
+        </div>
+      )}
+      {cronUrl && (
+        <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px', marginTop: 12 }}>
+          <b>Push même app fermée :</b> planifiez un cron (toutes les 5 min) qui appelle cette URL — elle relève la boîte et notifie les appareils abonnés :
+          <div style={{ fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '11px', color: '#5C5950', marginTop: 6, wordBreak: 'break-all', background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 8, padding: '7px 9px' }}>curl -s "{cronUrl}"</div>
+        </div>
+      )}
+      {msg && <div style={{ fontSize: '12px', fontWeight: 500, marginTop: 8, color: msg.ok ? '#1A6629' : '#9B2C2C' }}>{msg.ok ? '✓ ' : '⚠ '}{msg.text}</div>}
     </Section>
   )
 }

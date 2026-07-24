@@ -311,6 +311,7 @@ export type AiSettings = {
   imapHost?: string | null; imapPort?: string | null; imapUser?: string | null
   costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
   dsConfigured?: boolean; dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string
+  pushAvailable?: boolean; cronToken?: string
 }
 const DEFAULT_SETTINGS: AiSettings = { aiConfigured: false, aiModel: 'claude-opus-5', gcalConfigured: false, gcalCalendarId: null, smtpConfigured: false }
 export async function getSettings(): Promise<AiSettings> {
@@ -405,6 +406,41 @@ export async function unreadMessages(): Promise<number> {
 /** Mark all incoming e-mails as read. */
 export async function markMessagesRead(): Promise<void> {
   try { await apiFetch('/messages/read', { method: 'POST' }) } catch { /* ignore */ }
+}
+
+/* ---- Web Push (notifications même app fermée) ---- */
+function urlB64ToUint8(base64: string): Uint8Array {
+  const pad = '='.repeat((4 - (base64.length % 4)) % 4)
+  const raw = atob((base64 + pad).replace(/-/g, '+').replace(/_/g, '/'))
+  const out = new Uint8Array(raw.length)
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i)
+  return out
+}
+/** Enregistre le service worker + abonne le navigateur au Web Push. */
+export async function enableWebPush(): Promise<{ ok: boolean; error?: string }> {
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return { ok: false, error: 'non supporté' }
+    const reg = await navigator.serviceWorker.register('sw.js')
+    await navigator.serviceWorker.ready
+    const r = await apiFetch('/push/key'); const d = await r.json().catch(() => null)
+    const key = d?.key
+    if (!key) return { ok: false, error: 'clé VAPID indisponible' }
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(key) as unknown as BufferSource })
+    const rs = await apiFetch('/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub.toJSON()) })
+    return rs.ok ? { ok: true } : { ok: false, error: 'abonnement refusé' }
+  } catch (e) { return { ok: false, error: (e as Error)?.message || 'erreur' } }
+}
+/** Désabonne ce navigateur du Web Push (local). */
+export async function disableWebPush(): Promise<void> {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration()
+    const sub = await reg?.pushManager.getSubscription()
+    if (sub) await sub.unsubscribe()
+  } catch { /* ignore */ }
+}
+/** Envoie une notification push de test à tous les appareils abonnés. */
+export async function testWebPush(): Promise<{ ok: boolean; sent?: number }> {
+  try { const r = await apiFetch('/push/test', { method: 'POST' }); const d = await r.json().catch(() => null); return { ok: !!d?.ok, sent: d?.sent } } catch { return { ok: false } }
 }
 
 /** Replace the tags on a message. Returns the normalised tag list. */

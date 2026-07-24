@@ -327,7 +327,17 @@ function settings_public(): array
         'dsAccountId'    => setting('docusign_account_id') ?: '',
         'dsBaseUri'      => setting('docusign_base_uri') ?: '',
         'dsAuthBase'     => setting('docusign_auth_base') ?: 'account-d.docusign.com',
+        'pushAvailable'  => function_exists('openssl_pkey_new'),
+        'cronToken'      => push_cron_token(),
     ];
+}
+
+/** Jeton du endpoint cron de relève (généré une fois). */
+function push_cron_token(): string
+{
+    $t = setting('cron_token');
+    if (!$t) { $t = bin2hex(random_bytes(16)); setting_put('cron_token', $t); }
+    return (string) $t;
 }
 
 /** Resolve the Anthropic API key: DB setting, then env, then config.local. */
@@ -707,6 +717,79 @@ function docusign_send(array $b): array
         return ['ok' => true, 'envelopeId' => (string) $data['envelopeId'], 'status' => (string) ($data['status'] ?? 'sent')];
     }
     return ['ok' => false, 'error' => $data['message'] ?? ('http ' . $code)];
+}
+
+/* ---- Web Push (VAPID, notifications même app fermée) ---- */
+
+/** Récupère (ou génère) la paire de clés VAPID (EC P-256). */
+function push_vapid(): ?array
+{
+    $pem = setting('vapid_private'); $pub = setting('vapid_public');
+    if ($pem && $pub) return ['pem' => $pem, 'pub' => $pub];
+    if (!function_exists('openssl_pkey_new')) return null;
+    $res = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    if (!$res) return null;
+    openssl_pkey_export($res, $pem);
+    $d = openssl_pkey_get_details($res);
+    $x = str_pad((string) ($d['ec']['x'] ?? ''), 32, "\x00", STR_PAD_LEFT);
+    $y = str_pad((string) ($d['ec']['y'] ?? ''), 32, "\x00", STR_PAD_LEFT);
+    $pub = b64url("\x04" . $x . $y);
+    setting_put('vapid_private', $pem); setting_put('vapid_public', $pub);
+    return ['pem' => $pem, 'pub' => $pub];
+}
+
+/** Signature ECDSA DER → format brut R||S (64 octets) pour JWS ES256. */
+function der_to_raw_sig(string $der): string
+{
+    $o = 0;
+    if (($der[$o++] ?? '') !== "\x30") return $der;
+    $l = ord($der[$o++]); if ($l & 0x80) $o += ($l & 0x7f);
+    $o++; $rl = ord($der[$o++]); $r = substr($der, $o, $rl); $o += $rl;
+    $o++; $sl = ord($der[$o++]); $s = substr($der, $o, $sl);
+    $r = str_pad(ltrim($r, "\x00"), 32, "\x00", STR_PAD_LEFT);
+    $s = str_pad(ltrim($s, "\x00"), 32, "\x00", STR_PAD_LEFT);
+    return substr($r, -32) . substr($s, -32);
+}
+
+/** JWT VAPID (ES256) pour l'origine d'un endpoint push. */
+function push_jwt(string $aud): ?string
+{
+    $v = push_vapid(); if (!$v) return null;
+    $header = ['typ' => 'JWT', 'alg' => 'ES256'];
+    $claim = ['aud' => $aud, 'exp' => time() + 12 * 3600, 'sub' => 'mailto:' . (setting('smtp_from') ?: 'admin@atelierby.be')];
+    $input = b64url((string) json_encode($header)) . '.' . b64url((string) json_encode($claim));
+    $der = '';
+    if (!openssl_sign($input, $der, $v['pem'], OPENSSL_ALGO_SHA256)) return null;
+    return $input . '.' . b64url(der_to_raw_sig($der));
+}
+
+/** Envoie une notification push (sans payload) à un endpoint ; renvoie le code HTTP. */
+function webpush_send(string $endpoint): int
+{
+    $v = push_vapid(); if (!$v) return 0;
+    $p = parse_url($endpoint);
+    $aud = ($p['scheme'] ?? 'https') . '://' . ($p['host'] ?? '');
+    $jwt = push_jwt($aud); if (!$jwt) return 0;
+    $ch = curl_init($endpoint);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => '',
+        CURLOPT_HTTPHEADER => ['Authorization: vapid t=' . $jwt . ', k=' . $v['pub'], 'TTL: 2419200', 'Urgency: normal', 'Content-Length: 0'],
+        CURLOPT_TIMEOUT => 20,
+    ]);
+    curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    return $code;
+}
+
+/** Notifie tous les navigateurs abonnés ; purge les abonnements expirés. */
+function webpush_broadcast(): int
+{
+    $sent = 0;
+    foreach (db()->query('SELECT id, endpoint FROM crm_push_subs')->fetchAll() as $s) {
+        $code = webpush_send((string) $s['endpoint']);
+        if ($code === 404 || $code === 410) db()->prepare('DELETE FROM crm_push_subs WHERE id = ?')->execute([$s['id']]);
+        elseif ($code >= 200 && $code < 300) $sent++;
+    }
+    return $sent;
 }
 
 /** Accept 'YYYY-MM-DD HH:MM', ISO 'YYYY-MM-DDTHH:MM[:SS]' → 'YYYY-MM-DD HH:MM:SS' or null. */
@@ -1254,6 +1337,7 @@ function imap_fetch(): array
         $added++;
     }
     imap_close($imap);
+    if ($added > 0) { try { webpush_broadcast(); } catch (Throwable $e) { /* push best-effort */ } }
     return ['ok' => true, 'fetched' => count($ids), 'added' => $added];
 }
 
@@ -1321,8 +1405,35 @@ try {
         out(['ok' => true, 'user' => ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']]]);
     }
 
+    // Relève IMAP déclenchable par cron (token) → push même app fermée.
+    // Ex. cron OVH toutes les 5 min : curl -s "https://.../api/cron/fetch?token=XXX"
+    if ($method === 'GET' && $path === '/cron/fetch') {
+        if (($_GET['token'] ?? '') === '' || ($_GET['token'] ?? '') !== setting('cron_token')) out(['error' => 'forbidden'], 403);
+        if (!imap_configured()) out(['error' => 'imap_not_configured'], 400);
+        out(imap_fetch());
+    }
+
     /* --- everything below requires an authenticated consultant --- */
     require_crm_auth();
+
+    /* --- Web Push (abonnements navigateur) --- */
+    if ($method === 'GET' && $path === '/push/key') {
+        $v = push_vapid();
+        out(['key' => $v['pub'] ?? '']);
+    }
+    if ($method === 'POST' && $path === '/push/subscribe') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $ep = is_array($b) ? trim((string) ($b['endpoint'] ?? '')) : '';
+        if ($ep === '') out(['error' => 'bad_body'], 422);
+        $p256 = (string) ($b['keys']['p256dh'] ?? ''); $auth = (string) ($b['keys']['auth'] ?? '');
+        $st = db()->prepare('SELECT id FROM crm_push_subs WHERE endpoint = ?'); $st->execute([$ep]);
+        if ($st->fetchColumn()) db()->prepare('UPDATE crm_push_subs SET p256dh = ?, auth = ? WHERE endpoint = ?')->execute([$p256, $auth, $ep]);
+        else db()->prepare('INSERT INTO crm_push_subs (endpoint, p256dh, auth) VALUES (?,?,?)')->execute([$ep, $p256, $auth]);
+        out(['ok' => true]);
+    }
+    if ($method === 'POST' && $path === '/push/test') {
+        out(['ok' => true, 'sent' => webpush_broadcast()]);
+    }
 
     if ($method === 'GET' && ($path === '/state' || $path === '/')) {
         out(read_state());

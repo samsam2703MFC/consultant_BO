@@ -225,6 +225,17 @@ CREATE TABLE crm_messages (
   INDEX idx_crm_messages_extuid (ext_uid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Abonnements Web Push (notifications navigateur même app fermée).
+DROP TABLE IF EXISTS crm_push_subs;
+CREATE TABLE crm_push_subs (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  endpoint   VARCHAR(512) NOT NULL,
+  p256dh     VARCHAR(255) NULL,
+  auth       VARCHAR(255) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_crm_push_endpoint (endpoint(255))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Annexes PDF fixes attachées à une étape (guides de préparation, contrats…),
 -- envoyées avec l'e-mail de clôture d'étape. Indépendant du cycle /state.
 DROP TABLE IF EXISTS crm_stage_files;

@@ -1,0 +1,51 @@
+name: Migrate push_subs
+
+# One-off : table crm_push_subs (abonnements Web Push). Idempotent.
+
+on:
+  push:
+    branches: [claude/admin-password-y0wnxp]
+    paths: ['.github/workflows/migrate_push_subs.yml']
+  workflow_dispatch:
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Migrate
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'php /dev/stdin' <<'PHP'
+          <?php
+          $c = require '/var/www/crm/public/api/config.php'; $d = $c['db'];
+          $p = new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s", $d['host'], $d['port'], $d['name'], $d['charset']), $d['user'], $d['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+          $p->exec("CREATE TABLE IF NOT EXISTS crm_push_subs (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            endpoint VARCHAR(512) NOT NULL,
+            p256dh VARCHAR(255) NULL,
+            auth VARCHAR(255) NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_crm_push_endpoint (endpoint(255))
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+          echo "crm_push_subs OK\n";
+          echo "openssl EC : " . (function_exists('openssl_pkey_new') ? 'présent' : 'ABSENT') . "\n";
+          PHP
