@@ -422,6 +422,8 @@ export async function fetchInbox(): Promise<{ ok: boolean; added?: number; fetch
 export async function sendMessage(data: {
   prospect?: string | null; direction?: MsgDirection; channel?: MsgChannel
   to?: string; subject?: string; body: string; tags?: string[]
+  /** Étape à joindre : ses documents sont ajoutés en pièces jointes (clôture d'étape). */
+  annexesStage?: string
 }): Promise<{ ok: boolean; id?: number; status?: MsgStatus; error?: string | null }> {
   try {
     const r = await apiFetch('/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })

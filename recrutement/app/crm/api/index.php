@@ -677,7 +677,10 @@ function smtp_configured(): bool
  * STARTTLS or implicit SSL + AUTH LOGIN). Returns true on success; on failure
  * fills $err with a short reason.
  */
-function smtp_send(string $to, string $subject, string $bodyText, ?string &$err): bool
+/**
+ * @param array $attachments Liste de ['filename' => string, 'mime' => string, 'data' => raw bytes].
+ */
+function smtp_send(string $to, string $subject, string $bodyText, ?string &$err, array $attachments = []): bool
 {
     $host = trim((string) setting('smtp_host'));
     $port = (int) (setting('smtp_port') ?: 587);
@@ -748,18 +751,44 @@ function smtp_send(string $to, string $subject, string $bodyText, ?string &$err)
 
     $encSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
     $encName    = '=?UTF-8?B?' . base64_encode($fromName) . '?=';
-    // Normalise line endings, then dot-stuff lines starting with '.'.
-    $body = str_replace(["\r\n", "\r", "\n"], "\r\n", $bodyText);
-    $body = preg_replace('/^\./m', '..', $body);
-    $headers =
+    $body = str_replace(["\r\n", "\r", "\n"], "\r\n", $bodyText);   // CRLF normalisé
+
+    $baseHeaders =
         "From: {$encName} <{$from}>\r\n" .
         "To: <{$to}>\r\n" .
         "Subject: {$encSubject}\r\n" .
         'Date: ' . date('r') . "\r\n" .
-        "MIME-Version: 1.0\r\n" .
-        "Content-Type: text/plain; charset=UTF-8\r\n" .
-        "Content-Transfer-Encoding: 8bit\r\n";
-    fwrite($fp, $headers . "\r\n" . $body . "\r\n.\r\n");
+        "MIME-Version: 1.0\r\n";
+
+    if (empty($attachments)) {
+        $headers = $baseHeaders .
+            "Content-Type: text/plain; charset=UTF-8\r\n" .
+            "Content-Transfer-Encoding: 8bit\r\n";
+        // dot-stuffing (lignes commençant par '.')
+        $data = preg_replace('/^\./m', '..', $body);
+        fwrite($fp, $headers . "\r\n" . $data . "\r\n.\r\n");
+    } else {
+        $boundary = 'atby_' . bin2hex(random_bytes(12));
+        $headers = $baseHeaders . "Content-Type: multipart/mixed; boundary=\"{$boundary}\"\r\n";
+        $mime = "--{$boundary}\r\n" .
+            "Content-Type: text/plain; charset=UTF-8\r\n" .
+            "Content-Transfer-Encoding: 8bit\r\n\r\n" .
+            $body . "\r\n\r\n";
+        foreach ($attachments as $a) {
+            $fname = (string) ($a['filename'] ?? 'piece-jointe');
+            $mimeType = (string) ($a['mime'] ?? 'application/octet-stream');
+            $encFname = '=?UTF-8?B?' . base64_encode($fname) . '?=';
+            $enc = chunk_split(base64_encode((string) ($a['data'] ?? '')));   // lignes de 76 car. + CRLF
+            $mime .= "--{$boundary}\r\n" .
+                "Content-Type: {$mimeType}; name=\"{$encFname}\"\r\n" .
+                "Content-Transfer-Encoding: base64\r\n" .
+                "Content-Disposition: attachment; filename=\"{$encFname}\"\r\n\r\n" .
+                $enc . "\r\n";
+        }
+        $mime .= "--{$boundary}--\r\n";
+        $mime = preg_replace('/^\./m', '..', $mime);      // dot-stuffing global (n'affecte que le texte)
+        fwrite($fp, $headers . "\r\n" . $mime . ".\r\n");
+    }
     [$code] = $send('');
     if ($code !== 250) return $fail("message refusé ({$code})");
 
@@ -806,6 +835,44 @@ function backfill_incoming_prospects(): void
     }
 }
 
+/**
+ * Documents d'une étape d'un candidat, prêts à joindre à un e-mail.
+ * Fichiers téléversés joints tels quels ; documents générés joints en .html.
+ * Plafonné à ~18 Mo cumulés pour rester livrable.
+ * @return array<int, array{filename:string, mime:string, data:string}>
+ */
+function stage_document_attachments(string $prospect, string $stageLabel): array
+{
+    if (trim($prospect) === '' || trim($stageLabel) === '') return [];
+    $out = [];
+    $total = 0;
+    $max = 18 * 1024 * 1024;
+    $st = db()->prepare('SELECT name, body, file_path, mime FROM crm_documents WHERE prospect = ? AND stage_label = ? ORDER BY id');
+    $st->execute([$prospect, $stageLabel]);
+    foreach ($st->fetchAll() as $d) {
+        $name = trim((string) ($d['name'] ?? '')) ?: 'document';
+        if (!empty($d['file_path'])) {                               // fichier téléversé
+            $path = __DIR__ . '/../uploads/documents/' . basename((string) $d['file_path']);
+            if (!is_file($path)) continue;
+            $data = (string) @file_get_contents($path);
+            if ($data === '') continue;
+            $ext = pathinfo((string) $d['file_path'], PATHINFO_EXTENSION);
+            $fname = ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) ? "$name.$ext" : $name;
+            $mime = (string) ($d['mime'] ?: 'application/octet-stream');
+        } else {                                                     // document généré (corps HTML)
+            $html = (string) ($d['body'] ?? '');
+            if (trim($html) === '') continue;
+            $data = "<!doctype html><meta charset=\"utf-8\"><title>" . htmlspecialchars($name) . "</title>\n" . $html;
+            $fname = "$name.html";
+            $mime = 'text/html';
+        }
+        $total += strlen($data);
+        if ($total > $max) break;
+        $out[] = ['filename' => $fname, 'mime' => $mime, 'data' => $data];
+    }
+    return $out;
+}
+
 function msgs_all(array $q): array
 {
     backfill_incoming_prospects();
@@ -841,7 +908,11 @@ function msg_create(array $b, ?string $user): array
         $status = 'brouillon';                                        // graceful: saved, not sent
     } else {
         $from = setting('smtp_from');
-        $sent = smtp_send($to, $subject !== '' ? $subject : '(sans objet)', $body, $error);
+        // E-mail de clôture d'étape : joindre les documents de l'étape (si demandé).
+        $annexes = ($prospect !== null && !empty($b['annexesStage']))
+            ? stage_document_attachments($prospect, (string) $b['annexesStage'])
+            : [];
+        $sent = smtp_send($to, $subject !== '' ? $subject : '(sans objet)', $body, $error, $annexes);
         $status = $sent ? 'envoye' : 'echec';
     }
 

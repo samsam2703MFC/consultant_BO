@@ -30,6 +30,10 @@ button, input, select, textarea { font-family: inherit; }
 @media (max-width: 720px) { .crm-hidecol { display: none !important; } }
 @media (max-width: 620px) { .crm-contacts-grid { grid-template-columns: 1fr !important; } }
 
+/* Titre d'e-mail replié : demi-largeur (aligné gauche/droite), pleine largeur en étroit. */
+.crm-bubblehead { width: 60%; min-width: 240px; }
+@media (max-width: 760px) { .crm-bubblehead { width: 100% !important; min-width: 0 !important; } }
+
 .crm-print { display: none; }
 @media print {
   html, body { background: #fff !important; }
