@@ -1,0 +1,133 @@
+name: Deploy to server
+
+# Builds the three SPAs and pushes the whole site to your server over SSH
+# (rsync) on every push. Nothing is deployed until the repo secrets below are
+# set, and the rsync steps are written defensively (see "Safety" further down).
+#
+# ── Required repo secrets (Settings → Secrets and variables → Actions) ────────
+#   SSH_HOST      server hostname or IP           (e.g. 51.83.x.x  or  ftp.mon-domaine.be)
+#   SSH_USER      SSH user                        (e.g. atelierby)
+#   SSH_KEY       the PRIVATE SSH key (full text, incl. BEGIN/END lines)
+#   DEPLOY_PATH   absolute path of the document root on the server
+#                 (e.g. /home/atelierby/www  — NO trailing slash)
+# ── Optional ─────────────────────────────────────────────────────────────────
+#   SSH_PORT      SSH port (defaults to 22)
+#
+# Add the matching PUBLIC key to ~/.ssh/authorized_keys on the server.
+#
+# ── Assumed server layout (adjust the rsync targets if yours differs) ─────────
+#   $DEPLOY_PATH/                     ← home hub          (app/home/htdocs/)
+#   $DEPLOY_PATH/espace-candidat/     ← portal SPA        (app/public/)
+#   $DEPLOY_PATH/espace-candidat/api/ ← portal PHP API    (app/api/)
+#   $DEPLOY_PATH/crm/                 ← CRM SPA           (app/crm/public/)
+#   $DEPLOY_PATH/crm/api/             ← CRM PHP API       (app/crm/api/)
+#   $DEPLOY_PATH/franchise-landing/       ← franchise SPA (app/franchise/public/)
+#   $DEPLOY_PATH/franchise-landing/api/   ← franchise API (app/franchise/api/)
+#
+# ── Safety ───────────────────────────────────────────────────────────────────
+#   • SPA folders sync with --delete (they are fully generated) but EXCLUDE the
+#     nested api/ dir so the API is never wiped.
+#   • API folders sync WITHOUT --delete and EXCLUDE config.local.php, so your
+#     server-only DB credentials are never overwritten or removed.
+#   • The hub syncs WITHOUT --delete so it never removes the app sub-folders.
+#   • Trigger it manually with "Run workflow" and dry_run=true to preview first.
+
+on:
+  push:
+    branches: [main, claude/admin-password-y0wnxp]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Simulation (rsync --dry-run — ne modifie rien sur le serveur)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check required secrets
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          missing=""
+          [ -z "$SSH_HOST" ] && missing="$missing SSH_HOST"
+          [ -z "$SSH_USER" ] && missing="$missing SSH_USER"
+          [ -z "$SSH_KEY" ] && missing="$missing SSH_KEY"
+          [ -z "$DEPLOY_PATH" ] && missing="$missing DEPLOY_PATH"
+          if [ -n "$missing" ]; then
+            echo "::error::Secrets manquants :$missing — ajoutez-les dans Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # npm install (not ci) because the committed lockfiles may drift slightly;
+      # this keeps the build robust. The runner is ephemeral so it is harmless.
+      - name: Build portal (espace-candidat)
+        working-directory: app/web
+        run: npm install --no-audit --no-fund && npm run build
+
+      - name: Build CRM
+        working-directory: app/crm/web
+        run: npm install --no-audit --no-fund && npm run build
+
+      - name: Build franchise landing
+        working-directory: app/franchise/web
+        run: npm install --no-audit --no-fund && npm run build
+
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Deploy via rsync
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          PORT="${SSH_PORT:-22}"
+          SSH="ssh -i ~/.ssh/id_deploy -p $PORT -o StrictHostKeyChecking=yes"
+          DRY=""
+          [ "${DRY_RUN:-false}" = "true" ] && DRY="--dry-run" && echo "== DRY RUN — aucune écriture réelle =="
+          DEST="$SSH_USER@$SSH_HOST:$DEPLOY_PATH"
+
+          # SPA bundles (generated) → prune stale assets, but never the api/ dir
+          spa() { rsync -az --delete --exclude 'api/' $DRY -e "$SSH" "$1" "$DEST/$2"; }
+          # PHP API (source) → update only, keep server-only secrets
+          php() { rsync -az --exclude 'config.local.php' $DRY -e "$SSH" "$1" "$DEST/$2"; }
+
+          # Home hub → docroot root (no --delete: it must not remove the sub-apps)
+          rsync -az $DRY -e "$SSH" app/home/htdocs/ "$DEST/"
+
+          spa app/public/            espace-candidat/
+          php app/api/               espace-candidat/api/
+
+          spa app/crm/public/        crm/
+          php app/crm/api/           crm/api/
+
+          spa app/franchise/public/  franchise-landing/
+          php app/franchise/api/     franchise-landing/api/
+
+          echo "Déploiement terminé."
