@@ -24,6 +24,8 @@ button, input, select, textarea { font-family: inherit; }
 .crm-trash:hover svg { stroke: #8D1D2C !important; }
 .crm-in:focus { border-color: #8D1D2C !important; background: #fff !important; }
 .crm-tab:hover { color: #232220 !important; }
+.crm-menuitem:hover { background: #F4EFE8 !important; }
+.crm-navtoggle::-webkit-scrollbar { height: 0; }
 
 @media (max-width: 720px) { .crm-hidecol { display: none !important; } }
 
