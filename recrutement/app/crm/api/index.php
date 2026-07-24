@@ -812,6 +812,7 @@ function msg_row(array $r): array
         'error'     => $r['error'],
         'tags'      => isset($r['tags']) && $r['tags'] !== '' ? array_values(array_filter(explode(',', (string) $r['tags']))) : [],
         'read'      => array_key_exists('read_at', $r) ? ($r['read_at'] !== null) : true,
+        'hidden'    => array_key_exists('hidden', $r) ? (bool) $r['hidden'] : false,
         'createdBy' => $r['created_by'],
         'createdAt' => $r['created_at'],
     ];
@@ -820,7 +821,7 @@ function msg_row(array $r): array
 /** Nombre d'e-mails reçus non lus (pastille de la Messagerie). */
 function msgs_unread_count(): int
 {
-    return (int) db()->query("SELECT COUNT(*) FROM crm_messages WHERE direction='entrant' AND read_at IS NULL")->fetchColumn();
+    return (int) db()->query("SELECT COUNT(*) FROM crm_messages WHERE direction='entrant' AND read_at IS NULL AND hidden = 0")->fetchColumn();
 }
 
 /** Marque tous les e-mails reçus comme lus. */
@@ -891,10 +892,12 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
 function msgs_all(array $q): array
 {
     backfill_incoming_prospects();
-    $sql = 'SELECT * FROM crm_messages';
+    $where = [];
     $args = [];
-    if (!empty($q['prospect'])) { $sql .= ' WHERE prospect = ?'; $args[] = (string) $q['prospect']; }
-    $sql .= ' ORDER BY created_at ASC, id ASC';
+    if (!empty($q['prospect'])) { $where[] = 'prospect = ?'; $args[] = (string) $q['prospect']; }
+    // Par défaut on cache les messages masqués ; ?hidden=1 pour ne montrer QUE les masqués.
+    $where[] = (isset($q['hidden']) && $q['hidden'] === '1') ? 'hidden = 1' : 'hidden = 0';
+    $sql = 'SELECT * FROM crm_messages WHERE ' . implode(' AND ', $where) . ' ORDER BY created_at ASC, id ASC';
     $st = db()->prepare($sql);
     $st->execute($args);
     return array_map('msg_row', $st->fetchAll());
@@ -1299,9 +1302,12 @@ try {
             ->execute([$clean ? implode(',', $clean) : null, (int) $m[1]]);
         out(['ok' => true, 'tags' => $clean]);
     }
-    if ($method === 'DELETE' && preg_match('#^/messages/(\d+)$#', $path, $m)) {
-        db()->prepare('DELETE FROM crm_messages WHERE id = ?')->execute([(int) $m[1]]);
-        out(['ok' => true]);
+    // Masquer / réafficher un message (on ne supprime jamais — traçabilité).
+    if ($method === 'PUT' && preg_match('#^/messages/(\d+)/hidden$#', $path, $m)) {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $hidden = (is_array($b) && !empty($b['hidden'])) ? 1 : 0;
+        db()->prepare('UPDATE crm_messages SET hidden = ? WHERE id = ?')->execute([$hidden, (int) $m[1]]);
+        out(['ok' => true, 'hidden' => (bool) $hidden]);
     }
 
     /* --- réglages (intégration IA + Google Calendar + e-mail SMTP) --- */

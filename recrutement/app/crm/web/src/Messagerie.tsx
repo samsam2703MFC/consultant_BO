@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  listMessages, sendMessage, resendMessage, deleteMessage, getSettings, saveSettings, testEmail, fetchInbox, setMessageTags,
+  listMessages, sendMessage, resendMessage, hideMessage, getSettings, saveSettings, testEmail, fetchInbox, setMessageTags,
   type Message, type MsgChannel, type MsgDirection, type AiSettings,
 } from './api'
 
@@ -31,6 +31,7 @@ const fmtWhen = (s: string) => new Date(s.replace(' ', 'T')).toLocaleString('fr-
 
 export default function Messagerie({ candidates, user }: { candidates: ProspectLite[]; user: string }) {
   const [messages, setMessages] = useState<Message[]>([])
+  const [hiddenMsgs, setHiddenMsgs] = useState<Message[]>([])
   const [smtpConfigured, setSmtpConfigured] = useState(false)
   const [imapConfigured, setImapConfigured] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -48,6 +49,14 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
     setImapConfigured(imapConfigured)
     setLoading(false)
   }
+  const loadHidden = async () => { const { messages } = await listMessages({ hidden: true }); setHiddenMsgs(messages) }
+  // Masquer / réafficher : met à jour le serveur puis rafraîchit les deux listes.
+  const setHidden = async (id: number, hidden: boolean) => {
+    if (!(await hideMessage(id, hidden))) return
+    await reload()
+    if (selected === '@masques') await loadHidden()
+  }
+  useEffect(() => { if (selected === '@masques') void loadHidden() }, [selected])
   const relever = async () => {
     setFetching(true)
     const r = await fetchInbox()
@@ -89,6 +98,7 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
   // · '#tag' = dossier étiquette · sinon = nom de prospect
   const thread = useMemo(() => {
     const s = selected
+    if (s === '@masques') return hiddenMsgs
     if (s === '') return messages
     if (s === '—') return messages.filter((m) => !m.prospect)
     if (s === '@etapes') return messages.filter((m) => (m.tags ?? []).includes('Étape'))
@@ -96,7 +106,7 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
     if (s === '@envoyes') return messages.filter((m) => m.direction === 'sortant' && m.channel === 'email')
     if (s.startsWith('#')) return messages.filter((m) => (m.tags ?? []).includes(s.slice(1)))
     return messages.filter((m) => m.prospect === s)
-  }, [messages, selected])
+  }, [messages, hiddenMsgs, selected])
 
   // Étiquettes distinctes (hors « Étape » qui a son propre dossier).
   const allTags = useMemo(() => {
@@ -113,6 +123,7 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
     : selected === '@etapes' ? '📩 Étapes'
     : selected === '@recus' ? '📥 Reçus'
     : selected === '@envoyes' ? '📤 Envoyés'
+    : selected === '@masques' ? '🙈 Masqués'
     : selected.startsWith('#') ? '🏷 ' + selected.slice(1)
     : selected
   // Le compositeur ne pré-remplit le prospect que pour un vrai dossier prospect.
@@ -152,6 +163,7 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
               <SideItem icon="📥" name="Reçus" active={selected === '@recus'} count={nRecus} onClick={() => setSelected('@recus')} />
               <SideItem icon="📤" name="Envoyés" active={selected === '@envoyes'} count={nEnvoyes} onClick={() => setSelected('@envoyes')} />
               {prospects.general > 0 && <SideItem icon="•" name="Sans prospect" active={selected === '—'} count={prospects.general} onClick={() => setSelected('—')} />}
+              <SideItem icon="🙈" name="Masqués" active={selected === '@masques'} count={hiddenMsgs.length} onClick={() => setSelected('@masques')} />
             </SideGroup>
 
             {allTags.length > 0 && (
@@ -190,7 +202,7 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {thread.map((m) => <Bubble key={m.id} m={m} onResend={reload} onTag={(t) => setSelected('#' + t)} onDelete={async () => { if (await deleteMessage(m.id)) setMessages((xs) => xs.filter((x) => x.id !== m.id)) }} />)}
+                {thread.map((m) => <Bubble key={m.id} m={m} onResend={reload} onTag={(t) => setSelected('#' + t)} hiddenView={selected === '@masques'} onHide={(h) => setHidden(m.id, h)} />)}
               </div>
             )}
           </div>
@@ -238,7 +250,7 @@ function SideItem({ name, active, count, onClick, bold, icon }: { name: string; 
   )
 }
 
-function Bubble({ m, onResend, onDelete, onTag }: { m: Message; onResend: () => void; onDelete: () => void; onTag?: (t: string) => void }) {
+function Bubble({ m, onResend, onHide, onTag, hiddenView }: { m: Message; onResend: () => void; onHide: (hidden: boolean) => void; onTag?: (t: string) => void; hiddenView?: boolean }) {
   const out = m.direction === 'sortant'
   const recu = m.direction === 'entrant'   // e-mail reçu → couleur distincte (bleu)
   const [busy, setBusy] = useState(false)
@@ -294,7 +306,9 @@ function Bubble({ m, onResend, onDelete, onTag }: { m: Message; onResend: () => 
             {out && m.channel === 'email' && (m.status === 'echec' || m.status === 'brouillon') && (
               <button style={{ ...btn(), padding: '4px 10px', fontSize: '11.5px' }} disabled={busy} onClick={resend}>{busy ? '…' : m.status === 'echec' ? 'Réessayer' : 'Envoyer'}</button>
             )}
-            <button style={{ ...btn(), padding: '4px 9px', fontSize: '11.5px', color: '#9B2C2C', borderColor: 'rgba(155,44,44,.22)' }} onClick={onDelete} aria-label="Supprimer">✕ Supprimer</button>
+            {hiddenView
+              ? <button style={{ ...btn(), padding: '4px 10px', fontSize: '11.5px', color: '#1A6629', borderColor: 'rgba(26,102,41,.25)' }} onClick={() => onHide(false)}>↩ Réafficher</button>
+              : <button style={{ ...btn(), padding: '4px 10px', fontSize: '11.5px' }} onClick={() => onHide(true)} aria-label="Masquer">🙈 Masquer</button>}
           </div>
         </div>
       )}

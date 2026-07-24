@@ -384,7 +384,8 @@ export type MsgStatus = 'brouillon' | 'envoye' | 'echec' | 'recu'
 export type Message = {
   id: number; prospect: string | null; direction: MsgDirection; channel: MsgChannel
   to: string | null; from: string | null; subject: string | null; body: string
-  status: MsgStatus; error: string | null; tags?: string[]; createdBy: string | null; createdAt: string
+  status: MsgStatus; error: string | null; tags?: string[]; read?: boolean; hidden?: boolean
+  createdBy: string | null; createdAt: string
 }
 
 /** Count of unread incoming e-mails (for the Messagerie tab indicator). */
@@ -412,9 +413,12 @@ export async function setMessageTags(id: number, tags: string[]): Promise<string
   } catch { return null }
 }
 
-export async function listMessages(prospect?: string): Promise<{ messages: Message[]; smtpConfigured: boolean; imapConfigured: boolean }> {
+export async function listMessages(opts?: { prospect?: string; hidden?: boolean }): Promise<{ messages: Message[]; smtpConfigured: boolean; imapConfigured: boolean }> {
   try {
-    const qs = prospect ? `?prospect=${encodeURIComponent(prospect)}` : ''
+    const p = new URLSearchParams()
+    if (opts?.prospect) p.set('prospect', opts.prospect)
+    if (opts?.hidden) p.set('hidden', '1')
+    const qs = p.toString() ? `?${p.toString()}` : ''
     const r = await apiFetch('/messages' + qs)
     if (!r.ok) return { messages: [], smtpConfigured: false, imapConfigured: false }
     const d = await r.json()
@@ -457,8 +461,9 @@ export async function resendMessage(id: number): Promise<{ ok: boolean; status?:
   } catch { return { ok: false, error: 'network' } }
 }
 
-export async function deleteMessage(id: number): Promise<boolean> {
-  try { const r = await apiFetch(`/messages/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+/** Masque (ou réaffiche) un message — jamais de suppression. */
+export async function hideMessage(id: number, hidden: boolean): Promise<boolean> {
+  try { const r = await apiFetch(`/messages/${id}/hidden`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hidden }) }); return r.ok } catch { return false }
 }
 
 /** Upload a photo for an opportunity; returns the stored web path or null. */
