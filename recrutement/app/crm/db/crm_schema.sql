@@ -3,6 +3,7 @@
 USE atelierby_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS crm_appointments;
 DROP TABLE IF EXISTS crm_settings;
 DROP TABLE IF EXISTS crm_documents;
 DROP TABLE IF EXISTS crm_doc_variables;
@@ -168,11 +169,31 @@ CREATE TABLE crm_documents (
   FOREIGN KEY (template_id) REFERENCES crm_doc_templates(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Réglages CRM (clé/valeur) — clé API IA, modèle, etc.
+-- Réglages CRM (clé/valeur) — clé API IA, modèle, identifiants Google Calendar, etc.
 CREATE TABLE crm_settings (
   skey       VARCHAR(64) NOT NULL PRIMARY KEY,
   svalue     TEXT NULL,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Rendez-vous (Module 5) — créneaux liés à un prospect, synchronisés en option
+-- vers Google Calendar (compte de service). Indépendant du cycle /state.
+CREATE TABLE crm_appointments (
+  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  prospect      VARCHAR(200) NULL,
+  title         VARCHAR(200) NOT NULL,
+  starts_at     DATETIME NOT NULL,
+  ends_at       DATETIME NULL,
+  location      VARCHAR(200) NULL,
+  notes         TEXT NULL,
+  status        ENUM('prevu','confirme','annule','termine') NOT NULL DEFAULT 'prevu',
+  gcal_event_id VARCHAR(255) NULL,
+  gcal_link     VARCHAR(500) NULL,
+  created_by    VARCHAR(160) NULL,
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_crm_appts_start (starts_at),
+  INDEX idx_crm_appts_prospect (prospect)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ===================== SEED =====================

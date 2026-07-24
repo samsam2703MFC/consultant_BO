@@ -296,7 +296,12 @@ function setting_put(string $key, string $value): void
 /** Non-secret view of the settings the UI needs. */
 function settings_public(): array
 {
-    return ['aiConfigured' => ai_key() !== null, 'aiModel' => ai_model()];
+    return [
+        'aiConfigured'   => ai_key() !== null,
+        'aiModel'        => ai_model(),
+        'gcalConfigured' => gcal_configured(),
+        'gcalCalendarId' => setting('google_calendar_id'),
+    ];
 }
 
 /** Resolve the Anthropic API key: DB setting, then env, then config.local. */
@@ -443,6 +448,204 @@ function document_save(array $b, ?string $user): int
             $user !== null ? mb_substr($user, 0, 160) : null,
         ]);
     return (int) db()->lastInsertId();
+}
+
+/* ===================== Rendez-vous (Module 5) ===================== */
+
+/** True when a Google Calendar service account + calendar id are configured. */
+function gcal_configured(): bool
+{
+    return setting('google_service_account_json') !== null && setting('google_calendar_id') !== null;
+}
+
+/** base64url (no padding) — used to build the service-account JWT. */
+function b64url(string $s): string
+{
+    return rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
+}
+
+/** Exchange the service-account key for a Google OAuth token (cached per request). */
+function gcal_token(): ?string
+{
+    static $tok = null;
+    if ($tok !== null) return $tok ?: null;
+    $tok = false;
+    $json = setting('google_service_account_json');
+    if (!$json) return null;
+    $sa = json_decode($json, true);
+    if (!is_array($sa) || empty($sa['client_email']) || empty($sa['private_key'])) return null;
+    if (!function_exists('openssl_sign')) return null;
+
+    $now = time();
+    $header = ['alg' => 'RS256', 'typ' => 'JWT'];
+    $claim  = [
+        'iss'   => $sa['client_email'],
+        'scope' => 'https://www.googleapis.com/auth/calendar',
+        'aud'   => 'https://oauth2.googleapis.com/token',
+        'iat'   => $now,
+        'exp'   => $now + 3600,
+    ];
+    $input = b64url((string) json_encode($header)) . '.' . b64url((string) json_encode($claim));
+    $sig = '';
+    if (!openssl_sign($input, $sig, (string) $sa['private_key'], OPENSSL_ALGO_SHA256)) return null;
+    $jwt = $input . '.' . b64url($sig);
+
+    $ch = curl_init('https://oauth2.googleapis.com/token');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => http_build_query([
+            'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+            'assertion'  => $jwt,
+        ]),
+        CURLOPT_TIMEOUT        => 30,
+    ]);
+    $resp = curl_exec($ch);
+    curl_close($ch);
+    $data = json_decode((string) $resp, true);
+    $tok = is_array($data) && !empty($data['access_token']) ? (string) $data['access_token'] : false;
+    return $tok ?: null;
+}
+
+/** Create/update a Google Calendar event for an appointment. Returns [id,link] or null. */
+function gcal_push(array $appt, ?string $eventId): ?array
+{
+    $tok = gcal_token();
+    $calId = setting('google_calendar_id');
+    if (!$tok || !$calId) return null;
+
+    $tz = 'Europe/Brussels';
+    $start = str_replace(' ', 'T', (string) $appt['starts_at']);
+    $end   = !empty($appt['ends_at']) ? str_replace(' ', 'T', (string) $appt['ends_at']) : $start;
+    $body = [
+        'summary'     => (string) $appt['title'],
+        'location'    => (string) ($appt['location'] ?? ''),
+        'description' => trim((!empty($appt['prospect']) ? "Prospect : {$appt['prospect']}\n" : '') . (string) ($appt['notes'] ?? '')),
+        'start'       => ['dateTime' => $start, 'timeZone' => $tz],
+        'end'         => ['dateTime' => $end,   'timeZone' => $tz],
+        'status'      => ($appt['status'] ?? '') === 'annule' ? 'cancelled' : 'confirmed',
+    ];
+    $base = 'https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode((string) $calId) . '/events';
+    $url  = $eventId ? ($base . '/' . rawurlencode($eventId)) : $base;
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CUSTOMREQUEST  => $eventId ? 'PATCH' : 'POST',
+        CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $tok, 'Content-Type: application/json'],
+        CURLOPT_POSTFIELDS     => json_encode($body, JSON_UNESCAPED_UNICODE),
+        CURLOPT_TIMEOUT        => 30,
+    ]);
+    $resp = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($code >= 400) return null;
+    $data = json_decode((string) $resp, true);
+    if (!is_array($data) || empty($data['id'])) return null;
+    return ['id' => (string) $data['id'], 'link' => (string) ($data['htmlLink'] ?? '')];
+}
+
+/** Delete an appointment's Google Calendar event (best-effort). */
+function gcal_delete(string $eventId): void
+{
+    $tok = gcal_token();
+    $calId = setting('google_calendar_id');
+    if (!$tok || !$calId) return;
+    $url = 'https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode((string) $calId) . '/events/' . rawurlencode($eventId);
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CUSTOMREQUEST  => 'DELETE',
+        CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $tok],
+        CURLOPT_TIMEOUT        => 30,
+    ]);
+    curl_exec($ch);
+    curl_close($ch);
+}
+
+/** Accept 'YYYY-MM-DD HH:MM', ISO 'YYYY-MM-DDTHH:MM[:SS]' → 'YYYY-MM-DD HH:MM:SS' or null. */
+function normalize_dt($v): ?string
+{
+    $s = str_replace('T', ' ', trim((string) $v));
+    if ($s === '') return null;
+    if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/', $s)) return null;
+    return strlen($s) === 16 ? $s . ':00' : $s;
+}
+
+function appt_row(array $r): array
+{
+    return [
+        'id'        => (int) $r['id'],
+        'prospect'  => $r['prospect'],
+        'title'     => $r['title'],
+        'startsAt'  => $r['starts_at'],
+        'endsAt'    => $r['ends_at'],
+        'location'  => $r['location'],
+        'notes'     => $r['notes'],
+        'status'    => $r['status'],
+        'gcalLink'  => $r['gcal_link'],
+        'synced'    => !empty($r['gcal_event_id']),
+        'createdBy' => $r['created_by'],
+    ];
+}
+
+/** All appointments, optionally filtered by prospect, newest first. */
+function appts_all(array $q): array
+{
+    $sql = 'SELECT * FROM crm_appointments';
+    $args = [];
+    if (!empty($q['prospect'])) { $sql .= ' WHERE prospect = ?'; $args[] = (string) $q['prospect']; }
+    $sql .= ' ORDER BY starts_at DESC, id DESC';
+    $st = db()->prepare($sql);
+    $st->execute($args);
+    return array_map('appt_row', $st->fetchAll());
+}
+
+/** Insert/update an appointment; syncs to Google Calendar when configured. Returns id. */
+function appt_save(?int $id, array $b, ?string $user): int
+{
+    $statuses = ['prevu', 'confirme', 'annule', 'termine'];
+    $title = mb_substr(trim((string) ($b['title'] ?? '')), 0, 200);
+    if ($title === '') out(['error' => 'title_required'], 422);
+    $start = normalize_dt($b['startsAt'] ?? '');
+    if ($start === null) out(['error' => 'bad_start'], 422);
+
+    $f = [
+        'prospect'  => isset($b['prospect']) && $b['prospect'] !== '' ? mb_substr((string) $b['prospect'], 0, 200) : null,
+        'title'     => $title,
+        'starts_at' => $start,
+        'ends_at'   => normalize_dt($b['endsAt'] ?? ''),
+        'location'  => isset($b['location']) && $b['location'] !== '' ? mb_substr((string) $b['location'], 0, 200) : null,
+        'notes'     => isset($b['notes']) && $b['notes'] !== '' ? (string) $b['notes'] : null,
+        'status'    => in_array($b['status'] ?? '', $statuses, true) ? $b['status'] : 'prevu',
+    ];
+    if ($id === null) {
+        $f['created_by'] = $user !== null ? mb_substr($user, 0, 160) : null;
+        $cols = implode(',', array_keys($f));
+        $ph   = implode(',', array_fill(0, count($f), '?'));
+        db()->prepare("INSERT INTO crm_appointments ($cols) VALUES ($ph)")->execute(array_values($f));
+        $id = (int) db()->lastInsertId();
+    } else {
+        $set  = implode(', ', array_map(fn($k) => "$k = ?", array_keys($f)));
+        $vals = array_values($f);
+        $vals[] = $id;
+        db()->prepare("UPDATE crm_appointments SET $set WHERE id = ?")->execute($vals);
+    }
+
+    // Best-effort Google Calendar sync — a failure never loses the local RDV.
+    if (gcal_configured()) {
+        try {
+            $row = db()->query('SELECT * FROM crm_appointments WHERE id = ' . (int) $id)->fetch();
+            if ($row) {
+                $res = gcal_push($row, !empty($row['gcal_event_id']) ? (string) $row['gcal_event_id'] : null);
+                if ($res) {
+                    db()->prepare('UPDATE crm_appointments SET gcal_event_id = ?, gcal_link = ? WHERE id = ?')
+                        ->execute([$res['id'], $res['link'], $id]);
+                }
+            }
+        } catch (Throwable $e) { /* keep the local appointment even if sync fails */ }
+    }
+    return (int) $id;
 }
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -616,7 +819,31 @@ try {
         out(['ok' => true]);
     }
 
-    /* --- réglages (dont l'intégration IA) --- */
+    /* --- Rendez-vous (Module 5) --- */
+    if ($method === 'GET' && $path === '/appointments') {
+        out(['appointments' => appts_all($_GET), 'gcalConfigured' => gcal_configured()]);
+    }
+    if ($method === 'POST' && $path === '/appointments') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $u = crm_current_user();
+        out(['ok' => true, 'id' => appt_save(null, $b, $u['name'] ?? null)]);
+    }
+    if ($method === 'PUT' && preg_match('#^/appointments/(\d+)$#', $path, $m)) {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $u = crm_current_user();
+        appt_save((int) $m[1], $b, $u['name'] ?? null);
+        out(['ok' => true]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/appointments/(\d+)$#', $path, $m)) {
+        $ev = db()->query('SELECT gcal_event_id FROM crm_appointments WHERE id = ' . (int) $m[1])->fetchColumn();
+        if ($ev) gcal_delete((string) $ev);
+        db()->prepare('DELETE FROM crm_appointments WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
+    }
+
+    /* --- réglages (intégration IA + Google Calendar) --- */
     if ($method === 'GET' && $path === '/settings') {
         out(settings_public());
     }
@@ -628,6 +855,16 @@ try {
         }
         if (isset($b['aiModel']) && trim((string) $b['aiModel']) !== '') {
             setting_put('ai_model', trim((string) $b['aiModel']));
+        }
+        if (isset($b['googleServiceAccount']) && trim((string) $b['googleServiceAccount']) !== '') {
+            $sa = json_decode((string) $b['googleServiceAccount'], true);
+            if (!is_array($sa) || empty($sa['client_email']) || empty($sa['private_key'])) {
+                out(['error' => 'bad_service_account'], 422);
+            }
+            setting_put('google_service_account_json', trim((string) $b['googleServiceAccount']));
+        }
+        if (isset($b['googleCalendarId'])) {
+            setting_put('google_calendar_id', trim((string) $b['googleCalendarId']));
         }
         out(settings_public());
     }

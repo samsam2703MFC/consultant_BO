@@ -300,20 +300,61 @@ export async function analyzeDocument(id: number): Promise<{ ai?: DocAI; error?:
   } catch { return { error: 'network' } }
 }
 
-export type AiSettings = { aiConfigured: boolean; aiModel: string }
+export type AiSettings = {
+  aiConfigured: boolean; aiModel: string
+  gcalConfigured?: boolean; gcalCalendarId?: string | null
+}
+const DEFAULT_SETTINGS: AiSettings = { aiConfigured: false, aiModel: 'claude-opus-5', gcalConfigured: false, gcalCalendarId: null }
 export async function getSettings(): Promise<AiSettings> {
   try {
     const r = await apiFetch('/settings')
-    if (!r.ok) return { aiConfigured: false, aiModel: 'claude-opus-5' }
+    if (!r.ok) return DEFAULT_SETTINGS
     return await r.json()
-  } catch { return { aiConfigured: false, aiModel: 'claude-opus-5' } }
+  } catch { return DEFAULT_SETTINGS }
 }
-export async function saveSettings(data: { anthropicApiKey?: string; aiModel?: string }): Promise<AiSettings | null> {
+export async function saveSettings(data: {
+  anthropicApiKey?: string; aiModel?: string
+  googleServiceAccount?: string; googleCalendarId?: string
+}): Promise<AiSettings | null> {
   try {
     const r = await apiFetch('/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
     if (!r.ok) return null
     return await r.json()
   } catch { return null }
+}
+
+// ---- Rendez-vous (Module 5) ----
+export type ApptStatus = 'prevu' | 'confirme' | 'annule' | 'termine'
+export type Appointment = {
+  id: number; prospect: string | null; title: string
+  startsAt: string; endsAt: string | null; location: string | null; notes: string | null
+  status: ApptStatus; gcalLink: string | null; synced: boolean; createdBy: string | null
+}
+
+export async function listAppointments(prospect?: string): Promise<{ appointments: Appointment[]; gcalConfigured: boolean }> {
+  try {
+    const qs = prospect ? `?prospect=${encodeURIComponent(prospect)}` : ''
+    const r = await apiFetch('/appointments' + qs)
+    if (!r.ok) return { appointments: [], gcalConfigured: false }
+    const d = await r.json()
+    return { appointments: Array.isArray(d?.appointments) ? d.appointments : [], gcalConfigured: !!d?.gcalConfigured }
+  } catch { return { appointments: [], gcalConfigured: false } }
+}
+
+/** Create (id null) or update a rendez-vous. Returns its id, or null on error. */
+export async function saveAppointment(id: number | null, data: Partial<Appointment>): Promise<number | null> {
+  try {
+    const r = id == null
+      ? await apiFetch('/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      : await apiFetch(`/appointments/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return id == null ? ((d && d.id) ?? null) : id
+  } catch { return null }
+}
+
+export async function deleteAppointment(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/appointments/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
 }
 
 /** Upload a photo for an opportunity; returns the stored web path or null. */
