@@ -8,7 +8,8 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; background: #FCFBF8; }
-#root { min-height: 100vh; }
+#root { min-height: 100vh; overflow-x: hidden; }
+img { max-width: 100%; }
 ::selection { background: #8D1D2C; color: #fff; }
 button, input, select, textarea { font-family: inherit; }
 
