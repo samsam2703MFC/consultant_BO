@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, type Stage, type Candidate, type Note, type Zone,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, type CrmUser } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, type CrmUser, type Opportunity } from './api'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 
@@ -22,6 +22,7 @@ interface State {
   stages: Stage[]
   candidates: Candidate[]
   zones: Zone[]
+  opportunities: Opportunity[]
 }
 
 const today = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
@@ -33,6 +34,7 @@ export default function App() {
     stages: STAGES.map((x) => ({ ...x, docs: x.docs.map((d) => ({ ...d })) })),
     candidates: CANDIDATES.map((c) => ({ ...c, docState: { ...c.docState }, notes: c.notes.map((n) => ({ ...n })) })),
     zones: ZONES.map((z) => ({ ...z })),
+    opportunities: [],
   })
   const modalRef = useRef<HTMLDivElement>(null)
   const [auth, setAuth] = useState<'checking' | 'in' | 'out'>('checking')
@@ -57,6 +59,7 @@ export default function App() {
       if (d) set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES })
       loaded.current = true
     })
+    listOpportunities().then((o) => set({ opportunities: o }))
   }, [auth])
   const doLogout = async () => { await logout(); loaded.current = false; setUser(null); setAuth('out') }
   useEffect(() => {
@@ -73,6 +76,7 @@ export default function App() {
     const onFocus = () => {
       if (authRef.current !== 'in' || editingRef.current) return
       getState().then((d) => { if (d) set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES }) })
+      listOpportunities().then((o) => set({ opportunities: o }))
     }
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
@@ -234,26 +238,42 @@ export default function App() {
               <div style={{ marginBottom: 24 }}>
                 <p style={eyebrow}>Répartition géographique</p>
                 <h1 style={{ ...h1, marginBottom: 10 }}>Candidats par localisation</h1>
-                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '58ch' }}>Quels candidats sont positionnés sur quel emplacement ou quelle zone de développement.</p>
+                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '58ch' }}>Quels candidats sont positionnés sur quel emplacement. Les emplacements affichés proviennent de l'onglet « Emplacements ».</p>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))', gap: 16 }}>
-                {s.zones.map((z) => {
-                  const list = s.candidates.map((c, i) => ({ c, i })).filter((o) => o.c.zone === z.name)
-                  const typeStyle: React.CSSProperties = z.kind === 'available'
-                    ? { fontSize: '11px', fontWeight: 600, color: '#6b4420', background: '#F7EFE6', borderRadius: 6, padding: '2px 8px' }
-                    : z.kind === 'shop' ? { fontSize: '11px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 6, padding: '2px 8px' }
-                      : { fontSize: '11px', fontWeight: 600, color: '#8A847C', background: '#F1ECE4', borderRadius: 6, padding: '2px 8px' }
-                  return (
+                {(() => {
+                  // Buckets derived from the live emplacements (cd_opportunities) so
+                  // this view stays in sync with the « Emplacements » tab. Any
+                  // candidate whose zone matches no emplacement lands in « Non positionnés ».
+                  const KMAP: Record<string, { label: string; bg: string; fg: string }> = {
+                    avail: { label: 'Disponible', bg: '#F7EFE6', fg: '#6b4420' },
+                    prospect: { label: 'Prospection', bg: '#EFEDF6', fg: '#4B3F7A' },
+                    signed: { label: 'Bail signé', bg: '#E7F2EA', fg: '#1A6629' },
+                    works: { label: 'Travaux en cours', bg: '#F9EEF0', fg: ACCENT },
+                  }
+                  const withIdx = s.candidates.map((c, i) => ({ c, i }))
+                  const cards = s.opportunities.filter((o) => !o.archived).map((o) => {
+                    const name = o.spot ? `${o.city} — ${o.spot}` : o.city
+                    const k = KMAP[o.kind] ?? { label: o.kind, bg: '#F1ECE4', fg: '#8A847C' }
+                    return { name, type: k.label, bg: k.bg, fg: k.fg, meta: [o.surface, o.completion].filter(Boolean).join(' · '), list: withIdx.filter((x) => x.c.zone === name) }
+                  })
+                  const names = new Set(cards.map((c) => c.name))
+                  const orphans = withIdx.filter((x) => !names.has(x.c.zone))
+                  const all = orphans.length
+                    ? [...cards, { name: 'Non positionnés', type: 'Sans emplacement', bg: '#F1ECE4', fg: '#8A847C', meta: '', list: orphans }]
+                    : cards
+                  if (!all.length) return <div style={{ fontSize: '13.5px', color: '#B8B2A8', gridColumn: '1 / -1', padding: '8px 2px' }}>Aucun emplacement. Ajoutez-en dans l'onglet « Emplacements ».</div>
+                  return all.map((z) => (
                     <div key={z.name} className="crm-card" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: 20, boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
                       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>{z.name}</div>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6 }}><span style={typeStyle}>{z.type}</span><span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{z.meta}</span></div>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6 }}><span style={{ fontSize: '11px', fontWeight: 600, color: z.fg, background: z.bg, borderRadius: 6, padding: '2px 8px' }}>{z.type}</span>{z.meta && <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{z.meta}</span>}</div>
                         </div>
-                        <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, background: '#232220', color: '#FCFBF8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600 }}>{list.length}</span>
+                        <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, background: '#232220', color: '#FCFBF8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600 }}>{z.list.length}</span>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                        {list.map(({ c, i }) => {
+                        {z.list.map(({ c, i }) => {
                           const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]; const st = status(c, s.stages)
                           return (
                             <div key={i} onClick={() => set({ openCand: i })} className="crm-row" style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', transition: 'background .18s' }}>
@@ -266,11 +286,11 @@ export default function App() {
                             </div>
                           )
                         })}
-                        {list.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 10px' }}>Aucun candidat positionné.</div>}
+                        {z.list.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 10px' }}>Aucun candidat positionné.</div>}
                       </div>
                     </div>
-                  )
-                })}
+                  ))
+                })()}
               </div>
             </div>
           )}
