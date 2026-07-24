@@ -1,0 +1,67 @@
+name: Inspect server
+
+# One-off, read-only diagnostic: SSH in and report where files actually live,
+# which bundle each /crm/ serves, and the web server document roots. Run it
+# from Actions → Inspect server → Run workflow. Safe: it only reads.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Inspect
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "DEPLOY_PATH='$DEPLOY_PATH' bash -s" <<'REMOTE'
+          set +e
+          echo "===== whoami / paths ====="
+          whoami; echo "HOME=$HOME"; echo "DEPLOY_PATH=$DEPLOY_PATH"
+          echo
+          echo "===== ls DEPLOY_PATH ====="
+          ls -la "$DEPLOY_PATH"
+          echo
+          echo "===== ls /var/www/html ====="
+          ls -la /var/www/html 2>&1
+          echo
+          echo "===== all index.html under /var/www/html (depth<=3) ====="
+          find /var/www/html -maxdepth 3 -name index.html 2>/dev/null
+          echo
+          echo "===== JS bundle referenced by each candidate crm/index.html ====="
+          for f in /var/www/html/crm/index.html "$DEPLOY_PATH"/crm/index.html /var/www/html/franchise_landing/crm/index.html; do
+            echo "--- $f ---"
+            grep -oE 'assets/index-[A-Za-z0-9_.-]+\.js' "$f" 2>&1 | head -2
+          done
+          echo
+          echo "===== web server document roots (best effort) ====="
+          grep -rniE "documentroot" /etc/apache2/sites-enabled/ /etc/apache2/apache2.conf 2>/dev/null | head
+          grep -rniE "root[[:space:]]" /etc/nginx/sites-enabled/ /etc/nginx/nginx.conf 2>/dev/null | head
+          echo
+          echo "===== API probe: POST /login with dummy creds (reveals API + crm_users state) ====="
+          for base in http://127.0.0.1/crm/api http://127.0.0.1/franchise_landing/crm/api; do
+            echo "--- $base/login ---"
+            curl -s -m 10 -w "\nHTTP %{http_code}\n" -X POST -H "Content-Type: application/json" -d '{"email":"probe@x","password":"x"}' "$base/login" 2>&1 | head -4
+          done
+          echo "===== end ====="
+          REMOTE
