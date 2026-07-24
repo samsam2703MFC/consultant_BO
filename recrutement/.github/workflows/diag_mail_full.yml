@@ -1,0 +1,93 @@
+name: Diag mail full
+
+# One-off end-to-end mail diagnostic (no secrets printed): show SMTP/IMAP config
+# state, send a real test through the stored SMTP, run an IMAP relève, and dump
+# recent crm_messages. Cleans up the temp user + the test message it creates.
+
+on:
+  push:
+    branches: [claude/admin-password-y0wnxp]
+    paths: ['.github/workflows/diag_mail_full.yml']
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Run
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set +e
+          BASE=http://127.0.0.1/crm/api
+
+          echo "== 1. Réglages stockés (sans mots de passe) =="
+          php -r '
+            $c=require "/var/www/crm/public/api/config.php";$d=$c["db"];
+            $p=new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s",$d["host"],$d["port"],$d["name"],$d["charset"]),$d["user"],$d["pass"]);
+            $g=function($k)use($p){$s=$p->prepare("SELECT svalue FROM crm_settings WHERE skey=?");$s->execute([$k]);$v=$s->fetchColumn();return $v===false?"(absent)":$v;};
+            foreach(["smtp_host","smtp_port","smtp_secure","smtp_user","smtp_from","imap_enabled","imap_host","imap_port","imap_user"] as $k) echo "  $k = ".$g($k)."\n";
+            echo "  smtp_pass ".($g("smtp_pass")==="(absent)"?"ABSENT":"présent")."\n";
+            echo "  candidats avec e-mail : ".$p->query("SELECT COUNT(*) FROM crm_candidates WHERE email IS NOT NULL AND email<>\"\"")->fetchColumn()."\n";
+            echo "  total messages loggés : ".$p->query("SELECT COUNT(*) FROM crm_messages")->fetchColumn()."\n";'
+
+          echo ""
+          echo "== 2. login temporaire =="
+          php -r '
+            $c=require "/var/www/crm/public/api/config.php";$d=$c["db"];
+            $p=new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s",$d["host"],$d["port"],$d["name"],$d["charset"]),$d["user"],$d["pass"],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+            $p->prepare("INSERT INTO crm_users (email,password_hash,name,role,active) VALUES (?,?,?,?,1) ON DUPLICATE KEY UPDATE password_hash=VALUES(password_hash),active=1")
+              ->execute(["__diagmail@local",password_hash("Test1234!",PASSWORD_DEFAULT),"Diag","consultant"]); echo "ok\n";'
+          curl -s -c /tmp/cj.txt -H "Content-Type: application/json" --data "{\"email\":\"__diagmail@local\",\"password\":\"Test1234!\"}" -o /dev/null -w "  login HTTP %{http_code}\n" "$BASE/login"
+
+          echo ""
+          echo "== 3. GET /settings (vu par l'app) =="
+          curl -s -b /tmp/cj.txt "$BASE/settings" | php -r '$s=json_decode(stream_get_contents(STDIN),true);foreach(["smtpConfigured","smtpFrom","imapAvailable","imapEnabled","imapConfigured"] as $k)echo "  $k = ".var_export($s[$k]??null,true)."\n";'
+
+          echo ""
+          echo "== 4. Envoi réel via SMTP stocké (test vers l'expéditeur) =="
+          curl -s -b /tmp/cj.txt -X POST -H "Content-Type: application/json" --data "{}" -w "\n  HTTP %{http_code}\n" "$BASE/settings/test-email"; echo
+
+          echo ""
+          echo "== 5. Relève IMAP (POST /messages/fetch) =="
+          curl -s -b /tmp/cj.txt -X POST -w "\n  HTTP %{http_code}\n" "$BASE/messages/fetch"; echo
+
+          echo ""
+          echo "== 6. 6 derniers messages loggés =="
+          php -r '
+            $c=require "/var/www/crm/public/api/config.php";$d=$c["db"];
+            $p=new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s",$d["host"],$d["port"],$d["name"],$d["charset"]),$d["user"],$d["pass"]);
+            foreach($p->query("SELECT id,prospect,direction,channel,status,LEFT(subject,40) sj,created_at FROM crm_messages ORDER BY id DESC LIMIT 6") as $r)
+              echo "  #".$r["id"]." ".$r["direction"]."/".$r["channel"]." ".$r["status"]." [".($r["prospect"]??"—")."] ".($r["sj"]??"")." (".$r["created_at"].")\n";'
+
+          echo ""
+          echo "== cleanup (user temp + message de test reçu) =="
+          php -r '
+            $c=require "/var/www/crm/public/api/config.php";$d=$c["db"];
+            $p=new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s",$d["host"],$d["port"],$d["name"],$d["charset"]),$d["user"],$d["pass"],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+            $p->exec("DELETE FROM crm_messages WHERE direction=\"entrant\" AND subject LIKE \"Test — Messagerie%\"");
+            $p->exec("DELETE FROM crm_login_log WHERE email=\"__diagmail@local\"");
+            $p->exec("DELETE FROM crm_users WHERE email=\"__diagmail@local\"");
+            echo "cleaned\n";'
+          rm -f /tmp/cj.txt
+          echo "done"
+          REMOTE
