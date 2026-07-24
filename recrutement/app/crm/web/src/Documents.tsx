@@ -298,6 +298,7 @@ function SettingsModal({ value, onClose, onSaved }: { value: AiSettings; onClose
 function TemplateEditor({ value, types, onClose, onSaved }: { value: Partial<DocTemplate>; types: DocType[]; onClose: () => void; onSaved: () => void }) {
   const [t, setT] = useState<Partial<DocTemplate>>({ variables: [], ...value })
   const [busy, setBusy] = useState(false)
+  const [showInfo, setShowInfo] = useState(false)
   const set = (patch: Partial<DocTemplate>) => setT((x) => ({ ...x, ...patch }))
   const vars = t.variables ?? []
   const setVars = (v: TemplateVar[]) => set({ variables: v })
@@ -340,12 +341,35 @@ function TemplateEditor({ value, types, onClose, onSaved }: { value: Partial<Doc
           style={{ ...input, minHeight: 180, fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', fontSize: '12.5px', lineHeight: 1.5, resize: 'vertical' }} />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-        <label style={{ ...label, marginBottom: 0 }}>Variables de fusion</label>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+          <label style={{ ...label, marginBottom: 0 }}>Variables de fusion</label>
+          <button onClick={() => setShowInfo((v) => !v)} aria-label="Comment fonctionnent les variables ?" title="Comment ça fonctionne ?"
+            style={{ width: 18, height: 18, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (showInfo ? ACCENT : 'rgba(35,34,32,.28)'), background: showInfo ? ACCENT : '#fff', color: showInfo ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '11px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+        </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button onClick={detect} style={btn()}>Détecter dans le corps</button>
           <button onClick={() => setVars([...vars, { key: '', label: '', source: 'manual', required: false }])} style={btn()}>+ Variable</button>
         </div>
       </div>
+      {showInfo && (
+        <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '14px 16px', marginBottom: 14, fontSize: '12.5px', lineHeight: 1.6, color: '#5C5950' }}>
+          <div style={{ fontWeight: 600, color: '#232220', marginBottom: 6 }}>Comment fonctionnent les variables ?</div>
+          <p style={{ margin: '0 0 8px' }}>Une variable est un « trou » dans le document que le CRM remplit automatiquement pour chaque prospect. Trois étapes :</p>
+          <ol style={{ margin: '0 0 10px', paddingLeft: 18 }}>
+            <li style={{ marginBottom: 3 }}>Dans le <b>corps</b>, écrivez la variable entre accolades, ex. <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{nom_prospect}'}</code>.</li>
+            <li style={{ marginBottom: 3 }}>Cliquez <b>« Détecter dans le corps »</b> : chaque variable trouvée s'ajoute à la liste ci-dessous.</li>
+            <li>Choisissez la <b>source</b> de chaque variable (colonne du milieu) — d'où vient la valeur.</li>
+          </ol>
+          <div style={{ fontWeight: 600, color: '#232220', margin: '0 0 4px' }}>Les sources possibles</div>
+          <ul style={{ margin: '0 0 10px', paddingLeft: 18 }}>
+            <li><b>Saisie manuelle</b> — vous tapez la valeur au moment de générer le document.</li>
+            <li><b>Prospect — nom / emplacement / étape</b> — repris automatiquement de la fiche du prospect.</li>
+            <li><b>Date du jour</b> — la date de génération.</li>
+            <li><b>Consultant connecté</b> — votre nom.</li>
+          </ul>
+          <p style={{ margin: 0 }}>À la génération, chaque <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{clé}'}</code> du corps est remplacé par sa valeur. La <b>clé</b> doit être identique dans le corps et dans la liste. Les accolades simples <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{ }'}</code> et doubles <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{{ }}'}</code> fonctionnent toutes les deux.</p>
+        </div>
+      )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
         {vars.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Aucune variable. « Détecter » scanne le corps, ou ajoutez-en manuellement.</div>}
         {vars.map((v, i) => (
