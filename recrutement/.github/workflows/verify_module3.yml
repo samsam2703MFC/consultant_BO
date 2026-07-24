@@ -1,0 +1,81 @@
+name: Verify Module 3 API
+
+# One-off end-to-end check with a real session: settings, upload a document,
+# list it, confirm analyze degrades gracefully when no AI key is set
+# (ai_not_configured), and the uploaded file is served. Cleans up after.
+
+on:
+  push:
+    branches: [claude/admin-password-y0wnxp]
+    paths: ['.github/workflows/verify_module3.yml']
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Exercise API
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set +e
+          BASE=http://127.0.0.1/crm/api
+
+          echo "== temp consultant + login =="
+          php -r '
+            $c=require "/var/www/crm/public/api/config.php";$d=$c["db"];
+            $p=new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s",$d["host"],$d["port"],$d["name"],$d["charset"]),$d["user"],$d["pass"],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+            $p->prepare("INSERT INTO crm_users (email,password_hash,name,role,active) VALUES (?,?,?,?,1) ON DUPLICATE KEY UPDATE password_hash=VALUES(password_hash),active=1")
+              ->execute(["__m3test@local",password_hash("Test1234!",PASSWORD_DEFAULT),"M3 Test","consultant"]); echo "ok\n";'
+          curl -s -c /tmp/cj.txt -H "Content-Type: application/json" --data "{\"email\":\"__m3test@local\",\"password\":\"Test1234!\"}" -o /dev/null -w "login HTTP %{http_code}\n" "$BASE/login"
+
+          echo "== GET /settings (expect 200) =="
+          curl -s -b /tmp/cj.txt -w "\n  HTTP %{http_code}\n" "$BASE/settings" | head -c 200; echo
+
+          echo "== upload a .txt document =="
+          printf 'Bail commercial de test. Loyer: 1500 EUR/mois. Echeance: 31/12/2027.' > /tmp/doc.txt
+          UP=$(curl -s -b /tmp/cj.txt -F "file=@/tmp/doc.txt;type=text/plain" -F "name=__m3_doc" -F "prospect=Test P" "$BASE/documents/upload")
+          echo "  resp: $UP"
+          DID=$(echo "$UP" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+
+          echo "== GET /documents (expect __m3_doc, sourceKind televerse) =="
+          curl -s -b /tmp/cj.txt "$BASE/documents" | head -c 500; echo
+
+          echo "== POST /documents/$DID/analyze (expect 400 ai_not_configured, degrades gracefully) =="
+          curl -s -b /tmp/cj.txt -w "\n  HTTP %{http_code}\n" "$BASE/documents/$DID/analyze"; echo
+
+          echo "== fetch uploaded file over HTTP =="
+          FP=$(php -r '$c=require "/var/www/crm/public/api/config.php";$d=$c["db"];$p=new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s",$d["host"],$d["port"],$d["name"],$d["charset"]),$d["user"],$d["pass"]);$r=$p->query("SELECT file_path FROM crm_documents WHERE name=\"__m3_doc\" ORDER BY id DESC LIMIT 1")->fetch();echo $r["file_path"]??"";')
+          if [ -n "$FP" ]; then curl -s -m 10 -o /dev/null -w "GET $FP -> HTTP %{http_code} type=%{content_type}\n" "http://127.0.0.1$FP"; else echo "(no file_path)"; fi
+
+          echo "== cleanup =="
+          php -r '
+            $c=require "/var/www/crm/public/api/config.php";$d=$c["db"];
+            $p=new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s",$d["host"],$d["port"],$d["name"],$d["charset"]),$d["user"],$d["pass"],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+            foreach ($p->query("SELECT file_path FROM crm_documents WHERE name=\"__m3_doc\"") as $r) { $f="/var/www/crm/public".$r["file_path"]; if (is_file($f)) @unlink($f); }
+            $p->exec("DELETE FROM crm_documents WHERE name=\"__m3_doc\"");
+            $p->exec("DELETE FROM crm_login_log WHERE email=\"__m3test@local\"");
+            $p->exec("DELETE FROM crm_users WHERE email=\"__m3test@local\"");
+            echo "cleaned\n";'
+          rm -f /tmp/cj.txt /tmp/doc.txt
+          echo "done"
+          REMOTE
