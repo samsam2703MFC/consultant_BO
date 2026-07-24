@@ -121,7 +121,8 @@ jobs:
           DEST="$SSH_USER@$SSH_HOST:$BASE"
 
           # SPA bundles (generated) → prune stale assets, but never the api/ dir
-          spa() { rsync -az --delete --exclude 'api/' $DRY -e "$SSH" "$1" "$DEST/$2"; }
+          # or uploads/ (user-uploaded photos live in crm/public/uploads).
+          spa() { rsync -az --delete --exclude 'api/' --exclude 'uploads/' $DRY -e "$SSH" "$1" "$DEST/$2"; }
           # PHP API (source) → update only, keep server-only secrets
           php() { rsync -az --exclude 'config.local.php' $DRY -e "$SSH" "$1" "$DEST/$2"; }
 

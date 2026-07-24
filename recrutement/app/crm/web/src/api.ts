@@ -5,6 +5,13 @@ export type CrmState = { stages: Stage[]; candidates: Candidate[]; zones: Zone[]
 export type CrmUser = { name: string; email: string; role: string }
 export type Session = { authenticated: boolean; user: CrmUser | null }
 
+export type OppKind = 'avail' | 'signed' | 'works' | 'prospect'
+export type Opportunity = {
+  id: number; position: number; city: string; spot: string; surface: string
+  revenue: string; investment: string; completion: string; status: string
+  kind: OppKind; photo: string | null; archived: number
+}
+
 let onUnauthorized: (() => void) | null = null
 /** Register a callback fired whenever the API answers 401 (session missing/expired). */
 export function setUnauthorizedHandler(fn: (() => void) | null): void { onUnauthorized = fn }
@@ -97,4 +104,49 @@ export async function saveState(state: CrmState): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+// ---- Emplacements / opportunités (cd_opportunities) ----
+export async function listOpportunities(): Promise<Opportunity[]> {
+  try {
+    const r = await apiFetch('/opportunities')
+    if (!r.ok) return []
+    const d = await r.json()
+    return (d && Array.isArray(d.opportunities)) ? d.opportunities : []
+  } catch { return [] }
+}
+
+/** Create (id null) or update an opportunity. Returns its id, or null on error. */
+export async function saveOpportunity(id: number | null, data: Partial<Opportunity>): Promise<number | null> {
+  try {
+    const r = id == null
+      ? await apiFetch('/opportunities', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      : await apiFetch(`/opportunities/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return id == null ? ((d && d.id) ?? null) : id
+  } catch { return null }
+}
+
+export async function archiveOpportunity(id: number, archived: boolean): Promise<boolean> {
+  try {
+    const r = await apiFetch(`/opportunities/${id}/archive`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ archived }) })
+    return r.ok
+  } catch { return false }
+}
+
+export async function deleteOpportunity(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/opportunities/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
+/** Upload a photo for an opportunity; returns the stored web path or null. */
+export async function uploadOpportunityPhoto(id: number, file: File): Promise<string | null> {
+  try {
+    const fd = new FormData()
+    fd.append('photo', file)
+    const r = await apiFetch(`/opportunities/${id}/photo`, { method: 'POST', body: fd })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.photo) || null
+  } catch { return null }
 }

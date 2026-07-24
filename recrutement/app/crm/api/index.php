@@ -73,6 +73,78 @@ function require_crm_auth(): void
     if (!crm_authenticated() || !crm_current_user()) out(['error' => 'unauthenticated'], 401);
 }
 
+/* ---- emplacements / opportunités (cd_opportunities) ---- */
+function opp_row(array $r): array
+{
+    return [
+        'id'         => (int) $r['id'],
+        'position'   => (int) $r['position'],
+        'city'       => $r['city'],
+        'spot'       => $r['spot'],
+        'surface'    => $r['surface'],
+        'revenue'    => $r['revenue'],
+        'investment' => $r['investment'],
+        'completion' => $r['completion'],
+        'status'     => $r['status'],
+        'kind'       => $r['kind'],
+        'photo'      => $r['photo'],
+        'archived'   => (int) $r['archived'],
+    ];
+}
+
+/** All opportunities (active AND archived) for the CRM manager. */
+function opps_all(): array
+{
+    $rows = db()->query('SELECT * FROM cd_opportunities ORDER BY archived, position, id')->fetchAll();
+    return array_map('opp_row', $rows);
+}
+
+/** Insert (id null) or update an opportunity; returns its id. */
+function opp_save(?int $id, array $b): int
+{
+    $kinds = ['avail', 'signed', 'works', 'prospect'];
+    $f = [
+        'position'   => (int) ($b['position'] ?? 0),
+        'city'       => mb_substr(trim((string) ($b['city'] ?? '')), 0, 80),
+        'spot'       => mb_substr(trim((string) ($b['spot'] ?? '')), 0, 120),
+        'surface'    => mb_substr(trim((string) ($b['surface'] ?? '')), 0, 20),
+        'revenue'    => mb_substr(trim((string) ($b['revenue'] ?? '')), 0, 20),
+        'investment' => mb_substr(trim((string) ($b['investment'] ?? '')), 0, 20),
+        'completion' => mb_substr(trim((string) ($b['completion'] ?? '')), 0, 20),
+        'status'     => mb_substr(trim((string) ($b['status'] ?? '')), 0, 40),
+        'kind'       => in_array($b['kind'] ?? '', $kinds, true) ? $b['kind'] : 'prospect',
+        'archived'   => !empty($b['archived']) ? 1 : 0,
+    ];
+    if ($id === null) {
+        $cols = implode(',', array_keys($f));
+        $ph = implode(',', array_fill(0, count($f), '?'));
+        db()->prepare("INSERT INTO cd_opportunities ($cols) VALUES ($ph)")->execute(array_values($f));
+        return (int) db()->lastInsertId();
+    }
+    $set = implode(', ', array_map(fn ($k) => "$k = ?", array_keys($f)));
+    db()->prepare("UPDATE cd_opportunities SET $set WHERE id = ?")->execute([...array_values($f), $id]);
+    return $id;
+}
+
+/** Store an uploaded photo under crm/public/uploads and save its web path. */
+function opp_photo(int $id): array
+{
+    if (empty($_FILES['photo']) || ($_FILES['photo']['error'] ?? 1) !== UPLOAD_ERR_OK) {
+        out(['error' => 'no_file'], 422);
+    }
+    $f = $_FILES['photo'];
+    $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) out(['error' => 'bad_type'], 422);
+    if ((int) $f['size'] > 5 * 1024 * 1024) out(['error' => 'too_large'], 422);
+    $dir = __DIR__ . '/../uploads/opportunities';
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) out(['error' => 'mkdir_failed'], 500);
+    $name = $id . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
+    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
+    $web = '/crm/uploads/opportunities/' . $name;
+    db()->prepare('UPDATE cd_opportunities SET photo = ? WHERE id = ?')->execute([$web, $id]);
+    return ['ok' => true, 'photo' => $web];
+}
+
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = preg_replace('#^.*/api#', '', $path);
 $path = '/' . trim($path, '/');
@@ -149,6 +221,36 @@ try {
         write_state($body);
         out(['ok' => true]);
     }
+
+    /* --- emplacements / opportunités d'ouverture (cd_opportunities) --- */
+    if ($method === 'GET' && $path === '/opportunities') {
+        out(['opportunities' => opps_all()]);
+    }
+    if ($method === 'POST' && $path === '/opportunities') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        out(['ok' => true, 'id' => opp_save(null, $b)]);
+    }
+    if ($method === 'PUT' && preg_match('#^/opportunities/(\d+)$#', $path, $m)) {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        opp_save((int) $m[1], $b);
+        out(['ok' => true]);
+    }
+    if ($method === 'POST' && preg_match('#^/opportunities/(\d+)/archive$#', $path, $m)) {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $arch = (is_array($b) && !empty($b['archived'])) ? 1 : 0;
+        db()->prepare('UPDATE cd_opportunities SET archived = ? WHERE id = ?')->execute([$arch, (int) $m[1]]);
+        out(['ok' => true]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/opportunities/(\d+)$#', $path, $m)) {
+        db()->prepare('DELETE FROM cd_opportunities WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
+    }
+    if ($method === 'POST' && preg_match('#^/opportunities/(\d+)/photo$#', $path, $m)) {
+        out(opp_photo((int) $m[1]));
+    }
+
     out(['error' => 'not_found', 'path' => $path], 404);
 } catch (Throwable $e) {
     out(['error' => 'server_error', 'message' => $e->getMessage()], 500);

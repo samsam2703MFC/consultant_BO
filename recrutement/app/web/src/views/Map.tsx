@@ -171,8 +171,8 @@ export default function Map({
         <div ref={track} className="no-scrollbar" style={{ display: 'flex', gap: 16, overflowX: 'auto', scrollSnapType: 'x mandatory', padding: '4px 2px 14px' }}>
           {opportunities.map((o) => (
             <div key={o.city + o.spot} style={{ flex: '0 0 288px', scrollSnapAlign: 'start', background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 1px 2px rgba(28,59,46,.04)' }}>
-              <div style={{ position: 'relative', aspectRatio: '16/10', background: '#F4EFE8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <span style={{ fontSize: '11px', color: FNT }}>Glissez une photo</span>
+              <div style={{ position: 'relative', aspectRatio: '16/10', background: o.photo ? `center/cover no-repeat url("${o.photo}")` : '#F4EFE8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                {!o.photo && <span style={{ fontSize: '11px', color: FNT }}>Photo à venir</span>}
                 <span style={{ position: 'absolute', top: 10, left: 10, fontSize: '10px', fontWeight: 600, letterSpacing: '.02em', padding: '5px 10px', borderRadius: 999, background: OPP_BADGE[o.kind].bg, color: OPP_BADGE[o.kind].c, boxShadow: '0 1px 5px rgba(0,0,0,.14)' }}>{o.status}</span>
               </div>
               <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 14, flex: 1 }}>
