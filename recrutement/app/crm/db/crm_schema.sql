@@ -3,6 +3,8 @@
 USE atelierby_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS crm_login_log;
+DROP TABLE IF EXISTS crm_users;
 DROP TABLE IF EXISTS crm_candidate_docs;
 DROP TABLE IF EXISTS crm_notes;
 DROP TABLE IF EXISTS crm_candidates;
@@ -76,6 +78,33 @@ CREATE TABLE crm_candidate_docs (
   FOREIGN KEY (candidate_id) REFERENCES crm_candidates(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Consultant accounts — who may sign in to the CRM back-office.
+CREATE TABLE crm_users (
+  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  email         VARCHAR(190) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,          -- bcrypt (PHP password_hash)
+  name          VARCHAR(160) NOT NULL,
+  role          ENUM('admin','consultant') NOT NULL DEFAULT 'consultant',
+  active        TINYINT(1) NOT NULL DEFAULT 1,  -- 0 = access revoked, keeps the row
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_login_at TIMESTAMP NULL DEFAULT NULL,
+  UNIQUE KEY uq_crm_users_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Access journal — one row per login attempt, logout, referencing crm_users.
+CREATE TABLE crm_login_log (
+  id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT UNSIGNED NULL,                 -- NULL when the e-mail matched no account
+  email      VARCHAR(190) NOT NULL,             -- the e-mail that was submitted
+  event      ENUM('success','failure','logout') NOT NULL,
+  ip         VARCHAR(45) NULL,
+  user_agent VARCHAR(255) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_crm_login_log_user (user_id),
+  INDEX idx_crm_login_log_created (created_at),
+  FOREIGN KEY (user_id) REFERENCES crm_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ===================== SEED =====================
 INSERT INTO crm_stages (position, name, blocking, email_subject, email_body) VALUES
  (0,'Dossier reçu',0,'Bonne réception de votre candidature','Bonjour {prenom},\n\nNous avons bien reçu votre candidature pour L''Atelier By et vous en remercions. Notre équipe l''étudie et revient vers vous sous 5 jours ouvrés.\n\nÀ très vite,\nL''équipe recrutement'),
@@ -126,3 +155,9 @@ INSERT INTO crm_notes (candidate_id, position, body, is_private, author, date_la
 
 INSERT INTO crm_candidate_docs (candidate_id, stage_idx, doc_name, file_name, received) VALUES
  ((SELECT id FROM crm_candidates WHERE position=0),5,'DIP signé','DIP-lemaire-signe.pdf',1);
+
+-- Seed consultants. Both passwords are 'atelier-crm' (bcrypt) — CHANGE THEM in
+-- production (UPDATE crm_users SET password_hash = ... , or create real accounts).
+INSERT INTO crm_users (email, password_hash, name, role) VALUES
+ ('admin@latelierby.be',          '$2y$12$gUWkNDHO9OUaYNAGZ80s9eP0n7Pe7IcCZ1Sp/UZPBhzGOtWRhOvoy', 'Administrateur', 'admin'),
+ ('pierre.boseret@latelierby.be', '$2y$12$5JI8gCkg9zOja4IDBGIb2OYNB29A/2lWFZUm3PUCMyAoI8nJPkLNO', 'Pierre Boseret', 'consultant');

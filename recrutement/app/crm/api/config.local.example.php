@@ -17,10 +17,9 @@ return [
     'cors_origins' => '',
     // true = auto-login the demo candidate (no login screen).
     'demo_mode' => true,
-    // Consultant space (CRM) password — anyone with it can access the whole
-    // back-office. Prefer a bcrypt hash in production; generate one with:
+    // NB: CRM consultant accounts live in the `crm_users` table, not here.
+    // Create one with a bcrypt password:
     //   php -r "echo password_hash('votre-mot-de-passe', PASSWORD_BCRYPT), PHP_EOL;"
-    'crm_password_hash' => '',
-    // Or, simpler but less safe, a plaintext password (ignored when a hash is set):
-    'crm_password' => 'CHANGE_ME',
+    //   INSERT INTO crm_users (email, password_hash, name, role)
+    //     VALUES ('vous@latelierby.be', '<hash>', 'Votre Nom', 'admin');
 ];

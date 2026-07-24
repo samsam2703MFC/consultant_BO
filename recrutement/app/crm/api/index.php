@@ -31,26 +31,46 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') { http_response_code(20
 
 function out($d, int $c = 200): void { http_response_code($c); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
 
-/**
- * Verify a submitted password against the configured consultant password.
- * Prefers a bcrypt hash (crm_password_hash) when set, otherwise falls back to
- * a constant-time comparison against the plaintext password (crm_password).
- */
-function crm_check_password(array $config, string $pw): bool
+/** Fetch a consultant account by e-mail (any state), or null. */
+function crm_find_user(string $email): ?array
 {
-    if ($pw === '') return false;
-    $hash = (string) ($config['crm_password_hash'] ?? '');
-    if ($hash !== '') return password_verify($pw, $hash);
-    $plain = (string) ($config['crm_password'] ?? '');
-    return $plain !== '' && hash_equals($plain, $pw);
+    $st = db()->prepare('SELECT id, email, password_hash, name, role, active FROM crm_users WHERE email = ? LIMIT 1');
+    $st->execute([$email]);
+    $u = $st->fetch();
+    return $u ?: null;
+}
+
+/** The active account for the current session, or null (re-checks `active`). */
+function crm_current_user(): ?array
+{
+    if (empty($_SESSION['crm_user_id'])) return null;
+    $st = db()->prepare('SELECT id, email, name, role FROM crm_users WHERE id = ? AND active = 1 LIMIT 1');
+    $st->execute([(int) $_SESSION['crm_user_id']]);
+    $u = $st->fetch();
+    return $u ?: null;
+}
+
+/** Append a row to the access journal. Best-effort — never breaks the request. */
+function crm_log(?int $userId, string $email, string $event): void
+{
+    try {
+        $st = db()->prepare('INSERT INTO crm_login_log (user_id, email, event, ip, user_agent) VALUES (?,?,?,?,?)');
+        $st->execute([
+            $userId,
+            mb_substr($email, 0, 190),
+            $event,
+            $_SERVER['REMOTE_ADDR'] ?? null,
+            mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255),
+        ]);
+    } catch (Throwable $e) { /* logging must not block auth */ }
 }
 
 function crm_authenticated(): bool { return !empty($_SESSION['crm_auth']); }
 
-/** Stop the request with 401 unless the consultant session is authenticated. */
+/** Stop the request with 401 unless a still-active consultant is signed in. */
 function require_crm_auth(): void
 {
-    if (!crm_authenticated()) out(['error' => 'unauthenticated'], 401);
+    if (!crm_authenticated() || !crm_current_user()) out(['error' => 'unauthenticated'], 401);
 }
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -62,22 +82,37 @@ try {
     /* --- auth endpoints (no session required) --- */
     if ($method === 'POST' && $path === '/login') {
         $body = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $email = is_array($body) ? strtolower(trim((string) ($body['email'] ?? ''))) : '';
         $pw = is_array($body) ? (string) ($body['password'] ?? '') : '';
-        if (!crm_check_password($config, $pw)) {
+        $u = $email !== '' ? crm_find_user($email) : null;
+        if (!$u || (int) $u['active'] !== 1 || $pw === '' || !password_verify($pw, (string) $u['password_hash'])) {
+            crm_log($u ? (int) $u['id'] : null, $email, 'failure');
             usleep(300000); // small delay to blunt brute-force attempts
-            out(['error' => 'bad_password'], 401);
+            out(['error' => 'bad_credentials'], 401);
         }
         session_regenerate_id(true);
         $_SESSION['crm_auth'] = true;
-        out(['ok' => true]);
+        $_SESSION['crm_user_id'] = (int) $u['id'];
+        db()->prepare('UPDATE crm_users SET last_login_at = NOW() WHERE id = ?')->execute([(int) $u['id']]);
+        crm_log((int) $u['id'], $email, 'success');
+        out(['ok' => true, 'user' => ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']]]);
     }
     if ($method === 'POST' && $path === '/logout') {
+        if (!empty($_SESSION['crm_user_id'])) {
+            $st = db()->prepare('SELECT email FROM crm_users WHERE id = ?');
+            $st->execute([(int) $_SESSION['crm_user_id']]);
+            crm_log((int) $_SESSION['crm_user_id'], (string) ($st->fetchColumn() ?: ''), 'logout');
+        }
         $_SESSION = [];
         session_destroy();
         out(['ok' => true]);
     }
     if ($method === 'GET' && $path === '/session') {
-        out(['authenticated' => crm_authenticated()]);
+        $u = crm_authenticated() ? crm_current_user() : null;
+        out([
+            'authenticated' => (bool) $u,
+            'user' => $u ? ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']] : null,
+        ]);
     }
 
     /* --- everything below requires an authenticated consultant --- */

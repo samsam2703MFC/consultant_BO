@@ -23,12 +23,8 @@ $config = [
     // a login screen (mirrors the prototype). Set to '0' to require login.
     'demo_mode'    => getenv('DEMO_MODE') === '0' ? false : true,
     'demo_candidate_id' => 1,
-    // Consultant space (CRM) access — a single shared password gates the whole
-    // back-office. In production set CRM_PASSWORD_HASH (a bcrypt hash) via the
-    // environment; CRM_PASSWORD (plaintext) is a convenience for local dev.
-    // The default below is a DEV placeholder — override it in production.
-    'crm_password'      => getenv('CRM_PASSWORD') ?: 'atelier-crm',
-    'crm_password_hash' => getenv('CRM_PASSWORD_HASH') ?: '',
+    // NB: consultant access to the CRM is managed by the `crm_users` table
+    // (per-account e-mail + bcrypt password), not by config here.
 ];
 
 // Optional local override (NOT committed) — put DB credentials here on hosts
@@ -40,7 +36,7 @@ if (is_file($localFile)) {
         if (isset($local['db']) && is_array($local['db'])) {
             $config['db'] = array_merge($config['db'], $local['db']);
         }
-        foreach (['cors_origins', 'demo_mode', 'demo_candidate_id', 'crm_password', 'crm_password_hash'] as $k) {
+        foreach (['cors_origins', 'demo_mode', 'demo_candidate_id'] as $k) {
             if (array_key_exists($k, $local)) {
                 $config[$k] = $local[$k];
             }

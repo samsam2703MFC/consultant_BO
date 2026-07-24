@@ -2,6 +2,8 @@ import type { Stage, Candidate, Zone } from './data'
 
 const BASE = (import.meta.env.VITE_API_BASE as string) || './api'
 export type CrmState = { stages: Stage[]; candidates: Candidate[]; zones: Zone[] }
+export type CrmUser = { name: string; email: string; role: string }
+export type Session = { authenticated: boolean; user: CrmUser | null }
 
 let onUnauthorized: (() => void) | null = null
 /** Register a callback fired whenever the API answers 401 (session missing/expired). */
@@ -14,30 +16,32 @@ async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   return r
 }
 
-/** Whether the current browser session is authenticated for the consultant space. */
-export async function checkSession(): Promise<boolean> {
+/** Current session state — whether a consultant is signed in, and who. */
+export async function getSession(): Promise<Session> {
   try {
     const r = await fetch(`${BASE}/session`, { credentials: 'include' })
-    if (!r.ok) return false
+    if (!r.ok) return { authenticated: false, user: null }
     const d = await r.json()
-    return !!(d && d.authenticated)
+    return { authenticated: !!(d && d.authenticated), user: (d && d.user) || null }
   } catch {
-    return false
+    return { authenticated: false, user: null }
   }
 }
 
-/** Exchange the shared password for a session. Returns true on success. */
-export async function login(password: string): Promise<boolean> {
+/** Sign in with a consultant account. Returns the user on success, null otherwise. */
+export async function login(email: string, password: string): Promise<CrmUser | null> {
   try {
     const r = await fetch(`${BASE}/login`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ email, password }),
     })
-    return r.ok
+    if (!r.ok) return null
+    const d = await r.json()
+    return (d && d.user) || { name: '', email, role: 'consultant' }
   } catch {
-    return false
+    return null
   }
 }
 

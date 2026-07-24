@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, type Stage, type Candidate, type Note, type Zone,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
-import { getState, saveState, checkSession, logout, setUnauthorizedHandler } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, type CrmUser } from './api'
 import LoginGate from './LoginGate'
 
 const ACCENT = '#8D1D2C'
@@ -35,6 +35,7 @@ export default function App() {
   })
   const modalRef = useRef<HTMLDivElement>(null)
   const [auth, setAuth] = useState<'checking' | 'in' | 'out'>('checking')
+  const [user, setUser] = useState<CrmUser | null>(null)
   const authRef = useRef(auth); authRef.current = auth
   const N = s.stages.length
   const set = (patch: Partial<State> | ((st: State) => Partial<State>)) =>
@@ -43,8 +44,8 @@ export default function App() {
   // ---- auth gate: verify the consultant session before loading anything ----
   const loaded = useRef(false)
   useEffect(() => {
-    setUnauthorizedHandler(() => { loaded.current = false; setAuth('out') })
-    checkSession().then((ok) => setAuth(ok ? 'in' : 'out'))
+    setUnauthorizedHandler(() => { loaded.current = false; setUser(null); setAuth('out') })
+    getSession().then((sess) => { setUser(sess.user); setAuth(sess.authenticated ? 'in' : 'out') })
     return () => setUnauthorizedHandler(null)
   }, [])
 
@@ -56,7 +57,7 @@ export default function App() {
       loaded.current = true
     })
   }, [auth])
-  const doLogout = async () => { await logout(); loaded.current = false; setAuth('out') }
+  const doLogout = async () => { await logout(); loaded.current = false; setUser(null); setAuth('out') }
   useEffect(() => {
     if (!loaded.current) return
     const t = setTimeout(() => { saveState({ stages: s.stages, candidates: s.candidates, zones: s.zones }) }, 600)
@@ -148,7 +149,7 @@ export default function App() {
   const countWaiting = s.candidates.filter((c) => c.waiting && s.stages[clamp(c.stageIdx, N)].blocking).length
 
   if (auth === 'checking') return <div style={{ minHeight: '100vh', background: '#FCFBF8' }} />
-  if (auth === 'out') return <LoginGate onDone={() => setAuth('in')} />
+  if (auth === 'out') return <LoginGate onDone={(u) => { setUser(u); setAuth('in') }} />
 
   return (
     <>
@@ -169,6 +170,7 @@ export default function App() {
                 <Gear />
               </button>
               <span style={{ width: 1, height: 22, background: 'rgba(35,34,32,.12)', margin: '0 4px' }} />
+              {user && <span className="crm-hidecol" title={user.email} style={{ fontSize: '12.5px', fontWeight: 600, color: '#5C5950', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name || user.email}</span>}
               <button className="crm-gear" onClick={doLogout} aria-label="Se déconnecter" title="Se déconnecter" style={{ height: 38, padding: '0 13px', flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 7, fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', transition: 'all .2s' }}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
                 <span className="crm-hidecol">Déconnexion</span>
