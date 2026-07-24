@@ -1,0 +1,92 @@
+name: Verify Module 6 API
+
+# One-off end-to-end check: settings expose smtp flags; log a note, an outgoing
+# e-mail (no SMTP -> brouillon, graceful), and an incoming e-mail (recu); list
+# the thread; resend degrades to 400 smtp_not_configured; delete. Cleans up.
+
+on:
+  push:
+    branches: [claude/admin-password-y0wnxp]
+    paths: ['.github/workflows/verify_module6.yml']
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Exercise API
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set +e
+          BASE=http://127.0.0.1/crm/api
+          P='__m6_prospect'
+
+          echo "== temp consultant + login =="
+          php -r '
+            $c=require "/var/www/crm/public/api/config.php";$d=$c["db"];
+            $p=new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s",$d["host"],$d["port"],$d["name"],$d["charset"]),$d["user"],$d["pass"],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+            $p->prepare("INSERT INTO crm_users (email,password_hash,name,role,active) VALUES (?,?,?,?,1) ON DUPLICATE KEY UPDATE password_hash=VALUES(password_hash),active=1")
+              ->execute(["__m6test@local",password_hash("Test1234!",PASSWORD_DEFAULT),"M6 Test","consultant"]); echo "ok\n";'
+          curl -s -c /tmp/cj.txt -H "Content-Type: application/json" --data "{\"email\":\"__m6test@local\",\"password\":\"Test1234!\"}" -o /dev/null -w "login HTTP %{http_code}\n" "$BASE/login"
+
+          echo "== GET /settings (expect smtpConfigured field) =="
+          curl -s -b /tmp/cj.txt "$BASE/settings" | head -c 400; echo
+
+          echo "== POST note (expect status envoye) =="
+          curl -s -b /tmp/cj.txt -H "Content-Type: application/json" \
+            --data "{\"prospect\":\"$P\",\"channel\":\"note\",\"body\":\"Note interne de test\"}" "$BASE/messages"; echo
+
+          echo "== POST outgoing email, no SMTP (expect status brouillon, graceful) =="
+          OUT=$(curl -s -b /tmp/cj.txt -H "Content-Type: application/json" \
+            --data "{\"prospect\":\"$P\",\"channel\":\"email\",\"direction\":\"sortant\",\"to\":\"client@exemple.be\",\"subject\":\"Bonjour\",\"body\":\"Message de test\"}" "$BASE/messages")
+          echo "  resp: $OUT"
+          MID=$(echo "$OUT" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+
+          echo "== POST incoming email log (expect status recu) =="
+          curl -s -b /tmp/cj.txt -H "Content-Type: application/json" \
+            --data "{\"prospect\":\"$P\",\"channel\":\"email\",\"direction\":\"entrant\",\"subject\":\"Re: Bonjour\",\"body\":\"Reponse du client\"}" "$BASE/messages"; echo
+
+          echo "== GET /messages?prospect=$P (thread) =="
+          curl -s -b /tmp/cj.txt "$BASE/messages?prospect=$P" | head -c 700; echo
+
+          echo "== POST /messages/$MID/resend (no SMTP -> expect 400 smtp_not_configured) =="
+          curl -s -b /tmp/cj.txt -X POST -w "\n  HTTP %{http_code}\n" "$BASE/messages/$MID/resend"; echo
+
+          echo "== reject empty body (expect 422) =="
+          curl -s -b /tmp/cj.txt -H "Content-Type: application/json" --data "{\"prospect\":\"$P\",\"body\":\"  \"}" \
+            -o /dev/null -w "  empty body -> HTTP %{http_code}\n" "$BASE/messages"
+
+          echo "== DELETE /messages/$MID =="
+          curl -s -b /tmp/cj.txt -X DELETE -w "  HTTP %{http_code}\n" "$BASE/messages/$MID"
+
+          echo "== cleanup =="
+          php -r '
+            $c=require "/var/www/crm/public/api/config.php";$d=$c["db"];
+            $p=new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s",$d["host"],$d["port"],$d["name"],$d["charset"]),$d["user"],$d["pass"],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+            $p->exec("DELETE FROM crm_messages WHERE prospect=\"__m6_prospect\"");
+            $p->exec("DELETE FROM crm_login_log WHERE email=\"__m6test@local\"");
+            $p->exec("DELETE FROM crm_users WHERE email=\"__m6test@local\"");
+            echo "cleaned\n";'
+          rm -f /tmp/cj.txt
+          echo "done"
+          REMOTE
