@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  listMessages, sendMessage, resendMessage, deleteMessage, getSettings, saveSettings, testEmail, fetchInbox,
+  listMessages, sendMessage, resendMessage, deleteMessage, getSettings, saveSettings, testEmail, fetchInbox, setMessageTags,
   type Message, type MsgChannel, type MsgDirection, type AiSettings,
 } from './api'
 
@@ -37,6 +37,7 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
   const [fetching, setFetching] = useState(false)
   const [selected, setSelected] = useState<string>('') // prospect name; '' = tous
   const [search, setSearch] = useState('')
+  const [tagFilter, setTagFilter] = useState<string>('')
   const [showSettings, setShowSettings] = useState(false)
   const [settings, setSettings] = useState<AiSettings | null>(null)
 
@@ -86,10 +87,12 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
   }, [prospects, search])
 
   const thread = useMemo(() => {
-    if (selected === '') return messages
-    if (selected === '—') return messages.filter((m) => !m.prospect)
-    return messages.filter((m) => m.prospect === selected)
-  }, [messages, selected])
+    let list = messages
+    if (selected === '—') list = messages.filter((m) => !m.prospect)
+    else if (selected !== '') list = messages.filter((m) => m.prospect === selected)
+    if (tagFilter) list = list.filter((m) => (m.tags ?? []).includes(tagFilter))
+    return list
+  }, [messages, selected, tagFilter])
 
   const openSettings = async () => { setSettings(await getSettings()); setShowSettings(true) }
 
@@ -134,16 +137,21 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
         {/* Thread + composer */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, padding: 18, minHeight: 220 }}>
+            {tagFilter && (
+              <div style={{ marginBottom: 12 }}>
+                <button onClick={() => setTagFilter('')} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px', fontWeight: 600, background: '#EAE3F2', color: '#4B3F7A', border: 'none', borderRadius: 999, padding: '5px 12px', cursor: 'pointer', fontFamily: FONT }}>Étiquette : {tagFilter} <span style={{ fontSize: '13px' }}>×</span></button>
+              </div>
+            )}
             {loading ? (
               <div style={{ fontSize: '13.5px', color: '#B8B2A8' }}>Chargement…</div>
             ) : thread.length === 0 ? (
               <div style={{ textAlign: 'center', color: '#8A847C', padding: '38px 10px' }}>
-                <div style={{ fontSize: '14.5px', fontWeight: 500, color: '#5C5950' }}>Aucun message</div>
-                <div style={{ fontSize: '13px', marginTop: 6 }}>Écrivez le premier message ci-dessous.</div>
+                <div style={{ fontSize: '14.5px', fontWeight: 500, color: '#5C5950' }}>Aucun message{tagFilter ? ' avec cette étiquette' : ''}</div>
+                <div style={{ fontSize: '13px', marginTop: 6 }}>{tagFilter ? 'Retirez le filtre pour tout voir.' : 'Écrivez le premier message ci-dessous.'}</div>
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {thread.map((m) => <Bubble key={m.id} m={m} onResend={reload} onDelete={async () => { if (await deleteMessage(m.id)) setMessages((xs) => xs.filter((x) => x.id !== m.id)) }} />)}
+                {thread.map((m) => <Bubble key={m.id} m={m} onResend={reload} onTag={setTagFilter} onDelete={async () => { if (await deleteMessage(m.id)) setMessages((xs) => xs.filter((x) => x.id !== m.id)) }} />)}
               </div>
             )}
           </div>
@@ -181,10 +189,13 @@ function ProspectItem({ name, active, count, onClick, bold }: { name: string; ac
   )
 }
 
-function Bubble({ m, onResend, onDelete }: { m: Message; onResend: () => void; onDelete: () => void }) {
+function Bubble({ m, onResend, onDelete, onTag }: { m: Message; onResend: () => void; onDelete: () => void; onTag?: (t: string) => void }) {
   const out = m.direction === 'sortant'
   const [busy, setBusy] = useState(false)
+  const [tags, setTags] = useState<string[]>(m.tags ?? [])
   const resend = async () => { setBusy(true); await resendMessage(m.id); setBusy(false); onResend() }
+  const upd = async (next: string[]) => { const r = await setMessageTags(m.id, next); if (r) setTags(r) }
+  const addTag = () => { const t = prompt('Étiquette (ex. « à relancer », « important ») :'); if (t && t.trim()) void upd([...tags, t.trim()]) }
   return (
     <div style={{ display: 'flex', justifyContent: out ? 'flex-end' : 'flex-start' }}>
       <div style={{ maxWidth: '82%', background: out ? '#F7EFE6' : '#F1ECE4', border: '1px solid rgba(35,34,32,.07)', borderRadius: 12, padding: '11px 14px' }}>
@@ -198,6 +209,14 @@ function Bubble({ m, onResend, onDelete }: { m: Message; onResend: () => void; o
         {m.subject && <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220', marginBottom: 3 }}>{m.subject}</div>}
         <div style={{ fontSize: '13px', lineHeight: 1.55, color: '#3A3833', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.body}</div>
         {m.error && <div style={{ fontSize: '11px', color: '#9B2C2C', marginTop: 5 }}>⚠ {m.error}</div>}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 8, alignItems: 'center' }}>
+          {tags.map((t) => (
+            <span key={t} onClick={() => onTag?.(t)} title={onTag ? 'Filtrer par cette étiquette' : ''} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '10.5px', fontWeight: 600, background: '#EAE3F2', color: '#4B3F7A', borderRadius: 999, padding: '2px 8px', cursor: onTag ? 'pointer' : 'default' }}>
+              {t}<button onClick={(e) => { e.stopPropagation(); void upd(tags.filter((x) => x !== t)) }} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#8478A6', fontSize: '12px', lineHeight: 1, padding: 0 }}>×</button>
+            </span>
+          ))}
+          <button onClick={addTag} style={{ border: '1px dashed rgba(35,34,32,.22)', background: 'none', cursor: 'pointer', fontSize: '10.5px', fontWeight: 600, color: '#8A847C', borderRadius: 999, padding: '2px 8px', fontFamily: FONT }}>＋ étiquette</button>
+        </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 8, justifyContent: 'flex-end' }}>
           {out && m.channel === 'email' && (m.status === 'echec' || m.status === 'brouillon') && (
             <button style={{ ...btn(), padding: '4px 10px', fontSize: '11.5px' }} disabled={busy} onClick={resend}>{busy ? '…' : m.status === 'echec' ? 'Réessayer' : 'Envoyer'}</button>

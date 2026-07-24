@@ -781,6 +781,7 @@ function msg_row(array $r): array
         'body'      => $r['body'],
         'status'    => $r['status'],
         'error'     => $r['error'],
+        'tags'      => isset($r['tags']) && $r['tags'] !== '' ? array_values(array_filter(explode(',', (string) $r['tags']))) : [],
         'createdBy' => $r['created_by'],
         'createdAt' => $r['created_at'],
     ];
@@ -1155,6 +1156,20 @@ try {
     }
     if ($method === 'POST' && preg_match('#^/messages/(\d+)/resend$#', $path, $m)) {
         out(msg_resend((int) $m[1]));
+    }
+    if ($method === 'PUT' && preg_match('#^/messages/(\d+)/tags$#', $path, $m)) {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $tags = (is_array($b) && isset($b['tags']) && is_array($b['tags'])) ? $b['tags'] : [];
+        // Normalise: trim, drop commas/empties, cap length & count, dedupe.
+        $clean = [];
+        foreach ($tags as $t) {
+            $t = trim(str_replace(',', ' ', (string) $t));
+            if ($t !== '' && !in_array($t, $clean, true)) $clean[] = mb_substr($t, 0, 40);
+            if (count($clean) >= 12) break;
+        }
+        db()->prepare('UPDATE crm_messages SET tags = ? WHERE id = ?')
+            ->execute([$clean ? implode(',', $clean) : null, (int) $m[1]]);
+        out(['ok' => true, 'tags' => $clean]);
     }
     if ($method === 'DELETE' && preg_match('#^/messages/(\d+)$#', $path, $m)) {
         db()->prepare('DELETE FROM crm_messages WHERE id = ?')->execute([(int) $m[1]]);

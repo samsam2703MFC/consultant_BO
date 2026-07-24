@@ -213,6 +213,7 @@ CREATE TABLE crm_messages (
   body        MEDIUMTEXT NOT NULL,
   status      ENUM('brouillon','envoye','echec','recu') NOT NULL DEFAULT 'brouillon',
   error       VARCHAR(255) NULL,
+  tags        VARCHAR(255) NULL,                  -- étiquettes libres (séparées par des virgules)
   ext_uid     VARCHAR(255) NULL,                  -- identifiant IMAP (dédoublonnage réception)
   created_by  VARCHAR(160) NULL,
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

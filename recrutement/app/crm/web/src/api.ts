@@ -384,7 +384,17 @@ export type MsgStatus = 'brouillon' | 'envoye' | 'echec' | 'recu'
 export type Message = {
   id: number; prospect: string | null; direction: MsgDirection; channel: MsgChannel
   to: string | null; from: string | null; subject: string | null; body: string
-  status: MsgStatus; error: string | null; createdBy: string | null; createdAt: string
+  status: MsgStatus; error: string | null; tags?: string[]; createdBy: string | null; createdAt: string
+}
+
+/** Replace the tags on a message. Returns the normalised tag list. */
+export async function setMessageTags(id: number, tags: string[]): Promise<string[] | null> {
+  try {
+    const r = await apiFetch(`/messages/${id}/tags`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tags }) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && Array.isArray(d.tags)) ? d.tags : null
+  } catch { return null }
 }
 
 export async function listMessages(prospect?: string): Promise<{ messages: Message[]; smtpConfigured: boolean; imapConfigured: boolean }> {
