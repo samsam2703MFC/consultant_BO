@@ -1087,6 +1087,21 @@ try {
         }
         out(settings_public());
     }
+    // Send a real test e-mail through the saved SMTP config (setup validation).
+    if ($method === 'POST' && $path === '/settings/test-email') {
+        if (!smtp_configured()) out(['error' => 'smtp_not_configured'], 400);
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $to = is_array($b) ? trim((string) ($b['to'] ?? '')) : '';
+        if ($to === '') $to = (string) setting('smtp_from');
+        $err = null;
+        $ok = smtp_send(
+            $to,
+            'Test — Messagerie L\'Atelier By',
+            "Ceci est un e-mail de test envoyé depuis le CRM L'Atelier By.\n\nSi vous le recevez, la configuration SMTP fonctionne correctement.",
+            $err
+        );
+        out(['ok' => $ok, 'to' => $to, 'error' => $err], $ok ? 200 : 502);
+    }
 
     out(['error' => 'not_found', 'path' => $path], 404);
 } catch (Throwable $e) {

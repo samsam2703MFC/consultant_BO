@@ -328,6 +328,16 @@ export async function saveSettings(data: {
   } catch { return null }
 }
 
+/** Send a real test e-mail through the saved SMTP config. Returns ok + precise error. */
+export async function testEmail(to?: string): Promise<{ ok: boolean; to?: string; error?: string }> {
+  try {
+    const r = await apiFetch('/settings/test-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to }) })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d && d.ok) return { ok: true, to: d.to }
+    return { ok: false, error: (d && d.error) || `HTTP ${r.status}` }
+  } catch { return { ok: false, error: 'network' } }
+}
+
 // ---- Rendez-vous (Module 5) ----
 export type ApptStatus = 'prevu' | 'confirme' | 'annule' | 'termine'
 export type Appointment = {

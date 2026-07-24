@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  listMessages, sendMessage, resendMessage, deleteMessage, getSettings, saveSettings,
+  listMessages, sendMessage, resendMessage, deleteMessage, getSettings, saveSettings, testEmail,
   type Message, type MsgChannel, type MsgDirection, type AiSettings,
 } from './api'
 
@@ -141,7 +141,7 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
         <SmtpSettingsModal
           settings={settings}
           onClose={() => setShowSettings(false)}
-          onSaved={(s) => { setSettings(s); setSmtpConfigured(!!s.smtpConfigured); setShowSettings(false) }}
+          onPersist={(s) => { setSettings(s); setSmtpConfigured(!!s.smtpConfigured) }}
         />
       )}
     </div>
@@ -272,30 +272,70 @@ function Composer({ prospect, candidates, smtpConfigured, onSent }: {
   )
 }
 
-function SmtpSettingsModal({ settings, onClose, onSaved }: { settings: AiSettings; onClose: () => void; onSaved: (s: AiSettings) => void }) {
+function SmtpSettingsModal({ settings, onClose, onPersist }: { settings: AiSettings; onClose: () => void; onPersist: (s: AiSettings) => void }) {
   const [host, setHost] = useState(settings.smtpHost ?? '')
   const [port, setPort] = useState(settings.smtpPort ?? '587')
   const [secure, setSecure] = useState(settings.smtpSecure ?? 'tls')
   const [userName, setUserName] = useState(settings.smtpUser ?? '')
   const [pass, setPass] = useState('')
   const [from, setFrom] = useState(settings.smtpFrom ?? '')
-  const [fromName, setFromName] = useState(settings.smtpFromName ?? '')
+  const [fromName, setFromName] = useState(settings.smtpFromName || "L'Atelier By")
+  const [fromEdited, setFromEdited] = useState(!!settings.smtpFrom)
+  const [secureEdited, setSecureEdited] = useState(false)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
+  const [testTo, setTestTo] = useState(settings.smtpFrom ?? '')
+  const [testTouched, setTestTouched] = useState(!!settings.smtpFrom)
+  const [testing, setTesting] = useState(false)
+  const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
+  // Pré-remplissage intelligent : l'expéditeur (et le destinataire de test)
+  // suivent l'utilisateur tant qu'ils n'ont pas été édités à la main.
+  const onUser = (v: string) => {
+    setUserName(v)
+    if (!fromEdited) setFrom(v)
+    if (!testTouched) setTestTo(v)
+  }
+  // La sécurité suit le port (465 → SSL, sinon STARTTLS) sauf choix manuel.
+  const onPort = (v: string) => {
+    setPort(v)
+    if (!secureEdited) { const p = parseInt(v, 10); setSecure(p === 465 ? 'ssl' : p === 25 ? 'none' : 'tls') }
+  }
+
+  const buildPayload = () => {
+    const p: Record<string, string> = { smtpHost: host.trim(), smtpPort: port.trim(), smtpSecure: secure, smtpUser: userName.trim(), smtpFrom: (from || userName).trim(), smtpFromName: fromName.trim() }
+    if (pass.trim()) p.smtpPass = pass
+    return p
+  }
+  const persist = async (): Promise<AiSettings | null> => {
+    const res = await saveSettings(buildPayload())
+    if (res) onPersist(res)
+    return res
+  }
   const save = async () => {
+    if (!host.trim() || !(from || userName).trim()) { setErr('Serveur et adresse expéditeur sont requis.'); return }
     setSaving(true); setErr('')
-    const payload: Record<string, string> = { smtpHost: host.trim(), smtpPort: port.trim(), smtpSecure: secure, smtpUser: userName.trim(), smtpFrom: from.trim(), smtpFromName: fromName.trim() }
-    if (pass.trim()) payload.smtpPass = pass
-    const res = await saveSettings(payload)
+    const res = await persist()
     setSaving(false)
     if (!res) { setErr('Échec de l\'enregistrement.'); return }
-    onSaved(res)
+    onClose()
+  }
+  const runTest = async () => {
+    if (!host.trim() || !(from || userName).trim()) { setErr('Renseignez au moins le serveur et l\'expéditeur avant de tester.'); return }
+    setTesting(true); setErr(''); setTestMsg(null)
+    const res = await persist()                       // save first so the test uses these values
+    if (!res) { setTesting(false); setTestMsg({ ok: false, text: 'Impossible d\'enregistrer avant le test.' }); return }
+    const r = await testEmail(testTo.trim() || undefined)
+    setTesting(false)
+    setPass('')                                       // saved now — clear the field
+    setTestMsg(r.ok
+      ? { ok: true, text: `E-mail de test envoyé à ${r.to || testTo}. Vérifiez la boîte de réception.` }
+      : { ok: false, text: `Échec de l'envoi : ${r.error || 'erreur inconnue'}` })
   }
 
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(20,19,18,.44)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60, padding: 16, animation: 'crmFade .2s ease' }}>
-      <div style={{ width: 'min(540px, 94vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '26px 26px 22px' }} onClick={(e) => e.stopPropagation()}>
+      <div style={{ width: 'min(560px, 94vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '26px 26px 22px' }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <h2 style={{ fontSize: '20px', fontWeight: 500, margin: 0 }}>Connexion e-mail (SMTP)</h2>
           <button onClick={onClose} aria-label="Fermer" style={{ background: 'none', border: 'none', fontSize: 22, color: '#B8B2A8', cursor: 'pointer', lineHeight: 1 }}>×</button>
@@ -306,27 +346,38 @@ function SmtpSettingsModal({ settings, onClose, onSaved }: { settings: AiSetting
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 10 }}>
-            <div><label style={label}>Serveur SMTP</label><input style={input} value={host} onChange={(e) => setHost(e.target.value)} placeholder="smtp.gmail.com" /></div>
-            <div><label style={label}>Port</label><input style={input} value={port} onChange={(e) => setPort(e.target.value)} placeholder="587" /></div>
+            <div><label style={label}>Serveur SMTP</label><input style={input} value={host} onChange={(e) => setHost(e.target.value)} placeholder="smtp.exemple.be" /></div>
+            <div><label style={label}>Port</label><input style={input} value={port} onChange={(e) => onPort(e.target.value)} placeholder="587" /></div>
             <div><label style={label}>Sécurité</label>
-              <select style={input} value={secure} onChange={(e) => setSecure(e.target.value)}>
+              <select style={input} value={secure} onChange={(e) => { setSecureEdited(true); setSecure(e.target.value) }}>
                 <option value="tls">STARTTLS</option><option value="ssl">SSL</option><option value="none">Aucune</option>
               </select>
             </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <div><label style={label}>Utilisateur</label><input style={input} value={userName} onChange={(e) => setUserName(e.target.value)} placeholder="adresse@exemple.be" /></div>
-            <div><label style={label}>Mot de passe {settings.smtpConfigured ? '(laisser vide)' : ''}</label><input style={input} type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="••••••••" /></div>
+            <div><label style={label}>Utilisateur</label><input style={input} value={userName} onChange={(e) => onUser(e.target.value)} placeholder="adresse@exemple.be" /></div>
+            <div><label style={label}>Mot de passe {settings.smtpConfigured ? '(laisser vide)' : ''}</label><input style={input} type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="••••••••" autoComplete="new-password" /></div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <div><label style={label}>Adresse expéditeur</label><input style={input} type="email" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="recrutement@latelierby.be" /></div>
+            <div><label style={label}>Adresse expéditeur</label><input style={input} type="email" value={from} onChange={(e) => { setFromEdited(true); setFrom(e.target.value) }} placeholder="franchise@atelierby.be" /></div>
             <div><label style={label}>Nom affiché</label><input style={input} value={fromName} onChange={(e) => setFromName(e.target.value)} placeholder="L'Atelier By" /></div>
           </div>
           {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
           <div style={{ fontSize: '11.5px', color: '#B8B2A8' }}>Le mot de passe est stocké côté serveur et n'est jamais réaffiché.</div>
+
+          {/* Test de connexion : enregistre puis envoie un vrai e-mail */}
+          <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14, marginTop: 2 }}>
+            <label style={label}>Tester l'envoi</label>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <input style={{ ...input, flex: '1 1 200px' }} type="email" value={testTo} onChange={(e) => { setTestTouched(true); setTestTo(e.target.value) }} placeholder="destinataire du test" />
+              <button style={{ ...btn(), padding: '10px 16px', whiteSpace: 'nowrap', opacity: testing ? 0.6 : 1 }} disabled={testing} onClick={runTest}>{testing ? 'Envoi…' : '✉ Envoyer un test'}</button>
+            </div>
+            {testMsg && <div style={{ fontSize: '12.5px', fontWeight: 500, marginTop: 8, color: testMsg.ok ? '#1A6629' : '#9B2C2C' }}>{testMsg.ok ? '✓ ' : '⚠ '}{testMsg.text}</div>}
+            <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6 }}>Le test enregistre d'abord les réglages, puis envoie un e-mail réel — l'erreur SMTP exacte s'affiche en cas d'échec.</div>
+          </div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
-          <button style={btn()} onClick={onClose}>Annuler</button>
+          <button style={btn()} onClick={onClose}>Fermer</button>
           <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
         </div>
       </div>
