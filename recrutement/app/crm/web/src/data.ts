@@ -14,9 +14,21 @@ export type PortalProfile = {
 export type Candidate = {
   name: string; email?: string; zone: string; stageIdx: number; waiting: boolean; updated: string
   docState: DocState; notes: Note[]
-  closed?: boolean; closureNote?: string; closedDate?: string
+  closed?: boolean; closureNote?: string; closureReason?: string; closedDate?: string
   portal?: PortalProfile | null
 }
+/** Motifs de clôture / d'abandon d'un dossier candidat. */
+export const CLOSURE_REASONS = [
+  'Parcours abouti — boutique ouverte',
+  'Financement refusé',
+  'Apport insuffisant',
+  'Candidat non retenu',
+  'Désistement du candidat',
+  'Injoignable / sans réponse',
+  'Projet reporté',
+  'Zone indisponible',
+  'Autre',
+]
 export type Zone = { name: string; type: string; kind: 'available' | 'shop' | 'target'; meta: string }
 
 export const AV = ['#8D1D2C', '#232220', '#7A2E4A', '#6b4420', '#3F5B4C']

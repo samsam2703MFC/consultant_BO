@@ -1452,7 +1452,7 @@ function read_state(): array
             'waiting' => (bool) $c['waiting'], 'updated' => $c['updated_label'],
             'docState' => $docsByCand[$c['id']] ?? (object) [],
             'notes' => $notesByCand[$c['id']] ?? [],
-            'closed' => (bool) $c['closed'], 'closureNote' => $c['closure_note'] ?? '', 'closedDate' => $c['closed_date'] ?? '',
+            'closed' => (bool) $c['closed'], 'closureNote' => $c['closure_note'] ?? '', 'closureReason' => $c['closure_reason'] ?? '', 'closedDate' => $c['closed_date'] ?? '',
             'portal' => ($em !== '' && isset($portalByEmail[$em])) ? $portalByEmail[$em] : null,
         ];
     }
@@ -1494,7 +1494,7 @@ function write_state(array $st): void
             $insZone->execute([$i, (string) ($z['name'] ?? ''), (string) ($z['type'] ?? ''), $kind, (string) ($z['meta'] ?? '')]);
         }
 
-        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closed_date) VALUES (?,?,?,?,?,?,?,?,?,?)');
+        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
         $insNote = $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label) VALUES (?,?,?,?,?,?)');
         $insCDoc = $pdo->prepare('INSERT INTO crm_candidate_docs (candidate_id,stage_idx,doc_name,file_name,received) VALUES (?,?,?,?,?)');
         foreach (($st['candidates'] ?? []) as $i => $c) {
@@ -1503,7 +1503,9 @@ function write_state(array $st): void
                 isset($c['email']) && $c['email'] !== '' ? mb_substr((string) $c['email'], 0, 190) : null,
                 (string) ($c['zone'] ?? ''), (int) ($c['stageIdx'] ?? 0),
                 !empty($c['waiting']) ? 1 : 0, (string) ($c['updated'] ?? ''),
-                !empty($c['closed']) ? 1 : 0, (string) ($c['closureNote'] ?? ''), (string) ($c['closedDate'] ?? ''),
+                !empty($c['closed']) ? 1 : 0, (string) ($c['closureNote'] ?? ''),
+                isset($c['closureReason']) && $c['closureReason'] !== '' ? mb_substr((string) $c['closureReason'], 0, 120) : null,
+                (string) ($c['closedDate'] ?? ''),
             ]);
             $cid = (int) $pdo->lastInsertId();
             foreach (($c['notes'] ?? []) as $ni => $n) {

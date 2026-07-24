@@ -61,6 +61,7 @@ CREATE TABLE crm_candidates (
   updated_label VARCHAR(60) NOT NULL DEFAULT '',
   closed        TINYINT(1) NOT NULL DEFAULT 0,
   closure_note  TEXT NULL,
+  closure_reason VARCHAR(120) NULL,               -- motif d'abandon / de clôture
   closed_date   VARCHAR(60) NULL,
   created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_crm_candidates_email (email)
