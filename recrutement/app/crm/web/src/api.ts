@@ -303,8 +303,11 @@ export async function analyzeDocument(id: number): Promise<{ ai?: DocAI; error?:
 export type AiSettings = {
   aiConfigured: boolean; aiModel: string
   gcalConfigured?: boolean; gcalCalendarId?: string | null
+  smtpConfigured?: boolean; smtpHost?: string | null; smtpPort?: string | null
+  smtpUser?: string | null; smtpFrom?: string | null; smtpFromName?: string | null
+  smtpSecure?: string | null
 }
-const DEFAULT_SETTINGS: AiSettings = { aiConfigured: false, aiModel: 'claude-opus-5', gcalConfigured: false, gcalCalendarId: null }
+const DEFAULT_SETTINGS: AiSettings = { aiConfigured: false, aiModel: 'claude-opus-5', gcalConfigured: false, gcalCalendarId: null, smtpConfigured: false }
 export async function getSettings(): Promise<AiSettings> {
   try {
     const r = await apiFetch('/settings')
@@ -315,6 +318,8 @@ export async function getSettings(): Promise<AiSettings> {
 export async function saveSettings(data: {
   anthropicApiKey?: string; aiModel?: string
   googleServiceAccount?: string; googleCalendarId?: string
+  smtpHost?: string; smtpPort?: string; smtpUser?: string; smtpPass?: string
+  smtpFrom?: string; smtpFromName?: string; smtpSecure?: string
 }): Promise<AiSettings | null> {
   try {
     const r = await apiFetch('/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
@@ -355,6 +360,53 @@ export async function saveAppointment(id: number | null, data: Partial<Appointme
 
 export async function deleteAppointment(id: number): Promise<boolean> {
   try { const r = await apiFetch(`/appointments/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
+// ---- Messagerie (Module 6) ----
+export type MsgDirection = 'sortant' | 'entrant'
+export type MsgChannel = 'email' | 'note'
+export type MsgStatus = 'brouillon' | 'envoye' | 'echec' | 'recu'
+export type Message = {
+  id: number; prospect: string | null; direction: MsgDirection; channel: MsgChannel
+  to: string | null; from: string | null; subject: string | null; body: string
+  status: MsgStatus; error: string | null; createdBy: string | null; createdAt: string
+}
+
+export async function listMessages(prospect?: string): Promise<{ messages: Message[]; smtpConfigured: boolean }> {
+  try {
+    const qs = prospect ? `?prospect=${encodeURIComponent(prospect)}` : ''
+    const r = await apiFetch('/messages' + qs)
+    if (!r.ok) return { messages: [], smtpConfigured: false }
+    const d = await r.json()
+    return { messages: Array.isArray(d?.messages) ? d.messages : [], smtpConfigured: !!d?.smtpConfigured }
+  } catch { return { messages: [], smtpConfigured: false } }
+}
+
+/** Compose/log a message. When channel=email & direction=sortant & SMTP is set,
+ *  the server sends it. Returns the stored status ('envoye' | 'brouillon' | 'echec' | 'recu'). */
+export async function sendMessage(data: {
+  prospect?: string | null; direction?: MsgDirection; channel?: MsgChannel
+  to?: string; subject?: string; body: string
+}): Promise<{ ok: boolean; id?: number; status?: MsgStatus; error?: string | null }> {
+  try {
+    const r = await apiFetch('/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return { ok: false, error: (d && d.error) || 'error' }
+    return { ok: true, id: d?.id, status: d?.status, error: d?.error ?? null }
+  } catch { return { ok: false, error: 'network' } }
+}
+
+export async function resendMessage(id: number): Promise<{ ok: boolean; status?: MsgStatus; error?: string | null }> {
+  try {
+    const r = await apiFetch(`/messages/${id}/resend`, { method: 'POST' })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return { ok: false, error: (d && d.error) || 'error' }
+    return { ok: !!d?.ok, status: d?.status, error: d?.error ?? null }
+  } catch { return { ok: false, error: 'network' } }
+}
+
+export async function deleteMessage(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/messages/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
 }
 
 /** Upload a photo for an opportunity; returns the stored web path or null. */

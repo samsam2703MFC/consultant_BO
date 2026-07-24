@@ -1,0 +1,335 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  listMessages, sendMessage, resendMessage, deleteMessage, getSettings, saveSettings,
+  type Message, type MsgChannel, type MsgDirection, type AiSettings,
+} from './api'
+
+const ACCENT = '#8D1D2C'
+const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
+
+export type ProspectLite = { name: string; zone: string }
+
+const STATUS: Record<string, { label: string; bg: string; fg: string }> = {
+  brouillon: { label: 'Brouillon', bg: '#F1ECE4', fg: '#5C5950' },
+  envoye: { label: 'Envoyé', bg: '#E7F2EA', fg: '#1A6629' },
+  echec: { label: 'Échec', bg: '#F7E6E6', fg: '#9B2C2C' },
+  recu: { label: 'Reçu', bg: '#EFEDF6', fg: '#4B3F7A' },
+}
+const statusStyle = (s: string): React.CSSProperties => {
+  const o = STATUS[s]
+  return { display: 'inline-flex', borderRadius: 999, padding: '2px 9px', fontSize: '10.5px', fontWeight: 600, background: o?.bg ?? '#EFEAE1', color: o?.fg ?? '#5C5950', whiteSpace: 'nowrap' }
+}
+
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
+const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
+const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
+const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+
+const fmtWhen = (s: string) => new Date(s.replace(' ', 'T')).toLocaleString('fr-BE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+export default function Messagerie({ candidates, user }: { candidates: ProspectLite[]; user: string }) {
+  const [messages, setMessages] = useState<Message[]>([])
+  const [smtpConfigured, setSmtpConfigured] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [selected, setSelected] = useState<string>('') // prospect name; '' = tous
+  const [search, setSearch] = useState('')
+  const [showSettings, setShowSettings] = useState(false)
+  const [settings, setSettings] = useState<AiSettings | null>(null)
+
+  const reload = async () => {
+    setLoading(true)
+    const { messages, smtpConfigured } = await listMessages()
+    setMessages(messages)
+    setSmtpConfigured(smtpConfigured)
+    setLoading(false)
+  }
+  useEffect(() => { void reload() }, [])
+
+  // Prospects that have at least one message, plus all known candidates.
+  const prospects = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const m of messages) {
+      const k = m.prospect ?? '—'
+      counts.set(k, (counts.get(k) ?? 0) + 1)
+    }
+    const names = new Set<string>([...candidates.map((c) => c.name), ...[...counts.keys()].filter((k) => k !== '—')])
+    const list = [...names].map((name) => ({ name, count: counts.get(name) ?? 0 }))
+    list.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    const general = counts.get('—') ?? 0
+    return { list, general }
+  }, [messages, candidates])
+
+  const filteredProspects = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return q ? prospects.list.filter((p) => p.name.toLowerCase().includes(q)) : prospects.list
+  }, [prospects, search])
+
+  const thread = useMemo(() => {
+    if (selected === '') return messages
+    if (selected === '—') return messages.filter((m) => !m.prospect)
+    return messages.filter((m) => m.prospect === selected)
+  }, [messages, selected])
+
+  const openSettings = async () => { setSettings(await getSettings()); setShowSettings(true) }
+
+  return (
+    <div style={{ animation: 'crmUp .3s ease' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 20 }}>
+        <div>
+          <p style={eyebrow}>Communication</p>
+          <h1 style={h1}>Messagerie</h1>
+          <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: '8px 0 0', maxWidth: '58ch' }}>
+            L'historique des échanges avec chaque prospect. {smtpConfigured
+              ? 'Les e-mails sont envoyés directement depuis le CRM.'
+              : 'Connectez votre e-mail pour envoyer directement depuis le CRM.'}
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, color: smtpConfigured ? '#1A6629' : '#B8B2A8' }}>
+            <span style={{ width: 8, height: 8, borderRadius: 999, background: smtpConfigured ? '#1A6629' : '#CFC8BC' }} />
+            {smtpConfigured ? 'E-mail connecté' : 'E-mail non connecté'}
+          </span>
+          <button style={btn()} onClick={openSettings}>⚙ E-mail</button>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(200px, 260px) 1fr', gap: 18, alignItems: 'start' }} className="crm-msg-grid">
+        {/* Prospect list */}
+        <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, overflow: 'hidden' }}>
+          <div style={{ padding: 12, borderBottom: '1px solid rgba(35,34,32,.08)' }}>
+            <input style={{ ...input, padding: '8px 11px', fontSize: '13px' }} placeholder="Rechercher un prospect…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          <div style={{ maxHeight: 460, overflowY: 'auto' }}>
+            <ProspectItem name="Tous les échanges" active={selected === ''} count={messages.length} onClick={() => setSelected('')} bold />
+            {prospects.general > 0 && <ProspectItem name="Sans prospect" active={selected === '—'} count={prospects.general} onClick={() => setSelected('—')} />}
+            {filteredProspects.map((p) => (
+              <ProspectItem key={p.name} name={p.name} active={selected === p.name} count={p.count} onClick={() => setSelected(p.name)} />
+            ))}
+            {filteredProspects.length === 0 && <div style={{ padding: '14px 14px', fontSize: '12.5px', color: '#B8B2A8' }}>Aucun prospect.</div>}
+          </div>
+        </div>
+
+        {/* Thread + composer */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, padding: 18, minHeight: 220 }}>
+            {loading ? (
+              <div style={{ fontSize: '13.5px', color: '#B8B2A8' }}>Chargement…</div>
+            ) : thread.length === 0 ? (
+              <div style={{ textAlign: 'center', color: '#8A847C', padding: '38px 10px' }}>
+                <div style={{ fontSize: '14.5px', fontWeight: 500, color: '#5C5950' }}>Aucun message</div>
+                <div style={{ fontSize: '13px', marginTop: 6 }}>Écrivez le premier message ci-dessous.</div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {thread.map((m) => <Bubble key={m.id} m={m} onResend={reload} onDelete={async () => { if (await deleteMessage(m.id)) setMessages((xs) => xs.filter((x) => x.id !== m.id)) }} />)}
+              </div>
+            )}
+          </div>
+
+          <Composer
+            prospect={selected && selected !== '—' ? selected : ''}
+            candidates={candidates}
+            smtpConfigured={smtpConfigured}
+            onSent={reload}
+          />
+        </div>
+      </div>
+
+      {showSettings && settings && (
+        <SmtpSettingsModal
+          settings={settings}
+          onClose={() => setShowSettings(false)}
+          onSaved={(s) => { setSettings(s); setSmtpConfigured(!!s.smtpConfigured); setShowSettings(false) }}
+        />
+      )}
+    </div>
+  )
+}
+
+function ProspectItem({ name, active, count, onClick, bold }: { name: string; active: boolean; count: number; onClick: () => void; bold?: boolean }) {
+  return (
+    <button onClick={onClick} style={{
+      width: '100%', textAlign: 'left', border: 'none', borderBottom: '1px solid rgba(35,34,32,.05)', cursor: 'pointer',
+      background: active ? '#F7EFE6' : 'transparent', padding: '10px 14px', fontFamily: FONT,
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+    }}>
+      <span style={{ fontSize: '13px', fontWeight: bold ? 600 : 500, color: active ? ACCENT : '#3A3833', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+      {count > 0 && <span style={{ fontSize: '11px', fontWeight: 600, color: '#B8B2A8', flex: '0 0 auto' }}>{count}</span>}
+    </button>
+  )
+}
+
+function Bubble({ m, onResend, onDelete }: { m: Message; onResend: () => void; onDelete: () => void }) {
+  const out = m.direction === 'sortant'
+  const [busy, setBusy] = useState(false)
+  const resend = async () => { setBusy(true); await resendMessage(m.id); setBusy(false); onResend() }
+  return (
+    <div style={{ display: 'flex', justifyContent: out ? 'flex-end' : 'flex-start' }}>
+      <div style={{ maxWidth: '82%', background: out ? '#F7EFE6' : '#F1ECE4', border: '1px solid rgba(35,34,32,.07)', borderRadius: 12, padding: '11px 14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '11px', fontWeight: 600, color: '#8A847C' }}>
+            {m.channel === 'note' ? '📝 Note' : out ? '↗ ' + (m.to || 'e-mail') : '↘ ' + (m.from || 'reçu')}
+          </span>
+          <span style={statusStyle(m.status)}>{STATUS[m.status]?.label ?? m.status}</span>
+          <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>{fmtWhen(m.createdAt)}</span>
+        </div>
+        {m.subject && <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220', marginBottom: 3 }}>{m.subject}</div>}
+        <div style={{ fontSize: '13px', lineHeight: 1.55, color: '#3A3833', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.body}</div>
+        {m.error && <div style={{ fontSize: '11px', color: '#9B2C2C', marginTop: 5 }}>⚠ {m.error}</div>}
+        <div style={{ display: 'flex', gap: 8, marginTop: 8, justifyContent: 'flex-end' }}>
+          {out && m.channel === 'email' && (m.status === 'echec' || m.status === 'brouillon') && (
+            <button style={{ ...btn(), padding: '4px 10px', fontSize: '11.5px' }} disabled={busy} onClick={resend}>{busy ? '…' : m.status === 'echec' ? 'Réessayer' : 'Envoyer'}</button>
+          )}
+          <button style={{ ...btn(), padding: '4px 9px', fontSize: '11.5px', color: '#9B2C2C', borderColor: 'rgba(155,44,44,.22)' }} onClick={onDelete} aria-label="Supprimer">✕</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Composer({ prospect, candidates, smtpConfigured, onSent }: {
+  prospect: string; candidates: ProspectLite[]; smtpConfigured: boolean; onSent: () => void
+}) {
+  const [channel, setChannel] = useState<MsgChannel>('email')
+  const [direction, setDirection] = useState<MsgDirection>('sortant')
+  const [prospectName, setProspectName] = useState(prospect)
+  const [to, setTo] = useState('')
+  const [subject, setSubject] = useState('')
+  const [body, setBody] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [flash, setFlash] = useState('')
+  useEffect(() => { setProspectName(prospect) }, [prospect])
+
+  const submit = async () => {
+    if (!body.trim()) { setFlash('Le message est vide.'); return }
+    if (channel === 'email' && direction === 'sortant' && !to.trim()) { setFlash('Indiquez le destinataire.'); return }
+    setBusy(true); setFlash('')
+    const res = await sendMessage({ prospect: prospectName || null, direction, channel, to: to.trim() || undefined, subject: subject.trim() || undefined, body })
+    setBusy(false)
+    if (!res.ok) { setFlash('Échec : ' + (res.error || 'erreur')); return }
+    setBody(''); setSubject('')
+    setFlash(res.status === 'envoye' ? '✓ Message envoyé.' : res.status === 'brouillon' ? '✓ Enregistré (e-mail non connecté — brouillon).' : res.status === 'echec' ? '⚠ Envoi échoué : ' + (res.error || '') + ' — enregistré.' : '✓ Enregistré.')
+    onSent()
+  }
+
+  const seg = (active: boolean): React.CSSProperties => ({ ...btn(), padding: '5px 11px', fontSize: '12px', background: active ? ACCENT : '#fff', color: active ? '#fff' : '#5C5950', borderColor: active ? ACCENT : 'rgba(35,34,32,.14)' })
+
+  return (
+    <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, padding: 16 }}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button style={seg(channel === 'email')} onClick={() => setChannel('email')}>E-mail</button>
+          <button style={seg(channel === 'note')} onClick={() => setChannel('note')}>Note interne</button>
+        </div>
+        {channel === 'email' && (
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button style={seg(direction === 'sortant')} onClick={() => setDirection('sortant')}>Envoyé</button>
+            <button style={seg(direction === 'entrant')} onClick={() => setDirection('entrant')}>Reçu (log)</button>
+          </div>
+        )}
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div>
+            <label style={label}>Prospect</label>
+            <input style={input} list="crm-msg-prospects" value={prospectName} onChange={(e) => setProspectName(e.target.value)} placeholder="Nom du prospect" />
+            <datalist id="crm-msg-prospects">{candidates.map((c) => <option key={c.name} value={c.name}>{c.zone}</option>)}</datalist>
+          </div>
+          {channel === 'email' && (
+            <div>
+              <label style={label}>{direction === 'sortant' ? 'Destinataire' : 'Expéditeur'}</label>
+              <input style={input} type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="adresse@exemple.be" />
+            </div>
+          )}
+        </div>
+        {channel === 'email' && (
+          <div>
+            <label style={label}>Objet</label>
+            <input style={input} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Objet de l'e-mail" />
+          </div>
+        )}
+        <div>
+          <label style={label}>{channel === 'note' ? 'Note' : 'Message'}</label>
+          <textarea style={{ ...input, minHeight: 96, resize: 'vertical' }} value={body} onChange={(e) => setBody(e.target.value)} placeholder={channel === 'note' ? 'Note interne (non envoyée)…' : 'Votre message…'} />
+        </div>
+
+        {channel === 'email' && direction === 'sortant' && !smtpConfigured && (
+          <div style={{ fontSize: '12px', color: '#8A847C', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px' }}>
+            E-mail non connecté : le message sera enregistré comme brouillon. Configurez l'envoi via « ⚙ E-mail ».
+          </div>
+        )}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <span style={{ fontSize: '12.5px', color: flash.startsWith('⚠') || flash.startsWith('Échec') ? '#9B2C2C' : '#1A6629', fontWeight: 500 }}>{flash}</span>
+          <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={submit}>
+            {busy ? '…' : channel === 'note' ? 'Enregistrer la note' : direction === 'sortant' ? (smtpConfigured ? 'Envoyer' : 'Enregistrer') : 'Enregistrer le message reçu'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function SmtpSettingsModal({ settings, onClose, onSaved }: { settings: AiSettings; onClose: () => void; onSaved: (s: AiSettings) => void }) {
+  const [host, setHost] = useState(settings.smtpHost ?? '')
+  const [port, setPort] = useState(settings.smtpPort ?? '587')
+  const [secure, setSecure] = useState(settings.smtpSecure ?? 'tls')
+  const [userName, setUserName] = useState(settings.smtpUser ?? '')
+  const [pass, setPass] = useState('')
+  const [from, setFrom] = useState(settings.smtpFrom ?? '')
+  const [fromName, setFromName] = useState(settings.smtpFromName ?? '')
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState('')
+
+  const save = async () => {
+    setSaving(true); setErr('')
+    const payload: Record<string, string> = { smtpHost: host.trim(), smtpPort: port.trim(), smtpSecure: secure, smtpUser: userName.trim(), smtpFrom: from.trim(), smtpFromName: fromName.trim() }
+    if (pass.trim()) payload.smtpPass = pass
+    const res = await saveSettings(payload)
+    setSaving(false)
+    if (!res) { setErr('Échec de l\'enregistrement.'); return }
+    onSaved(res)
+  }
+
+  return (
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(20,19,18,.44)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60, padding: 16, animation: 'crmFade .2s ease' }}>
+      <div style={{ width: 'min(540px, 94vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '26px 26px 22px' }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <h2 style={{ fontSize: '20px', fontWeight: 500, margin: 0 }}>Connexion e-mail (SMTP)</h2>
+          <button onClick={onClose} aria-label="Fermer" style={{ background: 'none', border: 'none', fontSize: 22, color: '#B8B2A8', cursor: 'pointer', lineHeight: 1 }}>×</button>
+        </div>
+        <p style={{ fontSize: '13px', lineHeight: 1.6, color: '#8A847C', margin: '0 0 18px' }}>
+          Renseignez le serveur d'envoi de votre boîte e-mail (ex. Gmail : <b>smtp.gmail.com</b> port <b>587</b> TLS, avec un mot de passe d'application).
+          {settings.smtpConfigured && <><br /><span style={{ color: '#1A6629', fontWeight: 600 }}>✓ Un serveur est déjà configuré</span> — laissez le mot de passe vide pour le conserver.</>}
+        </p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 10 }}>
+            <div><label style={label}>Serveur SMTP</label><input style={input} value={host} onChange={(e) => setHost(e.target.value)} placeholder="smtp.gmail.com" /></div>
+            <div><label style={label}>Port</label><input style={input} value={port} onChange={(e) => setPort(e.target.value)} placeholder="587" /></div>
+            <div><label style={label}>Sécurité</label>
+              <select style={input} value={secure} onChange={(e) => setSecure(e.target.value)}>
+                <option value="tls">STARTTLS</option><option value="ssl">SSL</option><option value="none">Aucune</option>
+              </select>
+            </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div><label style={label}>Utilisateur</label><input style={input} value={userName} onChange={(e) => setUserName(e.target.value)} placeholder="adresse@exemple.be" /></div>
+            <div><label style={label}>Mot de passe {settings.smtpConfigured ? '(laisser vide)' : ''}</label><input style={input} type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="••••••••" /></div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div><label style={label}>Adresse expéditeur</label><input style={input} type="email" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="recrutement@latelierby.be" /></div>
+            <div><label style={label}>Nom affiché</label><input style={input} value={fromName} onChange={(e) => setFromName(e.target.value)} placeholder="L'Atelier By" /></div>
+          </div>
+          {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
+          <div style={{ fontSize: '11.5px', color: '#B8B2A8' }}>Le mot de passe est stocké côté serveur et n'est jamais réaffiché.</div>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+          <button style={btn()} onClick={onClose}>Annuler</button>
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}

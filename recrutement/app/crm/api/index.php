@@ -301,6 +301,13 @@ function settings_public(): array
         'aiModel'        => ai_model(),
         'gcalConfigured' => gcal_configured(),
         'gcalCalendarId' => setting('google_calendar_id'),
+        'smtpConfigured' => smtp_configured(),
+        'smtpHost'       => setting('smtp_host'),
+        'smtpPort'       => setting('smtp_port'),
+        'smtpUser'       => setting('smtp_user'),
+        'smtpFrom'       => setting('smtp_from'),
+        'smtpFromName'   => setting('smtp_from_name'),
+        'smtpSecure'     => setting('smtp_secure') ?: 'tls',
     ];
 }
 
@@ -648,6 +655,179 @@ function appt_save(?int $id, array $b, ?string $user): int
     return (int) $id;
 }
 
+/* ===================== Messagerie (Module 6) ===================== */
+
+/** True when an SMTP host + sender address are configured. */
+function smtp_configured(): bool
+{
+    return setting('smtp_host') !== null && setting('smtp_from') !== null;
+}
+
+/**
+ * Send a plain-text e-mail through the configured SMTP server (fsockopen;
+ * STARTTLS or implicit SSL + AUTH LOGIN). Returns true on success; on failure
+ * fills $err with a short reason.
+ */
+function smtp_send(string $to, string $subject, string $bodyText, ?string &$err): bool
+{
+    $host = (string) setting('smtp_host');
+    $port = (int) (setting('smtp_port') ?: 587);
+    $user = setting('smtp_user');
+    $pass = setting('smtp_pass');
+    $from = (string) setting('smtp_from');
+    $secure = strtolower((string) (setting('smtp_secure') ?: 'tls'));   // tls | ssl | none
+    $fromName = (string) (setting('smtp_from_name') ?: "L'Atelier By");
+
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) { $err = 'destinataire invalide'; return false; }
+
+    $transport = ($secure === 'ssl') ? "ssl://{$host}" : $host;
+    $fp = @fsockopen($transport, $port, $errno, $errstr, 20);
+    if (!$fp) { $err = "connexion SMTP échouée : {$errstr}"; return false; }
+    stream_set_timeout($fp, 20);
+
+    // Write a command (skip on empty) then read one full (multi-line) reply.
+    $send = function (string $cmd) use ($fp): array {
+        if ($cmd !== '') fwrite($fp, $cmd . "\r\n");
+        $data = '';
+        while (($line = fgets($fp, 515)) !== false) {
+            $data .= $line;
+            if (strlen($line) < 4 || $line[3] === ' ') break;
+        }
+        return [(int) substr($data, 0, 3), $data];
+    };
+    $ehlo = (string) ($_SERVER['SERVER_NAME'] ?? 'localhost');
+    $fail = function (string $m) use ($fp, &$err): bool { $err = $m; @fclose($fp); return false; };
+
+    [$code] = $send('');                                    // server greeting
+    if ($code !== 220) return $fail("accueil SMTP inattendu ({$code})");
+
+    [$code] = $send("EHLO {$ehlo}");
+    if ($code !== 250) { [$code] = $send("HELO {$ehlo}"); if ($code !== 250) return $fail("EHLO refusé ({$code})"); }
+
+    if ($secure === 'tls') {
+        [$code] = $send('STARTTLS');
+        if ($code !== 220) return $fail("STARTTLS refusé ({$code})");
+        if (!@stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) return $fail('échec du chiffrement TLS');
+        [$code] = $send("EHLO {$ehlo}");
+        if ($code !== 250) return $fail("EHLO (TLS) refusé ({$code})");
+    }
+
+    if ($user !== null && $pass !== null) {
+        [$code] = $send('AUTH LOGIN');
+        if ($code !== 334) return $fail("AUTH refusé ({$code})");
+        [$code] = $send(base64_encode($user));
+        if ($code !== 334) return $fail('utilisateur SMTP refusé');
+        [$code] = $send(base64_encode($pass));
+        if ($code !== 235) return $fail('authentification SMTP refusée');
+    }
+
+    [$code] = $send("MAIL FROM:<{$from}>");
+    if ($code !== 250) return $fail("MAIL FROM refusé ({$code})");
+    [$code] = $send("RCPT TO:<{$to}>");
+    if ($code !== 250 && $code !== 251) return $fail("RCPT TO refusé ({$code})");
+    [$code] = $send('DATA');
+    if ($code !== 354) return $fail("DATA refusé ({$code})");
+
+    $encSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    $encName    = '=?UTF-8?B?' . base64_encode($fromName) . '?=';
+    // Normalise line endings, then dot-stuff lines starting with '.'.
+    $body = str_replace(["\r\n", "\r", "\n"], "\r\n", $bodyText);
+    $body = preg_replace('/^\./m', '..', $body);
+    $headers =
+        "From: {$encName} <{$from}>\r\n" .
+        "To: <{$to}>\r\n" .
+        "Subject: {$encSubject}\r\n" .
+        'Date: ' . date('r') . "\r\n" .
+        "MIME-Version: 1.0\r\n" .
+        "Content-Type: text/plain; charset=UTF-8\r\n" .
+        "Content-Transfer-Encoding: 8bit\r\n";
+    fwrite($fp, $headers . "\r\n" . $body . "\r\n.\r\n");
+    [$code] = $send('');
+    if ($code !== 250) return $fail("message refusé ({$code})");
+
+    $send('QUIT');
+    @fclose($fp);
+    return true;
+}
+
+function msg_row(array $r): array
+{
+    return [
+        'id'        => (int) $r['id'],
+        'prospect'  => $r['prospect'],
+        'direction' => $r['direction'],
+        'channel'   => $r['channel'],
+        'to'        => $r['to_addr'],
+        'from'      => $r['from_addr'],
+        'subject'   => $r['subject'],
+        'body'      => $r['body'],
+        'status'    => $r['status'],
+        'error'     => $r['error'],
+        'createdBy' => $r['created_by'],
+        'createdAt' => $r['created_at'],
+    ];
+}
+
+/** All messages, optionally filtered by prospect, oldest first (thread order). */
+function msgs_all(array $q): array
+{
+    $sql = 'SELECT * FROM crm_messages';
+    $args = [];
+    if (!empty($q['prospect'])) { $sql .= ' WHERE prospect = ?'; $args[] = (string) $q['prospect']; }
+    $sql .= ' ORDER BY created_at ASC, id ASC';
+    $st = db()->prepare($sql);
+    $st->execute($args);
+    return array_map('msg_row', $st->fetchAll());
+}
+
+/** Compose/log a message; sends the e-mail when channel=email & direction=sortant. */
+function msg_create(array $b, ?string $user): array
+{
+    $direction = in_array($b['direction'] ?? '', ['sortant', 'entrant'], true) ? $b['direction'] : 'sortant';
+    $channel   = in_array($b['channel'] ?? '', ['email', 'note'], true) ? $b['channel'] : 'email';
+    $body = (string) ($b['body'] ?? '');
+    if (trim($body) === '') out(['error' => 'body_required'], 422);
+    $to       = isset($b['to']) ? trim((string) $b['to']) : '';
+    $subject  = isset($b['subject']) ? mb_substr(trim((string) $b['subject']), 0, 255) : '';
+    $prospect = isset($b['prospect']) && $b['prospect'] !== '' ? mb_substr((string) $b['prospect'], 0, 200) : null;
+
+    $status = 'brouillon';
+    $error  = null;
+    $from   = null;
+
+    if ($channel === 'note') {
+        $status = $direction === 'entrant' ? 'recu' : 'envoye';        // internal note, just logged
+    } elseif ($direction === 'entrant') {
+        $status = 'recu';                                              // manually logged incoming e-mail
+    } elseif (!smtp_configured()) {
+        $status = 'brouillon';                                        // graceful: saved, not sent
+    } else {
+        $from = setting('smtp_from');
+        $sent = smtp_send($to, $subject !== '' ? $subject : '(sans objet)', $body, $error);
+        $status = $sent ? 'envoye' : 'echec';
+    }
+
+    db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
+        ->execute([$prospect, $direction, $channel, $to ?: null, $from, $subject ?: null, $body, $status, $error, $user !== null ? mb_substr($user, 0, 160) : null]);
+    return ['ok' => true, 'id' => (int) db()->lastInsertId(), 'status' => $status, 'error' => $error];
+}
+
+/** Retry sending a message that failed or was left as a draft. */
+function msg_resend(int $id): array
+{
+    $st = db()->prepare('SELECT * FROM crm_messages WHERE id = ?');
+    $st->execute([$id]);
+    $m = $st->fetch();
+    if (!$m) out(['error' => 'not_found'], 404);
+    if ($m['channel'] !== 'email' || $m['direction'] !== 'sortant') out(['error' => 'not_sendable'], 422);
+    if (!smtp_configured()) out(['error' => 'smtp_not_configured'], 400);
+    $err = null;
+    $sent = smtp_send((string) $m['to_addr'], (string) ($m['subject'] ?: '(sans objet)'), (string) $m['body'], $err);
+    db()->prepare('UPDATE crm_messages SET status = ?, error = ?, from_addr = ? WHERE id = ?')
+        ->execute([$sent ? 'envoye' : 'echec', $err, setting('smtp_from'), $id]);
+    return ['ok' => $sent, 'status' => $sent ? 'envoye' : 'echec', 'error' => $err];
+}
+
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = preg_replace('#^.*/api#', '', $path);
 $path = '/' . trim($path, '/');
@@ -843,7 +1023,25 @@ try {
         out(['ok' => true]);
     }
 
-    /* --- réglages (intégration IA + Google Calendar) --- */
+    /* --- Messagerie (Module 6) --- */
+    if ($method === 'GET' && $path === '/messages') {
+        out(['messages' => msgs_all($_GET), 'smtpConfigured' => smtp_configured()]);
+    }
+    if ($method === 'POST' && $path === '/messages') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $u = crm_current_user();
+        out(msg_create($b, $u['name'] ?? null));
+    }
+    if ($method === 'POST' && preg_match('#^/messages/(\d+)/resend$#', $path, $m)) {
+        out(msg_resend((int) $m[1]));
+    }
+    if ($method === 'DELETE' && preg_match('#^/messages/(\d+)$#', $path, $m)) {
+        db()->prepare('DELETE FROM crm_messages WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
+    }
+
+    /* --- réglages (intégration IA + Google Calendar + e-mail SMTP) --- */
     if ($method === 'GET' && $path === '/settings') {
         out(settings_public());
     }
@@ -865,6 +1063,18 @@ try {
         }
         if (isset($b['googleCalendarId'])) {
             setting_put('google_calendar_id', trim((string) $b['googleCalendarId']));
+        }
+        // SMTP (e-mail) — the password is only overwritten when a new one is sent.
+        if (isset($b['smtpHost']))     setting_put('smtp_host', trim((string) $b['smtpHost']));
+        if (isset($b['smtpPort']))     setting_put('smtp_port', trim((string) $b['smtpPort']));
+        if (isset($b['smtpUser']))     setting_put('smtp_user', trim((string) $b['smtpUser']));
+        if (isset($b['smtpPass']) && trim((string) $b['smtpPass']) !== '') {
+            setting_put('smtp_pass', (string) $b['smtpPass']);
+        }
+        if (isset($b['smtpFrom']))     setting_put('smtp_from', trim((string) $b['smtpFrom']));
+        if (isset($b['smtpFromName'])) setting_put('smtp_from_name', trim((string) $b['smtpFromName']));
+        if (isset($b['smtpSecure']) && in_array($b['smtpSecure'], ['tls', 'ssl', 'none'], true)) {
+            setting_put('smtp_secure', (string) $b['smtpSecure']);
         }
         out(settings_public());
     }
