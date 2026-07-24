@@ -35,9 +35,8 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
   const [imapConfigured, setImapConfigured] = useState(false)
   const [loading, setLoading] = useState(true)
   const [fetching, setFetching] = useState(false)
-  const [selected, setSelected] = useState<string>('') // prospect name; '' = tous
+  const [selected, setSelected] = useState<string>('') // '' = tous · '—' · '@etapes/@recus/@envoyes' · '#tag' · nom de prospect
   const [search, setSearch] = useState('')
-  const [tagFilter, setTagFilter] = useState<string>('')
   const [showSettings, setShowSettings] = useState(false)
   const [settings, setSettings] = useState<AiSettings | null>(null)
 
@@ -86,13 +85,38 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
     return q ? prospects.list.filter((p) => p.name.toLowerCase().includes(q)) : prospects.list
   }, [prospects, search])
 
+  // selected: '' = tous · '—' = sans prospect · '@etapes/@recus/@envoyes' = dossiers
+  // · '#tag' = dossier étiquette · sinon = nom de prospect
   const thread = useMemo(() => {
-    let list = messages
-    if (selected === '—') list = messages.filter((m) => !m.prospect)
-    else if (selected !== '') list = messages.filter((m) => m.prospect === selected)
-    if (tagFilter) list = list.filter((m) => (m.tags ?? []).includes(tagFilter))
-    return list
-  }, [messages, selected, tagFilter])
+    const s = selected
+    if (s === '') return messages
+    if (s === '—') return messages.filter((m) => !m.prospect)
+    if (s === '@etapes') return messages.filter((m) => (m.tags ?? []).includes('Étape'))
+    if (s === '@recus') return messages.filter((m) => m.direction === 'entrant')
+    if (s === '@envoyes') return messages.filter((m) => m.direction === 'sortant' && m.channel === 'email')
+    if (s.startsWith('#')) return messages.filter((m) => (m.tags ?? []).includes(s.slice(1)))
+    return messages.filter((m) => m.prospect === s)
+  }, [messages, selected])
+
+  // Étiquettes distinctes (hors « Étape » qui a son propre dossier).
+  const allTags = useMemo(() => {
+    const set = new Set<string>()
+    messages.forEach((m) => (m.tags ?? []).forEach((t) => { if (t !== 'Étape') set.add(t) }))
+    return [...set].sort((a, b) => a.localeCompare(b))
+  }, [messages])
+  const nEtapes = useMemo(() => messages.filter((m) => (m.tags ?? []).includes('Étape')).length, [messages])
+  const nRecus = useMemo(() => messages.filter((m) => m.direction === 'entrant').length, [messages])
+  const nEnvoyes = useMemo(() => messages.filter((m) => m.direction === 'sortant' && m.channel === 'email').length, [messages])
+
+  const folderLabel = selected === '' ? 'Tous les échanges'
+    : selected === '—' ? 'Sans prospect'
+    : selected === '@etapes' ? '📩 Étapes'
+    : selected === '@recus' ? '📥 Reçus'
+    : selected === '@envoyes' ? '📤 Envoyés'
+    : selected.startsWith('#') ? '🏷 ' + selected.slice(1)
+    : selected
+  // Le compositeur ne pré-remplit le prospect que pour un vrai dossier prospect.
+  const composerProspect = selected && !'—@#'.includes(selected[0]) ? selected : ''
 
   const openSettings = async () => { setSettings(await getSettings()); setShowSettings(true) }
 
@@ -118,46 +142,61 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(200px, 260px) 1fr', gap: 18, alignItems: 'start' }} className="crm-msg-grid">
-        {/* Prospect list */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(200px, 264px) 1fr', gap: 18, alignItems: 'start' }} className="crm-msg-grid">
+        {/* Dossiers · Étiquettes · Prospects */}
         <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, overflow: 'hidden' }}>
-          <div style={{ padding: 12, borderBottom: '1px solid rgba(35,34,32,.08)' }}>
-            <input style={{ ...input, padding: '8px 11px', fontSize: '13px' }} placeholder="Rechercher un prospect…" value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-          <div style={{ maxHeight: 460, overflowY: 'auto' }}>
-            <ProspectItem name="Tous les échanges" active={selected === ''} count={messages.length} onClick={() => setSelected('')} bold />
-            {prospects.general > 0 && <ProspectItem name="Sans prospect" active={selected === '—'} count={prospects.general} onClick={() => setSelected('—')} />}
-            {filteredProspects.map((p) => (
-              <ProspectItem key={p.name} name={p.name} active={selected === p.name} count={p.count} onClick={() => setSelected(p.name)} />
-            ))}
-            {filteredProspects.length === 0 && <div style={{ padding: '14px 14px', fontSize: '12.5px', color: '#B8B2A8' }}>Aucun prospect.</div>}
+          <div style={{ maxHeight: 560, overflowY: 'auto' }}>
+            <SideGroup title="Dossiers">
+              <SideItem icon="🗂" name="Tous les échanges" active={selected === ''} count={messages.length} onClick={() => setSelected('')} bold />
+              <SideItem icon="📩" name="Étapes" active={selected === '@etapes'} count={nEtapes} onClick={() => setSelected('@etapes')} />
+              <SideItem icon="📥" name="Reçus" active={selected === '@recus'} count={nRecus} onClick={() => setSelected('@recus')} />
+              <SideItem icon="📤" name="Envoyés" active={selected === '@envoyes'} count={nEnvoyes} onClick={() => setSelected('@envoyes')} />
+              {prospects.general > 0 && <SideItem icon="•" name="Sans prospect" active={selected === '—'} count={prospects.general} onClick={() => setSelected('—')} />}
+            </SideGroup>
+
+            {allTags.length > 0 && (
+              <SideGroup title="Étiquettes">
+                {allTags.map((t) => (
+                  <SideItem key={t} icon="🏷" name={t} active={selected === '#' + t} count={messages.filter((m) => (m.tags ?? []).includes(t)).length} onClick={() => setSelected('#' + t)} />
+                ))}
+              </SideGroup>
+            )}
+
+            <SideGroup title="Prospects">
+              <div style={{ padding: '4px 10px 8px' }}>
+                <input style={{ ...input, padding: '7px 10px', fontSize: '12.5px' }} placeholder="Rechercher un prospect…" value={search} onChange={(e) => setSearch(e.target.value)} />
+              </div>
+              {filteredProspects.map((p) => (
+                <SideItem key={p.name} name={p.name} active={selected === p.name} count={p.count} onClick={() => setSelected(p.name)} />
+              ))}
+              {filteredProspects.length === 0 && <div style={{ padding: '8px 14px 12px', fontSize: '12.5px', color: '#B8B2A8' }}>Aucun prospect.</div>}
+            </SideGroup>
           </div>
         </div>
 
         {/* Thread + composer */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, padding: 18, minHeight: 220 }}>
-            {tagFilter && (
-              <div style={{ marginBottom: 12 }}>
-                <button onClick={() => setTagFilter('')} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px', fontWeight: 600, background: '#EAE3F2', color: '#4B3F7A', border: 'none', borderRadius: 999, padding: '5px 12px', cursor: 'pointer', fontFamily: FONT }}>Étiquette : {tagFilter} <span style={{ fontSize: '13px' }}>×</span></button>
-              </div>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+              <div style={{ fontSize: '14px', fontWeight: 600, color: '#232220' }}>{folderLabel}</div>
+              {thread.length > 0 && <span style={{ fontSize: '11.5px', color: '#B8B2A8', fontWeight: 600 }}>{thread.length} message{thread.length > 1 ? 's' : ''}</span>}
+            </div>
             {loading ? (
               <div style={{ fontSize: '13.5px', color: '#B8B2A8' }}>Chargement…</div>
             ) : thread.length === 0 ? (
               <div style={{ textAlign: 'center', color: '#8A847C', padding: '38px 10px' }}>
-                <div style={{ fontSize: '14.5px', fontWeight: 500, color: '#5C5950' }}>Aucun message{tagFilter ? ' avec cette étiquette' : ''}</div>
-                <div style={{ fontSize: '13px', marginTop: 6 }}>{tagFilter ? 'Retirez le filtre pour tout voir.' : 'Écrivez le premier message ci-dessous.'}</div>
+                <div style={{ fontSize: '14.5px', fontWeight: 500, color: '#5C5950' }}>Aucun message dans ce dossier</div>
+                <div style={{ fontSize: '13px', marginTop: 6 }}>Choisissez un autre dossier ou écrivez le premier message ci-dessous.</div>
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {thread.map((m) => <Bubble key={m.id} m={m} onResend={reload} onTag={setTagFilter} onDelete={async () => { if (await deleteMessage(m.id)) setMessages((xs) => xs.filter((x) => x.id !== m.id)) }} />)}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {thread.map((m) => <Bubble key={m.id} m={m} onResend={reload} onTag={(t) => setSelected('#' + t)} onDelete={async () => { if (await deleteMessage(m.id)) setMessages((xs) => xs.filter((x) => x.id !== m.id)) }} />)}
               </div>
             )}
           </div>
 
           <Composer
-            prospect={selected && selected !== '—' ? selected : ''}
+            prospect={composerProspect}
             candidates={candidates}
             smtpConfigured={smtpConfigured}
             onSent={reload}
@@ -176,15 +215,25 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
   )
 }
 
-function ProspectItem({ name, active, count, onClick, bold }: { name: string; active: boolean; count: number; onClick: () => void; bold?: boolean }) {
+function SideGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div style={{ borderBottom: '1px solid rgba(35,34,32,.07)' }}>
+      <div style={{ padding: '11px 14px 5px', fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 700 }}>{title}</div>
+      {children}
+    </div>
+  )
+}
+
+function SideItem({ name, active, count, onClick, bold, icon }: { name: string; active: boolean; count: number; onClick: () => void; bold?: boolean; icon?: string }) {
   return (
     <button onClick={onClick} style={{
-      width: '100%', textAlign: 'left', border: 'none', borderBottom: '1px solid rgba(35,34,32,.05)', cursor: 'pointer',
-      background: active ? '#F7EFE6' : 'transparent', padding: '10px 14px', fontFamily: FONT,
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+      width: '100%', textAlign: 'left', border: 'none', cursor: 'pointer',
+      background: active ? '#F7EFE6' : 'transparent', padding: '8px 14px', fontFamily: FONT,
+      display: 'flex', alignItems: 'center', gap: 9,
     }}>
-      <span style={{ fontSize: '13px', fontWeight: bold ? 600 : 500, color: active ? ACCENT : '#3A3833', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
-      {count > 0 && <span style={{ fontSize: '11px', fontWeight: 600, color: '#B8B2A8', flex: '0 0 auto' }}>{count}</span>}
+      {icon && <span style={{ fontSize: '13px', flex: '0 0 auto', width: 16, textAlign: 'center', opacity: active ? 1 : 0.85 }}>{icon}</span>}
+      <span style={{ flex: 1, fontSize: '13px', fontWeight: bold ? 600 : 500, color: active ? ACCENT : '#3A3833', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+      {count > 0 && <span style={{ fontSize: '11px', fontWeight: 600, color: active ? ACCENT : '#B8B2A8', flex: '0 0 auto' }}>{count}</span>}
     </button>
   )
 }
@@ -192,38 +241,52 @@ function ProspectItem({ name, active, count, onClick, bold }: { name: string; ac
 function Bubble({ m, onResend, onDelete, onTag }: { m: Message; onResend: () => void; onDelete: () => void; onTag?: (t: string) => void }) {
   const out = m.direction === 'sortant'
   const [busy, setBusy] = useState(false)
+  const [open, setOpen] = useState(false)
   const [tags, setTags] = useState<string[]>(m.tags ?? [])
   const resend = async () => { setBusy(true); await resendMessage(m.id); setBusy(false); onResend() }
   const upd = async (next: string[]) => { const r = await setMessageTags(m.id, next); if (r) setTags(r) }
   const addTag = () => { const t = prompt('Étiquette (ex. « à relancer », « important ») :'); if (t && t.trim()) void upd([...tags, t.trim()]) }
+  // Titre = objet si présent, sinon 1re ligne du corps.
+  const title = m.subject?.trim() || m.body.split('\n').find((l) => l.trim())?.trim() || (m.channel === 'note' ? 'Note' : 'Message')
+  const who = m.channel === 'note' ? '📝 Note interne' : out ? '↗ ' + (m.to || 'e-mail') : '↘ ' + (m.from || 'reçu')
+
   return (
-    <div style={{ display: 'flex', justifyContent: out ? 'flex-end' : 'flex-start' }}>
-      <div style={{ maxWidth: '82%', background: out ? '#F7EFE6' : '#F1ECE4', border: '1px solid rgba(35,34,32,.07)', borderRadius: 12, padding: '11px 14px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '11px', fontWeight: 600, color: '#8A847C' }}>
-            {m.channel === 'note' ? '📝 Note' : out ? '↗ ' + (m.to || 'e-mail') : '↘ ' + (m.from || 'reçu')}
+    <div style={{ background: out ? '#FBF7F1' : '#F6F3EE', border: '1px solid rgba(35,34,32,.08)', borderRadius: 12, overflow: 'hidden' }}>
+      {/* En-tête cliquable : titre + méta toujours visibles ; le corps se déplie */}
+      <button onClick={() => setOpen((v) => !v)} style={{ width: '100%', textAlign: 'left', border: 'none', background: 'none', cursor: 'pointer', padding: '11px 14px', fontFamily: FONT, display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+        <span style={{ fontSize: '13px', color: '#8A847C', flex: '0 0 auto', marginTop: 2, transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 3 }}>
+            <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#8A847C' }}>{who}</span>
+            <span style={statusStyle(m.status)}>{STATUS[m.status]?.label ?? m.status}</span>
+            <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>{fmtWhen(m.createdAt)}</span>
+            {tags.map((t) => <span key={t} style={{ fontSize: '10px', fontWeight: 600, background: '#EAE3F2', color: '#4B3F7A', borderRadius: 999, padding: '1px 7px' }}>{t}</span>)}
           </span>
-          <span style={statusStyle(m.status)}>{STATUS[m.status]?.label ?? m.status}</span>
-          <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>{fmtWhen(m.createdAt)}</span>
+          <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: open ? 'normal' : 'nowrap' }}>{title}</span>
+        </span>
+      </button>
+
+      {open && (
+        <div style={{ padding: '0 14px 12px 34px' }}>
+          <div style={{ fontSize: '13px', lineHeight: 1.55, color: '#3A3833', whiteSpace: 'pre-wrap', wordBreak: 'break-word', paddingTop: 4, borderTop: '1px solid rgba(35,34,32,.06)' }}>{m.body}</div>
+          {m.error && <div style={{ fontSize: '11px', color: '#9B2C2C', marginTop: 5 }}>⚠ {m.error}</div>}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 10, alignItems: 'center' }}>
+            {tags.map((t) => (
+              <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '10.5px', fontWeight: 600, background: '#EAE3F2', color: '#4B3F7A', borderRadius: 999, padding: '2px 8px' }}>
+                <span onClick={() => onTag?.(t)} title={onTag ? 'Ouvrir le dossier de cette étiquette' : ''} style={{ cursor: onTag ? 'pointer' : 'default' }}>{t}</span>
+                <button onClick={() => void upd(tags.filter((x) => x !== t))} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#8478A6', fontSize: '12px', lineHeight: 1, padding: 0 }}>×</button>
+              </span>
+            ))}
+            <button onClick={addTag} style={{ border: '1px dashed rgba(35,34,32,.22)', background: 'none', cursor: 'pointer', fontSize: '10.5px', fontWeight: 600, color: '#8A847C', borderRadius: 999, padding: '2px 8px', fontFamily: FONT }}>＋ étiquette</button>
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 10, justifyContent: 'flex-end' }}>
+            {out && m.channel === 'email' && (m.status === 'echec' || m.status === 'brouillon') && (
+              <button style={{ ...btn(), padding: '4px 10px', fontSize: '11.5px' }} disabled={busy} onClick={resend}>{busy ? '…' : m.status === 'echec' ? 'Réessayer' : 'Envoyer'}</button>
+            )}
+            <button style={{ ...btn(), padding: '4px 9px', fontSize: '11.5px', color: '#9B2C2C', borderColor: 'rgba(155,44,44,.22)' }} onClick={onDelete} aria-label="Supprimer">✕ Supprimer</button>
+          </div>
         </div>
-        {m.subject && <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220', marginBottom: 3 }}>{m.subject}</div>}
-        <div style={{ fontSize: '13px', lineHeight: 1.55, color: '#3A3833', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.body}</div>
-        {m.error && <div style={{ fontSize: '11px', color: '#9B2C2C', marginTop: 5 }}>⚠ {m.error}</div>}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 8, alignItems: 'center' }}>
-          {tags.map((t) => (
-            <span key={t} onClick={() => onTag?.(t)} title={onTag ? 'Filtrer par cette étiquette' : ''} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '10.5px', fontWeight: 600, background: '#EAE3F2', color: '#4B3F7A', borderRadius: 999, padding: '2px 8px', cursor: onTag ? 'pointer' : 'default' }}>
-              {t}<button onClick={(e) => { e.stopPropagation(); void upd(tags.filter((x) => x !== t)) }} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#8478A6', fontSize: '12px', lineHeight: 1, padding: 0 }}>×</button>
-            </span>
-          ))}
-          <button onClick={addTag} style={{ border: '1px dashed rgba(35,34,32,.22)', background: 'none', cursor: 'pointer', fontSize: '10.5px', fontWeight: 600, color: '#8A847C', borderRadius: 999, padding: '2px 8px', fontFamily: FONT }}>＋ étiquette</button>
-        </div>
-        <div style={{ display: 'flex', gap: 8, marginTop: 8, justifyContent: 'flex-end' }}>
-          {out && m.channel === 'email' && (m.status === 'echec' || m.status === 'brouillon') && (
-            <button style={{ ...btn(), padding: '4px 10px', fontSize: '11.5px' }} disabled={busy} onClick={resend}>{busy ? '…' : m.status === 'echec' ? 'Réessayer' : 'Envoyer'}</button>
-          )}
-          <button style={{ ...btn(), padding: '4px 9px', fontSize: '11.5px', color: '#9B2C2C', borderColor: 'rgba(155,44,44,.22)' }} onClick={onDelete} aria-label="Supprimer">✕</button>
-        </div>
-      </div>
+      )}
     </div>
   )
 }

@@ -197,7 +197,7 @@ export default function App() {
     const subject = applyVars(subjTpl, vars)
     const body = applyVars(bodyTpl, vars)
     if (!window.confirm(`Envoyer l'e-mail de l'étape « ${stage.name} » à ${c.name} <${c.email}> ?\n\nObjet : ${subject}`)) return
-    const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body })
+    const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body, tags: ['Étape', stage.name] })
     if (res.ok && res.status === 'envoye') showFlash(true, `E-mail « ${subject} » envoyé à ${c.name}.`)
     else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status}. À vérifier dans Messagerie.`)
     else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)

@@ -826,8 +826,20 @@ function msg_create(array $b, ?string $user): array
         $status = $sent ? 'envoye' : 'echec';
     }
 
-    db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
-        ->execute([$prospect, $direction, $channel, $to ?: null, $from, $subject ?: null, $body, $status, $error, $user !== null ? mb_substr($user, 0, 160) : null]);
+    // Optional tags (e.g. auto-tag "Étape" for stage e-mails).
+    $tags = null;
+    if (isset($b['tags']) && is_array($b['tags'])) {
+        $clean = [];
+        foreach ($b['tags'] as $t) {
+            $t = trim(str_replace(',', ' ', (string) $t));
+            if ($t !== '' && !in_array($t, $clean, true)) $clean[] = mb_substr($t, 0, 40);
+            if (count($clean) >= 12) break;
+        }
+        $tags = $clean ? implode(',', $clean) : null;
+    }
+
+    db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+        ->execute([$prospect, $direction, $channel, $to ?: null, $from, $subject ?: null, $body, $status, $error, $tags, $user !== null ? mb_substr($user, 0, 160) : null]);
     return ['ok' => true, 'id' => (int) db()->lastInsertId(), 'status' => $status, 'error' => $error];
 }
 

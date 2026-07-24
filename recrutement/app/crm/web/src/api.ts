@@ -421,7 +421,7 @@ export async function fetchInbox(): Promise<{ ok: boolean; added?: number; fetch
  *  the server sends it. Returns the stored status ('envoye' | 'brouillon' | 'echec' | 'recu'). */
 export async function sendMessage(data: {
   prospect?: string | null; direction?: MsgDirection; channel?: MsgChannel
-  to?: string; subject?: string; body: string
+  to?: string; subject?: string; body: string; tags?: string[]
 }): Promise<{ ok: boolean; id?: number; status?: MsgStatus; error?: string | null }> {
   try {
     const r = await apiFetch('/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
