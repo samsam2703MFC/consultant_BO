@@ -415,7 +415,7 @@ export default function App() {
 
           {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} />}
 
-          {s.view === 'rendezvous' && <Appointments candidates={s.candidates} />}
+          {s.view === 'rendezvous' && <Appointments candidates={s.candidates} stages={s.stages} />}
 
           {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} />}
 

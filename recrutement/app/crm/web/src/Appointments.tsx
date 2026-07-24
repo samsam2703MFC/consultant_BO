@@ -3,11 +3,12 @@ import {
   listAppointments, saveAppointment, deleteAppointment, getSettings, saveSettings,
   type Appointment, type ApptStatus, type AiSettings,
 } from './api'
+import type { Stage } from './data'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 
-export type ProspectLite = { name: string; zone: string }
+export type ProspectLite = { name: string; zone: string; stageIdx?: number }
 
 const STATUSES: { value: ApptStatus; label: string; bg: string; fg: string }[] = [
   { value: 'prevu', label: 'Prévu', bg: '#F1ECE4', fg: '#5C5950' },
@@ -41,7 +42,7 @@ type Draft = {
 }
 const emptyDraft = (): Draft => ({ id: null, prospect: '', title: '', startsAt: '', endsAt: '', location: '', notes: '', status: 'prevu' })
 
-export default function Appointments({ candidates }: { candidates: ProspectLite[] }) {
+export default function Appointments({ candidates, stages }: { candidates: ProspectLite[]; stages: Stage[] }) {
   const [items, setItems] = useState<Appointment[]>([])
   const [loading, setLoading] = useState(true)
   const [gcalConfigured, setGcalConfigured] = useState(false)
@@ -118,7 +119,7 @@ export default function Appointments({ candidates }: { candidates: ProspectLite[
 
       {draft && (
         <ApptDrawer
-          draft={draft} candidates={candidates} gcalConfigured={gcalConfigured}
+          draft={draft} candidates={candidates} stages={stages} gcalConfigured={gcalConfigured}
           onClose={() => setDraft(null)}
           onSaved={async () => { setDraft(null); await reload() }}
         />
@@ -198,13 +199,42 @@ function ApptRow({ a, onEdit, onDelete }: { a: Appointment; onEdit: (a: Appointm
   )
 }
 
-function ApptDrawer({ draft, candidates, gcalConfigured, onClose, onSaved }: {
-  draft: Draft; candidates: ProspectLite[]; gcalConfigured: boolean; onClose: () => void; onSaved: () => void
+function ApptDrawer({ draft, candidates, stages, gcalConfigured, onClose, onSaved }: {
+  draft: Draft; candidates: ProspectLite[]; stages: Stage[]; gcalConfigured: boolean; onClose: () => void; onSaved: () => void
 }) {
   const [d, setD] = useState<Draft>(draft)
+  const [stageIdx, setStageIdx] = useState<number | ''>('')
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
   const patch = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }))
+
+  // datetime-local (YYYY-MM-DDTHH:mm) sans décalage de fuseau.
+  const toInput = (dt: Date) => {
+    const p = (n: number) => String(n).padStart(2, '0')
+    return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}T${p(dt.getHours())}:${p(dt.getMinutes())}`
+  }
+  // Applique une étape : titre + lieu + durée + description pré-remplie (agenda).
+  const applyStage = (idx: number, cur: Draft) => {
+    const stg = stages[idx]; if (!stg) return {} as Partial<Draft>
+    const p: Partial<Draft> = { title: stg.name }
+    if (stg.apptLocation) p.location = stg.apptLocation
+    if (!cur.notes.trim()) p.notes = `Rendez-vous — étape « ${stg.name} ».\n\nNote du recruteur : `
+    if (cur.startsAt && stg.apptDurationMin) p.endsAt = toInput(new Date(new Date(cur.startsAt).getTime() + stg.apptDurationMin * 60000))
+    return p
+  }
+  const onStage = (v: string) => {
+    if (v === '') { setStageIdx(''); return }
+    const idx = parseInt(v, 10); setStageIdx(idx); setD((x) => ({ ...x, ...applyStage(idx, x) }))
+  }
+  // Choix du prospect : présélectionne son étape en cours (sans écraser un titre saisi).
+  const onProspect = (name: string) => {
+    const c = candidates.find((x) => x.name === name)
+    setD((x) => {
+      const next = { ...x, prospect: name }
+      if (c && typeof c.stageIdx === 'number') { setStageIdx(c.stageIdx); if (!x.title.trim()) Object.assign(next, applyStage(c.stageIdx, next)) }
+      return next
+    })
+  }
 
   const save = async () => {
     if (!d.title.trim()) { setErr('Le titre est requis.'); return }
@@ -233,12 +263,21 @@ function ApptDrawer({ draft, candidates, gcalConfigured, onClose, onSaved }: {
             <label style={label}>Titre *</label>
             <input style={input} value={d.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Entretien découverte, visite d'emplacement…" />
           </div>
-          <div>
-            <label style={label}>Prospect</label>
-            <input style={input} list="crm-prospects" value={d.prospect} onChange={(e) => patch({ prospect: e.target.value })} placeholder="Nom du prospect (facultatif)" />
-            <datalist id="crm-prospects">
-              {candidates.map((c) => <option key={c.name} value={c.name}>{c.zone}</option>)}
-            </datalist>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div>
+              <label style={label}>Prospect</label>
+              <input style={input} list="crm-prospects" value={d.prospect} onChange={(e) => onProspect(e.target.value)} placeholder="Nom du prospect (facultatif)" />
+              <datalist id="crm-prospects">
+                {candidates.map((c) => <option key={c.name} value={c.name}>{c.zone}</option>)}
+              </datalist>
+            </div>
+            <div>
+              <label style={label}>Étape</label>
+              <select style={input} value={stageIdx} onChange={(e) => onStage(e.target.value)}>
+                <option value="">— Choisir une étape —</option>
+                {stages.map((stg, i) => <option key={i} value={i}>{i + 1}. {stg.name}</option>)}
+              </select>
+            </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <div>
