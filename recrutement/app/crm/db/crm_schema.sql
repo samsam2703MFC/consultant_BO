@@ -21,12 +21,15 @@ DROP TABLE IF EXISTS crm_zones;
 SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE crm_stages (
-  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  position      INT UNSIGNED NOT NULL,
-  name          VARCHAR(160) NOT NULL,
-  blocking      TINYINT(1) NOT NULL DEFAULT 0,
-  email_subject VARCHAR(200) NOT NULL DEFAULT '',
-  email_body    TEXT NULL
+  id                INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  position          INT UNSIGNED NOT NULL,
+  name              VARCHAR(160) NOT NULL,
+  blocking          TINYINT(1) NOT NULL DEFAULT 0,
+  email_subject     VARCHAR(200) NOT NULL DEFAULT '',
+  email_body        TEXT NULL,
+  needs_appointment TINYINT(1) NOT NULL DEFAULT 0,       -- l'étape déclenche un RDV
+  appt_duration_min INT UNSIGNED NOT NULL DEFAULT 60,    -- durée par défaut (minutes)
+  appt_location     VARCHAR(255) NULL                    -- lieu (localisation Google/adresse)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE crm_stage_docs (

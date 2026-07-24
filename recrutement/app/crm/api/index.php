@@ -1098,6 +1098,9 @@ function read_state(): array
         $stages[] = [
             'name' => $s['name'], 'blocking' => (bool) $s['blocking'],
             'subject' => $s['email_subject'], 'body' => $s['email_body'] ?? '',
+            'needsAppointment' => (bool) ($s['needs_appointment'] ?? 0),
+            'apptDurationMin'  => (int) ($s['appt_duration_min'] ?? 60),
+            'apptLocation'     => $s['appt_location'] ?? '',
             'docs' => $docsByStage[$s['id']] ?? [],
         ];
     }
@@ -1138,10 +1141,18 @@ function write_state(array $st): void
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
-        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body) VALUES (?,?,?,?,?)');
+        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location) VALUES (?,?,?,?,?,?,?,?)');
         $insDoc = $pdo->prepare('INSERT INTO crm_stage_docs (stage_id,position,name,required) VALUES (?,?,?,?)');
         foreach (($st['stages'] ?? []) as $i => $s) {
-            $insStage->execute([$i, (string) ($s['name'] ?? ''), !empty($s['blocking']) ? 1 : 0, (string) ($s['subject'] ?? ''), (string) ($s['body'] ?? '')]);
+            $dur = (int) ($s['apptDurationMin'] ?? 60);
+            if ($dur < 5) $dur = 5;
+            if ($dur > 1440) $dur = 1440;
+            $insStage->execute([
+                $i, (string) ($s['name'] ?? ''), !empty($s['blocking']) ? 1 : 0,
+                (string) ($s['subject'] ?? ''), (string) ($s['body'] ?? ''),
+                !empty($s['needsAppointment']) ? 1 : 0, $dur,
+                isset($s['apptLocation']) && $s['apptLocation'] !== '' ? mb_substr((string) $s['apptLocation'], 0, 255) : null,
+            ]);
             $sid = (int) $pdo->lastInsertId();
             foreach (($s['docs'] ?? []) as $di => $d) {
                 $insDoc->execute([$sid, $di, (string) ($d['name'] ?? ''), !empty($d['required']) ? 1 : 0]);

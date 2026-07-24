@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, type Stage, type Candidate, type Note, type Zone,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, type CrmUser, type Opportunity } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, type CrmUser, type Opportunity } from './api'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 import Documents from './Documents'
@@ -388,6 +388,27 @@ export default function App() {
                 <button className="crm-add" onClick={() => patchDocs((docs) => { docs.push({ name: 'Nouveau document', required: true }); return docs })} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: 12, fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter un document</button>
               </div>
             </section>
+            <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: cur.needsAppointment ? 14 : 0 }}>
+                <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#EEF2FA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3F5B7A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: '14.5px', fontWeight: 600 }}>Nécessite un rendez-vous</div><div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Cette étape déclenche la prise d'un rendez-vous avec le prospect (entretien, visite…).</div></div>
+                <button onClick={() => patchCur((c) => ({ needsAppointment: !c.needsAppointment }))} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: cur.needsAppointment ? ACCENT : '#DDD8CF', position: 'relative', transition: 'background .2s' }}><span style={{ position: 'absolute', top: 3, left: cur.needsAppointment ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
+              </div>
+              {cur.needsAppointment && (
+                <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 12 }}>
+                  <div>
+                    <label style={drawerLabel}>Durée (heures)</label>
+                    <input className="crm-in" type="number" min={0.25} step={0.25} value={Math.round((cur.apptDurationMin ?? 60) / 60 * 100) / 100} onChange={(e) => { const h = parseFloat(e.target.value); patchCur({ apptDurationMin: isFinite(h) && h > 0 ? Math.round(h * 60) : 60 }) }} style={drawerInput} />
+                  </div>
+                  <div>
+                    <label style={drawerLabel}>Lieu (localisation Google / adresse)</label>
+                    <input className="crm-in" value={cur.apptLocation ?? ''} onChange={(e) => patchCur({ apptLocation: e.target.value })} placeholder="ex. 12 rue du Commerce, 1300 Wavre" style={drawerInput} />
+                  </div>
+                </div>
+              )}
+            </section>
             <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 26 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px' }}>
                 <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#F9EEF0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><LockSm big /></span>
@@ -435,6 +456,9 @@ export default function App() {
                   </div>
                   <Chevron />
                 </button>
+                {mStage!.needsAppointment && !candClosed && (
+                  <StageAppointmentCard candidate={cd.name} stage={mStage!} />
+                )}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 16 }}><CheckCircle stroke={ACCENT} /><span style={sectionLabel}>Progression du parcours</span></div>
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   {s.stages.map((stg, i) => {
@@ -575,6 +599,56 @@ export default function App() {
         {cd && <PrintDossier cd={cd} stages={s.stages} csidx={csidx} candClosed={candClosed} />}
       </div>
     </>
+  )
+}
+
+/* ===== rendez-vous requis par l'étape (alimente le Module 5 + Google Agenda) ===== */
+function StageAppointmentCard({ candidate, stage }: { candidate: string; stage: Stage }) {
+  const durMin = stage.apptDurationMin ?? 60
+  const durLabel = durMin % 60 === 0 ? `${durMin / 60} h` : `${durMin} min`
+  const [when, setWhen] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState<{ ok: boolean; msg: string } | null>(null)
+
+  const addMinutes = (local: string, min: number): string => {
+    const d = new Date(local)
+    d.setMinutes(d.getMinutes() + min)
+    const p = (n: number) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+  }
+  const plan = async () => {
+    if (!when) { setDone({ ok: false, msg: 'Choisissez une date et une heure.' }); return }
+    setBusy(true); setDone(null)
+    const id = await saveAppointment(null, {
+      prospect: candidate,
+      title: `${stage.name} — ${candidate}`,
+      startsAt: when,
+      endsAt: addMinutes(when, durMin),
+      location: stage.apptLocation || null,
+      status: 'prevu',
+    })
+    setBusy(false)
+    setDone(id == null
+      ? { ok: false, msg: "Échec de la planification. Réessayez." }
+      : { ok: true, msg: 'Rendez-vous planifié — visible dans l\'onglet « Rendez-vous ».' })
+    if (id != null) setWhen('')
+  }
+
+  return (
+    <div style={{ background: '#EEF2FA', border: '1px solid rgba(63,91,122,.2)', borderRadius: 14, padding: '15px 18px', marginBottom: 24 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 4 }}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3F5B7A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+        <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#2E4763' }}>Rendez-vous requis à cette étape</span>
+      </div>
+      <div style={{ fontSize: '12.5px', color: '#5C6B7A', marginBottom: 12 }}>
+        Durée&nbsp;: <b>{durLabel}</b>{stage.apptLocation ? <> · Lieu&nbsp;: <b>{stage.apptLocation}</b></> : ''}
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} style={{ flex: '1 1 200px', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 9, padding: '9px 11px', fontSize: '13px', fontFamily: 'inherit', color: '#232220', outline: 'none' }} />
+        <button onClick={plan} disabled={busy} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>{busy ? '…' : 'Planifier'}</button>
+      </div>
+      {done && <div style={{ fontSize: '12px', fontWeight: 500, marginTop: 9, color: done.ok ? '#1A6629' : '#9B2C2C' }}>{done.ok ? '✓ ' : '⚠ '}{done.msg}</div>}
+    </div>
   )
 }
 

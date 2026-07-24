@@ -1,5 +1,8 @@
 export type Doc = { name: string; required: boolean }
-export type Stage = { name: string; blocking: boolean; subject: string; body: string; docs: Doc[] }
+export type Stage = {
+  name: string; blocking: boolean; subject: string; body: string; docs: Doc[]
+  needsAppointment?: boolean; apptDurationMin?: number; apptLocation?: string
+}
 export type Note = { text: string; private: boolean; author: string; date: string }
 export type DocState = Record<string, { received: boolean; file: string }>
 export type Candidate = {

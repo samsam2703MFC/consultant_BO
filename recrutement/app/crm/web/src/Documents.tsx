@@ -37,15 +37,21 @@ const statusStyle = (s: string): React.CSSProperties => {
 const statusLabel = (s: string) => STATUSES.find((x) => x.value === s)?.label ?? s
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
-/** Replace {{ key }} placeholders with (HTML-escaped) resolved values. */
+// Placeholders may use double `{{ key }}` (documented) or single `{ key }` braces
+// (the convention used by the stage e-mails, e.g. {prenom}). Both are accepted.
+const PLACEHOLDER_RE = /\{\{\s*([\w.-]+)\s*\}\}|\{\s*([\w.-]+)\s*\}/g
+/** Replace {{ key }} / { key } placeholders with (HTML-escaped) resolved values. */
 const merge = (body: string, values: Record<string, string>): string =>
-  body.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_, k: string) => (k in values ? escapeHtml(values[k]) : `{{${k}}}`))
+  body.replace(PLACEHOLDER_RE, (m, k1: string, k2: string) => {
+    const k = k1 ?? k2
+    return k in values ? escapeHtml(values[k]) : m
+  })
 /** Merge keys referenced in a template body (for the "detect variables" helper). */
 const keysInBody = (body: string): string[] => {
   const set = new Set<string>()
   let m: RegExpExecArray | null
-  const re = /\{\{\s*([\w.-]+)\s*\}\}/g
-  while ((m = re.exec(body))) set.add(m[1])
+  const re = new RegExp(PLACEHOLDER_RE.source, 'g')
+  while ((m = re.exec(body))) set.add(m[1] ?? m[2])
   return [...set]
 }
 const todayFR = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
@@ -298,8 +304,11 @@ function TemplateEditor({ value, types, onClose, onSaved }: { value: Partial<Doc
 
   const detect = () => {
     const have = new Set(vars.map((v) => v.key))
-    const add = keysInBody(t.body ?? '').filter((k) => !have.has(k)).map((k) => ({ key: k, label: k, source: 'manual', required: false }))
+    const found = keysInBody(t.body ?? '')
+    const add = found.filter((k) => !have.has(k)).map((k) => ({ key: k, label: k, source: 'manual', required: false }))
     if (add.length) setVars([...vars, ...add])
+    else if (found.length) window.alert('Toutes les variables du corps sont déjà listées.')
+    else window.alert('Aucune variable trouvée dans le corps. Placez-les entre accolades, par ex. {nom} ou {{nom}}.')
   }
   const save = async () => {
     if (busy) return
@@ -326,7 +335,7 @@ function TemplateEditor({ value, types, onClose, onSaved }: { value: Partial<Doc
         </div>
       </div>
       <div style={{ marginBottom: 14 }}>
-        <label style={label}>Corps du document (HTML, variables entre <code style={{ background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>{'{{ }}'}</code>)</label>
+        <label style={label}>Corps du document (HTML, variables entre <code style={{ background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>{'{ }'}</code> ou <code style={{ background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>{'{{ }}'}</code>)</label>
         <textarea value={t.body ?? ''} onChange={(e) => set({ body: e.target.value })} spellCheck={false}
           style={{ ...input, minHeight: 180, fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', fontSize: '12.5px', lineHeight: 1.5, resize: 'vertical' }} />
       </div>
