@@ -317,6 +317,10 @@ function settings_public(): array
         'imapHost'       => setting('imap_host'),
         'imapPort'       => setting('imap_port'),
         'imapUser'       => setting('imap_user'),
+        'costFixed'      => (float) (setting('cost_fixed') ?: 0),
+        'costSignature'  => (float) (setting('cost_signature') ?: 0),
+        'costAds'        => (float) (setting('cost_ads') ?: 0),
+        'costFairs'      => (float) (setting('cost_fairs') ?: 0),
     ];
 }
 
@@ -1355,6 +1359,10 @@ try {
         if (isset($b['imapPort']))    setting_put('imap_port', trim((string) $b['imapPort']));
         if (isset($b['imapUser']))    setting_put('imap_user', trim((string) $b['imapUser']));
         if (isset($b['imapPass']) && trim((string) $b['imapPass']) !== '') setting_put('imap_pass', (string) $b['imapPass']);
+        // Coûts de recrutement (dashboard d'analyse).
+        foreach (['costFixed' => 'cost_fixed', 'costSignature' => 'cost_signature', 'costAds' => 'cost_ads', 'costFairs' => 'cost_fairs'] as $k => $col) {
+            if (isset($b[$k]) && is_numeric($b[$k])) setting_put($col, (string) (float) $b[$k]);
+        }
         out(settings_public());
     }
     // Send a real test e-mail through the saved SMTP config (setup validation).

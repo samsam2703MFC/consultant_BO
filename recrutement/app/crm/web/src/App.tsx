@@ -10,10 +10,11 @@ import Documents from './Documents'
 import Appointments from './Appointments'
 import Messagerie from './Messagerie'
 import Archives from './Archives'
+import Analytics from './Analytics'
 import SettingsHub from './SettingsHub'
 
 const ACCENT = '#8D1D2C'
-type View = 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'settings'
+type View = 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings'
 
 // ---- variables de fusion des e-mails d'étape ----
 const firstName = (name: string) => (name || '').trim().split(/\s+/)[0] || ''
@@ -299,6 +300,7 @@ export default function App() {
                 <Tab active={s.view === 'rendezvous'} onClick={() => set({ view: 'rendezvous', openIdx: null, openCand: null })} icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous</Tab>
                 <Tab active={s.view === 'messagerie'} notify={unread > 0} onClick={() => set({ view: 'messagerie', openIdx: null, openCand: null })} icon={<><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m22 6-10 7L2 6" /></>}>Messagerie</Tab>
                 <Tab active={s.view === 'archives'} onClick={() => set({ view: 'archives', openIdx: null, openCand: null })} icon={<><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" /></>}>Archives</Tab>
+                <Tab active={s.view === 'analyse'} onClick={() => set({ view: 'analyse', openIdx: null, openCand: null })} icon={<><path d="M3 3v18h18" /><rect x="7" y="12" width="3" height="5" /><rect x="12" y="8" width="3" height="9" /><rect x="17" y="5" width="3" height="12" /></>}>Analyse</Tab>
               </div>
             </nav>
           </div>
@@ -423,6 +425,8 @@ export default function App() {
           {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} />}
 
           {s.view === 'archives' && <Archives candidates={s.candidates} stages={s.stages} />}
+
+          {s.view === 'analyse' && settings && <Analytics candidates={s.candidates} stages={s.stages} settings={settings} onSettings={setSettings} />}
 
           {s.view === 'settings' && (
             <div style={{ animation: 'crmUp .3s ease' }}>

@@ -309,6 +309,7 @@ export type AiSettings = {
   recruiterEmail?: string | null; brandRepEmail?: string | null; brandRepName?: string | null
   imapAvailable?: boolean; imapEnabled?: boolean; imapConfigured?: boolean
   imapHost?: string | null; imapPort?: string | null; imapUser?: string | null
+  costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
 }
 const DEFAULT_SETTINGS: AiSettings = { aiConfigured: false, aiModel: 'claude-opus-5', gcalConfigured: false, gcalCalendarId: null, smtpConfigured: false }
 export async function getSettings(): Promise<AiSettings> {
@@ -325,6 +326,7 @@ export async function saveSettings(data: {
   smtpFrom?: string; smtpFromName?: string; smtpSecure?: string
   recruiterEmail?: string; brandRepEmail?: string; brandRepName?: string
   imapEnabled?: boolean; imapHost?: string; imapPort?: string; imapUser?: string; imapPass?: string
+  costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
 }): Promise<AiSettings | null> {
   try {
     const r = await apiFetch('/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
