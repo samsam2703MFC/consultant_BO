@@ -311,6 +311,12 @@ function settings_public(): array
         'recruiterEmail' => setting('recruiter_email') ?: 'franchise@atelierby.be',
         'brandRepEmail'  => setting('brand_rep_email') ?: '',
         'brandRepName'   => setting('brand_rep_name') ?: '',
+        'imapAvailable'  => function_exists('imap_open'),
+        'imapEnabled'    => setting('imap_enabled') === '1',
+        'imapConfigured' => imap_configured(),
+        'imapHost'       => setting('imap_host'),
+        'imapPort'       => setting('imap_port'),
+        'imapUser'       => setting('imap_user'),
     ];
 }
 
@@ -840,6 +846,105 @@ function msg_resend(int $id): array
     return ['ok' => $sent, 'status' => $sent ? 'envoye' : 'echec', 'error' => $err];
 }
 
+/* ---- Réception IMAP (relève des e-mails reçus) ---- */
+
+/** IMAP config — réutilise les identifiants SMTP par défaut (OVH = mêmes). Opt-in. */
+function imap_cfg(): ?array
+{
+    if (setting('imap_enabled') !== '1') return null;
+    $user = setting('imap_user') ?: setting('smtp_user');
+    $pass = setting('imap_pass') ?: setting('smtp_pass');
+    if (!$user || !$pass) return null;
+    $host = (string) (setting('imap_host') ?: setting('smtp_host') ?: '');
+    $host = (string) preg_replace('#^\w+://#', '', trim($host));      // strip tls://ssl:// prefix
+    if ($host === '') return null;
+    return ['host' => $host, 'port' => (int) (setting('imap_port') ?: 993), 'user' => (string) $user, 'pass' => (string) $pass];
+}
+
+function imap_configured(): bool
+{
+    return function_exists('imap_open') && imap_cfg() !== null;
+}
+
+/** Decode a MIME-encoded header to UTF-8. */
+function imap_dec(string $s): string
+{
+    $out = '';
+    foreach (imap_mime_header_decode($s) as $p) {
+        $cs = strtolower((string) $p->charset);
+        $out .= ($cs && $cs !== 'default' && $cs !== 'utf-8')
+            ? (string) @mb_convert_encoding((string) $p->text, 'UTF-8', (string) $p->charset)
+            : (string) $p->text;
+    }
+    return $out;
+}
+
+/** Extract a text/plain body (fallback stripped HTML) without marking as read. */
+function imap_text_body($imap, int $uid): string
+{
+    $struct = imap_fetchstructure($imap, $uid, FT_UID);
+    $decode = function ($data, $enc) {
+        if ($enc === 3) return base64_decode((string) $data);
+        if ($enc === 4) return quoted_printable_decode((string) $data);
+        return (string) $data;
+    };
+    if (empty($struct->parts)) {
+        return trim(mb_substr($decode(imap_body($imap, $uid, FT_UID | FT_PEEK), $struct->encoding ?? 0), 0, 20000));
+    }
+    $plain = null; $html = null;
+    foreach ($struct->parts as $i => $p) {
+        $no = (string) ($i + 1);
+        $sub = strtoupper((string) ($p->subtype ?? ''));
+        if (($p->type ?? -1) === 0 && $sub === 'PLAIN' && $plain === null) $plain = $no;
+        if (($p->type ?? -1) === 0 && $sub === 'HTML' && $html === null) $html = $no;
+    }
+    $part = $plain ?? $html;
+    if ($part === null) return '';
+    $pp = $struct->parts[(int) $part - 1] ?? null;
+    $txt = $decode(imap_fetchbody($imap, $uid, $part, FT_UID | FT_PEEK), $pp->encoding ?? 0);
+    if ($part === $html) $txt = (string) preg_replace('/\s+/', ' ', strip_tags($txt));
+    return trim(mb_substr($txt, 0, 20000));
+}
+
+/** Fetch recent INBOX e-mails, log new ones as incoming, matched to prospects. */
+function imap_fetch(): array
+{
+    if (!function_exists('imap_open')) out(['error' => 'imap_unavailable'], 400);
+    $c = imap_cfg();
+    if (!$c) out(['error' => 'imap_not_configured'], 400);
+
+    $mbox = sprintf('{%s:%d/imap/ssl/novalidate-cert}INBOX', $c['host'], $c['port']);
+    $imap = @imap_open($mbox, $c['user'], $c['pass'], OP_READONLY, 1);
+    if (!$imap) out(['error' => 'imap_login_failed', 'detail' => mb_substr((string) imap_last_error(), 0, 200)], 502);
+
+    $byEmail = [];
+    foreach (db()->query("SELECT name, email FROM crm_candidates WHERE email IS NOT NULL AND email <> ''") as $r) {
+        $byEmail[strtolower(trim((string) $r['email']))] = $r['name'];
+    }
+    $seen = [];
+    foreach (db()->query("SELECT ext_uid FROM crm_messages WHERE ext_uid IS NOT NULL") as $r) $seen[(string) $r['ext_uid']] = true;
+
+    $ids = imap_search($imap, 'SINCE "' . date('d-M-Y', time() - 30 * 86400) . '"', SE_UID) ?: [];
+    rsort($ids);
+    $ids = array_slice($ids, 0, 40);
+
+    $ins = db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, ext_uid, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
+    $added = 0;
+    foreach ($ids as $uid) {
+        $key = $c['host'] . ':' . $c['user'] . ':' . $uid;
+        if (isset($seen[$key])) continue;
+        $h = imap_rfc822_parse_headers(imap_fetchheader($imap, $uid, FT_UID | FT_PEEK));
+        $fromAddr = !empty($h->from[0]) ? strtolower(($h->from[0]->mailbox ?? '') . '@' . ($h->from[0]->host ?? '')) : '';
+        $subject = isset($h->subject) ? imap_dec((string) $h->subject) : '';
+        $when = isset($h->date) ? date('Y-m-d H:i:s', strtotime((string) $h->date) ?: time()) : date('Y-m-d H:i:s');
+        $body = imap_text_body($imap, (int) $uid);
+        $ins->execute([$byEmail[$fromAddr] ?? null, 'entrant', 'email', null, $fromAddr ?: null, mb_substr($subject, 0, 255), $body, 'recu', $key, $when]);
+        $added++;
+    }
+    imap_close($imap);
+    return ['ok' => true, 'fetched' => count($ids), 'added' => $added];
+}
+
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = preg_replace('#^.*/api#', '', $path);
 $path = '/' . trim($path, '/');
@@ -1037,7 +1142,10 @@ try {
 
     /* --- Messagerie (Module 6) --- */
     if ($method === 'GET' && $path === '/messages') {
-        out(['messages' => msgs_all($_GET), 'smtpConfigured' => smtp_configured()]);
+        out(['messages' => msgs_all($_GET), 'smtpConfigured' => smtp_configured(), 'imapConfigured' => imap_configured()]);
+    }
+    if ($method === 'POST' && $path === '/messages/fetch') {
+        out(imap_fetch());
     }
     if ($method === 'POST' && $path === '/messages') {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
@@ -1092,6 +1200,12 @@ try {
         if (isset($b['recruiterEmail'])) setting_put('recruiter_email', trim((string) $b['recruiterEmail']));
         if (isset($b['brandRepEmail']))  setting_put('brand_rep_email', trim((string) $b['brandRepEmail']));
         if (isset($b['brandRepName']))   setting_put('brand_rep_name', trim((string) $b['brandRepName']));
+        // Réception IMAP (réutilise les identifiants SMTP si non renseignés).
+        if (isset($b['imapEnabled'])) setting_put('imap_enabled', !empty($b['imapEnabled']) ? '1' : '');
+        if (isset($b['imapHost']))    setting_put('imap_host', trim((string) $b['imapHost']));
+        if (isset($b['imapPort']))    setting_put('imap_port', trim((string) $b['imapPort']));
+        if (isset($b['imapUser']))    setting_put('imap_user', trim((string) $b['imapUser']));
+        if (isset($b['imapPass']) && trim((string) $b['imapPass']) !== '') setting_put('imap_pass', (string) $b['imapPass']);
         out(settings_public());
     }
     // Send a real test e-mail through the saved SMTP config (setup validation).

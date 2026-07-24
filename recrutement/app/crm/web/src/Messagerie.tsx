@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  listMessages, sendMessage, resendMessage, deleteMessage, getSettings, saveSettings, testEmail,
+  listMessages, sendMessage, resendMessage, deleteMessage, getSettings, saveSettings, testEmail, fetchInbox,
   type Message, type MsgChannel, type MsgDirection, type AiSettings,
 } from './api'
 
@@ -32,7 +32,9 @@ const fmtWhen = (s: string) => new Date(s.replace(' ', 'T')).toLocaleString('fr-
 export default function Messagerie({ candidates, user }: { candidates: ProspectLite[]; user: string }) {
   const [messages, setMessages] = useState<Message[]>([])
   const [smtpConfigured, setSmtpConfigured] = useState(false)
+  const [imapConfigured, setImapConfigured] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [fetching, setFetching] = useState(false)
   const [selected, setSelected] = useState<string>('') // prospect name; '' = tous
   const [search, setSearch] = useState('')
   const [showSettings, setShowSettings] = useState(false)
@@ -40,10 +42,18 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
 
   const reload = async () => {
     setLoading(true)
-    const { messages, smtpConfigured } = await listMessages()
+    const { messages, smtpConfigured, imapConfigured } = await listMessages()
     setMessages(messages)
     setSmtpConfigured(smtpConfigured)
+    setImapConfigured(imapConfigured)
     setLoading(false)
+  }
+  const relever = async () => {
+    setFetching(true)
+    const r = await fetchInbox()
+    setFetching(false)
+    if (r.ok) { await reload(); alert(r.added ? `${r.added} nouvel(s) e-mail(s) reçu(s).` : 'Aucun nouvel e-mail.') }
+    else alert('Relève impossible : ' + (r.error || 'erreur'))
   }
   useEffect(() => { void reload() }, [])
 
@@ -86,11 +96,12 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
               : 'Connectez votre e-mail pour envoyer directement depuis le CRM.'}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 9, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, color: smtpConfigured ? '#1A6629' : '#B8B2A8' }}>
             <span style={{ width: 8, height: 8, borderRadius: 999, background: smtpConfigured ? '#1A6629' : '#CFC8BC' }} />
             {smtpConfigured ? 'E-mail connecté' : 'E-mail non connecté'}
           </span>
+          {imapConfigured && <button style={{ ...btn(), opacity: fetching ? 0.6 : 1 }} disabled={fetching} onClick={relever}>{fetching ? 'Relève…' : '⭳ Relever les e-mails'}</button>}
           <button style={btn()} onClick={openSettings}>⚙ E-mail</button>
         </div>
       </div>
@@ -288,6 +299,10 @@ function SmtpSettingsModal({ settings, onClose, onPersist }: { settings: AiSetti
   const [testTouched, setTestTouched] = useState(!!settings.smtpFrom)
   const [testing, setTesting] = useState(false)
   const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  // Réception IMAP
+  const [imapEnabled, setImapEnabled] = useState(!!settings.imapEnabled)
+  const [imapHost, setImapHost] = useState(settings.imapHost ?? '')
+  const [imapPort, setImapPort] = useState(settings.imapPort ?? '993')
 
   // Pré-remplissage intelligent : l'expéditeur (et le destinataire de test)
   // suivent l'utilisateur tant qu'ils n'ont pas été édités à la main.
@@ -303,9 +318,9 @@ function SmtpSettingsModal({ settings, onClose, onPersist }: { settings: AiSetti
   }
 
   const buildPayload = () => {
-    const p: Record<string, string> = { smtpHost: host.trim(), smtpPort: port.trim(), smtpSecure: secure, smtpUser: userName.trim(), smtpFrom: (from || userName).trim(), smtpFromName: fromName.trim() }
+    const p: Record<string, string | boolean> = { smtpHost: host.trim(), smtpPort: port.trim(), smtpSecure: secure, smtpUser: userName.trim(), smtpFrom: (from || userName).trim(), smtpFromName: fromName.trim(), imapEnabled, imapHost: imapHost.trim(), imapPort: imapPort.trim() }
     if (pass.trim()) p.smtpPass = pass
-    return p
+    return p as Parameters<typeof saveSettings>[0]
   }
   const persist = async (): Promise<AiSettings | null> => {
     const res = await saveSettings(buildPayload())
@@ -374,6 +389,23 @@ function SmtpSettingsModal({ settings, onClose, onPersist }: { settings: AiSetti
             </div>
             {testMsg && <div style={{ fontSize: '12.5px', fontWeight: 500, marginTop: 8, color: testMsg.ok ? '#1A6629' : '#9B2C2C' }}>{testMsg.ok ? '✓ ' : '⚠ '}{testMsg.text}</div>}
             <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6 }}>Le test enregistre d'abord les réglages, puis envoie un e-mail réel — l'erreur SMTP exacte s'affiche en cas d'échec.</div>
+          </div>
+
+          {/* Réception IMAP */}
+          <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>Recevoir les réponses (IMAP)</div>
+                <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Relève la boîte de réception et affiche les e-mails reçus dans le fil du prospect{settings.imapAvailable === false ? ' — (indisponible : extension IMAP absente du serveur)' : '. Réutilise les identifiants ci-dessus.'}</div>
+              </div>
+              <button onClick={() => setImapEnabled((v) => !v)} disabled={settings.imapAvailable === false} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: settings.imapAvailable === false ? 'not-allowed' : 'pointer', background: imapEnabled ? ACCENT : '#DDD8CF', position: 'relative', transition: 'background .2s', opacity: settings.imapAvailable === false ? 0.5 : 1 }}><span style={{ position: 'absolute', top: 3, left: imapEnabled ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
+            </div>
+            {imapEnabled && (
+              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10, marginTop: 12 }}>
+                <div><label style={label}>Serveur IMAP</label><input style={input} value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="ssl0.ovh.net (défaut : serveur SMTP)" /></div>
+                <div><label style={label}>Port</label><input style={input} value={imapPort} onChange={(e) => setImapPort(e.target.value)} placeholder="993" /></div>
+              </div>
+            )}
           </div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>

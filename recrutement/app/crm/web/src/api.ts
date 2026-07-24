@@ -307,6 +307,8 @@ export type AiSettings = {
   smtpUser?: string | null; smtpFrom?: string | null; smtpFromName?: string | null
   smtpSecure?: string | null
   recruiterEmail?: string | null; brandRepEmail?: string | null; brandRepName?: string | null
+  imapAvailable?: boolean; imapEnabled?: boolean; imapConfigured?: boolean
+  imapHost?: string | null; imapPort?: string | null; imapUser?: string | null
 }
 const DEFAULT_SETTINGS: AiSettings = { aiConfigured: false, aiModel: 'claude-opus-5', gcalConfigured: false, gcalCalendarId: null, smtpConfigured: false }
 export async function getSettings(): Promise<AiSettings> {
@@ -322,6 +324,7 @@ export async function saveSettings(data: {
   smtpHost?: string; smtpPort?: string; smtpUser?: string; smtpPass?: string
   smtpFrom?: string; smtpFromName?: string; smtpSecure?: string
   recruiterEmail?: string; brandRepEmail?: string; brandRepName?: string
+  imapEnabled?: boolean; imapHost?: string; imapPort?: string; imapUser?: string; imapPass?: string
 }): Promise<AiSettings | null> {
   try {
     const r = await apiFetch('/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
@@ -384,14 +387,24 @@ export type Message = {
   status: MsgStatus; error: string | null; createdBy: string | null; createdAt: string
 }
 
-export async function listMessages(prospect?: string): Promise<{ messages: Message[]; smtpConfigured: boolean }> {
+export async function listMessages(prospect?: string): Promise<{ messages: Message[]; smtpConfigured: boolean; imapConfigured: boolean }> {
   try {
     const qs = prospect ? `?prospect=${encodeURIComponent(prospect)}` : ''
     const r = await apiFetch('/messages' + qs)
-    if (!r.ok) return { messages: [], smtpConfigured: false }
+    if (!r.ok) return { messages: [], smtpConfigured: false, imapConfigured: false }
     const d = await r.json()
-    return { messages: Array.isArray(d?.messages) ? d.messages : [], smtpConfigured: !!d?.smtpConfigured }
-  } catch { return { messages: [], smtpConfigured: false } }
+    return { messages: Array.isArray(d?.messages) ? d.messages : [], smtpConfigured: !!d?.smtpConfigured, imapConfigured: !!d?.imapConfigured }
+  } catch { return { messages: [], smtpConfigured: false, imapConfigured: false } }
+}
+
+/** Relève la boîte de réception (IMAP) et journalise les e-mails reçus. */
+export async function fetchInbox(): Promise<{ ok: boolean; added?: number; fetched?: number; error?: string }> {
+  try {
+    const r = await apiFetch('/messages/fetch', { method: 'POST' })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d?.ok) return { ok: true, added: d.added, fetched: d.fetched }
+    return { ok: false, error: (d && (d.error + (d.detail ? ' — ' + d.detail : ''))) || `HTTP ${r.status}` }
+  } catch { return { ok: false, error: 'network' } }
 }
 
 /** Compose/log a message. When channel=email & direction=sortant & SMTP is set,
