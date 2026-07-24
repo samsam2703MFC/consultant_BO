@@ -893,6 +893,55 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
     return $out;
 }
 
+/** Annexes PDF fixes attachées à une étape (par index), prêtes à joindre. */
+function stage_annex_files(int $stageIdx, string $prefix = ''): array
+{
+    $out = [];
+    $st = db()->prepare('SELECT name, file_path, mime FROM crm_stage_files WHERE stage_idx = ? ORDER BY id');
+    $st->execute([$stageIdx]);
+    foreach ($st->fetchAll() as $f) {
+        $path = __DIR__ . '/../uploads/stage-files/' . basename((string) $f['file_path']);
+        if (!is_file($path)) continue;
+        $data = (string) @file_get_contents($path);
+        if ($data === '') continue;
+        $name = trim((string) ($f['name'] ?? '')) ?: 'annexe';
+        $ext = pathinfo((string) $f['file_path'], PATHINFO_EXTENSION);
+        if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
+        $out[] = ['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data];
+    }
+    return $out;
+}
+
+/** Liste des annexes d'étape (métadonnées, sans le binaire). */
+function stage_files_all(): array
+{
+    $rows = db()->query('SELECT id, stage_idx, name, file_path, mime, created_at FROM crm_stage_files ORDER BY stage_idx, id')->fetchAll();
+    return array_map(fn ($r) => [
+        'id' => (int) $r['id'], 'stageIdx' => (int) $r['stage_idx'], 'name' => $r['name'],
+        'fileUrl' => $r['file_path'], 'mime' => $r['mime'], 'createdAt' => $r['created_at'],
+    ], $rows);
+}
+
+/** Téléverse une annexe PDF pour une étape ; renvoie son id. */
+function stage_file_upload(array $b): int
+{
+    if (empty($_FILES['file']) || ($_FILES['file']['error'] ?? 1) !== UPLOAD_ERR_OK) out(['error' => 'no_file'], 422);
+    $f = $_FILES['file'];
+    $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+    $allowed = ['pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    if (!isset($allowed[$ext])) out(['error' => 'bad_type'], 422);
+    if ((int) $f['size'] > 25 * 1024 * 1024) out(['error' => 'too_large'], 422);
+    $dir = __DIR__ . '/../uploads/stage-files';
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) out(['error' => 'mkdir_failed'], 500);
+    $name = bin2hex(random_bytes(6)) . '.' . $ext;
+    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
+    $web = '/crm/uploads/stage-files/' . $name;
+    $label = mb_substr(trim((string) ($b['name'] ?? ($f['name'] ?? 'Annexe'))), 0, 200) ?: 'Annexe';
+    db()->prepare('INSERT INTO crm_stage_files (stage_idx, name, file_path, mime) VALUES (?,?,?,?)')
+        ->execute([(int) ($b['stageIdx'] ?? 0), $label, $web, $allowed[$ext]]);
+    return (int) db()->lastInsertId();
+}
+
 function msgs_all(array $q): array
 {
     backfill_incoming_prospects();
@@ -930,10 +979,17 @@ function msg_create(array $b, ?string $user): array
         $status = 'brouillon';                                        // graceful: saved, not sent
     } else {
         $from = setting('smtp_from');
-        // E-mail de clôture d'étape : joindre les documents de l'étape (si demandé).
+        // E-mail de clôture d'étape : documents du candidat + annexes fixes de
+        // l'étape clôturée + annexes de préparation de la prochaine étape.
         $annexes = ($prospect !== null && !empty($b['annexesStage']))
             ? stage_document_attachments($prospect, (string) $b['annexesStage'])
             : [];
+        if (isset($b['stageFileIdx']) && is_numeric($b['stageFileIdx'])) {
+            $annexes = array_merge($annexes, stage_annex_files((int) $b['stageFileIdx']));
+        }
+        if (isset($b['nextStageFileIdx']) && is_numeric($b['nextStageFileIdx'])) {
+            $annexes = array_merge($annexes, stage_annex_files((int) $b['nextStageFileIdx'], 'Préparation'));
+        }
         $sent = smtp_send($to, $subject !== '' ? $subject : '(sans objet)', $body, $error, $annexes);
         $status = $sent ? 'envoye' : 'echec';
     }
@@ -1179,6 +1235,22 @@ try {
     }
     if ($method === 'POST' && preg_match('#^/opportunities/(\d+)/photo$#', $path, $m)) {
         out(opp_photo((int) $m[1]));
+    }
+
+    /* --- Annexes PDF par étape (jointes aux e-mails de clôture d'étape) --- */
+    if ($method === 'GET' && $path === '/stage-files') {
+        out(['files' => stage_files_all()]);
+    }
+    if ($method === 'POST' && $path === '/stage-files') {
+        out(['id' => stage_file_upload($_POST)], 201);
+    }
+    if ($method === 'DELETE' && preg_match('#^/stage-files/(\d+)$#', $path, $m)) {
+        $row = db()->prepare('SELECT file_path FROM crm_stage_files WHERE id = ?');
+        $row->execute([(int) $m[1]]);
+        $fp = (string) ($row->fetchColumn() ?: '');
+        if ($fp !== '') @unlink(__DIR__ . '/../uploads/stage-files/' . basename($fp));
+        db()->prepare('DELETE FROM crm_stage_files WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
     }
 
     /* --- Lexique documentaire : types --- */

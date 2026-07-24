@@ -440,11 +440,29 @@ export async function fetchInbox(): Promise<{ ok: boolean; added?: number; fetch
 
 /** Compose/log a message. When channel=email & direction=sortant & SMTP is set,
  *  the server sends it. Returns the stored status ('envoye' | 'brouillon' | 'echec' | 'recu'). */
+export type StageFile = { id: number; stageIdx: number; name: string; fileUrl: string; mime: string | null; createdAt: string }
+export async function listStageFiles(): Promise<StageFile[]> {
+  try { const r = await apiFetch('/stage-files'); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.files) ? d.files : [] } catch { return [] }
+}
+export async function uploadStageFile(stageIdx: number, file: File, name?: string): Promise<number | null> {
+  try {
+    const fd = new FormData(); fd.append('file', file); fd.append('stageIdx', String(stageIdx)); if (name) fd.append('name', name)
+    const r = await apiFetch('/stage-files', { method: 'POST', body: fd })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null); return (d && d.id) ?? null
+  } catch { return null }
+}
+export async function deleteStageFile(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/stage-files/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
 export async function sendMessage(data: {
   prospect?: string | null; direction?: MsgDirection; channel?: MsgChannel
   to?: string; subject?: string; body: string; tags?: string[]
   /** Étape à joindre : ses documents sont ajoutés en pièces jointes (clôture d'étape). */
   annexesStage?: string
+  /** Annexes PDF fixes de l'étape (par index) + de la prochaine étape (préparation). */
+  stageFileIdx?: number; nextStageFileIdx?: number
 }): Promise<{ ok: boolean; id?: number; status?: MsgStatus; error?: string | null }> {
   try {
     const r = await apiFetch('/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })

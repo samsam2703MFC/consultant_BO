@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, type CrmUser, type Opportunity, type AiSettings } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, type CrmUser, type Opportunity, type AiSettings, type StageFile } from './api'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 import Documents from './Documents'
@@ -82,7 +82,9 @@ export default function App() {
   const [acctOpen, setAcctOpen] = useState(false)
   const acctRef = useRef<HTMLDivElement>(null)
   const [settings, setSettings] = useState<AiSettings | null>(null)
+  const [stageFiles, setStageFiles] = useState<StageFile[]>([])
   const [unread, setUnread] = useState(0)
+  const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const showFlash = (ok: boolean, msg: string) => {
@@ -119,6 +121,7 @@ export default function App() {
     })
     listOpportunities().then((o) => set({ opportunities: o }))
     getSettings().then(setSettings)
+    reloadStageFiles()
   }, [auth])
   const doLogout = async () => { await logout(); loaded.current = false; setUser(null); setAuth('out') }
   useEffect(() => {
@@ -205,7 +208,7 @@ export default function App() {
     set({ noteDraft: '', notePrivate: false })
   }
   /** Envoie l'e-mail de l'étape au candidat (variables résolues), après confirmation. */
-  const sendStageEmail = async (c: Candidate, stage: Stage) => {
+  const sendStageEmail = async (c: Candidate, stage: Stage, stageIdx: number) => {
     const subjTpl = (stage.subject || '').trim()
     const bodyTpl = (stage.body || '').trim()
     if (!subjTpl && !bodyTpl) return                       // pas d'e-mail configuré pour cette étape
@@ -215,7 +218,8 @@ export default function App() {
     const subject = applyVars(subjTpl, vars)
     const body = applyVars(bodyTpl, vars)
     if (!window.confirm(`Envoyer l'e-mail de l'étape « ${stage.name} » à ${c.name} <${c.email}> ?\n\nObjet : ${subject}`)) return
-    const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body, tags: ['Étape', stage.name], annexesStage: stage.name })
+    const nextIdx = Math.min(N - 1, stageIdx + 1)
+    const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body, tags: ['Étape', stage.name], annexesStage: stage.name, stageFileIdx: stageIdx, nextStageFileIdx: nextIdx > stageIdx ? nextIdx : undefined })
     if (res.ok && res.status === 'envoye') showFlash(true, `E-mail « ${subject} » envoyé à ${c.name} (documents de l'étape joints le cas échéant).`)
     else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status}. À vérifier dans Messagerie.`)
     else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)
@@ -223,9 +227,10 @@ export default function App() {
   const advanceStage = () => {
     if (!cd) return
     const c = cd
-    const nextStage = s.stages[Math.min(N - 1, csidx + 1)]
+    const nextIdx = Math.min(N - 1, csidx + 1)
+    const nextStage = s.stages[nextIdx]
     patchCand((x) => { x.stageIdx = Math.min(N - 1, x.stageIdx + 1) }); set({ stageModalOpen: false })
-    void sendStageEmail(c, nextStage)
+    void sendStageEmail(c, nextStage, nextIdx)
   }
   const confirmClosure = () => {
     const reason = s.closureReason.trim()
@@ -521,6 +526,7 @@ export default function App() {
                 <button className="crm-add" onClick={() => patchDocs((docs) => { docs.push({ name: 'Nouveau document', required: true }); return docs })} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: 12, fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter un document</button>
               </div>
             </section>
+            <StageAnnexes stageIdx={s.openIdx!} files={stageFiles.filter((f) => f.stageIdx === s.openIdx)} onChange={reloadStageFiles} />
             <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: cur.needsAppointment ? 14 : 0 }}>
                 <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#EEF2FA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -943,6 +949,46 @@ function CandidateProfile({ portal }: { portal?: PortalProfile | null }) {
         {emptyTab && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '10px 0' }}>Non renseigné.</div>}
       </div>
     </div>
+  )
+}
+
+/** Annexes PDF fixes d'une étape (jointes à l'e-mail de clôture d'étape). */
+function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: StageFile[]; onChange: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]; e.target.value = ''
+    if (!f) return
+    setBusy(true); setErr('')
+    const id = await uploadStageFile(stageIdx, f, f.name.replace(/\.[^.]+$/, ''))
+    setBusy(false)
+    if (id == null) { setErr('Échec de l\'envoi (PDF/JPG/PNG/DOCX, max 25 Mo).'); return }
+    onChange()
+  }
+  const remove = async (id: number) => { if (await deleteStageFile(id)) onChange() }
+  return (
+    <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
+        <SectionHead icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 15h6M9 18h4" /></>} noMargin>Annexes PDF de l'étape</SectionHead>
+        <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{files.length} fichier{files.length > 1 ? 's' : ''}</span>
+      </div>
+      <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 12, lineHeight: 1.5 }}>Ces fichiers sont joints automatiquement à l'e-mail de cette étape. Ceux de l'étape suivante partent aussi, en « préparation ».</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {files.map((f) => (
+          <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 11, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 11, padding: '9px 10px 9px 13px' }}>
+            <span style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, background: '#F4EFE8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FileSm stroke="#6b4420" big /></span>
+            <a href={f.fileUrl} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: '13.5px', fontWeight: 600, color: '#232220', textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</a>
+            <button className="crm-trash" onClick={() => remove(f.id)} aria-label="Supprimer" style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#F9F8F5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash /></button>
+          </div>
+        ))}
+        {files.length === 0 && <div style={{ textAlign: 'center', padding: 12, fontSize: '12.5px', color: '#B8B2A8', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 12 }}>Aucune annexe pour cette étape.</div>}
+        <label className="crm-add" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: 12, fontSize: '13px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>
+          <Plus />{busy ? 'Envoi…' : 'Ajouter une annexe (PDF)'}
+          <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx" onChange={onPick} disabled={busy} style={{ display: 'none' }} />
+        </label>
+        {err && <div style={{ fontSize: '12px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
+      </div>
+    </section>
   )
 }
 
