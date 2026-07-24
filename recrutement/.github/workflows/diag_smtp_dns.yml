@@ -1,0 +1,56 @@
+name: Diag SMTP DNS
+
+# One-off diagnostic: confirm the OVH outgoing server resolves and accepts
+# connections from the production server. Read-only.
+
+on:
+  push:
+    branches: [claude/admin-password-y0wnxp]
+    paths: ['.github/workflows/diag_smtp_dns.yml']
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Resolve
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'php /dev/stdin' <<'PHP'
+          <?php
+          $hosts = ['ssl0.ovh.net','smtp.ssl0.ovh.net'];
+          echo "== Résolution A ==\n";
+          foreach ($hosts as $h) {
+            $ip = gethostbyname($h);
+            echo str_pad($h, 22)." -> ".($ip === $h ? 'NON RÉSOLU' : $ip)."\n";
+          }
+          echo "\n== Connexion + accueil SMTP (ssl0.ovh.net) ==\n";
+          foreach ([[587,false],[465,true]] as [$p,$ssl]) {
+            $target = ($ssl?'ssl://':'').'ssl0.ovh.net';
+            $t0=microtime(true); $fp=@fsockopen($target,$p,$e,$s,8);
+            if (!$fp) { echo "port $p : fermé ($s)\n"; continue; }
+            stream_set_timeout($fp,6);
+            $greet=fgets($fp,256);
+            echo "port $p : OUVERT ".round((microtime(true)-$t0)*1000)."ms — accueil: ".trim((string)$greet)."\n";
+            fclose($fp);
+          }
+          PHP
