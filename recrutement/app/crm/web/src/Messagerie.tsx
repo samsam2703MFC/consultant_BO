@@ -240,6 +240,7 @@ function SideItem({ name, active, count, onClick, bold, icon }: { name: string; 
 
 function Bubble({ m, onResend, onDelete, onTag }: { m: Message; onResend: () => void; onDelete: () => void; onTag?: (t: string) => void }) {
   const out = m.direction === 'sortant'
+  const recu = m.direction === 'entrant'   // e-mail reçu → couleur distincte (bleu)
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
   const [tags, setTags] = useState<string[]>(m.tags ?? [])
@@ -251,13 +252,13 @@ function Bubble({ m, onResend, onDelete, onTag }: { m: Message; onResend: () => 
   const who = m.channel === 'note' ? '📝 Note interne' : out ? '↗ ' + (m.to || 'e-mail') : '↘ ' + (m.from || 'reçu')
 
   return (
-    <div style={{ background: out ? '#FBF7F1' : '#F6F3EE', border: '1px solid rgba(35,34,32,.08)', borderRadius: 12, overflow: 'hidden' }}>
+    <div style={{ background: recu ? '#EDF3FA' : out ? '#FBF7F1' : '#F6F3EE', border: '1px solid ' + (recu ? 'rgba(46,94,140,.20)' : 'rgba(35,34,32,.08)'), borderLeft: recu ? '3px solid #4E7FA8' : undefined, borderRadius: 12, overflow: 'hidden' }}>
       {/* En-tête cliquable : titre + méta toujours visibles ; le corps se déplie */}
       <button onClick={() => setOpen((v) => !v)} style={{ width: '100%', textAlign: 'left', border: 'none', background: 'none', cursor: 'pointer', padding: '11px 14px', fontFamily: FONT, display: 'flex', alignItems: 'flex-start', gap: 10 }}>
         <span style={{ fontSize: '13px', color: '#8A847C', flex: '0 0 auto', marginTop: 2, transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 3 }}>
-            <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#8A847C' }}>{who}</span>
+            <span style={{ fontSize: '10.5px', fontWeight: 600, color: recu ? '#2E5E8C' : '#8A847C' }}>{who}</span>
             <span style={statusStyle(m.status)}>{STATUS[m.status]?.label ?? m.status}</span>
             <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>{fmtWhen(m.createdAt)}</span>
             {tags.map((t) => <span key={t} style={{ fontSize: '10px', fontWeight: 600, background: '#EAE3F2', color: '#4B3F7A', borderRadius: 999, padding: '1px 7px' }}>{t}</span>)}
