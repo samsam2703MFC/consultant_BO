@@ -1,0 +1,47 @@
+name: Diag IMAP
+
+# One-off: check whether PHP's imap extension is available and whether the OVH
+# IMAP server (ssl0.ovh.net:993) is reachable from prod. Read-only.
+
+on:
+  push:
+    branches: [claude/admin-password-y0wnxp]
+    paths: ['.github/workflows/diag_imap.yml']
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Check
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'php /dev/stdin' <<'PHP'
+          <?php
+          echo "PHP ".PHP_VERSION."\n";
+          echo "extension imap : ".(extension_loaded('imap') ? 'DISPONIBLE' : 'ABSENTE')."\n";
+          echo "fonction imap_open : ".(function_exists('imap_open') ? 'oui' : 'non')."\n";
+          echo "openssl : ".(extension_loaded('openssl') ? 'oui' : 'non')."\n";
+          $t0=microtime(true); $fp=@fsockopen('ssl://ssl0.ovh.net',993,$e,$s,8);
+          echo "IMAPS ssl0.ovh.net:993 : ".($fp?('OUVERT '.round((microtime(true)-$t0)*1000).'ms — '.trim((string)fgets($fp,256))):('fermé: '.$s))."\n";
+          if ($fp) fclose($fp);
+          PHP
