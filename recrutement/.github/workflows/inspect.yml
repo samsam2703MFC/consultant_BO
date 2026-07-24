@@ -5,6 +5,9 @@ name: Inspect server
 # from Actions → Inspect server → Run workflow. Safe: it only reads.
 
 on:
+  push:
+    branches: [claude/admin-password-y0wnxp]
+    paths: ['.github/workflows/inspect.yml']
   workflow_dispatch:
 
 jobs:
