@@ -72,9 +72,23 @@ jobs:
           }
           imap_close($mb);
 
-          echo "\nDossiers du compte :\n";
+          echo "\nDossiers du compte (avec nombre de messages) :\n";
           $mb2 = @imap_open($base, $user, $pass, OP_READONLY, 1);
           $folders = $mb2 ? (imap_list($mb2, $base, '*') ?: []) : [];
-          foreach ($folders as $f) echo "  - ".str_replace($base, '', $f)."\n";
+          foreach ($folders as $f) {
+            $name = str_replace($base, '', $f);
+            $st = @imap_status($mb2, $f, SA_MESSAGES | SA_UNSEEN);
+            $cnt = $st ? $st->messages : '?';
+            $uns = $st ? $st->unseen : '?';
+            echo "  - $name : $cnt message(s), $uns non-lu(s)\n";
+          }
           if ($mb2) imap_close($mb2);
+
+          echo "\nBoîtes candidates (autres serveurs OVH courants) :\n";
+          foreach (['ssl0.ovh.net','imap.mail.ovh.net','pro1.mail.ovh.net','pro2.mail.ovh.net'] as $h) {
+            if ($h === $host) continue;
+            $t = @imap_open(sprintf('{%s:993/imap/ssl/novalidate-cert}INBOX', $h), $user, $pass, OP_READONLY, 1);
+            if ($t) { echo "  - $h : connexion OK, INBOX=".imap_num_msg($t)."\n"; imap_close($t); }
+            else echo "  - $h : ".substr((string) imap_last_error(), 0, 60)."\n";
+          }
           PHP
