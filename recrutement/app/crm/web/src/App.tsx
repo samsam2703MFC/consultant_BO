@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, type Stage, type Candidate, type Note, type Zone,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, type CrmUser, type Opportunity } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, getSettings, saveSettings, sendMessage, type CrmUser, type Opportunity, type AiSettings } from './api'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 import Documents from './Documents'
@@ -12,6 +12,38 @@ import Messagerie from './Messagerie'
 
 const ACCENT = '#8D1D2C'
 type View = 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'settings'
+
+// ---- variables de fusion des e-mails d'étape ----
+const firstName = (name: string) => (name || '').trim().split(/\s+/)[0] || ''
+const VAR_RE = /\{\{\s*([\w.-]+)\s*\}\}|\{\s*([\w.-]+)\s*\}/g
+/** Remplace {clé} / {{clé}} par les valeurs (laisse tel quel si inconnue). */
+const applyVars = (text: string, vars: Record<string, string>): string =>
+  (text || '').replace(VAR_RE, (m, a, b) => { const k = a ?? b; return k in vars ? vars[k] : m })
+const buildVars = (c: Candidate, stage: Stage, settings: AiSettings | null): Record<string, string> => ({
+  prenom: firstName(c.name),
+  nom: c.name,
+  email: c.email || '',
+  zone: c.zone,
+  date: new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' }),
+  etape: stage.name,
+  email_recruteur: settings?.recruiterEmail || '',
+  recruteur: settings?.recruiterEmail || '',
+  email_marque: settings?.brandRepEmail || '',
+  representant: settings?.brandRepName || '',
+  representant_marque: settings?.brandRepName || '',
+})
+/** Variables reconnues, pour l'aide affichée dans l'éditeur d'étape. */
+const STAGE_VARS: { key: string; desc: string }[] = [
+  { key: 'prenom', desc: 'Prénom du candidat' },
+  { key: 'nom', desc: 'Nom complet du candidat' },
+  { key: 'email', desc: 'E-mail du candidat' },
+  { key: 'zone', desc: 'Zone / emplacement' },
+  { key: 'date', desc: 'Date du jour' },
+  { key: 'etape', desc: 'Nom de l’étape' },
+  { key: 'email_recruteur', desc: 'E-mail du recruteur (Paramètres)' },
+  { key: 'email_marque', desc: 'E-mail du représentant de la marque (Paramètres)' },
+  { key: 'representant', desc: 'Nom du représentant de la marque (Paramètres)' },
+]
 
 interface State {
   view: View
@@ -45,6 +77,14 @@ export default function App() {
   const authRef = useRef(auth); authRef.current = auth
   const [acctOpen, setAcctOpen] = useState(false)
   const acctRef = useRef<HTMLDivElement>(null)
+  const [settings, setSettings] = useState<AiSettings | null>(null)
+  const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const showFlash = (ok: boolean, msg: string) => {
+    setFlash({ ok, msg })
+    if (flashTimer.current) clearTimeout(flashTimer.current)
+    flashTimer.current = setTimeout(() => setFlash(null), 6000)
+  }
   useEffect(() => {
     if (!acctOpen) return
     const onDoc = (e: MouseEvent) => { if (acctRef.current && !acctRef.current.contains(e.target as Node)) setAcctOpen(false) }
@@ -73,6 +113,7 @@ export default function App() {
       loaded.current = true
     })
     listOpportunities().then((o) => set({ opportunities: o }))
+    getSettings().then(setSettings)
   }, [auth])
   const doLogout = async () => { await logout(); loaded.current = false; setUser(null); setAuth('out') }
   useEffect(() => {
@@ -144,7 +185,29 @@ export default function App() {
     patchCand((c) => { c.notes = [{ text: t, private: priv, author: 'Vous', date: "à l'instant" } as Note, ...c.notes] })
     set({ noteDraft: '', notePrivate: false })
   }
-  const advanceStage = () => { patchCand((c) => { c.stageIdx = Math.min(N - 1, c.stageIdx + 1) }); set({ stageModalOpen: false }) }
+  /** Envoie l'e-mail de l'étape au candidat (variables résolues), après confirmation. */
+  const sendStageEmail = async (c: Candidate, stage: Stage) => {
+    const subjTpl = (stage.subject || '').trim()
+    const bodyTpl = (stage.body || '').trim()
+    if (!subjTpl && !bodyTpl) return                       // pas d'e-mail configuré pour cette étape
+    if (!c.email) { showFlash(false, `Étape validée. Renseignez l'e-mail de ${c.name} dans son dossier pour l'envoi automatique.`); return }
+    if (!settings?.smtpConfigured) { showFlash(false, `Étape validée. Connectez l'e-mail (⚙ dans Messagerie) pour l'envoi automatique.`); return }
+    const vars = buildVars(c, stage, settings)
+    const subject = applyVars(subjTpl, vars)
+    const body = applyVars(bodyTpl, vars)
+    if (!window.confirm(`Envoyer l'e-mail de l'étape « ${stage.name} » à ${c.name} <${c.email}> ?\n\nObjet : ${subject}`)) return
+    const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body })
+    if (res.ok && res.status === 'envoye') showFlash(true, `E-mail « ${subject} » envoyé à ${c.name}.`)
+    else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status}. À vérifier dans Messagerie.`)
+    else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)
+  }
+  const advanceStage = () => {
+    if (!cd) return
+    const c = cd
+    const nextStage = s.stages[Math.min(N - 1, csidx + 1)]
+    patchCand((x) => { x.stageIdx = Math.min(N - 1, x.stageIdx + 1) }); set({ stageModalOpen: false })
+    void sendStageEmail(c, nextStage)
+  }
   const confirmClosure = () => {
     const note = s.closureNote.trim()
     patchCand((c) => { c.closed = true; c.closureNote = note; c.closedDate = today(); c.waiting = false })
@@ -345,6 +408,7 @@ export default function App() {
                 <h1 style={{ ...h1, marginBottom: 10 }}>Les étapes du parcours</h1>
                 <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '60ch' }}>Un modèle d'e-mail, les documents à fournir et le caractère bloquant — configurés une fois, appliqués à tous les candidats. Cliquez sur l'engrenage d'une étape.</p>
               </div>
+              {settings && <ContactsSettings settings={settings} onSaved={setSettings} />}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {s.stages.map((stg, i) => (
                   <div key={i} className="crm-card" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 18, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px', boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
@@ -390,9 +454,18 @@ export default function App() {
               <input className="crm-in" value={cur.subject} onChange={(e) => patchCur({ subject: e.target.value })} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, marginBottom: 14 }} />
               <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Corps du message</label>
               <textarea className="crm-in" rows={8} value={cur.body} onChange={(e) => patchCur({ body: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.6, color: '#5C5950', resize: 'vertical' }} />
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-                <span style={{ fontSize: '11px', color: '#B8B2A8', marginRight: 2 }}>Variables :</span>
-                {['{prenom}', '{nom}', '{zone}', '{date}'].map((v) => <code key={v} style={{ fontSize: '11px', background: '#F4EFE8', color: '#6b4420', borderRadius: 5, padding: '2px 7px' }}>{v}</code>)}
+              <div style={{ marginTop: 10 }}>
+                <div style={{ fontSize: '11px', color: '#B8B2A8', marginBottom: 6 }}>Variables disponibles (remplacées à l'envoi) — cliquez pour insérer :</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {STAGE_VARS.map((v) => (
+                    <button key={v.key} type="button" title={v.desc}
+                      onClick={() => patchCur((c) => ({ body: (c.body ?? '') + `{${v.key}}` }))}
+                      style={{ fontSize: '11px', background: '#F4EFE8', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontFamily: 'ui-monospace,Menlo,monospace' }}>{`{${v.key}}`}</button>
+                  ))}
+                </div>
+                <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 7, lineHeight: 1.5 }}>
+                  Les e-mails « recruteur » et « représentant de la marque » se règlent dans <b>Paramètres → Contacts</b>. L'e-mail du candidat se saisit dans sa fiche.
+                </div>
               </div>
             </section>
             <section style={{ marginBottom: 28, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24 }}>
@@ -477,6 +550,11 @@ export default function App() {
                     <button className="crm-add" onClick={() => window.print()} style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(26,102,41,.3)', background: '#fff', color: '#1A6629', borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}><Printer sm />Imprimer le dossier complet</button>
                   </div>
                 )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '9px 12px', marginBottom: 16 }}>
+                  <MailSm />
+                  <input type="email" value={cd.email ?? ''} onChange={(e) => patchCand((c) => { c.email = e.target.value })} placeholder="e-mail du candidat (pour l'envoi automatique des étapes)"
+                    className="crm-in" style={{ flex: 1, minWidth: 0, border: '1px solid transparent', background: 'none', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '5px 7px', margin: '-3px 0', borderRadius: 8 }} />
+                </div>
                 <button className="crm-card" onClick={() => set({ stageModalOpen: true })} style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '15px 18px', marginBottom: 24, cursor: 'pointer', transition: 'border-color .2s,box-shadow .25s' }}>
                   <span style={chip(status(cd, s.stages))}>{status(cd, s.stages).label}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -627,7 +705,53 @@ export default function App() {
       <div className="crm-print" style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220' }}>
         {cd && <PrintDossier cd={cd} stages={s.stages} csidx={csidx} candClosed={candClosed} />}
       </div>
+
+      {/* TOAST */}
+      {flash && (
+        <div onClick={() => setFlash(null)} style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 200, maxWidth: 'min(560px, 92vw)', background: flash.ok ? '#12321F' : '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 18px', fontSize: '13.5px', fontWeight: 500, lineHeight: 1.5, boxShadow: '0 12px 32px rgba(20,19,18,.28)', cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, animation: 'crmUp .2s ease' }}>
+          <span style={{ flex: '0 0 auto', marginTop: 1 }}>{flash.ok ? '✓' : '⚠'}</span>
+          <span>{flash.msg}</span>
+        </div>
+      )}
     </>
+  )
+}
+
+/* ===== Contacts & e-mails utilisés comme variables dans les e-mails d'étape ===== */
+function ContactsSettings({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [recruiter, setRecruiter] = useState(settings.recruiterEmail ?? '')
+  const [repName, setRepName] = useState(settings.brandRepName ?? '')
+  const [repEmail, setRepEmail] = useState(settings.brandRepEmail ?? '')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState('')
+  const dirty = recruiter !== (settings.recruiterEmail ?? '') || repName !== (settings.brandRepName ?? '') || repEmail !== (settings.brandRepEmail ?? '')
+  const save = async () => {
+    setSaving(true); setMsg('')
+    const res = await saveSettings({ recruiterEmail: recruiter.trim(), brandRepName: repName.trim(), brandRepEmail: repEmail.trim() })
+    setSaving(false)
+    if (res) { onSaved(res); setMsg('Enregistré ✓') } else setMsg('Échec')
+  }
+  const f: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 10, padding: '10px 12px', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit' }
+  const lab: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
+  return (
+    <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px', marginBottom: 18 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 4 }}>
+        <MailSm />
+        <span style={{ fontSize: '14.5px', fontWeight: 600 }}>Contacts &amp; variables e-mail</span>
+      </div>
+      <p style={{ fontSize: '12.5px', color: '#8A847C', margin: '0 0 14px', lineHeight: 1.5 }}>
+        Ces adresses alimentent les variables <code style={{ background: '#F4EFE8', color: '#6b4420', borderRadius: 4, padding: '1px 5px' }}>{'{email_recruteur}'}</code>, <code style={{ background: '#F4EFE8', color: '#6b4420', borderRadius: 4, padding: '1px 5px' }}>{'{email_marque}'}</code> et <code style={{ background: '#F4EFE8', color: '#6b4420', borderRadius: 4, padding: '1px 5px' }}>{'{representant}'}</code> dans les e-mails d'étape.
+      </p>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }} className="crm-contacts-grid">
+        <div><label style={lab}>E-mail recruteur</label><input style={f} type="email" value={recruiter} onChange={(e) => setRecruiter(e.target.value)} placeholder="franchise@atelierby.be" /></div>
+        <div><label style={lab}>Représentant marque — nom</label><input style={f} value={repName} onChange={(e) => setRepName(e.target.value)} placeholder="Loïc / Sam" /></div>
+        <div><label style={lab}>Représentant marque — e-mail</label><input style={f} type="email" value={repEmail} onChange={(e) => setRepEmail(e.target.value)} placeholder="sam@atelierby.be" /></div>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginTop: 12 }}>
+        {msg && <span style={{ fontSize: '12.5px', fontWeight: 500, color: msg.includes('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
+        <button onClick={save} disabled={saving || !dirty} style={{ background: dirty ? ACCENT : '#DDD8CF', color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: dirty ? 'pointer' : 'default', fontFamily: 'inherit', opacity: saving ? 0.6 : 1 }}>{saving ? 'Enregistrement…' : 'Enregistrer les contacts'}</button>
+      </div>
+    </div>
   )
 }
 

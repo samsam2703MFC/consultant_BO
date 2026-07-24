@@ -306,6 +306,7 @@ export type AiSettings = {
   smtpConfigured?: boolean; smtpHost?: string | null; smtpPort?: string | null
   smtpUser?: string | null; smtpFrom?: string | null; smtpFromName?: string | null
   smtpSecure?: string | null
+  recruiterEmail?: string | null; brandRepEmail?: string | null; brandRepName?: string | null
 }
 const DEFAULT_SETTINGS: AiSettings = { aiConfigured: false, aiModel: 'claude-opus-5', gcalConfigured: false, gcalCalendarId: null, smtpConfigured: false }
 export async function getSettings(): Promise<AiSettings> {
@@ -320,6 +321,7 @@ export async function saveSettings(data: {
   googleServiceAccount?: string; googleCalendarId?: string
   smtpHost?: string; smtpPort?: string; smtpUser?: string; smtpPass?: string
   smtpFrom?: string; smtpFromName?: string; smtpSecure?: string
+  recruiterEmail?: string; brandRepEmail?: string; brandRepName?: string
 }): Promise<AiSettings | null> {
   try {
     const r = await apiFetch('/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })

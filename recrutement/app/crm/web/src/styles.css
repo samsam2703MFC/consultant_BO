@@ -28,6 +28,7 @@ button, input, select, textarea { font-family: inherit; }
 .crm-navtoggle::-webkit-scrollbar { height: 0; }
 
 @media (max-width: 720px) { .crm-hidecol { display: none !important; } }
+@media (max-width: 620px) { .crm-contacts-grid { grid-template-columns: 1fr !important; } }
 
 .crm-print { display: none; }
 @media print {

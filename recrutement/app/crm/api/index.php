@@ -308,6 +308,9 @@ function settings_public(): array
         'smtpFrom'       => setting('smtp_from'),
         'smtpFromName'   => setting('smtp_from_name'),
         'smtpSecure'     => setting('smtp_secure') ?: 'tls',
+        'recruiterEmail' => setting('recruiter_email') ?: 'franchise@atelierby.be',
+        'brandRepEmail'  => setting('brand_rep_email') ?: '',
+        'brandRepName'   => setting('brand_rep_name') ?: '',
     ];
 }
 
@@ -1085,6 +1088,10 @@ try {
         if (isset($b['smtpSecure']) && in_array($b['smtpSecure'], ['tls', 'ssl', 'none'], true)) {
             setting_put('smtp_secure', (string) $b['smtpSecure']);
         }
+        // Contacts utilisés comme variables dans les e-mails d'étape.
+        if (isset($b['recruiterEmail'])) setting_put('recruiter_email', trim((string) $b['recruiterEmail']));
+        if (isset($b['brandRepEmail']))  setting_put('brand_rep_email', trim((string) $b['brandRepEmail']));
+        if (isset($b['brandRepName']))   setting_put('brand_rep_name', trim((string) $b['brandRepName']));
         out(settings_public());
     }
     // Send a real test e-mail through the saved SMTP config (setup validation).
@@ -1145,6 +1152,7 @@ function read_state(): array
     foreach ($pdo->query('SELECT * FROM crm_candidates ORDER BY position')->fetchAll() as $c) {
         $candidates[] = [
             'name' => $c['name'], 'zone' => $c['zone'], 'stageIdx' => (int) $c['stage_idx'],
+            'email' => $c['email'] ?? '',
             'waiting' => (bool) $c['waiting'], 'updated' => $c['updated_label'],
             'docState' => $docsByCand[$c['id']] ?? (object) [],
             'notes' => $notesByCand[$c['id']] ?? [],
@@ -1189,12 +1197,14 @@ function write_state(array $st): void
             $insZone->execute([$i, (string) ($z['name'] ?? ''), (string) ($z['type'] ?? ''), $kind, (string) ($z['meta'] ?? '')]);
         }
 
-        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,zone,stage_idx,waiting,updated_label,closed,closure_note,closed_date) VALUES (?,?,?,?,?,?,?,?,?)');
+        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closed_date) VALUES (?,?,?,?,?,?,?,?,?,?)');
         $insNote = $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label) VALUES (?,?,?,?,?,?)');
         $insCDoc = $pdo->prepare('INSERT INTO crm_candidate_docs (candidate_id,stage_idx,doc_name,file_name,received) VALUES (?,?,?,?,?)');
         foreach (($st['candidates'] ?? []) as $i => $c) {
             $insCand->execute([
-                $i, (string) ($c['name'] ?? ''), (string) ($c['zone'] ?? ''), (int) ($c['stageIdx'] ?? 0),
+                $i, (string) ($c['name'] ?? ''),
+                isset($c['email']) && $c['email'] !== '' ? mb_substr((string) $c['email'], 0, 190) : null,
+                (string) ($c['zone'] ?? ''), (int) ($c['stageIdx'] ?? 0),
                 !empty($c['waiting']) ? 1 : 0, (string) ($c['updated'] ?? ''),
                 !empty($c['closed']) ? 1 : 0, (string) ($c['closureNote'] ?? ''), (string) ($c['closedDate'] ?? ''),
             ]);
