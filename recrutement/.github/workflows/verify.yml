@@ -1,0 +1,43 @@
+name: Verify opportunities endpoints
+
+on:
+  push:
+    branches: [claude/admin-password-y0wnxp]
+    paths: ['.github/workflows/verify.yml']
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Probe
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set +e
+          echo "== portal /espace-candidat/api/opportunities (public, expect 200) =="
+          curl -s -m 10 -w "\nHTTP %{http_code}\n" "http://127.0.0.1/espace-candidat/api/opportunities" | head -c 400; echo
+          echo "== CRM /crm/api/opportunities (expect 401 unauthenticated) =="
+          curl -s -m 10 -w "\nHTTP %{http_code}\n" "http://127.0.0.1/crm/api/opportunities" | head -c 200; echo
+          echo "== uploads dir =="
+          ls -ld /var/www/crm/public/uploads 2>&1 || echo "(not created yet — created on first upload)"
+          REMOTE
