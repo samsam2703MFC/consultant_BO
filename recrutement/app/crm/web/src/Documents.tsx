@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   listDocTypes, listTemplates, saveTemplate, deleteTemplate,
   listDocuments, getDocument, saveDocument, setDocumentStatus, deleteDocument,
-  uploadDocument, analyzeDocument, getSettings, saveSettings,
+  uploadDocument, analyzeDocument, sendToDocuSign, getSettings, saveSettings,
   type DocType, type DocTemplate, type TemplateVar, type DocItem, type DocFull, type DocStatus,
   type DocAI, type AiSettings,
 } from './api'
@@ -527,6 +527,17 @@ function DocViewer({ doc, aiConfigured, onClose, onStatus, onOpenSettings, onAna
     if (r.ai) { setAi(r.ai); onAnalyzed(r.ai) }
     else setErr(r.error ?? 'Échec de l’analyse')
   }
+  const sign = async () => {
+    if (busy) return
+    const email = window.prompt('E-mail du signataire :', '')
+    if (!email) return
+    const name = window.prompt('Nom du signataire :', doc.prospect ?? '') ?? ''
+    setBusy(true); setErr(null)
+    const r = await sendToDocuSign({ documentId: doc.id, signerEmail: email.trim(), signerName: name.trim() || undefined, prospect: doc.prospect ?? undefined, subject: 'À signer : ' + doc.name })
+    setBusy(false)
+    if (r.ok) window.alert(`Document envoyé à signer (enveloppe ${r.envelopeId}).`)
+    else setErr('DocuSign : ' + (r.error || 'échec') + (String(r.error).includes('consent') ? ' — autorisez l\'app DocuSign une première fois.' : ''))
+  }
 
   return (
     <Modal onClose={onClose} width={900}>
@@ -544,6 +555,7 @@ function DocViewer({ doc, aiConfigured, onClose, onStatus, onOpenSettings, onAna
         </select>
         <div style={{ flex: 1 }} />
         <button onClick={analyze} disabled={busy} style={{ ...btn(), color: ACCENT, borderColor: 'rgba(141,29,44,.3)', opacity: busy ? 0.6 : 1 }}>{busy ? 'Analyse…' : (ai ? 'Ré-interpréter (IA)' : 'Interpréter (IA)')}</button>
+        <button onClick={sign} disabled={busy} style={{ ...btn(), opacity: busy ? 0.6 : 1 }} title="Envoyer à signer via DocuSign">✍ Envoyer à signer</button>
         <button onClick={download} style={btn()}>{isFile ? 'Ouvrir le fichier' : 'Télécharger (.html)'}</button>
       </div>
 

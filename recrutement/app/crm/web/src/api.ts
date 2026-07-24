@@ -310,6 +310,7 @@ export type AiSettings = {
   imapAvailable?: boolean; imapEnabled?: boolean; imapConfigured?: boolean
   imapHost?: string | null; imapPort?: string | null; imapUser?: string | null
   costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
+  dsConfigured?: boolean; dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string
 }
 const DEFAULT_SETTINGS: AiSettings = { aiConfigured: false, aiModel: 'claude-opus-5', gcalConfigured: false, gcalCalendarId: null, smtpConfigured: false }
 export async function getSettings(): Promise<AiSettings> {
@@ -327,6 +328,7 @@ export async function saveSettings(data: {
   recruiterEmail?: string; brandRepEmail?: string; brandRepName?: string
   imapEnabled?: boolean; imapHost?: string; imapPort?: string; imapUser?: string; imapPass?: string
   costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
+  dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string; dsPrivateKey?: string
 }): Promise<AiSettings | null> {
   try {
     const r = await apiFetch('/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
@@ -440,6 +442,16 @@ export async function fetchInbox(): Promise<{ ok: boolean; added?: number; fetch
 
 /** Compose/log a message. When channel=email & direction=sortant & SMTP is set,
  *  the server sends it. Returns the stored status ('envoye' | 'brouillon' | 'echec' | 'recu'). */
+/** Envoie un document à signer via DocuSign. */
+export async function sendToDocuSign(data: { documentId?: number; stageFileId?: number; signerEmail: string; signerName?: string; prospect?: string; subject?: string }): Promise<{ ok: boolean; envelopeId?: string; status?: string; error?: string }> {
+  try {
+    const r = await apiFetch('/docusign/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d?.ok) return { ok: true, envelopeId: d.envelopeId, status: d.status }
+    return { ok: false, error: (d && (d.error || d.message)) || `HTTP ${r.status}` }
+  } catch { return { ok: false, error: 'network' } }
+}
+
 export type StageFile = { id: number; stageIdx: number; name: string; fileUrl: string; mime: string | null; createdAt: string }
 export async function listStageFiles(): Promise<StageFile[]> {
   try { const r = await apiFetch('/stage-files'); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.files) ? d.files : [] } catch { return [] }

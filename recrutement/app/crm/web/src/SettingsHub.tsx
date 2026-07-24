@@ -50,7 +50,7 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
       <EmailBlock settings={settings} onSaved={onSaved} />
       <GoogleBlock settings={settings} onSaved={onSaved} />
       <AiBlock settings={settings} onSaved={onSaved} />
-      <DocusignBlock />
+      <DocusignBlock settings={settings} onSaved={onSaved} />
     </div>
   )
 }
@@ -249,12 +249,50 @@ function AiBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiS
   )
 }
 
-/* ---------------- DocuSign (phase 2) ---------------- */
-function DocusignBlock() {
+/* ---------------- Signature électronique (DocuSign) ---------------- */
+function DocusignBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [ik, setIk] = useState(settings.dsIntegrationKey ?? '')
+  const [uid, setUid] = useState(settings.dsUserId ?? '')
+  const [acc, setAcc] = useState(settings.dsAccountId ?? '')
+  const [base, setBase] = useState(settings.dsBaseUri ?? '')
+  const [authBase, setAuthBase] = useState(settings.dsAuthBase || 'account-d.docusign.com')
+  const [key, setKey] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const data: Parameters<typeof saveSettings>[0] = { dsIntegrationKey: ik.trim(), dsUserId: uid.trim(), dsAccountId: acc.trim(), dsBaseUri: base.trim(), dsAuthBase: authBase.trim() }
+    if (key.trim()) data.dsPrivateKey = key.trim()
+    const r = await saveSettings(data)
+    setSaving(false)
+    if (r) { setKey(''); onSaved(r); setMsg({ ok: true, text: 'DocuSign enregistré.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
+  }
   return (
-    <Section icon="✍️" title="Signature électronique (DocuSign)" subtitle="Envoi des contrats à signer — prévu en phase 2.">
-      <div style={{ fontSize: '13px', color: '#8A847C', lineHeight: 1.6, marginTop: 12, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '12px 14px' }}>
-        Module à venir : connexion du compte DocuSign (clé d'intégration, compte, utilisateur) et envoi des documents à signer directement depuis une étape. Cette section accueillera ces réglages.
+    <Section icon="✍️" title="Signature électronique (DocuSign)" subtitle="Envoi des documents à signer depuis une fiche ou une étape." status={<Dot on={!!settings.dsConfigured} />}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div><label style={label}>Clé d'intégration (Integration Key)</label><input style={input} value={ik} onChange={(e) => setIk(e.target.value)} placeholder="xxxxxxxx-xxxx-…" /></div>
+          <div><label style={label}>User ID (API Username, GUID)</label><input style={input} value={uid} onChange={(e) => setUid(e.target.value)} placeholder="xxxxxxxx-xxxx-…" /></div>
+          <div><label style={label}>Account ID</label><input style={input} value={acc} onChange={(e) => setAcc(e.target.value)} placeholder="xxxxxxxx-xxxx-…" /></div>
+          <div><label style={label}>Base API</label><input style={input} value={base} onChange={(e) => setBase(e.target.value)} placeholder="https://demo.docusign.net" /></div>
+          <div><label style={label}>Serveur d'authentification</label>
+            <select style={input} value={authBase} onChange={(e) => setAuthBase(e.target.value)}>
+              <option value="account-d.docusign.com">Démo (account-d.docusign.com)</option>
+              <option value="account.docusign.com">Production (account.docusign.com)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label style={label}>Clé privée RSA {settings.dsConfigured ? '— laisser vide pour conserver' : ''}</label>
+          <textarea style={{ ...input, minHeight: 90, resize: 'vertical', fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px' }} value={key} onChange={(e) => setKey(e.target.value)} placeholder="-----BEGIN RSA PRIVATE KEY-----&#10;…" />
+        </div>
+        <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px' }}>
+          Créez une application « Authorization Code / JWT » dans DocuSign, générez une paire de clés RSA (collez ici la clé privée), et autorisez une première fois l'accès (consentement JWT). La clé est stockée côté serveur et jamais réaffichée.
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Saved msg={msg} />
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </div>
       </div>
     </Section>
   )

@@ -321,6 +321,12 @@ function settings_public(): array
         'costSignature'  => (float) (setting('cost_signature') ?: 0),
         'costAds'        => (float) (setting('cost_ads') ?: 0),
         'costFairs'      => (float) (setting('cost_fairs') ?: 0),
+        'dsConfigured'   => docusign_configured(),
+        'dsIntegrationKey' => setting('docusign_integration_key') ?: '',
+        'dsUserId'       => setting('docusign_user_id') ?: '',
+        'dsAccountId'    => setting('docusign_account_id') ?: '',
+        'dsBaseUri'      => setting('docusign_base_uri') ?: '',
+        'dsAuthBase'     => setting('docusign_auth_base') ?: 'account-d.docusign.com',
     ];
 }
 
@@ -581,6 +587,126 @@ function gcal_delete(string $eventId): void
     ]);
     curl_exec($ch);
     curl_close($ch);
+}
+
+/* ---- Signature électronique (DocuSign, JWT Grant) ---- */
+
+function docusign_configured(): bool
+{
+    return (bool) (setting('docusign_integration_key') && setting('docusign_user_id')
+        && setting('docusign_account_id') && setting('docusign_base_uri') && setting('docusign_private_key'));
+}
+
+/** Échange la clé RSA (JWT Grant) contre un jeton d'accès DocuSign. */
+function docusign_token(?string &$err = null): ?string
+{
+    static $tok = null;
+    if ($tok !== null) return $tok ?: null;
+    $tok = false;
+    $ik = setting('docusign_integration_key'); $uid = setting('docusign_user_id');
+    $key = setting('docusign_private_key'); $authBase = setting('docusign_auth_base') ?: 'account-d.docusign.com';
+    if (!$ik || !$uid || !$key) { $err = 'docusign_not_configured'; return null; }
+    if (!function_exists('openssl_sign')) { $err = 'openssl_absent'; return null; }
+    $authBase = preg_replace('#^https?://#', '', trim((string) $authBase));
+    $now = time();
+    $header = ['alg' => 'RS256', 'typ' => 'JWT'];
+    $claim = ['iss' => $ik, 'sub' => $uid, 'aud' => $authBase, 'iat' => $now, 'exp' => $now + 3600, 'scope' => 'signature impersonation'];
+    $input = b64url((string) json_encode($header)) . '.' . b64url((string) json_encode($claim));
+    $sig = '';
+    if (!openssl_sign($input, $sig, (string) $key, OPENSSL_ALGO_SHA256)) { $err = 'jwt_sign_failed'; return null; }
+    $jwt = $input . '.' . b64url($sig);
+    $ch = curl_init("https://$authBase/oauth/token");
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => http_build_query(['grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer', 'assertion' => $jwt]),
+        CURLOPT_TIMEOUT => 30,
+    ]);
+    $resp = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $data = json_decode((string) $resp, true);
+    if (!empty($data['access_token'])) { $tok = (string) $data['access_token']; return $tok; }
+    // consent_required : l'utilisateur doit autoriser l'app une première fois.
+    $err = 'docusign_auth: ' . ($data['error'] ?? "http $code");
+    return null;
+}
+
+/** Résout les octets + nom + extension d'un document (crm_documents ou crm_stage_files). */
+function docusign_resolve_doc(array $b): ?array
+{
+    if (!empty($b['documentId'])) {
+        $d = document_get((int) $b['documentId']);
+        if (!$d) return null;
+        $name = (string) ($d['name'] ?: 'document');
+        if (!empty($d['fileUrl'])) {
+            $path = __DIR__ . '/../uploads/documents/' . basename((string) $d['fileUrl']);
+            if (!is_file($path)) return null;
+            $ext = strtolower(pathinfo((string) $d['fileUrl'], PATHINFO_EXTENSION)) ?: 'pdf';
+            return ['data' => (string) file_get_contents($path), 'name' => $name, 'ext' => $ext];
+        }
+        $html = (string) ($d['body'] ?? '');
+        if (trim($html) === '') return null;
+        return ['data' => "<!doctype html><meta charset=\"utf-8\">\n" . $html, 'name' => $name, 'ext' => 'html'];
+    }
+    if (!empty($b['stageFileId'])) {
+        $st = db()->prepare('SELECT name, file_path FROM crm_stage_files WHERE id = ?');
+        $st->execute([(int) $b['stageFileId']]);
+        $r = $st->fetch();
+        if (!$r) return null;
+        $path = __DIR__ . '/../uploads/stage-files/' . basename((string) $r['file_path']);
+        if (!is_file($path)) return null;
+        $ext = strtolower(pathinfo((string) $r['file_path'], PATHINFO_EXTENSION)) ?: 'pdf';
+        return ['data' => (string) file_get_contents($path), 'name' => (string) $r['name'], 'ext' => $ext];
+    }
+    return null;
+}
+
+/** Crée et envoie une enveloppe DocuSign pour signature. */
+function docusign_send(array $b): array
+{
+    if (!docusign_configured()) out(['error' => 'docusign_not_configured'], 400);
+    $email = trim((string) ($b['signerEmail'] ?? ''));
+    $name = trim((string) ($b['signerName'] ?? '')) ?: $email;
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) out(['error' => 'bad_signer'], 422);
+    $doc = docusign_resolve_doc($b);
+    if (!$doc) out(['error' => 'document_introuvable'], 404);
+
+    $err = null;
+    $tok = docusign_token($err);
+    if (!$tok) out(['error' => $err ?: 'docusign_auth'], 502);
+
+    $baseUri = rtrim((string) setting('docusign_base_uri'), '/');
+    $accountId = (string) setting('docusign_account_id');
+    $subject = trim((string) ($b['subject'] ?? '')) ?: ('À signer : ' . $doc['name']);
+    $envelope = [
+        'emailSubject' => mb_substr($subject, 0, 100),
+        'documents' => [[
+            'documentBase64' => base64_encode($doc['data']),
+            'name' => $doc['name'], 'fileExtension' => $doc['ext'], 'documentId' => '1',
+        ]],
+        'recipients' => ['signers' => [[
+            'email' => $email, 'name' => $name, 'recipientId' => '1', 'routingOrder' => '1',
+            'tabs' => ['signHereTabs' => [['documentId' => '1', 'pageNumber' => '1', 'xPosition' => '80', 'yPosition' => '700']]],
+        ]]],
+        'status' => 'sent',
+    ];
+    $ch = curl_init("$baseUri/restapi/v2.1/accounts/$accountId/envelopes");
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $tok, 'Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => (string) json_encode($envelope), CURLOPT_TIMEOUT => 45,
+    ]);
+    $resp = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $data = json_decode((string) $resp, true);
+    if ($code >= 200 && $code < 300 && !empty($data['envelopeId'])) {
+        // Journalise l'envoi dans la messagerie (traçabilité).
+        db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, subject, body, status, tags) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([
+                isset($b['prospect']) && $b['prospect'] !== '' ? mb_substr((string) $b['prospect'], 0, 200) : null,
+                'sortant', 'note', $email, 'Signature demandée — ' . $doc['name'],
+                "Document « {$doc['name']} » envoyé à $name <$email> pour signature (DocuSign).", 'envoye', 'DocuSign,Signature',
+            ]);
+        return ['ok' => true, 'envelopeId' => (string) $data['envelopeId'], 'status' => (string) ($data['status'] ?? 'sent')];
+    }
+    return ['ok' => false, 'error' => $data['message'] ?? ('http ' . $code)];
 }
 
 /** Accept 'YYYY-MM-DD HH:MM', ISO 'YYYY-MM-DDTHH:MM[:SS]' → 'YYYY-MM-DD HH:MM:SS' or null. */
@@ -1435,7 +1561,20 @@ try {
         foreach (['costFixed' => 'cost_fixed', 'costSignature' => 'cost_signature', 'costAds' => 'cost_ads', 'costFairs' => 'cost_fairs'] as $k => $col) {
             if (isset($b[$k]) && is_numeric($b[$k])) setting_put($col, (string) (float) $b[$k]);
         }
+        // Signature électronique DocuSign (la clé privée n'est jamais réaffichée).
+        if (isset($b['dsIntegrationKey'])) setting_put('docusign_integration_key', trim((string) $b['dsIntegrationKey']));
+        if (isset($b['dsUserId']))         setting_put('docusign_user_id', trim((string) $b['dsUserId']));
+        if (isset($b['dsAccountId']))      setting_put('docusign_account_id', trim((string) $b['dsAccountId']));
+        if (isset($b['dsBaseUri']))        setting_put('docusign_base_uri', trim((string) $b['dsBaseUri']));
+        if (isset($b['dsAuthBase']))       setting_put('docusign_auth_base', trim((string) $b['dsAuthBase']));
+        if (isset($b['dsPrivateKey']) && trim((string) $b['dsPrivateKey']) !== '') setting_put('docusign_private_key', (string) $b['dsPrivateKey']);
         out(settings_public());
+    }
+    // Envoyer un document à signer via DocuSign.
+    if ($method === 'POST' && $path === '/docusign/send') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        out(docusign_send($b));
     }
     // Send a real test e-mail through the saved SMTP config (setup validation).
     if ($method === 'POST' && $path === '/settings/test-email') {
