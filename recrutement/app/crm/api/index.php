@@ -811,9 +811,24 @@ function msg_row(array $r): array
         'status'    => $r['status'],
         'error'     => $r['error'],
         'tags'      => isset($r['tags']) && $r['tags'] !== '' ? array_values(array_filter(explode(',', (string) $r['tags']))) : [],
+        'read'      => array_key_exists('read_at', $r) ? ($r['read_at'] !== null) : true,
         'createdBy' => $r['created_by'],
         'createdAt' => $r['created_at'],
     ];
+}
+
+/** Nombre d'e-mails reçus non lus (pastille de la Messagerie). */
+function msgs_unread_count(): int
+{
+    return (int) db()->query("SELECT COUNT(*) FROM crm_messages WHERE direction='entrant' AND read_at IS NULL")->fetchColumn();
+}
+
+/** Marque tous les e-mails reçus comme lus. */
+function msgs_mark_read(): int
+{
+    $st = db()->prepare("UPDATE crm_messages SET read_at = NOW() WHERE direction='entrant' AND read_at IS NULL");
+    $st->execute();
+    return $st->rowCount();
 }
 
 /** All messages, optionally filtered by prospect, oldest first (thread order). */
@@ -1254,6 +1269,12 @@ try {
     }
     if ($method === 'POST' && $path === '/messages/fetch') {
         out(imap_fetch());
+    }
+    if ($method === 'GET' && $path === '/messages/unread') {
+        out(['count' => msgs_unread_count()]);
+    }
+    if ($method === 'POST' && $path === '/messages/read') {
+        out(['ok' => true, 'marked' => msgs_mark_read()]);
     }
     if ($method === 'POST' && $path === '/messages') {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);

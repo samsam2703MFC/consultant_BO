@@ -215,6 +215,7 @@ CREATE TABLE crm_messages (
   error       VARCHAR(255) NULL,
   tags        VARCHAR(255) NULL,                  -- étiquettes libres (séparées par des virgules)
   ext_uid     VARCHAR(255) NULL,                  -- identifiant IMAP (dédoublonnage réception)
+  read_at     TIMESTAMP NULL DEFAULT NULL,        -- lecture d'un e-mail reçu (NULL = non lu)
   created_by  VARCHAR(160) NULL,
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_crm_messages_prospect (prospect),

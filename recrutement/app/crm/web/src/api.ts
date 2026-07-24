@@ -387,6 +387,21 @@ export type Message = {
   status: MsgStatus; error: string | null; tags?: string[]; createdBy: string | null; createdAt: string
 }
 
+/** Count of unread incoming e-mails (for the Messagerie tab indicator). */
+export async function unreadMessages(): Promise<number> {
+  try {
+    const r = await apiFetch('/messages/unread')
+    if (!r.ok) return 0
+    const d = await r.json().catch(() => null)
+    return (d && typeof d.count === 'number') ? d.count : 0
+  } catch { return 0 }
+}
+
+/** Mark all incoming e-mails as read. */
+export async function markMessagesRead(): Promise<void> {
+  try { await apiFetch('/messages/read', { method: 'POST' }) } catch { /* ignore */ }
+}
+
 /** Replace the tags on a message. Returns the normalised tag list. */
 export async function setMessageTags(id: number, tags: string[]): Promise<string[] | null> {
   try {
