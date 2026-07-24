@@ -946,7 +946,10 @@ function imap_fetch(): array
     foreach ($ids as $uid) {
         $key = $c['host'] . ':' . $c['user'] . ':' . $uid;
         if (isset($seen[$key])) continue;
-        $h = imap_rfc822_parse_headers(imap_fetchheader($imap, $uid, FT_UID | FT_PEEK));
+        // NB : imap_fetchheader() n'accepte QUE FT_UID/FT_PREFETCHTEXT/FT_INTERNAL
+        // (pas FT_PEEK — ValueError fatale en PHP 8). La boîte est ouverte en
+        // OP_READONLY : aucun message n'est marqué comme lu de toute façon.
+        $h = imap_rfc822_parse_headers(imap_fetchheader($imap, $uid, FT_UID));
         $fromAddr = !empty($h->from[0]) ? strtolower(($h->from[0]->mailbox ?? '') . '@' . ($h->from[0]->host ?? '')) : '';
         $subject = isset($h->subject) ? imap_dec((string) $h->subject) : '';
         $when = isset($h->date) ? date('Y-m-d H:i:s', strtotime((string) $h->date) ?: time()) : date('Y-m-d H:i:s');
