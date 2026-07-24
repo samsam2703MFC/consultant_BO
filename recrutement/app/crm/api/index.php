@@ -788,8 +788,27 @@ function msg_row(array $r): array
 }
 
 /** All messages, optionally filtered by prospect, oldest first (thread order). */
+/**
+ * Rattache les e-mails reçus (sans prospect) à un candidat dont l'adresse a
+ * été renseignée après coup : from_addr == email du candidat. Idempotent
+ * (ne touche que prospect vide), appelé à l'affichage et à la relève.
+ */
+function backfill_incoming_prospects(): void
+{
+    $upd = db()->prepare(
+        "UPDATE crm_messages SET prospect = ?
+         WHERE direction = 'entrant' AND (prospect IS NULL OR prospect = '')
+           AND from_addr IS NOT NULL AND LOWER(from_addr) = ?"
+    );
+    foreach (db()->query("SELECT name, email FROM crm_candidates WHERE email IS NOT NULL AND email <> ''") as $r) {
+        $email = strtolower(trim((string) $r['email']));
+        if ($email !== '') $upd->execute([(string) $r['name'], $email]);
+    }
+}
+
 function msgs_all(array $q): array
 {
+    backfill_incoming_prospects();
     $sql = 'SELECT * FROM crm_messages';
     $args = [];
     if (!empty($q['prospect'])) { $sql .= ' WHERE prospect = ?'; $args[] = (string) $q['prospect']; }
@@ -925,6 +944,8 @@ function imap_fetch(): array
     if (!function_exists('imap_open')) out(['error' => 'imap_unavailable'], 400);
     $c = imap_cfg();
     if (!$c) out(['error' => 'imap_not_configured'], 400);
+
+    backfill_incoming_prospects();      // rattache les reçus déjà en base aux candidats liés depuis
 
     $mbox = sprintf('{%s:%d/imap/ssl/novalidate-cert}INBOX', $c['host'], $c['port']);
     $imap = @imap_open($mbox, $c['user'], $c['pass'], OP_READONLY, 1);
