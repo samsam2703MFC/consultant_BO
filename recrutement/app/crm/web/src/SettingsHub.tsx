@@ -405,6 +405,15 @@ function LocationsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
           ))}
           {list.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', textAlign: 'center', padding: '10px', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 10 }}>Aucun lieu enregistré.</div>}
         </div>
+        {['Centrale', 'Magasin Pilote (Maison Mère)', 'Franchisé'].some((s) => !list.includes(s)) && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <span style={{ fontSize: '11px', color: '#8A847C', marginRight: 2 }}>Suggestions :</span>
+            {['Centrale', 'Magasin Pilote (Maison Mère)', 'Franchisé'].filter((s) => !list.includes(s)).map((s) => (
+              <button key={s} onClick={() => persist([...list, s])} disabled={saving}
+                style={{ fontSize: '11.5px', background: '#F4EFE8', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 999, padding: '4px 11px', cursor: 'pointer', fontFamily: FONT }}>+ {s}</button>
+            ))}
+          </div>
+        )}
         <div style={{ display: 'flex', gap: 8 }}>
           <input style={{ ...input, flex: 1 }} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void add() } }} placeholder="ex. Atelier By — 12 rue du Commerce, 1300 Wavre" />
           <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={add}>+ Ajouter</button>

@@ -45,6 +45,19 @@ button, input, select, textarea { font-family: inherit; }
 .crm-bubblehead { width: 60%; min-width: 240px; }
 @media (max-width: 760px) { .crm-bubblehead { width: 100% !important; min-width: 0 !important; } }
 
+/* Recherche globale : passe en pleine largeur sous l'en-tête sur mobile. */
+@media (max-width: 700px) {
+  .crm-search { flex: 1 0 100% !important; max-width: none !important; order: 5 !important; margin: 10px 0 0 !important; }
+}
+/* Modales Documents : quasi pleine largeur + padding réduit sur mobile. */
+@media (max-width: 640px) {
+  .crm-modal-card { max-width: 94vw !important; padding: 18px 16px !important; }
+  .crm-doc-preview { position: static !important; }
+}
+/* Onglets de navigation : défilement fluide au doigt. */
+.crm-navtoggle { -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+@media (max-width: 640px) { .crm-main { padding-left: 12px !important; padding-right: 12px !important; } }
+
 .crm-print { display: none; }
 @media print {
   html, body { background: #fff !important; }

@@ -516,7 +516,7 @@ function TemplateEditor({ value, types, stages, layout, onClose, onSaved }: { va
         ))}
       </div>
       </div>{/* fin colonne gauche */}
-      <div style={{ minWidth: 0, position: 'sticky', top: 0 }}>
+      <div className="crm-doc-preview" style={{ minWidth: 0, position: 'sticky', top: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
           <label style={{ ...label, marginBottom: 0 }}>Aperçu en direct</label>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', color: '#5C5950', cursor: 'pointer' }} title="Affiche les variables en gras/surligné pour vérifier qu'elles sont bien placées">
@@ -747,7 +747,7 @@ function Modal({ children, onClose, width }: { children: React.ReactNode; onClos
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 120, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '40px 16px' }}>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(28,25,22,.42)', backdropFilter: 'blur(2px)' }} />
-      <div ref={ref} style={{ position: 'relative', width: '100%', maxWidth: width, background: '#FCFBF8', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 26, boxShadow: '0 30px 60px -20px rgba(28,25,22,.4)' }}>
+      <div ref={ref} className="crm-modal-card" style={{ position: 'relative', width: '100%', maxWidth: width, background: '#FCFBF8', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 26, boxShadow: '0 30px 60px -20px rgba(28,25,22,.4)' }}>
         {children}
       </div>
     </div>
