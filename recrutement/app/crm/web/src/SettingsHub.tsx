@@ -15,24 +15,31 @@ function Dot({ on }: { on: boolean }) {
   </span>
 }
 
-/** Un bloc pliable pour une intégration. */
-function Section({ icon, title, subtitle, status, children, defaultOpen }: {
-  icon: string; title: string; subtitle: string; status?: React.ReactNode; children: React.ReactNode; defaultOpen?: boolean
+/** Un bloc pliable pour une intégration. `help` = explication ⓘ du paramètre. */
+function Section({ icon, title, subtitle, status, children, defaultOpen, help }: {
+  icon: string; title: string; subtitle: string; status?: React.ReactNode; children: React.ReactNode; defaultOpen?: boolean; help?: React.ReactNode
 }) {
   const [open, setOpen] = useState(!!defaultOpen)
+  const [showHelp, setShowHelp] = useState(false)
   return (
     <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden' }}>
-      <button onClick={() => setOpen((v) => !v)} style={{ width: '100%', textAlign: 'left', border: 'none', background: 'none', cursor: 'pointer', fontFamily: FONT, display: 'flex', alignItems: 'center', gap: 14, padding: '16px 20px' }}>
+      <div role="button" tabIndex={0} onClick={() => setOpen((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((v) => !v) } }}
+        style={{ width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: FONT, display: 'flex', alignItems: 'center', gap: 14, padding: '16px 20px' }}>
         <span style={{ fontSize: 20, flex: '0 0 auto' }}>{icon}</span>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
             <span style={{ fontSize: '15.5px', fontWeight: 600, color: '#232220' }}>{title}</span>
+            {help && (
+              <button onClick={(e) => { e.stopPropagation(); setShowHelp((v) => !v) }} title="À quoi sert ce réglage ?" aria-label="Aide"
+                style={{ width: 18, height: 18, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (showHelp ? ACCENT : 'rgba(35,34,32,.28)'), background: showHelp ? ACCENT : '#fff', color: showHelp ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '11px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+            )}
             {status}
           </span>
           <span style={{ display: 'block', fontSize: '12.5px', color: '#8A847C', marginTop: 2 }}>{subtitle}</span>
         </span>
         <span style={{ fontSize: 14, color: '#8A847C', flex: '0 0 auto', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>
-      </button>
+      </div>
+      {help && showHelp && <div style={{ padding: '0 20px 14px' }}><InfoNote>{help}</InfoNote></div>}
       {open && <div style={{ padding: '4px 20px 20px', borderTop: '1px solid rgba(35,34,32,.07)' }}>{children}</div>}
     </div>
   )
@@ -106,7 +113,8 @@ function ContactsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
   }
   const ok = !!(settings.recruiterEmail || settings.brandRepEmail)
   return (
-    <Section icon="👤" title="Contacts" subtitle="Recruteur et représentant de la marque — utilisés comme variables dans les e-mails." status={<Dot on={ok} />} defaultOpen>
+    <Section icon="👤" title="Contacts" subtitle="Recruteur et représentant de la marque — utilisés comme variables dans les e-mails." status={<Dot on={ok} />} defaultOpen
+      help={<>Ces adresses/noms alimentent les <b>variables</b> des e-mails d'étape (ex. <code>{'{email_recruteur}'}</code>, <code>{'{representant}'}</code>). Renseignez-les une fois : elles seront insérées automatiquement dans chaque e-mail envoyé aux candidats.</>}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 10 }} className="crm-contacts-grid">
         <div><label style={label}>E-mail du recruteur</label><input style={input} type="email" value={rec} onChange={(e) => setRec(e.target.value)} placeholder="franchise@atelierby.be" /></div>
         <div><label style={label}>E-mail du représentant</label><input style={input} type="email" value={rep} onChange={(e) => setRep(e.target.value)} placeholder="sam@atelierby.be" /></div>
@@ -166,7 +174,8 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
   }
 
   return (
-    <Section icon="✉️" title="E-mail (envoi & réception)" subtitle="Serveur SMTP pour envoyer, IMAP pour recevoir les réponses des candidats." status={<Dot on={!!settings.smtpConfigured} />}>
+    <Section icon="✉️" title="E-mail (envoi & réception)" subtitle="Serveur SMTP pour envoyer, IMAP pour recevoir les réponses des candidats." status={<Dot on={!!settings.smtpConfigured} />}
+      help={<>Connecte votre boîte e-mail au CRM. <b>SMTP</b> = envoi (e-mails d'étape, invitations RDV, rappels) ; <b>IMAP</b> = réception (les réponses des candidats remontent dans la Messagerie). <b>Port/Sécurité</b> : 587=STARTTLS, 465=SSL (réglé automatiquement). Le mot de passe est stocké côté serveur et jamais réaffiché. Utilisez « Envoyer un test » pour valider.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
           <div><label style={label}>Serveur SMTP</label><input style={input} value={host} onChange={(e) => setHost(e.target.value)} placeholder="ssl0.ovh.net" /></div>
@@ -245,7 +254,8 @@ function NotificationsBlock({ settings }: { settings: AiSettings }) {
   }
   const test = async () => { setBusy(true); const r = await testWebPush(); setBusy(false); setMsg(r.ok ? { ok: true, text: `Push de test envoyé à ${r.sent ?? 0} appareil(s).` } : { ok: false, text: 'Échec du push de test.' }) }
   return (
-    <Section icon="🔔" title="Notifications" subtitle="Alerte à l'arrivée d'un e-mail — en page et push (app fermée)." status={<Dot on={on} />}>
+    <Section icon="🔔" title="Notifications" subtitle="Alerte à l'arrivée d'un e-mail — en page et push (app fermée)." status={<Dot on={on} />}
+      help={<>Reçoit une alerte du navigateur quand un candidat répond. Fonctionne <b>CRM ouvert</b>, et <b>même fermé</b> (Web Push) si le <b>cron</b> ci-dessous est programmé. ⚠️ Nécessite que le CRM soit ouvert en <b>HTTPS</b> — sinon le navigateur bloque.</>}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>Notifications à l'arrivée d'un e-mail</div>
@@ -311,7 +321,8 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
     setMsg({ ok: false, text: parts.join(' · ') || (t.error === 'gcal_not_configured' ? 'Renseignez le compte de service et l’ID d’agenda avant de tester.' : t.error) || 'Échec du test.' })
   }
   return (
-    <Section icon="📅" title="Google Agenda" subtitle="Compte de service Google pour créer les rendez-vous dans l'agenda partagé." status={<Dot on={!!settings.gcalConfigured} />}>
+    <Section icon="📅" title="Google Agenda" subtitle="Compte de service Google pour créer les rendez-vous dans l'agenda partagé." status={<Dot on={!!settings.gcalConfigured} />}
+      help={<>Permet au CRM de créer vos RDV directement dans Google Agenda. On utilise un <b>compte de service</b> (fichier JSON) plutôt qu'une connexion perso : collez le JSON, indiquez l'<b>ID de l'agenda</b>, et <b>partagez cet agenda</b> avec l'adresse du compte de service (droit « Apporter des modifications »). Le <b>2ᵉ agenda</b> est une copie facultative (ex. agenda d'équipe). Bouton « Tester la connexion » pour vérifier.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div>
           <label style={label}>Compte de service (JSON) {settings.gcalConfigured ? '— laisser vide pour conserver' : ''}</label>
@@ -379,7 +390,8 @@ function LocationsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
   }
   const remove = async (v: string) => { await persist(list.filter((x) => x !== v)) }
   return (
-    <Section icon="📍" title="Lieux de rendez-vous" subtitle="Adresses réutilisables pour les RDV et les étapes (proposées automatiquement)." status={<Dot on={list.length > 0} />}>
+    <Section icon="📍" title="Lieux de rendez-vous" subtitle="Adresses réutilisables pour les RDV et les étapes (proposées automatiquement)." status={<Dot on={list.length > 0} />}
+      help={<>Enregistrez ici vos adresses habituelles (atelier, siège, visio…). Elles seront <b>proposées en autocomplétion</b> dans le champ « Lieu » d'un rendez-vous et d'une étape — plus besoin de les retaper. Le lieu part aussi dans l'événement Google Agenda et l'invitation du candidat.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {list.map((l) => (
@@ -416,7 +428,8 @@ function AiBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiS
     if (r) { setKey(''); onSaved(r); setMsg({ ok: true, text: 'Intelligence artificielle enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
   }
   return (
-    <Section icon="🤖" title="Intelligence artificielle" subtitle="Clé Anthropic pour la lecture et l'interprétation des documents." status={<Dot on={!!settings.aiConfigured} />}>
+    <Section icon="🤖" title="Intelligence artificielle" subtitle="Clé Anthropic pour la lecture et l'interprétation des documents." status={<Dot on={!!settings.aiConfigured} />}
+      help={<>Clé <b>Anthropic</b> (Claude) qui permet au CRM de <b>lire et résumer</b> les documents téléversés (extraction d'infos, points d'attention). Sans clé, le reste du CRM fonctionne normalement — seule l'analyse IA des documents est désactivée. La clé est stockée côté serveur et jamais réaffichée.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
           <div><label style={label}>Clé API Anthropic {settings.aiConfigured ? '(laisser vide pour conserver)' : ''}</label><input style={input} type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" autoComplete="new-password" /></div>
@@ -451,7 +464,8 @@ function DocusignBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
     if (r) { setKey(''); onSaved(r); setMsg({ ok: true, text: 'DocuSign enregistré.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
   }
   return (
-    <Section icon="✍️" title="Signature électronique (DocuSign)" subtitle="Envoi des documents à signer depuis une fiche ou une étape." status={<Dot on={!!settings.dsConfigured} />}>
+    <Section icon="✍️" title="Signature électronique (DocuSign)" subtitle="Envoi des documents à signer depuis une fiche ou une étape." status={<Dot on={!!settings.dsConfigured} />}
+      help={<>Permet d'envoyer un document <b>à signer</b> en 1 clic (bouton « ✍ Envoyer à signer »). On relie votre compte DocuSign via une app <b>JWT</b> : Integration Key, User ID, Account ID, Base API, et la clé privée RSA. <b>Démo</b> pour tester, <b>Production</b> pour le réel. Après enregistrement, cliquez « Autoriser l'accès » une fois (consentement).</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
           <div><label style={label}>Clé d'intégration (Integration Key)</label><input style={input} value={ik} onChange={(e) => setIk(e.target.value)} placeholder="xxxxxxxx-xxxx-…" /></div>
