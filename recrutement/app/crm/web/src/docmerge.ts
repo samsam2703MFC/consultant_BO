@@ -19,25 +19,89 @@ export const keysInBody = (body: string): string[] => {
   return [...set]
 }
 
-/** Mise en page par défaut des documents (papier à en-tête). `{{contenu}}` = où le texte du modèle s'insère. */
-export const DEFAULT_DOC_LAYOUT = `<!doctype html><meta charset="utf-8">
-<style>
-  @page { size: A4; margin: 22mm 18mm; }
-  body { font-family: Georgia, 'Times New Roman', serif; color: #232220; font-size: 12.5pt; line-height: 1.6; margin: 0; }
-  .lb-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #8D1D2C; padding-bottom: 10px; margin-bottom: 26px; }
-  .lb-head .brand { font-size: 16pt; font-weight: bold; letter-spacing: .02em; color: #8D1D2C; }
-  .lb-head .tag { font-size: 9pt; color: #8A847C; text-transform: uppercase; letter-spacing: .12em; }
-  h1 { font-size: 18pt; } h2 { font-size: 14pt; } h3 { font-size: 12.5pt; }
-  p { margin: 0 0 10px; } table { width: 100%; border-collapse: collapse; }
-  .lb-foot { margin-top: 40px; border-top: 1px solid #d9d4cc; padding-top: 10px; font-size: 8.5pt; color: #8A847C; text-align: center; }
-</style>
-<div class="lb-head"><span class="brand">L'Atelier By</span><span class="tag">Recrutement franchise</span></div>
+/** Mise en page par défaut — charte « L'Atelier By · Lettres & Documents » (version autonome).
+ *  `{{contenu}}` = emplacement du texte du modèle ; `{{logo}}` = URL du logo. */
+export const DEFAULT_DOC_LAYOUT = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>
+:root{
+  --doc-pad-x:22mm; --doc-pad-top:18mm; --doc-pad-bottom:16mm;
+  --primary:#8D1D2C; --secondary:#6b4420; --surface:#ffffff; --bg:#F4EFE8; --bg2:#F9F6F1;
+  --text:#232220; --text2:#8A847C; --rule:rgba(35,34,32,.14); --rule-strong:rgba(35,34,32,.24);
+  --font-ui:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; --font-accent:'Segoe Script','Bradley Hand',cursive;
+  --logo:url("{{logo}}");
+}
+@page{ size:A4; margin:0; }
+*{ box-sizing:border-box; }
+body.doc-desk{ background:var(--bg); margin:0; padding:24px 0; display:flex; flex-direction:column; align-items:center; }
+.doc-page{ position:relative; width:210mm; min-height:297mm; padding:var(--doc-pad-top) var(--doc-pad-x) var(--doc-pad-bottom); background:var(--surface); color:var(--text); font-family:var(--font-ui); font-size:12pt; line-height:1.55; display:flex; flex-direction:column; box-shadow:0 2px 18px rgba(34,34,34,.10); border-left:1.6mm solid var(--primary); }
+.doc-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:10mm; padding-bottom:5mm; border-bottom:.4mm solid var(--rule); margin-bottom:10mm; }
+.doc-head__logo{ width:34mm; height:calc(34mm * .2); background:var(--logo) left center/contain no-repeat; flex:0 0 auto; }
+.doc-head__from{ text-align:right; font-size:9pt; line-height:1.45; color:var(--text2); }
+.doc-head__from strong{ display:block; font-weight:600; color:var(--text); }
+.doc-body{ flex:1 1 auto; }
+.doc-body h1,.doc-title{ font-size:24pt; font-weight:700; line-height:1.15; letter-spacing:-.01em; margin:0 0 6mm; }
+.doc-body h2{ font-size:15pt; font-weight:700; line-height:1.25; margin:10mm 0 3mm; }
+.doc-body h3{ font-size:12.5pt; font-weight:600; margin:6mm 0 2mm; }
+.doc-body p{ margin:0 0 6mm; }
+.doc-body p.doc-lead{ font-size:13pt; }
+.doc-kicker{ font-size:9pt; text-transform:uppercase; letter-spacing:.14em; color:var(--primary); margin-bottom:3mm; }
+.doc-to{ margin-bottom:6mm; line-height:1.45; }
+.doc-to__role{ display:block; font-size:9pt; text-transform:uppercase; letter-spacing:.14em; color:var(--text2); margin-bottom:1.5mm; }
+.doc-place{ text-align:right; font-size:9pt; color:var(--text2); margin-bottom:10mm; }
+.doc-subject{ margin-bottom:6mm; font-weight:600; }
+.doc-subject::before{ content:"Objet — "; color:var(--primary); }
+.doc-subject--bare::before{ content:none; }
+.doc-body ul,.doc-body ol{ margin:0 0 6mm; padding-left:6mm; }
+.doc-body li{ margin-bottom:1.5mm; font-weight:400; }
+.doc-body ul{ list-style:none; padding-left:0; }
+.doc-body ul>li{ position:relative; padding-left:6mm; }
+.doc-body ul>li::before{ content:""; position:absolute; left:1mm; top:.42em; width:1.4mm; height:1.4mm; border-radius:50%; background:var(--primary); }
+.doc-body a{ color:var(--primary); text-decoration:none; border-bottom:.3mm solid color-mix(in srgb,var(--primary) 35%,transparent); }
+.doc-hr{ border:none; border-top:.4mm solid var(--rule); margin:10mm 0; }
+.doc-note{ background:var(--bg2); border:.3mm solid var(--rule); border-radius:6px; padding:5mm 6mm; margin:0 0 6mm; font-size:11pt; }
+.doc-note__title{ font-size:9pt; font-weight:600; text-transform:uppercase; letter-spacing:.14em; color:var(--text2); margin-bottom:2mm; }
+.doc-quote{ margin:0 0 6mm; padding-left:6mm; border-left:.8mm solid var(--secondary); font-style:italic; }
+.doc-facts{ display:grid; grid-template-columns:42mm 1fr; gap:2mm 5mm; margin:0 0 6mm; font-size:11pt; }
+.doc-facts dt{ font-size:9pt; text-transform:uppercase; letter-spacing:.14em; color:var(--text2); }
+.doc-facts dd{ margin:0; }
+.doc-table{ width:100%; border-collapse:collapse; font-size:11pt; margin:0 0 6mm; }
+.doc-table th{ text-align:left; font-size:9pt; font-weight:600; text-transform:uppercase; letter-spacing:.14em; color:var(--text2); padding:0 0 2mm; border-bottom:.4mm solid var(--rule-strong); }
+.doc-table td{ padding:2.5mm 0; border-bottom:.3mm solid var(--rule); vertical-align:top; }
+.doc-table .num{ text-align:right; white-space:nowrap; }
+.doc-table tfoot td{ border-top:.4mm solid var(--rule-strong); border-bottom:none; font-weight:600; color:var(--primary); padding-top:3mm; }
+.doc-sign{ margin-top:10mm; display:flex; flex-direction:column; gap:1.5mm; align-items:flex-start; }
+.doc-sign--right{ align-items:flex-end; text-align:right; }
+.doc-sign__name{ font-family:var(--font-accent); font-size:18pt; line-height:1.1; }
+.doc-sign__role{ font-size:9pt; color:var(--text2); }
+.doc-spacer{ flex:1 1 auto; }
+.doc-foot{ margin-top:10mm; padding-top:4mm; border-top:.3mm solid var(--rule); display:flex; align-items:flex-end; justify-content:space-between; gap:5mm; font-size:7.5pt; line-height:1.5; color:var(--text2); }
+.doc-foot__legal{ max-width:120mm; }
+.doc-foot__mark{ width:18mm; height:calc(18mm * .2); background:var(--logo) right bottom/contain no-repeat; opacity:.45; flex:0 0 auto; }
+.doc-muted{ color:var(--text2); } .doc-accent{ color:var(--primary); }
+@media print{
+  body.doc-desk{ background:none; padding:0; display:block; }
+  .doc-page{ height:auto; box-shadow:none; break-after:page; }
+  .doc-page:last-child{ break-after:auto; }
+  *{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  h1,h2,h3,.doc-title,.doc-subject{ break-after:avoid; }
+  p,li,tr,.doc-note,.doc-sign{ break-inside:avoid; }
+}
+@media screen and (max-width:820px){ body.doc-desk{ padding:12px; align-items:flex-start; overflow-x:auto; } }
+</style></head><body class="doc-desk"><article class="doc-page">
+<header class="doc-head"><div class="doc-head__logo"></div><div class="doc-head__from"><strong>L'Atelier By</strong>Recrutement franchise<br>franchise@atelierby.be</div></header>
+<main class="doc-body">
 {{contenu}}
-<div class="lb-foot">L'Atelier By — Recrutement franchise · document généré par le CRM</div>`
+</main>
+<div class="doc-spacer"></div>
+<footer class="doc-foot"><div class="doc-foot__legal">L'Atelier By — Recrutement franchise · Ce document est émis par L'Atelier By.</div><div class="doc-foot__mark"></div></footer>
+</article></body></html>`
 
-/** Injecte le contenu (déjà fusionné) dans la mise en page ; supporte {{contenu}} et {contenu}. */
+/** URL absolue du logo (résout img/logo.png selon le contexte). */
+const logoUrl = (): string => {
+  try { return new URL('img/logo.png', document.baseURI).href } catch { return 'img/logo.png' }
+}
+/** Injecte le contenu (déjà fusionné) dans la mise en page ; supporte {{contenu}}/{contenu} et {{logo}}. */
 export const applyLayout = (layout: string | null | undefined, content: string): string => {
-  const l = (layout ?? '').trim() || DEFAULT_DOC_LAYOUT
+  let l = ((layout ?? '').trim() || DEFAULT_DOC_LAYOUT).replace(/\{\{?\s*logo\s*\}?\}/g, logoUrl())
   return /\{\{?\s*contenu\s*\}?\}/.test(l) ? l.replace(/\{\{?\s*contenu\s*\}?\}/, content) : (l + '\n' + content)
 }
 

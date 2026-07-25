@@ -438,8 +438,9 @@ function DocLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
   const [html, setHtml] = useState(settings.docLayout || '')
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  const effective = html.trim() || DEFAULT_DOC_LAYOUT
-  const preview = effective.replace(/\{\{?\s*contenu\s*\}?\}/, '<h2>Objet du document</h2><p>Bonjour «Prénom du candidat»,</p><p>Ceci est un aperçu : votre texte de modèle s\'affichera ici, <b>habillé de cette mise en page</b>. Les variables seront remplacées à la génération.</p><p>Cordialement,<br>«Représentant»</p>')
+  const logo = (() => { try { return new URL('img/logo.png', document.baseURI).href } catch { return 'img/logo.png' } })()
+  const effective = (html.trim() || DEFAULT_DOC_LAYOUT).replace(/\{\{?\s*logo\s*\}?\}/g, logo)
+  const preview = effective.replace(/\{\{?\s*contenu\s*\}?\}/, '<p class="doc-kicker">Attestation</p><h1>Objet du document</h1><p>Bonjour «Prénom du candidat»,</p><p>Ceci est un aperçu : votre texte de modèle s\'affichera ici, <b>habillé de cette mise en page</b>. Les variables seront remplacées à la génération.</p><p>Cordialement,</p><div class="doc-sign"><span class="doc-sign__name">«Représentant»</span><span class="doc-sign__role">L\'Atelier By</span></div>')
   const save = async () => {
     setSaving(true); setMsg(null)
     const r = await saveSettings({ docLayout: html })
