@@ -7,7 +7,7 @@ import {
   type DocAI, type AiSettings,
 } from './api'
 import type { PortalProfile } from './data'
-import { mergeDoc, keysInBody, todayFR, autoValue, applyLayout, PLACEHOLDER_RE, escapeHtml } from './docmerge'
+import { mergeDoc, keysInBody, todayFR, autoValue, applyLayout, withDocBreaks, PLACEHOLDER_RE, escapeHtml } from './docmerge'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -210,14 +210,14 @@ export default function Documents({ candidates, stages, user }: { candidates: Pr
 
       {editing && (
         <TemplateEditor
-          value={editing} types={types} stages={stages} layout={settings.docLayout}
+          value={editing} types={types} stages={stages} layout={withDocBreaks(settings.docLayout, settings.docBreakChapters, settings.docBreakSubchapters)}
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); loadTemplates() }}
         />
       )}
       {generating && (
         <Generate
-          template={generating} types={types} candidates={candidates} stages={stages} user={user} layout={settings.docLayout}
+          template={generating} types={types} candidates={candidates} stages={stages} user={user} layout={withDocBreaks(settings.docLayout, settings.docBreakChapters, settings.docBreakSubchapters)}
           onClose={() => setGenerating(null)}
           onDone={() => { setGenerating(null); setSub('lexique'); loadDocs() }}
         />

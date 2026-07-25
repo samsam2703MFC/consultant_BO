@@ -105,6 +105,18 @@ export const applyLayout = (layout: string | null | undefined, content: string):
   return /\{\{?\s*contenu\s*\}?\}/.test(l) ? l.replace(/\{\{?\s*contenu\s*\}?\}/, () => content) : (l + '\n' + content)
 }
 
+/** Injecte des règles de saut de page dans la mise en page (avant chapitres H2 / sous-chapitres H3).
+ *  S'applique à l'impression / au PDF ; renvoie la mise en page inchangée si aucune règle. */
+export const withDocBreaks = (layout: string | null | undefined, chapters?: boolean, sub?: boolean): string => {
+  const base = ((layout ?? '').trim() || DEFAULT_DOC_LAYOUT)
+  if (!chapters && !sub) return base
+  const rules: string[] = []
+  if (chapters) rules.push('.doc-body h2{break-before:page;page-break-before:always;}', '.doc-body h2:first-of-type{break-before:auto;page-break-before:auto;}')
+  if (sub) rules.push('.doc-body h3{break-before:page;page-break-before:always;}', '.doc-body h3:first-of-type{break-before:auto;page-break-before:auto;}')
+  const style = `<style id="doc-breaks">${rules.join('')}</style>`
+  return /<\/head>/i.test(base) ? base.replace(/<\/head>/i, () => style + '</head>') : style + base
+}
+
 /** Mise en page e-mail par défaut — charte, compatible messageries (tableaux + styles en ligne).
  *  `{{contenu}}` = corps de l'e-mail ; `{{logo}}` = URL du logo. */
 export const DEFAULT_MAIL_LAYOUT = `<!doctype html>

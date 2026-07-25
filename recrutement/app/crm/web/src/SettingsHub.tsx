@@ -444,6 +444,8 @@ function LocationsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
 /* ---------------- Mise en page des documents (papier à en-tête) ---------------- */
 function DocLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
   const [html, setHtml] = useState(settings.docLayout || '')
+  const [brkCh, setBrkCh] = useState(!!settings.docBreakChapters)
+  const [brkSub, setBrkSub] = useState(!!settings.docBreakSubchapters)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const logo = (() => { try { return new URL('img/logo.png', document.baseURI).href } catch { return 'img/logo.png' } })()
@@ -451,7 +453,7 @@ function DocLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
   const preview = effective.replace(/\{\{?\s*contenu\s*\}?\}/, '<p class="doc-kicker">Attestation</p><h1>Objet du document</h1><p>Bonjour «Prénom du candidat»,</p><p>Ceci est un aperçu : votre texte de modèle s\'affichera ici, <b>habillé de cette mise en page</b>. Les variables seront remplacées à la génération.</p><p>Cordialement,</p><div class="doc-sign"><span class="doc-sign__name">«Représentant»</span><span class="doc-sign__role">L\'Atelier By</span></div>')
   const save = async () => {
     setSaving(true); setMsg(null)
-    const r = await saveSettings({ docLayout: html })
+    const r = await saveSettings({ docLayout: html, docBreakChapters: brkCh, docBreakSubchapters: brkSub })
     setSaving(false)
     if (r) { onSaved(r); setMsg({ ok: true, text: 'Mise en page enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
   }
@@ -466,6 +468,18 @@ function DocLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
         <div>
           <div style={{ fontSize: '11px', color: '#8A847C', marginBottom: 6 }}>Aperçu (avec un contenu d'exemple) :</div>
           <iframe title="aperçu-mise-en-page" srcDoc={preview} sandbox="" style={{ width: '100%', height: 300, border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
+        </div>
+        <div style={{ background: '#F9F6F1', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 15px' }}>
+          <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 3 }}>Sauts de page automatiques</div>
+          <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 10 }}>Pour les longs documents : commencer chaque chapitre / sous-chapitre sur une nouvelle page. <b>S'applique au PDF / à l'impression.</b></div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', marginBottom: 8 }}>
+            <input type="checkbox" checked={brkCh} onChange={(e) => setBrkCh(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT }} />
+            <span style={{ fontSize: '13px' }}>Saut de page avant chaque <b>chapitre</b> <span style={{ color: '#8A847C' }}>(titre de niveau 2 — H2)</span></span>
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer' }}>
+            <input type="checkbox" checked={brkSub} onChange={(e) => setBrkSub(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT }} />
+            <span style={{ fontSize: '13px' }}>Saut de page avant chaque <b>sous-chapitre</b> <span style={{ color: '#8A847C' }}>(titre de niveau 3 — H3)</span></span>
+          </label>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>

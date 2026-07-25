@@ -323,6 +323,8 @@ function settings_public(): array
             return $out;
         })(),
         'docLayout'      => setting('doc_layout') ?: '',
+        'docBreakChapters'    => setting('doc_break_chapters') === '1',
+        'docBreakSubchapters' => setting('doc_break_subchapters') === '1',
         'mailLayout'     => setting('mail_layout') ?: '',
         'mailLayoutDefault' => default_mail_layout(),
         'mailHtml'       => mail_html_enabled(),
@@ -2066,6 +2068,8 @@ try {
         if (isset($b['docLayout'])) {
             setting_put('doc_layout', mb_substr((string) $b['docLayout'], 0, 20000));
         }
+        if (isset($b['docBreakChapters']))    setting_put('doc_break_chapters', !empty($b['docBreakChapters']) ? '1' : '0');
+        if (isset($b['docBreakSubchapters'])) setting_put('doc_break_subchapters', !empty($b['docBreakSubchapters']) ? '1' : '0');
         if (isset($b['mailLayout'])) setting_put('mail_layout', mb_substr((string) $b['mailLayout'], 0, 20000));
         if (isset($b['mailHtml']))   setting_put('mail_html', !empty($b['mailHtml']) ? '1' : '0');
         if (isset($b['siteUrl']))    setting_put('site_url', trim((string) $b['siteUrl']));
