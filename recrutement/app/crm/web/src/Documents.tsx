@@ -384,7 +384,7 @@ function TemplateEditor({ value, types, stages, onClose, onSaved }: { value: Par
   }
 
   return (
-    <Modal onClose={onClose} width={720}>
+    <Modal onClose={onClose} width={1080}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <div style={{ fontSize: '19px', fontWeight: 600 }}>{t.id ? 'Éditer le modèle' : 'Nouveau modèle'}</div>
@@ -407,6 +407,8 @@ function TemplateEditor({ value, types, stages, onClose, onSaved }: { value: Par
           <p style={{ margin: 0 }}><b>En résumé :</b> on relie un modèle à un <b>Type</b> pour le <b>classer</b>, et à une <b>Étape</b> pour le <b>générer au bon moment</b> — le reste (les valeurs) est rempli tout seul.</p>
         </div>
       )}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 20, alignItems: 'start' }}>
+      <div style={{ minWidth: 0 }}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
         <div><label style={label}>Nom du modèle</label><input style={input} value={t.name ?? ''} onChange={(e) => set({ name: e.target.value })} placeholder="ex. Contrat de franchise" /></div>
         <div><label style={label}>Type (Lexique)</label>
@@ -441,11 +443,6 @@ function TemplateEditor({ value, types, stages, onClose, onSaved }: { value: Par
           ))}
         </div>
       </div>
-      {/* Aperçu en direct */}
-      <div style={{ marginBottom: 16 }}>
-        <label style={label}>Aperçu en direct</label>
-        <iframe title="aperçu-modèle" srcDoc={previewHtml || '<p style="color:#B8B2A8;font-family:sans-serif">Le rendu du document s\'affiche ici…</p>'} sandbox="" style={{ width: '100%', height: 220, border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
-      </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
           <label style={{ ...label, marginBottom: 0 }}>Variables de fusion</label>
@@ -473,7 +470,8 @@ function TemplateEditor({ value, types, stages, onClose, onSaved }: { value: Par
             <li><b>Date du jour</b> — la date de génération.</li>
             <li><b>Consultant connecté</b> — votre nom.</li>
           </ul>
-          <p style={{ margin: 0 }}>À la génération, chaque <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{clé}'}</code> du corps est remplacé par sa valeur. La <b>clé</b> doit être identique dans le corps et dans la liste. Les accolades simples <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{ }'}</code> et doubles <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{{ }}'}</code> fonctionnent toutes les deux.</p>
+          <p style={{ margin: '0 0 8px' }}>À la génération, chaque <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{clé}'}</code> du corps est remplacé par sa valeur. La <b>clé</b> doit être identique dans le corps et dans la liste. Les accolades simples <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{ }'}</code> et doubles <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{{ }}'}</code> fonctionnent toutes les deux.</p>
+          <p style={{ margin: 0 }}>La case <b>« obligatoire »</b> rend la variable indispensable : la génération est <b>bloquée</b> tant qu'elle n'est pas remplie (utile pour ne jamais oublier le nom, la date…).</p>
         </div>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
@@ -485,14 +483,21 @@ function TemplateEditor({ value, types, stages, onClose, onSaved }: { value: Par
             <select value={v.source} onChange={(e) => setVars(vars.map((x, j) => j === i ? { ...x, source: e.target.value } : x))} style={{ ...input, padding: '8px 10px', fontSize: '12.5px', appearance: 'auto' }}>
               {SOURCES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
             </select>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11.5px', color: '#5C5950' }} title="Obligatoire">
-              <input type="checkbox" checked={v.required} onChange={(e) => setVars(vars.map((x, j) => j === i ? { ...x, required: e.target.checked } : x))} /> req.
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11.5px', color: '#5C5950' }} title="Obligatoire : bloque la génération tant que la variable n'est pas remplie">
+              <input type="checkbox" checked={v.required} onChange={(e) => setVars(vars.map((x, j) => j === i ? { ...x, required: e.target.checked } : x))} /> obligatoire
             </label>
             <button onClick={() => setVars(vars.filter((_, j) => j !== i))} title="Retirer" style={{ ...btn(), color: ACCENT }}>✕</button>
           </div>
         ))}
       </div>
-      <div style={{ display: 'flex', gap: 10 }}>
+      </div>{/* fin colonne gauche */}
+      <div style={{ minWidth: 0, position: 'sticky', top: 0 }}>
+        <label style={label}>Aperçu en direct</label>
+        <iframe title="aperçu-modèle" srcDoc={previewHtml || '<p style="color:#B8B2A8;font-family:sans-serif">Le rendu du document s\'affiche ici…</p>'} sandbox="" style={{ width: '100%', height: 'min(72vh, 640px)', border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
+        <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6 }}>Les variables s'affichent en «&nbsp;libellé&nbsp;» ; les vraies valeurs seront injectées à la génération.</div>
+      </div>
+      </div>{/* fin grille 2 colonnes */}
+      <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
         <button onClick={save} disabled={busy} style={{ ...primary, flex: 1, padding: 13, opacity: busy ? 0.7 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer le modèle'}</button>
         <button onClick={onClose} style={{ ...btn(), padding: '13px 22px', borderRadius: 999 }}>Annuler</button>
       </div>
