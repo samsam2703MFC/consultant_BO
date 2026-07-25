@@ -174,7 +174,7 @@ async function shrinkImage(file: File, maxSide = 1600, quality = 0.82): Promise<
 export type DocType = { id: number; type_key: string; label: string; position: number }
 export type VarSource = 'manual' | 'system.today' | 'system.user' | 'candidate.name' | 'candidate.zone' | 'candidate.stage'
 export type TemplateVar = { key: string; label: string; source: VarSource | string; required: boolean }
-export type DocTemplate = { id: number; typeId: number | null; name: string; body: string; variables: TemplateVar[]; updatedAt: string }
+export type DocTemplate = { id: number; typeId: number | null; name: string; body: string; stageLabel?: string; variables: TemplateVar[]; updatedAt: string }
 export type DocStatus = 'brouillon' | 'genere' | 'envoye' | 'signe'
 export type DocField = { libelle: string; valeur: string }
 export type DocAI = { summary: string; fields: DocField[]; alerts: string[]; model: string; at?: string }

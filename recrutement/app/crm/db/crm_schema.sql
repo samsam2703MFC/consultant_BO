@@ -132,6 +132,7 @@ CREATE TABLE crm_doc_templates (
   type_id    INT UNSIGNED NULL,
   name       VARCHAR(160) NOT NULL,
   body       MEDIUMTEXT NOT NULL,
+  stage_label VARCHAR(160) NULL,                 -- étape à laquelle le modèle est rattaché (génération 1-clic)
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (type_id) REFERENCES crm_doc_types(id) ON DELETE SET NULL

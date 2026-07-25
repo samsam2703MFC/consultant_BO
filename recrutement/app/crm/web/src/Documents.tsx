@@ -7,6 +7,7 @@ import {
   type DocAI, type AiSettings,
 } from './api'
 import type { PortalProfile } from './data'
+import { mergeDoc, keysInBody, todayFR, autoValue } from './docmerge'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -50,25 +51,8 @@ const statusStyle = (s: string): React.CSSProperties => {
 }
 const statusLabel = (s: string) => STATUSES.find((x) => x.value === s)?.label ?? s
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
-// Placeholders may use double `{{ key }}` (documented) or single `{ key }` braces
-// (the convention used by the stage e-mails, e.g. {prenom}). Both are accepted.
-const PLACEHOLDER_RE = /\{\{\s*([\w.-]+)\s*\}\}|\{\s*([\w.-]+)\s*\}/g
-/** Replace {{ key }} / { key } placeholders with (HTML-escaped) resolved values. */
-const merge = (body: string, values: Record<string, string>): string =>
-  body.replace(PLACEHOLDER_RE, (m, k1: string, k2: string) => {
-    const k = k1 ?? k2
-    return k in values ? escapeHtml(values[k]) : m
-  })
-/** Merge keys referenced in a template body (for the "detect variables" helper). */
-const keysInBody = (body: string): string[] => {
-  const set = new Set<string>()
-  let m: RegExpExecArray | null
-  const re = new RegExp(PLACEHOLDER_RE.source, 'g')
-  while ((m = re.exec(body))) set.add(m[1] ?? m[2])
-  return [...set]
-}
-const todayFR = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
+// Fusion & résolution des variables : logique partagée (docmerge.ts).
+const merge = mergeDoc
 
 /** Ouvre une vue A4 imprimable (en-tête logo, pied de page) et lance l'impression → PDF. */
 function printAsPdf(name: string, bodyHtml: string) {
@@ -207,7 +191,7 @@ export default function Documents({ candidates, stages, user }: { candidates: Pr
 
       {editing && (
         <TemplateEditor
-          value={editing} types={types}
+          value={editing} types={types} stages={stages}
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); loadTemplates() }}
         />
@@ -335,7 +319,7 @@ function SettingsModal({ value, onClose, onSaved }: { value: AiSettings; onClose
 }
 
 // ---------- Template editor (name + type + body + variables) ----------
-function TemplateEditor({ value, types, onClose, onSaved }: { value: Partial<DocTemplate>; types: DocType[]; onClose: () => void; onSaved: () => void }) {
+function TemplateEditor({ value, types, stages, onClose, onSaved }: { value: Partial<DocTemplate>; types: DocType[]; stages: { name: string }[]; onClose: () => void; onSaved: () => void }) {
   const [t, setT] = useState<Partial<DocTemplate>>({ variables: [], ...value })
   const [busy, setBusy] = useState(false)
   const [showInfo, setShowInfo] = useState(false)
@@ -372,7 +356,7 @@ function TemplateEditor({ value, types, onClose, onSaved }: { value: Partial<Doc
     if (busy) return
     if (!(t.name ?? '').trim()) { window.alert('Donnez un nom au modèle.'); return }
     setBusy(true)
-    await saveTemplate(t.id ?? null, { name: t.name, typeId: t.typeId ?? null, body: t.body ?? '', variables: vars })
+    await saveTemplate(t.id ?? null, { name: t.name, typeId: t.typeId ?? null, body: t.body ?? '', stageLabel: t.stageLabel ?? '', variables: vars })
     setBusy(false)
     onSaved()
   }
@@ -391,6 +375,13 @@ function TemplateEditor({ value, types, onClose, onSaved }: { value: Partial<Doc
             {types.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
           </select>
         </div>
+      </div>
+      <div style={{ marginBottom: 14 }}>
+        <label style={label}>Étape rattachée (génération 1-clic depuis la fiche candidat)</label>
+        <select style={{ ...input, appearance: 'auto' }} value={t.stageLabel ?? ''} onChange={(e) => set({ stageLabel: e.target.value })}>
+          <option value="">— Aucune (génération manuelle) —</option>
+          {stages.map((s, i) => <option key={i} value={s.name}>{s.name}</option>)}
+        </select>
       </div>
       <div style={{ marginBottom: 10 }}>
         <label style={label}>Corps du document (HTML, variables entre <code style={{ background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>{'{ }'}</code> ou <code style={{ background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>{'{{ }}'}</code>)</label>
@@ -480,28 +471,9 @@ function Generate({ template, types, candidates, stages, user, onClose, onDone }
   const [values, setValues] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
 
-  const p = cand?.portal
-  const eur = (n?: number | null) => (n === null || n === undefined) ? '' : new Intl.NumberFormat('fr-BE').format(n) + ' €'
-  const auto = (source: string): string | null => {
-    switch (source) {
-      case 'candidate.name': return prospect
-      case 'candidate.firstName': return (prospect || '').trim().split(/\s+/)[0] ?? ''
-      case 'candidate.email': return cand?.email ?? ''
-      case 'candidate.zone': return cand?.zone ?? ''
-      case 'candidate.stage': return stageName
-      case 'candidate.age': return p?.age ? p.age + ' ans' : ''
-      case 'candidate.dispo': return p?.dispo ?? ''
-      case 'candidate.parcours': return p?.parcours ?? ''
-      case 'candidate.expBoul': return p?.expBoul ?? ''
-      case 'candidate.apport': return eur(p?.apport)
-      case 'candidate.needBank': return p?.needBank ?? ''
-      case 'candidate.needSubord': return p?.needSubord ?? ''
-      case 'candidate.motivation': return p?.motivation ?? ''
-      case 'system.today': return todayFR()
-      case 'system.user': return user
-      default: return null // manual
-    }
-  }
+  // Le nom de prospect est éditable dans ce formulaire → on le passe explicitement.
+  const auto = (source: string): string | null =>
+    autoValue(source, { name: prospect, zone: cand?.zone, email: cand?.email, portal: cand?.portal }, stageName, user)
   // (re)seed values whenever the prospect/stage context changes
   useEffect(() => {
     setValues((prev) => {

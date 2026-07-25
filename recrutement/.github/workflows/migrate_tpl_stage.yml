@@ -1,0 +1,48 @@
+name: Migrate template stage_label
+
+# One-off : crm_doc_templates.stage_label (rattachement modèle → étape). Idempotent.
+
+on:
+  push:
+    branches: [claude/admin-password-y0wnxp]
+    paths: ['.github/workflows/migrate_tpl_stage.yml']
+  workflow_dispatch:
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Migrate
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'php /dev/stdin' <<'PHP'
+          <?php
+          $c = require '/var/www/crm/public/api/config.php'; $d = $c['db'];
+          $p = new PDO(sprintf("mysql:host=%s;port=%s;dbname=%s;charset=%s", $d['host'], $d['port'], $d['name'], $d['charset']), $d['user'], $d['pass']);
+          try {
+            $p->exec("ALTER TABLE crm_doc_templates ADD COLUMN stage_label VARCHAR(160) NULL AFTER body");
+            echo "stage_label ajoutée\n";
+          } catch (PDOException $e) {
+            if (strpos($e->getMessage(), 'Duplicate column') !== false) echo "stage_label déjà présente — OK\n";
+            else { echo "ERREUR : ".$e->getMessage()."\n"; exit(1); }
+          }
+          PHP

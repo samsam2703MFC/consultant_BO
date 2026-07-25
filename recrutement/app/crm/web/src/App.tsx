@@ -3,7 +3,8 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, listMessages, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate } from './api'
+import { resolveDocValues, mergeDoc, missingRequired } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 import Documents from './Documents'
@@ -87,6 +88,8 @@ export default function App() {
   const [candInfoOpen, setCandInfoOpen] = useState(false)
   const [candMsgs, setCandMsgs] = useState<Message[]>([])
   const [openStageEmail, setOpenStageEmail] = useState<number | null>(null)
+  const [templates, setTemplates] = useState<DocTemplate[]>([])
+  const [genBusy, setGenBusy] = useState(false)
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -125,6 +128,7 @@ export default function App() {
     listOpportunities().then((o) => set({ opportunities: o }))
     getSettings().then(setSettings)
     reloadStageFiles()
+    listTemplates().then(setTemplates)
   }, [auth])
   const doLogout = async () => { await logout(); loaded.current = false; setUser(null); setAuth('out') }
   useEffect(() => {
@@ -241,6 +245,24 @@ export default function App() {
     else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status}. À vérifier dans Messagerie.`)
     else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)
     listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))   // rafraîchir l'indicateur ✉
+  }
+  /** Génère (et éventuellement envoie à signer) un modèle d'étape pour un candidat, en 1 clic. */
+  const genStageDoc = async (c: Candidate, stageName: string, tpl: DocTemplate, sign: boolean) => {
+    if (genBusy) return
+    const ctx = { name: c.name, zone: c.zone, email: c.email, portal: c.portal }
+    const values = resolveDocValues(tpl.variables, ctx, stageName, user?.name ?? '')
+    const miss = missingRequired(tpl.variables, values)
+    if (miss.length) { showFlash(false, `Variables à saisir pour « ${tpl.name} » : ${miss.join(', ')} — générez-le depuis l'onglet Documents.`); return }
+    setGenBusy(true)
+    const name = `${tpl.name} — ${c.name}`
+    const id = await saveDocument({ templateId: tpl.id, typeId: tpl.typeId, name, prospect: c.name, stageLabel: stageName, status: 'genere', body: mergeDoc(tpl.body, values) })
+    if (id == null) { setGenBusy(false); showFlash(false, 'Échec de la génération du document.'); return }
+    if (sign) {
+      if (!c.email) { setGenBusy(false); showFlash(false, `Document généré. Renseignez l'e-mail de ${c.name} pour l'envoyer à signer.`); return }
+      const r = await sendToDocuSign({ documentId: id, signerEmail: c.email, signerName: c.name, prospect: c.name, subject: 'À signer : ' + name })
+      setGenBusy(false)
+      showFlash(r.ok, r.ok ? `« ${tpl.name} » généré et envoyé à signer à ${c.name}.` : `Document généré. Envoi DocuSign échoué : ${r.error || ''}.`)
+    } else { setGenBusy(false); showFlash(true, `« ${tpl.name} » généré pour ${c.name} (onglet Documents).`) }
   }
   const advanceStage = () => {
     if (!cd) return
@@ -713,6 +735,27 @@ export default function App() {
                     {mStage!.docs.length === 0 && <div style={{ textAlign: 'center', padding: 14, fontSize: '13px', color: '#B8B2A8', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 12 }}>Aucun document requis à cette étape.</div>}
                   </div>
                 </section>
+                {(() => {
+                  const tpls = templates.filter((t) => (t.stageLabel || '') === mStage!.name)
+                  return (
+                    <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}><FileSm stroke={ACCENT} big /><span style={sectionLabel}>Documents à générer</span></div>
+                      {tpls.length === 0 ? (
+                        <div style={{ fontSize: '12.5px', color: '#B8B2A8', lineHeight: 1.5 }}>Aucun modèle rattaché à cette étape. Rattachez-en un dans <b>Documents → un modèle → « Étape rattachée »</b>, il sera générable ici en un clic (variables du candidat pré-remplies).</div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                          {tpls.map((t) => (
+                            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 14px', flexWrap: 'wrap' }}>
+                              <span style={{ flex: 1, minWidth: 110, fontSize: '13.5px', fontWeight: 600 }}>{t.name}</span>
+                              <button disabled={genBusy} onClick={() => genStageDoc(cd, mStage!.name, t, false)} style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: genBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: genBusy ? 0.6 : 1 }}>Générer</button>
+                              <button disabled={genBusy} onClick={() => genStageDoc(cd, mStage!.name, t, true)} title="Générer puis envoyer à signer (DocuSign)" style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: genBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: genBusy ? 0.6 : 1 }}>Générer &amp; signer</button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  )
+                })()}
                 <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}><Speech /><span style={sectionLabel}>Annotations</span></div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>

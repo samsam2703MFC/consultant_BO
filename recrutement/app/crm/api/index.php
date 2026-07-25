@@ -182,6 +182,7 @@ function templates_all(): array
         'typeId'    => $t['type_id'] !== null ? (int) $t['type_id'] : null,
         'name'      => $t['name'],
         'body'      => $t['body'],
+        'stageLabel' => $t['stage_label'] ?? '',
         'variables' => $byTpl[(int) $t['id']] ?? [],
         'updatedAt' => $t['updated_at'],
     ], $tpls);
@@ -194,11 +195,12 @@ function template_save(?int $id, array $b): int
     $typeId = isset($b['typeId']) && $b['typeId'] !== null && $b['typeId'] !== '' ? (int) $b['typeId'] : null;
     $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 160);
     $body = (string) ($b['body'] ?? '');
+    $stage = isset($b['stageLabel']) && $b['stageLabel'] !== '' ? mb_substr((string) $b['stageLabel'], 0, 160) : null;
     if ($id === null) {
-        $pdo->prepare('INSERT INTO crm_doc_templates (type_id, name, body) VALUES (?,?,?)')->execute([$typeId, $name, $body]);
+        $pdo->prepare('INSERT INTO crm_doc_templates (type_id, name, body, stage_label) VALUES (?,?,?,?)')->execute([$typeId, $name, $body, $stage]);
         $id = (int) $pdo->lastInsertId();
     } else {
-        $pdo->prepare('UPDATE crm_doc_templates SET type_id = ?, name = ?, body = ? WHERE id = ?')->execute([$typeId, $name, $body, $id]);
+        $pdo->prepare('UPDATE crm_doc_templates SET type_id = ?, name = ?, body = ?, stage_label = ? WHERE id = ?')->execute([$typeId, $name, $body, $stage, $id]);
     }
     $pdo->prepare('DELETE FROM crm_doc_variables WHERE template_id = ?')->execute([$id]);
     $ins = $pdo->prepare('INSERT INTO crm_doc_variables (template_id, var_key, label, source, required, position) VALUES (?,?,?,?,?,?)');
