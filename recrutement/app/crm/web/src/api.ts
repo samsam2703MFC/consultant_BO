@@ -349,6 +349,17 @@ export async function testEmail(to?: string): Promise<{ ok: boolean; to?: string
   } catch { return { ok: false, error: 'network' } }
 }
 
+export type GcalTest = { ok: boolean; primary?: { ok: boolean; error?: string }; secondary?: { ok: boolean; error?: string }; error?: string }
+/** Teste la connexion Google Agenda (crée puis supprime un événement témoin). */
+export async function testGcal(): Promise<GcalTest> {
+  try {
+    const r = await apiFetch('/settings/test-gcal', { method: 'POST' })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return { ok: false, error: (d && d.error) || `HTTP ${r.status}` }
+    return (d as GcalTest) ?? { ok: false, error: 'Réponse invalide.' }
+  } catch { return { ok: false, error: 'Réseau indisponible.' } }
+}
+
 // ---- Rendez-vous (Module 5) ----
 export type ApptStatus = 'prevu' | 'confirme' | 'annule' | 'termine'
 export type Appointment = {

@@ -618,6 +618,40 @@ function gcal_delete(string $eventId, ?string $calId = null): void
     curl_close($ch);
 }
 
+/** Teste un agenda : crée un événement de test puis le supprime. */
+function gcal_probe(string $calId): array
+{
+    if (trim($calId) === '') return ['ok' => false, 'error' => "ID d'agenda vide."];
+    $tok = gcal_token();
+    if (!$tok) return ['ok' => false, 'error' => "Jeton Google refusé — vérifiez le compte de service (JSON) et l'activation de l'API Calendar."];
+    $tz = 'Europe/Brussels';
+    try {
+        $s = new DateTime('now', new DateTimeZone($tz)); $s->modify('+1 day'); $s->setTime(9, 0);
+        $e = clone $s; $e->modify('+15 minutes');
+    } catch (Throwable $ex) { return ['ok' => false, 'error' => 'Erreur interne (date).']; }
+    $body = [
+        'summary'     => "Test connexion — L'Atelier By",
+        'description' => 'Événement de test créé puis supprimé automatiquement par le CRM.',
+        'start'       => ['dateTime' => $s->format('Y-m-d\TH:i:s'), 'timeZone' => $tz],
+        'end'         => ['dateTime' => $e->format('Y-m-d\TH:i:s'), 'timeZone' => $tz],
+    ];
+    $ch = curl_init('https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode($calId) . '/events');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $tok, 'Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE), CURLOPT_TIMEOUT => 30,
+    ]);
+    $resp = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $data = json_decode((string) $resp, true);
+    if ($code >= 200 && $code < 300 && !empty($data['id'])) {
+        gcal_delete((string) $data['id'], $calId);   // nettoyage immédiat
+        return ['ok' => true];
+    }
+    if ($code === 404) return ['ok' => false, 'error' => "Agenda introuvable — vérifiez l'ID et le partage avec le compte de service."];
+    if ($code === 403) return ['ok' => false, 'error' => "Accès refusé — partagez l'agenda avec le compte de service (droit « Apporter des modifications »)."];
+    return ['ok' => false, 'error' => (string) ($data['error']['message'] ?? ('Erreur HTTP ' . $code))];
+}
+
 /* ---- Signature électronique (DocuSign, JWT Grant) ---- */
 
 function docusign_configured(): bool
@@ -1883,6 +1917,15 @@ try {
             $err
         );
         out(['ok' => $ok, 'to' => $to, 'error' => $err], $ok ? 200 : 502);
+    }
+    // Tester la connexion Google Agenda (création + suppression d'un événement témoin).
+    if ($method === 'POST' && $path === '/settings/test-gcal') {
+        if (!gcal_configured()) out(['error' => 'gcal_not_configured'], 400);
+        $res = ['primary' => gcal_probe((string) setting('google_calendar_id'))];
+        $cal2 = setting('google_calendar_id_2');
+        if ($cal2) $res['secondary'] = gcal_probe((string) $cal2);
+        $res['ok'] = $res['primary']['ok'] && (!isset($res['secondary']) || $res['secondary']['ok']);
+        out($res);
     }
 
     out(['error' => 'not_found', 'path' => $path], 404);
