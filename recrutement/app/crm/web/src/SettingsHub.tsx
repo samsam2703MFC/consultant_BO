@@ -351,7 +351,7 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
               <div style={{ fontSize: '11px', color: '#7A7488', marginTop: 8 }}>Choisissez-en un, puis <b>Enregistrer</b> et re-testez. (Droit « writer » ou « owner » requis pour créer des RDV.)</div>
             </div>
           ) : (
-            <InfoNote>Le compte de service n'a accès à <b>aucun agenda</b> pour l'instant. Partagez un agenda avec l'adresse ci-dessus, patientez ~1 min, puis re-testez.</InfoNote>
+            <InfoNote>Google ne liste pas automatiquement les agendas partagés avec un compte de service (c'est normal). Fiez-vous au message ci-dessus : <b>« Agenda introuvable »</b> = mauvais ID ou agenda non partagé ; <b>« Accès refusé »</b> = agenda partagé mais en lecture seule → repassez le partage en <b>« Apporter des modifications aux événements »</b>.</InfoNote>
           )
         )}
       </div>
