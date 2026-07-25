@@ -545,6 +545,7 @@ function FitPreview({ html }: { html: string }) {
   const [contentH, setContentH] = useState(1123)   // hauteur du contenu (px logiques @ largeur A4)
   const [mode, setMode] = useState<'width' | 'page'>('width')
   const A4W = 794                                   // 210 mm @ 96 dpi
+  const A4H = 1123                                  // 297 mm @ 96 dpi
 
   useEffect(() => {
     const el = boxRef.current
@@ -566,6 +567,7 @@ function FitPreview({ html }: { html: string }) {
   const availW = Math.max(box.w - pad, 40)
   const availH = Math.max(box.h - pad, 40)
   const scale = mode === 'width' ? availW / A4W : Math.min(availW / A4W, availH / contentH)
+  const pageCount = Math.max(1, Math.ceil((contentH - 8) / A4H))   // nombre de feuilles A4
 
   const seg = (m: 'width' | 'page', txt: string) => (
     <button onClick={() => setMode(m)} style={{ border: '1px solid ' + (mode === m ? ACCENT : 'rgba(35,34,32,.2)'), background: mode === m ? ACCENT : '#fff', color: mode === m ? '#fff' : '#8A847C', borderRadius: 999, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}>{txt}</button>
@@ -574,13 +576,19 @@ function FitPreview({ html }: { html: string }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-        <label style={{ ...label, marginBottom: 0 }}>Aperçu</label>
+        <label style={{ ...label, marginBottom: 0 }}>Aperçu {pageCount > 1 && <span style={{ color: '#B8B2A8', fontWeight: 500 }}>· {pageCount} pages A4</span>}</label>
         <div style={{ display: 'inline-flex', gap: 5 }}>{seg('width', 'Ajuster largeur')}{seg('page', 'Page entière')}</div>
       </div>
       <div ref={boxRef} style={{ flex: '1 1 auto', minHeight: 0, overflow: 'auto', background: '#EDE7DE', border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: 12 }}>
-        <div style={{ width: A4W * scale, height: contentH * scale, flex: '0 0 auto' }}>
+        <div style={{ width: A4W * scale, height: contentH * scale, flex: '0 0 auto', position: 'relative' }}>
           <iframe ref={frameRef} title="aperçu" srcDoc={html} sandbox="allow-same-origin" onLoad={measure}
             style={{ width: A4W, height: contentH, border: 'none', background: '#fff', transform: `scale(${scale})`, transformOrigin: 'top left', boxShadow: '0 2px 18px rgba(34,34,34,.12)', display: 'block' }} />
+          {/* Repères de saut de page A4 (tous les 297 mm) */}
+          {Array.from({ length: pageCount - 1 }, (_, i) => (
+            <div key={i} style={{ position: 'absolute', left: 0, right: 0, top: (i + 1) * A4H * scale, height: 0, borderTop: '1px dashed rgba(141,29,44,.6)', pointerEvents: 'none' }}>
+              <span style={{ position: 'absolute', right: 0, top: -9, background: ACCENT, color: '#fff', fontSize: '9px', fontWeight: 700, padding: '1px 6px', borderRadius: '999px 0 0 999px', whiteSpace: 'nowrap' }}>page {i + 2}</span>
+            </div>
+          ))}
         </div>
       </div>
     </div>
