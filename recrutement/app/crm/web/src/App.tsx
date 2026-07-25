@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -690,13 +690,13 @@ export default function App() {
                         onClick={async () => {
                           const v = (cur.apptLocation ?? '').trim(); if (!v) return
                           const existing = settings?.apptLocations ?? []
-                          if (existing.includes(v)) return
-                          const r = await saveSettings({ apptLocations: [...existing, v] })
+                          if (existing.some((x) => locationText(x) === v)) return
+                          const r = await saveSettings({ apptLocations: [...existing, { label: '', address: v }] })
                           if (r) { setSettings(r); showFlash(true, `Lieu « ${v} » ajouté aux lieux enregistrés.`) }
                         }}
                         style={{ flex: '0 0 auto', width: 44, borderRadius: 10, border: '1px solid rgba(35,34,32,.16)', background: '#F4EFE8', color: '#6b4420', fontSize: 20, fontWeight: 700, cursor: 'pointer' }}>+</button>
                     </div>
-                    <datalist id="crm-lieux">{(settings?.apptLocations ?? []).map((l) => <option key={l} value={l} />)}</datalist>
+                    <datalist id="crm-lieux">{(settings?.apptLocations ?? []).map((l) => <option key={locationText(l)} value={locationText(l)} />)}</datalist>
                   </div>
                 </div>
               )}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  listAppointments, saveAppointment, deleteAppointment, getSettings, saveSettings,
-  type Appointment, type ApptStatus, type AiSettings,
+  listAppointments, saveAppointment, deleteAppointment, getSettings, saveSettings, locationText,
+  type Appointment, type ApptStatus, type AiSettings, type AppLocation,
 } from './api'
 import type { Stage } from './data'
 
@@ -240,7 +240,7 @@ function ApptRow({ a, onEdit, onDelete }: { a: Appointment; onEdit: (a: Appointm
 }
 
 function ApptDrawer({ draft, candidates, stages, gcalConfigured, locations, onClose, onSaved }: {
-  draft: Draft; candidates: ProspectLite[]; stages: Stage[]; gcalConfigured: boolean; locations: string[]; onClose: () => void; onSaved: () => void
+  draft: Draft; candidates: ProspectLite[]; stages: Stage[]; gcalConfigured: boolean; locations: AppLocation[]; onClose: () => void; onSaved: () => void
 }) {
   const [d, setD] = useState<Draft>(draft)
   const [stageIdx, setStageIdx] = useState<number | ''>('')
@@ -333,7 +333,7 @@ function ApptDrawer({ draft, candidates, stages, gcalConfigured, locations, onCl
             <div>
               <label style={label}>Lieu</label>
               <input style={input} list="crm-appt-lieux" value={d.location} onChange={(e) => patch({ location: e.target.value })} placeholder="Adresse, visio…" />
-              <datalist id="crm-appt-lieux">{locations.map((l) => <option key={l} value={l} />)}</datalist>
+              <datalist id="crm-appt-lieux">{locations.map((l) => <option key={locationText(l)} value={locationText(l)} />)}</datalist>
             </div>
             <div>
               <label style={label}>Statut</label>

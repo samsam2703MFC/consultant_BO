@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, type AiSettings, type GcalCalendar } from './api'
+import { useRef, useState } from 'react'
+import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, type AiSettings, type GcalCalendar, type AppLocation } from './api'
 import { DEFAULT_DOC_LAYOUT } from './docmerge'
 
 const ACCENT = '#8D1D2C'
@@ -375,47 +375,56 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
 
 /* ---------------- Lieux de rendez-vous ---------------- */
 function LocationsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
-  const [list, setList] = useState<string[]>(settings.apptLocations ?? [])
-  const [draft, setDraft] = useState('')
+  const [list, setList] = useState<AppLocation[]>(settings.apptLocations ?? [])
+  const [label, setLabelDraft] = useState('')
+  const [address, setAddress] = useState('')
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  const persist = async (next: string[]) => {
+  const addrRef = useRef<HTMLInputElement>(null)
+  const persist = async (next: AppLocation[]) => {
     setSaving(true); setMsg(null)
     const r = await saveSettings({ apptLocations: next })
     setSaving(false)
     if (r) { setList(r.apptLocations ?? next); onSaved(r); setMsg({ ok: true, text: 'Lieux enregistrés.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
   }
   const add = async () => {
-    const v = draft.trim()
-    if (!v || list.includes(v)) { setDraft(''); return }
-    setDraft(''); await persist([...list, v])
+    const lab = label.trim(); const adr = address.trim()
+    if (!lab && !adr) return
+    setLabelDraft(''); setAddress('')
+    await persist([...list, { label: lab, address: adr }])
   }
-  const remove = async (v: string) => { await persist(list.filter((x) => x !== v)) }
+  const remove = async (i: number) => { await persist(list.filter((_, j) => j !== i)) }
+  const suggest = (name: string) => { setLabelDraft(name); setTimeout(() => addrRef.current?.focus(), 0) }
+  const existingLabels = list.map((l) => l.label)
   return (
-    <Section icon="📍" title="Lieux de rendez-vous" subtitle="Adresses réutilisables pour les RDV et les étapes (proposées automatiquement)." status={<Dot on={list.length > 0} />}
-      help={<>Enregistrez ici vos adresses habituelles (atelier, siège, visio…). Elles seront <b>proposées en autocomplétion</b> dans le champ « Lieu » d'un rendez-vous et d'une étape — plus besoin de les retaper. Le lieu part aussi dans l'événement Google Agenda et l'invitation du candidat.</>}>
+    <Section icon="📍" title="Lieux de rendez-vous" subtitle="Nom + adresse réutilisables pour les RDV et les étapes (proposés automatiquement)." status={<Dot on={list.length > 0} />}
+      help={<>Chaque lieu = un <b>nom</b> (ex. « Centrale ») et son <b>adresse</b> réelle. L'adresse est utilisée par Google Agenda (carte) et dans l'invitation du candidat ; le nom sert juste à le reconnaître. Ces lieux sont ensuite <b>proposés en autocomplétion</b> dans le champ « Lieu » d'un RDV et d'une étape. Pour « Franchisé », vous pouvez laisser l'adresse vide et la préciser au moment du RDV.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {list.map((l) => (
-            <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '9px 12px' }}>
+          {list.map((l, i) => (
+            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '9px 12px' }}>
               <span style={{ flex: '0 0 auto', fontSize: 14 }}>📍</span>
-              <span style={{ flex: 1, minWidth: 0, fontSize: '13px', color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l}</span>
-              <button onClick={() => remove(l)} disabled={saving} aria-label="Retirer" style={{ flex: '0 0 auto', background: 'none', border: 'none', color: '#9B2C2C', fontSize: 16, cursor: 'pointer', lineHeight: 1 }}>✕</button>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                {l.label && <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.label}</span>}
+                <span style={{ display: 'block', fontSize: l.label ? '11.5px' : '13px', color: l.address ? '#8A847C' : '#B8B2A8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.address || 'adresse à préciser au RDV'}</span>
+              </span>
+              <button onClick={() => remove(i)} disabled={saving} aria-label="Retirer" style={{ flex: '0 0 auto', background: 'none', border: 'none', color: '#9B2C2C', fontSize: 16, cursor: 'pointer', lineHeight: 1 }}>✕</button>
             </div>
           ))}
           {list.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', textAlign: 'center', padding: '10px', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 10 }}>Aucun lieu enregistré.</div>}
         </div>
-        {['Centrale', 'Magasin Pilote (Maison Mère)', 'Franchisé'].some((s) => !list.includes(s)) && (
+        {['Centrale', 'Magasin Pilote (Maison Mère)', 'Franchisé'].some((s) => !existingLabels.includes(s)) && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-            <span style={{ fontSize: '11px', color: '#8A847C', marginRight: 2 }}>Suggestions :</span>
-            {['Centrale', 'Magasin Pilote (Maison Mère)', 'Franchisé'].filter((s) => !list.includes(s)).map((s) => (
-              <button key={s} onClick={() => persist([...list, s])} disabled={saving}
-                style={{ fontSize: '11.5px', background: '#F4EFE8', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 999, padding: '4px 11px', cursor: 'pointer', fontFamily: FONT }}>+ {s}</button>
+            <span style={{ fontSize: '11px', color: '#8A847C', marginRight: 2 }}>Pré-remplir un nom :</span>
+            {['Centrale', 'Magasin Pilote (Maison Mère)', 'Franchisé'].filter((s) => !existingLabels.includes(s)).map((s) => (
+              <button key={s} onClick={() => suggest(s)}
+                style={{ fontSize: '11.5px', background: '#F4EFE8', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 999, padding: '4px 11px', cursor: 'pointer', fontFamily: FONT }}>{s}</button>
             ))}
           </div>
         )}
-        <div style={{ display: 'flex', gap: 8 }}>
-          <input style={{ ...input, flex: 1 }} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void add() } }} placeholder="ex. Atelier By — 12 rue du Commerce, 1300 Wavre" />
+        <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr auto', gap: 8 }} className="crm-loc-grid">
+          <input style={input} value={label} onChange={(e) => setLabelDraft(e.target.value)} placeholder="Nom (ex. Centrale)" />
+          <input ref={addrRef} style={input} value={address} onChange={(e) => setAddress(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void add() } }} placeholder="Adresse — ex. Rue de l'Industrie 5, 1400 Nivelles" />
           <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={add}>+ Ajouter</button>
         </div>
         <Saved msg={msg} />

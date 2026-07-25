@@ -312,7 +312,15 @@ function settings_public(): array
         'apptLocations'  => (function () {
             $j = setting('appt_locations');
             $d = $j ? json_decode((string) $j, true) : null;
-            return is_array($d) ? array_values(array_filter(array_map('strval', $d), fn ($s) => trim($s) !== '')) : [];
+            $out = [];
+            if (is_array($d)) foreach ($d as $it) {
+                if (is_string($it)) { $a = trim($it); if ($a !== '') $out[] = ['label' => '', 'address' => $a]; }
+                elseif (is_array($it)) {
+                    $label = trim((string) ($it['label'] ?? '')); $addr = trim((string) ($it['address'] ?? ''));
+                    if ($label !== '' || $addr !== '') $out[] = ['label' => $label, 'address' => $addr];
+                }
+            }
+            return $out;
         })(),
         'docLayout'      => setting('doc_layout') ?: '',
         'apptColors'     => (function () {
@@ -1938,9 +1946,12 @@ try {
         }
         if (isset($b['apptLocations']) && is_array($b['apptLocations'])) {
             $locs = [];
-            foreach ($b['apptLocations'] as $l) {
-                $l = mb_substr(trim((string) $l), 0, 200);
-                if ($l !== '' && !in_array($l, $locs, true)) $locs[] = $l;
+            foreach ($b['apptLocations'] as $it) {
+                if (is_string($it)) $it = ['label' => '', 'address' => $it];
+                if (!is_array($it)) continue;
+                $label = mb_substr(trim((string) ($it['label'] ?? '')), 0, 120);
+                $addr  = mb_substr(trim((string) ($it['address'] ?? '')), 0, 200);
+                if ($label !== '' || $addr !== '') $locs[] = ['label' => $label, 'address' => $addr];
             }
             setting_put('appt_locations', json_encode(array_slice($locs, 0, 100), JSON_UNESCAPED_UNICODE));
         }
