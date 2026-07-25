@@ -384,7 +384,7 @@ function TemplateEditor({ value, types, stages, onClose, onSaved }: { value: Par
   }
 
   return (
-    <Modal onClose={onClose} width={1080}>
+    <Modal onClose={onClose} width="min(1600px, 80vw)">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <div style={{ fontSize: '19px', fontWeight: 600 }}>{t.id ? 'Éditer le modèle' : 'Nouveau modèle'}</div>
@@ -712,7 +712,7 @@ function Field({ label: l, children }: { label: string; children: React.ReactNod
 }
 
 // ---------- shared modal shell ----------
-function Modal({ children, onClose, width }: { children: React.ReactNode; onClose: () => void; width: number }) {
+function Modal({ children, onClose, width }: { children: React.ReactNode; onClose: () => void; width: number | string }) {
   const ref = useRef<HTMLDivElement>(null)
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 120, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '40px 16px' }}>
