@@ -329,6 +329,8 @@ function settings_public(): array
         'dsAccountId'    => setting('docusign_account_id') ?: '',
         'dsBaseUri'      => setting('docusign_base_uri') ?: '',
         'dsAuthBase'     => setting('docusign_auth_base') ?: 'account-d.docusign.com',
+        'dsConsentUrl'   => docusign_consent_url(),
+        'dsRedirectUri'  => docusign_redirect_uri(),
         'pushAvailable'  => function_exists('openssl_pkey_new'),
         'cronToken'      => push_cron_token(),
     ];
@@ -609,6 +611,27 @@ function docusign_configured(): bool
         && setting('docusign_account_id') && setting('docusign_base_uri') && setting('docusign_private_key'));
 }
 
+/** URL de redirection à déclarer dans l'app DocuSign (retour après consentement). */
+function docusign_redirect_uri(): string
+{
+    $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+    return $host !== '' ? 'https://' . $host . '/crm/' : 'https://www.docusign.com';
+}
+
+/** Lien de consentement JWT « une fois » : autorise l'app à impersonaliser l'utilisateur. */
+function docusign_consent_url(): string
+{
+    $ik = setting('docusign_integration_key');
+    if (!$ik) return '';
+    $authBase = preg_replace('#^https?://#', '', trim((string) (setting('docusign_auth_base') ?: 'account-d.docusign.com')));
+    return "https://$authBase/oauth/auth?" . http_build_query([
+        'response_type' => 'code',
+        'scope'         => 'signature impersonation',
+        'client_id'     => $ik,
+        'redirect_uri'  => docusign_redirect_uri(),
+    ]);
+}
+
 /** Échange la clé RSA (JWT Grant) contre un jeton d'accès DocuSign. */
 function docusign_token(?string &$err = null): ?string
 {
@@ -683,7 +706,11 @@ function docusign_send(array $b): array
 
     $err = null;
     $tok = docusign_token($err);
-    if (!$tok) out(['error' => $err ?: 'docusign_auth'], 502);
+    if (!$tok) {
+        $r = ['error' => $err ?: 'docusign_auth'];
+        if ($err && strpos($err, 'consent_required') !== false) $r['consentUrl'] = docusign_consent_url();
+        out($r, 502);
+    }
 
     $baseUri = rtrim((string) setting('docusign_base_uri'), '/');
     $accountId = (string) setting('docusign_account_id');

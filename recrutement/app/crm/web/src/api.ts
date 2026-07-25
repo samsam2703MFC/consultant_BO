@@ -311,6 +311,7 @@ export type AiSettings = {
   imapHost?: string | null; imapPort?: string | null; imapUser?: string | null
   costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
   dsConfigured?: boolean; dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string
+  dsConsentUrl?: string; dsRedirectUri?: string
   pushAvailable?: boolean; cronToken?: string
 }
 const DEFAULT_SETTINGS: AiSettings = { aiConfigured: false, aiModel: 'claude-opus-5', gcalConfigured: false, gcalCalendarId: null, smtpConfigured: false }

@@ -43,6 +43,40 @@ function Saved({ msg }: { msg: { ok: boolean; text: string } | null }) {
   return <div style={{ fontSize: '12.5px', fontWeight: 500, color: msg.ok ? '#1A6629' : '#9B2C2C' }}>{msg.ok ? '✓ ' : '⚠ '}{msg.text}</div>
 }
 
+/** Note explicative — icône ⓘ. Pour le contexte / la marche à suivre. */
+function InfoNote({ children }: { children: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', gap: 9, fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px' }}>
+      <span style={{ flex: '0 0 auto', width: 16, height: 16, marginTop: 1, borderRadius: '50%', border: '1.5px solid #B8B2A8', color: '#8A847C', fontSize: 10, fontWeight: 700, fontStyle: 'italic', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>i</span>
+      <span>{children}</span>
+    </div>
+  )
+}
+
+/** Valeur technique à copier (URL, jeton, redirection…) — icône code ⟨⟩. */
+function CodeNote({ label, value, hint, href, action }: { label?: string; value?: string; hint?: React.ReactNode; href?: string; action?: string }) {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => { if (!value) return; try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* clipboard indisponible */ } }
+  return (
+    <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 10, padding: '9px 12px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: (label || hint) ? 6 : 0 }}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6B4A8A" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto' }}><path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16" /></svg>
+        {label && <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#5A3C78', letterSpacing: '.01em' }}>{label}</span>}
+      </div>
+      {hint && <div style={{ fontSize: '11.5px', color: '#7A7488', lineHeight: 1.5, marginBottom: 7 }}>{hint}</div>}
+      {value && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+          <code style={{ flex: 1, minWidth: 0, fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '11px', color: '#4A4458', background: '#fff', border: '1px solid rgba(90,60,120,.18)', borderRadius: 8, padding: '7px 9px', wordBreak: 'break-all', display: 'flex', alignItems: 'center' }}>{value}</code>
+          <button onClick={copy} style={{ flex: '0 0 auto', background: '#fff', border: '1px solid rgba(90,60,120,.28)', color: '#5A3C78', borderRadius: 8, padding: '0 12px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: FONT }}>{copied ? '✓ Copié' : 'Copier'}</button>
+        </div>
+      )}
+      {href && (
+        <a href={href} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, marginTop: value ? 8 : 0, background: '#5A3C78', color: '#fff', borderRadius: 999, padding: '8px 16px', fontSize: '12.5px', fontWeight: 700, textDecoration: 'none' }}>🔓 {action || 'Ouvrir'}</a>
+      )}
+    </div>
+  )
+}
+
 export default function SettingsHub({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -222,9 +256,12 @@ function NotificationsBlock({ settings }: { settings: AiSettings }) {
         </div>
       )}
       {cronUrl && (
-        <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px', marginTop: 12 }}>
-          <b>Push même app fermée :</b> planifiez un cron (toutes les 5 min) qui appelle cette URL — elle relève la boîte et notifie les appareils abonnés :
-          <div style={{ fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '11px', color: '#5C5950', marginTop: 6, wordBreak: 'break-all', background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 8, padding: '7px 9px' }}>curl -s "{cronUrl}"</div>
+        <div style={{ marginTop: 12 }}>
+          <CodeNote
+            label="Cron « push app fermée »"
+            hint={<>Sur l'hébergement (OVH → Tâches planifiées / cron), programmez un appel <b>toutes les 5 min</b> à cette commande : elle relève la boîte e-mail et notifie les appareils abonnés.</>}
+            value={`curl -s "${cronUrl}"`}
+          />
         </div>
       )}
       {msg && <div style={{ fontSize: '12px', fontWeight: 500, marginTop: 8, color: msg.ok ? '#1A6629' : '#9B2C2C' }}>{msg.ok ? '✓ ' : '⚠ '}{msg.text}</div>}
@@ -254,9 +291,7 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
           <textarea style={{ ...input, minHeight: 96, resize: 'vertical', fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px' }} value={json} onChange={(e) => setJson(e.target.value)} placeholder='{ "type": "service_account", "project_id": … }' />
         </div>
         <div><label style={label}>ID de l'agenda</label><input style={input} value={cal} onChange={(e) => setCal(e.target.value)} placeholder="agenda@group.calendar.google.com" /></div>
-        <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px' }}>
-          Créez un compte de service dans Google Cloud, activez l'API Calendar, puis partagez l'agenda avec l'adresse du compte de service (droit « Apporter des modifications »).
-        </div>
+        <InfoNote>Créez un compte de service dans Google Cloud, activez l'API Calendar, puis partagez l'agenda avec l'adresse du compte de service (droit « Apporter des modifications »).</InfoNote>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Saved msg={msg} />
           <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
@@ -334,9 +369,22 @@ function DocusignBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
           <label style={label}>Clé privée RSA {settings.dsConfigured ? '— laisser vide pour conserver' : ''}</label>
           <textarea style={{ ...input, minHeight: 90, resize: 'vertical', fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px' }} value={key} onChange={(e) => setKey(e.target.value)} placeholder="-----BEGIN RSA PRIVATE KEY-----&#10;…" />
         </div>
-        <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px' }}>
-          Créez une application « Authorization Code / JWT » dans DocuSign, générez une paire de clés RSA (collez ici la clé privée), et autorisez une première fois l'accès (consentement JWT). La clé est stockée côté serveur et jamais réaffichée.
-        </div>
+        <InfoNote>Créez une application « JWT » dans DocuSign, générez une paire de clés RSA (collez ici la clé privée), déclarez l'URL de redirection ci-dessous, puis autorisez l'accès une première fois. La clé est stockée côté serveur et jamais réaffichée.</InfoNote>
+        {settings.dsRedirectUri && (
+          <CodeNote
+            label="URL de redirection à déclarer dans DocuSign"
+            hint={<>Dans votre app DocuSign → <b>Redirect URIs</b>, ajoutez exactement cette adresse (obligatoire pour le consentement).</>}
+            value={settings.dsRedirectUri}
+          />
+        )}
+        {settings.dsConfigured && settings.dsConsentUrl && (
+          <CodeNote
+            label="Autorisation d'accès (à faire une seule fois)"
+            hint="Après avoir enregistré la configuration, cliquez pour autoriser l'app à envoyer en votre nom. À refaire uniquement si vous changez de clé d'intégration."
+            href={settings.dsConsentUrl}
+            action="Autoriser l'accès DocuSign"
+          />
+        )}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Saved msg={msg} />
           <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
