@@ -6,23 +6,37 @@ import {
   type DocType, type DocTemplate, type TemplateVar, type DocItem, type DocFull, type DocStatus,
   type DocAI, type AiSettings,
 } from './api'
+import type { PortalProfile } from './data'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 
 /** Candidate/stage data the CRM already holds — passed down so generation can
  *  resolve the prospect-based merge variables without a second fetch. */
-export type ProspectLite = { name: string; zone: string; stageIdx: number }
+export type ProspectLite = { name: string; zone: string; stageIdx: number; email?: string; portal?: PortalProfile | null }
 
-const SOURCES: { value: string; label: string }[] = [
+/** Sources de variables + clé suggérée pour l'insertion assistée. */
+const SOURCES: { value: string; label: string; key?: string }[] = [
   { value: 'manual', label: 'Saisie manuelle' },
-  { value: 'candidate.name', label: 'Prospect — nom' },
-  { value: 'candidate.zone', label: 'Prospect — emplacement / zone' },
-  { value: 'candidate.stage', label: 'Étape courante' },
-  { value: 'system.today', label: 'Date du jour' },
-  { value: 'system.user', label: 'Consultant connecté' },
+  { value: 'candidate.name', label: 'Prospect — nom complet', key: 'nom' },
+  { value: 'candidate.firstName', label: 'Prospect — prénom', key: 'prenom' },
+  { value: 'candidate.email', label: 'Prospect — e-mail', key: 'email' },
+  { value: 'candidate.zone', label: 'Prospect — emplacement / zone', key: 'zone' },
+  { value: 'candidate.stage', label: 'Étape courante', key: 'etape' },
+  { value: 'candidate.age', label: 'Profil — âge', key: 'age' },
+  { value: 'candidate.dispo', label: 'Profil — disponibilité', key: 'disponibilite' },
+  { value: 'candidate.parcours', label: 'Profil — parcours professionnel', key: 'parcours' },
+  { value: 'candidate.expBoul', label: 'Profil — expérience boulangerie', key: 'experience' },
+  { value: 'candidate.apport', label: 'Financement — apport (€)', key: 'apport' },
+  { value: 'candidate.needBank', label: 'Financement — prêt bancaire', key: 'pret_bancaire' },
+  { value: 'candidate.needSubord', label: 'Financement — prêt subordonné', key: 'pret_subordonne' },
+  { value: 'candidate.motivation', label: 'Motivation', key: 'motivation' },
+  { value: 'system.today', label: 'Date du jour', key: 'date' },
+  { value: 'system.user', label: 'Consultant connecté', key: 'consultant' },
 ]
 const sourceLabel = (s: string) => SOURCES.find((x) => x.value === s)?.label ?? s
+/** Palette d'insertion assistée (toutes les sources auto, hors saisie manuelle). */
+const PALETTE = SOURCES.filter((s) => s.value !== 'manual' && s.key)
 
 const STATUSES: { value: DocStatus; label: string; bg: string; fg: string }[] = [
   { value: 'brouillon', label: 'Brouillon', bg: '#F1ECE4', fg: '#5C5950' },
@@ -299,9 +313,26 @@ function TemplateEditor({ value, types, onClose, onSaved }: { value: Partial<Doc
   const [t, setT] = useState<Partial<DocTemplate>>({ variables: [], ...value })
   const [busy, setBusy] = useState(false)
   const [showInfo, setShowInfo] = useState(false)
+  const bodyRef = useRef<HTMLTextAreaElement>(null)
   const set = (patch: Partial<DocTemplate>) => setT((x) => ({ ...x, ...patch }))
   const vars = t.variables ?? []
   const setVars = (v: TemplateVar[]) => set({ variables: v })
+
+  /** Insertion assistée : ajoute {{clé}} au curseur + la variable (avec sa source) si absente. */
+  const insertVar = (item: { value: string; label: string; key?: string }) => {
+    const key = item.key || 'variable'
+    const token = `{{${key}}}`
+    const body = t.body ?? ''
+    const ta = bodyRef.current
+    const s = ta?.selectionStart ?? body.length
+    const e = ta?.selectionEnd ?? body.length
+    set({ body: body.slice(0, s) + token + body.slice(e) })
+    if (!vars.some((v) => v.key === key)) setVars([...vars, { key, label: item.label.replace(/^[^—]*—\s*/, ''), source: item.value, required: false }])
+    setTimeout(() => { if (ta) { ta.focus(); const pos = s + token.length; ta.setSelectionRange(pos, pos) } }, 0)
+  }
+  // Aperçu : chaque variable remplacée par un exemple « libellé » surligné.
+  const previewValues = Object.fromEntries(vars.filter((v) => v.key).map((v) => [v.key, `«${v.label || v.key}»`]))
+  const previewHtml = merge(t.body ?? '', previewValues)
 
   const detect = () => {
     const have = new Set(vars.map((v) => v.key))
@@ -335,10 +366,27 @@ function TemplateEditor({ value, types, onClose, onSaved }: { value: Partial<Doc
           </select>
         </div>
       </div>
-      <div style={{ marginBottom: 14 }}>
+      <div style={{ marginBottom: 10 }}>
         <label style={label}>Corps du document (HTML, variables entre <code style={{ background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>{'{ }'}</code> ou <code style={{ background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>{'{{ }}'}</code>)</label>
-        <textarea value={t.body ?? ''} onChange={(e) => set({ body: e.target.value })} spellCheck={false}
-          style={{ ...input, minHeight: 180, fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', fontSize: '12.5px', lineHeight: 1.5, resize: 'vertical' }} />
+        <textarea ref={bodyRef} value={t.body ?? ''} onChange={(e) => set({ body: e.target.value })} spellCheck={false}
+          style={{ ...input, minHeight: 160, fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', fontSize: '12.5px', lineHeight: 1.5, resize: 'vertical' }} />
+      </div>
+      {/* Insertion assistée */}
+      <div style={{ marginBottom: 14 }}>
+        <div style={{ fontSize: '11px', color: '#8A847C', marginBottom: 6 }}>Insérer une variable (clic → ajoutée au curseur et à la liste) :</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {PALETTE.map((it) => (
+            <button key={it.value} type="button" title={it.label} onClick={() => insertVar(it)}
+              style={{ fontSize: '11px', background: '#F4EFE8', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 6, padding: '3px 9px', cursor: 'pointer', fontFamily: FONT }}>
+              {it.label.replace(/^[^—]*—\s*/, '')}
+            </button>
+          ))}
+        </div>
+      </div>
+      {/* Aperçu en direct */}
+      <div style={{ marginBottom: 16 }}>
+        <label style={label}>Aperçu en direct</label>
+        <iframe title="aperçu-modèle" srcDoc={previewHtml || '<p style="color:#B8B2A8;font-family:sans-serif">Le rendu du document s\'affiche ici…</p>'} sandbox="" style={{ width: '100%', height: 220, border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
@@ -406,11 +454,23 @@ function Generate({ template, types, candidates, stages, user, onClose, onDone }
   const [values, setValues] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
 
+  const p = cand?.portal
+  const eur = (n?: number | null) => (n === null || n === undefined) ? '' : new Intl.NumberFormat('fr-BE').format(n) + ' €'
   const auto = (source: string): string | null => {
     switch (source) {
       case 'candidate.name': return prospect
+      case 'candidate.firstName': return (prospect || '').trim().split(/\s+/)[0] ?? ''
+      case 'candidate.email': return cand?.email ?? ''
       case 'candidate.zone': return cand?.zone ?? ''
       case 'candidate.stage': return stageName
+      case 'candidate.age': return p?.age ? p.age + ' ans' : ''
+      case 'candidate.dispo': return p?.dispo ?? ''
+      case 'candidate.parcours': return p?.parcours ?? ''
+      case 'candidate.expBoul': return p?.expBoul ?? ''
+      case 'candidate.apport': return eur(p?.apport)
+      case 'candidate.needBank': return p?.needBank ?? ''
+      case 'candidate.needSubord': return p?.needSubord ?? ''
+      case 'candidate.motivation': return p?.motivation ?? ''
       case 'system.today': return todayFR()
       case 'system.user': return user
       default: return null // manual
