@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, type AiSettings, type GcalCalendar, type AppLocation } from './api'
 import { DEFAULT_DOC_LAYOUT } from './docmerge'
+import AddressAutocomplete from './AddressAutocomplete'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -294,12 +295,13 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
   const [json, setJson] = useState('')
   const [cal, setCal] = useState(settings.gcalCalendarId ?? '')
   const [cal2, setCal2] = useState(settings.gcalCalendarId2 ?? '')
+  const [mapsKey, setMapsKey] = useState(settings.mapsApiKey ?? '')
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
   const [accessible, setAccessible] = useState<GcalCalendar[] | null>(null)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const payload = (): Parameters<typeof saveSettings>[0] => {
-    const d: Parameters<typeof saveSettings>[0] = { googleCalendarId: cal.trim(), googleCalendarId2: cal2.trim() }
+    const d: Parameters<typeof saveSettings>[0] = { googleCalendarId: cal.trim(), googleCalendarId2: cal2.trim(), mapsApiKey: mapsKey.trim() }
     if (json.trim()) d.googleServiceAccount = json.trim()
     return d
   }
@@ -323,8 +325,8 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
     setMsg({ ok: false, text: parts.join(' · ') || (t.error === 'gcal_not_configured' ? 'Renseignez le compte de service et l’ID d’agenda avant de tester.' : t.error) || 'Échec du test.' })
   }
   return (
-    <Section icon="📅" title="Google Agenda" subtitle="Compte de service Google pour créer les rendez-vous dans l'agenda partagé." status={<Dot on={!!settings.gcalConfigured} />}
-      help={<>Permet au CRM de créer vos RDV directement dans Google Agenda. On utilise un <b>compte de service</b> (fichier JSON) plutôt qu'une connexion perso : collez le JSON, indiquez l'<b>ID de l'agenda</b>, et <b>partagez cet agenda</b> avec l'adresse du compte de service (droit « Apporter des modifications »). Le <b>2ᵉ agenda</b> est une copie facultative (ex. agenda d'équipe). Bouton « Tester la connexion » pour vérifier.</>}>
+    <Section icon="📅" title="Google — Agenda & adresses" subtitle="Tout ce qui touche Google : agenda (rendez-vous) et clé Maps (autocomplétion d'adresses)." status={<Dot on={!!settings.gcalConfigured} />}
+      help={<><b>Agenda</b> : le CRM crée vos RDV dans Google Agenda via un <b>compte de service</b> (JSON) ; collez-le, indiquez l'<b>ID de l'agenda</b> et <b>partagez cet agenda</b> avec l'adresse du compte de service. Le <b>2ᵉ agenda</b> est une copie facultative. <b>Adresses</b> : une <b>clé Google Maps</b> active la saisie assistée d'adresses (Places) dans les Lieux et les RDV. Tous les réglages Google sont regroupés ici.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div>
           <label style={label}>Compte de service (JSON) {settings.gcalConfigured ? '— laisser vide pour conserver' : ''}</label>
@@ -340,10 +342,15 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
             value={settings.gcalServiceEmail}
           />
         )}
+        <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 12 }}>
+          <label style={label}>Clé Google Maps — autocomplétion d'adresses (Places)</label>
+          <input style={input} value={mapsKey} onChange={(e) => setMapsKey(e.target.value)} placeholder="AIza…" autoComplete="off" />
+          <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6, lineHeight: 1.5 }}>Clé « navigateur » (activez <b>Places API</b> + <b>Maps JavaScript API</b> + la facturation). Elle active la saisie assistée d'adresse dans les <b>Lieux</b> et le champ <b>Lieu</b> d'un RDV. Sécurisez-la par référent dans Google Cloud (ce n'est pas un secret comme le compte de service).</div>
+        </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <Saved msg={msg} />
           <div style={{ display: 'flex', gap: 8 }}>
-            <button style={{ ...btn, opacity: testing || saving ? 0.6 : 1 }} disabled={testing || saving} onClick={runTest}>{testing ? 'Test…' : '📅 Tester la connexion'}</button>
+            <button style={{ ...btn, opacity: testing || saving ? 0.6 : 1 }} disabled={testing || saving} onClick={runTest}>{testing ? 'Test…' : '📅 Tester l\'agenda'}</button>
             <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
           </div>
         </div>
@@ -424,7 +431,7 @@ function LocationsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
         )}
         <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr auto', gap: 8 }} className="crm-loc-grid">
           <input style={input} value={label} onChange={(e) => setLabelDraft(e.target.value)} placeholder="Nom (ex. Centrale)" />
-          <input ref={addrRef} style={input} value={address} onChange={(e) => setAddress(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void add() } }} placeholder="Adresse — ex. Rue de l'Industrie 5, 1400 Nivelles" />
+          <AddressAutocomplete value={address} onChange={setAddress} apiKey={settings.mapsApiKey} inputRef={addrRef} style={input} placeholder={settings.mapsApiKey ? 'Tapez pour rechercher une adresse…' : 'Adresse — ex. Rue de l\'Industrie 5, 1400 Nivelles'} />
           <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={add}>+ Ajouter</button>
         </div>
         <Saved msg={msg} />

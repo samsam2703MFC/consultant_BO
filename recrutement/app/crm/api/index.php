@@ -323,6 +323,7 @@ function settings_public(): array
             return $out;
         })(),
         'docLayout'      => setting('doc_layout') ?: '',
+        'mapsApiKey'     => setting('maps_api_key') ?: '',
         'apptColors'     => (function () {
             $j = setting('appt_colors');
             $d = $j ? json_decode((string) $j, true) : null;
@@ -1943,6 +1944,9 @@ try {
         }
         if (isset($b['googleCalendarId2'])) {
             setting_put('google_calendar_id_2', trim((string) $b['googleCalendarId2']));
+        }
+        if (isset($b['mapsApiKey'])) {
+            setting_put('maps_api_key', trim((string) $b['mapsApiKey']));
         }
         if (isset($b['apptLocations']) && is_array($b['apptLocations'])) {
             $locs = [];
