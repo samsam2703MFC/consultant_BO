@@ -336,6 +336,7 @@ function TemplateEditor({ value, types, stages, onClose, onSaved }: { value: Par
   const [busy, setBusy] = useState(false)
   const [showInfo, setShowInfo] = useState(false)
   const [showGuide, setShowGuide] = useState(!value.id)   // guide ouvert d'office pour un nouveau modèle
+  const [showDetect, setShowDetect] = useState(false)
   const [typeList, setTypeList] = useState<DocType[]>(types)
   const createType = async () => {
     const label = window.prompt('Nom du nouveau type de document (ex. Contrats, Attestations, Courriers)…')?.trim()
@@ -449,11 +450,20 @@ function TemplateEditor({ value, types, stages, onClose, onSaved }: { value: Par
           <button onClick={() => setShowInfo((v) => !v)} aria-label="Comment fonctionnent les variables ?" title="Comment ça fonctionne ?"
             style={{ width: 18, height: 18, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (showInfo ? ACCENT : 'rgba(35,34,32,.28)'), background: showInfo ? ACCENT : '#fff', color: showInfo ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '11px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
         </div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button onClick={detect} style={btn()}>Détecter dans le corps</button>
-          <button onClick={() => setVars([...vars, { key: '', label: '', source: 'manual', required: false }])} style={btn()}>+ Variable</button>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <button onClick={() => setShowDetect((v) => !v)} aria-label="À quoi sert « Détecter » ?" title="À quoi sert « Détecter dans le corps » ?"
+            style={{ width: 18, height: 18, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (showDetect ? ACCENT : 'rgba(35,34,32,.28)'), background: showDetect ? ACCENT : '#fff', color: showDetect ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '11px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+          <button onClick={detect} title="Scanne le corps et liste automatiquement les variables trouvées" style={btn()}>Détecter dans le corps</button>
+          <button onClick={() => setVars([...vars, { key: '', label: '', source: 'manual', required: false }])} title="Ajouter une variable à la main" style={btn()}>+ Variable</button>
         </div>
       </div>
+      {showDetect && (
+        <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '12px 15px', marginBottom: 14, fontSize: '12.5px', lineHeight: 1.6, color: '#5C5950' }}>
+          <div style={{ fontWeight: 600, color: '#232220', marginBottom: 5 }}>« Détecter dans le corps » — comment ça marche</div>
+          <p style={{ margin: '0 0 6px' }}>Le bouton <b>lit le corps du document</b>, repère toutes les variables entre accolades — <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{clé}'}</code> ou <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{{clé}}'}</code> — et <b>ajoute à la liste celles qui n'y sont pas encore</b> (source « saisie manuelle » par défaut).</p>
+          <p style={{ margin: 0 }}>Le réflexe : tapez d'abord votre texte avec ses <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{variables}'}</code>, puis cliquez <b>Détecter</b> → tout se liste d'un coup ; il ne reste qu'à choisir la <b>source</b> de chacune. Les variables déjà listées ne sont pas dupliquées.</p>
+        </div>
+      )}
       {showInfo && (
         <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '14px 16px', marginBottom: 14, fontSize: '12.5px', lineHeight: 1.6, color: '#5C5950' }}>
           <div style={{ fontWeight: 600, color: '#232220', marginBottom: 6 }}>Comment fonctionnent les variables ?</div>
