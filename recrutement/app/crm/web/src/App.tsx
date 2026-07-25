@@ -10,6 +10,7 @@ import Emplacements from './Emplacements'
 import Documents from './Documents'
 import Appointments from './Appointments'
 import Dashboard from './Dashboard'
+import GuideCenter from './Guide'
 import Messagerie from './Messagerie'
 import Archives from './Archives'
 import Analytics from './Analytics'
@@ -88,6 +89,7 @@ export default function App() {
   const [user, setUser] = useState<CrmUser | null>(null)
   const authRef = useRef(auth); authRef.current = auth
   const [acctOpen, setAcctOpen] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
   const acctRef = useRef<HTMLDivElement>(null)
   const [settings, setSettings] = useState<AiSettings | null>(null)
   const [stageFiles, setStageFiles] = useState<StageFile[]>([])
@@ -401,6 +403,10 @@ export default function App() {
                     <button role="menuitem" onClick={() => { setAcctOpen(false); set({ view: 'settings', openIdx: null, openCand: null }) }} className="crm-menuitem" style={acctItem(s.view === 'settings')}>
                       <Gear stroke={s.view === 'settings' ? ACCENT : '#5C5950'} />
                       <span>Paramètres</span>
+                    </button>
+                    <button role="menuitem" onClick={() => { setAcctOpen(false); setGuideOpen(true) }} className="crm-menuitem" style={acctItem(false)}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
+                      <span>Prise en main / Aide</span>
                     </button>
                     <button role="menuitem" onClick={() => { setAcctOpen(false); doLogout() }} className="crm-menuitem" style={acctItem(false)}>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
@@ -973,6 +979,7 @@ export default function App() {
           </div>
         </div>
       )}
+      {guideOpen && <GuideCenter onClose={() => setGuideOpen(false)} onGo={(view) => set({ view: view as View, openIdx: null, openCand: null })} />}
       {flash && (
         <div onClick={() => setFlash(null)} style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 200, maxWidth: 'min(560px, 92vw)', background: flash.ok ? '#12321F' : '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 18px', fontSize: '13.5px', fontWeight: 500, lineHeight: 1.5, boxShadow: '0 12px 32px rgba(20,19,18,.28)', cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, animation: 'crmUp .2s ease' }}>
           <span style={{ flex: '0 0 auto', marginTop: 1 }}>{flash.ok ? '✓' : '⚠'}</span>
