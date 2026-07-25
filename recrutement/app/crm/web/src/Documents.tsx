@@ -3,8 +3,9 @@ import {
   listDocTypes, addDocType, listTemplates, saveTemplate, deleteTemplate,
   listDocuments, getDocument, saveDocument, setDocumentStatus, deleteDocument,
   uploadDocument, analyzeDocument, sendToDocuSign, getSettings, saveSettings,
+  listTemplateFiles, uploadTemplateFile, deleteTemplateFile,
   type DocType, type DocTemplate, type TemplateVar, type DocItem, type DocFull, type DocStatus,
-  type DocAI, type AiSettings,
+  type DocAI, type AiSettings, type TemplateFile,
 } from './api'
 import type { PortalProfile } from './data'
 import { mergeDoc, keysInBody, todayFR, autoValue, applyLayout, withDocBreaks, PLACEHOLDER_RE, escapeHtml } from './docmerge'
@@ -515,6 +516,7 @@ function TemplateEditor({ value, types, stages, layout, onClose, onSaved }: { va
           </div>
         ))}
       </div>
+      <TemplateAnnexes templateId={value.id} initial={value.annexes} />
       </div>{/* fin colonne gauche */}
       <div className="crm-doc-preview" style={{ minWidth: 0, position: 'sticky', top: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
@@ -532,6 +534,57 @@ function TemplateEditor({ value, types, stages, layout, onClose, onSaved }: { va
         <button onClick={onClose} style={{ ...btn(), padding: '13px 22px', borderRadius: 999 }}>Annuler</button>
       </div>
     </Modal>
+  )
+}
+
+// ---------- Annexes attachées à un modèle (ex. annexes d'un DIP) ----------
+function TemplateAnnexes({ templateId, initial }: { templateId?: number; initial?: TemplateFile[] }) {
+  const [files, setFiles] = useState<TemplateFile[]>(initial ?? [])
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]
+    if (!f || !templateId) return
+    setBusy(true); setErr(null)
+    const r = await uploadTemplateFile(templateId, f)
+    setBusy(false)
+    if (inputRef.current) inputRef.current.value = ''
+    if (r.id == null) { setErr(r.error ?? 'Échec du téléversement.'); return }
+    setFiles(await listTemplateFiles(templateId))
+  }
+  const del = async (id: number) => {
+    if (!window.confirm('Retirer cette annexe du modèle ?')) return
+    if (await deleteTemplateFile(id)) setFiles((xs) => xs.filter((x) => x.id !== id))
+  }
+
+  return (
+    <div style={{ marginTop: 16, background: '#F9F6F1', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 15px' }}>
+      <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 3 }}>📎 Annexes du document</div>
+      <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 10 }}>Fichiers joints automatiquement au document (ex. les annexes d'un DIP) — envoyés avec lui, en pièces jointes séparées, dans l'e-mail d'étape.</div>
+      {!templateId ? (
+        <div style={{ fontSize: '12.5px', color: '#9A6B1F', background: '#FBF3E6', border: '1px solid rgba(180,120,30,.25)', borderRadius: 8, padding: '9px 11px' }}>Enregistrez d'abord le modèle (bouton ci-dessous) pour pouvoir lui attacher des annexes.</div>
+      ) : (
+        <>
+          {files.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', marginBottom: 8 }}>Aucune annexe pour l'instant.</div>}
+          {files.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+              {files.map((f) => (
+                <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 8, padding: '7px 10px' }}>
+                  <span style={{ fontSize: '14px' }}>📄</span>
+                  <a href={f.fileUrl} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: '#232220', textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</a>
+                  <button onClick={() => del(f.id)} title="Retirer" style={{ ...btn(), color: ACCENT, padding: '3px 8px' }}>✕</button>
+                </div>
+              ))}
+            </div>
+          )}
+          <input ref={inputRef} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.docx" onChange={onPick} style={{ display: 'none' }} />
+          <button onClick={() => inputRef.current?.click()} disabled={busy} style={{ ...btn(), opacity: busy ? 0.6 : 1 }}>{busy ? 'Téléversement…' : '＋ Ajouter une annexe'}</button>
+          {err && <div style={{ fontSize: '12px', color: ACCENT, marginTop: 8 }}>{err}</div>}
+        </>
+      )}
+    </div>
   )
 }
 
@@ -681,6 +734,11 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
           {missing.length > 0 && <div style={{ fontSize: '12px', color: ACCENT, marginTop: 8, flex: '0 0 auto' }}>Variables obligatoires manquantes : {missing.join(', ')}</div>}
         </div>
       </div>
+      {(template.annexes?.length ?? 0) > 0 && (
+        <div style={{ fontSize: '12px', color: '#5C5950', marginTop: 12, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 6 }}>
+          📎 {template.annexes!.length} annexe{template.annexes!.length > 1 ? 's' : ''} du modèle {template.annexes!.length > 1 ? 'seront jointes' : 'sera jointe'} à l'e-mail avec ce document.
+        </div>
+      )}
       <div style={{ display: 'flex', gap: 10, marginTop: 16, flex: '0 0 auto' }}>
         <button onClick={generate} disabled={busy || missing.length > 0} style={{ ...primary, flex: 1, padding: 13, opacity: (busy || missing.length > 0) ? 0.6 : 1 }}>{busy ? 'Génération…' : 'Générer & classer dans le Lexique'}</button>
         <button onClick={() => printAsPdf(`${template.name}${prospect ? ' — ' + prospect : ''}`, html)} disabled={missing.length > 0} style={{ ...btn(), padding: '13px 18px', borderRadius: 999, opacity: missing.length > 0 ? 0.6 : 1 }} title="Aperçu A4 → PDF">🖨 PDF</button>

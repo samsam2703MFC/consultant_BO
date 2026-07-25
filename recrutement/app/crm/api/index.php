@@ -170,11 +170,18 @@ function doc_type_save(array $b): int
 /** All templates, each with its ordered list of merge variables. */
 function templates_all(): array
 {
+    ensure_template_files_table();
     $tpls = db()->query('SELECT * FROM crm_doc_templates ORDER BY name')->fetchAll();
     $byTpl = [];
     foreach (db()->query('SELECT template_id, var_key, label, source, required FROM crm_doc_variables ORDER BY position, id') as $v) {
         $byTpl[(int) $v['template_id']][] = [
             'key' => $v['var_key'], 'label' => $v['label'], 'source' => $v['source'], 'required' => (int) $v['required'] === 1,
+        ];
+    }
+    $filesByTpl = [];
+    foreach (db()->query('SELECT id, template_id, name, file_path, mime, created_at FROM crm_template_files ORDER BY position, id') as $f) {
+        $filesByTpl[(int) $f['template_id']][] = [
+            'id' => (int) $f['id'], 'name' => (string) $f['name'], 'fileUrl' => (string) $f['file_path'], 'mime' => $f['mime'], 'createdAt' => $f['created_at'],
         ];
     }
     return array_map(fn ($t) => [
@@ -184,6 +191,7 @@ function templates_all(): array
         'body'      => $t['body'],
         'stageLabel' => $t['stage_label'] ?? '',
         'variables' => $byTpl[(int) $t['id']] ?? [],
+        'annexes'   => $filesByTpl[(int) $t['id']] ?? [],
         'updatedAt' => $t['updated_at'],
     ], $tpls);
 }
@@ -1429,8 +1437,9 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
     $out = [];
     $total = 0;
     $max = 18 * 1024 * 1024;
-    $st = db()->prepare('SELECT name, body, file_path, mime FROM crm_documents WHERE prospect = ? AND stage_label = ? ORDER BY id');
+    $st = db()->prepare('SELECT name, body, file_path, mime, template_id FROM crm_documents WHERE prospect = ? AND stage_label = ? ORDER BY id');
     $st->execute([$prospect, $stageLabel]);
+    $tplSeen = [];   // annexes de modèle jointes une seule fois
     foreach ($st->fetchAll() as $d) {
         $name = trim((string) ($d['name'] ?? '')) ?: 'document';
         if (!empty($d['file_path'])) {                               // fichier téléversé
@@ -1451,6 +1460,16 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
         $total += strlen($data);
         if ($total > $max) break;
         $out[] = ['filename' => $fname, 'mime' => $mime, 'data' => $data];
+        // Annexes du modèle dont ce document est issu (ex. annexes du DIP).
+        $tplId = isset($d['template_id']) && $d['template_id'] !== null ? (int) $d['template_id'] : 0;
+        if ($tplId > 0 && !isset($tplSeen[$tplId])) {
+            $tplSeen[$tplId] = true;
+            foreach (template_annex_files($tplId) as $a) {
+                $total += strlen((string) $a['data']);
+                if ($total > $max) break 2;
+                $out[] = $a;
+            }
+        }
     }
     return $out;
 }
@@ -1539,6 +1558,107 @@ function stage_file_upload(array $b): int
     $label = mb_substr(trim((string) ($b['name'] ?? ($f['name'] ?? 'Annexe'))), 0, 200) ?: 'Annexe';
     db()->prepare('INSERT INTO crm_stage_files (stage_idx, name, file_path, mime) VALUES (?,?,?,?)')
         ->execute([(int) ($b['stageIdx'] ?? 0), $label, $web, $allowed[$ext]]);
+    return (int) db()->lastInsertId();
+}
+
+/* ---- Annexes attachées à un modèle de document (ex. annexes d'un DIP) ---- */
+
+/** Crée la table des annexes de modèle si elle manque (auto-migration idempotente). */
+function ensure_template_files_table(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        db()->exec('CREATE TABLE IF NOT EXISTS crm_template_files (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            template_id INT UNSIGNED NOT NULL,
+            name VARCHAR(200) NOT NULL,
+            file_path VARCHAR(255) NOT NULL,
+            mime VARCHAR(100) NULL,
+            position INT UNSIGNED NOT NULL DEFAULT 0,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_crm_template_files_tpl (template_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
+}
+
+/** Métadonnées des annexes d'un modèle (sans le binaire). */
+function template_files_for(int $templateId): array
+{
+    ensure_template_files_table();
+    $st = db()->prepare('SELECT id, name, file_path, mime, created_at FROM crm_template_files WHERE template_id = ? ORDER BY position, id');
+    $st->execute([$templateId]);
+    return array_map(fn ($f) => [
+        'id'      => (int) $f['id'],
+        'name'    => (string) $f['name'],
+        'fileUrl' => (string) $f['file_path'],
+        'mime'    => $f['mime'],
+        'createdAt' => $f['created_at'],
+    ], $st->fetchAll());
+}
+
+/** Annexes d'un modèle prêtes à joindre (binaire), avec préfixe optionnel du nom. */
+function template_annex_files(int $templateId, string $prefix = ''): array
+{
+    ensure_template_files_table();
+    $out = [];
+    $st = db()->prepare('SELECT name, file_path, mime FROM crm_template_files WHERE template_id = ? ORDER BY position, id');
+    $st->execute([$templateId]);
+    foreach ($st->fetchAll() as $f) {
+        $path = __DIR__ . '/../uploads/template-files/' . basename((string) $f['file_path']);
+        if (!is_file($path)) continue;
+        $data = (string) @file_get_contents($path);
+        if ($data === '') continue;
+        $name = trim((string) ($f['name'] ?? '')) ?: 'annexe';
+        $ext = pathinfo((string) $f['file_path'], PATHINFO_EXTENSION);
+        if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
+        $out[] = ['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data];
+    }
+    return $out;
+}
+
+/** Téléverse une annexe rattachée à un modèle. Renvoie l'id inséré. */
+function template_file_upload(array $b): int
+{
+    ensure_template_files_table();
+    $templateId = (int) ($b['templateId'] ?? 0);
+    if ($templateId <= 0) out(['error' => 'template_required', 'detail' => 'Enregistrez le modèle avant d\'y ajouter des annexes.'], 422);
+    if (empty($_FILES['file'])) {
+        $len = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+        if ($len > 0 && empty($_POST) && empty($_FILES)) {
+            out(['error' => 'too_large', 'detail' =>
+                'Le fichier dépasse la limite du serveur (post_max_size = ' . (ini_get('post_max_size') ?: '?')
+                . ', upload_max_filesize = ' . (ini_get('upload_max_filesize') ?: '?') . ').'], 413);
+        }
+        out(['error' => 'no_file', 'detail' => 'Aucun fichier reçu par le serveur.'], 422);
+    }
+    $f = $_FILES['file'];
+    $code = (int) ($f['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($code !== UPLOAD_ERR_OK) {
+        $tooBig = in_array($code, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
+        out(['error' => $tooBig ? 'too_large' : 'upload_failed', 'detail' => upload_error_detail($code)], $tooBig ? 413 : 422);
+    }
+    $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+    $allowed = ['pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    if (!isset($allowed[$ext])) out(['error' => 'bad_type', 'detail' => 'Type non accepté (' . ($ext ?: 'inconnu') . '). Formats : PDF, JPG, PNG, WEBP, DOCX.'], 422);
+    if ((int) $f['size'] > 25 * 1024 * 1024) out(['error' => 'too_large', 'detail' => 'Fichier supérieur à 25 Mo.'], 413);
+    $dir = __DIR__ . '/../uploads/template-files';
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+        out(['error' => 'mkdir_failed', 'detail' => "Impossible de créer le dossier de destination sur le serveur (droits d'écriture)."], 500);
+    }
+    if (!is_writable($dir)) {
+        out(['error' => 'not_writable', 'detail' => "Dossier de destination non accessible en écriture sur le serveur (droits/propriétaire)."], 500);
+    }
+    $name = bin2hex(random_bytes(6)) . '.' . $ext;
+    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) {
+        out(['error' => 'save_failed', 'detail' => "Enregistrement du fichier impossible sur le serveur."], 500);
+    }
+    $web = '/crm/uploads/template-files/' . $name;
+    $label = mb_substr(trim((string) ($b['name'] ?? ($f['name'] ?? 'Annexe'))), 0, 200) ?: 'Annexe';
+    $pos = (int) (db()->query('SELECT COALESCE(MAX(position),-1)+1 FROM crm_template_files WHERE template_id = ' . $templateId)->fetchColumn() ?: 0);
+    db()->prepare('INSERT INTO crm_template_files (template_id, name, file_path, mime, position) VALUES (?,?,?,?,?)')
+        ->execute([$templateId, $label, $web, $allowed[$ext], $pos]);
     return (int) db()->lastInsertId();
 }
 
@@ -1915,6 +2035,23 @@ try {
     }
     if ($method === 'DELETE' && preg_match('#^/doc-templates/(\d+)$#', $path, $m)) {
         db()->prepare('DELETE FROM crm_doc_templates WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
+    }
+
+    /* --- Annexes attachées à un modèle (ex. annexes d'un DIP) --- */
+    if ($method === 'GET' && $path === '/template-files') {
+        out(['files' => template_files_for((int) ($_GET['templateId'] ?? 0))]);
+    }
+    if ($method === 'POST' && $path === '/template-files') {
+        out(['id' => template_file_upload($_POST)], 201);
+    }
+    if ($method === 'DELETE' && preg_match('#^/template-files/(\d+)$#', $path, $m)) {
+        ensure_template_files_table();
+        $row = db()->prepare('SELECT file_path FROM crm_template_files WHERE id = ?');
+        $row->execute([(int) $m[1]]);
+        $fp = (string) ($row->fetchColumn() ?: '');
+        if ($fp !== '') @unlink(__DIR__ . '/../uploads/template-files/' . basename($fp));
+        db()->prepare('DELETE FROM crm_template_files WHERE id = ?')->execute([(int) $m[1]]);
         out(['ok' => true]);
     }
 

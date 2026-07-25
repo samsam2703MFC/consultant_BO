@@ -252,6 +252,19 @@ CREATE TABLE crm_stage_files (
   INDEX idx_crm_stage_files_idx (stage_idx)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Annexes fixes attachées à un modèle de document (ex. les annexes d'un DIP).
+CREATE TABLE crm_template_files (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  template_id INT UNSIGNED NOT NULL,
+  name        VARCHAR(200) NOT NULL,
+  file_path   VARCHAR(255) NOT NULL,
+  mime        VARCHAR(100) NULL,
+  position    INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_crm_template_files_tpl (template_id),
+  FOREIGN KEY (template_id) REFERENCES crm_doc_templates(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ===================== SEED =====================
 INSERT INTO crm_doc_types (type_key, label, position) VALUES
  ('officiel', 'Document officiel', 0),

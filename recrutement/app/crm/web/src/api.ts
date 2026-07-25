@@ -184,7 +184,8 @@ async function shrinkImage(file: File, maxSide = 1600, quality = 0.82): Promise<
 export type DocType = { id: number; type_key: string; label: string; position: number }
 export type VarSource = 'manual' | 'system.today' | 'system.user' | 'candidate.name' | 'candidate.zone' | 'candidate.stage'
 export type TemplateVar = { key: string; label: string; source: VarSource | string; required: boolean }
-export type DocTemplate = { id: number; typeId: number | null; name: string; body: string; stageLabel?: string; variables: TemplateVar[]; updatedAt: string }
+export type TemplateFile = { id: number; name: string; fileUrl: string; mime: string | null; createdAt?: string }
+export type DocTemplate = { id: number; typeId: number | null; name: string; body: string; stageLabel?: string; variables: TemplateVar[]; annexes?: TemplateFile[]; updatedAt: string }
 export type DocStatus = 'brouillon' | 'genere' | 'envoye' | 'signe'
 export type DocField = { libelle: string; valeur: string }
 export type DocAI = { summary: string; fields: DocField[]; alerts: string[]; model: string; at?: string }
@@ -539,6 +540,26 @@ export async function uploadStageFile(stageIdx: number, file: File, name?: strin
 }
 export async function deleteStageFile(id: number): Promise<boolean> {
   try { const r = await apiFetch(`/stage-files/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
+// Annexes attachées à un modèle de document (ex. annexes d'un DIP).
+export async function listTemplateFiles(templateId: number): Promise<TemplateFile[]> {
+  try { const r = await apiFetch(`/template-files?templateId=${templateId}`); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.files) ? d.files : [] } catch { return [] }
+}
+export async function uploadTemplateFile(templateId: number, file: File, name?: string): Promise<UploadResult> {
+  try {
+    const fd = new FormData(); fd.append('file', file); fd.append('templateId', String(templateId)); if (name) fd.append('name', name)
+    const r = await apiFetch('/template-files', { method: 'POST', body: fd })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) {
+      if (r.status === 413) return { id: null, error: (d && d.detail) || 'Fichier trop volumineux pour le serveur.' }
+      return { id: null, error: (d && (d.detail || d.error)) || `Échec (HTTP ${r.status}).` }
+    }
+    return { id: (d && d.id) ?? null }
+  } catch { return { id: null, error: 'Réseau indisponible.' } }
+}
+export async function deleteTemplateFile(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/template-files/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
 }
 
 export async function sendMessage(data: {
