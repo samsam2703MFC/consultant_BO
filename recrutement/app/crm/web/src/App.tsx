@@ -678,6 +678,7 @@ export default function App() {
                       <input type="email" value={cd.email ?? ''} onChange={(e) => patchCand((c) => { c.email = e.target.value })} placeholder="e-mail du candidat (pour l'envoi automatique des étapes)"
                         className="crm-in" style={{ flex: 1, minWidth: 0, border: '1px solid transparent', background: 'none', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '5px 7px', margin: '-3px 0', borderRadius: 8 }} />
                     </div>
+                    <ApptColorPicker name={cd.name} settings={settings} onSettings={setSettings} />
                     <CandidateProfile portal={cd.portal} />
                   </div>
                 )}
@@ -1080,6 +1081,36 @@ function CandidateProfile({ portal }: { portal?: PortalProfile | null }) {
 }
 
 /** Annexes PDF fixes d'une étape (jointes à l'e-mail de clôture d'étape). */
+/* Palette Google Agenda (colorId 1..11) — pour choisir la couleur d'un candidat. */
+const GCAL_COLORS: { id: number; hex: string; name: string }[] = [
+  { id: 1, hex: '#7986CB', name: 'Lavande' }, { id: 2, hex: '#33B679', name: 'Sauge' },
+  { id: 3, hex: '#8E24AA', name: 'Raisin' }, { id: 4, hex: '#E67C73', name: 'Flamant' },
+  { id: 5, hex: '#F6BF26', name: 'Banane' }, { id: 6, hex: '#F4511E', name: 'Mandarine' },
+  { id: 7, hex: '#039BE5', name: 'Paon' }, { id: 8, hex: '#616161', name: 'Graphite' },
+  { id: 9, hex: '#3F51B5', name: 'Myrtille' }, { id: 10, hex: '#0B8043', name: 'Basilic' },
+  { id: 11, hex: '#D50000', name: 'Tomate' },
+]
+function ApptColorPicker({ name, settings, onSettings }: { name: string; settings: AiSettings | null; onSettings: (s: AiSettings) => void }) {
+  const current = settings?.apptColors?.[name]
+  const pick = async (id: number | null) => {
+    const map: Record<string, number> = { ...(settings?.apptColors ?? {}) }
+    if (id == null) delete map[name]; else map[name] = id
+    const r = await saveSettings({ apptColors: map })
+    if (r) onSettings(r)
+  }
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', marginBottom: 16 }}>
+      <span style={{ fontSize: '12px', color: '#8A847C', fontWeight: 500, marginRight: 3 }}>Couleur agenda</span>
+      {GCAL_COLORS.map((c) => (
+        <button key={c.id} title={c.name} onClick={() => pick(c.id)} aria-label={c.name}
+          style={{ width: 22, height: 22, borderRadius: '50%', background: c.hex, border: current === c.id ? '2.5px solid #232220' : '2px solid #fff', boxShadow: '0 0 0 1px rgba(35,34,32,.15)', cursor: 'pointer', padding: 0, flex: '0 0 auto' }} />
+      ))}
+      <button onClick={() => pick(null)} title="Couleur automatique (par défaut)"
+        style={{ fontSize: '11px', fontWeight: 600, color: current == null ? '#232220' : '#8A847C', background: current == null ? '#F1ECE4' : 'none', border: '1px solid rgba(35,34,32,.14)', borderRadius: 999, padding: '3px 11px', cursor: 'pointer' }}>Auto</button>
+    </div>
+  )
+}
+
 function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: StageFile[]; onChange: () => void }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')

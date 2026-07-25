@@ -314,6 +314,13 @@ function settings_public(): array
             $d = $j ? json_decode((string) $j, true) : null;
             return is_array($d) ? array_values(array_filter(array_map('strval', $d), fn ($s) => trim($s) !== '')) : [];
         })(),
+        'apptColors'     => (function () {
+            $j = setting('appt_colors');
+            $d = $j ? json_decode((string) $j, true) : null;
+            $out = [];
+            if (is_array($d)) foreach ($d as $k => $v) { if ((int) $v >= 1 && (int) $v <= 11) $out[(string) $k] = (int) $v; }
+            return (object) $out;
+        })(),
         'smtpConfigured' => smtp_configured(),
         'smtpHost'       => setting('smtp_host'),
         'smtpPort'       => setting('smtp_port'),
@@ -559,12 +566,14 @@ function gcal_token(): ?string
 }
 
 /** Create/update a Google Calendar event for an appointment. Returns [id,link] or null. */
-/** Couleur Google (colorId 1..11) constante par candidat — repérage visuel. */
+/** Couleur Google (colorId 1..11) par candidat : choisie si définie, sinon auto (stable). */
 function appt_color_id(?string $prospect): ?string
 {
     $p = trim((string) $prospect);
     if ($p === '') return null;                       // pas de prospect → couleur par défaut de l'agenda
-    return (string) ((crc32(mb_strtolower($p)) % 11) + 1);
+    $map = json_decode((string) setting('appt_colors'), true);
+    if (is_array($map) && isset($map[$p]) && (int) $map[$p] >= 1 && (int) $map[$p] <= 11) return (string) (int) $map[$p];
+    return (string) ((crc32(mb_strtolower($p)) % 11) + 1);   // couleur auto par défaut
 }
 
 /**
@@ -1900,6 +1909,14 @@ try {
                 if ($l !== '' && !in_array($l, $locs, true)) $locs[] = $l;
             }
             setting_put('appt_locations', json_encode(array_slice($locs, 0, 100), JSON_UNESCAPED_UNICODE));
+        }
+        if (isset($b['apptColors']) && is_array($b['apptColors'])) {
+            $map = [];
+            foreach ($b['apptColors'] as $k => $v) {
+                $k = mb_substr(trim((string) $k), 0, 200); $v = (int) $v;
+                if ($k !== '' && $v >= 1 && $v <= 11) $map[$k] = $v;
+            }
+            setting_put('appt_colors', json_encode($map, JSON_UNESCAPED_UNICODE));
         }
         // SMTP (e-mail) — the password is only overwritten when a new one is sent.
         if (isset($b['smtpHost']))     setting_put('smtp_host', trim((string) $b['smtpHost']));

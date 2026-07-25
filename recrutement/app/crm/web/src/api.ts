@@ -303,7 +303,7 @@ export async function analyzeDocument(id: number): Promise<{ ai?: DocAI; error?:
 export type AiSettings = {
   aiConfigured: boolean; aiModel: string
   gcalConfigured?: boolean; gcalCalendarId?: string | null; gcalCalendarId2?: string | null; gcalServiceEmail?: string
-  apptLocations?: string[]
+  apptLocations?: string[]; apptColors?: Record<string, number>
   smtpConfigured?: boolean; smtpHost?: string | null; smtpPort?: string | null
   smtpUser?: string | null; smtpFrom?: string | null; smtpFromName?: string | null
   smtpSecure?: string | null
@@ -325,7 +325,7 @@ export async function getSettings(): Promise<AiSettings> {
 }
 export async function saveSettings(data: {
   anthropicApiKey?: string; aiModel?: string
-  googleServiceAccount?: string; googleCalendarId?: string; googleCalendarId2?: string; apptLocations?: string[]
+  googleServiceAccount?: string; googleCalendarId?: string; googleCalendarId2?: string; apptLocations?: string[]; apptColors?: Record<string, number>
   smtpHost?: string; smtpPort?: string; smtpUser?: string; smtpPass?: string
   smtpFrom?: string; smtpFromName?: string; smtpSecure?: string
   recruiterEmail?: string; brandRepEmail?: string; brandRepName?: string
