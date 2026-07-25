@@ -91,6 +91,7 @@ export default function App() {
   const [templates, setTemplates] = useState<DocTemplate[]>([])
   const [genBusy, setGenBusy] = useState(false)
   const [stagesOpen, setStagesOpen] = useState(false)
+  const [saveErr, setSaveErr] = useState(false)
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -110,6 +111,20 @@ export default function App() {
   const N = s.stages.length
   const set = (patch: Partial<State> | ((st: State) => Partial<State>)) =>
     setS((st) => ({ ...st, ...(typeof patch === 'function' ? patch(st) : patch) }))
+
+  // ---- Échap ferme l'overlay au premier plan (modale la plus haute d'abord) ----
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || acctOpen) return
+      if (s.showClosure) { set({ showClosure: false }); return }
+      if (openStageEmail != null) { setOpenStageEmail(null); return }
+      if (s.stageModalOpen) { set({ stageModalOpen: false, noteDraft: '', notePrivate: false }); return }
+      if (s.openCand != null) { set({ openCand: null, stageModalOpen: false }); return }
+      if (s.openIdx != null) { set({ openIdx: null }) }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [acctOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx])
 
   // ---- auth gate: verify the consultant session before loading anything ----
   const loaded = useRef(false)
@@ -134,7 +149,9 @@ export default function App() {
   const doLogout = async () => { await logout(); loaded.current = false; setUser(null); setAuth('out') }
   useEffect(() => {
     if (!loaded.current) return
-    const t = setTimeout(() => { saveState({ stages: s.stages, candidates: s.candidates, zones: s.zones }) }, 600)
+    const t = setTimeout(() => {
+      saveState({ stages: s.stages, candidates: s.candidates, zones: s.zones }).then((ok) => setSaveErr(!ok))
+    }, 600)
     return () => clearTimeout(t)
   }, [s.stages, s.candidates, s.zones])
 
@@ -847,6 +864,12 @@ export default function App() {
         <div onClick={() => setFlash(null)} style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 200, maxWidth: 'min(560px, 92vw)', background: flash.ok ? '#12321F' : '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 18px', fontSize: '13.5px', fontWeight: 500, lineHeight: 1.5, boxShadow: '0 12px 32px rgba(20,19,18,.28)', cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, animation: 'crmUp .2s ease' }}>
           <span style={{ flex: '0 0 auto', marginTop: 1 }}>{flash.ok ? '✓' : '⚠'}</span>
           <span>{flash.msg}</span>
+        </div>
+      )}
+      {saveErr && (
+        <div title="Vérifiez votre connexion — vos dernières modifications ne sont pas sauvegardées." style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 190, display: 'inline-flex', alignItems: 'center', gap: 8, background: '#3A1417', color: '#fff', borderRadius: 999, padding: '9px 15px', fontSize: '12.5px', fontWeight: 600, boxShadow: '0 8px 24px rgba(20,19,18,.28)' }}>
+          <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#E38A3C', flex: '0 0 auto' }} />
+          Non enregistré
         </div>
       )}
     </>
