@@ -132,7 +132,7 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
   const openSettings = async () => { setSettings(await getSettings()); setShowSettings(true) }
 
   return (
-    <div style={{ animation: 'crmUp .3s ease' }}>
+    <div className="crm-messagerie crm-compact" style={{ animation: 'crmUp .3s ease' }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 20 }}>
         <div>
           <p style={eyebrow}>Communication</p>
@@ -290,7 +290,7 @@ function Bubble({ m, onResend, onHide, onTag, hiddenView }: { m: Message; onRese
       </div>
 
       {open && (
-        <div style={{ marginTop: 6, background: '#fff', border: '1px solid rgba(35,34,32,.10)', borderRadius: 12, padding: '12px 16px' }}>
+        <div className="crm-bub-body" style={{ marginTop: 6, background: '#fff', border: '1px solid rgba(35,34,32,.10)', borderRadius: 12, padding: '12px 16px' }}>
           <div style={{ fontSize: '13px', lineHeight: 1.55, color: '#3A3833', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.body}</div>
           {m.error && <div style={{ fontSize: '11px', color: '#9B2C2C', marginTop: 5 }}>⚠ {m.error}</div>}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 10, alignItems: 'center' }}>
@@ -344,7 +344,7 @@ function Composer({ prospect, candidates, smtpConfigured, onSent }: {
   const seg = (active: boolean): React.CSSProperties => ({ ...btn(), padding: '5px 11px', fontSize: '12px', background: active ? ACCENT : '#fff', color: active ? '#fff' : '#5C5950', borderColor: active ? ACCENT : 'rgba(35,34,32,.14)' })
 
   return (
-    <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, padding: 16 }}>
+    <div className="crm-composer" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, padding: 16 }}>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12, alignItems: 'center' }}>
         <div style={{ display: 'flex', gap: 6 }}>
           <button style={seg(channel === 'email')} onClick={() => setChannel('email')}>E-mail</button>

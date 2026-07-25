@@ -77,7 +77,7 @@ export default function Archives({ candidates, stages }: { candidates: Candidate
   const selZone = mode === 'localisation' ? zones.find(([z]) => z === selected) : null
 
   return (
-    <div style={{ animation: 'crmUp .3s ease' }}>
+    <div className="crm-archives crm-compact" style={{ animation: 'crmUp .3s ease' }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 18 }}>
         <div>
           <p style={eyebrow}>Dossiers</p>

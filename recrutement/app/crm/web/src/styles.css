@@ -88,6 +88,36 @@ button, input, select, textarea { font-family: inherit; }
   .crm-msg-side-scroll { max-height: none !important; overflow-y: visible !important; display: flex; flex-direction: row; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .crm-msg-side-scroll > div { flex: 0 0 auto; min-width: 190px; max-width: 240px; border-bottom: none !important; border-right: 1px solid rgba(35,34,32,.07); max-height: 220px; overflow-y: auto; }
 }
+
+/* ---- Téléphone : Messagerie / Archives / avatar / Paramètres en typo compacte ---- */
+@media (max-width: 640px) {
+  /* Titres et intro des modules compacts. */
+  .crm-compact h1 { font-size: 22px !important; }
+  .crm-compact > div:first-child p { font-size: 12.5px !important; line-height: 1.5 !important; }
+  /* Dossiers latéraux : items plus petits. */
+  .crm-msg-side-scroll button { font-size: 12px !important; padding: 7px 10px !important; }
+  /* En-tête de bulle e-mail : padding et titre resserrés. */
+  .crm-messagerie .crm-bubblehead { padding: 8px 10px !important; gap: 7px !important; }
+  .crm-messagerie .crm-bubblehead > span:last-child > span:last-child { font-size: 12.5px !important; }
+  .crm-messagerie .crm-bubblehead > span:last-child > span:first-child > span { font-size: 10px !important; }
+  /* Corps de message + composeur. */
+  .crm-bub-body { padding: 10px 12px !important; }
+  .crm-bub-body > div:first-child { font-size: 12.5px !important; }
+  .crm-composer { padding: 12px !important; }
+  .crm-composer input, .crm-composer textarea, .crm-composer select { font-size: 13px !important; padding: 9px 10px !important; }
+  /* Archives : cartes candidats et documents resserrés. */
+  .crm-archives .crm-msg-grid > div { font-size: 13px; }
+  /* Avatar + menu du compte : plus compacts. */
+  .crm-acct-btn { padding: 3px 6px 3px 4px !important; gap: 6px !important; }
+  .crm-acct-avatar { width: 26px !important; height: 26px !important; font-size: 10px !important; }
+  .crm-acct-menu { min-width: 196px !important; }
+  .crm-acct-menu button { font-size: 12.5px !important; padding: 9px 10px !important; }
+  /* Paramètres : sections et champs compacts. */
+  .crm-section > div[role="button"] { padding: 12px 14px !important; gap: 10px !important; }
+  .crm-section > div[role="button"] > span:first-child { font-size: 17px !important; }
+  .crm-section input, .crm-section textarea, .crm-section select { font-size: 13px !important; }
+  .crm-section > div:last-child { padding-left: 14px !important; padding-right: 14px !important; }
+}
 @media (max-width: 640px) { .crm-main { padding-left: 12px !important; padding-right: 12px !important; } }
 @media (max-width: 560px) { .crm-loc-grid { grid-template-columns: 1fr !important; } }
 

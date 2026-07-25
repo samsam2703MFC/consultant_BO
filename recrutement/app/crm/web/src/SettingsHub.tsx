@@ -24,7 +24,7 @@ function Section({ icon, title, subtitle, status, children, defaultOpen, help }:
   const [open, setOpen] = useState(!!defaultOpen)
   const [showHelp, setShowHelp] = useState(false)
   return (
-    <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden' }}>
+    <div className="crm-section" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden' }}>
       <div role="button" tabIndex={0} onClick={() => setOpen((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((v) => !v) } }}
         style={{ width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: FONT, display: 'flex', alignItems: 'center', gap: 14, padding: '16px 20px' }}>
         <span style={{ fontSize: 20, flex: '0 0 auto' }}>{icon}</span>
