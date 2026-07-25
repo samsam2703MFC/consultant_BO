@@ -79,6 +79,16 @@ export async function logout(): Promise<void> {
   }
 }
 
+export type SearchResult = { type: 'candidat' | 'mail' | 'contrat' | 'modele'; title: string; sub: string; ref: string }
+export async function globalSearch(q: string): Promise<SearchResult[]> {
+  try {
+    const r = await apiFetch('/search?q=' + encodeURIComponent(q))
+    if (!r.ok) return []
+    const d = await r.json().catch(() => null)
+    return Array.isArray(d?.results) ? d.results : []
+  } catch { return [] }
+}
+
 export async function getState(): Promise<CrmState | null> {
   try {
     const r = await apiFetch('/state')

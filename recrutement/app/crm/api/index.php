@@ -1717,6 +1717,9 @@ try {
     if ($method === 'GET' && ($path === '/state' || $path === '/')) {
         out(read_state());
     }
+    if ($method === 'GET' && $path === '/search') {
+        out(crm_search((string) ($_GET['q'] ?? '')));
+    }
     if ($method === 'PUT' && $path === '/state') {
         $body = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($body)) out(['error' => 'bad_body'], 422);
@@ -2018,6 +2021,36 @@ try {
     out(['error' => 'not_found', 'path' => $path], 404);
 } catch (Throwable $e) {
     out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
+}
+
+/** Recherche globale : candidats, e-mails, contrats (documents), modèles. */
+function crm_search(string $q): array
+{
+    $q = trim($q);
+    if (mb_strlen($q) < 2) return ['results' => []];
+    $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
+    $out = [];
+    // Candidats
+    $st = db()->prepare("SELECT name, zone, closed FROM crm_candidates WHERE name LIKE ? OR zone LIKE ? ORDER BY closed, name LIMIT 6");
+    $st->execute([$like, $like]);
+    foreach ($st->fetchAll() as $r) $out[] = ['type' => 'candidat', 'title' => (string) $r['name'], 'sub' => (string) $r['zone'] . ($r['closed'] ? ' · clôturé' : ''), 'ref' => (string) $r['name']];
+    // E-mails
+    $st = db()->prepare("SELECT subject, prospect, direction FROM crm_messages WHERE hidden = 0 AND (subject LIKE ? OR body LIKE ? OR to_addr LIKE ? OR from_addr LIKE ? OR prospect LIKE ?) ORDER BY created_at DESC LIMIT 6");
+    $st->execute([$like, $like, $like, $like, $like]);
+    foreach ($st->fetchAll() as $r) $out[] = ['type' => 'mail', 'title' => (string) ($r['subject'] ?: '(sans objet)'), 'sub' => ($r['direction'] === 'entrant' ? 'Reçu' : 'Envoyé') . ($r['prospect'] ? ' · ' . $r['prospect'] : ''), 'ref' => (string) ($r['prospect'] ?? '')];
+    // Contrats (documents générés / téléversés)
+    try {
+        $st = db()->prepare("SELECT id, name, prospect, status FROM crm_documents WHERE name LIKE ? OR prospect LIKE ? ORDER BY id DESC LIMIT 6");
+        $st->execute([$like, $like]);
+        foreach ($st->fetchAll() as $r) $out[] = ['type' => 'contrat', 'title' => (string) $r['name'], 'sub' => trim(((string) ($r['prospect'] ?? '')) . ($r['status'] ? ' · ' . $r['status'] : '')) ?: 'Document', 'ref' => (string) $r['id']];
+    } catch (Throwable $e) { /* table absente : ignore */ }
+    // Modèles
+    try {
+        $st = db()->prepare("SELECT id, name, stage_label FROM crm_doc_templates WHERE name LIKE ? OR stage_label LIKE ? ORDER BY name LIMIT 6");
+        $st->execute([$like, $like]);
+        foreach ($st->fetchAll() as $r) $out[] = ['type' => 'modele', 'title' => (string) $r['name'], 'sub' => $r['stage_label'] ? 'Étape : ' . $r['stage_label'] : 'Modèle', 'ref' => (string) $r['id']];
+    } catch (Throwable $e) { /* table absente : ignore */ }
+    return ['results' => $out];
 }
 
 function read_state(): array

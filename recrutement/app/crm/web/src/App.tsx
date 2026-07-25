@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult } from './api'
 import { resolveDocValues, mergeDoc, missingRequired } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -16,6 +16,12 @@ import Analytics from './Analytics'
 import SettingsHub from './SettingsHub'
 
 const ACCENT = '#8D1D2C'
+const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
+  candidat: { label: 'Candidat', color: '#8D1D2C', bg: '#F9EEF0' },
+  mail: { label: 'Mail', color: '#2E5FA6', bg: '#EAF0F9' },
+  contrat: { label: 'Contrat', color: '#6b4420', bg: '#F4EFE8' },
+  modele: { label: 'Modèle', color: '#4B3F7A', bg: '#EFEDF6' },
+}
 type View = 'accueil' | 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings'
 
 // ---- variables de fusion des e-mails d'étape ----
@@ -94,6 +100,7 @@ export default function App() {
   const [stagesOpen, setStagesOpen] = useState(false)
   const [saveErr, setSaveErr] = useState(false)
   const [search, setSearch] = useState('')
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([])
   const [candAppts, setCandAppts] = useState<Appointment[]>([])
   const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string } | null>(null)
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
@@ -129,6 +136,22 @@ export default function App() {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [acctOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx])
+
+  // ---- Recherche globale (candidats, e-mails, contrats, modèles) — débounce ----
+  useEffect(() => {
+    const q = search.trim()
+    if (q.length < 2) { setSearchResults([]); return }
+    const t = setTimeout(() => { globalSearch(q).then(setSearchResults) }, 220)
+    return () => clearTimeout(t)
+  }, [search])
+  const openResult = (res: SearchResult) => {
+    setSearch(''); setSearchResults([])
+    if (res.type === 'candidat') {
+      const idx = s.candidates.findIndex((c) => c.name === res.ref)
+      set(idx >= 0 ? { view: 'candidates', openCand: idx, openIdx: null } : { view: 'candidates', openIdx: null, openCand: null })
+    } else if (res.type === 'mail') set({ view: 'messagerie', openIdx: null, openCand: null })
+    else set({ view: 'documents', openIdx: null, openCand: null })
+  }
 
   // ---- auth gate: verify the consultant session before loading anything ----
   const loaded = useRef(false)
@@ -342,20 +365,23 @@ export default function App() {
                 <span style={{ fontSize: '10.5px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, whiteSpace: 'nowrap' }}>CRM · Recrutement</span>
               </div>
               <div className="crm-hidecol" style={{ position: 'relative', flex: '1 1 auto', maxWidth: 320, margin: '0 10px' }}>
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔎 Rechercher un candidat…" style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.12)', background: '#fff', borderRadius: 999, padding: '8px 15px', fontSize: '12.5px', fontFamily: 'inherit', color: '#232220', outline: 'none' }} />
-                {search.trim() && (
-                  <div style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, boxShadow: '0 12px 32px rgba(28,26,24,.14)', padding: 6, zIndex: 70, maxHeight: 340, overflowY: 'auto' }}>
-                    {(() => {
-                      const q = search.trim().toLowerCase()
-                      const matches = s.candidates.map((c, i) => ({ c, i })).filter(({ c }) => c.name.toLowerCase().includes(q) || c.zone.toLowerCase().includes(q)).slice(0, 8)
-                      if (matches.length === 0) return <div style={{ padding: '10px 12px', fontSize: '12.5px', color: '#B8B2A8' }}>Aucun candidat.</div>
-                      return matches.map(({ c, i }) => (
-                        <button key={i} onClick={() => { set({ view: 'candidates', openCand: i, openIdx: null }); setSearch('') }} className="crm-menuitem" style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', borderRadius: 8, padding: '8px 10px', cursor: 'pointer', fontFamily: 'inherit' }}>
-                          <span style={{ width: 28, height: 28, borderRadius: '50%', background: '#F1ECE4', color: '#5C5950', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 600, flex: '0 0 auto' }}>{initials(c.name)}</span>
-                          <span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span><span style={{ display: 'block', fontSize: '11px', color: '#8A847C' }}>{c.zone}</span></span>
-                        </button>
-                      ))
-                    })()}
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔎 Rechercher : candidat, mail, contrat, modèle…" style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.12)', background: '#fff', borderRadius: 999, padding: '8px 15px', fontSize: '12.5px', fontFamily: 'inherit', color: '#232220', outline: 'none' }} />
+                {search.trim().length >= 2 && (
+                  <div style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, boxShadow: '0 12px 32px rgba(28,26,24,.14)', padding: 6, zIndex: 70, maxHeight: 380, overflowY: 'auto' }}>
+                    {searchResults.length === 0
+                      ? <div style={{ padding: '10px 12px', fontSize: '12.5px', color: '#B8B2A8' }}>Aucun résultat.</div>
+                      : searchResults.map((res, k) => {
+                        const cat = SEARCH_CATS[res.type]
+                        return (
+                          <button key={k} onClick={() => openResult(res)} className="crm-menuitem" style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', borderRadius: 8, padding: '8px 10px', cursor: 'pointer', fontFamily: 'inherit' }}>
+                            <span style={{ flex: '0 0 auto', fontSize: '9.5px', fontWeight: 700, letterSpacing: '.03em', textTransform: 'uppercase', borderRadius: 6, padding: '3px 7px', background: cat.bg, color: cat.color, width: 62, textAlign: 'center' }}>{cat.label}</span>
+                            <span style={{ minWidth: 0, flex: 1 }}>
+                              <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{res.title}</span>
+                              {res.sub && <span style={{ display: 'block', fontSize: '11px', color: '#8A847C', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{res.sub}</span>}
+                            </span>
+                          </button>
+                        )
+                      })}
                   </div>
                 )}
               </div>
