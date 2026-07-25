@@ -439,7 +439,12 @@ export default function App() {
               <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 24 }}>
                 <div>
                   <p style={eyebrow}>Pipeline de recrutement</p>
-                  <h1 style={h1}>Candidats en suivi</h1>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                    <h1 style={h1}>Candidats en suivi</h1>
+                    <Help title="Comment fonctionne le pipeline ?">
+                      Chaque candidat avance dans les <b>étapes du parcours</b> (configurées dans Paramètres). À chaque passage d'étape, le CRM peut <b>envoyer l'e-mail de l'étape</b> (avec ses annexes PDF) au candidat. Une étape <b>bloquante</b> exige que ses documents requis soient fournis avant d'avancer. Cliquez un candidat pour ouvrir sa fiche ; cliquez son <b>avatar</b> pour voir toutes ses infos + le fil d'activité.
+                    </Help>
+                  </div>
                 </div>
                 <div style={{ display: 'flex', gap: 20 }}>
                   <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em' }}>{s.candidates.length}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>en cours</div></div>
@@ -1191,6 +1196,25 @@ function ApptColorPicker({ name, settings, onSettings }: { name: string; setting
       <button onClick={() => pick(null)} title="Couleur automatique (par défaut)"
         style={{ fontSize: '11px', fontWeight: 600, color: current == null ? '#232220' : '#8A847C', background: current == null ? '#F1ECE4' : 'none', border: '1px solid rgba(35,34,32,.14)', borderRadius: 999, padding: '3px 11px', cursor: 'pointer' }}>Auto</button>
     </div>
+  )
+}
+
+/** Bulle d'aide réutilisable — petit « i » qui déplie une explication du process. */
+function Help({ title, children, align = 'left' }: { title?: string; children: React.ReactNode; align?: 'left' | 'right' }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <span style={{ position: 'relative', display: 'inline-flex', verticalAlign: 'middle' }}>
+      <button onClick={() => setOpen((v) => !v)} title="Aide" aria-label="Aide" style={{ width: 19, height: 19, borderRadius: '50%', border: '1px solid ' + (open ? ACCENT : 'rgba(35,34,32,.28)'), background: open ? ACCENT : '#fff', color: open ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '11.5px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+      {open && (
+        <>
+          <span onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 79 }} />
+          <span style={{ position: 'absolute', top: 'calc(100% + 8px)', [align]: 0, zIndex: 80, width: 'min(360px, 82vw)', background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, boxShadow: '0 12px 32px rgba(28,26,24,.16)', padding: '13px 15px', fontSize: '12.5px', lineHeight: 1.6, color: '#5C5950', fontWeight: 400, textAlign: 'left' }}>
+            {title && <span style={{ display: 'block', fontWeight: 700, color: '#232220', marginBottom: 5 }}>{title}</span>}
+            {children}
+          </span>
+        </>
+      )}
+    </span>
   )
 }
 

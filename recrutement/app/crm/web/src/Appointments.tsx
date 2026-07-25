@@ -51,6 +51,7 @@ export default function Appointments({ candidates, stages }: { candidates: Prosp
   const [settings, setSettings] = useState<AiSettings | null>(null)
   const [tab, setTab] = useState<'list' | 'cal'>('list')
   const [calMode, setCalMode] = useState<'WEEK' | 'MONTH'>('MONTH')
+  const [help, setHelp] = useState(false)
 
   const reload = async () => {
     setLoading(true)
@@ -93,7 +94,18 @@ export default function Appointments({ candidates, stages }: { candidates: Prosp
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 22 }}>
         <div>
           <p style={eyebrow}>Agenda</p>
-          <h1 style={h1}>Rendez-vous</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9, position: 'relative' }}>
+            <h1 style={h1}>Rendez-vous</h1>
+            <button onClick={() => setHelp((v) => !v)} title="Comment marchent les RDV ?" aria-label="Aide"
+              style={{ width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (help ? ACCENT : 'rgba(35,34,32,.28)'), background: help ? ACCENT : '#fff', color: help ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '12px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+          </div>
+          {help && (
+            <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 12, padding: '13px 16px', margin: '10px 0 0', maxWidth: '64ch', fontSize: '12.5px', lineHeight: 1.6, color: '#4A4458' }}>
+              <p style={{ margin: '0 0 6px' }}>Créez un RDV via <b>« Nouveau rendez-vous »</b> (ou depuis l'étape d'un candidat). En choisissant l'<b>étape</b>, le titre et la durée se pré-remplissent.</p>
+              <p style={{ margin: '0 0 6px' }}>Chaque RDV est <b>synchronisé dans Google Agenda</b> (à la couleur du candidat), et le candidat reçoit une <b>invitation .ics par e-mail</b>, plus un <b>rappel automatique la veille</b>.</p>
+              <p style={{ margin: 0 }}>Basculez <b>Liste / 🗓 Agenda</b> pour voir l'agenda intégré (Semaine/Mois). Les <b>lieux</b> réutilisables se gèrent dans Paramètres.</p>
+            </div>
+          )}
           <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: '8px 0 0', maxWidth: '60ch' }}>
             Planifiez les entretiens et visites avec vos prospects. {gcalConfigured
               ? 'Chaque rendez-vous est synchronisé avec Google Agenda.'

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  listDocTypes, listTemplates, saveTemplate, deleteTemplate,
+  listDocTypes, addDocType, listTemplates, saveTemplate, deleteTemplate,
   listDocuments, getDocument, saveDocument, setDocumentStatus, deleteDocument,
   uploadDocument, analyzeDocument, sendToDocuSign, getSettings, saveSettings,
   type DocType, type DocTemplate, type TemplateVar, type DocItem, type DocFull, type DocStatus,
@@ -99,6 +99,7 @@ export default function Documents({ candidates, stages, user }: { candidates: Pr
   const [viewing, setViewing] = useState<DocFull | null>(null)
   const [uploading, setUploading] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [modHelp, setModHelp] = useState(false)
   const [settings, setSettings] = useState<AiSettings>({ aiConfigured: false, aiModel: 'claude-opus-5' })
 
   const typeLabel = (id: number | null) => types.find((t) => t.id === id)?.label ?? '—'
@@ -114,8 +115,19 @@ export default function Documents({ candidates, stages, user }: { candidates: Pr
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 20 }}>
         <div>
           <p style={eyebrow}>Publipostage & lexique</p>
-          <h1 style={h1}>Documents & contrats</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+            <h1 style={h1}>Documents & contrats</h1>
+            <button onClick={() => setModHelp((v) => !v)} title="Comment marche ce module ?" aria-label="Aide"
+              style={{ width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (modHelp ? ACCENT : 'rgba(35,34,32,.28)'), background: modHelp ? ACCENT : '#fff', color: modHelp ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '12px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+          </div>
           <p style={{ fontSize: '14px', color: '#8A847C', margin: '8px 0 0', maxWidth: '64ch', lineHeight: 1.5 }}>Créez des modèles avec des variables de fusion, générez les documents d'un prospect, et retrouvez tout classé par type dans le Lexique.</p>
+          {modHelp && (
+            <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 12, padding: '13px 16px', margin: '12px 0 0', maxWidth: '68ch', fontSize: '12.5px', lineHeight: 1.6, color: '#4A4458' }}>
+              <p style={{ margin: '0 0 6px' }}><b>Modèles</b> : les documents types réutilisables (contrat, attestation…) avec des variables remplies automatiquement. On les crée/édite ici.</p>
+              <p style={{ margin: '0 0 6px' }}><b>Lexique</b> : le classement de tous les documents <b>générés ou téléversés</b>, rangés par <b>Type</b> et par prospect. C'est votre archive consultable.</p>
+              <p style={{ margin: 0 }}><b>Génération</b> : depuis un modèle (bouton « Générer »), ou en <b>1 clic depuis la fiche d'un candidat</b> si le modèle est rattaché à son étape. L'<b>IA</b> (⚙) peut lire et résumer les documents téléversés.</p>
+            </div>
+          )}
         </div>
         {sub === 'modeles' && (
           <button onClick={() => setEditing({ name: '', typeId: null, body: '<h1>Titre</h1>\n<p>Bonjour {{nom_prospect}},</p>\n', variables: [] })} style={primary}>+ Nouveau modèle</button>
@@ -323,6 +335,16 @@ function TemplateEditor({ value, types, stages, onClose, onSaved }: { value: Par
   const [t, setT] = useState<Partial<DocTemplate>>({ variables: [], ...value })
   const [busy, setBusy] = useState(false)
   const [showInfo, setShowInfo] = useState(false)
+  const [showGuide, setShowGuide] = useState(!value.id)   // guide ouvert d'office pour un nouveau modèle
+  const [typeList, setTypeList] = useState<DocType[]>(types)
+  const createType = async () => {
+    const label = window.prompt('Nom du nouveau type de document (ex. Contrats, Attestations, Courriers)…')?.trim()
+    if (!label) return
+    const key = label.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || ('type_' + Date.now())
+    const id = await addDocType(key, label)
+    setTypeList(await listDocTypes())
+    if (id) set({ typeId: id })
+  }
   const bodyRef = useRef<HTMLTextAreaElement>(null)
   const set = (patch: Partial<DocTemplate>) => setT((x) => ({ ...x, ...patch }))
   const vars = t.variables ?? []
@@ -363,16 +385,35 @@ function TemplateEditor({ value, types, stages, onClose, onSaved }: { value: Par
 
   return (
     <Modal onClose={onClose} width={720}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <div style={{ fontSize: '19px', fontWeight: 600 }}>{t.id ? 'Éditer le modèle' : 'Nouveau modèle'}</div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+          <div style={{ fontSize: '19px', fontWeight: 600 }}>{t.id ? 'Éditer le modèle' : 'Nouveau modèle'}</div>
+          <button onClick={() => setShowGuide((v) => !v)} title="À quoi sert chaque champ ?" aria-label="Aide"
+            style={{ width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (showGuide ? ACCENT : 'rgba(35,34,32,.28)'), background: showGuide ? ACCENT : '#fff', color: showGuide ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '12px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+        </div>
         <button onClick={onClose} aria-label="Fermer" style={{ ...btn(), fontSize: '16px' }}>✕</button>
       </div>
+      {showGuide && (
+        <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 12, padding: '14px 16px', marginBottom: 16, fontSize: '12.5px', lineHeight: 1.6, color: '#4A4458' }}>
+          <div style={{ fontWeight: 700, color: '#3E2E5C', marginBottom: 6 }}>À quoi sert un modèle — et pourquoi relier quoi ?</div>
+          <p style={{ margin: '0 0 8px' }}>Un <b>modèle</b> est un document type (contrat, attestation, courrier…) que le CRM <b>personnalise automatiquement</b> pour chaque candidat. On le prépare une fois, on le réutilise à l'infini.</p>
+          <ul style={{ margin: '0 0 8px', paddingLeft: 18 }}>
+            <li style={{ marginBottom: 4 }}><b>Nom</b> — juste pour vous y retrouver dans la liste.</li>
+            <li style={{ marginBottom: 4 }}><b>Type (Lexique)</b> — le <b>classeur</b> où seront rangés les documents générés (ex. « Contrats »). Sert à les filtrer et les retrouver. <i>« ＋ Créer un type… »</i> pour en ajouter un.</li>
+            <li style={{ marginBottom: 4 }}><b>Étape rattachée</b> — si vous liez le modèle à une <b>étape du parcours</b>, un bouton <b>« Générer »</b> apparaît directement sur la fiche du candidat <b>à cette étape</b> (génération 1-clic au bon moment). Sinon, génération manuelle depuis l'onglet Documents.</li>
+            <li style={{ marginBottom: 4 }}><b>Corps</b> — le texte du document, avec des <b>variables</b> entre accolades, ex. <code style={{ background: '#EFE9F6', borderRadius: 4, padding: '1px 5px' }}>{'{nom_prospect}'}</code>.</li>
+            <li><b>Variables</b> — les « trous » remplis <b>automatiquement</b> (nom, zone, date…) ou <b>à la main</b> à la génération. Détail via le petit <i>i</i> plus bas.</li>
+          </ul>
+          <p style={{ margin: 0 }}><b>En résumé :</b> on relie un modèle à un <b>Type</b> pour le <b>classer</b>, et à une <b>Étape</b> pour le <b>générer au bon moment</b> — le reste (les valeurs) est rempli tout seul.</p>
+        </div>
+      )}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
         <div><label style={label}>Nom du modèle</label><input style={input} value={t.name ?? ''} onChange={(e) => set({ name: e.target.value })} placeholder="ex. Contrat de franchise" /></div>
         <div><label style={label}>Type (Lexique)</label>
-          <select style={{ ...input, appearance: 'auto' }} value={t.typeId ?? ''} onChange={(e) => set({ typeId: e.target.value ? parseInt(e.target.value, 10) : null })}>
+          <select style={{ ...input, appearance: 'auto' }} value={t.typeId ?? ''} onChange={(e) => { if (e.target.value === '__new') void createType(); else set({ typeId: e.target.value ? parseInt(e.target.value, 10) : null }) }}>
             <option value="">— Aucun —</option>
-            {types.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+            {typeList.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+            <option value="__new">＋ Créer un type…</option>
           </select>
         </div>
       </div>
