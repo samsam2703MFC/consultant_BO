@@ -62,6 +62,32 @@ button, input, select, textarea { font-family: inherit; }
 }
 /* Onglets de navigation : défilement fluide au doigt. */
 .crm-navtoggle { -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+
+/* ---- Vue téléphone : sections façon appli mobile ---- */
+@media (max-width: 820px) {
+  /* Bouton flottant « Note rapide » (visible sur mobile/tablette). */
+  .crm-fab { display: inline-flex !important; }
+}
+@media (max-width: 640px) {
+  /* Candidats : lignes → cartes empilées (nom + étape pleine largeur + statut). */
+  .crm-cand-head { display: none !important; }
+  .crm-cand-row { flex-wrap: wrap !important; gap: 10px !important; padding: 14px 16px !important; }
+  .crm-cand-row > div:first-child { flex: 1 1 100% !important; }
+  .crm-cand-stage { order: 3; width: 100% !important; flex: 1 1 100% !important; }
+  .crm-cand-status { order: 2; width: auto !important; margin-left: auto; }
+  /* Emplacements : cartes empilées, actions sur leur propre ligne (cibles tactiles). */
+  .crm-emp-row { flex-wrap: wrap !important; }
+  .crm-emp-actions { flex: 1 1 100% !important; justify-content: flex-end !important; padding-top: 2px; }
+  .crm-emp-actions button { padding: 9px 14px !important; }
+  /* La note rapide s'ouvre en « bottom sheet » collée en bas. */
+  .crm-sheet { width: 100vw !important; }
+}
+@media (max-width: 820px) {
+  /* Messagerie : les dossiers deviennent une bande horizontale défilable (façon appli mail). */
+  .crm-msg-side { border-radius: 12px; }
+  .crm-msg-side-scroll { max-height: none !important; overflow-y: visible !important; display: flex; flex-direction: row; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .crm-msg-side-scroll > div { flex: 0 0 auto; min-width: 190px; max-width: 240px; border-bottom: none !important; border-right: 1px solid rgba(35,34,32,.07); max-height: 220px; overflow-y: auto; }
+}
 @media (max-width: 640px) { .crm-main { padding-left: 12px !important; padding-right: 12px !important; } }
 @media (max-width: 560px) { .crm-loc-grid { grid-template-columns: 1fr !important; } }
 

@@ -84,14 +84,14 @@ export default function Emplacements() {
       <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
         {visible.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun emplacement. Cliquez sur « Ajouter un emplacement ».</div>}
         {visible.map((o, i) => (
-          <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none', opacity: o.archived ? 0.55 : 1 }}>
-            <span style={{ width: 52, height: 52, flex: '0 0 auto', borderRadius: 10, background: o.photo ? `center/cover no-repeat url("${o.photo}")` : '#F1ECE4', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#B8B2A8', fontSize: '10px' }}>{o.photo ? '' : 'photo'}</span>
+          <div key={o.id} className="crm-emp-row" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none', opacity: o.archived ? 0.55 : 1 }}>
+            <span className="crm-emp-photo" style={{ width: 52, height: 52, flex: '0 0 auto', borderRadius: 10, background: o.photo ? `center/cover no-repeat url("${o.photo}")` : '#F1ECE4', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#B8B2A8', fontSize: '10px' }}>{o.photo ? '' : 'photo'}</span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: '14.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.city} — {o.spot}</div>
               <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{[o.surface, o.completion].filter(Boolean).join(' · ') || '—'}{o.archived ? ' · archivé' : ''}</div>
             </div>
             <span style={kindStyle(o.kind)}>{kindLabel(o.kind)}</span>
-            <div style={{ display: 'flex', gap: 6, flex: '0 0 auto' }}>
+            <div className="crm-emp-actions" style={{ display: 'flex', gap: 6, flex: '0 0 auto' }}>
               <button onClick={() => openEdit(o)} style={btn()}>Éditer</button>
               <button onClick={() => toggleArchive(o)} style={btn()}>{o.archived ? 'Désarchiver' : 'Archiver'}</button>
               <button onClick={() => remove(o)} title="Supprimer" style={{ ...btn(), color: ACCENT }}>✕</button>

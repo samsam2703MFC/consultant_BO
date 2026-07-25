@@ -155,8 +155,8 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(200px, 264px) 1fr', gap: 18, alignItems: 'start' }} className="crm-msg-grid">
         {/* Dossiers · Étiquettes · Prospects */}
-        <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, overflow: 'hidden' }}>
-          <div style={{ maxHeight: 560, overflowY: 'auto' }}>
+        <div className="crm-msg-side" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, overflow: 'hidden' }}>
+          <div className="crm-msg-side-scroll" style={{ maxHeight: 560, overflowY: 'auto' }}>
             <SideGroup title="Dossiers">
               <SideItem icon="🗂" name="Tous les échanges" active={selected === ''} count={messages.length} onClick={() => setSelected('')} bold />
               <SideItem icon="📩" name="Étapes" active={selected === '@etapes'} count={nEtapes} onClick={() => setSelected('@etapes')} />

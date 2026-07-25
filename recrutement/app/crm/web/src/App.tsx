@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -90,6 +90,8 @@ export default function App() {
   const authRef = useRef(auth); authRef.current = auth
   const [acctOpen, setAcctOpen] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
+  const [quickNote, setQuickNote] = useState(false)
+  const navRef = useRef<HTMLDivElement>(null)
   const acctRef = useRef<HTMLDivElement>(null)
   const [settings, setSettings] = useState<AiSettings | null>(null)
   const [stageFiles, setStageFiles] = useState<StageFile[]>([])
@@ -218,6 +220,11 @@ export default function App() {
   // À l'ouverture de la Messagerie, tout marquer lu et éteindre la pastille.
   useEffect(() => {
     if (auth === 'in' && s.view === 'messagerie') { void markMessagesRead(); setUnread(0); prevUnread.current = 0 }
+    // Téléphone : centre l'onglet actif dans la barre de navigation (défilable).
+    if (window.innerWidth <= 820) {
+      const el = navRef.current?.querySelector('[data-active]')
+      if (el) try { (el as HTMLElement).scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }) } catch { /* anciens navigateurs */ }
+    }
   }, [auth, s.view])
   // Replier la fiche d'infos + charger les e-mails du candidat à l'ouverture.
   useEffect(() => {
@@ -418,7 +425,7 @@ export default function App() {
             </div>
             {/* nav toggle : les vignettes sur une ligne, style segmenté */}
             <nav style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
-              <div className="crm-navtoggle" style={{ display: 'inline-flex', gap: 3, background: '#F1ECE4', border: '1px solid rgba(35,34,32,.07)', borderRadius: 13, padding: 4, maxWidth: '100%', overflowX: 'auto' }}>
+              <div ref={navRef} className="crm-navtoggle" style={{ display: 'inline-flex', gap: 3, background: '#F1ECE4', border: '1px solid rgba(35,34,32,.07)', borderRadius: 13, padding: 4, maxWidth: '100%', overflowX: 'auto' }}>
                 <Tab active={s.view === 'accueil'} onClick={() => set({ view: 'accueil', openIdx: null, openCand: null })} icon={<><path d="M3 9.5 12 3l9 6.5" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></>}>Accueil</Tab>
                 <Tab active={s.view === 'candidates'} onClick={() => set({ view: 'candidates', openIdx: null, openCand: null })} icon={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>}>Candidats</Tab>
                 <Tab active={s.view === 'locations'} onClick={() => set({ view: 'locations', openIdx: null, openCand: null })} icon={<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></>}>Par localisation</Tab>
@@ -459,7 +466,7 @@ export default function App() {
                 </div>
               </div>
               <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 22px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
+                <div className="crm-cand-head" style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 22px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
                   <span style={{ flex: 1, minWidth: 0 }}>Candidat</span>
                   <span className="crm-hidecol" style={{ width: 150, flex: '0 0 auto' }}>Localisation</span>
                   <span style={{ width: 210, flex: '0 0 auto' }}>Étape actuelle</span>
@@ -469,7 +476,7 @@ export default function App() {
                 {s.candidates.map((c, i) => {
                   const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]; const st = status(c, s.stages)
                   return (
-                    <div key={i} className="crm-row" onClick={() => set({ openCand: i })} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s' }}>
+                    <div key={i} className="crm-row crm-cand-row" onClick={() => set({ openCand: i })} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s' }}>
                       <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 13 }}>
                         <span style={avatar(i)}>{initials(c.name)}</span>
                         <div style={{ minWidth: 0 }}>
@@ -480,11 +487,11 @@ export default function App() {
                       <div className="crm-hidecol" style={{ width: 150, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{zoneShort(c.zone)}</span>
                       </div>
-                      <div style={{ width: 210, flex: '0 0 auto' }}>
+                      <div className="crm-cand-stage" style={{ width: 210, flex: '0 0 auto' }}>
                         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}><span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stg.name}</span><span style={{ fontSize: '11px', color: '#B8B2A8', flex: '0 0 auto' }}>{sidx + 1}/{N}</span></div>
                         <div style={{ height: 5, borderRadius: 5, background: '#EFEAE1', overflow: 'hidden' }}><div style={{ width: ((sidx + 1) / N * 100) + '%', height: '100%', background: ACCENT, borderRadius: 5, transition: 'width .3s' }} /></div>
                       </div>
-                      <div style={{ width: 120, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
+                      <div className="crm-cand-status" style={{ width: 120, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
                       <div className="crm-hidecol" style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end' }}><Chevron /></div>
                     </div>
                   )
@@ -980,6 +987,20 @@ export default function App() {
         </div>
       )}
       {guideOpen && <GuideCenter onClose={() => setGuideOpen(false)} onGo={(view) => set({ view: view as View, openIdx: null, openCand: null })} />}
+      {/* Note rapide (mobile) : bouton flottant + formulaire */}
+      <button className="crm-fab" onClick={() => setQuickNote(true)} aria-label="Note rapide" title="Note rapide"
+        style={{ position: 'fixed', right: 18, bottom: 20, zIndex: 150, width: 54, height: 54, borderRadius: '50%', border: 'none', background: ACCENT, color: '#fff', boxShadow: '0 8px 24px rgba(141,29,44,.4)', cursor: 'pointer', display: 'none', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+      </button>
+      {quickNote && (
+        <QuickNoteModal
+          candidates={s.candidates}
+          locations={settings?.apptLocations ?? []}
+          defaultProspect={s.openCand != null ? s.candidates[s.openCand]?.name ?? '' : ''}
+          onClose={() => setQuickNote(false)}
+          onSaved={(msg) => { setQuickNote(false); showFlash(true, msg) }}
+        />
+      )}
       {flash && (
         <div onClick={() => setFlash(null)} style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 200, maxWidth: 'min(560px, 92vw)', background: flash.ok ? '#12321F' : '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 18px', fontSize: '13.5px', fontWeight: 500, lineHeight: 1.5, boxShadow: '0 12px 32px rgba(20,19,18,.28)', cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, animation: 'crmUp .2s ease' }}>
           <span style={{ flex: '0 0 auto', marginTop: 1 }}>{flash.ok ? '✓' : '⚠'}</span>
@@ -1137,9 +1158,85 @@ const arrowBtn = (dis: boolean): React.CSSProperties => ({ width: 26, height: 18
 const acctItem = (active: boolean): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 11, width: '100%', textAlign: 'left', border: 'none', background: active ? '#F9EEF0' : 'transparent', cursor: 'pointer', borderRadius: 9, padding: '10px 11px', fontSize: '13px', fontWeight: 600, color: active ? ACCENT : '#3A3833', fontFamily: 'inherit', transition: 'background .15s' })
 
 const APRICOT = '#E38A3C'
+/** Note rapide (mobile) : consigner en 10 secondes un appel, une visite, une remarque… */
+const NOTE_TYPES = ['📞 Appel', '🏪 Visite', '🤝 Réunion', '💬 Remarque', '📌 Autre']
+function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSaved }: {
+  candidates: Candidate[]; locations: AppLocation[]; defaultProspect: string
+  onClose: () => void; onSaved: (msg: string) => void
+}) {
+  const [prospect, setProspect] = useState(defaultProspect)
+  const [type, setType] = useState(NOTE_TYPES[0])
+  const [loc, setLoc] = useState('')
+  const [priv, setPriv] = useState(false)
+  const [body, setBody] = useState('')
+  const [busy, setBusy] = useState(false)
+  const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 5 }
+  const inp: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '11px 12px' }
+  const save = async () => {
+    if (busy || !body.trim()) return
+    setBusy(true)
+    const typeLabel = type.replace(/^\S+\s/, '')                       // sans l'émoji
+    const subject = `Note — ${typeLabel}${loc.trim() ? ' · ' + loc.trim() : ''}`
+    const ok = await sendMessage({
+      prospect: prospect || null, direction: 'sortant', channel: 'note', subject, body: body.trim(),
+      tags: ['Note', typeLabel, priv ? 'Privé' : 'Public'],
+    })
+    setBusy(false)
+    if (ok.ok) onSaved('Note enregistrée' + (prospect ? ` pour ${prospect}` : '') + ' — retrouvez-la dans la Messagerie.')
+    else window.alert("Échec de l'enregistrement de la note.")
+  }
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />
+      <div className="crm-sheet" style={{ position: 'relative', width: 'min(560px, 100vw)', maxHeight: '92vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: '18px 18px 0 0', padding: '18px 18px 22px', boxShadow: '0 -12px 40px rgba(28,25,22,.3)', animation: 'crmUp .22s ease' }}>
+        <div style={{ width: 40, height: 4, borderRadius: 4, background: 'rgba(35,34,32,.14)', margin: '0 auto 14px' }} />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <div style={{ fontSize: '17px', fontWeight: 700, color: '#232220' }}>✏️ Note rapide</div>
+          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div>
+            <label style={lbl}>Type</label>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {NOTE_TYPES.map((t) => (
+                <button key={t} onClick={() => setType(t)} style={{ border: '1px solid ' + (type === t ? ACCENT : 'rgba(35,34,32,.16)'), background: type === t ? '#F9EEF0' : '#fff', color: type === t ? ACCENT : '#5C5950', borderRadius: 999, padding: '8px 13px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{t}</button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label style={lbl}>Candidat (facultatif — la note sera reliée à sa fiche)</label>
+            <select style={{ ...inp, appearance: 'auto' }} value={prospect} onChange={(e) => setProspect(e.target.value)}>
+              <option value="">— Aucun candidat —</option>
+              {candidates.map((c, i) => <option key={i} value={c.name}>{c.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label style={lbl}>Localisation (facultatif)</label>
+            <input list="qn-locs" style={inp} value={loc} onChange={(e) => setLoc(e.target.value)} placeholder="ex. Centrale, Magasin Pilote, visio…" />
+            <datalist id="qn-locs">{locations.map((l, i) => <option key={i} value={locationText(l)} />)}</datalist>
+          </div>
+          <div>
+            <label style={lbl}>Visibilité</label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button onClick={() => setPriv(false)} style={{ flex: 1, border: '1px solid ' + (!priv ? ACCENT : 'rgba(35,34,32,.16)'), background: !priv ? '#F9EEF0' : '#fff', color: !priv ? ACCENT : '#5C5950', borderRadius: 10, padding: '10px 0', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>🌐 Public (équipe)</button>
+              <button onClick={() => setPriv(true)} style={{ flex: 1, border: '1px solid ' + (priv ? ACCENT : 'rgba(35,34,32,.16)'), background: priv ? '#F9EEF0' : '#fff', color: priv ? ACCENT : '#5C5950', borderRadius: 10, padding: '10px 0', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>🔒 Privé (étiquette)</button>
+            </div>
+          </div>
+          <div>
+            <label style={lbl}>Note</label>
+            <textarea autoFocus rows={4} style={{ ...inp, resize: 'vertical', lineHeight: 1.5 }} value={body} onChange={(e) => setBody(e.target.value)} placeholder="ex. Appel avec le candidat : très motivé, relancer la banque avant vendredi…" />
+          </div>
+          <button onClick={save} disabled={busy || !body.trim()} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '14px 0', fontSize: '14.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: (busy || !body.trim()) ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer la note'}</button>
+          <div style={{ fontSize: '11.5px', color: '#B8B2A8', textAlign: 'center' }}>La note est consignée dans la Messagerie (étiquette « Note ») et dans le fil d'activité du candidat.</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Tab({ active, onClick, icon, children, notify }: { active: boolean; onClick: () => void; icon: React.ReactNode; children: React.ReactNode; notify?: boolean }) {
   const color = active ? ACCENT : notify ? APRICOT : '#8A847C'
-  return <button className="crm-tab" onClick={onClick} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: active ? '#fff' : 'transparent', cursor: 'pointer', font: 'inherit', fontSize: '13px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, whiteSpace: 'nowrap', color, boxShadow: active ? '0 1px 3px rgba(35,34,32,.12)' : 'none', transition: 'color .2s,background .2s,box-shadow .2s' }}>
+  return <button className="crm-tab" data-active={active || undefined} onClick={onClick} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: active ? '#fff' : 'transparent', cursor: 'pointer', font: 'inherit', fontSize: '13px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, whiteSpace: 'nowrap', color, boxShadow: active ? '0 1px 3px rgba(35,34,32,.12)' : 'none', transition: 'color .2s,background .2s,box-shadow .2s' }}>
     <span style={{ position: 'relative', display: 'inline-flex' }}>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
       {notify && !active && <span style={{ position: 'absolute', top: -3, right: -4, width: 8, height: 8, borderRadius: '50%', background: APRICOT, border: '1.5px solid #F1ECE4' }} />}
