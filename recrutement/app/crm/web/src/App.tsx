@@ -3,19 +3,20 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment } from './api'
 import { resolveDocValues, mergeDoc, missingRequired } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 import Documents from './Documents'
 import Appointments from './Appointments'
+import Dashboard from './Dashboard'
 import Messagerie from './Messagerie'
 import Archives from './Archives'
 import Analytics from './Analytics'
 import SettingsHub from './SettingsHub'
 
 const ACCENT = '#8D1D2C'
-type View = 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings'
+type View = 'accueil' | 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings'
 
 // ---- variables de fusion des e-mails d'étape ----
 const firstName = (name: string) => (name || '').trim().split(/\s+/)[0] || ''
@@ -69,7 +70,7 @@ const today = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', mon
 
 export default function App() {
   const [s, setS] = useState<State>({
-    view: 'candidates', openIdx: null, openCand: null, stageModalOpen: false,
+    view: 'accueil', openIdx: null, openCand: null, stageModalOpen: false,
     noteDraft: '', notePrivate: false, showClosure: false, closureNote: '', closureReason: '',
     stages: STAGES.map((x) => ({ ...x, docs: x.docs.map((d) => ({ ...d })) })),
     candidates: CANDIDATES.map((c) => ({ ...c, docState: { ...c.docState }, notes: c.notes.map((n) => ({ ...n })) })),
@@ -92,6 +93,9 @@ export default function App() {
   const [genBusy, setGenBusy] = useState(false)
   const [stagesOpen, setStagesOpen] = useState(false)
   const [saveErr, setSaveErr] = useState(false)
+  const [search, setSearch] = useState('')
+  const [candAppts, setCandAppts] = useState<Appointment[]>([])
+  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string } | null>(null)
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -193,8 +197,10 @@ export default function App() {
   useEffect(() => {
     setCandInfoOpen(false); setOpenStageEmail(null)
     const c = s.openCand != null ? s.candidates[s.openCand] : null
-    if (c?.name) listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))
-    else setCandMsgs([])
+    if (c?.name) {
+      listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))
+      listAppointments(c.name).then((r) => setCandAppts(r.appointments))
+    } else { setCandMsgs([]); setCandAppts([]) }
   }, [s.openCand])
 
   useEffect(() => {
@@ -256,7 +262,13 @@ export default function App() {
     const vars = buildVars(c, stage, settings)
     const subject = applyVars(subjTpl, vars)
     const body = applyVars(bodyTpl, vars)
-    if (!window.confirm(`Envoyer l'e-mail de l'étape « ${stage.name} » à ${c.name} <${c.email}> ?\n\nObjet : ${subject}`)) return
+    setStagePreview({ c, stage, stageIdx, subject, body })   // aperçu avant envoi
+  }
+  /** Envoi effectif de l'e-mail d'étape, après l'aperçu. */
+  const confirmSendStageEmail = async () => {
+    const p = stagePreview; if (!p) return
+    setStagePreview(null)
+    const { c, stage, stageIdx, subject, body } = p
     const nextIdx = Math.min(N - 1, stageIdx + 1)
     const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body, tags: ['Étape', stage.name], annexesStage: stage.name, stageFileIdx: stageIdx, nextStageFileIdx: nextIdx > stageIdx ? nextIdx : undefined })
     if (res.ok && res.status === 'envoye') showFlash(true, `E-mail « ${subject} » envoyé à ${c.name} (documents de l'étape joints le cas échéant).`)
@@ -329,6 +341,24 @@ export default function App() {
                 <span style={{ width: 1, height: 20, background: 'rgba(35,34,32,.14)' }} />
                 <span style={{ fontSize: '10.5px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, whiteSpace: 'nowrap' }}>CRM · Recrutement</span>
               </div>
+              <div className="crm-hidecol" style={{ position: 'relative', flex: '1 1 auto', maxWidth: 320, margin: '0 10px' }}>
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔎 Rechercher un candidat…" style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.12)', background: '#fff', borderRadius: 999, padding: '8px 15px', fontSize: '12.5px', fontFamily: 'inherit', color: '#232220', outline: 'none' }} />
+                {search.trim() && (
+                  <div style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, boxShadow: '0 12px 32px rgba(28,26,24,.14)', padding: 6, zIndex: 70, maxHeight: 340, overflowY: 'auto' }}>
+                    {(() => {
+                      const q = search.trim().toLowerCase()
+                      const matches = s.candidates.map((c, i) => ({ c, i })).filter(({ c }) => c.name.toLowerCase().includes(q) || c.zone.toLowerCase().includes(q)).slice(0, 8)
+                      if (matches.length === 0) return <div style={{ padding: '10px 12px', fontSize: '12.5px', color: '#B8B2A8' }}>Aucun candidat.</div>
+                      return matches.map(({ c, i }) => (
+                        <button key={i} onClick={() => { set({ view: 'candidates', openCand: i, openIdx: null }); setSearch('') }} className="crm-menuitem" style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', borderRadius: 8, padding: '8px 10px', cursor: 'pointer', fontFamily: 'inherit' }}>
+                          <span style={{ width: 28, height: 28, borderRadius: '50%', background: '#F1ECE4', color: '#5C5950', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 600, flex: '0 0 auto' }}>{initials(c.name)}</span>
+                          <span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span><span style={{ display: 'block', fontSize: '11px', color: '#8A847C' }}>{c.zone}</span></span>
+                        </button>
+                      ))
+                    })()}
+                  </div>
+                )}
+              </div>
               <div ref={acctRef} style={{ position: 'relative', flex: '0 0 auto' }}>
                 <button onClick={() => setAcctOpen((o) => !o)} aria-haspopup="menu" aria-expanded={acctOpen} title="Mon compte" style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '5px 9px 5px 6px', borderRadius: 999, border: '1px solid ' + (acctOpen || s.view === 'settings' ? 'rgba(141,29,44,.25)' : 'rgba(35,34,32,.12)'), background: acctOpen ? '#F9EEF0' : '#fff', cursor: 'pointer', fontFamily: 'inherit', transition: 'all .2s' }}>
                   <span style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11.5px', fontWeight: 600, letterSpacing: '.02em' }}>{initials(user?.name || user?.email || '?')}</span>
@@ -356,6 +386,7 @@ export default function App() {
             {/* nav toggle : les vignettes sur une ligne, style segmenté */}
             <nav style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
               <div className="crm-navtoggle" style={{ display: 'inline-flex', gap: 3, background: '#F1ECE4', border: '1px solid rgba(35,34,32,.07)', borderRadius: 13, padding: 4, maxWidth: '100%', overflowX: 'auto' }}>
+                <Tab active={s.view === 'accueil'} onClick={() => set({ view: 'accueil', openIdx: null, openCand: null })} icon={<><path d="M3 9.5 12 3l9 6.5" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></>}>Accueil</Tab>
                 <Tab active={s.view === 'candidates'} onClick={() => set({ view: 'candidates', openIdx: null, openCand: null })} icon={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>}>Candidats</Tab>
                 <Tab active={s.view === 'locations'} onClick={() => set({ view: 'locations', openIdx: null, openCand: null })} icon={<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></>}>Par localisation</Tab>
                 <Tab active={s.view === 'emplacements'} onClick={() => set({ view: 'emplacements', openIdx: null, openCand: null })} icon={<><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /></>}>Emplacements</Tab>
@@ -370,6 +401,13 @@ export default function App() {
         </header>
 
         <main className="crm-main" style={{ maxWidth: 1120, margin: '0 auto' }}>
+          {s.view === 'accueil' && (
+            <Dashboard
+              candidates={s.candidates} stages={s.stages} unread={unread} userName={user?.name ?? ''}
+              onOpenCandidate={(idx) => set({ view: 'candidates', openCand: idx, openIdx: null })}
+              goto={(v) => set({ view: v, openIdx: null, openCand: null })}
+            />
+          )}
           {s.view === 'candidates' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
               <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 24 }}>
@@ -680,6 +718,7 @@ export default function App() {
                     </div>
                     <ApptColorPicker name={cd.name} settings={settings} onSettings={setSettings} />
                     <CandidateProfile portal={cd.portal} />
+                    <CandidateTimeline messages={candMsgs} appointments={candAppts} notes={cd.notes} />
                   </div>
                 )}
                 <button className="crm-card" onClick={() => set({ stageModalOpen: true })} style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '15px 18px', marginBottom: 24, cursor: 'pointer', transition: 'border-color .2s,box-shadow .25s' }}>
@@ -873,6 +912,24 @@ export default function App() {
       </div>
 
       {/* TOAST */}
+      {stagePreview && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 210, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div onClick={() => setStagePreview(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
+          <div style={{ position: 'relative', width: 'min(580px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '24px 24px 20px', boxShadow: '0 20px 60px rgba(20,19,18,.3)' }}>
+            <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 6 }}>Aperçu · e-mail de l'étape « {stagePreview.stage.name} »</div>
+            <div style={{ fontSize: '13px', color: '#8A847C', marginBottom: 14 }}>À&nbsp;: <b style={{ color: '#232220' }}>{stagePreview.c.name}</b> &lt;{stagePreview.c.email}&gt;</div>
+            <div style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, overflow: 'hidden' }}>
+              <div style={{ padding: '11px 14px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.1)', fontSize: '14px', fontWeight: 600, color: '#232220' }}>{stagePreview.subject || <span style={{ color: '#B8B2A8' }}>(sans objet)</span>}</div>
+              <div style={{ padding: '14px', fontSize: '13.5px', lineHeight: 1.6, color: '#3A3833', whiteSpace: 'pre-wrap', maxHeight: '46vh', overflowY: 'auto' }}>{stagePreview.body}</div>
+            </div>
+            <div style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 2px 0' }}>Les annexes PDF de l'étape (et les PDF de préparation de l'étape suivante) sont jointes automatiquement.</div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
+              <button onClick={() => setStagePreview(null)} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+              <button onClick={confirmSendStageEmail} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}><Paperclip />Envoyer l'e-mail</button>
+            </div>
+          </div>
+        </div>
+      )}
       {flash && (
         <div onClick={() => setFlash(null)} style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 200, maxWidth: 'min(560px, 92vw)', background: flash.ok ? '#12321F' : '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 18px', fontSize: '13.5px', fontWeight: 500, lineHeight: 1.5, boxShadow: '0 12px 32px rgba(20,19,18,.28)', cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, animation: 'crmUp .2s ease' }}>
           <span style={{ flex: '0 0 auto', marginTop: 1 }}>{flash.ok ? '✓' : '⚠'}</span>
@@ -1108,6 +1165,39 @@ function ApptColorPicker({ name, settings, onSettings }: { name: string; setting
       <button onClick={() => pick(null)} title="Couleur automatique (par défaut)"
         style={{ fontSize: '11px', fontWeight: 600, color: current == null ? '#232220' : '#8A847C', background: current == null ? '#F1ECE4' : 'none', border: '1px solid rgba(35,34,32,.14)', borderRadius: 999, padding: '3px 11px', cursor: 'pointer' }}>Auto</button>
     </div>
+  )
+}
+
+function CandidateTimeline({ messages, appointments, notes }: { messages: Message[]; appointments: Appointment[]; notes: Note[] }) {
+  const fmt = (t: number) => new Date(t).toLocaleDateString('fr-BE', { day: '2-digit', month: 'short', year: '2-digit' }) + ' · ' + new Date(t).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
+  type Item = { icon: string; title: string; sub: string; when: string; sort: number }
+  const items: Item[] = []
+  for (const n of notes) items.push({ icon: '📝', title: n.text, sub: (n.private ? 'Note privée · ' : 'Note · ') + n.author, when: n.date, sort: Number.MAX_SAFE_INTEGER })
+  for (const m of messages) {
+    const t = new Date((m.createdAt || '').replace(' ', 'T')).getTime(); const inb = m.direction === 'entrant'
+    items.push({ icon: inb ? '📥' : '📤', title: m.subject || '(sans objet)', sub: inb ? 'E-mail reçu' : 'E-mail envoyé', when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0 })
+  }
+  for (const a of appointments) {
+    const t = new Date((a.startsAt || '').replace(' ', 'T')).getTime()
+    items.push({ icon: '🗓', title: a.title, sub: 'Rendez-vous' + (a.status === 'annule' ? ' (annulé)' : ''), when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0 })
+  }
+  items.sort((x, y) => y.sort - x.sort)
+  if (items.length === 0) return null
+  return (
+    <section style={{ marginTop: 22 }}>
+      <SectionHead icon={<><circle cx="12" cy="12" r="9" /><path d="M12 8v4l3 2" /></>}>Fil d'activité</SectionHead>
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {items.slice(0, 20).map((it, k) => (
+          <div key={k} style={{ display: 'flex', gap: 11, padding: '9px 2px', borderTop: k > 0 ? '1px solid rgba(35,34,32,.06)' : 'none' }}>
+            <span style={{ flex: '0 0 auto', fontSize: 15, lineHeight: '18px' }}>{it.icon}</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.title}</div>
+              <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 1 }}>{it.sub}{it.when ? ' · ' + it.when : ''}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
   )
 }
 

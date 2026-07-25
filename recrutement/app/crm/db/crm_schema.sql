@@ -196,6 +196,7 @@ CREATE TABLE crm_appointments (
   gcal_event_id VARCHAR(255) NULL,
   gcal_event_id_2 VARCHAR(255) NULL,
   gcal_link     VARCHAR(500) NULL,
+  reminded_at   DATETIME NULL,
   created_by    VARCHAR(160) NULL,
   created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

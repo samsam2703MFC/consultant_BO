@@ -1025,6 +1025,32 @@ function appt_notify_candidate(array $row): void
     ]]);
 }
 
+/** Envoie les rappels des RDV commençant dans moins de 24h (une seule fois). */
+function appt_send_reminders(): int
+{
+    if (!smtp_configured()) return 0;
+    try {
+        $rows = db()->query("SELECT * FROM crm_appointments WHERE reminded_at IS NULL AND status IN ('prevu','confirme') AND starts_at > NOW() AND starts_at <= (NOW() + INTERVAL 24 HOUR)")->fetchAll();
+    } catch (Throwable $e) { return 0; }   // colonne absente avant migration : sans gravité
+    $sent = 0;
+    foreach ($rows as $row) {
+        $to = candidate_email($row['prospect'] ?? null);
+        if ($to) {
+            $when = '';
+            try { $d = new DateTime((string) $row['starts_at'], new DateTimeZone('Europe/Brussels')); $when = $d->format('d/m/Y à H\hi'); } catch (Throwable $e) {}
+            $subject = 'Rappel — ' . (string) $row['title'];
+            $body = "Bonjour,\n\nPetit rappel : vous avez rendez-vous « {$row['title']} »" . ($when ? " le $when" : ' prochainement') . '.'
+                . (!empty($row['location']) ? "\nLieu : {$row['location']}" : '')
+                . "\n\nLe fichier joint (.ics) vous permet de le retrouver dans votre agenda.\n\nÀ très vite,\nL'Atelier By";
+            $err = null;
+            $ics = appt_ics($row, (string) setting('smtp_from'));
+            if (smtp_send($to, $subject, $body, $err, [['filename' => 'rendez-vous.ics', 'mime' => 'text/calendar; method=REQUEST; charset=utf-8', 'data' => $ics]])) $sent++;
+        }
+        db()->prepare('UPDATE crm_appointments SET reminded_at = NOW() WHERE id = ?')->execute([(int) $row['id']]);   // évite les renvois
+    }
+    return $sent;
+}
+
 function appt_save(?int $id, array $b, ?string $user): int
 {
     $statuses = ['prevu', 'confirme', 'annule', 'termine'];
@@ -1658,8 +1684,12 @@ try {
     // Ex. cron OVH toutes les 5 min : curl -s "https://.../api/cron/fetch?token=XXX"
     if ($method === 'GET' && $path === '/cron/fetch') {
         if (($_GET['token'] ?? '') === '' || ($_GET['token'] ?? '') !== setting('cron_token')) out(['error' => 'forbidden'], 403);
-        if (!imap_configured()) out(['error' => 'imap_not_configured'], 400);
-        out(imap_fetch());
+        $reminders = 0;
+        try { $reminders = appt_send_reminders(); } catch (Throwable $e) { /* jamais bloquant */ }
+        if (!imap_configured()) out(['ok' => true, 'reminders' => $reminders, 'imap' => 'not_configured']);
+        $r = imap_fetch();
+        if (is_array($r)) $r['reminders'] = $reminders;
+        out($r);
     }
 
     /* --- everything below requires an authenticated consultant --- */
