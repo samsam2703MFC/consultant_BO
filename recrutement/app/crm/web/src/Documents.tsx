@@ -7,7 +7,7 @@ import {
   type DocAI, type AiSettings,
 } from './api'
 import type { PortalProfile } from './data'
-import { mergeDoc, keysInBody, todayFR, autoValue, applyLayout } from './docmerge'
+import { mergeDoc, keysInBody, todayFR, autoValue, applyLayout, PLACEHOLDER_RE, escapeHtml } from './docmerge'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -344,6 +344,7 @@ function TemplateEditor({ value, types, stages, layout, onClose, onSaved }: { va
   const [showInfo, setShowInfo] = useState(false)
   const [showGuide, setShowGuide] = useState(!value.id)   // guide ouvert d'office pour un nouveau modèle
   const [showDetect, setShowDetect] = useState(false)
+  const [hlVars, setHlVars] = useState(true)              // surligner les variables dans l'aperçu (vérification)
   const [typeList, setTypeList] = useState<DocType[]>(types)
   const createType = async () => {
     const label = window.prompt('Nom du nouveau type de document (ex. Contrats, Attestations, Courriers)…')?.trim()
@@ -371,8 +372,15 @@ function TemplateEditor({ value, types, stages, layout, onClose, onSaved }: { va
     setTimeout(() => { if (ta) { ta.focus(); const pos = s + token.length; ta.setSelectionRange(pos, pos) } }, 0)
   }
   // Aperçu : chaque variable remplacée par un exemple « libellé » surligné.
-  const previewValues = Object.fromEntries(vars.filter((v) => v.key).map((v) => [v.key, `«${v.label || v.key}»`]))
-  const previewHtml = applyLayout(layout, merge(t.body ?? '', previewValues))   // contenu habillé de la mise en page
+  const previewValues = Object.fromEntries(vars.filter((v) => v.key).map((v) => [v.key, `«${v.label || v.key}»`])) as Record<string, string>
+  // Aperçu : soit les variables surlignées en gras (vérification), soit le rendu normal.
+  const previewInner = hlVars
+    ? (t.body ?? '').replace(new RegExp(PLACEHOLDER_RE.source, 'g'), (_m: string, k1: string, k2: string) => {
+        const k = k1 ?? k2
+        return `<b style="color:#8D1D2C;background:#F9EEF0;padding:0 3px;border-radius:3px">${escapeHtml(previewValues[k] ?? `«${k}»`)}</b>`
+      })
+    : merge(t.body ?? '', previewValues)
+  const previewHtml = applyLayout(layout, previewInner)   // contenu habillé de la mise en page
 
   const detect = () => {
     const have = new Set(vars.map((v) => v.key))
@@ -509,7 +517,12 @@ function TemplateEditor({ value, types, stages, layout, onClose, onSaved }: { va
       </div>
       </div>{/* fin colonne gauche */}
       <div style={{ minWidth: 0, position: 'sticky', top: 0 }}>
-        <label style={label}>Aperçu en direct</label>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+          <label style={{ ...label, marginBottom: 0 }}>Aperçu en direct</label>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', color: '#5C5950', cursor: 'pointer' }} title="Affiche les variables en gras/surligné pour vérifier qu'elles sont bien placées">
+            <input type="checkbox" checked={hlVars} onChange={(e) => setHlVars(e.target.checked)} /> Surligner les variables
+          </label>
+        </div>
         <iframe title="aperçu-modèle" srcDoc={previewHtml || '<p style="color:#B8B2A8;font-family:sans-serif">Le rendu du document s\'affiche ici…</p>'} sandbox="" style={{ width: '100%', height: 'min(72vh, 640px)', border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
         <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6 }}>Les variables s'affichent en «&nbsp;libellé&nbsp;» ; les vraies valeurs seront injectées à la génération.</div>
       </div>
