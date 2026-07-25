@@ -90,6 +90,7 @@ export default function App() {
   const [openStageEmail, setOpenStageEmail] = useState<number | null>(null)
   const [templates, setTemplates] = useState<DocTemplate[]>([])
   const [genBusy, setGenBusy] = useState(false)
+  const [stagesOpen, setStagesOpen] = useState(false)
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -481,10 +482,22 @@ export default function App() {
                 <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '60ch' }}>Toutes les intégrations et réglages de L'Atelier By, regroupés ici : contacts, e-mail, agenda, IA, signature — puis les étapes du parcours.</p>
               </div>
               {settings && <SettingsHub settings={settings} onSaved={setSettings} />}
-              <div style={{ margin: '30px 0 12px' }}>
-                <h2 style={{ fontSize: '20px', fontWeight: 500, letterSpacing: '-.01em', margin: 0 }}>Étapes du parcours</h2>
-                <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '6px 0 0', maxWidth: '60ch' }}>Un modèle d'e-mail, les documents à fournir et le caractère bloquant — configurés une fois, appliqués à tous les candidats. Cliquez sur l'engrenage d'une étape.</p>
-              </div>
+              <button
+                onClick={() => setStagesOpen((o) => !o)}
+                aria-expanded={stagesOpen}
+                style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 14, margin: '30px 0 0', background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px', cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s' }}>
+                <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#F4EFE8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+                </span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: '17px', fontWeight: 600, letterSpacing: '-.01em', color: '#232220' }}>Étapes du parcours</span>
+                  <span style={{ display: 'block', fontSize: '12.5px', color: '#8A847C', marginTop: 3 }}>{s.stages.length} étape{s.stages.length > 1 ? 's' : ''} · modèle d'e-mail, documents et blocage</span>
+                </span>
+                <span style={{ flex: '0 0 auto', transform: stagesOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s', color: '#8A847C', display: 'flex' }}><ChevDown /></span>
+              </button>
+              {stagesOpen && (
+              <div style={{ animation: 'crmUp .25s ease' }}>
+              <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '14px 0 12px', maxWidth: '60ch' }}>Un modèle d'e-mail, les documents à fournir et le caractère bloquant — configurés une fois, appliqués à tous les candidats. Cliquez sur l'engrenage d'une étape.</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {s.stages.map((stg, i) => (
                   <div key={i} className="crm-card" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 18, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px', boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
@@ -513,6 +526,8 @@ export default function App() {
                 ))}
                 <button className="crm-add" onClick={addStage} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 16, padding: 16, fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter une étape</button>
               </div>
+              </div>
+              )}
             </div>
           )}
         </main>
@@ -1037,9 +1052,9 @@ function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: 
     const f = e.target.files?.[0]; e.target.value = ''
     if (!f) return
     setBusy(true); setErr('')
-    const id = await uploadStageFile(stageIdx, f, f.name.replace(/\.[^.]+$/, ''))
+    const res = await uploadStageFile(stageIdx, f, f.name.replace(/\.[^.]+$/, ''))
     setBusy(false)
-    if (id == null) { setErr('Échec de l\'envoi (PDF/JPG/PNG/DOCX, max 25 Mo).'); return }
+    if (res.id == null) { setErr(res.error || 'Échec de l\'envoi (PDF/JPG/PNG/DOCX, max 25 Mo).'); return }
     onChange()
   }
   const remove = async (id: number) => { if (await deleteStageFile(id)) onChange() }

@@ -1133,19 +1133,57 @@ function stage_files_all(): array
     ], $rows);
 }
 
+/** Décrit une erreur d'upload PHP en message lisible (avec les limites serveur). */
+function upload_error_detail(int $code): string
+{
+    switch ($code) {
+        case UPLOAD_ERR_INI_SIZE:
+        case UPLOAD_ERR_FORM_SIZE:
+            return 'Fichier trop volumineux pour le serveur (limite upload_max_filesize = '
+                . (ini_get('upload_max_filesize') ?: '?') . ', post_max_size = ' . (ini_get('post_max_size') ?: '?') . ').';
+        case UPLOAD_ERR_PARTIAL:   return 'Téléversement interrompu (fichier partiel).';
+        case UPLOAD_ERR_NO_FILE:   return 'Aucun fichier reçu.';
+        case UPLOAD_ERR_NO_TMP_DIR:return "Dossier temporaire PHP absent sur le serveur.";
+        case UPLOAD_ERR_CANT_WRITE:return "Écriture disque impossible sur le serveur.";
+        case UPLOAD_ERR_EXTENSION: return 'Téléversement bloqué par une extension PHP.';
+        default:                   return 'Erreur de téléversement (code ' . $code . ').';
+    }
+}
+
 /** Téléverse une annexe PDF pour une étape ; renvoie son id. */
 function stage_file_upload(array $b): int
 {
-    if (empty($_FILES['file']) || ($_FILES['file']['error'] ?? 1) !== UPLOAD_ERR_OK) out(['error' => 'no_file'], 422);
+    // Cas fréquent OVH : le POST dépasse post_max_size → $_FILES ET $_POST arrivent vides.
+    if (empty($_FILES['file'])) {
+        $len = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+        if ($len > 0 && empty($_POST) && empty($_FILES)) {
+            out(['error' => 'too_large', 'detail' =>
+                'Le fichier dépasse la limite du serveur (post_max_size = ' . (ini_get('post_max_size') ?: '?')
+                . ', upload_max_filesize = ' . (ini_get('upload_max_filesize') ?: '?') . ').'], 413);
+        }
+        out(['error' => 'no_file', 'detail' => 'Aucun fichier reçu par le serveur.'], 422);
+    }
     $f = $_FILES['file'];
+    $code = (int) ($f['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($code !== UPLOAD_ERR_OK) {
+        $tooBig = in_array($code, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
+        out(['error' => $tooBig ? 'too_large' : 'upload_failed', 'detail' => upload_error_detail($code)], $tooBig ? 413 : 422);
+    }
     $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
     $allowed = ['pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-    if (!isset($allowed[$ext])) out(['error' => 'bad_type'], 422);
-    if ((int) $f['size'] > 25 * 1024 * 1024) out(['error' => 'too_large'], 422);
+    if (!isset($allowed[$ext])) out(['error' => 'bad_type', 'detail' => 'Type non accepté (' . ($ext ?: 'inconnu') . '). Formats : PDF, JPG, PNG, WEBP, DOCX.'], 422);
+    if ((int) $f['size'] > 25 * 1024 * 1024) out(['error' => 'too_large', 'detail' => 'Fichier supérieur à 25 Mo.'], 413);
     $dir = __DIR__ . '/../uploads/stage-files';
-    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) out(['error' => 'mkdir_failed'], 500);
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+        out(['error' => 'mkdir_failed', 'detail' => "Impossible de créer le dossier de destination sur le serveur (droits d'écriture)."], 500);
+    }
+    if (!is_writable($dir)) {
+        out(['error' => 'not_writable', 'detail' => "Dossier de destination non accessible en écriture sur le serveur (droits/propriétaire)."], 500);
+    }
     $name = bin2hex(random_bytes(6)) . '.' . $ext;
-    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
+    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) {
+        out(['error' => 'save_failed', 'detail' => "Enregistrement du fichier impossible sur le serveur."], 500);
+    }
     $web = '/crm/uploads/stage-files/' . $name;
     $label = mb_substr(trim((string) ($b['name'] ?? ($f['name'] ?? 'Annexe'))), 0, 200) ?: 'Annexe';
     db()->prepare('INSERT INTO crm_stage_files (stage_idx, name, file_path, mime) VALUES (?,?,?,?)')

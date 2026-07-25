@@ -492,13 +492,18 @@ export type StageFile = { id: number; stageIdx: number; name: string; fileUrl: s
 export async function listStageFiles(): Promise<StageFile[]> {
   try { const r = await apiFetch('/stage-files'); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.files) ? d.files : [] } catch { return [] }
 }
-export async function uploadStageFile(stageIdx: number, file: File, name?: string): Promise<number | null> {
+export type UploadResult = { id: number | null; error?: string }
+export async function uploadStageFile(stageIdx: number, file: File, name?: string): Promise<UploadResult> {
   try {
     const fd = new FormData(); fd.append('file', file); fd.append('stageIdx', String(stageIdx)); if (name) fd.append('name', name)
     const r = await apiFetch('/stage-files', { method: 'POST', body: fd })
-    if (!r.ok) return null
-    const d = await r.json().catch(() => null); return (d && d.id) ?? null
-  } catch { return null }
+    const d = await r.json().catch(() => null)
+    if (!r.ok) {
+      if (r.status === 413) return { id: null, error: (d && d.detail) || 'Fichier trop volumineux pour le serveur.' }
+      return { id: null, error: (d && (d.detail || d.error)) || `Échec (HTTP ${r.status}).` }
+    }
+    return { id: (d && d.id) ?? null }
+  } catch (e) { return { id: null, error: 'Réseau indisponible.' } }
 }
 export async function deleteStageFile(id: number): Promise<boolean> {
   try { const r = await apiFetch(`/stage-files/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
