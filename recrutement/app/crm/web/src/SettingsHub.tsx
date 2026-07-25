@@ -84,6 +84,7 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
       <EmailBlock settings={settings} onSaved={onSaved} />
       <NotificationsBlock settings={settings} />
       <GoogleBlock settings={settings} onSaved={onSaved} />
+      <LocationsBlock settings={settings} onSaved={onSaved} />
       <AiBlock settings={settings} onSaved={onSaved} />
       <DocusignBlock settings={settings} onSaved={onSaved} />
     </div>
@@ -354,6 +355,47 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
             <InfoNote>Google ne liste pas automatiquement les agendas partagés avec un compte de service (c'est normal). Fiez-vous au message ci-dessus : <b>« Agenda introuvable »</b> = mauvais ID ou agenda non partagé ; <b>« Accès refusé »</b> = agenda partagé mais en lecture seule → repassez le partage en <b>« Apporter des modifications aux événements »</b>.</InfoNote>
           )
         )}
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Lieux de rendez-vous ---------------- */
+function LocationsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [list, setList] = useState<string[]>(settings.apptLocations ?? [])
+  const [draft, setDraft] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const persist = async (next: string[]) => {
+    setSaving(true); setMsg(null)
+    const r = await saveSettings({ apptLocations: next })
+    setSaving(false)
+    if (r) { setList(r.apptLocations ?? next); onSaved(r); setMsg({ ok: true, text: 'Lieux enregistrés.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
+  }
+  const add = async () => {
+    const v = draft.trim()
+    if (!v || list.includes(v)) { setDraft(''); return }
+    setDraft(''); await persist([...list, v])
+  }
+  const remove = async (v: string) => { await persist(list.filter((x) => x !== v)) }
+  return (
+    <Section icon="📍" title="Lieux de rendez-vous" subtitle="Adresses réutilisables pour les RDV et les étapes (proposées automatiquement)." status={<Dot on={list.length > 0} />}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {list.map((l) => (
+            <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '9px 12px' }}>
+              <span style={{ flex: '0 0 auto', fontSize: 14 }}>📍</span>
+              <span style={{ flex: 1, minWidth: 0, fontSize: '13px', color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l}</span>
+              <button onClick={() => remove(l)} disabled={saving} aria-label="Retirer" style={{ flex: '0 0 auto', background: 'none', border: 'none', color: '#9B2C2C', fontSize: 16, cursor: 'pointer', lineHeight: 1 }}>✕</button>
+            </div>
+          ))}
+          {list.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', textAlign: 'center', padding: '10px', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 10 }}>Aucun lieu enregistré.</div>}
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input style={{ ...input, flex: 1 }} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void add() } }} placeholder="ex. Atelier By — 12 rue du Commerce, 1300 Wavre" />
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={add}>+ Ajouter</button>
+        </div>
+        <Saved msg={msg} />
       </div>
     </Section>
   )

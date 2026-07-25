@@ -615,7 +615,19 @@ export default function App() {
                   </div>
                   <div>
                     <label style={drawerLabel}>Lieu (localisation Google / adresse)</label>
-                    <input className="crm-in" value={cur.apptLocation ?? ''} onChange={(e) => patchCur({ apptLocation: e.target.value })} placeholder="ex. 12 rue du Commerce, 1300 Wavre" style={drawerInput} />
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input className="crm-in" list="crm-lieux" value={cur.apptLocation ?? ''} onChange={(e) => patchCur({ apptLocation: e.target.value })} placeholder="ex. 12 rue du Commerce, 1300 Wavre" style={{ ...drawerInput, flex: 1 }} />
+                      <button type="button" title="Enregistrer ce lieu dans la liste réutilisable (Paramètres → Lieux)"
+                        onClick={async () => {
+                          const v = (cur.apptLocation ?? '').trim(); if (!v) return
+                          const existing = settings?.apptLocations ?? []
+                          if (existing.includes(v)) return
+                          const r = await saveSettings({ apptLocations: [...existing, v] })
+                          if (r) { setSettings(r); showFlash(true, `Lieu « ${v} » ajouté aux lieux enregistrés.`) }
+                        }}
+                        style={{ flex: '0 0 auto', width: 44, borderRadius: 10, border: '1px solid rgba(35,34,32,.16)', background: '#F4EFE8', color: '#6b4420', fontSize: 20, fontWeight: 700, cursor: 'pointer' }}>+</button>
+                    </div>
+                    <datalist id="crm-lieux">{(settings?.apptLocations ?? []).map((l) => <option key={l} value={l} />)}</datalist>
                   </div>
                 </div>
               )}

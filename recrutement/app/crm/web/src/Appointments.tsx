@@ -49,6 +49,8 @@ export default function Appointments({ candidates, stages }: { candidates: Prosp
   const [draft, setDraft] = useState<Draft | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [settings, setSettings] = useState<AiSettings | null>(null)
+  const [tab, setTab] = useState<'list' | 'cal'>('list')
+  const [calMode, setCalMode] = useState<'WEEK' | 'MONTH'>('MONTH')
 
   const reload = async () => {
     setLoading(true)
@@ -57,7 +59,12 @@ export default function Appointments({ candidates, stages }: { candidates: Prosp
     setGcalConfigured(gcalConfigured)
     setLoading(false)
   }
-  useEffect(() => { void reload() }, [])
+  useEffect(() => { void reload(); getSettings().then(setSettings) }, [])
+  const calId = settings?.gcalCalendarId ?? ''
+  const locations = settings?.apptLocations ?? []
+  const embedSrc = calId
+    ? `https://calendar.google.com/calendar/embed?src=${encodeURIComponent(calId)}&ctz=Europe%2FBrussels&mode=${calMode}&wkst=2&hl=fr&showTitle=0&showPrint=0&showTz=0`
+    : ''
 
   const { upcoming, past } = useMemo(() => {
     const now = Date.now()
@@ -103,7 +110,28 @@ export default function Appointments({ candidates, stages }: { candidates: Prosp
         </div>
       </div>
 
-      {loading ? (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
+        <Segmented value={tab} onChange={setTab} options={[{ v: 'list', label: '☰ Liste' }, { v: 'cal', label: '🗓 Agenda' }]} />
+        {tab === 'cal' && embedSrc && (
+          <Segmented value={calMode} onChange={setCalMode} options={[{ v: 'WEEK', label: 'Semaine' }, { v: 'MONTH', label: 'Mois' }]} />
+        )}
+      </div>
+
+      {tab === 'cal' ? (
+        embedSrc ? (
+          <div>
+            <iframe title="Google Agenda" src={embedSrc} style={{ width: '100%', height: '72vh', minHeight: 460, border: '1px solid rgba(35,34,32,.12)', borderRadius: 14, background: '#fff' }} />
+            <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginTop: 8, lineHeight: 1.5 }}>
+              Vue intégrée de l'agenda « Atelier by - Recrutement ». Les événements n'apparaissent que si vous êtes connecté au compte Google qui possède cet agenda (ou s'il est rendu public).
+            </div>
+          </div>
+        ) : (
+          <div style={{ border: '1px dashed rgba(35,34,32,.18)', borderRadius: 14, padding: '40px 20px', textAlign: 'center', color: '#8A847C' }}>
+            <div style={{ fontSize: '15px', fontWeight: 500, color: '#5C5950' }}>Google Agenda non connecté</div>
+            <div style={{ fontSize: '13.5px', marginTop: 6 }}>Renseignez l'ID de l'agenda dans « ⚙ Google Agenda » pour afficher la vue intégrée.</div>
+          </div>
+        )
+      ) : loading ? (
         <div style={{ fontSize: '13.5px', color: '#B8B2A8', padding: '8px 2px' }}>Chargement…</div>
       ) : items.length === 0 ? (
         <div style={{ border: '1px dashed rgba(35,34,32,.18)', borderRadius: 14, padding: '40px 20px', textAlign: 'center', color: '#8A847C' }}>
@@ -119,7 +147,7 @@ export default function Appointments({ candidates, stages }: { candidates: Prosp
 
       {draft && (
         <ApptDrawer
-          draft={draft} candidates={candidates} stages={stages} gcalConfigured={gcalConfigured}
+          draft={draft} candidates={candidates} stages={stages} gcalConfigured={gcalConfigured} locations={locations}
           onClose={() => setDraft(null)}
           onSaved={async () => { setDraft(null); await reload() }}
         />
@@ -199,8 +227,8 @@ function ApptRow({ a, onEdit, onDelete }: { a: Appointment; onEdit: (a: Appointm
   )
 }
 
-function ApptDrawer({ draft, candidates, stages, gcalConfigured, onClose, onSaved }: {
-  draft: Draft; candidates: ProspectLite[]; stages: Stage[]; gcalConfigured: boolean; onClose: () => void; onSaved: () => void
+function ApptDrawer({ draft, candidates, stages, gcalConfigured, locations, onClose, onSaved }: {
+  draft: Draft; candidates: ProspectLite[]; stages: Stage[]; gcalConfigured: boolean; locations: string[]; onClose: () => void; onSaved: () => void
 }) {
   const [d, setD] = useState<Draft>(draft)
   const [stageIdx, setStageIdx] = useState<number | ''>('')
@@ -292,7 +320,8 @@ function ApptDrawer({ draft, candidates, stages, gcalConfigured, onClose, onSave
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
             <div>
               <label style={label}>Lieu</label>
-              <input style={input} value={d.location} onChange={(e) => patch({ location: e.target.value })} placeholder="Adresse, visio…" />
+              <input style={input} list="crm-appt-lieux" value={d.location} onChange={(e) => patch({ location: e.target.value })} placeholder="Adresse, visio…" />
+              <datalist id="crm-appt-lieux">{locations.map((l) => <option key={l} value={l} />)}</datalist>
             </div>
             <div>
               <label style={label}>Statut</label>
@@ -381,6 +410,16 @@ function Overlay({ children, onClose }: { children: React.ReactNode; onClose: ()
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(20,19,18,.44)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60, padding: 16, animation: 'crmFade .2s ease' }}>
       {children}
+    </div>
+  )
+}
+
+function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { v: T; label: string }[] }) {
+  return (
+    <div style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 999, padding: 3, gap: 2 }}>
+      {options.map((o) => (
+        <button key={o.v} onClick={() => onChange(o.v)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, borderRadius: 999, padding: '6px 15px', background: value === o.v ? '#fff' : 'transparent', color: value === o.v ? '#232220' : '#8A847C', boxShadow: value === o.v ? '0 1px 2px rgba(28,59,46,.12)' : 'none', transition: 'background .15s' }}>{o.label}</button>
+      ))}
     </div>
   )
 }
