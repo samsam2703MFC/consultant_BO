@@ -7,7 +7,7 @@ import {
   type DocAI, type AiSettings,
 } from './api'
 import type { PortalProfile } from './data'
-import { mergeDoc, keysInBody, todayFR, autoValue } from './docmerge'
+import { mergeDoc, keysInBody, todayFR, autoValue, applyLayout } from './docmerge'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -55,10 +55,17 @@ const statusLabel = (s: string) => STATUSES.find((x) => x.value === s)?.label ??
 const merge = mergeDoc
 
 /** Ouvre une vue A4 imprimable (en-tête logo, pied de page) et lance l'impression → PDF. */
+const PRINT_JS = '<script>window.onload=function(){setTimeout(function(){window.focus();window.print();},350);};<\/script>'
 function printAsPdf(name: string, bodyHtml: string) {
-  const logo = new URL('img/logo.png', document.baseURI).href
   const w = window.open('', '_blank')
   if (!w) { window.alert('Autorisez les fenêtres pop-up pour générer le PDF.'); return }
+  // Si le document porte déjà sa mise en page (papier à en-tête), on l'imprime tel quel.
+  if (/<!doctype|<style|@page/i.test(bodyHtml)) {
+    w.document.write(bodyHtml + PRINT_JS)
+    w.document.close()
+    return
+  }
+  const logo = new URL('img/logo.png', document.baseURI).href
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(name)}</title>
 <style>
@@ -203,14 +210,14 @@ export default function Documents({ candidates, stages, user }: { candidates: Pr
 
       {editing && (
         <TemplateEditor
-          value={editing} types={types} stages={stages}
+          value={editing} types={types} stages={stages} layout={settings.docLayout}
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); loadTemplates() }}
         />
       )}
       {generating && (
         <Generate
-          template={generating} types={types} candidates={candidates} stages={stages} user={user}
+          template={generating} types={types} candidates={candidates} stages={stages} user={user} layout={settings.docLayout}
           onClose={() => setGenerating(null)}
           onDone={() => { setGenerating(null); setSub('lexique'); loadDocs() }}
         />
@@ -331,7 +338,7 @@ function SettingsModal({ value, onClose, onSaved }: { value: AiSettings; onClose
 }
 
 // ---------- Template editor (name + type + body + variables) ----------
-function TemplateEditor({ value, types, stages, onClose, onSaved }: { value: Partial<DocTemplate>; types: DocType[]; stages: { name: string }[]; onClose: () => void; onSaved: () => void }) {
+function TemplateEditor({ value, types, stages, layout, onClose, onSaved }: { value: Partial<DocTemplate>; types: DocType[]; stages: { name: string }[]; layout?: string; onClose: () => void; onSaved: () => void }) {
   const [t, setT] = useState<Partial<DocTemplate>>({ variables: [], ...value })
   const [busy, setBusy] = useState(false)
   const [showInfo, setShowInfo] = useState(false)
@@ -365,7 +372,7 @@ function TemplateEditor({ value, types, stages, onClose, onSaved }: { value: Par
   }
   // Aperçu : chaque variable remplacée par un exemple « libellé » surligné.
   const previewValues = Object.fromEntries(vars.filter((v) => v.key).map((v) => [v.key, `«${v.label || v.key}»`]))
-  const previewHtml = merge(t.body ?? '', previewValues)
+  const previewHtml = applyLayout(layout, merge(t.body ?? '', previewValues))   // contenu habillé de la mise en page
 
   const detect = () => {
     const have = new Set(vars.map((v) => v.key))
@@ -402,7 +409,7 @@ function TemplateEditor({ value, types, stages, onClose, onSaved }: { value: Par
             <li style={{ marginBottom: 4 }}><b>Nom</b> — juste pour vous y retrouver dans la liste.</li>
             <li style={{ marginBottom: 4 }}><b>Type (Lexique)</b> — le <b>classeur</b> où seront rangés les documents générés (ex. « Contrats »). Sert à les filtrer et les retrouver. <i>« ＋ Créer un type… »</i> pour en ajouter un.</li>
             <li style={{ marginBottom: 4 }}><b>Étape rattachée</b> — si vous liez le modèle à une <b>étape du parcours</b>, un bouton <b>« Générer »</b> apparaît directement sur la fiche du candidat <b>à cette étape</b> (génération 1-clic au bon moment). Sinon, génération manuelle depuis l'onglet Documents.</li>
-            <li style={{ marginBottom: 4 }}><b>Corps</b> — le texte du document, avec des <b>variables</b> entre accolades, ex. <code style={{ background: '#EFE9F6', borderRadius: 4, padding: '1px 5px' }}>{'{nom_prospect}'}</code>.</li>
+            <li style={{ marginBottom: 4 }}><b>Corps</b> — le <b>texte</b> du document, avec des <b>variables</b> entre accolades, ex. <code style={{ background: '#EFE9F6', borderRadius: 4, padding: '1px 5px' }}>{'{nom_prospect}'}</code>. Pas besoin de gérer le style ici : la <b>mise en page</b> (logo, polices, en-tête/pied) est commune à tous les documents et se règle dans <b>Paramètres → Mise en page</b> ; l'aperçu de droite montre déjà votre texte habillé.</li>
             <li><b>Variables</b> — les « trous » remplis <b>automatiquement</b> (nom, zone, date…) ou <b>à la main</b> à la génération. Détail via le petit <i>i</i> plus bas.</li>
           </ul>
           <p style={{ margin: 0 }}><b>En résumé :</b> on relie un modèle à un <b>Type</b> pour le <b>classer</b>, et à une <b>Étape</b> pour le <b>générer au bon moment</b> — le reste (les valeurs) est rempli tout seul.</p>
@@ -516,8 +523,8 @@ function TemplateEditor({ value, types, stages, onClose, onSaved }: { value: Par
 }
 
 // ---------- Generation (individual publipostage) ----------
-function Generate({ template, types, candidates, stages, user, onClose, onDone }: {
-  template: DocTemplate; types: DocType[]; candidates: ProspectLite[]; stages: { name: string }[]; user: string
+function Generate({ template, types, candidates, stages, user, layout, onClose, onDone }: {
+  template: DocTemplate; types: DocType[]; candidates: ProspectLite[]; stages: { name: string }[]; user: string; layout?: string
   onClose: () => void; onDone: () => void
 }) {
   const [candIdx, setCandIdx] = useState<number>(candidates.length ? 0 : -1)
@@ -544,7 +551,7 @@ function Generate({ template, types, candidates, stages, user, onClose, onDone }
   }, [candIdx, prospect, stageName, template])
 
   const missing = template.variables.filter((v) => v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
-  const html = useMemo(() => merge(template.body, values), [template.body, values])
+  const html = useMemo(() => applyLayout(layout, merge(template.body, values)), [template.body, values, layout])
 
   const generate = async () => {
     if (busy) return

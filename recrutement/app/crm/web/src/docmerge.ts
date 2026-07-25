@@ -19,6 +19,28 @@ export const keysInBody = (body: string): string[] => {
   return [...set]
 }
 
+/** Mise en page par défaut des documents (papier à en-tête). `{{contenu}}` = où le texte du modèle s'insère. */
+export const DEFAULT_DOC_LAYOUT = `<!doctype html><meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 22mm 18mm; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #232220; font-size: 12.5pt; line-height: 1.6; margin: 0; }
+  .lb-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #8D1D2C; padding-bottom: 10px; margin-bottom: 26px; }
+  .lb-head .brand { font-size: 16pt; font-weight: bold; letter-spacing: .02em; color: #8D1D2C; }
+  .lb-head .tag { font-size: 9pt; color: #8A847C; text-transform: uppercase; letter-spacing: .12em; }
+  h1 { font-size: 18pt; } h2 { font-size: 14pt; } h3 { font-size: 12.5pt; }
+  p { margin: 0 0 10px; } table { width: 100%; border-collapse: collapse; }
+  .lb-foot { margin-top: 40px; border-top: 1px solid #d9d4cc; padding-top: 10px; font-size: 8.5pt; color: #8A847C; text-align: center; }
+</style>
+<div class="lb-head"><span class="brand">L'Atelier By</span><span class="tag">Recrutement franchise</span></div>
+{{contenu}}
+<div class="lb-foot">L'Atelier By — Recrutement franchise · document généré par le CRM</div>`
+
+/** Injecte le contenu (déjà fusionné) dans la mise en page ; supporte {{contenu}} et {contenu}. */
+export const applyLayout = (layout: string | null | undefined, content: string): string => {
+  const l = (layout ?? '').trim() || DEFAULT_DOC_LAYOUT
+  return /\{\{?\s*contenu\s*\}?\}/.test(l) ? l.replace(/\{\{?\s*contenu\s*\}?\}/, content) : (l + '\n' + content)
+}
+
 export const todayFR = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
 const eur = (n?: number | null) => (n === null || n === undefined) ? '' : new Intl.NumberFormat('fr-BE').format(n) + ' €'
 

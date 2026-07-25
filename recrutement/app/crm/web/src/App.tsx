@@ -4,7 +4,7 @@ import {
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
 import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult } from './api'
-import { resolveDocValues, mergeDoc, missingRequired } from './docmerge'
+import { resolveDocValues, mergeDoc, missingRequired, applyLayout } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 import Documents from './Documents'
@@ -308,7 +308,7 @@ export default function App() {
     if (miss.length) { showFlash(false, `Variables à saisir pour « ${tpl.name} » : ${miss.join(', ')} — générez-le depuis l'onglet Documents.`); return }
     setGenBusy(true)
     const name = `${tpl.name} — ${c.name}`
-    const id = await saveDocument({ templateId: tpl.id, typeId: tpl.typeId, name, prospect: c.name, stageLabel: stageName, status: 'genere', body: mergeDoc(tpl.body, values) })
+    const id = await saveDocument({ templateId: tpl.id, typeId: tpl.typeId, name, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(settings?.docLayout, mergeDoc(tpl.body, values)) })
     if (id == null) { setGenBusy(false); showFlash(false, 'Échec de la génération du document.'); return }
     if (sign) {
       if (!c.email) { setGenBusy(false); showFlash(false, `Document généré. Renseignez l'e-mail de ${c.name} pour l'envoyer à signer.`); return }

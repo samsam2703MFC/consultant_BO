@@ -314,6 +314,7 @@ function settings_public(): array
             $d = $j ? json_decode((string) $j, true) : null;
             return is_array($d) ? array_values(array_filter(array_map('strval', $d), fn ($s) => trim($s) !== '')) : [];
         })(),
+        'docLayout'      => setting('doc_layout') ?: '',
         'apptColors'     => (function () {
             $j = setting('appt_colors');
             $d = $j ? json_decode((string) $j, true) : null;
@@ -1942,6 +1943,9 @@ try {
                 if ($l !== '' && !in_array($l, $locs, true)) $locs[] = $l;
             }
             setting_put('appt_locations', json_encode(array_slice($locs, 0, 100), JSON_UNESCAPED_UNICODE));
+        }
+        if (isset($b['docLayout'])) {
+            setting_put('doc_layout', mb_substr((string) $b['docLayout'], 0, 20000));
         }
         if (isset($b['apptColors']) && is_array($b['apptColors'])) {
             $map = [];

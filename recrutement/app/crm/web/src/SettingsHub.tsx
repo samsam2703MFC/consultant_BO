@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, type AiSettings, type GcalCalendar } from './api'
+import { DEFAULT_DOC_LAYOUT } from './docmerge'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -92,6 +93,7 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
       <NotificationsBlock settings={settings} />
       <GoogleBlock settings={settings} onSaved={onSaved} />
       <LocationsBlock settings={settings} onSaved={onSaved} />
+      <DocLayoutBlock settings={settings} onSaved={onSaved} />
       <AiBlock settings={settings} onSaved={onSaved} />
       <DocusignBlock settings={settings} onSaved={onSaved} />
     </div>
@@ -408,6 +410,43 @@ function LocationsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
           <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={add}>+ Ajouter</button>
         </div>
         <Saved msg={msg} />
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Mise en page des documents (papier à en-tête) ---------------- */
+function DocLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [html, setHtml] = useState(settings.docLayout || '')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const effective = html.trim() || DEFAULT_DOC_LAYOUT
+  const preview = effective.replace(/\{\{?\s*contenu\s*\}?\}/, '<h2>Objet du document</h2><p>Bonjour «Prénom du candidat»,</p><p>Ceci est un aperçu : votre texte de modèle s\'affichera ici, <b>habillé de cette mise en page</b>. Les variables seront remplacées à la génération.</p><p>Cordialement,<br>«Représentant»</p>')
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const r = await saveSettings({ docLayout: html })
+    setSaving(false)
+    if (r) { onSaved(r); setMsg({ ok: true, text: 'Mise en page enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
+  }
+  return (
+    <Section icon="🎨" title="Mise en page des documents" subtitle="Le « papier à en-tête » (HTML/CSS) commun à tous les documents générés." status={<Dot on={!!settings.docLayout} />}
+      help={<>Séparez le <b>design</b> du <b>contenu</b> : l'habillage (logo, polices, marges, en-tête/pied) se règle ici <b>une seule fois</b>. Placez <code>{'{{contenu}}'}</code> là où le texte de vos modèles doit s'insérer. Vos modèles ne contiennent alors que le <b>texte + les variables</b> ; l'aperçu et le PDF appliquent automatiquement cette mise en page. Champ vide = mise en page par défaut L'Atelier By.</>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <div>
+          <label style={label}>Gabarit HTML/CSS — utilisez <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{{contenu}}'}</code> pour l'emplacement du texte</label>
+          <textarea style={{ ...input, minHeight: 190, fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px', lineHeight: 1.5, resize: 'vertical' }} value={html} onChange={(e) => setHtml(e.target.value)} placeholder={DEFAULT_DOC_LAYOUT} />
+        </div>
+        <div>
+          <div style={{ fontSize: '11px', color: '#8A847C', marginBottom: 6 }}>Aperçu (avec un contenu d'exemple) :</div>
+          <iframe title="aperçu-mise-en-page" srcDoc={preview} sandbox="" style={{ width: '100%', height: 300, border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <button style={btn} onClick={() => setHtml(DEFAULT_DOC_LAYOUT)}>Charger le modèle par défaut</button>
+            <Saved msg={msg} />
+          </div>
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </div>
       </div>
     </Section>
   )
