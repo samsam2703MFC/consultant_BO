@@ -273,11 +273,12 @@ function NotificationsBlock({ settings }: { settings: AiSettings }) {
 function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
   const [json, setJson] = useState('')
   const [cal, setCal] = useState(settings.gcalCalendarId ?? '')
+  const [cal2, setCal2] = useState(settings.gcalCalendarId2 ?? '')
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const save = async () => {
     setSaving(true); setMsg(null)
-    const data: Parameters<typeof saveSettings>[0] = { googleCalendarId: cal.trim() }
+    const data: Parameters<typeof saveSettings>[0] = { googleCalendarId: cal.trim(), googleCalendarId2: cal2.trim() }
     if (json.trim()) data.googleServiceAccount = json.trim()
     const r = await saveSettings(data)
     setSaving(false)
@@ -290,8 +291,9 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
           <label style={label}>Compte de service (JSON) {settings.gcalConfigured ? '— laisser vide pour conserver' : ''}</label>
           <textarea style={{ ...input, minHeight: 96, resize: 'vertical', fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px' }} value={json} onChange={(e) => setJson(e.target.value)} placeholder='{ "type": "service_account", "project_id": … }' />
         </div>
-        <div><label style={label}>ID de l'agenda</label><input style={input} value={cal} onChange={(e) => setCal(e.target.value)} placeholder="agenda@group.calendar.google.com" /></div>
-        <InfoNote>Créez un compte de service dans Google Cloud, activez l'API Calendar, puis partagez l'agenda avec l'adresse du compte de service (droit « Apporter des modifications »).</InfoNote>
+        <div><label style={label}>ID de l'agenda (recruteur)</label><input style={input} value={cal} onChange={(e) => setCal(e.target.value)} placeholder="agenda@group.calendar.google.com" /></div>
+        <div><label style={label}>2ᵉ agenda — copie (facultatif)</label><input style={input} value={cal2} onChange={(e) => setCal2(e.target.value)} placeholder="agenda-equipe@group.calendar.google.com" /></div>
+        <InfoNote>Créez un compte de service dans Google Cloud, activez l'API Calendar, puis partagez chaque agenda avec l'adresse du compte de service (droit « Apporter des modifications »). Chaque candidat reçoit une couleur constante, et une invitation .ics par e-mail (si son adresse est renseignée et l'e-mail configuré).</InfoNote>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Saved msg={msg} />
           <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>

@@ -194,6 +194,7 @@ CREATE TABLE crm_appointments (
   notes         TEXT NULL,
   status        ENUM('prevu','confirme','annule','termine') NOT NULL DEFAULT 'prevu',
   gcal_event_id VARCHAR(255) NULL,
+  gcal_event_id_2 VARCHAR(255) NULL,
   gcal_link     VARCHAR(500) NULL,
   created_by    VARCHAR(160) NULL,
   created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

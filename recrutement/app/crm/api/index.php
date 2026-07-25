@@ -303,6 +303,7 @@ function settings_public(): array
         'aiModel'        => ai_model(),
         'gcalConfigured' => gcal_configured(),
         'gcalCalendarId' => setting('google_calendar_id'),
+        'gcalCalendarId2' => setting('google_calendar_id_2') ?: '',
         'smtpConfigured' => smtp_configured(),
         'smtpHost'       => setting('smtp_host'),
         'smtpPort'       => setting('smtp_port'),
@@ -548,10 +549,22 @@ function gcal_token(): ?string
 }
 
 /** Create/update a Google Calendar event for an appointment. Returns [id,link] or null. */
-function gcal_push(array $appt, ?string $eventId): ?array
+/** Couleur Google (colorId 1..11) constante par candidat — repérage visuel. */
+function appt_color_id(?string $prospect): ?string
+{
+    $p = trim((string) $prospect);
+    if ($p === '') return null;                       // pas de prospect → couleur par défaut de l'agenda
+    return (string) ((crc32(mb_strtolower($p)) % 11) + 1);
+}
+
+/**
+ * Crée/met à jour un événement dans un agenda Google.
+ * @param ?string $calId Agenda cible (défaut : agenda principal des Paramètres).
+ */
+function gcal_push(array $appt, ?string $eventId, ?string $calId = null): ?array
 {
     $tok = gcal_token();
-    $calId = setting('google_calendar_id');
+    $calId = $calId ?? setting('google_calendar_id');
     if (!$tok || !$calId) return null;
 
     $tz = 'Europe/Brussels';
@@ -565,6 +578,8 @@ function gcal_push(array $appt, ?string $eventId): ?array
         'end'         => ['dateTime' => $end,   'timeZone' => $tz],
         'status'      => ($appt['status'] ?? '') === 'annule' ? 'cancelled' : 'confirmed',
     ];
+    $color = appt_color_id($appt['prospect'] ?? null);
+    if ($color !== null) $body['colorId'] = $color;
     $base = 'https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode((string) $calId) . '/events';
     $url  = $eventId ? ($base . '/' . rawurlencode($eventId)) : $base;
 
@@ -586,10 +601,10 @@ function gcal_push(array $appt, ?string $eventId): ?array
 }
 
 /** Delete an appointment's Google Calendar event (best-effort). */
-function gcal_delete(string $eventId): void
+function gcal_delete(string $eventId, ?string $calId = null): void
 {
     $tok = gcal_token();
-    $calId = setting('google_calendar_id');
+    $calId = $calId ?? setting('google_calendar_id');
     if (!$tok || !$calId) return;
     $url = 'https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode((string) $calId) . '/events/' . rawurlencode($eventId);
     $ch = curl_init($url);
@@ -860,6 +875,82 @@ function appts_all(array $q): array
 }
 
 /** Insert/update an appointment; syncs to Google Calendar when configured. Returns id. */
+/** E-mail du candidat (crm_candidates) à partir de son nom, ou null. */
+function candidate_email(?string $name): ?string
+{
+    $n = trim((string) $name);
+    if ($n === '') return null;
+    $st = db()->prepare("SELECT email FROM crm_candidates WHERE name = ? AND email IS NOT NULL AND email <> '' ORDER BY id LIMIT 1");
+    $st->execute([$n]);
+    $e = $st->fetchColumn();
+    return $e ? (string) $e : null;
+}
+
+/** Fabrique un fichier .ics (RFC 5545) pour un rendez-vous. */
+function appt_ics(array $row, string $organizer): string
+{
+    $tzUtc = new DateTimeZone('UTC');
+    $tzBe  = new DateTimeZone('Europe/Brussels');
+    $toUtc = function (string $dt) use ($tzBe, $tzUtc): string {
+        try { $d = new DateTime($dt, $tzBe); } catch (Throwable $e) { $d = new DateTime('now', $tzUtc); }
+        $d->setTimezone($tzUtc);
+        return $d->format('Ymd\THis\Z');
+    };
+    $start = $toUtc((string) $row['starts_at']);
+    $endRaw = !empty($row['ends_at']) ? (string) $row['ends_at'] : (string) $row['starts_at'];
+    if (empty($row['ends_at'])) { // pas de fin → +1h
+        try { $d = new DateTime((string) $row['starts_at'], $tzBe); $d->modify('+1 hour'); $d->setTimezone($tzUtc); $end = $d->format('Ymd\THis\Z'); }
+        catch (Throwable $e) { $end = $start; }
+    } else { $end = $toUtc($endRaw); }
+    $cancelled = ($row['status'] ?? '') === 'annule';
+    $uid = 'crm-appt-' . (int) $row['id'] . '@atelierby.be';
+    $esc = fn (string $s) => preg_replace('/([,;\\\\])/', '\\\\$1', str_replace(["\r\n", "\n", "\r"], '\\n', $s));
+    $desc = trim((string) ($row['notes'] ?? ''));
+    $lines = [
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//L\'Atelier By//CRM//FR', 'CALSCALE:GREGORIAN',
+        'METHOD:' . ($cancelled ? 'CANCEL' : 'REQUEST'),
+        'BEGIN:VEVENT',
+        'UID:' . $uid,
+        'SEQUENCE:' . ($cancelled ? 1 : 0),
+        'DTSTAMP:' . gmdate('Ymd\THis\Z'),
+        'DTSTART:' . $start,
+        'DTEND:' . $end,
+        'SUMMARY:' . $esc((string) $row['title']),
+    ];
+    if (!empty($row['location'])) $lines[] = 'LOCATION:' . $esc((string) $row['location']);
+    if ($desc !== '') $lines[] = 'DESCRIPTION:' . $esc($desc);
+    $lines[] = 'ORGANIZER:mailto:' . $organizer;
+    $lines[] = 'STATUS:' . ($cancelled ? 'CANCELLED' : 'CONFIRMED');
+    $lines[] = 'END:VEVENT';
+    $lines[] = 'END:VCALENDAR';
+    return implode("\r\n", $lines) . "\r\n";
+}
+
+/** Envoie le RDV au candidat par e-mail avec pièce jointe .ics (best-effort). */
+function appt_notify_candidate(array $row): void
+{
+    if (!smtp_configured()) return;
+    $to = candidate_email($row['prospect'] ?? null);
+    if (!$to) return;
+    $cancelled = ($row['status'] ?? '') === 'annule';
+    $from = (string) setting('smtp_from');
+    $when = '';
+    try { $d = new DateTime((string) $row['starts_at'], new DateTimeZone('Europe/Brussels')); $when = $d->format('d/m/Y à H\hi'); } catch (Throwable $e) {}
+    $subject = ($cancelled ? 'Rendez-vous annulé' : 'Votre rendez-vous') . ' — ' . (string) $row['title'];
+    $body = $cancelled
+        ? "Bonjour,\n\nLe rendez-vous « {$row['title']} »" . ($when ? " du $when" : '') . " est annulé.\n\nL'Atelier By"
+        : "Bonjour,\n\nVoici votre rendez-vous : « {$row['title']} »" . ($when ? " le $when" : '') . '.'
+            . (!empty($row['location']) ? "\nLieu : {$row['location']}" : '')
+            . "\n\nLe fichier joint (.ics) vous permet de l'ajouter à votre agenda en un clic.\n\nL'Atelier By";
+    $ics = appt_ics($row, $from);
+    $err = null;
+    smtp_send($to, $subject, $body, $err, [[
+        'filename' => 'rendez-vous.ics',
+        'mime'     => 'text/calendar; method=' . ($cancelled ? 'CANCEL' : 'REQUEST') . '; charset=utf-8',
+        'data'     => $ics,
+    ]]);
+}
+
 function appt_save(?int $id, array $b, ?string $user): int
 {
     $statuses = ['prevu', 'confirme', 'annule', 'termine'];
@@ -877,7 +968,9 @@ function appt_save(?int $id, array $b, ?string $user): int
         'notes'     => isset($b['notes']) && $b['notes'] !== '' ? (string) $b['notes'] : null,
         'status'    => in_array($b['status'] ?? '', $statuses, true) ? $b['status'] : 'prevu',
     ];
-    if ($id === null) {
+    $wasCreate = $id === null;
+    $old = $wasCreate ? null : db()->query('SELECT starts_at, status FROM crm_appointments WHERE id = ' . (int) $id)->fetch();
+    if ($wasCreate) {
         $f['created_by'] = $user !== null ? mb_substr($user, 0, 160) : null;
         $cols = implode(',', array_keys($f));
         $ph   = implode(',', array_fill(0, count($f), '?'));
@@ -890,19 +983,34 @@ function appt_save(?int $id, array $b, ?string $user): int
         db()->prepare("UPDATE crm_appointments SET $set WHERE id = ?")->execute($vals);
     }
 
+    $row = db()->query('SELECT * FROM crm_appointments WHERE id = ' . (int) $id)->fetch() ?: null;
+
     // Best-effort Google Calendar sync — a failure never loses the local RDV.
-    if (gcal_configured()) {
+    if ($row && gcal_configured()) {
         try {
-            $row = db()->query('SELECT * FROM crm_appointments WHERE id = ' . (int) $id)->fetch();
-            if ($row) {
-                $res = gcal_push($row, !empty($row['gcal_event_id']) ? (string) $row['gcal_event_id'] : null);
-                if ($res) {
-                    db()->prepare('UPDATE crm_appointments SET gcal_event_id = ?, gcal_link = ? WHERE id = ?')
-                        ->execute([$res['id'], $res['link'], $id]);
-                }
+            $res = gcal_push($row, !empty($row['gcal_event_id']) ? (string) $row['gcal_event_id'] : null);
+            if ($res) {
+                db()->prepare('UPDATE crm_appointments SET gcal_event_id = ?, gcal_link = ? WHERE id = ?')
+                    ->execute([$res['id'], $res['link'], $id]);
             }
         } catch (Throwable $e) { /* keep the local appointment even if sync fails */ }
+        // Copie dans un 2e agenda (optionnel — ex. agenda d'équipe).
+        $cal2 = setting('google_calendar_id_2');
+        if ($cal2) {
+            try {
+                $ev2 = !empty($row['gcal_event_id_2']) ? (string) $row['gcal_event_id_2'] : null;
+                $res2 = gcal_push($row, $ev2, (string) $cal2);
+                if ($res2) db()->prepare('UPDATE crm_appointments SET gcal_event_id_2 = ? WHERE id = ?')->execute([$res2['id'], $id]);
+            } catch (Throwable $e) { /* colonne absente ou agenda inaccessible : sans gravité */ }
+        }
     }
+
+    // Invitation .ics au candidat (best-effort) — à la création, ou si l'horaire /
+    // le statut change (reprogrammation, annulation). Indépendant de Google.
+    $changed = $wasCreate || ($old && ((string) $old['starts_at'] !== (string) ($row['starts_at'] ?? '')
+        || (string) $old['status'] !== (string) ($row['status'] ?? '')));
+    if ($row && $changed) { try { appt_notify_candidate($row); } catch (Throwable $e) { /* jamais bloquant */ } }
+
     return (int) $id;
 }
 
@@ -1640,8 +1748,12 @@ try {
         out(['ok' => true]);
     }
     if ($method === 'DELETE' && preg_match('#^/appointments/(\d+)$#', $path, $m)) {
-        $ev = db()->query('SELECT gcal_event_id FROM crm_appointments WHERE id = ' . (int) $m[1])->fetchColumn();
-        if ($ev) gcal_delete((string) $ev);
+        $r = db()->query('SELECT * FROM crm_appointments WHERE id = ' . (int) $m[1])->fetch() ?: [];
+        if (!empty($r['gcal_event_id'])) gcal_delete((string) $r['gcal_event_id']);
+        $cal2 = setting('google_calendar_id_2');
+        if ($cal2 && !empty($r['gcal_event_id_2'])) { try { gcal_delete((string) $r['gcal_event_id_2'], (string) $cal2); } catch (Throwable $e) {} }
+        // Prévient le candidat de l'annulation (best-effort).
+        if ($r) { try { $r['status'] = 'annule'; appt_notify_candidate($r); } catch (Throwable $e) {} }
         db()->prepare('DELETE FROM crm_appointments WHERE id = ?')->execute([(int) $m[1]]);
         out(['ok' => true]);
     }
@@ -1712,6 +1824,9 @@ try {
         }
         if (isset($b['googleCalendarId'])) {
             setting_put('google_calendar_id', trim((string) $b['googleCalendarId']));
+        }
+        if (isset($b['googleCalendarId2'])) {
+            setting_put('google_calendar_id_2', trim((string) $b['googleCalendarId2']));
         }
         // SMTP (e-mail) — the password is only overwritten when a new one is sent.
         if (isset($b['smtpHost']))     setting_put('smtp_host', trim((string) $b['smtpHost']));
