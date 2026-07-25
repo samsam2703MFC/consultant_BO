@@ -536,6 +536,57 @@ function TemplateEditor({ value, types, stages, layout, onClose, onSaved }: { va
 }
 
 // ---------- Generation (individual publipostage) ----------
+// Aperçu A4 mis à l'échelle pour tenir dans la fenêtre (fit-to-window).
+// « Ajuster largeur » = pleine largeur + défilement vertical ; « Page entière » = tout visible.
+function FitPreview({ html }: { html: string }) {
+  const boxRef = useRef<HTMLDivElement>(null)
+  const frameRef = useRef<HTMLIFrameElement>(null)
+  const [box, setBox] = useState({ w: 0, h: 0 })
+  const [contentH, setContentH] = useState(1123)   // hauteur du contenu (px logiques @ largeur A4)
+  const [mode, setMode] = useState<'width' | 'page'>('width')
+  const A4W = 794                                   // 210 mm @ 96 dpi
+
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight }))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const measure = () => {
+    try {
+      const d = frameRef.current?.contentDocument
+      if (d) setContentH(Math.max(d.documentElement?.scrollHeight || 0, d.body?.scrollHeight || 0, 200))
+    } catch { /* cross-origin : on garde l'estimation */ }
+  }
+  useEffect(() => { measure() }, [html])
+
+  const pad = 24
+  const availW = Math.max(box.w - pad, 40)
+  const availH = Math.max(box.h - pad, 40)
+  const scale = mode === 'width' ? availW / A4W : Math.min(availW / A4W, availH / contentH)
+
+  const seg = (m: 'width' | 'page', txt: string) => (
+    <button onClick={() => setMode(m)} style={{ border: '1px solid ' + (mode === m ? ACCENT : 'rgba(35,34,32,.2)'), background: mode === m ? ACCENT : '#fff', color: mode === m ? '#fff' : '#8A847C', borderRadius: 999, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}>{txt}</button>
+  )
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+        <label style={{ ...label, marginBottom: 0 }}>Aperçu</label>
+        <div style={{ display: 'inline-flex', gap: 5 }}>{seg('width', 'Ajuster largeur')}{seg('page', 'Page entière')}</div>
+      </div>
+      <div ref={boxRef} style={{ flex: '1 1 auto', minHeight: 0, overflow: 'auto', background: '#EDE7DE', border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: 12 }}>
+        <div style={{ width: A4W * scale, height: contentH * scale, flex: '0 0 auto' }}>
+          <iframe ref={frameRef} title="aperçu" srcDoc={html} sandbox="allow-same-origin" onLoad={measure}
+            style={{ width: A4W, height: contentH, border: 'none', background: '#fff', transform: `scale(${scale})`, transformOrigin: 'top left', boxShadow: '0 2px 18px rgba(34,34,34,.12)', display: 'block' }} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Generate({ template, types, candidates, stages, user, layout, onClose, onDone }: {
   template: DocTemplate; types: DocType[]; candidates: ProspectLite[]; stages: { name: string }[]; user: string; layout?: string
   onClose: () => void; onDone: () => void
@@ -577,13 +628,13 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
   }
 
   return (
-    <Modal onClose={onClose} width={860}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+    <Modal onClose={onClose} width="min(1500px, 80vw)" height="min(940px, 88vh)">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flex: '0 0 auto' }}>
         <div style={{ fontSize: '19px', fontWeight: 600 }}>Générer — {template.name}</div>
         <button onClick={onClose} aria-label="Fermer" style={{ ...btn(), fontSize: '16px' }}>✕</button>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 18 }}>
-        <div>
+      <div className="crm-gen-grid">
+        <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflowY: 'auto', paddingRight: 6 }}>
           <div style={{ display: 'grid', gap: 12, marginBottom: 14 }}>
             <div><label style={label}>Prospect (pré-remplit les variables)</label>
               <select style={{ ...input, appearance: 'auto' }} value={candIdx} onChange={(e) => { const i = parseInt(e.target.value, 10); setCandIdx(i); const c = i >= 0 ? candidates[i] : null; if (c) { setProspect(c.name); setStageName(stages[c.stageIdx]?.name ?? stageName) } }}>
@@ -599,7 +650,7 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
             </div>
           </div>
           <label style={label}>Variables</label>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 260, overflowY: 'auto' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {template.variables.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Ce modèle n'a pas de variable.</div>}
             {template.variables.map((v) => {
               const isAuto = auto(v.source) !== null
@@ -616,13 +667,12 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
             })}
           </div>
         </div>
-        <div style={{ minWidth: 0 }}>
-          <label style={label}>Aperçu</label>
-          <iframe title="aperçu" srcDoc={html} sandbox="" style={{ width: '100%', height: 380, border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
-          {missing.length > 0 && <div style={{ fontSize: '12px', color: ACCENT, marginTop: 8 }}>Variables obligatoires manquantes : {missing.join(', ')}</div>}
+        <div className="crm-gen-preview" style={{ minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <div style={{ flex: '1 1 auto', minHeight: 0 }}><FitPreview html={html} /></div>
+          {missing.length > 0 && <div style={{ fontSize: '12px', color: ACCENT, marginTop: 8, flex: '0 0 auto' }}>Variables obligatoires manquantes : {missing.join(', ')}</div>}
         </div>
       </div>
-      <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+      <div style={{ display: 'flex', gap: 10, marginTop: 16, flex: '0 0 auto' }}>
         <button onClick={generate} disabled={busy || missing.length > 0} style={{ ...primary, flex: 1, padding: 13, opacity: (busy || missing.length > 0) ? 0.6 : 1 }}>{busy ? 'Génération…' : 'Générer & classer dans le Lexique'}</button>
         <button onClick={() => printAsPdf(`${template.name}${prospect ? ' — ' + prospect : ''}`, html)} disabled={missing.length > 0} style={{ ...btn(), padding: '13px 18px', borderRadius: 999, opacity: missing.length > 0 ? 0.6 : 1 }} title="Aperçu A4 → PDF">🖨 PDF</button>
         <button onClick={onClose} style={{ ...btn(), padding: '13px 22px', borderRadius: 999 }}>Annuler</button>
@@ -742,12 +792,12 @@ function Field({ label: l, children }: { label: string; children: React.ReactNod
 }
 
 // ---------- shared modal shell ----------
-function Modal({ children, onClose, width }: { children: React.ReactNode; onClose: () => void; width: number | string }) {
+function Modal({ children, onClose, width, height }: { children: React.ReactNode; onClose: () => void; width: number | string; height?: number | string }) {
   const ref = useRef<HTMLDivElement>(null)
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 120, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '40px 16px' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 120, display: 'flex', alignItems: height ? 'center' : 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: height ? '20px 16px' : '40px 16px' }}>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(28,25,22,.42)', backdropFilter: 'blur(2px)' }} />
-      <div ref={ref} className="crm-modal-card" style={{ position: 'relative', width: '100%', maxWidth: width, background: '#FCFBF8', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 26, boxShadow: '0 30px 60px -20px rgba(28,25,22,.4)' }}>
+      <div ref={ref} className="crm-modal-card" style={{ position: 'relative', width: '100%', maxWidth: width, ...(height ? { height, maxHeight: 'calc(100vh - 40px)', display: 'flex', flexDirection: 'column' } : null), background: '#FCFBF8', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 26, boxShadow: '0 30px 60px -20px rgba(28,25,22,.4)' }}>
         {children}
       </div>
     </div>
