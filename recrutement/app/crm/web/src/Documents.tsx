@@ -566,7 +566,8 @@ function FitPreview({ html }: { html: string }) {
   const pad = 24
   const availW = Math.max(box.w - pad, 40)
   const availH = Math.max(box.h - pad, 40)
-  const scale = mode === 'width' ? availW / A4W : Math.min(availW / A4W, availH / contentH)
+  // « Ajuster largeur » : pleine largeur, on défile. « Page entière » : UNE feuille A4 entière tient dans la fenêtre, on défile feuille par feuille.
+  const scale = mode === 'width' ? availW / A4W : Math.min(availW / A4W, availH / A4H)
   const pageCount = Math.max(1, Math.ceil((contentH - 8) / A4H))   // nombre de feuilles A4
 
   const seg = (m: 'width' | 'page', txt: string) => (
