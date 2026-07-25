@@ -304,6 +304,11 @@ function settings_public(): array
         'gcalConfigured' => gcal_configured(),
         'gcalCalendarId' => setting('google_calendar_id'),
         'gcalCalendarId2' => setting('google_calendar_id_2') ?: '',
+        'gcalServiceEmail' => (function () {
+            $j = setting('google_service_account_json');
+            $d = $j ? json_decode((string) $j, true) : null;
+            return is_array($d) ? (string) ($d['client_email'] ?? '') : '';
+        })(),
         'smtpConfigured' => smtp_configured(),
         'smtpHost'       => setting('smtp_host'),
         'smtpPort'       => setting('smtp_port'),
@@ -616,6 +621,27 @@ function gcal_delete(string $eventId, ?string $calId = null): void
     ]);
     curl_exec($ch);
     curl_close($ch);
+}
+
+/** Liste les agendas réellement accessibles au compte de service (id + rôle). */
+function gcal_calendar_list(): array
+{
+    $tok = gcal_token();
+    if (!$tok) return [];
+    $ch = curl_init('https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250&minAccessRole=reader');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $tok],
+        CURLOPT_TIMEOUT        => 30,
+    ]);
+    $resp = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $data = json_decode((string) $resp, true);
+    if ($code < 200 || $code >= 300 || empty($data['items'])) return [];
+    $out = [];
+    foreach ($data['items'] as $it) {
+        $out[] = ['id' => (string) ($it['id'] ?? ''), 'summary' => (string) ($it['summary'] ?? ''), 'accessRole' => (string) ($it['accessRole'] ?? '')];
+    }
+    return $out;
 }
 
 /** Teste un agenda : crée un événement de test puis le supprime. */
@@ -1925,6 +1951,7 @@ try {
         $cal2 = setting('google_calendar_id_2');
         if ($cal2) $res['secondary'] = gcal_probe((string) $cal2);
         $res['ok'] = $res['primary']['ok'] && (!isset($res['secondary']) || $res['secondary']['ok']);
+        if (!$res['ok']) $res['accessible'] = gcal_calendar_list();   // aide au diagnostic
         out($res);
     }
 

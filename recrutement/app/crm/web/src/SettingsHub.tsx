@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, type AiSettings } from './api'
+import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, type AiSettings, type GcalCalendar } from './api'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -276,6 +276,7 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
   const [cal2, setCal2] = useState(settings.gcalCalendarId2 ?? '')
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
+  const [accessible, setAccessible] = useState<GcalCalendar[] | null>(null)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const payload = (): Parameters<typeof saveSettings>[0] => {
     const d: Parameters<typeof saveSettings>[0] = { googleCalendarId: cal.trim(), googleCalendarId2: cal2.trim() }
@@ -289,12 +290,13 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
     if (r) { setJson(''); onSaved(r); setMsg({ ok: true, text: 'Google Agenda enregistré.' }) } else setMsg({ ok: false, text: 'Échec (vérifiez le JSON du compte de service).' })
   }
   const runTest = async () => {
-    setTesting(true); setMsg(null)
+    setTesting(true); setMsg(null); setAccessible(null)
     const saved = await saveSettings(payload())   // enregistre d'abord la config saisie
     if (saved) { setJson(''); onSaved(saved) }
     const t = await testGcal()
     setTesting(false)
     if (t.ok) { setMsg({ ok: true, text: 'Connexion Google Agenda OK ✓' + (t.secondary ? ' (agenda principal + 2ᵉ)' : '') }); return }
+    setAccessible(t.accessible ?? [])
     const parts: string[] = []
     if (t.primary && !t.primary.ok) parts.push('Principal : ' + (t.primary.error || 'échec'))
     if (t.secondary && !t.secondary.ok) parts.push('2ᵉ agenda : ' + (t.secondary.error || 'échec'))
@@ -310,6 +312,13 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
         <div><label style={label}>ID de l'agenda (recruteur)</label><input style={input} value={cal} onChange={(e) => setCal(e.target.value)} placeholder="agenda@group.calendar.google.com" /></div>
         <div><label style={label}>2ᵉ agenda — copie (facultatif)</label><input style={input} value={cal2} onChange={(e) => setCal2(e.target.value)} placeholder="agenda-equipe@group.calendar.google.com" /></div>
         <InfoNote>Créez un compte de service dans Google Cloud, activez l'API Calendar, puis partagez chaque agenda avec l'adresse du compte de service (droit « Apporter des modifications »). Chaque candidat reçoit une couleur constante, et une invitation .ics par e-mail (si son adresse est renseignée et l'e-mail configuré).</InfoNote>
+        {settings.gcalServiceEmail && (
+          <CodeNote
+            label="Adresse à partager sur vos agendas"
+            hint={<>Dans Google Agenda → <b>Paramètres de l'agenda → Partager avec…</b>, ajoutez cette adresse avec le droit <b>« Apporter des modifications aux événements »</b>.</>}
+            value={settings.gcalServiceEmail}
+          />
+        )}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <Saved msg={msg} />
           <div style={{ display: 'flex', gap: 8 }}>
@@ -317,6 +326,27 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
             <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
           </div>
         </div>
+        {accessible !== null && (
+          accessible.length > 0 ? (
+            <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 10, padding: '10px 12px' }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#5A3C78', marginBottom: 7 }}>Agendas accessibles au compte de service — cliquez pour utiliser l'ID :</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {accessible.map((c) => (
+                  <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.summary || c.id}</div>
+                      <div style={{ fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '10.5px', color: '#7A7488', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.id} · {c.accessRole}</div>
+                    </div>
+                    <button onClick={() => setCal(c.id)} style={{ flex: '0 0 auto', background: '#fff', border: '1px solid rgba(90,60,120,.28)', color: '#5A3C78', borderRadius: 8, padding: '5px 11px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: FONT }}>Utiliser</button>
+                  </div>
+                ))}
+              </div>
+              <div style={{ fontSize: '11px', color: '#7A7488', marginTop: 8 }}>Choisissez-en un, puis <b>Enregistrer</b> et re-testez. (Droit « writer » ou « owner » requis pour créer des RDV.)</div>
+            </div>
+          ) : (
+            <InfoNote>Le compte de service n'a accès à <b>aucun agenda</b> pour l'instant. Partagez un agenda avec l'adresse ci-dessus, patientez ~1 min, puis re-testez.</InfoNote>
+          )
+        )}
       </div>
     </Section>
   )

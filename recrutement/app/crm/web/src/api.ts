@@ -302,7 +302,7 @@ export async function analyzeDocument(id: number): Promise<{ ai?: DocAI; error?:
 
 export type AiSettings = {
   aiConfigured: boolean; aiModel: string
-  gcalConfigured?: boolean; gcalCalendarId?: string | null; gcalCalendarId2?: string | null
+  gcalConfigured?: boolean; gcalCalendarId?: string | null; gcalCalendarId2?: string | null; gcalServiceEmail?: string
   smtpConfigured?: boolean; smtpHost?: string | null; smtpPort?: string | null
   smtpUser?: string | null; smtpFrom?: string | null; smtpFromName?: string | null
   smtpSecure?: string | null
@@ -349,7 +349,8 @@ export async function testEmail(to?: string): Promise<{ ok: boolean; to?: string
   } catch { return { ok: false, error: 'network' } }
 }
 
-export type GcalTest = { ok: boolean; primary?: { ok: boolean; error?: string }; secondary?: { ok: boolean; error?: string }; error?: string }
+export type GcalCalendar = { id: string; summary: string; accessRole: string }
+export type GcalTest = { ok: boolean; primary?: { ok: boolean; error?: string }; secondary?: { ok: boolean; error?: string }; accessible?: GcalCalendar[]; error?: string }
 /** Teste la connexion Google Agenda (crée puis supprime un événement témoin). */
 export async function testGcal(): Promise<GcalTest> {
   try {
