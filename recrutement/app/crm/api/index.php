@@ -323,6 +323,10 @@ function settings_public(): array
             return $out;
         })(),
         'docLayout'      => setting('doc_layout') ?: '',
+        'mailLayout'     => setting('mail_layout') ?: '',
+        'mailLayoutDefault' => default_mail_layout(),
+        'mailHtml'       => mail_html_enabled(),
+        'siteUrl'        => setting('site_url') ?: '',
         'mapsApiKey'     => setting('maps_api_key') ?: '',
         'apptColors'     => (function () {
             $j = setting('appt_colors');
@@ -1032,7 +1036,7 @@ function appt_notify_candidate(array $row): void
         'filename' => 'rendez-vous.ics',
         'mime'     => 'text/calendar; method=' . ($cancelled ? 'CANCEL' : 'REQUEST') . '; charset=utf-8',
         'data'     => $ics,
-    ]]);
+    ]], mail_html_for($body));
 }
 
 /** Envoie les rappels des RDV commençant dans moins de 24h (une seule fois). */
@@ -1054,7 +1058,7 @@ function appt_send_reminders(): int
                 . "\n\nLe fichier joint (.ics) vous permet de le retrouver dans votre agenda.\n\nÀ très vite,\nL'Atelier By";
             $err = null;
             $ics = appt_ics($row, (string) setting('smtp_from'));
-            if (smtp_send($to, $subject, $body, $err, [['filename' => 'rendez-vous.ics', 'mime' => 'text/calendar; method=REQUEST; charset=utf-8', 'data' => $ics]])) $sent++;
+            if (smtp_send($to, $subject, $body, $err, [['filename' => 'rendez-vous.ics', 'mime' => 'text/calendar; method=REQUEST; charset=utf-8', 'data' => $ics]], mail_html_for($body))) $sent++;
         }
         db()->prepare('UPDATE crm_appointments SET reminded_at = NOW() WHERE id = ?')->execute([(int) $row['id']]);   // évite les renvois
     }
@@ -1140,7 +1144,96 @@ function smtp_configured(): bool
 /**
  * @param array $attachments Liste de ['filename' => string, 'mime' => string, 'data' => raw bytes].
  */
-function smtp_send(string $to, string $subject, string $bodyText, ?string &$err, array $attachments = []): bool
+/* ---- Habillage HTML des e-mails (charte L'Atelier By, compatible messageries) ---- */
+
+/** URL absolue du site (réglable, sinon déduite de la requête). */
+function mail_base_url(): string
+{
+    $u = trim((string) setting('site_url'));
+    if ($u !== '') return rtrim($u, '/');
+    $scheme = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') ? 'https' : 'http';
+    $host = (string) ($_SERVER['HTTP_HOST'] ?? 'localhost');
+    return $scheme . '://' . $host;
+}
+
+/** URL absolue du logo pour les e-mails (les messageries exigent une URL absolue). */
+function mail_logo_url(): string
+{
+    $u = trim((string) setting('mail_logo_url'));
+    return $u !== '' ? $u : mail_base_url() . '/crm/img/logo.png';
+}
+
+/** Les e-mails sortants sont-ils habillés en HTML ? (par défaut : oui). */
+function mail_html_enabled(): bool
+{
+    $v = setting('mail_html');
+    return $v === null ? true : in_array((string) $v, ['1', 'true', 'on'], true);
+}
+
+/** Mise en page e-mail par défaut — charte, à base de tableaux + styles en ligne. */
+function default_mail_layout(): string
+{
+    return <<<'HTML'
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"></head>
+<body style="margin:0;padding:0;background:#F4EFE8;-webkit-text-size-adjust:100%;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4EFE8;">
+<tr><td align="center" style="padding:24px 12px;">
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border-top:4px solid #8D1D2C;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+    <tr><td style="padding:28px 32px 8px;">
+      <img src="{{logo}}" alt="L'Atelier By" width="150" style="display:block;border:0;height:auto;max-width:150px;">
+    </td></tr>
+    <tr><td style="padding:14px 32px 28px;color:#232220;font-size:15px;line-height:1.6;">
+      {{contenu}}
+    </td></tr>
+    <tr><td style="padding:18px 32px;background:#F9F6F1;border-top:1px solid #ececec;color:#8A847C;font-size:12px;line-height:1.5;">
+      <strong style="color:#232220;">L'Atelier By</strong> — Recrutement franchise<br>
+      <a href="mailto:franchise@atelierby.be" style="color:#8D1D2C;text-decoration:none;">franchise@atelierby.be</a>
+    </td></tr>
+  </table>
+  <div style="color:#B8B2A8;font-size:11px;padding:14px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Cet e-mail vous est adressé par L'Atelier By.</div>
+</td></tr>
+</table>
+</body></html>
+HTML;
+}
+
+/** Convertit un corps texte (avec sauts de ligne) en HTML e-mail : paragraphes, <br>, liens. */
+function text_to_email_html(string $text): string
+{
+    $esc = htmlspecialchars(trim($text), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $esc = preg_replace('#(https?://[^\s<]+)#', '<a href="$1" style="color:#8D1D2C;">$1</a>', $esc);
+    $blocks = preg_split('/\n{2,}/', $esc);
+    $html = '';
+    foreach ($blocks as $b) {
+        $b = str_replace("\n", "<br>", $b);
+        if ($b !== '') $html .= '<p style="margin:0 0 14px;">' . $b . '</p>';
+    }
+    return $html !== '' ? $html : '<p style="margin:0;">&nbsp;</p>';
+}
+
+/** Injecte le contenu HTML dans la mise en page e-mail ; résout {{logo}} (URL absolue) et {{contenu}}. */
+function apply_mail_layout(string $layout, string $contentHtml): string
+{
+    $l = trim($layout) !== '' ? $layout : default_mail_layout();
+    $l = preg_replace_callback('/\{\{?\s*logo\s*\}?\}/', fn() => mail_logo_url(), $l);
+    $done = false;
+    $l = preg_replace_callback('/\{\{?\s*contenu\s*\}?\}/', function () use ($contentHtml, &$done) {
+        if ($done) return '';
+        $done = true;
+        return $contentHtml;
+    }, $l);
+    return $done ? $l : $l . "\n" . $contentHtml;
+}
+
+/** Version HTML habillée d'un corps texte, ou null si l'habillage HTML est désactivé. */
+function mail_html_for(string $bodyText): ?string
+{
+    if (!mail_html_enabled()) return null;
+    return apply_mail_layout((string) setting('mail_layout'), text_to_email_html($bodyText));
+}
+
+function smtp_send(string $to, string $subject, string $bodyText, ?string &$err, array $attachments = [], ?string $htmlBody = null): bool
 {
     $host = trim((string) setting('smtp_host'));
     $port = (int) (setting('smtp_port') ?: 587);
@@ -1220,20 +1313,31 @@ function smtp_send(string $to, string $subject, string $bodyText, ?string &$err,
         'Date: ' . date('r') . "\r\n" .
         "MIME-Version: 1.0\r\n";
 
+    // Bloc « contenu » du message : texte seul, ou alternative texte + HTML (habillage charte).
+    $hasHtml = ($htmlBody !== null && trim((string) $htmlBody) !== '');
+    if ($hasHtml) {
+        $htmlN = str_replace(["\r\n", "\r", "\n"], "\r\n", (string) $htmlBody);
+        $alt = 'alt_' . bin2hex(random_bytes(9));
+        $contentType = "Content-Type: multipart/alternative; boundary=\"{$alt}\"\r\n";
+        $contentBody = "--{$alt}\r\n" .
+            "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n" . $body . "\r\n\r\n" .
+            "--{$alt}\r\n" .
+            "Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n" . $htmlN . "\r\n\r\n" .
+            "--{$alt}--\r\n";
+    } else {
+        $contentType = "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n";
+        $contentBody = $body;
+    }
+
     if (empty($attachments)) {
-        $headers = $baseHeaders .
-            "Content-Type: text/plain; charset=UTF-8\r\n" .
-            "Content-Transfer-Encoding: 8bit\r\n";
+        $headers = $baseHeaders . $contentType;
         // dot-stuffing (lignes commençant par '.')
-        $data = preg_replace('/^\./m', '..', $body);
+        $data = preg_replace('/^\./m', '..', $contentBody);
         fwrite($fp, $headers . "\r\n" . $data . "\r\n.\r\n");
     } else {
         $boundary = 'atby_' . bin2hex(random_bytes(12));
         $headers = $baseHeaders . "Content-Type: multipart/mixed; boundary=\"{$boundary}\"\r\n";
-        $mime = "--{$boundary}\r\n" .
-            "Content-Type: text/plain; charset=UTF-8\r\n" .
-            "Content-Transfer-Encoding: 8bit\r\n\r\n" .
-            $body . "\r\n\r\n";
+        $mime = "--{$boundary}\r\n" . $contentType . "\r\n" . $contentBody . "\r\n";
         foreach ($attachments as $a) {
             $fname = (string) ($a['filename'] ?? 'piece-jointe');
             $mimeType = (string) ($a['mime'] ?? 'application/octet-stream');
@@ -1484,7 +1588,7 @@ function msg_create(array $b, ?string $user): array
         if (isset($b['nextStageFileIdx']) && is_numeric($b['nextStageFileIdx'])) {
             $annexes = array_merge($annexes, stage_annex_files((int) $b['nextStageFileIdx'], 'Préparation'));
         }
-        $sent = smtp_send($to, $subject !== '' ? $subject : '(sans objet)', $body, $error, $annexes);
+        $sent = smtp_send($to, $subject !== '' ? $subject : '(sans objet)', $body, $error, $annexes, mail_html_for($body));
         $status = $sent ? 'envoye' : 'echec';
     }
 
@@ -1515,7 +1619,7 @@ function msg_resend(int $id): array
     if ($m['channel'] !== 'email' || $m['direction'] !== 'sortant') out(['error' => 'not_sendable'], 422);
     if (!smtp_configured()) out(['error' => 'smtp_not_configured'], 400);
     $err = null;
-    $sent = smtp_send((string) $m['to_addr'], (string) ($m['subject'] ?: '(sans objet)'), (string) $m['body'], $err);
+    $sent = smtp_send((string) $m['to_addr'], (string) ($m['subject'] ?: '(sans objet)'), (string) $m['body'], $err, [], mail_html_for((string) $m['body']));
     db()->prepare('UPDATE crm_messages SET status = ?, error = ?, from_addr = ? WHERE id = ?')
         ->execute([$sent ? 'envoye' : 'echec', $err, setting('smtp_from'), $id]);
     return ['ok' => $sent, 'status' => $sent ? 'envoye' : 'echec', 'error' => $err];
@@ -1962,6 +2066,9 @@ try {
         if (isset($b['docLayout'])) {
             setting_put('doc_layout', mb_substr((string) $b['docLayout'], 0, 20000));
         }
+        if (isset($b['mailLayout'])) setting_put('mail_layout', mb_substr((string) $b['mailLayout'], 0, 20000));
+        if (isset($b['mailHtml']))   setting_put('mail_html', !empty($b['mailHtml']) ? '1' : '0');
+        if (isset($b['siteUrl']))    setting_put('site_url', trim((string) $b['siteUrl']));
         if (isset($b['apptColors']) && is_array($b['apptColors'])) {
             $map = [];
             foreach ($b['apptColors'] as $k => $v) {

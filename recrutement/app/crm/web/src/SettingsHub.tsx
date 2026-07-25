@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, type AiSettings, type GcalCalendar, type AppLocation } from './api'
-import { DEFAULT_DOC_LAYOUT } from './docmerge'
+import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
 
 const ACCENT = '#8D1D2C'
@@ -95,6 +95,7 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
       <GoogleBlock settings={settings} onSaved={onSaved} />
       <LocationsBlock settings={settings} onSaved={onSaved} />
       <DocLayoutBlock settings={settings} onSaved={onSaved} />
+      <MailLayoutBlock settings={settings} onSaved={onSaved} />
       <AiBlock settings={settings} onSaved={onSaved} />
       <DocusignBlock settings={settings} onSaved={onSaved} />
     </div>
@@ -469,6 +470,53 @@ function DocLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <button style={btn} onClick={() => setHtml(DEFAULT_DOC_LAYOUT)}>Charger le modèle par défaut</button>
+            <Saved msg={msg} />
+          </div>
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </div>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Mise en page des e-mails ---------------- */
+function MailLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [html, setHtml] = useState(settings.mailLayout || '')
+  const [htmlOn, setHtmlOn] = useState(settings.mailHtml !== false)
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const example = textToEmailHtml("Bonjour Prénom,\n\nVoici les informations pour la prochaine étape de votre parcours de franchise avec L'Atelier By. N'hésitez pas à revenir vers nous pour toute question.\n\nÀ très bientôt,\nL'équipe recrutement")
+  const preview = applyMailLayout(html, example)
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const r = await saveSettings({ mailLayout: html, mailHtml: htmlOn })
+    setSaving(false)
+    if (r) { onSaved(r); setMsg({ ok: true, text: 'Mise en page e-mail enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
+  }
+  return (
+    <Section icon="✉️" title="Mise en page des e-mails" subtitle="L'habillage de charte (logo, couleurs) appliqué aux e-mails envoyés aux candidats." status={<Dot on={htmlOn} />}
+      help={<>Vos e-mails d'étape et invitations RDV partent habillés de la charte L'Atelier By. <b>Attention :</b> les messageries (Gmail, Outlook, Apple Mail) ne comprennent <b>pas</b> le même CSS que les documents PDF — d'où une mise en page e-mail <b>dédiée</b> (tableaux HTML, styles en ligne). Placez <code>{'{{contenu}}'}</code> à l'endroit du texte et <code>{'{{logo}}'}</code> pour le logo. Le texte que vous tapez reste en clair ; il est converti en paragraphes puis inséré ici. Champ vide = habillage par défaut. Vous pouvez aussi tout désactiver pour repasser en texte brut.</>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
+          <button type="button" onClick={() => setHtmlOn((v) => !v)} aria-label="Basculer l'habillage HTML"
+            style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: htmlOn ? ACCENT : '#DDD8CF', position: 'relative' }}>
+            <span style={{ position: 'absolute', top: 3, left: htmlOn ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
+          </button>
+          <span style={{ fontSize: '13.5px' }}>Envoyer les e-mails <b>habillés en HTML</b> (sinon : texte brut)</span>
+        </label>
+        <div style={{ opacity: htmlOn ? 1 : 0.5, pointerEvents: htmlOn ? 'auto' : 'none', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div>
+            <label style={label}>Gabarit HTML e-mail — <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{{contenu}}'}</code> pour le texte, <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{{logo}}'}</code> pour le logo</label>
+            <textarea style={{ ...input, minHeight: 180, fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px', lineHeight: 1.5, resize: 'vertical' }} value={html} onChange={(e) => setHtml(e.target.value)} placeholder={DEFAULT_MAIL_LAYOUT} />
+          </div>
+          <div>
+            <div style={{ fontSize: '11px', color: '#8A847C', marginBottom: 6 }}>Aperçu (tel que le candidat le reçoit) :</div>
+            <iframe title="aperçu-mail" srcDoc={preview} sandbox="" style={{ width: '100%', height: 320, border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <button style={btn} onClick={() => setHtml(DEFAULT_MAIL_LAYOUT)}>Charger le modèle par défaut</button>
             <Saved msg={msg} />
           </div>
           <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>

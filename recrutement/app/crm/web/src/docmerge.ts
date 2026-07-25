@@ -102,7 +102,44 @@ const logoUrl = (): string => {
 /** Injecte le contenu (déjà fusionné) dans la mise en page ; supporte {{contenu}}/{contenu} et {{logo}}. */
 export const applyLayout = (layout: string | null | undefined, content: string): string => {
   let l = ((layout ?? '').trim() || DEFAULT_DOC_LAYOUT).replace(/\{\{?\s*logo\s*\}?\}/g, logoUrl())
-  return /\{\{?\s*contenu\s*\}?\}/.test(l) ? l.replace(/\{\{?\s*contenu\s*\}?\}/, content) : (l + '\n' + content)
+  return /\{\{?\s*contenu\s*\}?\}/.test(l) ? l.replace(/\{\{?\s*contenu\s*\}?\}/, () => content) : (l + '\n' + content)
+}
+
+/** Mise en page e-mail par défaut — charte, compatible messageries (tableaux + styles en ligne).
+ *  `{{contenu}}` = corps de l'e-mail ; `{{logo}}` = URL du logo. */
+export const DEFAULT_MAIL_LAYOUT = `<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"></head>
+<body style="margin:0;padding:0;background:#F4EFE8;-webkit-text-size-adjust:100%;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4EFE8;">
+<tr><td align="center" style="padding:24px 12px;">
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border-top:4px solid #8D1D2C;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+    <tr><td style="padding:28px 32px 8px;">
+      <img src="{{logo}}" alt="L'Atelier By" width="150" style="display:block;border:0;height:auto;max-width:150px;">
+    </td></tr>
+    <tr><td style="padding:14px 32px 28px;color:#232220;font-size:15px;line-height:1.6;">
+      {{contenu}}
+    </td></tr>
+    <tr><td style="padding:18px 32px;background:#F9F6F1;border-top:1px solid #ececec;color:#8A847C;font-size:12px;line-height:1.5;">
+      <strong style="color:#232220;">L'Atelier By</strong> — Recrutement franchise<br>
+      <a href="mailto:franchise@atelierby.be" style="color:#8D1D2C;text-decoration:none;">franchise@atelierby.be</a>
+    </td></tr>
+  </table>
+  <div style="color:#B8B2A8;font-size:11px;padding:14px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Cet e-mail vous est adressé par L'Atelier By.</div>
+</td></tr>
+</table>
+</body></html>`
+
+/** Corps texte (avec sauts de ligne) → HTML e-mail : paragraphes, <br>, liens cliquables. */
+export const textToEmailHtml = (text: string): string => {
+  const esc = escapeHtml(text.trim()).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#8D1D2C;">$1</a>')
+  const html = esc.split(/\n{2,}/).map((b) => (b === '' ? '' : `<p style="margin:0 0 14px;">${b.replace(/\n/g, '<br>')}</p>`)).join('')
+  return html || '<p style="margin:0;">&nbsp;</p>'
+}
+
+/** Injecte le contenu HTML dans la mise en page e-mail ; résout {{logo}} et {{contenu}}. */
+export const applyMailLayout = (layout: string | null | undefined, contentHtml: string): string => {
+  const l = ((layout ?? '').trim() || DEFAULT_MAIL_LAYOUT).replace(/\{\{?\s*logo\s*\}?\}/g, () => logoUrl())
+  return /\{\{?\s*contenu\s*\}?\}/.test(l) ? l.replace(/\{\{?\s*contenu\s*\}?\}/, () => contentHtml) : (l + '\n' + contentHtml)
 }
 
 export const todayFR = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
