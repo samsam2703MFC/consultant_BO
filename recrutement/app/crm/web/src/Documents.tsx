@@ -70,6 +70,32 @@ const keysInBody = (body: string): string[] => {
 }
 const todayFR = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
 
+/** Ouvre une vue A4 imprimable (en-tête logo, pied de page) et lance l'impression → PDF. */
+function printAsPdf(name: string, bodyHtml: string) {
+  const logo = new URL('img/logo.png', document.baseURI).href
+  const w = window.open('', '_blank')
+  if (!w) { window.alert('Autorisez les fenêtres pop-up pour générer le PDF.'); return }
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(name)}</title>
+<style>
+  @page { size: A4; margin: 18mm 18mm 20mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Georgia,'Times New Roman',serif; color:#232220; line-height:1.55; font-size:12pt; margin:0; }
+  .doc-head { display:flex; align-items:center; justify-content:space-between; gap:16px; border-bottom:2px solid #8D1D2C; padding-bottom:10px; margin-bottom:22px; }
+  .doc-head img { height:22px; width:auto; }
+  .doc-head .t { font-size:9pt; letter-spacing:.16em; text-transform:uppercase; color:#8A847C; }
+  .doc-body h1 { font-size:18pt; } .doc-body h2 { font-size:14pt; }
+  .doc-body img, .doc-body table { max-width:100%; }
+  .doc-foot { position:fixed; bottom:8mm; left:18mm; right:18mm; text-align:center; font-size:8.5pt; color:#8A847C; border-top:1px solid rgba(35,34,32,.15); padding-top:5px; }
+</style></head><body>
+  <div class="doc-head"><img src="${logo}" alt="L'Atelier By" onerror="this.style.display='none'"><span class="t">${esc(name)}</span></div>
+  <div class="doc-body">${bodyHtml}</div>
+  <div class="doc-foot">L'Atelier By — ${esc(name)} · édité le ${todayFR()}</div>
+  <script>window.onload=function(){setTimeout(function(){window.focus();window.print();},350);};</script>
+</body></html>`)
+  w.document.close()
+}
+
 const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
 const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
@@ -550,6 +576,7 @@ function Generate({ template, types, candidates, stages, user, onClose, onDone }
       </div>
       <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
         <button onClick={generate} disabled={busy || missing.length > 0} style={{ ...primary, flex: 1, padding: 13, opacity: (busy || missing.length > 0) ? 0.6 : 1 }}>{busy ? 'Génération…' : 'Générer & classer dans le Lexique'}</button>
+        <button onClick={() => printAsPdf(`${template.name}${prospect ? ' — ' + prospect : ''}`, html)} disabled={missing.length > 0} style={{ ...btn(), padding: '13px 18px', borderRadius: 999, opacity: missing.length > 0 ? 0.6 : 1 }} title="Aperçu A4 → PDF">🖨 PDF</button>
         <button onClick={onClose} style={{ ...btn(), padding: '13px 22px', borderRadius: 999 }}>Annuler</button>
       </div>
     </Modal>
@@ -616,6 +643,7 @@ function DocViewer({ doc, aiConfigured, onClose, onStatus, onOpenSettings, onAna
         <div style={{ flex: 1 }} />
         <button onClick={analyze} disabled={busy} style={{ ...btn(), color: ACCENT, borderColor: 'rgba(141,29,44,.3)', opacity: busy ? 0.6 : 1 }}>{busy ? 'Analyse…' : (ai ? 'Ré-interpréter (IA)' : 'Interpréter (IA)')}</button>
         <button onClick={sign} disabled={busy} style={{ ...btn(), opacity: busy ? 0.6 : 1 }} title="Envoyer à signer via DocuSign">✍ Envoyer à signer</button>
+        {!isFile && <button onClick={() => printAsPdf(doc.name, doc.body)} style={btn()} title="Aperçu A4 imprimable → enregistrer en PDF">🖨 PDF</button>}
         <button onClick={download} style={btn()}>{isFile ? 'Ouvrir le fichier' : 'Télécharger (.html)'}</button>
       </div>
 
