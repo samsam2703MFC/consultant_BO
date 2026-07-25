@@ -222,6 +222,7 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
 /* ---------------- Notifications navigateur + Web Push ---------------- */
 function NotificationsBlock({ settings }: { settings: AiSettings }) {
   const supported = typeof window !== 'undefined' && 'Notification' in window
+  const secure = typeof window !== 'undefined' && window.isSecureContext
   const [on, setOn] = useState(supported && localStorage.getItem('crm_notif') === '1' && Notification.permission === 'granted')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
@@ -229,11 +230,12 @@ function NotificationsBlock({ settings }: { settings: AiSettings }) {
   const toggle = async () => {
     setMsg(null)
     if (!supported) { setMsg({ ok: false, text: 'Ce navigateur ne supporte pas les notifications.' }); return }
+    if (!secure) { setMsg({ ok: false, text: 'Notifications indisponibles : le CRM doit être ouvert en HTTPS. Il est actuellement en http:// — le navigateur bloque alors les notifications et le push.' }); return }
     if (on) { localStorage.setItem('crm_notif', ''); setOn(false); await disableWebPush(); return }
     setBusy(true)
     let perm = Notification.permission
     if (perm !== 'granted') perm = await Notification.requestPermission()
-    if (perm !== 'granted') { setBusy(false); localStorage.setItem('crm_notif', ''); setOn(false); setMsg({ ok: false, text: 'Permission refusée dans le navigateur.' }); return }
+    if (perm !== 'granted') { setBusy(false); localStorage.setItem('crm_notif', ''); setOn(false); setMsg({ ok: false, text: 'Permission refusée. Cliquez sur le cadenas 🔒 à gauche de l’adresse → Notifications → Autoriser, puis réessayez.' }); return }
     localStorage.setItem('crm_notif', '1'); setOn(true)
     const p = await enableWebPush()   // abonnement Web Push (app fermée)
     setBusy(false)
@@ -248,8 +250,13 @@ function NotificationsBlock({ settings }: { settings: AiSettings }) {
           <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>Notifications à l'arrivée d'un e-mail</div>
           <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Notification du navigateur quand un nouvel e-mail est reçu — CRM ouvert, et même fermé via Web Push (service worker) sur cet appareil.</div>
         </div>
-        <button onClick={toggle} disabled={busy} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: busy ? 'default' : 'pointer', background: on ? ACCENT : '#DDD8CF', position: 'relative', opacity: busy ? 0.6 : 1 }}><span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
+        <button onClick={toggle} disabled={busy || !secure} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: (busy || !secure) ? 'not-allowed' : 'pointer', background: on ? ACCENT : '#DDD8CF', position: 'relative', opacity: (busy || !secure) ? 0.5 : 1 }}><span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
       </div>
+      {!secure && (
+        <div style={{ marginTop: 12 }}>
+          <InfoNote>Les notifications et le push exigent <b>HTTPS</b>. Le CRM est actuellement ouvert en <b>http://</b> (adresse IP) : le navigateur les bloque. Publiez le CRM sur une adresse <b>https://</b> (domaine + certificat SSL) pour les activer.</InfoNote>
+        </div>
+      )}
       {on && (
         <div style={{ marginTop: 12 }}>
           <button onClick={test} disabled={busy} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>🔔 Envoyer un push de test</button>
