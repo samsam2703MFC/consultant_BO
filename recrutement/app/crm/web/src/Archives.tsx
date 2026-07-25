@@ -227,7 +227,7 @@ function CorrespondenceTable({ emails, onPick, showProspect }: { emails: Message
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       {emails.map((m) => (
         <div key={m.id} style={{ borderBottom: '1px solid rgba(35,34,32,.06)' }}>
-          <button onClick={() => setOpen(open === m.id ? null : m.id)} style={{ width: '100%', textAlign: 'left', border: 'none', background: 'none', cursor: 'pointer', padding: '9px 4px', fontFamily: FONT, display: 'grid', gridTemplateColumns: showProspect ? '116px 74px 1fr' : '116px 1fr', gap: 10, alignItems: 'baseline' }}>
+          <button className="crm-corr-row" onClick={() => setOpen(open === m.id ? null : m.id)} style={{ width: '100%', textAlign: 'left', border: 'none', background: 'none', cursor: 'pointer', padding: '9px 4px', fontFamily: FONT, display: 'grid', gridTemplateColumns: showProspect ? '116px 74px 1fr' : '116px 1fr', gap: 10, alignItems: 'baseline' }}>
             <span style={{ fontSize: '11.5px', color: '#8A847C' }}>{fmt(m.createdAt)}</span>
             {showProspect && <span onClick={(e) => { if (onPick && m.prospect) { e.stopPropagation(); onPick(m.prospect) } }} style={{ fontSize: '12px', fontWeight: 600, color: ACCENT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.prospect || '—'}</span>}
             <span style={{ minWidth: 0 }}>

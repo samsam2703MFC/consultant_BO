@@ -143,7 +143,7 @@ export default function Messagerie({ candidates, user }: { candidates: ProspectL
               : 'Connectez votre e-mail pour envoyer directement depuis le CRM.'}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 9, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="crm-msg-actions" style={{ display: 'flex', gap: 9, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, color: smtpConfigured ? '#1A6629' : '#B8B2A8' }}>
             <span style={{ width: 8, height: 8, borderRadius: 999, background: smtpConfigured ? '#1A6629' : '#CFC8BC' }} />
             {smtpConfigured ? 'E-mail connecté' : 'E-mail non connecté'}
