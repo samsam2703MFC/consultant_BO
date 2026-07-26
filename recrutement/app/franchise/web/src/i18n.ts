@@ -20,7 +20,7 @@ export const NL: Record<string, string> = {
   'offre.c3t': 'Begeleiding van a tot z', 'offre.c3b': 'Een vaste contactpersoon, van het eerste contact tot de opening — en daarna.',
   'offre.c4label': 'Vlotte financiering', 'offre.c4t': 'Start vanaf 15.000 € inbreng',
   'offre.c4b': 'Dankzij een systeem van achtergestelde leningen van de franchisegever kan de startinbreng dalen tot 15.000 € — onder voorwaarden, afhankelijk van het dossier (standaardinbreng: 100.000 €).',
-  'offre.c5t': 'Gemeenschappelijke marketing & lokale mogelijkheid', 'offre.c5b': 'Een sterk merk en nationale campagnes, met de mogelijkheid om lokaal te communiceren.',
+  'offre.c5t': 'Gemeenschappelijke marketing', 'offre.c5b': 'Een sterk merk en nationale campagnes, met de kans om lokaal te communiceren.',
   'offre.c6t': 'Vestigingsstudie door experts', 'offre.c6b': 'Locatieanalyse door Geoconsulting, conform de wet Laruelle en het DIP.',
   'offre.c7t': 'Ethisch en transparant contract', 'offre.c7b': 'Conform de Belgische en Europese Franchisefederatie.',
   'offre.c8t': 'Marketingopvolging door kwaliteitsbureaus', 'offre.c8b': 'Marketingbegeleiding door erkende partnerbureaus, ten dienste van uw winkel.',
