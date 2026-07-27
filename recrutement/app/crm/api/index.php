@@ -2435,6 +2435,26 @@ function write_state(array $st): void
     $pdo = db();
     $pdo->beginTransaction();
     try {
+        // L'écriture remplace toute la table des candidats par ce que le
+        // navigateur a en mémoire. Une demande arrivée entre-temps par le
+        // formulaire de la page franchise n'y figure pas : on la met de côté
+        // avec ses annotations pour la réinsérer après, sinon elle disparaît.
+        $known = [];
+        foreach (($st['candidates'] ?? []) as $c) {
+            $e = strtolower(trim((string) ($c['email'] ?? '')));
+            if ($e !== '') $known[$e] = true;
+        }
+        $orphans = [];
+        foreach ($pdo->query('SELECT * FROM crm_candidates ORDER BY position')->fetchAll() as $row) {
+            $e = strtolower(trim((string) ($row['email'] ?? '')));
+            if ($e === '' || isset($known[$e])) continue;
+            $ns = $pdo->prepare('SELECT * FROM crm_notes WHERE candidate_id = ? ORDER BY position');
+            $ns->execute([$row['id']]);
+            $ds = $pdo->prepare('SELECT * FROM crm_candidate_docs WHERE candidate_id = ?');
+            $ds->execute([$row['id']]);
+            $orphans[] = ['row' => $row, 'notes' => $ns->fetchAll(), 'docs' => $ds->fetchAll()];
+        }
+
         $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
         foreach (['crm_candidate_docs', 'crm_notes', 'crm_candidates', 'crm_stage_docs', 'crm_stages', 'crm_zones'] as $t) {
             $pdo->exec("DELETE FROM $t");
@@ -2489,6 +2509,25 @@ function write_state(array $st): void
                 $stageIdx = (int) ($parts[0] ?? 0);
                 $docName = $parts[1] ?? '';
                 $insCDoc->execute([$cid, $stageIdx, $docName, (string) ($d['file'] ?? ''), 1]);
+            }
+        }
+
+        // Les demandes arrivées pendant que l'onglet était ouvert reprennent
+        // leur place, à la suite. Le CRM les affichera au prochain chargement.
+        $pos = count($st['candidates'] ?? []);
+        foreach ($orphans as $o) {
+            $r = $o['row'];
+            $insCand->execute([
+                $pos++, $r['name'], $r['email'], $r['zone'], (int) $r['stage_idx'],
+                (int) $r['waiting'], $r['updated_label'],
+                (int) $r['closed'], $r['closure_note'], $r['closure_reason'], $r['closed_date'],
+            ]);
+            $cid = (int) $pdo->lastInsertId();
+            foreach ($o['notes'] as $ni => $n) {
+                $insNote->execute([$cid, $ni, $n['body'], (int) $n['is_private'], $n['author'], $n['date_label']]);
+            }
+            foreach ($o['docs'] as $d) {
+                $insCDoc->execute([$cid, (int) $d['stage_idx'], $d['doc_name'], $d['file_name'], (int) $d['received']]);
             }
         }
         $pdo->commit();
