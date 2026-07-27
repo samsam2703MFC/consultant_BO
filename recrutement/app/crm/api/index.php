@@ -41,6 +41,18 @@ try {
         write_state($body);
         out(['ok' => true]);
     }
+    // Emplacements disponibles proposés sur la page franchise. Volontairement
+    // hors de /state : une mise à jour ciblée, sans réécriture globale.
+    if ($method === 'GET' && $path === '/opportunities') {
+        out(['opportunities' => read_opportunities()]);
+    }
+    if ($method === 'PUT' && $path === '/opportunities') {
+        $body = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($body) || !isset($body['id'])) out(['error' => 'bad_body'], 422);
+        $st = db()->prepare("UPDATE cd_opportunities SET on_landing = ? WHERE id = ? AND kind = 'avail'");
+        $st->execute([!empty($body['onLanding']) ? 1 : 0, (int) $body['id']]);
+        out(['ok' => true, 'updated' => $st->rowCount()]);
+    }
     out(['error' => 'not_found', 'path' => $path], 404);
 } catch (Throwable $e) {
     out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
@@ -66,7 +78,6 @@ function read_state(): array
     // zones
     $zones = array_map(fn($z) => [
         'name' => $z['name'], 'type' => $z['type'], 'kind' => $z['kind'], 'meta' => $z['meta'],
-        'onLanding' => (bool) ($z['on_landing'] ?? 0),
     ], $pdo->query('SELECT * FROM crm_zones ORDER BY position')->fetchAll());
     // candidates + notes + docs
     $notesByCand = [];
@@ -90,6 +101,22 @@ function read_state(): array
         ];
     }
     return ['stages' => $stages, 'candidates' => $candidates, 'zones' => $zones];
+}
+
+/** Opportunités « disponibles » (cd_opportunities) et leur publication sur la landing. */
+function read_opportunities(): array
+{
+    $rows = db()->query(
+        "SELECT id, city, spot, surface, completion, status, on_landing
+           FROM cd_opportunities WHERE kind = 'avail' ORDER BY position"
+    )->fetchAll();
+    return array_map(fn($o) => [
+        'id' => (int) $o['id'],
+        'name' => trim($o['city'] . ' — ' . $o['spot']),
+        'meta' => trim($o['surface'] . ' · ' . $o['completion']),
+        'status' => $o['status'],
+        'onLanding' => (bool) $o['on_landing'],
+    ], $rows);
 }
 
 function write_state(array $st): void
@@ -120,12 +147,10 @@ function write_state(array $st): void
             }
         }
 
-        $insZone = $pdo->prepare('INSERT INTO crm_zones (position,name,type,kind,meta,on_landing) VALUES (?,?,?,?,?,?)');
+        $insZone = $pdo->prepare('INSERT INTO crm_zones (position,name,type,kind,meta) VALUES (?,?,?,?,?)');
         foreach (($st['zones'] ?? []) as $i => $z) {
             $kind = in_array($z['kind'] ?? '', ['available', 'shop', 'target'], true) ? $z['kind'] : 'target';
-            // seuls les emplacements disponibles peuvent être publiés sur la landing
-            $onLanding = ($kind === 'available' && !empty($z['onLanding'])) ? 1 : 0;
-            $insZone->execute([$i, (string) ($z['name'] ?? ''), (string) ($z['type'] ?? ''), $kind, (string) ($z['meta'] ?? ''), $onLanding]);
+            $insZone->execute([$i, (string) ($z['name'] ?? ''), (string) ($z['type'] ?? ''), $kind, (string) ($z['meta'] ?? '')]);
         }
 
         $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closed_date) VALUES (?,?,?,?,?,?,?,?,?,?)');

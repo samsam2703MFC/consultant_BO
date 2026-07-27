@@ -30,19 +30,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') { http_response_code(20
 function out($d, int $c = 200): void { http_response_code($c); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
 
 /**
- * Emplacements disponibles cochés « visible sur la page franchise » dans le CRM.
- * Retourne [] si le CRM n'est pas installé — la landing garde alors sa liste de secours.
+ * Opportunités disponibles cochées « proposé sur la page franchise » dans le CRM.
+ * Source : cd_opportunities, la table qui liste déjà les emplacements et leur statut.
+ * Retourne [] si la colonne n'existe pas encore — la landing garde sa liste de secours.
  */
 function landing_zones(PDO $pdo): array
 {
     try {
         $rows = $pdo->query(
-            "SELECT name, meta FROM crm_zones WHERE kind = 'available' AND on_landing = 1 ORDER BY position"
+            "SELECT city, spot, surface, completion FROM cd_opportunities
+              WHERE kind = 'avail' AND on_landing = 1 ORDER BY position"
         )->fetchAll();
     } catch (Throwable $e) {
         return [];
     }
-    return array_map(fn($z) => ['name' => (string) $z['name'], 'meta' => (string) ($z['meta'] ?? '')], $rows);
+    return array_map(fn($o) => [
+        'name' => trim($o['city'] . ' — ' . $o['spot']),
+        'meta' => trim($o['surface'] . ' · ' . $o['completion']),
+    ], $rows);
 }
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';

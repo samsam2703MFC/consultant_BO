@@ -5,12 +5,14 @@ const RUBY = '#8D1D2C'
 const API = (import.meta.env.VITE_API_BASE as string) || './api'
 type Account = { email: string; created: boolean; password: string | null; portalUrl: string }
 
-// Emplacements proposés dans le formulaire — publiés depuis le CRM (GET /zones).
+// Emplacements proposés dans le formulaire — publiés depuis le CRM (GET /zones),
+// à partir des opportunités disponibles du portail.
 // La liste ci-dessous ne sert que si l'API est injoignable (aperçu statique).
 type Zone = { name: string; meta: string }
 const FALLBACK_ZONES: Zone[] = [
   { name: 'Nivelles — Grand-Place', meta: '95 m² · T4 2026' },
-  { name: 'Louvain-la-Neuve — Agora', meta: '78 m² · T1 2027' },
+  { name: "Louvain-la-Neuve — Place de l'Agora", meta: '78 m² · T1 2027' },
+  { name: 'Ottignies — Quartier de la gare', meta: '72 m² · T2 2027' },
 ]
 const OWN_SPOT = '__other__'
 

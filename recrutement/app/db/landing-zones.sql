@@ -1,16 +1,17 @@
 -- Emplacements proposés sur la page franchise (liste déroulante du formulaire).
--- Run AFTER crm_* and fl_leads exist (le client MariaDB utilise latin1 par
+-- Aucune table créée : une colonne sur cd_opportunities, deux sur fl_leads.
+-- Run AFTER cd_* and fl_leads exist (le client MariaDB utilise latin1 par
 -- défaut, ce qui corromprait les accents) :
 --   mysql --default-character-set=utf8mb4 -u sam -p atelierby_db < landing-zones.sql
 
 USE atelierby_db;
 
--- Le CRM décide quels emplacements disponibles sont proposés aux visiteurs.
-ALTER TABLE crm_zones
-  ADD COLUMN IF NOT EXISTS on_landing TINYINT(1) NOT NULL DEFAULT 0 AFTER meta;
+-- Le CRM décide quelles opportunités sont proposées aux visiteurs.
+ALTER TABLE cd_opportunities
+  ADD COLUMN IF NOT EXISTS on_landing TINYINT(1) NOT NULL DEFAULT 0 AFTER kind;
 
--- Par défaut, les emplacements disponibles déjà en base sont publiés.
-UPDATE crm_zones SET on_landing = 1 WHERE kind = 'available';
+-- Par défaut, les emplacements déjà marqués « disponible » sont publiés.
+UPDATE cd_opportunities SET on_landing = 1 WHERE kind = 'avail';
 
 -- Le lead garde l'emplacement choisi et, le cas échéant, la commune souhaitée.
 ALTER TABLE fl_leads
