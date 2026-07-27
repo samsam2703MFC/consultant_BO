@@ -1,0 +1,138 @@
+name: Deploy to server
+
+# Builds the three SPAs and pushes the whole site to your server over SSH
+# (rsync) on every push. Nothing is deployed until the repo secrets below are
+# set, and the rsync steps are written defensively (see "Safety" further down).
+#
+# ── Required repo secrets (Settings → Secrets and variables → Actions) ────────
+#   SSH_HOST      server hostname or IP
+#   SSH_USER      SSH user
+#   SSH_KEY       the PRIVATE SSH key — raw PEM or its base64 encoding
+# ── Optional ─────────────────────────────────────────────────────────────────
+#   SSH_PORT      SSH port (defaults to 22)
+#
+# Add the matching PUBLIC key to ~/.ssh/authorized_keys on the server.
+#
+# ── Server layout (this server: apps live under /var/www/<app>/public) ────────
+#   /var/www/espace-candidat/public/      ← portal SPA     (app/public/)
+#   /var/www/espace-candidat/public/api/  ← portal API     (app/api/)
+#   /var/www/crm/public/                  ← CRM SPA        (app/crm/public/)   -> served at /crm/
+#   /var/www/crm/public/api/              ← CRM API        (app/crm/api/)
+#   /var/www/franchise-landing/public/    ← franchise SPA  (app/franchise/public/)
+#   /var/www/franchise-landing/public/api/← franchise API  (app/franchise/api/)
+#
+# ── Safety ───────────────────────────────────────────────────────────────────
+#   • SPA folders sync with --delete (fully generated) but EXCLUDE the nested
+#     api/ dir so the API is never wiped.
+#   • API folders sync WITHOUT --delete and EXCLUDE config.local.php, so the
+#     server-only DB credentials are never overwritten or removed.
+#   • Trigger it manually with "Run workflow" and dry_run=true to preview first.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Simulation (rsync --dry-run — ne modifie rien sur le serveur)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check required secrets
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          missing=""
+          [ -z "$SSH_HOST" ] && missing="$missing SSH_HOST"
+          [ -z "$SSH_USER" ] && missing="$missing SSH_USER"
+          [ -z "$SSH_KEY" ] && missing="$missing SSH_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Secrets manquants :$missing — ajoutez-les dans Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # npm install (not ci) because the committed lockfiles may drift slightly;
+      # this keeps the build robust. The runner is ephemeral so it is harmless.
+      - name: Build portal (espace-candidat)
+        working-directory: app/web
+        run: npm install --no-audit --no-fund && npm run build
+
+      - name: Build CRM
+        working-directory: app/crm/web
+        run: npm install --no-audit --no-fund && npm run build
+
+      - name: Build franchise landing
+        working-directory: app/franchise/web
+        run: npm install --no-audit --no-fund && npm run build
+
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          # SSH_KEY may be a base64 blob (paste-safe, no newline issues) or a raw PEM. Accept both.
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          if ! ssh-keygen -y -f ~/.ssh/id_deploy >/dev/null 2>&1; then
+            echo "::error::Le secret SSH_KEY n'est pas une clé privée valide (attendu : PEM, ou base64 d'un PEM)."
+            exit 1
+          fi
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Deploy via rsync
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          PORT="${SSH_PORT:-22}"
+          SSH="ssh -i ~/.ssh/id_deploy -p $PORT -o StrictHostKeyChecking=yes"
+          DRY=""
+          [ "${DRY_RUN:-false}" = "true" ] && DRY="--dry-run" && echo "== DRY RUN — aucune écriture réelle =="
+          # Each app lives in its own dir under /var/www, with public/ and
+          # public/api/. Those already hold a working config.local.php, which
+          # we never overwrite. This matches how Apache actually serves the site
+          # (/crm/ -> /var/www/crm/public, etc.).
+          BASE=/var/www
+          DEST="$SSH_USER@$SSH_HOST:$BASE"
+
+          # SPA bundles (generated) → prune stale assets, but never the api/ dir
+          # or uploads/ (user-uploaded photos live in crm/public/uploads).
+          spa() { rsync -az --delete --exclude 'api/' --exclude 'uploads/' $DRY -e "$SSH" "$1" "$DEST/$2"; }
+          # PHP API (source) → update only, keep server-only secrets
+          php() { rsync -az --exclude 'config.local.php' $DRY -e "$SSH" "$1" "$DEST/$2"; }
+
+          spa app/public/            espace-candidat/public/
+          php app/api/               espace-candidat/public/api/
+
+          spa app/crm/public/        crm/public/
+          php app/crm/api/           crm/public/api/
+
+          spa app/franchise/public/  franchise-landing/public/
+          php app/franchise/api/     franchise-landing/public/api/
+
+          echo "Déploiement terminé."
