@@ -162,7 +162,8 @@ CREATE TABLE cd_opportunities (
   investment VARCHAR(20) NOT NULL,            -- level 2 only
   completion VARCHAR(20) NOT NULL,            -- fin des travaux
   status    VARCHAR(40)  NOT NULL,
-  kind      ENUM('avail','signed','works','prospect') NOT NULL
+  kind      ENUM('avail','signed','works','prospect') NOT NULL,
+  on_landing TINYINT(1) NOT NULL DEFAULT 0        -- proposé dans la liste de la page franchise
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -299,6 +300,9 @@ INSERT INTO cd_opportunities (position, city, spot, surface, revenue, investment
   (5, 'Namur',            'Rue de Fer',                 '110 m²', '720 k€', '250 k€', 'T2 2027', 'Prospection avancée',  'prospect'),
   (6, 'Ottignies',        'Quartier de la gare',        '72 m²',  '540 k€', '185 k€', 'T2 2027', 'Disponible',           'avail'),
   (7, 'Bruxelles Sud',    'Uccle — Ch. d''Alsemberg',   '120 m²', '760 k€', '265 k€', 'T3 2027', 'Prospection',          'prospect');
+
+-- Les emplacements disponibles sont proposés sur la page franchise par défaut.
+UPDATE cd_opportunities SET on_landing = 1 WHERE kind = 'avail';
 
 INSERT INTO cd_investors (position, letter, kind, amount, zones) VALUES
   (1, 'A', 'Prêt subordonné',          '50 – 100 k€', 'Brabant wallon · Namur'),

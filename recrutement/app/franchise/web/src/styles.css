@@ -23,6 +23,7 @@ button, input, select, textarea { font-family: inherit; }
 .la-vid:hover .la-play { transform: scale(1.08); background: #8D1D2C !important; color: #fff !important; }
 .la-foot-link:hover { color: #8D1D2C !important; }
 .la-soc:hover { background: #8D1D2C !important; color: #fff !important; border-color: #8D1D2C !important; }
+.la-spot:hover { background: #F7EFE6 !important; border-color: rgba(141,29,44,.28) !important; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: #8D1D2C !important; box-shadow: 0 0 0 3px rgba(141,29,44,.13) !important; }
 
 @media (max-width:1024px) { .la-nav-wrap { display: none !important; } .la-lang-hd { display: none !important; } .la-burger { display: flex !important; } }

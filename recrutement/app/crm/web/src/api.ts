@@ -1,4 +1,4 @@
-import type { Stage, Candidate, Zone } from './data'
+import type { Stage, Candidate, Zone, Opportunity } from './data'
 
 const BASE = (import.meta.env.VITE_API_BASE as string) || './api'
 export type CrmState = { stages: Stage[]; candidates: Candidate[]; zones: Zone[] }
@@ -14,6 +14,33 @@ export async function getState(): Promise<CrmState | null> {
     return d as CrmState
   } catch {
     return null
+  }
+}
+
+// Les opportunités vivent hors de /state : elles appartiennent au portail
+// (cd_opportunities) et se mettent à jour une par une.
+export async function getOpportunities(): Promise<Opportunity[]> {
+  try {
+    const r = await fetch(`${BASE}/opportunities`, { credentials: 'include' })
+    if (!r.ok) return []
+    const d = await r.json()
+    return Array.isArray(d?.opportunities) ? d.opportunities : []
+  } catch {
+    return []
+  }
+}
+
+export async function setOpportunityLanding(id: number, onLanding: boolean): Promise<boolean> {
+  try {
+    const r = await fetch(`${BASE}/opportunities`, {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, onLanding }),
+    })
+    return r.ok
+  } catch {
+    return false
   }
 }
 

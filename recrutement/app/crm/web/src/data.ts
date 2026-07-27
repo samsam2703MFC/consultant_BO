@@ -3,11 +3,20 @@ export type Stage = { name: string; blocking: boolean; subject: string; body: st
 export type Note = { text: string; private: boolean; author: string; date: string }
 export type DocState = Record<string, { received: boolean; file: string }>
 export type Candidate = {
-  name: string; zone: string; stageIdx: number; waiting: boolean; updated: string
+  // email : clé de liaison avec le lead de la landing et le compte portail —
+  // conservée telle quelle par l'app et renvoyée à l'enregistrement.
+  name: string; email?: string; zone: string; stageIdx: number; waiting: boolean; updated: string
   docState: DocState; notes: Note[]
   closed?: boolean; closureNote?: string; closedDate?: string
 }
 export type Zone = { name: string; type: string; kind: 'available' | 'shop' | 'target'; meta: string }
+
+// Opportunité disponible (cd_opportunities). onLanding : proposée dans la liste
+// déroulante du formulaire de la page franchise.
+export type Opportunity = { id: number; name: string; meta: string; status: string; onLanding: boolean }
+
+// Localisation d'un candidat qui n'a pas encore d'emplacement attribué.
+export const PENDING_ZONE = 'En attente'
 
 export const AV = ['#8D1D2C', '#232220', '#7A2E4A', '#6b4420', '#3F5B4C']
 

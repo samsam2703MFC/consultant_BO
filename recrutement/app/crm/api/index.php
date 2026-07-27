@@ -41,6 +41,18 @@ try {
         write_state($body);
         out(['ok' => true]);
     }
+    // Emplacements disponibles proposés sur la page franchise. Volontairement
+    // hors de /state : une mise à jour ciblée, sans réécriture globale.
+    if ($method === 'GET' && $path === '/opportunities') {
+        out(['opportunities' => read_opportunities()]);
+    }
+    if ($method === 'PUT' && $path === '/opportunities') {
+        $body = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($body) || !isset($body['id'])) out(['error' => 'bad_body'], 422);
+        $st = db()->prepare("UPDATE cd_opportunities SET on_landing = ? WHERE id = ? AND kind = 'avail'");
+        $st->execute([!empty($body['onLanding']) ? 1 : 0, (int) $body['id']]);
+        out(['ok' => true, 'updated' => $st->rowCount()]);
+    }
     out(['error' => 'not_found', 'path' => $path], 404);
 } catch (Throwable $e) {
     out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
@@ -79,7 +91,9 @@ function read_state(): array
     $candidates = [];
     foreach ($pdo->query('SELECT * FROM crm_candidates ORDER BY position')->fetchAll() as $c) {
         $candidates[] = [
-            'name' => $c['name'], 'zone' => $c['zone'], 'stageIdx' => (int) $c['stage_idx'],
+            // l'e-mail relie le candidat au lead de la landing et au compte portail :
+            // il doit faire l'aller-retour, sinon l'enregistrement du CRM le perd.
+            'name' => $c['name'], 'email' => $c['email'], 'zone' => $c['zone'], 'stageIdx' => (int) $c['stage_idx'],
             'waiting' => (bool) $c['waiting'], 'updated' => $c['updated_label'],
             'docState' => $docsByCand[$c['id']] ?? (object) [],
             'notes' => $notesByCand[$c['id']] ?? [],
@@ -89,8 +103,31 @@ function read_state(): array
     return ['stages' => $stages, 'candidates' => $candidates, 'zones' => $zones];
 }
 
+/** Opportunités « disponibles » (cd_opportunities) et leur publication sur la landing. */
+function read_opportunities(): array
+{
+    $rows = db()->query(
+        "SELECT id, city, spot, surface, completion, status, on_landing
+           FROM cd_opportunities WHERE kind = 'avail' ORDER BY position"
+    )->fetchAll();
+    return array_map(fn($o) => [
+        'id' => (int) $o['id'],
+        'name' => trim($o['city'] . ' — ' . $o['spot']),
+        'meta' => trim($o['surface'] . ' · ' . $o['completion']),
+        'status' => $o['status'],
+        'onLanding' => (bool) $o['on_landing'],
+    ], $rows);
+}
+
 function write_state(array $st): void
 {
+    // Garde-fou : l'écriture remplace TOUT le CRM. Un corps tronqué (requête
+    // interrompue, appel mal formé) ne doit pas effacer étapes et candidats.
+    if (!isset($st['stages']) || !is_array($st['stages']) || $st['stages'] === []
+        || !isset($st['candidates']) || !is_array($st['candidates'])) {
+        out(['error' => 'incomplete_state', 'message' => 'État incomplet : « stages » et « candidates » sont requis.'], 422);
+    }
+
     $pdo = db();
     $pdo->beginTransaction();
     try {
@@ -116,12 +153,13 @@ function write_state(array $st): void
             $insZone->execute([$i, (string) ($z['name'] ?? ''), (string) ($z['type'] ?? ''), $kind, (string) ($z['meta'] ?? '')]);
         }
 
-        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,zone,stage_idx,waiting,updated_label,closed,closure_note,closed_date) VALUES (?,?,?,?,?,?,?,?,?)');
+        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closed_date) VALUES (?,?,?,?,?,?,?,?,?,?)');
         $insNote = $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label) VALUES (?,?,?,?,?,?)');
         $insCDoc = $pdo->prepare('INSERT INTO crm_candidate_docs (candidate_id,stage_idx,doc_name,file_name,received) VALUES (?,?,?,?,?)');
         foreach (($st['candidates'] ?? []) as $i => $c) {
+            $email = trim((string) ($c['email'] ?? ''));
             $insCand->execute([
-                $i, (string) ($c['name'] ?? ''), (string) ($c['zone'] ?? ''), (int) ($c['stageIdx'] ?? 0),
+                $i, (string) ($c['name'] ?? ''), $email !== '' ? $email : null, (string) ($c['zone'] ?? ''), (int) ($c['stageIdx'] ?? 0),
                 !empty($c['waiting']) ? 1 : 0, (string) ($c['updated'] ?? ''),
                 !empty($c['closed']) ? 1 : 0, (string) ($c['closureNote'] ?? ''), (string) ($c['closedDate'] ?? ''),
             ]);

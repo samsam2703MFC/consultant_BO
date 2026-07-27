@@ -5,6 +5,17 @@ const RUBY = '#8D1D2C'
 const API = (import.meta.env.VITE_API_BASE as string) || './api'
 type Account = { email: string; created: boolean; password: string | null; portalUrl: string }
 
+// Emplacements proposés dans le formulaire — publiés depuis le CRM (GET /zones),
+// à partir des opportunités disponibles du portail.
+// La liste ci-dessous ne sert que si l'API est injoignable (aperçu statique).
+type Zone = { name: string; meta: string }
+const FALLBACK_ZONES: Zone[] = [
+  { name: 'Nivelles — Grand-Place', meta: '95 m² · T4 2026' },
+  { name: "Louvain-la-Neuve — Place de l'Agora", meta: '78 m² · T1 2027' },
+  { name: 'Ottignies — Quartier de la gare', meta: '72 m² · T2 2027' },
+]
+const OWN_SPOT = '__other__'
+
 const NAV = [
   ['reseau', 'nav.reseau', 'Notre réseau'],
   ['offre', 'nav.offre', 'Notre offre'],
@@ -31,6 +42,8 @@ export default function App() {
   const [modal, setModal] = useState(false)
   const [account, setAccount] = useState<Account | null>(null)
   const [sending, setSending] = useState(false)
+  const [zones, setZones] = useState<Zone[]>(FALLBACK_ZONES)
+  const [zoneChoice, setZoneChoice] = useState('')
   const [condensed, setCondensed] = useState(false)
   const [active, setActive] = useState('')
   const root = useRef<HTMLDivElement>(null)
@@ -65,6 +78,16 @@ export default function App() {
     return () => { io.disconnect(); spy.disconnect(); hobs.disconnect(); document.removeEventListener('keydown', esc) }
   }, [])
 
+  // emplacements publiés par le CRM ; en cas d'échec on garde la liste de secours
+  useEffect(() => {
+    let alive = true
+    fetch(`${API}/zones`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive && j && Array.isArray(j.zones)) setZones(j.zones) })
+      .catch(() => { /* liste de secours */ })
+    return () => { alive = false }
+  }, [])
+
   const nav = (id: string) => (e: React.MouseEvent) => {
     e.preventDefault(); setMenu(false)
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
@@ -82,7 +105,7 @@ export default function App() {
       const j = await r.json().catch(() => null)
       if (j && j.account) acct = { email: j.account.email, created: !!j.account.created, password: j.account.password, portalUrl: j.portalUrl || '/espace-candidat/' }
     } catch { /* show modal anyway */ }
-    setAccount(acct); setSending(false); setModal(true); f.reset()
+    setAccount(acct); setSending(false); setModal(true); f.reset(); setZoneChoice('')
   }
 
   const navLinkStyle = (id: string): React.CSSProperties => ({
@@ -375,7 +398,24 @@ export default function App() {
               <div style={{ position: 'relative', textAlign: 'center', color: '#8A847C' }}><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke={RUBY} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7 }}><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg><div style={{ fontSize: '13px', marginTop: 12, maxWidth: '24ch', lineHeight: 1.5 }}>{L('zones.mapph', 'Carte interactive des zones disponibles — à intégrer')}</div></div>
             </div>
             <div className="la-rev" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: '24px 26px' }}>
-              <div style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '.12em', textTransform: 'uppercase', color: RUBY, margin: '0 0 16px' }}>{L('zones.avail', 'Zones prioritaires')}</div>
+              {zones.length > 0 && (
+                <>
+                  <div style={zoneHead}>{L('zones.spots', 'Emplacements disponibles')}</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 22 }}>
+                    {zones.map((z) => (
+                      <button key={z.name} type="button" className="la-spot" onClick={(e) => { setZoneChoice(z.name); nav('contact')(e) }} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', font: 'inherit', background: '#FCFBF8', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 14px', cursor: 'pointer', transition: 'border-color .2s,background .2s' }}>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={RUBY} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto' }}><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
+                        <span style={{ minWidth: 0 }}>
+                          <span style={{ display: 'block', fontSize: '14px', fontWeight: 500, color: '#232220' }}>{z.name}</span>
+                          {z.meta && <span style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{z.meta}</span>}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <div style={{ height: 1, background: 'rgba(35,34,32,.08)', margin: '0 0 20px' }} />
+                </>
+              )}
+              <div style={zoneHead}>{L('zones.avail', 'Zones prioritaires')}</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                 {['Bruxelles', 'Namur', 'Liège', 'Charleroi', 'Mons', 'Nivelles', 'Louvain-la-Neuve', 'Tournai'].map((z) => (
                   <span key={z} style={{ background: '#F7F2EA', border: '1px solid rgba(35,34,32,.1)', borderRadius: 999, padding: '9px 16px', fontSize: '14px' }}>{z}</span>
@@ -395,8 +435,8 @@ export default function App() {
             <h2 style={{ fontWeight: 400, fontSize: 'clamp(28px,3.6vw,42px)', lineHeight: 1.1, letterSpacing: '-.02em', margin: '0 0 18px', maxWidth: '14ch' }}>{L('contact.title', 'Parlons de votre projet')}</h2>
             <p style={{ fontSize: '16.5px', lineHeight: 1.62, color: '#5C5950', margin: '0 0 28px', maxWidth: '44ch' }}>{L('contact.lede', 'Contactez-nous et nous vous recontacterons dans les plus brefs délais pour organiser une présentation détaillée.')}</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <ContactLine label={L('contact.email', 'E-mail')} value="franchise@latelierby.be" icon={<><path d="M4 4h16v16H4z" /><path d="M22 6l-10 7L2 6" /></>} />
-              <ContactLine label={L('contact.phone', 'Téléphone')} value="+32 (0)2 000 00 00" icon={<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.6A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L8 9.6a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2z" />} />
+              <ContactLine label={L('contact.email', 'E-mail')} value="franchise@atelierby.be" icon={<><path d="M4 4h16v16H4z" /><path d="M22 6l-10 7L2 6" /></>} />
+              <ContactLine label={L('contact.phone', 'Téléphone')} value="0486.13.25.77" icon={<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.6A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L8 9.6a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2z" />} />
             </div>
           </div>
           <form className="la-rev" onSubmit={submit} noValidate style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 'clamp(24px,3vw,36px)', boxShadow: '0 30px 70px -46px rgba(35,34,32,.4)' }}>
@@ -406,6 +446,27 @@ export default function App() {
             </div>
             <Field label={L('form.email', 'E-mail')} mb><input type="email" name="email" required autoComplete="email" placeholder="vous@exemple.be" style={inputStyle} /></Field>
             <Field label={L('form.phone', 'Téléphone')} mb><input type="tel" name="phone" autoComplete="tel" placeholder="+32 …" style={inputStyle} /></Field>
+            <Field label={L('form.zone', 'Emplacement souhaité')} mb>
+              <span style={{ position: 'relative', display: 'block' }}>
+                <select name="zone" value={zoneChoice} onChange={(e) => setZoneChoice(e.target.value)} style={selectStyle}>
+                  <option value="">{L('form.zone.ph', 'Choisissez un emplacement…')}</option>
+                  {zones.length > 0 && (
+                    <optgroup label={L('form.zone.group', 'Emplacements disponibles')}>
+                      {zones.map((z) => <option key={z.name} value={z.name}>{z.meta ? `${z.name} · ${z.meta}` : z.name}</option>)}
+                    </optgroup>
+                  )}
+                  <option value={OWN_SPOT}>{L('form.zone.own', "L'emplacement de mon choix")}</option>
+                </select>
+                <span style={{ position: 'absolute', right: 15, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', display: 'flex', color: '#8A847C' }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+                </span>
+              </span>
+            </Field>
+            {zoneChoice === OWN_SPOT && (
+              <Field label={L('form.zone.wish', 'Votre commune ou quartier')} mb>
+                <input type="text" name="zoneWish" maxLength={160} placeholder={L('form.zone.wishph', 'Ex. : Waterloo, Uccle, Namur…')} style={inputStyle} />
+              </Field>
+            )}
             <Field label={L('form.message', 'Message')} mb><textarea name="message" rows={4} placeholder="Votre projet, votre zone, vos questions…" style={{ ...inputStyle, resize: 'vertical' }} /></Field>
             <button type="submit" disabled={sending} className="la-cta" style={{ width: '100%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: RUBY, color: '#fff', border: 'none', cursor: sending ? 'default' : 'pointer', fontSize: '15px', fontWeight: 500, letterSpacing: '.02em', borderRadius: 999, padding: '15px 24px', transition: 'filter .25s,gap .3s', opacity: sending ? 0.75 : 1 }}>{sending ? L('form.sending', 'Envoi…') : L('form.submit', 'Envoyer ma demande')}<Arrow /></button>
             <p style={{ textAlign: 'center', fontSize: '12px', color: '#B8B2A8', margin: '14px 0 0' }}>{L('form.note', 'Sans engagement. Vos données restent confidentielles et ne sont jamais partagées.')}</p>
@@ -484,6 +545,8 @@ const ctaStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'cen
 const h2Style: React.CSSProperties = { fontWeight: 400, fontSize: 'clamp(26px,3.4vw,38px)', lineHeight: 1.12, letterSpacing: '-.02em', margin: '0 0 14px', maxWidth: '20ch' }
 const ledeStyle: React.CSSProperties = { fontSize: '16px', lineHeight: 1.62, color: '#5C5950', margin: 0, maxWidth: '56ch' }
 const inputStyle: React.CSSProperties = { fontFamily: "'Gotham'", fontSize: '15px', color: '#232220', background: '#FCFBF8', border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, padding: '13px 15px', width: '100%', transition: 'border-color .2s,box-shadow .2s', boxSizing: 'border-box' }
+const selectStyle: React.CSSProperties = { ...inputStyle, display: 'block', paddingRight: 40, cursor: 'pointer', appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none' }
+const zoneHead: React.CSSProperties = { fontSize: '12px', fontWeight: 600, letterSpacing: '.12em', textTransform: 'uppercase', color: RUBY, margin: '0 0 16px' }
 const socStyle: React.CSSProperties = { width: 42, height: 42, borderRadius: '50%', border: '1px solid rgba(255,255,255,.2)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .25s,border-color .25s,color .25s' }
 
 function LangBtn({ on, onClick, children, big }: { on: boolean; onClick: () => void; children: React.ReactNode; big?: boolean }) {
