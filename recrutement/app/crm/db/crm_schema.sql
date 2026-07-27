@@ -30,12 +30,13 @@ CREATE TABLE crm_stage_docs (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE crm_zones (
-  id       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  position INT UNSIGNED NOT NULL,
-  name     VARCHAR(160) NOT NULL,
-  type     VARCHAR(80) NOT NULL,
-  kind     ENUM('available','shop','target') NOT NULL,
-  meta     VARCHAR(120) NULL
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  position   INT UNSIGNED NOT NULL,
+  name       VARCHAR(160) NOT NULL,
+  type       VARCHAR(80) NOT NULL,
+  kind       ENUM('available','shop','target') NOT NULL,
+  meta       VARCHAR(120) NULL,
+  on_landing TINYINT(1) NOT NULL DEFAULT 0   -- proposé dans la liste déroulante de la page franchise
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE crm_candidates (
@@ -103,12 +104,12 @@ INSERT INTO crm_stage_docs (stage_id, position, name, required) VALUES
  ((SELECT id FROM crm_stages WHERE position=7),1,'Attestations d''assurance',1),
  ((SELECT id FROM crm_stages WHERE position=7),2,'Enregistrement AFSCA',1);
 
-INSERT INTO crm_zones (position, name, type, kind, meta) VALUES
- (0,'Nivelles — Grand-Place','Emplacement disponible','available','95 m² · T4 2026'),
- (1,'Louvain-la-Neuve — Agora','Emplacement disponible','available','78 m² · T1 2027'),
- (2,'Namur','Zone ciblée','target','En prospection'),
- (3,'Wavre','Boutique existante','shop','depuis 2021'),
- (4,'Charleroi','Zone ciblée','target','En prospection');
+INSERT INTO crm_zones (position, name, type, kind, meta, on_landing) VALUES
+ (0,'Nivelles — Grand-Place','Emplacement disponible','available','95 m² · T4 2026',1),
+ (1,'Louvain-la-Neuve — Agora','Emplacement disponible','available','78 m² · T1 2027',1),
+ (2,'Namur','Zone ciblée','target','En prospection',0),
+ (3,'Wavre','Boutique existante','shop','depuis 2021',0),
+ (4,'Charleroi','Zone ciblée','target','En prospection',0);
 
 INSERT INTO crm_candidates (position, name, email, zone, stage_idx, waiting, updated_label) VALUES
  (0,'Thomas Lemaire','thomas.lemaire@example.be','Nivelles — Grand-Place',5,1,'aujourd''hui'),

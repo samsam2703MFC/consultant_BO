@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS fl_leads (
   email      VARCHAR(190) NOT NULL,
   phone      VARCHAR(60)  NULL,
   message    TEXT NULL,
+  zone       VARCHAR(160) NULL,               -- emplacement choisi, ou « En attente »
+  zone_wish  VARCHAR(160) NULL,               -- commune souhaitée si « emplacement de mon choix »
   source     VARCHAR(60)  NOT NULL DEFAULT 'franchise-landing',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX (email),

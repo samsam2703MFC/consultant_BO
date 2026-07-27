@@ -1,16 +1,20 @@
 <?php
 /**
  * Franchise Landing — API.
- *   POST /lead : contact form. Creates, in ONE transaction:
+ *   GET  /zones : emplacements disponibles publiés par le CRM (liste déroulante).
+ *   POST /lead  : contact form. Creates, in ONE transaction:
  *     1. a raw lead      -> fl_leads
  *     2. a portal account -> cd_candidates (Niveau 1, e-mail + mot de passe)
  *     3. a CRM candidate  -> crm_candidates (étape « Dossier reçu »)
  *   All three share the e-mail, so the same person flows landing → CRM → portail.
+ *   Sans emplacement choisi, la localisation est notée « En attente » côté CRM.
  */
 declare(strict_types=1);
 
 require __DIR__ . '/db.php';
 $config = require __DIR__ . '/config.php';
+
+const PENDING_ZONE = 'En attente';
 
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $allowed = array_map('trim', explode(',', (string) ($config['cors_origins'] ?? '')));
@@ -18,17 +22,37 @@ if ($origin && in_array($origin, $allowed, true)) {
     header('Access-Control-Allow-Origin: ' . $origin);
     header('Vary: Origin');
     header('Access-Control-Allow-Headers: Content-Type');
-    header('Access-Control-Allow-Methods: POST, OPTIONS');
+    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 }
 header('Content-Type: application/json; charset=utf-8');
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') { http_response_code(204); exit; }
 
 function out($d, int $c = 200): void { http_response_code($c); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
 
+/**
+ * Emplacements disponibles cochés « visible sur la page franchise » dans le CRM.
+ * Retourne [] si le CRM n'est pas installé — la landing garde alors sa liste de secours.
+ */
+function landing_zones(PDO $pdo): array
+{
+    try {
+        $rows = $pdo->query(
+            "SELECT name, meta FROM crm_zones WHERE kind = 'available' AND on_landing = 1 ORDER BY position"
+        )->fetchAll();
+    } catch (Throwable $e) {
+        return [];
+    }
+    return array_map(fn($z) => ['name' => (string) $z['name'], 'meta' => (string) ($z['meta'] ?? '')], $rows);
+}
+
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = preg_replace('#^.*/api#', '', $path);
 $path = '/' . trim($path, '/');
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+if ($method === 'GET' && $path === '/zones') {
+    out(['zones' => landing_zones(db())]);
+}
 
 if (!($method === 'POST' && $path === '/lead')) {
     out(['error' => 'not_found', 'path' => $path], 404);
@@ -41,18 +65,26 @@ $last  = trim((string) ($b['last'] ?? ''));
 $email = strtolower(trim((string) ($b['email'] ?? '')));
 $phone = trim((string) ($b['phone'] ?? ''));
 $message = trim((string) ($b['message'] ?? ''));
-$zone = trim((string) ($b['zone'] ?? '')) ?: 'À préciser';
+$zoneChoice = trim((string) ($b['zone'] ?? ''));
+$zoneWish = mb_substr(trim((string) ($b['zoneWish'] ?? '')), 0, 160);
 
 if ($first === '' || $last === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
     out(['error' => 'invalid', 'message' => 'Prénom, nom et e-mail valides requis.'], 422);
 }
 
 $pdo = db();
+
+// Seul un emplacement publié est accepté ; « emplacement de mon choix », vide ou
+// valeur inconnue ⇒ localisation « En attente » (le CRM l'attribuera plus tard).
+$names = array_column(landing_zones($pdo), 'name');
+$zone = in_array($zoneChoice, $names, true) ? $zoneChoice : PENDING_ZONE;
+if ($zone !== PENDING_ZONE) $zoneWish = '';
+
 $pdo->beginTransaction();
 try {
     // 1. raw lead
-    $pdo->prepare('INSERT INTO fl_leads (first_name,last_name,email,phone,message,source,created_at) VALUES (?,?,?,?,?,?,NOW())')
-        ->execute([$first, $last, $email, $phone, $message, 'franchise-landing']);
+    $pdo->prepare('INSERT INTO fl_leads (first_name,last_name,email,phone,message,zone,zone_wish,source,created_at) VALUES (?,?,?,?,?,?,?,?,NOW())')
+        ->execute([$first, $last, $email, $phone, $message, $zone, $zoneWish !== '' ? $zoneWish : null, 'franchise-landing']);
 
     // 2. portal account (idempotent on e-mail)
     $st = $pdo->prepare('SELECT id FROM cd_candidates WHERE email = ?');
@@ -78,6 +110,13 @@ try {
             'INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label)
              VALUES (?,?,?,?,0,0,?)'
         )->execute([$pos, trim($first . ' ' . $last), $email, $zone, "aujourd'hui"]);
+
+        // la commune souhaitée est reprise en annotation pour l'équipe
+        if ($zoneWish !== '') {
+            $cid = (int) $pdo->lastInsertId();
+            $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label) VALUES (?,0,?,0,?,?)')
+                ->execute([$cid, 'Emplacement souhaité : ' . $zoneWish, 'Formulaire site', "aujourd'hui"]);
+        }
     }
 
     $pdo->commit();
@@ -86,7 +125,7 @@ try {
     out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
 }
 
-out(['ok' => true, 'account' => $account, 'portalUrl' => '/espace-candidat/']);
+out(['ok' => true, 'zone' => $zone, 'account' => $account, 'portalUrl' => '/espace-candidat/']);
 
 function gen_password(): string
 {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  STAGES, ZONES, CANDIDATES, type Stage, type Candidate, type Note, type Zone,
+  STAGES, ZONES, CANDIDATES, PENDING_ZONE, type Stage, type Candidate, type Note, type Zone,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
 import { getState, saveState } from './api'
@@ -114,6 +114,10 @@ export default function App() {
     set({ noteDraft: '', notePrivate: false })
   }
   const advanceStage = () => { patchCand((c) => { c.stageIdx = Math.min(N - 1, c.stageIdx + 1) }); set({ stageModalOpen: false }) }
+  const setCandZone = (zone: string) => patchCand((c) => { c.zone = zone })
+  const toggleZoneLanding = (name: string) => set((st) => ({
+    zones: st.zones.map((z) => (z.name === name ? { ...z, onLanding: !z.onLanding } : z)),
+  }))
   const confirmClosure = () => {
     const note = s.closureNote.trim()
     patchCand((c) => { c.closed = true; c.closureNote = note; c.closedDate = today(); c.waiting = false })
@@ -134,6 +138,10 @@ export default function App() {
   const canClose = atLast && !(mStage!.blocking && missingReq > 0)
   const advanceHint = cd && mStage!.blocking && missingReq > 0 ? `Étape bloquante : ${missingReq} document(s) requis manquant(s).` : ''
   const countWaiting = s.candidates.filter((c) => c.waiting && s.stages[clamp(c.stageIdx, N)].blocking).length
+  // candidats sans emplacement attribué (landing « emplacement de mon choix ») —
+  // regroupés à part pour qu'ils restent visibles dans la vue par localisation
+  const knownZones = new Set(s.zones.map((z) => z.name))
+  const pendingCands = s.candidates.map((c, i) => ({ c, i })).filter((o) => !knownZones.has(o.c.zone))
 
   return (
     <>
@@ -190,7 +198,7 @@ export default function App() {
                         </div>
                       </div>
                       <div className="crm-hidecol" style={{ width: 150, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{zoneShort(c.zone)}</span>
+                        <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: knownZones.has(c.zone) ? undefined : '#B8B2A8' }}>{c.zone ? zoneShort(c.zone) : PENDING_ZONE}</span>
                       </div>
                       <div style={{ width: 210, flex: '0 0 auto' }}>
                         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}><span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stg.name}</span><span style={{ fontSize: '11px', color: '#B8B2A8', flex: '0 0 auto' }}>{sidx + 1}/{N}</span></div>
@@ -229,24 +237,39 @@ export default function App() {
                         <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, background: '#232220', color: '#FCFBF8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600 }}>{list.length}</span>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                        {list.map(({ c, i }) => {
-                          const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]; const st = status(c, s.stages)
-                          return (
-                            <div key={i} onClick={() => set({ openCand: i })} className="crm-row" style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', transition: 'background .18s' }}>
-                              <span style={avatar(i, 30)}>{initials(c.name)}</span>
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
-                                <div style={{ fontSize: '11.5px', color: '#8A847C' }}>{stg.name} · {sidx + 1}/{N}</div>
-                              </div>
-                              <span style={{ width: 9, height: 9, borderRadius: '50%', background: st.dot, flex: '0 0 auto' }} />
-                            </div>
-                          )
-                        })}
+                        {list.map(({ c, i }) => <ZoneCandRow key={i} c={c} i={i} stages={s.stages} onOpen={() => set({ openCand: i })} />)}
                         {list.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 10px' }}>Aucun candidat positionné.</div>}
                       </div>
+                      {z.kind === 'available' && (
+                        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 16, paddingTop: 14, borderTop: '1px solid rgba(35,34,32,.08)', cursor: 'pointer' }}>
+                          <input type="checkbox" checked={!!z.onLanding} onChange={() => toggleZoneLanding(z.name)} style={{ width: 16, height: 16, flex: '0 0 auto', marginTop: 1, accentColor: ACCENT, cursor: 'pointer' }} />
+                          <span style={{ minWidth: 0 }}>
+                            <span style={{ display: 'block', fontSize: '13px', fontWeight: 600 }}>Proposé sur la page franchise</span>
+                            <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Visible dans la liste « Emplacement souhaité » du formulaire de contact.</span>
+                          </span>
+                        </label>
+                      )}
                     </div>
                   )
                 })}
+                {pendingCands.length > 0 && (
+                  <div className="crm-card" style={{ background: '#fff', border: '1px dashed rgba(35,34,32,.2)', borderRadius: 16, padding: 20, transition: 'border-color .2s,box-shadow .25s' }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>{PENDING_ZONE}</div>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                          <span style={{ fontSize: '11px', fontWeight: 600, color: '#8A847C', background: '#F1ECE4', borderRadius: 6, padding: '2px 8px' }}>Emplacement à définir</span>
+                          <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>venus du formulaire</span>
+                        </div>
+                      </div>
+                      <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, background: '#F1ECE4', color: '#5C5950', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600 }}>{pendingCands.length}</span>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                      {pendingCands.map(({ c, i }) => <ZoneCandRow key={i} c={c} i={i} stages={s.stages} onOpen={() => set({ openCand: i })} />)}
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.08)', lineHeight: 1.45 }}>Ouvrez un candidat pour lui attribuer un emplacement.</div>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -353,7 +376,7 @@ export default function App() {
                   <span style={avatar(ci!, 44)}>{initials(cd.name)}</span>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cd.name}</div>
-                    <div style={{ fontSize: '12px', color: '#8A847C', display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}><Pin sm />{cd.zone}</div>
+                    <div style={{ fontSize: '12px', color: '#8A847C', display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}><Pin sm />{cd.zone || PENDING_ZONE}</div>
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
@@ -377,6 +400,13 @@ export default function App() {
                   </div>
                   <Chevron />
                 </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14, color: ACCENT }}><Pin /><span style={sectionLabel}>Localisation</span></div>
+                <select className="crm-in" value={cd.zone || PENDING_ZONE} onChange={(e) => setCandZone(e.target.value)} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>
+                  <option value={PENDING_ZONE}>{PENDING_ZONE}</option>
+                  {s.zones.map((z) => <option key={z.name} value={z.name}>{z.name}</option>)}
+                  {cd.zone && cd.zone !== PENDING_ZONE && !knownZones.has(cd.zone) && <option value={cd.zone}>{cd.zone}</option>}
+                </select>
+                <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 24, lineHeight: 1.45 }}>« {PENDING_ZONE} » tant que le candidat n'a pas d'emplacement attribué.</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 16 }}><CheckCircle stroke={ACCENT} /><span style={sectionLabel}>Progression du parcours</span></div>
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   {s.stages.map((stg, i) => {
@@ -529,7 +559,7 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
         <div>
           <div style={{ fontSize: '11px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 700, marginBottom: 8 }}>L'Atelier By · Dossier candidat</div>
           <div style={{ fontSize: '26px', letterSpacing: '-.01em' }}>{cd.name}</div>
-          <div style={{ fontSize: '13px', color: '#5C5950', marginTop: 4 }}>{cd.zone} · Étape {csidx + 1}/{N} — {stages[csidx].name}</div>
+          <div style={{ fontSize: '13px', color: '#5C5950', marginTop: 4 }}>{cd.zone || PENDING_ZONE} · Étape {csidx + 1}/{N} — {stages[csidx].name}</div>
         </div>
         <div style={{ textAlign: 'right', fontSize: '12px', color: '#8A847C' }}>Édité le {today()}</div>
       </div>
@@ -625,6 +655,21 @@ function Drawer({ onClose, title, eyebrowText, children }: { onClose: () => void
         </div>
         <div style={{ padding: 24 }}>{children}</div>
       </div>
+    </div>
+  )
+}
+function ZoneCandRow({ c, i, stages, onOpen }: { c: Candidate; i: number; stages: Stage[]; onOpen: () => void }) {
+  const n = stages.length
+  const sidx = clamp(c.stageIdx, n)
+  const st = status(c, stages)
+  return (
+    <div onClick={onOpen} className="crm-row" style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', transition: 'background .18s' }}>
+      <span style={avatar(i, 30)}>{initials(c.name)}</span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
+        <div style={{ fontSize: '11.5px', color: '#8A847C' }}>{stages[sidx].name} · {sidx + 1}/{n}</div>
+      </div>
+      <span style={{ width: 9, height: 9, borderRadius: '50%', background: st.dot, flex: '0 0 auto' }} />
     </div>
   )
 }

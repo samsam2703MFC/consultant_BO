@@ -7,7 +7,12 @@ export type Candidate = {
   docState: DocState; notes: Note[]
   closed?: boolean; closureNote?: string; closedDate?: string
 }
-export type Zone = { name: string; type: string; kind: 'available' | 'shop' | 'target'; meta: string }
+// onLanding : l'emplacement est proposé dans la liste déroulante du formulaire
+// de la page franchise (réservé aux emplacements disponibles).
+export type Zone = { name: string; type: string; kind: 'available' | 'shop' | 'target'; meta: string; onLanding?: boolean }
+
+// Localisation d'un candidat qui n'a pas encore d'emplacement attribué.
+export const PENDING_ZONE = 'En attente'
 
 export const AV = ['#8D1D2C', '#232220', '#7A2E4A', '#6b4420', '#3F5B4C']
 
@@ -39,8 +44,8 @@ export const STAGES: Stage[] = [
 ]
 
 export const ZONES: Zone[] = [
-  { name: 'Nivelles — Grand-Place', type: 'Emplacement disponible', kind: 'available', meta: '95 m² · T4 2026' },
-  { name: 'Louvain-la-Neuve — Agora', type: 'Emplacement disponible', kind: 'available', meta: '78 m² · T1 2027' },
+  { name: 'Nivelles — Grand-Place', type: 'Emplacement disponible', kind: 'available', meta: '95 m² · T4 2026', onLanding: true },
+  { name: 'Louvain-la-Neuve — Agora', type: 'Emplacement disponible', kind: 'available', meta: '78 m² · T1 2027', onLanding: true },
   { name: 'Namur', type: 'Zone ciblée', kind: 'target', meta: 'En prospection' },
   { name: 'Wavre', type: 'Boutique existante', kind: 'shop', meta: 'depuis 2021' },
   { name: 'Charleroi', type: 'Zone ciblée', kind: 'target', meta: 'En prospection' },
