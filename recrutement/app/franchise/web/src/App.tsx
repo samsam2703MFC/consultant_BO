@@ -433,8 +433,8 @@ export default function App() {
             <h2 style={{ fontWeight: 400, fontSize: 'clamp(28px,3.6vw,42px)', lineHeight: 1.1, letterSpacing: '-.02em', margin: '0 0 18px', maxWidth: '14ch' }}>{L('contact.title', 'Parlons de votre projet')}</h2>
             <p style={{ fontSize: '16.5px', lineHeight: 1.62, color: '#5C5950', margin: '0 0 28px', maxWidth: '44ch' }}>{L('contact.lede', 'Contactez-nous et nous vous recontacterons dans les plus brefs délais pour organiser une présentation détaillée.')}</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <ContactLine label={L('contact.email', 'E-mail')} value="franchise@latelierby.be" icon={<><path d="M4 4h16v16H4z" /><path d="M22 6l-10 7L2 6" /></>} />
-              <ContactLine label={L('contact.phone', 'Téléphone')} value="+32 (0)2 000 00 00" icon={<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.6A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L8 9.6a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2z" />} />
+              <ContactLine label={L('contact.email', 'E-mail')} value="franchise@atelierby.be" icon={<><path d="M4 4h16v16H4z" /><path d="M22 6l-10 7L2 6" /></>} />
+              <ContactLine label={L('contact.phone', 'Téléphone')} value="0486.13.25.77" icon={<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.6A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L8 9.6a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2z" />} />
             </div>
           </div>
           <form className="la-rev" onSubmit={submit} noValidate style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 'clamp(24px,3vw,36px)', boxShadow: '0 30px 70px -46px rgba(35,34,32,.4)' }}>
