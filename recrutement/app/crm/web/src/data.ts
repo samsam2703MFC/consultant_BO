@@ -12,6 +12,7 @@ export type PortalProfile = {
   age?: number | null; level?: number | null; completion?: number | null; appliedOn?: string | null
 }
 export type Candidate = {
+  // email : clé de liaison avec le lead de la landing et le compte portail.
   name: string; email?: string; zone: string; stageIdx: number; waiting: boolean; updated: string
   docState: DocState; notes: Note[]
   closed?: boolean; closureNote?: string; closureReason?: string; closedDate?: string
@@ -30,6 +31,9 @@ export const CLOSURE_REASONS = [
   'Autre',
 ]
 export type Zone = { name: string; type: string; kind: 'available' | 'shop' | 'target'; meta: string }
+
+// Localisation d'un candidat qui n'a pas encore d'emplacement attribué.
+export const PENDING_ZONE = 'En attente'
 
 export const AV = ['#8D1D2C', '#232220', '#7A2E4A', '#6b4420', '#3F5B4C']
 

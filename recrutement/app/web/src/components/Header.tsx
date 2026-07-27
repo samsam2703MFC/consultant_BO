@@ -20,11 +20,13 @@ const navStyle = (active: boolean): React.CSSProperties => ({
 export default function Header({
   view,
   isN1,
+  initials,
   onNav,
   onProfil,
 }: {
   view: View
   isN1: boolean
+  initials: string
   onNav: (v: View) => void
   onProfil: () => void
 }) {
@@ -140,7 +142,7 @@ export default function Header({
               transition: 'border-color .2s',
             }}
           >
-            TL
+            {initials}
           </button>
         </div>
       </div>

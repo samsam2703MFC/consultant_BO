@@ -10,6 +10,9 @@ export type Opportunity = {
   id: number; position: number; city: string; spot: string; surface: string
   revenue: string; investment: string; completion: string; status: string
   kind: OppKind; photo: string | null; archived: number
+  // onLanding : proposé dans la liste « Emplacement souhaité » de la page franchise.
+  // ready : faux tant que la migration landing-zones.sql n'a pas été passée.
+  onLanding?: boolean; ready?: boolean
 }
 
 let onUnauthorized: (() => void) | null = null
@@ -100,6 +103,33 @@ export async function getState(): Promise<CrmState | null> {
     return d as CrmState
   } catch {
     return null
+  }
+}
+
+// Les opportunités vivent hors de /state : elles appartiennent au portail
+// (cd_opportunities) et se mettent à jour une par une.
+export async function getOpportunities(): Promise<Opportunity[]> {
+  try {
+    const r = await fetch(`${BASE}/opportunities`, { credentials: 'include' })
+    if (!r.ok) return []
+    const d = await r.json()
+    return Array.isArray(d?.opportunities) ? d.opportunities : []
+  } catch {
+    return []
+  }
+}
+
+export async function setOpportunityLanding(id: number, onLanding: boolean): Promise<boolean> {
+  try {
+    const r = await fetch(`${BASE}/opportunities`, {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, onLanding }),
+    })
+    return r.ok
+  } catch {
+    return false
   }
 }
 

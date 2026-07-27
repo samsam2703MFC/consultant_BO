@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
+  STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
 import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation } from './api'
@@ -75,6 +75,9 @@ interface State {
 
 const today = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
 
+/** Libellé d'un emplacement, identique à celui de l'écran Emplacements. */
+const oppName = (o: { city: string; spot: string }) => `${o.city} — ${o.spot}`.trim()
+
 export default function App() {
   const [s, setS] = useState<State>({
     view: 'accueil', openIdx: null, openCand: null, stageModalOpen: false,
@@ -84,6 +87,8 @@ export default function App() {
     zones: ZONES.map((z) => ({ ...z })),
     opportunities: [],
   })
+  // opportunités : hors de l'état persisté du CRM, elles viennent du portail
+  const [opps, setOpps] = useState<Opportunity[]>([])
   const modalRef = useRef<HTMLDivElement>(null)
   const [auth, setAuth] = useState<'checking' | 'in' | 'out'>('checking')
   const [user, setUser] = useState<CrmUser | null>(null)
@@ -357,6 +362,14 @@ export default function App() {
   const canClose = atLast && !(mStage!.blocking && missingReq > 0)
   const advanceHint = cd && mStage!.blocking && missingReq > 0 ? `Étape bloquante : ${missingReq} document(s) requis manquant(s).` : ''
   const countWaiting = s.candidates.filter((c) => c.waiting && s.stages[clamp(c.stageIdx, N)].blocking).length
+  // Localisations proposées dans la fiche candidat : emplacements réels
+  // (cd_opportunities) et zones du CRM. « En attente » couvre les candidats
+  // venus du formulaire sans emplacement choisi.
+  const zoneOptions = [...new Set([
+    ...s.opportunities.filter((o) => !o.archived).map(oppName),
+    ...s.zones.map((z) => z.name),
+    ...(cd && cd.zone && cd.zone !== PENDING_ZONE ? [cd.zone] : []),
+  ])]
 
   if (auth === 'checking') return <div style={{ minHeight: '100vh', background: '#FCFBF8' }} />
   if (auth === 'out') return <LoginGate onDone={(u) => { setUser(u); setAuth('in') }} />
@@ -485,7 +498,7 @@ export default function App() {
                         </div>
                       </div>
                       <div className="crm-hidecol" style={{ width: 150, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{zoneShort(c.zone)}</span>
+                        <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.zone && c.zone !== PENDING_ZONE ? undefined : '#B8B2A8' }}>{c.zone ? zoneShort(c.zone) : PENDING_ZONE}</span>
                       </div>
                       <div className="crm-cand-stage" style={{ width: 210, flex: '0 0 auto' }}>
                         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}><span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stg.name}</span><span style={{ fontSize: '11px', color: '#B8B2A8', flex: '0 0 auto' }}>{sidx + 1}/{N}</span></div>
@@ -774,6 +787,12 @@ export default function App() {
                   </div>
                   <Chevron />
                 </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12, color: ACCENT }}><Pin /><span style={sectionLabel}>Localisation</span></div>
+                <select className="crm-in" value={cd.zone || PENDING_ZONE} onChange={(e) => { const v = e.target.value; patchCand((c) => { c.zone = v }) }} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>
+                  <option value={PENDING_ZONE}>{PENDING_ZONE}</option>
+                  {zoneOptions.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+                <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 22, lineHeight: 1.45 }}>« {PENDING_ZONE} » tant que le candidat n'a pas d'emplacement attribué — c'est le cas des demandes venues du formulaire de la page franchise.</div>
                 {mStage!.needsAppointment && !candClosed && (
                   <StageAppointmentCard candidate={cd.name} stage={mStage!} />
                 )}
@@ -1080,7 +1099,7 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
         <div>
           <div style={{ fontSize: '11px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 700, marginBottom: 8 }}>L'Atelier By · Dossier candidat</div>
           <div style={{ fontSize: '26px', letterSpacing: '-.01em' }}>{cd.name}</div>
-          <div style={{ fontSize: '13px', color: '#5C5950', marginTop: 4 }}>{cd.zone} · Étape {csidx + 1}/{N} — {stages[csidx].name}</div>
+          <div style={{ fontSize: '13px', color: '#5C5950', marginTop: 4 }}>{cd.zone || PENDING_ZONE} · Étape {csidx + 1}/{N} — {stages[csidx].name}</div>
         </div>
         <div style={{ textAlign: 'right', fontSize: '12px', color: '#8A847C' }}>Édité le {today()}</div>
       </div>
@@ -1423,6 +1442,21 @@ function Drawer({ onClose, title, eyebrowText, children }: { onClose: () => void
         </div>
         <div style={{ padding: 24 }}>{children}</div>
       </div>
+    </div>
+  )
+}
+function ZoneCandRow({ c, i, stages, onOpen }: { c: Candidate; i: number; stages: Stage[]; onOpen: () => void }) {
+  const n = stages.length
+  const sidx = clamp(c.stageIdx, n)
+  const st = status(c, stages)
+  return (
+    <div onClick={onOpen} className="crm-row" style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', transition: 'background .18s' }}>
+      <span style={avatar(i, 30)}>{initials(c.name)}</span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
+        <div style={{ fontSize: '11.5px', color: '#8A847C' }}>{stages[sidx].name} · {sidx + 1}/{n}</div>
+      </div>
+      <span style={{ width: 9, height: 9, borderRadius: '50%', background: st.dot, flex: '0 0 auto' }} />
     </div>
   )
 }

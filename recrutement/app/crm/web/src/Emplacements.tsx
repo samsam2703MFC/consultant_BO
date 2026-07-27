@@ -56,6 +56,8 @@ export default function Emplacements() {
     await load()
   }
   const toggleArchive = async (o: Opportunity) => { await archiveOpportunity(o.id, !o.archived); await load() }
+  /** Propose (ou retire) l'emplacement dans la liste du formulaire de la page franchise. */
+  const toggleLanding = async (o: Opportunity) => { await saveOpportunity(o.id, { ...o, onLanding: !o.onLanding }); await load() }
   const remove = async (o: Opportunity) => {
     if (window.confirm(`Supprimer définitivement « ${o.city} — ${o.spot} » ? Cette action est irréversible.`)) {
       await deleteOpportunity(o.id); await load()
@@ -82,6 +84,11 @@ export default function Emplacements() {
       </div>
 
       <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
+        {items.some((o) => o.ready === false) && (
+          <div style={{ background: '#F9EEF0', borderBottom: '1px solid rgba(141,29,44,.16)', padding: '12px 18px', fontSize: '12.5px', lineHeight: 1.5, color: '#5C5950' }}>
+            <b style={{ color: ACCENT, fontWeight: 600 }}>Migration à passer.</b> Importez <code style={{ fontSize: '11.5px', background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>app/db/landing-zones.sql</code> dans phpMyAdmin pour proposer des emplacements sur la page franchise.
+          </div>
+        )}
         {visible.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun emplacement. Cliquez sur « Ajouter un emplacement ».</div>}
         {visible.map((o, i) => (
           <div key={o.id} className="crm-emp-row" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none', opacity: o.archived ? 0.55 : 1 }}>
@@ -91,6 +98,15 @@ export default function Emplacements() {
               <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{[o.surface, o.completion].filter(Boolean).join(' · ') || '—'}{o.archived ? ' · archivé' : ''}</div>
             </div>
             <span style={kindStyle(o.kind)}>{kindLabel(o.kind)}</span>
+            {o.kind === 'avail' && !o.archived && (
+              <label
+                title="Proposé dans la liste « Emplacement souhaité » du formulaire de la page franchise"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, flex: '0 0 auto', cursor: o.ready === false ? 'default' : 'pointer', opacity: o.ready === false ? 0.5 : 1, whiteSpace: 'nowrap' }}
+              >
+                <input type="checkbox" checked={!!o.onLanding} disabled={o.ready === false} onChange={() => toggleLanding(o)} style={{ width: 15, height: 15, accentColor: ACCENT, cursor: o.ready === false ? 'default' : 'pointer' }} />
+                <span style={{ fontSize: '12px', fontWeight: 600, color: o.onLanding ? '#1A6629' : '#8A847C' }}>Sur le site</span>
+              </label>
+            )}
             <div className="crm-emp-actions" style={{ display: 'flex', gap: 6, flex: '0 0 auto' }}>
               <button onClick={() => openEdit(o)} style={btn()}>Éditer</button>
               <button onClick={() => toggleArchive(o)} style={btn()}>{o.archived ? 'Désarchiver' : 'Archiver'}</button>

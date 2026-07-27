@@ -89,6 +89,10 @@ function opp_row(array $r): array
         'kind'       => $r['kind'],
         'photo'      => $r['photo'],
         'archived'   => (int) $r['archived'],
+        // proposé dans la liste « Emplacement souhaité » de la page franchise ;
+        // ready = false tant que la migration landing-zones.sql n'est pas passée
+        'onLanding'  => (bool) ($r['on_landing'] ?? 0),
+        'ready'      => array_key_exists('on_landing', $r),
     ];
 }
 
@@ -97,6 +101,20 @@ function opps_all(): array
 {
     $rows = db()->query('SELECT * FROM cd_opportunities ORDER BY archived, position, id')->fetchAll();
     return array_map('opp_row', $rows);
+}
+
+/** La colonne on_landing existe-t-elle ? (migration landing-zones.sql passée) */
+function opp_has_landing_flag(): bool
+{
+    static $has = null;
+    if ($has === null) {
+        try {
+            $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'on_landing'")->fetch();
+        } catch (Throwable $e) {
+            $has = false;
+        }
+    }
+    return $has;
 }
 
 /** Insert (id null) or update an opportunity; returns its id. */
@@ -115,6 +133,10 @@ function opp_save(?int $id, array $b): int
         'kind'       => in_array($b['kind'] ?? '', $kinds, true) ? $b['kind'] : 'prospect',
         'archived'   => !empty($b['archived']) ? 1 : 0,
     ];
+    // seul un emplacement disponible peut être proposé sur la page franchise
+    if (opp_has_landing_flag()) {
+        $f['on_landing'] = ($f['kind'] === 'avail' && !empty($b['onLanding'])) ? 1 : 0;
+    }
     if ($id === null) {
         $cols = implode(',', array_keys($f));
         $ph = implode(',', array_fill(0, count($f), '?'));
@@ -2401,8 +2423,31 @@ function read_state(): array
     return ['stages' => $stages, 'candidates' => $candidates, 'zones' => $zones];
 }
 
+/** Opportunités « disponibles » (cd_opportunities) et leur publication sur la landing. */
+function read_opportunities(): array
+{
+    $rows = db()->query(
+        "SELECT id, city, spot, surface, completion, status, on_landing
+           FROM cd_opportunities WHERE kind = 'avail' ORDER BY position"
+    )->fetchAll();
+    return array_map(fn($o) => [
+        'id' => (int) $o['id'],
+        'name' => trim($o['city'] . ' — ' . $o['spot']),
+        'meta' => trim($o['surface'] . ' · ' . $o['completion']),
+        'status' => $o['status'],
+        'onLanding' => (bool) $o['on_landing'],
+    ], $rows);
+}
+
 function write_state(array $st): void
 {
+    // Garde-fou : l'écriture remplace TOUT le CRM. Un corps tronqué (requête
+    // interrompue, appel mal formé) ne doit pas effacer étapes et candidats.
+    if (!isset($st['stages']) || !is_array($st['stages']) || $st['stages'] === []
+        || !isset($st['candidates']) || !is_array($st['candidates'])) {
+        out(['error' => 'incomplete_state', 'message' => 'État incomplet : « stages » et « candidates » sont requis.'], 422);
+    }
+
     $pdo = db();
     $pdo->beginTransaction();
     try {
@@ -2440,6 +2485,7 @@ function write_state(array $st): void
         $insNote = $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label) VALUES (?,?,?,?,?,?)');
         $insCDoc = $pdo->prepare('INSERT INTO crm_candidate_docs (candidate_id,stage_idx,doc_name,file_name,received) VALUES (?,?,?,?,?)');
         foreach (($st['candidates'] ?? []) as $i => $c) {
+            $email = trim((string) ($c['email'] ?? ''));
             $insCand->execute([
                 $i, (string) ($c['name'] ?? ''),
                 isset($c['email']) && $c['email'] !== '' ? mb_substr((string) $c['email'], 0, 190) : null,
