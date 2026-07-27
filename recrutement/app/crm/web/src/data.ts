@@ -13,7 +13,8 @@ export type Zone = { name: string; type: string; kind: 'available' | 'shop' | 't
 
 // Opportunité disponible (cd_opportunities). onLanding : proposée dans la liste
 // déroulante du formulaire de la page franchise.
-export type Opportunity = { id: number; name: string; meta: string; status: string; onLanding: boolean }
+// ready : faux tant que la migration landing-zones.sql n'a pas été passée.
+export type Opportunity = { id: number; name: string; meta: string; status: string; onLanding: boolean; ready?: boolean }
 
 // Localisation d'un candidat qui n'a pas encore d'emplacement attribué.
 export const PENDING_ZONE = 'En attente'

@@ -288,9 +288,17 @@ export default function App() {
                 <p style={{ fontSize: '13px', lineHeight: 1.55, color: '#8A847C', margin: '0 0 6px', maxWidth: '68ch' }}>
                   Les emplacements cochés apparaissent dans la liste « Emplacement souhaité » du formulaire de contact. Ils viennent des opportunités marquées « Disponible ».
                 </p>
+                {opps.length > 0 && opps[0].ready === false && (
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 12, padding: '12px 14px', margin: '10px 0 4px' }}>
+                    <Alert />
+                    <span style={{ fontSize: '12.5px', lineHeight: 1.5, color: '#5C5950' }}>
+                      <b style={{ color: ACCENT, fontWeight: 600 }}>Migration à passer.</b> Importez <code style={{ fontSize: '11.5px', background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>db/landing-zones.sql</code> dans phpMyAdmin pour pouvoir publier des emplacements sur la page franchise.
+                    </span>
+                  </div>
+                )}
                 {opps.map((o) => (
-                  <label key={o.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '13px 0', borderTop: '1px solid rgba(35,34,32,.07)', cursor: 'pointer' }}>
-                    <input type="checkbox" checked={o.onLanding} onChange={() => toggleOppLanding(o)} style={{ width: 16, height: 16, flex: '0 0 auto', marginTop: 2, accentColor: ACCENT, cursor: 'pointer' }} />
+                  <label key={o.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '13px 0', borderTop: '1px solid rgba(35,34,32,.07)', cursor: o.ready === false ? 'default' : 'pointer', opacity: o.ready === false ? 0.6 : 1 }}>
+                    <input type="checkbox" checked={o.onLanding} disabled={o.ready === false} onChange={() => toggleOppLanding(o)} style={{ width: 16, height: 16, flex: '0 0 auto', marginTop: 2, accentColor: ACCENT, cursor: o.ready === false ? 'default' : 'pointer' }} />
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ display: 'block', fontSize: '14px', fontWeight: 600, letterSpacing: '-.01em' }}>{o.name}</span>
                       <span style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{o.meta} · {o.status}</span>
