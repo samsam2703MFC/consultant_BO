@@ -2423,19 +2423,35 @@ function read_state(): array
     return ['stages' => $stages, 'candidates' => $candidates, 'zones' => $zones];
 }
 
-/** Opportunités « disponibles » (cd_opportunities) et leur publication sur la landing. */
+/**
+ * Opportunités « disponibles » (cd_opportunities) et leur publication sur la landing.
+ * Tant que la migration landing-zones.sql n'est pas passée, la colonne on_landing
+ * manque : on liste quand même les emplacements, tous non publiés, plutôt que de
+ * renvoyer une erreur qui viderait l'écran.
+ */
 function read_opportunities(): array
 {
-    $rows = db()->query(
-        "SELECT id, city, spot, surface, completion, status, on_landing
-           FROM cd_opportunities WHERE kind = 'avail' ORDER BY position"
-    )->fetchAll();
+    $pdo = db();
+    $hasFlag = true;
+    try {
+        $rows = $pdo->query(
+            "SELECT id, city, spot, surface, completion, status, on_landing
+               FROM cd_opportunities WHERE kind = 'avail' ORDER BY position"
+        )->fetchAll();
+    } catch (Throwable $e) {
+        $hasFlag = false;
+        $rows = $pdo->query(
+            "SELECT id, city, spot, surface, completion, status
+               FROM cd_opportunities WHERE kind = 'avail' ORDER BY position"
+        )->fetchAll();
+    }
     return array_map(fn($o) => [
         'id' => (int) $o['id'],
         'name' => trim($o['city'] . ' — ' . $o['spot']),
         'meta' => trim($o['surface'] . ' · ' . $o['completion']),
         'status' => $o['status'],
-        'onLanding' => (bool) $o['on_landing'],
+        'onLanding' => $hasFlag && (bool) $o['on_landing'],
+        'ready' => $hasFlag,
     ], $rows);
 }
 
