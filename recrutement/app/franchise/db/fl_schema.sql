@@ -1,5 +1,7 @@
 -- Franchise Landing — lead capture table (loads into the existing atelierby_db).
--- phpMyAdmin: select atelierby_db → Import; or: mysql -u sam -p atelierby_db < fl_schema.sql
+-- phpMyAdmin: select atelierby_db → Import; or, en ligne de commande (le client
+-- MariaDB utilise latin1 par défaut, ce qui corromprait les accents) :
+--   mysql --default-character-set=utf8mb4 -u sam -p atelierby_db < fl_schema.sql
 USE atelierby_db;
 
 CREATE TABLE IF NOT EXISTS fl_leads (

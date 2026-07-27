@@ -74,7 +74,7 @@ export default function App() {
 
   return (
     <div style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', background: '#FCFBF8', minHeight: '100vh', WebkitFontSmoothing: 'antialiased' }}>
-      <Header view={view} isN1={n1} onNav={nav} onProfil={() => nav('profil')} />
+      <Header view={view} isN1={n1} initials={candidate.initials} onNav={nav} onProfil={() => nav('profil')} />
 
       {view === 'dashboard' && <Dashboard candidate={candidate} steps={data.journey} onNav={nav} />}
       {view === 'badges' && <Badges badges={data.badges} onBack={goDash} />}

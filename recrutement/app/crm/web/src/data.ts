@@ -3,7 +3,9 @@ export type Stage = { name: string; blocking: boolean; subject: string; body: st
 export type Note = { text: string; private: boolean; author: string; date: string }
 export type DocState = Record<string, { received: boolean; file: string }>
 export type Candidate = {
-  name: string; zone: string; stageIdx: number; waiting: boolean; updated: string
+  // email : clé de liaison avec le lead de la landing et le compte portail —
+  // conservée telle quelle par l'app et renvoyée à l'enregistrement.
+  name: string; email?: string; zone: string; stageIdx: number; waiting: boolean; updated: string
   docState: DocState; notes: Note[]
   closed?: boolean; closureNote?: string; closedDate?: string
 }

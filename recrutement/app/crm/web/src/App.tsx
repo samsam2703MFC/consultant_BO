@@ -258,8 +258,7 @@ export default function App() {
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>{PENDING_ZONE}</div>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
-                          <span style={{ fontSize: '11px', fontWeight: 600, color: '#8A847C', background: '#F1ECE4', borderRadius: 6, padding: '2px 8px' }}>Emplacement à définir</span>
-                          <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>venus du formulaire</span>
+                          <span style={{ fontSize: '11px', fontWeight: 600, color: '#8A847C', background: '#F1ECE4', borderRadius: 6, padding: '2px 8px', whiteSpace: 'nowrap' }}>Emplacement à définir</span>
                         </div>
                       </div>
                       <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, background: '#F1ECE4', color: '#5C5950', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600 }}>{pendingCands.length}</span>

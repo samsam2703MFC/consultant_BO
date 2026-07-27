@@ -1,6 +1,7 @@
 -- Emplacements proposés sur la page franchise (liste déroulante du formulaire).
--- Run AFTER crm_* and fl_leads exist:
---   mysql -u sam -p atelierby_db < landing-zones.sql
+-- Run AFTER crm_* and fl_leads exist (le client MariaDB utilise latin1 par
+-- défaut, ce qui corromprait les accents) :
+--   mysql --default-character-set=utf8mb4 -u sam -p atelierby_db < landing-zones.sql
 
 USE atelierby_db;
 
