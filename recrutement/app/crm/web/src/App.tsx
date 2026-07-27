@@ -1,12 +1,61 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  STAGES, ZONES, CANDIDATES, PENDING_ZONE, type Stage, type Candidate, type Note, type Zone, type Opportunity,
+  STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
-import { getState, saveState, getOpportunities, setOpportunityLanding } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation } from './api'
+import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
+import LoginGate from './LoginGate'
+import Emplacements from './Emplacements'
+import Documents from './Documents'
+import Appointments from './Appointments'
+import Dashboard from './Dashboard'
+import GuideCenter from './Guide'
+import Messagerie from './Messagerie'
+import Archives from './Archives'
+import Analytics from './Analytics'
+import SettingsHub from './SettingsHub'
 
 const ACCENT = '#8D1D2C'
-type View = 'candidates' | 'locations' | 'settings'
+const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
+  candidat: { label: 'Candidat', color: '#8D1D2C', bg: '#F9EEF0' },
+  mail: { label: 'Mail', color: '#2E5FA6', bg: '#EAF0F9' },
+  contrat: { label: 'Contrat', color: '#6b4420', bg: '#F4EFE8' },
+  modele: { label: 'Modèle', color: '#4B3F7A', bg: '#EFEDF6' },
+}
+type View = 'accueil' | 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings'
+
+// ---- variables de fusion des e-mails d'étape ----
+const firstName = (name: string) => (name || '').trim().split(/\s+/)[0] || ''
+const VAR_RE = /\{\{\s*([\w.-]+)\s*\}\}|\{\s*([\w.-]+)\s*\}/g
+/** Remplace {clé} / {{clé}} par les valeurs (laisse tel quel si inconnue). */
+const applyVars = (text: string, vars: Record<string, string>): string =>
+  (text || '').replace(VAR_RE, (m, a, b) => { const k = a ?? b; return k in vars ? vars[k] : m })
+const buildVars = (c: Candidate, stage: Stage, settings: AiSettings | null): Record<string, string> => ({
+  prenom: firstName(c.name),
+  nom: c.name,
+  email: c.email || '',
+  zone: c.zone,
+  date: new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' }),
+  etape: stage.name,
+  email_recruteur: settings?.recruiterEmail || '',
+  recruteur: settings?.recruiterEmail || '',
+  email_marque: settings?.brandRepEmail || '',
+  representant: settings?.brandRepName || '',
+  representant_marque: settings?.brandRepName || '',
+})
+/** Variables reconnues, pour l'aide affichée dans l'éditeur d'étape. */
+const STAGE_VARS: { key: string; desc: string }[] = [
+  { key: 'prenom', desc: 'Prénom du candidat' },
+  { key: 'nom', desc: 'Nom complet du candidat' },
+  { key: 'email', desc: 'E-mail du candidat' },
+  { key: 'zone', desc: 'Zone / emplacement' },
+  { key: 'date', desc: 'Date du jour' },
+  { key: 'etape', desc: 'Nom de l’étape' },
+  { key: 'email_recruteur', desc: 'E-mail du recruteur (Paramètres)' },
+  { key: 'email_marque', desc: 'E-mail du représentant de la marque (Paramètres)' },
+  { key: 'representant', desc: 'Nom du représentant de la marque (Paramètres)' },
+]
 
 interface State {
   view: View
@@ -17,40 +66,129 @@ interface State {
   notePrivate: boolean
   showClosure: boolean
   closureNote: string
+  closureReason: string
   stages: Stage[]
   candidates: Candidate[]
   zones: Zone[]
+  opportunities: Opportunity[]
 }
 
 const today = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
 
+/** Libellé d'un emplacement, identique à celui de l'écran Emplacements. */
+const oppName = (o: { city: string; spot: string }) => `${o.city} — ${o.spot}`.trim()
+
 export default function App() {
   const [s, setS] = useState<State>({
-    view: 'candidates', openIdx: null, openCand: null, stageModalOpen: false,
-    noteDraft: '', notePrivate: false, showClosure: false, closureNote: '',
+    view: 'accueil', openIdx: null, openCand: null, stageModalOpen: false,
+    noteDraft: '', notePrivate: false, showClosure: false, closureNote: '', closureReason: '',
     stages: STAGES.map((x) => ({ ...x, docs: x.docs.map((d) => ({ ...d })) })),
     candidates: CANDIDATES.map((c) => ({ ...c, docState: { ...c.docState }, notes: c.notes.map((n) => ({ ...n })) })),
     zones: ZONES.map((z) => ({ ...z })),
+    opportunities: [],
   })
   // opportunités : hors de l'état persisté du CRM, elles viennent du portail
   const [opps, setOpps] = useState<Opportunity[]>([])
   const modalRef = useRef<HTMLDivElement>(null)
+  const [auth, setAuth] = useState<'checking' | 'in' | 'out'>('checking')
+  const [user, setUser] = useState<CrmUser | null>(null)
+  const authRef = useRef(auth); authRef.current = auth
+  const [acctOpen, setAcctOpen] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
+  const [quickNote, setQuickNote] = useState(false)
+  const navRef = useRef<HTMLDivElement>(null)
+  const acctRef = useRef<HTMLDivElement>(null)
+  const [settings, setSettings] = useState<AiSettings | null>(null)
+  const [stageFiles, setStageFiles] = useState<StageFile[]>([])
+  const [unread, setUnread] = useState(0)
+  const [candInfoOpen, setCandInfoOpen] = useState(false)
+  const [candMsgs, setCandMsgs] = useState<Message[]>([])
+  const [openStageEmail, setOpenStageEmail] = useState<number | null>(null)
+  const [templates, setTemplates] = useState<DocTemplate[]>([])
+  const [genBusy, setGenBusy] = useState(false)
+  const [stagesOpen, setStagesOpen] = useState(false)
+  const [saveErr, setSaveErr] = useState(false)
+  const [search, setSearch] = useState('')
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([])
+  const [candAppts, setCandAppts] = useState<Appointment[]>([])
+  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string } | null>(null)
+  const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
+  const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
+  const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const showFlash = (ok: boolean, msg: string) => {
+    setFlash({ ok, msg })
+    if (flashTimer.current) clearTimeout(flashTimer.current)
+    flashTimer.current = setTimeout(() => setFlash(null), 6000)
+  }
+  useEffect(() => {
+    if (!acctOpen) return
+    const onDoc = (e: MouseEvent) => { if (acctRef.current && !acctRef.current.contains(e.target as Node)) setAcctOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setAcctOpen(false) }
+    document.addEventListener('mousedown', onDoc)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey) }
+  }, [acctOpen])
   const N = s.stages.length
   const set = (patch: Partial<State> | ((st: State) => Partial<State>)) =>
     setS((st) => ({ ...st, ...(typeof patch === 'function' ? patch(st) : patch) }))
 
-  // ---- persistence: load from server on mount, save (debounced) on change ----
+  // ---- Échap ferme l'overlay au premier plan (modale la plus haute d'abord) ----
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || acctOpen) return
+      if (s.showClosure) { set({ showClosure: false }); return }
+      if (openStageEmail != null) { setOpenStageEmail(null); return }
+      if (s.stageModalOpen) { set({ stageModalOpen: false, noteDraft: '', notePrivate: false }); return }
+      if (s.openCand != null) { set({ openCand: null, stageModalOpen: false }); return }
+      if (s.openIdx != null) { set({ openIdx: null }) }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [acctOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx])
+
+  // ---- Recherche globale (candidats, e-mails, contrats, modèles) — débounce ----
+  useEffect(() => {
+    const q = search.trim()
+    if (q.length < 2) { setSearchResults([]); return }
+    const t = setTimeout(() => { globalSearch(q).then(setSearchResults) }, 220)
+    return () => clearTimeout(t)
+  }, [search])
+  const openResult = (res: SearchResult) => {
+    setSearch(''); setSearchResults([])
+    if (res.type === 'candidat') {
+      const idx = s.candidates.findIndex((c) => c.name === res.ref)
+      set(idx >= 0 ? { view: 'candidates', openCand: idx, openIdx: null } : { view: 'candidates', openIdx: null, openCand: null })
+    } else if (res.type === 'mail') set({ view: 'messagerie', openIdx: null, openCand: null })
+    else set({ view: 'documents', openIdx: null, openCand: null })
+  }
+
+  // ---- auth gate: verify the consultant session before loading anything ----
   const loaded = useRef(false)
   useEffect(() => {
+    setUnauthorizedHandler(() => { loaded.current = false; setUser(null); setAuth('out') })
+    getSession().then((sess) => { setUser(sess.user); setAuth(sess.authenticated ? 'in' : 'out') })
+    return () => setUnauthorizedHandler(null)
+  }, [])
+
+  // ---- persistence: load from server once authenticated, save (debounced) on change ----
+  useEffect(() => {
+    if (auth !== 'in') return
     getState().then((d) => {
       if (d) set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES })
       loaded.current = true
     })
-    getOpportunities().then(setOpps)
-  }, [])
+    listOpportunities().then((o) => set({ opportunities: o }))
+    getSettings().then(setSettings)
+    reloadStageFiles()
+    listTemplates().then(setTemplates)
+  }, [auth])
+  const doLogout = async () => { await logout(); loaded.current = false; setUser(null); setAuth('out') }
   useEffect(() => {
     if (!loaded.current) return
-    const t = setTimeout(() => { saveState({ stages: s.stages, candidates: s.candidates, zones: s.zones }) }, 600)
+    const t = setTimeout(() => {
+      saveState({ stages: s.stages, candidates: s.candidates, zones: s.zones }).then((ok) => setSaveErr(!ok))
+    }, 600)
     return () => clearTimeout(t)
   }, [s.stages, s.candidates, s.zones])
 
@@ -60,13 +198,48 @@ export default function App() {
   editingRef.current = s.openIdx != null || s.openCand != null || s.stageModalOpen || s.showClosure
   useEffect(() => {
     const onFocus = () => {
-      if (editingRef.current) return
+      if (authRef.current !== 'in' || editingRef.current) return
       getState().then((d) => { if (d) set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES }) })
-      getOpportunities().then(setOpps)
+      listOpportunities().then((o) => set({ opportunities: o }))
     }
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
   }, [])
+
+  // ---- e-mails reçus non lus : pastille apricot + notification navigateur ----
+  const prevUnread = useRef(0)
+  useEffect(() => {
+    if (auth !== 'in') return
+    let alive = true
+    const refresh = () => { if (s.view !== 'messagerie') unreadMessages().then((n) => {
+      if (!alive) return
+      if (n > prevUnread.current && localStorage.getItem('crm_notif') === '1' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try { new Notification("L'Atelier By — nouvel e-mail", { body: `${n} e-mail(s) reçu(s) non lu(s).`, tag: 'crm-mail' }) } catch { /* ignore */ }
+      }
+      prevUnread.current = n; setUnread(n)
+    }) }
+    refresh()
+    const iv = setInterval(refresh, 90000)
+    return () => { alive = false; clearInterval(iv) }
+  }, [auth, s.view])
+  // À l'ouverture de la Messagerie, tout marquer lu et éteindre la pastille.
+  useEffect(() => {
+    if (auth === 'in' && s.view === 'messagerie') { void markMessagesRead(); setUnread(0); prevUnread.current = 0 }
+    // Téléphone : centre l'onglet actif dans la barre de navigation (défilable).
+    if (window.innerWidth <= 820) {
+      const el = navRef.current?.querySelector('[data-active]')
+      if (el) try { (el as HTMLElement).scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }) } catch { /* anciens navigateurs */ }
+    }
+  }, [auth, s.view])
+  // Replier la fiche d'infos + charger les e-mails du candidat à l'ouverture.
+  useEffect(() => {
+    setCandInfoOpen(false); setOpenStageEmail(null)
+    const c = s.openCand != null ? s.candidates[s.openCand] : null
+    if (c?.name) {
+      listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))
+      listAppointments(c.name).then((r) => setCandAppts(r.appointments))
+    } else { setCandMsgs([]); setCandAppts([]) }
+  }, [s.openCand])
 
   useEffect(() => {
     if (s.stageModalOpen && modalRef.current) {
@@ -117,16 +290,62 @@ export default function App() {
     patchCand((c) => { c.notes = [{ text: t, private: priv, author: 'Vous', date: "à l'instant" } as Note, ...c.notes] })
     set({ noteDraft: '', notePrivate: false })
   }
-  const advanceStage = () => { patchCand((c) => { c.stageIdx = Math.min(N - 1, c.stageIdx + 1) }); set({ stageModalOpen: false }) }
-  const setCandZone = (zone: string) => patchCand((c) => { c.zone = zone })
-  const toggleOppLanding = (o: Opportunity) => {
-    setOpps((list) => list.map((x) => (x.id === o.id ? { ...x, onLanding: !x.onLanding } : x)))
-    setOpportunityLanding(o.id, !o.onLanding)
+  /** Envoie l'e-mail de l'étape au candidat (variables résolues), après confirmation. */
+  const sendStageEmail = async (c: Candidate, stage: Stage, stageIdx: number) => {
+    const subjTpl = (stage.subject || '').trim()
+    const bodyTpl = (stage.body || '').trim()
+    if (!subjTpl && !bodyTpl) return                       // pas d'e-mail configuré pour cette étape
+    if (!c.email) { showFlash(false, `Étape validée. Renseignez l'e-mail de ${c.name} dans son dossier pour l'envoi automatique.`); return }
+    if (!settings?.smtpConfigured) { showFlash(false, `Étape validée. Connectez l'e-mail (⚙ dans Messagerie) pour l'envoi automatique.`); return }
+    const vars = buildVars(c, stage, settings)
+    const subject = applyVars(subjTpl, vars)
+    const body = applyVars(bodyTpl, vars)
+    setStagePreview({ c, stage, stageIdx, subject, body })   // aperçu avant envoi
+  }
+  /** Envoi effectif de l'e-mail d'étape, après l'aperçu. */
+  const confirmSendStageEmail = async () => {
+    const p = stagePreview; if (!p) return
+    setStagePreview(null)
+    const { c, stage, stageIdx, subject, body } = p
+    const nextIdx = Math.min(N - 1, stageIdx + 1)
+    const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body, tags: ['Étape', stage.name], annexesStage: stage.name, stageFileIdx: stageIdx, nextStageFileIdx: nextIdx > stageIdx ? nextIdx : undefined })
+    if (res.ok && res.status === 'envoye') showFlash(true, `E-mail « ${subject} » envoyé à ${c.name} (documents de l'étape joints le cas échéant).`)
+    else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status}. À vérifier dans Messagerie.`)
+    else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)
+    listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))   // rafraîchir l'indicateur ✉
+  }
+  /** Génère (et éventuellement envoie à signer) un modèle d'étape pour un candidat, en 1 clic. */
+  const genStageDoc = async (c: Candidate, stageName: string, tpl: DocTemplate, sign: boolean) => {
+    if (genBusy) return
+    const ctx = { name: c.name, zone: c.zone, email: c.email, portal: c.portal }
+    const values = resolveDocValues(tpl.variables, ctx, stageName, user?.name ?? '')
+    const miss = missingRequired(tpl.variables, values)
+    if (miss.length) { showFlash(false, `Variables à saisir pour « ${tpl.name} » : ${miss.join(', ')} — générez-le depuis l'onglet Documents.`); return }
+    setGenBusy(true)
+    const name = `${tpl.name} — ${c.name}`
+    const id = await saveDocument({ templateId: tpl.id, typeId: tpl.typeId, name, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), mergeDoc(tpl.body, values)) })
+    if (id == null) { setGenBusy(false); showFlash(false, 'Échec de la génération du document.'); return }
+    if (sign) {
+      if (!c.email) { setGenBusy(false); showFlash(false, `Document généré. Renseignez l'e-mail de ${c.name} pour l'envoyer à signer.`); return }
+      const r = await sendToDocuSign({ documentId: id, signerEmail: c.email, signerName: c.name, prospect: c.name, subject: 'À signer : ' + name })
+      setGenBusy(false)
+      showFlash(r.ok, r.ok ? `« ${tpl.name} » généré et envoyé à signer à ${c.name}.` : `Document généré. Envoi DocuSign échoué : ${r.error || ''}.`)
+    } else { setGenBusy(false); showFlash(true, `« ${tpl.name} » généré pour ${c.name} (onglet Documents).`) }
+  }
+  const advanceStage = () => {
+    if (!cd) return
+    const c = cd
+    const nextIdx = Math.min(N - 1, csidx + 1)
+    const nextStage = s.stages[nextIdx]
+    patchCand((x) => { x.stageIdx = Math.min(N - 1, x.stageIdx + 1) }); set({ stageModalOpen: false })
+    void sendStageEmail(c, nextStage, nextIdx)
   }
   const confirmClosure = () => {
+    const reason = s.closureReason.trim()
+    if (!reason) return                       // motif requis
     const note = s.closureNote.trim()
-    patchCand((c) => { c.closed = true; c.closureNote = note; c.closedDate = today(); c.waiting = false })
-    set({ showClosure: false, stageModalOpen: false, closureNote: '' })
+    patchCand((c) => { c.closed = true; c.closureNote = note; c.closureReason = reason; c.closedDate = today(); c.waiting = false })
+    set({ showClosure: false, stageModalOpen: false, closureNote: '', closureReason: '' })
   }
 
   // ================= derived =================
@@ -143,55 +362,116 @@ export default function App() {
   const canClose = atLast && !(mStage!.blocking && missingReq > 0)
   const advanceHint = cd && mStage!.blocking && missingReq > 0 ? `Étape bloquante : ${missingReq} document(s) requis manquant(s).` : ''
   const countWaiting = s.candidates.filter((c) => c.waiting && s.stages[clamp(c.stageIdx, N)].blocking).length
-  // candidats sans emplacement attribué (landing « emplacement de mon choix ») —
-  // regroupés à part pour qu'ils restent visibles dans la vue par localisation
-  const isPending = (z: string) => !z || z === PENDING_ZONE
-  const pendingCands = s.candidates.map((c, i) => ({ c, i })).filter((o) => isPending(o.c.zone))
-  // un candidat peut être positionné sur une opportunité absente de crm_zones :
-  // on lui crée une carte pour qu'il n'échappe pas à la vue
-  const zoneNames = new Set(s.zones.map((z) => z.name))
-  const extraZones: Zone[] = [...new Set(s.candidates.map((c) => c.zone).filter((z) => !isPending(z) && !zoneNames.has(z)))]
-    .map((name) => {
-      const o = opps.find((x) => x.name === name)
-      return { name, type: o ? 'Emplacement disponible' : 'Emplacement', kind: o ? 'available' : 'target', meta: o?.meta ?? '' }
-    })
-  const zoneCards = [...s.zones, ...extraZones]
-  // choix proposés dans la fiche candidat : zones du CRM + opportunités disponibles
+  // Localisations proposées dans la fiche candidat : emplacements réels
+  // (cd_opportunities) et zones du CRM. « En attente » couvre les candidats
+  // venus du formulaire sans emplacement choisi.
   const zoneOptions = [...new Set([
+    ...s.opportunities.filter((o) => !o.archived).map(oppName),
     ...s.zones.map((z) => z.name),
-    ...opps.map((o) => o.name),
-    ...(cd && !isPending(cd.zone) ? [cd.zone] : []),
+    ...(cd && cd.zone && cd.zone !== PENDING_ZONE ? [cd.zone] : []),
   ])]
+
+  if (auth === 'checking') return <div style={{ minHeight: '100vh', background: '#FCFBF8' }} />
+  if (auth === 'out') return <LoginGate onDone={(u) => { setUser(u); setAuth('in') }} />
 
   return (
     <>
       <div className="crm-app" style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', background: '#FCFBF8', minHeight: '100vh', WebkitFontSmoothing: 'antialiased' }}>
         {/* HEADER */}
         <header style={{ position: 'sticky', top: 0, zIndex: 50, background: 'rgba(252,251,248,.92)', backdropFilter: 'blur(12px)', borderBottom: '1px solid rgba(35,34,32,.07)' }}>
-          <div style={{ maxWidth: 1120, margin: '0 auto', padding: '13px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 18 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
-              <img src="img/logo.png" alt="L'Atelier By" style={{ height: 19, width: 'auto', display: 'block' }} />
-              <span style={{ width: 1, height: 20, background: 'rgba(35,34,32,.14)' }} />
-              <span style={{ fontSize: '10.5px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, whiteSpace: 'nowrap' }}>CRM · Recrutement</span>
+          <div className="crm-topbar" style={{ maxWidth: 1120, margin: '0 auto', padding: '13px 28px 11px' }}>
+            {/* top row : logo + compte */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 18, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
+                <img src="img/logo.png" alt="L'Atelier By" style={{ height: 19, width: 'auto', display: 'block' }} />
+                <span style={{ width: 1, height: 20, background: 'rgba(35,34,32,.14)' }} />
+                <span style={{ fontSize: '10.5px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, whiteSpace: 'nowrap' }}>CRM · Recrutement</span>
+              </div>
+              <div className="crm-search" style={{ position: 'relative', flex: '1 1 auto', maxWidth: 320, margin: '0 10px' }}>
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔎 Rechercher : candidat, mail, contrat, modèle…" style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.12)', background: '#fff', borderRadius: 999, padding: '8px 15px', fontSize: '12.5px', fontFamily: 'inherit', color: '#232220', outline: 'none' }} />
+                {search.trim().length >= 2 && (
+                  <div style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, boxShadow: '0 12px 32px rgba(28,26,24,.14)', padding: 6, zIndex: 70, maxHeight: 380, overflowY: 'auto' }}>
+                    {searchResults.length === 0
+                      ? <div style={{ padding: '10px 12px', fontSize: '12.5px', color: '#B8B2A8' }}>Aucun résultat.</div>
+                      : searchResults.map((res, k) => {
+                        const cat = SEARCH_CATS[res.type]
+                        return (
+                          <button key={k} onClick={() => openResult(res)} className="crm-menuitem" style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', borderRadius: 8, padding: '8px 10px', cursor: 'pointer', fontFamily: 'inherit' }}>
+                            <span style={{ flex: '0 0 auto', fontSize: '9.5px', fontWeight: 700, letterSpacing: '.03em', textTransform: 'uppercase', borderRadius: 6, padding: '3px 7px', background: cat.bg, color: cat.color, width: 62, textAlign: 'center' }}>{cat.label}</span>
+                            <span style={{ minWidth: 0, flex: 1 }}>
+                              <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{res.title}</span>
+                              {res.sub && <span style={{ display: 'block', fontSize: '11px', color: '#8A847C', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{res.sub}</span>}
+                            </span>
+                          </button>
+                        )
+                      })}
+                  </div>
+                )}
+              </div>
+              <div ref={acctRef} style={{ position: 'relative', flex: '0 0 auto' }}>
+                <button className="crm-acct-btn" onClick={() => setAcctOpen((o) => !o)} aria-haspopup="menu" aria-expanded={acctOpen} title="Mon compte" style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '5px 9px 5px 6px', borderRadius: 999, border: '1px solid ' + (acctOpen || s.view === 'settings' ? 'rgba(141,29,44,.25)' : 'rgba(35,34,32,.12)'), background: acctOpen ? '#F9EEF0' : '#fff', cursor: 'pointer', fontFamily: 'inherit', transition: 'all .2s' }}>
+                  <span className="crm-acct-avatar" style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11.5px', fontWeight: 600, letterSpacing: '.02em' }}>{initials(user?.name || user?.email || '?')}</span>
+                  <span className="crm-hidecol" style={{ fontSize: '12.5px', fontWeight: 600, color: '#3A3833', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name || user?.email}</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8A847C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto', transform: acctOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}><polyline points="6 9 12 15 18 9" /></svg>
+                </button>
+                {acctOpen && (
+                  <div role="menu" className="crm-acct-menu" style={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0, minWidth: 232, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, boxShadow: '0 12px 32px rgba(28,26,24,.14)', padding: 7, zIndex: 60, animation: 'crmUp .16s ease' }}>
+                    <div style={{ padding: '9px 11px 11px', borderBottom: '1px solid rgba(35,34,32,.07)', marginBottom: 6 }}>
+                      <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name || '—'}</div>
+                      {user?.email && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.email}</div>}
+                    </div>
+                    <button role="menuitem" onClick={() => { setAcctOpen(false); set({ view: 'settings', openIdx: null, openCand: null }) }} className="crm-menuitem" style={acctItem(s.view === 'settings')}>
+                      <Gear stroke={s.view === 'settings' ? ACCENT : '#5C5950'} />
+                      <span>Paramètres</span>
+                    </button>
+                    <button role="menuitem" onClick={() => { setAcctOpen(false); setGuideOpen(true) }} className="crm-menuitem" style={acctItem(false)}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
+                      <span>Prise en main / Aide</span>
+                    </button>
+                    <button role="menuitem" onClick={() => { setAcctOpen(false); doLogout() }} className="crm-menuitem" style={acctItem(false)}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+                      <span>Déconnexion</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Tab active={s.view === 'candidates'} onClick={() => set({ view: 'candidates', openIdx: null, openCand: null })} icon={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>}>Candidats</Tab>
-              <Tab active={s.view === 'locations'} onClick={() => set({ view: 'locations', openIdx: null, openCand: null })} icon={<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></>}>Par localisation</Tab>
-              <span style={{ width: 1, height: 22, background: 'rgba(35,34,32,.12)', margin: '0 6px' }} />
-              <button className="crm-gear" onClick={() => set({ view: 'settings', openIdx: null, openCand: null })} aria-label="Paramètres des étapes" style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid ' + (s.view === 'settings' ? ACCENT : 'rgba(35,34,32,.12)'), background: s.view === 'settings' ? ACCENT : '#fff', color: s.view === 'settings' ? '#fff' : '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}>
-                <Gear />
-              </button>
-            </div>
+            {/* nav toggle : les vignettes sur une ligne, style segmenté */}
+            <nav style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
+              <div ref={navRef} className="crm-navtoggle" style={{ display: 'inline-flex', gap: 3, background: '#F1ECE4', border: '1px solid rgba(35,34,32,.07)', borderRadius: 13, padding: 4, maxWidth: '100%', overflowX: 'auto' }}>
+                <Tab active={s.view === 'accueil'} onClick={() => set({ view: 'accueil', openIdx: null, openCand: null })} icon={<><path d="M3 9.5 12 3l9 6.5" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></>}>Accueil</Tab>
+                <Tab active={s.view === 'candidates'} onClick={() => set({ view: 'candidates', openIdx: null, openCand: null })} icon={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>}>Candidats</Tab>
+                <Tab active={s.view === 'locations'} onClick={() => set({ view: 'locations', openIdx: null, openCand: null })} icon={<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></>}>Par localisation</Tab>
+                <Tab active={s.view === 'emplacements'} onClick={() => set({ view: 'emplacements', openIdx: null, openCand: null })} icon={<><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /></>}>Emplacements</Tab>
+                <Tab active={s.view === 'documents'} onClick={() => set({ view: 'documents', openIdx: null, openCand: null })} icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></>}>Documents</Tab>
+                <Tab active={s.view === 'rendezvous'} onClick={() => set({ view: 'rendezvous', openIdx: null, openCand: null })} icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous</Tab>
+                <Tab active={s.view === 'messagerie'} notify={unread > 0} onClick={() => set({ view: 'messagerie', openIdx: null, openCand: null })} icon={<><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m22 6-10 7L2 6" /></>}>Messagerie</Tab>
+                <Tab active={s.view === 'archives'} onClick={() => set({ view: 'archives', openIdx: null, openCand: null })} icon={<><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" /></>}>Archives</Tab>
+                <Tab active={s.view === 'analyse'} onClick={() => set({ view: 'analyse', openIdx: null, openCand: null })} icon={<><path d="M3 3v18h18" /><rect x="7" y="12" width="3" height="5" /><rect x="12" y="8" width="3" height="9" /><rect x="17" y="5" width="3" height="12" /></>}>Analyse</Tab>
+              </div>
+            </nav>
           </div>
         </header>
 
-        <main style={{ maxWidth: 1120, margin: '0 auto', padding: '38px 28px 90px' }}>
+        <main className="crm-main" style={{ maxWidth: 1120, margin: '0 auto' }}>
+          {s.view === 'accueil' && (
+            <Dashboard
+              candidates={s.candidates} stages={s.stages} unread={unread} userName={user?.name ?? ''}
+              onOpenCandidate={(idx) => set({ view: 'candidates', openCand: idx, openIdx: null })}
+              goto={(v) => set({ view: v, openIdx: null, openCand: null })}
+            />
+          )}
           {s.view === 'candidates' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
               <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 24 }}>
                 <div>
                   <p style={eyebrow}>Pipeline de recrutement</p>
-                  <h1 style={h1}>Candidats en suivi</h1>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                    <h1 style={h1}>Candidats en suivi</h1>
+                    <Help title="Comment fonctionne le pipeline ?">
+                      Chaque candidat avance dans les <b>étapes du parcours</b> (configurées dans Paramètres). À chaque passage d'étape, le CRM peut <b>envoyer l'e-mail de l'étape</b> (avec ses annexes PDF) au candidat. Une étape <b>bloquante</b> exige que ses documents requis soient fournis avant d'avancer. Cliquez un candidat pour ouvrir sa fiche ; cliquez son <b>avatar</b> pour voir toutes ses infos + le fil d'activité.
+                    </Help>
+                  </div>
                 </div>
                 <div style={{ display: 'flex', gap: 20 }}>
                   <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em' }}>{s.candidates.length}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>en cours</div></div>
@@ -199,7 +479,7 @@ export default function App() {
                 </div>
               </div>
               <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 22px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
+                <div className="crm-cand-head" style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 22px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
                   <span style={{ flex: 1, minWidth: 0 }}>Candidat</span>
                   <span className="crm-hidecol" style={{ width: 150, flex: '0 0 auto' }}>Localisation</span>
                   <span style={{ width: 210, flex: '0 0 auto' }}>Étape actuelle</span>
@@ -209,7 +489,7 @@ export default function App() {
                 {s.candidates.map((c, i) => {
                   const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]; const st = status(c, s.stages)
                   return (
-                    <div key={i} className="crm-row" onClick={() => set({ openCand: i })} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s' }}>
+                    <div key={i} className="crm-row crm-cand-row" onClick={() => set({ openCand: i })} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s' }}>
                       <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 13 }}>
                         <span style={avatar(i)}>{initials(c.name)}</span>
                         <div style={{ minWidth: 0 }}>
@@ -218,13 +498,13 @@ export default function App() {
                         </div>
                       </div>
                       <div className="crm-hidecol" style={{ width: 150, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: isPending(c.zone) ? '#B8B2A8' : undefined }}>{c.zone ? zoneShort(c.zone) : PENDING_ZONE}</span>
+                        <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.zone && c.zone !== PENDING_ZONE ? undefined : '#B8B2A8' }}>{c.zone ? zoneShort(c.zone) : PENDING_ZONE}</span>
                       </div>
-                      <div style={{ width: 210, flex: '0 0 auto' }}>
+                      <div className="crm-cand-stage" style={{ width: 210, flex: '0 0 auto' }}>
                         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}><span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stg.name}</span><span style={{ fontSize: '11px', color: '#B8B2A8', flex: '0 0 auto' }}>{sidx + 1}/{N}</span></div>
                         <div style={{ height: 5, borderRadius: 5, background: '#EFEAE1', overflow: 'hidden' }}><div style={{ width: ((sidx + 1) / N * 100) + '%', height: '100%', background: ACCENT, borderRadius: 5, transition: 'width .3s' }} /></div>
                       </div>
-                      <div style={{ width: 120, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
+                      <div className="crm-cand-status" style={{ width: 120, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
                       <div className="crm-hidecol" style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end' }}><Chevron /></div>
                     </div>
                   )
@@ -238,88 +518,99 @@ export default function App() {
               <div style={{ marginBottom: 24 }}>
                 <p style={eyebrow}>Répartition géographique</p>
                 <h1 style={{ ...h1, marginBottom: 10 }}>Candidats par localisation</h1>
-                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '58ch' }}>Quels candidats sont positionnés sur quel emplacement ou quelle zone de développement.</p>
+                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '58ch' }}>Quels candidats sont positionnés sur quel emplacement. Les emplacements affichés proviennent de l'onglet « Emplacements ».</p>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))', gap: 16 }}>
-                {zoneCards.map((z) => {
-                  const list = s.candidates.map((c, i) => ({ c, i })).filter((o) => o.c.zone === z.name)
-                  const typeStyle: React.CSSProperties = z.kind === 'available'
-                    ? { fontSize: '11px', fontWeight: 600, color: '#6b4420', background: '#F7EFE6', borderRadius: 6, padding: '2px 8px' }
-                    : z.kind === 'shop' ? { fontSize: '11px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 6, padding: '2px 8px' }
-                      : { fontSize: '11px', fontWeight: 600, color: '#8A847C', background: '#F1ECE4', borderRadius: 6, padding: '2px 8px' }
-                  return (
+                {(() => {
+                  // Buckets derived from the live emplacements (cd_opportunities) so
+                  // this view stays in sync with the « Emplacements » tab. Any
+                  // candidate whose zone matches no emplacement lands in « Non positionnés ».
+                  const KMAP: Record<string, { label: string; bg: string; fg: string }> = {
+                    avail: { label: 'Disponible', bg: '#F7EFE6', fg: '#6b4420' },
+                    prospect: { label: 'Prospection', bg: '#EFEDF6', fg: '#4B3F7A' },
+                    signed: { label: 'Bail signé', bg: '#E7F2EA', fg: '#1A6629' },
+                    works: { label: 'Travaux en cours', bg: '#F9EEF0', fg: ACCENT },
+                  }
+                  const withIdx = s.candidates.map((c, i) => ({ c, i }))
+                  const cards = s.opportunities.filter((o) => !o.archived).map((o) => {
+                    const name = o.spot ? `${o.city} — ${o.spot}` : o.city
+                    const k = KMAP[o.kind] ?? { label: o.kind, bg: '#F1ECE4', fg: '#8A847C' }
+                    return { name, type: k.label, bg: k.bg, fg: k.fg, meta: [o.surface, o.completion].filter(Boolean).join(' · '), list: withIdx.filter((x) => x.c.zone === name) }
+                  })
+                  const names = new Set(cards.map((c) => c.name))
+                  const orphans = withIdx.filter((x) => !names.has(x.c.zone))
+                  const all = orphans.length
+                    ? [...cards, { name: 'Non positionnés', type: 'Sans emplacement', bg: '#F1ECE4', fg: '#8A847C', meta: '', list: orphans }]
+                    : cards
+                  if (!all.length) return <div style={{ fontSize: '13.5px', color: '#B8B2A8', gridColumn: '1 / -1', padding: '8px 2px' }}>Aucun emplacement. Ajoutez-en dans l'onglet « Emplacements ».</div>
+                  return all.map((z) => (
                     <div key={z.name} className="crm-card" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: 20, boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
                       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>{z.name}</div>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6 }}><span style={typeStyle}>{z.type}</span><span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{z.meta}</span></div>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6 }}><span style={{ fontSize: '11px', fontWeight: 600, color: z.fg, background: z.bg, borderRadius: 6, padding: '2px 8px' }}>{z.type}</span>{z.meta && <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{z.meta}</span>}</div>
                         </div>
-                        <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, background: '#232220', color: '#FCFBF8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600 }}>{list.length}</span>
+                        <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, background: '#232220', color: '#FCFBF8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600 }}>{z.list.length}</span>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                        {list.map(({ c, i }) => <ZoneCandRow key={i} c={c} i={i} stages={s.stages} onOpen={() => set({ openCand: i })} />)}
-                        {list.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 10px' }}>Aucun candidat positionné.</div>}
+                        {z.list.map(({ c, i }) => {
+                          const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]; const st = status(c, s.stages)
+                          return (
+                            <div key={i} onClick={() => set({ openCand: i })} className="crm-row" style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', transition: 'background .18s' }}>
+                              <span style={avatar(i, 30)}>{initials(c.name)}</span>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
+                                <div style={{ fontSize: '11.5px', color: '#8A847C' }}>{stg.name} · {sidx + 1}/{N}</div>
+                              </div>
+                              <span style={{ width: 9, height: 9, borderRadius: '50%', background: st.dot, flex: '0 0 auto' }} />
+                            </div>
+                          )
+                        })}
+                        {z.list.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 10px' }}>Aucun candidat positionné.</div>}
                       </div>
                     </div>
-                  )
-                })}
-                {pendingCands.length > 0 && (
-                  <div className="crm-card" style={{ background: '#fff', border: '1px dashed rgba(35,34,32,.2)', borderRadius: 16, padding: 20, transition: 'border-color .2s,box-shadow .25s' }}>
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>{PENDING_ZONE}</div>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
-                          <span style={{ fontSize: '11px', fontWeight: 600, color: '#8A847C', background: '#F1ECE4', borderRadius: 6, padding: '2px 8px', whiteSpace: 'nowrap' }}>Emplacement à définir</span>
-                        </div>
-                      </div>
-                      <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, background: '#F1ECE4', color: '#5C5950', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600 }}>{pendingCands.length}</span>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                      {pendingCands.map(({ c, i }) => <ZoneCandRow key={i} c={c} i={i} stages={s.stages} onOpen={() => set({ openCand: i })} />)}
-                    </div>
-                    <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.08)', lineHeight: 1.45 }}>Ouvrez un candidat pour lui attribuer un emplacement.</div>
-                  </div>
-                )}
-              </div>
-
-              {/* Emplacements proposés aux visiteurs de la page franchise */}
-              <div className="crm-card" style={{ marginTop: 28, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: 22, boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 8, color: ACCENT }}><Pin /><span style={sectionLabel}>Proposés sur la page franchise</span></div>
-                <p style={{ fontSize: '13px', lineHeight: 1.55, color: '#8A847C', margin: '0 0 6px', maxWidth: '68ch' }}>
-                  Les emplacements cochés apparaissent dans la liste « Emplacement souhaité » du formulaire de contact. Ils viennent des opportunités marquées « Disponible ».
-                </p>
-                {opps.length > 0 && opps[0].ready === false && (
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 12, padding: '12px 14px', margin: '10px 0 4px' }}>
-                    <Alert />
-                    <span style={{ fontSize: '12.5px', lineHeight: 1.5, color: '#5C5950' }}>
-                      <b style={{ color: ACCENT, fontWeight: 600 }}>Migration à passer.</b> Importez <code style={{ fontSize: '11.5px', background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>db/landing-zones.sql</code> dans phpMyAdmin pour pouvoir publier des emplacements sur la page franchise.
-                    </span>
-                  </div>
-                )}
-                {opps.map((o) => (
-                  <label key={o.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '13px 0', borderTop: '1px solid rgba(35,34,32,.07)', cursor: o.ready === false ? 'default' : 'pointer', opacity: o.ready === false ? 0.6 : 1 }}>
-                    <input type="checkbox" checked={o.onLanding} disabled={o.ready === false} onChange={() => toggleOppLanding(o)} style={{ width: 16, height: 16, flex: '0 0 auto', marginTop: 2, accentColor: ACCENT, cursor: o.ready === false ? 'default' : 'pointer' }} />
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: 'block', fontSize: '14px', fontWeight: 600, letterSpacing: '-.01em' }}>{o.name}</span>
-                      <span style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{o.meta} · {o.status}</span>
-                    </span>
-                    <span style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 600, borderRadius: 999, padding: '3px 10px', ...(o.onLanding ? { color: '#1A6629', background: '#E7F2EA' } : { color: '#8A847C', background: '#F1ECE4' }) }}>
-                      {o.onLanding ? 'Sur le site' : 'Masqué'}
-                    </span>
-                  </label>
-                ))}
-                {opps.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.07)' }}>Aucune opportunité disponible pour le moment.</div>}
+                  ))
+                })()}
               </div>
             </div>
           )}
 
+          {s.view === 'emplacements' && <Emplacements />}
+
+          {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} />}
+
+          {s.view === 'rendezvous' && <Appointments candidates={s.candidates} stages={s.stages} />}
+
+          {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} />}
+
+          {s.view === 'archives' && <Archives candidates={s.candidates} stages={s.stages} />}
+
+          {s.view === 'analyse' && settings && <Analytics candidates={s.candidates} stages={s.stages} settings={settings} onSettings={setSettings} />}
+
           {s.view === 'settings' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
-              <div style={{ marginBottom: 24 }}>
+              <div style={{ marginBottom: 20 }}>
                 <p style={eyebrow}>Paramètres</p>
-                <h1 style={{ ...h1, marginBottom: 10 }}>Les étapes du parcours</h1>
-                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '60ch' }}>Un modèle d'e-mail, les documents à fournir et le caractère bloquant — configurés une fois, appliqués à tous les candidats. Cliquez sur l'engrenage d'une étape.</p>
+                <h1 style={{ ...h1, marginBottom: 10 }}>Paramètres</h1>
+                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '60ch' }}>Toutes les intégrations et réglages de L'Atelier By, regroupés ici : contacts, e-mail, agenda, IA, signature — puis les étapes du parcours.</p>
               </div>
+              {settings && <SettingsHub settings={settings} onSaved={setSettings} />}
+              <button
+                onClick={() => setStagesOpen((o) => !o)}
+                aria-expanded={stagesOpen}
+                style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 14, margin: '30px 0 0', background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px', cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s' }}>
+                <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#F4EFE8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+                </span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: '17px', fontWeight: 600, letterSpacing: '-.01em', color: '#232220' }}>Étapes du parcours</span>
+                  <span style={{ display: 'block', fontSize: '12.5px', color: '#8A847C', marginTop: 3 }}>{s.stages.length} étape{s.stages.length > 1 ? 's' : ''} · modèle d'e-mail, documents et blocage</span>
+                </span>
+                <span style={{ flex: '0 0 auto', transform: stagesOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s', color: '#8A847C', display: 'flex' }}><ChevDown /></span>
+              </button>
+              {stagesOpen && (
+              <div style={{ animation: 'crmUp .25s ease' }}>
+              <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '14px 0 12px', maxWidth: '60ch' }}>Un modèle d'e-mail, les documents à fournir et le caractère bloquant — configurés une fois, appliqués à tous les candidats. Cliquez sur l'engrenage d'une étape.</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {s.stages.map((stg, i) => (
                   <div key={i} className="crm-card" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 18, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px', boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
@@ -348,6 +639,8 @@ export default function App() {
                 ))}
                 <button className="crm-add" onClick={addStage} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 16, padding: 16, fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter une étape</button>
               </div>
+              </div>
+              )}
             </div>
           )}
         </main>
@@ -365,9 +658,18 @@ export default function App() {
               <input className="crm-in" value={cur.subject} onChange={(e) => patchCur({ subject: e.target.value })} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, marginBottom: 14 }} />
               <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Corps du message</label>
               <textarea className="crm-in" rows={8} value={cur.body} onChange={(e) => patchCur({ body: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.6, color: '#5C5950', resize: 'vertical' }} />
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-                <span style={{ fontSize: '11px', color: '#B8B2A8', marginRight: 2 }}>Variables :</span>
-                {['{prenom}', '{nom}', '{zone}', '{date}'].map((v) => <code key={v} style={{ fontSize: '11px', background: '#F4EFE8', color: '#6b4420', borderRadius: 5, padding: '2px 7px' }}>{v}</code>)}
+              <div style={{ marginTop: 10 }}>
+                <div style={{ fontSize: '11px', color: '#B8B2A8', marginBottom: 6 }}>Variables disponibles (remplacées à l'envoi) — cliquez pour insérer :</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {STAGE_VARS.map((v) => (
+                    <button key={v.key} type="button" title={v.desc}
+                      onClick={() => patchCur((c) => ({ body: (c.body ?? '') + `{${v.key}}` }))}
+                      style={{ fontSize: '11px', background: '#F4EFE8', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontFamily: 'ui-monospace,Menlo,monospace' }}>{`{${v.key}}`}</button>
+                  ))}
+                </div>
+                <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 7, lineHeight: 1.5 }}>
+                  Les e-mails « recruteur » et « représentant de la marque » se règlent dans <b>Paramètres → Contacts</b>. L'e-mail du candidat se saisit dans sa fiche.
+                </div>
               </div>
             </section>
             <section style={{ marginBottom: 28, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24 }}>
@@ -392,6 +694,40 @@ export default function App() {
                 <button className="crm-add" onClick={() => patchDocs((docs) => { docs.push({ name: 'Nouveau document', required: true }); return docs })} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: 12, fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter un document</button>
               </div>
             </section>
+            <StageAnnexes stageIdx={s.openIdx!} files={stageFiles.filter((f) => f.stageIdx === s.openIdx)} onChange={reloadStageFiles} />
+            <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: cur.needsAppointment ? 14 : 0 }}>
+                <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#EEF2FA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3F5B7A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: '14.5px', fontWeight: 600 }}>Nécessite un rendez-vous</div><div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Cette étape déclenche la prise d'un rendez-vous avec le prospect (entretien, visite…).</div></div>
+                <button onClick={() => patchCur((c) => ({ needsAppointment: !c.needsAppointment }))} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: cur.needsAppointment ? ACCENT : '#DDD8CF', position: 'relative', transition: 'background .2s' }}><span style={{ position: 'absolute', top: 3, left: cur.needsAppointment ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
+              </div>
+              {cur.needsAppointment && (
+                <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 12 }}>
+                  <div>
+                    <label style={drawerLabel}>Durée (heures)</label>
+                    <input className="crm-in" type="number" min={0.25} step={0.25} value={Math.round((cur.apptDurationMin ?? 60) / 60 * 100) / 100} onChange={(e) => { const h = parseFloat(e.target.value); patchCur({ apptDurationMin: isFinite(h) && h > 0 ? Math.round(h * 60) : 60 }) }} style={drawerInput} />
+                  </div>
+                  <div>
+                    <label style={drawerLabel}>Lieu (localisation Google / adresse)</label>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input className="crm-in" list="crm-lieux" value={cur.apptLocation ?? ''} onChange={(e) => patchCur({ apptLocation: e.target.value })} placeholder="ex. 12 rue du Commerce, 1300 Wavre" style={{ ...drawerInput, flex: 1 }} />
+                      <button type="button" title="Enregistrer ce lieu dans la liste réutilisable (Paramètres → Lieux)"
+                        onClick={async () => {
+                          const v = (cur.apptLocation ?? '').trim(); if (!v) return
+                          const existing = settings?.apptLocations ?? []
+                          if (existing.some((x) => locationText(x) === v)) return
+                          const r = await saveSettings({ apptLocations: [...existing, { label: '', address: v }] })
+                          if (r) { setSettings(r); showFlash(true, `Lieu « ${v} » ajouté aux lieux enregistrés.`) }
+                        }}
+                        style={{ flex: '0 0 auto', width: 44, borderRadius: 10, border: '1px solid rgba(35,34,32,.16)', background: '#F4EFE8', color: '#6b4420', fontSize: 20, fontWeight: 700, cursor: 'pointer' }}>+</button>
+                    </div>
+                    <datalist id="crm-lieux">{(settings?.apptLocations ?? []).map((l) => <option key={locationText(l)} value={locationText(l)} />)}</datalist>
+                  </div>
+                </div>
+              )}
+            </section>
             <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 26 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px' }}>
                 <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#F9EEF0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><LockSm big /></span>
@@ -411,13 +747,13 @@ export default function App() {
             <div onClick={() => set({ openCand: null, stageModalOpen: false })} style={overlay} />
             <div style={drawerPanel}>
               <div style={{ ...drawerHead, alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0 }}>
-                  <span style={avatar(ci!, 44)}>{initials(cd.name)}</span>
+                <button onClick={() => setCandInfoOpen((v) => !v)} title="Voir la fiche du candidat" style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0, border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', padding: 0 }}>
+                  <span style={{ ...avatar(ci!, 44), position: 'relative' }}>{initials(cd.name)}<span style={{ position: 'absolute', bottom: -2, right: -2, width: 16, height: 16, borderRadius: '50%', background: '#fff', border: '1px solid rgba(35,34,32,.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, color: '#5C5950', transform: candInfoOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}>▾</span></span>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cd.name}</div>
-                    <div style={{ fontSize: '12px', color: '#8A847C', display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}><Pin sm />{cd.zone || PENDING_ZONE}</div>
+                    <div style={{ fontSize: '12px', color: '#8A847C', display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}><Pin sm />{cd.zone} · <span style={{ color: ACCENT, fontWeight: 600 }}>{candInfoOpen ? 'masquer la fiche' : 'voir la fiche'}</span></div>
                   </div>
-                </div>
+                </button>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
                   <button className="crm-gear" onClick={() => window.print()} aria-label="Imprimer le parcours" style={{ width: 34, height: 34, borderRadius: 9, border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}><Printer /></button>
                   <button onClick={() => set({ openCand: null, stageModalOpen: false })} aria-label="Fermer" style={closeBtn}><Close /></button>
@@ -426,9 +762,21 @@ export default function App() {
               <div style={{ padding: 24 }}>
                 {candClosed && (
                   <div style={{ background: '#E7F2EA', border: '1px solid rgba(26,102,41,.2)', borderRadius: 14, padding: '16px 18px', marginBottom: 20 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 8 }}><CheckCircle /><span style={{ fontSize: '13.5px', fontWeight: 600, color: '#1A6629' }}>Parcours clôturé · {cd.closedDate}</span></div>
-                    <div style={{ fontSize: '13px', lineHeight: 1.55, color: '#3F5B4C' }}>{cd.closureNote}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 8, flexWrap: 'wrap' }}><CheckCircle /><span style={{ fontSize: '13.5px', fontWeight: 600, color: '#1A6629' }}>Dossier clôturé · {cd.closedDate}</span>{cd.closureReason && <span style={{ fontSize: '11.5px', fontWeight: 600, background: '#fff', border: '1px solid rgba(26,102,41,.25)', color: '#1A6629', borderRadius: 999, padding: '2px 10px' }}>{cd.closureReason}</span>}</div>
+                    {cd.closureNote && <div style={{ fontSize: '13px', lineHeight: 1.55, color: '#3F5B4C' }}>{cd.closureNote}</div>}
                     <button className="crm-add" onClick={() => window.print()} style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(26,102,41,.3)', background: '#fff', color: '#1A6629', borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}><Printer sm />Imprimer le dossier complet</button>
+                  </div>
+                )}
+                {candInfoOpen && (
+                  <div style={{ animation: 'crmUp .2s ease' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '9px 12px', marginBottom: 16 }}>
+                      <MailSm />
+                      <input type="email" value={cd.email ?? ''} onChange={(e) => patchCand((c) => { c.email = e.target.value })} placeholder="e-mail du candidat (pour l'envoi automatique des étapes)"
+                        className="crm-in" style={{ flex: 1, minWidth: 0, border: '1px solid transparent', background: 'none', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '5px 7px', margin: '-3px 0', borderRadius: 8 }} />
+                    </div>
+                    <ApptColorPicker name={cd.name} settings={settings} onSettings={setSettings} />
+                    <CandidateProfile portal={cd.portal} />
+                    <CandidateTimeline messages={candMsgs} appointments={candAppts} notes={cd.notes} />
                   </div>
                 )}
                 <button className="crm-card" onClick={() => set({ stageModalOpen: true })} style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '15px 18px', marginBottom: 24, cursor: 'pointer', transition: 'border-color .2s,box-shadow .25s' }}>
@@ -439,16 +787,21 @@ export default function App() {
                   </div>
                   <Chevron />
                 </button>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14, color: ACCENT }}><Pin /><span style={sectionLabel}>Localisation</span></div>
-                <select className="crm-in" value={cd.zone || PENDING_ZONE} onChange={(e) => setCandZone(e.target.value)} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12, color: ACCENT }}><Pin /><span style={sectionLabel}>Localisation</span></div>
+                <select className="crm-in" value={cd.zone || PENDING_ZONE} onChange={(e) => { const v = e.target.value; patchCand((c) => { c.zone = v }) }} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>
                   <option value={PENDING_ZONE}>{PENDING_ZONE}</option>
                   {zoneOptions.map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
-                <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 24, lineHeight: 1.45 }}>« {PENDING_ZONE} » tant que le candidat n'a pas d'emplacement attribué.</div>
+                <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 22, lineHeight: 1.45 }}>« {PENDING_ZONE} » tant que le candidat n'a pas d'emplacement attribué — c'est le cas des demandes venues du formulaire de la page franchise.</div>
+                {mStage!.needsAppointment && !candClosed && (
+                  <StageAppointmentCard candidate={cd.name} stage={mStage!} />
+                )}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 16 }}><CheckCircle stroke={ACCENT} /><span style={sectionLabel}>Progression du parcours</span></div>
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   {s.stages.map((stg, i) => {
                     const done = i < csidx, current = i === csidx
+                    const mail = candMsgs.find((m) => m.direction === 'sortant' && (m.tags ?? []).includes('Étape') && (m.tags ?? []).includes(stg.name))
+                    const mailOpen = openStageEmail === i
                     return (
                       <div key={i} style={{ display: 'flex', gap: 14 }}>
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: '0 0 auto' }}>
@@ -457,9 +810,19 @@ export default function App() {
                           </span>
                           {i < N - 1 && <span style={{ width: 2, flex: 1, minHeight: 14, background: done ? '#1A6629' : '#EFEAE1', margin: '2px 0' }} />}
                         </div>
-                        <div style={{ paddingBottom: 16, minWidth: 0 }}>
-                          <div style={{ fontSize: '13.5px', fontWeight: current ? 600 : 500, color: current ? '#232220' : done ? '#5C5950' : '#B8B2A8' }}>{stg.name}</div>
+                        <div style={{ paddingBottom: 16, minWidth: 0, flex: 1 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <div style={{ fontSize: '13.5px', fontWeight: current ? 600 : 500, color: current ? '#232220' : done ? '#5C5950' : '#B8B2A8' }}>{stg.name}</div>
+                            {mail && <button onClick={() => setOpenStageEmail(mailOpen ? null : i)} title={`E-mail envoyé le ${mail.createdAt.slice(0, 10)} — cliquer pour voir`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid rgba(26,102,41,.22)', background: mailOpen ? '#E7F2EA' : '#fff', color: '#1A6629', borderRadius: 999, padding: '1px 8px', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}><MailSm />envoyé</button>}
+                          </div>
                           {current && <div style={{ fontSize: '12px', color: ACCENT, marginTop: 2 }}>Étape en cours</div>}
+                          {mail && mailOpen && (
+                            <div style={{ marginTop: 8, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '10px 12px' }}>
+                              <div style={{ fontSize: '11px', color: '#8A847C', marginBottom: 4 }}>À {mail.to} · {mail.createdAt.slice(0, 16).replace('T', ' ')}</div>
+                              {mail.subject && <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', marginBottom: 4 }}>{mail.subject}</div>}
+                              <div style={{ fontSize: '12px', lineHeight: 1.5, color: '#5C5950', whiteSpace: 'pre-wrap', maxHeight: 160, overflowY: 'auto' }}>{mail.body}</div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     )
@@ -520,6 +883,27 @@ export default function App() {
                     {mStage!.docs.length === 0 && <div style={{ textAlign: 'center', padding: 14, fontSize: '13px', color: '#B8B2A8', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 12 }}>Aucun document requis à cette étape.</div>}
                   </div>
                 </section>
+                {(() => {
+                  const tpls = templates.filter((t) => (t.stageLabel || '') === mStage!.name)
+                  return (
+                    <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}><FileSm stroke={ACCENT} big /><span style={sectionLabel}>Documents à générer</span></div>
+                      {tpls.length === 0 ? (
+                        <div style={{ fontSize: '12.5px', color: '#B8B2A8', lineHeight: 1.5 }}>Aucun modèle rattaché à cette étape. Rattachez-en un dans <b>Documents → un modèle → « Étape rattachée »</b>, il sera générable ici en un clic (variables du candidat pré-remplies).</div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                          {tpls.map((t) => (
+                            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 14px', flexWrap: 'wrap' }}>
+                              <span style={{ flex: 1, minWidth: 110, fontSize: '13.5px', fontWeight: 600 }}>{t.name}</span>
+                              <button disabled={genBusy} onClick={() => genStageDoc(cd, mStage!.name, t, false)} style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: genBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: genBusy ? 0.6 : 1 }}>Générer</button>
+                              <button disabled={genBusy} onClick={() => genStageDoc(cd, mStage!.name, t, true)} title="Générer puis envoyer à signer (DocuSign)" style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: genBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: genBusy ? 0.6 : 1 }}>Générer &amp; signer</button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  )
+                })()}
                 <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}><Speech /><span style={sectionLabel}>Annotations</span></div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
@@ -551,8 +935,9 @@ export default function App() {
                 </section>
                 <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 20, marginTop: 22 }}>
                   {canAdvance && <button className="crm-cta" onClick={advanceStage} style={{ width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>Valider l'étape & passer à la suivante<ArrowR /></button>}
-                  {canClose && <button className="crm-cta" onClick={() => set({ showClosure: true, closureNote: '' })} style={{ width: '100%', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><CheckCircle white />Clôturer le parcours</button>}
+                  {canClose && <button className="crm-cta" onClick={() => set({ showClosure: true, closureNote: '', closureReason: 'Parcours abouti — boutique ouverte' })} style={{ width: '100%', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><CheckCircle white />Clôturer le parcours</button>}
                   {!canAdvance && !canClose && advanceHint && <div style={{ width: '100%', boxSizing: 'border-box', background: '#F4EFE8', color: '#8A847C', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>{advanceHint}</div>}
+                  {!cd.closed && !canClose && <button onClick={() => set({ showClosure: true, closureNote: '', closureReason: '' })} style={{ width: '100%', marginTop: 10, background: 'none', border: '1px solid rgba(155,44,44,.28)', color: '#9B2C2C', borderRadius: 999, padding: 11, fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>Clôturer / abandonner le dossier…</button>}
                 </section>
               </div>
             </div>
@@ -566,14 +951,19 @@ export default function App() {
             <div style={{ position: 'relative', width: 'min(460px,96vw)', background: '#FCFBF8', borderRadius: 16, boxShadow: '0 24px 60px rgba(28,59,46,.26)', overflow: 'hidden', animation: 'crmUp .25s ease' }}>
               <div style={{ padding: '24px 24px 0' }}>
                 <span style={{ width: 44, height: 44, borderRadius: 12, background: '#E7F2EA', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}><CheckCircle big /></span>
-                <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 6 }}>Clôturer le parcours</div>
-                <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#8A847C', marginBottom: 18 }}>Le parcours de <b style={{ color: '#232220', fontWeight: 600 }}>{cd.name}</b> sera marqué comme terminé. Ajoutez une note de clôture (visible dans le dossier imprimé).</div>
+                <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 6 }}>Clôturer le dossier</div>
+                <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#8A847C', marginBottom: 18 }}>Le dossier de <b style={{ color: '#232220', fontWeight: 600 }}>{cd.name}</b> sera clôturé à l'étape « {mStage!.name} ». Indiquez le motif et, si besoin, une note.</div>
+                <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Motif de clôture *</label>
+                <select className="crm-in" value={s.closureReason} onChange={(e) => set({ closureReason: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', marginBottom: 14, appearance: 'auto' }}>
+                  <option value="">— Choisir un motif —</option>
+                  {CLOSURE_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
                 <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Note de clôture</label>
-                <textarea className="crm-in" rows={4} value={s.closureNote} onChange={(e) => set({ closureNote: e.target.value })} placeholder="Ex. : Boutique ouverte le 12/09. Dossier complet, franchisé opérationnel." style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
+                <textarea className="crm-in" rows={4} value={s.closureNote} onChange={(e) => set({ closureNote: e.target.value })} placeholder="Ex. : Boutique ouverte le 12/09 — dossier complet. Ou : financement refusé par la banque le 03/07." style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
               </div>
               <div style={{ display: 'flex', gap: 10, padding: '18px 24px 22px' }}>
                 <button onClick={() => set({ showClosure: false })} style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer' }}>Annuler</button>
-                <button className="crm-cta" onClick={confirmClosure} style={{ flex: 1, background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s' }}>Clôturer & valider</button>
+                <button className="crm-cta" onClick={confirmClosure} disabled={!s.closureReason.trim()} style={{ flex: 1, background: s.closureReason.trim() ? '#1A6629' : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', transition: 'filter .2s' }}>Clôturer le dossier</button>
               </div>
             </div>
           </div>
@@ -584,7 +974,119 @@ export default function App() {
       <div className="crm-print" style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220' }}>
         {cd && <PrintDossier cd={cd} stages={s.stages} csidx={csidx} candClosed={candClosed} />}
       </div>
+
+      {/* TOAST */}
+      {stagePreview && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 210, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div onClick={() => setStagePreview(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
+          <div style={{ position: 'relative', width: 'min(640px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '24px 24px 20px', boxShadow: '0 20px 60px rgba(20,19,18,.3)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
+              <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>Aperçu · e-mail de l'étape « {stagePreview.stage.name} »</div>
+              {settings?.mailHtml !== false && (
+                <div style={{ display: 'inline-flex', gap: 4 }}>
+                  {(['render', 'text'] as const).map((m) => (
+                    <button key={m} onClick={() => setStagePreviewMode(m)} style={{ border: '1px solid ' + (stagePreviewMode === m ? ACCENT : 'rgba(35,34,32,.18)'), background: stagePreviewMode === m ? ACCENT : '#fff', color: stagePreviewMode === m ? '#fff' : '#8A847C', borderRadius: 999, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{m === 'render' ? 'Rendu' : 'Texte'}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div style={{ fontSize: '13px', color: '#8A847C', marginBottom: 14 }}>À&nbsp;: <b style={{ color: '#232220' }}>{stagePreview.c.name}</b> &lt;{stagePreview.c.email}&gt;</div>
+            <div style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, overflow: 'hidden' }}>
+              <div style={{ padding: '11px 14px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.1)', fontSize: '14px', fontWeight: 600, color: '#232220' }}>{stagePreview.subject || <span style={{ color: '#B8B2A8' }}>(sans objet)</span>}</div>
+              {settings?.mailHtml !== false && stagePreviewMode === 'render'
+                ? <iframe title="aperçu-email" srcDoc={applyMailLayout(settings?.mailLayout, textToEmailHtml(stagePreview.body))} sandbox="" style={{ width: '100%', height: '46vh', border: 'none', background: '#fff', display: 'block' }} />
+                : <div style={{ padding: '14px', fontSize: '13.5px', lineHeight: 1.6, color: '#3A3833', whiteSpace: 'pre-wrap', maxHeight: '46vh', overflowY: 'auto' }}>{stagePreview.body}</div>}
+            </div>
+            <div style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 2px 0' }}>Les annexes PDF de l'étape (et les PDF de préparation de l'étape suivante) sont jointes automatiquement.</div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
+              <button onClick={() => setStagePreview(null)} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+              <button onClick={confirmSendStageEmail} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}><Paperclip />Envoyer l'e-mail</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {guideOpen && <GuideCenter onClose={() => setGuideOpen(false)} onGo={(view) => set({ view: view as View, openIdx: null, openCand: null })} />}
+      {/* Note rapide (mobile) : bouton flottant + formulaire. Masqué en Messagerie
+          (le composeur « Note interne » y est déjà, et le bouton couvrait ses champs). */}
+      {s.view !== 'messagerie' && (
+        <button className="crm-fab" onClick={() => setQuickNote(true)} aria-label="Note rapide" title="Note rapide"
+          style={{ position: 'fixed', right: 18, bottom: 20, zIndex: 150, width: 54, height: 54, borderRadius: '50%', border: 'none', background: ACCENT, color: '#fff', boxShadow: '0 8px 24px rgba(141,29,44,.4)', cursor: 'pointer', display: 'none', alignItems: 'center', justifyContent: 'center' }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+        </button>
+      )}
+      {quickNote && (
+        <QuickNoteModal
+          candidates={s.candidates}
+          locations={settings?.apptLocations ?? []}
+          defaultProspect={s.openCand != null ? s.candidates[s.openCand]?.name ?? '' : ''}
+          onClose={() => setQuickNote(false)}
+          onSaved={(msg) => { setQuickNote(false); showFlash(true, msg) }}
+        />
+      )}
+      {flash && (
+        <div onClick={() => setFlash(null)} style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 200, maxWidth: 'min(560px, 92vw)', background: flash.ok ? '#12321F' : '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 18px', fontSize: '13.5px', fontWeight: 500, lineHeight: 1.5, boxShadow: '0 12px 32px rgba(20,19,18,.28)', cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, animation: 'crmUp .2s ease' }}>
+          <span style={{ flex: '0 0 auto', marginTop: 1 }}>{flash.ok ? '✓' : '⚠'}</span>
+          <span>{flash.msg}</span>
+        </div>
+      )}
+      {saveErr && (
+        <div title="Vérifiez votre connexion — vos dernières modifications ne sont pas sauvegardées." style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 190, display: 'inline-flex', alignItems: 'center', gap: 8, background: '#3A1417', color: '#fff', borderRadius: 999, padding: '9px 15px', fontSize: '12.5px', fontWeight: 600, boxShadow: '0 8px 24px rgba(20,19,18,.28)' }}>
+          <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#E38A3C', flex: '0 0 auto' }} />
+          Non enregistré
+        </div>
+      )}
     </>
+  )
+}
+
+
+/* ===== rendez-vous requis par l'étape (alimente le Module 5 + Google Agenda) ===== */
+function StageAppointmentCard({ candidate, stage }: { candidate: string; stage: Stage }) {
+  const durMin = stage.apptDurationMin ?? 60
+  const durLabel = durMin % 60 === 0 ? `${durMin / 60} h` : `${durMin} min`
+  const [when, setWhen] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState<{ ok: boolean; msg: string } | null>(null)
+
+  const addMinutes = (local: string, min: number): string => {
+    const d = new Date(local)
+    d.setMinutes(d.getMinutes() + min)
+    const p = (n: number) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+  }
+  const plan = async () => {
+    if (!when) { setDone({ ok: false, msg: 'Choisissez une date et une heure.' }); return }
+    setBusy(true); setDone(null)
+    const id = await saveAppointment(null, {
+      prospect: candidate,
+      title: `${stage.name} — ${candidate}`,
+      startsAt: when,
+      endsAt: addMinutes(when, durMin),
+      location: stage.apptLocation || null,
+      status: 'prevu',
+    })
+    setBusy(false)
+    setDone(id == null
+      ? { ok: false, msg: "Échec de la planification. Réessayez." }
+      : { ok: true, msg: 'Rendez-vous planifié — visible dans l\'onglet « Rendez-vous ».' })
+    if (id != null) setWhen('')
+  }
+
+  return (
+    <div style={{ background: '#EEF2FA', border: '1px solid rgba(63,91,122,.2)', borderRadius: 14, padding: '15px 18px', marginBottom: 24 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 4 }}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3F5B7A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+        <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#2E4763' }}>Rendez-vous requis à cette étape</span>
+      </div>
+      <div style={{ fontSize: '12.5px', color: '#5C6B7A', marginBottom: 12 }}>
+        Durée&nbsp;: <b>{durLabel}</b>{stage.apptLocation ? <> · Lieu&nbsp;: <b>{stage.apptLocation}</b></> : ''}
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} style={{ flex: '1 1 200px', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 9, padding: '9px 11px', fontSize: '13px', fontFamily: 'inherit', color: '#232220', outline: 'none' }} />
+        <button onClick={plan} disabled={busy} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>{busy ? '…' : 'Planifier'}</button>
+      </div>
+      {done && <div style={{ fontSize: '12px', fontWeight: 500, marginTop: 9, color: done.ok ? '#1A6629' : '#9B2C2C' }}>{done.ok ? '✓ ' : '⚠ '}{done.msg}</div>}
+    </div>
   )
 }
 
@@ -603,8 +1105,8 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
       </div>
       {candClosed && (
         <div style={{ border: '1px solid rgba(26,102,41,.3)', borderRadius: 10, padding: '14px 16px', marginBottom: 24 }}>
-          <div style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#1A6629', marginBottom: 6 }}>Parcours clôturé · {cd.closedDate}</div>
-          <div style={{ fontSize: '13px', lineHeight: 1.55, color: '#3F5B4C' }}>{cd.closureNote}</div>
+          <div style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#1A6629', marginBottom: 6 }}>Dossier clôturé · {cd.closedDate}{cd.closureReason ? ' — ' + cd.closureReason : ''}</div>
+          {cd.closureNote && <div style={{ fontSize: '13px', lineHeight: 1.55, color: '#3F5B4C' }}>{cd.closureNote}</div>}
         </div>
       )}
       {stages.map((stg, i) => {
@@ -675,10 +1177,257 @@ const notePrivBadge: React.CSSProperties = { display: 'inline-flex', alignItems:
 const segBase: React.CSSProperties = { flex: 1, textAlign: 'center', border: 'none', cursor: 'pointer', font: 'inherit', fontSize: '12.5px', fontWeight: 600, padding: '8px 10px', borderRadius: 8, transition: 'all .18s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }
 const segOff: React.CSSProperties = { ...segBase, color: '#8A847C', background: 'transparent' }
 const arrowBtn = (dis: boolean): React.CSSProperties => ({ width: 26, height: 18, borderRadius: 6, border: '1px solid rgba(35,34,32,.12)', background: '#fff', cursor: dis ? 'default' : 'pointer', color: dis ? '#D8D3CA' : '#8A847C', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 })
+const acctItem = (active: boolean): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 11, width: '100%', textAlign: 'left', border: 'none', background: active ? '#F9EEF0' : 'transparent', cursor: 'pointer', borderRadius: 9, padding: '10px 11px', fontSize: '13px', fontWeight: 600, color: active ? ACCENT : '#3A3833', fontFamily: 'inherit', transition: 'background .15s' })
 
-function Tab({ active, onClick, icon, children }: { active: boolean; onClick: () => void; icon: React.ReactNode; children: React.ReactNode }) {
-  return <button className="crm-tab" onClick={onClick} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: active ? '#F1ECE4' : 'none', cursor: 'pointer', font: 'inherit', fontSize: '13px', fontWeight: 600, padding: '8px 12px', borderRadius: 9, color: active ? '#232220' : '#8A847C', transition: 'color .2s,background .2s' }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{icon}</svg>{children}</button>
+const APRICOT = '#E38A3C'
+/** Note rapide (mobile) : consigner en 10 secondes un appel, une visite, une remarque… */
+const NOTE_TYPES = ['📞 Appel', '🏪 Visite', '🤝 Réunion', '💬 Remarque', '📌 Autre']
+function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSaved }: {
+  candidates: Candidate[]; locations: AppLocation[]; defaultProspect: string
+  onClose: () => void; onSaved: (msg: string) => void
+}) {
+  const [prospect, setProspect] = useState(defaultProspect)
+  const [type, setType] = useState(NOTE_TYPES[0])
+  const [loc, setLoc] = useState('')
+  const [priv, setPriv] = useState(false)
+  const [body, setBody] = useState('')
+  const [busy, setBusy] = useState(false)
+  const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 5 }
+  const inp: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '11px 12px' }
+  const save = async () => {
+    if (busy || !body.trim()) return
+    setBusy(true)
+    const typeLabel = type.replace(/^\S+\s/, '')                       // sans l'émoji
+    const subject = `Note — ${typeLabel}${loc.trim() ? ' · ' + loc.trim() : ''}`
+    const ok = await sendMessage({
+      prospect: prospect || null, direction: 'sortant', channel: 'note', subject, body: body.trim(),
+      tags: ['Note', typeLabel, priv ? 'Privé' : 'Public'],
+    })
+    setBusy(false)
+    if (ok.ok) onSaved('Note enregistrée' + (prospect ? ` pour ${prospect}` : '') + ' — retrouvez-la dans la Messagerie.')
+    else window.alert("Échec de l'enregistrement de la note.")
+  }
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />
+      <div className="crm-sheet" style={{ position: 'relative', width: 'min(560px, 100vw)', maxHeight: '92vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: '18px 18px 0 0', padding: '18px 18px 22px', boxShadow: '0 -12px 40px rgba(28,25,22,.3)', animation: 'crmUp .22s ease' }}>
+        <div style={{ width: 40, height: 4, borderRadius: 4, background: 'rgba(35,34,32,.14)', margin: '0 auto 14px' }} />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <div style={{ fontSize: '17px', fontWeight: 700, color: '#232220' }}>✏️ Note rapide</div>
+          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div>
+            <label style={lbl}>Type</label>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {NOTE_TYPES.map((t) => (
+                <button key={t} onClick={() => setType(t)} style={{ border: '1px solid ' + (type === t ? ACCENT : 'rgba(35,34,32,.16)'), background: type === t ? '#F9EEF0' : '#fff', color: type === t ? ACCENT : '#5C5950', borderRadius: 999, padding: '8px 13px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{t}</button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label style={lbl}>Candidat (facultatif — la note sera reliée à sa fiche)</label>
+            <select style={{ ...inp, appearance: 'auto' }} value={prospect} onChange={(e) => setProspect(e.target.value)}>
+              <option value="">— Aucun candidat —</option>
+              {candidates.map((c, i) => <option key={i} value={c.name}>{c.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label style={lbl}>Localisation (facultatif)</label>
+            <input list="qn-locs" style={inp} value={loc} onChange={(e) => setLoc(e.target.value)} placeholder="ex. Centrale, Magasin Pilote, visio…" />
+            <datalist id="qn-locs">{locations.map((l, i) => <option key={i} value={locationText(l)} />)}</datalist>
+          </div>
+          <div>
+            <label style={lbl}>Visibilité</label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button onClick={() => setPriv(false)} style={{ flex: 1, border: '1px solid ' + (!priv ? ACCENT : 'rgba(35,34,32,.16)'), background: !priv ? '#F9EEF0' : '#fff', color: !priv ? ACCENT : '#5C5950', borderRadius: 10, padding: '10px 0', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>🌐 Public (équipe)</button>
+              <button onClick={() => setPriv(true)} style={{ flex: 1, border: '1px solid ' + (priv ? ACCENT : 'rgba(35,34,32,.16)'), background: priv ? '#F9EEF0' : '#fff', color: priv ? ACCENT : '#5C5950', borderRadius: 10, padding: '10px 0', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>🔒 Privé (étiquette)</button>
+            </div>
+          </div>
+          <div>
+            <label style={lbl}>Note</label>
+            <textarea autoFocus rows={4} style={{ ...inp, resize: 'vertical', lineHeight: 1.5 }} value={body} onChange={(e) => setBody(e.target.value)} placeholder="ex. Appel avec le candidat : très motivé, relancer la banque avant vendredi…" />
+          </div>
+          <button onClick={save} disabled={busy || !body.trim()} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '14px 0', fontSize: '14.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: (busy || !body.trim()) ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer la note'}</button>
+          <div style={{ fontSize: '11.5px', color: '#B8B2A8', textAlign: 'center' }}>La note est consignée dans la Messagerie (étiquette « Note ») et dans le fil d'activité du candidat.</div>
+        </div>
+      </div>
+    </div>
+  )
 }
+
+function Tab({ active, onClick, icon, children, notify }: { active: boolean; onClick: () => void; icon: React.ReactNode; children: React.ReactNode; notify?: boolean }) {
+  const color = active ? ACCENT : notify ? APRICOT : '#8A847C'
+  return <button className="crm-tab" data-active={active || undefined} onClick={onClick} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: active ? '#fff' : 'transparent', cursor: 'pointer', font: 'inherit', fontSize: '13px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, whiteSpace: 'nowrap', color, boxShadow: active ? '0 1px 3px rgba(35,34,32,.12)' : 'none', transition: 'color .2s,background .2s,box-shadow .2s' }}>
+    <span style={{ position: 'relative', display: 'inline-flex' }}>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
+      {notify && !active && <span style={{ position: 'absolute', top: -3, right: -4, width: 8, height: 8, borderRadius: '50%', background: APRICOT, border: '1.5px solid #F1ECE4' }} />}
+    </span>
+    {children}
+  </button>
+}
+
+/** Fiche candidat : données du portail par familles (onglets). Lecture seule. */
+function CandidateProfile({ portal }: { portal?: PortalProfile | null }) {
+  const [tab, setTab] = useState<'info' | 'exp' | 'fin' | 'mot'>('info')
+  if (!portal) {
+    return (
+      <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, padding: '13px 16px', marginBottom: 20 }}>
+        <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.5 }}>Aucune donnée du portail candidat pour cette adresse e-mail. Les informations saisies en ligne (expérience, financement, motivation) apparaîtront ici dès que le candidat aura complété son dossier.</div>
+      </div>
+    )
+  }
+  const eur = (n?: number | null) => (n === null || n === undefined) ? null : new Intl.NumberFormat('fr-BE').format(n) + ' €'
+  const rowK: React.CSSProperties = { fontSize: '12px', color: '#8A847C', flex: '0 0 42%' }
+  const rowV: React.CSSProperties = { fontSize: '13px', color: '#232220', fontWeight: 500, flex: 1, textAlign: 'right' }
+  const Row = ({ k, v }: { k: string; v?: string | number | null }) => (v === null || v === undefined || v === '') ? null
+    : <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: '8px 0', borderBottom: '1px solid rgba(35,34,32,.06)' }}><span style={rowK}>{k}</span><span style={rowV}>{v}</span></div>
+  const TABS: { k: typeof tab; label: string }[] = [
+    { k: 'info', label: 'Informations' }, { k: 'exp', label: 'Expérience' }, { k: 'fin', label: 'Financement' }, { k: 'mot', label: 'Motivation' },
+  ]
+  const seg = (on: boolean): React.CSSProperties => ({ border: 'none', background: on ? '#fff' : 'transparent', color: on ? ACCENT : '#8A847C', boxShadow: on ? '0 1px 3px rgba(35,34,32,.12)' : 'none', cursor: 'pointer', font: 'inherit', fontSize: '12.5px', fontWeight: 600, padding: '7px 13px', borderRadius: 8, whiteSpace: 'nowrap', transition: 'all .2s' })
+  const info = [portal.age, portal.zone, portal.dispo, portal.completion, portal.appliedOn].some((x) => x !== null && x !== undefined && x !== '')
+  const exp = !!(portal.parcours || portal.expBoul)
+  const fin = [portal.apport, portal.needBank, portal.needSubord].some((x) => x !== null && x !== undefined && x !== '')
+  const emptyTab = (tab === 'info' && !info) || (tab === 'exp' && !exp) || (tab === 'fin' && !fin) || (tab === 'mot' && !portal.motivation)
+  return (
+    <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, marginBottom: 20, overflow: 'hidden' }}>
+      <div className="crm-navtoggle" style={{ display: 'flex', gap: 3, background: '#F1ECE4', padding: 5, overflowX: 'auto' }}>
+        {TABS.map((t) => <button key={t.k} style={seg(tab === t.k)} onClick={() => setTab(t.k)}>{t.label}</button>)}
+      </div>
+      <div style={{ padding: '6px 16px 14px' }}>
+        {tab === 'info' && <><Row k="Âge" v={portal.age ? portal.age + ' ans' : null} /><Row k="Zone souhaitée" v={portal.zone} /><Row k="Disponibilité" v={portal.dispo} /><Row k="Avancement du dossier" v={portal.completion !== null && portal.completion !== undefined ? portal.completion + ' %' : null} /><Row k="Candidature déposée" v={portal.appliedOn} /></>}
+        {tab === 'exp' && <><Row k="Parcours professionnel" v={portal.parcours} /><Row k="Expérience en boulangerie" v={portal.expBoul} /></>}
+        {tab === 'fin' && <><Row k="Apport personnel" v={eur(portal.apport)} /><Row k="Prêt bancaire nécessaire" v={portal.needBank} /><Row k="Prêt subordonné nécessaire" v={portal.needSubord} /></>}
+        {tab === 'mot' && portal.motivation && <div style={{ fontSize: '13px', lineHeight: 1.6, color: '#3A3833', whiteSpace: 'pre-wrap', padding: '8px 0' }}>{portal.motivation}</div>}
+        {emptyTab && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '10px 0' }}>Non renseigné.</div>}
+      </div>
+    </div>
+  )
+}
+
+/** Annexes PDF fixes d'une étape (jointes à l'e-mail de clôture d'étape). */
+/* Palette Google Agenda (colorId 1..11) — pour choisir la couleur d'un candidat. */
+const GCAL_COLORS: { id: number; hex: string; name: string }[] = [
+  { id: 1, hex: '#7986CB', name: 'Lavande' }, { id: 2, hex: '#33B679', name: 'Sauge' },
+  { id: 3, hex: '#8E24AA', name: 'Raisin' }, { id: 4, hex: '#E67C73', name: 'Flamant' },
+  { id: 5, hex: '#F6BF26', name: 'Banane' }, { id: 6, hex: '#F4511E', name: 'Mandarine' },
+  { id: 7, hex: '#039BE5', name: 'Paon' }, { id: 8, hex: '#616161', name: 'Graphite' },
+  { id: 9, hex: '#3F51B5', name: 'Myrtille' }, { id: 10, hex: '#0B8043', name: 'Basilic' },
+  { id: 11, hex: '#D50000', name: 'Tomate' },
+]
+function ApptColorPicker({ name, settings, onSettings }: { name: string; settings: AiSettings | null; onSettings: (s: AiSettings) => void }) {
+  const current = settings?.apptColors?.[name]
+  const pick = async (id: number | null) => {
+    const map: Record<string, number> = { ...(settings?.apptColors ?? {}) }
+    if (id == null) delete map[name]; else map[name] = id
+    const r = await saveSettings({ apptColors: map })
+    if (r) onSettings(r)
+  }
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', marginBottom: 16 }}>
+      <span style={{ fontSize: '12px', color: '#8A847C', fontWeight: 500, marginRight: 3 }}>Couleur agenda</span>
+      {GCAL_COLORS.map((c) => (
+        <button key={c.id} title={c.name} onClick={() => pick(c.id)} aria-label={c.name}
+          style={{ width: 22, height: 22, borderRadius: '50%', background: c.hex, border: current === c.id ? '2.5px solid #232220' : '2px solid #fff', boxShadow: '0 0 0 1px rgba(35,34,32,.15)', cursor: 'pointer', padding: 0, flex: '0 0 auto' }} />
+      ))}
+      <button onClick={() => pick(null)} title="Couleur automatique (par défaut)"
+        style={{ fontSize: '11px', fontWeight: 600, color: current == null ? '#232220' : '#8A847C', background: current == null ? '#F1ECE4' : 'none', border: '1px solid rgba(35,34,32,.14)', borderRadius: 999, padding: '3px 11px', cursor: 'pointer' }}>Auto</button>
+    </div>
+  )
+}
+
+/** Bulle d'aide réutilisable — petit « i » qui déplie une explication du process. */
+function Help({ title, children, align = 'left' }: { title?: string; children: React.ReactNode; align?: 'left' | 'right' }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <span style={{ position: 'relative', display: 'inline-flex', verticalAlign: 'middle' }}>
+      <button onClick={() => setOpen((v) => !v)} title="Aide" aria-label="Aide" style={{ width: 19, height: 19, borderRadius: '50%', border: '1px solid ' + (open ? ACCENT : 'rgba(35,34,32,.28)'), background: open ? ACCENT : '#fff', color: open ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '11.5px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+      {open && (
+        <>
+          <span onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 79 }} />
+          <span style={{ position: 'absolute', top: 'calc(100% + 8px)', [align]: 0, zIndex: 80, width: 'min(360px, 82vw)', background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, boxShadow: '0 12px 32px rgba(28,26,24,.16)', padding: '13px 15px', fontSize: '12.5px', lineHeight: 1.6, color: '#5C5950', fontWeight: 400, textAlign: 'left' }}>
+            {title && <span style={{ display: 'block', fontWeight: 700, color: '#232220', marginBottom: 5 }}>{title}</span>}
+            {children}
+          </span>
+        </>
+      )}
+    </span>
+  )
+}
+
+function CandidateTimeline({ messages, appointments, notes }: { messages: Message[]; appointments: Appointment[]; notes: Note[] }) {
+  const fmt = (t: number) => new Date(t).toLocaleDateString('fr-BE', { day: '2-digit', month: 'short', year: '2-digit' }) + ' · ' + new Date(t).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
+  type Item = { icon: string; title: string; sub: string; when: string; sort: number }
+  const items: Item[] = []
+  for (const n of notes) items.push({ icon: '📝', title: n.text, sub: (n.private ? 'Note privée · ' : 'Note · ') + n.author, when: n.date, sort: Number.MAX_SAFE_INTEGER })
+  for (const m of messages) {
+    const t = new Date((m.createdAt || '').replace(' ', 'T')).getTime(); const inb = m.direction === 'entrant'
+    items.push({ icon: inb ? '📥' : '📤', title: m.subject || '(sans objet)', sub: inb ? 'E-mail reçu' : 'E-mail envoyé', when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0 })
+  }
+  for (const a of appointments) {
+    const t = new Date((a.startsAt || '').replace(' ', 'T')).getTime()
+    items.push({ icon: '🗓', title: a.title, sub: 'Rendez-vous' + (a.status === 'annule' ? ' (annulé)' : ''), when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0 })
+  }
+  items.sort((x, y) => y.sort - x.sort)
+  if (items.length === 0) return null
+  return (
+    <section style={{ marginTop: 22 }}>
+      <SectionHead icon={<><circle cx="12" cy="12" r="9" /><path d="M12 8v4l3 2" /></>}>Fil d'activité</SectionHead>
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {items.slice(0, 20).map((it, k) => (
+          <div key={k} style={{ display: 'flex', gap: 11, padding: '9px 2px', borderTop: k > 0 ? '1px solid rgba(35,34,32,.06)' : 'none' }}>
+            <span style={{ flex: '0 0 auto', fontSize: 15, lineHeight: '18px' }}>{it.icon}</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.title}</div>
+              <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 1 }}>{it.sub}{it.when ? ' · ' + it.when : ''}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: StageFile[]; onChange: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]; e.target.value = ''
+    if (!f) return
+    setBusy(true); setErr('')
+    const res = await uploadStageFile(stageIdx, f, f.name.replace(/\.[^.]+$/, ''))
+    setBusy(false)
+    if (res.id == null) { setErr(res.error || 'Échec de l\'envoi (PDF/JPG/PNG/DOCX, max 25 Mo).'); return }
+    onChange()
+  }
+  const remove = async (id: number) => { if (await deleteStageFile(id)) onChange() }
+  return (
+    <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
+        <SectionHead icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 15h6M9 18h4" /></>} noMargin>Annexes PDF de l'étape</SectionHead>
+        <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{files.length} fichier{files.length > 1 ? 's' : ''}</span>
+      </div>
+      <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 12, lineHeight: 1.5 }}>Ces fichiers sont joints automatiquement à l'e-mail de cette étape. Ceux de l'étape suivante partent aussi, en « préparation ».</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {files.map((f) => (
+          <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 11, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 11, padding: '9px 10px 9px 13px' }}>
+            <span style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, background: '#F4EFE8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FileSm stroke="#6b4420" big /></span>
+            <a href={f.fileUrl} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: '13.5px', fontWeight: 600, color: '#232220', textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</a>
+            <button className="crm-trash" onClick={() => remove(f.id)} aria-label="Supprimer" style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#F9F8F5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash /></button>
+          </div>
+        ))}
+        {files.length === 0 && <div style={{ textAlign: 'center', padding: 12, fontSize: '12.5px', color: '#B8B2A8', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 12 }}>Aucune annexe pour cette étape.</div>}
+        <label className="crm-add" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: 12, fontSize: '13px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>
+          <Plus />{busy ? 'Envoi…' : 'Ajouter une annexe (PDF)'}
+          <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx" onChange={onPick} disabled={busy} style={{ display: 'none' }} />
+        </label>
+        {err && <div style={{ fontSize: '12px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
+      </div>
+    </section>
+  )
+}
+
 function Drawer({ onClose, title, eyebrowText, children }: { onClose: () => void; title: string; eyebrowText: string; children: React.ReactNode }) {
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 100 }}>

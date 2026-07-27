@@ -1,20 +1,36 @@
 export type Doc = { name: string; required: boolean }
-export type Stage = { name: string; blocking: boolean; subject: string; body: string; docs: Doc[] }
+export type Stage = {
+  name: string; blocking: boolean; subject: string; body: string; docs: Doc[]
+  needsAppointment?: boolean; apptDurationMin?: number; apptLocation?: string
+}
 export type Note = { text: string; private: boolean; author: string; date: string }
 export type DocState = Record<string, { received: boolean; file: string }>
+/** Données saisies par le candidat dans le portail (lecture seule côté CRM). */
+export type PortalProfile = {
+  parcours?: string | null; expBoul?: string | null; dispo?: string | null; zone?: string | null
+  apport?: number | null; needBank?: string | null; needSubord?: string | null; motivation?: string | null
+  age?: number | null; level?: number | null; completion?: number | null; appliedOn?: string | null
+}
 export type Candidate = {
-  // email : clé de liaison avec le lead de la landing et le compte portail —
-  // conservée telle quelle par l'app et renvoyée à l'enregistrement.
+  // email : clé de liaison avec le lead de la landing et le compte portail.
   name: string; email?: string; zone: string; stageIdx: number; waiting: boolean; updated: string
   docState: DocState; notes: Note[]
-  closed?: boolean; closureNote?: string; closedDate?: string
+  closed?: boolean; closureNote?: string; closureReason?: string; closedDate?: string
+  portal?: PortalProfile | null
 }
+/** Motifs de clôture / d'abandon d'un dossier candidat. */
+export const CLOSURE_REASONS = [
+  'Parcours abouti — boutique ouverte',
+  'Financement refusé',
+  'Apport insuffisant',
+  'Candidat non retenu',
+  'Désistement du candidat',
+  'Injoignable / sans réponse',
+  'Projet reporté',
+  'Zone indisponible',
+  'Autre',
+]
 export type Zone = { name: string; type: string; kind: 'available' | 'shop' | 'target'; meta: string }
-
-// Opportunité disponible (cd_opportunities). onLanding : proposée dans la liste
-// déroulante du formulaire de la page franchise.
-// ready : faux tant que la migration landing-zones.sql n'a pas été passée.
-export type Opportunity = { id: number; name: string; meta: string; status: string; onLanding: boolean; ready?: boolean }
 
 // Localisation d'un candidat qui n'a pas encore d'emplacement attribué.
 export const PENDING_ZONE = 'En attente'
@@ -56,19 +72,8 @@ export const ZONES: Zone[] = [
   { name: 'Charleroi', type: 'Zone ciblée', kind: 'target', meta: 'En prospection' },
 ]
 
-export const CANDIDATES: Candidate[] = [
-  { name: 'Thomas Lemaire', zone: 'Nivelles — Grand-Place', stageIdx: 5, waiting: true, updated: "aujourd'hui",
-    docState: { '5|DIP signé': { received: true, file: 'DIP-lemaire-signe.pdf' } },
-    notes: [ { text: 'Très motivé, apport confirmé. Relancer pour le contrat signé.', private: false, author: 'Pierre B.', date: 'hier' },
-             { text: 'Note interne : négocie encore le loyer avec le bailleur.', private: true, author: 'Pierre B.', date: 'il y a 3 j' } ] },
-  { name: 'Sophie Marchal', zone: 'Louvain-la-Neuve — Agora', stageIdx: 2, waiting: false, updated: 'hier', docState: {}, notes: [] },
-  { name: 'Karim Haddad', zone: 'Namur', stageIdx: 1, waiting: true, updated: 'il y a 2 j', docState: {}, notes: [] },
-  { name: 'Élise Dubois', zone: 'Nivelles — Grand-Place', stageIdx: 3, waiting: false, updated: 'il y a 3 j', docState: {}, notes: [] },
-  { name: 'Marc Ferolli', zone: 'Wavre', stageIdx: 6, waiting: true, updated: 'hier', docState: {}, notes: [] },
-  { name: 'Nadia Ben Salah', zone: 'Charleroi', stageIdx: 0, waiting: false, updated: "aujourd'hui", docState: {}, notes: [] },
-  { name: 'Julien Piret', zone: 'Louvain-la-Neuve — Agora', stageIdx: 4, waiting: false, updated: 'il y a 5 j', docState: {}, notes: [] },
-  { name: 'Amélie Renard', zone: 'Namur', stageIdx: 7, waiting: false, updated: 'il y a 1 j', docState: {}, notes: [] },
-]
+// No demo candidates — the CRM loads real candidates from the API.
+export const CANDIDATES: Candidate[] = []
 
 export const initials = (n: string) => n.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
 export const zoneShort = (z: string) => z.split(' — ')[0]

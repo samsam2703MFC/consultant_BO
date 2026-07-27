@@ -1,11 +1,100 @@
-import type { Stage, Candidate, Zone, Opportunity } from './data'
+import type { Stage, Candidate, Zone } from './data'
 
 const BASE = (import.meta.env.VITE_API_BASE as string) || './api'
 export type CrmState = { stages: Stage[]; candidates: Candidate[]; zones: Zone[] }
+export type CrmUser = { name: string; email: string; role: string }
+export type Session = { authenticated: boolean; user: CrmUser | null }
+
+export type OppKind = 'avail' | 'signed' | 'works' | 'prospect'
+export type Opportunity = {
+  id: number; position: number; city: string; spot: string; surface: string
+  revenue: string; investment: string; completion: string; status: string
+  kind: OppKind; photo: string | null; archived: number
+  // onLanding : proposé dans la liste « Emplacement souhaité » de la page franchise.
+  // ready : faux tant que la migration landing-zones.sql n'a pas été passée.
+  onLanding?: boolean; ready?: boolean
+}
+
+let onUnauthorized: (() => void) | null = null
+/** Register a callback fired whenever the API answers 401 (session missing/expired). */
+export function setUnauthorizedHandler(fn: (() => void) | null): void { onUnauthorized = fn }
+
+/** fetch wrapper that surfaces a 401 to the registered handler (session expiry). */
+async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  const r = await fetch(`${BASE}${path}`, { credentials: 'include', ...init })
+  if (r.status === 401) onUnauthorized?.()
+  return r
+}
+
+/** Current session state — whether a consultant is signed in, and who. */
+export async function getSession(): Promise<Session> {
+  try {
+    const r = await fetch(`${BASE}/session`, { credentials: 'include' })
+    if (!r.ok) return { authenticated: false, user: null }
+    const d = await r.json()
+    return { authenticated: !!(d && d.authenticated), user: (d && d.user) || null }
+  } catch {
+    return { authenticated: false, user: null }
+  }
+}
+
+/** Sign in with a consultant account. Returns the user on success, null otherwise. */
+export async function login(email: string, password: string): Promise<CrmUser | null> {
+  try {
+    const r = await fetch(`${BASE}/login`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+    if (!r.ok) return null
+    const d = await r.json()
+    return (d && d.user) || { name: '', email, role: 'consultant' }
+  } catch {
+    return null
+  }
+}
+
+/** Set/reset a consultant password from the login form; on success the server
+ *  signs the consultant in and returns the user. */
+export async function resetPassword(email: string, password: string): Promise<{ ok: boolean; user?: CrmUser; error?: string }> {
+  try {
+    const r = await fetch(`${BASE}/reset-password`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+    const d = await r.json().catch(() => null)
+    if (r.ok) return { ok: true, user: (d && d.user) || undefined }
+    return { ok: false, error: (d && d.error) || 'error' }
+  } catch {
+    return { ok: false, error: 'network' }
+  }
+}
+
+/** Drop the consultant session. */
+export async function logout(): Promise<void> {
+  try {
+    await fetch(`${BASE}/logout`, { method: 'POST', credentials: 'include' })
+  } catch {
+    /* ignore — the UI returns to the login screen regardless */
+  }
+}
+
+export type SearchResult = { type: 'candidat' | 'mail' | 'contrat' | 'modele'; title: string; sub: string; ref: string }
+export async function globalSearch(q: string): Promise<SearchResult[]> {
+  try {
+    const r = await apiFetch('/search?q=' + encodeURIComponent(q))
+    if (!r.ok) return []
+    const d = await r.json().catch(() => null)
+    return Array.isArray(d?.results) ? d.results : []
+  } catch { return [] }
+}
 
 export async function getState(): Promise<CrmState | null> {
   try {
-    const r = await fetch(`${BASE}/state`, { credentials: 'include' })
+    const r = await apiFetch('/state')
     if (!r.ok) return null
     const d = await r.json()
     if (!d || !Array.isArray(d.stages) || !Array.isArray(d.candidates)) return null
@@ -46,9 +135,8 @@ export async function setOpportunityLanding(id: number, onLanding: boolean): Pro
 
 export async function saveState(state: CrmState): Promise<boolean> {
   try {
-    const r = await fetch(`${BASE}/state`, {
+    const r = await apiFetch('/state', {
       method: 'PUT',
-      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(state),
     })
@@ -56,4 +144,495 @@ export async function saveState(state: CrmState): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+// ---- Emplacements / opportunités (cd_opportunities) ----
+export async function listOpportunities(): Promise<Opportunity[]> {
+  try {
+    const r = await apiFetch('/opportunities')
+    if (!r.ok) return []
+    const d = await r.json()
+    return (d && Array.isArray(d.opportunities)) ? d.opportunities : []
+  } catch { return [] }
+}
+
+/** Create (id null) or update an opportunity. Returns its id, or null on error. */
+export async function saveOpportunity(id: number | null, data: Partial<Opportunity>): Promise<number | null> {
+  try {
+    const r = id == null
+      ? await apiFetch('/opportunities', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      : await apiFetch(`/opportunities/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return id == null ? ((d && d.id) ?? null) : id
+  } catch { return null }
+}
+
+export async function archiveOpportunity(id: number, archived: boolean): Promise<boolean> {
+  try {
+    const r = await apiFetch(`/opportunities/${id}/archive`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ archived }) })
+    return r.ok
+  } catch { return false }
+}
+
+export async function deleteOpportunity(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/opportunities/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
+/**
+ * Downscale + re-encode an image in the browser before upload. Phone photos are
+ * often several MB, which can exceed the server's PHP upload limits and get
+ * silently rejected. Capping the largest side and re-encoding to JPEG keeps
+ * every upload comfortably small (typically < 500 KB) and fast to serve.
+ * Falls back to the original file if anything goes wrong (e.g. SVG, decode
+ * failure). GIFs are left untouched so animation is preserved.
+ */
+async function shrinkImage(file: File, maxSide = 1600, quality = 0.82): Promise<Blob> {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif') return file
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
+    // Already small enough and not huge on disk → keep as-is.
+    if (scale === 1 && file.size <= 1_500_000) { bitmap.close?.(); return file }
+    const w = Math.round(bitmap.width * scale)
+    const h = Math.round(bitmap.height * scale)
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')
+    if (!ctx) { bitmap.close?.(); return file }
+    ctx.drawImage(bitmap, 0, 0, w, h)
+    bitmap.close?.()
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', quality))
+    return blob && blob.size < file.size ? blob : file
+  } catch {
+    return file
+  }
+}
+
+// ---- Documents : Lexique + publipostage (Modules 1 & 4) ----
+export type DocType = { id: number; type_key: string; label: string; position: number }
+export type VarSource = 'manual' | 'system.today' | 'system.user' | 'candidate.name' | 'candidate.zone' | 'candidate.stage'
+export type TemplateVar = { key: string; label: string; source: VarSource | string; required: boolean }
+export type TemplateFile = { id: number; name: string; fileUrl: string; mime: string | null; createdAt?: string }
+export type DocTemplate = { id: number; typeId: number | null; name: string; body: string; stageLabel?: string; variables: TemplateVar[]; annexes?: TemplateFile[]; updatedAt: string }
+export type DocStatus = 'brouillon' | 'genere' | 'envoye' | 'signe'
+export type DocField = { libelle: string; valeur: string }
+export type DocAI = { summary: string; fields: DocField[]; alerts: string[]; model: string; at?: string }
+export type DocItem = {
+  id: number; typeId: number | null; typeLabel: string | null; templateId: number | null
+  name: string; prospect: string | null; stageLabel: string | null; status: DocStatus
+  sourceKind?: 'genere' | 'televerse'; fileUrl?: string | null; analyzed?: boolean
+  createdBy: string | null; createdAt: string
+}
+export type DocFull = DocItem & { body: string; mime?: string | null; ai?: DocAI | null }
+
+export async function listDocTypes(): Promise<DocType[]> {
+  try {
+    const r = await apiFetch('/doc-types')
+    if (!r.ok) return []
+    const d = await r.json()
+    return (d && Array.isArray(d.types)) ? d.types : []
+  } catch { return [] }
+}
+
+export async function addDocType(key: string, label: string): Promise<number | null> {
+  try {
+    const r = await apiFetch('/doc-types', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, label }) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.id) ?? null
+  } catch { return null }
+}
+
+export async function listTemplates(): Promise<DocTemplate[]> {
+  try {
+    const r = await apiFetch('/doc-templates')
+    if (!r.ok) return []
+    const d = await r.json()
+    return (d && Array.isArray(d.templates)) ? d.templates : []
+  } catch { return [] }
+}
+
+export async function saveTemplate(id: number | null, data: Partial<DocTemplate>): Promise<number | null> {
+  try {
+    const r = id == null
+      ? await apiFetch('/doc-templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      : await apiFetch(`/doc-templates/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return id == null ? ((d && d.id) ?? null) : id
+  } catch { return null }
+}
+
+export async function deleteTemplate(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/doc-templates/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
+export async function listDocuments(filters?: { typeId?: number | null; prospect?: string; status?: string }): Promise<DocItem[]> {
+  try {
+    const q = new URLSearchParams()
+    if (filters?.typeId) q.set('type_id', String(filters.typeId))
+    if (filters?.prospect) q.set('prospect', filters.prospect)
+    if (filters?.status) q.set('status', filters.status)
+    const qs = q.toString()
+    const r = await apiFetch('/documents' + (qs ? `?${qs}` : ''))
+    if (!r.ok) return []
+    const d = await r.json()
+    return (d && Array.isArray(d.documents)) ? d.documents : []
+  } catch { return [] }
+}
+
+export async function getDocument(id: number): Promise<DocFull | null> {
+  try {
+    const r = await apiFetch(`/documents/${id}`)
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.document) || null
+  } catch { return null }
+}
+
+export async function saveDocument(data: {
+  templateId?: number | null; typeId?: number | null; name: string
+  prospect?: string | null; stageLabel?: string | null; status?: DocStatus; body: string
+}): Promise<number | null> {
+  try {
+    const r = await apiFetch('/documents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.id) ?? null
+  } catch { return null }
+}
+
+export async function setDocumentStatus(id: number, status: DocStatus): Promise<boolean> {
+  try {
+    const r = await apiFetch(`/documents/${id}/status`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) })
+    return r.ok
+  } catch { return false }
+}
+
+export async function deleteDocument(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/documents/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
+/** Upload a document file (PDF/image/txt) into the Lexique. Returns its id. */
+export async function uploadDocument(file: File, meta: { name?: string; typeId?: number | null; prospect?: string; stageLabel?: string }): Promise<number | null> {
+  try {
+    const fd = new FormData()
+    fd.append('file', file)
+    if (meta.name) fd.append('name', meta.name)
+    if (meta.typeId) fd.append('typeId', String(meta.typeId))
+    if (meta.prospect) fd.append('prospect', meta.prospect)
+    if (meta.stageLabel) fd.append('stageLabel', meta.stageLabel)
+    const r = await apiFetch('/documents/upload', { method: 'POST', body: fd })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.id) ?? null
+  } catch { return null }
+}
+
+/** Run the AI reading/interpretation on a document. Returns {ai} or {error}. */
+export async function analyzeDocument(id: number): Promise<{ ai?: DocAI; error?: string }> {
+  try {
+    const r = await apiFetch(`/documents/${id}/analyze`, { method: 'POST' })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d && d.ai) return { ai: d.ai }
+    return { error: (d && (d.error + (d.detail ? ' — ' + d.detail : ''))) || 'error' }
+  } catch { return { error: 'network' } }
+}
+
+export type AppLocation = { label: string; address: string }
+/** Texte affiché/enregistré pour un lieu : « Nom — Adresse » (ou l'un des deux). */
+export const locationText = (l: AppLocation): string => (l.label && l.address) ? `${l.label} — ${l.address}` : (l.label || l.address)
+
+export type AiSettings = {
+  aiConfigured: boolean; aiModel: string
+  gcalConfigured?: boolean; gcalCalendarId?: string | null; gcalCalendarId2?: string | null; gcalServiceEmail?: string; mapsApiKey?: string
+  apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
+  docBreakChapters?: boolean; docBreakSubchapters?: boolean
+  mailLayout?: string; mailLayoutDefault?: string; mailHtml?: boolean; siteUrl?: string
+  smtpConfigured?: boolean; smtpHost?: string | null; smtpPort?: string | null
+  smtpUser?: string | null; smtpFrom?: string | null; smtpFromName?: string | null
+  smtpSecure?: string | null
+  recruiterEmail?: string | null; brandRepEmail?: string | null; brandRepName?: string | null
+  imapAvailable?: boolean; imapEnabled?: boolean; imapConfigured?: boolean
+  imapHost?: string | null; imapPort?: string | null; imapUser?: string | null
+  costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
+  dsConfigured?: boolean; dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string
+  dsConsentUrl?: string; dsRedirectUri?: string
+  pushAvailable?: boolean; cronToken?: string
+}
+const DEFAULT_SETTINGS: AiSettings = { aiConfigured: false, aiModel: 'claude-opus-5', gcalConfigured: false, gcalCalendarId: null, smtpConfigured: false }
+export async function getSettings(): Promise<AiSettings> {
+  try {
+    const r = await apiFetch('/settings')
+    if (!r.ok) return DEFAULT_SETTINGS
+    return await r.json()
+  } catch { return DEFAULT_SETTINGS }
+}
+export async function saveSettings(data: {
+  anthropicApiKey?: string; aiModel?: string
+  googleServiceAccount?: string; googleCalendarId?: string; googleCalendarId2?: string; mapsApiKey?: string; apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
+  docBreakChapters?: boolean; docBreakSubchapters?: boolean
+  mailLayout?: string; mailHtml?: boolean; siteUrl?: string
+  smtpHost?: string; smtpPort?: string; smtpUser?: string; smtpPass?: string
+  smtpFrom?: string; smtpFromName?: string; smtpSecure?: string
+  recruiterEmail?: string; brandRepEmail?: string; brandRepName?: string
+  imapEnabled?: boolean; imapHost?: string; imapPort?: string; imapUser?: string; imapPass?: string
+  costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
+  dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string; dsPrivateKey?: string
+}): Promise<AiSettings | null> {
+  try {
+    const r = await apiFetch('/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    return await r.json()
+  } catch { return null }
+}
+
+/** Send a real test e-mail through the saved SMTP config. Returns ok + precise error. */
+export async function testEmail(to?: string): Promise<{ ok: boolean; to?: string; error?: string }> {
+  try {
+    const r = await apiFetch('/settings/test-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to }) })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d && d.ok) return { ok: true, to: d.to }
+    return { ok: false, error: (d && d.error) || `HTTP ${r.status}` }
+  } catch { return { ok: false, error: 'network' } }
+}
+
+export type GcalCalendar = { id: string; summary: string; accessRole: string }
+export type GcalTest = { ok: boolean; primary?: { ok: boolean; error?: string }; secondary?: { ok: boolean; error?: string }; accessible?: GcalCalendar[]; error?: string }
+/** Teste la connexion Google Agenda (crée puis supprime un événement témoin). */
+export async function testGcal(): Promise<GcalTest> {
+  try {
+    const r = await apiFetch('/settings/test-gcal', { method: 'POST' })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return { ok: false, error: (d && d.error) || `HTTP ${r.status}` }
+    return (d as GcalTest) ?? { ok: false, error: 'Réponse invalide.' }
+  } catch { return { ok: false, error: 'Réseau indisponible.' } }
+}
+
+// ---- Rendez-vous (Module 5) ----
+export type ApptStatus = 'prevu' | 'confirme' | 'annule' | 'termine'
+export type Appointment = {
+  id: number; prospect: string | null; title: string
+  startsAt: string; endsAt: string | null; location: string | null; notes: string | null
+  status: ApptStatus; gcalLink: string | null; synced: boolean; createdBy: string | null
+}
+
+export async function listAppointments(prospect?: string): Promise<{ appointments: Appointment[]; gcalConfigured: boolean }> {
+  try {
+    const qs = prospect ? `?prospect=${encodeURIComponent(prospect)}` : ''
+    const r = await apiFetch('/appointments' + qs)
+    if (!r.ok) return { appointments: [], gcalConfigured: false }
+    const d = await r.json()
+    return { appointments: Array.isArray(d?.appointments) ? d.appointments : [], gcalConfigured: !!d?.gcalConfigured }
+  } catch { return { appointments: [], gcalConfigured: false } }
+}
+
+/** Create (id null) or update a rendez-vous. Returns its id, or null on error. */
+export async function saveAppointment(id: number | null, data: Partial<Appointment>): Promise<number | null> {
+  try {
+    const r = id == null
+      ? await apiFetch('/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      : await apiFetch(`/appointments/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return id == null ? ((d && d.id) ?? null) : id
+  } catch { return null }
+}
+
+export async function deleteAppointment(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/appointments/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
+// ---- Messagerie (Module 6) ----
+export type MsgDirection = 'sortant' | 'entrant'
+export type MsgChannel = 'email' | 'note'
+export type MsgStatus = 'brouillon' | 'envoye' | 'echec' | 'recu'
+export type Message = {
+  id: number; prospect: string | null; direction: MsgDirection; channel: MsgChannel
+  to: string | null; from: string | null; subject: string | null; body: string
+  status: MsgStatus; error: string | null; tags?: string[]; read?: boolean; hidden?: boolean
+  createdBy: string | null; createdAt: string
+}
+
+/** Count of unread incoming e-mails (for the Messagerie tab indicator). */
+export async function unreadMessages(): Promise<number> {
+  try {
+    const r = await apiFetch('/messages/unread')
+    if (!r.ok) return 0
+    const d = await r.json().catch(() => null)
+    return (d && typeof d.count === 'number') ? d.count : 0
+  } catch { return 0 }
+}
+
+/** Mark all incoming e-mails as read. */
+export async function markMessagesRead(): Promise<void> {
+  try { await apiFetch('/messages/read', { method: 'POST' }) } catch { /* ignore */ }
+}
+
+/* ---- Web Push (notifications même app fermée) ---- */
+function urlB64ToUint8(base64: string): Uint8Array {
+  const pad = '='.repeat((4 - (base64.length % 4)) % 4)
+  const raw = atob((base64 + pad).replace(/-/g, '+').replace(/_/g, '/'))
+  const out = new Uint8Array(raw.length)
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i)
+  return out
+}
+/** Enregistre le service worker + abonne le navigateur au Web Push. */
+export async function enableWebPush(): Promise<{ ok: boolean; error?: string }> {
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return { ok: false, error: 'non supporté' }
+    const reg = await navigator.serviceWorker.register('sw.js')
+    await navigator.serviceWorker.ready
+    const r = await apiFetch('/push/key'); const d = await r.json().catch(() => null)
+    const key = d?.key
+    if (!key) return { ok: false, error: 'clé VAPID indisponible' }
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(key) as unknown as BufferSource })
+    const rs = await apiFetch('/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub.toJSON()) })
+    return rs.ok ? { ok: true } : { ok: false, error: 'abonnement refusé' }
+  } catch (e) { return { ok: false, error: (e as Error)?.message || 'erreur' } }
+}
+/** Désabonne ce navigateur du Web Push (local). */
+export async function disableWebPush(): Promise<void> {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration()
+    const sub = await reg?.pushManager.getSubscription()
+    if (sub) await sub.unsubscribe()
+  } catch { /* ignore */ }
+}
+/** Envoie une notification push de test à tous les appareils abonnés. */
+export async function testWebPush(): Promise<{ ok: boolean; sent?: number }> {
+  try { const r = await apiFetch('/push/test', { method: 'POST' }); const d = await r.json().catch(() => null); return { ok: !!d?.ok, sent: d?.sent } } catch { return { ok: false } }
+}
+
+/** Replace the tags on a message. Returns the normalised tag list. */
+export async function setMessageTags(id: number, tags: string[]): Promise<string[] | null> {
+  try {
+    const r = await apiFetch(`/messages/${id}/tags`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tags }) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && Array.isArray(d.tags)) ? d.tags : null
+  } catch { return null }
+}
+
+export async function listMessages(opts?: { prospect?: string; hidden?: boolean }): Promise<{ messages: Message[]; smtpConfigured: boolean; imapConfigured: boolean }> {
+  try {
+    const p = new URLSearchParams()
+    if (opts?.prospect) p.set('prospect', opts.prospect)
+    if (opts?.hidden) p.set('hidden', '1')
+    const qs = p.toString() ? `?${p.toString()}` : ''
+    const r = await apiFetch('/messages' + qs)
+    if (!r.ok) return { messages: [], smtpConfigured: false, imapConfigured: false }
+    const d = await r.json()
+    return { messages: Array.isArray(d?.messages) ? d.messages : [], smtpConfigured: !!d?.smtpConfigured, imapConfigured: !!d?.imapConfigured }
+  } catch { return { messages: [], smtpConfigured: false, imapConfigured: false } }
+}
+
+/** Relève la boîte de réception (IMAP) et journalise les e-mails reçus. */
+export async function fetchInbox(): Promise<{ ok: boolean; added?: number; fetched?: number; error?: string }> {
+  try {
+    const r = await apiFetch('/messages/fetch', { method: 'POST' })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d?.ok) return { ok: true, added: d.added, fetched: d.fetched }
+    return { ok: false, error: (d && (d.error + (d.detail ? ' — ' + d.detail : ''))) || `HTTP ${r.status}` }
+  } catch { return { ok: false, error: 'network' } }
+}
+
+/** Compose/log a message. When channel=email & direction=sortant & SMTP is set,
+ *  the server sends it. Returns the stored status ('envoye' | 'brouillon' | 'echec' | 'recu'). */
+/** Envoie un document à signer via DocuSign. */
+export async function sendToDocuSign(data: { documentId?: number; stageFileId?: number; signerEmail: string; signerName?: string; prospect?: string; subject?: string }): Promise<{ ok: boolean; envelopeId?: string; status?: string; error?: string }> {
+  try {
+    const r = await apiFetch('/docusign/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d?.ok) return { ok: true, envelopeId: d.envelopeId, status: d.status }
+    return { ok: false, error: (d && (d.error || d.message)) || `HTTP ${r.status}` }
+  } catch { return { ok: false, error: 'network' } }
+}
+
+export type StageFile = { id: number; stageIdx: number; name: string; fileUrl: string; mime: string | null; createdAt: string }
+export async function listStageFiles(): Promise<StageFile[]> {
+  try { const r = await apiFetch('/stage-files'); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.files) ? d.files : [] } catch { return [] }
+}
+export type UploadResult = { id: number | null; error?: string }
+export async function uploadStageFile(stageIdx: number, file: File, name?: string): Promise<UploadResult> {
+  try {
+    const fd = new FormData(); fd.append('file', file); fd.append('stageIdx', String(stageIdx)); if (name) fd.append('name', name)
+    const r = await apiFetch('/stage-files', { method: 'POST', body: fd })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) {
+      if (r.status === 413) return { id: null, error: (d && d.detail) || 'Fichier trop volumineux pour le serveur.' }
+      return { id: null, error: (d && (d.detail || d.error)) || `Échec (HTTP ${r.status}).` }
+    }
+    return { id: (d && d.id) ?? null }
+  } catch (e) { return { id: null, error: 'Réseau indisponible.' } }
+}
+export async function deleteStageFile(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/stage-files/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
+// Annexes attachées à un modèle de document (ex. annexes d'un DIP).
+export async function listTemplateFiles(templateId: number): Promise<TemplateFile[]> {
+  try { const r = await apiFetch(`/template-files?templateId=${templateId}`); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.files) ? d.files : [] } catch { return [] }
+}
+export async function uploadTemplateFile(templateId: number, file: File, name?: string): Promise<UploadResult> {
+  try {
+    const fd = new FormData(); fd.append('file', file); fd.append('templateId', String(templateId)); if (name) fd.append('name', name)
+    const r = await apiFetch('/template-files', { method: 'POST', body: fd })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) {
+      if (r.status === 413) return { id: null, error: (d && d.detail) || 'Fichier trop volumineux pour le serveur.' }
+      return { id: null, error: (d && (d.detail || d.error)) || `Échec (HTTP ${r.status}).` }
+    }
+    return { id: (d && d.id) ?? null }
+  } catch { return { id: null, error: 'Réseau indisponible.' } }
+}
+export async function deleteTemplateFile(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/template-files/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
+export async function sendMessage(data: {
+  prospect?: string | null; direction?: MsgDirection; channel?: MsgChannel
+  to?: string; subject?: string; body: string; tags?: string[]
+  /** Étape à joindre : ses documents sont ajoutés en pièces jointes (clôture d'étape). */
+  annexesStage?: string
+  /** Annexes PDF fixes de l'étape (par index) + de la prochaine étape (préparation). */
+  stageFileIdx?: number; nextStageFileIdx?: number
+}): Promise<{ ok: boolean; id?: number; status?: MsgStatus; error?: string | null }> {
+  try {
+    const r = await apiFetch('/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return { ok: false, error: (d && d.error) || 'error' }
+    return { ok: true, id: d?.id, status: d?.status, error: d?.error ?? null }
+  } catch { return { ok: false, error: 'network' } }
+}
+
+export async function resendMessage(id: number): Promise<{ ok: boolean; status?: MsgStatus; error?: string | null }> {
+  try {
+    const r = await apiFetch(`/messages/${id}/resend`, { method: 'POST' })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return { ok: false, error: (d && d.error) || 'error' }
+    return { ok: !!d?.ok, status: d?.status, error: d?.error ?? null }
+  } catch { return { ok: false, error: 'network' } }
+}
+
+/** Masque (ou réaffiche) un message — jamais de suppression. */
+export async function hideMessage(id: number, hidden: boolean): Promise<boolean> {
+  try { const r = await apiFetch(`/messages/${id}/hidden`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hidden }) }); return r.ok } catch { return false }
+}
+
+/** Upload a photo for an opportunity; returns the stored web path or null. */
+export async function uploadOpportunityPhoto(id: number, file: File): Promise<string | null> {
+  try {
+    const blob = await shrinkImage(file)
+    // Keep a .jpg name when we re-encoded to JPEG so the server's extension check passes.
+    const name = blob !== file ? file.name.replace(/\.[^.]+$/, '') + '.jpg' : file.name
+    const fd = new FormData()
+    fd.append('photo', blob, name)
+    const r = await apiFetch(`/opportunities/${id}/photo`, { method: 'POST', body: fd })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.photo) || null
+  } catch { return null }
 }

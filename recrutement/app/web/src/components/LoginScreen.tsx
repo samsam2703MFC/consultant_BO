@@ -55,6 +55,11 @@ export default function LoginScreen({ onDone }: { onDone: () => void }) {
         <p style={{ textAlign: 'center', fontSize: '11.5px', color: '#B8B2A8', margin: '18px auto 0', maxWidth: '34ch', lineHeight: 1.5 }}>
           Vous venez d'envoyer le formulaire franchise ? Utilisez l'e-mail et le mot de passe temporaire qui vous ont été communiqués.
         </p>
+        <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', marginTop: 20, paddingTop: 16, textAlign: 'center' }}>
+          <a href="/crm/" style={{ fontSize: '12.5px', color: MUT, fontFamily: FONT, textDecoration: 'none' }}>
+            Vous êtes consultant ? <b style={{ color: RUBY, fontWeight: 600 }}>Espace consultant →</b>
+          </a>
+        </div>
       </div>
     </div>
   )

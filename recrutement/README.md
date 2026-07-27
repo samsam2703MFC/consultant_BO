@@ -23,3 +23,8 @@ The design medium is **HTML/CSS/JS** — these are prototypes, not production co
 - `README.md` — this file
 - `chats/` — conversation transcripts (read these!)
 - `project/` — the `L'Atelier By Candidate Portal` project files (HTML prototypes, assets, components)
+- `docs/` — cahiers des charges et spécifications fonctionnelles
+
+## Documentation projet
+
+- [`docs/cahier-des-charges-modules-workflow.md`](docs/cahier-des-charges-modules-workflow.md) — évolution du workflow prospects : publipostage & contrats, signature électronique (DocuSign), lecture/interprétation IA de documents, lexique documentaire, RDV & Google Calendar, messagerie intégrée au CRM.

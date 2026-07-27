@@ -1,0 +1,437 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  listAppointments, saveAppointment, deleteAppointment, getSettings, saveSettings, locationText,
+  type Appointment, type ApptStatus, type AiSettings, type AppLocation,
+} from './api'
+import type { Stage } from './data'
+
+const ACCENT = '#8D1D2C'
+const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
+
+export type ProspectLite = { name: string; zone: string; stageIdx?: number }
+
+const STATUSES: { value: ApptStatus; label: string; bg: string; fg: string }[] = [
+  { value: 'prevu', label: 'Prévu', bg: '#F1ECE4', fg: '#5C5950' },
+  { value: 'confirme', label: 'Confirmé', bg: '#E7F2EA', fg: '#1A6629' },
+  { value: 'termine', label: 'Terminé', bg: '#EFEDF6', fg: '#4B3F7A' },
+  { value: 'annule', label: 'Annulé', bg: '#F7E6E6', fg: '#9B2C2C' },
+]
+const statusStyle = (s: string): React.CSSProperties => {
+  const o = STATUSES.find((x) => x.value === s)
+  return { display: 'inline-flex', borderRadius: 999, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: o?.bg ?? '#EFEAE1', color: o?.fg ?? '#5C5950', whiteSpace: 'nowrap' }
+}
+const statusLabel = (s: string) => STATUSES.find((x) => x.value === s)?.label ?? s
+
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
+const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
+const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
+const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+
+/** MySQL 'YYYY-MM-DD HH:MM:SS' → Date. */
+const toDate = (s: string): Date => new Date(s.replace(' ', 'T'))
+/** MySQL datetime → value for <input type="datetime-local"> (YYYY-MM-DDTHH:MM). */
+const toLocalInput = (s: string | null): string => (s ? s.replace(' ', 'T').slice(0, 16) : '')
+const fmtDay = (d: Date) => d.toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })
+const fmtTime = (d: Date) => d.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
+
+type Draft = {
+  id: number | null; prospect: string; title: string
+  startsAt: string; endsAt: string; location: string; notes: string; status: ApptStatus
+}
+const emptyDraft = (): Draft => ({ id: null, prospect: '', title: '', startsAt: '', endsAt: '', location: '', notes: '', status: 'prevu' })
+
+export default function Appointments({ candidates, stages }: { candidates: ProspectLite[]; stages: Stage[] }) {
+  const [items, setItems] = useState<Appointment[]>([])
+  const [loading, setLoading] = useState(true)
+  const [gcalConfigured, setGcalConfigured] = useState(false)
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [showSettings, setShowSettings] = useState(false)
+  const [settings, setSettings] = useState<AiSettings | null>(null)
+  const [tab, setTab] = useState<'list' | 'cal'>('list')
+  const [calMode, setCalMode] = useState<'WEEK' | 'MONTH'>('MONTH')
+  const [help, setHelp] = useState(false)
+
+  const reload = async () => {
+    setLoading(true)
+    const { appointments, gcalConfigured } = await listAppointments()
+    setItems(appointments)
+    setGcalConfigured(gcalConfigured)
+    setLoading(false)
+  }
+  useEffect(() => { void reload(); getSettings().then(setSettings) }, [])
+  const calId = settings?.gcalCalendarId ?? ''
+  const locations = settings?.apptLocations ?? []
+  const embedSrc = calId
+    ? `https://calendar.google.com/calendar/embed?src=${encodeURIComponent(calId)}&ctz=Europe%2FBrussels&mode=${calMode}&wkst=2&hl=fr&showTitle=0&showPrint=0&showTz=0`
+    : ''
+
+  const { upcoming, past } = useMemo(() => {
+    const now = Date.now()
+    const up: Appointment[] = []
+    const pa: Appointment[] = []
+    for (const a of items) (toDate(a.startsAt).getTime() >= now ? up : pa).push(a)
+    up.sort((x, y) => toDate(x.startsAt).getTime() - toDate(y.startsAt).getTime())
+    pa.sort((x, y) => toDate(y.startsAt).getTime() - toDate(x.startsAt).getTime())
+    return { upcoming: up, past: pa }
+  }, [items])
+
+  const openNew = () => setDraft(emptyDraft())
+  const openEdit = (a: Appointment) => setDraft({
+    id: a.id, prospect: a.prospect ?? '', title: a.title,
+    startsAt: toLocalInput(a.startsAt), endsAt: toLocalInput(a.endsAt),
+    location: a.location ?? '', notes: a.notes ?? '', status: a.status,
+  })
+
+  const onDelete = async (a: Appointment) => {
+    if (!confirm(`Supprimer le rendez-vous « ${a.title} » ?`)) return
+    if (await deleteAppointment(a.id)) setItems((xs) => xs.filter((x) => x.id !== a.id))
+  }
+
+  return (
+    <div style={{ animation: 'crmUp .3s ease' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 22 }}>
+        <div>
+          <p style={eyebrow}>Agenda</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9, position: 'relative' }}>
+            <h1 style={h1}>Rendez-vous</h1>
+            <button onClick={() => setHelp((v) => !v)} title="Comment marchent les RDV ?" aria-label="Aide"
+              style={{ width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (help ? ACCENT : 'rgba(35,34,32,.28)'), background: help ? ACCENT : '#fff', color: help ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '12px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+          </div>
+          {help && (
+            <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 12, padding: '13px 16px', margin: '10px 0 0', maxWidth: '64ch', fontSize: '12.5px', lineHeight: 1.6, color: '#4A4458' }}>
+              <p style={{ margin: '0 0 6px' }}>Créez un RDV via <b>« Nouveau rendez-vous »</b> (ou depuis l'étape d'un candidat). En choisissant l'<b>étape</b>, le titre et la durée se pré-remplissent.</p>
+              <p style={{ margin: '0 0 6px' }}>Chaque RDV est <b>synchronisé dans Google Agenda</b> (à la couleur du candidat), et le candidat reçoit une <b>invitation .ics par e-mail</b>, plus un <b>rappel automatique la veille</b>.</p>
+              <p style={{ margin: 0 }}>Basculez <b>Liste / 🗓 Agenda</b> pour voir l'agenda intégré (Semaine/Mois). Les <b>lieux</b> réutilisables se gèrent dans Paramètres.</p>
+            </div>
+          )}
+          <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: '8px 0 0', maxWidth: '60ch' }}>
+            Planifiez les entretiens et visites avec vos prospects. {gcalConfigured
+              ? 'Chaque rendez-vous est synchronisé avec Google Agenda.'
+              : 'Connectez Google Agenda pour synchroniser automatiquement les créneaux.'}
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, color: gcalConfigured ? '#1A6629' : '#B8B2A8' }}>
+            <span style={{ width: 8, height: 8, borderRadius: 999, background: gcalConfigured ? '#1A6629' : '#CFC8BC' }} />
+            {gcalConfigured ? 'Google Agenda connecté' : 'Google Agenda non connecté'}
+          </span>
+          <button style={btn()} onClick={async () => { setSettings(await getSettings()); setShowSettings(true) }}>⚙ Google Agenda</button>
+          <button style={primary} onClick={openNew}>+ Nouveau rendez-vous</button>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
+        <Segmented value={tab} onChange={setTab} options={[{ v: 'list', label: '☰ Liste' }, { v: 'cal', label: '🗓 Agenda' }]} />
+        {tab === 'cal' && embedSrc && (
+          <Segmented value={calMode} onChange={setCalMode} options={[{ v: 'WEEK', label: 'Semaine' }, { v: 'MONTH', label: 'Mois' }]} />
+        )}
+      </div>
+
+      {tab === 'cal' ? (
+        embedSrc ? (
+          <div>
+            <iframe title="Google Agenda" src={embedSrc} style={{ width: '100%', height: '72vh', minHeight: 460, border: '1px solid rgba(35,34,32,.12)', borderRadius: 14, background: '#fff' }} />
+            <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginTop: 8, lineHeight: 1.5 }}>
+              Vue intégrée de l'agenda « Atelier by - Recrutement ». Les événements n'apparaissent que si vous êtes connecté au compte Google qui possède cet agenda (ou s'il est rendu public).
+            </div>
+          </div>
+        ) : (
+          <div style={{ border: '1px dashed rgba(35,34,32,.18)', borderRadius: 14, padding: '40px 20px', textAlign: 'center', color: '#8A847C' }}>
+            <div style={{ fontSize: '15px', fontWeight: 500, color: '#5C5950' }}>Google Agenda non connecté</div>
+            <div style={{ fontSize: '13.5px', marginTop: 6 }}>Renseignez l'ID de l'agenda dans « ⚙ Google Agenda » pour afficher la vue intégrée.</div>
+          </div>
+        )
+      ) : loading ? (
+        <div style={{ fontSize: '13.5px', color: '#B8B2A8', padding: '8px 2px' }}>Chargement…</div>
+      ) : items.length === 0 ? (
+        <div style={{ border: '1px dashed rgba(35,34,32,.18)', borderRadius: 14, padding: '40px 20px', textAlign: 'center', color: '#8A847C' }}>
+          <div style={{ fontSize: '15px', fontWeight: 500, color: '#5C5950' }}>Aucun rendez-vous</div>
+          <div style={{ fontSize: '13.5px', marginTop: 6 }}>Cliquez sur « Nouveau rendez-vous » pour planifier un entretien ou une visite.</div>
+        </div>
+      ) : (
+        <>
+          <Section title={`À venir (${upcoming.length})`} rows={upcoming} onEdit={openEdit} onDelete={onDelete} />
+          {past.length > 0 && <Section title={`Passés (${past.length})`} rows={past} onEdit={openEdit} onDelete={onDelete} dim />}
+        </>
+      )}
+
+      {draft && (
+        <ApptDrawer
+          draft={draft} candidates={candidates} stages={stages} gcalConfigured={gcalConfigured} locations={locations}
+          onClose={() => setDraft(null)}
+          onSaved={async () => { setDraft(null); await reload() }}
+        />
+      )}
+      {showSettings && settings && (
+        <GcalSettingsModal
+          settings={settings}
+          onClose={() => setShowSettings(false)}
+          onSaved={(s) => { setSettings(s); setGcalConfigured(!!s.gcalConfigured); setShowSettings(false) }}
+        />
+      )}
+    </div>
+  )
+}
+
+function Section({ title, rows, onEdit, onDelete, dim }: {
+  title: string; rows: Appointment[]; onEdit: (a: Appointment) => void; onDelete: (a: Appointment) => void; dim?: boolean
+}) {
+  // Group by calendar day.
+  const groups = useMemo(() => {
+    const map = new Map<string, Appointment[]>()
+    for (const a of rows) {
+      const key = a.startsAt.slice(0, 10)
+      if (!map.has(key)) map.set(key, [])
+      map.get(key)!.push(a)
+    }
+    return [...map.entries()]
+  }, [rows])
+
+  return (
+    <div style={{ marginBottom: 26, opacity: dim ? 0.72 : 1 }}>
+      <div style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: '0 0 12px' }}>{title}</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {groups.map(([day, list]) => (
+          <div key={day}>
+            <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#5C5950', textTransform: 'capitalize', marginBottom: 8 }}>{fmtDay(toDate(day + ' 00:00:00'))}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {list.map((a) => <ApptRow key={a.id} a={a} onEdit={onEdit} onDelete={onDelete} />)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ApptRow({ a, onEdit, onDelete }: { a: Appointment; onEdit: (a: Appointment) => void; onDelete: (a: Appointment) => void }) {
+  const start = toDate(a.startsAt)
+  const end = a.endsAt ? toDate(a.endsAt) : null
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '13px 16px' }}>
+      <div style={{ flex: '0 0 auto', textAlign: 'center', minWidth: 66, paddingRight: 14, borderRight: '1px solid rgba(35,34,32,.09)' }}>
+        <div style={{ fontSize: '16px', fontWeight: 600, color: ACCENT }}>{fmtTime(start)}</div>
+        {end && <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginTop: 2 }}>→ {fmtTime(end)}</div>}
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '14.5px', fontWeight: 600, color: '#232220' }}>{a.title}</span>
+          <span style={statusStyle(a.status)}>{statusLabel(a.status)}</span>
+          {a.synced && (
+            a.gcalLink
+              ? <a href={a.gcalLink} target="_blank" rel="noreferrer" title="Ouvrir dans Google Agenda" style={{ fontSize: '11px', fontWeight: 600, color: '#1A6629', textDecoration: 'none' }}>🗓 Agenda</a>
+              : <span title="Synchronisé avec Google Agenda" style={{ fontSize: '11px', fontWeight: 600, color: '#1A6629' }}>🗓 Agenda</span>
+          )}
+        </div>
+        <div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {a.prospect && <span style={{ fontWeight: 600, color: '#5C5950' }}>{a.prospect}</span>}
+          {a.prospect && a.location ? ' · ' : ''}
+          {a.location}
+        </div>
+      </div>
+      <div style={{ flex: '0 0 auto', display: 'flex', gap: 7 }}>
+        <button style={btn()} onClick={() => onEdit(a)}>Éditer</button>
+        <button style={{ ...btn(), color: '#9B2C2C', borderColor: 'rgba(155,44,44,.25)' }} onClick={() => onDelete(a)} aria-label="Supprimer">✕</button>
+      </div>
+    </div>
+  )
+}
+
+function ApptDrawer({ draft, candidates, stages, gcalConfigured, locations, onClose, onSaved }: {
+  draft: Draft; candidates: ProspectLite[]; stages: Stage[]; gcalConfigured: boolean; locations: AppLocation[]; onClose: () => void; onSaved: () => void
+}) {
+  const [d, setD] = useState<Draft>(draft)
+  const [stageIdx, setStageIdx] = useState<number | ''>('')
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState('')
+  const patch = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }))
+
+  // datetime-local (YYYY-MM-DDTHH:mm) sans décalage de fuseau.
+  const toInput = (dt: Date) => {
+    const p = (n: number) => String(n).padStart(2, '0')
+    return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}T${p(dt.getHours())}:${p(dt.getMinutes())}`
+  }
+  // Applique une étape : titre + lieu + durée + description pré-remplie (agenda).
+  const applyStage = (idx: number, cur: Draft) => {
+    const stg = stages[idx]; if (!stg) return {} as Partial<Draft>
+    const p: Partial<Draft> = { title: stg.name }
+    if (stg.apptLocation) p.location = stg.apptLocation
+    if (!cur.notes.trim()) p.notes = `Rendez-vous — étape « ${stg.name} ».\n\nNote du recruteur : `
+    if (cur.startsAt && stg.apptDurationMin) p.endsAt = toInput(new Date(new Date(cur.startsAt).getTime() + stg.apptDurationMin * 60000))
+    return p
+  }
+  const onStage = (v: string) => {
+    if (v === '') { setStageIdx(''); return }
+    const idx = parseInt(v, 10); setStageIdx(idx); setD((x) => ({ ...x, ...applyStage(idx, x) }))
+  }
+  // Choix du prospect : présélectionne son étape en cours (sans écraser un titre saisi).
+  const onProspect = (name: string) => {
+    const c = candidates.find((x) => x.name === name)
+    setD((x) => {
+      const next = { ...x, prospect: name }
+      if (c && typeof c.stageIdx === 'number') { setStageIdx(c.stageIdx); if (!x.title.trim()) Object.assign(next, applyStage(c.stageIdx, next)) }
+      return next
+    })
+  }
+
+  const save = async () => {
+    if (!d.title.trim()) { setErr('Le titre est requis.'); return }
+    if (!d.startsAt) { setErr('La date et l\'heure de début sont requises.'); return }
+    setSaving(true); setErr('')
+    const id = await saveAppointment(d.id, {
+      prospect: d.prospect || null, title: d.title.trim(),
+      startsAt: d.startsAt, endsAt: d.endsAt || null,
+      location: d.location || null, notes: d.notes || null, status: d.status,
+    })
+    setSaving(false)
+    if (id == null) { setErr('Échec de l\'enregistrement. Réessayez.'); return }
+    onSaved()
+  }
+
+  return (
+    <Overlay onClose={onClose}>
+      <div style={{ width: 'min(560px, 94vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '26px 26px 22px' }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
+          <h2 style={{ fontSize: '20px', fontWeight: 500, margin: 0 }}>{d.id == null ? 'Nouveau rendez-vous' : 'Modifier le rendez-vous'}</h2>
+          <button onClick={onClose} aria-label="Fermer" style={{ background: 'none', border: 'none', fontSize: 22, color: '#B8B2A8', cursor: 'pointer', lineHeight: 1 }}>×</button>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <label style={label}>Titre *</label>
+            <input style={input} value={d.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Entretien découverte, visite d'emplacement…" />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+            <div>
+              <label style={label}>Prospect</label>
+              <input style={input} list="crm-prospects" value={d.prospect} onChange={(e) => onProspect(e.target.value)} placeholder="Nom du prospect (facultatif)" />
+              <datalist id="crm-prospects">
+                {candidates.map((c) => <option key={c.name} value={c.name}>{c.zone}</option>)}
+              </datalist>
+            </div>
+            <div>
+              <label style={label}>Étape</label>
+              <select style={input} value={stageIdx} onChange={(e) => onStage(e.target.value)}>
+                <option value="">— Choisir une étape —</option>
+                {stages.map((stg, i) => <option key={i} value={i}>{i + 1}. {stg.name}</option>)}
+              </select>
+            </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+            <div>
+              <label style={label}>Début *</label>
+              <input type="datetime-local" style={input} value={d.startsAt} onChange={(e) => patch({ startsAt: e.target.value })} />
+            </div>
+            <div>
+              <label style={label}>Fin</label>
+              <input type="datetime-local" style={input} value={d.endsAt} onChange={(e) => patch({ endsAt: e.target.value })} />
+            </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+            <div>
+              <label style={label}>Lieu</label>
+              <input style={input} list="crm-appt-lieux" value={d.location} onChange={(e) => patch({ location: e.target.value })} placeholder="Adresse, visio…" />
+              <datalist id="crm-appt-lieux">{locations.map((l) => <option key={locationText(l)} value={locationText(l)} />)}</datalist>
+            </div>
+            <div>
+              <label style={label}>Statut</label>
+              <select style={input} value={d.status} onChange={(e) => patch({ status: e.target.value as ApptStatus })}>
+                {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label style={label}>Notes</label>
+            <textarea style={{ ...input, minHeight: 78, resize: 'vertical' }} value={d.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder="Ordre du jour, informations utiles…" />
+          </div>
+
+          {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
+          {!gcalConfigured && (
+            <div style={{ fontSize: '12px', color: '#8A847C', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px' }}>
+              Google Agenda n'est pas connecté : le rendez-vous sera enregistré dans le CRM mais pas encore dans l'agenda.
+            </div>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+          <button style={btn()} onClick={onClose}>Annuler</button>
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </div>
+      </div>
+    </Overlay>
+  )
+}
+
+function GcalSettingsModal({ settings, onClose, onSaved }: {
+  settings: AiSettings; onClose: () => void; onSaved: (s: AiSettings) => void
+}) {
+  const [calId, setCalId] = useState(settings.gcalCalendarId ?? '')
+  const [sa, setSa] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState('')
+
+  const save = async () => {
+    setSaving(true); setErr('')
+    const payload: { googleCalendarId?: string; googleServiceAccount?: string } = { googleCalendarId: calId.trim() }
+    if (sa.trim()) payload.googleServiceAccount = sa.trim()
+    const res = await saveSettings(payload)
+    setSaving(false)
+    if (!res) { setErr('Clé de service invalide (JSON attendu avec client_email et private_key) ou échec réseau.'); return }
+    onSaved(res)
+  }
+
+  return (
+    <Overlay onClose={onClose}>
+      <div style={{ width: 'min(560px, 94vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '26px 26px 22px' }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <h2 style={{ fontSize: '20px', fontWeight: 500, margin: 0 }}>Connexion Google Agenda</h2>
+          <button onClick={onClose} aria-label="Fermer" style={{ background: 'none', border: 'none', fontSize: 22, color: '#B8B2A8', cursor: 'pointer', lineHeight: 1 }}>×</button>
+        </div>
+        <p style={{ fontSize: '13px', lineHeight: 1.6, color: '#8A847C', margin: '0 0 18px' }}>
+          Synchronisez les rendez-vous avec un agenda Google via un <b>compte de service</b>.
+          Créez-en un dans Google Cloud, partagez votre agenda avec son adresse e-mail (droit « Apporter des modifications »),
+          puis collez ci-dessous la clé JSON et l'identifiant de l'agenda.
+          {settings.gcalConfigured && <><br /><span style={{ color: '#1A6629', fontWeight: 600 }}>✓ Un compte de service est déjà enregistré</span> — laissez le champ vide pour le conserver.</>}
+        </p>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <label style={label}>Identifiant de l'agenda</label>
+            <input style={input} value={calId} onChange={(e) => setCalId(e.target.value)} placeholder="ex. agenda@latelierby.be ou …@group.calendar.google.com" />
+          </div>
+          <div>
+            <label style={label}>Clé JSON du compte de service {settings.gcalConfigured ? '(laisser vide pour conserver)' : ''}</label>
+            <textarea style={{ ...input, minHeight: 120, resize: 'vertical', fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', fontSize: '12px' }} value={sa} onChange={(e) => setSa(e.target.value)} placeholder='{ "type": "service_account", "client_email": "...", "private_key": "-----BEGIN PRIVATE KEY-----\n..." }' />
+          </div>
+          {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
+          <div style={{ fontSize: '11.5px', color: '#B8B2A8' }}>La clé est stockée côté serveur et n'est jamais réaffichée.</div>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+          <button style={btn()} onClick={onClose}>Annuler</button>
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </div>
+      </div>
+    </Overlay>
+  )
+}
+
+function Overlay({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  return (
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(20,19,18,.44)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60, padding: 16, animation: 'crmFade .2s ease' }}>
+      {children}
+    </div>
+  )
+}
+
+function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { v: T; label: string }[] }) {
+  return (
+    <div style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 999, padding: 3, gap: 2 }}>
+      {options.map((o) => (
+        <button key={o.v} onClick={() => onChange(o.v)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, borderRadius: 999, padding: '6px 15px', background: value === o.v ? '#fff' : 'transparent', color: value === o.v ? '#232220' : '#8A847C', boxShadow: value === o.v ? '0 1px 2px rgba(28,59,46,.12)' : 'none', transition: 'background .15s' }}>{o.label}</button>
+      ))}
+    </div>
+  )
+}

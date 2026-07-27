@@ -1,0 +1,636 @@
+import { useRef, useState } from 'react'
+import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, type AiSettings, type GcalCalendar, type AppLocation } from './api'
+import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
+import AddressAutocomplete from './AddressAutocomplete'
+
+const ACCENT = '#8D1D2C'
+const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
+
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
+const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
+const btn: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 8, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+
+function Dot({ on }: { on: boolean }) {
+  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, color: on ? '#1A6629' : '#B8B2A8' }}>
+    <span style={{ width: 8, height: 8, borderRadius: 999, background: on ? '#1A6629' : '#CFC8BC' }} />{on ? 'Configuré' : 'Non configuré'}
+  </span>
+}
+
+/** Un bloc pliable pour une intégration. `help` = explication ⓘ du paramètre. */
+function Section({ icon, title, subtitle, status, children, defaultOpen, help }: {
+  icon: string; title: string; subtitle: string; status?: React.ReactNode; children: React.ReactNode; defaultOpen?: boolean; help?: React.ReactNode
+}) {
+  const [open, setOpen] = useState(!!defaultOpen)
+  const [showHelp, setShowHelp] = useState(false)
+  return (
+    <div className="crm-section" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden' }}>
+      <div role="button" tabIndex={0} onClick={() => setOpen((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((v) => !v) } }}
+        style={{ width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: FONT, display: 'flex', alignItems: 'center', gap: 14, padding: '16px 20px' }}>
+        <span style={{ fontSize: 20, flex: '0 0 auto' }}>{icon}</span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '15.5px', fontWeight: 600, color: '#232220' }}>{title}</span>
+            {help && (
+              <button onClick={(e) => { e.stopPropagation(); setShowHelp((v) => !v) }} title="À quoi sert ce réglage ?" aria-label="Aide"
+                style={{ width: 18, height: 18, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (showHelp ? ACCENT : 'rgba(35,34,32,.28)'), background: showHelp ? ACCENT : '#fff', color: showHelp ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '11px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+            )}
+            {status}
+          </span>
+          <span style={{ display: 'block', fontSize: '12.5px', color: '#8A847C', marginTop: 2 }}>{subtitle}</span>
+        </span>
+        <span style={{ fontSize: 14, color: '#8A847C', flex: '0 0 auto', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>
+      </div>
+      {help && showHelp && <div style={{ padding: '0 20px 14px' }}><InfoNote>{help}</InfoNote></div>}
+      {open && <div style={{ padding: '4px 20px 20px', borderTop: '1px solid rgba(35,34,32,.07)' }}>{children}</div>}
+    </div>
+  )
+}
+
+function Saved({ msg }: { msg: { ok: boolean; text: string } | null }) {
+  if (!msg) return null
+  return <div style={{ fontSize: '12.5px', fontWeight: 500, color: msg.ok ? '#1A6629' : '#9B2C2C' }}>{msg.ok ? '✓ ' : '⚠ '}{msg.text}</div>
+}
+
+/** Note explicative — icône ⓘ. Pour le contexte / la marche à suivre. */
+function InfoNote({ children }: { children: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', gap: 9, fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px' }}>
+      <span style={{ flex: '0 0 auto', width: 16, height: 16, marginTop: 1, borderRadius: '50%', border: '1.5px solid #B8B2A8', color: '#8A847C', fontSize: 10, fontWeight: 700, fontStyle: 'italic', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>i</span>
+      <span>{children}</span>
+    </div>
+  )
+}
+
+/** Valeur technique à copier (URL, jeton, redirection…) — icône code ⟨⟩. */
+function CodeNote({ label, value, hint, href, action }: { label?: string; value?: string; hint?: React.ReactNode; href?: string; action?: string }) {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => { if (!value) return; try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* clipboard indisponible */ } }
+  return (
+    <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 10, padding: '9px 12px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: (label || hint) ? 6 : 0 }}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6B4A8A" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto' }}><path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16" /></svg>
+        {label && <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#5A3C78', letterSpacing: '.01em' }}>{label}</span>}
+      </div>
+      {hint && <div style={{ fontSize: '11.5px', color: '#7A7488', lineHeight: 1.5, marginBottom: 7 }}>{hint}</div>}
+      {value && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+          <code style={{ flex: 1, minWidth: 0, fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '11px', color: '#4A4458', background: '#fff', border: '1px solid rgba(90,60,120,.18)', borderRadius: 8, padding: '7px 9px', wordBreak: 'break-all', display: 'flex', alignItems: 'center' }}>{value}</code>
+          <button onClick={copy} style={{ flex: '0 0 auto', background: '#fff', border: '1px solid rgba(90,60,120,.28)', color: '#5A3C78', borderRadius: 8, padding: '0 12px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: FONT }}>{copied ? '✓ Copié' : 'Copier'}</button>
+        </div>
+      )}
+      {href && (
+        <a href={href} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, marginTop: value ? 8 : 0, background: '#5A3C78', color: '#fff', borderRadius: 999, padding: '8px 16px', fontSize: '12.5px', fontWeight: 700, textDecoration: 'none' }}>🔓 {action || 'Ouvrir'}</a>
+      )}
+    </div>
+  )
+}
+
+export default function SettingsHub({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <ContactsBlock settings={settings} onSaved={onSaved} />
+      <EmailBlock settings={settings} onSaved={onSaved} />
+      <NotificationsBlock settings={settings} />
+      <GoogleBlock settings={settings} onSaved={onSaved} />
+      <LocationsBlock settings={settings} onSaved={onSaved} />
+      <DocLayoutBlock settings={settings} onSaved={onSaved} />
+      <MailLayoutBlock settings={settings} onSaved={onSaved} />
+      <AiBlock settings={settings} onSaved={onSaved} />
+      <DocusignBlock settings={settings} onSaved={onSaved} />
+    </div>
+  )
+}
+
+/* ---------------- Contacts ---------------- */
+function ContactsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [rec, setRec] = useState(settings.recruiterEmail ?? '')
+  const [rep, setRep] = useState(settings.brandRepEmail ?? '')
+  const [name, setName] = useState(settings.brandRepName ?? '')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const r = await saveSettings({ recruiterEmail: rec.trim(), brandRepEmail: rep.trim(), brandRepName: name.trim() })
+    setSaving(false)
+    if (r) { onSaved(r); setMsg({ ok: true, text: 'Contacts enregistrés.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
+  }
+  const ok = !!(settings.recruiterEmail || settings.brandRepEmail)
+  return (
+    <Section icon="👤" title="Contacts" subtitle="Recruteur et représentant de la marque — utilisés comme variables dans les e-mails." status={<Dot on={ok} />} defaultOpen
+      help={<>Ces adresses/noms alimentent les <b>variables</b> des e-mails d'étape (ex. <code>{'{email_recruteur}'}</code>, <code>{'{representant}'}</code>). Renseignez-les une fois : elles seront insérées automatiquement dans chaque e-mail envoyé aux candidats.</>}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 10 }} className="crm-contacts-grid">
+        <div><label style={label}>E-mail du recruteur</label><input style={input} type="email" value={rec} onChange={(e) => setRec(e.target.value)} placeholder="franchise@atelierby.be" /></div>
+        <div><label style={label}>E-mail du représentant</label><input style={input} type="email" value={rep} onChange={(e) => setRep(e.target.value)} placeholder="sam@atelierby.be" /></div>
+        <div><label style={label}>Nom du représentant</label><input style={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="Sam / Loïc" /></div>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14 }}>
+        <Saved msg={msg} />
+        <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- E-mail (SMTP + IMAP) ---------------- */
+function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [host, setHost] = useState(settings.smtpHost ?? '')
+  const [port, setPort] = useState(settings.smtpPort ?? '587')
+  const [secure, setSecure] = useState(settings.smtpSecure ?? 'tls')
+  const [secureEdited, setSecureEdited] = useState(false)
+  const [userName, setUserName] = useState(settings.smtpUser ?? '')
+  const [pass, setPass] = useState('')
+  const [from, setFrom] = useState(settings.smtpFrom ?? '')
+  const [fromEdited, setFromEdited] = useState(!!settings.smtpFrom)
+  const [fromName, setFromName] = useState(settings.smtpFromName || "L'Atelier By")
+  const [imapEnabled, setImapEnabled] = useState(!!settings.imapEnabled)
+  const [imapHost, setImapHost] = useState(settings.imapHost ?? '')
+  const [imapPort, setImapPort] = useState(settings.imapPort ?? '993')
+  const [testTo, setTestTo] = useState(settings.smtpFrom ?? '')
+  const [testTouched, setTestTouched] = useState(!!settings.smtpFrom)
+  const [saving, setSaving] = useState(false)
+  const [testing, setTesting] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const onUser = (v: string) => { setUserName(v); if (!fromEdited) setFrom(v); if (!testTouched) setTestTo(v) }
+  const onPort = (v: string) => { setPort(v); if (!secureEdited) { const p = parseInt(v, 10); setSecure(p === 465 ? 'ssl' : p === 25 ? 'none' : 'tls') } }
+
+  const payload = () => {
+    const p: Record<string, string | boolean> = { smtpHost: host.trim(), smtpPort: port.trim(), smtpSecure: secure, smtpUser: userName.trim(), smtpFrom: (from || userName).trim(), smtpFromName: fromName.trim(), imapEnabled, imapHost: imapHost.trim(), imapPort: imapPort.trim() }
+    if (pass.trim()) p.smtpPass = pass
+    return p as Parameters<typeof saveSettings>[0]
+  }
+  const persist = async () => { const r = await saveSettings(payload()); if (r) onSaved(r); return r }
+  const save = async () => {
+    if (!host.trim() || !(from || userName).trim()) { setMsg({ ok: false, text: 'Serveur et adresse expéditeur requis.' }); return }
+    setSaving(true); setMsg(null)
+    const r = await persist(); setSaving(false)
+    if (r) { setPass(''); setMsg({ ok: true, text: 'Connexion e-mail enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
+  }
+  const runTest = async () => {
+    if (!host.trim() || !(from || userName).trim()) { setMsg({ ok: false, text: 'Renseignez serveur et expéditeur avant de tester.' }); return }
+    setTesting(true); setMsg(null)
+    const r = await persist()
+    if (!r) { setTesting(false); setMsg({ ok: false, text: 'Impossible d\'enregistrer avant le test.' }); return }
+    const t = await testEmail(testTo.trim() || undefined)
+    setTesting(false); setPass('')
+    setMsg(t.ok ? { ok: true, text: `E-mail de test envoyé à ${t.to || testTo}.` } : { ok: false, text: `Échec de l'envoi : ${t.error || 'erreur'}` })
+  }
+
+  return (
+    <Section icon="✉️" title="E-mail (envoi & réception)" subtitle="Serveur SMTP pour envoyer, IMAP pour recevoir les réponses des candidats." status={<Dot on={!!settings.smtpConfigured} />}
+      help={<>Connecte votre boîte e-mail au CRM. <b>SMTP</b> = envoi (e-mails d'étape, invitations RDV, rappels) ; <b>IMAP</b> = réception (les réponses des candidats remontent dans la Messagerie). <b>Port/Sécurité</b> : 587=STARTTLS, 465=SSL (réglé automatiquement). Le mot de passe est stocké côté serveur et jamais réaffiché. Utilisez « Envoyer un test » pour valider.</>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
+          <div><label style={label}>Serveur SMTP</label><input style={input} value={host} onChange={(e) => setHost(e.target.value)} placeholder="ssl0.ovh.net" /></div>
+          <div><label style={label}>Port</label><input style={input} value={port} onChange={(e) => onPort(e.target.value)} placeholder="587" /></div>
+          <div><label style={label}>Sécurité</label>
+            <select style={input} value={secure} onChange={(e) => { setSecureEdited(true); setSecure(e.target.value) }}>
+              <option value="tls">STARTTLS</option><option value="ssl">SSL</option><option value="none">Aucune</option>
+            </select>
+          </div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+          <div><label style={label}>Utilisateur</label><input style={input} value={userName} onChange={(e) => onUser(e.target.value)} placeholder="franchise@atelierby.be" /></div>
+          <div><label style={label}>Mot de passe {settings.smtpConfigured ? '(laisser vide pour conserver)' : ''}</label><input style={input} type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="••••••••" autoComplete="new-password" /></div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+          <div><label style={label}>Adresse expéditeur</label><input style={input} type="email" value={from} onChange={(e) => { setFromEdited(true); setFrom(e.target.value) }} placeholder="franchise@atelierby.be" /></div>
+          <div><label style={label}>Nom affiché</label><input style={input} value={fromName} onChange={(e) => setFromName(e.target.value)} placeholder="L'Atelier By" /></div>
+        </div>
+
+        <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Recevoir les réponses (IMAP)</div>
+              <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>{settings.imapAvailable === false ? 'Indisponible : extension IMAP absente du serveur.' : 'Relève la boîte et affiche les e-mails reçus. Réutilise les identifiants ci-dessus.'}</div>
+            </div>
+            <button onClick={() => setImapEnabled((v) => !v)} disabled={settings.imapAvailable === false} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: settings.imapAvailable === false ? 'not-allowed' : 'pointer', background: imapEnabled ? ACCENT : '#DDD8CF', position: 'relative', opacity: settings.imapAvailable === false ? 0.5 : 1 }}><span style={{ position: 'absolute', top: 3, left: imapEnabled ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
+          </div>
+          {imapEnabled && (
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10, marginTop: 12 }}>
+              <div><label style={label}>Serveur IMAP</label><input style={input} value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="ssl0.ovh.net (défaut : serveur SMTP)" /></div>
+              <div><label style={label}>Port</label><input style={input} value={imapPort} onChange={(e) => setImapPort(e.target.value)} placeholder="993" /></div>
+            </div>
+          )}
+        </div>
+
+        <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 12 }}>
+          <label style={label}>Tester l'envoi</label>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <input style={{ ...input, flex: '1 1 200px' }} type="email" value={testTo} onChange={(e) => { setTestTouched(true); setTestTo(e.target.value) }} placeholder="destinataire du test" />
+            <button style={{ ...btn, opacity: testing ? 0.6 : 1 }} disabled={testing} onClick={runTest}>{testing ? 'Envoi…' : '✉ Envoyer un test'}</button>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Saved msg={msg} />
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </div>
+        <div style={{ fontSize: '11px', color: '#B8B2A8' }}>Le mot de passe est stocké côté serveur et n'est jamais réaffiché.</div>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Notifications navigateur + Web Push ---------------- */
+function NotificationsBlock({ settings }: { settings: AiSettings }) {
+  const supported = typeof window !== 'undefined' && 'Notification' in window
+  const secure = typeof window !== 'undefined' && window.isSecureContext
+  const [on, setOn] = useState(supported && localStorage.getItem('crm_notif') === '1' && Notification.permission === 'granted')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const cronUrl = settings.cronToken ? new URL('api/cron/fetch?token=' + settings.cronToken, document.baseURI).href : ''
+  const toggle = async () => {
+    setMsg(null)
+    if (!supported) { setMsg({ ok: false, text: 'Ce navigateur ne supporte pas les notifications.' }); return }
+    if (!secure) { setMsg({ ok: false, text: 'Notifications indisponibles : le CRM doit être ouvert en HTTPS. Il est actuellement en http:// — le navigateur bloque alors les notifications et le push.' }); return }
+    if (on) { localStorage.setItem('crm_notif', ''); setOn(false); await disableWebPush(); return }
+    setBusy(true)
+    let perm = Notification.permission
+    if (perm !== 'granted') perm = await Notification.requestPermission()
+    if (perm !== 'granted') { setBusy(false); localStorage.setItem('crm_notif', ''); setOn(false); setMsg({ ok: false, text: 'Permission refusée. Cliquez sur le cadenas 🔒 à gauche de l’adresse → Notifications → Autoriser, puis réessayez.' }); return }
+    localStorage.setItem('crm_notif', '1'); setOn(true)
+    const p = await enableWebPush()   // abonnement Web Push (app fermée)
+    setBusy(false)
+    try { new Notification("L'Atelier By", { body: 'Notifications activées 🔔' }) } catch { /* ignore */ }
+    setMsg(p.ok ? { ok: true, text: 'Notifications activées (y compris app fermée si le cron est en place).' } : { ok: true, text: 'Notifications en page activées. Push app-fermée indisponible : ' + (p.error || '') + '.' })
+  }
+  const test = async () => { setBusy(true); const r = await testWebPush(); setBusy(false); setMsg(r.ok ? { ok: true, text: `Push de test envoyé à ${r.sent ?? 0} appareil(s).` } : { ok: false, text: 'Échec du push de test.' }) }
+  return (
+    <Section icon="🔔" title="Notifications" subtitle="Alerte à l'arrivée d'un e-mail — en page et push (app fermée)." status={<Dot on={on} />}
+      help={<>Reçoit une alerte du navigateur quand un candidat répond. Fonctionne <b>CRM ouvert</b>, et <b>même fermé</b> (Web Push) si le <b>cron</b> ci-dessous est programmé. ⚠️ Nécessite que le CRM soit ouvert en <b>HTTPS</b> — sinon le navigateur bloque.</>}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>Notifications à l'arrivée d'un e-mail</div>
+          <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Notification du navigateur quand un nouvel e-mail est reçu — CRM ouvert, et même fermé via Web Push (service worker) sur cet appareil.</div>
+        </div>
+        <button onClick={toggle} disabled={busy || !secure} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: (busy || !secure) ? 'not-allowed' : 'pointer', background: on ? ACCENT : '#DDD8CF', position: 'relative', opacity: (busy || !secure) ? 0.5 : 1 }}><span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
+      </div>
+      {!secure && (
+        <div style={{ marginTop: 12 }}>
+          <InfoNote>Les notifications et le push exigent <b>HTTPS</b>. Le CRM est actuellement ouvert en <b>http://</b> (adresse IP) : le navigateur les bloque. Publiez le CRM sur une adresse <b>https://</b> (domaine + certificat SSL) pour les activer.</InfoNote>
+        </div>
+      )}
+      {on && (
+        <div style={{ marginTop: 12 }}>
+          <button onClick={test} disabled={busy} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>🔔 Envoyer un push de test</button>
+        </div>
+      )}
+      {cronUrl && (
+        <div style={{ marginTop: 12 }}>
+          <CodeNote
+            label="Cron « push app fermée »"
+            hint={<>Sur l'hébergement (OVH → Tâches planifiées / cron), programmez un appel <b>toutes les 5 min</b> à cette commande : elle relève la boîte e-mail et notifie les appareils abonnés.</>}
+            value={`curl -s "${cronUrl}"`}
+          />
+        </div>
+      )}
+      {msg && <div style={{ fontSize: '12px', fontWeight: 500, marginTop: 8, color: msg.ok ? '#1A6629' : '#9B2C2C' }}>{msg.ok ? '✓ ' : '⚠ '}{msg.text}</div>}
+    </Section>
+  )
+}
+
+/* ---------------- Google Agenda ---------------- */
+function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [json, setJson] = useState('')
+  const [cal, setCal] = useState(settings.gcalCalendarId ?? '')
+  const [cal2, setCal2] = useState(settings.gcalCalendarId2 ?? '')
+  const [mapsKey, setMapsKey] = useState(settings.mapsApiKey ?? '')
+  const [saving, setSaving] = useState(false)
+  const [testing, setTesting] = useState(false)
+  const [accessible, setAccessible] = useState<GcalCalendar[] | null>(null)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const payload = (): Parameters<typeof saveSettings>[0] => {
+    const d: Parameters<typeof saveSettings>[0] = { googleCalendarId: cal.trim(), googleCalendarId2: cal2.trim(), mapsApiKey: mapsKey.trim() }
+    if (json.trim()) d.googleServiceAccount = json.trim()
+    return d
+  }
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const r = await saveSettings(payload())
+    setSaving(false)
+    if (r) { setJson(''); onSaved(r); setMsg({ ok: true, text: 'Google Agenda enregistré.' }) } else setMsg({ ok: false, text: 'Échec (vérifiez le JSON du compte de service).' })
+  }
+  const runTest = async () => {
+    setTesting(true); setMsg(null); setAccessible(null)
+    const saved = await saveSettings(payload())   // enregistre d'abord la config saisie
+    if (saved) { setJson(''); onSaved(saved) }
+    const t = await testGcal()
+    setTesting(false)
+    if (t.ok) { setMsg({ ok: true, text: 'Connexion Google Agenda OK ✓' + (t.secondary ? ' (agenda principal + 2ᵉ)' : '') }); return }
+    setAccessible(t.accessible ?? [])
+    const parts: string[] = []
+    if (t.primary && !t.primary.ok) parts.push('Principal : ' + (t.primary.error || 'échec'))
+    if (t.secondary && !t.secondary.ok) parts.push('2ᵉ agenda : ' + (t.secondary.error || 'échec'))
+    setMsg({ ok: false, text: parts.join(' · ') || (t.error === 'gcal_not_configured' ? 'Renseignez le compte de service et l’ID d’agenda avant de tester.' : t.error) || 'Échec du test.' })
+  }
+  return (
+    <Section icon="📅" title="Google — Agenda & adresses" subtitle="Tout ce qui touche Google : agenda (rendez-vous) et clé Maps (autocomplétion d'adresses)." status={<Dot on={!!settings.gcalConfigured} />}
+      help={<><b>Agenda</b> : le CRM crée vos RDV dans Google Agenda via un <b>compte de service</b> (JSON) ; collez-le, indiquez l'<b>ID de l'agenda</b> et <b>partagez cet agenda</b> avec l'adresse du compte de service. Le <b>2ᵉ agenda</b> est une copie facultative. <b>Adresses</b> : une <b>clé Google Maps</b> active la saisie assistée d'adresses (Places) dans les Lieux et les RDV. Tous les réglages Google sont regroupés ici.</>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <div>
+          <label style={label}>Compte de service (JSON) {settings.gcalConfigured ? '— laisser vide pour conserver' : ''}</label>
+          <textarea style={{ ...input, minHeight: 96, resize: 'vertical', fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px' }} value={json} onChange={(e) => setJson(e.target.value)} placeholder='{ "type": "service_account", "project_id": … }' />
+        </div>
+        <div><label style={label}>ID de l'agenda (recruteur)</label><input style={input} value={cal} onChange={(e) => setCal(e.target.value)} placeholder="agenda@group.calendar.google.com" /></div>
+        <div><label style={label}>2ᵉ agenda — copie (facultatif)</label><input style={input} value={cal2} onChange={(e) => setCal2(e.target.value)} placeholder="agenda-equipe@group.calendar.google.com" /></div>
+        <InfoNote>Créez un compte de service dans Google Cloud, activez l'API Calendar, puis partagez chaque agenda avec l'adresse du compte de service (droit « Apporter des modifications »). Chaque candidat reçoit une couleur constante, et une invitation .ics par e-mail (si son adresse est renseignée et l'e-mail configuré).</InfoNote>
+        {settings.gcalServiceEmail && (
+          <CodeNote
+            label="Adresse à partager sur vos agendas"
+            hint={<>Dans Google Agenda → <b>Paramètres de l'agenda → Partager avec…</b>, ajoutez cette adresse avec le droit <b>« Apporter des modifications aux événements »</b>.</>}
+            value={settings.gcalServiceEmail}
+          />
+        )}
+        <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 12 }}>
+          <label style={label}>Clé Google Maps — autocomplétion d'adresses (Places)</label>
+          <input style={input} value={mapsKey} onChange={(e) => setMapsKey(e.target.value)} placeholder="AIza…" autoComplete="off" />
+          <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6, lineHeight: 1.5 }}>Clé « navigateur » (activez <b>Places API</b> + <b>Maps JavaScript API</b> + la facturation). Elle active la saisie assistée d'adresse dans les <b>Lieux</b> et le champ <b>Lieu</b> d'un RDV. Sécurisez-la par référent dans Google Cloud (ce n'est pas un secret comme le compte de service).</div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <Saved msg={msg} />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button style={{ ...btn, opacity: testing || saving ? 0.6 : 1 }} disabled={testing || saving} onClick={runTest}>{testing ? 'Test…' : '📅 Tester l\'agenda'}</button>
+            <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+          </div>
+        </div>
+        {accessible !== null && (
+          accessible.length > 0 ? (
+            <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 10, padding: '10px 12px' }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#5A3C78', marginBottom: 7 }}>Agendas accessibles au compte de service — cliquez pour utiliser l'ID :</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {accessible.map((c) => (
+                  <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.summary || c.id}</div>
+                      <div style={{ fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '10.5px', color: '#7A7488', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.id} · {c.accessRole}</div>
+                    </div>
+                    <button onClick={() => setCal(c.id)} style={{ flex: '0 0 auto', background: '#fff', border: '1px solid rgba(90,60,120,.28)', color: '#5A3C78', borderRadius: 8, padding: '5px 11px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: FONT }}>Utiliser</button>
+                  </div>
+                ))}
+              </div>
+              <div style={{ fontSize: '11px', color: '#7A7488', marginTop: 8 }}>Choisissez-en un, puis <b>Enregistrer</b> et re-testez. (Droit « writer » ou « owner » requis pour créer des RDV.)</div>
+            </div>
+          ) : (
+            <InfoNote>Google ne liste pas automatiquement les agendas partagés avec un compte de service (c'est normal). Fiez-vous au message ci-dessus : <b>« Agenda introuvable »</b> = mauvais ID ou agenda non partagé ; <b>« Accès refusé »</b> = agenda partagé mais en lecture seule → repassez le partage en <b>« Apporter des modifications aux événements »</b>.</InfoNote>
+          )
+        )}
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Lieux de rendez-vous ---------------- */
+function LocationsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [list, setList] = useState<AppLocation[]>(settings.apptLocations ?? [])
+  const [label, setLabelDraft] = useState('')
+  const [address, setAddress] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const addrRef = useRef<HTMLInputElement>(null)
+  const persist = async (next: AppLocation[]) => {
+    setSaving(true); setMsg(null)
+    const r = await saveSettings({ apptLocations: next })
+    setSaving(false)
+    if (r) { setList(r.apptLocations ?? next); onSaved(r); setMsg({ ok: true, text: 'Lieux enregistrés.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
+  }
+  const add = async () => {
+    const lab = label.trim(); const adr = address.trim()
+    if (!lab && !adr) return
+    setLabelDraft(''); setAddress('')
+    await persist([...list, { label: lab, address: adr }])
+  }
+  const remove = async (i: number) => { await persist(list.filter((_, j) => j !== i)) }
+  const suggest = (name: string) => { setLabelDraft(name); setTimeout(() => addrRef.current?.focus(), 0) }
+  const existingLabels = list.map((l) => l.label)
+  return (
+    <Section icon="📍" title="Lieux de rendez-vous" subtitle="Nom + adresse réutilisables pour les RDV et les étapes (proposés automatiquement)." status={<Dot on={list.length > 0} />}
+      help={<>Chaque lieu = un <b>nom</b> (ex. « Centrale ») et son <b>adresse</b> réelle. L'adresse est utilisée par Google Agenda (carte) et dans l'invitation du candidat ; le nom sert juste à le reconnaître. Ces lieux sont ensuite <b>proposés en autocomplétion</b> dans le champ « Lieu » d'un RDV et d'une étape. Pour « Franchisé », vous pouvez laisser l'adresse vide et la préciser au moment du RDV.</>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {list.map((l, i) => (
+            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '9px 12px' }}>
+              <span style={{ flex: '0 0 auto', fontSize: 14 }}>📍</span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                {l.label && <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.label}</span>}
+                <span style={{ display: 'block', fontSize: l.label ? '11.5px' : '13px', color: l.address ? '#8A847C' : '#B8B2A8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.address || 'adresse à préciser au RDV'}</span>
+              </span>
+              <button onClick={() => remove(i)} disabled={saving} aria-label="Retirer" style={{ flex: '0 0 auto', background: 'none', border: 'none', color: '#9B2C2C', fontSize: 16, cursor: 'pointer', lineHeight: 1 }}>✕</button>
+            </div>
+          ))}
+          {list.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', textAlign: 'center', padding: '10px', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 10 }}>Aucun lieu enregistré.</div>}
+        </div>
+        {['Centrale', 'Magasin Pilote (Maison Mère)', 'Franchisé'].some((s) => !existingLabels.includes(s)) && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <span style={{ fontSize: '11px', color: '#8A847C', marginRight: 2 }}>Pré-remplir un nom :</span>
+            {['Centrale', 'Magasin Pilote (Maison Mère)', 'Franchisé'].filter((s) => !existingLabels.includes(s)).map((s) => (
+              <button key={s} onClick={() => suggest(s)}
+                style={{ fontSize: '11.5px', background: '#F4EFE8', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 999, padding: '4px 11px', cursor: 'pointer', fontFamily: FONT }}>{s}</button>
+            ))}
+          </div>
+        )}
+        <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr auto', gap: 8 }} className="crm-loc-grid">
+          <input style={input} value={label} onChange={(e) => setLabelDraft(e.target.value)} placeholder="Nom (ex. Centrale)" />
+          <AddressAutocomplete value={address} onChange={setAddress} apiKey={settings.mapsApiKey} inputRef={addrRef} style={input} placeholder={settings.mapsApiKey ? 'Tapez pour rechercher une adresse…' : 'Adresse — ex. Rue de l\'Industrie 5, 1400 Nivelles'} />
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={add}>+ Ajouter</button>
+        </div>
+        <Saved msg={msg} />
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Mise en page des documents (papier à en-tête) ---------------- */
+function DocLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [html, setHtml] = useState(settings.docLayout || '')
+  const [brkCh, setBrkCh] = useState(!!settings.docBreakChapters)
+  const [brkSub, setBrkSub] = useState(!!settings.docBreakSubchapters)
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const logo = (() => { try { return new URL('img/logo.png', document.baseURI).href } catch { return 'img/logo.png' } })()
+  const effective = (html.trim() || DEFAULT_DOC_LAYOUT).replace(/\{\{?\s*logo\s*\}?\}/g, logo)
+  const preview = effective.replace(/\{\{?\s*contenu\s*\}?\}/, '<p class="doc-kicker">Attestation</p><h1>Objet du document</h1><p>Bonjour «Prénom du candidat»,</p><p>Ceci est un aperçu : votre texte de modèle s\'affichera ici, <b>habillé de cette mise en page</b>. Les variables seront remplacées à la génération.</p><p>Cordialement,</p><div class="doc-sign"><span class="doc-sign__name">«Représentant»</span><span class="doc-sign__role">L\'Atelier By</span></div>')
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const r = await saveSettings({ docLayout: html, docBreakChapters: brkCh, docBreakSubchapters: brkSub })
+    setSaving(false)
+    if (r) { onSaved(r); setMsg({ ok: true, text: 'Mise en page enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
+  }
+  return (
+    <Section icon="🎨" title="Mise en page des documents" subtitle="Le « papier à en-tête » (HTML/CSS) commun à tous les documents générés." status={<Dot on={!!settings.docLayout} />}
+      help={<>Séparez le <b>design</b> du <b>contenu</b> : l'habillage (logo, polices, marges, en-tête/pied) se règle ici <b>une seule fois</b>. Placez <code>{'{{contenu}}'}</code> là où le texte de vos modèles doit s'insérer. Vos modèles ne contiennent alors que le <b>texte + les variables</b> ; l'aperçu et le PDF appliquent automatiquement cette mise en page. Champ vide = mise en page par défaut L'Atelier By.</>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <div>
+          <label style={label}>Gabarit HTML/CSS — utilisez <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{{contenu}}'}</code> pour l'emplacement du texte</label>
+          <textarea style={{ ...input, minHeight: 190, fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px', lineHeight: 1.5, resize: 'vertical' }} value={html} onChange={(e) => setHtml(e.target.value)} placeholder={DEFAULT_DOC_LAYOUT} />
+        </div>
+        <div>
+          <div style={{ fontSize: '11px', color: '#8A847C', marginBottom: 6 }}>Aperçu (avec un contenu d'exemple) :</div>
+          <iframe title="aperçu-mise-en-page" srcDoc={preview} sandbox="" style={{ width: '100%', height: 300, border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
+        </div>
+        <div style={{ background: '#F9F6F1', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 15px' }}>
+          <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 3 }}>Sauts de page automatiques</div>
+          <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 10 }}>Pour les longs documents : commencer chaque chapitre / sous-chapitre sur une nouvelle page. <b>S'applique au PDF / à l'impression.</b></div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', marginBottom: 8 }}>
+            <input type="checkbox" checked={brkCh} onChange={(e) => setBrkCh(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT }} />
+            <span style={{ fontSize: '13px' }}>Saut de page avant chaque <b>chapitre</b> <span style={{ color: '#8A847C' }}>(titre de niveau 2 — H2)</span></span>
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer' }}>
+            <input type="checkbox" checked={brkSub} onChange={(e) => setBrkSub(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT }} />
+            <span style={{ fontSize: '13px' }}>Saut de page avant chaque <b>sous-chapitre</b> <span style={{ color: '#8A847C' }}>(titre de niveau 3 — H3)</span></span>
+          </label>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <button style={btn} onClick={() => setHtml(DEFAULT_DOC_LAYOUT)}>Charger le modèle par défaut</button>
+            <Saved msg={msg} />
+          </div>
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </div>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Mise en page des e-mails ---------------- */
+function MailLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [html, setHtml] = useState(settings.mailLayout || '')
+  const [htmlOn, setHtmlOn] = useState(settings.mailHtml !== false)
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const example = textToEmailHtml("Bonjour Prénom,\n\nVoici les informations pour la prochaine étape de votre parcours de franchise avec L'Atelier By. N'hésitez pas à revenir vers nous pour toute question.\n\nÀ très bientôt,\nL'équipe recrutement")
+  const preview = applyMailLayout(html, example)
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const r = await saveSettings({ mailLayout: html, mailHtml: htmlOn })
+    setSaving(false)
+    if (r) { onSaved(r); setMsg({ ok: true, text: 'Mise en page e-mail enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
+  }
+  return (
+    <Section icon="✉️" title="Mise en page des e-mails" subtitle="L'habillage de charte (logo, couleurs) appliqué aux e-mails envoyés aux candidats." status={<Dot on={htmlOn} />}
+      help={<>Vos e-mails d'étape et invitations RDV partent habillés de la charte L'Atelier By. <b>Attention :</b> les messageries (Gmail, Outlook, Apple Mail) ne comprennent <b>pas</b> le même CSS que les documents PDF — d'où une mise en page e-mail <b>dédiée</b> (tableaux HTML, styles en ligne). Placez <code>{'{{contenu}}'}</code> à l'endroit du texte et <code>{'{{logo}}'}</code> pour le logo. Le texte que vous tapez reste en clair ; il est converti en paragraphes puis inséré ici. Champ vide = habillage par défaut. Vous pouvez aussi tout désactiver pour repasser en texte brut.</>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
+          <button type="button" onClick={() => setHtmlOn((v) => !v)} aria-label="Basculer l'habillage HTML"
+            style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: htmlOn ? ACCENT : '#DDD8CF', position: 'relative' }}>
+            <span style={{ position: 'absolute', top: 3, left: htmlOn ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
+          </button>
+          <span style={{ fontSize: '13.5px' }}>Envoyer les e-mails <b>habillés en HTML</b> (sinon : texte brut)</span>
+        </label>
+        <div style={{ opacity: htmlOn ? 1 : 0.5, pointerEvents: htmlOn ? 'auto' : 'none', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div>
+            <label style={label}>Gabarit HTML e-mail — <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{{contenu}}'}</code> pour le texte, <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{{logo}}'}</code> pour le logo</label>
+            <textarea style={{ ...input, minHeight: 180, fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px', lineHeight: 1.5, resize: 'vertical' }} value={html} onChange={(e) => setHtml(e.target.value)} placeholder={DEFAULT_MAIL_LAYOUT} />
+          </div>
+          <div>
+            <div style={{ fontSize: '11px', color: '#8A847C', marginBottom: 6 }}>Aperçu (tel que le candidat le reçoit) :</div>
+            <iframe title="aperçu-mail" srcDoc={preview} sandbox="" style={{ width: '100%', height: 320, border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <button style={btn} onClick={() => setHtml(DEFAULT_MAIL_LAYOUT)}>Charger le modèle par défaut</button>
+            <Saved msg={msg} />
+          </div>
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </div>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Intelligence artificielle ---------------- */
+function AiBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [key, setKey] = useState('')
+  const [model, setModel] = useState(settings.aiModel || 'claude-opus-5')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const data: Parameters<typeof saveSettings>[0] = { aiModel: model.trim() }
+    if (key.trim()) data.anthropicApiKey = key.trim()
+    const r = await saveSettings(data)
+    setSaving(false)
+    if (r) { setKey(''); onSaved(r); setMsg({ ok: true, text: 'Intelligence artificielle enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
+  }
+  return (
+    <Section icon="🤖" title="Intelligence artificielle" subtitle="Clé Anthropic pour la lecture et l'interprétation des documents." status={<Dot on={!!settings.aiConfigured} />}
+      help={<>Clé <b>Anthropic</b> (Claude) qui permet au CRM de <b>lire et résumer</b> les documents téléversés (extraction d'infos, points d'attention). Sans clé, le reste du CRM fonctionne normalement — seule l'analyse IA des documents est désactivée. La clé est stockée côté serveur et jamais réaffichée.</>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+          <div><label style={label}>Clé API Anthropic {settings.aiConfigured ? '(laisser vide pour conserver)' : ''}</label><input style={input} type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" autoComplete="new-password" /></div>
+          <div><label style={label}>Modèle</label><input style={input} value={model} onChange={(e) => setModel(e.target.value)} placeholder="claude-opus-5" /></div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Saved msg={msg} />
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </div>
+        <div style={{ fontSize: '11px', color: '#B8B2A8' }}>La clé est stockée côté serveur et n'est jamais réaffichée.</div>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Signature électronique (DocuSign) ---------------- */
+function DocusignBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [ik, setIk] = useState(settings.dsIntegrationKey ?? '')
+  const [uid, setUid] = useState(settings.dsUserId ?? '')
+  const [acc, setAcc] = useState(settings.dsAccountId ?? '')
+  const [base, setBase] = useState(settings.dsBaseUri ?? '')
+  const [authBase, setAuthBase] = useState(settings.dsAuthBase || 'account-d.docusign.com')
+  const [key, setKey] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const data: Parameters<typeof saveSettings>[0] = { dsIntegrationKey: ik.trim(), dsUserId: uid.trim(), dsAccountId: acc.trim(), dsBaseUri: base.trim(), dsAuthBase: authBase.trim() }
+    if (key.trim()) data.dsPrivateKey = key.trim()
+    const r = await saveSettings(data)
+    setSaving(false)
+    if (r) { setKey(''); onSaved(r); setMsg({ ok: true, text: 'DocuSign enregistré.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
+  }
+  return (
+    <Section icon="✍️" title="Signature électronique (DocuSign)" subtitle="Envoi des documents à signer depuis une fiche ou une étape." status={<Dot on={!!settings.dsConfigured} />}
+      help={<>Permet d'envoyer un document <b>à signer</b> en 1 clic (bouton « ✍ Envoyer à signer »). On relie votre compte DocuSign via une app <b>JWT</b> : Integration Key, User ID, Account ID, Base API, et la clé privée RSA. <b>Démo</b> pour tester, <b>Production</b> pour le réel. Après enregistrement, cliquez « Autoriser l'accès » une fois (consentement).</>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+          <div><label style={label}>Clé d'intégration (Integration Key)</label><input style={input} value={ik} onChange={(e) => setIk(e.target.value)} placeholder="xxxxxxxx-xxxx-…" /></div>
+          <div><label style={label}>User ID (API Username, GUID)</label><input style={input} value={uid} onChange={(e) => setUid(e.target.value)} placeholder="xxxxxxxx-xxxx-…" /></div>
+          <div><label style={label}>Account ID</label><input style={input} value={acc} onChange={(e) => setAcc(e.target.value)} placeholder="xxxxxxxx-xxxx-…" /></div>
+          <div><label style={label}>Base API</label><input style={input} value={base} onChange={(e) => setBase(e.target.value)} placeholder="https://demo.docusign.net" /></div>
+          <div><label style={label}>Serveur d'authentification</label>
+            <select style={input} value={authBase} onChange={(e) => setAuthBase(e.target.value)}>
+              <option value="account-d.docusign.com">Démo (account-d.docusign.com)</option>
+              <option value="account.docusign.com">Production (account.docusign.com)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label style={label}>Clé privée RSA {settings.dsConfigured ? '— laisser vide pour conserver' : ''}</label>
+          <textarea style={{ ...input, minHeight: 90, resize: 'vertical', fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px' }} value={key} onChange={(e) => setKey(e.target.value)} placeholder="-----BEGIN RSA PRIVATE KEY-----&#10;…" />
+        </div>
+        <InfoNote>Créez une application « JWT » dans DocuSign, générez une paire de clés RSA (collez ici la clé privée), déclarez l'URL de redirection ci-dessous, puis autorisez l'accès une première fois. La clé est stockée côté serveur et jamais réaffichée.</InfoNote>
+        {settings.dsRedirectUri && (
+          <CodeNote
+            label="URL de redirection à déclarer dans DocuSign"
+            hint={<>Dans votre app DocuSign → <b>Redirect URIs</b>, ajoutez exactement cette adresse (obligatoire pour le consentement).</>}
+            value={settings.dsRedirectUri}
+          />
+        )}
+        {settings.dsConfigured && settings.dsConsentUrl && (
+          <CodeNote
+            label="Autorisation d'accès (à faire une seule fois)"
+            hint="Après avoir enregistré la configuration, cliquez pour autoriser l'app à envoyer en votre nom. À refaire uniquement si vous changez de clé d'intégration."
+            href={settings.dsConsentUrl}
+            action="Autoriser l'accès DocuSign"
+          />
+        )}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Saved msg={msg} />
+          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </div>
+      </div>
+    </Section>
+  )
+}

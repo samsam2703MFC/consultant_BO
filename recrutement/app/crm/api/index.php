@@ -12,6 +12,11 @@ declare(strict_types=1);
 require __DIR__ . '/db.php';
 $config = require __DIR__ . '/config.php';
 
+// Dedicated session name so the consultant login never collides with the
+// candidate portal session on a shared domain.
+session_name('crm_sid');
+session_start();
+
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $allowed = array_map('trim', explode(',', (string) ($config['cors_origins'] ?? '')));
 if ($origin && in_array($origin, $allowed, true)) {
@@ -19,12 +24,1855 @@ if ($origin && in_array($origin, $allowed, true)) {
     header('Vary: Origin');
     header('Access-Control-Allow-Credentials: true');
     header('Access-Control-Allow-Headers: Content-Type');
-    header('Access-Control-Allow-Methods: GET, PUT, OPTIONS');
+    header('Access-Control-Allow-Methods: GET, PUT, POST, OPTIONS');
 }
 header('Content-Type: application/json; charset=utf-8');
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') { http_response_code(204); exit; }
 
 function out($d, int $c = 200): void { http_response_code($c); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
+
+/** Fetch a consultant account by e-mail (any state), or null. */
+function crm_find_user(string $email): ?array
+{
+    $st = db()->prepare('SELECT id, email, password_hash, name, role, active FROM crm_users WHERE email = ? LIMIT 1');
+    $st->execute([$email]);
+    $u = $st->fetch();
+    return $u ?: null;
+}
+
+/** The active account for the current session, or null (re-checks `active`). */
+function crm_current_user(): ?array
+{
+    if (empty($_SESSION['crm_user_id'])) return null;
+    $st = db()->prepare('SELECT id, email, name, role FROM crm_users WHERE id = ? AND active = 1 LIMIT 1');
+    $st->execute([(int) $_SESSION['crm_user_id']]);
+    $u = $st->fetch();
+    return $u ?: null;
+}
+
+/** Append a row to the access journal. Best-effort — never breaks the request. */
+function crm_log(?int $userId, string $email, string $event): void
+{
+    try {
+        $st = db()->prepare('INSERT INTO crm_login_log (user_id, email, event, ip, user_agent) VALUES (?,?,?,?,?)');
+        $st->execute([
+            $userId,
+            mb_substr($email, 0, 190),
+            $event,
+            $_SERVER['REMOTE_ADDR'] ?? null,
+            mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255),
+        ]);
+    } catch (Throwable $e) { /* logging must not block auth */ }
+}
+
+function crm_authenticated(): bool { return !empty($_SESSION['crm_auth']); }
+
+/** Stop the request with 401 unless a still-active consultant is signed in. */
+function require_crm_auth(): void
+{
+    if (!crm_authenticated() || !crm_current_user()) out(['error' => 'unauthenticated'], 401);
+}
+
+/* ---- emplacements / opportunités (cd_opportunities) ---- */
+function opp_row(array $r): array
+{
+    return [
+        'id'         => (int) $r['id'],
+        'position'   => (int) $r['position'],
+        'city'       => $r['city'],
+        'spot'       => $r['spot'],
+        'surface'    => $r['surface'],
+        'revenue'    => $r['revenue'],
+        'investment' => $r['investment'],
+        'completion' => $r['completion'],
+        'status'     => $r['status'],
+        'kind'       => $r['kind'],
+        'photo'      => $r['photo'],
+        'archived'   => (int) $r['archived'],
+        // proposé dans la liste « Emplacement souhaité » de la page franchise ;
+        // ready = false tant que la migration landing-zones.sql n'est pas passée
+        'onLanding'  => (bool) ($r['on_landing'] ?? 0),
+        'ready'      => array_key_exists('on_landing', $r),
+    ];
+}
+
+/** All opportunities (active AND archived) for the CRM manager. */
+function opps_all(): array
+{
+    $rows = db()->query('SELECT * FROM cd_opportunities ORDER BY archived, position, id')->fetchAll();
+    return array_map('opp_row', $rows);
+}
+
+/** La colonne on_landing existe-t-elle ? (migration landing-zones.sql passée) */
+function opp_has_landing_flag(): bool
+{
+    static $has = null;
+    if ($has === null) {
+        try {
+            $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'on_landing'")->fetch();
+        } catch (Throwable $e) {
+            $has = false;
+        }
+    }
+    return $has;
+}
+
+/** Insert (id null) or update an opportunity; returns its id. */
+function opp_save(?int $id, array $b): int
+{
+    $kinds = ['avail', 'signed', 'works', 'prospect'];
+    $f = [
+        'position'   => (int) ($b['position'] ?? 0),
+        'city'       => mb_substr(trim((string) ($b['city'] ?? '')), 0, 80),
+        'spot'       => mb_substr(trim((string) ($b['spot'] ?? '')), 0, 120),
+        'surface'    => mb_substr(trim((string) ($b['surface'] ?? '')), 0, 20),
+        'revenue'    => mb_substr(trim((string) ($b['revenue'] ?? '')), 0, 20),
+        'investment' => mb_substr(trim((string) ($b['investment'] ?? '')), 0, 20),
+        'completion' => mb_substr(trim((string) ($b['completion'] ?? '')), 0, 20),
+        'status'     => mb_substr(trim((string) ($b['status'] ?? '')), 0, 40),
+        'kind'       => in_array($b['kind'] ?? '', $kinds, true) ? $b['kind'] : 'prospect',
+        'archived'   => !empty($b['archived']) ? 1 : 0,
+    ];
+    // seul un emplacement disponible peut être proposé sur la page franchise
+    if (opp_has_landing_flag()) {
+        $f['on_landing'] = ($f['kind'] === 'avail' && !empty($b['onLanding'])) ? 1 : 0;
+    }
+    if ($id === null) {
+        $cols = implode(',', array_keys($f));
+        $ph = implode(',', array_fill(0, count($f), '?'));
+        db()->prepare("INSERT INTO cd_opportunities ($cols) VALUES ($ph)")->execute(array_values($f));
+        return (int) db()->lastInsertId();
+    }
+    $set = implode(', ', array_map(fn ($k) => "$k = ?", array_keys($f)));
+    db()->prepare("UPDATE cd_opportunities SET $set WHERE id = ?")->execute([...array_values($f), $id]);
+    return $id;
+}
+
+/** Store an uploaded photo under crm/public/uploads and save its web path. */
+function opp_photo(int $id): array
+{
+    if (empty($_FILES['photo']) || ($_FILES['photo']['error'] ?? 1) !== UPLOAD_ERR_OK) {
+        out(['error' => 'no_file'], 422);
+    }
+    $f = $_FILES['photo'];
+    $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) out(['error' => 'bad_type'], 422);
+    if ((int) $f['size'] > 5 * 1024 * 1024) out(['error' => 'too_large'], 422);
+    $dir = __DIR__ . '/../uploads/opportunities';
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) out(['error' => 'mkdir_failed'], 500);
+    $name = $id . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
+    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
+    $web = '/crm/uploads/opportunities/' . $name;
+    db()->prepare('UPDATE cd_opportunities SET photo = ? WHERE id = ?')->execute([$web, $id]);
+    return ['ok' => true, 'photo' => $web];
+}
+
+/* ---- documents : Lexique (types) + modèles (publipostage) + documents générés ---- */
+
+/** All document types (the Lexique taxonomy). */
+function doc_types_all(): array
+{
+    return db()->query('SELECT id, type_key, label, position FROM crm_doc_types ORDER BY position, id')->fetchAll();
+}
+
+/** Create or rename a document type; returns its id. */
+function doc_type_save(array $b): int
+{
+    $key = mb_substr(trim((string) ($b['key'] ?? '')), 0, 40);
+    $label = mb_substr(trim((string) ($b['label'] ?? '')), 0, 120);
+    if ($key === '' || $label === '') out(['error' => 'bad_body'], 422);
+    $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_doc_types')->fetchColumn();
+    db()->prepare('INSERT INTO crm_doc_types (type_key, label, position) VALUES (?,?,?) ON DUPLICATE KEY UPDATE label = VALUES(label)')
+        ->execute([$key, $label, $pos]);
+    $st = db()->prepare('SELECT id FROM crm_doc_types WHERE type_key = ?');
+    $st->execute([$key]);
+    return (int) $st->fetchColumn();
+}
+
+/** All templates, each with its ordered list of merge variables. */
+function templates_all(): array
+{
+    ensure_template_files_table();
+    $tpls = db()->query('SELECT * FROM crm_doc_templates ORDER BY name')->fetchAll();
+    $byTpl = [];
+    foreach (db()->query('SELECT template_id, var_key, label, source, required FROM crm_doc_variables ORDER BY position, id') as $v) {
+        $byTpl[(int) $v['template_id']][] = [
+            'key' => $v['var_key'], 'label' => $v['label'], 'source' => $v['source'], 'required' => (int) $v['required'] === 1,
+        ];
+    }
+    $filesByTpl = [];
+    foreach (db()->query('SELECT id, template_id, name, file_path, mime, created_at FROM crm_template_files ORDER BY position, id') as $f) {
+        $filesByTpl[(int) $f['template_id']][] = [
+            'id' => (int) $f['id'], 'name' => (string) $f['name'], 'fileUrl' => (string) $f['file_path'], 'mime' => $f['mime'], 'createdAt' => $f['created_at'],
+        ];
+    }
+    return array_map(fn ($t) => [
+        'id'        => (int) $t['id'],
+        'typeId'    => $t['type_id'] !== null ? (int) $t['type_id'] : null,
+        'name'      => $t['name'],
+        'body'      => $t['body'],
+        'stageLabel' => $t['stage_label'] ?? '',
+        'variables' => $byTpl[(int) $t['id']] ?? [],
+        'annexes'   => $filesByTpl[(int) $t['id']] ?? [],
+        'updatedAt' => $t['updated_at'],
+    ], $tpls);
+}
+
+/** Insert (id null) or update a template, replacing its variables. Returns id. */
+function template_save(?int $id, array $b): int
+{
+    $pdo = db();
+    $typeId = isset($b['typeId']) && $b['typeId'] !== null && $b['typeId'] !== '' ? (int) $b['typeId'] : null;
+    $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 160);
+    $body = (string) ($b['body'] ?? '');
+    $stage = isset($b['stageLabel']) && $b['stageLabel'] !== '' ? mb_substr((string) $b['stageLabel'], 0, 160) : null;
+    if ($id === null) {
+        $pdo->prepare('INSERT INTO crm_doc_templates (type_id, name, body, stage_label) VALUES (?,?,?,?)')->execute([$typeId, $name, $body, $stage]);
+        $id = (int) $pdo->lastInsertId();
+    } else {
+        $pdo->prepare('UPDATE crm_doc_templates SET type_id = ?, name = ?, body = ?, stage_label = ? WHERE id = ?')->execute([$typeId, $name, $body, $stage, $id]);
+    }
+    $pdo->prepare('DELETE FROM crm_doc_variables WHERE template_id = ?')->execute([$id]);
+    $ins = $pdo->prepare('INSERT INTO crm_doc_variables (template_id, var_key, label, source, required, position) VALUES (?,?,?,?,?,?)');
+    $pos = 0;
+    foreach ((is_array($b['variables'] ?? null) ? $b['variables'] : []) as $v) {
+        if (!is_array($v)) continue;
+        $key = mb_substr(trim((string) ($v['key'] ?? '')), 0, 60);
+        if ($key === '') continue;
+        $ins->execute([$id, $key, mb_substr((string) ($v['label'] ?? $key), 0, 160), mb_substr((string) ($v['source'] ?? 'manual'), 0, 40), !empty($v['required']) ? 1 : 0, $pos++]);
+    }
+    return $id;
+}
+
+/** Generated documents (the Lexique), newest first, with optional filters. */
+function documents_all(array $q): array
+{
+    $where = [];
+    $args = [];
+    if (!empty($q['type_id'])) { $where[] = 'd.type_id = ?'; $args[] = (int) $q['type_id']; }
+    if (!empty($q['prospect'])) { $where[] = 'd.prospect = ?'; $args[] = (string) $q['prospect']; }
+    if (!empty($q['status'])) { $where[] = 'd.status = ?'; $args[] = (string) $q['status']; }
+    $sql = 'SELECT d.id, d.type_id, d.template_id, d.name, d.prospect, d.stage_label, d.status, d.source_kind, d.file_path, d.ai_at, d.created_by, d.created_at, t.label AS type_label
+            FROM crm_documents d LEFT JOIN crm_doc_types t ON t.id = d.type_id';
+    if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
+    $sql .= ' ORDER BY d.created_at DESC, d.id DESC';
+    $st = db()->prepare($sql);
+    $st->execute($args);
+    return array_map(fn ($r) => [
+        'id'         => (int) $r['id'],
+        'typeId'     => $r['type_id'] !== null ? (int) $r['type_id'] : null,
+        'typeLabel'  => $r['type_label'],
+        'templateId' => $r['template_id'] !== null ? (int) $r['template_id'] : null,
+        'name'       => $r['name'],
+        'prospect'   => $r['prospect'],
+        'stageLabel' => $r['stage_label'],
+        'status'     => $r['status'],
+        'sourceKind' => $r['source_kind'] ?? 'genere',
+        'fileUrl'    => $r['file_path'] ?: null,
+        'analyzed'   => !empty($r['ai_at']),
+        'createdBy'  => $r['created_by'],
+        'createdAt'  => $r['created_at'],
+    ], $st->fetchAll());
+}
+
+/** One generated document, including its merged HTML body, or null. */
+function document_get(int $id): ?array
+{
+    $st = db()->prepare('SELECT * FROM crm_documents WHERE id = ?');
+    $st->execute([$id]);
+    $r = $st->fetch();
+    if (!$r) return null;
+    return [
+        'id'         => (int) $r['id'],
+        'typeId'     => $r['type_id'] !== null ? (int) $r['type_id'] : null,
+        'templateId' => $r['template_id'] !== null ? (int) $r['template_id'] : null,
+        'name'       => $r['name'],
+        'prospect'   => $r['prospect'],
+        'stageLabel' => $r['stage_label'],
+        'status'     => $r['status'],
+        'body'       => $r['body'],
+        'sourceKind' => $r['source_kind'] ?? 'genere',
+        'fileUrl'    => $r['file_path'] ?: null,
+        'mime'       => $r['mime'] ?: null,
+        'ai'         => empty($r['ai_at']) ? null : [
+            'summary' => $r['ai_summary'],
+            'fields'  => json_decode((string) ($r['ai_fields'] ?? '[]'), true) ?: [],
+            'alerts'  => json_decode((string) ($r['ai_alerts'] ?? '[]'), true) ?: [],
+            'model'   => $r['ai_model'],
+            'at'      => $r['ai_at'],
+        ],
+        'createdBy'  => $r['created_by'],
+        'createdAt'  => $r['created_at'],
+    ];
+}
+
+/* ---- réglages (crm_settings) + interprétation IA (Module 3) ---- */
+
+/** Read a single setting value, or null. */
+function setting(string $key): ?string
+{
+    try {
+        $st = db()->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
+        $st->execute([$key]);
+        $v = $st->fetchColumn();
+        return ($v === false || $v === null || $v === '') ? null : (string) $v;
+    } catch (Throwable $e) { return null; }
+}
+
+function setting_put(string $key, string $value): void
+{
+    db()->prepare('INSERT INTO crm_settings (skey, svalue) VALUES (?, ?) ON DUPLICATE KEY UPDATE svalue = VALUES(svalue)')
+        ->execute([$key, $value]);
+}
+
+/** Non-secret view of the settings the UI needs. */
+function settings_public(): array
+{
+    return [
+        'aiConfigured'   => ai_key() !== null,
+        'aiModel'        => ai_model(),
+        'gcalConfigured' => gcal_configured(),
+        'gcalCalendarId' => setting('google_calendar_id'),
+        'gcalCalendarId2' => setting('google_calendar_id_2') ?: '',
+        'gcalServiceEmail' => (function () {
+            $j = setting('google_service_account_json');
+            $d = $j ? json_decode((string) $j, true) : null;
+            return is_array($d) ? (string) ($d['client_email'] ?? '') : '';
+        })(),
+        'apptLocations'  => (function () {
+            $j = setting('appt_locations');
+            $d = $j ? json_decode((string) $j, true) : null;
+            $out = [];
+            if (is_array($d)) foreach ($d as $it) {
+                if (is_string($it)) { $a = trim($it); if ($a !== '') $out[] = ['label' => '', 'address' => $a]; }
+                elseif (is_array($it)) {
+                    $label = trim((string) ($it['label'] ?? '')); $addr = trim((string) ($it['address'] ?? ''));
+                    if ($label !== '' || $addr !== '') $out[] = ['label' => $label, 'address' => $addr];
+                }
+            }
+            return $out;
+        })(),
+        'docLayout'      => setting('doc_layout') ?: '',
+        'docBreakChapters'    => setting('doc_break_chapters') === '1',
+        'docBreakSubchapters' => setting('doc_break_subchapters') === '1',
+        'mailLayout'     => setting('mail_layout') ?: '',
+        'mailLayoutDefault' => default_mail_layout(),
+        'mailHtml'       => mail_html_enabled(),
+        'siteUrl'        => setting('site_url') ?: '',
+        'mapsApiKey'     => setting('maps_api_key') ?: '',
+        'apptColors'     => (function () {
+            $j = setting('appt_colors');
+            $d = $j ? json_decode((string) $j, true) : null;
+            $out = [];
+            if (is_array($d)) foreach ($d as $k => $v) { if ((int) $v >= 1 && (int) $v <= 11) $out[(string) $k] = (int) $v; }
+            return (object) $out;
+        })(),
+        'smtpConfigured' => smtp_configured(),
+        'smtpHost'       => setting('smtp_host'),
+        'smtpPort'       => setting('smtp_port'),
+        'smtpUser'       => setting('smtp_user'),
+        'smtpFrom'       => setting('smtp_from'),
+        'smtpFromName'   => setting('smtp_from_name'),
+        'smtpSecure'     => setting('smtp_secure') ?: 'tls',
+        'recruiterEmail' => setting('recruiter_email') ?: 'franchise@atelierby.be',
+        'brandRepEmail'  => setting('brand_rep_email') ?: '',
+        'brandRepName'   => setting('brand_rep_name') ?: '',
+        'imapAvailable'  => function_exists('imap_open'),
+        'imapEnabled'    => setting('imap_enabled') === '1',
+        'imapConfigured' => imap_configured(),
+        'imapHost'       => setting('imap_host'),
+        'imapPort'       => setting('imap_port'),
+        'imapUser'       => setting('imap_user'),
+        'costFixed'      => (float) (setting('cost_fixed') ?: 0),
+        'costSignature'  => (float) (setting('cost_signature') ?: 0),
+        'costAds'        => (float) (setting('cost_ads') ?: 0),
+        'costFairs'      => (float) (setting('cost_fairs') ?: 0),
+        'dsConfigured'   => docusign_configured(),
+        'dsIntegrationKey' => setting('docusign_integration_key') ?: '',
+        'dsUserId'       => setting('docusign_user_id') ?: '',
+        'dsAccountId'    => setting('docusign_account_id') ?: '',
+        'dsBaseUri'      => setting('docusign_base_uri') ?: '',
+        'dsAuthBase'     => setting('docusign_auth_base') ?: 'account-d.docusign.com',
+        'dsConsentUrl'   => docusign_consent_url(),
+        'dsRedirectUri'  => docusign_redirect_uri(),
+        'pushAvailable'  => function_exists('openssl_pkey_new'),
+        'cronToken'      => push_cron_token(),
+    ];
+}
+
+/** Jeton du endpoint cron de relève (généré une fois). */
+function push_cron_token(): string
+{
+    $t = setting('cron_token');
+    if (!$t) { $t = bin2hex(random_bytes(16)); setting_put('cron_token', $t); }
+    return (string) $t;
+}
+
+/** Resolve the Anthropic API key: DB setting, then env, then config.local. */
+function ai_key(): ?string
+{
+    global $config;
+    return setting('anthropic_api_key')
+        ?: (getenv('ANTHROPIC_API_KEY') ?: null)
+        ?: ($config['anthropic_api_key'] ?? null);
+}
+
+function ai_model(): string
+{
+    global $config;
+    return setting('ai_model') ?: ($config['ai_model'] ?? 'claude-opus-5');
+}
+
+/** Store an uploaded document file + metadata in the Lexique; returns its id. */
+function doc_upload(array $b, ?string $user): int
+{
+    if (empty($_FILES['file']) || ($_FILES['file']['error'] ?? 1) !== UPLOAD_ERR_OK) {
+        out(['error' => 'no_file'], 422);
+    }
+    $f = $_FILES['file'];
+    $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+    $allowed = ['pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'gif' => 'image/gif', 'txt' => 'text/plain'];
+    if (!isset($allowed[$ext])) out(['error' => 'bad_type'], 422);
+    if ((int) $f['size'] > 25 * 1024 * 1024) out(['error' => 'too_large'], 422);
+    $dir = __DIR__ . '/../uploads/documents';
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) out(['error' => 'mkdir_failed'], 500);
+    $name = bin2hex(random_bytes(6)) . '.' . $ext;
+    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
+    $web = '/crm/uploads/documents/' . $name;
+    $typeId = isset($b['typeId']) && $b['typeId'] !== '' && $b['typeId'] !== null ? (int) $b['typeId'] : null;
+    $label = mb_substr(trim((string) ($b['name'] ?? ($f['name'] ?? 'Document'))), 0, 200) ?: 'Document';
+    db()->prepare('INSERT INTO crm_documents (type_id, name, prospect, stage_label, status, body, file_path, mime, source_kind, created_by) VALUES (?,?,?,?,?,?,?,?,\'televerse\',?)')
+        ->execute([
+            $typeId, $label,
+            isset($b['prospect']) && $b['prospect'] !== '' ? mb_substr((string) $b['prospect'], 0, 200) : null,
+            isset($b['stageLabel']) && $b['stageLabel'] !== '' ? mb_substr((string) $b['stageLabel'], 0, 160) : null,
+            'genere', '', $web, $allowed[$ext], $user !== null ? mb_substr($user, 0, 160) : null,
+        ]);
+    return (int) db()->lastInsertId();
+}
+
+/** Call the Anthropic Messages API to read + structure a document. */
+function ai_analyze(int $id): array
+{
+    $key = ai_key();
+    if (!$key) out(['error' => 'ai_not_configured'], 400);
+    $doc = document_get($id);
+    if (!$doc) out(['error' => 'not_found'], 404);
+
+    // Build the document/image/text content block from the stored file or HTML body.
+    $block = null;
+    if (!empty($doc['fileUrl'])) {
+        $path = __DIR__ . '/../uploads/documents/' . basename((string) $doc['fileUrl']);
+        if (!is_file($path)) out(['error' => 'file_missing'], 404);
+        $mime = (string) ($doc['mime'] ?? 'application/pdf');
+        $data = base64_encode((string) file_get_contents($path));
+        if ($mime === 'application/pdf') {
+            $block = ['type' => 'document', 'source' => ['type' => 'base64', 'media_type' => 'application/pdf', 'data' => $data]];
+        } elseif (strpos($mime, 'image/') === 0) {
+            $block = ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $mime, 'data' => $data]];
+        } else {
+            $block = ['type' => 'text', 'text' => "Document:\n" . mb_substr((string) file_get_contents($path), 0, 120000)];
+        }
+    } else {
+        $txt = trim(preg_replace('/\s+/', ' ', strip_tags((string) ($doc['body'] ?? ''))) ?? '');
+        if ($txt === '') out(['error' => 'nothing_to_analyze'], 422);
+        $block = ['type' => 'text', 'text' => "Document:\n" . mb_substr($txt, 0, 120000)];
+    }
+
+    $prompt = "Tu es un assistant juridique pour une enseigne de franchise. Lis le document ci-dessus et réponds UNIQUEMENT par un objet JSON valide, sans aucun texte autour, de la forme :\n"
+        . '{"resume":"synthèse claire en français, 3 à 6 phrases","champs":[{"libelle":"…","valeur":"…"}],"alertes":["…"]}' . "\n"
+        . "Extrais les informations clés (parties, dates, montants, loyer, durée et échéance de bail, conditions particulières). "
+        . "Dans \"alertes\", signale les échéances proches ou points de vigilance. N'invente aucune information absente du document.";
+
+    $payload = json_encode([
+        'model'      => ai_model(),
+        'max_tokens' => 8000,
+        'messages'   => [[
+            'role'    => 'user',
+            'content' => [$block, ['type' => 'text', 'text' => $prompt]],
+        ]],
+    ], JSON_UNESCAPED_UNICODE);
+
+    $ch = curl_init('https://api.anthropic.com/v1/messages');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST           => true,
+        CURLOPT_HTTPHEADER     => ['x-api-key: ' . $key, 'anthropic-version: 2023-06-01', 'content-type: application/json'],
+        CURLOPT_POSTFIELDS     => $payload,
+        CURLOPT_TIMEOUT        => 180,
+    ]);
+    $resp = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $cerr = curl_error($ch);
+    curl_close($ch);
+
+    if ($resp === false) out(['error' => 'ai_request_failed', 'detail' => $cerr], 502);
+    $data = json_decode((string) $resp, true);
+    if ($code >= 400) out(['error' => 'ai_error', 'status' => $code, 'detail' => $data['error']['message'] ?? mb_substr((string) $resp, 0, 300)], 502);
+    if (($data['stop_reason'] ?? '') === 'refusal') out(['error' => 'ai_refusal'], 200);
+
+    $text = '';
+    foreach (($data['content'] ?? []) as $blk) {
+        if (($blk['type'] ?? '') === 'text') $text .= $blk['text'];
+    }
+    // Tolerant JSON extraction: take the outermost {...}.
+    $parsed = null;
+    $s = strpos($text, '{');
+    $e = strrpos($text, '}');
+    if ($s !== false && $e !== false && $e > $s) {
+        $parsed = json_decode(substr($text, $s, $e - $s + 1), true);
+    }
+    $summary = is_array($parsed) && isset($parsed['resume']) ? (string) $parsed['resume'] : trim($text);
+    $fields  = is_array($parsed) && isset($parsed['champs']) && is_array($parsed['champs']) ? array_values($parsed['champs']) : [];
+    $alerts  = is_array($parsed) && isset($parsed['alertes']) && is_array($parsed['alertes']) ? array_values($parsed['alertes']) : [];
+    $model   = (string) ($data['model'] ?? ai_model());
+
+    db()->prepare('UPDATE crm_documents SET ai_summary = ?, ai_fields = ?, ai_alerts = ?, ai_model = ?, ai_at = NOW() WHERE id = ?')
+        ->execute([$summary, json_encode($fields, JSON_UNESCAPED_UNICODE), json_encode($alerts, JSON_UNESCAPED_UNICODE), $model, $id]);
+
+    return ['ok' => true, 'ai' => ['summary' => $summary, 'fields' => $fields, 'alerts' => $alerts, 'model' => $model]];
+}
+
+/** Store a generated (client-merged) document in the Lexique; returns its id. */
+function document_save(array $b, ?string $user): int
+{
+    $statuses = ['brouillon', 'genere', 'envoye', 'signe'];
+    $typeId = isset($b['typeId']) && $b['typeId'] !== null && $b['typeId'] !== '' ? (int) $b['typeId'] : null;
+    $tplId  = isset($b['templateId']) && $b['templateId'] !== null && $b['templateId'] !== '' ? (int) $b['templateId'] : null;
+    $status = in_array($b['status'] ?? '', $statuses, true) ? $b['status'] : 'genere';
+    db()->prepare('INSERT INTO crm_documents (type_id, template_id, name, prospect, stage_label, status, body, created_by) VALUES (?,?,?,?,?,?,?,?)')
+        ->execute([
+            $typeId,
+            $tplId,
+            mb_substr(trim((string) ($b['name'] ?? 'Document')), 0, 200),
+            isset($b['prospect']) && $b['prospect'] !== null && $b['prospect'] !== '' ? mb_substr((string) $b['prospect'], 0, 200) : null,
+            isset($b['stageLabel']) && $b['stageLabel'] !== null && $b['stageLabel'] !== '' ? mb_substr((string) $b['stageLabel'], 0, 160) : null,
+            $status,
+            (string) ($b['body'] ?? ''),
+            $user !== null ? mb_substr($user, 0, 160) : null,
+        ]);
+    return (int) db()->lastInsertId();
+}
+
+/* ===================== Rendez-vous (Module 5) ===================== */
+
+/** True when a Google Calendar service account + calendar id are configured. */
+function gcal_configured(): bool
+{
+    return setting('google_service_account_json') !== null && setting('google_calendar_id') !== null;
+}
+
+/** base64url (no padding) — used to build the service-account JWT. */
+function b64url(string $s): string
+{
+    return rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
+}
+
+/** Exchange the service-account key for a Google OAuth token (cached per request). */
+function gcal_token(): ?string
+{
+    static $tok = null;
+    if ($tok !== null) return $tok ?: null;
+    $tok = false;
+    $json = setting('google_service_account_json');
+    if (!$json) return null;
+    $sa = json_decode($json, true);
+    if (!is_array($sa) || empty($sa['client_email']) || empty($sa['private_key'])) return null;
+    if (!function_exists('openssl_sign')) return null;
+
+    $now = time();
+    $header = ['alg' => 'RS256', 'typ' => 'JWT'];
+    $claim  = [
+        'iss'   => $sa['client_email'],
+        'scope' => 'https://www.googleapis.com/auth/calendar',
+        'aud'   => 'https://oauth2.googleapis.com/token',
+        'iat'   => $now,
+        'exp'   => $now + 3600,
+    ];
+    $input = b64url((string) json_encode($header)) . '.' . b64url((string) json_encode($claim));
+    $sig = '';
+    if (!openssl_sign($input, $sig, (string) $sa['private_key'], OPENSSL_ALGO_SHA256)) return null;
+    $jwt = $input . '.' . b64url($sig);
+
+    $ch = curl_init('https://oauth2.googleapis.com/token');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => http_build_query([
+            'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+            'assertion'  => $jwt,
+        ]),
+        CURLOPT_TIMEOUT        => 30,
+    ]);
+    $resp = curl_exec($ch);
+    curl_close($ch);
+    $data = json_decode((string) $resp, true);
+    $tok = is_array($data) && !empty($data['access_token']) ? (string) $data['access_token'] : false;
+    return $tok ?: null;
+}
+
+/** Create/update a Google Calendar event for an appointment. Returns [id,link] or null. */
+/** Couleur Google (colorId 1..11) par candidat : choisie si définie, sinon auto (stable). */
+function appt_color_id(?string $prospect): ?string
+{
+    $p = trim((string) $prospect);
+    if ($p === '') return null;                       // pas de prospect → couleur par défaut de l'agenda
+    $map = json_decode((string) setting('appt_colors'), true);
+    if (is_array($map) && isset($map[$p]) && (int) $map[$p] >= 1 && (int) $map[$p] <= 11) return (string) (int) $map[$p];
+    return (string) ((crc32(mb_strtolower($p)) % 11) + 1);   // couleur auto par défaut
+}
+
+/**
+ * Crée/met à jour un événement dans un agenda Google.
+ * @param ?string $calId Agenda cible (défaut : agenda principal des Paramètres).
+ */
+function gcal_push(array $appt, ?string $eventId, ?string $calId = null): ?array
+{
+    $tok = gcal_token();
+    $calId = $calId ?? setting('google_calendar_id');
+    if (!$tok || !$calId) return null;
+
+    $tz = 'Europe/Brussels';
+    $start = str_replace(' ', 'T', (string) $appt['starts_at']);
+    $end   = !empty($appt['ends_at']) ? str_replace(' ', 'T', (string) $appt['ends_at']) : $start;
+    $body = [
+        'summary'     => (string) $appt['title'],
+        'location'    => (string) ($appt['location'] ?? ''),
+        'description' => trim((!empty($appt['prospect']) ? "Prospect : {$appt['prospect']}\n" : '') . (string) ($appt['notes'] ?? '')),
+        'start'       => ['dateTime' => $start, 'timeZone' => $tz],
+        'end'         => ['dateTime' => $end,   'timeZone' => $tz],
+        'status'      => ($appt['status'] ?? '') === 'annule' ? 'cancelled' : 'confirmed',
+    ];
+    $color = appt_color_id($appt['prospect'] ?? null);
+    if ($color !== null) $body['colorId'] = $color;
+    $base = 'https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode((string) $calId) . '/events';
+    $url  = $eventId ? ($base . '/' . rawurlencode($eventId)) : $base;
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CUSTOMREQUEST  => $eventId ? 'PATCH' : 'POST',
+        CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $tok, 'Content-Type: application/json'],
+        CURLOPT_POSTFIELDS     => json_encode($body, JSON_UNESCAPED_UNICODE),
+        CURLOPT_TIMEOUT        => 30,
+    ]);
+    $resp = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($code >= 400) return null;
+    $data = json_decode((string) $resp, true);
+    if (!is_array($data) || empty($data['id'])) return null;
+    return ['id' => (string) $data['id'], 'link' => (string) ($data['htmlLink'] ?? '')];
+}
+
+/** Delete an appointment's Google Calendar event (best-effort). */
+function gcal_delete(string $eventId, ?string $calId = null): void
+{
+    $tok = gcal_token();
+    $calId = $calId ?? setting('google_calendar_id');
+    if (!$tok || !$calId) return;
+    $url = 'https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode((string) $calId) . '/events/' . rawurlencode($eventId);
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CUSTOMREQUEST  => 'DELETE',
+        CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $tok],
+        CURLOPT_TIMEOUT        => 30,
+    ]);
+    curl_exec($ch);
+    curl_close($ch);
+}
+
+/** Liste les agendas réellement accessibles au compte de service (id + rôle). */
+function gcal_calendar_list(): array
+{
+    $tok = gcal_token();
+    if (!$tok) return [];
+    $ch = curl_init('https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250&minAccessRole=reader');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $tok],
+        CURLOPT_TIMEOUT        => 30,
+    ]);
+    $resp = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $data = json_decode((string) $resp, true);
+    if ($code < 200 || $code >= 300 || empty($data['items'])) return [];
+    $out = [];
+    foreach ($data['items'] as $it) {
+        $out[] = ['id' => (string) ($it['id'] ?? ''), 'summary' => (string) ($it['summary'] ?? ''), 'accessRole' => (string) ($it['accessRole'] ?? '')];
+    }
+    return $out;
+}
+
+/** Teste un agenda : crée un événement de test puis le supprime. */
+function gcal_probe(string $calId): array
+{
+    if (trim($calId) === '') return ['ok' => false, 'error' => "ID d'agenda vide."];
+    $tok = gcal_token();
+    if (!$tok) return ['ok' => false, 'error' => "Jeton Google refusé — vérifiez le compte de service (JSON) et l'activation de l'API Calendar."];
+    $tz = 'Europe/Brussels';
+    try {
+        $s = new DateTime('now', new DateTimeZone($tz)); $s->modify('+1 day'); $s->setTime(9, 0);
+        $e = clone $s; $e->modify('+15 minutes');
+    } catch (Throwable $ex) { return ['ok' => false, 'error' => 'Erreur interne (date).']; }
+    $body = [
+        'summary'     => "Test connexion — L'Atelier By",
+        'description' => 'Événement de test créé puis supprimé automatiquement par le CRM.',
+        'start'       => ['dateTime' => $s->format('Y-m-d\TH:i:s'), 'timeZone' => $tz],
+        'end'         => ['dateTime' => $e->format('Y-m-d\TH:i:s'), 'timeZone' => $tz],
+    ];
+    $ch = curl_init('https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode($calId) . '/events');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $tok, 'Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE), CURLOPT_TIMEOUT => 30,
+    ]);
+    $resp = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $data = json_decode((string) $resp, true);
+    if ($code >= 200 && $code < 300 && !empty($data['id'])) {
+        gcal_delete((string) $data['id'], $calId);   // nettoyage immédiat
+        return ['ok' => true];
+    }
+    if ($code === 404) return ['ok' => false, 'error' => "Agenda introuvable — vérifiez l'ID et le partage avec le compte de service."];
+    if ($code === 403) return ['ok' => false, 'error' => "Accès refusé — partagez l'agenda avec le compte de service (droit « Apporter des modifications »)."];
+    return ['ok' => false, 'error' => (string) ($data['error']['message'] ?? ('Erreur HTTP ' . $code))];
+}
+
+/* ---- Signature électronique (DocuSign, JWT Grant) ---- */
+
+function docusign_configured(): bool
+{
+    return (bool) (setting('docusign_integration_key') && setting('docusign_user_id')
+        && setting('docusign_account_id') && setting('docusign_base_uri') && setting('docusign_private_key'));
+}
+
+/** URL de redirection à déclarer dans l'app DocuSign (retour après consentement). */
+function docusign_redirect_uri(): string
+{
+    $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+    return $host !== '' ? 'https://' . $host . '/crm/' : 'https://www.docusign.com';
+}
+
+/** Lien de consentement JWT « une fois » : autorise l'app à impersonaliser l'utilisateur. */
+function docusign_consent_url(): string
+{
+    $ik = setting('docusign_integration_key');
+    if (!$ik) return '';
+    $authBase = preg_replace('#^https?://#', '', trim((string) (setting('docusign_auth_base') ?: 'account-d.docusign.com')));
+    return "https://$authBase/oauth/auth?" . http_build_query([
+        'response_type' => 'code',
+        'scope'         => 'signature impersonation',
+        'client_id'     => $ik,
+        'redirect_uri'  => docusign_redirect_uri(),
+    ]);
+}
+
+/** Échange la clé RSA (JWT Grant) contre un jeton d'accès DocuSign. */
+function docusign_token(?string &$err = null): ?string
+{
+    static $tok = null;
+    if ($tok !== null) return $tok ?: null;
+    $tok = false;
+    $ik = setting('docusign_integration_key'); $uid = setting('docusign_user_id');
+    $key = setting('docusign_private_key'); $authBase = setting('docusign_auth_base') ?: 'account-d.docusign.com';
+    if (!$ik || !$uid || !$key) { $err = 'docusign_not_configured'; return null; }
+    if (!function_exists('openssl_sign')) { $err = 'openssl_absent'; return null; }
+    $authBase = preg_replace('#^https?://#', '', trim((string) $authBase));
+    $now = time();
+    $header = ['alg' => 'RS256', 'typ' => 'JWT'];
+    $claim = ['iss' => $ik, 'sub' => $uid, 'aud' => $authBase, 'iat' => $now, 'exp' => $now + 3600, 'scope' => 'signature impersonation'];
+    $input = b64url((string) json_encode($header)) . '.' . b64url((string) json_encode($claim));
+    $sig = '';
+    if (!openssl_sign($input, $sig, (string) $key, OPENSSL_ALGO_SHA256)) { $err = 'jwt_sign_failed'; return null; }
+    $jwt = $input . '.' . b64url($sig);
+    $ch = curl_init("https://$authBase/oauth/token");
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => http_build_query(['grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer', 'assertion' => $jwt]),
+        CURLOPT_TIMEOUT => 30,
+    ]);
+    $resp = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $data = json_decode((string) $resp, true);
+    if (!empty($data['access_token'])) { $tok = (string) $data['access_token']; return $tok; }
+    // consent_required : l'utilisateur doit autoriser l'app une première fois.
+    $err = 'docusign_auth: ' . ($data['error'] ?? "http $code");
+    return null;
+}
+
+/** Résout les octets + nom + extension d'un document (crm_documents ou crm_stage_files). */
+function docusign_resolve_doc(array $b): ?array
+{
+    if (!empty($b['documentId'])) {
+        $d = document_get((int) $b['documentId']);
+        if (!$d) return null;
+        $name = (string) ($d['name'] ?: 'document');
+        if (!empty($d['fileUrl'])) {
+            $path = __DIR__ . '/../uploads/documents/' . basename((string) $d['fileUrl']);
+            if (!is_file($path)) return null;
+            $ext = strtolower(pathinfo((string) $d['fileUrl'], PATHINFO_EXTENSION)) ?: 'pdf';
+            return ['data' => (string) file_get_contents($path), 'name' => $name, 'ext' => $ext];
+        }
+        $html = (string) ($d['body'] ?? '');
+        if (trim($html) === '') return null;
+        return ['data' => "<!doctype html><meta charset=\"utf-8\">\n" . $html, 'name' => $name, 'ext' => 'html'];
+    }
+    if (!empty($b['stageFileId'])) {
+        $st = db()->prepare('SELECT name, file_path FROM crm_stage_files WHERE id = ?');
+        $st->execute([(int) $b['stageFileId']]);
+        $r = $st->fetch();
+        if (!$r) return null;
+        $path = __DIR__ . '/../uploads/stage-files/' . basename((string) $r['file_path']);
+        if (!is_file($path)) return null;
+        $ext = strtolower(pathinfo((string) $r['file_path'], PATHINFO_EXTENSION)) ?: 'pdf';
+        return ['data' => (string) file_get_contents($path), 'name' => (string) $r['name'], 'ext' => $ext];
+    }
+    return null;
+}
+
+/** Crée et envoie une enveloppe DocuSign pour signature. */
+function docusign_send(array $b): array
+{
+    if (!docusign_configured()) out(['error' => 'docusign_not_configured'], 400);
+    $email = trim((string) ($b['signerEmail'] ?? ''));
+    $name = trim((string) ($b['signerName'] ?? '')) ?: $email;
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) out(['error' => 'bad_signer'], 422);
+    $doc = docusign_resolve_doc($b);
+    if (!$doc) out(['error' => 'document_introuvable'], 404);
+
+    $err = null;
+    $tok = docusign_token($err);
+    if (!$tok) {
+        $r = ['error' => $err ?: 'docusign_auth'];
+        if ($err && strpos($err, 'consent_required') !== false) $r['consentUrl'] = docusign_consent_url();
+        out($r, 502);
+    }
+
+    $baseUri = rtrim((string) setting('docusign_base_uri'), '/');
+    $accountId = (string) setting('docusign_account_id');
+    $subject = trim((string) ($b['subject'] ?? '')) ?: ('À signer : ' . $doc['name']);
+    $envelope = [
+        'emailSubject' => mb_substr($subject, 0, 100),
+        'documents' => [[
+            'documentBase64' => base64_encode($doc['data']),
+            'name' => $doc['name'], 'fileExtension' => $doc['ext'], 'documentId' => '1',
+        ]],
+        'recipients' => ['signers' => [[
+            'email' => $email, 'name' => $name, 'recipientId' => '1', 'routingOrder' => '1',
+            'tabs' => ['signHereTabs' => [['documentId' => '1', 'pageNumber' => '1', 'xPosition' => '80', 'yPosition' => '700']]],
+        ]]],
+        'status' => 'sent',
+    ];
+    $ch = curl_init("$baseUri/restapi/v2.1/accounts/$accountId/envelopes");
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $tok, 'Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => (string) json_encode($envelope), CURLOPT_TIMEOUT => 45,
+    ]);
+    $resp = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $data = json_decode((string) $resp, true);
+    if ($code >= 200 && $code < 300 && !empty($data['envelopeId'])) {
+        // Journalise l'envoi dans la messagerie (traçabilité).
+        db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, subject, body, status, tags) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([
+                isset($b['prospect']) && $b['prospect'] !== '' ? mb_substr((string) $b['prospect'], 0, 200) : null,
+                'sortant', 'note', $email, 'Signature demandée — ' . $doc['name'],
+                "Document « {$doc['name']} » envoyé à $name <$email> pour signature (DocuSign).", 'envoye', 'DocuSign,Signature',
+            ]);
+        return ['ok' => true, 'envelopeId' => (string) $data['envelopeId'], 'status' => (string) ($data['status'] ?? 'sent')];
+    }
+    return ['ok' => false, 'error' => $data['message'] ?? ('http ' . $code)];
+}
+
+/* ---- Web Push (VAPID, notifications même app fermée) ---- */
+
+/** Récupère (ou génère) la paire de clés VAPID (EC P-256). */
+function push_vapid(): ?array
+{
+    $pem = setting('vapid_private'); $pub = setting('vapid_public');
+    if ($pem && $pub) return ['pem' => $pem, 'pub' => $pub];
+    if (!function_exists('openssl_pkey_new')) return null;
+    $res = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    if (!$res) return null;
+    openssl_pkey_export($res, $pem);
+    $d = openssl_pkey_get_details($res);
+    $x = str_pad((string) ($d['ec']['x'] ?? ''), 32, "\x00", STR_PAD_LEFT);
+    $y = str_pad((string) ($d['ec']['y'] ?? ''), 32, "\x00", STR_PAD_LEFT);
+    $pub = b64url("\x04" . $x . $y);
+    setting_put('vapid_private', $pem); setting_put('vapid_public', $pub);
+    return ['pem' => $pem, 'pub' => $pub];
+}
+
+/** Signature ECDSA DER → format brut R||S (64 octets) pour JWS ES256. */
+function der_to_raw_sig(string $der): string
+{
+    $o = 0;
+    if (($der[$o++] ?? '') !== "\x30") return $der;
+    $l = ord($der[$o++]); if ($l & 0x80) $o += ($l & 0x7f);
+    $o++; $rl = ord($der[$o++]); $r = substr($der, $o, $rl); $o += $rl;
+    $o++; $sl = ord($der[$o++]); $s = substr($der, $o, $sl);
+    $r = str_pad(ltrim($r, "\x00"), 32, "\x00", STR_PAD_LEFT);
+    $s = str_pad(ltrim($s, "\x00"), 32, "\x00", STR_PAD_LEFT);
+    return substr($r, -32) . substr($s, -32);
+}
+
+/** JWT VAPID (ES256) pour l'origine d'un endpoint push. */
+function push_jwt(string $aud): ?string
+{
+    $v = push_vapid(); if (!$v) return null;
+    $header = ['typ' => 'JWT', 'alg' => 'ES256'];
+    $claim = ['aud' => $aud, 'exp' => time() + 12 * 3600, 'sub' => 'mailto:' . (setting('smtp_from') ?: 'admin@atelierby.be')];
+    $input = b64url((string) json_encode($header)) . '.' . b64url((string) json_encode($claim));
+    $der = '';
+    if (!openssl_sign($input, $der, $v['pem'], OPENSSL_ALGO_SHA256)) return null;
+    return $input . '.' . b64url(der_to_raw_sig($der));
+}
+
+/** Envoie une notification push (sans payload) à un endpoint ; renvoie le code HTTP. */
+function webpush_send(string $endpoint): int
+{
+    $v = push_vapid(); if (!$v) return 0;
+    $p = parse_url($endpoint);
+    $aud = ($p['scheme'] ?? 'https') . '://' . ($p['host'] ?? '');
+    $jwt = push_jwt($aud); if (!$jwt) return 0;
+    $ch = curl_init($endpoint);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => '',
+        CURLOPT_HTTPHEADER => ['Authorization: vapid t=' . $jwt . ', k=' . $v['pub'], 'TTL: 2419200', 'Urgency: normal', 'Content-Length: 0'],
+        CURLOPT_TIMEOUT => 20,
+    ]);
+    curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    return $code;
+}
+
+/** Notifie tous les navigateurs abonnés ; purge les abonnements expirés. */
+function webpush_broadcast(): int
+{
+    $sent = 0;
+    foreach (db()->query('SELECT id, endpoint FROM crm_push_subs')->fetchAll() as $s) {
+        $code = webpush_send((string) $s['endpoint']);
+        if ($code === 404 || $code === 410) db()->prepare('DELETE FROM crm_push_subs WHERE id = ?')->execute([$s['id']]);
+        elseif ($code >= 200 && $code < 300) $sent++;
+    }
+    return $sent;
+}
+
+/** Accept 'YYYY-MM-DD HH:MM', ISO 'YYYY-MM-DDTHH:MM[:SS]' → 'YYYY-MM-DD HH:MM:SS' or null. */
+function normalize_dt($v): ?string
+{
+    $s = str_replace('T', ' ', trim((string) $v));
+    if ($s === '') return null;
+    if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/', $s)) return null;
+    return strlen($s) === 16 ? $s . ':00' : $s;
+}
+
+function appt_row(array $r): array
+{
+    return [
+        'id'        => (int) $r['id'],
+        'prospect'  => $r['prospect'],
+        'title'     => $r['title'],
+        'startsAt'  => $r['starts_at'],
+        'endsAt'    => $r['ends_at'],
+        'location'  => $r['location'],
+        'notes'     => $r['notes'],
+        'status'    => $r['status'],
+        'gcalLink'  => $r['gcal_link'],
+        'synced'    => !empty($r['gcal_event_id']),
+        'createdBy' => $r['created_by'],
+    ];
+}
+
+/** All appointments, optionally filtered by prospect, newest first. */
+function appts_all(array $q): array
+{
+    $sql = 'SELECT * FROM crm_appointments';
+    $args = [];
+    if (!empty($q['prospect'])) { $sql .= ' WHERE prospect = ?'; $args[] = (string) $q['prospect']; }
+    $sql .= ' ORDER BY starts_at DESC, id DESC';
+    $st = db()->prepare($sql);
+    $st->execute($args);
+    return array_map('appt_row', $st->fetchAll());
+}
+
+/** Insert/update an appointment; syncs to Google Calendar when configured. Returns id. */
+/** E-mail du candidat (crm_candidates) à partir de son nom, ou null. */
+function candidate_email(?string $name): ?string
+{
+    $n = trim((string) $name);
+    if ($n === '') return null;
+    $st = db()->prepare("SELECT email FROM crm_candidates WHERE name = ? AND email IS NOT NULL AND email <> '' ORDER BY id LIMIT 1");
+    $st->execute([$n]);
+    $e = $st->fetchColumn();
+    return $e ? (string) $e : null;
+}
+
+/** Fabrique un fichier .ics (RFC 5545) pour un rendez-vous. */
+function appt_ics(array $row, string $organizer): string
+{
+    $tzUtc = new DateTimeZone('UTC');
+    $tzBe  = new DateTimeZone('Europe/Brussels');
+    $toUtc = function (string $dt) use ($tzBe, $tzUtc): string {
+        try { $d = new DateTime($dt, $tzBe); } catch (Throwable $e) { $d = new DateTime('now', $tzUtc); }
+        $d->setTimezone($tzUtc);
+        return $d->format('Ymd\THis\Z');
+    };
+    $start = $toUtc((string) $row['starts_at']);
+    $endRaw = !empty($row['ends_at']) ? (string) $row['ends_at'] : (string) $row['starts_at'];
+    if (empty($row['ends_at'])) { // pas de fin → +1h
+        try { $d = new DateTime((string) $row['starts_at'], $tzBe); $d->modify('+1 hour'); $d->setTimezone($tzUtc); $end = $d->format('Ymd\THis\Z'); }
+        catch (Throwable $e) { $end = $start; }
+    } else { $end = $toUtc($endRaw); }
+    $cancelled = ($row['status'] ?? '') === 'annule';
+    $uid = 'crm-appt-' . (int) $row['id'] . '@atelierby.be';
+    $esc = fn (string $s) => preg_replace('/([,;\\\\])/', '\\\\$1', str_replace(["\r\n", "\n", "\r"], '\\n', $s));
+    $desc = trim((string) ($row['notes'] ?? ''));
+    $lines = [
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//L\'Atelier By//CRM//FR', 'CALSCALE:GREGORIAN',
+        'METHOD:' . ($cancelled ? 'CANCEL' : 'REQUEST'),
+        'BEGIN:VEVENT',
+        'UID:' . $uid,
+        'SEQUENCE:' . ($cancelled ? 1 : 0),
+        'DTSTAMP:' . gmdate('Ymd\THis\Z'),
+        'DTSTART:' . $start,
+        'DTEND:' . $end,
+        'SUMMARY:' . $esc((string) $row['title']),
+    ];
+    if (!empty($row['location'])) $lines[] = 'LOCATION:' . $esc((string) $row['location']);
+    if ($desc !== '') $lines[] = 'DESCRIPTION:' . $esc($desc);
+    $lines[] = 'ORGANIZER:mailto:' . $organizer;
+    $lines[] = 'STATUS:' . ($cancelled ? 'CANCELLED' : 'CONFIRMED');
+    $lines[] = 'END:VEVENT';
+    $lines[] = 'END:VCALENDAR';
+    return implode("\r\n", $lines) . "\r\n";
+}
+
+/** Envoie le RDV au candidat par e-mail avec pièce jointe .ics (best-effort). */
+function appt_notify_candidate(array $row): void
+{
+    if (!smtp_configured()) return;
+    $to = candidate_email($row['prospect'] ?? null);
+    if (!$to) return;
+    $cancelled = ($row['status'] ?? '') === 'annule';
+    $from = (string) setting('smtp_from');
+    $when = '';
+    try { $d = new DateTime((string) $row['starts_at'], new DateTimeZone('Europe/Brussels')); $when = $d->format('d/m/Y à H\hi'); } catch (Throwable $e) {}
+    $subject = ($cancelled ? 'Rendez-vous annulé' : 'Votre rendez-vous') . ' — ' . (string) $row['title'];
+    $body = $cancelled
+        ? "Bonjour,\n\nLe rendez-vous « {$row['title']} »" . ($when ? " du $when" : '') . " est annulé.\n\nL'Atelier By"
+        : "Bonjour,\n\nVoici votre rendez-vous : « {$row['title']} »" . ($when ? " le $when" : '') . '.'
+            . (!empty($row['location']) ? "\nLieu : {$row['location']}" : '')
+            . "\n\nLe fichier joint (.ics) vous permet de l'ajouter à votre agenda en un clic.\n\nL'Atelier By";
+    $ics = appt_ics($row, $from);
+    $err = null;
+    smtp_send($to, $subject, $body, $err, [[
+        'filename' => 'rendez-vous.ics',
+        'mime'     => 'text/calendar; method=' . ($cancelled ? 'CANCEL' : 'REQUEST') . '; charset=utf-8',
+        'data'     => $ics,
+    ]], mail_html_for($body));
+}
+
+/** Envoie les rappels des RDV commençant dans moins de 24h (une seule fois). */
+function appt_send_reminders(): int
+{
+    if (!smtp_configured()) return 0;
+    try {
+        $rows = db()->query("SELECT * FROM crm_appointments WHERE reminded_at IS NULL AND status IN ('prevu','confirme') AND starts_at > NOW() AND starts_at <= (NOW() + INTERVAL 24 HOUR)")->fetchAll();
+    } catch (Throwable $e) { return 0; }   // colonne absente avant migration : sans gravité
+    $sent = 0;
+    foreach ($rows as $row) {
+        $to = candidate_email($row['prospect'] ?? null);
+        if ($to) {
+            $when = '';
+            try { $d = new DateTime((string) $row['starts_at'], new DateTimeZone('Europe/Brussels')); $when = $d->format('d/m/Y à H\hi'); } catch (Throwable $e) {}
+            $subject = 'Rappel — ' . (string) $row['title'];
+            $body = "Bonjour,\n\nPetit rappel : vous avez rendez-vous « {$row['title']} »" . ($when ? " le $when" : ' prochainement') . '.'
+                . (!empty($row['location']) ? "\nLieu : {$row['location']}" : '')
+                . "\n\nLe fichier joint (.ics) vous permet de le retrouver dans votre agenda.\n\nÀ très vite,\nL'Atelier By";
+            $err = null;
+            $ics = appt_ics($row, (string) setting('smtp_from'));
+            if (smtp_send($to, $subject, $body, $err, [['filename' => 'rendez-vous.ics', 'mime' => 'text/calendar; method=REQUEST; charset=utf-8', 'data' => $ics]], mail_html_for($body))) $sent++;
+        }
+        db()->prepare('UPDATE crm_appointments SET reminded_at = NOW() WHERE id = ?')->execute([(int) $row['id']]);   // évite les renvois
+    }
+    return $sent;
+}
+
+function appt_save(?int $id, array $b, ?string $user): int
+{
+    $statuses = ['prevu', 'confirme', 'annule', 'termine'];
+    $title = mb_substr(trim((string) ($b['title'] ?? '')), 0, 200);
+    if ($title === '') out(['error' => 'title_required'], 422);
+    $start = normalize_dt($b['startsAt'] ?? '');
+    if ($start === null) out(['error' => 'bad_start'], 422);
+
+    $f = [
+        'prospect'  => isset($b['prospect']) && $b['prospect'] !== '' ? mb_substr((string) $b['prospect'], 0, 200) : null,
+        'title'     => $title,
+        'starts_at' => $start,
+        'ends_at'   => normalize_dt($b['endsAt'] ?? ''),
+        'location'  => isset($b['location']) && $b['location'] !== '' ? mb_substr((string) $b['location'], 0, 200) : null,
+        'notes'     => isset($b['notes']) && $b['notes'] !== '' ? (string) $b['notes'] : null,
+        'status'    => in_array($b['status'] ?? '', $statuses, true) ? $b['status'] : 'prevu',
+    ];
+    $wasCreate = $id === null;
+    $old = $wasCreate ? null : db()->query('SELECT starts_at, status FROM crm_appointments WHERE id = ' . (int) $id)->fetch();
+    if ($wasCreate) {
+        $f['created_by'] = $user !== null ? mb_substr($user, 0, 160) : null;
+        $cols = implode(',', array_keys($f));
+        $ph   = implode(',', array_fill(0, count($f), '?'));
+        db()->prepare("INSERT INTO crm_appointments ($cols) VALUES ($ph)")->execute(array_values($f));
+        $id = (int) db()->lastInsertId();
+    } else {
+        $set  = implode(', ', array_map(fn($k) => "$k = ?", array_keys($f)));
+        $vals = array_values($f);
+        $vals[] = $id;
+        db()->prepare("UPDATE crm_appointments SET $set WHERE id = ?")->execute($vals);
+    }
+
+    $row = db()->query('SELECT * FROM crm_appointments WHERE id = ' . (int) $id)->fetch() ?: null;
+
+    // Best-effort Google Calendar sync — a failure never loses the local RDV.
+    if ($row && gcal_configured()) {
+        try {
+            $res = gcal_push($row, !empty($row['gcal_event_id']) ? (string) $row['gcal_event_id'] : null);
+            if ($res) {
+                db()->prepare('UPDATE crm_appointments SET gcal_event_id = ?, gcal_link = ? WHERE id = ?')
+                    ->execute([$res['id'], $res['link'], $id]);
+            }
+        } catch (Throwable $e) { /* keep the local appointment even if sync fails */ }
+        // Copie dans un 2e agenda (optionnel — ex. agenda d'équipe).
+        $cal2 = setting('google_calendar_id_2');
+        if ($cal2) {
+            try {
+                $ev2 = !empty($row['gcal_event_id_2']) ? (string) $row['gcal_event_id_2'] : null;
+                $res2 = gcal_push($row, $ev2, (string) $cal2);
+                if ($res2) db()->prepare('UPDATE crm_appointments SET gcal_event_id_2 = ? WHERE id = ?')->execute([$res2['id'], $id]);
+            } catch (Throwable $e) { /* colonne absente ou agenda inaccessible : sans gravité */ }
+        }
+    }
+
+    // Invitation .ics au candidat (best-effort) — à la création, ou si l'horaire /
+    // le statut change (reprogrammation, annulation). Indépendant de Google.
+    $changed = $wasCreate || ($old && ((string) $old['starts_at'] !== (string) ($row['starts_at'] ?? '')
+        || (string) $old['status'] !== (string) ($row['status'] ?? '')));
+    if ($row && $changed) { try { appt_notify_candidate($row); } catch (Throwable $e) { /* jamais bloquant */ } }
+
+    return (int) $id;
+}
+
+/* ===================== Messagerie (Module 6) ===================== */
+
+/** True when an SMTP host + sender address are configured. */
+function smtp_configured(): bool
+{
+    return setting('smtp_host') !== null && setting('smtp_from') !== null;
+}
+
+/**
+ * Send a plain-text e-mail through the configured SMTP server (fsockopen;
+ * STARTTLS or implicit SSL + AUTH LOGIN). Returns true on success; on failure
+ * fills $err with a short reason.
+ */
+/**
+ * @param array $attachments Liste de ['filename' => string, 'mime' => string, 'data' => raw bytes].
+ */
+/* ---- Habillage HTML des e-mails (charte L'Atelier By, compatible messageries) ---- */
+
+/** URL absolue du site (réglable, sinon déduite de la requête). */
+function mail_base_url(): string
+{
+    $u = trim((string) setting('site_url'));
+    if ($u !== '') return rtrim($u, '/');
+    $scheme = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') ? 'https' : 'http';
+    $host = (string) ($_SERVER['HTTP_HOST'] ?? 'localhost');
+    return $scheme . '://' . $host;
+}
+
+/** URL absolue du logo pour les e-mails (les messageries exigent une URL absolue). */
+function mail_logo_url(): string
+{
+    $u = trim((string) setting('mail_logo_url'));
+    return $u !== '' ? $u : mail_base_url() . '/crm/img/logo.png';
+}
+
+/** Les e-mails sortants sont-ils habillés en HTML ? (par défaut : oui). */
+function mail_html_enabled(): bool
+{
+    $v = setting('mail_html');
+    return $v === null ? true : in_array((string) $v, ['1', 'true', 'on'], true);
+}
+
+/** Mise en page e-mail par défaut — charte, à base de tableaux + styles en ligne. */
+function default_mail_layout(): string
+{
+    return <<<'HTML'
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"></head>
+<body style="margin:0;padding:0;background:#F4EFE8;-webkit-text-size-adjust:100%;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4EFE8;">
+<tr><td align="center" style="padding:24px 12px;">
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border-top:4px solid #8D1D2C;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+    <tr><td style="padding:28px 32px 8px;">
+      <img src="{{logo}}" alt="L'Atelier By" width="150" style="display:block;border:0;height:auto;max-width:150px;">
+    </td></tr>
+    <tr><td style="padding:14px 32px 28px;color:#232220;font-size:15px;line-height:1.6;">
+      {{contenu}}
+    </td></tr>
+    <tr><td style="padding:18px 32px;background:#F9F6F1;border-top:1px solid #ececec;color:#8A847C;font-size:12px;line-height:1.5;">
+      <strong style="color:#232220;">L'Atelier By</strong> — Recrutement franchise<br>
+      <a href="mailto:franchise@atelierby.be" style="color:#8D1D2C;text-decoration:none;">franchise@atelierby.be</a>
+    </td></tr>
+  </table>
+  <div style="color:#B8B2A8;font-size:11px;padding:14px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Cet e-mail vous est adressé par L'Atelier By.</div>
+</td></tr>
+</table>
+</body></html>
+HTML;
+}
+
+/** Convertit un corps texte (avec sauts de ligne) en HTML e-mail : paragraphes, <br>, liens. */
+function text_to_email_html(string $text): string
+{
+    $esc = htmlspecialchars(trim($text), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $esc = preg_replace('#(https?://[^\s<]+)#', '<a href="$1" style="color:#8D1D2C;">$1</a>', $esc);
+    $blocks = preg_split('/\n{2,}/', $esc);
+    $html = '';
+    foreach ($blocks as $b) {
+        $b = str_replace("\n", "<br>", $b);
+        if ($b !== '') $html .= '<p style="margin:0 0 14px;">' . $b . '</p>';
+    }
+    return $html !== '' ? $html : '<p style="margin:0;">&nbsp;</p>';
+}
+
+/** Injecte le contenu HTML dans la mise en page e-mail ; résout {{logo}} (URL absolue) et {{contenu}}. */
+function apply_mail_layout(string $layout, string $contentHtml): string
+{
+    $l = trim($layout) !== '' ? $layout : default_mail_layout();
+    $l = preg_replace_callback('/\{\{?\s*logo\s*\}?\}/', fn() => mail_logo_url(), $l);
+    $done = false;
+    $l = preg_replace_callback('/\{\{?\s*contenu\s*\}?\}/', function () use ($contentHtml, &$done) {
+        if ($done) return '';
+        $done = true;
+        return $contentHtml;
+    }, $l);
+    return $done ? $l : $l . "\n" . $contentHtml;
+}
+
+/** Version HTML habillée d'un corps texte, ou null si l'habillage HTML est désactivé. */
+function mail_html_for(string $bodyText): ?string
+{
+    if (!mail_html_enabled()) return null;
+    return apply_mail_layout((string) setting('mail_layout'), text_to_email_html($bodyText));
+}
+
+function smtp_send(string $to, string $subject, string $bodyText, ?string &$err, array $attachments = [], ?string $htmlBody = null): bool
+{
+    $host = trim((string) setting('smtp_host'));
+    $port = (int) (setting('smtp_port') ?: 587);
+    $user = setting('smtp_user');
+    $pass = setting('smtp_pass');
+    $from = (string) setting('smtp_from');
+    $secure = strtolower((string) (setting('smtp_secure') ?: 'tls'));   // tls | ssl | none
+    $fromName = (string) (setting('smtp_from_name') ?: "L'Atelier By");
+
+    // Tolerate a scheme prefix pasted from hosting docs (e.g. "tls://smtp.host",
+    // "ssl://smtp.host"): derive the secure mode from it and keep only the host.
+    if (preg_match('#^(tls|ssl|smtps|smtp)://#i', $host, $mm)) {
+        $scheme = strtolower($mm[1]);
+        if ($scheme === 'ssl' || $scheme === 'smtps') $secure = 'ssl';
+        elseif ($scheme === 'tls') $secure = 'tls';
+        $host = (string) preg_replace('#^\w+://#', '', $host);
+    }
+
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) { $err = 'destinataire invalide'; return false; }
+
+    $transport = ($secure === 'ssl') ? "ssl://{$host}" : $host;
+    $fp = @fsockopen($transport, $port, $errno, $errstr, 20);
+    if (!$fp) { $err = "connexion SMTP échouée : {$errstr}"; return false; }
+    stream_set_timeout($fp, 20);
+
+    // Write a command (skip on empty) then read one full (multi-line) reply.
+    $send = function (string $cmd) use ($fp): array {
+        if ($cmd !== '') fwrite($fp, $cmd . "\r\n");
+        $data = '';
+        while (($line = fgets($fp, 515)) !== false) {
+            $data .= $line;
+            if (strlen($line) < 4 || $line[3] === ' ') break;
+        }
+        return [(int) substr($data, 0, 3), $data];
+    };
+    $ehlo = (string) ($_SERVER['SERVER_NAME'] ?? 'localhost');
+    $fail = function (string $m) use ($fp, &$err): bool { $err = $m; @fclose($fp); return false; };
+
+    [$code] = $send('');                                    // server greeting
+    if ($code !== 220) return $fail("accueil SMTP inattendu ({$code})");
+
+    [$code] = $send("EHLO {$ehlo}");
+    if ($code !== 250) { [$code] = $send("HELO {$ehlo}"); if ($code !== 250) return $fail("EHLO refusé ({$code})"); }
+
+    if ($secure === 'tls') {
+        [$code] = $send('STARTTLS');
+        if ($code !== 220) return $fail("STARTTLS refusé ({$code})");
+        if (!@stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) return $fail('échec du chiffrement TLS');
+        [$code] = $send("EHLO {$ehlo}");
+        if ($code !== 250) return $fail("EHLO (TLS) refusé ({$code})");
+    }
+
+    if ($user !== null && $pass !== null) {
+        [$code] = $send('AUTH LOGIN');
+        if ($code !== 334) return $fail("AUTH refusé ({$code})");
+        [$code] = $send(base64_encode($user));
+        if ($code !== 334) return $fail('utilisateur SMTP refusé');
+        [$code] = $send(base64_encode($pass));
+        if ($code !== 235) return $fail('authentification SMTP refusée');
+    }
+
+    [$code] = $send("MAIL FROM:<{$from}>");
+    if ($code !== 250) return $fail("MAIL FROM refusé ({$code})");
+    [$code] = $send("RCPT TO:<{$to}>");
+    if ($code !== 250 && $code !== 251) return $fail("RCPT TO refusé ({$code})");
+    [$code] = $send('DATA');
+    if ($code !== 354) return $fail("DATA refusé ({$code})");
+
+    $encSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    $encName    = '=?UTF-8?B?' . base64_encode($fromName) . '?=';
+    $body = str_replace(["\r\n", "\r", "\n"], "\r\n", $bodyText);   // CRLF normalisé
+
+    $baseHeaders =
+        "From: {$encName} <{$from}>\r\n" .
+        "To: <{$to}>\r\n" .
+        "Subject: {$encSubject}\r\n" .
+        'Date: ' . date('r') . "\r\n" .
+        "MIME-Version: 1.0\r\n";
+
+    // Bloc « contenu » du message : texte seul, ou alternative texte + HTML (habillage charte).
+    $hasHtml = ($htmlBody !== null && trim((string) $htmlBody) !== '');
+    if ($hasHtml) {
+        $htmlN = str_replace(["\r\n", "\r", "\n"], "\r\n", (string) $htmlBody);
+        $alt = 'alt_' . bin2hex(random_bytes(9));
+        $contentType = "Content-Type: multipart/alternative; boundary=\"{$alt}\"\r\n";
+        $contentBody = "--{$alt}\r\n" .
+            "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n" . $body . "\r\n\r\n" .
+            "--{$alt}\r\n" .
+            "Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n" . $htmlN . "\r\n\r\n" .
+            "--{$alt}--\r\n";
+    } else {
+        $contentType = "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n";
+        $contentBody = $body;
+    }
+
+    if (empty($attachments)) {
+        $headers = $baseHeaders . $contentType;
+        // dot-stuffing (lignes commençant par '.')
+        $data = preg_replace('/^\./m', '..', $contentBody);
+        fwrite($fp, $headers . "\r\n" . $data . "\r\n.\r\n");
+    } else {
+        $boundary = 'atby_' . bin2hex(random_bytes(12));
+        $headers = $baseHeaders . "Content-Type: multipart/mixed; boundary=\"{$boundary}\"\r\n";
+        $mime = "--{$boundary}\r\n" . $contentType . "\r\n" . $contentBody . "\r\n";
+        foreach ($attachments as $a) {
+            $fname = (string) ($a['filename'] ?? 'piece-jointe');
+            $mimeType = (string) ($a['mime'] ?? 'application/octet-stream');
+            $encFname = '=?UTF-8?B?' . base64_encode($fname) . '?=';
+            $enc = chunk_split(base64_encode((string) ($a['data'] ?? '')));   // lignes de 76 car. + CRLF
+            $mime .= "--{$boundary}\r\n" .
+                "Content-Type: {$mimeType}; name=\"{$encFname}\"\r\n" .
+                "Content-Transfer-Encoding: base64\r\n" .
+                "Content-Disposition: attachment; filename=\"{$encFname}\"\r\n\r\n" .
+                $enc . "\r\n";
+        }
+        $mime .= "--{$boundary}--\r\n";
+        $mime = preg_replace('/^\./m', '..', $mime);      // dot-stuffing global (n'affecte que le texte)
+        fwrite($fp, $headers . "\r\n" . $mime . ".\r\n");
+    }
+    [$code] = $send('');
+    if ($code !== 250) return $fail("message refusé ({$code})");
+
+    $send('QUIT');
+    @fclose($fp);
+    return true;
+}
+
+function msg_row(array $r): array
+{
+    return [
+        'id'        => (int) $r['id'],
+        'prospect'  => $r['prospect'],
+        'direction' => $r['direction'],
+        'channel'   => $r['channel'],
+        'to'        => $r['to_addr'],
+        'from'      => $r['from_addr'],
+        'subject'   => $r['subject'],
+        'body'      => $r['body'],
+        'status'    => $r['status'],
+        'error'     => $r['error'],
+        'tags'      => isset($r['tags']) && $r['tags'] !== '' ? array_values(array_filter(explode(',', (string) $r['tags']))) : [],
+        'read'      => array_key_exists('read_at', $r) ? ($r['read_at'] !== null) : true,
+        'hidden'    => array_key_exists('hidden', $r) ? (bool) $r['hidden'] : false,
+        'createdBy' => $r['created_by'],
+        'createdAt' => $r['created_at'],
+    ];
+}
+
+/** Nombre d'e-mails reçus non lus (pastille de la Messagerie). */
+function msgs_unread_count(): int
+{
+    return (int) db()->query("SELECT COUNT(*) FROM crm_messages WHERE direction='entrant' AND read_at IS NULL AND hidden = 0")->fetchColumn();
+}
+
+/** Marque tous les e-mails reçus comme lus. */
+function msgs_mark_read(): int
+{
+    $st = db()->prepare("UPDATE crm_messages SET read_at = NOW() WHERE direction='entrant' AND read_at IS NULL");
+    $st->execute();
+    return $st->rowCount();
+}
+
+/** All messages, optionally filtered by prospect, oldest first (thread order). */
+/**
+ * Rattache les e-mails reçus (sans prospect) à un candidat dont l'adresse a
+ * été renseignée après coup : from_addr == email du candidat. Idempotent
+ * (ne touche que prospect vide), appelé à l'affichage et à la relève.
+ */
+function backfill_incoming_prospects(): void
+{
+    $upd = db()->prepare(
+        "UPDATE crm_messages SET prospect = ?
+         WHERE direction = 'entrant' AND (prospect IS NULL OR prospect = '')
+           AND from_addr IS NOT NULL AND LOWER(from_addr) = ?"
+    );
+    foreach (db()->query("SELECT name, email FROM crm_candidates WHERE email IS NOT NULL AND email <> ''") as $r) {
+        $email = strtolower(trim((string) $r['email']));
+        if ($email !== '') $upd->execute([(string) $r['name'], $email]);
+    }
+}
+
+/**
+ * Documents d'une étape d'un candidat, prêts à joindre à un e-mail.
+ * Fichiers téléversés joints tels quels ; documents générés joints en .html.
+ * Plafonné à ~18 Mo cumulés pour rester livrable.
+ * @return array<int, array{filename:string, mime:string, data:string}>
+ */
+function stage_document_attachments(string $prospect, string $stageLabel): array
+{
+    if (trim($prospect) === '' || trim($stageLabel) === '') return [];
+    $out = [];
+    $total = 0;
+    $max = 18 * 1024 * 1024;
+    $st = db()->prepare('SELECT name, body, file_path, mime, template_id FROM crm_documents WHERE prospect = ? AND stage_label = ? ORDER BY id');
+    $st->execute([$prospect, $stageLabel]);
+    $tplSeen = [];   // annexes de modèle jointes une seule fois
+    foreach ($st->fetchAll() as $d) {
+        $name = trim((string) ($d['name'] ?? '')) ?: 'document';
+        if (!empty($d['file_path'])) {                               // fichier téléversé
+            $path = __DIR__ . '/../uploads/documents/' . basename((string) $d['file_path']);
+            if (!is_file($path)) continue;
+            $data = (string) @file_get_contents($path);
+            if ($data === '') continue;
+            $ext = pathinfo((string) $d['file_path'], PATHINFO_EXTENSION);
+            $fname = ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) ? "$name.$ext" : $name;
+            $mime = (string) ($d['mime'] ?: 'application/octet-stream');
+        } else {                                                     // document généré (corps HTML)
+            $html = (string) ($d['body'] ?? '');
+            if (trim($html) === '') continue;
+            $data = "<!doctype html><meta charset=\"utf-8\"><title>" . htmlspecialchars($name) . "</title>\n" . $html;
+            $fname = "$name.html";
+            $mime = 'text/html';
+        }
+        $total += strlen($data);
+        if ($total > $max) break;
+        $out[] = ['filename' => $fname, 'mime' => $mime, 'data' => $data];
+        // Annexes du modèle dont ce document est issu (ex. annexes du DIP).
+        $tplId = isset($d['template_id']) && $d['template_id'] !== null ? (int) $d['template_id'] : 0;
+        if ($tplId > 0 && !isset($tplSeen[$tplId])) {
+            $tplSeen[$tplId] = true;
+            foreach (template_annex_files($tplId) as $a) {
+                $total += strlen((string) $a['data']);
+                if ($total > $max) break 2;
+                $out[] = $a;
+            }
+        }
+    }
+    return $out;
+}
+
+/** Annexes PDF fixes attachées à une étape (par index), prêtes à joindre. */
+function stage_annex_files(int $stageIdx, string $prefix = ''): array
+{
+    $out = [];
+    $st = db()->prepare('SELECT name, file_path, mime FROM crm_stage_files WHERE stage_idx = ? ORDER BY id');
+    $st->execute([$stageIdx]);
+    foreach ($st->fetchAll() as $f) {
+        $path = __DIR__ . '/../uploads/stage-files/' . basename((string) $f['file_path']);
+        if (!is_file($path)) continue;
+        $data = (string) @file_get_contents($path);
+        if ($data === '') continue;
+        $name = trim((string) ($f['name'] ?? '')) ?: 'annexe';
+        $ext = pathinfo((string) $f['file_path'], PATHINFO_EXTENSION);
+        if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
+        $out[] = ['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data];
+    }
+    return $out;
+}
+
+/** Liste des annexes d'étape (métadonnées, sans le binaire). */
+function stage_files_all(): array
+{
+    $rows = db()->query('SELECT id, stage_idx, name, file_path, mime, created_at FROM crm_stage_files ORDER BY stage_idx, id')->fetchAll();
+    return array_map(fn ($r) => [
+        'id' => (int) $r['id'], 'stageIdx' => (int) $r['stage_idx'], 'name' => $r['name'],
+        'fileUrl' => $r['file_path'], 'mime' => $r['mime'], 'createdAt' => $r['created_at'],
+    ], $rows);
+}
+
+/** Décrit une erreur d'upload PHP en message lisible (avec les limites serveur). */
+function upload_error_detail(int $code): string
+{
+    switch ($code) {
+        case UPLOAD_ERR_INI_SIZE:
+        case UPLOAD_ERR_FORM_SIZE:
+            return 'Fichier trop volumineux pour le serveur (limite upload_max_filesize = '
+                . (ini_get('upload_max_filesize') ?: '?') . ', post_max_size = ' . (ini_get('post_max_size') ?: '?') . ').';
+        case UPLOAD_ERR_PARTIAL:   return 'Téléversement interrompu (fichier partiel).';
+        case UPLOAD_ERR_NO_FILE:   return 'Aucun fichier reçu.';
+        case UPLOAD_ERR_NO_TMP_DIR:return "Dossier temporaire PHP absent sur le serveur.";
+        case UPLOAD_ERR_CANT_WRITE:return "Écriture disque impossible sur le serveur.";
+        case UPLOAD_ERR_EXTENSION: return 'Téléversement bloqué par une extension PHP.';
+        default:                   return 'Erreur de téléversement (code ' . $code . ').';
+    }
+}
+
+/** Téléverse une annexe PDF pour une étape ; renvoie son id. */
+function stage_file_upload(array $b): int
+{
+    // Cas fréquent OVH : le POST dépasse post_max_size → $_FILES ET $_POST arrivent vides.
+    if (empty($_FILES['file'])) {
+        $len = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+        if ($len > 0 && empty($_POST) && empty($_FILES)) {
+            out(['error' => 'too_large', 'detail' =>
+                'Le fichier dépasse la limite du serveur (post_max_size = ' . (ini_get('post_max_size') ?: '?')
+                . ', upload_max_filesize = ' . (ini_get('upload_max_filesize') ?: '?') . ').'], 413);
+        }
+        out(['error' => 'no_file', 'detail' => 'Aucun fichier reçu par le serveur.'], 422);
+    }
+    $f = $_FILES['file'];
+    $code = (int) ($f['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($code !== UPLOAD_ERR_OK) {
+        $tooBig = in_array($code, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
+        out(['error' => $tooBig ? 'too_large' : 'upload_failed', 'detail' => upload_error_detail($code)], $tooBig ? 413 : 422);
+    }
+    $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+    $allowed = ['pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    if (!isset($allowed[$ext])) out(['error' => 'bad_type', 'detail' => 'Type non accepté (' . ($ext ?: 'inconnu') . '). Formats : PDF, JPG, PNG, WEBP, DOCX.'], 422);
+    if ((int) $f['size'] > 25 * 1024 * 1024) out(['error' => 'too_large', 'detail' => 'Fichier supérieur à 25 Mo.'], 413);
+    $dir = __DIR__ . '/../uploads/stage-files';
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+        out(['error' => 'mkdir_failed', 'detail' => "Impossible de créer le dossier de destination sur le serveur (droits d'écriture)."], 500);
+    }
+    if (!is_writable($dir)) {
+        out(['error' => 'not_writable', 'detail' => "Dossier de destination non accessible en écriture sur le serveur (droits/propriétaire)."], 500);
+    }
+    $name = bin2hex(random_bytes(6)) . '.' . $ext;
+    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) {
+        out(['error' => 'save_failed', 'detail' => "Enregistrement du fichier impossible sur le serveur."], 500);
+    }
+    $web = '/crm/uploads/stage-files/' . $name;
+    $label = mb_substr(trim((string) ($b['name'] ?? ($f['name'] ?? 'Annexe'))), 0, 200) ?: 'Annexe';
+    db()->prepare('INSERT INTO crm_stage_files (stage_idx, name, file_path, mime) VALUES (?,?,?,?)')
+        ->execute([(int) ($b['stageIdx'] ?? 0), $label, $web, $allowed[$ext]]);
+    return (int) db()->lastInsertId();
+}
+
+/* ---- Annexes attachées à un modèle de document (ex. annexes d'un DIP) ---- */
+
+/** Crée la table des annexes de modèle si elle manque (auto-migration idempotente). */
+function ensure_template_files_table(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        db()->exec('CREATE TABLE IF NOT EXISTS crm_template_files (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            template_id INT UNSIGNED NOT NULL,
+            name VARCHAR(200) NOT NULL,
+            file_path VARCHAR(255) NOT NULL,
+            mime VARCHAR(100) NULL,
+            position INT UNSIGNED NOT NULL DEFAULT 0,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_crm_template_files_tpl (template_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
+}
+
+/** Métadonnées des annexes d'un modèle (sans le binaire). */
+function template_files_for(int $templateId): array
+{
+    ensure_template_files_table();
+    $st = db()->prepare('SELECT id, name, file_path, mime, created_at FROM crm_template_files WHERE template_id = ? ORDER BY position, id');
+    $st->execute([$templateId]);
+    return array_map(fn ($f) => [
+        'id'      => (int) $f['id'],
+        'name'    => (string) $f['name'],
+        'fileUrl' => (string) $f['file_path'],
+        'mime'    => $f['mime'],
+        'createdAt' => $f['created_at'],
+    ], $st->fetchAll());
+}
+
+/** Annexes d'un modèle prêtes à joindre (binaire), avec préfixe optionnel du nom. */
+function template_annex_files(int $templateId, string $prefix = ''): array
+{
+    ensure_template_files_table();
+    $out = [];
+    $st = db()->prepare('SELECT name, file_path, mime FROM crm_template_files WHERE template_id = ? ORDER BY position, id');
+    $st->execute([$templateId]);
+    foreach ($st->fetchAll() as $f) {
+        $path = __DIR__ . '/../uploads/template-files/' . basename((string) $f['file_path']);
+        if (!is_file($path)) continue;
+        $data = (string) @file_get_contents($path);
+        if ($data === '') continue;
+        $name = trim((string) ($f['name'] ?? '')) ?: 'annexe';
+        $ext = pathinfo((string) $f['file_path'], PATHINFO_EXTENSION);
+        if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
+        $out[] = ['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data];
+    }
+    return $out;
+}
+
+/** Téléverse une annexe rattachée à un modèle. Renvoie l'id inséré. */
+function template_file_upload(array $b): int
+{
+    ensure_template_files_table();
+    $templateId = (int) ($b['templateId'] ?? 0);
+    if ($templateId <= 0) out(['error' => 'template_required', 'detail' => 'Enregistrez le modèle avant d\'y ajouter des annexes.'], 422);
+    if (empty($_FILES['file'])) {
+        $len = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+        if ($len > 0 && empty($_POST) && empty($_FILES)) {
+            out(['error' => 'too_large', 'detail' =>
+                'Le fichier dépasse la limite du serveur (post_max_size = ' . (ini_get('post_max_size') ?: '?')
+                . ', upload_max_filesize = ' . (ini_get('upload_max_filesize') ?: '?') . ').'], 413);
+        }
+        out(['error' => 'no_file', 'detail' => 'Aucun fichier reçu par le serveur.'], 422);
+    }
+    $f = $_FILES['file'];
+    $code = (int) ($f['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($code !== UPLOAD_ERR_OK) {
+        $tooBig = in_array($code, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
+        out(['error' => $tooBig ? 'too_large' : 'upload_failed', 'detail' => upload_error_detail($code)], $tooBig ? 413 : 422);
+    }
+    $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+    $allowed = ['pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    if (!isset($allowed[$ext])) out(['error' => 'bad_type', 'detail' => 'Type non accepté (' . ($ext ?: 'inconnu') . '). Formats : PDF, JPG, PNG, WEBP, DOCX.'], 422);
+    if ((int) $f['size'] > 25 * 1024 * 1024) out(['error' => 'too_large', 'detail' => 'Fichier supérieur à 25 Mo.'], 413);
+    $dir = __DIR__ . '/../uploads/template-files';
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+        out(['error' => 'mkdir_failed', 'detail' => "Impossible de créer le dossier de destination sur le serveur (droits d'écriture)."], 500);
+    }
+    if (!is_writable($dir)) {
+        out(['error' => 'not_writable', 'detail' => "Dossier de destination non accessible en écriture sur le serveur (droits/propriétaire)."], 500);
+    }
+    $name = bin2hex(random_bytes(6)) . '.' . $ext;
+    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) {
+        out(['error' => 'save_failed', 'detail' => "Enregistrement du fichier impossible sur le serveur."], 500);
+    }
+    $web = '/crm/uploads/template-files/' . $name;
+    $label = mb_substr(trim((string) ($b['name'] ?? ($f['name'] ?? 'Annexe'))), 0, 200) ?: 'Annexe';
+    $pos = (int) (db()->query('SELECT COALESCE(MAX(position),-1)+1 FROM crm_template_files WHERE template_id = ' . $templateId)->fetchColumn() ?: 0);
+    db()->prepare('INSERT INTO crm_template_files (template_id, name, file_path, mime, position) VALUES (?,?,?,?,?)')
+        ->execute([$templateId, $label, $web, $allowed[$ext], $pos]);
+    return (int) db()->lastInsertId();
+}
+
+function msgs_all(array $q): array
+{
+    backfill_incoming_prospects();
+    $where = [];
+    $args = [];
+    if (!empty($q['prospect'])) { $where[] = 'prospect = ?'; $args[] = (string) $q['prospect']; }
+    // Par défaut on cache les messages masqués ; ?hidden=1 pour ne montrer QUE les masqués.
+    $where[] = (isset($q['hidden']) && $q['hidden'] === '1') ? 'hidden = 1' : 'hidden = 0';
+    $sql = 'SELECT * FROM crm_messages WHERE ' . implode(' AND ', $where) . ' ORDER BY created_at ASC, id ASC';
+    $st = db()->prepare($sql);
+    $st->execute($args);
+    return array_map('msg_row', $st->fetchAll());
+}
+
+/** Compose/log a message; sends the e-mail when channel=email & direction=sortant. */
+function msg_create(array $b, ?string $user): array
+{
+    $direction = in_array($b['direction'] ?? '', ['sortant', 'entrant'], true) ? $b['direction'] : 'sortant';
+    $channel   = in_array($b['channel'] ?? '', ['email', 'note'], true) ? $b['channel'] : 'email';
+    $body = (string) ($b['body'] ?? '');
+    if (trim($body) === '') out(['error' => 'body_required'], 422);
+    $to       = isset($b['to']) ? trim((string) $b['to']) : '';
+    $subject  = isset($b['subject']) ? mb_substr(trim((string) $b['subject']), 0, 255) : '';
+    $prospect = isset($b['prospect']) && $b['prospect'] !== '' ? mb_substr((string) $b['prospect'], 0, 200) : null;
+
+    $status = 'brouillon';
+    $error  = null;
+    $from   = null;
+
+    if ($channel === 'note') {
+        $status = $direction === 'entrant' ? 'recu' : 'envoye';        // internal note, just logged
+    } elseif ($direction === 'entrant') {
+        $status = 'recu';                                              // manually logged incoming e-mail
+    } elseif (!smtp_configured()) {
+        $status = 'brouillon';                                        // graceful: saved, not sent
+    } else {
+        $from = setting('smtp_from');
+        // E-mail de clôture d'étape : documents du candidat + annexes fixes de
+        // l'étape clôturée + annexes de préparation de la prochaine étape.
+        $annexes = ($prospect !== null && !empty($b['annexesStage']))
+            ? stage_document_attachments($prospect, (string) $b['annexesStage'])
+            : [];
+        if (isset($b['stageFileIdx']) && is_numeric($b['stageFileIdx'])) {
+            $annexes = array_merge($annexes, stage_annex_files((int) $b['stageFileIdx']));
+        }
+        if (isset($b['nextStageFileIdx']) && is_numeric($b['nextStageFileIdx'])) {
+            $annexes = array_merge($annexes, stage_annex_files((int) $b['nextStageFileIdx'], 'Préparation'));
+        }
+        $sent = smtp_send($to, $subject !== '' ? $subject : '(sans objet)', $body, $error, $annexes, mail_html_for($body));
+        $status = $sent ? 'envoye' : 'echec';
+    }
+
+    // Optional tags (e.g. auto-tag "Étape" for stage e-mails).
+    $tags = null;
+    if (isset($b['tags']) && is_array($b['tags'])) {
+        $clean = [];
+        foreach ($b['tags'] as $t) {
+            $t = trim(str_replace(',', ' ', (string) $t));
+            if ($t !== '' && !in_array($t, $clean, true)) $clean[] = mb_substr($t, 0, 40);
+            if (count($clean) >= 12) break;
+        }
+        $tags = $clean ? implode(',', $clean) : null;
+    }
+
+    db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+        ->execute([$prospect, $direction, $channel, $to ?: null, $from, $subject ?: null, $body, $status, $error, $tags, $user !== null ? mb_substr($user, 0, 160) : null]);
+    return ['ok' => true, 'id' => (int) db()->lastInsertId(), 'status' => $status, 'error' => $error];
+}
+
+/** Retry sending a message that failed or was left as a draft. */
+function msg_resend(int $id): array
+{
+    $st = db()->prepare('SELECT * FROM crm_messages WHERE id = ?');
+    $st->execute([$id]);
+    $m = $st->fetch();
+    if (!$m) out(['error' => 'not_found'], 404);
+    if ($m['channel'] !== 'email' || $m['direction'] !== 'sortant') out(['error' => 'not_sendable'], 422);
+    if (!smtp_configured()) out(['error' => 'smtp_not_configured'], 400);
+    $err = null;
+    $sent = smtp_send((string) $m['to_addr'], (string) ($m['subject'] ?: '(sans objet)'), (string) $m['body'], $err, [], mail_html_for((string) $m['body']));
+    db()->prepare('UPDATE crm_messages SET status = ?, error = ?, from_addr = ? WHERE id = ?')
+        ->execute([$sent ? 'envoye' : 'echec', $err, setting('smtp_from'), $id]);
+    return ['ok' => $sent, 'status' => $sent ? 'envoye' : 'echec', 'error' => $err];
+}
+
+/* ---- Réception IMAP (relève des e-mails reçus) ---- */
+
+/** IMAP config — réutilise les identifiants SMTP par défaut (OVH = mêmes). Opt-in. */
+function imap_cfg(): ?array
+{
+    if (setting('imap_enabled') !== '1') return null;
+    $user = setting('imap_user') ?: setting('smtp_user');
+    $pass = setting('imap_pass') ?: setting('smtp_pass');
+    if (!$user || !$pass) return null;
+    $host = (string) (setting('imap_host') ?: setting('smtp_host') ?: '');
+    $host = (string) preg_replace('#^\w+://#', '', trim($host));      // strip tls://ssl:// prefix
+    if ($host === '') return null;
+    return ['host' => $host, 'port' => (int) (setting('imap_port') ?: 993), 'user' => (string) $user, 'pass' => (string) $pass];
+}
+
+function imap_configured(): bool
+{
+    return function_exists('imap_open') && imap_cfg() !== null;
+}
+
+/** Decode a MIME-encoded header to UTF-8. */
+function imap_dec(string $s): string
+{
+    $out = '';
+    foreach (imap_mime_header_decode($s) as $p) {
+        $cs = strtolower((string) $p->charset);
+        $out .= ($cs && $cs !== 'default' && $cs !== 'utf-8')
+            ? (string) @mb_convert_encoding((string) $p->text, 'UTF-8', (string) $p->charset)
+            : (string) $p->text;
+    }
+    return $out;
+}
+
+/** Extract a text/plain body (fallback stripped HTML) without marking as read. */
+function imap_text_body($imap, int $uid): string
+{
+    $struct = imap_fetchstructure($imap, $uid, FT_UID);
+    $decode = function ($data, $enc) {
+        if ($enc === 3) return base64_decode((string) $data);
+        if ($enc === 4) return quoted_printable_decode((string) $data);
+        return (string) $data;
+    };
+    if (empty($struct->parts)) {
+        return trim(mb_substr($decode(imap_body($imap, $uid, FT_UID | FT_PEEK), $struct->encoding ?? 0), 0, 20000));
+    }
+    $plain = null; $html = null;
+    foreach ($struct->parts as $i => $p) {
+        $no = (string) ($i + 1);
+        $sub = strtoupper((string) ($p->subtype ?? ''));
+        if (($p->type ?? -1) === 0 && $sub === 'PLAIN' && $plain === null) $plain = $no;
+        if (($p->type ?? -1) === 0 && $sub === 'HTML' && $html === null) $html = $no;
+    }
+    $part = $plain ?? $html;
+    if ($part === null) return '';
+    $pp = $struct->parts[(int) $part - 1] ?? null;
+    $txt = $decode(imap_fetchbody($imap, $uid, $part, FT_UID | FT_PEEK), $pp->encoding ?? 0);
+    if ($part === $html) $txt = (string) preg_replace('/\s+/', ' ', strip_tags($txt));
+    return trim(mb_substr($txt, 0, 20000));
+}
+
+/** Fetch recent INBOX e-mails, log new ones as incoming, matched to prospects. */
+function imap_fetch(): array
+{
+    if (!function_exists('imap_open')) out(['error' => 'imap_unavailable'], 400);
+    $c = imap_cfg();
+    if (!$c) out(['error' => 'imap_not_configured'], 400);
+
+    backfill_incoming_prospects();      // rattache les reçus déjà en base aux candidats liés depuis
+
+    $mbox = sprintf('{%s:%d/imap/ssl/novalidate-cert}INBOX', $c['host'], $c['port']);
+    $imap = @imap_open($mbox, $c['user'], $c['pass'], OP_READONLY, 1);
+    if (!$imap) out(['error' => 'imap_login_failed', 'detail' => mb_substr((string) imap_last_error(), 0, 200)], 502);
+
+    $byEmail = [];
+    foreach (db()->query("SELECT name, email FROM crm_candidates WHERE email IS NOT NULL AND email <> ''") as $r) {
+        $byEmail[strtolower(trim((string) $r['email']))] = $r['name'];
+    }
+    $seen = [];
+    foreach (db()->query("SELECT ext_uid FROM crm_messages WHERE ext_uid IS NOT NULL") as $r) $seen[(string) $r['ext_uid']] = true;
+
+    $ids = imap_search($imap, 'SINCE "' . date('d-M-Y', time() - 30 * 86400) . '"', SE_UID) ?: [];
+    rsort($ids);
+    $ids = array_slice($ids, 0, 40);
+
+    $ins = db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, ext_uid, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
+    $added = 0;
+    foreach ($ids as $uid) {
+        $key = $c['host'] . ':' . $c['user'] . ':' . $uid;
+        if (isset($seen[$key])) continue;
+        // NB : imap_fetchheader() n'accepte QUE FT_UID/FT_PREFETCHTEXT/FT_INTERNAL
+        // (pas FT_PEEK — ValueError fatale en PHP 8). La boîte est ouverte en
+        // OP_READONLY : aucun message n'est marqué comme lu de toute façon.
+        $h = imap_rfc822_parse_headers(imap_fetchheader($imap, $uid, FT_UID));
+        $fromAddr = !empty($h->from[0]) ? strtolower(($h->from[0]->mailbox ?? '') . '@' . ($h->from[0]->host ?? '')) : '';
+        $subject = isset($h->subject) ? imap_dec((string) $h->subject) : '';
+        $when = isset($h->date) ? date('Y-m-d H:i:s', strtotime((string) $h->date) ?: time()) : date('Y-m-d H:i:s');
+        $body = imap_text_body($imap, (int) $uid);
+        $ins->execute([$byEmail[$fromAddr] ?? null, 'entrant', 'email', null, $fromAddr ?: null, mb_substr($subject, 0, 255), $body, 'recu', $key, $when]);
+        $added++;
+    }
+    imap_close($imap);
+    if ($added > 0) { try { webpush_broadcast(); } catch (Throwable $e) { /* push best-effort */ } }
+    return ['ok' => true, 'fetched' => count($ids), 'added' => $added];
+}
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = preg_replace('#^.*/api#', '', $path);
@@ -32,8 +1880,103 @@ $path = '/' . trim($path, '/');
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 try {
+    /* --- auth endpoints (no session required) --- */
+    if ($method === 'POST' && $path === '/login') {
+        $body = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $email = is_array($body) ? strtolower(trim((string) ($body['email'] ?? ''))) : '';
+        $pw = is_array($body) ? (string) ($body['password'] ?? '') : '';
+        $u = $email !== '' ? crm_find_user($email) : null;
+        if (!$u || (int) $u['active'] !== 1 || $pw === '' || !password_verify($pw, (string) $u['password_hash'])) {
+            crm_log($u ? (int) $u['id'] : null, $email, 'failure');
+            usleep(300000); // small delay to blunt brute-force attempts
+            out(['error' => 'bad_credentials'], 401);
+        }
+        session_regenerate_id(true);
+        $_SESSION['crm_auth'] = true;
+        $_SESSION['crm_user_id'] = (int) $u['id'];
+        db()->prepare('UPDATE crm_users SET last_login_at = NOW() WHERE id = ?')->execute([(int) $u['id']]);
+        crm_log((int) $u['id'], $email, 'success');
+        out(['ok' => true, 'user' => ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']]]);
+    }
+    if ($method === 'POST' && $path === '/logout') {
+        if (!empty($_SESSION['crm_user_id'])) {
+            $st = db()->prepare('SELECT email FROM crm_users WHERE id = ?');
+            $st->execute([(int) $_SESSION['crm_user_id']]);
+            crm_log((int) $_SESSION['crm_user_id'], (string) ($st->fetchColumn() ?: ''), 'logout');
+        }
+        $_SESSION = [];
+        session_destroy();
+        out(['ok' => true]);
+    }
+    if ($method === 'GET' && $path === '/session') {
+        $u = crm_authenticated() ? crm_current_user() : null;
+        out([
+            'authenticated' => (bool) $u,
+            'user' => $u ? ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']] : null,
+        ]);
+    }
+    // Set/reset a consultant's password from the login form, then sign them in.
+    // NOTE: no secondary check — anyone who knows a consultant's e-mail can reset
+    // that account's password (account-takeover risk accepted for convenience).
+    // Re-introduce a guard (admin code / e-mail link) to harden this.
+    if ($method === 'POST' && $path === '/reset-password') {
+        $body = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $email = is_array($body) ? strtolower(trim((string) ($body['email'] ?? ''))) : '';
+        $pw    = is_array($body) ? (string) ($body['password'] ?? '') : '';
+        if (strlen($pw) < 6) out(['error' => 'weak_password'], 422);
+        $u = $email !== '' ? crm_find_user($email) : null;
+        if (!$u) out(['error' => 'user_not_found'], 404);
+        $uid = (int) $u['id'];
+        db()->prepare('UPDATE crm_users SET password_hash = ?, active = 1, last_login_at = NOW() WHERE id = ?')
+            ->execute([password_hash($pw, PASSWORD_BCRYPT), $uid]);
+        crm_log($uid, $email, 'reset');
+        // sign the consultant in immediately
+        session_regenerate_id(true);
+        $_SESSION['crm_auth'] = true;
+        $_SESSION['crm_user_id'] = $uid;
+        crm_log($uid, $email, 'success');
+        out(['ok' => true, 'user' => ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']]]);
+    }
+
+    // Relève IMAP déclenchable par cron (token) → push même app fermée.
+    // Ex. cron OVH toutes les 5 min : curl -s "https://.../api/cron/fetch?token=XXX"
+    if ($method === 'GET' && $path === '/cron/fetch') {
+        if (($_GET['token'] ?? '') === '' || ($_GET['token'] ?? '') !== setting('cron_token')) out(['error' => 'forbidden'], 403);
+        $reminders = 0;
+        try { $reminders = appt_send_reminders(); } catch (Throwable $e) { /* jamais bloquant */ }
+        if (!imap_configured()) out(['ok' => true, 'reminders' => $reminders, 'imap' => 'not_configured']);
+        $r = imap_fetch();
+        if (is_array($r)) $r['reminders'] = $reminders;
+        out($r);
+    }
+
+    /* --- everything below requires an authenticated consultant --- */
+    require_crm_auth();
+
+    /* --- Web Push (abonnements navigateur) --- */
+    if ($method === 'GET' && $path === '/push/key') {
+        $v = push_vapid();
+        out(['key' => $v['pub'] ?? '']);
+    }
+    if ($method === 'POST' && $path === '/push/subscribe') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $ep = is_array($b) ? trim((string) ($b['endpoint'] ?? '')) : '';
+        if ($ep === '') out(['error' => 'bad_body'], 422);
+        $p256 = (string) ($b['keys']['p256dh'] ?? ''); $auth = (string) ($b['keys']['auth'] ?? '');
+        $st = db()->prepare('SELECT id FROM crm_push_subs WHERE endpoint = ?'); $st->execute([$ep]);
+        if ($st->fetchColumn()) db()->prepare('UPDATE crm_push_subs SET p256dh = ?, auth = ? WHERE endpoint = ?')->execute([$p256, $auth, $ep]);
+        else db()->prepare('INSERT INTO crm_push_subs (endpoint, p256dh, auth) VALUES (?,?,?)')->execute([$ep, $p256, $auth]);
+        out(['ok' => true]);
+    }
+    if ($method === 'POST' && $path === '/push/test') {
+        out(['ok' => true, 'sent' => webpush_broadcast()]);
+    }
+
     if ($method === 'GET' && ($path === '/state' || $path === '/')) {
         out(read_state());
+    }
+    if ($method === 'GET' && $path === '/search') {
+        out(crm_search((string) ($_GET['q'] ?? '')));
     }
     if ($method === 'PUT' && $path === '/state') {
         $body = json_decode(file_get_contents('php://input') ?: 'null', true);
@@ -41,21 +1984,362 @@ try {
         write_state($body);
         out(['ok' => true]);
     }
-    // Emplacements disponibles proposés sur la page franchise. Volontairement
-    // hors de /state : une mise à jour ciblée, sans réécriture globale.
+
+    /* --- emplacements / opportunités d'ouverture (cd_opportunities) --- */
     if ($method === 'GET' && $path === '/opportunities') {
-        out(['opportunities' => read_opportunities()]);
+        out(['opportunities' => opps_all()]);
     }
-    if ($method === 'PUT' && $path === '/opportunities') {
-        $body = json_decode(file_get_contents('php://input') ?: 'null', true);
-        if (!is_array($body) || !isset($body['id'])) out(['error' => 'bad_body'], 422);
-        $st = db()->prepare("UPDATE cd_opportunities SET on_landing = ? WHERE id = ? AND kind = 'avail'");
-        $st->execute([!empty($body['onLanding']) ? 1 : 0, (int) $body['id']]);
-        out(['ok' => true, 'updated' => $st->rowCount()]);
+    if ($method === 'POST' && $path === '/opportunities') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        out(['ok' => true, 'id' => opp_save(null, $b)]);
     }
+    if ($method === 'PUT' && preg_match('#^/opportunities/(\d+)$#', $path, $m)) {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        opp_save((int) $m[1], $b);
+        out(['ok' => true]);
+    }
+    if ($method === 'POST' && preg_match('#^/opportunities/(\d+)/archive$#', $path, $m)) {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $arch = (is_array($b) && !empty($b['archived'])) ? 1 : 0;
+        db()->prepare('UPDATE cd_opportunities SET archived = ? WHERE id = ?')->execute([$arch, (int) $m[1]]);
+        out(['ok' => true]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/opportunities/(\d+)$#', $path, $m)) {
+        db()->prepare('DELETE FROM cd_opportunities WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
+    }
+    if ($method === 'POST' && preg_match('#^/opportunities/(\d+)/photo$#', $path, $m)) {
+        out(opp_photo((int) $m[1]));
+    }
+
+    /* --- Annexes PDF par étape (jointes aux e-mails de clôture d'étape) --- */
+    if ($method === 'GET' && $path === '/stage-files') {
+        out(['files' => stage_files_all()]);
+    }
+    if ($method === 'POST' && $path === '/stage-files') {
+        out(['id' => stage_file_upload($_POST)], 201);
+    }
+    if ($method === 'DELETE' && preg_match('#^/stage-files/(\d+)$#', $path, $m)) {
+        $row = db()->prepare('SELECT file_path FROM crm_stage_files WHERE id = ?');
+        $row->execute([(int) $m[1]]);
+        $fp = (string) ($row->fetchColumn() ?: '');
+        if ($fp !== '') @unlink(__DIR__ . '/../uploads/stage-files/' . basename($fp));
+        db()->prepare('DELETE FROM crm_stage_files WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
+    }
+
+    /* --- Lexique documentaire : types --- */
+    if ($method === 'GET' && $path === '/doc-types') {
+        out(['types' => doc_types_all()]);
+    }
+    if ($method === 'POST' && $path === '/doc-types') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        out(['ok' => true, 'id' => doc_type_save($b)]);
+    }
+
+    /* --- Publipostage : modèles + variables --- */
+    if ($method === 'GET' && $path === '/doc-templates') {
+        out(['templates' => templates_all()]);
+    }
+    if ($method === 'POST' && $path === '/doc-templates') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        out(['ok' => true, 'id' => template_save(null, $b)]);
+    }
+    if ($method === 'PUT' && preg_match('#^/doc-templates/(\d+)$#', $path, $m)) {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        template_save((int) $m[1], $b);
+        out(['ok' => true]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/doc-templates/(\d+)$#', $path, $m)) {
+        db()->prepare('DELETE FROM crm_doc_templates WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
+    }
+
+    /* --- Annexes attachées à un modèle (ex. annexes d'un DIP) --- */
+    if ($method === 'GET' && $path === '/template-files') {
+        out(['files' => template_files_for((int) ($_GET['templateId'] ?? 0))]);
+    }
+    if ($method === 'POST' && $path === '/template-files') {
+        out(['id' => template_file_upload($_POST)], 201);
+    }
+    if ($method === 'DELETE' && preg_match('#^/template-files/(\d+)$#', $path, $m)) {
+        ensure_template_files_table();
+        $row = db()->prepare('SELECT file_path FROM crm_template_files WHERE id = ?');
+        $row->execute([(int) $m[1]]);
+        $fp = (string) ($row->fetchColumn() ?: '');
+        if ($fp !== '') @unlink(__DIR__ . '/../uploads/template-files/' . basename($fp));
+        db()->prepare('DELETE FROM crm_template_files WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
+    }
+
+    /* --- Documents générés (le Lexique) --- */
+    if ($method === 'GET' && $path === '/documents') {
+        out(['documents' => documents_all($_GET)]);
+    }
+    if ($method === 'GET' && preg_match('#^/documents/(\d+)$#', $path, $m)) {
+        $d = document_get((int) $m[1]);
+        if (!$d) out(['error' => 'not_found'], 404);
+        out(['document' => $d]);
+    }
+    if ($method === 'POST' && $path === '/documents') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $u = crm_current_user();
+        out(['ok' => true, 'id' => document_save($b, $u['name'] ?? null)]);
+    }
+    if ($method === 'PUT' && preg_match('#^/documents/(\d+)/status$#', $path, $m)) {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $statuses = ['brouillon', 'genere', 'envoye', 'signe'];
+        $status = (is_array($b) && in_array($b['status'] ?? '', $statuses, true)) ? $b['status'] : null;
+        if ($status === null) out(['error' => 'bad_status'], 422);
+        db()->prepare('UPDATE crm_documents SET status = ? WHERE id = ?')->execute([$status, (int) $m[1]]);
+        out(['ok' => true]);
+    }
+    if ($method === 'POST' && $path === '/documents/upload') {
+        $u = crm_current_user();
+        out(['ok' => true, 'id' => doc_upload($_POST, $u['name'] ?? null)]);
+    }
+    if ($method === 'POST' && preg_match('#^/documents/(\d+)/analyze$#', $path, $m)) {
+        out(ai_analyze((int) $m[1]));
+    }
+    if ($method === 'DELETE' && preg_match('#^/documents/(\d+)$#', $path, $m)) {
+        db()->prepare('DELETE FROM crm_documents WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
+    }
+
+    /* --- Rendez-vous (Module 5) --- */
+    if ($method === 'GET' && $path === '/appointments') {
+        out(['appointments' => appts_all($_GET), 'gcalConfigured' => gcal_configured()]);
+    }
+    if ($method === 'POST' && $path === '/appointments') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $u = crm_current_user();
+        out(['ok' => true, 'id' => appt_save(null, $b, $u['name'] ?? null)]);
+    }
+    if ($method === 'PUT' && preg_match('#^/appointments/(\d+)$#', $path, $m)) {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $u = crm_current_user();
+        appt_save((int) $m[1], $b, $u['name'] ?? null);
+        out(['ok' => true]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/appointments/(\d+)$#', $path, $m)) {
+        $r = db()->query('SELECT * FROM crm_appointments WHERE id = ' . (int) $m[1])->fetch() ?: [];
+        if (!empty($r['gcal_event_id'])) gcal_delete((string) $r['gcal_event_id']);
+        $cal2 = setting('google_calendar_id_2');
+        if ($cal2 && !empty($r['gcal_event_id_2'])) { try { gcal_delete((string) $r['gcal_event_id_2'], (string) $cal2); } catch (Throwable $e) {} }
+        // Prévient le candidat de l'annulation (best-effort).
+        if ($r) { try { $r['status'] = 'annule'; appt_notify_candidate($r); } catch (Throwable $e) {} }
+        db()->prepare('DELETE FROM crm_appointments WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
+    }
+
+    /* --- Messagerie (Module 6) --- */
+    if ($method === 'GET' && $path === '/messages') {
+        out(['messages' => msgs_all($_GET), 'smtpConfigured' => smtp_configured(), 'imapConfigured' => imap_configured()]);
+    }
+    if ($method === 'POST' && $path === '/messages/fetch') {
+        out(imap_fetch());
+    }
+    if ($method === 'GET' && $path === '/messages/unread') {
+        out(['count' => msgs_unread_count()]);
+    }
+    if ($method === 'POST' && $path === '/messages/read') {
+        out(['ok' => true, 'marked' => msgs_mark_read()]);
+    }
+    if ($method === 'POST' && $path === '/messages') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $u = crm_current_user();
+        out(msg_create($b, $u['name'] ?? null));
+    }
+    if ($method === 'POST' && preg_match('#^/messages/(\d+)/resend$#', $path, $m)) {
+        out(msg_resend((int) $m[1]));
+    }
+    if ($method === 'PUT' && preg_match('#^/messages/(\d+)/tags$#', $path, $m)) {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $tags = (is_array($b) && isset($b['tags']) && is_array($b['tags'])) ? $b['tags'] : [];
+        // Normalise: trim, drop commas/empties, cap length & count, dedupe.
+        $clean = [];
+        foreach ($tags as $t) {
+            $t = trim(str_replace(',', ' ', (string) $t));
+            if ($t !== '' && !in_array($t, $clean, true)) $clean[] = mb_substr($t, 0, 40);
+            if (count($clean) >= 12) break;
+        }
+        db()->prepare('UPDATE crm_messages SET tags = ? WHERE id = ?')
+            ->execute([$clean ? implode(',', $clean) : null, (int) $m[1]]);
+        out(['ok' => true, 'tags' => $clean]);
+    }
+    // Masquer / réafficher un message (on ne supprime jamais — traçabilité).
+    if ($method === 'PUT' && preg_match('#^/messages/(\d+)/hidden$#', $path, $m)) {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $hidden = (is_array($b) && !empty($b['hidden'])) ? 1 : 0;
+        db()->prepare('UPDATE crm_messages SET hidden = ? WHERE id = ?')->execute([$hidden, (int) $m[1]]);
+        out(['ok' => true, 'hidden' => (bool) $hidden]);
+    }
+
+    /* --- réglages (intégration IA + Google Calendar + e-mail SMTP) --- */
+    if ($method === 'GET' && $path === '/settings') {
+        out(settings_public());
+    }
+    if ($method === 'PUT' && $path === '/settings') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        if (isset($b['anthropicApiKey']) && trim((string) $b['anthropicApiKey']) !== '') {
+            setting_put('anthropic_api_key', trim((string) $b['anthropicApiKey']));
+        }
+        if (isset($b['aiModel']) && trim((string) $b['aiModel']) !== '') {
+            setting_put('ai_model', trim((string) $b['aiModel']));
+        }
+        if (isset($b['googleServiceAccount']) && trim((string) $b['googleServiceAccount']) !== '') {
+            $sa = json_decode((string) $b['googleServiceAccount'], true);
+            if (!is_array($sa) || empty($sa['client_email']) || empty($sa['private_key'])) {
+                out(['error' => 'bad_service_account'], 422);
+            }
+            setting_put('google_service_account_json', trim((string) $b['googleServiceAccount']));
+        }
+        if (isset($b['googleCalendarId'])) {
+            setting_put('google_calendar_id', trim((string) $b['googleCalendarId']));
+        }
+        if (isset($b['googleCalendarId2'])) {
+            setting_put('google_calendar_id_2', trim((string) $b['googleCalendarId2']));
+        }
+        if (isset($b['mapsApiKey'])) {
+            setting_put('maps_api_key', trim((string) $b['mapsApiKey']));
+        }
+        if (isset($b['apptLocations']) && is_array($b['apptLocations'])) {
+            $locs = [];
+            foreach ($b['apptLocations'] as $it) {
+                if (is_string($it)) $it = ['label' => '', 'address' => $it];
+                if (!is_array($it)) continue;
+                $label = mb_substr(trim((string) ($it['label'] ?? '')), 0, 120);
+                $addr  = mb_substr(trim((string) ($it['address'] ?? '')), 0, 200);
+                if ($label !== '' || $addr !== '') $locs[] = ['label' => $label, 'address' => $addr];
+            }
+            setting_put('appt_locations', json_encode(array_slice($locs, 0, 100), JSON_UNESCAPED_UNICODE));
+        }
+        if (isset($b['docLayout'])) {
+            setting_put('doc_layout', mb_substr((string) $b['docLayout'], 0, 20000));
+        }
+        if (isset($b['docBreakChapters']))    setting_put('doc_break_chapters', !empty($b['docBreakChapters']) ? '1' : '0');
+        if (isset($b['docBreakSubchapters'])) setting_put('doc_break_subchapters', !empty($b['docBreakSubchapters']) ? '1' : '0');
+        if (isset($b['mailLayout'])) setting_put('mail_layout', mb_substr((string) $b['mailLayout'], 0, 20000));
+        if (isset($b['mailHtml']))   setting_put('mail_html', !empty($b['mailHtml']) ? '1' : '0');
+        if (isset($b['siteUrl']))    setting_put('site_url', trim((string) $b['siteUrl']));
+        if (isset($b['apptColors']) && is_array($b['apptColors'])) {
+            $map = [];
+            foreach ($b['apptColors'] as $k => $v) {
+                $k = mb_substr(trim((string) $k), 0, 200); $v = (int) $v;
+                if ($k !== '' && $v >= 1 && $v <= 11) $map[$k] = $v;
+            }
+            setting_put('appt_colors', json_encode($map, JSON_UNESCAPED_UNICODE));
+        }
+        // SMTP (e-mail) — the password is only overwritten when a new one is sent.
+        if (isset($b['smtpHost']))     setting_put('smtp_host', trim((string) $b['smtpHost']));
+        if (isset($b['smtpPort']))     setting_put('smtp_port', trim((string) $b['smtpPort']));
+        if (isset($b['smtpUser']))     setting_put('smtp_user', trim((string) $b['smtpUser']));
+        if (isset($b['smtpPass']) && trim((string) $b['smtpPass']) !== '') {
+            setting_put('smtp_pass', (string) $b['smtpPass']);
+        }
+        if (isset($b['smtpFrom']))     setting_put('smtp_from', trim((string) $b['smtpFrom']));
+        if (isset($b['smtpFromName'])) setting_put('smtp_from_name', trim((string) $b['smtpFromName']));
+        if (isset($b['smtpSecure']) && in_array($b['smtpSecure'], ['tls', 'ssl', 'none'], true)) {
+            setting_put('smtp_secure', (string) $b['smtpSecure']);
+        }
+        // Contacts utilisés comme variables dans les e-mails d'étape.
+        if (isset($b['recruiterEmail'])) setting_put('recruiter_email', trim((string) $b['recruiterEmail']));
+        if (isset($b['brandRepEmail']))  setting_put('brand_rep_email', trim((string) $b['brandRepEmail']));
+        if (isset($b['brandRepName']))   setting_put('brand_rep_name', trim((string) $b['brandRepName']));
+        // Réception IMAP (réutilise les identifiants SMTP si non renseignés).
+        if (isset($b['imapEnabled'])) setting_put('imap_enabled', !empty($b['imapEnabled']) ? '1' : '');
+        if (isset($b['imapHost']))    setting_put('imap_host', trim((string) $b['imapHost']));
+        if (isset($b['imapPort']))    setting_put('imap_port', trim((string) $b['imapPort']));
+        if (isset($b['imapUser']))    setting_put('imap_user', trim((string) $b['imapUser']));
+        if (isset($b['imapPass']) && trim((string) $b['imapPass']) !== '') setting_put('imap_pass', (string) $b['imapPass']);
+        // Coûts de recrutement (dashboard d'analyse).
+        foreach (['costFixed' => 'cost_fixed', 'costSignature' => 'cost_signature', 'costAds' => 'cost_ads', 'costFairs' => 'cost_fairs'] as $k => $col) {
+            if (isset($b[$k]) && is_numeric($b[$k])) setting_put($col, (string) (float) $b[$k]);
+        }
+        // Signature électronique DocuSign (la clé privée n'est jamais réaffichée).
+        if (isset($b['dsIntegrationKey'])) setting_put('docusign_integration_key', trim((string) $b['dsIntegrationKey']));
+        if (isset($b['dsUserId']))         setting_put('docusign_user_id', trim((string) $b['dsUserId']));
+        if (isset($b['dsAccountId']))      setting_put('docusign_account_id', trim((string) $b['dsAccountId']));
+        if (isset($b['dsBaseUri']))        setting_put('docusign_base_uri', trim((string) $b['dsBaseUri']));
+        if (isset($b['dsAuthBase']))       setting_put('docusign_auth_base', trim((string) $b['dsAuthBase']));
+        if (isset($b['dsPrivateKey']) && trim((string) $b['dsPrivateKey']) !== '') setting_put('docusign_private_key', (string) $b['dsPrivateKey']);
+        out(settings_public());
+    }
+    // Envoyer un document à signer via DocuSign.
+    if ($method === 'POST' && $path === '/docusign/send') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        out(docusign_send($b));
+    }
+    // Send a real test e-mail through the saved SMTP config (setup validation).
+    if ($method === 'POST' && $path === '/settings/test-email') {
+        if (!smtp_configured()) out(['error' => 'smtp_not_configured'], 400);
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $to = is_array($b) ? trim((string) ($b['to'] ?? '')) : '';
+        if ($to === '') $to = (string) setting('smtp_from');
+        $err = null;
+        $ok = smtp_send(
+            $to,
+            'Test — Messagerie L\'Atelier By',
+            "Ceci est un e-mail de test envoyé depuis le CRM L'Atelier By.\n\nSi vous le recevez, la configuration SMTP fonctionne correctement.",
+            $err
+        );
+        out(['ok' => $ok, 'to' => $to, 'error' => $err], $ok ? 200 : 502);
+    }
+    // Tester la connexion Google Agenda (création + suppression d'un événement témoin).
+    if ($method === 'POST' && $path === '/settings/test-gcal') {
+        if (!gcal_configured()) out(['error' => 'gcal_not_configured'], 400);
+        $res = ['primary' => gcal_probe((string) setting('google_calendar_id'))];
+        $cal2 = setting('google_calendar_id_2');
+        if ($cal2) $res['secondary'] = gcal_probe((string) $cal2);
+        $res['ok'] = $res['primary']['ok'] && (!isset($res['secondary']) || $res['secondary']['ok']);
+        if (!$res['ok']) $res['accessible'] = gcal_calendar_list();   // aide au diagnostic
+        out($res);
+    }
+
     out(['error' => 'not_found', 'path' => $path], 404);
 } catch (Throwable $e) {
     out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
+}
+
+/** Recherche globale : candidats, e-mails, contrats (documents), modèles. */
+function crm_search(string $q): array
+{
+    $q = trim($q);
+    if (mb_strlen($q) < 2) return ['results' => []];
+    $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
+    $out = [];
+    // Candidats
+    $st = db()->prepare("SELECT name, zone, closed FROM crm_candidates WHERE name LIKE ? OR zone LIKE ? ORDER BY closed, name LIMIT 6");
+    $st->execute([$like, $like]);
+    foreach ($st->fetchAll() as $r) $out[] = ['type' => 'candidat', 'title' => (string) $r['name'], 'sub' => (string) $r['zone'] . ($r['closed'] ? ' · clôturé' : ''), 'ref' => (string) $r['name']];
+    // E-mails
+    $st = db()->prepare("SELECT subject, prospect, direction FROM crm_messages WHERE hidden = 0 AND (subject LIKE ? OR body LIKE ? OR to_addr LIKE ? OR from_addr LIKE ? OR prospect LIKE ?) ORDER BY created_at DESC LIMIT 6");
+    $st->execute([$like, $like, $like, $like, $like]);
+    foreach ($st->fetchAll() as $r) $out[] = ['type' => 'mail', 'title' => (string) ($r['subject'] ?: '(sans objet)'), 'sub' => ($r['direction'] === 'entrant' ? 'Reçu' : 'Envoyé') . ($r['prospect'] ? ' · ' . $r['prospect'] : ''), 'ref' => (string) ($r['prospect'] ?? '')];
+    // Contrats (documents générés / téléversés)
+    try {
+        $st = db()->prepare("SELECT id, name, prospect, status FROM crm_documents WHERE name LIKE ? OR prospect LIKE ? ORDER BY id DESC LIMIT 6");
+        $st->execute([$like, $like]);
+        foreach ($st->fetchAll() as $r) $out[] = ['type' => 'contrat', 'title' => (string) $r['name'], 'sub' => trim(((string) ($r['prospect'] ?? '')) . ($r['status'] ? ' · ' . $r['status'] : '')) ?: 'Document', 'ref' => (string) $r['id']];
+    } catch (Throwable $e) { /* table absente : ignore */ }
+    // Modèles
+    try {
+        $st = db()->prepare("SELECT id, name, stage_label FROM crm_doc_templates WHERE name LIKE ? OR stage_label LIKE ? ORDER BY name LIMIT 6");
+        $st->execute([$like, $like]);
+        foreach ($st->fetchAll() as $r) $out[] = ['type' => 'modele', 'title' => (string) $r['name'], 'sub' => $r['stage_label'] ? 'Étape : ' . $r['stage_label'] : 'Modèle', 'ref' => (string) $r['id']];
+    } catch (Throwable $e) { /* table absente : ignore */ }
+    return ['results' => $out];
 }
 
 function read_state(): array
@@ -72,6 +2356,9 @@ function read_state(): array
         $stages[] = [
             'name' => $s['name'], 'blocking' => (bool) $s['blocking'],
             'subject' => $s['email_subject'], 'body' => $s['email_body'] ?? '',
+            'needsAppointment' => (bool) ($s['needs_appointment'] ?? 0),
+            'apptDurationMin'  => (int) ($s['appt_duration_min'] ?? 60),
+            'apptLocation'     => $s['appt_location'] ?? '',
             'docs' => $docsByStage[$s['id']] ?? [],
         ];
     }
@@ -88,51 +2375,52 @@ function read_state(): array
     foreach ($pdo->query('SELECT * FROM crm_candidate_docs')->fetchAll() as $d) {
         $docsByCand[$d['candidate_id']][$d['stage_idx'] . '|' . $d['doc_name']] = ['received' => (bool) $d['received'], 'file' => $d['file_name']];
     }
+    // Profil rempli dans le portail candidat (cd_candidates + cd_applications),
+    // rattaché par e-mail. Lecture seule et tolérante (tables portail absentes -> ignoré).
+    $portalByEmail = [];
+    try {
+        $rows = $pdo->query(
+            'SELECT cc.email, cc.age, cc.level, cc.completion, cc.applied_on,
+                    app.parcours, app.exp_boul, app.dispo, app.zone AS app_zone,
+                    app.apport, app.need_bank, app.need_subord, app.motivation
+               FROM cd_candidates cc
+               JOIN cd_applications app ON app.candidate_id = cc.id
+              ORDER BY app.id ASC'
+        )->fetchAll();
+        foreach ($rows as $r) {
+            $em = strtolower(trim((string) ($r['email'] ?? '')));
+            if ($em === '') continue;
+            $portalByEmail[$em] = [        // dernier dossier gagne (ORDER BY id ASC)
+                'parcours'   => $r['parcours'],
+                'expBoul'    => $r['exp_boul'],
+                'dispo'      => $r['dispo'],
+                'zone'       => $r['app_zone'],
+                'apport'     => $r['apport'] !== null ? (int) $r['apport'] : null,
+                'needBank'   => $r['need_bank'],
+                'needSubord' => $r['need_subord'],
+                'motivation' => $r['motivation'],
+                'age'        => $r['age'] !== null ? (int) $r['age'] : null,
+                'level'      => $r['level'] !== null ? (int) $r['level'] : null,
+                'completion' => $r['completion'] !== null ? (int) $r['completion'] : null,
+                'appliedOn'  => $r['applied_on'],
+            ];
+        }
+    } catch (Throwable $e) { /* portail non joignable — pas de profil */ }
+
     $candidates = [];
     foreach ($pdo->query('SELECT * FROM crm_candidates ORDER BY position')->fetchAll() as $c) {
+        $em = strtolower(trim((string) ($c['email'] ?? '')));
         $candidates[] = [
-            // l'e-mail relie le candidat au lead de la landing et au compte portail :
-            // il doit faire l'aller-retour, sinon l'enregistrement du CRM le perd.
-            'name' => $c['name'], 'email' => $c['email'], 'zone' => $c['zone'], 'stageIdx' => (int) $c['stage_idx'],
+            'name' => $c['name'], 'zone' => $c['zone'], 'stageIdx' => (int) $c['stage_idx'],
+            'email' => $c['email'] ?? '',
             'waiting' => (bool) $c['waiting'], 'updated' => $c['updated_label'],
             'docState' => $docsByCand[$c['id']] ?? (object) [],
             'notes' => $notesByCand[$c['id']] ?? [],
-            'closed' => (bool) $c['closed'], 'closureNote' => $c['closure_note'] ?? '', 'closedDate' => $c['closed_date'] ?? '',
+            'closed' => (bool) $c['closed'], 'closureNote' => $c['closure_note'] ?? '', 'closureReason' => $c['closure_reason'] ?? '', 'closedDate' => $c['closed_date'] ?? '',
+            'portal' => ($em !== '' && isset($portalByEmail[$em])) ? $portalByEmail[$em] : null,
         ];
     }
     return ['stages' => $stages, 'candidates' => $candidates, 'zones' => $zones];
-}
-
-/**
- * Opportunités « disponibles » (cd_opportunities) et leur publication sur la landing.
- * Tant que la migration landing-zones.sql n'est pas passée, la colonne on_landing
- * manque : on liste quand même les emplacements, tous non publiés, plutôt que de
- * renvoyer une erreur qui viderait l'écran.
- */
-function read_opportunities(): array
-{
-    $pdo = db();
-    $hasFlag = true;
-    try {
-        $rows = $pdo->query(
-            "SELECT id, city, spot, surface, completion, status, on_landing
-               FROM cd_opportunities WHERE kind = 'avail' ORDER BY position"
-        )->fetchAll();
-    } catch (Throwable $e) {
-        $hasFlag = false;
-        $rows = $pdo->query(
-            "SELECT id, city, spot, surface, completion, status
-               FROM cd_opportunities WHERE kind = 'avail' ORDER BY position"
-        )->fetchAll();
-    }
-    return array_map(fn($o) => [
-        'id' => (int) $o['id'],
-        'name' => trim($o['city'] . ' — ' . $o['spot']),
-        'meta' => trim($o['surface'] . ' · ' . $o['completion']),
-        'status' => $o['status'],
-        'onLanding' => $hasFlag && (bool) $o['on_landing'],
-        'ready' => $hasFlag,
-    ], $rows);
 }
 
 function write_state(array $st): void
@@ -153,10 +2441,18 @@ function write_state(array $st): void
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
-        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body) VALUES (?,?,?,?,?)');
+        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location) VALUES (?,?,?,?,?,?,?,?)');
         $insDoc = $pdo->prepare('INSERT INTO crm_stage_docs (stage_id,position,name,required) VALUES (?,?,?,?)');
         foreach (($st['stages'] ?? []) as $i => $s) {
-            $insStage->execute([$i, (string) ($s['name'] ?? ''), !empty($s['blocking']) ? 1 : 0, (string) ($s['subject'] ?? ''), (string) ($s['body'] ?? '')]);
+            $dur = (int) ($s['apptDurationMin'] ?? 60);
+            if ($dur < 5) $dur = 5;
+            if ($dur > 1440) $dur = 1440;
+            $insStage->execute([
+                $i, (string) ($s['name'] ?? ''), !empty($s['blocking']) ? 1 : 0,
+                (string) ($s['subject'] ?? ''), (string) ($s['body'] ?? ''),
+                !empty($s['needsAppointment']) ? 1 : 0, $dur,
+                isset($s['apptLocation']) && $s['apptLocation'] !== '' ? mb_substr((string) $s['apptLocation'], 0, 255) : null,
+            ]);
             $sid = (int) $pdo->lastInsertId();
             foreach (($s['docs'] ?? []) as $di => $d) {
                 $insDoc->execute([$sid, $di, (string) ($d['name'] ?? ''), !empty($d['required']) ? 1 : 0]);
@@ -169,15 +2465,19 @@ function write_state(array $st): void
             $insZone->execute([$i, (string) ($z['name'] ?? ''), (string) ($z['type'] ?? ''), $kind, (string) ($z['meta'] ?? '')]);
         }
 
-        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closed_date) VALUES (?,?,?,?,?,?,?,?,?,?)');
+        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
         $insNote = $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label) VALUES (?,?,?,?,?,?)');
         $insCDoc = $pdo->prepare('INSERT INTO crm_candidate_docs (candidate_id,stage_idx,doc_name,file_name,received) VALUES (?,?,?,?,?)');
         foreach (($st['candidates'] ?? []) as $i => $c) {
             $email = trim((string) ($c['email'] ?? ''));
             $insCand->execute([
-                $i, (string) ($c['name'] ?? ''), $email !== '' ? $email : null, (string) ($c['zone'] ?? ''), (int) ($c['stageIdx'] ?? 0),
+                $i, (string) ($c['name'] ?? ''),
+                isset($c['email']) && $c['email'] !== '' ? mb_substr((string) $c['email'], 0, 190) : null,
+                (string) ($c['zone'] ?? ''), (int) ($c['stageIdx'] ?? 0),
                 !empty($c['waiting']) ? 1 : 0, (string) ($c['updated'] ?? ''),
-                !empty($c['closed']) ? 1 : 0, (string) ($c['closureNote'] ?? ''), (string) ($c['closedDate'] ?? ''),
+                !empty($c['closed']) ? 1 : 0, (string) ($c['closureNote'] ?? ''),
+                isset($c['closureReason']) && $c['closureReason'] !== '' ? mb_substr((string) $c['closureReason'], 0, 120) : null,
+                (string) ($c['closedDate'] ?? ''),
             ]);
             $cid = (int) $pdo->lastInsertId();
             foreach (($c['notes'] ?? []) as $ni => $n) {

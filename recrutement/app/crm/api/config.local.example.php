@@ -17,4 +17,9 @@ return [
     'cors_origins' => '',
     // true = auto-login the demo candidate (no login screen).
     'demo_mode' => true,
+    // NB: CRM consultant accounts live in the `crm_users` table, not here.
+    // Create one with a bcrypt password:
+    //   php -r "echo password_hash('votre-mot-de-passe', PASSWORD_BCRYPT), PHP_EOL;"
+    //   INSERT INTO crm_users (email, password_hash, name, role)
+    //     VALUES ('vous@latelierby.be', '<hash>', 'Votre Nom', 'admin');
 ];

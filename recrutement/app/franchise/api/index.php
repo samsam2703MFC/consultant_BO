@@ -39,7 +39,7 @@ function landing_zones(PDO $pdo): array
     try {
         $rows = $pdo->query(
             "SELECT city, spot, surface, completion FROM cd_opportunities
-              WHERE kind = 'avail' AND on_landing = 1 ORDER BY position"
+              WHERE kind = 'avail' AND on_landing = 1 AND archived = 0 ORDER BY position"
         )->fetchAll();
     } catch (Throwable $e) {
         return [];

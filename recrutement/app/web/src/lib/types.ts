@@ -75,6 +75,7 @@ export interface Opportunity {
   fin: string
   status: string
   kind: 'avail' | 'signed' | 'works' | 'prospect'
+  photo?: string | null
 }
 
 export interface Investor {

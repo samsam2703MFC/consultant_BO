@@ -5,6 +5,15 @@
 USE atelierby_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS crm_messages;
+DROP TABLE IF EXISTS crm_appointments;
+DROP TABLE IF EXISTS crm_settings;
+DROP TABLE IF EXISTS crm_documents;
+DROP TABLE IF EXISTS crm_doc_variables;
+DROP TABLE IF EXISTS crm_doc_templates;
+DROP TABLE IF EXISTS crm_doc_types;
+DROP TABLE IF EXISTS crm_login_log;
+DROP TABLE IF EXISTS crm_users;
 DROP TABLE IF EXISTS crm_candidate_docs;
 DROP TABLE IF EXISTS crm_notes;
 DROP TABLE IF EXISTS crm_candidates;
@@ -14,12 +23,15 @@ DROP TABLE IF EXISTS crm_zones;
 SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE crm_stages (
-  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  position      INT UNSIGNED NOT NULL,
-  name          VARCHAR(160) NOT NULL,
-  blocking      TINYINT(1) NOT NULL DEFAULT 0,
-  email_subject VARCHAR(200) NOT NULL DEFAULT '',
-  email_body    TEXT NULL
+  id                INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  position          INT UNSIGNED NOT NULL,
+  name              VARCHAR(160) NOT NULL,
+  blocking          TINYINT(1) NOT NULL DEFAULT 0,
+  email_subject     VARCHAR(200) NOT NULL DEFAULT '',
+  email_body        TEXT NULL,
+  needs_appointment TINYINT(1) NOT NULL DEFAULT 0,       -- l'étape déclenche un RDV
+  appt_duration_min INT UNSIGNED NOT NULL DEFAULT 60,    -- durée par défaut (minutes)
+  appt_location     VARCHAR(255) NULL                    -- lieu (localisation Google/adresse)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE crm_stage_docs (
@@ -51,6 +63,7 @@ CREATE TABLE crm_candidates (
   updated_label VARCHAR(60) NOT NULL DEFAULT '',
   closed        TINYINT(1) NOT NULL DEFAULT 0,
   closure_note  TEXT NULL,
+  closure_reason VARCHAR(120) NULL,               -- motif d'abandon / de clôture
   closed_date   VARCHAR(60) NULL,
   created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_crm_candidates_email (email)
@@ -78,7 +91,190 @@ CREATE TABLE crm_candidate_docs (
   FOREIGN KEY (candidate_id) REFERENCES crm_candidates(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Consultant accounts — who may sign in to the CRM back-office.
+CREATE TABLE crm_users (
+  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  email         VARCHAR(190) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,          -- bcrypt (PHP password_hash)
+  name          VARCHAR(160) NOT NULL,
+  role          ENUM('admin','consultant') NOT NULL DEFAULT 'consultant',
+  active        TINYINT(1) NOT NULL DEFAULT 1,  -- 0 = access revoked, keeps the row
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_login_at TIMESTAMP NULL DEFAULT NULL,
+  UNIQUE KEY uq_crm_users_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Access journal — one row per login attempt, logout, referencing crm_users.
+CREATE TABLE crm_login_log (
+  id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT UNSIGNED NULL,                 -- NULL when the e-mail matched no account
+  email      VARCHAR(190) NOT NULL,             -- the e-mail that was submitted
+  event      ENUM('success','failure','logout','reset') NOT NULL,
+  ip         VARCHAR(45) NULL,
+  user_agent VARCHAR(255) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_crm_login_log_user (user_id),
+  INDEX idx_crm_login_log_created (created_at),
+  FOREIGN KEY (user_id) REFERENCES crm_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---- Publipostage & Lexique documentaire (Modules 1 & 4) ----
+-- Tables indépendantes du cycle /state : un document référence le prospect par
+-- son nom (dénormalisé), car les id de crm_candidates changent à chaque save.
+CREATE TABLE crm_doc_types (
+  id        INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  type_key  VARCHAR(40) NOT NULL,
+  label     VARCHAR(120) NOT NULL,
+  position  INT UNSIGNED NOT NULL DEFAULT 0,
+  UNIQUE KEY uq_crm_doc_types_key (type_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE crm_doc_templates (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  type_id    INT UNSIGNED NULL,
+  name       VARCHAR(160) NOT NULL,
+  body       MEDIUMTEXT NOT NULL,
+  stage_label VARCHAR(160) NULL,                 -- étape à laquelle le modèle est rattaché (génération 1-clic)
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (type_id) REFERENCES crm_doc_types(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE crm_doc_variables (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  template_id INT UNSIGNED NOT NULL,
+  var_key     VARCHAR(60) NOT NULL,
+  label       VARCHAR(160) NOT NULL,
+  source      VARCHAR(40) NOT NULL DEFAULT 'manual',
+  required    TINYINT(1) NOT NULL DEFAULT 0,
+  position    INT UNSIGNED NOT NULL DEFAULT 0,
+  FOREIGN KEY (template_id) REFERENCES crm_doc_templates(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE crm_documents (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  type_id     INT UNSIGNED NULL,
+  template_id INT UNSIGNED NULL,
+  name        VARCHAR(200) NOT NULL,
+  prospect    VARCHAR(200) NULL,
+  stage_label VARCHAR(160) NULL,
+  status      ENUM('brouillon','genere','envoye','signe') NOT NULL DEFAULT 'genere',
+  body        MEDIUMTEXT NOT NULL,
+  file_path   VARCHAR(255) NULL,                  -- chemin web d'un fichier téléversé
+  mime        VARCHAR(100) NULL,
+  source_kind ENUM('genere','televerse') NOT NULL DEFAULT 'genere',
+  ai_summary  MEDIUMTEXT NULL,                    -- synthèse IA (Module 3)
+  ai_fields   MEDIUMTEXT NULL,                    -- JSON [{libelle,valeur}]
+  ai_alerts   MEDIUMTEXT NULL,                    -- JSON ["…"]
+  ai_model    VARCHAR(80) NULL,
+  ai_at       TIMESTAMP NULL DEFAULT NULL,
+  created_by  VARCHAR(160) NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_crm_documents_type (type_id),
+  INDEX idx_crm_documents_prospect (prospect),
+  INDEX idx_crm_documents_created (created_at),
+  FOREIGN KEY (type_id) REFERENCES crm_doc_types(id) ON DELETE SET NULL,
+  FOREIGN KEY (template_id) REFERENCES crm_doc_templates(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Réglages CRM (clé/valeur) — clé API IA, modèle, identifiants Google Calendar, etc.
+CREATE TABLE crm_settings (
+  skey       VARCHAR(64) NOT NULL PRIMARY KEY,
+  svalue     TEXT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Rendez-vous (Module 5) — créneaux liés à un prospect, synchronisés en option
+-- vers Google Calendar (compte de service). Indépendant du cycle /state.
+CREATE TABLE crm_appointments (
+  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  prospect      VARCHAR(200) NULL,
+  title         VARCHAR(200) NOT NULL,
+  starts_at     DATETIME NOT NULL,
+  ends_at       DATETIME NULL,
+  location      VARCHAR(200) NULL,
+  notes         TEXT NULL,
+  status        ENUM('prevu','confirme','annule','termine') NOT NULL DEFAULT 'prevu',
+  gcal_event_id VARCHAR(255) NULL,
+  gcal_event_id_2 VARCHAR(255) NULL,
+  gcal_link     VARCHAR(500) NULL,
+  reminded_at   DATETIME NULL,
+  created_by    VARCHAR(160) NULL,
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_crm_appts_start (starts_at),
+  INDEX idx_crm_appts_prospect (prospect)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Messagerie intégrée (Module 6) — journal des échanges par prospect ; envoi
+-- e-mail via SMTP (identifiants dans crm_settings). Indépendant du cycle /state.
+CREATE TABLE crm_messages (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  prospect    VARCHAR(200) NULL,
+  direction   ENUM('sortant','entrant') NOT NULL DEFAULT 'sortant',
+  channel     ENUM('email','note') NOT NULL DEFAULT 'email',
+  to_addr     VARCHAR(255) NULL,
+  from_addr   VARCHAR(255) NULL,
+  subject     VARCHAR(255) NULL,
+  body        MEDIUMTEXT NOT NULL,
+  status      ENUM('brouillon','envoye','echec','recu') NOT NULL DEFAULT 'brouillon',
+  error       VARCHAR(255) NULL,
+  tags        VARCHAR(255) NULL,                  -- étiquettes libres (séparées par des virgules)
+  ext_uid     VARCHAR(255) NULL,                  -- identifiant IMAP (dédoublonnage réception)
+  read_at     TIMESTAMP NULL DEFAULT NULL,        -- lecture d'un e-mail reçu (NULL = non lu)
+  hidden      TINYINT(1) NOT NULL DEFAULT 0,      -- masqué (jamais supprimé)
+  created_by  VARCHAR(160) NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_crm_messages_prospect (prospect),
+  INDEX idx_crm_messages_created (created_at),
+  INDEX idx_crm_messages_extuid (ext_uid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Abonnements Web Push (notifications navigateur même app fermée).
+DROP TABLE IF EXISTS crm_push_subs;
+CREATE TABLE crm_push_subs (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  endpoint   VARCHAR(512) NOT NULL,
+  p256dh     VARCHAR(255) NULL,
+  auth       VARCHAR(255) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_crm_push_endpoint (endpoint(255))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Annexes PDF fixes attachées à une étape (guides de préparation, contrats…),
+-- envoyées avec l'e-mail de clôture d'étape. Indépendant du cycle /state.
+DROP TABLE IF EXISTS crm_stage_files;
+CREATE TABLE crm_stage_files (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  stage_idx  INT NOT NULL,
+  name       VARCHAR(200) NOT NULL,
+  file_path  VARCHAR(255) NOT NULL,
+  mime       VARCHAR(100) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_crm_stage_files_idx (stage_idx)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Annexes fixes attachées à un modèle de document (ex. les annexes d'un DIP).
+CREATE TABLE crm_template_files (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  template_id INT UNSIGNED NOT NULL,
+  name        VARCHAR(200) NOT NULL,
+  file_path   VARCHAR(255) NOT NULL,
+  mime        VARCHAR(100) NULL,
+  position    INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_crm_template_files_tpl (template_id),
+  FOREIGN KEY (template_id) REFERENCES crm_doc_templates(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ===================== SEED =====================
+INSERT INTO crm_doc_types (type_key, label, position) VALUES
+ ('officiel', 'Document officiel', 0),
+ ('dip',      'DIP (information précontractuelle)', 1),
+ ('contrat',  'Contrat', 2),
+ ('location', 'Location', 3),
+ ('bail',     'Bail', 4);
+
 INSERT INTO crm_stages (position, name, blocking, email_subject, email_body) VALUES
  (0,'Dossier reçu',0,'Bonne réception de votre candidature','Bonjour {prenom},\n\nNous avons bien reçu votre candidature pour L''Atelier By et vous en remercions. Notre équipe l''étudie et revient vers vous sous 5 jours ouvrés.\n\nÀ très vite,\nL''équipe recrutement'),
  (1,'Analyse & validation du dossier',1,'Votre dossier est validé','Bonjour {prenom},\n\nBonne nouvelle : votre dossier est validé ! Nous aimerions vous rencontrer. Répondez à cet e-mail pour convenir d''un créneau d''entretien.\n\nPierre Boseret — L''Atelier By'),
@@ -112,19 +308,11 @@ INSERT INTO crm_zones (position, name, type, kind, meta) VALUES
  (3,'Wavre','Boutique existante','shop','depuis 2021'),
  (4,'Charleroi','Zone ciblée','target','En prospection');
 
-INSERT INTO crm_candidates (position, name, email, zone, stage_idx, waiting, updated_label) VALUES
- (0,'Thomas Lemaire','thomas.lemaire@example.be','Nivelles — Grand-Place',5,1,'aujourd''hui'),
- (1,'Sophie Marchal','sophie.marchal@example.be','Louvain-la-Neuve — Agora',2,0,'hier'),
- (2,'Karim Haddad','karim.haddad@example.be','Namur',1,1,'il y a 2 j'),
- (3,'Élise Dubois','elise.dubois@example.be','Nivelles — Grand-Place',3,0,'il y a 3 j'),
- (4,'Marc Ferolli','marc.ferolli@example.be','Wavre',6,1,'hier'),
- (5,'Nadia Ben Salah','nadia.bensalah@example.be','Charleroi',0,0,'aujourd''hui'),
- (6,'Julien Piret','julien.piret@example.be','Louvain-la-Neuve — Agora',4,0,'il y a 5 j'),
- (7,'Amélie Renard','amelie.renard@example.be','Namur',7,0,'il y a 1 j');
+-- No demo candidates / notes / documents — the CRM starts empty and is filled
+-- with real candidates through the app.
 
-INSERT INTO crm_notes (candidate_id, position, body, is_private, author, date_label) VALUES
- ((SELECT id FROM crm_candidates WHERE position=0),0,'Très motivé, apport confirmé. Relancer pour le contrat signé.',0,'Pierre B.','hier'),
- ((SELECT id FROM crm_candidates WHERE position=0),1,'Note interne : négocie encore le loyer avec le bailleur.',1,'Pierre B.','il y a 3 j');
-
-INSERT INTO crm_candidate_docs (candidate_id, stage_idx, doc_name, file_name, received) VALUES
- ((SELECT id FROM crm_candidates WHERE position=0),5,'DIP signé','DIP-lemaire-signe.pdf',1);
+-- Seed consultants. Both passwords are 'atelier-crm' (bcrypt) — CHANGE THEM in
+-- production (UPDATE crm_users SET password_hash = ... , or create real accounts).
+INSERT INTO crm_users (email, password_hash, name, role) VALUES
+ ('admin@latelierby.be',          '$2y$12$gUWkNDHO9OUaYNAGZ80s9eP0n7Pe7IcCZ1Sp/UZPBhzGOtWRhOvoy', 'Administrateur', 'admin'),
+ ('pierre.boseret@latelierby.be', '$2y$12$5JI8gCkg9zOja4IDBGIb2OYNB29A/2lWFZUm3PUCMyAoI8nJPkLNO', 'Pierre Boseret', 'consultant');

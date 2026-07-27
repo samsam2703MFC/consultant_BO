@@ -1,0 +1,196 @@
+import type { PortalProfile } from './data'
+
+/** Placeholders {{ key }} (documenté) ou { key } (e-mails d'étape). */
+export const PLACEHOLDER_RE = /\{\{\s*([\w.-]+)\s*\}\}|\{\s*([\w.-]+)\s*\}/g
+export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
+
+/** Remplace les {{clé}} / {clé} par leur valeur (échappée). */
+export const mergeDoc = (body: string, values: Record<string, string>): string =>
+  body.replace(PLACEHOLDER_RE, (m, k1: string, k2: string) => {
+    const k = k1 ?? k2
+    return k in values ? escapeHtml(values[k]) : m
+  })
+
+export const keysInBody = (body: string): string[] => {
+  const set = new Set<string>()
+  let m: RegExpExecArray | null
+  const re = new RegExp(PLACEHOLDER_RE.source, 'g')
+  while ((m = re.exec(body))) set.add(m[1] ?? m[2])
+  return [...set]
+}
+
+/** Mise en page par défaut — charte « L'Atelier By · Lettres & Documents » (version autonome).
+ *  `{{contenu}}` = emplacement du texte du modèle ; `{{logo}}` = URL du logo. */
+export const DEFAULT_DOC_LAYOUT = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>
+:root{
+  --doc-pad-x:22mm; --doc-pad-top:18mm; --doc-pad-bottom:16mm;
+  --primary:#8D1D2C; --secondary:#6b4420; --surface:#ffffff; --bg:#F4EFE8; --bg2:#F9F6F1;
+  --text:#232220; --text2:#8A847C; --rule:rgba(35,34,32,.14); --rule-strong:rgba(35,34,32,.24);
+  --font-ui:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; --font-accent:'Segoe Script','Bradley Hand',cursive;
+  --logo:url("{{logo}}");
+}
+@page{ size:A4; margin:0; }
+*{ box-sizing:border-box; }
+body.doc-desk{ background:var(--bg); margin:0; padding:24px 0; display:flex; flex-direction:column; align-items:center; }
+.doc-page{ position:relative; width:210mm; min-height:297mm; padding:var(--doc-pad-top) var(--doc-pad-x) var(--doc-pad-bottom); background:var(--surface); color:var(--text); font-family:var(--font-ui); font-size:12pt; line-height:1.55; display:flex; flex-direction:column; box-shadow:0 2px 18px rgba(34,34,34,.10); border-left:1.6mm solid var(--primary); }
+.doc-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:10mm; padding-bottom:5mm; border-bottom:.4mm solid var(--rule); margin-bottom:10mm; }
+.doc-head__logo{ width:34mm; height:calc(34mm * .2); background:var(--logo) left center/contain no-repeat; flex:0 0 auto; }
+.doc-head__from{ text-align:right; font-size:9pt; line-height:1.45; color:var(--text2); }
+.doc-head__from strong{ display:block; font-weight:600; color:var(--text); }
+.doc-body{ flex:1 1 auto; }
+.doc-body h1,.doc-title{ font-size:24pt; font-weight:700; line-height:1.15; letter-spacing:-.01em; margin:0 0 6mm; }
+.doc-body h2{ font-size:15pt; font-weight:700; line-height:1.25; margin:10mm 0 3mm; }
+.doc-body h3{ font-size:12.5pt; font-weight:600; margin:6mm 0 2mm; }
+.doc-body p{ margin:0 0 6mm; }
+.doc-body p.doc-lead{ font-size:13pt; }
+.doc-kicker{ font-size:9pt; text-transform:uppercase; letter-spacing:.14em; color:var(--primary); margin-bottom:3mm; }
+.doc-to{ margin-bottom:6mm; line-height:1.45; }
+.doc-to__role{ display:block; font-size:9pt; text-transform:uppercase; letter-spacing:.14em; color:var(--text2); margin-bottom:1.5mm; }
+.doc-place{ text-align:right; font-size:9pt; color:var(--text2); margin-bottom:10mm; }
+.doc-subject{ margin-bottom:6mm; font-weight:600; }
+.doc-subject::before{ content:"Objet — "; color:var(--primary); }
+.doc-subject--bare::before{ content:none; }
+.doc-body ul,.doc-body ol{ margin:0 0 6mm; padding-left:6mm; }
+.doc-body li{ margin-bottom:1.5mm; font-weight:400; }
+.doc-body ul{ list-style:none; padding-left:0; }
+.doc-body ul>li{ position:relative; padding-left:6mm; }
+.doc-body ul>li::before{ content:""; position:absolute; left:1mm; top:.42em; width:1.4mm; height:1.4mm; border-radius:50%; background:var(--primary); }
+.doc-body a{ color:var(--primary); text-decoration:none; border-bottom:.3mm solid color-mix(in srgb,var(--primary) 35%,transparent); }
+.doc-hr{ border:none; border-top:.4mm solid var(--rule); margin:10mm 0; }
+.doc-note{ background:var(--bg2); border:.3mm solid var(--rule); border-radius:6px; padding:5mm 6mm; margin:0 0 6mm; font-size:11pt; }
+.doc-note__title{ font-size:9pt; font-weight:600; text-transform:uppercase; letter-spacing:.14em; color:var(--text2); margin-bottom:2mm; }
+.doc-quote{ margin:0 0 6mm; padding-left:6mm; border-left:.8mm solid var(--secondary); font-style:italic; }
+.doc-facts{ display:grid; grid-template-columns:42mm 1fr; gap:2mm 5mm; margin:0 0 6mm; font-size:11pt; }
+.doc-facts dt{ font-size:9pt; text-transform:uppercase; letter-spacing:.14em; color:var(--text2); }
+.doc-facts dd{ margin:0; }
+.doc-table{ width:100%; border-collapse:collapse; font-size:11pt; margin:0 0 6mm; }
+.doc-table th{ text-align:left; font-size:9pt; font-weight:600; text-transform:uppercase; letter-spacing:.14em; color:var(--text2); padding:0 0 2mm; border-bottom:.4mm solid var(--rule-strong); }
+.doc-table td{ padding:2.5mm 0; border-bottom:.3mm solid var(--rule); vertical-align:top; }
+.doc-table .num{ text-align:right; white-space:nowrap; }
+.doc-table tfoot td{ border-top:.4mm solid var(--rule-strong); border-bottom:none; font-weight:600; color:var(--primary); padding-top:3mm; }
+.doc-sign{ margin-top:10mm; display:flex; flex-direction:column; gap:1.5mm; align-items:flex-start; }
+.doc-sign--right{ align-items:flex-end; text-align:right; }
+.doc-sign__name{ font-family:var(--font-accent); font-size:18pt; line-height:1.1; }
+.doc-sign__role{ font-size:9pt; color:var(--text2); }
+.doc-spacer{ flex:1 1 auto; }
+.doc-foot{ margin-top:10mm; padding-top:4mm; border-top:.3mm solid var(--rule); display:flex; align-items:flex-end; justify-content:space-between; gap:5mm; font-size:7.5pt; line-height:1.5; color:var(--text2); }
+.doc-foot__legal{ max-width:120mm; }
+.doc-foot__mark{ width:18mm; height:calc(18mm * .2); background:var(--logo) right bottom/contain no-repeat; opacity:.45; flex:0 0 auto; }
+.doc-muted{ color:var(--text2); } .doc-accent{ color:var(--primary); }
+@media print{
+  body.doc-desk{ background:none; padding:0; display:block; }
+  .doc-page{ height:auto; box-shadow:none; break-after:page; }
+  .doc-page:last-child{ break-after:auto; }
+  *{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  h1,h2,h3,.doc-title,.doc-subject{ break-after:avoid; }
+  p,li,tr,.doc-note,.doc-sign{ break-inside:avoid; }
+}
+@media screen and (max-width:820px){ body.doc-desk{ padding:12px; align-items:flex-start; overflow-x:auto; } }
+</style></head><body class="doc-desk"><article class="doc-page">
+<header class="doc-head"><div class="doc-head__logo"></div><div class="doc-head__from"><strong>L'Atelier By</strong>Recrutement franchise<br>franchise@atelierby.be</div></header>
+<main class="doc-body">
+{{contenu}}
+</main>
+<div class="doc-spacer"></div>
+<footer class="doc-foot"><div class="doc-foot__legal">L'Atelier By — Recrutement franchise · Ce document est émis par L'Atelier By.</div><div class="doc-foot__mark"></div></footer>
+</article></body></html>`
+
+/** URL absolue du logo (résout img/logo.png selon le contexte). */
+const logoUrl = (): string => {
+  try { return new URL('img/logo.png', document.baseURI).href } catch { return 'img/logo.png' }
+}
+/** Injecte le contenu (déjà fusionné) dans la mise en page ; supporte {{contenu}}/{contenu} et {{logo}}. */
+export const applyLayout = (layout: string | null | undefined, content: string): string => {
+  let l = ((layout ?? '').trim() || DEFAULT_DOC_LAYOUT).replace(/\{\{?\s*logo\s*\}?\}/g, logoUrl())
+  return /\{\{?\s*contenu\s*\}?\}/.test(l) ? l.replace(/\{\{?\s*contenu\s*\}?\}/, () => content) : (l + '\n' + content)
+}
+
+/** Injecte des règles de saut de page dans la mise en page (avant chapitres H2 / sous-chapitres H3).
+ *  S'applique à l'impression / au PDF ; renvoie la mise en page inchangée si aucune règle. */
+export const withDocBreaks = (layout: string | null | undefined, chapters?: boolean, sub?: boolean): string => {
+  const base = ((layout ?? '').trim() || DEFAULT_DOC_LAYOUT)
+  if (!chapters && !sub) return base
+  const rules: string[] = []
+  if (chapters) rules.push('.doc-body h2{break-before:page;page-break-before:always;}', '.doc-body h2:first-of-type{break-before:auto;page-break-before:auto;}')
+  if (sub) rules.push('.doc-body h3{break-before:page;page-break-before:always;}', '.doc-body h3:first-of-type{break-before:auto;page-break-before:auto;}')
+  const style = `<style id="doc-breaks">${rules.join('')}</style>`
+  return /<\/head>/i.test(base) ? base.replace(/<\/head>/i, () => style + '</head>') : style + base
+}
+
+/** Mise en page e-mail par défaut — charte, compatible messageries (tableaux + styles en ligne).
+ *  `{{contenu}}` = corps de l'e-mail ; `{{logo}}` = URL du logo. */
+export const DEFAULT_MAIL_LAYOUT = `<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"></head>
+<body style="margin:0;padding:0;background:#F4EFE8;-webkit-text-size-adjust:100%;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4EFE8;">
+<tr><td align="center" style="padding:24px 12px;">
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border-top:4px solid #8D1D2C;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+    <tr><td style="padding:28px 32px 8px;">
+      <img src="{{logo}}" alt="L'Atelier By" width="150" style="display:block;border:0;height:auto;max-width:150px;">
+    </td></tr>
+    <tr><td style="padding:14px 32px 28px;color:#232220;font-size:15px;line-height:1.6;">
+      {{contenu}}
+    </td></tr>
+    <tr><td style="padding:18px 32px;background:#F9F6F1;border-top:1px solid #ececec;color:#8A847C;font-size:12px;line-height:1.5;">
+      <strong style="color:#232220;">L'Atelier By</strong> — Recrutement franchise<br>
+      <a href="mailto:franchise@atelierby.be" style="color:#8D1D2C;text-decoration:none;">franchise@atelierby.be</a>
+    </td></tr>
+  </table>
+  <div style="color:#B8B2A8;font-size:11px;padding:14px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Cet e-mail vous est adressé par L'Atelier By.</div>
+</td></tr>
+</table>
+</body></html>`
+
+/** Corps texte (avec sauts de ligne) → HTML e-mail : paragraphes, <br>, liens cliquables. */
+export const textToEmailHtml = (text: string): string => {
+  const esc = escapeHtml(text.trim()).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#8D1D2C;">$1</a>')
+  const html = esc.split(/\n{2,}/).map((b) => (b === '' ? '' : `<p style="margin:0 0 14px;">${b.replace(/\n/g, '<br>')}</p>`)).join('')
+  return html || '<p style="margin:0;">&nbsp;</p>'
+}
+
+/** Injecte le contenu HTML dans la mise en page e-mail ; résout {{logo}} et {{contenu}}. */
+export const applyMailLayout = (layout: string | null | undefined, contentHtml: string): string => {
+  const l = ((layout ?? '').trim() || DEFAULT_MAIL_LAYOUT).replace(/\{\{?\s*logo\s*\}?\}/g, () => logoUrl())
+  return /\{\{?\s*contenu\s*\}?\}/.test(l) ? l.replace(/\{\{?\s*contenu\s*\}?\}/, () => contentHtml) : (l + '\n' + contentHtml)
+}
+
+export const todayFR = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
+const eur = (n?: number | null) => (n === null || n === undefined) ? '' : new Intl.NumberFormat('fr-BE').format(n) + ' €'
+
+export type MergeCtx = { name?: string; zone?: string; email?: string | null; portal?: PortalProfile | null }
+export type DocVar = { key: string; label?: string; source: string; required?: boolean }
+
+/** Valeur automatique d'une source, ou null si saisie manuelle. */
+export function autoValue(source: string, ctx: MergeCtx, stageName: string, user: string): string | null {
+  const p = ctx.portal
+  const name = (ctx.name ?? '').trim()
+  switch (source) {
+    case 'candidate.name': return name
+    case 'candidate.firstName': return name.split(/\s+/)[0] ?? ''
+    case 'candidate.email': return ctx.email ?? ''
+    case 'candidate.zone': return ctx.zone ?? ''
+    case 'candidate.stage': return stageName
+    case 'candidate.age': return p?.age ? p.age + ' ans' : ''
+    case 'candidate.dispo': return p?.dispo ?? ''
+    case 'candidate.parcours': return p?.parcours ?? ''
+    case 'candidate.expBoul': return p?.expBoul ?? ''
+    case 'candidate.apport': return eur(p?.apport)
+    case 'candidate.needBank': return p?.needBank ?? ''
+    case 'candidate.needSubord': return p?.needSubord ?? ''
+    case 'candidate.motivation': return p?.motivation ?? ''
+    case 'system.today': return todayFR()
+    case 'system.user': return user
+    default: return null
+  }
+}
+
+/** Résout toutes les variables auto d'un modèle ; le manuel reste vide. */
+export function resolveDocValues(vars: DocVar[], ctx: MergeCtx, stageName: string, user: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const v of vars) { const a = autoValue(v.source, ctx, stageName, user); out[v.key] = a ?? '' }
+  return out
+}
+
+export function missingRequired(vars: DocVar[], values: Record<string, string>): string[] {
+  return vars.filter((v) => v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
+}

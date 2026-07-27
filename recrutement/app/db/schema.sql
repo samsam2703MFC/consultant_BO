@@ -161,7 +161,9 @@ CREATE TABLE cd_opportunities (
   completion VARCHAR(20) NOT NULL,            -- fin des travaux
   status    VARCHAR(40)  NOT NULL,
   kind      ENUM('avail','signed','works','prospect') NOT NULL,
-  on_landing TINYINT(1) NOT NULL DEFAULT 0        -- proposé dans la liste de la page franchise
+  photo     VARCHAR(255) NULL,                -- web path, e.g. /crm/uploads/opportunities/x.jpg
+  archived  TINYINT(1)   NOT NULL DEFAULT 0,  -- hidden from the candidate carousel
+  on_landing TINYINT(1)  NOT NULL DEFAULT 0   -- proposé dans la liste de la page franchise
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------

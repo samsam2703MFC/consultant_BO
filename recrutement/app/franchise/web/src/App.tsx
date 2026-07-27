@@ -32,8 +32,6 @@ const SHOPS = [
   ['Corbais', 'Brabant wallon · depuis 2018', 'Sophie Dumont', '+24 %', 'cake.png', '#EFE7DA', 118],
   ['Gosselies', 'Hainaut · depuis 2020', 'Laurent Piret', '+31 %', 'bread-1.png', '#F1E3D0', 118],
   ['Sombreffe', 'Namur · depuis 2019', 'Nathalie Lambert', '+21 %', 'savoury-tart.png', '#F5E9DC', 118],
-  ['Gembloux', 'Namur · depuis 2021', 'Thomas Gilson', '+27 %', 'sandwiches.png', '#EFE6D6', 120],
-  ['Wavre', 'Brabant wallon · depuis 2022', 'Émilie Renard', '+34 %', 'cupcake.png', '#F6E7D6', 112],
 ] as const
 
 export default function App() {
@@ -195,8 +193,8 @@ export default function App() {
         <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
           <div className="la-rev" style={{ maxWidth: '60ch' }}>
             {eyebrow('01', 'reseau.eyebrow', 'Notre réseau')}
-            <h2 style={h2Style}>{L('reseau.title', '6 boutiques en Wallonie et Brabant')}</h2>
-            <p style={ledeStyle}>{L('reseau.lede', 'De Halle à Wavre, nos boutiques sont alimentées chaque jour par ProdAtelier, notre atelier de production centralisé. Un maillage régional, une seule cuisine.')}</p>
+            <h2 style={h2Style}>{L('reseau.title', '4 boutiques en Wallonie et Brabant')}</h2>
+            <p style={ledeStyle}>{L('reseau.lede', 'De Halle à Sombreffe, nos boutiques sont alimentées chaque jour par nos ateliers de production : un atelier central et plusieurs franchisés producteurs. Un maillage régional, une production maîtrisée en interne.')}</p>
           </div>
           <div className="la-rev" style={{ margin: '38px 0 34px', background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 20, padding: '34px 30px', overflow: 'hidden' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '14px 26px' }}>
@@ -204,7 +202,7 @@ export default function App() {
                 <div style={{ width: 96, height: 96, borderRadius: '50%', background: RUBY, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 18px 40px -16px rgba(141,29,44,.6)' }}>
                   <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#F2C9A0" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round"><path d="M4 9l1.5-4h13L20 9M4 9v10h16V9M4 9h16" /><path d="M9 19v-6h6v6" /></svg>
                 </div>
-                <div style={{ textAlign: 'center' }}><div style={{ fontSize: '13px', fontWeight: 600 }}>ProdAtelier</div><div style={{ fontSize: '11px', color: '#8A847C' }}>{L('reseau.prod', 'Production centralisée')}</div></div>
+                <div style={{ textAlign: 'center' }}><div style={{ fontSize: '13px', fontWeight: 600 }}>{L('reseau.prodname', 'Nos ateliers de production')}</div><div style={{ fontSize: '11px', color: '#8A847C' }}>{L('reseau.prod', 'Atelier central + franchisés producteurs')}</div></div>
               </div>
             </div>
             <div style={{ textAlign: 'center', marginTop: 16 }}><span style={{ fontSize: 'clamp(16px,2vw,20px)', fontWeight: 400, color: '#232220', letterSpacing: '-.01em', maxWidth: '40ch', lineHeight: 1.4, display: 'inline-block' }}>{L('reseau.key', '« Un modèle éprouvé, réplicable, avec une production 100 % maîtrisée en interne. »')}</span></div>
@@ -233,7 +231,7 @@ export default function App() {
             <p style={ledeStyle}>{L('offre.lede', "Tout ce dont vous avez besoin pour lancer et piloter votre boutique — la production, les outils, le financement et l'humain.")}</p>
           </div>
           <div className="la-offer" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
-            <OfferCard icon={<path d="M4 9l1.5-4h13L20 9M4 9v10h16V9M4 9h16M9 19v-6h6v6" />} t={L('offre.c1t', 'Production 100 % interne')} b={L('offre.c1b', 'Des produits exclusifs, préparés et livrés par le franchiseur. Vous vendez, nous produisons.')} />
+            <OfferCard icon={<path d="M4 9l1.5-4h13L20 9M4 9v10h16V9M4 9h16M9 19v-6h6v6" />} t={L('offre.c1t', 'Production 100 % interne')} b={L('offre.c1b', 'Des produits premium et artisanaux, exclusifs, préparés et livrés par le franchiseur. Vous vendez, nous produisons.')} />
             <OfferCard icon={<><path d="M3 3v18h18" /><path d="M7 15l3-4 3 2 5-7" /></>} t={L('offre.c2t', 'Outil de gestion en temps réel')} b={L('offre.c2b', 'Franchise Buddy : pilotage financier quotidien, food-cost et planification, en un coup d’œil.')} />
             <OfferCard icon={<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>} t={L('offre.c3t', 'Accompagnement de bout en bout')} b={L('offre.c3b', "Un interlocuteur dédié, du premier contact jusqu'au jour de l'ouverture — et au-delà.")} />
             {/* highlight card */}
@@ -244,7 +242,7 @@ export default function App() {
               <h3 style={{ fontWeight: 600, fontSize: '19px', letterSpacing: '-.01em', margin: '0 0 8px', maxWidth: '24ch' }}>{L('offre.c4t', "Démarrez dès 15 000 € d'apport")}</h3>
               <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: 'rgba(255,255,255,.85)', margin: 0, maxWidth: '52ch' }}>{L('offre.c4b', "Grâce à un système de prêts subordonnés accordés par le franchiseur, l'apport de départ peut descendre à 15 000 € — sous conditions, selon dossier (apport standard : 100 000 €).")}</p>
             </div>
-            <OfferCard icon={<path d="M3 11l19-9-9 19-2-8-8-2z" />} t={L('offre.c5t', 'Marketing commun & liberté locale')} b={L('offre.c5b', 'Une marque forte et des campagnes nationales, avec la liberté de communiquer localement.')} />
+            <OfferCard icon={<path d="M3 11l19-9-9 19-2-8-8-2z" />} t={L('offre.c5t', 'Marketing commun')} b={L('offre.c5b', "Une marque forte et des campagnes nationales, avec l'opportunité de communiquer localement.")} />
             <OfferCard icon={<><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></>} t={L('offre.c6t', "Étude d'implantation experte")} b={L('offre.c6b', "Analyse d'emplacement par Geoconsulting, conforme à la loi Laruelle et au DIP.")} />
             <OfferCard icon={<><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>} t={L('offre.c7t', 'Contrat éthique et transparent')} b={L('offre.c7b', 'Conforme à la Fédération Belge et Européenne de la Franchise.')} />
             <OfferCard icon={<path d="M3 11l19-9-9 19-2-8-8-2z" />} t={L('offre.c8t', 'Suivi marketing par des agences de qualité')} b={L('offre.c8b', 'Un accompagnement marketing assuré par des agences partenaires reconnues, au service de votre boutique.')} />
@@ -267,7 +265,7 @@ export default function App() {
           <div className="la-vids" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
             {[['videos.v1', 'Bienvenue chez L\'Atelier By', 'videos.v1s', "Présentation de l'enseigne", 'linear-gradient(135deg,#3a2f2b,#1f1a18)'],
               ['videos.v2', 'Paroles de franchisés', 'videos.v2s', 'Ils ont ouvert leur boutique', 'linear-gradient(135deg,#5a3a2a,#2a1c16)'],
-              ['videos.v3', 'Dans les coulisses de ProdAtelier', 'videos.v3s', 'Notre production centralisée', 'linear-gradient(135deg,#4a3f38,#211c19)']].map(([tk, tf, sk, sf, bg]) => (
+              ['videos.v3', 'Dans les coulisses de nos ateliers de production', 'videos.v3s', 'Notre production maîtrisée en interne', 'linear-gradient(135deg,#4a3f38,#211c19)']].map(([tk, tf, sk, sf, bg]) => (
               <div key={tk} className="la-vid la-rev" style={{ cursor: 'pointer' }}>
                 <div style={{ position: 'relative', aspectRatio: '16/9', borderRadius: 14, overflow: 'hidden', background: bg, border: '1px solid rgba(35,34,32,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <div className="la-play" style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(255,255,255,.92)', color: RUBY, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'transform .3s,background .3s,color .3s' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></div>
@@ -332,14 +330,14 @@ export default function App() {
         <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
           <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 40 }}>
             {eyebrow('05', 'parcours.eyebrow', 'Le parcours de lancement')}
-            <h2 style={h2Style}>{L('parcours.title', "Neuf étapes, de la découverte à l'ouverture")}</h2>
+            <h2 style={h2Style}>{L('parcours.title', "Dix étapes, de la découverte à l'ouverture")}</h2>
             <p style={ledeStyle}>{L('parcours.lede', 'Un chemin clair et balisé — vous savez toujours où vous en êtes et ce qui vient ensuite.')}</p>
           </div>
           <div style={{ position: 'relative', maxWidth: 820, margin: '0 auto' }}>
             <div style={{ position: 'absolute', left: 23, top: 14, bottom: 14, width: 2, background: 'rgba(141,29,44,.18)' }} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
-                const last = n === 9
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => {
+                const last = n === 10
                 return (
                   <div key={n} className="la-rev" style={{ display: 'flex', gap: 22, alignItems: 'flex-start', padding: '12px 0' }}>
                     <div style={{ width: 48, height: 48, borderRadius: '50%', background: last ? RUBY : '#fff', border: '2px solid ' + RUBY, color: last ? '#F2C9A0' : RUBY, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', fontWeight: 600, flex: '0 0 auto', position: 'relative', zIndex: 2 }}>
@@ -533,6 +531,7 @@ const PARCOURS_FR: [string, string][] = [
   ['Découverte mutuelle', 'Un premier échange pour faire connaissance et vérifier que nos visions se rejoignent.'],
   ["Journée d'immersion", 'Une journée en boutique pour vivre le métier de l\'intérieur.'],
   ['Analyse approfondie', 'Étude de votre profil, de votre projet et de votre montage financier.'],
+  ['Remise du D.I.P.', "Le Document d'Information Précontractuelle vous est remis, suivi d'une période de réflexion obligatoire d'un mois avant toute signature."],
   ["Recherche et analyse de l'emplacement", 'Étude d\'implantation par nos experts (Geoconsulting), conforme au cadre légal.'],
   ['Signature du contrat de franchise', 'Un contrat éthique et transparent, conforme au DIP et à la loi Laruelle.'],
   ['Formation et planification', 'Vous vous formez au métier et au pilotage ; nous préparons l\'ouverture ensemble.'],

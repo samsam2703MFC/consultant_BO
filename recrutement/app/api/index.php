@@ -371,7 +371,7 @@ function locations(): array
 
 function opportunities(): array
 {
-    $rows = db()->query('SELECT * FROM cd_opportunities ORDER BY position')->fetchAll();
+    $rows = db()->query('SELECT * FROM cd_opportunities WHERE archived = 0 ORDER BY position')->fetchAll();
     return array_map(function ($r) {
         return [
             'city'       => $r['city'],
@@ -382,6 +382,7 @@ function opportunities(): array
             'fin'        => $r['completion'],
             'status'     => $r['status'],
             'kind'       => $r['kind'],
+            'photo'      => $r['photo'] ?? null,
         ];
     }, $rows);
 }

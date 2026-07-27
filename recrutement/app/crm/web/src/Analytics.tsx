@@ -1,0 +1,162 @@
+import { useMemo, useState } from 'react'
+import type { Candidate, Stage } from './data'
+import { saveSettings, type AiSettings } from './api'
+
+const ACCENT = '#8D1D2C'
+const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
+const SERIES = ['#8D1D2C', '#6b4420', '#3F5B4C', '#4B3F7A', '#B8842E', '#2E5E8C', '#9B6A2F', '#5C5950']
+
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
+const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
+const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px' }
+const cardTitle: React.CSSProperties = { fontSize: '13px', fontWeight: 600, color: '#232220', margin: '0 0 14px' }
+const eur = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' €'
+const isSuccess = (r?: string) => !!r && /abouti|ouverte/i.test(r)
+
+export default function Analytics({ candidates, stages, settings, onSettings }: {
+  candidates: Candidate[]; stages: Stage[]; settings: AiSettings; onSettings: (s: AiSettings) => void
+}) {
+  const m = useMemo(() => {
+    const total = candidates.length
+    const closed = candidates.filter((c) => c.closed)
+    const success = closed.filter((c) => isSuccess(c.closureReason))
+    const abandons = closed.filter((c) => !isSuccess(c.closureReason))
+    const active = candidates.filter((c) => !c.closed)
+    const byZone = new Map<string, number>()
+    candidates.forEach((c) => { const z = c.zone || '—'; byZone.set(z, (byZone.get(z) ?? 0) + 1) })
+    const byStage = stages.map((s, i) => ({ label: s.name, value: active.filter((c) => c.stageIdx === i).length }))
+    const closuresByStage = stages.map((s, i) => ({ label: s.name, value: closed.filter((c) => c.stageIdx === i).length }))
+    const byReason = new Map<string, number>()
+    abandons.forEach((c) => { const r = c.closureReason || 'Non précisé'; byReason.set(r, (byReason.get(r) ?? 0) + 1) })
+    return {
+      total, active: active.length, success: success.length, abandons: abandons.length,
+      conv: total ? Math.round((success.length / total) * 100) : 0,
+      byZone: [...byZone.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
+      byStage, closuresByStage,
+      byReason: [...byReason.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
+    }
+  }, [candidates, stages])
+
+  const nSign = m.success || 0
+  const costs = { fixed: settings.costFixed ?? 0, sign: settings.costSignature ?? 0, ads: settings.costAds ?? 0, fairs: settings.costFairs ?? 0 }
+  const signTotal = costs.sign * nSign
+  const grandTotal = costs.fixed + signTotal + costs.ads + costs.fairs
+  const costPerSign = nSign ? grandTotal / nSign : 0
+  const costPerLead = m.total ? grandTotal / m.total : 0
+
+  return (
+    <div style={{ animation: 'crmUp .3s ease' }}>
+      <div style={{ marginBottom: 22 }}>
+        <p style={eyebrow}>Pilotage</p>
+        <h1 style={h1}>Analyse</h1>
+        <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: '8px 0 0', maxWidth: '60ch' }}>Vue d'ensemble du recrutement : volume par emplacement, progression et clôtures par étape, motifs d'abandon et coûts.</p>
+      </div>
+
+      {/* KPIs */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 16 }}>
+        <Stat label="Candidats" value={m.total} />
+        <Stat label="En cours" value={m.active} accent="#6b4420" />
+        <Stat label="Signatures" value={m.success} accent="#1A6629" />
+        <Stat label="Abandons" value={m.abandons} accent="#9B2C2C" />
+        <Stat label="Taux de conversion" value={m.conv + ' %'} accent={ACCENT} />
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, alignItems: 'start' }}>
+        <div style={card}><h3 style={cardTitle}>Candidats par emplacement</h3><Bars data={m.byZone} empty="Aucun candidat." /></div>
+        <div style={card}><h3 style={cardTitle}>Candidats en cours par étape</h3><Bars data={m.byStage} indexColor empty="Aucun candidat en cours." /></div>
+        <div style={card}><h3 style={cardTitle}>Clôtures par étape</h3><Bars data={m.closuresByStage} indexColor empty="Aucune clôture." /></div>
+        <div style={card}><h3 style={cardTitle}>Motifs d'abandon</h3><Bars data={m.byReason} color="#9B2C2C" empty="Aucun abandon enregistré." /></div>
+      </div>
+
+      {/* Coûts de recrutement */}
+      <div style={{ ...card, marginTop: 16 }}>
+        <h3 style={cardTitle}>Coûts de recrutement</h3>
+        <CostEditor settings={settings} onSettings={onSettings} />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginTop: 16 }}>
+          <Stat label="Coût total" value={eur(grandTotal)} accent={ACCENT} small />
+          <Stat label="Coût / signature" value={nSign ? eur(costPerSign) : '—'} accent="#1A6629" small />
+          <Stat label="Coût / candidat" value={m.total ? eur(costPerLead) : '—'} accent="#6b4420" small />
+        </div>
+        <div style={{ marginTop: 16 }}>
+          <Bars data={[
+            { label: 'Fixe', value: costs.fixed },
+            { label: `Primes signature (${nSign}×${eur(costs.sign)})`, value: signTotal },
+            { label: 'Publicité', value: costs.ads },
+            { label: 'Foires & salons', value: costs.fairs },
+          ]} indexColor money empty="Renseignez les coûts ci-dessus." />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Stat({ label, value, accent, small }: { label: string; value: number | string; accent?: string; small?: boolean }) {
+  return (
+    <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '15px 17px' }}>
+      <div style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 500, marginBottom: 6 }}>{label}</div>
+      <div style={{ fontSize: small ? '20px' : '28px', fontWeight: 400, letterSpacing: '-.02em', color: accent ?? '#232220' }}>{value}</div>
+    </div>
+  )
+}
+
+/** Barres horizontales minimalistes. */
+function Bars({ data, color, indexColor, money, empty }: { data: { label: string; value: number }[]; color?: string; indexColor?: boolean; money?: boolean; empty?: string }) {
+  const max = Math.max(1, ...data.map((d) => d.value))
+  const shown = data.filter((d) => d.value > 0 || !money)
+  if (shown.length === 0 || shown.every((d) => d.value === 0)) return <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }}>{empty ?? 'Aucune donnée.'}</div>
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {shown.map((d, i) => (
+        <div key={d.label + i}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginBottom: 4 }}>
+            <span style={{ fontSize: '12.5px', color: '#3A3833', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.label}</span>
+            <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', flex: '0 0 auto' }}>{money ? eur(d.value) : d.value}</span>
+          </div>
+          <div style={{ height: 8, borderRadius: 999, background: '#F1ECE4', overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: Math.max(2, (d.value / max) * 100) + '%', borderRadius: 999, background: indexColor ? SERIES[i % SERIES.length] : (color ?? ACCENT), transition: 'width .35s ease' }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function CostEditor({ settings, onSettings }: { settings: AiSettings; onSettings: (s: AiSettings) => void }) {
+  const [fixed, setFixed] = useState(String(settings.costFixed ?? ''))
+  const [sign, setSign] = useState(String(settings.costSignature ?? ''))
+  const [ads, setAds] = useState(String(settings.costAds ?? ''))
+  const [fairs, setFairs] = useState(String(settings.costFairs ?? ''))
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState('')
+  const num = (v: string) => { const n = parseFloat(v.replace(',', '.')); return isFinite(n) ? n : 0 }
+  const save = async () => {
+    setSaving(true); setMsg('')
+    const r = await saveSettings({ costFixed: num(fixed), costSignature: num(sign), costAds: num(ads), costFairs: num(fairs) })
+    setSaving(false)
+    if (r) { onSettings(r); setMsg('Enregistré ✓') } else setMsg('Échec')
+  }
+  const field = (label: string, hint: string, v: string, set: (x: string) => void) => (
+    <div>
+      <label style={{ display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }}>{label}</label>
+      <div style={{ position: 'relative' }}>
+        <input inputMode="decimal" value={v} onChange={(e) => set(e.target.value)} placeholder="0" style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 28px 10px 12px' }} />
+        <span style={{ position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)', fontSize: '13px', color: '#B8B2A8' }}>€</span>
+      </div>
+      <div style={{ fontSize: '10.5px', color: '#B8B2A8', marginTop: 4 }}>{hint}</div>
+    </div>
+  )
+  return (
+    <div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+        {field('Coût fixe', 'Salaires, outils, structure', fixed, setFixed)}
+        {field('Prime à la signature', 'Par signature de franchise', sign, setSign)}
+        {field('Publicité', 'Campagnes, annonces', ads, setAds)}
+        {field('Foires & salons', 'Stands, déplacements', fairs, setFairs)}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginTop: 12 }}>
+        {msg && <span style={{ fontSize: '12.5px', fontWeight: 500, color: msg.includes('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
+        <button onClick={save} disabled={saving} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, opacity: saving ? 0.6 : 1 }}>{saving ? 'Enregistrement…' : 'Enregistrer les coûts'}</button>
+      </div>
+    </div>
+  )
+}

@@ -23,6 +23,8 @@ $config = [
     // a login screen (mirrors the prototype). Set to '0' to require login.
     'demo_mode'    => getenv('DEMO_MODE') === '0' ? false : true,
     'demo_candidate_id' => 1,
+    // NB: consultant access to the CRM is managed by the `crm_users` table
+    // (per-account e-mail + bcrypt password), not by config here.
 ];
 
 // Optional local override (NOT committed) — put DB credentials here on hosts
@@ -34,7 +36,7 @@ if (is_file($localFile)) {
         if (isset($local['db']) && is_array($local['db'])) {
             $config['db'] = array_merge($config['db'], $local['db']);
         }
-        foreach (['cors_origins', 'demo_mode', 'demo_candidate_id'] as $k) {
+        foreach (['cors_origins', 'demo_mode', 'demo_candidate_id', 'anthropic_api_key', 'ai_model'] as $k) {
             if (array_key_exists($k, $local)) {
                 $config[$k] = $local[$k];
             }
