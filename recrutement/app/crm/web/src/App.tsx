@@ -75,6 +75,9 @@ interface State {
 
 const today = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
 
+/** Identifie un candidat pour le suivi « déjà vu » : e-mail, ou nom à défaut. */
+const candKey = (c: { email?: string; name: string }) => (c.email || c.name).trim().toLowerCase()
+
 /** Libellé d'un emplacement, identique à celui de l'écran Emplacements. */
 const oppName = (o: { city: string; spot: string }) => `${o.city} — ${o.spot}`.trim()
 
@@ -184,6 +187,33 @@ export default function App() {
     listTemplates().then(setTemplates)
   }, [auth])
   const doLogout = async () => { await logout(); loaded.current = false; setUser(null); setAuth('out') }
+
+  // ---- pastille « nouveaux candidats » ----
+  // Un candidat compte comme nouveau tant que l'onglet Candidats n'a pas été
+  // ouvert depuis son arrivée. Le suivi est propre à chaque consultant et vit
+  // dans son navigateur : rien à stocker en base, rien à synchroniser.
+  const seenStore = `crm.seenCandidates.${user?.email ?? ''}`
+  const [seen, setSeen] = useState<Set<string>>(() => new Set())
+  const seenReady = useRef(false)
+  const markSeen = (list: Candidate[]) => {
+    const all = new Set(list.map(candKey))
+    setSeen(all)
+    try { localStorage.setItem(seenStore, JSON.stringify([...all])) } catch { /* navigation privée */ }
+  }
+  // Première ouverture : les candidats déjà présents ne sont pas « nouveaux ».
+  useEffect(() => {
+    if (auth !== 'in' || !user || !loaded.current || seenReady.current) return
+    let stored: string[] | null = null
+    try { const raw = localStorage.getItem(seenStore); if (raw) stored = JSON.parse(raw) } catch { /* ignore */ }
+    if (stored) setSeen(new Set(stored)); else markSeen(s.candidates)
+    seenReady.current = true
+  }, [auth, user, s.candidates])
+  // Ouvrir la section vaut lecture.
+  useEffect(() => {
+    if (!seenReady.current || s.view !== 'candidates') return
+    markSeen(s.candidates)
+  }, [s.view, s.candidates])
+  const newCandidates = seenReady.current ? s.candidates.filter((c) => !seen.has(candKey(c))).length : 0
   useEffect(() => {
     if (!loaded.current) return
     const t = setTimeout(() => {
@@ -440,7 +470,7 @@ export default function App() {
             <nav style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
               <div ref={navRef} className="crm-navtoggle" style={{ display: 'inline-flex', gap: 3, background: '#F1ECE4', border: '1px solid rgba(35,34,32,.07)', borderRadius: 13, padding: 4, maxWidth: '100%', overflowX: 'auto' }}>
                 <Tab active={s.view === 'accueil'} onClick={() => set({ view: 'accueil', openIdx: null, openCand: null })} icon={<><path d="M3 9.5 12 3l9 6.5" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></>}>Accueil</Tab>
-                <Tab active={s.view === 'candidates'} onClick={() => set({ view: 'candidates', openIdx: null, openCand: null })} icon={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>}>Candidats</Tab>
+                <Tab active={s.view === 'candidates'} count={newCandidates} onClick={() => set({ view: 'candidates', openIdx: null, openCand: null })} icon={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>}>Candidats</Tab>
                 <Tab active={s.view === 'locations'} onClick={() => set({ view: 'locations', openIdx: null, openCand: null })} icon={<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></>}>Par localisation</Tab>
                 <Tab active={s.view === 'emplacements'} onClick={() => set({ view: 'emplacements', openIdx: null, openCand: null })} icon={<><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /></>}>Emplacements</Tab>
                 <Tab active={s.view === 'documents'} onClick={() => set({ view: 'documents', openIdx: null, openCand: null })} icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></>}>Documents</Tab>
@@ -1256,12 +1286,19 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
   )
 }
 
-function Tab({ active, onClick, icon, children, notify }: { active: boolean; onClick: () => void; icon: React.ReactNode; children: React.ReactNode; notify?: boolean }) {
-  const color = active ? ACCENT : notify ? APRICOT : '#8A847C'
+function Tab({ active, onClick, icon, children, notify, count }: { active: boolean; onClick: () => void; icon: React.ReactNode; children: React.ReactNode; notify?: boolean; count?: number }) {
+  const badge = !active && !!count && count > 0
+  const color = active ? ACCENT : badge ? ACCENT : notify ? APRICOT : '#8A847C'
   return <button className="crm-tab" data-active={active || undefined} onClick={onClick} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: active ? '#fff' : 'transparent', cursor: 'pointer', font: 'inherit', fontSize: '13px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, whiteSpace: 'nowrap', color, boxShadow: active ? '0 1px 3px rgba(35,34,32,.12)' : 'none', transition: 'color .2s,background .2s,box-shadow .2s' }}>
     <span style={{ position: 'relative', display: 'inline-flex' }}>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
-      {notify && !active && <span style={{ position: 'absolute', top: -3, right: -4, width: 8, height: 8, borderRadius: '50%', background: APRICOT, border: '1.5px solid #F1ECE4' }} />}
+      {notify && !active && !badge && <span style={{ position: 'absolute', top: -3, right: -4, width: 8, height: 8, borderRadius: '50%', background: APRICOT, border: '1.5px solid #F1ECE4' }} />}
+      {badge && (
+        <span
+          title={count === 1 ? '1 nouveau candidat' : `${count} nouveaux candidats`}
+          style={{ position: 'absolute', top: -7, right: -9, minWidth: 17, height: 17, padding: '0 4px', boxSizing: 'border-box', borderRadius: 999, background: ACCENT, color: '#fff', fontSize: '10.5px', fontWeight: 700, lineHeight: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px solid #F1ECE4' }}
+        >{count > 99 ? '99+' : count}</span>
+      )}
     </span>
     {children}
   </button>
