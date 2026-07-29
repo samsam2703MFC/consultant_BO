@@ -146,6 +146,45 @@ export async function saveState(state: CrmState): Promise<boolean> {
   }
 }
 
+// ---- Carrousel « En images » de la page franchise (fl_photos) ----
+export type SitePhoto = {
+  id: number; position: number; src: string; tint: string | null; imgW: string | null
+  titleFr: string; subFr: string | null; titleNl: string | null; subNl: string | null
+  active: boolean
+}
+export async function listSitePhotos(): Promise<{ ready: boolean; photos: SitePhoto[] }> {
+  try {
+    const r = await apiFetch('/site-photos')
+    if (!r.ok) return { ready: false, photos: [] }
+    const d = await r.json()
+    return { ready: !!d?.ready, photos: Array.isArray(d?.photos) ? d.photos : [] }
+  } catch { return { ready: false, photos: [] } }
+}
+export async function saveSitePhoto(id: number | null, data: Partial<SitePhoto>): Promise<number | null> {
+  try {
+    const r = id == null
+      ? await apiFetch('/site-photos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      : await apiFetch(`/site-photos/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return id == null ? ((d && d.id) ?? null) : id
+  } catch { return null }
+}
+export async function deleteSitePhoto(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/site-photos/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+export async function uploadSitePhotoImage(id: number, file: File): Promise<string | null> {
+  try {
+    const blob = await shrinkImage(file)
+    const fd = new FormData()
+    fd.append('photo', blob, file.name)
+    const r = await apiFetch(`/site-photos/${id}/image`, { method: 'POST', body: fd })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.src) || null
+  } catch { return null }
+}
+
 // ---- Emplacements / opportunités (cd_opportunities) ----
 export async function listOpportunities(): Promise<Opportunity[]> {
   try {

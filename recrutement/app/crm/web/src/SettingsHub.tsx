@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, type AiSettings, type GcalCalendar, type AppLocation } from './api'
+import { useEffect, useRef, useState } from 'react'
+import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto } from './api'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
 
@@ -92,6 +92,7 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
       <ContactsBlock settings={settings} onSaved={onSaved} />
       <EmailBlock settings={settings} onSaved={onSaved} />
       <LeadMailBlock settings={settings} onSaved={onSaved} />
+      <SitePhotosBlock />
       <NotificationsBlock settings={settings} />
       <GoogleBlock settings={settings} onSaved={onSaved} />
       <LocationsBlock settings={settings} onSaved={onSaved} />
@@ -188,6 +189,98 @@ function LeadMailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14 }}>
         <Saved msg={msg} />
         <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Carrousel photos de la page franchise ---------------- */
+function SitePhotosBlock() {
+  const [ready, setReady] = useState(true)
+  const [rows, setRows] = useState<SitePhoto[]>([])
+  const [busy, setBusy] = useState<number | null>(null)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const load = () => listSitePhotos().then((d) => { setReady(d.ready); setRows(d.photos) })
+  useEffect(() => { load() }, [])
+  const patch = (id: number, p: Partial<SitePhoto>) => setRows((l) => l.map((r) => (r.id === id ? { ...r, ...p } : r)))
+  const save = async (r: SitePhoto) => {
+    setBusy(r.id); setMsg(null)
+    const ok = await saveSitePhoto(r.id, r)
+    setBusy(null)
+    setMsg(ok != null ? { ok: true, text: 'Diapositive enregistrée — visible sur le site.' } : { ok: false, text: "Échec de l'enregistrement." })
+  }
+  const move = async (i: number, dir: number) => {
+    const j = i + dir
+    if (j < 0 || j >= rows.length) return
+    const a = { ...rows[i], position: j }, b = { ...rows[j], position: i }
+    setRows((l) => { const c = l.slice(); c[i] = b; c[j] = a; return c })
+    await Promise.all([saveSitePhoto(a.id, a), saveSitePhoto(b.id, b)])
+  }
+  const add = async () => {
+    const id = await saveSitePhoto(null, { position: rows.length, titleFr: 'Nouvelle photo', active: true, src: 'img/croissant.png', tint: '#F6E7D6', imgW: '54%' })
+    if (id != null) load()
+  }
+  const remove = async (r: SitePhoto) => {
+    if (!window.confirm(`Supprimer « ${r.titleFr} » du carrousel ?`)) return
+    await deleteSitePhoto(r.id); load()
+  }
+  const upload = async (r: SitePhoto, f: File | null) => {
+    if (!f) return
+    setBusy(r.id)
+    const src = await uploadSitePhotoImage(r.id, f)
+    setBusy(null)
+    if (src) { patch(r.id, { src, imgW: null }); setMsg({ ok: true, text: 'Photo téléversée — plein cadre sur le site.' }) }
+    else setMsg({ ok: false, text: 'Échec du téléversement.' })
+  }
+  const thumb = (src: string) => (/^(https?:)?\//.test(src) ? src : '/franchise-landing/' + src)
+  return (
+    <Section icon="🖼️" title="Carrousel photos (page franchise)" subtitle="Les diapositives « En images » de la landing : photos, légendes FR/NL, ordre." status={<Dot on={ready && rows.some((r) => r.active)} />}
+      help={<>Chaque ligne est une diapositive du carrousel de la page franchise, stockée en base (<code>fl_photos</code>) — rien n'est codé en dur. <b>Téléversez une photo</b> pour un plein cadre, ou gardez un visuel détouré (src <code>img/…</code> + fond + largeur). Décochez pour retirer du site sans supprimer ; les flèches changent l'ordre d'affichage.</>}>
+      {!ready && (
+        <div style={{ marginTop: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5C5950' }}>
+          <b style={{ color: ACCENT }}>Migration à passer.</b> Importez <code>app/db/landing-photos.sql</code> dans phpMyAdmin pour activer la gestion du carrousel.
+        </div>
+      )}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        {rows.map((r, i) => (
+          <div key={r.id} style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: 12, background: '#fff', opacity: r.active ? 1 : 0.55 }}>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+              <div style={{ width: 86, flex: '0 0 auto' }}>
+                <div style={{ width: 86, height: 64, borderRadius: 8, background: r.tint || '#F1E3D0', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', border: '1px solid rgba(35,34,32,.1)' }}>
+                  <img src={thumb(r.src)} alt="" style={/^(https?:)?\//.test(r.src) ? { width: '100%', height: '100%', objectFit: 'cover' } : { width: '62%' }} />
+                </div>
+                <label style={{ ...btn, display: 'block', textAlign: 'center', marginTop: 6, fontSize: '11px', padding: '5px 6px' }}>
+                  {busy === r.id ? '…' : 'Photo…'}
+                  <input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => upload(r, e.target.files?.[0] ?? null)} />
+                </label>
+              </div>
+              <div style={{ flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <input style={input} value={r.titleFr} onChange={(e) => patch(r.id, { titleFr: e.target.value })} placeholder="Titre (FR)" />
+                <input style={input} value={r.subFr ?? ''} onChange={(e) => patch(r.id, { subFr: e.target.value })} placeholder="Sous-titre (FR)" />
+                <input style={input} value={r.titleNl ?? ''} onChange={(e) => patch(r.id, { titleNl: e.target.value })} placeholder="Titel (NL)" />
+                <input style={input} value={r.subNl ?? ''} onChange={(e) => patch(r.id, { subNl: e.target.value })} placeholder="Ondertitel (NL)" />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: '0 0 auto', alignItems: 'center' }}>
+                <button style={{ ...btn, padding: '3px 9px' }} disabled={i === 0} onClick={() => move(i, -1)} aria-label="Monter">↑</button>
+                <button style={{ ...btn, padding: '3px 9px' }} disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label="Descendre">↓</button>
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}>
+                <input type="checkbox" checked={r.active} onChange={(e) => patch(r.id, { active: e.target.checked })} style={{ width: 15, height: 15, accentColor: ACCENT }} />
+                Visible sur le site
+              </label>
+              <span style={{ flex: 1 }} />
+              <button style={{ ...btn, color: ACCENT }} onClick={() => remove(r)}>Supprimer</button>
+              <button style={{ ...primary, opacity: busy === r.id ? 0.6 : 1 }} disabled={busy === r.id} onClick={() => save(r)}>{busy === r.id ? '…' : 'Enregistrer'}</button>
+            </div>
+          </div>
+        ))}
+        {ready && rows.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Aucune diapositive — ajoutez-en une.</div>}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12 }}>
+        <Saved msg={msg} />
+        <button style={btn} disabled={!ready} onClick={add}>+ Ajouter une diapositive</button>
       </div>
     </Section>
   )

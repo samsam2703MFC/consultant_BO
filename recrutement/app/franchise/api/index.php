@@ -106,6 +106,27 @@ function landing_zones(PDO $pdo): array
     ], $rows);
 }
 
+/**
+ * Diapositives du carrousel « En images » (fl_photos, gérées depuis le CRM).
+ * Retourne [] si la table n'existe pas encore — la landing garde sa liste de secours.
+ */
+function landing_photos(PDO $pdo): array
+{
+    try {
+        $rows = $pdo->query(
+            'SELECT src, tint, img_w, title_fr, sub_fr, title_nl, sub_nl
+               FROM fl_photos WHERE active = 1 ORDER BY position, id'
+        )->fetchAll();
+    } catch (Throwable $e) {
+        return [];
+    }
+    return array_map(fn($r) => [
+        'src' => (string) $r['src'], 'tint' => (string) ($r['tint'] ?? ''), 'w' => (string) ($r['img_w'] ?? ''),
+        'fr' => (string) $r['title_fr'], 'sfr' => (string) ($r['sub_fr'] ?? ''),
+        'nl' => (string) ($r['title_nl'] ?? ''), 'snl' => (string) ($r['sub_nl'] ?? ''),
+    ], $rows);
+}
+
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = preg_replace('#^.*/api#', '', $path);
 $path = '/' . trim($path, '/');
@@ -113,6 +134,9 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method === 'GET' && $path === '/zones') {
     out(['zones' => landing_zones(db())]);
+}
+if ($method === 'GET' && $path === '/photos') {
+    out(['photos' => landing_photos(db())]);
 }
 
 if (!($method === 'POST' && $path === '/lead')) {

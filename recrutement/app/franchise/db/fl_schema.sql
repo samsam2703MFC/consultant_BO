@@ -19,3 +19,17 @@ CREATE TABLE IF NOT EXISTS fl_leads (
   INDEX (email),
   INDEX (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Carrousel « En images » de la page franchise (géré depuis le CRM).
+CREATE TABLE IF NOT EXISTS fl_photos (
+  id       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  position INT UNSIGNED NOT NULL DEFAULT 0,
+  src      VARCHAR(255) NOT NULL,
+  tint     VARCHAR(20)  NULL,
+  img_w    VARCHAR(10)  NULL,
+  title_fr VARCHAR(160) NOT NULL,
+  sub_fr   VARCHAR(200) NULL,
+  title_nl VARCHAR(160) NULL,
+  sub_nl   VARCHAR(200) NULL,
+  active   TINYINT(1)   NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

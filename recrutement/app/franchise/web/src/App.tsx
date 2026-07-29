@@ -34,16 +34,19 @@ const SHOPS = [
   ['Sombreffe', 'Namur · depuis 2019', 'Nathalie Lambert', '+21 %', 'savoury-tart.png', '#F5E9DC', 118],
 ] as const
 
-// Diapositives du carrousel « En images » — visuels produits en attendant les
-// vraies photos (remplacer src, ou ajouter cover: true pour une photo plein cadre).
-const PHOTOS = [
-  { src: 'sandwiches.png', tint: '#F1E3D0', w: '72%', t: 'photos.s1', fr: 'La boutique de Wavre', st: 'photos.s1b', sfr: 'Cœur du Brabant wallon · depuis 2022' },
-  { src: 'croissant.png', tint: '#F6E7D6', w: '54%', t: 'photos.s2', fr: 'Viennoiseries ProdAtelier', st: 'photos.s2b', sfr: 'livrées chaque matin' },
-  { src: 'cake.png', tint: '#EFE7DA', w: '50%', t: 'photos.s3', fr: 'Pâtisserie fine', st: 'photos.s3b', sfr: '100 % maison' },
-  { src: 'savoury-tart.png', tint: '#F5E9DC', w: '56%', t: 'photos.s4', fr: 'Le salé du midi', st: 'photos.s4b', sfr: 'préparé sur place' },
-  { src: 'cupcake.png', tint: '#F6E7D6', w: '46%', t: 'photos.s5', fr: 'Créations de saison', st: 'photos.s5b', sfr: 'éditions limitées' },
-  { src: 'bread-1.png', tint: '#F1E3D0', w: '58%', t: 'photos.s6', fr: 'Boulangerie au levain', st: 'photos.s6b', sfr: 'cuite du jour' },
-] as const
+// Diapositives du carrousel « En images » — servies par GET /photos (table
+// fl_photos, gérée depuis les paramètres du CRM). La liste ci-dessous ne sert
+// que si l'API est injoignable (aperçu statique). Une src en 'img/…' est un
+// visuel détouré sur fond teinté ; une src en '/…' est une photo plein cadre.
+type Photo = { src: string; tint: string; w: string; fr: string; sfr: string; nl: string; snl: string }
+const FALLBACK_PHOTOS: Photo[] = [
+  { src: 'img/sandwiches.png', tint: '#F1E3D0', w: '72%', fr: 'La boutique de Wavre', sfr: 'Cœur du Brabant wallon · depuis 2022', nl: 'De winkel in Waver', snl: 'hart van Waals-Brabant · sinds 2022' },
+  { src: 'img/croissant.png', tint: '#F6E7D6', w: '54%', fr: 'Viennoiseries ProdAtelier', sfr: 'livrées chaque matin', nl: 'Viennoiserie van ProdAtelier', snl: 'elke ochtend geleverd' },
+  { src: 'img/cake.png', tint: '#EFE7DA', w: '50%', fr: 'Pâtisserie fine', sfr: '100 % maison', nl: 'Fijne patisserie', snl: '100 % huisgemaakt' },
+  { src: 'img/savoury-tart.png', tint: '#F5E9DC', w: '56%', fr: 'Le salé du midi', sfr: 'préparé sur place', nl: 'Hartig voor de middag', snl: 'ter plaatse bereid' },
+  { src: 'img/cupcake.png', tint: '#F6E7D6', w: '46%', fr: 'Créations de saison', sfr: 'éditions limitées', nl: 'Seizoenscreaties', snl: 'limited editions' },
+  { src: 'img/bread-1.png', tint: '#F1E3D0', w: '58%', fr: 'Boulangerie au levain', sfr: 'cuite du jour', nl: 'Zuurdesembrood', snl: 'vers gebakken' },
+]
 
 export default function App() {
   const [lang, setLang] = useState<'fr' | 'nl'>('fr')
@@ -99,8 +102,17 @@ export default function App() {
 
   // carrousel « En images » : défilement natif (scroll-snap) + avance auto
   const phTrack = useRef<HTMLDivElement>(null)
+  const [photos, setPhotos] = useState<Photo[]>(FALLBACK_PHOTOS)
   const [phIdx, setPhIdx] = useState(0)
   const [phPaused, setPhPaused] = useState(false)
+  useEffect(() => {
+    let alive = true
+    fetch(`${API}/photos`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive && j && Array.isArray(j.photos) && j.photos.length) setPhotos(j.photos) })
+      .catch(() => { /* liste de secours */ })
+    return () => { alive = false }
+  }, [])
   const phStep = () => {
     const t = phTrack.current
     const first = t?.firstElementChild as HTMLElement | null
@@ -108,7 +120,7 @@ export default function App() {
   }
   const phGo = (i: number) => {
     const t = phTrack.current, st = phStep()
-    if (t && st) t.scrollTo({ left: (((i % PHOTOS.length) + PHOTOS.length) % PHOTOS.length) * st, behavior: 'smooth' })
+    if (t && st) t.scrollTo({ left: (((i % photos.length) + photos.length) % photos.length) * st, behavior: 'smooth' })
   }
   useEffect(() => {
     if (phPaused) return
@@ -116,13 +128,13 @@ export default function App() {
       const el = phTrack.current, st = phStep()
       if (!el || !st) return
       const cur = Math.round(el.scrollLeft / st)
-      phGo(cur + 1 >= PHOTOS.length ? 0 : cur + 1)
+      phGo(cur + 1 >= photos.length ? 0 : cur + 1)
     }, 4000)
     return () => clearInterval(t)
-  }, [phPaused])
+  }, [phPaused, photos.length])
   const phScroll = () => {
     const el = phTrack.current, st = phStep()
-    if (el && st) setPhIdx(Math.min(PHOTOS.length - 1, Math.max(0, Math.round(el.scrollLeft / st))))
+    if (el && st) setPhIdx(Math.min(photos.length - 1, Math.max(0, Math.round(el.scrollLeft / st))))
   }
 
   const nav = (id: string) => (e: React.MouseEvent) => {
@@ -282,21 +294,28 @@ export default function App() {
             </div>
           </div>
           <div ref={phTrack} onScroll={phScroll} className="la-rev la-phtrack" style={{ display: 'flex', gap: 18, marginTop: 34, overflowX: 'auto', scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch' }}>
-            {PHOTOS.map((ph) => (
-              <figure key={ph.src} className="la-phslide" style={{ margin: 0, scrollSnapAlign: 'start' }}>
-                <div style={{ position: 'relative', height: 'clamp(240px,34vw,330px)', borderRadius: 18, border: '1px solid rgba(35,34,32,.1)', background: ph.tint, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <img src={`img/${ph.src}`} alt={L(ph.t, ph.fr)} style={{ width: ph.w, maxWidth: 420, filter: 'drop-shadow(0 18px 28px rgba(60,40,20,.28))' }} />
-                  <figcaption style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '26px 16px 12px', background: 'linear-gradient(to top, rgba(28,20,12,.55) 30%, rgba(28,20,12,0))', color: '#fff' }}>
-                    <b style={{ display: 'block', fontSize: '14px', fontWeight: 600, letterSpacing: '.01em' }}>{L(ph.t, ph.fr)}</b>
-                    <span style={{ fontSize: '11.5px', opacity: 0.85 }}>{L(ph.st, ph.sfr)}</span>
-                  </figcaption>
-                </div>
-              </figure>
-            ))}
+            {photos.map((ph, i) => {
+              const title = lang === 'fr' ? ph.fr : ph.nl || ph.fr
+              const sub = lang === 'fr' ? ph.sfr : ph.snl || ph.sfr
+              const cover = !ph.w || /^(https?:)?\//.test(ph.src)   // photo plein cadre (téléversée)
+              return (
+                <figure key={`${ph.src}-${i}`} className="la-phslide" style={{ margin: 0, scrollSnapAlign: 'start' }}>
+                  <div style={{ position: 'relative', height: 'clamp(240px,34vw,330px)', borderRadius: 18, border: '1px solid rgba(35,34,32,.1)', background: ph.tint || '#F1E3D0', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <img src={ph.src} alt={title} style={cover
+                      ? { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }
+                      : { width: ph.w, maxWidth: 420, filter: 'drop-shadow(0 18px 28px rgba(60,40,20,.28))' }} />
+                    <figcaption style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '26px 16px 12px', background: 'linear-gradient(to top, rgba(28,20,12,.55) 30%, rgba(28,20,12,0))', color: '#fff' }}>
+                      <b style={{ display: 'block', fontSize: '14px', fontWeight: 600, letterSpacing: '.01em' }}>{title}</b>
+                      <span style={{ fontSize: '11.5px', opacity: 0.85 }}>{sub}</span>
+                    </figcaption>
+                  </div>
+                </figure>
+              )
+            })}
           </div>
           <div style={{ display: 'flex', gap: 7, justifyContent: 'center', marginTop: 24, alignItems: 'center' }}>
-            {PHOTOS.map((ph, i) => (
-              <button key={ph.src} aria-label={`${i + 1}/${PHOTOS.length}`} onClick={() => phGo(i)} style={{ width: phIdx === i ? 22 : 7, height: 7, borderRadius: 999, border: 'none', padding: 0, cursor: 'pointer', background: phIdx === i ? RUBY : '#D8D3CA', transition: 'width .3s,background .3s' }} />
+            {photos.map((ph, i) => (
+              <button key={`${ph.src}-${i}`} aria-label={`${i + 1}/${photos.length}`} onClick={() => phGo(i)} style={{ width: phIdx === i ? 22 : 7, height: 7, borderRadius: 999, border: 'none', padding: 0, cursor: 'pointer', background: phIdx === i ? RUBY : '#D8D3CA', transition: 'width .3s,background .3s' }} />
             ))}
           </div>
           <p style={{ textAlign: 'center', fontSize: '11.5px', color: '#B8B2A8', margin: '12px 0 0' }}>{L('photos.auto', 'Défilement automatique · en pause au survol')}</p>

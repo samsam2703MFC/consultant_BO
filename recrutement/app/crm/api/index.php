@@ -167,6 +167,79 @@ function opp_photo(int $id): array
     return ['ok' => true, 'photo' => $web];
 }
 
+/* ---- carrousel « En images » de la page franchise (fl_photos) ---- */
+
+/** La table fl_photos existe-t-elle ? (migration landing-photos.sql passée) */
+function photos_ready(): bool
+{
+    static $has = null;
+    if ($has === null) {
+        try { $has = (bool) db()->query("SHOW TABLES LIKE 'fl_photos'")->fetch(); }
+        catch (Throwable $e) { $has = false; }
+    }
+    return $has;
+}
+
+/** Toutes les diapositives (actives ou non) pour l'écran de gestion. */
+function photos_all(): array
+{
+    if (!photos_ready()) return [];
+    $rows = db()->query('SELECT * FROM fl_photos ORDER BY position, id')->fetchAll();
+    return array_map(fn($r) => [
+        'id' => (int) $r['id'], 'position' => (int) $r['position'],
+        'src' => $r['src'], 'tint' => $r['tint'], 'imgW' => $r['img_w'],
+        'titleFr' => $r['title_fr'], 'subFr' => $r['sub_fr'],
+        'titleNl' => $r['title_nl'], 'subNl' => $r['sub_nl'],
+        'active' => (bool) $r['active'],
+    ], $rows);
+}
+
+/** Crée (id null) ou met à jour une diapositive ; renvoie son id. */
+function photo_save(?int $id, array $b): int
+{
+    $f = [
+        'position' => (int) ($b['position'] ?? 0),
+        'src'      => mb_substr(trim((string) ($b['src'] ?? '')), 0, 255),
+        'tint'     => mb_substr(trim((string) ($b['tint'] ?? '')), 0, 20) ?: null,
+        'img_w'    => mb_substr(trim((string) ($b['imgW'] ?? '')), 0, 10) ?: null,
+        'title_fr' => mb_substr(trim((string) ($b['titleFr'] ?? '')), 0, 160),
+        'sub_fr'   => mb_substr(trim((string) ($b['subFr'] ?? '')), 0, 200) ?: null,
+        'title_nl' => mb_substr(trim((string) ($b['titleNl'] ?? '')), 0, 160) ?: null,
+        'sub_nl'   => mb_substr(trim((string) ($b['subNl'] ?? '')), 0, 200) ?: null,
+        'active'   => !empty($b['active']) ? 1 : 0,
+    ];
+    if ($f['title_fr'] === '') out(['error' => 'title_required'], 422);
+    if ($id === null) {
+        if ($f['src'] === '') $f['src'] = 'img/croissant.png';
+        $cols = implode(',', array_keys($f));
+        $ph = implode(',', array_fill(0, count($f), '?'));
+        db()->prepare("INSERT INTO fl_photos ($cols) VALUES ($ph)")->execute(array_values($f));
+        return (int) db()->lastInsertId();
+    }
+    $set = implode(', ', array_map(fn ($k) => "$k = ?", array_keys($f)));
+    db()->prepare("UPDATE fl_photos SET $set WHERE id = ?")->execute([...array_values($f), $id]);
+    return $id;
+}
+
+/** Photo téléversée pour une diapositive → /crm/uploads/site/, plein cadre. */
+function photo_image(int $id): array
+{
+    if (empty($_FILES['photo']) || ($_FILES['photo']['error'] ?? 1) !== UPLOAD_ERR_OK) {
+        out(['error' => 'no_file'], 422);
+    }
+    $f = $_FILES['photo'];
+    $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) out(['error' => 'bad_type'], 422);
+    if ((int) $f['size'] > 5 * 1024 * 1024) out(['error' => 'too_large'], 422);
+    $dir = __DIR__ . '/../uploads/site';
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) out(['error' => 'mkdir_failed'], 500);
+    $name = $id . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
+    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
+    $web = '/crm/uploads/site/' . $name;
+    db()->prepare('UPDATE fl_photos SET src = ?, img_w = NULL WHERE id = ?')->execute([$web, $id]);
+    return ['ok' => true, 'src' => $web];
+}
+
 /* ---- documents : Lexique (types) + modèles (publipostage) + documents générés ---- */
 
 /** All document types (the Lexique taxonomy). */
@@ -1990,6 +2063,32 @@ try {
         if (!is_array($body)) out(['error' => 'bad_body'], 422);
         write_state($body);
         out(['ok' => true]);
+    }
+
+    /* --- carrousel « En images » de la page franchise (fl_photos) --- */
+    if ($method === 'GET' && $path === '/site-photos') {
+        out(['ready' => photos_ready(), 'photos' => photos_all()]);
+    }
+    if ($method === 'POST' && $path === '/site-photos') {
+        if (!photos_ready()) out(['error' => 'not_ready'], 409);
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        out(['ok' => true, 'id' => photo_save(null, $b)]);
+    }
+    if ($method === 'PUT' && preg_match('#^/site-photos/(\d+)$#', $path, $m)) {
+        if (!photos_ready()) out(['error' => 'not_ready'], 409);
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        out(['ok' => true, 'id' => photo_save((int) $m[1], $b)]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/site-photos/(\d+)$#', $path, $m)) {
+        if (!photos_ready()) out(['error' => 'not_ready'], 409);
+        db()->prepare('DELETE FROM fl_photos WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
+    }
+    if ($method === 'POST' && preg_match('#^/site-photos/(\d+)/image$#', $path, $m)) {
+        if (!photos_ready()) out(['error' => 'not_ready'], 409);
+        out(photo_image((int) $m[1]));
     }
 
     /* --- emplacements / opportunités d'ouverture (cd_opportunities) --- */
