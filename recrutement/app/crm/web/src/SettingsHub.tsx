@@ -91,6 +91,7 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <ContactsBlock settings={settings} onSaved={onSaved} />
       <EmailBlock settings={settings} onSaved={onSaved} />
+      <LeadMailBlock settings={settings} onSaved={onSaved} />
       <NotificationsBlock settings={settings} />
       <GoogleBlock settings={settings} onSaved={onSaved} />
       <LocationsBlock settings={settings} onSaved={onSaved} />
@@ -99,6 +100,96 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
       <AiBlock settings={settings} onSaved={onSaved} />
       <DocusignBlock settings={settings} onSaved={onSaved} />
     </div>
+  )
+}
+
+/* ---------------- E-mails du formulaire de la page franchise ---------------- */
+const DEFAULT_ACK_SUBJECT = "Votre demande d'information — L'Atelier By"
+const DEFAULT_ACK_BODY = `Bonjour {prenom},
+
+Nous avons bien reçu votre demande concernant la franchise L'Atelier By, et nous vous en remercions.
+
+Un membre de notre équipe vous contactera dans les 48 heures pour en discuter avec vous.
+
+Récapitulatif de votre demande :
+· Emplacement souhaité : {emplacement}
+· Téléphone : {telephone}
+
+À très bientôt,
+L'équipe L'Atelier By
+franchise@atelierby.be — 0486.13.25.77`
+const DEFAULT_NOTIFY_SUBJECT = 'Nouvelle demande franchise — {prenom} {nom}'
+const DEFAULT_NOTIFY_BODY = `Une nouvelle demande vient d'arriver par la page franchise.
+
+· Nom : {prenom} {nom}
+· E-mail : {email}
+· Téléphone : {telephone}
+· Emplacement souhaité : {emplacement}
+
+Message :
+{message}
+
+La fiche est déjà créée dans le CRM, à l'étape « Dossier reçu ».`
+
+function LeadMailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [on, setOn] = useState(settings.leadMailEnabled !== false)
+  const [to, setTo] = useState(settings.leadMailTo ?? 'franchise@atelierby.be')
+  const [ackS, setAckS] = useState(settings.leadAckSubject || DEFAULT_ACK_SUBJECT)
+  const [ackB, setAckB] = useState(settings.leadAckBody || DEFAULT_ACK_BODY)
+  const [notS, setNotS] = useState(settings.leadNotifySubject || DEFAULT_NOTIFY_SUBJECT)
+  const [notB, setNotB] = useState(settings.leadNotifyBody || DEFAULT_NOTIFY_BODY)
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const r = await saveSettings({
+      leadMailEnabled: on, leadMailTo: to.trim(),
+      leadAckSubject: ackS, leadAckBody: ackB,
+      leadNotifySubject: notS, leadNotifyBody: notB,
+    })
+    setSaving(false)
+    if (r) { onSaved(r); setMsg({ ok: true, text: 'Modèles enregistrés.' }) } else setMsg({ ok: false, text: "Échec de l'enregistrement." })
+  }
+  const vars = ['{prenom}', '{nom}', '{email}', '{telephone}', '{emplacement}', '{message}']
+  return (
+    <Section icon="📨" title="E-mails du formulaire (page franchise)" subtitle="Accusé de réception au candidat et alerte à l'équipe, à chaque demande reçue." status={<Dot on={on && !!settings.smtpConfigured} />}
+      help={<>À chaque envoi du formulaire de la page franchise, deux e-mails partent : un <b>accusé de réception</b> au candidat et une <b>alerte</b> à votre équipe. Ils utilisent le serveur SMTP réglé plus haut — sans lui, rien n'est envoyé et la demande est quand même enregistrée. Variables disponibles : {vars.join(', ')}.</>}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, cursor: 'pointer' }}>
+        <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT, cursor: 'pointer' }} />
+        <span style={{ fontSize: '13.5px', fontWeight: 600 }}>Envoyer ces e-mails automatiquement</span>
+      </label>
+      {!settings.smtpConfigured && (
+        <div style={{ marginTop: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5C5950' }}>
+          <b style={{ color: ACCENT }}>SMTP non configuré.</b> Renseignez le serveur d'envoi dans « E-mail (envoi &amp; réception) » ci-dessus : sans lui, aucun e-mail ne part.
+        </div>
+      )}
+      <div style={{ marginTop: 14 }}>
+        <label style={label}>Destinataires de l'alerte interne <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(séparés par des virgules)</span></label>
+        <input style={input} value={to} onChange={(e) => setTo(e.target.value)} placeholder="franchise@atelierby.be" />
+      </div>
+      <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid rgba(35,34,32,.08)' }}>
+        <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 10 }}>Accusé de réception — au candidat</div>
+        <label style={label}>Objet</label>
+        <input style={input} value={ackS} onChange={(e) => setAckS(e.target.value)} />
+        <label style={{ ...label, marginTop: 10 }}>Message</label>
+        <textarea style={{ ...input, minHeight: 190, lineHeight: 1.55, resize: 'vertical' }} value={ackB} onChange={(e) => setAckB(e.target.value)} />
+      </div>
+      <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid rgba(35,34,32,.08)' }}>
+        <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 10 }}>Alerte — à votre équipe</div>
+        <label style={label}>Objet</label>
+        <input style={input} value={notS} onChange={(e) => setNotS(e.target.value)} />
+        <label style={{ ...label, marginTop: 10 }}>Message</label>
+        <textarea style={{ ...input, minHeight: 160, lineHeight: 1.55, resize: 'vertical' }} value={notB} onChange={(e) => setNotB(e.target.value)} />
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+        <span style={{ fontSize: '11.5px', color: '#B8B2A8', marginRight: 2 }}>Variables :</span>
+        {vars.map((v) => <code key={v} style={{ fontSize: '11px', background: '#F4EFE8', color: '#6b4420', borderRadius: 5, padding: '2px 7px' }}>{v}</code>)}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14 }}>
+        <Saved msg={msg} />
+        <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+      </div>
+    </Section>
   )
 }
 

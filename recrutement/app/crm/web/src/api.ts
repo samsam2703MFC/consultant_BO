@@ -351,6 +351,10 @@ export type AiSettings = {
   apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
   mailLayout?: string; mailLayoutDefault?: string; mailHtml?: boolean; siteUrl?: string
+  // e-mails automatiques du formulaire de la page franchise
+  leadMailEnabled?: boolean; leadMailTo?: string | null
+  leadAckSubject?: string; leadAckBody?: string
+  leadNotifySubject?: string; leadNotifyBody?: string
   smtpConfigured?: boolean; smtpHost?: string | null; smtpPort?: string | null
   smtpUser?: string | null; smtpFrom?: string | null; smtpFromName?: string | null
   smtpSecure?: string | null
@@ -372,6 +376,9 @@ export async function getSettings(): Promise<AiSettings> {
 }
 export async function saveSettings(data: {
   anthropicApiKey?: string; aiModel?: string
+  leadMailEnabled?: boolean; leadMailTo?: string
+  leadAckSubject?: string; leadAckBody?: string
+  leadNotifySubject?: string; leadNotifyBody?: string
   googleServiceAccount?: string; googleCalendarId?: string; googleCalendarId2?: string; mapsApiKey?: string; apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
   mailLayout?: string; mailHtml?: boolean; siteUrl?: string

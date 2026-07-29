@@ -12,9 +12,65 @@
 declare(strict_types=1);
 
 require __DIR__ . '/db.php';
+require __DIR__ . '/mailer.php';
 $config = require __DIR__ . '/config.php';
 
 const PENDING_ZONE = 'En attente';
+
+/** Modèle d'e-mail réglé dans le CRM, ou valeur par défaut si rien n'est saisi. */
+function lead_tpl(string $key, string $default): string
+{
+    $v = setting($key);
+    return $v !== null && trim($v) !== '' ? $v : $default;
+}
+
+/** Remplace {prenom}, {nom}, {email}, {telephone}, {emplacement}, {message}. */
+function lead_fill(string $tpl, array $v): string
+{
+    return strtr($tpl, [
+        '{prenom}' => $v['first'], '{nom}' => $v['last'], '{email}' => $v['email'],
+        '{telephone}' => $v['phone'] !== '' ? $v['phone'] : '—',
+        '{emplacement}' => $v['zone'], '{message}' => $v['message'] !== '' ? $v['message'] : '—',
+    ]);
+}
+
+/**
+ * Accusé de réception au candidat + notification à l'équipe.
+ * Best-effort : une erreur d'envoi ne doit jamais faire échouer la demande,
+ * qui est déjà enregistrée. Sans SMTP configuré dans le CRM, on ne fait rien.
+ */
+function lead_mails(array $v): array
+{
+    $sent = ['candidate' => false, 'team' => false];
+    if (setting('lead_mail_enabled') === '0' || !smtp_configured()) return $sent;
+    $err = null;
+
+    $subject = lead_fill(lead_tpl('lead_ack_subject', LEAD_ACK_SUBJECT), $v);
+    $body    = lead_fill(lead_tpl('lead_ack_body', LEAD_ACK_BODY), $v);
+    $sent['candidate'] = smtp_send($v['email'], $subject, $body, $err, [], mail_html_for($body));
+
+    $to = setting('lead_mail_to') ?: 'franchise@atelierby.be';
+    $subject = lead_fill(lead_tpl('lead_notify_subject', LEAD_NOTIFY_SUBJECT), $v);
+    $body    = lead_fill(lead_tpl('lead_notify_body', LEAD_NOTIFY_BODY), $v);
+    foreach (array_filter(array_map('trim', explode(',', $to))) as $addr) {
+        if (smtp_send($addr, $subject, $body, $err, [], mail_html_for($body))) $sent['team'] = true;
+    }
+    return $sent;
+}
+
+const LEAD_ACK_SUBJECT = "Votre demande d'information — L'Atelier By";
+const LEAD_ACK_BODY = "Bonjour {prenom},\n\n"
+    . "Nous avons bien reçu votre demande concernant la franchise L'Atelier By, et nous vous en remercions.\n\n"
+    . "Un membre de notre équipe vous contactera dans les 48 heures pour en discuter avec vous.\n\n"
+    . "Récapitulatif de votre demande :\n"
+    . "· Emplacement souhaité : {emplacement}\n"
+    . "· Téléphone : {telephone}\n\n"
+    . "À très bientôt,\nL'équipe L'Atelier By\nfranchise@atelierby.be — 0486.13.25.77";
+const LEAD_NOTIFY_SUBJECT = 'Nouvelle demande franchise — {prenom} {nom}';
+const LEAD_NOTIFY_BODY = "Une nouvelle demande vient d'arriver par la page franchise.\n\n"
+    . "· Nom : {prenom} {nom}\n· E-mail : {email}\n· Téléphone : {telephone}\n"
+    . "· Emplacement souhaité : {emplacement}\n\nMessage :\n{message}\n\n"
+    . "La fiche est déjà créée dans le CRM, à l'étape « Dossier reçu ».";
 
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $allowed = array_map('trim', explode(',', (string) ($config['cors_origins'] ?? '')));
@@ -130,7 +186,14 @@ try {
     out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
 }
 
-out(['ok' => true, 'zone' => $zone, 'account' => $account, 'portalUrl' => '/espace-candidat/']);
+// La demande est enregistrée : les e-mails partent ensuite, hors transaction,
+// pour qu'un incident d'envoi ne fasse jamais perdre une candidature.
+$mails = lead_mails([
+    'first' => $first, 'last' => $last, 'email' => $email,
+    'phone' => $phone, 'message' => $message, 'zone' => $zone,
+]);
+
+out(['ok' => true, 'zone' => $zone, 'mails' => $mails, 'account' => $account, 'portalUrl' => '/espace-candidat/']);
 
 function gen_password(): string
 {

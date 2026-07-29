@@ -367,6 +367,13 @@ function settings_public(): array
             if (is_array($d)) foreach ($d as $k => $v) { if ((int) $v >= 1 && (int) $v <= 11) $out[(string) $k] = (int) $v; }
             return (object) $out;
         })(),
+        // e-mails automatiques déclenchés par le formulaire de la page franchise
+        'leadMailEnabled' => setting('lead_mail_enabled') !== '0',
+        'leadMailTo'      => setting('lead_mail_to') ?: 'franchise@atelierby.be',
+        'leadAckSubject'  => setting('lead_ack_subject') ?: '',
+        'leadAckBody'     => setting('lead_ack_body') ?: '',
+        'leadNotifySubject' => setting('lead_notify_subject') ?: '',
+        'leadNotifyBody'  => setting('lead_notify_body') ?: '',
         'smtpConfigured' => smtp_configured(),
         'smtpHost'       => setting('smtp_host'),
         'smtpPort'       => setting('smtp_port'),
@@ -2196,6 +2203,15 @@ try {
         }
         if (isset($b['aiModel']) && trim((string) $b['aiModel']) !== '') {
             setting_put('ai_model', trim((string) $b['aiModel']));
+        }
+        // e-mails du formulaire de la page franchise ; un modèle vidé revient au texte par défaut
+        if (isset($b['leadMailEnabled'])) setting_put('lead_mail_enabled', !empty($b['leadMailEnabled']) ? '1' : '0');
+        if (isset($b['leadMailTo'])) setting_put('lead_mail_to', mb_substr(trim((string) $b['leadMailTo']), 0, 400));
+        foreach ([
+            'leadAckSubject' => 'lead_ack_subject', 'leadAckBody' => 'lead_ack_body',
+            'leadNotifySubject' => 'lead_notify_subject', 'leadNotifyBody' => 'lead_notify_body',
+        ] as $in => $key) {
+            if (isset($b[$in])) setting_put($key, (string) $b[$in]);
         }
         if (isset($b['googleServiceAccount']) && trim((string) $b['googleServiceAccount']) !== '') {
             $sa = json_decode((string) $b['googleServiceAccount'], true);
