@@ -5,9 +5,21 @@
 USE atelierby_db;
 
 -- CRM candidate gets an email so a landing lead / portal account map to it.
-ALTER TABLE crm_candidates
-  ADD COLUMN IF NOT EXISTS email VARCHAR(190) NULL AFTER name;
-CREATE INDEX idx_crm_candidates_email ON crm_candidates (email);
+-- Compatible MySQL et MariaDB : « ADD COLUMN IF NOT EXISTS » n'existe que sur
+-- MariaDB et fait échouer MySQL avec #1064.
+SET @sql := IF(
+  (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'crm_candidates' AND COLUMN_NAME = 'email') = 0,
+  'ALTER TABLE crm_candidates ADD COLUMN email VARCHAR(190) NULL AFTER name',
+  'DO 0');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql := IF(
+  (SELECT COUNT(*) FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'crm_candidates' AND INDEX_NAME = 'idx_crm_candidates_email') = 0,
+  'CREATE INDEX idx_crm_candidates_email ON crm_candidates (email)',
+  'DO 0');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 -- Portal accounts are matched by email (already UNIQUE on cd_candidates.email).
 -- Landing leads already carry email. Nothing else to change.

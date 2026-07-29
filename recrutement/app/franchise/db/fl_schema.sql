@@ -1,6 +1,7 @@
 -- Franchise Landing — lead capture table (loads into the existing atelierby_db).
--- phpMyAdmin: select atelierby_db → Import; or, en ligne de commande (le client
--- MariaDB utilise latin1 par défaut, ce qui corromprait les accents) :
+-- phpMyAdmin : sélectionner atelierby_db → Importer. En ligne de commande,
+-- préciser l'encodage (le client MariaDB utilise latin1 par défaut, ce qui
+-- corromprait les accents ; MySQL est déjà en utf8mb4) :
 --   mysql --default-character-set=utf8mb4 -u sam -p atelierby_db < fl_schema.sql
 USE atelierby_db;
 
