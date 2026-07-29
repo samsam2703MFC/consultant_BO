@@ -24,9 +24,13 @@ button, input, select, textarea { font-family: inherit; }
 .la-foot-link:hover { color: #8D1D2C !important; }
 .la-soc:hover { background: #8D1D2C !important; color: #fff !important; border-color: #8D1D2C !important; }
 .la-spot:hover { background: #F7EFE6 !important; border-color: rgba(141,29,44,.28) !important; }
+.la-phslide { flex: 0 0 46%; }
+.la-phtrack { scrollbar-width: none; }
+.la-phtrack::-webkit-scrollbar { display: none; }
+.la-pharrow:hover { background: #8D1D2C !important; border-color: #8D1D2C !important; color: #fff !important; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: #8D1D2C !important; box-shadow: 0 0 0 3px rgba(141,29,44,.13) !important; }
 
 @media (max-width:1024px) { .la-nav-wrap { display: none !important; } .la-lang-hd { display: none !important; } .la-burger { display: flex !important; } }
-@media (max-width:840px) { .la-2col { grid-template-columns: 1fr !important; } .la-hero-art { display: none !important; } }
+@media (max-width:840px) { .la-2col { grid-template-columns: 1fr !important; } .la-hero-art { display: none !important; } .la-phslide { flex-basis: 84% !important; } .la-phhead { flex-direction: column !important; align-items: flex-start !important; } }
 @media (max-width:760px) { .la-offer { grid-template-columns: 1fr !important; } .la-shops { grid-template-columns: 1fr 1fr !important; } .la-team { grid-template-columns: 1fr !important; } .la-nums { grid-template-columns: 1fr 1fr !important; } .la-vids { grid-template-columns: 1fr !important; } .la-frow { grid-template-columns: 1fr !important; } .la-offer .span2 { grid-column: auto !important; } }
 @media (max-width:540px) { .la-pad { padding-left: 20px !important; padding-right: 20px !important; } .la-hero-h { font-size: 33px !important; } .la-shops { grid-template-columns: 1fr !important; } .la-chips { gap: 9px !important; } }

@@ -34,6 +34,17 @@ const SHOPS = [
   ['Sombreffe', 'Namur · depuis 2019', 'Nathalie Lambert', '+21 %', 'savoury-tart.png', '#F5E9DC', 118],
 ] as const
 
+// Diapositives du carrousel « En images » — visuels produits en attendant les
+// vraies photos (remplacer src, ou ajouter cover: true pour une photo plein cadre).
+const PHOTOS = [
+  { src: 'sandwiches.png', tint: '#F1E3D0', w: '72%', t: 'photos.s1', fr: 'La boutique de Wavre', st: 'photos.s1b', sfr: 'Cœur du Brabant wallon · depuis 2022' },
+  { src: 'croissant.png', tint: '#F6E7D6', w: '54%', t: 'photos.s2', fr: 'Viennoiseries ProdAtelier', st: 'photos.s2b', sfr: 'livrées chaque matin' },
+  { src: 'cake.png', tint: '#EFE7DA', w: '50%', t: 'photos.s3', fr: 'Pâtisserie fine', st: 'photos.s3b', sfr: '100 % maison' },
+  { src: 'savoury-tart.png', tint: '#F5E9DC', w: '56%', t: 'photos.s4', fr: 'Le salé du midi', st: 'photos.s4b', sfr: 'préparé sur place' },
+  { src: 'cupcake.png', tint: '#F6E7D6', w: '46%', t: 'photos.s5', fr: 'Créations de saison', st: 'photos.s5b', sfr: 'éditions limitées' },
+  { src: 'bread-1.png', tint: '#F1E3D0', w: '58%', t: 'photos.s6', fr: 'Boulangerie au levain', st: 'photos.s6b', sfr: 'cuite du jour' },
+] as const
+
 export default function App() {
   const [lang, setLang] = useState<'fr' | 'nl'>('fr')
   const [menu, setMenu] = useState(false)
@@ -85,6 +96,34 @@ export default function App() {
       .catch(() => { /* liste de secours */ })
     return () => { alive = false }
   }, [])
+
+  // carrousel « En images » : défilement natif (scroll-snap) + avance auto
+  const phTrack = useRef<HTMLDivElement>(null)
+  const [phIdx, setPhIdx] = useState(0)
+  const [phPaused, setPhPaused] = useState(false)
+  const phStep = () => {
+    const t = phTrack.current
+    const first = t?.firstElementChild as HTMLElement | null
+    return first ? first.offsetWidth + 18 : 0
+  }
+  const phGo = (i: number) => {
+    const t = phTrack.current, st = phStep()
+    if (t && st) t.scrollTo({ left: (((i % PHOTOS.length) + PHOTOS.length) % PHOTOS.length) * st, behavior: 'smooth' })
+  }
+  useEffect(() => {
+    if (phPaused) return
+    const t = setInterval(() => {
+      const el = phTrack.current, st = phStep()
+      if (!el || !st) return
+      const cur = Math.round(el.scrollLeft / st)
+      phGo(cur + 1 >= PHOTOS.length ? 0 : cur + 1)
+    }, 4000)
+    return () => clearInterval(t)
+  }, [phPaused])
+  const phScroll = () => {
+    const el = phTrack.current, st = phStep()
+    if (el && st) setPhIdx(Math.min(PHOTOS.length - 1, Math.max(0, Math.round(el.scrollLeft / st))))
+  }
 
   const nav = (id: string) => (e: React.MouseEvent) => {
     e.preventDefault(); setMenu(false)
@@ -222,11 +261,53 @@ export default function App() {
         </div>
       </section>
 
-      {/* 02 · OFFRE */}
+      {/* 02 · PHOTOS */}
+      <section id="photos" style={{ padding: '64px 0', borderTop: '1px solid rgba(35,34,32,.08)' }}
+        onMouseEnter={() => setPhPaused(true)} onMouseLeave={() => setPhPaused(false)}
+        onTouchStart={() => setPhPaused(true)} onTouchEnd={() => setPhPaused(false)}>
+        <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
+          <div className="la-rev la-phhead" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 24 }}>
+            <div style={{ maxWidth: '60ch' }}>
+              {eyebrow('02', 'photos.eyebrow', 'En images')}
+              <h2 style={h2Style}>{L('photos.title', 'La vie du réseau, en grand')}</h2>
+              <p style={ledeStyle}>{L('photos.lede', 'Boutiques, vitrines et savoir-faire : un aperçu du quotidien. Le carrousel défile tout seul — naviguez à la flèche, ou du doigt sur mobile.')}</p>
+            </div>
+            <div style={{ display: 'flex', gap: 10, flex: '0 0 auto', paddingBottom: 6 }}>
+              <button className="la-pharrow" aria-label={L('photos.prev', 'Photo précédente')} onClick={() => phGo(phIdx - 1)} style={{ width: 46, height: 46, borderRadius: '50%', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .2s,color .2s,border-color .2s' }}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M11 19l-7-7 7-7" /></svg>
+              </button>
+              <button className="la-pharrow" aria-label={L('photos.next', 'Photo suivante')} onClick={() => phGo(phIdx + 1)} style={{ width: 46, height: 46, borderRadius: '50%', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .2s,color .2s,border-color .2s' }}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
+              </button>
+            </div>
+          </div>
+          <div ref={phTrack} onScroll={phScroll} className="la-rev la-phtrack" style={{ display: 'flex', gap: 18, marginTop: 34, overflowX: 'auto', scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch' }}>
+            {PHOTOS.map((ph) => (
+              <figure key={ph.src} className="la-phslide" style={{ margin: 0, scrollSnapAlign: 'start' }}>
+                <div style={{ position: 'relative', height: 'clamp(240px,34vw,330px)', borderRadius: 18, border: '1px solid rgba(35,34,32,.1)', background: ph.tint, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <img src={`img/${ph.src}`} alt={L(ph.t, ph.fr)} style={{ width: ph.w, maxWidth: 420, filter: 'drop-shadow(0 18px 28px rgba(60,40,20,.28))' }} />
+                  <figcaption style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '26px 16px 12px', background: 'linear-gradient(to top, rgba(28,20,12,.55) 30%, rgba(28,20,12,0))', color: '#fff' }}>
+                    <b style={{ display: 'block', fontSize: '14px', fontWeight: 600, letterSpacing: '.01em' }}>{L(ph.t, ph.fr)}</b>
+                    <span style={{ fontSize: '11.5px', opacity: 0.85 }}>{L(ph.st, ph.sfr)}</span>
+                  </figcaption>
+                </div>
+              </figure>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 7, justifyContent: 'center', marginTop: 24, alignItems: 'center' }}>
+            {PHOTOS.map((ph, i) => (
+              <button key={ph.src} aria-label={`${i + 1}/${PHOTOS.length}`} onClick={() => phGo(i)} style={{ width: phIdx === i ? 22 : 7, height: 7, borderRadius: 999, border: 'none', padding: 0, cursor: 'pointer', background: phIdx === i ? RUBY : '#D8D3CA', transition: 'width .3s,background .3s' }} />
+            ))}
+          </div>
+          <p style={{ textAlign: 'center', fontSize: '11.5px', color: '#B8B2A8', margin: '12px 0 0' }}>{L('photos.auto', 'Défilement automatique · en pause au survol')}</p>
+        </div>
+      </section>
+
+      {/* 03 · OFFRE */}
       <section id="offre" style={{ padding: '70px 0', borderTop: '1px solid rgba(35,34,32,.08)' }}>
         <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
           <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 34 }}>
-            {eyebrow('02', 'offre.eyebrow', 'Ce que nous offrons')}
+            {eyebrow('03', 'offre.eyebrow', 'Ce que nous offrons')}
             <h2 style={h2Style}>{L('offre.title', "Un accompagnement complet, du premier contact à l'ouverture")}</h2>
             <p style={ledeStyle}>{L('offre.lede', "Tout ce dont vous avez besoin pour lancer et piloter votre boutique — la production, les outils, le financement et l'humain.")}</p>
           </div>
@@ -258,7 +339,7 @@ export default function App() {
       <section id="videos" style={{ padding: '64px 0', borderTop: '1px solid rgba(35,34,32,.08)', background: '#F7F2EA' }}>
         <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
           <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 30 }}>
-            {eyebrow('03', 'videos.eyebrow', 'En vidéo')}
+            {eyebrow('04', 'videos.eyebrow', 'En vidéo')}
             <h2 style={h2Style}>{L('videos.title', 'Le réseau, raconté par ceux qui le vivent')}</h2>
             <p style={ledeStyle}>{L('videos.lede', 'Immersion en boutique, parcours de franchisés, coulisses de la production. Les vidéos seront intégrées ici.')}</p>
           </div>
@@ -316,7 +397,7 @@ export default function App() {
       <section id="equipe" style={{ padding: '70px 0', borderTop: '1px solid rgba(35,34,32,.08)' }}>
         <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
           <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 34 }}>
-            {eyebrow('04', 'equipe.eyebrow', "L'équipe")}
+            {eyebrow('05', 'equipe.eyebrow', "L'équipe")}
             <h2 style={h2Style}>{L('equipe.title', 'Des personnes réelles derrière chaque étape')}</h2>
             <p style={ledeStyle}>{L('equipe.lede', 'De la direction à la production, une équipe qui vous accompagne à chaque instant de votre projet.')}</p>
           </div>
@@ -329,7 +410,7 @@ export default function App() {
       <section id="parcours" style={{ padding: '70px 0', borderTop: '1px solid rgba(35,34,32,.08)', background: '#F7F2EA' }}>
         <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
           <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 40 }}>
-            {eyebrow('05', 'parcours.eyebrow', 'Le parcours de lancement')}
+            {eyebrow('06', 'parcours.eyebrow', 'Le parcours de lancement')}
             <h2 style={h2Style}>{L('parcours.title', "Dix étapes, de la découverte à l'ouverture")}</h2>
             <p style={ledeStyle}>{L('parcours.lede', 'Un chemin clair et balisé — vous savez toujours où vous en êtes et ce qui vient ensuite.')}</p>
           </div>
@@ -363,7 +444,7 @@ export default function App() {
       <section id="profil" style={{ padding: '70px 0', borderTop: '1px solid rgba(35,34,32,.08)' }}>
         <div className="la-pad la-2col" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px', display: 'grid', gridTemplateColumns: '.9fr 1.1fr', gap: 48, alignItems: 'start' }}>
           <div className="la-rev">
-            {eyebrow('06', 'profil.eyebrow', 'Profil recherché')}
+            {eyebrow('07', 'profil.eyebrow', 'Profil recherché')}
             <h2 style={{ ...h2Style, maxWidth: '16ch' }}>{L('profil.title', 'Et si c\'était vous ?')}</h2>
             <p style={{ ...ledeStyle, marginBottom: 24, maxWidth: '46ch' }}>{L('profil.lede', 'Nous cherchons avant tout des personnalités. Voici ce qui compte vraiment pour réussir avec L\'Atelier By.')}</p>
             <div style={{ background: RUBY, color: '#fff', borderRadius: 16, padding: '24px 26px', position: 'relative', overflow: 'hidden' }}>
@@ -386,7 +467,7 @@ export default function App() {
       <section id="zones" style={{ padding: '64px 0', borderTop: '1px solid rgba(35,34,32,.08)', background: '#F7F2EA' }}>
         <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
           <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 30 }}>
-            {eyebrow('07', 'zones.eyebrow', "Opportunités d'implantation")}
+            {eyebrow('08', 'zones.eyebrow', "Opportunités d'implantation")}
             <h2 style={h2Style}>{L('zones.title', 'Des zones disponibles, partout en Belgique')}</h2>
             <p style={ledeStyle}>{L('zones.lede', 'Nous étudions les implantations dans toute la Wallonie, le Brabant et la Flandre. Voici quelques zones prioritaires — dites-nous la vôtre.')}</p>
           </div>
@@ -429,7 +510,7 @@ export default function App() {
       <section id="contact" style={{ padding: '74px 0', borderTop: '1px solid rgba(35,34,32,.08)' }}>
         <div className="la-pad la-2col" style={{ maxWidth: 1080, margin: '0 auto', padding: '0 32px', display: 'grid', gridTemplateColumns: '.95fr 1.05fr', gap: 52, alignItems: 'start' }}>
           <div className="la-rev">
-            {eyebrow('08', 'contact.eyebrow', 'Contact')}
+            {eyebrow('09', 'contact.eyebrow', 'Contact')}
             <h2 style={{ fontWeight: 400, fontSize: 'clamp(28px,3.6vw,42px)', lineHeight: 1.1, letterSpacing: '-.02em', margin: '0 0 18px', maxWidth: '14ch' }}>{L('contact.title', 'Parlons de votre projet')}</h2>
             <p style={{ fontSize: '16.5px', lineHeight: 1.62, color: '#5C5950', margin: '0 0 28px', maxWidth: '44ch' }}>{L('contact.lede', 'Contactez-nous et nous vous recontacterons dans les plus brefs délais pour organiser une présentation détaillée.')}</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
