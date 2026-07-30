@@ -282,8 +282,20 @@ function videos_all(): array
         'url' => (string) ($r['url'] ?? ''),
         'titleFr' => $r['title_fr'], 'subFr' => $r['sub_fr'],
         'titleNl' => $r['title_nl'], 'subNl' => $r['sub_nl'],
+        'portrait' => (bool) ($r['portrait'] ?? 0),
         'active' => (bool) $r['active'],
     ], $rows);
+}
+
+/** La colonne « portrait » existe-t-elle (migration landing-videos-portrait.sql) ? */
+function videos_portrait_ready(): bool
+{
+    static $has = null;
+    if ($has === null) {
+        try { $has = (bool) db()->query("SHOW COLUMNS FROM fl_videos LIKE 'portrait'")->fetch(); }
+        catch (Throwable $e) { $has = false; }
+    }
+    return $has;
 }
 
 /** Crée (id null) ou met à jour une vidéo, en préservant « entre 1 et 5 ». */
@@ -298,6 +310,9 @@ function video_save(?int $id, array $b): int
         'sub_nl'   => mb_substr(trim((string) ($b['subNl'] ?? '')), 0, 200) ?: null,
         'active'   => !empty($b['active']) ? 1 : 0,
     ];
+    if (videos_portrait_ready()) {
+        $f['portrait'] = !empty($b['portrait']) ? 1 : 0;
+    }
     if ($f['title_fr'] === '') out(['error' => 'title_required'], 422);
     $pdo = db();
     if ($id === null) {
@@ -2189,7 +2204,7 @@ try {
 
     /* --- carrousel « En vidéo » de la page franchise (fl_videos, 1 à 5) --- */
     if ($method === 'GET' && $path === '/site-videos') {
-        out(['ready' => videos_ready(), 'videos' => videos_all()]);
+        out(['ready' => videos_ready(), 'portraitReady' => videos_portrait_ready(), 'videos' => videos_all()]);
     }
     if ($method === 'POST' && $path === '/site-videos') {
         if (!videos_ready()) out(['error' => 'not_ready'], 409);

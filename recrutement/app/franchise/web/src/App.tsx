@@ -52,7 +52,7 @@ const FALLBACK_PHOTOS: Photo[] = [
 
 // Vidéos du carrousel « En vidéo » — servies par GET /videos (table fl_videos,
 // 1 à 5 vidéos gérées depuis le CRM). Liste de secours pour l'aperçu hors ligne.
-type Video = { url: string; fr: string; sfr: string; nl: string; snl: string }
+type Video = { url: string; fr: string; sfr: string; nl: string; snl: string; portrait?: boolean }
 const FALLBACK_VIDEOS: Video[] = [
   { url: '', fr: "Bienvenue chez L'Atelier By", sfr: "Présentation de l'enseigne", nl: "Welkom bij L'Atelier By", snl: 'Voorstelling van het merk' },
   { url: '', fr: 'Paroles de franchisés', sfr: 'Ils ont ouvert leur boutique', nl: 'Woord van franchisenemers', snl: 'Zij openden hun winkel' },
@@ -581,15 +581,17 @@ export default function App() {
               const sub = lang === 'fr' ? v.sfr : v.snl || v.sfr
               const thumb = v.url ? videoThumb(v.url) : null
               const emb = playing === i && v.url ? embedUrl(v.url) : null
+              // vidéo verticale : case « Portrait » du CRM, ou lien YouTube Shorts
+              const port = !!v.portrait || /\/shorts\//.test(v.url)
               return (
-                <figure key={`${v.url}-${i}`} className="la-vidslide" style={{ margin: 0, scrollSnapAlign: 'start' }}>
+                <figure key={`${v.url}-${i}`} className={port ? 'la-vidslide la-vidslide-portrait' : 'la-vidslide'} style={{ margin: 0, scrollSnapAlign: 'start' }}>
                   <div className={v.url ? 'la-vid' : undefined} onClick={() => {
                     if (!v.url || playing === i) return
                     // lecteur intégré (YouTube, Vimeo, Drive, Dailymotion, Dropbox, fichier) ;
                     // en tout dernier recours, le lien s'ouvre dans un onglet
                     const inline = !!embedUrl(v.url) || !!fileVideoUrl(v.url)
                     if (inline) { setPlaying(i); vidGo(i) } else window.open(v.url, '_blank', 'noopener')
-                  }} style={{ position: 'relative', aspectRatio: '16/9', borderRadius: 14, overflow: 'hidden', background: thumb ? `#000 center/cover no-repeat url("${thumb}")` : VID_BGS[i % VID_BGS.length], border: '1px solid rgba(35,34,32,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: v.url ? 'pointer' : 'default' }}>
+                  }} style={{ position: 'relative', aspectRatio: port ? '9/16' : '16/9', borderRadius: 14, overflow: 'hidden', background: thumb ? `#000 center/cover no-repeat url("${thumb}")` : VID_BGS[i % VID_BGS.length], border: '1px solid rgba(35,34,32,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: v.url ? 'pointer' : 'default' }}>
                     {playing === i && v.url ? (
                       emb
                         ? <iframe src={emb} title={title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />

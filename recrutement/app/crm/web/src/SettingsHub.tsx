@@ -520,10 +520,11 @@ const ytThumb = (url: string) => {
 
 function SiteVideosBlock() {
   const [ready, setReady] = useState(true)
+  const [portraitReady, setPortraitReady] = useState(true)
   const [rows, setRows] = useState<SiteVideo[]>([])
   const [busy, setBusy] = useState<number | null>(null)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  const load = () => listSiteVideos().then((d) => { setReady(d.ready); setRows(d.videos) })
+  const load = () => listSiteVideos().then((d) => { setReady(d.ready); setPortraitReady(d.portraitReady); setRows(d.videos) })
   useEffect(() => { load() }, [])
   const patch = (id: number, p: Partial<SiteVideo>) => setRows((l) => l.map((r) => (r.id === id ? { ...r, ...p } : r)))
   const save = async (r: SiteVideo) => {
@@ -580,10 +581,15 @@ function SiteVideosBlock() {
                 <button style={{ ...btn, padding: '3px 9px' }} disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label="Descendre">↓</button>
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 10, flexWrap: 'wrap' }}>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}>
                 <input type="checkbox" checked={r.active} onChange={(e) => patch(r.id, { active: e.target.checked })} style={{ width: 15, height: 15, accentColor: ACCENT }} />
                 Visible sur le site
+              </label>
+              <label title={portraitReady ? 'Vidéo verticale (téléphone) : carte et lecteur en 9:16' : 'Importez app/db/landing-videos-portrait.sql pour activer ce réglage'}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', fontWeight: 600, cursor: portraitReady ? 'pointer' : 'not-allowed', opacity: portraitReady ? 1 : 0.45 }}>
+                <input type="checkbox" disabled={!portraitReady} checked={!!r.portrait} onChange={(e) => patch(r.id, { portrait: e.target.checked })} style={{ width: 15, height: 15, accentColor: ACCENT }} />
+                Format portrait (9:16)
               </label>
               <span style={{ flex: 1 }} />
               <button style={{ ...btn, color: ACCENT, opacity: rows.length <= 1 ? 0.5 : 1 }} disabled={rows.length <= 1} onClick={() => remove(r)}>Supprimer</button>

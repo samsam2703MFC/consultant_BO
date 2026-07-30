@@ -191,15 +191,16 @@ export async function uploadSitePhotoImage(id: number, file: File): Promise<stri
 export type SiteVideo = {
   id: number; position: number; url: string
   titleFr: string; subFr: string | null; titleNl: string | null; subNl: string | null
+  portrait?: boolean
   active: boolean
 }
-export async function listSiteVideos(): Promise<{ ready: boolean; videos: SiteVideo[] }> {
+export async function listSiteVideos(): Promise<{ ready: boolean; portraitReady: boolean; videos: SiteVideo[] }> {
   try {
     const r = await apiFetch('/site-videos')
-    if (!r.ok) return { ready: false, videos: [] }
+    if (!r.ok) return { ready: false, portraitReady: false, videos: [] }
     const d = await r.json()
-    return { ready: !!d?.ready, videos: Array.isArray(d?.videos) ? d.videos : [] }
-  } catch { return { ready: false, videos: [] } }
+    return { ready: !!d?.ready, portraitReady: !!d?.portraitReady, videos: Array.isArray(d?.videos) ? d.videos : [] }
+  } catch { return { ready: false, portraitReady: false, videos: [] } }
 }
 /** Enregistre ; renvoie l'id, ou un message d'erreur (règle « entre 1 et 5 »). */
 export async function saveSiteVideo(id: number | null, data: Partial<SiteVideo>): Promise<{ id: number | null; error?: string }> {

@@ -177,9 +177,10 @@ function landing_photos(PDO $pdo): array
 function landing_videos(PDO $pdo): array
 {
     try {
+        // SELECT * : la colonne « portrait » peut manquer tant que la
+        // migration landing-videos-portrait.sql n'est pas importée.
         $rows = $pdo->query(
-            'SELECT url, title_fr, sub_fr, title_nl, sub_nl
-               FROM fl_videos WHERE active = 1 ORDER BY position, id LIMIT 5'
+            'SELECT * FROM fl_videos WHERE active = 1 ORDER BY position, id LIMIT 5'
         )->fetchAll();
     } catch (Throwable $e) {
         return [];
@@ -188,6 +189,7 @@ function landing_videos(PDO $pdo): array
         'url' => (string) ($r['url'] ?? ''),
         'fr' => (string) $r['title_fr'], 'sfr' => (string) ($r['sub_fr'] ?? ''),
         'nl' => (string) ($r['title_nl'] ?? ''), 'snl' => (string) ($r['sub_nl'] ?? ''),
+        'portrait' => (bool) ($r['portrait'] ?? 0),
     ], $rows);
 }
 

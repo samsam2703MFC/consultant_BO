@@ -43,5 +43,6 @@ CREATE TABLE IF NOT EXISTS fl_videos (
   sub_fr   VARCHAR(200) NULL,
   title_nl VARCHAR(160) NULL,
   sub_nl   VARCHAR(200) NULL,
+  portrait TINYINT(1)   NOT NULL DEFAULT 0,  -- vidéo verticale (9:16)
   active   TINYINT(1)   NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
