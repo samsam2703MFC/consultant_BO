@@ -63,24 +63,86 @@ function lead_fill(string $tpl, array $v): string
 }
 
 /**
- * Accusé de réception au candidat + notification à l'équipe.
- * Best-effort : une erreur d'envoi ne doit jamais faire échouer la demande,
- * qui est déjà enregistrée. Sans SMTP configuré dans le CRM, on ne fait rien.
+ * Trace un échange dans la messagerie du CRM (table crm_messages, liée au
+ * prospect par son nom). Best-effort : table absente = aucun effet.
  */
-function lead_mails(array $v): array
+function lead_log(PDO $pdo, array $r): void
+{
+    try {
+        $pdo->prepare(
+            'INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, created_by)
+             VALUES (?,?,?,?,?,?,?,?,?,?)'
+        )->execute([
+            mb_substr((string) $r['prospect'], 0, 200), $r['direction'], 'email',
+            $r['to'] ?? null, $r['from'] ?? null,
+            mb_substr((string) $r['subject'], 0, 255), $r['body'],
+            $r['status'], $r['error'] ?? null, 'Formulaire site',
+        ]);
+    } catch (Throwable $e) {
+        // messagerie non installée sur cette base : la demande reste prioritaire
+    }
+}
+
+/**
+ * Accusé de réception au candidat + notification à l'équipe, chacun tracé dans
+ * la messagerie du CRM (le mot de passe temporaire n'y est jamais écrit).
+ * Best-effort : une erreur d'envoi ne doit jamais faire échouer la demande,
+ * qui est déjà enregistrée. Sans SMTP configuré dans le CRM, rien ne part mais
+ * l'échec est visible dans la messagerie.
+ */
+function lead_mails(PDO $pdo, array $v): array
 {
     $sent = ['candidate' => false, 'team' => false];
-    if (setting('lead_mail_enabled') === '0' || !smtp_configured()) return $sent;
-    $err = null;
+    if (setting('lead_mail_enabled') === '0') return $sent;
+
+    // Nom de fiche CRM réel pour ce candidat (la fiche peut préexister sous un
+    // autre libellé) — c'est la clé qui relie le fil de la messagerie.
+    $prospect = trim($v['first'] . ' ' . $v['last']);
+    try {
+        $st = $pdo->prepare('SELECT name FROM crm_candidates WHERE email = ? LIMIT 1');
+        $st->execute([$v['email']]);
+        $n = $st->fetchColumn();
+        if (is_string($n) && trim($n) !== '') $prospect = trim($n);
+    } catch (Throwable $e) {
+    }
+    $team = setting('lead_mail_to') ?: 'franchise@atelierby.be';
+
+    // Le message laissé dans le formulaire entre dans le fil comme « reçu ».
+    if ($v['message'] !== '') {
+        lead_log($pdo, [
+            'prospect' => $prospect, 'direction' => 'entrant', 'to' => $team,
+            'from' => $v['email'], 'subject' => 'Message du formulaire franchise',
+            'body' => $v['message'], 'status' => 'recu',
+        ]);
+    }
 
     $subject = lead_fill(lead_tpl('lead_ack_subject', LEAD_ACK_SUBJECT), $v);
     $body    = lead_fill(lead_tpl('lead_ack_body', LEAD_ACK_BODY), $v);
-    $sent['candidate'] = smtp_send($v['email'], $subject, $body, $err, [], mail_html_for($body));
+    // Version journalisée : le mot de passe temporaire est masqué.
+    $logBody = !empty($v['accountPassword'])
+        ? str_replace($v['accountPassword'], '••••••••', $body) : $body;
 
-    $to = setting('lead_mail_to') ?: 'franchise@atelierby.be';
+    if (!smtp_configured()) {
+        lead_log($pdo, [
+            'prospect' => $prospect, 'direction' => 'sortant', 'to' => $v['email'],
+            'from' => null, 'subject' => $subject, 'body' => $logBody,
+            'status' => 'echec', 'error' => 'SMTP non configuré (CRM → Paramètres → E-mail)',
+        ]);
+        return $sent;
+    }
+
+    $err = null;
+    $sent['candidate'] = smtp_send($v['email'], $subject, $body, $err, [], mail_html_for($body));
+    lead_log($pdo, [
+        'prospect' => $prospect, 'direction' => 'sortant', 'to' => $v['email'],
+        'from' => setting('smtp_from'), 'subject' => $subject, 'body' => $logBody,
+        'status' => $sent['candidate'] ? 'envoye' : 'echec',
+        'error' => $sent['candidate'] ? null : ($err ?: 'échec SMTP'),
+    ]);
+
     $subject = lead_fill(lead_tpl('lead_notify_subject', LEAD_NOTIFY_SUBJECT), $v);
     $body    = lead_fill(lead_tpl('lead_notify_body', LEAD_NOTIFY_BODY), $v);
-    foreach (array_filter(array_map('trim', explode(',', $to))) as $addr) {
+    foreach (array_filter(array_map('trim', explode(',', $team))) as $addr) {
         if (smtp_send($addr, $subject, $body, $err, [], mail_html_for($body))) $sent['team'] = true;
     }
     return $sent;
@@ -293,7 +355,7 @@ try {
 
 // La demande est enregistrée : les e-mails partent ensuite, hors transaction,
 // pour qu'un incident d'envoi ne fasse jamais perdre une candidature.
-$mails = lead_mails([
+$mails = lead_mails($pdo, [
     'first' => $first, 'last' => $last, 'email' => $email,
     'phone' => $phone, 'message' => $message, 'zone' => $zone,
     'accountCreated' => $account['created'], 'accountPassword' => $account['password'],
