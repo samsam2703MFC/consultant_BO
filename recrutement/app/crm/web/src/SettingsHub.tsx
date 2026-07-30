@@ -92,6 +92,7 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
       <ContactsBlock settings={settings} onSaved={onSaved} />
       <EmailBlock settings={settings} onSaved={onSaved} />
       <LeadMailBlock settings={settings} onSaved={onSaved} />
+      <PortalBlock settings={settings} onSaved={onSaved} />
       <SitePhotosBlock />
       <SiteVideosBlock />
       <NotificationsBlock settings={settings} />
@@ -102,6 +103,62 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
       <AiBlock settings={settings} onSaved={onSaved} />
       <DocusignBlock settings={settings} onSaved={onSaved} />
     </div>
+  )
+}
+
+/* ---------------- Sections & contact de l'espace candidat ---------------- */
+const PORTAL_SECTIONS: Array<{ key: 'videos' | 'badges' | 'documents' | 'map' | 'investors' | 'agenda'; label: string; hint: string }> = [
+  { key: 'videos', label: 'Vidéothèque', hint: 'vidéos « Comment ça marche » + quiz' },
+  { key: 'badges', label: 'Badges', hint: 'la collection de 9 badges' },
+  { key: 'documents', label: 'Documents', hint: 'brochure, FAQ, DIP…' },
+  { key: 'map', label: 'Emplacements', hint: 'carte du réseau (niveau 2)' },
+  { key: 'investors', label: 'Investisseurs', hint: 'partenaires co-financement (niveau 2)' },
+  { key: 'agenda', label: 'Agenda', hint: 'réservation de créneaux (niveau 2)' },
+]
+
+function PortalBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const all = { videos: true, badges: true, documents: true, map: true, investors: true, agenda: true }
+  const [secs, setSecs] = useState({ ...all, ...(settings.portalSections ?? {}) })
+  const [email, setEmail] = useState(settings.portalContactEmail ?? '')
+  const [wa, setWa] = useState(settings.portalWhatsapp ?? '')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const r = await saveSettings({ portalSections: secs, portalContactEmail: email.trim(), portalWhatsapp: wa.trim() })
+    setSaving(false)
+    if (r) { onSaved(r); setMsg({ ok: true, text: 'Espace candidat mis à jour.' }) } else setMsg({ ok: false, text: "Échec de l'enregistrement." })
+  }
+  const offCount = PORTAL_SECTIONS.filter((s) => !secs[s.key]).length
+  return (
+    <Section icon="🧑‍🍳" title="Espace candidat (sections & contact)" subtitle="Activez ou masquez chaque section du portail, et réglez le contact du tableau de bord." status={<Dot on={offCount === 0} />}
+      help={<>Chaque interrupteur montre ou masque la section correspondante de l'<b>espace candidat</b> (menu, cartes du tableau de bord et accès direct — l'API refuse aussi les actions d'une section masquée). Le <b>contact</b> alimente le bouton « Envoyer un message » (e-mail, sinon celui du recruteur) et le bouton <b>WhatsApp</b> (masqué si aucun numéro).</>}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12 }} className="crm-contacts-grid">
+        {PORTAL_SECTIONS.map((s) => (
+          <label key={s.key} style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px', cursor: 'pointer', background: secs[s.key] ? '#fff' : '#F7F5F1', opacity: secs[s.key] ? 1 : 0.75 }}>
+            <input type="checkbox" checked={secs[s.key]} onChange={(e) => setSecs((v) => ({ ...v, [s.key]: e.target.checked }))} style={{ width: 15, height: 15, accentColor: ACCENT, flex: '0 0 auto' }} />
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#232220' }}>{s.label}</span>
+              <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C' }}>{s.hint}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 14 }} className="crm-contacts-grid">
+        <div>
+          <label style={label}>E-mail du bouton « Envoyer un message » <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(vide = e-mail du recruteur)</span></label>
+          <input style={input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="franchise@atelierby.be" />
+        </div>
+        <div>
+          <label style={label}>Numéro WhatsApp <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(vide = bouton masqué)</span></label>
+          <input style={input} value={wa} onChange={(e) => setWa(e.target.value)} placeholder="32486132577" />
+        </div>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14 }}>
+        <Saved msg={msg} />
+        <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer'}</button>
+      </div>
+    </Section>
   )
 }
 

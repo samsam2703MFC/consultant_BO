@@ -429,6 +429,8 @@ export type AiSettings = {
   leadMailEnabled?: boolean; leadMailTo?: string | null
   leadAckSubject?: string; leadAckBody?: string
   leadNotifySubject?: string; leadNotifyBody?: string
+  portalSections?: { videos: boolean; badges: boolean; documents: boolean; map: boolean; investors: boolean; agenda: boolean }
+  portalContactEmail?: string; portalWhatsapp?: string
   smtpConfigured?: boolean; smtpHost?: string | null; smtpPort?: string | null
   smtpUser?: string | null; smtpFrom?: string | null; smtpFromName?: string | null
   smtpSecure?: string | null
@@ -453,6 +455,8 @@ export async function saveSettings(data: {
   leadMailEnabled?: boolean; leadMailTo?: string
   leadAckSubject?: string; leadAckBody?: string
   leadNotifySubject?: string; leadNotifyBody?: string
+  portalSections?: { videos: boolean; badges: boolean; documents: boolean; map: boolean; investors: boolean; agenda: boolean }
+  portalContactEmail?: string; portalWhatsapp?: string
   googleServiceAccount?: string; googleCalendarId?: string; googleCalendarId2?: string; mapsApiKey?: string; apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
   mailLayout?: string; mailHtml?: boolean; siteUrl?: string

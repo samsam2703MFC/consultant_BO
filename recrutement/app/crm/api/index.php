@@ -528,6 +528,17 @@ function settings_public(): array
         'leadAckBody'     => setting('lead_ack_body') ?: '',
         'leadNotifySubject' => setting('lead_notify_subject') ?: '',
         'leadNotifyBody'  => setting('lead_notify_body') ?: '',
+        // espace candidat : sections visibles + contact du tableau de bord
+        'portalSections' => [
+            'videos'    => setting('portal_sec_videos') !== '0',
+            'badges'    => setting('portal_sec_badges') !== '0',
+            'documents' => setting('portal_sec_documents') !== '0',
+            'map'       => setting('portal_sec_map') !== '0',
+            'investors' => setting('portal_sec_investors') !== '0',
+            'agenda'    => setting('portal_sec_agenda') !== '0',
+        ],
+        'portalContactEmail' => setting('portal_contact_email') ?: '',
+        'portalWhatsapp'     => setting('portal_whatsapp') ?: '',
         'smtpConfigured' => smtp_configured(),
         'smtpHost'       => setting('smtp_host'),
         'smtpPort'       => setting('smtp_port'),
@@ -2473,6 +2484,16 @@ try {
         if (isset($b['smtpSecure']) && in_array($b['smtpSecure'], ['tls', 'ssl', 'none'], true)) {
             setting_put('smtp_secure', (string) $b['smtpSecure']);
         }
+        // Espace candidat : sections visibles + contact du tableau de bord.
+        if (isset($b['portalSections']) && is_array($b['portalSections'])) {
+            foreach (['videos', 'badges', 'documents', 'map', 'investors', 'agenda'] as $sec) {
+                if (array_key_exists($sec, $b['portalSections'])) {
+                    setting_put('portal_sec_' . $sec, !empty($b['portalSections'][$sec]) ? '1' : '0');
+                }
+            }
+        }
+        if (isset($b['portalContactEmail'])) setting_put('portal_contact_email', trim((string) $b['portalContactEmail']));
+        if (isset($b['portalWhatsapp'])) setting_put('portal_whatsapp', trim((string) $b['portalWhatsapp']));
         // Contacts utilisés comme variables dans les e-mails d'étape.
         if (isset($b['recruiterEmail'])) setting_put('recruiter_email', trim((string) $b['recruiterEmail']));
         if (isset($b['brandRepEmail']))  setting_put('brand_rep_email', trim((string) $b['brandRepEmail']));

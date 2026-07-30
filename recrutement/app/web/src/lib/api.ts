@@ -44,8 +44,17 @@ export const api = {
       { method: 'POST', body: JSON.stringify(form) },
     ),
 
-  passQuiz: () =>
-    req<{ ok: boolean; badge: { code: string; name: string } }>('/quiz', { method: 'POST' }),
+  passQuiz: (score: number) =>
+    req<{ ok: boolean; earned: boolean; score: number; badge: { code: string; name: string } | null }>(
+      '/quiz',
+      { method: 'POST', body: JSON.stringify({ score }) },
+    ),
+
+  videoProgress: (id: number, progress: number) =>
+    req<{ ok: boolean; seen: number }>('/videos/progress', {
+      method: 'POST',
+      body: JSON.stringify({ id, progress }),
+    }),
 
   book: (slotId: number) =>
     req<{ ok: boolean; booked: string }>('/appointments', {

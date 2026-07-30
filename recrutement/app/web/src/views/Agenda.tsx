@@ -9,10 +9,12 @@ export default function Agenda({
   agenda,
   level,
   onBack,
+  onBooked,
 }: {
   agenda: AgendaData
   level: number
   onBack: () => void
+  onBooked: () => void
 }) {
   const [chosen, setChosen] = useState<string | null>(agenda.booked)
 
@@ -21,6 +23,7 @@ export default function Agenda({
     try {
       const r = await api.book(slotId)
       setChosen(r.booked)
+      onBooked() // le tableau de bord reflète le rendez-vous aussitôt
     } catch {
       /* keep optimistic value in demo */
     }

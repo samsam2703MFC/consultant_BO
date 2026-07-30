@@ -1,20 +1,33 @@
 import { useState } from 'react'
 import { RUBY, ABR, INK, MUT, FNT } from '../lib/theme'
 import BackButton from '../components/BackButton'
+import { api } from '../lib/api'
 import type { Video } from '../lib/types'
 
 export default function Videos({
   videos,
   onBack,
   onOpenQuiz,
+  onWatched,
 }: {
   videos: Video[]
   onBack: () => void
   onOpenQuiz: () => void
+  onWatched: () => void
 }) {
   const [sel, setSel] = useState(0)
+  const [marking, setMarking] = useState(false)
   const v = videos[sel] || videos[0]
   const seen = videos.filter((vi) => vi.progress >= 100).length
+
+  // Pas encore de fichiers vidéo : « lire » vaut lecture — la progression
+  // est enregistrée (et le badge Curieux tombe à 3 vidéos vues).
+  const watch = async () => {
+    if (!v || v.locked || marking) return
+    setMarking(true)
+    try { await api.videoProgress(v.id, 100); onWatched() } catch { /* réessayable */ }
+    setMarking(false)
+  }
 
   if (!v) {
     return (
@@ -40,10 +53,17 @@ export default function Videos({
         <div>
           <div style={{ position: 'relative', aspectRatio: '16/9', background: '#F4EFE8', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
             <img src={`img/${v.thumb}`} alt="" style={{ maxWidth: '44%', maxHeight: '70%', opacity: 0.9 }} />
-            <button style={{ position: 'absolute', inset: 0, margin: 'auto', width: 64, height: 64, borderRadius: '50%', background: RUBY, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 30px rgba(141,29,44,.35)' }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
+            <button
+              onClick={watch}
+              title={v.progress >= 100 ? 'Vidéo vue' : 'Marquer comme vue'}
+              aria-label={v.progress >= 100 ? 'Vidéo vue' : 'Regarder la vidéo'}
+              style={{ position: 'absolute', inset: 0, margin: 'auto', width: 64, height: 64, borderRadius: '50%', background: v.progress >= 100 ? '#1A6629' : RUBY, border: 'none', cursor: v.progress >= 100 ? 'default' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 30px rgba(141,29,44,.35)', opacity: marking ? 0.6 : 1, transition: 'background .25s' }}
+            >
+              {v.progress >= 100
+                ? <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
+                : <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>}
             </button>
-            <span style={{ position: 'absolute', bottom: 12, right: 12, background: 'rgba(35,34,32,.82)', color: '#fff', fontSize: '11px', padding: '3px 8px', borderRadius: 6 }}>{v.duration}</span>
+            <span style={{ position: 'absolute', bottom: 12, right: 12, background: 'rgba(35,34,32,.82)', color: '#fff', fontSize: '11px', padding: '3px 8px', borderRadius: 6 }}>{v.progress >= 100 ? 'Vu ✓' : v.duration}</span>
           </div>
           <h2 style={{ fontWeight: 400, fontSize: '22px', letterSpacing: '-.01em', margin: '18px 0 8px' }}>{v.title}</h2>
           <p style={{ fontSize: '14px', lineHeight: 1.6, color: MUT, margin: '0 0 20px', maxWidth: '56ch' }}>

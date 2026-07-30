@@ -34,6 +34,7 @@ export interface Badge {
 }
 
 export interface Video {
+  id: number
   title: string
   duration: string
   thumb: string
@@ -100,4 +101,15 @@ export interface Bootstrap {
   investors: Investor[]
   agenda: Agenda
   demoMode?: boolean
+  /** Sections activées/désactivées depuis les paramètres du CRM. */
+  sections?: {
+    videos: boolean
+    badges: boolean
+    documents: boolean
+    map: boolean
+    investors: boolean
+    agenda: boolean
+  }
+  /** Contact affiché sur le tableau de bord (paramètres du CRM). */
+  contact?: { email: string; whatsapp: string }
 }

@@ -1,6 +1,7 @@
 import { RUBY, MUT, FONT } from '../lib/theme'
-import { Bell, Lock } from './Icons'
+import { Lock } from './Icons'
 import type { View } from '../App'
+import type { Bootstrap } from '../lib/types'
 
 const navStyle = (active: boolean): React.CSSProperties => ({
   fontSize: '12.5px',
@@ -21,14 +22,18 @@ export default function Header({
   view,
   isN1,
   initials,
+  sections,
   onNav,
   onProfil,
+  onLogout,
 }: {
   view: View
   isN1: boolean
   initials: string
+  sections: NonNullable<Bootstrap['sections']>
   onNav: (v: View) => void
   onProfil: () => void
+  onLogout: () => void
 }) {
   return (
     <header
@@ -74,54 +79,31 @@ export default function Header({
           <button className="la-nav" onClick={() => onNav('dashboard')} style={navStyle(view === 'dashboard')}>
             Tableau de bord
           </button>
-          <button className="la-nav" onClick={() => onNav('videos')} style={navStyle(view === 'videos')}>
-            Vidéothèque
-          </button>
-          <button
-            className="la-nav"
-            onClick={() => !isN1 && onNav('map')}
-            style={navStyle(view === 'map')}
-          >
-            Emplacements
-            {isN1 && (
-              <Lock size={11} width={1.9} style={{ marginLeft: 5, verticalAlign: -1, opacity: 0.6 }} />
-            )}
-          </button>
-          <button className="la-nav" onClick={() => onNav('documents')} style={navStyle(view === 'documents')}>
-            Documents
-          </button>
+          {sections.videos && (
+            <button className="la-nav" onClick={() => onNav('videos')} style={navStyle(view === 'videos')}>
+              Vidéothèque
+            </button>
+          )}
+          {sections.map && (
+            <button
+              className="la-nav"
+              onClick={() => !isN1 && onNav('map')}
+              style={navStyle(view === 'map')}
+            >
+              Emplacements
+              {isN1 && (
+                <Lock size={11} width={1.9} style={{ marginLeft: 5, verticalAlign: -1, opacity: 0.6 }} />
+              )}
+            </button>
+          )}
+          {sections.documents && (
+            <button className="la-nav" onClick={() => onNav('documents')} style={navStyle(view === 'documents')}>
+              Documents
+            </button>
+          )}
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button
-            aria-label="Notifications"
-            style={{
-              position: 'relative',
-              width: 34,
-              height: 34,
-              borderRadius: '50%',
-              border: '1px solid rgba(35,34,32,.12)',
-              background: '#fff',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Bell size={16} stroke="#5C5950" />
-            <span
-              style={{
-                position: 'absolute',
-                top: 5,
-                right: 6,
-                width: 7,
-                height: 7,
-                borderRadius: '50%',
-                background: RUBY,
-                border: '1.5px solid #fff',
-              }}
-            />
-          </button>
           <button
             onClick={onProfil}
             title="Ma fiche profil"
@@ -143,6 +125,28 @@ export default function Header({
             }}
           >
             {initials}
+          </button>
+          <button
+            onClick={onLogout}
+            title="Se déconnecter"
+            aria-label="Se déconnecter"
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: '50%',
+              border: '1px solid rgba(35,34,32,.12)',
+              background: '#fff',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#5C5950',
+            }}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <path d="M16 17l5-5-5-5M21 12H9" />
+            </svg>
           </button>
         </div>
       </div>

@@ -34,6 +34,46 @@ function demo_mode(): bool
     return !empty($GLOBALS['app_config']['demo_mode']);
 }
 
+/** Réglage du CRM (table crm_settings, même base) — null si absent. */
+function setting(string $key): ?string
+{
+    static $cache = [];
+    if (array_key_exists($key, $cache)) return $cache[$key];
+    try {
+        $st = db()->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
+        $st->execute([$key]);
+        $v = $st->fetchColumn();
+        return $cache[$key] = ($v === false ? null : (string) $v);
+    } catch (Throwable $e) {
+        return $cache[$key] = null;
+    }
+}
+
+/** Une section de l'espace candidat est-elle activée ? (paramètres du CRM, oui par défaut) */
+function section_on(string $key): bool
+{
+    return setting('portal_sec_' . $key) !== '0';
+}
+
+/** Visibilité des sections + contact affiché sur le tableau de bord. */
+function portal_prefs(): array
+{
+    return [
+        'sections' => [
+            'videos'    => section_on('videos'),
+            'badges'    => section_on('badges'),
+            'documents' => section_on('documents'),
+            'map'       => section_on('map'),
+            'investors' => section_on('investors'),
+            'agenda'    => section_on('agenda'),
+        ],
+        'contact' => [
+            'email'    => setting('portal_contact_email') ?: (setting('recruiter_email') ?: 'franchise@atelierby.be'),
+            'whatsapp' => preg_replace('/\D/', '', (string) (setting('portal_whatsapp') ?? '')),
+        ],
+    ];
+}
+
 /* ---------------------------------------------------------------- CORS --- */
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $allowed = array_map('trim', explode(',', (string) $config['cors_origins']));
@@ -146,9 +186,21 @@ try {
             json_out(submit_application($cid, body()));
 
         case 'POST /quiz':
-            json_out(pass_quiz($cid));
+            if (!section_on('videos')) {
+                json_out(['error' => 'section_disabled'], 403);
+            }
+            json_out(pass_quiz($cid, body()));
+
+        case 'POST /videos/progress':
+            if (!section_on('videos')) {
+                json_out(['error' => 'section_disabled'], 403);
+            }
+            json_out(video_progress($cid, body()));
 
         case 'POST /appointments':
+            if (!section_on('agenda')) {
+                json_out(['error' => 'section_disabled'], 403);
+            }
             json_out(book_appointment($cid, body()));
 
         case 'POST /interest':
@@ -343,6 +395,7 @@ function videos(int $cid): array
         $locked = ((int) $r['requires_n2'] === 1) && $level < 2;
         $prog = (int) $r['progress'];
         $out[] = [
+            'id'       => (int) $r['id'],
             'title'    => $r['title'],
             'duration' => $r['duration'],
             'thumb'    => $r['thumb'],
@@ -465,7 +518,7 @@ function bootstrap(int $cid): array
         'investors'     => investors(),
         'agenda'        => agenda($cid),
         'demoMode'      => demo_mode(),
-    ];
+    ] + portal_prefs();
 }
 
 /* =====================================================================
@@ -518,10 +571,50 @@ function submit_application(int $cid, array $b): array
     ];
 }
 
-function pass_quiz(int $cid): array
+function pass_quiz(int $cid, array $b = []): array
 {
-    award_badge($cid, 'connaisseur', 'Quiz réussi · 88 %');
-    return ['ok' => true, 'badge' => ['code' => 'connaisseur', 'name' => 'Connaisseur']];
+    // score réel envoyé par le quiz ; le badge exige 2 bonnes réponses sur 3
+    $score = max(0, min(100, (int) ($b['score'] ?? 0)));
+    $earned = $score >= 67;
+    if ($earned) {
+        award_badge($cid, 'connaisseur', 'Quiz réussi · ' . $score . ' %');
+    }
+    return [
+        'ok'     => true,
+        'earned' => $earned,
+        'score'  => $score,
+        'badge'  => $earned ? ['code' => 'connaisseur', 'name' => 'Connaisseur'] : null,
+    ];
+}
+
+/** Progression de visionnage d'une vidéo ; « Curieux » à 3 vidéos vues. */
+function video_progress(int $cid, array $b): array
+{
+    $vid = (int) ($b['id'] ?? 0);
+    $prog = max(0, min(100, (int) ($b['progress'] ?? 0)));
+    $st = db()->prepare('SELECT requires_n2 FROM cd_videos WHERE id = ?');
+    $st->execute([$vid]);
+    $row = $st->fetch();
+    if (!$row) {
+        json_out(['error' => 'video_not_found'], 404);
+    }
+    $level = (int) candidate_row($cid)['level'];
+    if ((int) $row['requires_n2'] === 1 && $level < 2) {
+        json_out(['error' => 'locked'], 403);
+    }
+    db()->prepare(
+        'INSERT INTO cd_video_progress (candidate_id, video_id, progress)
+         VALUES (?,?,?)
+         ON DUPLICATE KEY UPDATE progress = GREATEST(progress, VALUES(progress))'
+    )->execute([$cid, $vid, $prog]);
+
+    $st = db()->prepare('SELECT COUNT(*) FROM cd_video_progress WHERE candidate_id = ? AND progress >= 100');
+    $st->execute([$cid]);
+    $seen = (int) $st->fetchColumn();
+    if ($seen >= 3) {
+        award_badge($cid, 'curieux', 'Débloqué · ' . date('j') . ' ' . fr_month((int) date('n')));
+    }
+    return ['ok' => true, 'seen' => $seen, 'videos' => videos($cid)];
 }
 
 function award_badge(int $cid, string $code, string $label): void

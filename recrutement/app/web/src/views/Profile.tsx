@@ -17,6 +17,13 @@ const inputStyle: React.CSSProperties = {
   border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '12px 14px', boxSizing: 'border-box',
 }
 
+/** « 2026-07-30 » → « 30 juillet 2026 ». */
+const frDate = (iso: string): string => {
+  const [y, m, d] = iso.split('-').map(Number)
+  const months = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+  return m >= 1 && m <= 12 ? `${d} ${months[m - 1]} ${y}` : iso
+}
+
 export default function Profile({
   candidate,
   onBack,
@@ -72,7 +79,9 @@ export default function Profile({
         <div style={{ width: 62, height: 62, borderRadius: '50%', background: RUBY, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '19px', fontWeight: 600, flex: '0 0 auto' }}>{candidate.initials}</div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: '22px', fontWeight: 400, letterSpacing: '-.01em' }}>{candidate.firstName} {candidate.lastName}</div>
-          <div style={{ fontSize: '13px', color: MUT, marginTop: 3 }}>{candidate.age} ans · {candidate.zone} · Candidat depuis le 14 juin 2026</div>
+          <div style={{ fontSize: '13px', color: MUT, marginTop: 3 }}>
+            {[candidate.age ? `${candidate.age} ans` : '', candidate.zone, candidate.appliedOn ? `Candidat depuis le ${frDate(candidate.appliedOn)}` : ''].filter(Boolean).join(' · ')}
+          </div>
         </div>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 999, padding: '9px 16px', whiteSpace: 'nowrap' }}>
           <span style={{ width: 8, height: 8, borderRadius: '50%', background: n2 ? '#1A6629' : RUBY, flex: '0 0 auto' }} />

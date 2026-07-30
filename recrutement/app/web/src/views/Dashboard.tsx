@@ -16,11 +16,13 @@ export default function Dashboard({
   candidate,
   steps,
   data,
+  sections,
   onNav,
 }: {
   candidate: Candidate
   steps: Step[]
   data: Bootstrap
+  sections: NonNullable<Bootstrap['sections']>
   onNav: (v: View) => void
 }) {
   const n2 = candidate.level === 2
@@ -32,7 +34,11 @@ export default function Dashboard({
   const videosSeen = data.videos.filter((v) => v.progress >= 100).length
   const docsToRead = data.documents.filter((d) => d.status === 'a_lire' && !d.locked).length
   const availableSpots = data.opportunities.filter((o) => o.kind === 'avail').length
-  const nextVideo = data.videos.find((v) => !v.locked && v.progress < 100)
+  const nextVideo = sections.videos ? data.videos.find((v) => !v.locked && v.progress < 100) : undefined
+  const moduleCount = Number(sections.badges) + Number(sections.videos) + Number(sections.documents)
+    + Number(sections.investors) + Number(sections.map) + Number(sections.agenda)
+  const contactEmail = data.contact?.email || 'franchise@atelierby.be'
+  const whatsapp = data.contact?.whatsapp || ''
 
   const checklist = [
     { text: 'Coordonnées & zone', done: true },
@@ -161,33 +167,45 @@ export default function Dashboard({
         {/* MODULES */}
         <div id="modules" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '36px 0 16px' }}>
           <h2 style={{ fontWeight: 400, fontSize: '20px', letterSpacing: '-.01em', margin: 0 }}>Votre espace</h2>
-          <span style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: FNT, fontWeight: 500 }}>6 modules</span>
+          <span style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: FNT, fontWeight: 500 }}>{moduleCount} module{moduleCount > 1 ? 's' : ''}</span>
         </div>
         <section className="la-mods" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16, marginBottom: 34 }}>
-          <ModuleCard
-            icon={mIcon(<><circle cx="12" cy="9" r="5" /><path d="M9 13.5L7.5 21l4.5-2.6L16.5 21 15 13.5" /></>)}
-            title="Mes badges" subtitle={`${badgesEarned} badge${badgesEarned > 1 ? 's' : ''} débloqué${badgesEarned > 1 ? 's' : ''} sur ${data.badges.length}`} cta="Voir ma collection" onClick={() => onNav('badges')}
-          />
-          <ModuleCard
-            icon={mIcon(<><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M10 9.5v5l4-2.5z" fill={RUBY} stroke="none" /></>)}
-            title="Vidéothèque" subtitle={videosSeen > 0 ? `${videosSeen} / ${data.videos.length} vidéos vues · « Comment ça marche »` : `${data.videos.length} vidéo${data.videos.length > 1 ? 's' : ''} · « Comment ça marche »`} cta={videosSeen > 0 ? 'Continuer à regarder' : 'Commencer'} onClick={() => onNav('videos')}
-          />
-          <ModuleCard
-            icon={mIcon(<><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v4h4M10 12h5M10 16h5" /></>)}
-            title="Mes documents" subtitle={`${data.documents.length} document${data.documents.length > 1 ? 's' : ''}${docsToRead > 0 ? ` · ${docsToRead} à lire` : ''}`} cta="Consulter" onClick={() => onNav('documents')}
-          />
-          <ModuleCard
-            icon={mIcon(<><circle cx="12" cy="12" r="8" /><path d="M12 8v8M9.5 14c0 1.2 1.1 2 2.5 2s2.5-.7 2.5-1.8-1-1.5-2.5-1.8-2.5-.8-2.5-1.8S10.6 8 12 8s2.5.8 2.5 2" /></>)}
-            title="Investisseurs" subtitle="Co-financement de votre ouverture" cta="Voir les partenaires" locked={n1} onClick={gated('investisseurs')}
-          />
-          <ModuleCard
-            icon={mIcon(<><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z" /><circle cx="12" cy="10" r="2.6" /></>)}
-            title="Emplacements" subtitle={`${availableSpots} emplacement${availableSpots > 1 ? 's' : ''} disponible${availableSpots > 1 ? 's' : ''}`} cta="Explorer la carte" locked={n1} onClick={gated('map')}
-          />
-          <ModuleCard
-            icon={mIcon(<><rect x="4" y="5" width="16" height="16" rx="2.5" /><path d="M4 9h16M8 3v4M16 3v4M9 14l2 2 4-4" /></>)}
-            title="Agenda" subtitle={candidate.agendaMeta} cta="Réserver un créneau" locked={n1} onClick={gated('agenda')}
-          />
+          {sections.badges && (
+            <ModuleCard
+              icon={mIcon(<><circle cx="12" cy="9" r="5" /><path d="M9 13.5L7.5 21l4.5-2.6L16.5 21 15 13.5" /></>)}
+              title="Mes badges" subtitle={`${badgesEarned} badge${badgesEarned > 1 ? 's' : ''} débloqué${badgesEarned > 1 ? 's' : ''} sur ${data.badges.length}`} cta="Voir ma collection" onClick={() => onNav('badges')}
+            />
+          )}
+          {sections.videos && (
+            <ModuleCard
+              icon={mIcon(<><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M10 9.5v5l4-2.5z" fill={RUBY} stroke="none" /></>)}
+              title="Vidéothèque" subtitle={videosSeen > 0 ? `${videosSeen} / ${data.videos.length} vidéos vues · « Comment ça marche »` : `${data.videos.length} vidéo${data.videos.length > 1 ? 's' : ''} · « Comment ça marche »`} cta={videosSeen > 0 ? 'Continuer à regarder' : 'Commencer'} onClick={() => onNav('videos')}
+            />
+          )}
+          {sections.documents && (
+            <ModuleCard
+              icon={mIcon(<><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v4h4M10 12h5M10 16h5" /></>)}
+              title="Mes documents" subtitle={`${data.documents.length} document${data.documents.length > 1 ? 's' : ''}${docsToRead > 0 ? ` · ${docsToRead} à lire` : ''}`} cta="Consulter" onClick={() => onNav('documents')}
+            />
+          )}
+          {sections.investors && (
+            <ModuleCard
+              icon={mIcon(<><circle cx="12" cy="12" r="8" /><path d="M12 8v8M9.5 14c0 1.2 1.1 2 2.5 2s2.5-.7 2.5-1.8-1-1.5-2.5-1.8-2.5-.8-2.5-1.8S10.6 8 12 8s2.5.8 2.5 2" /></>)}
+              title="Investisseurs" subtitle="Co-financement de votre ouverture" cta="Voir les partenaires" locked={n1} onClick={gated('investisseurs')}
+            />
+          )}
+          {sections.map && (
+            <ModuleCard
+              icon={mIcon(<><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z" /><circle cx="12" cy="10" r="2.6" /></>)}
+              title="Emplacements" subtitle={`${availableSpots} emplacement${availableSpots > 1 ? 's' : ''} disponible${availableSpots > 1 ? 's' : ''}`} cta="Explorer la carte" locked={n1} onClick={gated('map')}
+            />
+          )}
+          {sections.agenda && (
+            <ModuleCard
+              icon={mIcon(<><rect x="4" y="5" width="16" height="16" rx="2.5" /><path d="M4 9h16M8 3v4M16 3v4M9 14l2 2 4-4" /></>)}
+              title="Agenda" subtitle={candidate.agendaMeta} cta="Réserver un créneau" locked={n1} onClick={gated('agenda')}
+            />
+          )}
         </section>
 
         {/* CONTACT */}
@@ -199,14 +217,26 @@ export default function Dashboard({
             <div style={{ fontSize: '13px', color: MUT, marginTop: 2 }}>Une question sur votre parcours ? Il vous répond sous 24 h.</div>
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button className="la-cta" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: RUBY, color: '#fff', border: 'none', borderRadius: 999, padding: '12px 20px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s,gap .25s' }}>
+            <a
+              className="la-cta"
+              href={`mailto:${contactEmail}?subject=${encodeURIComponent(`Question de ${candidate.firstName} ${candidate.lastName} — espace candidat`)}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: RUBY, color: '#fff', border: 'none', borderRadius: 999, padding: '12px 20px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', textDecoration: 'none', transition: 'filter .2s,gap .25s' }}
+            >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v12H7l-3 3z" /></svg>
               Envoyer un message
-            </button>
-            <button className="la-ghost" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'transparent', color: INK, border: '1px solid rgba(35,34,32,.2)', borderRadius: 999, padding: '12px 20px', fontSize: '13px', fontWeight: 500, cursor: 'pointer', transition: 'border-color .2s,color .2s' }}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h3l2 5-2 1a11 11 0 0 0 6 6l1-2 5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" /></svg>
-              WhatsApp
-            </button>
+            </a>
+            {whatsapp !== '' && (
+              <a
+                className="la-ghost"
+                href={`https://wa.me/${whatsapp}`}
+                target="_blank"
+                rel="noreferrer"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'transparent', color: INK, border: '1px solid rgba(35,34,32,.2)', borderRadius: 999, padding: '12px 20px', fontSize: '13px', fontWeight: 500, cursor: 'pointer', textDecoration: 'none', transition: 'border-color .2s,color .2s' }}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h3l2 5-2 1a11 11 0 0 0 6 6l1-2 5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" /></svg>
+                WhatsApp
+              </a>
+            )}
           </div>
         </section>
       </main>
