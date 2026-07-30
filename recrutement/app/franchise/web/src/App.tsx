@@ -60,6 +60,59 @@ const FALLBACK_VIDEOS: Video[] = [
 ]
 const VID_BGS = ['linear-gradient(135deg,#3a2f2b,#1f1a18)', 'linear-gradient(135deg,#5a3a2a,#2a1c16)', 'linear-gradient(135deg,#4a3f38,#211c19)']
 
+// ------- Contenus éditables du back office CRM (crm_settings, zéro table) -------
+// Offre, chiffres clés et équipe : tant que rien n'est enregistré dans le CRM,
+// la page affiche ces défauts (le contenu historique) ; dès qu'un contenu est
+// enregistré, la page reflète exactement le back office.
+type OfferItem = { t: string; b: string; tNl?: string; bNl?: string; label?: string; labelNl?: string; accent?: boolean }
+type NumberItem = { value: number; suffix: string; suffixNl?: string; label: string; labelNl?: string }
+type NumbersContent = { items: NumberItem[]; note: string; noteNl?: string }
+type TeamMember = { avatar: string; name: string; role: string; roleNl?: string }
+type TeamGroup = { label: string; labelNl?: string; members: TeamMember[] }
+type LandingContent = { offer: OfferItem[] | null; numbers: NumbersContent | null; team: TeamGroup[] | null }
+
+const DEFAULT_OFFER: OfferItem[] = [
+  { t: 'Production 100 % interne', b: 'Des produits premium et artisanaux, exclusifs, préparés et livrés par le franchiseur. Vous vendez, nous produisons.', tNl: '100 % interne productie', bNl: 'Premium en ambachtelijke producten, exclusief, bereid en geleverd door de franchisegever. U verkoopt, wij produceren.' },
+  { t: 'Outil de gestion en temps réel', b: 'Franchise Buddy : pilotage financier quotidien, food-cost et planification, en un coup d’œil.', tNl: 'Beheertool in realtime', bNl: 'Franchise Buddy: dagelijkse financiële sturing, food-cost en planning, in één oogopslag.' },
+  { t: 'Accompagnement de bout en bout', b: "Un interlocuteur dédié, du premier contact jusqu'au jour de l'ouverture — et au-delà.", tNl: 'Begeleiding van a tot z', bNl: 'Een vaste contactpersoon, van het eerste contact tot de opening — en daarna.' },
+  { label: 'Financement facilité', labelNl: 'Vlotte financiering', t: "Démarrez dès 15 000 € d'apport", b: "Grâce à un système de prêts subordonnés accordés par le franchiseur, l'apport de départ peut descendre à 15 000 € — sous conditions, selon dossier (apport standard : 100 000 €).", tNl: 'Start vanaf 15.000 € inbreng', bNl: 'Dankzij een systeem van achtergestelde leningen van de franchisegever kan de startinbreng dalen tot 15.000 € — onder voorwaarden, afhankelijk van het dossier (standaardinbreng: 100.000 €).', accent: true },
+  { t: 'Marketing commun', b: "Une marque forte et des campagnes nationales, avec l'opportunité de communiquer localement.", tNl: 'Gemeenschappelijke marketing', bNl: 'Een sterk merk en nationale campagnes, met de kans om lokaal te communiceren.' },
+  { t: "Étude d'implantation experte", b: "Analyse d'emplacement par Geoconsulting, conforme à la loi Laruelle et au DIP.", tNl: 'Vestigingsstudie door experts', bNl: 'Locatieanalyse door Geoconsulting, conform de wet Laruelle en het DIP.' },
+  { t: 'Contrat éthique et transparent', b: 'Conforme à la Fédération Belge et Européenne de la Franchise.', tNl: 'Ethisch en transparant contract', bNl: 'Conform de Belgische en Europese Franchisefederatie.' },
+  { t: 'Suivi marketing par des agences de qualité', b: 'Un accompagnement marketing assuré par des agences partenaires reconnues, au service de votre boutique.', tNl: 'Marketingopvolging door kwaliteitsbureaus', bNl: 'Marketingbegeleiding door erkende partnerbureaus, ten dienste van uw winkel.' },
+]
+const DEFAULT_NUMBERS: NumbersContent = {
+  items: [
+    { value: 5, suffix: ' %', label: 'de royalties', labelNl: "royalty's" },
+    { value: 20000, suffix: ' €', label: "de droit d'entrée", labelNl: 'instapvergoeding' },
+    { value: 9, suffix: ' ans', suffixNl: ' jaar', label: 'de durée de contrat', labelNl: 'contractduur' },
+    { value: 15000, suffix: ' €', label: 'pour démarrer votre boutique*', labelNl: 'om uw winkel te starten*' },
+  ],
+  note: '*grâce à notre système de prêts subordonnés, sous conditions et selon dossier (apport standard : 100 000 €).',
+  noteNl: '*dankzij ons systeem van achtergestelde leningen, onder voorwaarden en afhankelijk van het dossier (standaardinbreng: 100.000 €).',
+}
+const DEFAULT_TEAM: TeamGroup[] = [
+  { label: 'Notre équipe', labelNl: 'Ons team', members: [
+    { avatar: 'SV', name: 'Sam Verheyden', role: 'Stratégie', roleNl: 'Strategie' },
+    { avatar: 'PB', name: 'Pierre Boseret', role: 'Recrutement', roleNl: 'Rekrutering' },
+    { avatar: 'LV', name: 'Loïc Verheyden', role: 'Opérations', roleNl: 'Operations' },
+  ] },
+  { label: 'Les consultants', labelNl: 'De consultants', members: [
+    { avatar: 'S', name: 'Stephano', role: 'Formation', roleNl: 'Opleiding' },
+    { avatar: 'JB', name: 'Jean-Luc Bourchant', role: 'Produit', roleNl: 'Product' },
+    { avatar: 'net', name: 'Collectif Marketing', role: 'Réseaux sociaux', roleNl: 'Sociale media' },
+  ] },
+]
+// icônes des cartes de l'offre, attribuées par position (la carte accent a la sienne)
+const OFFER_ICONS: React.ReactNode[] = [
+  <path d="M4 9l1.5-4h13L20 9M4 9v10h16V9M4 9h16M9 19v-6h6v6" />,
+  <><path d="M3 3v18h18" /><path d="M7 15l3-4 3 2 5-7" /></>,
+  <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>,
+  <path d="M3 11l19-9-9 19-2-8-8-2z" />,
+  <><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></>,
+  <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>,
+]
+
 /** URL d'intégration (YouTube/Vimeo) ou null si c'est un fichier vidéo direct. */
 function embedUrl(url: string): string | null {
   const yt = url.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/|v\/)|youtu\.be\/)([\w-]{6,})/)
@@ -132,11 +185,35 @@ export default function App() {
   const [videos, setVideos] = useState<Video[]>(FALLBACK_VIDEOS)
   const [vidIdx, setVidIdx] = useState(0)
   const [playing, setPlaying] = useState<number | null>(null)
+
+  // offre / chiffres / équipe gérés depuis le CRM (défauts tant que rien n'est enregistré)
+  const [content, setContent] = useState<LandingContent>({ offer: null, numbers: null, team: null })
+  useEffect(() => {
+    let alive = true
+    fetch(`${API}/content`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive && j) setContent({ offer: j.offer ?? null, numbers: j.numbers ?? null, team: j.team ?? null }) })
+      .catch(() => { /* défauts */ })
+    return () => { alive = false }
+  }, [])
+  const offer = content.offer ?? DEFAULT_OFFER
+  const numbers = content.numbers ?? DEFAULT_NUMBERS
+  const team = content.team ?? DEFAULT_TEAM
+  // une section vidée depuis le CRM disparaît de la page et du menu
+  const secVisible: Record<string, boolean> = {
+    videos: videos.length > 0, offre: offer.length > 0,
+    chiffres: numbers.items.length > 0, equipe: team.length > 0,
+  }
   useEffect(() => {
     let alive = true
     fetch(`${API}/videos`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (alive && j && Array.isArray(j.videos) && j.videos.length) setVideos(j.videos.slice(0, 5)) })
+      // migration importée (ready) : le site reflète exactement le back office,
+      // même vide ; sinon, liste de secours tant qu'il n'y a rien en base.
+      .then((j) => {
+        if (!alive || !j || !Array.isArray(j.videos)) return
+        if (j.ready || j.videos.length) setVideos(j.videos.slice(0, 5))
+      })
       .catch(() => { /* liste de secours */ })
     return () => { alive = false }
   }, [])
@@ -162,7 +239,12 @@ export default function App() {
     let alive = true
     fetch(`${API}/photos`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (alive && j && Array.isArray(j.photos) && j.photos.length) setPhotos(j.photos) })
+      // même règle que les vidéos : le nombre de photos affichées correspond
+      // au back office dès que la migration est en place.
+      .then((j) => {
+        if (!alive || !j || !Array.isArray(j.photos)) return
+        if (j.ready || j.photos.length) setPhotos(j.photos)
+      })
       .catch(() => { /* liste de secours */ })
     return () => { alive = false }
   }, [])
@@ -176,7 +258,7 @@ export default function App() {
     if (t && st) t.scrollTo({ left: (((i % photos.length) + photos.length) % photos.length) * st, behavior: 'smooth' })
   }
   useEffect(() => {
-    if (phPaused) return
+    if (phPaused || photos.length < 2) return
     const t = setInterval(() => {
       const el = phTrack.current, st = phStep()
       if (!el || !st) return
@@ -265,7 +347,7 @@ export default function App() {
         <div className="la-pad" style={{ maxWidth: 1240, margin: '0 auto', padding: '12px 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20 }}>
           <a href="#top" onClick={nav('top')} style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', flex: '0 0 auto' }}><img src="img/logo.png" alt="L'Atelier By" style={{ height: 22, width: 'auto', display: 'block' }} /></a>
           <nav className="la-nav-wrap" style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-            {NAV.map(([id, key, fr]) => (
+            {NAV.filter(([id]) => secVisible[id] !== false).map(([id, key, fr]) => (
               <a key={id} className="la-nav" href={'#' + id} onClick={nav(id)} style={navLinkStyle(id)}>
                 {L(key, fr)}
                 <span style={{ position: 'absolute', left: 0, bottom: -5, height: 2, width: active === id ? '100%' : 0, background: RUBY, borderRadius: 2, transition: 'width .3s ease' }} />
@@ -286,7 +368,7 @@ export default function App() {
         {menu && (
           <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', background: 'rgba(252,251,248,.98)', backdropFilter: 'blur(12px)' }}>
             <div style={{ maxWidth: 1240, margin: '0 auto', padding: '12px 24px 20px', display: 'flex', flexDirection: 'column' }}>
-              {[...NAV, ['contact', 'nav.contact', 'Contact'] as const].map(([id, key, fr]) => (
+              {[...NAV.filter(([id]) => secVisible[id] !== false), ['contact', 'nav.contact', 'Contact'] as const].map(([id, key, fr]) => (
                 <a key={id} href={'#' + id} onClick={nav(id)} style={{ fontSize: '15px', color: '#8A847C', textDecoration: 'none', padding: '12px 4px', borderBottom: '1px solid rgba(35,34,32,.06)' }}>{L(key, fr)}</a>
               ))}
               <div style={{ display: 'inline-flex', gap: 2, border: '1px solid rgba(35,34,32,.12)', borderRadius: 999, padding: 3, marginTop: 16, alignSelf: 'flex-start' }}>
@@ -362,7 +444,8 @@ export default function App() {
         </div>
       </section>
 
-      {/* 02 · PHOTOS */}
+      {/* 02 · PHOTOS — masquée si le back office n'affiche aucune photo */}
+      {photos.length > 0 && (
       <section id="photos" style={{ padding: '64px 0', borderTop: '1px solid rgba(35,34,32,.08)' }}
         onMouseEnter={() => setPhPaused(true)} onMouseLeave={() => setPhPaused(false)}
         onTouchStart={() => setPhPaused(true)} onTouchEnd={() => setPhPaused(false)}>
@@ -373,14 +456,16 @@ export default function App() {
               <h2 style={h2Style}>{L('photos.title', 'La vie du réseau, en grand')}</h2>
               <p style={ledeStyle}>{L('photos.lede', 'Boutiques, vitrines et savoir-faire : un aperçu du quotidien. Le carrousel défile tout seul — naviguez à la flèche, ou du doigt sur mobile.')}</p>
             </div>
-            <div style={{ display: 'flex', gap: 10, flex: '0 0 auto', paddingBottom: 6 }}>
-              <button className="la-pharrow" aria-label={L('photos.prev', 'Photo précédente')} onClick={() => phGo(phIdx - 1)} style={{ width: 46, height: 46, borderRadius: '50%', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .2s,color .2s,border-color .2s' }}>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M11 19l-7-7 7-7" /></svg>
-              </button>
-              <button className="la-pharrow" aria-label={L('photos.next', 'Photo suivante')} onClick={() => phGo(phIdx + 1)} style={{ width: 46, height: 46, borderRadius: '50%', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .2s,color .2s,border-color .2s' }}>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
-              </button>
-            </div>
+            {photos.length > 1 && (
+              <div style={{ display: 'flex', gap: 10, flex: '0 0 auto', paddingBottom: 6 }}>
+                <button className="la-pharrow" aria-label={L('photos.prev', 'Photo précédente')} onClick={() => phGo(phIdx - 1)} style={{ width: 46, height: 46, borderRadius: '50%', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .2s,color .2s,border-color .2s' }}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M11 19l-7-7 7-7" /></svg>
+                </button>
+                <button className="la-pharrow" aria-label={L('photos.next', 'Photo suivante')} onClick={() => phGo(phIdx + 1)} style={{ width: 46, height: 46, borderRadius: '50%', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .2s,color .2s,border-color .2s' }}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
+                </button>
+              </div>
+            )}
           </div>
           <div ref={phTrack} onScroll={phScroll} className="la-rev la-phtrack" style={{ display: 'flex', gap: 18, marginTop: 34, overflowX: 'auto', scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch' }}>
             {photos.map((ph, i) => {
@@ -402,16 +487,20 @@ export default function App() {
               )
             })}
           </div>
-          <div style={{ display: 'flex', gap: 7, justifyContent: 'center', marginTop: 24, alignItems: 'center' }}>
-            {photos.map((ph, i) => (
-              <button key={`${ph.src}-${i}`} aria-label={`${i + 1}/${photos.length}`} onClick={() => phGo(i)} style={{ width: phIdx === i ? 22 : 7, height: 7, borderRadius: 999, border: 'none', padding: 0, cursor: 'pointer', background: phIdx === i ? RUBY : '#D8D3CA', transition: 'width .3s,background .3s' }} />
-            ))}
-          </div>
-          <p style={{ textAlign: 'center', fontSize: '11.5px', color: '#B8B2A8', margin: '12px 0 0' }}>{L('photos.auto', 'Défilement automatique · en pause au survol')}</p>
+          {photos.length > 1 && (
+            <div style={{ display: 'flex', gap: 7, justifyContent: 'center', marginTop: 24, alignItems: 'center' }}>
+              {photos.map((ph, i) => (
+                <button key={`${ph.src}-${i}`} aria-label={`${i + 1}/${photos.length}`} onClick={() => phGo(i)} style={{ width: phIdx === i ? 22 : 7, height: 7, borderRadius: 999, border: 'none', padding: 0, cursor: 'pointer', background: phIdx === i ? RUBY : '#D8D3CA', transition: 'width .3s,background .3s' }} />
+              ))}
+            </div>
+          )}
+          {photos.length > 1 && <p style={{ textAlign: 'center', fontSize: '11.5px', color: '#B8B2A8', margin: '12px 0 0' }}>{L('photos.auto', 'Défilement automatique · en pause au survol')}</p>}
         </div>
       </section>
+      )}
 
-      {/* 03 · OFFRE */}
+      {/* 03 · OFFRE — éditable depuis le CRM ; masquée si vidée */}
+      {offer.length > 0 && (
       <section id="offre" style={{ padding: '70px 0', borderTop: '1px solid rgba(35,34,32,.08)' }}>
         <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
           <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 34 }}>
@@ -420,21 +509,23 @@ export default function App() {
             <p style={ledeStyle}>{L('offre.lede', "Tout ce dont vous avez besoin pour lancer et piloter votre boutique — la production, les outils, le financement et l'humain.")}</p>
           </div>
           <div className="la-offer" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
-            <OfferCard icon={<path d="M4 9l1.5-4h13L20 9M4 9v10h16V9M4 9h16M9 19v-6h6v6" />} t={L('offre.c1t', 'Production 100 % interne')} b={L('offre.c1b', 'Des produits premium et artisanaux, exclusifs, préparés et livrés par le franchiseur. Vous vendez, nous produisons.')} />
-            <OfferCard icon={<><path d="M3 3v18h18" /><path d="M7 15l3-4 3 2 5-7" /></>} t={L('offre.c2t', 'Outil de gestion en temps réel')} b={L('offre.c2b', 'Franchise Buddy : pilotage financier quotidien, food-cost et planification, en un coup d’œil.')} />
-            <OfferCard icon={<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>} t={L('offre.c3t', 'Accompagnement de bout en bout')} b={L('offre.c3b', "Un interlocuteur dédié, du premier contact jusqu'au jour de l'ouverture — et au-delà.")} />
-            {/* highlight card */}
-            <div className="la-card la-rev span2" style={{ background: RUBY, color: '#fff', border: '1px solid ' + RUBY, borderRadius: 16, padding: '26px 24px', transition: 'transform .3s', gridColumn: 'span 2', position: 'relative', overflow: 'hidden' }}>
-              <img src="img/loops-a.svg" alt="" style={{ position: 'absolute', right: -30, bottom: -30, width: 180, opacity: 0.12 }} />
-              <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(242,201,160,.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F2C9A0" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg></div>
-              <div style={{ display: 'inline-block', fontSize: '10px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#F2C9A0', fontWeight: 600, marginBottom: 8 }}>{L('offre.c4label', 'Financement facilité')}</div>
-              <h3 style={{ fontWeight: 600, fontSize: '19px', letterSpacing: '-.01em', margin: '0 0 8px', maxWidth: '24ch' }}>{L('offre.c4t', "Démarrez dès 15 000 € d'apport")}</h3>
-              <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: 'rgba(255,255,255,.85)', margin: 0, maxWidth: '52ch' }}>{L('offre.c4b', "Grâce à un système de prêts subordonnés accordés par le franchiseur, l'apport de départ peut descendre à 15 000 € — sous conditions, selon dossier (apport standard : 100 000 €).")}</p>
-            </div>
-            <OfferCard icon={<path d="M3 11l19-9-9 19-2-8-8-2z" />} t={L('offre.c5t', 'Marketing commun')} b={L('offre.c5b', "Une marque forte et des campagnes nationales, avec l'opportunité de communiquer localement.")} />
-            <OfferCard icon={<><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></>} t={L('offre.c6t', "Étude d'implantation experte")} b={L('offre.c6b', "Analyse d'emplacement par Geoconsulting, conforme à la loi Laruelle et au DIP.")} />
-            <OfferCard icon={<><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>} t={L('offre.c7t', 'Contrat éthique et transparent')} b={L('offre.c7b', 'Conforme à la Fédération Belge et Européenne de la Franchise.')} />
-            <OfferCard icon={<path d="M3 11l19-9-9 19-2-8-8-2z" />} t={L('offre.c8t', 'Suivi marketing par des agences de qualité')} b={L('offre.c8b', 'Un accompagnement marketing assuré par des agences partenaires reconnues, au service de votre boutique.')} />
+            {offer.map((c, i) => {
+              const t = lang === 'fr' ? c.t : c.tNl || c.t
+              const b = lang === 'fr' ? c.b : c.bNl || c.b
+              if (c.accent) {
+                const lab = lang === 'fr' ? c.label : c.labelNl || c.label
+                return (
+                  <div key={`${c.t}-${i}`} className="la-card la-rev span2" style={{ background: RUBY, color: '#fff', border: '1px solid ' + RUBY, borderRadius: 16, padding: '26px 24px', transition: 'transform .3s', gridColumn: 'span 2', position: 'relative', overflow: 'hidden' }}>
+                    <img src="img/loops-a.svg" alt="" style={{ position: 'absolute', right: -30, bottom: -30, width: 180, opacity: 0.12 }} />
+                    <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(242,201,160,.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F2C9A0" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg></div>
+                    {lab && <div style={{ display: 'inline-block', fontSize: '10px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#F2C9A0', fontWeight: 600, marginBottom: 8 }}>{lab}</div>}
+                    <h3 style={{ fontWeight: 600, fontSize: '19px', letterSpacing: '-.01em', margin: '0 0 8px', maxWidth: '24ch' }}>{t}</h3>
+                    <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: 'rgba(255,255,255,.85)', margin: 0, maxWidth: '52ch' }}>{b}</p>
+                  </div>
+                )
+              }
+              return <OfferCard key={`${c.t}-${i}`} icon={OFFER_ICONS[i % OFFER_ICONS.length]} t={t} b={b} />
+            })}
           </div>
           <div className="la-rev" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 18, flexWrap: 'wrap', marginTop: 38 }}>
             <span style={{ fontSize: '15px', color: '#5C5950' }}>{L('cta.line1', "Envie d'en savoir plus sur notre modèle ?")}</span>
@@ -442,8 +533,10 @@ export default function App() {
           </div>
         </div>
       </section>
+      )}
 
-      {/* 03 · VIDÉOS */}
+      {/* 03 · VIDÉOS — masquée si le back office n'affiche aucune vidéo */}
+      {videos.length > 0 && (
       <section id="videos" style={{ padding: '64px 0', borderTop: '1px solid rgba(35,34,32,.08)', background: '#F7F2EA' }}>
         <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
           <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 30 }}>
@@ -469,7 +562,12 @@ export default function App() {
               const emb = playing === i && v.url ? embedUrl(v.url) : null
               return (
                 <figure key={`${v.url}-${i}`} className="la-vidslide" style={{ margin: 0, scrollSnapAlign: 'start' }}>
-                  <div className={v.url ? 'la-vid' : undefined} onClick={() => { if (v.url && playing !== i) { setPlaying(i); vidGo(i) } }} style={{ position: 'relative', aspectRatio: '16/9', borderRadius: 14, overflow: 'hidden', background: thumb ? `#000 center/cover no-repeat url("${thumb}")` : VID_BGS[i % VID_BGS.length], border: '1px solid rgba(35,34,32,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: v.url ? 'pointer' : 'default' }}>
+                  <div className={v.url ? 'la-vid' : undefined} onClick={() => {
+                    if (!v.url || playing === i) return
+                    // lisible dans la page (YouTube/Vimeo/fichier) ; sinon le lien s'ouvre dans un onglet
+                    const inline = !!embedUrl(v.url) || /\.(mp4|webm|ogv?|mov)([?#]|$)/i.test(v.url)
+                    if (inline) { setPlaying(i); vidGo(i) } else window.open(v.url, '_blank', 'noopener')
+                  }} style={{ position: 'relative', aspectRatio: '16/9', borderRadius: 14, overflow: 'hidden', background: thumb ? `#000 center/cover no-repeat url("${thumb}")` : VID_BGS[i % VID_BGS.length], border: '1px solid rgba(35,34,32,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: v.url ? 'pointer' : 'default' }}>
                     {playing === i && v.url ? (
                       emb
                         ? <iframe src={emb} title={title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
@@ -498,6 +596,7 @@ export default function App() {
           )}
         </div>
       </section>
+      )}
 
       {/* TÉMOIGNAGE */}
       <section id="temoignages" style={{ padding: '60px 0', borderTop: '1px solid rgba(35,34,32,.08)' }}>
@@ -515,7 +614,8 @@ export default function App() {
         </div>
       </section>
 
-      {/* 04 · CHIFFRES (dark) */}
+      {/* 04 · CHIFFRES (dark) — éditable depuis le CRM ; masquée si vidée */}
+      {numbers.items.length > 0 && (
       <section id="chiffres" style={{ padding: '72px 0', background: '#232220', color: '#fff', position: 'relative', overflow: 'hidden' }}>
         <img src="img/sprig.svg" alt="" style={{ position: 'absolute', top: 24, right: 30, width: 120, opacity: 0.1 }} />
         <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px', position: 'relative' }}>
@@ -523,17 +623,22 @@ export default function App() {
             <p style={{ fontSize: '11px', letterSpacing: '.24em', textTransform: 'uppercase', color: '#F2C9A0', fontWeight: 500, margin: '0 0 12px' }}>{L('chiffres.eyebrow', 'Chiffres clés')}</p>
             <h2 style={{ fontWeight: 400, fontSize: 'clamp(24px,3vw,34px)', lineHeight: 1.15, letterSpacing: '-.02em', margin: '0 auto', maxWidth: '24ch' }}>{L('chiffres.title', 'Un modèle qui a fait ses preuves')}</h2>
           </div>
-          <div className="la-nums" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 20 }}>
-            <Num target={5} suffix=" %" label={L('chiffres.n1', 'de royalties')} first />
-            <Num target={20000} suffix=" €" label={L('chiffres.n2', "de droit d'entrée")} />
-            <Num target={9} suffix=" ans" label={L('chiffres.n3', 'de durée de contrat')} />
-            <Num target={15000} suffix=" €" label={L('chiffres.n4', 'pour démarrer votre boutique*')} accent />
+          <div className="la-nums" style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(Math.max(numbers.items.length, 1), 4)},1fr)`, gap: 20 }}>
+            {numbers.items.map((n, i) => (
+              <Num key={`${n.label}-${i}`} target={n.value} suffix={lang === 'fr' ? n.suffix : n.suffixNl || n.suffix}
+                label={lang === 'fr' ? n.label : n.labelNl || n.label} first={i === 0}
+                accent={numbers.items.length > 1 && i === numbers.items.length - 1} />
+            ))}
           </div>
-          <p style={{ textAlign: 'center', fontSize: '12px', color: 'rgba(255,255,255,.5)', margin: '30px auto 0', maxWidth: '60ch', lineHeight: 1.6 }}>{L('chiffres.note', '*grâce à notre système de prêts subordonnés, sous conditions et selon dossier (apport standard : 100 000 €).')}</p>
+          {(lang === 'fr' ? numbers.note : numbers.noteNl || numbers.note) !== '' && (
+            <p style={{ textAlign: 'center', fontSize: '12px', color: 'rgba(255,255,255,.5)', margin: '30px auto 0', maxWidth: '60ch', lineHeight: 1.6 }}>{lang === 'fr' ? numbers.note : numbers.noteNl || numbers.note}</p>
+          )}
         </div>
       </section>
+      )}
 
-      {/* 05 · ÉQUIPE */}
+      {/* 05 · ÉQUIPE — éditable depuis le CRM ; masquée si vidée */}
+      {team.length > 0 && (
       <section id="equipe" style={{ padding: '70px 0', borderTop: '1px solid rgba(35,34,32,.08)' }}>
         <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 32px' }}>
           <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 34 }}>
@@ -541,10 +646,20 @@ export default function App() {
             <h2 style={h2Style}>{L('equipe.title', 'Des personnes réelles derrière chaque étape')}</h2>
             <p style={ledeStyle}>{L('equipe.lede', 'De la direction à la production, une équipe qui vous accompagne à chaque instant de votre projet.')}</p>
           </div>
-          <TeamRow label={L('equipe.g1', 'Notre équipe')} members={[['SV', 'Sam Verheyden', L('equipe.r1', 'Stratégie'), RUBY, '#F2C9A0'], ['PB', 'Pierre Boseret', L('equipe.r2', 'Recrutement'), '#EFE1D2', RUBY], ['LV', 'Loïc Verheyden', L('equipe.r3', 'Opérations'), '#EFE1D2', RUBY]]} />
-          <TeamRow label={L('equipe.g2', 'Les consultants')} members={[['S', 'Stephano', L('equipe.c1', 'Formation'), '#EFE1D2', RUBY], ['JB', 'Jean-Luc Bourchant', L('equipe.c2', 'Produit'), '#EFE1D2', RUBY], ['net', 'Collectif Marketing', L('equipe.c3', 'Réseaux sociaux'), '#232220', '#F2C9A0']]} last />
+          {team.map((g, gi) => (
+            <TeamRow key={`${g.label}-${gi}`} label={lang === 'fr' ? g.label : g.labelNl || g.label} last={gi === team.length - 1}
+              members={g.members.map((m, mi) => {
+                // couleurs de la charte, attribuées par position : le premier visage
+                // en rubis, le dernier du dernier groupe en sombre, les autres en crème
+                const [bg, fg] = gi === 0 && mi === 0 ? [RUBY, '#F2C9A0']
+                  : gi === team.length - 1 && mi === g.members.length - 1 && team.length > 1 ? ['#232220', '#F2C9A0']
+                  : ['#EFE1D2', RUBY]
+                return [m.avatar || m.name.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase(), m.name, lang === 'fr' ? m.role : m.roleNl || m.role, bg, fg] as const
+              })} />
+          ))}
         </div>
       </section>
+      )}
 
       {/* 06 · PARCOURS */}
       <section id="parcours" style={{ padding: '70px 0', borderTop: '1px solid rgba(35,34,32,.08)', background: '#F7F2EA' }}>

@@ -142,6 +142,17 @@ function landing_zones(PDO $pdo): array
  * Diapositives du carrousel « En images » (fl_photos, gérées depuis le CRM).
  * Retourne [] si la table n'existe pas encore — la landing garde sa liste de secours.
  */
+/** La table du carrousel existe-t-elle (migration importée) ? */
+function landing_table_ready(string $table): bool
+{
+    try {
+        db()->query('SELECT 1 FROM `' . $table . '` LIMIT 1');
+        return true;
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
 function landing_photos(PDO $pdo): array
 {
     try {
@@ -189,10 +200,22 @@ if ($method === 'GET' && $path === '/zones') {
     out(['zones' => landing_zones(db())]);
 }
 if ($method === 'GET' && $path === '/photos') {
-    out(['photos' => landing_photos(db())]);
+    // ready=false tant que la migration landing-photos.sql n'est pas importée :
+    // le site garde alors ses visuels de secours au lieu d'une section vide.
+    out(['photos' => landing_photos(db()), 'ready' => landing_table_ready('fl_photos')]);
 }
 if ($method === 'GET' && $path === '/videos') {
-    out(['videos' => landing_videos(db())]);
+    out(['videos' => landing_videos(db()), 'ready' => landing_table_ready('fl_videos')]);
+}
+if ($method === 'GET' && $path === '/content') {
+    // offre / chiffres clés / équipe édités dans le CRM (crm_settings, JSON) ;
+    // null = rien d'enregistré, le site garde ses contenus par défaut.
+    $dec = function (string $key) {
+        $v = setting($key);
+        $d = $v !== null ? json_decode($v, true) : null;
+        return is_array($d) ? $d : null;
+    };
+    out(['offer' => $dec('landing_offer'), 'numbers' => $dec('landing_numbers'), 'team' => $dec('landing_team')]);
 }
 
 if (!($method === 'POST' && $path === '/lead')) {

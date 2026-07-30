@@ -419,6 +419,13 @@ export type AppLocation = { label: string; address: string }
 /** Texte affiché/enregistré pour un lieu : « Nom — Adresse » (ou l'un des deux). */
 export const locationText = (l: AppLocation): string => (l.label && l.address) ? `${l.label} — ${l.address}` : (l.label || l.address)
 
+/* Contenus éditables de la page franchise (stockés en crm_settings, JSON). */
+export type LandingOfferItem = { t: string; b: string; tNl?: string; bNl?: string; label?: string; labelNl?: string; accent?: boolean }
+export type LandingNumberItem = { value: number; suffix: string; suffixNl?: string; label: string; labelNl?: string }
+export type LandingNumbers = { items: LandingNumberItem[]; note: string; noteNl?: string }
+export type LandingTeamMember = { avatar: string; name: string; role: string; roleNl?: string }
+export type LandingTeamGroup = { label: string; labelNl?: string; members: LandingTeamMember[] }
+
 export type AiSettings = {
   aiConfigured: boolean; aiModel: string
   gcalConfigured?: boolean; gcalCalendarId?: string | null; gcalCalendarId2?: string | null; gcalServiceEmail?: string; mapsApiKey?: string
@@ -431,6 +438,9 @@ export type AiSettings = {
   leadNotifySubject?: string; leadNotifyBody?: string
   portalSections?: { videos: boolean; badges: boolean; documents: boolean; map: boolean; investors: boolean; agenda: boolean }
   portalContactEmail?: string; portalWhatsapp?: string
+  landingOffer?: LandingOfferItem[] | null
+  landingNumbers?: LandingNumbers | null
+  landingTeam?: LandingTeamGroup[] | null
   smtpConfigured?: boolean; smtpHost?: string | null; smtpPort?: string | null
   smtpUser?: string | null; smtpFrom?: string | null; smtpFromName?: string | null
   smtpSecure?: string | null
@@ -457,6 +467,9 @@ export async function saveSettings(data: {
   leadNotifySubject?: string; leadNotifyBody?: string
   portalSections?: { videos: boolean; badges: boolean; documents: boolean; map: boolean; investors: boolean; agenda: boolean }
   portalContactEmail?: string; portalWhatsapp?: string
+  landingOffer?: LandingOfferItem[]
+  landingNumbers?: LandingNumbers
+  landingTeam?: LandingTeamGroup[]
   googleServiceAccount?: string; googleCalendarId?: string; googleCalendarId2?: string; mapsApiKey?: string; apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
   mailLayout?: string; mailHtml?: boolean; siteUrl?: string

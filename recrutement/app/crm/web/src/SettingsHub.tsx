@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo } from './api'
+import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup } from './api'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
 
@@ -93,6 +93,7 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
       <EmailBlock settings={settings} onSaved={onSaved} />
       <LeadMailBlock settings={settings} onSaved={onSaved} />
       <PortalBlock settings={settings} onSaved={onSaved} />
+      <LandingContentBlock settings={settings} onSaved={onSaved} />
       <SitePhotosBlock />
       <SiteVideosBlock />
       <NotificationsBlock settings={settings} />
@@ -103,6 +104,170 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
       <AiBlock settings={settings} onSaved={onSaved} />
       <DocusignBlock settings={settings} onSaved={onSaved} />
     </div>
+  )
+}
+
+/* ---------------- Contenus de la landing : offre, chiffres, équipe ---------------- */
+const LC_OFFER: LandingOfferItem[] = [
+  { t: 'Production 100 % interne', b: 'Des produits premium et artisanaux, exclusifs, préparés et livrés par le franchiseur. Vous vendez, nous produisons.', tNl: '100 % interne productie', bNl: 'Premium en ambachtelijke producten, exclusief, bereid en geleverd door de franchisegever. U verkoopt, wij produceren.' },
+  { t: 'Outil de gestion en temps réel', b: 'Franchise Buddy : pilotage financier quotidien, food-cost et planification, en un coup d’œil.', tNl: 'Beheertool in realtime', bNl: 'Franchise Buddy: dagelijkse financiële sturing, food-cost en planning, in één oogopslag.' },
+  { t: 'Accompagnement de bout en bout', b: "Un interlocuteur dédié, du premier contact jusqu'au jour de l'ouverture — et au-delà.", tNl: 'Begeleiding van a tot z', bNl: 'Een vaste contactpersoon, van het eerste contact tot de opening — en daarna.' },
+  { label: 'Financement facilité', labelNl: 'Vlotte financiering', t: "Démarrez dès 15 000 € d'apport", b: "Grâce à un système de prêts subordonnés accordés par le franchiseur, l'apport de départ peut descendre à 15 000 € — sous conditions, selon dossier (apport standard : 100 000 €).", tNl: 'Start vanaf 15.000 € inbreng', bNl: 'Dankzij een systeem van achtergestelde leningen van de franchisegever kan de startinbreng dalen tot 15.000 € — onder voorwaarden, afhankelijk van het dossier (standaardinbreng: 100.000 €).', accent: true },
+  { t: 'Marketing commun', b: "Une marque forte et des campagnes nationales, avec l'opportunité de communiquer localement.", tNl: 'Gemeenschappelijke marketing', bNl: 'Een sterk merk en nationale campagnes, met de kans om lokaal te communiceren.' },
+  { t: "Étude d'implantation experte", b: "Analyse d'emplacement par Geoconsulting, conforme à la loi Laruelle et au DIP.", tNl: 'Vestigingsstudie door experts', bNl: 'Locatieanalyse door Geoconsulting, conform de wet Laruelle en het DIP.' },
+  { t: 'Contrat éthique et transparent', b: 'Conforme à la Fédération Belge et Européenne de la Franchise.', tNl: 'Ethisch en transparant contract', bNl: 'Conform de Belgische en Europese Franchisefederatie.' },
+  { t: 'Suivi marketing par des agences de qualité', b: 'Un accompagnement marketing assuré par des agences partenaires reconnues, au service de votre boutique.', tNl: 'Marketingopvolging door kwaliteitsbureaus', bNl: 'Marketingbegeleiding door erkende partnerbureaus, ten dienste van uw winkel.' },
+]
+const LC_NUMBERS: LandingNumbers = {
+  items: [
+    { value: 5, suffix: ' %', label: 'de royalties', labelNl: "royalty's" },
+    { value: 20000, suffix: ' €', label: "de droit d'entrée", labelNl: 'instapvergoeding' },
+    { value: 9, suffix: ' ans', suffixNl: ' jaar', label: 'de durée de contrat', labelNl: 'contractduur' },
+    { value: 15000, suffix: ' €', label: 'pour démarrer votre boutique*', labelNl: 'om uw winkel te starten*' },
+  ],
+  note: '*grâce à notre système de prêts subordonnés, sous conditions et selon dossier (apport standard : 100 000 €).',
+  noteNl: '*dankzij ons systeem van achtergestelde leningen, onder voorwaarden en afhankelijk van het dossier (standaardinbreng: 100.000 €).',
+}
+const LC_TEAM: LandingTeamGroup[] = [
+  { label: 'Notre équipe', labelNl: 'Ons team', members: [
+    { avatar: 'SV', name: 'Sam Verheyden', role: 'Stratégie', roleNl: 'Strategie' },
+    { avatar: 'PB', name: 'Pierre Boseret', role: 'Recrutement', roleNl: 'Rekrutering' },
+    { avatar: 'LV', name: 'Loïc Verheyden', role: 'Opérations', roleNl: 'Operations' },
+  ] },
+  { label: 'Les consultants', labelNl: 'De consultants', members: [
+    { avatar: 'S', name: 'Stephano', role: 'Formation', roleNl: 'Opleiding' },
+    { avatar: 'JB', name: 'Jean-Luc Bourchant', role: 'Produit', roleNl: 'Product' },
+    { avatar: 'net', name: 'Collectif Marketing', role: 'Réseaux sociaux', roleNl: 'Sociale media' },
+  ] },
+]
+const lcHead: React.CSSProperties = { fontSize: '12.5px', fontWeight: 700, color: '#232220', margin: '18px 0 4px', paddingTop: 14, borderTop: '1px solid rgba(35,34,32,.08)' }
+const lcHint: React.CSSProperties = { fontSize: '11.5px', color: '#8A847C', margin: '0 0 10px', lineHeight: 1.5 }
+const lcRow: React.CSSProperties = { border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: 10, background: '#fff', display: 'flex', flexDirection: 'column', gap: 6 }
+const lcMini: React.CSSProperties = { border: 'none', background: '#F1ECE4', borderRadius: 7, padding: '3px 9px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px' }
+
+function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [offer, setOffer] = useState<LandingOfferItem[]>(settings.landingOffer ?? LC_OFFER)
+  const [nums, setNums] = useState<LandingNumbers>(settings.landingNumbers ?? LC_NUMBERS)
+  const [team, setTeam] = useState<LandingTeamGroup[]>(settings.landingTeam ?? LC_TEAM)
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const configured = !!(settings.landingOffer || settings.landingNumbers || settings.landingTeam)
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const r = await saveSettings({ landingOffer: offer, landingNumbers: nums, landingTeam: team })
+    setSaving(false)
+    if (r) { onSaved(r); setMsg({ ok: true, text: 'Contenus enregistrés — visibles sur la page franchise.' }) } else setMsg({ ok: false, text: "Échec de l'enregistrement." })
+  }
+  const move = <T,>(list: T[], i: number, dir: number): T[] => {
+    const j = i + dir
+    if (j < 0 || j >= list.length) return list
+    const c = list.slice(); const tmp = c[i]; c[i] = c[j]; c[j] = tmp
+    return c
+  }
+  const patchOffer = (i: number, p: Partial<LandingOfferItem>) => setOffer((l) => l.map((c, ci) => (ci === i ? { ...c, ...p } : c)))
+  const patchNum = (i: number, p: Partial<LandingNumbers['items'][number]>) => setNums((n) => ({ ...n, items: n.items.map((it, ii) => (ii === i ? { ...it, ...p } : it)) }))
+  const patchGroup = (gi: number, p: Partial<LandingTeamGroup>) => setTeam((t) => t.map((g, i) => (i === gi ? { ...g, ...p } : g)))
+  const patchMember = (gi: number, mi: number, p: Partial<LandingTeamGroup['members'][number]>) =>
+    setTeam((t) => t.map((g, i) => (i === gi ? { ...g, members: g.members.map((m, j) => (j === mi ? { ...m, ...p } : m)) } : g)))
+  return (
+    <Section icon="🖋️" title="Contenus de la landing (offre, chiffres, équipe)" subtitle="Les cartes « Ce que nous offrons », les chiffres clés et l'équipe de la page franchise — tout est éditable ici." status={<Dot on={configured} />}
+      help={<>Ces trois sections de la <b>page franchise</b> se gèrent ici, en FR et NL — aucun code, aucune migration. « Rétablir » recharge le contenu d'origine du site (il faut ensuite <b>Enregistrer</b>). Vider une liste masque la section correspondante sur la page. La carte <b>mise en avant</b> (rubis, sur 2 colonnes) est celle cochée « accent » ; le <b>dernier</b> chiffre clé est affiché en rubis ; l'avatar est le texte du rond (2-3 lettres — « net » affiche l'icône réseau).</>}>
+
+      <div style={lcHead}>Ce que nous offrons <span style={{ color: '#B8B2A8', fontWeight: 400 }}>{offer.length}/9</span></div>
+      <p style={lcHint}>Titre + texte par carte. Cochez « accent » pour la grande carte rubis (étiquette au-dessus du titre).</p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {offer.map((c, i) => (
+          <div key={i} style={lcRow}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <span style={{ fontSize: '11px', color: '#B8B2A8', width: 16, textAlign: 'right' }}>{i + 1}</span>
+              <input style={{ ...input, flex: 1 }} value={c.t} onChange={(e) => patchOffer(i, { t: e.target.value })} placeholder="Titre (FR)" />
+              <input style={{ ...input, flex: 1 }} value={c.tNl ?? ''} onChange={(e) => patchOffer(i, { tNl: e.target.value })} placeholder="Titel (NL)" />
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                <input type="checkbox" checked={!!c.accent} onChange={(e) => patchOffer(i, { accent: e.target.checked })} style={{ width: 14, height: 14, accentColor: ACCENT }} />accent
+              </label>
+              <button style={lcMini} disabled={i === 0} onClick={() => setOffer((l) => move(l, i, -1))} aria-label="Monter">↑</button>
+              <button style={lcMini} disabled={i === offer.length - 1} onClick={() => setOffer((l) => move(l, i, 1))} aria-label="Descendre">↓</button>
+              <button style={{ ...lcMini, color: ACCENT }} onClick={() => setOffer((l) => l.filter((_, ci) => ci !== i))}>✕</button>
+            </div>
+            {c.accent && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <input style={input} value={c.label ?? ''} onChange={(e) => patchOffer(i, { label: e.target.value })} placeholder="Étiquette (FR) — ex. Financement facilité" />
+                <input style={input} value={c.labelNl ?? ''} onChange={(e) => patchOffer(i, { labelNl: e.target.value })} placeholder="Etiket (NL)" />
+              </div>
+            )}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <textarea style={{ ...input, minHeight: 44, resize: 'vertical' }} value={c.b} onChange={(e) => patchOffer(i, { b: e.target.value })} placeholder="Texte (FR)" />
+              <textarea style={{ ...input, minHeight: 44, resize: 'vertical' }} value={c.bNl ?? ''} onChange={(e) => patchOffer(i, { bNl: e.target.value })} placeholder="Tekst (NL)" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        <button style={btn} disabled={offer.length >= 9} onClick={() => setOffer((l) => [...l, { t: 'Nouvel atout', b: '' }])}>+ Ajouter une carte</button>
+        <button style={btn} onClick={() => setOffer(LC_OFFER)}>Rétablir</button>
+      </div>
+
+      <div style={lcHead}>Chiffres clés <span style={{ color: '#B8B2A8', fontWeight: 400 }}>{nums.items.length}/6</span></div>
+      <p style={lcHint}>Valeur numérique + suffixe (%, €, ans…) + libellé. Le dernier chiffre est mis en avant en rubis.</p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {nums.items.map((n, i) => (
+          <div key={i} style={{ ...lcRow, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <input style={{ ...input, width: 90 }} type="number" value={Number.isFinite(n.value) ? n.value : 0} onChange={(e) => patchNum(i, { value: Number(e.target.value) })} placeholder="Valeur" />
+            <input style={{ ...input, width: 70 }} value={n.suffix} onChange={(e) => patchNum(i, { suffix: e.target.value })} placeholder="Suffixe" />
+            <input style={{ ...input, flex: 1, minWidth: 140 }} value={n.label} onChange={(e) => patchNum(i, { label: e.target.value })} placeholder="Libellé (FR)" />
+            <input style={{ ...input, flex: 1, minWidth: 140 }} value={n.labelNl ?? ''} onChange={(e) => patchNum(i, { labelNl: e.target.value })} placeholder="Label (NL)" />
+            <button style={lcMini} disabled={i === 0} onClick={() => setNums((v) => ({ ...v, items: move(v.items, i, -1) }))} aria-label="Monter">↑</button>
+            <button style={lcMini} disabled={i === nums.items.length - 1} onClick={() => setNums((v) => ({ ...v, items: move(v.items, i, 1) }))} aria-label="Descendre">↓</button>
+            <button style={{ ...lcMini, color: ACCENT }} onClick={() => setNums((v) => ({ ...v, items: v.items.filter((_, ii) => ii !== i) }))}>✕</button>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
+        <input style={input} value={nums.note} onChange={(e) => setNums((v) => ({ ...v, note: e.target.value }))} placeholder="Note sous les chiffres (FR) — vide = masquée" />
+        <input style={input} value={nums.noteNl ?? ''} onChange={(e) => setNums((v) => ({ ...v, noteNl: e.target.value }))} placeholder="Noot (NL)" />
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        <button style={btn} disabled={nums.items.length >= 6} onClick={() => setNums((v) => ({ ...v, items: [...v.items, { value: 0, suffix: '', label: 'Nouveau chiffre' }] }))}>+ Ajouter un chiffre</button>
+        <button style={btn} onClick={() => setNums(LC_NUMBERS)}>Rétablir</button>
+      </div>
+
+      <div style={lcHead}>Notre équipe <span style={{ color: '#B8B2A8', fontWeight: 400 }}>{team.length} groupe{team.length > 1 ? 's' : ''}/3</span></div>
+      <p style={lcHint}>Des groupes (ex. « Notre équipe », « Les consultants ») et leurs membres : avatar (2-3 lettres), nom, spécialité FR/NL.</p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {team.map((g, gi) => (
+          <div key={gi} style={{ ...lcRow, background: '#FBFAF7' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input style={{ ...input, flex: 1, fontWeight: 600 }} value={g.label} onChange={(e) => patchGroup(gi, { label: e.target.value })} placeholder="Nom du groupe (FR)" />
+              <input style={{ ...input, flex: 1 }} value={g.labelNl ?? ''} onChange={(e) => patchGroup(gi, { labelNl: e.target.value })} placeholder="Groepsnaam (NL)" />
+              <button style={lcMini} disabled={gi === 0} onClick={() => setTeam((t) => move(t, gi, -1))} aria-label="Monter">↑</button>
+              <button style={lcMini} disabled={gi === team.length - 1} onClick={() => setTeam((t) => move(t, gi, 1))} aria-label="Descendre">↓</button>
+              <button style={{ ...lcMini, color: ACCENT }} onClick={() => setTeam((t) => t.filter((_, i) => i !== gi))}>✕ groupe</button>
+            </div>
+            {g.members.map((m, mi) => (
+              <div key={mi} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <input style={{ ...input, width: 70 }} value={m.avatar} onChange={(e) => patchMember(gi, mi, { avatar: e.target.value })} placeholder="Avatar" title="2-3 lettres affichées dans le rond (« net » = icône réseau)" />
+                <input style={{ ...input, flex: 1, minWidth: 130 }} value={m.name} onChange={(e) => patchMember(gi, mi, { name: e.target.value })} placeholder="Nom" />
+                <input style={{ ...input, flex: 1, minWidth: 120 }} value={m.role} onChange={(e) => patchMember(gi, mi, { role: e.target.value })} placeholder="Spécialité (FR)" />
+                <input style={{ ...input, flex: 1, minWidth: 120 }} value={m.roleNl ?? ''} onChange={(e) => patchMember(gi, mi, { roleNl: e.target.value })} placeholder="Specialiteit (NL)" />
+                <button style={lcMini} disabled={mi === 0} onClick={() => patchGroup(gi, { members: move(g.members, mi, -1) })} aria-label="Monter">↑</button>
+                <button style={lcMini} disabled={mi === g.members.length - 1} onClick={() => patchGroup(gi, { members: move(g.members, mi, 1) })} aria-label="Descendre">↓</button>
+                <button style={{ ...lcMini, color: ACCENT }} onClick={() => patchGroup(gi, { members: g.members.filter((_, j) => j !== mi) })}>✕</button>
+              </div>
+            ))}
+            <button style={{ ...btn, alignSelf: 'flex-start' }} disabled={g.members.length >= 6} onClick={() => patchGroup(gi, { members: [...g.members, { avatar: '', name: '', role: '' }] })}>+ Ajouter un membre</button>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        <button style={btn} disabled={team.length >= 3} onClick={() => setTeam((t) => [...t, { label: 'Nouveau groupe', members: [] }])}>+ Ajouter un groupe</button>
+        <button style={btn} onClick={() => setTeam(LC_TEAM)}>Rétablir</button>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.08)' }}>
+        <Saved msg={msg} />
+        <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer les contenus'}</button>
+      </div>
+    </Section>
   )
 }
 

@@ -528,6 +528,10 @@ function settings_public(): array
         'leadAckBody'     => setting('lead_ack_body') ?: '',
         'leadNotifySubject' => setting('lead_notify_subject') ?: '',
         'leadNotifyBody'  => setting('lead_notify_body') ?: '',
+        // contenus de la landing (null = contenu par défaut du site)
+        'landingOffer'   => (function () { $v = setting('landing_offer'); $d = $v ? json_decode($v, true) : null; return is_array($d) ? $d : null; })(),
+        'landingNumbers' => (function () { $v = setting('landing_numbers'); $d = $v ? json_decode($v, true) : null; return is_array($d) ? $d : null; })(),
+        'landingTeam'    => (function () { $v = setting('landing_team'); $d = $v ? json_decode($v, true) : null; return is_array($d) ? $d : null; })(),
         // espace candidat : sections visibles + contact du tableau de bord
         'portalSections' => [
             'videos'    => setting('portal_sec_videos') !== '0',
@@ -2483,6 +2487,69 @@ try {
         if (isset($b['smtpFromName'])) setting_put('smtp_from_name', trim((string) $b['smtpFromName']));
         if (isset($b['smtpSecure']) && in_array($b['smtpSecure'], ['tls', 'ssl', 'none'], true)) {
             setting_put('smtp_secure', (string) $b['smtpSecure']);
+        }
+        // Contenus de la landing (offre / chiffres clés / équipe) — JSON en
+        // crm_settings ; listes bornées et champs tronqués par sécurité.
+        if (array_key_exists('landingOffer', $b)) {
+            $in = is_array($b['landingOffer']) ? array_slice($b['landingOffer'], 0, 9) : [];
+            $outv = [];
+            foreach ($in as $c) {
+                if (!is_array($c)) continue;
+                $t = mb_substr(trim((string) ($c['t'] ?? '')), 0, 160);
+                if ($t === '') continue;
+                $outv[] = [
+                    't' => $t, 'b' => mb_substr(trim((string) ($c['b'] ?? '')), 0, 500),
+                    'tNl' => mb_substr(trim((string) ($c['tNl'] ?? '')), 0, 160),
+                    'bNl' => mb_substr(trim((string) ($c['bNl'] ?? '')), 0, 500),
+                    'label' => mb_substr(trim((string) ($c['label'] ?? '')), 0, 80),
+                    'labelNl' => mb_substr(trim((string) ($c['labelNl'] ?? '')), 0, 80),
+                    'accent' => !empty($c['accent']),
+                ];
+            }
+            setting_put('landing_offer', json_encode($outv, JSON_UNESCAPED_UNICODE));
+        }
+        if (array_key_exists('landingNumbers', $b) && is_array($b['landingNumbers'])) {
+            $n = $b['landingNumbers'];
+            $items = [];
+            foreach (array_slice(is_array($n['items'] ?? null) ? $n['items'] : [], 0, 6) as $it) {
+                if (!is_array($it)) continue;
+                $label = mb_substr(trim((string) ($it['label'] ?? '')), 0, 120);
+                if ($label === '') continue;
+                $items[] = [
+                    'value' => (float) ($it['value'] ?? 0),
+                    'suffix' => mb_substr((string) ($it['suffix'] ?? ''), 0, 12),
+                    'suffixNl' => mb_substr((string) ($it['suffixNl'] ?? ''), 0, 12),
+                    'label' => $label, 'labelNl' => mb_substr(trim((string) ($it['labelNl'] ?? '')), 0, 120),
+                ];
+            }
+            setting_put('landing_numbers', json_encode([
+                'items' => $items,
+                'note' => mb_substr(trim((string) ($n['note'] ?? '')), 0, 400),
+                'noteNl' => mb_substr(trim((string) ($n['noteNl'] ?? '')), 0, 400),
+            ], JSON_UNESCAPED_UNICODE));
+        }
+        if (array_key_exists('landingTeam', $b)) {
+            $in = is_array($b['landingTeam']) ? array_slice($b['landingTeam'], 0, 3) : [];
+            $groups = [];
+            foreach ($in as $g) {
+                if (!is_array($g)) continue;
+                $label = mb_substr(trim((string) ($g['label'] ?? '')), 0, 80);
+                $members = [];
+                foreach (array_slice(is_array($g['members'] ?? null) ? $g['members'] : [], 0, 6) as $m) {
+                    if (!is_array($m)) continue;
+                    $name = mb_substr(trim((string) ($m['name'] ?? '')), 0, 100);
+                    if ($name === '') continue;
+                    $members[] = [
+                        'avatar' => mb_substr(trim((string) ($m['avatar'] ?? '')), 0, 6),
+                        'name' => $name,
+                        'role' => mb_substr(trim((string) ($m['role'] ?? '')), 0, 100),
+                        'roleNl' => mb_substr(trim((string) ($m['roleNl'] ?? '')), 0, 100),
+                    ];
+                }
+                if ($label === '' && !$members) continue;
+                $groups[] = ['label' => $label, 'labelNl' => mb_substr(trim((string) ($g['labelNl'] ?? '')), 0, 80), 'members' => $members];
+            }
+            setting_put('landing_team', json_encode($groups, JSON_UNESCAPED_UNICODE));
         }
         // Espace candidat : sections visibles + contact du tableau de bord.
         if (isset($b['portalSections']) && is_array($b['portalSections'])) {
