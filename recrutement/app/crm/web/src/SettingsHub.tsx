@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadSiteVideoFile, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup } from './api'
+import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup } from './api'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
 
@@ -169,6 +169,15 @@ function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSa
   const patchGroup = (gi: number, p: Partial<LandingTeamGroup>) => setTeam((t) => t.map((g, i) => (i === gi ? { ...g, ...p } : g)))
   const patchMember = (gi: number, mi: number, p: Partial<LandingTeamGroup['members'][number]>) =>
     setTeam((t) => t.map((g, i) => (i === gi ? { ...g, members: g.members.map((m, j) => (j === mi ? { ...m, ...p } : m)) } : g)))
+  const [photoBusy, setPhotoBusy] = useState<string | null>(null)
+  const memberPhoto = async (gi: number, mi: number, file: File | null) => {
+    if (!file) return
+    setPhotoBusy(`${gi}-${mi}`); setMsg(null)
+    const r = await uploadLandingTeamPhoto(file)
+    setPhotoBusy(null)
+    if (r.url) { patchMember(gi, mi, { photo: r.url }); setMsg({ ok: true, text: 'Photo ajoutée — pensez à « Enregistrer les contenus ».' }) }
+    else setMsg({ ok: false, text: r.error || 'Échec du téléversement.' })
+  }
   return (
     <Section icon="🖋️" title="Contenus de la landing (offre, chiffres, équipe)" subtitle="Les cartes « Ce que nous offrons », les chiffres clés et l'équipe de la page franchise — tout est éditable ici." status={<Dot on={configured} />}
       help={<>Ces trois sections de la <b>page franchise</b> se gèrent ici, en FR et NL — aucun code, aucune migration. « Rétablir » recharge le contenu d'origine du site (il faut ensuite <b>Enregistrer</b>). Vider une liste masque la section correspondante sur la page. La carte <b>mise en avant</b> (rubis, sur 2 colonnes) est celle cochée « accent » ; le <b>dernier</b> chiffre clé est affiché en rubis ; l'avatar est le texte du rond (2-3 lettres — « net » affiche l'icône réseau).</>}>
@@ -245,7 +254,18 @@ function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSa
             </div>
             {g.members.map((m, mi) => (
               <div key={mi} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <input style={{ ...input, width: 70 }} value={m.avatar} onChange={(e) => patchMember(gi, mi, { avatar: e.target.value })} placeholder="Avatar" title="2-3 lettres affichées dans le rond (« net » = icône réseau)" />
+                <span style={{ width: 34, height: 34, borderRadius: '50%', overflow: 'hidden', flex: '0 0 auto', background: '#EFE1D2', color: ACCENT, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 700, border: '1px solid rgba(35,34,32,.12)' }}>
+                  {m.photo ? <img src={m.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (m.avatar || '·')}
+                </span>
+                <label style={{ ...lcMini, cursor: 'pointer', opacity: photoBusy === `${gi}-${mi}` ? 0.5 : 1 }} title="Téléverser une photo (jpg/png/webp) — affichée en rond sur la page">
+                  {photoBusy === `${gi}-${mi}` ? '…' : '📷'}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" disabled={photoBusy !== null} style={{ display: 'none' }}
+                    onChange={(e) => { memberPhoto(gi, mi, e.target.files?.[0] ?? null); e.target.value = '' }} />
+                </label>
+                {m.photo ? (
+                  <button style={{ ...lcMini, color: ACCENT }} title="Retirer la photo (retour aux initiales)" onClick={() => patchMember(gi, mi, { photo: '' })}>✕📷</button>
+                ) : null}
+                <input style={{ ...input, width: 70 }} value={m.avatar} onChange={(e) => patchMember(gi, mi, { avatar: e.target.value })} placeholder="Avatar" title="2-3 lettres affichées dans le rond quand il n'y a pas de photo (« net » = icône réseau)" />
                 <input style={{ ...input, flex: 1, minWidth: 130 }} value={m.name} onChange={(e) => patchMember(gi, mi, { name: e.target.value })} placeholder="Nom" />
                 <input style={{ ...input, flex: 1, minWidth: 120 }} value={m.role} onChange={(e) => patchMember(gi, mi, { role: e.target.value })} placeholder="Spécialité (FR)" />
                 <input style={{ ...input, flex: 1, minWidth: 120 }} value={m.roleNl ?? ''} onChange={(e) => patchMember(gi, mi, { roleNl: e.target.value })} placeholder="Specialiteit (NL)" />
@@ -552,18 +572,9 @@ function SiteVideosBlock() {
     const res = await deleteSiteVideo(r.id)
     if (res.ok) load(); else setMsg({ ok: false, text: res.error || 'Échec.' })
   }
-  const [uploading, setUploading] = useState<number | null>(null)
-  const uploadFile = async (r: SiteVideo, file: File | null) => {
-    if (!file) return
-    setUploading(r.id); setMsg(null)
-    const res = await uploadSiteVideoFile(r.id, file)
-    setUploading(null)
-    if (res.url) { setMsg({ ok: true, text: 'Vidéo téléversée — lue par le lecteur du site, plein cadre.' }); load() }
-    else setMsg({ ok: false, text: res.error || 'Échec du téléversement.' })
-  }
   return (
     <Section icon="🎬" title="Carrousel vidéos (page franchise)" subtitle="Les vidéos « En vidéo » de la landing : lien, légendes FR/NL, ordre — entre 1 et 5." status={<Dot on={ready && rows.some((r) => r.active)} />}
-      help={<>Chaque ligne est une vidéo du carrousel de la page franchise, stockée en base (<code>fl_videos</code>). Deux façons d'ajouter la vidéo : <b>« ⬆ Téléverser une vidéo »</b> héberge le fichier (.mp4, .webm, .mov) sur <b>votre serveur</b> — lecture native plein cadre, sans interface YouTube/Drive — c'est le rendu le plus propre ; ou collez un lien <b>YouTube</b> (toutes formes), <b>Vimeo</b>, <b>Google Drive</b>, <b>Dailymotion</b> ou <b>Dropbox</b> — lecteur intégré au clic (l'habillage interne dépend alors du fournisseur). Cochez <b>« Format portrait (9:16) »</b> pour une vidéo verticale. Un champ vide affiche la carte « Bientôt ». Le carrousel garde toujours <b>entre 1 et 5</b> vidéos.</>}>
+      help={<>Chaque ligne est une vidéo du carrousel de la page franchise, stockée en base (<code>fl_videos</code>). Collez un lien <b>YouTube</b> (toutes formes : watch, youtu.be, Shorts, live…), <b>Vimeo</b>, <b>Google Drive</b>, <b>Dailymotion</b>, <b>Dropbox</b> ou un fichier <b>.mp4</b> — la vidéo se lit dans un <b>lecteur intégré</b> à la page, au clic (l'habillage interne dépend du fournisseur ; YouTube donne le rendu le plus propre). Cochez <b>« Format portrait (9:16) »</b> pour une vidéo verticale. Un champ vide affiche la carte « Bientôt ». Le carrousel garde toujours <b>entre 1 et 5</b> vidéos.</>}>
       {!ready && (
         <div style={{ marginTop: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5C5950' }}>
           <b style={{ color: ACCENT }}>Migration à passer.</b> Importez <code>app/db/landing-videos.sql</code> dans phpMyAdmin pour activer la gestion des vidéos.
@@ -601,12 +612,6 @@ function SiteVideosBlock() {
                 Format portrait (9:16)
               </label>
               <span style={{ flex: 1 }} />
-              <label style={{ ...btn, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', opacity: uploading === r.id ? 0.6 : 1 }}
-                title="Héberger le fichier vidéo sur votre serveur : lecture native plein cadre, sans interface YouTube/Drive (.mp4, .webm, .mov)">
-                {uploading === r.id ? 'Téléversement…' : '⬆ Téléverser une vidéo'}
-                <input type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v" disabled={uploading === r.id}
-                  onChange={(e) => { uploadFile(r, e.target.files?.[0] ?? null); e.target.value = '' }} style={{ display: 'none' }} />
-              </label>
               <button style={{ ...btn, color: ACCENT, opacity: rows.length <= 1 ? 0.5 : 1 }} disabled={rows.length <= 1} onClick={() => remove(r)}>Supprimer</button>
               <button style={{ ...primary, opacity: busy === r.id ? 0.6 : 1 }} disabled={busy === r.id} onClick={() => save(r)}>{busy === r.id ? '…' : 'Enregistrer'}</button>
             </div>

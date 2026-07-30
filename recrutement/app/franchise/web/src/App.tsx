@@ -67,7 +67,7 @@ const VID_BGS = ['linear-gradient(135deg,#3a2f2b,#1f1a18)', 'linear-gradient(135
 type OfferItem = { t: string; b: string; tNl?: string; bNl?: string; label?: string; labelNl?: string; accent?: boolean }
 type NumberItem = { value: number; suffix: string; suffixNl?: string; label: string; labelNl?: string }
 type NumbersContent = { items: NumberItem[]; note: string; noteNl?: string }
-type TeamMember = { avatar: string; name: string; role: string; roleNl?: string }
+type TeamMember = { avatar: string; name: string; role: string; roleNl?: string; photo?: string }
 type TeamGroup = { label: string; labelNl?: string; members: TeamMember[] }
 type LandingContent = { offer: OfferItem[] | null; numbers: NumbersContent | null; team: TeamGroup[] | null }
 
@@ -702,7 +702,7 @@ export default function App() {
                 const [bg, fg] = gi === 0 && mi === 0 ? [RUBY, '#F2C9A0']
                   : gi === team.length - 1 && mi === g.members.length - 1 && team.length > 1 ? ['#232220', '#F2C9A0']
                   : ['#EFE1D2', RUBY]
-                return [m.avatar || m.name.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase(), m.name, lang === 'fr' ? m.role : m.roleNl || m.role, bg, fg] as const
+                return [m.avatar || m.name.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase(), m.name, lang === 'fr' ? m.role : m.roleNl || m.role, bg, fg, m.photo || ''] as const
               })} />
           ))}
         </div>
@@ -951,15 +951,17 @@ function OfferCard({ icon, t, b }: { icon: React.ReactNode; t: string; b: string
     </div>
   )
 }
-function TeamRow({ label, members, last }: { label: string; members: (readonly [string, string, string, string, string])[]; last?: boolean }) {
+function TeamRow({ label, members, last }: { label: string; members: (readonly [string, string, string, string, string, string?])[]; last?: boolean }) {
   return (
     <div className="la-rev" style={{ marginBottom: last ? 30 : 26 }}>
       <p style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '.12em', textTransform: 'uppercase', color: RUBY, margin: '0 0 16px', paddingBottom: 12, borderBottom: '1px solid rgba(35,34,32,.12)' }}>{label}</p>
       <div className="la-team" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
-        {members.map(([ini, name, role, bg, fg]) => (
+        {members.map(([ini, name, role, bg, fg, photo]) => (
           <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 16, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px' }}>
-            <div style={{ width: 58, height: 58, borderRadius: '50%', background: bg, color: fg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '19px', fontWeight: 600, flex: '0 0 auto' }}>
-              {ini === 'net' ? <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" /></svg> : ini}
+            <div style={{ width: 58, height: 58, borderRadius: '50%', background: bg, color: fg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '19px', fontWeight: 600, flex: '0 0 auto', overflow: 'hidden' }}>
+              {photo
+                ? <img src={photo} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                : ini === 'net' ? <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" /></svg> : ini}
             </div>
             <div><div style={{ fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>{name}</div><div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 2 }}>{role}</div></div>
           </div>

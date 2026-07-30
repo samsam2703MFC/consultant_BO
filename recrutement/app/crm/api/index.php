@@ -261,6 +261,24 @@ function photo_image(int $id): array
     return ['ok' => true, 'src' => $web];
 }
 
+/** Photo d'un membre de l'équipe (section « L'équipe » de la landing) →
+ *  /crm/uploads/site/team-*.ext ; l'URL est reprise dans le JSON landing_team. */
+function team_photo(): array
+{
+    if (empty($_FILES['photo']) || ($_FILES['photo']['error'] ?? 1) !== UPLOAD_ERR_OK) {
+        out(['error' => 'no_file'], 422);
+    }
+    $f = $_FILES['photo'];
+    $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) out(['error' => 'bad_type'], 422);
+    if ((int) $f['size'] > 5 * 1024 * 1024) out(['error' => 'too_large'], 422);
+    $dir = __DIR__ . '/../uploads/site';
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) out(['error' => 'mkdir_failed'], 500);
+    $name = 'team-' . bin2hex(random_bytes(5)) . '.' . $ext;
+    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
+    return ['ok' => true, 'url' => '/crm/uploads/site/' . $name];
+}
+
 /* ---- carrousel « En vidéo » de la page franchise (fl_videos, 1 à 5) ---- */
 
 function videos_ready(): bool
@@ -287,41 +305,8 @@ function videos_all(): array
     ], $rows);
 }
 
-/** Fichier vidéo téléversé pour une carte → /crm/uploads/site/, servi par le
- *  serveur et lu par le lecteur natif du site (plein cadre, sans interface tierce). */
-function video_file(int $id): array
-{
-    $max = ini_get('upload_max_filesize') ?: '?';
-    if (empty($_FILES['video'])) {
-        out(['error' => 'no_file', 'message' => "Aucun fichier reçu — il dépasse sans doute la limite du serveur ($max)."], 422);
-    }
-    $f = $_FILES['video'];
-    if (($f['error'] ?? 1) !== UPLOAD_ERR_OK) {
-        $msg = in_array((int) $f['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
-            ? "Fichier trop lourd pour le serveur (limite : $max)."
-            : 'Échec du téléversement — réessayez.';
-        out(['error' => 'upload_failed', 'message' => $msg], 422);
-    }
-    $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
-    if (!in_array($ext, ['mp4', 'webm', 'mov', 'm4v'], true)) {
-        out(['error' => 'bad_type', 'message' => 'Formats acceptés : .mp4, .webm, .mov.'], 422);
-    }
-    if ((int) $f['size'] > 300 * 1024 * 1024) out(['error' => 'too_large', 'message' => 'Maximum 300 Mo.'], 422);
-    $st = db()->prepare('SELECT url FROM fl_videos WHERE id = ?');
-    $st->execute([$id]);
-    $row = $st->fetch();
-    if (!$row) out(['error' => 'not_found'], 404);
-    $dir = __DIR__ . '/../uploads/site';
-    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) out(['error' => 'mkdir_failed'], 500);
-    $name = 'vid-' . $id . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
-    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
-    video_unlink_upload((string) ($row['url'] ?? ''));
-    $web = '/crm/uploads/site/' . $name;
-    db()->prepare('UPDATE fl_videos SET url = ? WHERE id = ?')->execute([$web, $id]);
-    return ['ok' => true, 'url' => $web];
-}
-
-/** Retire du disque un fichier vidéo précédemment téléversé (jamais les liens externes). */
+/** Retire du disque un fichier vidéo précédemment téléversé (jamais les liens
+ *  externes) — nettoyage des restes de l'ancienne fonction de téléversement. */
 function video_unlink_upload(string $url): void
 {
     if (strpos($url, '/crm/uploads/site/') === 0) {
@@ -2271,9 +2256,8 @@ try {
         db()->prepare('DELETE FROM fl_videos WHERE id = ?')->execute([(int) $m[1]]);
         out(['ok' => true]);
     }
-    if ($method === 'POST' && preg_match('#^/site-videos/(\d+)/file$#', $path, $m)) {
-        if (!videos_ready()) out(['error' => 'not_ready'], 409);
-        out(video_file((int) $m[1]));
+    if ($method === 'POST' && $path === '/site-team-photo') {
+        out(team_photo());
     }
 
     /* --- emplacements / opportunités d'ouverture (cd_opportunities) --- */
@@ -2608,6 +2592,7 @@ try {
                         'name' => $name,
                         'role' => mb_substr(trim((string) ($m['role'] ?? '')), 0, 100),
                         'roleNl' => mb_substr(trim((string) ($m['roleNl'] ?? '')), 0, 100),
+                        'photo' => mb_substr(trim((string) ($m['photo'] ?? '')), 0, 300),
                     ];
                 }
                 if ($label === '' && !$members) continue;

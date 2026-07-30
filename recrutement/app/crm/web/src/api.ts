@@ -202,18 +202,6 @@ export async function listSiteVideos(): Promise<{ ready: boolean; portraitReady:
     return { ready: !!d?.ready, portraitReady: !!d?.portraitReady, videos: Array.isArray(d?.videos) ? d.videos : [] }
   } catch { return { ready: false, portraitReady: false, videos: [] } }
 }
-/** Téléverse un fichier vidéo (mp4/webm/mov) : servi depuis le serveur, lu en natif. */
-export async function uploadSiteVideoFile(id: number, file: File): Promise<{ url: string | null; error?: string }> {
-  try {
-    const fd = new FormData()
-    fd.append('video', file, file.name)
-    const r = await apiFetch(`/site-videos/${id}/file`, { method: 'POST', body: fd })
-    const d = await r.json().catch(() => null)
-    if (!r.ok) return { url: null, error: (d && d.message) || "Échec du téléversement." }
-    return { url: (d && d.url) || null }
-  } catch { return { url: null, error: 'Réseau indisponible.' } }
-}
-
 /** Enregistre ; renvoie l'id, ou un message d'erreur (règle « entre 1 et 5 »). */
 export async function saveSiteVideo(id: number | null, data: Partial<SiteVideo>): Promise<{ id: number | null; error?: string }> {
   try {
@@ -436,7 +424,20 @@ export const locationText = (l: AppLocation): string => (l.label && l.address) ?
 export type LandingOfferItem = { t: string; b: string; tNl?: string; bNl?: string; label?: string; labelNl?: string; accent?: boolean }
 export type LandingNumberItem = { value: number; suffix: string; suffixNl?: string; label: string; labelNl?: string }
 export type LandingNumbers = { items: LandingNumberItem[]; note: string; noteNl?: string }
-export type LandingTeamMember = { avatar: string; name: string; role: string; roleNl?: string }
+export type LandingTeamMember = { avatar: string; name: string; role: string; roleNl?: string; photo?: string }
+
+/** Photo d'avatar d'un membre de l'équipe (landing) — compressée puis hébergée. */
+export async function uploadLandingTeamPhoto(file: File): Promise<{ url: string | null; error?: string }> {
+  try {
+    const blob = await shrinkImage(file, 400)
+    const fd = new FormData()
+    fd.append('photo', blob, file.name)
+    const r = await apiFetch('/site-team-photo', { method: 'POST', body: fd })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return { url: null, error: (d && d.message) || 'Échec du téléversement.' }
+    return { url: (d && d.url) || null }
+  } catch { return { url: null, error: 'Réseau indisponible.' } }
+}
 export type LandingTeamGroup = { label: string; labelNl?: string; members: LandingTeamMember[] }
 
 export type AiSettings = {
