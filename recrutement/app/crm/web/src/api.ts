@@ -202,6 +202,18 @@ export async function listSiteVideos(): Promise<{ ready: boolean; portraitReady:
     return { ready: !!d?.ready, portraitReady: !!d?.portraitReady, videos: Array.isArray(d?.videos) ? d.videos : [] }
   } catch { return { ready: false, portraitReady: false, videos: [] } }
 }
+/** Téléverse un fichier vidéo (mp4/webm/mov) : servi depuis le serveur, lu en natif. */
+export async function uploadSiteVideoFile(id: number, file: File): Promise<{ url: string | null; error?: string }> {
+  try {
+    const fd = new FormData()
+    fd.append('video', file, file.name)
+    const r = await apiFetch(`/site-videos/${id}/file`, { method: 'POST', body: fd })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return { url: null, error: (d && d.message) || "Échec du téléversement." }
+    return { url: (d && d.url) || null }
+  } catch { return { url: null, error: 'Réseau indisponible.' } }
+}
+
 /** Enregistre ; renvoie l'id, ou un message d'erreur (règle « entre 1 et 5 »). */
 export async function saveSiteVideo(id: number | null, data: Partial<SiteVideo>): Promise<{ id: number | null; error?: string }> {
   try {

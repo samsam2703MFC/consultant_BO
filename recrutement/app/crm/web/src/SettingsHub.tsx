@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup } from './api'
+import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadSiteVideoFile, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup } from './api'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
 
@@ -552,9 +552,18 @@ function SiteVideosBlock() {
     const res = await deleteSiteVideo(r.id)
     if (res.ok) load(); else setMsg({ ok: false, text: res.error || 'Échec.' })
   }
+  const [uploading, setUploading] = useState<number | null>(null)
+  const uploadFile = async (r: SiteVideo, file: File | null) => {
+    if (!file) return
+    setUploading(r.id); setMsg(null)
+    const res = await uploadSiteVideoFile(r.id, file)
+    setUploading(null)
+    if (res.url) { setMsg({ ok: true, text: 'Vidéo téléversée — lue par le lecteur du site, plein cadre.' }); load() }
+    else setMsg({ ok: false, text: res.error || 'Échec du téléversement.' })
+  }
   return (
     <Section icon="🎬" title="Carrousel vidéos (page franchise)" subtitle="Les vidéos « En vidéo » de la landing : lien, légendes FR/NL, ordre — entre 1 et 5." status={<Dot on={ready && rows.some((r) => r.active)} />}
-      help={<>Chaque ligne est une vidéo du carrousel de la page franchise, stockée en base (<code>fl_videos</code>). Collez un lien <b>YouTube</b> (toutes formes : watch, youtu.be, Shorts, live…), <b>Vimeo</b>, <b>Google Drive</b> (lien de partage), <b>Dailymotion</b>, <b>Dropbox</b> ou un fichier <b>.mp4</b> — la vidéo se lit dans un <b>lecteur intégré</b> à la page, au clic. Un champ vide affiche la carte « Bientôt ». Le carrousel garde toujours <b>entre 1 et 5</b> vidéos : impossible de supprimer la dernière ou d'en ajouter une sixième.</>}>
+      help={<>Chaque ligne est une vidéo du carrousel de la page franchise, stockée en base (<code>fl_videos</code>). Deux façons d'ajouter la vidéo : <b>« ⬆ Téléverser une vidéo »</b> héberge le fichier (.mp4, .webm, .mov) sur <b>votre serveur</b> — lecture native plein cadre, sans interface YouTube/Drive — c'est le rendu le plus propre ; ou collez un lien <b>YouTube</b> (toutes formes), <b>Vimeo</b>, <b>Google Drive</b>, <b>Dailymotion</b> ou <b>Dropbox</b> — lecteur intégré au clic (l'habillage interne dépend alors du fournisseur). Cochez <b>« Format portrait (9:16) »</b> pour une vidéo verticale. Un champ vide affiche la carte « Bientôt ». Le carrousel garde toujours <b>entre 1 et 5</b> vidéos.</>}>
       {!ready && (
         <div style={{ marginTop: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5C5950' }}>
           <b style={{ color: ACCENT }}>Migration à passer.</b> Importez <code>app/db/landing-videos.sql</code> dans phpMyAdmin pour activer la gestion des vidéos.
@@ -592,6 +601,12 @@ function SiteVideosBlock() {
                 Format portrait (9:16)
               </label>
               <span style={{ flex: 1 }} />
+              <label style={{ ...btn, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', opacity: uploading === r.id ? 0.6 : 1 }}
+                title="Héberger le fichier vidéo sur votre serveur : lecture native plein cadre, sans interface YouTube/Drive (.mp4, .webm, .mov)">
+                {uploading === r.id ? 'Téléversement…' : '⬆ Téléverser une vidéo'}
+                <input type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v" disabled={uploading === r.id}
+                  onChange={(e) => { uploadFile(r, e.target.files?.[0] ?? null); e.target.value = '' }} style={{ display: 'none' }} />
+              </label>
               <button style={{ ...btn, color: ACCENT, opacity: rows.length <= 1 ? 0.5 : 1 }} disabled={rows.length <= 1} onClick={() => remove(r)}>Supprimer</button>
               <button style={{ ...primary, opacity: busy === r.id ? 0.6 : 1 }} disabled={busy === r.id} onClick={() => save(r)}>{busy === r.id ? '…' : 'Enregistrer'}</button>
             </div>

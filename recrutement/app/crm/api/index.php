@@ -287,6 +287,48 @@ function videos_all(): array
     ], $rows);
 }
 
+/** Fichier vidéo téléversé pour une carte → /crm/uploads/site/, servi par le
+ *  serveur et lu par le lecteur natif du site (plein cadre, sans interface tierce). */
+function video_file(int $id): array
+{
+    $max = ini_get('upload_max_filesize') ?: '?';
+    if (empty($_FILES['video'])) {
+        out(['error' => 'no_file', 'message' => "Aucun fichier reçu — il dépasse sans doute la limite du serveur ($max)."], 422);
+    }
+    $f = $_FILES['video'];
+    if (($f['error'] ?? 1) !== UPLOAD_ERR_OK) {
+        $msg = in_array((int) $f['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+            ? "Fichier trop lourd pour le serveur (limite : $max)."
+            : 'Échec du téléversement — réessayez.';
+        out(['error' => 'upload_failed', 'message' => $msg], 422);
+    }
+    $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+    if (!in_array($ext, ['mp4', 'webm', 'mov', 'm4v'], true)) {
+        out(['error' => 'bad_type', 'message' => 'Formats acceptés : .mp4, .webm, .mov.'], 422);
+    }
+    if ((int) $f['size'] > 300 * 1024 * 1024) out(['error' => 'too_large', 'message' => 'Maximum 300 Mo.'], 422);
+    $st = db()->prepare('SELECT url FROM fl_videos WHERE id = ?');
+    $st->execute([$id]);
+    $row = $st->fetch();
+    if (!$row) out(['error' => 'not_found'], 404);
+    $dir = __DIR__ . '/../uploads/site';
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) out(['error' => 'mkdir_failed'], 500);
+    $name = 'vid-' . $id . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
+    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
+    video_unlink_upload((string) ($row['url'] ?? ''));
+    $web = '/crm/uploads/site/' . $name;
+    db()->prepare('UPDATE fl_videos SET url = ? WHERE id = ?')->execute([$web, $id]);
+    return ['ok' => true, 'url' => $web];
+}
+
+/** Retire du disque un fichier vidéo précédemment téléversé (jamais les liens externes). */
+function video_unlink_upload(string $url): void
+{
+    if (strpos($url, '/crm/uploads/site/') === 0) {
+        @unlink(__DIR__ . '/../uploads/site/' . basename($url));
+    }
+}
+
 /** La colonne « portrait » existe-t-elle (migration landing-videos-portrait.sql) ? */
 function videos_portrait_ready(): bool
 {
@@ -2223,8 +2265,15 @@ try {
         if ((int) db()->query('SELECT COUNT(*) FROM fl_videos')->fetchColumn() <= 1) {
             out(['error' => 'min_one', 'message' => 'Le carrousel garde toujours au moins une vidéo.'], 422);
         }
+        $st = db()->prepare('SELECT url FROM fl_videos WHERE id = ?');
+        $st->execute([(int) $m[1]]);
+        video_unlink_upload((string) ($st->fetchColumn() ?: ''));
         db()->prepare('DELETE FROM fl_videos WHERE id = ?')->execute([(int) $m[1]]);
         out(['ok' => true]);
+    }
+    if ($method === 'POST' && preg_match('#^/site-videos/(\d+)/file$#', $path, $m)) {
+        if (!videos_ready()) out(['error' => 'not_ready'], 409);
+        out(video_file((int) $m[1]));
     }
 
     /* --- emplacements / opportunités d'ouverture (cd_opportunities) --- */
