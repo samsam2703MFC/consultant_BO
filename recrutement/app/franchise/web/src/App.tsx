@@ -598,9 +598,6 @@ export default function App() {
               // en portrait, la vignette verticale de YouTube (oardefault) remplit la
               // carte ; la 4:3 classique reste en dessous au cas où elle n'existe pas
               const yt = v.url ? ytId(v.url) : null
-              const cardBg = yt && port
-                ? `center/cover no-repeat url("https://img.youtube.com/vi/${yt}/oardefault.jpg"), #000 center/cover no-repeat url("https://img.youtube.com/vi/${yt}/hqdefault.jpg")`
-                : thumb ? `#000 center/cover no-repeat url("${thumb}")` : VID_BGS[i % VID_BGS.length]
               return (
                 <figure key={`${v.url}-${i}`} className={port ? 'la-vidslide la-vidslide-portrait' : 'la-vidslide'} style={{ margin: 0, scrollSnapAlign: 'start' }}>
                   <div className={v.url ? 'la-vid' : undefined} onClick={() => {
@@ -609,14 +606,23 @@ export default function App() {
                     // en tout dernier recours, le lien s'ouvre dans un onglet
                     const inline = !!embedUrl(v.url) || !!fileVideoUrl(v.url)
                     if (inline) { setPlaying(i); vidGo(i) } else window.open(v.url, '_blank', 'noopener')
-                  }} style={{ position: 'relative', aspectRatio: port ? '9/16' : '16/9', borderRadius: 14, overflow: 'hidden', background: cardBg, border: '1px solid rgba(35,34,32,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: v.url ? 'pointer' : 'default' }}>
+                  }} style={{ position: 'relative', aspectRatio: port ? '9/16' : '16/9', borderRadius: 14, overflow: 'hidden', background: yt || thumb ? '#000' : VID_BGS[i % VID_BGS.length], border: '1px solid rgba(35,34,32,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: v.url ? 'pointer' : 'default' }}>
+                    {yt && playing !== i && (
+                      // vignette en <img> (object-fit: cover) : remplissage centré garanti ;
+                      // portrait = vignette verticale, remplacée par la classique si absente
+                      // (le substitut gris 120 px de YouTube est écarté via naturalWidth)
+                      <img src={`https://img.youtube.com/vi/${yt}/${port ? 'oardefault' : 'hqdefault'}.jpg`} alt=""
+                        onLoad={(e) => { const el = e.currentTarget; if (el.naturalWidth <= 120 && !el.dataset.fb) { el.dataset.fb = '1'; el.src = `https://img.youtube.com/vi/${yt}/hqdefault.jpg` } }}
+                        onError={(e) => { const el = e.currentTarget; if (!el.dataset.fb) { el.dataset.fb = '1'; el.src = `https://img.youtube.com/vi/${yt}/hqdefault.jpg` } else el.style.display = 'none' }}
+                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                    )}
                     {playing === i && v.url ? (
                       emb
                         ? <iframe src={emb} title={title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
                         : <video src={fileVideoUrl(v.url) || v.url} controls autoPlay style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', background: '#000' }} />
                     ) : (
                       <>
-                        <div className="la-play" style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(255,255,255,.92)', color: RUBY, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'transform .3s,background .3s,color .3s', opacity: v.url ? 1 : 0.55 }}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></div>
+                        <div className="la-play" style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(255,255,255,.92)', color: RUBY, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'transform .3s,background .3s,color .3s', opacity: v.url ? 1 : 0.55, position: 'relative' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></div>
                         {!v.url && <span style={{ position: 'absolute', bottom: 10, right: 12, fontSize: '11px', fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'rgba(255,255,255,.75)' }}>{L('videos.soon', 'Bientôt')}</span>}
                       </>
                     )}
