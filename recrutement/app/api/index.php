@@ -24,8 +24,15 @@ declare(strict_types=1);
 
 require __DIR__ . '/db.php';
 $config = require __DIR__ . '/config.php';
+$GLOBALS['app_config'] = $config;
 
 session_start();
+
+/** Mode démo actif ? (config.local.php — false en production) */
+function demo_mode(): bool
+{
+    return !empty($GLOBALS['app_config']['demo_mode']);
+}
 
 /* ---------------------------------------------------------------- CORS --- */
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -148,6 +155,9 @@ try {
             json_out(register_interest($cid, body()));
 
         case 'POST /demo/level':
+            if (!demo_mode()) {
+                json_out(['error' => 'demo_disabled'], 403);
+            }
             json_out(set_level($cid, body()));
 
         default:
@@ -230,7 +240,8 @@ function candidate_payload(int $cid): array
         'appliedOn'    => $c['applied_on'],
         'interlocutor' => $c['interlocutor'],
         'statusLabel'  => $n2 ? 'Candidat validé' : "Dossier en cours d'analyse",
-        'agendaMeta'   => $n2 ? 'Entretien confirmé · 9 juil' : 'Entretien à planifier',
+        'agendaMeta'   => ($appt = next_appointment_label($cid)) !== null
+            ? 'Entretien réservé · ' . $appt : 'Entretien à planifier',
         'profilDone'   => ($level === 2) && application_exists($cid),
     ];
 }
@@ -240,6 +251,19 @@ function application_exists(int $cid): bool
     $st = db()->prepare('SELECT 1 FROM cd_applications WHERE candidate_id = ? LIMIT 1');
     $st->execute([$cid]);
     return (bool) $st->fetchColumn();
+}
+
+/** Prochain rendez-vous réservé par ce candidat (« Mardi 8 juillet · 10h00 »). */
+function next_appointment_label(int $cid): ?string
+{
+    $st = db()->prepare(
+        'SELECT s.day_label, s.time_label
+           FROM cd_appointments a JOIN cd_agenda_slots s ON s.id = a.slot_id
+          WHERE a.candidate_id = ? ORDER BY a.id DESC LIMIT 1'
+    );
+    $st->execute([$cid]);
+    $r = $st->fetch();
+    return $r ? $r['day_label'] . ' · ' . $r['time_label'] : null;
 }
 
 function journey(int $cid): array
@@ -440,6 +464,7 @@ function bootstrap(int $cid): array
         'opportunities' => opportunities(),
         'investors'     => investors(),
         'agenda'        => agenda($cid),
+        'demoMode'      => demo_mode(),
     ];
 }
 

@@ -24,13 +24,41 @@ function lead_tpl(string $key, string $default): string
     return $v !== null && trim($v) !== '' ? $v : $default;
 }
 
-/** Remplace {prenom}, {nom}, {email}, {telephone}, {emplacement}, {message}. */
+/** URL publique de l'espace candidat : réglage CRM, sinon déduite de la requête. */
+function portal_url(): string
+{
+    $v = setting('portal_url');
+    if ($v !== null && trim($v) !== '') return trim($v);
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    return ($https ? 'https' : 'http') . '://' . $host . '/espace-candidat/';
+}
+
+/**
+ * Remplace {prenom}, {nom}, {email}, {telephone}, {emplacement}, {message},
+ * {portail}, {login} et {acces_portail} (bloc d'accès complet, avec le mot de
+ * passe temporaire quand le compte vient d'être créé).
+ */
 function lead_fill(string $tpl, array $v): string
 {
+    $portal = portal_url();
+    if (!empty($v['accountCreated']) && !empty($v['accountPassword'])) {
+        $acces = "Votre espace candidat personnel est ouvert :\n"
+            . '· Adresse : ' . $portal . "\n"
+            . '· Identifiant : ' . $v['email'] . "\n"
+            . '· Mot de passe temporaire : ' . $v['accountPassword'] . "\n"
+            . 'Conservez ce message : vous y suivrez chaque étape de votre parcours.';
+    } else {
+        $acces = 'Retrouvez votre dossier à tout moment dans votre espace candidat : '
+            . $portal . ' (identifiant : ' . $v['email'] . ').';
+    }
     return strtr($tpl, [
         '{prenom}' => $v['first'], '{nom}' => $v['last'], '{email}' => $v['email'],
         '{telephone}' => $v['phone'] !== '' ? $v['phone'] : '—',
         '{emplacement}' => $v['zone'], '{message}' => $v['message'] !== '' ? $v['message'] : '—',
+        '{portail}' => $portal, '{login}' => $v['email'],
+        '{acces_portail}' => $acces,
     ]);
 }
 
@@ -65,6 +93,7 @@ const LEAD_ACK_BODY = "Bonjour {prenom},\n\n"
     . "Récapitulatif de votre demande :\n"
     . "· Emplacement souhaité : {emplacement}\n"
     . "· Téléphone : {telephone}\n\n"
+    . "{acces_portail}\n\n"
     . "À très bientôt,\nL'équipe L'Atelier By\nfranchise@atelierby.be — 0486.13.25.77";
 const LEAD_NOTIFY_SUBJECT = 'Nouvelle demande franchise — {prenom} {nom}';
 const LEAD_NOTIFY_BODY = "Une nouvelle demande vient d'arriver par la page franchise.\n\n"
@@ -242,6 +271,7 @@ try {
 $mails = lead_mails([
     'first' => $first, 'last' => $last, 'email' => $email,
     'phone' => $phone, 'message' => $message, 'zone' => $zone,
+    'accountCreated' => $account['created'], 'accountPassword' => $account['password'],
 ]);
 
 out(['ok' => true, 'zone' => $zone, 'mails' => $mails, 'account' => $account, 'portalUrl' => '/espace-candidat/']);

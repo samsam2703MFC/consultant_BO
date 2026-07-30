@@ -99,4 +99,5 @@ export interface Bootstrap {
   opportunities: Opportunity[]
   investors: Investor[]
   agenda: Agenda
+  demoMode?: boolean
 }

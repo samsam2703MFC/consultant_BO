@@ -117,6 +117,8 @@ Récapitulatif de votre demande :
 · Emplacement souhaité : {emplacement}
 · Téléphone : {telephone}
 
+{acces_portail}
+
 À très bientôt,
 L'équipe L'Atelier By
 franchise@atelierby.be — 0486.13.25.77`
@@ -152,10 +154,10 @@ function LeadMailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
     setSaving(false)
     if (r) { onSaved(r); setMsg({ ok: true, text: 'Modèles enregistrés.' }) } else setMsg({ ok: false, text: "Échec de l'enregistrement." })
   }
-  const vars = ['{prenom}', '{nom}', '{email}', '{telephone}', '{emplacement}', '{message}']
+  const vars = ['{prenom}', '{nom}', '{email}', '{telephone}', '{emplacement}', '{message}', '{portail}', '{login}', '{acces_portail}']
   return (
     <Section icon="📨" title="E-mails du formulaire (page franchise)" subtitle="Accusé de réception au candidat et alerte à l'équipe, à chaque demande reçue." status={<Dot on={on && !!settings.smtpConfigured} />}
-      help={<>À chaque envoi du formulaire de la page franchise, deux e-mails partent : un <b>accusé de réception</b> au candidat et une <b>alerte</b> à votre équipe. Ils utilisent le serveur SMTP réglé plus haut — sans lui, rien n'est envoyé et la demande est quand même enregistrée. Variables disponibles : {vars.join(', ')}.</>}>
+      help={<>À chaque envoi du formulaire de la page franchise, deux e-mails partent : un <b>accusé de réception</b> au candidat et une <b>alerte</b> à votre équipe. Ils utilisent le serveur SMTP réglé plus haut — sans lui, rien n'est envoyé et la demande est quand même enregistrée. Variables disponibles : {vars.join(', ')}. <code>{'{acces_portail}'}</code> insère le bloc d'accès à l'espace candidat (lien, identifiant et <b>mot de passe temporaire</b> quand le compte vient d'être créé).</>}>
       <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, cursor: 'pointer' }}>
         <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT, cursor: 'pointer' }} />
         <span style={{ fontSize: '13.5px', fontWeight: 600 }}>Envoyer ces e-mails automatiquement</span>

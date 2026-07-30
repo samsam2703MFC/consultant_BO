@@ -76,7 +76,7 @@ export default function App() {
     <div style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', background: '#FCFBF8', minHeight: '100vh', WebkitFontSmoothing: 'antialiased' }}>
       <Header view={view} isN1={n1} initials={candidate.initials} onNav={nav} onProfil={() => nav('profil')} />
 
-      {view === 'dashboard' && <Dashboard candidate={candidate} steps={data.journey} onNav={nav} />}
+      {view === 'dashboard' && <Dashboard candidate={candidate} steps={data.journey} data={data} onNav={nav} />}
       {view === 'badges' && <Badges badges={data.badges} onBack={goDash} />}
       {view === 'videos' && <Videos videos={data.videos} onBack={goDash} onOpenQuiz={() => setQuiz(true)} />}
       {view === 'map' && <Map locations={data.locations} opportunities={data.opportunities} level={candidate.level} onBack={goDash} />}
@@ -96,7 +96,7 @@ export default function App() {
         />
       )}
 
-      <DemoToggle level={candidate.level} onToggle={toggleLevel} />
+      {data.demoMode && <DemoToggle level={candidate.level} onToggle={toggleLevel} />}
     </div>
   )
 }

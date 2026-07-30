@@ -14,6 +14,19 @@ export default function Videos({
 }) {
   const [sel, setSel] = useState(0)
   const v = videos[sel] || videos[0]
+  const seen = videos.filter((vi) => vi.progress >= 100).length
+
+  if (!v) {
+    return (
+      <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 28px 72px', animation: 'laUp .35s ease both' }}>
+        <BackButton onClick={onBack} />
+        <h1 style={{ fontWeight: 400, fontSize: '32px', letterSpacing: '-.02em', margin: '0 0 14px' }}>Vidéothèque</h1>
+        <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: MUT, maxWidth: '52ch' }}>
+          Les vidéos du parcours « Comment ça marche » seront bientôt disponibles ici.
+        </p>
+      </main>
+    )
+  }
 
   return (
     <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 28px 72px', animation: 'laUp .35s ease both' }}>
@@ -48,7 +61,7 @@ export default function Videos({
         </div>
 
         <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: 12 }}>
-          <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: FNT, fontWeight: 500, padding: '8px 9px 10px' }}>7 vidéos · 2 vues</div>
+          <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: FNT, fontWeight: 500, padding: '8px 9px 10px' }}>{videos.length} vidéo{videos.length > 1 ? 's' : ''} · {seen} vue{seen > 1 ? 's' : ''}</div>
           {videos.map((vi, i) => {
             const on = i === sel && !vi.locked
             return (

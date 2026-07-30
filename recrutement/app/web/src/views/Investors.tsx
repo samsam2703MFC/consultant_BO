@@ -39,6 +39,11 @@ export default function Investors({
       </div>
 
       <div style={{ position: 'relative' }}>
+        {investors.length === 0 && (
+          <p style={{ fontSize: '14px', lineHeight: 1.6, color: MUT, margin: '0 0 26px', maxWidth: '56ch' }}>
+            Les partenaires investisseurs vous seront présentés par votre interlocuteur au moment du montage financier.
+          </p>
+        )}
         <div className="la-mods" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16, marginBottom: 26 }}>
           {investors.map((iv) => (
             <div key={iv.letter} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: 22, display: 'flex', flexDirection: 'column', gap: 12 }}>

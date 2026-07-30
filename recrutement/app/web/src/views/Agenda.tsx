@@ -77,6 +77,11 @@ export default function Agenda({
 
           <div style={{ padding: '26px 28px' }}>
             <span style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: MUT, fontWeight: 600 }}>Créneaux disponibles</span>
+            {agenda.days.length === 0 && (
+              <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: MUT, margin: '14px 0 0', maxWidth: '46ch' }}>
+                Aucun créneau proposé pour le moment — votre interlocuteur vous contactera pour convenir d'un rendez-vous.
+              </p>
+            )}
             <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
               {agenda.days.map((d) => (
                 <div key={d.day}>

@@ -1,6 +1,7 @@
 -- Load into the existing `atelierby_db` (phpMyAdmin: select atelierby_db → Import,
 -- or CLI:  mysql -u sam -p atelierby_db < atelierby_db.sql)
--- Creates the cd_* tables and the Thomas Lambert demo seed.
+-- Creates the cd_* tables with the real portal content only — no demo
+-- candidate, no mockup data (see app/db/portal-clean.sql for existing bases).
 
 -- =====================================================================
 --  L'Atelier By — Espace Candidat Franchisé
@@ -221,17 +222,13 @@ CREATE TABLE cd_applications (
 ) ENGINE=InnoDB;
 
 -- =====================================================================
---  SEED DATA — reproduces the prototype (Thomas Lambert)
+--  SEED DATA — contenus réels de l'espace (aucune donnée de démonstration :
+--  pas de candidat fictif, pas de créneaux d'agenda, pas d'investisseurs).
+--  Les candidats arrivent par le formulaire de la page franchise.
 -- =====================================================================
 
--- password is 'atelier' (bcrypt). Replace in production.
-INSERT INTO cd_candidates (id, first_name, last_name, email, password_hash, age, zone, level, current_step, completion, applied_on)
-VALUES (1, 'Thomas', 'Lambert', 'thomas.lambert@example.be',
-        '$2y$12$XDdDXCp/kg7I8amgxvcwSuYkQKP1uEe9hDeMhTaf6APVM1/Evrk/.',
-        34, 'Brabant wallon', 1, 2, 65, '2026-06-14');
-
 INSERT INTO cd_journey_steps (position, name, subtitle, is_final) VALUES
-  (1, 'Dossier envoyé',   '14 juin',      0),
+  (1, 'Dossier envoyé',   'Reçu',         0),
   (2, 'Dossier validé',   'En analyse',   0),
   (3, 'Entretien',        'À planifier',  0),
   (4, 'Immersion',        '1 mois',       0),
@@ -239,11 +236,6 @@ INSERT INTO cd_journey_steps (position, name, subtitle, is_final) VALUES
   (6, 'DIP & signature',  'délai 1 mois', 0),
   (7, 'Manager',          '6 mois',       0),
   (8, 'Ouverture',        'boutique',     1);
-
--- Level-2 subtitles for the first three steps (revealed once validated)
-INSERT INTO cd_candidate_steps (candidate_id, step_id, subtitle) VALUES
-  (1, 2, '28 juin'),
-  (1, 3, '9 juil · 14h');
 
 INSERT INTO cd_badges (code, name, icon, position, locked_hint, requires_n2) VALUES
   ('premier-pas',   'Premier Pas',           'baguette', 1, 'Envoyez votre dossier',                 0),
@@ -256,12 +248,6 @@ INSERT INTO cd_badges (code, name, icon, position, locked_hint, requires_n2) VAL
   ('signataire',    'Signataire',            'quill',    8, 'À la signature du contrat',             0),
   ('franchise',     'Franchisé L''Atelier By','key',     9, 'Le jour de l''ouverture',               0);
 
--- Thomas already holds the first three
-INSERT INTO cd_candidate_badges (candidate_id, badge_id, earned_label) VALUES
-  (1, (SELECT id FROM cd_badges WHERE code='premier-pas'), 'Débloqué · 14 juin'),
-  (1, (SELECT id FROM cd_badges WHERE code='curieux'),     'Débloqué · 20 juin'),
-  (1, (SELECT id FROM cd_badges WHERE code='connaisseur'), 'Quiz réussi · 88 %');
-
 INSERT INTO cd_videos (position, title, duration, thumb, requires_n2) VALUES
   (1, 'Le concept L''Atelier By',                    '2:45', 'croissant.png',   0),
   (2, 'La production centralisée à Wrocław',         '3:30', 'bread-1.png',     0),
@@ -271,17 +257,13 @@ INSERT INTO cd_videos (position, title, duration, thumb, requires_n2) VALUES
   (6, 'Votre parcours de formation en 12 mois',      '2:50', 'bread-3.png',     0),
   (7, 'Franchise Buddy : vous n''êtes jamais seul',  '2:20', 'sandwiches.png',  0);
 
-INSERT INTO cd_video_progress (candidate_id, video_id, progress) VALUES
-  (1, (SELECT id FROM cd_videos WHERE position=1), 100),
-  (1, (SELECT id FROM cd_videos WHERE position=2), 60);
-
 INSERT INTO cd_documents (position, title, meta, status, icon, requires_n2, legal_note) VALUES
-  (1, 'Brochure franchise',                                  'PDF · 3,2 Mo',                       'lu',     'file',    0, NULL),
+  (1, 'Brochure franchise',                                  'PDF · 3,2 Mo',                       'a_lire', 'file',    0, NULL),
   (2, 'FAQ candidat',                                        'Les 20 questions les plus fréquentes','a_lire', 'help',    0, NULL),
   (3, 'Document d''Information Précontractuelle (DIP)',      'À lire attentivement avant la signature','a_lire','file-lines',1,
       'Accusé de lecture horodaté — un délai de réflexion légal d''un mois s''ouvre à la signature de l''accusé.'),
   (4, 'Modèle de contrat de franchise',                      'Pour relecture avant signature',      'a_lire', 'file-lines',1, NULL),
-  (5, 'Sommaire du parcours de formation',                  'Les 12 mois, étape par étape',        'lu',     'file-list',0, NULL);
+  (5, 'Sommaire du parcours de formation',                  'Les 12 mois, étape par étape',        'a_lire', 'file-list',0, NULL);
 
 INSERT INTO cd_locations (name, type, pos_x, pos_y, open_year, note, surface, dispo, rent, lease, catchment) VALUES
   ('Halle',    'shop', 29, 44, '2019', 'Première boutique du réseau — Brabant flamand.', NULL,NULL,NULL,NULL,NULL),
@@ -315,16 +297,5 @@ UPDATE cd_opportunities SET lat = 50.467000, lng = 4.866960 WHERE city = 'Namur'
 UPDATE cd_opportunities SET lat = 50.665650, lng = 4.567480 WHERE city = 'Ottignies';
 UPDATE cd_opportunities SET lat = 50.803060, lng = 4.338550 WHERE city = 'Bruxelles Sud';
 
-INSERT INTO cd_investors (position, letter, kind, amount, zones) VALUES
-  (1, 'A', 'Prêt subordonné',          '50 – 100 k€', 'Brabant wallon · Namur'),
-  (2, 'B', 'Participation minoritaire', '30 – 60 k€',  'toute la Wallonie'),
-  (3, 'C', 'Prêt subordonné · réseau',  '40 – 80 k€',  'Brabant wallon · Bruxelles');
-
-INSERT INTO cd_agenda_slots (day_label, time_label, day_order) VALUES
-  ('Mardi 8 juillet',    '10h00', 1),
-  ('Mardi 8 juillet',    '14h30', 1),
-  ('Mercredi 9 juillet', '14h00', 2),
-  ('Mercredi 9 juillet', '16h30', 2),
-  ('Jeudi 10 juillet',   '11h00', 3),
-  ('Vendredi 11 juillet','09h30', 4),
-  ('Vendredi 11 juillet','16h00', 4);
+-- Pas d'investisseurs ni de créneaux d'agenda en seed : ces contenus se
+-- gèrent en base (cd_investors, cd_agenda_slots) quand ils deviennent réels.

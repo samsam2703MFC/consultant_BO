@@ -3,7 +3,7 @@ import { RUBY, ABR, INK, MUT, FNT, HAIR } from '../lib/theme'
 import { Check } from '../components/Icons'
 import Tracker from '../components/Tracker'
 import ModuleCard from '../components/ModuleCard'
-import type { Candidate, Step } from '../lib/types'
+import type { Bootstrap, Candidate, Step } from '../lib/types'
 import type { View } from '../App'
 
 const mIcon = (children: ReactNode) => (
@@ -15,15 +15,24 @@ const mIcon = (children: ReactNode) => (
 export default function Dashboard({
   candidate,
   steps,
+  data,
   onNav,
 }: {
   candidate: Candidate
   steps: Step[]
+  data: Bootstrap
   onNav: (v: View) => void
 }) {
   const n2 = candidate.level === 2
   const n1 = !n2
   const completion = candidate.completion
+
+  // Compteurs réels du candidat — rien d'inventé.
+  const badgesEarned = data.badges.filter((b) => b.earned).length
+  const videosSeen = data.videos.filter((v) => v.progress >= 100).length
+  const docsToRead = data.documents.filter((d) => d.status === 'a_lire' && !d.locked).length
+  const availableSpots = data.opportunities.filter((o) => o.kind === 'avail').length
+  const nextVideo = data.videos.find((v) => !v.locked && v.progress < 100)
 
   const checklist = [
     { text: 'Coordonnées & zone', done: true },
@@ -92,20 +101,40 @@ export default function Dashboard({
               <path d="M85 70l50 30-50 30z" />
             </svg>
             <span style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: ABR, fontWeight: 500, marginBottom: 14 }}>Votre prochaine action</span>
-            <h3 style={{ fontWeight: 400, fontSize: '24px', lineHeight: 1.22, letterSpacing: '-.01em', margin: '0 0 8px', maxWidth: '22ch' }}>
-              Regardez la vidéo « Le concept L'Atelier By » avant votre entretien.
-            </h3>
-            <p style={{ fontSize: '13.5px', lineHeight: 1.55, color: 'rgba(255,255,255,.8)', margin: '0 0 22px', maxWidth: '40ch' }}>
-              Trois minutes pour comprendre la production centralisée, le modèle et l'accompagnement. Indispensable pour préparer votre échange.
-            </p>
-            <button
-              onClick={() => onNav('videos')}
-              className="la-cta"
-              style={{ marginTop: 'auto', alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 9, background: '#fff', color: RUBY, border: 'none', borderRadius: 999, padding: '13px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s,gap .25s' }}
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z" /></svg>
-              Regarder maintenant · 3 min
-            </button>
+            {nextVideo ? (
+              <>
+                <h3 style={{ fontWeight: 400, fontSize: '24px', lineHeight: 1.22, letterSpacing: '-.01em', margin: '0 0 8px', maxWidth: '22ch' }}>
+                  Regardez la vidéo «&nbsp;{nextVideo.title}&nbsp;».
+                </h3>
+                <p style={{ fontSize: '13.5px', lineHeight: 1.55, color: 'rgba(255,255,255,.8)', margin: '0 0 22px', maxWidth: '40ch' }}>
+                  Quelques minutes pour comprendre la production centralisée, le modèle et l'accompagnement — l'idéal pour préparer votre échange.
+                </p>
+                <button
+                  onClick={() => onNav('videos')}
+                  className="la-cta"
+                  style={{ marginTop: 'auto', alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 9, background: '#fff', color: RUBY, border: 'none', borderRadius: 999, padding: '13px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s,gap .25s' }}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z" /></svg>
+                  Regarder maintenant · {nextVideo.duration}
+                </button>
+              </>
+            ) : (
+              <>
+                <h3 style={{ fontWeight: 400, fontSize: '24px', lineHeight: 1.22, letterSpacing: '-.01em', margin: '0 0 8px', maxWidth: '22ch' }}>
+                  Complétez votre profil candidat.
+                </h3>
+                <p style={{ fontSize: '13.5px', lineHeight: 1.55, color: 'rgba(255,255,255,.8)', margin: '0 0 22px', maxWidth: '40ch' }}>
+                  Plus votre dossier est complet, plus vite votre interlocuteur peut avancer avec vous.
+                </p>
+                <button
+                  onClick={() => onNav('profil')}
+                  className="la-cta"
+                  style={{ marginTop: 'auto', alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 9, background: '#fff', color: RUBY, border: 'none', borderRadius: 999, padding: '13px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s,gap .25s' }}
+                >
+                  Compléter mon profil
+                </button>
+              </>
+            )}
           </div>
 
           <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: '26px 26px 22px', display: 'flex', flexDirection: 'column' }}>
@@ -137,15 +166,15 @@ export default function Dashboard({
         <section className="la-mods" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16, marginBottom: 34 }}>
           <ModuleCard
             icon={mIcon(<><circle cx="12" cy="9" r="5" /><path d="M9 13.5L7.5 21l4.5-2.6L16.5 21 15 13.5" /></>)}
-            title="Mes badges" subtitle="3 badges débloqués sur 9" cta="Voir ma collection" onClick={() => onNav('badges')}
+            title="Mes badges" subtitle={`${badgesEarned} badge${badgesEarned > 1 ? 's' : ''} débloqué${badgesEarned > 1 ? 's' : ''} sur ${data.badges.length}`} cta="Voir ma collection" onClick={() => onNav('badges')}
           />
           <ModuleCard
             icon={mIcon(<><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M10 9.5v5l4-2.5z" fill={RUBY} stroke="none" /></>)}
-            title="Vidéothèque" subtitle="2 / 7 vidéos vues · « Comment ça marche »" cta="Continuer à regarder" onClick={() => onNav('videos')}
+            title="Vidéothèque" subtitle={videosSeen > 0 ? `${videosSeen} / ${data.videos.length} vidéos vues · « Comment ça marche »` : `${data.videos.length} vidéo${data.videos.length > 1 ? 's' : ''} · « Comment ça marche »`} cta={videosSeen > 0 ? 'Continuer à regarder' : 'Commencer'} onClick={() => onNav('videos')}
           />
           <ModuleCard
             icon={mIcon(<><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v4h4M10 12h5M10 16h5" /></>)}
-            title="Mes documents" subtitle="5 documents · 1 à lire" cta="Consulter" onClick={() => onNav('documents')}
+            title="Mes documents" subtitle={`${data.documents.length} document${data.documents.length > 1 ? 's' : ''}${docsToRead > 0 ? ` · ${docsToRead} à lire` : ''}`} cta="Consulter" onClick={() => onNav('documents')}
           />
           <ModuleCard
             icon={mIcon(<><circle cx="12" cy="12" r="8" /><path d="M12 8v8M9.5 14c0 1.2 1.1 2 2.5 2s2.5-.7 2.5-1.8-1-1.5-2.5-1.8-2.5-.8-2.5-1.8S10.6 8 12 8s2.5.8 2.5 2" /></>)}
@@ -153,7 +182,7 @@ export default function Dashboard({
           />
           <ModuleCard
             icon={mIcon(<><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z" /><circle cx="12" cy="10" r="2.6" /></>)}
-            title="Emplacements" subtitle="2 disponibles · Brabant wallon" cta="Explorer la carte" locked={n1} onClick={gated('map')}
+            title="Emplacements" subtitle={`${availableSpots} emplacement${availableSpots > 1 ? 's' : ''} disponible${availableSpots > 1 ? 's' : ''}`} cta="Explorer la carte" locked={n1} onClick={gated('map')}
           />
           <ModuleCard
             icon={mIcon(<><rect x="4" y="5" width="16" height="16" rx="2.5" /><path d="M4 9h16M8 3v4M16 3v4M9 14l2 2 4-4" /></>)}
