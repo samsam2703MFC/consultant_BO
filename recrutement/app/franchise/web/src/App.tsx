@@ -238,6 +238,18 @@ export default function App() {
       .catch(() => { /* liste de secours */ })
     return () => { alive = false }
   }, [])
+  // la rangée est centrée quand toutes les cartes tiennent sans défilement
+  const [vidCentered, setVidCentered] = useState(false)
+  useEffect(() => {
+    const measure = () => {
+      const el = vidTrack.current
+      setVidCentered(!!el && el.scrollWidth <= el.clientWidth + 4)
+    }
+    measure()
+    const t = setTimeout(measure, 300) // après chargement des polices/vignettes
+    window.addEventListener('resize', measure)
+    return () => { clearTimeout(t); window.removeEventListener('resize', measure) }
+  }, [videos])
   const vidStep = () => {
     const first = vidTrack.current?.firstElementChild as HTMLElement | null
     return first ? first.offsetWidth + 18 : 0
@@ -575,7 +587,7 @@ export default function App() {
               </button>
             </div>
           )}
-          <div ref={vidTrack} onScroll={vidScroll} className="la-rev la-phtrack" style={{ display: 'flex', gap: 18, overflowX: 'auto', scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch' }}>
+          <div ref={vidTrack} onScroll={vidScroll} className="la-rev la-phtrack" style={{ display: 'flex', gap: 18, overflowX: 'auto', scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', justifyContent: vidCentered ? 'center' : 'flex-start' }}>
             {videos.map((v, i) => {
               const title = lang === 'fr' ? v.fr : v.nl || v.fr
               const sub = lang === 'fr' ? v.sfr : v.snl || v.sfr
@@ -583,6 +595,12 @@ export default function App() {
               const emb = playing === i && v.url ? embedUrl(v.url) : null
               // vidéo verticale : case « Portrait » du CRM, ou lien YouTube Shorts
               const port = !!v.portrait || /\/shorts\//.test(v.url)
+              // en portrait, la vignette verticale de YouTube (oardefault) remplit la
+              // carte ; la 4:3 classique reste en dessous au cas où elle n'existe pas
+              const yt = v.url ? ytId(v.url) : null
+              const cardBg = yt && port
+                ? `center/cover no-repeat url("https://img.youtube.com/vi/${yt}/oardefault.jpg"), #000 center/cover no-repeat url("https://img.youtube.com/vi/${yt}/hqdefault.jpg")`
+                : thumb ? `#000 center/cover no-repeat url("${thumb}")` : VID_BGS[i % VID_BGS.length]
               return (
                 <figure key={`${v.url}-${i}`} className={port ? 'la-vidslide la-vidslide-portrait' : 'la-vidslide'} style={{ margin: 0, scrollSnapAlign: 'start' }}>
                   <div className={v.url ? 'la-vid' : undefined} onClick={() => {
@@ -591,7 +609,7 @@ export default function App() {
                     // en tout dernier recours, le lien s'ouvre dans un onglet
                     const inline = !!embedUrl(v.url) || !!fileVideoUrl(v.url)
                     if (inline) { setPlaying(i); vidGo(i) } else window.open(v.url, '_blank', 'noopener')
-                  }} style={{ position: 'relative', aspectRatio: port ? '9/16' : '16/9', borderRadius: 14, overflow: 'hidden', background: thumb ? `#000 center/cover no-repeat url("${thumb}")` : VID_BGS[i % VID_BGS.length], border: '1px solid rgba(35,34,32,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: v.url ? 'pointer' : 'default' }}>
+                  }} style={{ position: 'relative', aspectRatio: port ? '9/16' : '16/9', borderRadius: 14, overflow: 'hidden', background: cardBg, border: '1px solid rgba(35,34,32,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: v.url ? 'pointer' : 'default' }}>
                     {playing === i && v.url ? (
                       emb
                         ? <iframe src={emb} title={title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
