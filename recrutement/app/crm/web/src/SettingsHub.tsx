@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto } from './api'
+import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo } from './api'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
 
@@ -93,6 +93,7 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
       <EmailBlock settings={settings} onSaved={onSaved} />
       <LeadMailBlock settings={settings} onSaved={onSaved} />
       <SitePhotosBlock />
+      <SiteVideosBlock />
       <NotificationsBlock settings={settings} />
       <GoogleBlock settings={settings} onSaved={onSaved} />
       <LocationsBlock settings={settings} onSaved={onSaved} />
@@ -281,6 +282,97 @@ function SitePhotosBlock() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12 }}>
         <Saved msg={msg} />
         <button style={btn} disabled={!ready} onClick={add}>+ Ajouter une diapositive</button>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Carrousel vidéos de la page franchise ---------------- */
+const ytThumb = (url: string) => {
+  const m = url.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/)
+  return m ? `https://img.youtube.com/vi/${m[1]}/mqdefault.jpg` : null
+}
+
+function SiteVideosBlock() {
+  const [ready, setReady] = useState(true)
+  const [rows, setRows] = useState<SiteVideo[]>([])
+  const [busy, setBusy] = useState<number | null>(null)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const load = () => listSiteVideos().then((d) => { setReady(d.ready); setRows(d.videos) })
+  useEffect(() => { load() }, [])
+  const patch = (id: number, p: Partial<SiteVideo>) => setRows((l) => l.map((r) => (r.id === id ? { ...r, ...p } : r)))
+  const save = async (r: SiteVideo) => {
+    setBusy(r.id); setMsg(null)
+    const res = await saveSiteVideo(r.id, r)
+    setBusy(null)
+    if (res.id != null) setMsg({ ok: true, text: 'Vidéo enregistrée — visible sur le site.' })
+    else { setMsg({ ok: false, text: res.error || "Échec de l'enregistrement." }); load() }
+  }
+  const move = async (i: number, dir: number) => {
+    const j = i + dir
+    if (j < 0 || j >= rows.length) return
+    const a = { ...rows[i], position: j }, b = { ...rows[j], position: i }
+    setRows((l) => { const c = l.slice(); c[i] = b; c[j] = a; return c })
+    await Promise.all([saveSiteVideo(a.id, a), saveSiteVideo(b.id, b)])
+  }
+  const add = async () => {
+    setMsg(null)
+    const res = await saveSiteVideo(null, { position: rows.length, titleFr: 'Nouvelle vidéo', active: true, url: '' })
+    if (res.id != null) load(); else setMsg({ ok: false, text: res.error || 'Échec.' })
+  }
+  const remove = async (r: SiteVideo) => {
+    if (!window.confirm(`Supprimer « ${r.titleFr} » du carrousel ?`)) return
+    setMsg(null)
+    const res = await deleteSiteVideo(r.id)
+    if (res.ok) load(); else setMsg({ ok: false, text: res.error || 'Échec.' })
+  }
+  return (
+    <Section icon="🎬" title="Carrousel vidéos (page franchise)" subtitle="Les vidéos « En vidéo » de la landing : lien, légendes FR/NL, ordre — entre 1 et 5." status={<Dot on={ready && rows.some((r) => r.active)} />}
+      help={<>Chaque ligne est une vidéo du carrousel de la page franchise, stockée en base (<code>fl_videos</code>). Collez un lien <b>YouTube</b>, <b>Vimeo</b> ou un fichier <b>.mp4</b> — un champ vide affiche la carte « Bientôt ». Le carrousel garde toujours <b>entre 1 et 5</b> vidéos : impossible de supprimer la dernière ou d'en ajouter une sixième.</>}>
+      {!ready && (
+        <div style={{ marginTop: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5C5950' }}>
+          <b style={{ color: ACCENT }}>Migration à passer.</b> Importez <code>app/db/landing-videos.sql</code> dans phpMyAdmin pour activer la gestion des vidéos.
+        </div>
+      )}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        {rows.map((r, i) => (
+          <div key={r.id} style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: 12, background: '#fff', opacity: r.active ? 1 : 0.55 }}>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+              <div style={{ width: 104, height: 64, flex: '0 0 auto', borderRadius: 8, background: ytThumb(r.url) ? `#000 center/cover no-repeat url("${ytThumb(r.url)}")` : 'linear-gradient(135deg,#3a2f2b,#1f1a18)', border: '1px solid rgba(35,34,32,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'rgba(255,255,255,.92)', color: ACCENT, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></span>
+              </div>
+              <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <input style={input} value={r.url} onChange={(e) => patch(r.id, { url: e.target.value })} placeholder="Lien YouTube, Vimeo ou fichier .mp4 — vide = « Bientôt »" />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <input style={input} value={r.titleFr} onChange={(e) => patch(r.id, { titleFr: e.target.value })} placeholder="Titre (FR)" />
+                  <input style={input} value={r.subFr ?? ''} onChange={(e) => patch(r.id, { subFr: e.target.value })} placeholder="Sous-titre (FR)" />
+                  <input style={input} value={r.titleNl ?? ''} onChange={(e) => patch(r.id, { titleNl: e.target.value })} placeholder="Titel (NL)" />
+                  <input style={input} value={r.subNl ?? ''} onChange={(e) => patch(r.id, { subNl: e.target.value })} placeholder="Ondertitel (NL)" />
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: '0 0 auto', alignItems: 'center' }}>
+                <button style={{ ...btn, padding: '3px 9px' }} disabled={i === 0} onClick={() => move(i, -1)} aria-label="Monter">↑</button>
+                <button style={{ ...btn, padding: '3px 9px' }} disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label="Descendre">↓</button>
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}>
+                <input type="checkbox" checked={r.active} onChange={(e) => patch(r.id, { active: e.target.checked })} style={{ width: 15, height: 15, accentColor: ACCENT }} />
+                Visible sur le site
+              </label>
+              <span style={{ flex: 1 }} />
+              <button style={{ ...btn, color: ACCENT, opacity: rows.length <= 1 ? 0.5 : 1 }} disabled={rows.length <= 1} onClick={() => remove(r)}>Supprimer</button>
+              <button style={{ ...primary, opacity: busy === r.id ? 0.6 : 1 }} disabled={busy === r.id} onClick={() => save(r)}>{busy === r.id ? '…' : 'Enregistrer'}</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12 }}>
+        <Saved msg={msg} />
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{rows.length}/5</span>
+          <button style={{ ...btn, opacity: !ready || rows.length >= 5 ? 0.5 : 1 }} disabled={!ready || rows.length >= 5} onClick={add}>+ Ajouter une vidéo</button>
+        </span>
       </div>
     </Section>
   )

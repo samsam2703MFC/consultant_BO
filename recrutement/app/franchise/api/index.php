@@ -94,7 +94,7 @@ function landing_zones(PDO $pdo): array
 {
     try {
         $rows = $pdo->query(
-            "SELECT city, spot, surface, completion FROM cd_opportunities
+            "SELECT * FROM cd_opportunities
               WHERE kind = 'avail' AND on_landing = 1 AND archived = 0 ORDER BY position"
         )->fetchAll();
     } catch (Throwable $e) {
@@ -103,6 +103,9 @@ function landing_zones(PDO $pdo): array
     return array_map(fn($o) => [
         'name' => trim($o['city'] . ' — ' . $o['spot']),
         'meta' => trim($o['surface'] . ' · ' . $o['completion']),
+        // coordonnées pour la carte (null tant que la migration landing-map.sql n'est pas passée)
+        'lat' => isset($o['lat']) && $o['lat'] !== null ? (float) $o['lat'] : null,
+        'lng' => isset($o['lng']) && $o['lng'] !== null ? (float) $o['lng'] : null,
     ], $rows);
 }
 
@@ -127,6 +130,27 @@ function landing_photos(PDO $pdo): array
     ], $rows);
 }
 
+/**
+ * Vidéos du carrousel « En vidéo » (fl_videos, gérées depuis le CRM, 5 max).
+ * Retourne [] si la table n'existe pas encore — la landing garde sa liste de secours.
+ */
+function landing_videos(PDO $pdo): array
+{
+    try {
+        $rows = $pdo->query(
+            'SELECT url, title_fr, sub_fr, title_nl, sub_nl
+               FROM fl_videos WHERE active = 1 ORDER BY position, id LIMIT 5'
+        )->fetchAll();
+    } catch (Throwable $e) {
+        return [];
+    }
+    return array_map(fn($r) => [
+        'url' => (string) ($r['url'] ?? ''),
+        'fr' => (string) $r['title_fr'], 'sfr' => (string) ($r['sub_fr'] ?? ''),
+        'nl' => (string) ($r['title_nl'] ?? ''), 'snl' => (string) ($r['sub_nl'] ?? ''),
+    ], $rows);
+}
+
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = preg_replace('#^.*/api#', '', $path);
 $path = '/' . trim($path, '/');
@@ -137,6 +161,9 @@ if ($method === 'GET' && $path === '/zones') {
 }
 if ($method === 'GET' && $path === '/photos') {
     out(['photos' => landing_photos(db())]);
+}
+if ($method === 'GET' && $path === '/videos') {
+    out(['videos' => landing_videos(db())]);
 }
 
 if (!($method === 'POST' && $path === '/lead')) {

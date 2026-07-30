@@ -22,7 +22,7 @@ const kindLabel = (k: string) => KINDS.find((x) => x.value === k)?.label ?? k
 
 const emptyOpp = (): Partial<Opportunity> => ({
   position: 0, city: '', spot: '', surface: '', revenue: '', investment: '',
-  completion: '', status: 'Disponible', kind: 'avail', photo: null, archived: 0,
+  completion: '', status: 'Disponible', kind: 'avail', photo: null, archived: 0, lat: null, lng: null,
 })
 
 const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
@@ -148,7 +148,10 @@ export default function Emplacements() {
               <Field label="CA prévu (an 2)"><input style={input} value={editing.revenue ?? ''} onChange={(e) => set({ revenue: e.target.value })} placeholder="ex. 640 k€" /></Field>
               <Field label="Investissement"><input style={input} value={editing.investment ?? ''} onChange={(e) => set({ investment: e.target.value })} placeholder="ex. 220 k€" /></Field>
               <Field label="Ordre d'affichage"><input type="number" style={input} value={editing.position ?? 0} onChange={(e) => set({ position: parseInt(e.target.value, 10) || 0 })} /></Field>
+              <Field label="Latitude (carte du site)"><input type="number" step="any" style={input} value={editing.lat ?? ''} onChange={(e) => set({ lat: e.target.value === '' ? null : parseFloat(e.target.value) })} placeholder="ex. 50.5981" /></Field>
+              <Field label="Longitude (carte du site)"><input type="number" step="any" style={input} value={editing.lng ?? ''} onChange={(e) => set({ lng: e.target.value === '' ? null : parseFloat(e.target.value) })} placeholder="ex. 4.3285" /></Field>
             </div>
+            <p style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 0 0', lineHeight: 1.5 }}>Avec des coordonnées, l'emplacement apparaît en épingle sur la carte de la page franchise (openstreetmap.org — clic droit → « Afficher l'adresse » pour les trouver). Sans coordonnées, il n'y figure pas.</p>
 
             <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
               <button onClick={save} disabled={busy} style={{ flex: 1, background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 13, fontSize: '14px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: FONT }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>

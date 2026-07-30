@@ -13,6 +13,8 @@ export type Opportunity = {
   // onLanding : proposé dans la liste « Emplacement souhaité » de la page franchise.
   // ready : faux tant que la migration landing-zones.sql n'a pas été passée.
   onLanding?: boolean; ready?: boolean
+  // coordonnées pour la carte de la page franchise (migration landing-map.sql).
+  lat?: number | null; lng?: number | null; mapReady?: boolean
 }
 
 let onUnauthorized: (() => void) | null = null
@@ -183,6 +185,39 @@ export async function uploadSitePhotoImage(id: number, file: File): Promise<stri
     const d = await r.json().catch(() => null)
     return (d && d.src) || null
   } catch { return null }
+}
+
+// ---- Carrousel « En vidéo » de la page franchise (fl_videos, 1 à 5) ----
+export type SiteVideo = {
+  id: number; position: number; url: string
+  titleFr: string; subFr: string | null; titleNl: string | null; subNl: string | null
+  active: boolean
+}
+export async function listSiteVideos(): Promise<{ ready: boolean; videos: SiteVideo[] }> {
+  try {
+    const r = await apiFetch('/site-videos')
+    if (!r.ok) return { ready: false, videos: [] }
+    const d = await r.json()
+    return { ready: !!d?.ready, videos: Array.isArray(d?.videos) ? d.videos : [] }
+  } catch { return { ready: false, videos: [] } }
+}
+/** Enregistre ; renvoie l'id, ou un message d'erreur (règle « entre 1 et 5 »). */
+export async function saveSiteVideo(id: number | null, data: Partial<SiteVideo>): Promise<{ id: number | null; error?: string }> {
+  try {
+    const r = id == null
+      ? await apiFetch('/site-videos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      : await apiFetch(`/site-videos/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return { id: null, error: (d && d.message) || (d && d.error) || 'erreur' }
+    return { id: id == null ? ((d && d.id) ?? null) : id }
+  } catch { return { id: null, error: 'réseau' } }
+}
+export async function deleteSiteVideo(id: number): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const r = await apiFetch(`/site-videos/${id}`, { method: 'DELETE' })
+    const d = await r.json().catch(() => null)
+    return r.ok ? { ok: true } : { ok: false, error: (d && d.message) || 'erreur' }
+  } catch { return { ok: false, error: 'réseau' } }
 }
 
 // ---- Emplacements / opportunités (cd_opportunities) ----

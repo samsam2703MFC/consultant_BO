@@ -163,7 +163,9 @@ CREATE TABLE cd_opportunities (
   kind      ENUM('avail','signed','works','prospect') NOT NULL,
   photo     VARCHAR(255) NULL,                -- web path, e.g. /crm/uploads/opportunities/x.jpg
   archived  TINYINT(1)   NOT NULL DEFAULT 0,  -- hidden from the candidate carousel
-  on_landing TINYINT(1)  NOT NULL DEFAULT 0   -- proposé dans la liste de la page franchise
+  on_landing TINYINT(1)  NOT NULL DEFAULT 0,  -- proposé dans la liste de la page franchise
+  lat       DECIMAL(9,6) NULL,                -- coordonnées pour la carte de la page franchise
+  lng       DECIMAL(9,6) NULL
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -303,6 +305,13 @@ INSERT INTO cd_opportunities (position, city, spot, surface, revenue, investment
 
 -- Les emplacements disponibles sont proposés sur la page franchise par défaut.
 UPDATE cd_opportunities SET on_landing = 1 WHERE kind = 'avail';
+UPDATE cd_opportunities SET lat = 50.598130, lng = 4.328520 WHERE city = 'Nivelles';
+UPDATE cd_opportunities SET lat = 50.668460, lng = 4.611620 WHERE city = 'Louvain-la-Neuve';
+UPDATE cd_opportunities SET lat = 50.715030, lng = 4.399870 WHERE city = 'Waterloo';
+UPDATE cd_opportunities SET lat = 50.717710, lng = 4.611390 WHERE city = 'Wavre';
+UPDATE cd_opportunities SET lat = 50.467000, lng = 4.866960 WHERE city = 'Namur';
+UPDATE cd_opportunities SET lat = 50.665650, lng = 4.567480 WHERE city = 'Ottignies';
+UPDATE cd_opportunities SET lat = 50.803060, lng = 4.338550 WHERE city = 'Bruxelles Sud';
 
 INSERT INTO cd_investors (position, letter, kind, amount, zones) VALUES
   (1, 'A', 'Prêt subordonné',          '50 – 100 k€', 'Brabant wallon · Namur'),

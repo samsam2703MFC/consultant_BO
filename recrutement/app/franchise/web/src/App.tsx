@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import L_ from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { NL } from './i18n'
 
 const RUBY = '#8D1D2C'
@@ -8,7 +10,7 @@ type Account = { email: string; created: boolean; password: string | null; porta
 // Emplacements proposés dans le formulaire — publiés depuis le CRM (GET /zones),
 // à partir des opportunités disponibles du portail.
 // La liste ci-dessous ne sert que si l'API est injoignable (aperçu statique).
-type Zone = { name: string; meta: string }
+type Zone = { name: string; meta: string; lat?: number | null; lng?: number | null }
 const FALLBACK_ZONES: Zone[] = [
   { name: 'Nivelles — Grand-Place', meta: '95 m² · T4 2026' },
   { name: "Louvain-la-Neuve — Place de l'Agora", meta: '78 m² · T1 2027' },
@@ -47,6 +49,30 @@ const FALLBACK_PHOTOS: Photo[] = [
   { src: 'img/cupcake.png', tint: '#F6E7D6', w: '46%', fr: 'Créations de saison', sfr: 'éditions limitées', nl: 'Seizoenscreaties', snl: 'limited editions' },
   { src: 'img/bread-1.png', tint: '#F1E3D0', w: '58%', fr: 'Boulangerie au levain', sfr: 'cuite du jour', nl: 'Zuurdesembrood', snl: 'vers gebakken' },
 ]
+
+// Vidéos du carrousel « En vidéo » — servies par GET /videos (table fl_videos,
+// 1 à 5 vidéos gérées depuis le CRM). Liste de secours pour l'aperçu hors ligne.
+type Video = { url: string; fr: string; sfr: string; nl: string; snl: string }
+const FALLBACK_VIDEOS: Video[] = [
+  { url: '', fr: "Bienvenue chez L'Atelier By", sfr: "Présentation de l'enseigne", nl: "Welkom bij L'Atelier By", snl: 'Voorstelling van het merk' },
+  { url: '', fr: 'Paroles de franchisés', sfr: 'Ils ont ouvert leur boutique', nl: 'Woord van franchisenemers', snl: 'Zij openden hun winkel' },
+  { url: '', fr: 'Dans les coulisses de nos ateliers de production', sfr: 'Notre production maîtrisée en interne', nl: 'Achter de schermen van onze productieateliers', snl: 'Onze productie in eigen beheer' },
+]
+const VID_BGS = ['linear-gradient(135deg,#3a2f2b,#1f1a18)', 'linear-gradient(135deg,#5a3a2a,#2a1c16)', 'linear-gradient(135deg,#4a3f38,#211c19)']
+
+/** URL d'intégration (YouTube/Vimeo) ou null si c'est un fichier vidéo direct. */
+function embedUrl(url: string): string | null {
+  const yt = url.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/)
+  if (yt) return `https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1&rel=0`
+  const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/)
+  if (vm) return `https://player.vimeo.com/video/${vm[1]}?autoplay=1`
+  return null
+}
+/** Vignette YouTube si détectable (Vimeo et fichiers gardent le fond sombre). */
+function videoThumb(url: string): string | null {
+  const yt = url.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/)
+  return yt ? `https://img.youtube.com/vi/${yt[1]}/hqdefault.jpg` : null
+}
 
 export default function App() {
   const [lang, setLang] = useState<'fr' | 'nl'>('fr')
@@ -100,6 +126,33 @@ export default function App() {
     return () => { alive = false }
   }, [])
 
+  // carrousel « En vidéo » : 1 à 5 vidéos, navigation manuelle (pas d'avance
+  // automatique — on ne fait pas défiler quelqu'un qui regarde)
+  const vidTrack = useRef<HTMLDivElement>(null)
+  const [videos, setVideos] = useState<Video[]>(FALLBACK_VIDEOS)
+  const [vidIdx, setVidIdx] = useState(0)
+  const [playing, setPlaying] = useState<number | null>(null)
+  useEffect(() => {
+    let alive = true
+    fetch(`${API}/videos`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive && j && Array.isArray(j.videos) && j.videos.length) setVideos(j.videos.slice(0, 5)) })
+      .catch(() => { /* liste de secours */ })
+    return () => { alive = false }
+  }, [])
+  const vidStep = () => {
+    const first = vidTrack.current?.firstElementChild as HTMLElement | null
+    return first ? first.offsetWidth + 18 : 0
+  }
+  const vidGo = (i: number) => {
+    const t = vidTrack.current, st = vidStep()
+    if (t && st) t.scrollTo({ left: (((i % videos.length) + videos.length) % videos.length) * st, behavior: 'smooth' })
+  }
+  const vidScroll = () => {
+    const el = vidTrack.current, st = vidStep()
+    if (el && st) setVidIdx(Math.min(videos.length - 1, Math.max(0, Math.round(el.scrollLeft / st))))
+  }
+
   // carrousel « En images » : défilement natif (scroll-snap) + avance auto
   const phTrack = useRef<HTMLDivElement>(null)
   const [photos, setPhotos] = useState<Photo[]>(FALLBACK_PHOTOS)
@@ -136,6 +189,42 @@ export default function App() {
     const el = phTrack.current, st = phStep()
     if (el && st) setPhIdx(Math.min(photos.length - 1, Math.max(0, Math.round(el.scrollLeft / st))))
   }
+
+  // carte OpenStreetMap de la section Implantations — épingles rubis sur fond
+  // clair (tuiles CARTO/OSM), un marqueur par emplacement géolocalisé
+  const mapEl = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<L_.Map | null>(null)
+  const located = zones.filter((z): z is Zone & { lat: number; lng: number } => z.lat != null && z.lng != null)
+  useEffect(() => {
+    const el = mapEl.current
+    if (!el || located.length === 0) return
+    const map = L_.map(el, { scrollWheelZoom: false, attributionControl: true })
+    mapRef.current = map
+    L_.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      maxZoom: 18,
+    }).addTo(map)
+    const pin = L_.divIcon({
+      className: 'la-pin',
+      html: `<svg width="34" height="34" viewBox="0 0 24 24" fill="${RUBY}" stroke="#FCFBF8" stroke-width="1.2"><path d="M12 2a7.4 7.4 0 0 0-7.4 7.4C4.6 14.9 12 22 12 22s7.4-7.1 7.4-12.6A7.4 7.4 0 0 0 12 2z"/><circle cx="12" cy="9.4" r="2.7" fill="#FCFBF8" stroke="none"/></svg>`,
+      iconSize: [34, 34], iconAnchor: [17, 32], popupAnchor: [0, -30],
+    })
+    located.forEach((z) => {
+      const el2 = document.createElement('div')
+      el2.style.cssText = 'font-family:Gotham,system-ui,sans-serif;min-width:180px'
+      el2.innerHTML = `<div style="font-size:13.5px;font-weight:600;color:#232220">${z.name}</div>`
+        + (z.meta ? `<div style="font-size:11.5px;color:#8A847C;margin-top:2px">${z.meta}</div>` : '')
+      const btn = document.createElement('button')
+      btn.textContent = L('map.choose', 'Choisir cet emplacement')
+      btn.style.cssText = `margin-top:9px;background:${RUBY};color:#fff;border:none;border-radius:999px;padding:7px 13px;font-size:11.5px;font-weight:600;cursor:pointer;font-family:inherit`
+      btn.onclick = () => { setZoneChoice(z.name); document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }) }
+      el2.appendChild(btn)
+      L_.marker([z.lat, z.lng], { icon: pin }).addTo(map).bindPopup(el2, { closeButton: false })
+    })
+    if (located.length === 1) map.setView([located[0].lat, located[0].lng], 11)
+    else map.fitBounds(L_.latLngBounds(located.map((z) => [z.lat, z.lng])), { padding: [36, 36] })
+    return () => { map.remove(); mapRef.current = null }
+  }, [zones, lang])
 
   const nav = (id: string) => (e: React.MouseEvent) => {
     e.preventDefault(); setMenu(false)
@@ -360,21 +449,53 @@ export default function App() {
           <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 30 }}>
             {eyebrow('04', 'videos.eyebrow', 'En vidéo')}
             <h2 style={h2Style}>{L('videos.title', 'Le réseau, raconté par ceux qui le vivent')}</h2>
-            <p style={ledeStyle}>{L('videos.lede', 'Immersion en boutique, parcours de franchisés, coulisses de la production. Les vidéos seront intégrées ici.')}</p>
+            <p style={ledeStyle}>{L('videos.lede', 'Immersion en boutique, parcours de franchisés, coulisses de la production.')}</p>
           </div>
-          <div className="la-vids" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
-            {[['videos.v1', 'Bienvenue chez L\'Atelier By', 'videos.v1s', "Présentation de l'enseigne", 'linear-gradient(135deg,#3a2f2b,#1f1a18)'],
-              ['videos.v2', 'Paroles de franchisés', 'videos.v2s', 'Ils ont ouvert leur boutique', 'linear-gradient(135deg,#5a3a2a,#2a1c16)'],
-              ['videos.v3', 'Dans les coulisses de nos ateliers de production', 'videos.v3s', 'Notre production maîtrisée en interne', 'linear-gradient(135deg,#4a3f38,#211c19)']].map(([tk, tf, sk, sf, bg]) => (
-              <div key={tk} className="la-vid la-rev" style={{ cursor: 'pointer' }}>
-                <div style={{ position: 'relative', aspectRatio: '16/9', borderRadius: 14, overflow: 'hidden', background: bg, border: '1px solid rgba(35,34,32,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <div className="la-play" style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(255,255,255,.92)', color: RUBY, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'transform .3s,background .3s,color .3s' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></div>
-                </div>
-                <div style={{ marginTop: 11, fontSize: '14px', fontWeight: 600, color: '#232220' }}>{L(tk, tf)}</div>
-                <div style={{ fontSize: '12px', color: '#8A847C' }}>{L(sk, sf)}</div>
-              </div>
-            ))}
+          {videos.length > 2 && (
+            <div className="la-rev" style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginBottom: 16 }}>
+              <button className="la-pharrow" aria-label={L('videos.prev', 'Vidéo précédente')} onClick={() => vidGo(vidIdx - 1)} style={{ width: 46, height: 46, borderRadius: '50%', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .2s,color .2s,border-color .2s' }}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M11 19l-7-7 7-7" /></svg>
+              </button>
+              <button className="la-pharrow" aria-label={L('videos.next', 'Vidéo suivante')} onClick={() => vidGo(vidIdx + 1)} style={{ width: 46, height: 46, borderRadius: '50%', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .2s,color .2s,border-color .2s' }}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
+              </button>
+            </div>
+          )}
+          <div ref={vidTrack} onScroll={vidScroll} className="la-rev la-phtrack" style={{ display: 'flex', gap: 18, overflowX: 'auto', scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch' }}>
+            {videos.map((v, i) => {
+              const title = lang === 'fr' ? v.fr : v.nl || v.fr
+              const sub = lang === 'fr' ? v.sfr : v.snl || v.sfr
+              const thumb = v.url ? videoThumb(v.url) : null
+              const emb = playing === i && v.url ? embedUrl(v.url) : null
+              return (
+                <figure key={`${v.url}-${i}`} className="la-vidslide" style={{ margin: 0, scrollSnapAlign: 'start' }}>
+                  <div className={v.url ? 'la-vid' : undefined} onClick={() => { if (v.url && playing !== i) { setPlaying(i); vidGo(i) } }} style={{ position: 'relative', aspectRatio: '16/9', borderRadius: 14, overflow: 'hidden', background: thumb ? `#000 center/cover no-repeat url("${thumb}")` : VID_BGS[i % VID_BGS.length], border: '1px solid rgba(35,34,32,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: v.url ? 'pointer' : 'default' }}>
+                    {playing === i && v.url ? (
+                      emb
+                        ? <iframe src={emb} title={title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
+                        : <video src={v.url} controls autoPlay style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', background: '#000' }} />
+                    ) : (
+                      <>
+                        <div className="la-play" style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(255,255,255,.92)', color: RUBY, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'transform .3s,background .3s,color .3s', opacity: v.url ? 1 : 0.55 }}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></div>
+                        {!v.url && <span style={{ position: 'absolute', bottom: 10, right: 12, fontSize: '11px', fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'rgba(255,255,255,.75)' }}>{L('videos.soon', 'Bientôt')}</span>}
+                      </>
+                    )}
+                  </div>
+                  <figcaption style={{ marginTop: 11 }}>
+                    <div style={{ fontSize: '14px', fontWeight: 600, color: '#232220' }}>{title}</div>
+                    <div style={{ fontSize: '12px', color: '#8A847C' }}>{sub}</div>
+                  </figcaption>
+                </figure>
+              )
+            })}
           </div>
+          {videos.length > 2 && (
+            <div style={{ display: 'flex', gap: 7, justifyContent: 'center', marginTop: 22, alignItems: 'center' }}>
+              {videos.map((v, i) => (
+                <button key={`${v.url}-${i}`} aria-label={`${i + 1}/${videos.length}`} onClick={() => vidGo(i)} style={{ width: vidIdx === i ? 22 : 7, height: 7, borderRadius: 999, border: 'none', padding: 0, cursor: 'pointer', background: vidIdx === i ? RUBY : '#D8D3CA', transition: 'width .3s,background .3s' }} />
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -492,8 +613,14 @@ export default function App() {
           </div>
           <div className="la-2col" style={{ display: 'grid', gridTemplateColumns: '1.1fr .9fr', gap: 20, alignItems: 'stretch' }}>
             <div className="la-rev" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 12, position: 'relative', overflow: 'hidden', minHeight: 300, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <div style={{ position: 'absolute', inset: 12, borderRadius: 12, background: 'repeating-linear-gradient(45deg,#F3ECE1,#F3ECE1 12px,#F7F2EA 12px,#F7F2EA 24px)', opacity: 0.7 }} />
-              <div style={{ position: 'relative', textAlign: 'center', color: '#8A847C' }}><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke={RUBY} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7 }}><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg><div style={{ fontSize: '13px', marginTop: 12, maxWidth: '24ch', lineHeight: 1.5 }}>{L('zones.mapph', 'Carte interactive des zones disponibles — à intégrer')}</div></div>
+              {located.length > 0 ? (
+                <div ref={mapEl} className="la-map" style={{ position: 'absolute', inset: 12, borderRadius: 12, overflow: 'hidden', zIndex: 0 }} />
+              ) : (
+                <>
+                  <div style={{ position: 'absolute', inset: 12, borderRadius: 12, background: 'repeating-linear-gradient(45deg,#F3ECE1,#F3ECE1 12px,#F7F2EA 12px,#F7F2EA 24px)', opacity: 0.7 }} />
+                  <div style={{ position: 'relative', textAlign: 'center', color: '#8A847C' }}><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke={RUBY} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7 }}><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg><div style={{ fontSize: '13px', marginTop: 12, maxWidth: '24ch', lineHeight: 1.5 }}>{L('zones.mapph', 'Carte interactive des zones disponibles')}</div></div>
+                </>
+              )}
             </div>
             <div className="la-rev" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: '24px 26px' }}>
               {zones.length > 0 && (

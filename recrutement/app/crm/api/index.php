@@ -93,6 +93,9 @@ function opp_row(array $r): array
         // ready = false tant que la migration landing-zones.sql n'est pas passée
         'onLanding'  => (bool) ($r['on_landing'] ?? 0),
         'ready'      => array_key_exists('on_landing', $r),
+        'lat'        => isset($r['lat']) && $r['lat'] !== null ? (float) $r['lat'] : null,
+        'lng'        => isset($r['lng']) && $r['lng'] !== null ? (float) $r['lng'] : null,
+        'mapReady'   => array_key_exists('lat', $r),
     ];
 }
 
@@ -117,6 +120,17 @@ function opp_has_landing_flag(): bool
     return $has;
 }
 
+/** Les colonnes lat/lng existent-elles ? (migration landing-map.sql passée) */
+function opp_has_map_columns(): bool
+{
+    static $has = null;
+    if ($has === null) {
+        try { $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'lat'")->fetch(); }
+        catch (Throwable $e) { $has = false; }
+    }
+    return $has;
+}
+
 /** Insert (id null) or update an opportunity; returns its id. */
 function opp_save(?int $id, array $b): int
 {
@@ -136,6 +150,13 @@ function opp_save(?int $id, array $b): int
     // seul un emplacement disponible peut être proposé sur la page franchise
     if (opp_has_landing_flag()) {
         $f['on_landing'] = ($f['kind'] === 'avail' && !empty($b['onLanding'])) ? 1 : 0;
+    }
+    // coordonnées pour la carte de la page franchise (migration landing-map.sql)
+    if (opp_has_map_columns()) {
+        $lat = $b['lat'] ?? null;
+        $lng = $b['lng'] ?? null;
+        $f['lat'] = is_numeric($lat) && $lat >= -90 && $lat <= 90 ? (float) $lat : null;
+        $f['lng'] = is_numeric($lng) && $lng >= -180 && $lng <= 180 ? (float) $lng : null;
     }
     if ($id === null) {
         $cols = implode(',', array_keys($f));
@@ -238,6 +259,66 @@ function photo_image(int $id): array
     $web = '/crm/uploads/site/' . $name;
     db()->prepare('UPDATE fl_photos SET src = ?, img_w = NULL WHERE id = ?')->execute([$web, $id]);
     return ['ok' => true, 'src' => $web];
+}
+
+/* ---- carrousel « En vidéo » de la page franchise (fl_videos, 1 à 5) ---- */
+
+function videos_ready(): bool
+{
+    static $has = null;
+    if ($has === null) {
+        try { $has = (bool) db()->query("SHOW TABLES LIKE 'fl_videos'")->fetch(); }
+        catch (Throwable $e) { $has = false; }
+    }
+    return $has;
+}
+
+function videos_all(): array
+{
+    if (!videos_ready()) return [];
+    $rows = db()->query('SELECT * FROM fl_videos ORDER BY position, id')->fetchAll();
+    return array_map(fn($r) => [
+        'id' => (int) $r['id'], 'position' => (int) $r['position'],
+        'url' => (string) ($r['url'] ?? ''),
+        'titleFr' => $r['title_fr'], 'subFr' => $r['sub_fr'],
+        'titleNl' => $r['title_nl'], 'subNl' => $r['sub_nl'],
+        'active' => (bool) $r['active'],
+    ], $rows);
+}
+
+/** Crée (id null) ou met à jour une vidéo, en préservant « entre 1 et 5 ». */
+function video_save(?int $id, array $b): int
+{
+    $f = [
+        'position' => (int) ($b['position'] ?? 0),
+        'url'      => mb_substr(trim((string) ($b['url'] ?? '')), 0, 500) ?: null,
+        'title_fr' => mb_substr(trim((string) ($b['titleFr'] ?? '')), 0, 160),
+        'sub_fr'   => mb_substr(trim((string) ($b['subFr'] ?? '')), 0, 200) ?: null,
+        'title_nl' => mb_substr(trim((string) ($b['titleNl'] ?? '')), 0, 160) ?: null,
+        'sub_nl'   => mb_substr(trim((string) ($b['subNl'] ?? '')), 0, 200) ?: null,
+        'active'   => !empty($b['active']) ? 1 : 0,
+    ];
+    if ($f['title_fr'] === '') out(['error' => 'title_required'], 422);
+    $pdo = db();
+    if ($id === null) {
+        if ((int) $pdo->query('SELECT COUNT(*) FROM fl_videos')->fetchColumn() >= 5) {
+            out(['error' => 'max_five', 'message' => 'Le carrousel accepte 5 vidéos au maximum.'], 422);
+        }
+        $cols = implode(',', array_keys($f));
+        $ph = implode(',', array_fill(0, count($f), '?'));
+        $pdo->prepare("INSERT INTO fl_videos ($cols) VALUES ($ph)")->execute(array_values($f));
+        return (int) $pdo->lastInsertId();
+    }
+    if (!$f['active']) {
+        $st = $pdo->prepare('SELECT COUNT(*) FROM fl_videos WHERE active = 1 AND id <> ?');
+        $st->execute([$id]);
+        if ((int) $st->fetchColumn() === 0) {
+            out(['error' => 'min_one', 'message' => 'Le carrousel garde toujours au moins une vidéo visible.'], 422);
+        }
+    }
+    $set = implode(', ', array_map(fn ($k) => "$k = ?", array_keys($f)));
+    $pdo->prepare("UPDATE fl_videos SET $set WHERE id = ?")->execute([...array_values($f), $id]);
+    return $id;
 }
 
 /* ---- documents : Lexique (types) + modèles (publipostage) + documents générés ---- */
@@ -2089,6 +2170,31 @@ try {
     if ($method === 'POST' && preg_match('#^/site-photos/(\d+)/image$#', $path, $m)) {
         if (!photos_ready()) out(['error' => 'not_ready'], 409);
         out(photo_image((int) $m[1]));
+    }
+
+    /* --- carrousel « En vidéo » de la page franchise (fl_videos, 1 à 5) --- */
+    if ($method === 'GET' && $path === '/site-videos') {
+        out(['ready' => videos_ready(), 'videos' => videos_all()]);
+    }
+    if ($method === 'POST' && $path === '/site-videos') {
+        if (!videos_ready()) out(['error' => 'not_ready'], 409);
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        out(['ok' => true, 'id' => video_save(null, $b)]);
+    }
+    if ($method === 'PUT' && preg_match('#^/site-videos/(\d+)$#', $path, $m)) {
+        if (!videos_ready()) out(['error' => 'not_ready'], 409);
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        out(['ok' => true, 'id' => video_save((int) $m[1], $b)]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/site-videos/(\d+)$#', $path, $m)) {
+        if (!videos_ready()) out(['error' => 'not_ready'], 409);
+        if ((int) db()->query('SELECT COUNT(*) FROM fl_videos')->fetchColumn() <= 1) {
+            out(['error' => 'min_one', 'message' => 'Le carrousel garde toujours au moins une vidéo.'], 422);
+        }
+        db()->prepare('DELETE FROM fl_videos WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
     }
 
     /* --- emplacements / opportunités d'ouverture (cd_opportunities) --- */
