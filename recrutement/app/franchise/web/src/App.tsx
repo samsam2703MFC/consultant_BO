@@ -62,7 +62,7 @@ const VID_BGS = ['linear-gradient(135deg,#3a2f2b,#1f1a18)', 'linear-gradient(135
 
 /** URL d'intégration (YouTube/Vimeo) ou null si c'est un fichier vidéo direct. */
 function embedUrl(url: string): string | null {
-  const yt = url.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/)
+  const yt = url.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/|v\/)|youtu\.be\/)([\w-]{6,})/)
   if (yt) return `https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1&rel=0`
   const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/)
   if (vm) return `https://player.vimeo.com/video/${vm[1]}?autoplay=1`
@@ -70,7 +70,7 @@ function embedUrl(url: string): string | null {
 }
 /** Vignette YouTube si détectable (Vimeo et fichiers gardent le fond sombre). */
 function videoThumb(url: string): string | null {
-  const yt = url.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/)
+  const yt = url.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/|v\/)|youtu\.be\/)([\w-]{6,})/)
   return yt ? `https://img.youtube.com/vi/${yt[1]}/hqdefault.jpg` : null
 }
 
