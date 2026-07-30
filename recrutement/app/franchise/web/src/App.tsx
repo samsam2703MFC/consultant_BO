@@ -114,17 +114,38 @@ const OFFER_ICONS: React.ReactNode[] = [
 ]
 
 /** URL d'intégration (YouTube/Vimeo) ou null si c'est un fichier vidéo direct. */
-function embedUrl(url: string): string | null {
-  const yt = url.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/|v\/)|youtu\.be\/)([\w-]{6,})/)
-  if (yt) return `https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1&rel=0`
-  const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/)
-  if (vm) return `https://player.vimeo.com/video/${vm[1]}?autoplay=1`
+/** Identifiant YouTube, toutes formes d'URL confondues (watch, youtu.be,
+ *  shorts, embed, live, /v/, nocookie, m., music., paramètre v= déplacé…). */
+function ytId(url: string): string | null {
+  const m = url.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/|v\/)|youtu\.be\/)([\w-]{6,})/)
+    || url.match(/youtube(?:-nocookie)?\.com\/[^#\s]*[?&]v=([\w-]{6,})/)
+  return m ? m[1] : null
+}
+/** Fichier vidéo lisible directement dans une balise <video>. */
+function fileVideoUrl(url: string): string | null {
+  // lien de partage Dropbox → fichier direct (avant le test d'extension :
+  // la page dropbox.com n'est pas le fichier, même si l'URL finit en .mp4)
+  const db = url.match(/^https?:\/\/(?:www\.)?dropbox\.com(\/s(?:cl)?\/[^\s?]+)/)
+  if (db) return 'https://dl.dropboxusercontent.com' + db[1]
+  if (/\.(mp4|webm|ogv?|mov|m4v)([?#]|$)/i.test(url)) return url
   return null
 }
-/** Vignette YouTube si détectable (Vimeo et fichiers gardent le fond sombre). */
+function embedUrl(url: string): string | null {
+  const u = url.trim()
+  const yt = ytId(u)
+  if (yt) return `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0`
+  const vm = u.match(/vimeo\.com\/(?:video\/)?(\d+)/)
+  if (vm) return `https://player.vimeo.com/video/${vm[1]}?autoplay=1`
+  const gd = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]{10,})/)
+  if (gd) return `https://drive.google.com/file/d/${gd[1]}/preview`
+  const dm = u.match(/dailymotion\.com\/(?:embed\/)?video\/([a-z0-9]+)/i) || u.match(/dai\.ly\/([a-z0-9]+)/i)
+  if (dm) return `https://geo.dailymotion.com/player.html?video=${dm[1]}`
+  return null
+}
+/** Vignette YouTube si détectable (les autres gardent le fond sombre). */
 function videoThumb(url: string): string | null {
-  const yt = url.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/|v\/)|youtu\.be\/)([\w-]{6,})/)
-  return yt ? `https://img.youtube.com/vi/${yt[1]}/hqdefault.jpg` : null
+  const yt = ytId(url)
+  return yt ? `https://img.youtube.com/vi/${yt}/hqdefault.jpg` : null
 }
 
 export default function App() {
@@ -564,14 +585,15 @@ export default function App() {
                 <figure key={`${v.url}-${i}`} className="la-vidslide" style={{ margin: 0, scrollSnapAlign: 'start' }}>
                   <div className={v.url ? 'la-vid' : undefined} onClick={() => {
                     if (!v.url || playing === i) return
-                    // lisible dans la page (YouTube/Vimeo/fichier) ; sinon le lien s'ouvre dans un onglet
-                    const inline = !!embedUrl(v.url) || /\.(mp4|webm|ogv?|mov)([?#]|$)/i.test(v.url)
+                    // lecteur intégré (YouTube, Vimeo, Drive, Dailymotion, Dropbox, fichier) ;
+                    // en tout dernier recours, le lien s'ouvre dans un onglet
+                    const inline = !!embedUrl(v.url) || !!fileVideoUrl(v.url)
                     if (inline) { setPlaying(i); vidGo(i) } else window.open(v.url, '_blank', 'noopener')
                   }} style={{ position: 'relative', aspectRatio: '16/9', borderRadius: 14, overflow: 'hidden', background: thumb ? `#000 center/cover no-repeat url("${thumb}")` : VID_BGS[i % VID_BGS.length], border: '1px solid rgba(35,34,32,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: v.url ? 'pointer' : 'default' }}>
                     {playing === i && v.url ? (
                       emb
                         ? <iframe src={emb} title={title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
-                        : <video src={v.url} controls autoPlay style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', background: '#000' }} />
+                        : <video src={fileVideoUrl(v.url) || v.url} controls autoPlay style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', background: '#000' }} />
                     ) : (
                       <>
                         <div className="la-play" style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(255,255,255,.92)', color: RUBY, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'transform .3s,background .3s,color .3s', opacity: v.url ? 1 : 0.55 }}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></div>

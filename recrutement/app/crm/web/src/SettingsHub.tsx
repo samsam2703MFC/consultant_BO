@@ -513,7 +513,8 @@ function SitePhotosBlock() {
 
 /* ---------------- Carrousel vidéos de la page franchise ---------------- */
 const ytThumb = (url: string) => {
-  const m = url.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/|v\/)|youtu\.be\/)([\w-]{6,})/)
+  const m = url.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/|v\/)|youtu\.be\/)([\w-]{6,})/)
+    || url.match(/youtube(?:-nocookie)?\.com\/[^#\s]*[?&]v=([\w-]{6,})/)
   return m ? `https://img.youtube.com/vi/${m[1]}/mqdefault.jpg` : null
 }
 
@@ -552,7 +553,7 @@ function SiteVideosBlock() {
   }
   return (
     <Section icon="🎬" title="Carrousel vidéos (page franchise)" subtitle="Les vidéos « En vidéo » de la landing : lien, légendes FR/NL, ordre — entre 1 et 5." status={<Dot on={ready && rows.some((r) => r.active)} />}
-      help={<>Chaque ligne est une vidéo du carrousel de la page franchise, stockée en base (<code>fl_videos</code>). Collez un lien <b>YouTube</b>, <b>Vimeo</b> ou un fichier <b>.mp4</b> — un champ vide affiche la carte « Bientôt ». Le carrousel garde toujours <b>entre 1 et 5</b> vidéos : impossible de supprimer la dernière ou d'en ajouter une sixième.</>}>
+      help={<>Chaque ligne est une vidéo du carrousel de la page franchise, stockée en base (<code>fl_videos</code>). Collez un lien <b>YouTube</b> (toutes formes : watch, youtu.be, Shorts, live…), <b>Vimeo</b>, <b>Google Drive</b> (lien de partage), <b>Dailymotion</b>, <b>Dropbox</b> ou un fichier <b>.mp4</b> — la vidéo se lit dans un <b>lecteur intégré</b> à la page, au clic. Un champ vide affiche la carte « Bientôt ». Le carrousel garde toujours <b>entre 1 et 5</b> vidéos : impossible de supprimer la dernière ou d'en ajouter une sixième.</>}>
       {!ready && (
         <div style={{ marginTop: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5C5950' }}>
           <b style={{ color: ACCENT }}>Migration à passer.</b> Importez <code>app/db/landing-videos.sql</code> dans phpMyAdmin pour activer la gestion des vidéos.
