@@ -574,6 +574,8 @@ function settings_public(): array
         'landingOffer'   => (function () { $v = setting('landing_offer'); $d = $v ? json_decode($v, true) : null; return is_array($d) ? $d : null; })(),
         'landingNumbers' => (function () { $v = setting('landing_numbers'); $d = $v ? json_decode($v, true) : null; return is_array($d) ? $d : null; })(),
         'landingTeam'    => (function () { $v = setting('landing_team'); $d = $v ? json_decode($v, true) : null; return is_array($d) ? $d : null; })(),
+        // campagnes publicitaires (montant, prestataire, emplacements) pour l'analyse du coût de recrutement
+        'adCampaigns'    => (function () { $v = setting('ad_campaigns'); $d = $v ? json_decode($v, true) : null; return is_array($d) ? $d : []; })(),
         // espace candidat : sections visibles + contact du tableau de bord
         'portalSections' => [
             'videos'    => setting('portal_sec_videos') !== '0',
@@ -2599,6 +2601,28 @@ try {
                 $groups[] = ['label' => $label, 'labelNl' => mb_substr(trim((string) ($g['labelNl'] ?? '')), 0, 80), 'members' => $members];
             }
             setting_put('landing_team', json_encode($groups, JSON_UNESCAPED_UNICODE));
+        }
+        // Campagnes publicitaires : montant dépensé, prestataire, emplacements ciblés.
+        if (array_key_exists('adCampaigns', $b)) {
+            $in = is_array($b['adCampaigns']) ? array_slice($b['adCampaigns'], 0, 30) : [];
+            $camps = [];
+            foreach ($in as $c) {
+                if (!is_array($c)) continue;
+                $name = mb_substr(trim((string) ($c['name'] ?? '')), 0, 120);
+                if ($name === '') continue;
+                $zones = [];
+                foreach (array_slice(is_array($c['zones'] ?? null) ? $c['zones'] : [], 0, 40) as $z) {
+                    $z = mb_substr(trim((string) $z), 0, 160);
+                    if ($z !== '') $zones[] = $z;
+                }
+                $camps[] = [
+                    'name'     => $name,
+                    'provider' => mb_substr(trim((string) ($c['provider'] ?? '')), 0, 120),
+                    'amount'   => max(0, (float) ($c['amount'] ?? 0)),
+                    'zones'    => $zones,
+                ];
+            }
+            setting_put('ad_campaigns', json_encode($camps, JSON_UNESCAPED_UNICODE));
         }
         // Espace candidat : sections visibles + contact du tableau de bord.
         if (isset($b['portalSections']) && is_array($b['portalSections'])) {

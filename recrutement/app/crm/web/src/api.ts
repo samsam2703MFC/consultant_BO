@@ -440,6 +440,9 @@ export async function uploadLandingTeamPhoto(file: File): Promise<{ url: string 
 }
 export type LandingTeamGroup = { label: string; labelNl?: string; members: LandingTeamMember[] }
 
+/* Campagne publicitaire (paramètres CRM) : montant dépensé, prestataire, emplacements ciblés. */
+export type AdCampaign = { name: string; provider: string; amount: number; zones: string[] }
+
 export type AiSettings = {
   aiConfigured: boolean; aiModel: string
   gcalConfigured?: boolean; gcalCalendarId?: string | null; gcalCalendarId2?: string | null; gcalServiceEmail?: string; mapsApiKey?: string
@@ -455,6 +458,7 @@ export type AiSettings = {
   landingOffer?: LandingOfferItem[] | null
   landingNumbers?: LandingNumbers | null
   landingTeam?: LandingTeamGroup[] | null
+  adCampaigns?: AdCampaign[]
   smtpConfigured?: boolean; smtpHost?: string | null; smtpPort?: string | null
   smtpUser?: string | null; smtpFrom?: string | null; smtpFromName?: string | null
   smtpSecure?: string | null
@@ -484,6 +488,7 @@ export async function saveSettings(data: {
   landingOffer?: LandingOfferItem[]
   landingNumbers?: LandingNumbers
   landingTeam?: LandingTeamGroup[]
+  adCampaigns?: AdCampaign[]
   googleServiceAccount?: string; googleCalendarId?: string; googleCalendarId2?: string; mapsApiKey?: string; apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
   mailLayout?: string; mailHtml?: boolean; siteUrl?: string

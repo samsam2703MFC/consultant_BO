@@ -19,11 +19,6 @@ export default function LoginScreen({ onDone }: { onDone: () => void }) {
       setBusy(false)
     }
   }
-  const demo = async () => {
-    setBusy(true); setErr('')
-    try { await api.demoLogin(); onDone() } catch { setErr('Mode démo indisponible.'); setBusy(false) }
-  }
-
   const input: React.CSSProperties = {
     width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: INK,
     background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '12px 14px',
@@ -47,11 +42,6 @@ export default function LoginScreen({ onDone }: { onDone: () => void }) {
             {busy ? 'Connexion…' : 'Se connecter'}
           </button>
         </form>
-        <div style={{ textAlign: 'center', marginTop: 16 }}>
-          <button onClick={demo} disabled={busy} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12.5px', color: MUT, fontFamily: FONT, textDecoration: 'underline', textUnderlineOffset: 3 }}>
-            Continuer en démo (Thomas Lambert)
-          </button>
-        </div>
         <p style={{ textAlign: 'center', fontSize: '11.5px', color: '#B8B2A8', margin: '18px auto 0', maxWidth: '34ch', lineHeight: 1.5 }}>
           Vous venez d'envoyer le formulaire franchise ? Utilisez l'e-mail et le mot de passe temporaire qui vous ont été communiqués.
         </p>

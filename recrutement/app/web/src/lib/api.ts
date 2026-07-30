@@ -34,8 +34,6 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
 
-  demoLogin: () => req<{ ok: boolean; candidate: Candidate }>('/demo-login', { method: 'POST' }),
-
   logout: () => req<{ ok: boolean }>('/logout', { method: 'POST' }),
 
   submitApplication: (form: Record<string, string>) =>

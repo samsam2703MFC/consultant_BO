@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import type { Candidate, Stage } from './data'
 import { saveSettings, type AiSettings } from './api'
 
@@ -40,9 +40,30 @@ export default function Analytics({ candidates, stages, settings, onSettings }: 
   const nSign = m.success || 0
   const costs = { fixed: settings.costFixed ?? 0, sign: settings.costSignature ?? 0, ads: settings.costAds ?? 0, fairs: settings.costFairs ?? 0 }
   const signTotal = costs.sign * nSign
-  const grandTotal = costs.fixed + signTotal + costs.ads + costs.fairs
+  const camps = (settings.adCampaigns ?? []).filter((c) => c && c.name)
+  const campsTotal = camps.reduce((s, c) => s + (Number.isFinite(c.amount) ? c.amount : 0), 0)
+  const grandTotal = costs.fixed + signTotal + costs.ads + costs.fairs + campsTotal
   const costPerSign = nSign ? grandTotal / nSign : 0
   const costPerLead = m.total ? grandTotal / m.total : 0
+
+  // Dépense publicitaire par emplacement : le montant d'une campagne (Paramètres → Publicité)
+  // est réparti à parts égales entre ses emplacements cochés ; sans emplacement → « non ciblé ».
+  const normZone = (s: string) => s.replace(/\s*—\s*$/, '').trim().toLowerCase()
+  const adByZone = (() => {
+    const spend = new Map<string, number>()
+    let untargeted = 0
+    camps.forEach((c) => {
+      const zs = (c.zones ?? []).filter((z) => z.trim() !== '')
+      const amount = Number.isFinite(c.amount) ? c.amount : 0
+      if (zs.length === 0) { untargeted += amount; return }
+      zs.forEach((z) => spend.set(z, (spend.get(z) ?? 0) + amount / zs.length))
+    })
+    const rows = [...spend.entries()].map(([zone, amount]) => {
+      const cand = m.byZone.find((b) => normZone(b.label) === normZone(zone))?.value ?? 0
+      return { zone, amount, cand, per: cand > 0 ? amount / cand : null }
+    }).sort((a, b) => b.amount - a.amount)
+    return { rows, untargeted }
+  })()
 
   return (
     <div style={{ animation: 'crmUp .3s ease' }}>
@@ -81,11 +102,43 @@ export default function Analytics({ candidates, stages, settings, onSettings }: 
           <Bars data={[
             { label: 'Fixe', value: costs.fixed },
             { label: `Primes signature (${nSign}×${eur(costs.sign)})`, value: signTotal },
-            { label: 'Publicité', value: costs.ads },
+            ...camps.map((c) => ({ label: `Pub · ${c.name}${c.provider ? ` — ${c.provider}` : ''}`, value: Number.isFinite(c.amount) ? c.amount : 0 })),
+            { label: camps.length ? 'Publicité (hors campagnes)' : 'Publicité', value: costs.ads },
             { label: 'Foires & salons', value: costs.fairs },
           ]} indexColor money empty="Renseignez les coûts ci-dessus." />
         </div>
       </div>
+
+      {/* Coût publicitaire par emplacement (campagnes des Paramètres → Publicité) */}
+      {camps.length > 0 && (
+        <div style={{ ...card, marginTop: 16 }}>
+          <h3 style={cardTitle}>Publicité par emplacement</h3>
+          <p style={{ fontSize: '12px', color: '#8A847C', margin: '0 0 14px', lineHeight: 1.5 }}>
+            Le montant de chaque campagne est réparti à parts égales entre les emplacements cochés, puis rapproché des candidats reçus par emplacement.
+          </p>
+          {adByZone.rows.length === 0 ? (
+            <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }}>Aucune campagne n'a d'emplacement coché — cochez-les dans Paramètres → Publicité.</div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto', gap: '8px 18px', alignItems: 'baseline' }}>
+              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }}>Emplacement</span>
+              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, textAlign: 'right' }}>Dépense</span>
+              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, textAlign: 'right' }}>Candidats</span>
+              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, textAlign: 'right' }}>Coût pub / candidat</span>
+              {adByZone.rows.map((r) => (
+                <Fragment key={r.zone}>
+                  <span style={{ fontSize: '13px', color: '#3A3833', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.zone}</span>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: '#232220', textAlign: 'right' }}>{eur(r.amount)}</span>
+                  <span style={{ fontSize: '13px', color: '#3A3833', textAlign: 'right' }}>{r.cand}</span>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: r.per !== null ? ACCENT : '#B8B2A8', textAlign: 'right' }}>{r.per !== null ? eur(r.per) : '—'}</span>
+                </Fragment>
+              ))}
+            </div>
+          )}
+          {adByZone.untargeted > 0 && (
+            <p style={{ fontSize: '11.5px', color: '#8A847C', margin: '12px 0 0' }}>+ {eur(adByZone.untargeted)} de campagnes sans emplacement coché (comptés dans le coût total, sans répartition).</p>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -150,7 +203,7 @@ function CostEditor({ settings, onSettings }: { settings: AiSettings; onSettings
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
         {field('Coût fixe', 'Salaires, outils, structure', fixed, setFixed)}
         {field('Prime à la signature', 'Par signature de franchise', sign, setSign)}
-        {field('Publicité', 'Campagnes, annonces', ads, setAds)}
+        {field('Publicité', 'Hors campagnes (Paramètres → Publicité)', ads, setAds)}
         {field('Foires & salons', 'Stands, déplacements', fairs, setFairs)}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginTop: 12 }}>
