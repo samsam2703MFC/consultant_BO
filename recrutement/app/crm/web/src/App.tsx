@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, markMessagesRead, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -252,9 +252,7 @@ export default function App() {
     const iv = setInterval(refresh, 90000)
     return () => { alive = false; clearInterval(iv) }
   }, [auth, s.view])
-  // À l'ouverture de la Messagerie, tout marquer lu et éteindre la pastille.
   useEffect(() => {
-    if (auth === 'in' && s.view === 'messagerie') { void markMessagesRead(); setUnread(0); prevUnread.current = 0 }
     // Téléphone : centre l'onglet actif dans la barre de navigation (défilable).
     if (window.innerWidth <= 820) {
       const el = navRef.current?.querySelector('[data-active]')
@@ -611,7 +609,7 @@ export default function App() {
 
           {s.view === 'rendezvous' && <Appointments candidates={s.candidates} stages={s.stages} />}
 
-          {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} />}
+          {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} onUnread={(n) => { setUnread(n); prevUnread.current = n }} />}
 
           {s.view === 'archives' && <Archives candidates={s.candidates} stages={s.stages} />}
 

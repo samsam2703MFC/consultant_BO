@@ -588,6 +588,11 @@ export async function markMessagesRead(): Promise<void> {
   try { await apiFetch('/messages/read', { method: 'POST' }) } catch { /* ignore */ }
 }
 
+/** Marque UN message comme lu (à son ouverture, comme une boîte mail). */
+export async function markMessageRead(id: number): Promise<void> {
+  try { await apiFetch(`/messages/${id}/read`, { method: 'POST' }) } catch { /* ignore */ }
+}
+
 /* ---- Web Push (notifications même app fermée) ---- */
 function urlB64ToUint8(base64: string): Uint8Array {
   const pad = '='.repeat((4 - (base64.length % 4)) % 4)

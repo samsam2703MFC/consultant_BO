@@ -2430,6 +2430,11 @@ try {
     if ($method === 'POST' && $path === '/messages/read') {
         out(['ok' => true, 'marked' => msgs_mark_read()]);
     }
+    // Lecture unitaire : un message est marqué lu quand on l'ouvre (façon boîte mail).
+    if ($method === 'POST' && preg_match('#^/messages/(\d+)/read$#', $path, $m)) {
+        db()->prepare('UPDATE crm_messages SET read_at = NOW() WHERE id = ? AND read_at IS NULL')->execute([(int) $m[1]]);
+        out(['ok' => true]);
+    }
     if ($method === 'POST' && $path === '/messages') {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
