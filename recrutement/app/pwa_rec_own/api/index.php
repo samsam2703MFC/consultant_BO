@@ -67,6 +67,32 @@ function guard(): void
     if (empty($_SESSION['owner'])) out(['error' => 'unauthenticated'], 401);
 }
 
+function guard_admin(): void
+{
+    guard();
+    if (($_SESSION['owner']['role'] ?? '') !== 'admin') out(['error' => 'forbidden'], 403);
+}
+
+/* Réglage partagé (crm_settings) — seule écriture de ce module : le hachage
+   du token d'accès du propriétaire. Les données de recrutement, elles, ne
+   sont jamais modifiées. */
+function setting_get(string $k): ?string
+{
+    try {
+        $st = db()->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
+        $st->execute([$k]);
+        $v = $st->fetchColumn();
+        return $v === false ? null : (string) $v;
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
+function setting_put(string $k, string $v): void
+{
+    db()->prepare('INSERT INTO crm_settings (skey, svalue) VALUES (?, ?) ON DUPLICATE KEY UPDATE svalue = VALUES(svalue)')->execute([$k, $v]);
+}
+
 /**
  * Dossier des bilans mensuels archivés — HORS racine web (jamais servi par
  * Apache, téléchargeable uniquement via l'API, survit aux déploiements).
@@ -186,6 +212,37 @@ try {
         if (!$u || !password_verify($pass, (string) $u['password_hash'])) out(['error' => 'bad_credentials'], 401);
         $_SESSION['owner'] = ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']];
         out(['ok' => true, 'user' => $_SESSION['owner']]);
+    }
+
+    // ---- Accès du propriétaire par lien avec token (page à part, sans mot de passe) ----
+    if ($method === 'POST' && $path === '/token-login') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $t = (string) ($b['token'] ?? '');
+        $hash = setting_get('owner_token_hash');
+        if (!preg_match('/^[a-f0-9]{32,64}$/', $t) || $hash === null || $hash === ''
+            || !hash_equals($hash, hash('sha256', $t))) {
+            usleep(350000);                              // freine la force brute
+            out(['error' => 'bad_token'], 401);
+        }
+        $_SESSION['owner'] = ['name' => 'Propriétaire', 'email' => '', 'role' => 'owner'];
+        out(['ok' => true, 'user' => $_SESSION['owner']]);
+    }
+    // Gestion du lien (admins uniquement) : le token n'est montré qu'à la création.
+    if ($method === 'GET' && $path === '/owner-link') {
+        guard_admin();
+        $h = setting_get('owner_token_hash');
+        out(['exists' => $h !== null && $h !== '']);
+    }
+    if ($method === 'POST' && $path === '/owner-link') {
+        guard_admin();
+        $token = bin2hex(random_bytes(16));
+        setting_put('owner_token_hash', hash('sha256', $token));
+        out(['ok' => true, 'token' => $token]);
+    }
+    if ($method === 'DELETE' && $path === '/owner-link') {
+        guard_admin();
+        setting_put('owner_token_hash', '');
+        out(['ok' => true]);
     }
 
     if ($method === 'GET' && $path === '/session') {

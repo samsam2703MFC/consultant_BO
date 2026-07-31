@@ -48,8 +48,11 @@ const fmtAt = (s: string) => {
   return d.toLocaleDateString('fr-BE', { day: '2-digit', month: 'short' }) + ' · ' + d.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
 }
 
+type User = { name: string; email: string; role: string }
+
 export default function App() {
   const [auth, setAuth] = useState<'checking' | 'out' | 'in'>('checking')
+  const [user, setUser] = useState<User | null>(null)
   const [bilan, setBilan] = useState<Bilan | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -64,10 +67,35 @@ export default function App() {
     finally { setBusy(false) }
   }
 
+  const tokenLogin = async (t: string): Promise<boolean> => {
+    try {
+      const r = await api('/token-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: t }) })
+      if (!r.ok) return false
+      const d = await r.json().catch(() => null)
+      if (d?.user) setUser(d.user)
+      return true
+    } catch { return false }
+  }
+
+  // Ordre d'entrée : 1. token du lien (#t=…) · 2. session en cours · 3. token
+  // mémorisé (PWA installée sur l'écran d'accueil) · 4. écran de connexion.
   useEffect(() => {
-    api('/session').then((r) => r.json()).then((d) => {
-      if (d?.authenticated) { setAuth('in'); void load() } else setAuth('out')
-    }).catch(() => setAuth('out'))
+    const boot = async () => {
+      const mHash = /(?:^|[#&])t=([a-f0-9]{32,64})/.exec(window.location.hash)
+      if (mHash) {
+        history.replaceState(null, '', window.location.pathname + window.location.search)
+        if (await tokenLogin(mHash[1])) { try { localStorage.setItem('owner_t', mHash[1]) } catch { /* privé */ } setAuth('in'); void load(); return }
+      }
+      try {
+        const s = await api('/session').then((r) => r.json())
+        if (s?.authenticated) { if (s.user) setUser(s.user); setAuth('in'); void load(); return }
+      } catch { /* réseau */ }
+      const t = localStorage.getItem('owner_t')
+      if (t && await tokenLogin(t)) { setAuth('in'); void load(); return }
+      if (t) try { localStorage.removeItem('owner_t') } catch { /* lien révoqué */ }
+      setAuth('out')
+    }
+    void boot()
   }, [])
 
   // Données toujours fraîches : re-chargement au retour sur l'app + toutes les 5 min.
@@ -80,8 +108,9 @@ export default function App() {
   }, [auth])
 
   if (auth === 'checking') return <Center><Spinner /></Center>
-  if (auth === 'out') return <Login onDone={() => { setAuth('in'); void load() }} />
-  return <Dashboard bilan={bilan} busy={busy} onRefresh={() => void load()} onLogout={async () => { await api('/logout', { method: 'POST' }); setAuth('out'); setBilan(null) }} />
+  if (auth === 'out') return <Login onDone={(u) => { setUser(u); setAuth('in'); void load() }} />
+  return <Dashboard bilan={bilan} busy={busy} isAdmin={user?.role === 'admin'} onRefresh={() => void load()}
+    onLogout={async () => { try { localStorage.removeItem('owner_t') } catch { /* privé */ } await api('/logout', { method: 'POST' }); setUser(null); setAuth('out'); setBilan(null) }} />
 }
 
 function Center({ children }: { children: React.ReactNode }) {
@@ -92,7 +121,7 @@ function Spinner() {
 }
 
 /* ---------------- Connexion (comptes consultants du CRM) ---------------- */
-function Login({ onDone }: { onDone: () => void }) {
+function Login({ onDone }: { onDone: (u: User | null) => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -107,7 +136,8 @@ function Login({ onDone }: { onDone: () => void }) {
     try {
       const r = await api('/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim(), password }) })
       if (!r.ok) { setErr('E-mail ou mot de passe incorrect.'); setBusy(false); return }
-      onDone()
+      const d = await r.json().catch(() => null)
+      onDone(d?.user ?? null)
     } catch { setErr('Réseau indisponible.'); setBusy(false) }
   }
   return (
@@ -116,7 +146,7 @@ function Login({ onDone }: { onDone: () => void }) {
         <div style={{ textAlign: 'center', marginBottom: 22 }}>
           <img src="img/logo.png" alt="L'Atelier" style={{ height: 34, marginBottom: 16 }} />
           <h1 style={{ fontWeight: 500, fontSize: '22px', letterSpacing: '-.01em', margin: '0 0 4px' }}>Suivi recrutement</h1>
-          <p style={{ fontSize: '13px', color: MUT, margin: 0 }}>Bilan en lecture seule — compte consultant requis.</p>
+          <p style={{ fontSize: '13px', color: MUT, margin: 0 }}>Propriétaire : utilisez votre lien d'accès direct.<br />Équipe : compte consultant ci-dessous.</p>
         </div>
         <form onSubmit={submit} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: 22, boxShadow: '0 10px 30px -18px rgba(28,59,46,.3)' }}>
           <input type="email" required autoComplete="email" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} style={{ ...input, marginBottom: 10 }} />
@@ -132,7 +162,7 @@ function Login({ onDone }: { onDone: () => void }) {
 }
 
 /* ---------------- Tableau de bord (bilan) ---------------- */
-function Dashboard({ bilan, busy, onRefresh, onLogout }: { bilan: Bilan | null; busy: boolean; onRefresh: () => void; onLogout: () => void }) {
+function Dashboard({ bilan, busy, isAdmin, onRefresh, onLogout }: { bilan: Bilan | null; busy: boolean; isAdmin: boolean; onRefresh: () => void; onLogout: () => void }) {
   if (!bilan) return <Center><Spinner /></Center>
   const t = bilan.totals
   const c = bilan.costs
@@ -220,6 +250,9 @@ function Dashboard({ bilan, busy, onRefresh, onLogout }: { bilan: Bilan | null; 
             <Pill big label="Badges gagnés" value={bilan.portal.badges} accent="#B8842E" />
           </div>
         </Card>
+
+        {/* Lien d'accès du propriétaire (gestion réservée aux admins) */}
+        {isAdmin && <OwnerLinkCard />}
       </div>
 
       <p style={{ textAlign: 'center', fontSize: '11.5px', color: '#B8B2A8', margin: '22px 0 0', lineHeight: 1.6 }}>
@@ -295,6 +328,66 @@ function MonthCard() {
           ))}
         </div>
       )}
+    </Card>
+  )
+}
+
+/* Lien secret du propriétaire : généré ici, montré une seule fois, révocable.
+   Le token voyage en #hash (jamais dans les journaux serveur). */
+function OwnerLinkCard() {
+  const [exists, setExists] = useState<boolean | null>(null)
+  const [link, setLink] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState(false)
+  useEffect(() => { api('/owner-link').then((r) => r.json()).then((d) => setExists(!!d?.exists)).catch(() => setExists(null)) }, [])
+  const generate = async () => {
+    setBusy(true)
+    try {
+      const r = await api('/owner-link', { method: 'POST' })
+      const d = await r.json().catch(() => null)
+      if (d?.token) {
+        setLink(`${window.location.origin}${window.location.pathname}#t=${d.token}`)
+        setExists(true)
+      }
+    } catch { /* réseau */ }
+    finally { setBusy(false) }
+  }
+  const revoke = async () => {
+    if (!window.confirm('Révoquer le lien du propriétaire ? L’ancien lien cessera de fonctionner immédiatement.')) return
+    setBusy(true)
+    try { await api('/owner-link', { method: 'DELETE' }); setExists(false); setLink('') } catch { /* réseau */ }
+    finally { setBusy(false) }
+  }
+  const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1600) } catch { /* presse-papiers indisponible */ } }
+  return (
+    <Card title="Lien d'accès du propriétaire">
+      <p style={{ fontSize: '12.5px', color: MUT, lineHeight: 1.55, margin: '0 0 12px' }}>
+        Le propriétaire ouvre cette page par un <b>lien direct avec jeton</b> — sans mot de passe.
+        Le lien n'est affiché qu'une seule fois : copiez-le et transmettez-le lui. Regénérer ou révoquer coupe l'ancien lien.
+      </p>
+      {link ? (
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+            <code style={{ flex: 1, minWidth: 0, fontSize: '11px', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '9px 10px', wordBreak: 'break-all' }}>{link}</code>
+            <button onClick={copy} style={{ flex: '0 0 auto', background: '#fff', border: '1px solid rgba(141,29,44,.35)', color: RUBY, borderRadius: 10, padding: '0 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}>{copied ? '✓ Copié' : 'Copier'}</button>
+          </div>
+          <div style={{ fontSize: '11px', color: '#B8842E', marginTop: 6 }}>⚠ Notez-le maintenant — il ne sera plus réaffiché.</div>
+        </div>
+      ) : (
+        <div style={{ fontSize: '12.5px', fontWeight: 600, color: exists ? '#1A6629' : MUT, marginBottom: 12 }}>
+          {exists === null ? '…' : exists ? '● Un lien est actif.' : '○ Aucun lien actif pour l’instant.'}
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button onClick={generate} disabled={busy} style={{ background: RUBY, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+          {exists ? '↻ Regénérer le lien' : '🔗 Générer le lien'}
+        </button>
+        {exists && (
+          <button onClick={revoke} disabled={busy} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.16)', color: '#9B2C2C', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+            ✕ Révoquer
+          </button>
+        )}
+      </div>
     </Card>
   )
 }
