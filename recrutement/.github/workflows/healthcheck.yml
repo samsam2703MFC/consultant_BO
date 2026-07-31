@@ -6,6 +6,11 @@ name: Health check du site
 
 on:
   workflow_dispatch:
+    inputs:
+      diagnostic_ssh:
+        description: "Diagnostic serveur (SSH, lecture seule : fichiers, config Apache, tests locaux)"
+        type: boolean
+        default: false
 
 jobs:
   check:
@@ -50,3 +55,36 @@ jobs:
           echo
           [ "$FAIL" = 0 ] && echo "== TOUT RÉPOND CORRECTEMENT ==" || echo "== AU MOINS UN CONTRÔLE EN ÉCHEC =="
           exit $FAIL
+
+      # ---- Diagnostic serveur (optionnel, lecture seule) ----
+      - name: Diagnostic SSH (lecture seule)
+        if: ${{ always() && github.event.inputs.diagnostic_ssh == 'true' }}
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" '
+            echo "— Fichiers déployés (/var/www/pwa_rec_own/public) :"
+            ls -la /var/www/pwa_rec_own/public 2>&1 | head -10
+            echo
+            echo "— Mentions de pwa_rec_own dans la config Apache :"
+            grep -rn "pwa_rec_own" /etc/apache2/ 2>/dev/null || echo "  (aucune — alias absent de /etc/apache2)"
+            echo
+            echo "— VHosts actifs :"
+            (apache2ctl -S 2>&1 || httpd -S 2>&1) | head -25
+            echo
+            echo "— Tests depuis le serveur lui-même :"
+            curl -sk -o /dev/null -w "  https://127.0.0.1/pwa_rec_own/ : %{http_code}\n" https://127.0.0.1/pwa_rec_own/ || true
+            curl -s  -o /dev/null -w "  http://127.0.0.1/pwa_rec_own/  : %{http_code}\n" http://127.0.0.1/pwa_rec_own/ || true
+            curl -sk -o /dev/null -w "  https://127.0.0.1/crm/ (témoin) : %{http_code}\n" https://127.0.0.1/crm/ || true
+          '
