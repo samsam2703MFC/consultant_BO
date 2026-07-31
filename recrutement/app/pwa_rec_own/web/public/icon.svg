@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="112" fill="#8D1D2C"/>
-  <text x="256" y="332" font-family="Georgia, 'Times New Roman', serif" font-size="240" fill="#FCFBF8" text-anchor="middle">A</text>
-  <rect x="156" y="376" width="200" height="14" rx="7" fill="#C9A24B" opacity=".85"/>
+  <!-- le « L' » de la marque : L aux traits fins + apostrophe dorée -->
+  <rect x="148" y="146" width="24" height="222" fill="#FCFBF8"/>
+  <rect x="148" y="344" width="182" height="24" fill="#FCFBF8"/>
+  <path d="M364 146h26v44l-10 30h-13l7-30h-10z" fill="#C9A24B"/>
 </svg>
