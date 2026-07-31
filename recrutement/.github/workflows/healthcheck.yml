@@ -1,0 +1,52 @@
+name: Health check du site
+
+# Vérifie depuis Internet que les 4 applications répondent sur le serveur.
+# À lancer à la main : Actions → « Health check du site » → Run workflow.
+# Ne modifie rien — uniquement des requêtes GET en lecture.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vérifier les applications
+        run: |
+          set -u
+          FAIL=0
+          # -k : le serveur est servi sur l'IP nue (certificat non reconnu par
+          # les navigateurs aussi) — le contrôle porte sur Apache/PHP/base.
+          check() { # url · libellé · code attendu · texte attendu (optionnel)
+            code=$(curl -ks -o /tmp/body -w '%{http_code}' --max-time 25 "$1" || echo 000)
+            size=$(wc -c < /tmp/body | tr -d ' ')
+            note=""
+            if [ -n "${4:-}" ]; then
+              if grep -q "$4" /tmp/body; then note=" · contenu attendu présent"; else note=" · ⚠ contenu attendu ABSENT"; FAIL=1; fi
+            fi
+            if [ "$code" = "$3" ]; then
+              echo "✔ $2 — HTTP $code (${size} octets)$note"
+            else
+              echo "✘ $2 — HTTP $code, attendu $3 ($1)"
+              FAIL=1
+            fi
+          }
+          H="https://185.180.206.46"
+          echo "== Pages =="
+          check "$H/franchise-landing/"                "Landing franchise"            200 '<div id="root">'
+          check "$H/espace-candidat/"                  "Espace candidat"              200 '<div id="root">'
+          check "$H/crm/"                              "CRM"                          200 '<div id="root">'
+          check "$H/pwa_rec_own/"                      "Suivi recrutement (owner)"    200 '<div id="root">'
+          echo "== PWA =="
+          check "$H/pwa_rec_own/manifest.webmanifest"  "Manifest"                     200 'standalone'
+          check "$H/pwa_rec_own/icon-512.png"          "Icône 512"                    200
+          check "$H/pwa_rec_own/sw.js"                 "Service worker"               200
+          echo "== API (lecture, sans identifiants) =="
+          check "$H/pwa_rec_own/api/index.php/session" "API suivi — session"          200 'authenticated'
+          check "$H/pwa_rec_own/api/index.php/bilan"   "API suivi — bilan protégé"    401
+          check "$H/franchise-landing/api/zones"       "API landing — zones"          200 'zones'
+          check "$H/espace-candidat/api/bootstrap"     "API portail — protégée"       401
+          check "$H/crm/api/state"                     "API CRM — protégée"           401
+          echo
+          [ "$FAIL" = 0 ] && echo "== TOUT RÉPOND CORRECTEMENT ==" || echo "== AU MOINS UN CONTRÔLE EN ÉCHEC =="
+          exit $FAIL
