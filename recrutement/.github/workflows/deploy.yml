@@ -20,6 +20,8 @@ name: Deploy to server
 #   /var/www/crm/public/api/              ← CRM API        (app/crm/api/)
 #   /var/www/franchise-landing/public/    ← franchise SPA  (app/franchise/public/)
 #   /var/www/franchise-landing/public/api/← franchise API  (app/franchise/api/)
+#   /var/www/pwa_rec_own/public/          ← suivi recrutement propriétaire (app/pwa_rec_own/public/)
+#   /var/www/pwa_rec_own/public/api/      ← son API lecture seule (app/pwa_rec_own/api/)
 #
 # ── Safety ───────────────────────────────────────────────────────────────────
 #   • SPA folders sync with --delete (fully generated) but EXCLUDE the nested
@@ -81,6 +83,10 @@ jobs:
         working-directory: app/franchise/web
         run: npm install --no-audit --no-fund && npm run build
 
+      - name: Build suivi recrutement (pwa_rec_own)
+        working-directory: app/pwa_rec_own/web
+        run: npm install --no-audit --no-fund && npm run build
+
       - name: Set up SSH
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
@@ -134,5 +140,10 @@ jobs:
 
           spa app/franchise/public/  franchise-landing/public/
           php app/franchise/api/     franchise-landing/public/api/
+
+          # Suivi recrutement (propriétaire) : crée le dossier au premier déploiement.
+          $SSH "$SSH_USER@$SSH_HOST" "mkdir -p $BASE/pwa_rec_own/public/api"
+          spa app/pwa_rec_own/public/ pwa_rec_own/public/
+          php app/pwa_rec_own/api/    pwa_rec_own/public/api/
 
           echo "Déploiement terminé."

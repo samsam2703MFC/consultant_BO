@@ -1,0 +1,22 @@
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; background: #F6F3EE; }
+#root { min-height: 100vh; min-height: 100dvh; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color: #232220;
+  -webkit-font-smoothing: antialiased;
+  /* encoches / barres système (PWA plein écran) */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+button, input { font-family: inherit; }
+::selection { background: #8D1D2C; color: #fff; }
+
+@keyframes recUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes recSpin { to { transform: rotate(360deg); } }
+
+/* Tablette : le tableau de bord passe sur 2 colonnes de cartes. */
+.rec-cards { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 700px) { .rec-cards { grid-template-columns: 1fr 1fr; } }
+.rec-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 480px) { .rec-kpis { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 900px) { .rec-kpis { grid-template-columns: repeat(6, 1fr); } }
