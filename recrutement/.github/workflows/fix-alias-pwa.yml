@@ -1,0 +1,45 @@
+name: Réparer l'alias Apache /pwa_rec_own
+
+# Ajoute l'alias qui manque pour servir le Suivi recrutement, puis recharge
+# Apache — via un fichier de configuration dédié (conf-available), sans
+# toucher aux vhosts existants. `configtest` est exécuté AVANT le reload :
+# si la config est invalide, rien n'est rechargé. À lancer à la main.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ajouter l'alias et recharger Apache
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" '
+            set -e
+            if ! sudo -n true 2>/dev/null; then
+              echo "✘ Cet utilisateur SSH n'\''a pas sudo sans mot de passe : impossible de modifier Apache d'\''ici."
+              echo "  À faire à la main : Alias /pwa_rec_own /var/www/pwa_rec_own/public dans 000-ip-catchall-ssl.conf, puis reload."
+              exit 1
+            fi
+            printf "Alias /pwa_rec_own /var/www/pwa_rec_own/public\n<Directory /var/www/pwa_rec_own/public>\n    AllowOverride All\n    Require all granted\n</Directory>\n" | sudo tee /etc/apache2/conf-available/pwa-rec-own.conf > /dev/null
+            sudo a2enconf pwa-rec-own
+            echo "— configtest :"
+            sudo apachectl configtest
+            sudo systemctl reload apache2
+            echo "— test local après reload :"
+            curl -sk -o /dev/null -w "  https://127.0.0.1/pwa_rec_own/ : %{http_code}\n" https://127.0.0.1/pwa_rec_own/
+            curl -sk -o /dev/null -w "  https://127.0.0.1/pwa_rec_own/api/index.php/session : %{http_code}\n" https://127.0.0.1/pwa_rec_own/api/index.php/session
+          '
