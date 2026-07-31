@@ -80,8 +80,14 @@ jobs:
             echo "— Mentions de pwa_rec_own dans la config Apache :"
             grep -rn "pwa_rec_own" /etc/apache2/ 2>/dev/null || echo "  (aucune — alias absent de /etc/apache2)"
             echo
-            echo "— VHosts actifs :"
-            (apache2ctl -S 2>&1 || httpd -S 2>&1) | head -25
+            echo "— Câblage des apps existantes (vhost catch-all de l IP) :"
+            sed -n 1,70p /etc/apache2/sites-enabled/000-ip-catchall-ssl.conf 2>/dev/null || echo "  (fichier illisible)"
+            echo
+            echo "— Alias declares dans sites-enabled :"
+            grep -rn "Alias" /etc/apache2/sites-enabled/ 2>/dev/null | head -15 || true
+            echo
+            echo "— Racine du catch-all (symlinks eventuels) :"
+            ls -la /var/www/html 2>/dev/null | head -12 || true
             echo
             echo "— Tests depuis le serveur lui-même :"
             curl -sk -o /dev/null -w "  https://127.0.0.1/pwa_rec_own/ : %{http_code}\n" https://127.0.0.1/pwa_rec_own/ || true
