@@ -141,8 +141,9 @@ jobs:
           spa app/franchise/public/  franchise-landing/public/
           php app/franchise/api/     franchise-landing/public/api/
 
-          # Suivi recrutement (propriétaire) : crée le dossier au premier déploiement.
-          $SSH "$SSH_USER@$SSH_HOST" "mkdir -p $BASE/pwa_rec_own/public/api"
+          # Suivi recrutement (propriétaire) : crée le dossier au premier déploiement,
+          # + le dossier des bilans mensuels (hors public, inscriptible par PHP).
+          $SSH "$SSH_USER@$SSH_HOST" "mkdir -p $BASE/pwa_rec_own/public/api; sudo -n install -d -o www-data -g www-data $BASE/pwa_rec_own/rapports 2>/dev/null || mkdir -p $BASE/pwa_rec_own/rapports"
           spa app/pwa_rec_own/public/ pwa_rec_own/public/
           php app/pwa_rec_own/api/    pwa_rec_own/public/api/
 

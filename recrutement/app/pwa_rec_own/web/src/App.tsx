@@ -26,6 +26,22 @@ type Bilan = {
 const api = (path: string, init?: RequestInit) =>
   fetch('./api/index.php' + path, { credentials: 'include', ...init })
 
+type Mois = {
+  month: string; label: string
+  leads: { count: number; byZone: { label: string; count: number }[]; last: { name: string; zone: string; at: string }[] }
+  newCandidates: number; mails: { in: number; out: number }
+}
+type Rapport = { file: string; month: string; label: string; at: string }
+
+const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+const ymNow = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
+const ymShift = (m: string, delta: number) => {
+  const [y, n] = m.split('-').map(Number)
+  const d = new Date(y, n - 1 + delta, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+const ymLabel = (m: string) => { const [y, n] = m.split('-').map(Number); return `${MOIS_FR[n - 1]} ${y}` }
+
 const eur = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' €'
 const fmtAt = (s: string) => {
   const d = new Date(s.replace(' ', 'T'))
@@ -163,6 +179,9 @@ function Dashboard({ bilan, busy, onRefresh, onLogout }: { bilan: Bilan | null; 
           {bilan.leads.last.length === 0 && <Empty>Aucune demande pour l'instant.</Empty>}
         </Card>
 
+        {/* Bilan du mois : chiffres mensuels + archivage dans le dossier dédié */}
+        <MonthCard />
+
         {/* Pipeline par étape */}
         <Card title="Pipeline — candidats en cours par étape">
           <Bars data={bilan.stages.map((s) => ({ label: s.name, value: s.active }))} empty="Aucun candidat en cours." />
@@ -208,6 +227,75 @@ function Dashboard({ bilan, busy, onRefresh, onLogout }: { bilan: Bilan | null; 
         Gestion des candidats : dans le CRM.
       </p>
     </div>
+  )
+}
+
+/* Bilan mensuel : navigation ‹ mois ›, chiffres du mois, archivage du rapport
+   dans le dossier dédié du serveur (téléchargeable ici, connecté uniquement). */
+function MonthCard() {
+  const [mois, setMois] = useState(ymNow())
+  const [data, setData] = useState<Mois | null>(null)
+  const [rapports, setRapports] = useState<Rapport[]>([])
+  const [gen, setGen] = useState(false)
+  const [flash, setFlash] = useState('')
+  const loadMois = (m: string) => api('/mois?m=' + m).then((r) => r.json()).then((d) => { if (d?.month) setData(d) }).catch(() => {})
+  const loadRapports = () => api('/rapports').then((r) => r.json()).then((d) => setRapports(Array.isArray(d?.rapports) ? d.rapports : [])).catch(() => {})
+  useEffect(() => { void loadMois(mois) }, [mois])
+  useEffect(() => { void loadRapports() }, [])
+  const archiver = async () => {
+    setGen(true); setFlash('')
+    try {
+      const r = await api('/rapport', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ m: mois }) })
+      const d = await r.json().catch(() => null)
+      if (r.ok && d?.ok) { setFlash(`✓ Bilan de ${ymLabel(mois)} archivé.`); void loadRapports() }
+      else setFlash('⚠ ' + (d?.message || 'Échec de la génération.'))
+    } catch { setFlash('⚠ Réseau indisponible.') }
+    finally { setGen(false) }
+  }
+  const navBtn: React.CSSProperties = { width: 30, height: 30, borderRadius: '50%', border: '1px solid rgba(35,34,32,.14)', background: '#fff', cursor: 'pointer', fontSize: 14, color: INK }
+  const atFuture = mois >= ymNow()
+  return (
+    <Card title="Bilan du mois — archivé dans son dossier">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+        <button style={navBtn} onClick={() => setMois((m) => ymShift(m, -1))} aria-label="Mois précédent">‹</button>
+        <div style={{ flex: 1, textAlign: 'center', fontSize: '14px', fontWeight: 600, textTransform: 'capitalize' }}>{ymLabel(mois)}</div>
+        <button style={{ ...navBtn, opacity: atFuture ? 0.35 : 1 }} disabled={atFuture} onClick={() => setMois((m) => ymShift(m, 1))} aria-label="Mois suivant">›</button>
+      </div>
+      {data && data.month === mois ? (
+        <>
+          <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
+            <Pill big label="Demandes" value={data.leads.count} accent={RUBY} />
+            <Pill big label="Nouveaux candidats" value={data.newCandidates} />
+            <Pill big label="E-mails reçus / envoyés" value={`${data.mails.in} / ${data.mails.out}`} />
+          </div>
+          <Bars data={data.leads.byZone.map((z) => ({ label: z.label, value: z.count }))} empty="Aucune demande ce mois-ci." />
+        </>
+      ) : (
+        <div style={{ padding: '10px 0' }}><Spinner /></div>
+      )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
+        <button onClick={archiver} disabled={gen} style={{ background: RUBY, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', opacity: gen ? 0.6 : 1 }}>
+          {gen ? 'Génération…' : `📄 Archiver le bilan de ${ymLabel(mois)}`}
+        </button>
+        <span style={{ fontSize: '12px', fontWeight: 500, color: flash.startsWith('⚠') ? '#9B2C2C' : '#1A6629' }}>{flash}</span>
+      </div>
+      {rapports.length > 0 && (
+        <div style={{ marginTop: 14, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 12 }}>
+          <div style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 700, marginBottom: 8 }}>Dossier des bilans</div>
+          {rapports.map((r) => (
+            <div key={r.file} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '7px 0', borderTop: '1px solid rgba(35,34,32,.06)' }}>
+              <span style={{ fontSize: 14 }}>📄</span>
+              <span style={{ flex: 1, fontSize: '13px', fontWeight: 600, textTransform: 'capitalize' }}>{r.label}</span>
+              <span style={{ fontSize: '11px', color: '#B8B2A8' }}>{r.at}</span>
+              <a href={'./api/index.php/rapport?f=' + encodeURIComponent(r.file)} target="_blank" rel="noreferrer"
+                style={{ fontSize: '12px', fontWeight: 600, color: RUBY, textDecoration: 'none', border: '1px solid rgba(141,29,44,.3)', borderRadius: 999, padding: '4px 12px' }}>
+                Ouvrir
+              </a>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
   )
 }
 

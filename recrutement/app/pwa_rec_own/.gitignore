@@ -1,6 +1,7 @@
 web/node_modules/
 web/dist/
 /public/
+/rapports/
 *.tsbuildinfo
 api/config.local.php
 *.log

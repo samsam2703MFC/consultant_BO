@@ -67,6 +67,101 @@ function guard(): void
     if (empty($_SESSION['owner'])) out(['error' => 'unauthenticated'], 401);
 }
 
+/**
+ * Dossier des bilans mensuels archivés — HORS racine web (jamais servi par
+ * Apache, téléchargeable uniquement via l'API, survit aux déploiements).
+ * Serveur : /var/www/pwa_rec_own/rapports · dépôt local : app/pwa_rec_own/rapports.
+ */
+function rapports_dir(): string
+{
+    $dir = basename(dirname(__DIR__)) === 'public'
+        ? dirname(__DIR__, 2) . '/rapports'     // serveur : …/pwa_rec_own/public/api → …/pwa_rec_own/rapports
+        : dirname(__DIR__) . '/rapports';       // arborescence du dépôt : …/pwa_rec_own/api → …/pwa_rec_own/rapports
+    if (!is_dir($dir)) @mkdir($dir, 0775, true);
+    return $dir;
+}
+
+const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+function mois_label(string $m): string
+{
+    [$y, $n] = array_map('intval', explode('-', $m));
+    return (MOIS_FR[$n - 1] ?? $m) . ' ' . $y;
+}
+
+/** Chiffres d'un mois (AAAA-MM) — uniquement des horodatages fiables. */
+function bilan_mois(PDO $pdo, string $m): array
+{
+    $leads = ['count' => 0, 'byZone' => [], 'last' => []];
+    try {
+        $st = $pdo->prepare("SELECT COUNT(*) FROM fl_leads WHERE DATE_FORMAT(created_at, '%Y-%m') = ?");
+        $st->execute([$m]);
+        $leads['count'] = (int) $st->fetchColumn();
+        $st = $pdo->prepare("SELECT zone, COUNT(*) n FROM fl_leads WHERE DATE_FORMAT(created_at, '%Y-%m') = ? GROUP BY zone ORDER BY n DESC");
+        $st->execute([$m]);
+        foreach ($st->fetchAll() as $r) $leads['byZone'][] = ['label' => (string) $r['zone'], 'count' => (int) $r['n']];
+        $st = $pdo->prepare("SELECT first_name, last_name, zone, created_at FROM fl_leads WHERE DATE_FORMAT(created_at, '%Y-%m') = ? ORDER BY created_at DESC, id DESC LIMIT 8");
+        $st->execute([$m]);
+        $leads['last'] = array_map(
+            fn ($r) => ['name' => trim($r['first_name'] . ' ' . mb_substr((string) $r['last_name'], 0, 1) . '.'), 'zone' => $r['zone'], 'at' => $r['created_at']],
+            $st->fetchAll()
+        );
+    } catch (Throwable $e) {
+    }
+    $newCands = 0;
+    try {
+        $st = $pdo->prepare("SELECT COUNT(*) FROM crm_candidates WHERE DATE_FORMAT(created_at, '%Y-%m') = ?");
+        $st->execute([$m]);
+        $newCands = (int) $st->fetchColumn();
+    } catch (Throwable $e) {
+    }
+    $mails = ['in' => 0, 'out' => 0];
+    try {
+        $st = $pdo->prepare("SELECT direction, COUNT(*) n FROM crm_messages WHERE DATE_FORMAT(created_at, '%Y-%m') = ? GROUP BY direction");
+        $st->execute([$m]);
+        foreach ($st->fetchAll() as $r) $mails[$r['direction'] === 'entrant' ? 'in' : 'out'] = (int) $r['n'];
+    } catch (Throwable $e) {
+    }
+    return ['month' => $m, 'label' => mois_label($m), 'leads' => $leads, 'newCandidates' => $newCands, 'mails' => $mails];
+}
+
+/** Rapport HTML autonome du mois (logo intégré, imprimable). */
+function rapport_html(array $d): string
+{
+    $logo = @file_get_contents(__DIR__ . '/../img/logo.png');
+    $logoTag = $logo !== false
+        ? '<img src="data:image/png;base64,' . base64_encode($logo) . '" alt="L\'Atelier" style="height:34px">'
+        : '<strong>L\'ATELIER</strong>';
+    $esc = fn ($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+    $zones = '';
+    foreach ($d['leads']['byZone'] as $z) {
+        $zones .= '<tr><td>' . $esc($z['label']) . '</td><td style="text-align:right;font-weight:600">' . (int) $z['count'] . '</td></tr>';
+    }
+    if ($zones === '') $zones = '<tr><td colspan="2" style="color:#8A847C">Aucune demande ce mois-ci.</td></tr>';
+    $last = '';
+    foreach ($d['leads']['last'] as $l) {
+        $last .= '<tr><td>' . $esc($l['name']) . '</td><td>' . $esc($l['zone']) . '</td><td style="text-align:right;color:#8A847C">' . $esc(substr((string) $l['at'], 0, 16)) . '</td></tr>';
+    }
+    if ($last === '') $last = '<tr><td colspan="3" style="color:#8A847C">—</td></tr>';
+    $kpi = fn (string $lab, string $val) => '<td style="border:1px solid #E8E4DC;border-radius:10px;padding:12px 14px"><div style="font-size:11px;color:#8A847C">' . $lab . '</div><div style="font-size:24px;font-weight:600;color:#232220">' . $val . '</div></td>';
+    return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Bilan recrutement — ' . $esc($d['label']) . '</title></head>'
+        . '<body style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#232220;background:#fff;margin:0;padding:34px;max-width:720px">'
+        . '<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:6px">' . $logoTag
+        . '<span style="font-size:12px;color:#8A847C">généré le ' . date('d/m/Y à H:i') . '</span></div>'
+        . '<h1 style="font-size:22px;font-weight:600;margin:14px 0 2px">Bilan recrutement — ' . $esc($d['label']) . '</h1>'
+        . '<p style="font-size:12.5px;color:#8A847C;margin:0 0 20px">Document archivé par le Suivi recrutement (lecture seule, données de la base au moment de la génération).</p>'
+        . '<table style="border-collapse:separate;border-spacing:10px 0;margin:0 -10px 20px"><tr>'
+        . $kpi('Nouvelles demandes', (string) $d['leads']['count'])
+        . $kpi('Nouveaux candidats CRM', (string) $d['newCandidates'])
+        . $kpi('E-mails reçus / envoyés', $d['mails']['in'] . ' / ' . $d['mails']['out'])
+        . '</tr></table>'
+        . '<h2 style="font-size:14px;margin:18px 0 8px">Demandes par emplacement</h2>'
+        . '<table style="width:100%;border-collapse:collapse;font-size:13px">' . $zones . '</table>'
+        . '<h2 style="font-size:14px;margin:22px 0 8px">Dernières demandes du mois</h2>'
+        . '<table style="width:100%;border-collapse:collapse;font-size:13px">' . $last . '</table>'
+        . '<p style="font-size:11px;color:#B8B2A8;margin-top:26px">L\'Atelier By — suivi recrutement franchise.</p>'
+        . '</body></html>';
+}
+
 /* ---- routage (PATH_INFO, sans réécriture serveur) ---- */
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -101,6 +196,50 @@ try {
         $_SESSION = [];
         session_destroy();
         out(['ok' => true]);
+    }
+
+    // ---- Bilan mensuel : chiffres du mois + archivage dans le dossier dédié ----
+    if ($method === 'GET' && $path === '/mois') {
+        guard();
+        $m = (string) ($_GET['m'] ?? date('Y-m'));
+        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $m)) out(['error' => 'bad_month'], 422);
+        out(bilan_mois(db(), $m));
+    }
+    if ($method === 'POST' && $path === '/rapport') {
+        guard();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $m = (string) (($b['m'] ?? null) ?: date('Y-m'));
+        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $m)) out(['error' => 'bad_month'], 422);
+        $html = rapport_html(bilan_mois(db(), $m));
+        $file = "bilan-{$m}.html";
+        if (@file_put_contents(rapports_dir() . '/' . $file, $html) === false) {
+            out(['error' => 'write_failed', 'message' => 'Dossier des bilans non inscriptible sur le serveur.'], 500);
+        }
+        out(['ok' => true, 'file' => $file, 'label' => mois_label($m)]);
+    }
+    if ($method === 'GET' && $path === '/rapports') {
+        guard();
+        $list = [];
+        foreach (glob(rapports_dir() . '/bilan-*.html') ?: [] as $f) {
+            $base = basename($f);
+            if (preg_match('/^bilan-(\d{4}-\d{2})\.html$/', $base, $mm)) {
+                $list[] = ['file' => $base, 'month' => $mm[1], 'label' => mois_label($mm[1]), 'at' => date('Y-m-d H:i', (int) filemtime($f))];
+            }
+        }
+        usort($list, fn ($a, $b) => strcmp($b['month'], $a['month']));
+        out(['rapports' => $list]);
+    }
+    if ($method === 'GET' && $path === '/rapport') {
+        guard();
+        $f = (string) ($_GET['f'] ?? '');
+        // nom strictement contrôlé — aucune traversée de chemin possible
+        if (!preg_match('/^bilan-\d{4}-\d{2}\.html$/', $f)) out(['error' => 'not_found'], 404);
+        $full = rapports_dir() . '/' . $f;
+        if (!is_file($full)) out(['error' => 'not_found'], 404);
+        header('Content-Type: text/html; charset=utf-8');
+        header('Content-Disposition: inline; filename="' . $f . '"');
+        readfile($full);
+        exit;
     }
 
     if ($method === 'GET' && $path === '/bilan') {
