@@ -98,9 +98,8 @@ function Login({ onDone }: { onDone: () => void }) {
     <Center>
       <div style={{ width: '100%', maxWidth: 380, padding: 22 }}>
         <div style={{ textAlign: 'center', marginBottom: 22 }}>
-          <div style={{ width: 58, height: 58, borderRadius: 15, background: RUBY, color: '#FCFBF8', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 30, fontFamily: 'Georgia,serif', marginBottom: 14 }}>A</div>
-          <div style={{ fontSize: '11px', letterSpacing: '.2em', textTransform: 'uppercase', color: MUT, fontWeight: 600 }}>L'Atelier By</div>
-          <h1 style={{ fontWeight: 500, fontSize: '22px', letterSpacing: '-.01em', margin: '8px 0 4px' }}>Suivi recrutement</h1>
+          <img src="img/logo.png" alt="L'Atelier" style={{ height: 34, marginBottom: 16 }} />
+          <h1 style={{ fontWeight: 500, fontSize: '22px', letterSpacing: '-.01em', margin: '0 0 4px' }}>Suivi recrutement</h1>
           <p style={{ fontSize: '13px', color: MUT, margin: 0 }}>Bilan en lecture seule — compte consultant requis.</p>
         </div>
         <form onSubmit={submit} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: 22, boxShadow: '0 10px 30px -18px rgba(28,59,46,.3)' }}>
@@ -125,10 +124,9 @@ function Dashboard({ bilan, busy, onRefresh, onLogout }: { bilan: Bilan | null; 
     <div style={{ maxWidth: 1060, margin: '0 auto', padding: '18px 16px 40px', animation: 'recUp .3s ease' }}>
       {/* En-tête */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-        <div style={{ width: 40, height: 40, borderRadius: 11, background: RUBY, color: '#FCFBF8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 21, fontFamily: 'Georgia,serif', flex: '0 0 auto' }}>A</div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: MUT, fontWeight: 600 }}>L'Atelier By</div>
-          <div style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-.01em' }}>Suivi recrutement</div>
+          <img src="img/logo.png" alt="L'Atelier" style={{ height: 20, display: 'block', marginBottom: 5 }} />
+          <div style={{ fontSize: '17px', fontWeight: 600, letterSpacing: '-.01em' }}>Suivi recrutement</div>
         </div>
         <button onClick={onRefresh} aria-label="Actualiser" title="Actualiser" style={{ width: 38, height: 38, borderRadius: '50%', border: '1px solid rgba(35,34,32,.14)', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <span style={{ display: 'inline-block', fontSize: 16, animation: busy ? 'recSpin .8s linear infinite' : 'none' }}>⟳</span>
