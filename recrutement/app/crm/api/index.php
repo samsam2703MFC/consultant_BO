@@ -1485,8 +1485,10 @@ function mail_html_for(string $bodyText): ?string
     return apply_mail_layout((string) setting('mail_layout'), text_to_email_html($bodyText));
 }
 
-function smtp_send(string $to, string $subject, string $bodyText, ?string &$err, array $attachments = [], ?string $htmlBody = null): bool
+function smtp_send(string $to, string $subject, string $bodyText, ?string &$err, array $attachments = [], ?string $htmlBody = null, array $cc = []): bool
 {
+    // Copies carbone : adresses valides uniquement, dédoublonnées.
+    $cc = array_values(array_unique(array_filter(array_map('trim', $cc), fn ($c) => filter_var($c, FILTER_VALIDATE_EMAIL) && strcasecmp($c, $to) !== 0)));
     $host = trim((string) setting('smtp_host'));
     $port = (int) (setting('smtp_port') ?: 587);
     $user = setting('smtp_user');
@@ -1551,6 +1553,10 @@ function smtp_send(string $to, string $subject, string $bodyText, ?string &$err,
     if ($code !== 250) return $fail("MAIL FROM refusé ({$code})");
     [$code] = $send("RCPT TO:<{$to}>");
     if ($code !== 250 && $code !== 251) return $fail("RCPT TO refusé ({$code})");
+    foreach ($cc as $c) {
+        [$code] = $send("RCPT TO:<{$c}>");
+        if ($code !== 250 && $code !== 251) return $fail("RCPT Cc refusé ({$code}) : {$c}");
+    }
     [$code] = $send('DATA');
     if ($code !== 354) return $fail("DATA refusé ({$code})");
 
@@ -1561,6 +1567,7 @@ function smtp_send(string $to, string $subject, string $bodyText, ?string &$err,
     $baseHeaders =
         "From: {$encName} <{$from}>\r\n" .
         "To: <{$to}>\r\n" .
+        ($cc ? 'Cc: ' . implode(', ', array_map(fn ($c) => "<{$c}>", $cc)) . "\r\n" : '') .
         "Subject: {$encSubject}\r\n" .
         'Date: ' . date('r') . "\r\n" .
         "MIME-Version: 1.0\r\n";
@@ -1621,6 +1628,7 @@ function msg_row(array $r): array
         'direction' => $r['direction'],
         'channel'   => $r['channel'],
         'to'        => $r['to_addr'],
+        'cc'        => $r['cc_addr'] ?? null,
         'from'      => $r['from_addr'],
         'subject'   => $r['subject'],
         'body'      => $r['body'],
@@ -1928,6 +1936,13 @@ function msg_create(array $b, ?string $user): array
     $to       = isset($b['to']) ? trim((string) $b['to']) : '';
     $subject  = isset($b['subject']) ? mb_substr(trim((string) $b['subject']), 0, 255) : '';
     $prospect = isset($b['prospect']) && $b['prospect'] !== '' ? mb_substr((string) $b['prospect'], 0, 200) : null;
+    // Copies carbone : « a@b.be, c@d.be » (ou tableau) → 5 adresses valides max.
+    $ccIn = $b['cc'] ?? '';
+    $cc = array_values(array_unique(array_filter(
+        array_map('trim', is_array($ccIn) ? $ccIn : preg_split('/[,;]+/', (string) $ccIn)),
+        fn ($c) => filter_var($c, FILTER_VALIDATE_EMAIL)
+    )));
+    $cc = array_slice($cc, 0, 5);
 
     $status = 'brouillon';
     $error  = null;
@@ -1952,7 +1967,7 @@ function msg_create(array $b, ?string $user): array
         if (isset($b['nextStageFileIdx']) && is_numeric($b['nextStageFileIdx'])) {
             $annexes = array_merge($annexes, stage_annex_files((int) $b['nextStageFileIdx'], 'Préparation'));
         }
-        $sent = smtp_send($to, $subject !== '' ? $subject : '(sans objet)', $body, $error, $annexes, mail_html_for($body));
+        $sent = smtp_send($to, $subject !== '' ? $subject : '(sans objet)', $body, $error, $annexes, mail_html_for($body), $cc);
         $status = $sent ? 'envoye' : 'echec';
     }
 
@@ -1968,9 +1983,30 @@ function msg_create(array $b, ?string $user): array
         $tags = $clean ? implode(',', $clean) : null;
     }
 
-    db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-        ->execute([$prospect, $direction, $channel, $to ?: null, $from, $subject ?: null, $body, $status, $error, $tags, $user !== null ? mb_substr($user, 0, 160) : null]);
+    if (msgs_cc_ready()) {
+        db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, cc_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+            ->execute([$prospect, $direction, $channel, $to ?: null, $cc ? mb_substr(implode(', ', $cc), 0, 255) : null, $from, $subject ?: null, $body, $status, $error, $tags, $user !== null ? mb_substr($user, 0, 160) : null]);
+    } else {
+        // migration messagerie-cc.sql pas encore passée : le mail part avec ses
+        // copies, seul le journal ne retient pas la liste Cc.
+        db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+            ->execute([$prospect, $direction, $channel, $to ?: null, $from, $subject ?: null, $body, $status, $error, $tags, $user !== null ? mb_substr($user, 0, 160) : null]);
+    }
     return ['ok' => true, 'id' => (int) db()->lastInsertId(), 'status' => $status, 'error' => $error];
+}
+
+/** Colonne cc_addr disponible ? (migration messagerie-cc.sql, testée une fois par requête) */
+function msgs_cc_ready(): bool
+{
+    static $ready = null;
+    if ($ready === null) {
+        try {
+            $ready = db()->query("SHOW COLUMNS FROM crm_messages LIKE 'cc_addr'")->fetch() !== false;
+        } catch (Throwable $e) {
+            $ready = false;
+        }
+    }
+    return $ready;
 }
 
 /** Retry sending a message that failed or was left as a draft. */
@@ -1983,7 +2019,8 @@ function msg_resend(int $id): array
     if ($m['channel'] !== 'email' || $m['direction'] !== 'sortant') out(['error' => 'not_sendable'], 422);
     if (!smtp_configured()) out(['error' => 'smtp_not_configured'], 400);
     $err = null;
-    $sent = smtp_send((string) $m['to_addr'], (string) ($m['subject'] ?: '(sans objet)'), (string) $m['body'], $err, [], mail_html_for((string) $m['body']));
+    $cc = isset($m['cc_addr']) && $m['cc_addr'] !== null ? array_map('trim', explode(',', (string) $m['cc_addr'])) : [];
+    $sent = smtp_send((string) $m['to_addr'], (string) ($m['subject'] ?: '(sans objet)'), (string) $m['body'], $err, [], mail_html_for((string) $m['body']), $cc);
     db()->prepare('UPDATE crm_messages SET status = ?, error = ?, from_addr = ? WHERE id = ?')
         ->execute([$sent ? 'envoye' : 'echec', $err, setting('smtp_from'), $id]);
     return ['ok' => $sent, 'status' => $sent ? 'envoye' : 'echec', 'error' => $err];

@@ -36,6 +36,7 @@ FROM (
   UNION SELECT 'crm_messages.read_at', 'crm_messages', 'read_at'
   UNION SELECT 'crm_messages.hidden', 'crm_messages', 'hidden'
   UNION SELECT 'crm_messages.tags', 'crm_messages', 'tags'
+  UNION SELECT 'crm_messages.cc_addr (messagerie-cc.sql)', 'crm_messages', 'cc_addr'
 ) b
 LEFT JOIN information_schema.COLUMNS ic
   ON ic.TABLE_SCHEMA = 'atelierby_db' AND ic.TABLE_NAME = b.tn AND ic.COLUMN_NAME = b.cn

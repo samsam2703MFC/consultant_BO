@@ -568,7 +568,7 @@ export type MsgChannel = 'email' | 'note'
 export type MsgStatus = 'brouillon' | 'envoye' | 'echec' | 'recu'
 export type Message = {
   id: number; prospect: string | null; direction: MsgDirection; channel: MsgChannel
-  to: string | null; from: string | null; subject: string | null; body: string
+  to: string | null; cc?: string | null; from: string | null; subject: string | null; body: string
   status: MsgStatus; error: string | null; tags?: string[]; read?: boolean; hidden?: boolean
   createdBy: string | null; createdAt: string
 }
@@ -716,7 +716,7 @@ export async function deleteTemplateFile(id: number): Promise<boolean> {
 
 export async function sendMessage(data: {
   prospect?: string | null; direction?: MsgDirection; channel?: MsgChannel
-  to?: string; subject?: string; body: string; tags?: string[]
+  to?: string; cc?: string; subject?: string; body: string; tags?: string[]
   /** Étape à joindre : ses documents sont ajoutés en pièces jointes (clôture d'étape). */
   annexesStage?: string
   /** Annexes PDF fixes de l'étape (par index) + de la prochaine étape (préparation). */

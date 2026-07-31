@@ -69,6 +69,8 @@ export default function Messagerie({ candidates, user, onUnread }: { candidates:
   const [search, setSearch] = useState('')
   const [openId, setOpenId] = useState<number | null>(null)
   const [compose, setCompose] = useState<null | { prospect?: string; to?: string; subject?: string }>(null)
+  // Rédaction depuis un fil : composeur ancré dans la colonne principale, pré-rempli.
+  const [inline, setInline] = useState<null | { prospect?: string; to?: string; cc?: string; subject?: string }>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [settings, setSettings] = useState<AiSettings | null>(null)
 
@@ -123,12 +125,12 @@ export default function Messagerie({ candidates, user, onUnread }: { candidates:
     setMessages((ms) => ms.map((m) => (m.direction === 'entrant' ? { ...m, read: true } : m)))
   }
 
-  // Échap : ferme le composeur, sinon revient à la liste.
+  // Échap : ferme la fenêtre flottante, puis le composeur du fil, puis revient à la liste.
   useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (compose) setCompose(null); else setOpenId(null) } }
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (compose) setCompose(null); else if (inline) setInline(null); else setOpenId(null) } }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  }, [compose])
+  }, [compose, inline])
 
   // Prospects ayant au moins un message + tous les candidats connus.
   const prospects = useMemo(() => {
@@ -201,10 +203,21 @@ export default function Messagerie({ candidates, user, onUnread }: { candidates:
     : selected.startsWith('#') ? '🏷 ' + selected.slice(1)
     : selected
 
-  const goFolder = (s: string) => { setSelected(s); setOpenId(null); setSearch('') }
+  const goFolder = (s: string) => { setSelected(s); setOpenId(null); setSearch(''); setInline(null) }
+  const reSubject = (s: string | null | undefined) => (s?.trim() ? (/^re\s*:/i.test(s) ? s : 'Re: ' + s) : '')
+  // Répondre : destinataire, Cc et objet du message repris dans le composeur du fil.
   const reply = (m: Message) => {
-    const subj = m.subject?.trim() ? (/^re\s*:/i.test(m.subject) ? m.subject : 'Re: ' + m.subject) : ''
-    setCompose({ prospect: m.prospect ?? '', to: (m.direction === 'entrant' ? m.from : m.to) ?? '', subject: subj })
+    setInline({ prospect: m.prospect ?? '', to: (m.direction === 'entrant' ? m.from : m.to) ?? '', cc: m.cc ?? '', subject: reSubject(m.subject) })
+  }
+  // Écrire depuis le fil : pré-rempli avec le dernier e-mail de la conversation.
+  const writeFromThread = () => {
+    const last = [...threadMsgs].reverse().find((m) => m.channel === 'email' && ((m.direction === 'entrant' ? m.from : m.to) ?? '') !== '')
+    setInline({
+      prospect: ctxProspect === '—' || ctxProspect === null ? '' : ctxProspect,
+      to: last ? ((last.direction === 'entrant' ? last.from : last.to) ?? '') : '',
+      cc: last?.cc ?? '',
+      subject: last ? reSubject(last.subject) : '',
+    })
   }
   const openSettings = async () => { setSettings(await getSettings()); setShowSettings(true) }
 
@@ -270,8 +283,9 @@ export default function Messagerie({ candidates, user, onUnread }: { candidates:
           </div>
         </div>
 
-        {/* Partie principale : liste de la boîte, ou message ouvert */}
-        <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, overflow: 'hidden', minWidth: 0 }}>
+        {/* Partie principale : liste de la boîte, ou message ouvert (+ rédaction dans le fil) */}
+        <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, overflow: 'hidden' }}>
           {openMsg ? (
             <MailOpen
               m={openMsg}
@@ -309,6 +323,17 @@ export default function Messagerie({ candidates, user, onUnread }: { candidates:
               </div>
             </>
           )}
+          </div>
+          {inline && (
+            <InlineComposer
+              key={`${inline.prospect ?? ''}|${inline.to ?? ''}|${inline.subject ?? ''}`}
+              prefill={inline}
+              candidates={candidates}
+              smtpConfigured={smtpConfigured}
+              onClose={() => setInline(null)}
+              onSent={() => { setInline(null); void reload() }}
+            />
+          )}
         </div>
 
         {/* Fil type messagerie, conservé à droite : la conversation du prospect */}
@@ -335,8 +360,7 @@ export default function Messagerie({ candidates, user, onUnread }: { candidates:
           </div>
           {ctxProspect !== null && (
             <div style={{ padding: '10px 12px', borderTop: '1px solid rgba(35,34,32,.08)' }}>
-              <button style={{ ...btn(), width: '100%', textAlign: 'center', padding: '9px 12px' }}
-                onClick={() => setCompose({ prospect: ctxProspect === '—' ? '' : ctxProspect })}>
+              <button style={{ ...btn(), width: '100%', textAlign: 'center', padding: '9px 12px' }} onClick={writeFromThread}>
                 ✎ Écrire {ctxProspect === '—' ? 'un message' : 'à ' + ctxProspect.split(' ')[0]}
               </button>
             </div>
@@ -463,6 +487,7 @@ function MailOpen({ m, hiddenView, onBack, onReply, onResend, onHide, onTagFolde
             <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>
               {m.channel === 'note' ? 'Note interne' : out ? (m.prospect || 'Message envoyé') : (m.prospect || m.from || 'Message reçu')}
               {m.prospect && m.channel !== 'note' && <span style={{ color: '#B8B2A8', fontWeight: 500 }}> · {out ? 'à' : 'de'} {(out ? m.to : m.from) || '—'}</span>}
+              {m.cc && <span style={{ color: '#B8B2A8', fontWeight: 500 }}> · Cc {m.cc}</span>}
             </div>
             <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>
               {fmtWhen(m.createdAt)}{m.createdBy ? ` · par ${m.createdBy}` : ''}
@@ -514,6 +539,70 @@ function ThreadBubble({ m, current, onOpen }: { m: Message; current: boolean; on
   )
 }
 
+/** Rédaction ancrée dans la colonne principale (sous le message ouvert) —
+ *  utilisée en répondant ou en écrivant depuis le fil, avec destinataire,
+ *  Cc et objet déjà repris de la conversation. E-mail sortant uniquement. */
+function InlineComposer({ prefill, candidates, smtpConfigured, onClose, onSent }: {
+  prefill: { prospect?: string; to?: string; cc?: string; subject?: string }
+  candidates: ProspectLite[]; smtpConfigured: boolean; onClose: () => void; onSent: () => void
+}) {
+  const [prospectName, setProspectName] = useState(prefill.prospect ?? '')
+  const [to, setTo] = useState(prefill.to ?? '')
+  const [cc, setCc] = useState(prefill.cc ?? '')
+  const [subject, setSubject] = useState(prefill.subject ?? '')
+  const [body, setBody] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [flash, setFlash] = useState('')
+  const boxRef = useRef<HTMLDivElement | null>(null)
+  const bodyRef = useRef<HTMLTextAreaElement | null>(null)
+  useEffect(() => {
+    boxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    bodyRef.current?.focus()
+  }, [])
+  const submit = async () => {
+    if (!body.trim()) { setFlash('Le message est vide.'); return }
+    if (!to.trim()) { setFlash('Indiquez le destinataire.'); return }
+    setBusy(true); setFlash('')
+    const res = await sendMessage({ prospect: prospectName || null, direction: 'sortant', channel: 'email', to: to.trim(), cc: cc.trim() || undefined, subject: subject.trim() || undefined, body })
+    setBusy(false)
+    if (!res.ok) { setFlash('Échec : ' + (res.error || 'erreur')); return }
+    if (res.status === 'echec') { setFlash('⚠ Envoi échoué : ' + (res.error || '') + ' — enregistré, réessayable depuis la liste.'); onSent(); return }
+    onSent()
+  }
+  const field: React.CSSProperties = { display: 'grid', gridTemplateColumns: '76px 1fr', alignItems: 'center', gap: 8, borderBottom: '1px solid rgba(35,34,32,.07)', padding: '2px 0' }
+  const flab: React.CSSProperties = { fontSize: '11.5px', color: '#8A847C', fontWeight: 600, textAlign: 'right' }
+  const fin: React.CSSProperties = { border: 'none', outline: 'none', background: 'transparent', fontFamily: FONT, fontSize: '13.5px', color: '#232220', padding: '8px 4px', width: '100%', boxSizing: 'border-box' }
+  return (
+    <div ref={boxRef} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 14, overflow: 'hidden', boxShadow: '0 14px 40px -22px rgba(20,19,18,.35)', animation: 'crmUp .22s ease' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: '1px solid rgba(35,34,32,.08)', background: '#FBFAF7' }}>
+        <span style={{ fontSize: '13px', fontWeight: 700, color: '#232220', flex: 1 }}>✎ {subject.trim() || 'Écrire dans ce fil'}</span>
+        <button onClick={onClose} aria-label="Annuler" style={{ background: 'none', border: 'none', fontSize: 17, color: '#8A847C', cursor: 'pointer', lineHeight: 1 }}>✕</button>
+      </div>
+      <div style={{ padding: '6px 16px 0' }}>
+        <div style={field}><span style={flab}>Prospect</span>
+          <input style={fin} list="crm-msg-prospects" value={prospectName} onChange={(e) => setProspectName(e.target.value)} placeholder="Fil de rattachement" /></div>
+        <div style={field}><span style={flab}>À</span>
+          <input style={fin} type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="adresse@exemple.be" /></div>
+        <div style={field}><span style={flab}>Cc</span>
+          <input style={fin} value={cc} onChange={(e) => setCc(e.target.value)} placeholder="copies : adresse1@…, adresse2@… (facultatif)" /></div>
+        <div style={field}><span style={flab}>Objet</span>
+          <input style={fin} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Objet de l'e-mail" /></div>
+        <textarea ref={bodyRef} style={{ ...fin, minHeight: 130, resize: 'vertical', padding: '10px 4px' }} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Votre message…" />
+      </div>
+      {!smtpConfigured && (
+        <div style={{ fontSize: '11.5px', color: '#8A847C', background: '#F9F8F5', borderTop: '1px solid rgba(35,34,32,.08)', padding: '8px 16px' }}>
+          E-mail non connecté : enregistré comme brouillon. Configurez l'envoi via « ⚙ E-mail ».
+        </div>
+      )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderTop: '1px solid rgba(35,34,32,.08)' }}>
+        <button style={{ ...primary, padding: '9px 22px', opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={submit}>{busy ? '…' : smtpConfigured ? 'Envoyer' : 'Enregistrer'}</button>
+        <button style={{ ...btn(), padding: '8px 14px' }} onClick={onClose}>Annuler</button>
+        <span style={{ flex: 1, fontSize: '12px', color: flash.startsWith('⚠') || flash.startsWith('Échec') ? '#9B2C2C' : '#1A6629', fontWeight: 500 }}>{flash}</span>
+      </div>
+    </div>
+  )
+}
+
 /** Fenêtre de rédaction flottante en bas à droite, façon boîte mail. */
 function ComposeWin({ prefill, candidates, smtpConfigured, onClose, onSent }: {
   prefill: { prospect?: string; to?: string; subject?: string }
@@ -523,6 +612,7 @@ function ComposeWin({ prefill, candidates, smtpConfigured, onClose, onSent }: {
   const [direction, setDirection] = useState<MsgDirection>('sortant')
   const [prospectName, setProspectName] = useState(prefill.prospect ?? '')
   const [to, setTo] = useState(prefill.to ?? '')
+  const [cc, setCc] = useState('')
   const [subject, setSubject] = useState(prefill.subject ?? '')
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
@@ -536,7 +626,7 @@ function ComposeWin({ prefill, candidates, smtpConfigured, onClose, onSent }: {
     if (!body.trim()) { setFlash('Le message est vide.'); return }
     if (channel === 'email' && direction === 'sortant' && !to.trim()) { setFlash('Indiquez le destinataire.'); return }
     setBusy(true); setFlash('')
-    const res = await sendMessage({ prospect: prospectName || null, direction, channel, to: to.trim() || undefined, subject: subject.trim() || undefined, body })
+    const res = await sendMessage({ prospect: prospectName || null, direction, channel, to: to.trim() || undefined, cc: channel === 'email' && direction === 'sortant' ? (cc.trim() || undefined) : undefined, subject: subject.trim() || undefined, body })
     setBusy(false)
     if (!res.ok) { setFlash('Échec : ' + (res.error || 'erreur')); return }
     onSent()
@@ -576,6 +666,7 @@ function ComposeWin({ prefill, candidates, smtpConfigured, onClose, onSent }: {
           {channel === 'email' && (
             <>
               <input style={bare} type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder={direction === 'sortant' ? 'À : adresse@exemple.be' : 'De : adresse@exemple.be'} />
+              {direction === 'sortant' && <input style={bare} value={cc} onChange={(e) => setCc(e.target.value)} placeholder="Cc : copies, séparées par des virgules (facultatif)" />}
               <input style={bare} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Objet" />
             </>
           )}
