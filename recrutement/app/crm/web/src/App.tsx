@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, LEAD_STATUSES, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
+  STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
 } from './data'
 import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign } from './api'
@@ -1328,28 +1328,28 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
   )
 }
 
-/** Formulaire de saisie manuelle d'un candidat + rattachement à une campagne. */
+/** Formulaire de saisie manuelle d'un candidat — même UX/CSS que la fiche candidat.
+ *  Le candidat démarre d'office à la 1re étape et suit tout le parcours ; la date
+ *  de création est le jour de l'encodage (posée par le serveur). Pas de statut. */
 function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
   campaigns: Campaign[]; zones: string[]; stages: Stage[]
   onClose: () => void; onCreated: (c: Candidate) => void
 }) {
-  const today = new Date().toISOString().slice(0, 10)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
-  const [leadStatus, setLeadStatus] = useState(LEAD_STATUSES[0])
-  const [createdAt, setCreatedAt] = useState(today)
   const [source, setSource] = useState('')
   const [campaignId, setCampaignId] = useState<string>('')
   const [zone, setZone] = useState('')
-  const [stageIdx, setStageIdx] = useState(0)
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 5 }
-  const inp: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '11px 12px' }
-  const sel: React.CSSProperties = { ...inp, appearance: 'auto' }
+  const firstStage = stages[0]?.name ?? 'Première étape'
+  // Champs alignés sur la fiche candidat : mêmes drawerInput + classe crm-in, mêmes intitulés.
+  const field: React.CSSProperties = { ...drawerInput, fontSize: '14px' }
+  const selField: React.CSSProperties = { ...field, appearance: 'auto', cursor: 'pointer' }
+  const lbl: React.CSSProperties = { ...sectionLabel, display: 'block', marginBottom: 7 }
   // Rattacher une campagne pré-remplit la source avec sa plateforme si vide.
   const onCampaign = (v: string) => {
     setCampaignId(v)
@@ -1360,10 +1360,11 @@ function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
     if (!firstName.trim() && !lastName.trim()) { setErr('Renseignez au moins un prénom ou un nom.'); return }
     if (!zone.trim()) { setErr('Sélectionnez la localisation souhaitée.'); return }
     setBusy(true); setErr('')
+    // Étape 0 imposée + date d'encodage côté serveur (createdAt non transmis).
     const c = await createCandidate({
       firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim(), phone: phone.trim(),
-      leadStatus, source: source.trim(), campaignId: campaignId ? Number(campaignId) : null,
-      zone: zone.trim(), stageIdx, notes: notes.trim(), createdAt,
+      source: source.trim(), campaignId: campaignId ? Number(campaignId) : null,
+      zone: zone.trim(), stageIdx: 0, notes: notes.trim(),
     })
     setBusy(false)
     if (c) onCreated(c); else setErr("Échec de l'enregistrement. Vérifiez votre connexion et réessayez.")
@@ -1374,65 +1375,48 @@ function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
       <div className="crm-sheet" style={{ position: 'relative', width: 'min(600px, 100vw)', maxHeight: '92vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: '18px 18px 0 0', padding: '18px 18px 22px', boxShadow: '0 -12px 40px rgba(28,25,22,.3)', animation: 'crmUp .22s ease' }}>
         <div style={{ width: 40, height: 4, borderRadius: 4, background: 'rgba(35,34,32,.14)', margin: '0 auto 14px' }} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-          <div style={{ fontSize: '17px', fontWeight: 700, color: '#232220' }}>➕ Nouveau candidat</div>
+          <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', color: '#232220' }}>Nouveau candidat</div>
           <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
         </div>
-        <div style={{ fontSize: '12.5px', color: '#8A847C', margin: '0 0 14px', lineHeight: 1.5 }}>Saisie manuelle — le candidat est enregistré en base avec l'indicateur « manuel », la campagne reliée et les champs d'audit (créé par / le).</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Prénom</label><input autoFocus style={inp} value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Marie" /></div>
-            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Nom</label><input style={inp} value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Dupont" /></div>
+        <div style={{ fontSize: '12.5px', color: '#8A847C', margin: '0 0 18px', lineHeight: 1.5 }}>Le candidat démarre à la 1re étape « {firstStage} » et suit tout le parcours. Enregistré en base avec l'indicateur « manuel », la campagne reliée et les champs d'audit (créé par / le, le jour de l'encodage).</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Prénom</label><input className="crm-in" autoFocus style={field} value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Marie" /></div>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Nom</label><input className="crm-in" style={field} value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Dupont" /></div>
           </div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>E-mail</label><input type="email" style={inp} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="marie.dupont@email.be" /></div>
-            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Téléphone</label><input style={inp} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+32 4 …" /></div>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>E-mail</label><input className="crm-in" type="email" style={field} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="marie.dupont@email.be" /></div>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Téléphone</label><input className="crm-in" style={field} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+32 4 …" /></div>
           </div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 150 }}>
-              <label style={lbl}>Statut</label>
-              <select style={sel} value={leadStatus} onChange={(e) => setLeadStatus(e.target.value)}>
-                {LEAD_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-            </div>
-            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Date de création</label><input type="date" style={inp} value={createdAt} onChange={(e) => setCreatedAt(e.target.value)} /></div>
-          </div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 150 }}>
               <label style={lbl}>Source / provenance</label>
-              <input list="add-cand-sources" style={inp} value={source} onChange={(e) => setSource(e.target.value)} placeholder="Facebook, Google, Référence…" />
+              <input className="crm-in" list="add-cand-sources" style={field} value={source} onChange={(e) => setSource(e.target.value)} placeholder="Facebook, Google, Référence…" />
               <datalist id="add-cand-sources">{CANDIDATE_SOURCES.map((s) => <option key={s} value={s} />)}</datalist>
             </div>
             <div style={{ flex: 1, minWidth: 150 }}>
               <label style={lbl}>Campagne marketing</label>
-              <select style={sel} value={campaignId} onChange={(e) => onCampaign(e.target.value)}>
+              <select className="crm-in" style={selField} value={campaignId} onChange={(e) => onCampaign(e.target.value)}>
                 <option value="">— Aucune campagne —</option>
                 {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}{c.platform ? ` · ${c.platform}` : ''}</option>)}
               </select>
-              {campaigns.length === 0 && <div style={{ fontSize: '10.5px', color: '#B8B2A8', marginTop: 4 }}>Aucune campagne — créez-en dans Paramètres → Campagnes marketing.</div>}
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 150 }}>
-              <label style={lbl}>Localisation souhaitée *</label>
-              <select style={sel} value={zone} onChange={(e) => setZone(e.target.value)}>
-                <option value="">— Choisir une localisation —</option>
-                {zones.map((z) => <option key={z} value={z}>{z}</option>)}
-              </select>
-              {zones.length === 0 && <div style={{ fontSize: '10.5px', color: '#B8B2A8', marginTop: 4 }}>Aucune localisation — ajoutez-en dans l'onglet Emplacements.</div>}
-            </div>
-            <div style={{ flex: 1, minWidth: 150 }}>
-              <label style={lbl}>Étape du parcours</label>
-              <select style={sel} value={stageIdx} onChange={(e) => setStageIdx(Number(e.target.value))}>
-                {stages.map((s, i) => <option key={i} value={i}>{i + 1}. {s.name}</option>)}
-              </select>
+              {campaigns.length === 0 && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5 }}>Aucune campagne — créez-en dans Paramètres → Campagnes marketing.</div>}
             </div>
           </div>
           <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 8, color: ACCENT }}><Pin /><span style={sectionLabel}>Localisation souhaitée *</span></div>
+            <select className="crm-in" style={{ ...selField, fontWeight: 600 }} value={zone} onChange={(e) => setZone(e.target.value)}>
+              <option value="">— Choisir une localisation —</option>
+              {zones.map((z) => <option key={z} value={z}>{z}</option>)}
+            </select>
+            {zones.length === 0 && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5, lineHeight: 1.45 }}>Aucune localisation active — ajoutez un emplacement dans l'onglet Emplacements.</div>}
+          </div>
+          <div>
             <label style={lbl}>Notes</label>
-            <textarea rows={3} style={{ ...inp, resize: 'vertical', lineHeight: 1.5 }} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Contexte, premier échange, prochaine action…" />
+            <textarea className="crm-in" rows={3} style={{ ...field, resize: 'vertical', lineHeight: 1.5 }} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Contexte, premier échange, prochaine action…" />
           </div>
           {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>⚠ {err}</div>}
-          <button onClick={submit} disabled={busy || !zone.trim()} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '14px 0', fontSize: '14.5px', fontWeight: 600, cursor: busy || !zone.trim() ? 'default' : 'pointer', fontFamily: 'inherit', opacity: busy || !zone.trim() ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Créer le candidat'}</button>
+          <button className="crm-cta" onClick={submit} disabled={busy || !zone.trim()} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '14px 0', fontSize: '14.5px', fontWeight: 600, cursor: busy || !zone.trim() ? 'default' : 'pointer', fontFamily: 'inherit', opacity: busy || !zone.trim() ? 0.6 : 1, transition: 'filter .2s' }}>{busy ? 'Enregistrement…' : 'Créer le candidat'}</button>
         </div>
       </div>
     </div>
