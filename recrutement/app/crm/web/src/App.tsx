@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, LEAD_STATUSES, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
-  initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, stopStage,
+  initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
 } from './data'
 import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
@@ -406,6 +406,10 @@ export default function App() {
     ...s.zones.map((z) => z.name),
     ...(cd && cd.zone && cd.zone !== PENDING_ZONE ? [cd.zone] : []),
   ])]
+  // « Candidats en suivi » : les candidats dont le parcours est arrêté/abandonné
+  // sortent du pipeline (retrouvables dans Archives, la recherche et le tableau
+  // de bord). On garde l'index d'origine pour ouvrir la bonne fiche.
+  const pipelineCands = s.candidates.map((c, i) => ({ c, i })).filter(({ c }) => !isAbandoned(c))
 
   if (auth === 'checking') return <div style={{ minHeight: '100vh', background: '#FCFBF8' }} />
   if (auth === 'out') return <LoginGate onDone={(u) => { setUser(u); setAuth('in') }} />
@@ -510,7 +514,7 @@ export default function App() {
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
-                  <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em' }}>{s.candidates.length}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>en cours</div></div>
+                  <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em' }}>{pipelineCands.length}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>en cours</div></div>
                   <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em', color: ACCENT }}>{countWaiting}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>en attente</div></div>
                   <button onClick={() => setAddOpen(true)} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>Candidat
@@ -525,7 +529,10 @@ export default function App() {
                   <span style={{ width: 120, flex: '0 0 auto' }}>Statut</span>
                   <span className="crm-hidecol" style={{ width: 34, flex: '0 0 auto' }} />
                 </div>
-                {s.candidates.map((c, i) => {
+                {pipelineCands.length === 0 && (
+                  <div style={{ padding: '32px 22px', textAlign: 'center', fontSize: '13px', color: '#B8B2A8' }}>Aucun candidat en suivi. Les parcours arrêtés sont classés dans les Archives.</div>
+                )}
+                {pipelineCands.map(({ c, i }) => {
                   const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]; const st = status(c, s.stages)
                   return (
                     <div key={i} className="crm-row crm-cand-row" onClick={() => set({ openCand: i })} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s' }}>
@@ -1073,10 +1080,7 @@ export default function App() {
       {addOpen && (
         <AddCandidateModal
           campaigns={campaigns}
-          zones={[...new Set([
-            ...s.opportunities.filter((o) => !o.archived).map(oppName),
-            ...s.zones.map((z) => z.name),
-          ])].filter((z) => z && z !== PENDING_ZONE)}
+          zones={[...new Set(s.opportunities.filter((o) => !o.archived).map(oppName))].filter((z) => z && z !== PENDING_ZONE)}
           stages={s.stages}
           onClose={() => setAddOpen(false)}
           onCreated={(c) => {
