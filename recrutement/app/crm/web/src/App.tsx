@@ -1370,10 +1370,9 @@ function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
     if (c) onCreated(c); else setErr("Échec de l'enregistrement. Vérifiez votre connexion et réessayez.")
   }
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />
-      <div className="crm-sheet" style={{ position: 'relative', width: 'min(600px, 100vw)', maxHeight: '92vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: '18px 18px 0 0', padding: '18px 18px 22px', boxShadow: '0 -12px 40px rgba(28,25,22,.3)', animation: 'crmUp .22s ease' }}>
-        <div style={{ width: 40, height: 4, borderRadius: 4, background: 'rgba(35,34,32,.14)', margin: '0 auto 14px' }} />
+      <div style={{ position: 'relative', width: 'min(600px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, padding: '22px 22px 24px', boxShadow: '0 24px 60px rgba(28,25,22,.34)', animation: 'crmUp .22s ease', fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', WebkitFontSmoothing: 'antialiased' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
           <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', color: '#232220' }}>Nouveau candidat</div>
           <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
