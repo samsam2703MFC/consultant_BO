@@ -6,6 +6,7 @@
 USE atelierby_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS crm_campaigns;
 DROP TABLE IF EXISTS crm_messages;
 DROP TABLE IF EXISTS crm_appointments;
 DROP TABLE IF EXISTS crm_settings;
@@ -66,8 +67,37 @@ CREATE TABLE crm_candidates (
   closure_note  TEXT NULL,
   closure_reason VARCHAR(120) NULL,               -- motif d'abandon / de clôture
   closed_date   VARCHAR(60) NULL,
+  -- Saisie manuelle & rattachement marketing (module Analyse). Voir la
+  -- migration 008 ; l'API les crée aussi automatiquement au besoin.
+  first_name    VARCHAR(120) NOT NULL DEFAULT '',
+  last_name     VARCHAR(120) NOT NULL DEFAULT '',
+  phone         VARCHAR(60)  NOT NULL DEFAULT '',
+  lead_status   VARCHAR(60)  NOT NULL DEFAULT '',  -- statut lead (Nouveau, Contacté, Qualifié, Converti, Perdu…)
+  source        VARCHAR(120) NOT NULL DEFAULT '',  -- provenance (Facebook, Google, Référence…)
+  campaign_id   INT UNSIGNED NULL,                 -- campagne marketing rattachée (crm_campaigns.id)
+  is_manual     TINYINT(1) NOT NULL DEFAULT 0,     -- 1 = saisi à la main dans le CRM
+  notes_text    TEXT NULL,                         -- notes libres saisies au formulaire manuel
+  created_by    VARCHAR(160) NOT NULL DEFAULT '',  -- audit : consultant ayant créé la fiche
   created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  INDEX idx_crm_candidates_email (email)
+  INDEX idx_crm_candidates_email (email),
+  INDEX idx_crm_candidates_campaign (campaign_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Campagnes marketing — entité propre (nom, type, plateforme, dates, dépense).
+-- Indépendante du cycle /state : gérée par ses propres endpoints /campaigns.
+CREATE TABLE crm_campaigns (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  position    INT UNSIGNED NOT NULL DEFAULT 0,
+  name        VARCHAR(160) NOT NULL,
+  ctype       VARCHAR(80)  NOT NULL DEFAULT '',     -- type de campagne
+  platform    VARCHAR(80)  NOT NULL DEFAULT '',     -- Facebook, Google, Instagram, Référence, Site web, Événement…
+  start_date  DATE NULL,
+  end_date    DATE NULL,
+  spend       DECIMAL(12,2) NOT NULL DEFAULT 0,     -- coût publicitaire (dépense marketing)
+  archived    TINYINT(1) NOT NULL DEFAULT 0,
+  created_by  VARCHAR(160) NOT NULL DEFAULT '',
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_crm_campaigns_pos (position)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE crm_notes (

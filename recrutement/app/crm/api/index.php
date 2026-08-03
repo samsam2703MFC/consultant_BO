@@ -1833,6 +1833,162 @@ function ensure_template_files_table(): void
     } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
 }
 
+/**
+ * Migration auto-appliquée : table des campagnes marketing + colonnes candidat
+ * pour la saisie manuelle, le rattachement campagne et l'audit. Idempotent et
+ * silencieux — permet de déployer sans étape manuelle en base (cf. migration
+ * 008_manual_candidates_campaigns.sql pour l'équivalent phpMyAdmin).
+ */
+function ensure_crm_marketing_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        db()->exec('CREATE TABLE IF NOT EXISTS crm_campaigns (
+            id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            position    INT UNSIGNED NOT NULL DEFAULT 0,
+            name        VARCHAR(160) NOT NULL,
+            ctype       VARCHAR(80)  NOT NULL DEFAULT \'\',
+            platform    VARCHAR(80)  NOT NULL DEFAULT \'\',
+            start_date  DATE NULL,
+            end_date    DATE NULL,
+            spend       DECIMAL(12,2) NOT NULL DEFAULT 0,
+            archived    TINYINT(1) NOT NULL DEFAULT 0,
+            created_by  VARCHAR(160) NOT NULL DEFAULT \'\',
+            created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_crm_campaigns_pos (position)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
+
+    // Colonnes candidat — ajout guardé (compatible MySQL 8 et MariaDB, qui
+    // n'ont pas tous « ADD COLUMN IF NOT EXISTS »).
+    $cols = [
+        'first_name'  => "ADD COLUMN first_name  VARCHAR(120) NOT NULL DEFAULT ''",
+        'last_name'   => "ADD COLUMN last_name   VARCHAR(120) NOT NULL DEFAULT ''",
+        'phone'       => "ADD COLUMN phone       VARCHAR(60)  NOT NULL DEFAULT ''",
+        'lead_status' => "ADD COLUMN lead_status VARCHAR(60)  NOT NULL DEFAULT ''",
+        'source'      => "ADD COLUMN source      VARCHAR(120) NOT NULL DEFAULT ''",
+        'campaign_id' => 'ADD COLUMN campaign_id INT UNSIGNED NULL',
+        'is_manual'   => 'ADD COLUMN is_manual   TINYINT(1) NOT NULL DEFAULT 0',
+        'notes_text'  => 'ADD COLUMN notes_text  TEXT NULL',
+        'created_by'  => "ADD COLUMN created_by  VARCHAR(160) NOT NULL DEFAULT ''",
+    ];
+    foreach ($cols as $name => $ddl) {
+        try {
+            $has = db()->query("SHOW COLUMNS FROM crm_candidates LIKE " . db()->quote($name))->fetch();
+            if (!$has) db()->exec("ALTER TABLE crm_candidates $ddl");
+        } catch (Throwable $e) { /* colonne déjà là / droits : sans gravité */ }
+    }
+}
+
+/** Vrai si la colonne de rattachement campagne (module marketing) est en place. */
+function crm_has_marketing_cols(): bool
+{
+    ensure_crm_marketing_schema();
+    try {
+        return (bool) db()->query("SHOW COLUMNS FROM crm_candidates LIKE 'campaign_id'")->fetch();
+    } catch (Throwable $e) { return false; }
+}
+
+/** Normalise une date « YYYY-MM-DD » ; renvoie null si vide / invalide. */
+function crm_date_or_null($v): ?string
+{
+    $s = trim((string) ($v ?? ''));
+    if ($s === '') return null;
+    // accepte YYYY-MM-DD (input type=date) ; tronque un éventuel horaire.
+    if (preg_match('/^(\d{4}-\d{2}-\d{2})/', $s, $mm)) return $mm[1];
+    return null;
+}
+
+/**
+ * Crée un candidat saisi à la main dans le CRM. Écrit directement en base
+ * (hors cycle /state) et pose les champs d'audit côté serveur : is_manual=1,
+ * created_by = consultant connecté, created_at = maintenant.
+ */
+function create_manual_candidate($b): array
+{
+    ensure_crm_marketing_schema();
+    if (!is_array($b)) out(['error' => 'bad_body'], 422);
+    $first = mb_substr(trim((string) ($b['firstName'] ?? '')), 0, 120);
+    $last  = mb_substr(trim((string) ($b['lastName'] ?? '')), 0, 120);
+    $name  = trim($first . ' ' . $last);
+    if ($name === '') $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 160);
+    if ($name === '') out(['error' => 'name_required'], 422);
+
+    // Campagne : n'accepte qu'un id existant, sinon on détache.
+    $campaignId = null;
+    if (isset($b['campaignId']) && $b['campaignId'] !== null && $b['campaignId'] !== '') {
+        $cid = (int) $b['campaignId'];
+        $ok = db()->query('SELECT id FROM crm_campaigns WHERE id = ' . $cid . ' AND archived = 0')->fetchColumn();
+        if ($ok) $campaignId = $cid;
+    }
+
+    $u = crm_current_user();
+    $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_candidates')->fetchColumn();
+    $st = db()->prepare('INSERT INTO crm_candidates
+        (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,
+         first_name,last_name,phone,lead_status,source,campaign_id,is_manual,notes_text,created_by,created_at)
+        VALUES (?,?,?,?,?,0,?,0,\'\',NULL,\'\',?,?,?,?,?,?,1,?,?,?)');
+    $createdAt = crm_datetime_or_now($b['createdAt'] ?? null);
+    $st->execute([
+        $pos, $name,
+        isset($b['email']) && trim((string) $b['email']) !== '' ? mb_substr(trim((string) $b['email']), 0, 190) : null,
+        mb_substr(trim((string) ($b['zone'] ?? '')), 0, 160),
+        max(0, (int) ($b['stageIdx'] ?? 0)),
+        "à l'instant",
+        $first, $last,
+        mb_substr(trim((string) ($b['phone'] ?? '')), 0, 60),
+        mb_substr(trim((string) ($b['leadStatus'] ?? '')), 0, 60),
+        mb_substr(trim((string) ($b['source'] ?? '')), 0, 120),
+        $campaignId,
+        isset($b['notes']) && trim((string) $b['notes']) !== '' ? (string) $b['notes'] : null,
+        mb_substr((string) ($u['name'] ?? ''), 0, 160),
+        $createdAt,
+    ]);
+    $id = (int) db()->lastInsertId();
+    $r = db()->query('SELECT * FROM crm_candidates WHERE id = ' . $id)->fetch();
+    return ['ok' => true, 'candidate' => [
+        'name' => $r['name'], 'zone' => $r['zone'], 'stageIdx' => (int) $r['stage_idx'],
+        'email' => $r['email'] ?? '', 'waiting' => false, 'updated' => $r['updated_label'],
+        'docState' => (object) [], 'notes' => [],
+        'closed' => false, 'closureNote' => '', 'closureReason' => '', 'closedDate' => '',
+        'firstName' => (string) $r['first_name'], 'lastName' => (string) $r['last_name'],
+        'phone' => (string) $r['phone'], 'leadStatus' => (string) $r['lead_status'],
+        'source' => (string) $r['source'],
+        'campaignId' => $r['campaign_id'] !== null ? (int) $r['campaign_id'] : null,
+        'manual' => true, 'notesText' => (string) ($r['notes_text'] ?? ''),
+        'createdBy' => (string) $r['created_by'], 'createdAt' => (string) $r['created_at'],
+        'portal' => null,
+    ]];
+}
+
+/** Normalise un datetime « YYYY-MM-DD HH:MM:SS » ; défaut = maintenant. */
+function crm_datetime_or_now($v): string
+{
+    $s = trim((string) ($v ?? ''));
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $s)) return $s . ' 00:00:00';
+    if (preg_match('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/', $s)) return str_replace('T', ' ', $s);
+    return date('Y-m-d H:i:s');
+}
+
+/** Ligne de campagne normalisée pour le front. */
+function campaign_row(array $r): array
+{
+    return [
+        'id'        => (int) $r['id'],
+        'position'  => (int) ($r['position'] ?? 0),
+        'name'      => (string) $r['name'],
+        'ctype'     => (string) ($r['ctype'] ?? ''),
+        'platform'  => (string) ($r['platform'] ?? ''),
+        'startDate' => $r['start_date'] ?: '',
+        'endDate'   => $r['end_date'] ?: '',
+        'spend'     => (float) ($r['spend'] ?? 0),
+        'createdBy' => (string) ($r['created_by'] ?? ''),
+        'createdAt' => (string) ($r['created_at'] ?? ''),
+    ];
+}
+
 /** Métadonnées des annexes d'un modèle (sans le binaire). */
 function template_files_for(int $templateId): array
 {
@@ -2240,6 +2396,67 @@ try {
         if (!is_array($body)) out(['error' => 'bad_body'], 422);
         write_state($body);
         out(['ok' => true]);
+    }
+
+    /* --- Campagnes marketing (crm_campaigns) --- */
+    if ($method === 'GET' && $path === '/campaigns') {
+        ensure_crm_marketing_schema();
+        $rows = db()->query('SELECT * FROM crm_campaigns WHERE archived = 0 ORDER BY position, id')->fetchAll();
+        out(['campaigns' => array_map('campaign_row', $rows)]);
+    }
+    if ($method === 'POST' && $path === '/campaigns') {
+        ensure_crm_marketing_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 160);
+        if ($name === '') out(['error' => 'name_required'], 422);
+        $u = crm_current_user();
+        $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_campaigns')->fetchColumn();
+        $st = db()->prepare('INSERT INTO crm_campaigns (position,name,ctype,platform,start_date,end_date,spend,created_by) VALUES (?,?,?,?,?,?,?,?)');
+        $st->execute([
+            $pos, $name,
+            mb_substr(trim((string) ($b['ctype'] ?? '')), 0, 80),
+            mb_substr(trim((string) ($b['platform'] ?? '')), 0, 80),
+            crm_date_or_null($b['startDate'] ?? null),
+            crm_date_or_null($b['endDate'] ?? null),
+            max(0, (float) ($b['spend'] ?? 0)),
+            mb_substr((string) ($u['name'] ?? ''), 0, 160),
+        ]);
+        $id = (int) db()->lastInsertId();
+        $row = db()->query('SELECT * FROM crm_campaigns WHERE id = ' . $id)->fetch();
+        out(['campaign' => campaign_row($row)]);
+    }
+    if ($method === 'PUT' && preg_match('#^/campaigns/(\d+)$#', $path, $m)) {
+        ensure_crm_marketing_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 160);
+        if ($name === '') out(['error' => 'name_required'], 422);
+        $st = db()->prepare('UPDATE crm_campaigns SET name=?,ctype=?,platform=?,start_date=?,end_date=?,spend=? WHERE id=?');
+        $st->execute([
+            $name,
+            mb_substr(trim((string) ($b['ctype'] ?? '')), 0, 80),
+            mb_substr(trim((string) ($b['platform'] ?? '')), 0, 80),
+            crm_date_or_null($b['startDate'] ?? null),
+            crm_date_or_null($b['endDate'] ?? null),
+            max(0, (float) ($b['spend'] ?? 0)),
+            (int) $m[1],
+        ]);
+        $row = db()->query('SELECT * FROM crm_campaigns WHERE id = ' . (int) $m[1])->fetch();
+        if (!$row) out(['error' => 'not_found'], 404);
+        out(['campaign' => campaign_row($row)]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/campaigns/(\d+)$#', $path, $m)) {
+        ensure_crm_marketing_schema();
+        // On détache les candidats liés puis on archive (préserve l'historique).
+        db()->prepare('UPDATE crm_candidates SET campaign_id = NULL WHERE campaign_id = ?')->execute([(int) $m[1]]);
+        db()->prepare('UPDATE crm_campaigns SET archived = 1 WHERE id = ?')->execute([(int) $m[1]]);
+        out(['ok' => true]);
+    }
+
+    /* --- Candidat saisi manuellement (crm_candidates) --- */
+    if ($method === 'POST' && $path === '/candidates') {
+        out(create_manual_candidate(json_decode(file_get_contents('php://input') ?: 'null', true)));
     }
 
     /* --- carrousel « En images » de la page franchise (fl_photos) --- */
@@ -2768,6 +2985,7 @@ function crm_search(string $q): array
 
 function read_state(): array
 {
+    ensure_crm_marketing_schema();
     $pdo = db();
     // stages + their docs
     $stages = [];
@@ -2841,6 +3059,17 @@ function read_state(): array
             'docState' => $docsByCand[$c['id']] ?? (object) [],
             'notes' => $notesByCand[$c['id']] ?? [],
             'closed' => (bool) $c['closed'], 'closureNote' => $c['closure_note'] ?? '', 'closureReason' => $c['closure_reason'] ?? '', 'closedDate' => $c['closed_date'] ?? '',
+            // Saisie manuelle & marketing (module Analyse).
+            'firstName'  => (string) ($c['first_name'] ?? ''),
+            'lastName'   => (string) ($c['last_name'] ?? ''),
+            'phone'      => (string) ($c['phone'] ?? ''),
+            'leadStatus' => (string) ($c['lead_status'] ?? ''),
+            'source'     => (string) ($c['source'] ?? ''),
+            'campaignId' => isset($c['campaign_id']) && $c['campaign_id'] !== null ? (int) $c['campaign_id'] : null,
+            'manual'     => (bool) ($c['is_manual'] ?? 0),
+            'notesText'  => (string) ($c['notes_text'] ?? ''),
+            'createdBy'  => (string) ($c['created_by'] ?? ''),
+            'createdAt'  => (string) ($c['created_at'] ?? ''),
             'portal' => ($em !== '' && isset($portalByEmail[$em])) ? $portalByEmail[$em] : null,
         ];
     }
@@ -2856,6 +3085,7 @@ function write_state(array $st): void
         out(['error' => 'incomplete_state', 'message' => 'État incomplet : « stages » et « candidates » sont requis.'], 422);
     }
 
+    ensure_crm_marketing_schema();
     $pdo = db();
     $pdo->beginTransaction();
     try {
@@ -2909,7 +3139,7 @@ function write_state(array $st): void
             $insZone->execute([$i, (string) ($z['name'] ?? ''), (string) ($z['type'] ?? ''), $kind, (string) ($z['meta'] ?? '')]);
         }
 
-        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,first_name,last_name,phone,lead_status,source,campaign_id,is_manual,notes_text,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $insNote = $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label) VALUES (?,?,?,?,?,?)');
         $insCDoc = $pdo->prepare('INSERT INTO crm_candidate_docs (candidate_id,stage_idx,doc_name,file_name,received) VALUES (?,?,?,?,?)');
         foreach (($st['candidates'] ?? []) as $i => $c) {
@@ -2922,6 +3152,15 @@ function write_state(array $st): void
                 !empty($c['closed']) ? 1 : 0, (string) ($c['closureNote'] ?? ''),
                 isset($c['closureReason']) && $c['closureReason'] !== '' ? mb_substr((string) $c['closureReason'], 0, 120) : null,
                 (string) ($c['closedDate'] ?? ''),
+                mb_substr((string) ($c['firstName'] ?? ''), 0, 120),
+                mb_substr((string) ($c['lastName'] ?? ''), 0, 120),
+                mb_substr((string) ($c['phone'] ?? ''), 0, 60),
+                mb_substr((string) ($c['leadStatus'] ?? ''), 0, 60),
+                mb_substr((string) ($c['source'] ?? ''), 0, 120),
+                (isset($c['campaignId']) && $c['campaignId'] !== null && $c['campaignId'] !== '') ? (int) $c['campaignId'] : null,
+                !empty($c['manual']) ? 1 : 0,
+                isset($c['notesText']) && $c['notesText'] !== '' ? (string) $c['notesText'] : null,
+                mb_substr((string) ($c['createdBy'] ?? ''), 0, 160),
             ]);
             $cid = (int) $pdo->lastInsertId();
             foreach (($c['notes'] ?? []) as $ni => $n) {
@@ -2945,6 +3184,13 @@ function write_state(array $st): void
                 $pos++, $r['name'], $r['email'], $r['zone'], (int) $r['stage_idx'],
                 (int) $r['waiting'], $r['updated_label'],
                 (int) $r['closed'], $r['closure_note'], $r['closure_reason'], $r['closed_date'],
+                (string) ($r['first_name'] ?? ''), (string) ($r['last_name'] ?? ''),
+                (string) ($r['phone'] ?? ''), (string) ($r['lead_status'] ?? ''),
+                (string) ($r['source'] ?? ''),
+                isset($r['campaign_id']) && $r['campaign_id'] !== null ? (int) $r['campaign_id'] : null,
+                (int) ($r['is_manual'] ?? 0),
+                $r['notes_text'] ?? null,
+                (string) ($r['created_by'] ?? ''),
             ]);
             $cid = (int) $pdo->lastInsertId();
             foreach ($o['notes'] as $ni => $n) {

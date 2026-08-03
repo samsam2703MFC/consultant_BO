@@ -17,7 +17,23 @@ export type Candidate = {
   docState: DocState; notes: Note[]
   closed?: boolean; closureNote?: string; closureReason?: string; closedDate?: string
   portal?: PortalProfile | null
+  // Saisie manuelle & rattachement marketing (module Analyse).
+  firstName?: string; lastName?: string; phone?: string
+  leadStatus?: string; source?: string; campaignId?: number | null
+  manual?: boolean; notesText?: string; createdBy?: string; createdAt?: string
 }
+
+/** Statuts de suivi d'un lead saisi manuellement. */
+export const LEAD_STATUSES = ['Nouveau', 'Contacté', 'Qualifié', 'Rendez-vous', 'Converti', 'Perdu']
+
+/** Provenances proposées pour un candidat (source / plateforme). */
+export const CANDIDATE_SOURCES = ['Facebook', 'Google', 'Instagram', 'Référence', 'Site web', 'Événement', 'LinkedIn', 'Autre']
+
+/** Types de campagne marketing proposés. */
+export const CAMPAIGN_TYPES = ['Acquisition', 'Notoriété', 'Retargeting', 'Référence', 'Événement', 'Autre']
+
+/** Plateformes / sources d'une campagne marketing. */
+export const CAMPAIGN_PLATFORMS = ['Facebook', 'Google', 'Instagram', 'Référence', 'Site web', 'Événement', 'LinkedIn', 'Autre']
 /** Motifs de clôture / d'abandon d'un dossier candidat. */
 export const CLOSURE_REASONS = [
   'Parcours abouti — boutique ouverte',

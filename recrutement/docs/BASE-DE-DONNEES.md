@@ -35,7 +35,8 @@ Principe : **zéro hard code** — tout le contenu éditable de la landing vient
 |---|---|
 | `crm_stages` | Les étapes du parcours (nom, ordre, blocante ou non, e-mail d'étape, RDV associé) |
 | `crm_stage_docs` | Documents requis par étape |
-| `crm_candidates` | Les fiches candidats (nom, e-mail, zone, étape courante `stage_idx`, clôture…) |
+| `crm_candidates` | Les fiches candidats (nom, e-mail, zone, étape courante `stage_idx`, clôture… + saisie manuelle : `first_name`, `last_name`, `phone`, `lead_status`, `source`, `campaign_id`, `is_manual`, `notes_text`, `created_by`) |
+| `crm_campaigns` | Campagnes marketing (nom, type, plateforme/source, dates, coût publicitaire `spend`) — reliées aux candidats manuels via `campaign_id` |
 | `crm_notes` | Notes par candidat (privées ou visibles) |
 | `crm_candidate_docs` | Documents reçus par candidat et par étape |
 | `crm_zones` | Liste de zones du CRM (disponible / boutique / ciblée) |
@@ -136,7 +137,7 @@ Les tables des modules (documents, RDV, messagerie, réglages, `fl_*`, `cd_*`) s
 | `app/db/landing-videos.sql` | Table `fl_videos` + les 3 cartes de départ |
 | `app/db/landing-map.sql` | `lat`/`lng` sur les emplacements + coordonnées des 7 emplacements seed |
 
-`app/crm/db/migrations/001…007` : historique des modules CRM (déjà intégré dans `crm_schema.sql` pour une installation neuve). `app/db/schema.sql` : version dev local (base `atelier_candidat`).
+`app/crm/db/migrations/001…008` : historique des modules CRM (déjà intégré dans `crm_schema.sql` pour une installation neuve). La migration `008_manual_candidates_campaigns.sql` (table `crm_campaigns` + colonnes candidat manuel) est **auto-appliquée par l'API** au premier appel — aucune étape phpMyAdmin nécessaire, le fichier reste fourni pour appliquer/tracer la migration à la main. `app/db/schema.sql` : version dev local (base `atelier_candidat`).
 
 **Procédure d'import** : phpMyAdmin → sélectionner `atelierby_db` → onglet Importer → choisir le fichier. En ligne de commande, toujours préciser `--default-character-set=utf8mb4` (le client MariaDB est en latin1 par défaut, ce qui corromprait les accents).
 
@@ -170,4 +171,4 @@ flowchart LR
   OPP --> PORTAIL
 ```
 
-*35 tables au total : 3 `fl_*` + 18 `crm_*` + 14 `cd_*`, dans l'unique base `atelierby_db`.*
+*36 tables au total : 3 `fl_*` + 19 `crm_*` + 14 `cd_*`, dans l'unique base `atelierby_db`.*

@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react'
 import type { Candidate, Stage } from './data'
-import { saveSettings, type AiSettings } from './api'
+import { saveSettings, type AiSettings, type Campaign } from './api'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -13,8 +13,10 @@ const cardTitle: React.CSSProperties = { fontSize: '13px', fontWeight: 600, colo
 const eur = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' €'
 const isSuccess = (r?: string) => !!r && /abouti|ouverte/i.test(r)
 
-export default function Analytics({ candidates, stages, settings, onSettings }: {
-  candidates: Candidate[]; stages: Stage[]; settings: AiSettings; onSettings: (s: AiSettings) => void
+const isConverted = (c: Candidate) => isSuccess(c.closureReason) || /converti/i.test(c.leadStatus || '')
+
+export default function Analytics({ candidates, stages, settings, onSettings, campaigns = [] }: {
+  candidates: Candidate[]; stages: Stage[]; settings: AiSettings; onSettings: (s: AiSettings) => void; campaigns?: Campaign[]
 }) {
   const m = useMemo(() => {
     const total = candidates.length
@@ -64,6 +66,35 @@ export default function Analytics({ candidates, stages, settings, onSettings }: 
     }).sort((a, b) => b.amount - a.amount)
     return { rows, untargeted }
   })()
+
+  // ---- Marketing : leads par campagne, coût/lead, conversion, source, manuel vs auto ----
+  const mk = useMemo(() => {
+    const manual = candidates.filter((c) => c.manual)
+    const auto = candidates.filter((c) => !c.manual)
+    // Provenance (source) — renseignée surtout pour les leads manuels.
+    const bySource = new Map<string, number>()
+    candidates.forEach((c) => { const s = (c.source || '').trim() || '—'; bySource.set(s, (bySource.get(s) ?? 0) + 1) })
+    // Une ligne par campagne : leads rattachés, conversions, dépense, coûts.
+    const perCampaign = campaigns.map((camp) => {
+      const leads = candidates.filter((c) => c.campaignId === camp.id)
+      const conv = leads.filter(isConverted).length
+      const spend = Number.isFinite(camp.spend) ? camp.spend : 0
+      return {
+        id: camp.id, name: camp.name, platform: camp.platform, ctype: camp.ctype, spend,
+        leads: leads.length, conv,
+        costPerLead: leads.length ? spend / leads.length : null,
+        convRate: leads.length ? Math.round((conv / leads.length) * 100) : 0,
+      }
+    }).sort((a, b) => b.leads - a.leads)
+    const linked = candidates.filter((c) => c.campaignId != null && campaigns.some((k) => k.id === c.campaignId)).length
+    const campaignSpend = campaigns.reduce((s, c) => s + (Number.isFinite(c.spend) ? c.spend : 0), 0)
+    return {
+      manual: manual.length, auto: auto.length,
+      bySource: [...bySource.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
+      perCampaign, linked, campaignSpend,
+      costPerCampaignLead: linked ? campaignSpend / linked : null,
+    }
+  }, [candidates, campaigns])
 
   return (
     <div style={{ animation: 'crmUp .3s ease' }}>
@@ -139,9 +170,63 @@ export default function Analytics({ candidates, stages, settings, onSettings }: 
           )}
         </div>
       )}
+
+      {/* ---- Marketing : campagnes, source, manuel vs automatique ---- */}
+      <div style={{ marginTop: 26, marginBottom: 14 }}>
+        <p style={eyebrow}>Marketing</p>
+        <h2 style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', margin: '4px 0 0' }}>Campagnes & provenance des candidats</h2>
+        <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '6px 0 0', maxWidth: '60ch' }}>Leads par campagne, coût par lead, taux de conversion et répartition manuel / automatique. Les candidats saisis à la main et reliés à une campagne (Paramètres → Campagnes marketing) alimentent ces indicateurs.</p>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 16 }}>
+        <Stat label="Leads manuels" value={mk.manual} accent="#4B3F7A" />
+        <Stat label="Leads automatiques" value={mk.auto} accent="#2E5E8C" />
+        <Stat label="Reliés à une campagne" value={mk.linked} accent="#6b4420" />
+        <Stat label="Budget campagnes" value={eur(mk.campaignSpend)} accent={ACCENT} small />
+        <Stat label="Coût / lead campagne" value={mk.costPerCampaignLead !== null ? eur(mk.costPerCampaignLead) : '—'} accent="#1A6629" small />
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, alignItems: 'start' }}>
+        <div style={card}>
+          <h3 style={cardTitle}>Manuel vs automatique</h3>
+          <Bars data={[{ label: 'Saisis manuellement', value: mk.manual }, { label: 'Leads automatiques (portail/landing)', value: mk.auto }]} indexColor empty="Aucun candidat." />
+        </div>
+        <div style={card}>
+          <h3 style={cardTitle}>Candidats par provenance</h3>
+          <Bars data={mk.bySource} indexColor empty="Aucune provenance renseignée." />
+        </div>
+      </div>
+
+      {/* Performance par campagne */}
+      <div style={{ ...card, marginTop: 16 }}>
+        <h3 style={cardTitle}>Performance par campagne</h3>
+        {mk.perCampaign.length === 0 ? (
+          <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }}>Aucune campagne. Créez-en dans Paramètres → Campagnes marketing, puis reliez-y vos candidats.</div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto auto', gap: '8px 16px', alignItems: 'baseline' }}>
+            <span style={hcell}>Campagne</span>
+            <span style={{ ...hcell, textAlign: 'right' }}>Leads</span>
+            <span style={{ ...hcell, textAlign: 'right' }}>Dépense</span>
+            <span style={{ ...hcell, textAlign: 'right' }}>Coût / lead</span>
+            <span style={{ ...hcell, textAlign: 'right' }}>Conversion</span>
+            {mk.perCampaign.map((r) => (
+              <Fragment key={r.id}>
+                <span style={{ fontSize: '13px', color: '#3A3833', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}{r.platform ? <span style={{ color: '#B8B2A8' }}> · {r.platform}</span> : null}</span>
+                <span style={{ fontSize: '13px', color: '#3A3833', textAlign: 'right' }}>{r.leads}</span>
+                <span style={{ fontSize: '13px', fontWeight: 600, color: '#232220', textAlign: 'right' }}>{eur(r.spend)}</span>
+                <span style={{ fontSize: '13px', fontWeight: 600, color: r.costPerLead !== null ? ACCENT : '#B8B2A8', textAlign: 'right' }}>{r.costPerLead !== null ? eur(r.costPerLead) : '—'}</span>
+                <span style={{ fontSize: '13px', fontWeight: 600, color: '#1A6629', textAlign: 'right' }}>{r.leads ? r.convRate + ' %' : '—'}</span>
+              </Fragment>
+            ))}
+          </div>
+        )}
+        <p style={{ fontSize: '11.5px', color: '#8A847C', margin: '14px 0 0', lineHeight: 1.5 }}>Le coût par lead rapporte la dépense de la campagne au nombre de candidats qui y sont rattachés. La conversion compte les candidats aboutis (boutique ouverte) ou marqués « Converti ».</p>
+      </div>
     </div>
   )
 }
+
+const hcell: React.CSSProperties = { fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }
 
 function Stat({ label, value, accent, small }: { label: string; value: number | string; accent?: string; small?: boolean }) {
   return (

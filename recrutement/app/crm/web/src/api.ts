@@ -148,6 +148,55 @@ export async function saveState(state: CrmState): Promise<boolean> {
   }
 }
 
+// ---- Campagnes marketing (crm_campaigns) ----
+// Vivent hors de /state : gérées une par une par leurs propres endpoints.
+export type Campaign = {
+  id: number; position?: number; name: string; ctype: string; platform: string
+  startDate: string; endDate: string; spend: number; createdBy?: string; createdAt?: string
+}
+export async function listCampaigns(): Promise<Campaign[]> {
+  try {
+    const r = await apiFetch('/campaigns')
+    if (!r.ok) return []
+    const d = await r.json()
+    return Array.isArray(d?.campaigns) ? d.campaigns : []
+  } catch { return [] }
+}
+export async function saveCampaign(id: number | null, data: Partial<Campaign>): Promise<Campaign | null> {
+  try {
+    const r = id == null
+      ? await apiFetch('/campaigns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      : await apiFetch(`/campaigns/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.campaign) || null
+  } catch { return null }
+}
+export async function deleteCampaign(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/campaigns/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
+// ---- Candidat saisi manuellement (crm_candidates) ----
+// Écrit directement en base (hors cycle /state) : le serveur pose is_manual,
+// created_by et created_at. Renvoie la fiche créée, prête à insérer en mémoire.
+export async function createCandidate(data: {
+  firstName: string; lastName: string; email?: string; phone?: string
+  leadStatus?: string; source?: string; campaignId?: number | null
+  zone?: string; stageIdx?: number; notes?: string; createdAt?: string
+}): Promise<Candidate | null> {
+  try {
+    const r = await apiFetch('/candidates', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+    })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    const c = d && d.candidate
+    if (!c) return null
+    if (!c.docState || Array.isArray(c.docState)) c.docState = {}
+    return c as Candidate
+  } catch { return null }
+}
+
 // ---- Carrousel « En images » de la page franchise (fl_photos) ----
 export type SitePhoto = {
   id: number; position: number; src: string; tint: string | null; imgW: string | null

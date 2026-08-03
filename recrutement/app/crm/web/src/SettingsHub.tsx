@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type AdCampaign } from './api'
+import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type AdCampaign, type Campaign } from './api'
+import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
 
@@ -96,6 +97,7 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
       <LandingContentBlock settings={settings} onSaved={onSaved} />
       <SitePhotosBlock />
       <SiteVideosBlock />
+      <CampaignsBlock />
       <PubliciteBlock settings={settings} onSaved={onSaved} />
       <NotificationsBlock settings={settings} />
       <GoogleBlock settings={settings} onSaved={onSaved} />
@@ -435,6 +437,80 @@ function LeadMailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14 }}>
         <Saved msg={msg} />
         <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Campagnes marketing (crm_campaigns) : entité complète ---------------- */
+type CampRow = Campaign & { _new?: boolean }
+function CampaignsBlock() {
+  const [rows, setRows] = useState<CampRow[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  useEffect(() => { listCampaigns().then((l) => { setRows(l); setLoaded(true) }) }, [])
+  const patch = (i: number, p: Partial<CampRow>) => setRows((l) => l.map((c, ci) => (ci === i ? { ...c, ...p } : c)))
+  const addRow = () => setRows((l) => [...l, { id: 0, _new: true, name: '', ctype: '', platform: '', startDate: '', endDate: '', spend: 0 }])
+  const removeRow = async (i: number) => {
+    const row = rows[i]
+    if (row.id && !row._new) { const ok = await deleteCampaign(row.id); if (!ok) { setMsg({ ok: false, text: "Suppression impossible." }); return } }
+    setRows((l) => l.filter((_, ci) => ci !== i))
+  }
+  const total = rows.reduce((s, c) => s + (Number.isFinite(c.spend) ? c.spend : 0), 0)
+  const eurTot = total.toLocaleString('fr-BE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const toSave = rows.filter((c) => c.name.trim() !== '')
+    let ok = true
+    const saved: CampRow[] = []
+    for (const c of toSave) {
+      const res = await saveCampaign(c._new ? null : c.id, { name: c.name, ctype: c.ctype, platform: c.platform, startDate: c.startDate, endDate: c.endDate, spend: c.spend })
+      if (res) saved.push(res); else ok = false
+    }
+    setSaving(false)
+    if (ok) { setRows(saved); setMsg({ ok: true, text: 'Campagnes enregistrées — reprises dans la page Analyse.' }) }
+    else { const fresh = await listCampaigns(); setRows(fresh); setMsg({ ok: false, text: "Certaines campagnes n'ont pas pu être enregistrées." }) }
+  }
+  return (
+    <Section icon="🎯" title="Campagnes marketing" subtitle="Type, plateforme, dates et coût publicitaire par campagne — reliez-y vos candidats et suivez le coût par lead dans l'Analyse." status={<Dot on={rows.length > 0} />}
+      help={<>Chaque ligne est une <b>campagne marketing</b> à part entière : <b>nom</b>, <b>type</b> (acquisition, notoriété, retargeting…), <b>plateforme/source</b> (Facebook, Google, Instagram, référence, site web, événement…), <b>dates</b> de début et de fin et <b>coût publicitaire</b>. À la création d'un candidat (bouton « + Candidat » dans l'onglet Candidats), vous pouvez le <b>rattacher à une campagne</b>. La page <b>Analyse</b> calcule alors les <b>leads par campagne</b>, le <b>coût par lead</b>, le <b>taux de conversion</b> et la répartition <b>manuel vs automatique</b>.</>}>
+      {!loaded && <p style={lcHint}>Chargement…</p>}
+      {loaded && rows.length === 0 && <p style={lcHint}>Aucune campagne pour l'instant — ajoutez la première ci-dessous.</p>}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {rows.map((c, i) => (
+          <div key={c.id || 'new' + i} style={lcRow}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <input style={{ ...input, flex: 2, minWidth: 150 }} value={c.name} onChange={(e) => patch(i, { name: e.target.value })} placeholder="Nom de la campagne — ex. Lancement Namur" />
+              <select style={{ ...input, width: 150 }} value={c.ctype} onChange={(e) => patch(i, { ctype: e.target.value })}>
+                <option value="">Type…</option>
+                {[...CAMPAIGN_TYPES, ...(c.ctype && !CAMPAIGN_TYPES.includes(c.ctype) ? [c.ctype] : [])].map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+              <select style={{ ...input, width: 150 }} value={c.platform} onChange={(e) => patch(i, { platform: e.target.value })}>
+                <option value="">Plateforme…</option>
+                {[...CAMPAIGN_PLATFORMS, ...(c.platform && !CAMPAIGN_PLATFORMS.includes(c.platform) ? [c.platform] : [])].map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+              <button style={{ ...lcMini, color: ACCENT }} onClick={() => removeRow(i)} title="Supprimer la campagne">✕</button>
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <label style={{ fontSize: '11px', color: '#8A847C', fontWeight: 600 }}>Du</label>
+              <input style={{ ...input, width: 150 }} type="date" value={c.startDate || ''} onChange={(e) => patch(i, { startDate: e.target.value })} />
+              <label style={{ fontSize: '11px', color: '#8A847C', fontWeight: 600 }}>au</label>
+              <input style={{ ...input, width: 150 }} type="date" value={c.endDate || ''} onChange={(e) => patch(i, { endDate: e.target.value })} />
+              <label style={{ fontSize: '11px', color: '#8A847C', fontWeight: 600, marginLeft: 6 }}>Coût pub.</label>
+              <input style={{ ...input, width: 110 }} type="number" min={0} step={50} value={Number.isFinite(c.spend) ? c.spend : 0} onChange={(e) => patch(i, { spend: Math.max(0, Number(e.target.value) || 0) })} />
+              <span style={{ fontSize: '12px', color: '#8A847C' }}>€</span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
+        <button style={btn} disabled={rows.length >= 60} onClick={addRow}>+ Ajouter une campagne</button>
+        {rows.length > 0 && <span style={{ fontSize: '12px', color: '#8A847C' }}>Budget total : <b style={{ color: '#232220' }}>{eurTot}</b></span>}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.08)' }}>
+        <Saved msg={msg} />
+        <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer les campagnes'}</button>
       </div>
     </Section>
   )

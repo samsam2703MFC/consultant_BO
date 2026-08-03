@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
+  STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, LEAD_STATUSES, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -102,6 +102,8 @@ export default function App() {
   const navRef = useRef<HTMLDivElement>(null)
   const acctRef = useRef<HTMLDivElement>(null)
   const [settings, setSettings] = useState<AiSettings | null>(null)
+  const [campaigns, setCampaigns] = useState<Campaign[]>([])
+  const [addOpen, setAddOpen] = useState(false)
   const [stageFiles, setStageFiles] = useState<StageFile[]>([])
   const [unread, setUnread] = useState(0)
   const [candInfoOpen, setCandInfoOpen] = useState(false)
@@ -183,6 +185,7 @@ export default function App() {
     })
     listOpportunities().then((o) => set({ opportunities: o }))
     getSettings().then(setSettings)
+    listCampaigns().then(setCampaigns)
     reloadStageFiles()
     listTemplates().then(setTemplates)
   }, [auth])
@@ -501,9 +504,12 @@ export default function App() {
                     </Help>
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 20 }}>
+                <div style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
                   <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em' }}>{s.candidates.length}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>en cours</div></div>
                   <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em', color: ACCENT }}>{countWaiting}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>en attente</div></div>
+                  <button onClick={() => setAddOpen(true)} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>Candidat
+                  </button>
                 </div>
               </div>
               <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
@@ -613,7 +619,7 @@ export default function App() {
 
           {s.view === 'archives' && <Archives candidates={s.candidates} stages={s.stages} />}
 
-          {s.view === 'analyse' && settings && <Analytics candidates={s.candidates} stages={s.stages} settings={settings} onSettings={setSettings} />}
+          {s.view === 'analyse' && settings && <Analytics candidates={s.candidates} stages={s.stages} settings={settings} onSettings={setSettings} campaigns={campaigns} />}
 
           {s.view === 'settings' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
@@ -1051,6 +1057,19 @@ export default function App() {
           onSaved={(msg) => { setQuickNote(false); showFlash(true, msg) }}
         />
       )}
+      {addOpen && (
+        <AddCandidateModal
+          campaigns={campaigns}
+          zones={s.opportunities.filter((o) => !o.archived).map((o) => (o.spot ? `${o.city} — ${o.spot}` : o.city))}
+          stages={s.stages}
+          onClose={() => setAddOpen(false)}
+          onCreated={(c) => {
+            setAddOpen(false)
+            set((st) => ({ candidates: [...st.candidates, c], view: 'candidates', openCand: st.candidates.length }))
+            showFlash(true, `Candidat « ${c.name} » ajouté${c.campaignId ? ' et relié à sa campagne' : ''}. Retrouvez-le dans le pipeline et l'Analyse.`)
+          }}
+        />
+      )}
       {flash && (
         <div onClick={() => setFlash(null)} style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 200, maxWidth: 'min(560px, 92vw)', background: flash.ok ? '#12321F' : '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 18px', fontSize: '13.5px', fontWeight: 500, lineHeight: 1.5, boxShadow: '0 12px 32px rgba(20,19,18,.28)', cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, animation: 'crmUp .2s ease' }}>
           <span style={{ flex: '0 0 auto', marginTop: 1 }}>{flash.ok ? '✓' : '⚠'}</span>
@@ -1278,6 +1297,113 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
           </div>
           <button onClick={save} disabled={busy || !body.trim()} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '14px 0', fontSize: '14.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: (busy || !body.trim()) ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer la note'}</button>
           <div style={{ fontSize: '11.5px', color: '#B8B2A8', textAlign: 'center' }}>La note est consignée dans la Messagerie (étiquette « Note ») et dans le fil d'activité du candidat.</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Formulaire de saisie manuelle d'un candidat + rattachement à une campagne. */
+function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
+  campaigns: Campaign[]; zones: string[]; stages: Stage[]
+  onClose: () => void; onCreated: (c: Candidate) => void
+}) {
+  const today = new Date().toISOString().slice(0, 10)
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [leadStatus, setLeadStatus] = useState(LEAD_STATUSES[0])
+  const [createdAt, setCreatedAt] = useState(today)
+  const [source, setSource] = useState('')
+  const [campaignId, setCampaignId] = useState<string>('')
+  const [zone, setZone] = useState('')
+  const [stageIdx, setStageIdx] = useState(0)
+  const [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 5 }
+  const inp: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '11px 12px' }
+  const sel: React.CSSProperties = { ...inp, appearance: 'auto' }
+  // Rattacher une campagne pré-remplit la source avec sa plateforme si vide.
+  const onCampaign = (v: string) => {
+    setCampaignId(v)
+    if (v && !source) { const c = campaigns.find((k) => String(k.id) === v); if (c?.platform) setSource(c.platform) }
+  }
+  const submit = async () => {
+    if (busy) return
+    if (!firstName.trim() && !lastName.trim()) { setErr('Renseignez au moins un prénom ou un nom.'); return }
+    setBusy(true); setErr('')
+    const c = await createCandidate({
+      firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim(), phone: phone.trim(),
+      leadStatus, source: source.trim(), campaignId: campaignId ? Number(campaignId) : null,
+      zone: zone.trim(), stageIdx, notes: notes.trim(), createdAt,
+    })
+    setBusy(false)
+    if (c) onCreated(c); else setErr("Échec de l'enregistrement. Vérifiez votre connexion et réessayez.")
+  }
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />
+      <div className="crm-sheet" style={{ position: 'relative', width: 'min(600px, 100vw)', maxHeight: '92vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: '18px 18px 0 0', padding: '18px 18px 22px', boxShadow: '0 -12px 40px rgba(28,25,22,.3)', animation: 'crmUp .22s ease' }}>
+        <div style={{ width: 40, height: 4, borderRadius: 4, background: 'rgba(35,34,32,.14)', margin: '0 auto 14px' }} />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+          <div style={{ fontSize: '17px', fontWeight: 700, color: '#232220' }}>➕ Nouveau candidat</div>
+          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
+        </div>
+        <div style={{ fontSize: '12.5px', color: '#8A847C', margin: '0 0 14px', lineHeight: 1.5 }}>Saisie manuelle — le candidat est enregistré en base avec l'indicateur « manuel », la campagne reliée et les champs d'audit (créé par / le).</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Prénom</label><input autoFocus style={inp} value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Marie" /></div>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Nom</label><input style={inp} value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Dupont" /></div>
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>E-mail</label><input type="email" style={inp} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="marie.dupont@email.be" /></div>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Téléphone</label><input style={inp} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+32 4 …" /></div>
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 150 }}>
+              <label style={lbl}>Statut</label>
+              <select style={sel} value={leadStatus} onChange={(e) => setLeadStatus(e.target.value)}>
+                {LEAD_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Date de création</label><input type="date" style={inp} value={createdAt} onChange={(e) => setCreatedAt(e.target.value)} /></div>
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 150 }}>
+              <label style={lbl}>Source / provenance</label>
+              <input list="add-cand-sources" style={inp} value={source} onChange={(e) => setSource(e.target.value)} placeholder="Facebook, Google, Référence…" />
+              <datalist id="add-cand-sources">{CANDIDATE_SOURCES.map((s) => <option key={s} value={s} />)}</datalist>
+            </div>
+            <div style={{ flex: 1, minWidth: 150 }}>
+              <label style={lbl}>Campagne marketing</label>
+              <select style={sel} value={campaignId} onChange={(e) => onCampaign(e.target.value)}>
+                <option value="">— Aucune campagne —</option>
+                {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}{c.platform ? ` · ${c.platform}` : ''}</option>)}
+              </select>
+              {campaigns.length === 0 && <div style={{ fontSize: '10.5px', color: '#B8B2A8', marginTop: 4 }}>Aucune campagne — créez-en dans Paramètres → Campagnes marketing.</div>}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 150 }}>
+              <label style={lbl}>Localisation souhaitée</label>
+              <input list="add-cand-zones" style={inp} value={zone} onChange={(e) => setZone(e.target.value)} placeholder="ex. Namur" />
+              <datalist id="add-cand-zones">{zones.map((z) => <option key={z} value={z} />)}</datalist>
+            </div>
+            <div style={{ flex: 1, minWidth: 150 }}>
+              <label style={lbl}>Étape du parcours</label>
+              <select style={sel} value={stageIdx} onChange={(e) => setStageIdx(Number(e.target.value))}>
+                {stages.map((s, i) => <option key={i} value={i}>{i + 1}. {s.name}</option>)}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label style={lbl}>Notes</label>
+            <textarea rows={3} style={{ ...inp, resize: 'vertical', lineHeight: 1.5 }} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Contexte, premier échange, prochaine action…" />
+          </div>
+          {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>⚠ {err}</div>}
+          <button onClick={submit} disabled={busy} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '14px 0', fontSize: '14.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Créer le candidat'}</button>
         </div>
       </div>
     </div>
