@@ -16,6 +16,8 @@ export type Candidate = {
   name: string; email?: string; zone: string; stageIdx: number; waiting: boolean; updated: string
   docState: DocState; notes: Note[]
   closed?: boolean; closureNote?: string; closureReason?: string; closedDate?: string
+  // Arrêt du parcours : étape exacte où le candidat s'est arrêté + utilisateur ayant clôturé (audit).
+  closedStageIdx?: number | null; closedBy?: string
   portal?: PortalProfile | null
   // Saisie manuelle & rattachement marketing (module Analyse).
   firstName?: string; lastName?: string; phone?: string
@@ -46,6 +48,15 @@ export const CLOSURE_REASONS = [
   'Zone indisponible',
   'Autre',
 ]
+/** Clôture « aboutie » (succès) vs abandon : la boutique a ouvert. */
+export const isSuccessClosure = (r?: string) => !!r && /abouti|ouverte/i.test(r)
+/** Candidat converti : parcours abouti (boutique ouverte) ou statut « Converti ». */
+export const isConverted = (c: Candidate) => isSuccessClosure(c.closureReason) || /converti/i.test(c.leadStatus || '')
+/** Candidat ayant arrêté/abandonné son parcours (dossier clôturé sans aboutir). */
+export const isAbandoned = (c: Candidate) => !!c.closed && !isSuccessClosure(c.closureReason)
+/** Étape exacte où le candidat s'est arrêté (fige closedStageIdx, sinon l'étape courante). */
+export const stopStage = (c: Candidate) => (c.closedStageIdx ?? c.stageIdx)
+
 export type Zone = { name: string; type: string; kind: 'available' | 'shop' | 'target'; meta: string }
 
 // Localisation d'un candidat qui n'a pas encore d'emplacement attribué.

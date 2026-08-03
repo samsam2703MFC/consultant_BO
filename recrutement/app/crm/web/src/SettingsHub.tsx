@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type AdCampaign, type Campaign } from './api'
-import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS } from './data'
+import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
 
@@ -98,6 +98,7 @@ export default function SettingsHub({ settings, onSaved }: { settings: AiSetting
       <SitePhotosBlock />
       <SiteVideosBlock />
       <CampaignsBlock />
+      <ClosureReasonsBlock settings={settings} onSaved={onSaved} />
       <PubliciteBlock settings={settings} onSaved={onSaved} />
       <NotificationsBlock settings={settings} />
       <GoogleBlock settings={settings} onSaved={onSaved} />
@@ -444,6 +445,44 @@ function LeadMailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
 
 /* ---------------- Campagnes marketing (crm_campaigns) : entité complète ---------------- */
 type CampRow = Campaign & { _new?: boolean }
+/* ---------------- Motifs d'arrêt du parcours candidat (liste paramétrable) ---------------- */
+function ClosureReasonsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [rows, setRows] = useState<string[]>(settings.closureReasons?.length ? settings.closureReasons : CLOSURE_REASONS)
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const patch = (i: number, v: string) => setRows((l) => l.map((r, ri) => (ri === i ? v : r)))
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const clean = rows.map((r) => r.trim()).filter((r, i, a) => r !== '' && a.indexOf(r) === i)
+    const r = await saveSettings({ closureReasons: clean })
+    setSaving(false)
+    if (r) { onSaved(r); setRows(r.closureReasons?.length ? r.closureReasons : CLOSURE_REASONS); setMsg({ ok: true, text: "Motifs enregistrés — repris dans la modale « Arrêter le parcours »." }) }
+    else setMsg({ ok: false, text: "Échec de l'enregistrement." })
+  }
+  return (
+    <Section icon="🛑" title="Motifs d'arrêt du parcours" subtitle="La liste déroulante proposée quand un candidat arrête son parcours — personnalisez-la." status={<Dot on={rows.length > 0} />}
+      help={<>Ces motifs alimentent la <b>liste déroulante</b> de la modale « Arrêter le parcours candidat » (fiche candidat). Ajoutez, modifiez ou retirez des motifs : ils sont repris tels quels dans la fiche, les rapports imprimés et l'Analyse (motifs d'abandon). Sans personnalisation, la liste par défaut de L'Atelier By s'applique.</>}>
+      {rows.length === 0 && <p style={lcHint}>Aucun motif — ajoutez-en un ou réinitialisez la liste par défaut.</p>}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {rows.map((r, i) => (
+          <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input style={{ ...input, flex: 1 }} value={r} onChange={(e) => patch(i, e.target.value)} placeholder="Motif d'arrêt — ex. Financement refusé" />
+            <button style={{ ...btn, color: ACCENT }} onClick={() => setRows((l) => l.filter((_, ri) => ri !== i))} title="Retirer ce motif">✕</button>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        <button style={btn} disabled={rows.length >= 40} onClick={() => setRows((l) => [...l, ''])}>+ Ajouter un motif</button>
+        <button style={btn} onClick={() => setRows([...CLOSURE_REASONS])}>Réinitialiser par défaut</button>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.08)' }}>
+        <Saved msg={msg} />
+        <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer les motifs'}</button>
+      </div>
+    </Section>
+  )
+}
+
 function CampaignsBlock() {
   const [rows, setRows] = useState<CampRow[]>([])
   const [loaded, setLoaded] = useState(false)

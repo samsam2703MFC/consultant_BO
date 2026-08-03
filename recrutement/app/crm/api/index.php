@@ -521,6 +521,22 @@ function setting_put(string $key, string $value): void
         ->execute([$key, $value]);
 }
 
+/** Motifs d'arrêt du parcours par défaut (repris côté front si l'admin n'en a pas défini). */
+function crm_default_closure_reasons(): array
+{
+    return [
+        'Parcours abouti — boutique ouverte',
+        'Financement refusé',
+        'Apport insuffisant',
+        'Candidat non retenu',
+        'Désistement du candidat',
+        'Injoignable / sans réponse',
+        'Projet reporté',
+        'Zone indisponible',
+        'Autre',
+    ];
+}
+
 /** Non-secret view of the settings the UI needs. */
 function settings_public(): array
 {
@@ -607,6 +623,14 @@ function settings_public(): array
         'costSignature'  => (float) (setting('cost_signature') ?: 0),
         'costAds'        => (float) (setting('cost_ads') ?: 0),
         'costFairs'      => (float) (setting('cost_fairs') ?: 0),
+        // Motifs d'arrêt du parcours candidat, paramétrables (défaut si non renseigné).
+        'closureReasons' => (function () {
+            $v = setting('closure_reasons');
+            $d = $v ? json_decode((string) $v, true) : null;
+            $out = [];
+            if (is_array($d)) foreach ($d as $r) { $r = trim((string) $r); if ($r !== '') $out[] = $r; }
+            return $out ?: crm_default_closure_reasons();
+        })(),
         'dsConfigured'   => docusign_configured(),
         'dsIntegrationKey' => setting('docusign_integration_key') ?: '',
         'dsUserId'       => setting('docusign_user_id') ?: '',
@@ -1873,6 +1897,9 @@ function ensure_crm_marketing_schema(): void
         'is_manual'   => 'ADD COLUMN is_manual   TINYINT(1) NOT NULL DEFAULT 0',
         'notes_text'  => 'ADD COLUMN notes_text  TEXT NULL',
         'created_by'  => "ADD COLUMN created_by  VARCHAR(160) NOT NULL DEFAULT ''",
+        // Arrêt du parcours : étape exacte de l'arrêt + utilisateur ayant clôturé (audit).
+        'closed_stage_idx' => 'ADD COLUMN closed_stage_idx INT NULL',
+        'closed_by'   => "ADD COLUMN closed_by   VARCHAR(160) NOT NULL DEFAULT ''",
     ];
     foreach ($cols as $name => $ddl) {
         try {
@@ -2907,6 +2934,16 @@ try {
         foreach (['costFixed' => 'cost_fixed', 'costSignature' => 'cost_signature', 'costAds' => 'cost_ads', 'costFairs' => 'cost_fairs'] as $k => $col) {
             if (isset($b[$k]) && is_numeric($b[$k])) setting_put($col, (string) (float) $b[$k]);
         }
+        // Motifs d'arrêt du parcours candidat (liste paramétrable par l'admin).
+        if (array_key_exists('closureReasons', $b)) {
+            $in = is_array($b['closureReasons']) ? array_slice($b['closureReasons'], 0, 40) : [];
+            $reasons = [];
+            foreach ($in as $r) {
+                $r = mb_substr(trim((string) $r), 0, 120);
+                if ($r !== '' && !in_array($r, $reasons, true)) $reasons[] = $r;
+            }
+            setting_put('closure_reasons', json_encode($reasons, JSON_UNESCAPED_UNICODE));
+        }
         // Signature électronique DocuSign (la clé privée n'est jamais réaffichée).
         if (isset($b['dsIntegrationKey'])) setting_put('docusign_integration_key', trim((string) $b['dsIntegrationKey']));
         if (isset($b['dsUserId']))         setting_put('docusign_user_id', trim((string) $b['dsUserId']));
@@ -3059,6 +3096,9 @@ function read_state(): array
             'docState' => $docsByCand[$c['id']] ?? (object) [],
             'notes' => $notesByCand[$c['id']] ?? [],
             'closed' => (bool) $c['closed'], 'closureNote' => $c['closure_note'] ?? '', 'closureReason' => $c['closure_reason'] ?? '', 'closedDate' => $c['closed_date'] ?? '',
+            // Arrêt du parcours : étape exacte de l'arrêt + utilisateur ayant clôturé (audit).
+            'closedStageIdx' => isset($c['closed_stage_idx']) && $c['closed_stage_idx'] !== null ? (int) $c['closed_stage_idx'] : null,
+            'closedBy'   => (string) ($c['closed_by'] ?? ''),
             // Saisie manuelle & marketing (module Analyse).
             'firstName'  => (string) ($c['first_name'] ?? ''),
             'lastName'   => (string) ($c['last_name'] ?? ''),
@@ -3139,7 +3179,7 @@ function write_state(array $st): void
             $insZone->execute([$i, (string) ($z['name'] ?? ''), (string) ($z['type'] ?? ''), $kind, (string) ($z['meta'] ?? '')]);
         }
 
-        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,first_name,last_name,phone,lead_status,source,campaign_id,is_manual,notes_text,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,first_name,last_name,phone,lead_status,source,campaign_id,is_manual,notes_text,created_by,closed_stage_idx,closed_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $insNote = $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label) VALUES (?,?,?,?,?,?)');
         $insCDoc = $pdo->prepare('INSERT INTO crm_candidate_docs (candidate_id,stage_idx,doc_name,file_name,received) VALUES (?,?,?,?,?)');
         foreach (($st['candidates'] ?? []) as $i => $c) {
@@ -3161,6 +3201,8 @@ function write_state(array $st): void
                 !empty($c['manual']) ? 1 : 0,
                 isset($c['notesText']) && $c['notesText'] !== '' ? (string) $c['notesText'] : null,
                 mb_substr((string) ($c['createdBy'] ?? ''), 0, 160),
+                isset($c['closedStageIdx']) && $c['closedStageIdx'] !== null && $c['closedStageIdx'] !== '' ? (int) $c['closedStageIdx'] : null,
+                mb_substr((string) ($c['closedBy'] ?? ''), 0, 160),
             ]);
             $cid = (int) $pdo->lastInsertId();
             foreach (($c['notes'] ?? []) as $ni => $n) {
@@ -3191,6 +3233,8 @@ function write_state(array $st): void
                 (int) ($r['is_manual'] ?? 0),
                 $r['notes_text'] ?? null,
                 (string) ($r['created_by'] ?? ''),
+                isset($r['closed_stage_idx']) && $r['closed_stage_idx'] !== null ? (int) $r['closed_stage_idx'] : null,
+                (string) ($r['closed_by'] ?? ''),
             ]);
             $cid = (int) $pdo->lastInsertId();
             foreach ($o['notes'] as $ni => $n) {

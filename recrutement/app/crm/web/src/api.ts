@@ -515,6 +515,8 @@ export type AiSettings = {
   imapAvailable?: boolean; imapEnabled?: boolean; imapConfigured?: boolean
   imapHost?: string | null; imapPort?: string | null; imapUser?: string | null
   costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
+  // Motifs d'arrêt du parcours candidat — paramétrables par l'administrateur.
+  closureReasons?: string[]
   dsConfigured?: boolean; dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string
   dsConsentUrl?: string; dsRedirectUri?: string
   pushAvailable?: boolean; cronToken?: string
@@ -546,6 +548,7 @@ export async function saveSettings(data: {
   recruiterEmail?: string; brandRepEmail?: string; brandRepName?: string
   imapEnabled?: boolean; imapHost?: string; imapPort?: string; imapUser?: string; imapPass?: string
   costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
+  closureReasons?: string[]
   dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string; dsPrivateKey?: string
 }): Promise<AiSettings | null> {
   try {

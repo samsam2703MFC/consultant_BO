@@ -67,6 +67,8 @@ CREATE TABLE crm_candidates (
   closure_note  TEXT NULL,
   closure_reason VARCHAR(120) NULL,               -- motif d'abandon / de clôture
   closed_date   VARCHAR(60) NULL,
+  closed_stage_idx INT NULL,                       -- étape exacte où le candidat a arrêté (audit)
+  closed_by     VARCHAR(160) NOT NULL DEFAULT '',  -- utilisateur ayant clôturé/arrêté le parcours (audit)
   -- Saisie manuelle & rattachement marketing (module Analyse). Voir la
   -- migration 008 ; l'API les crée aussi automatiquement au besoin.
   first_name    VARCHAR(120) NOT NULL DEFAULT '',

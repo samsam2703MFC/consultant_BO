@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react'
-import type { Candidate, Stage } from './data'
+import { type Candidate, type Stage, isSuccessClosure, isConverted, stopStage } from './data'
 import { saveSettings, type AiSettings, type Campaign } from './api'
 
 const ACCENT = '#8D1D2C'
@@ -11,9 +11,23 @@ const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpaci
 const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px' }
 const cardTitle: React.CSSProperties = { fontSize: '13px', fontWeight: 600, color: '#232220', margin: '0 0 14px' }
 const eur = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' €'
-const isSuccess = (r?: string) => !!r && /abouti|ouverte/i.test(r)
 
-const isConverted = (c: Candidate) => isSuccess(c.closureReason) || /converti/i.test(c.leadStatus || '')
+// Les dates de clôture sont stockées au format français long (« 3 août 2026 »).
+// On les reparse pour l'évolution mensuelle des abandons (ISO accepté aussi).
+const FR_MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+const FR_MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
+function parseFrDate(s?: string): Date | null {
+  if (!s) return null
+  const t = s.trim()
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(t)
+  if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]))
+  const m = /^(\d{1,2})\s+([A-Za-zÀ-ÿ]+)\.?\s+(\d{4})$/.exec(t)
+  if (m) {
+    const mi = FR_MONTHS.findIndex((x) => x === m[2].toLowerCase())
+    if (mi >= 0) return new Date(Number(m[3]), mi, Number(m[1]))
+  }
+  return null
+}
 
 export default function Analytics({ candidates, stages, settings, onSettings, campaigns = [] }: {
   candidates: Candidate[]; stages: Stage[]; settings: AiSettings; onSettings: (s: AiSettings) => void; campaigns?: Campaign[]
@@ -21,20 +35,32 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
   const m = useMemo(() => {
     const total = candidates.length
     const closed = candidates.filter((c) => c.closed)
-    const success = closed.filter((c) => isSuccess(c.closureReason))
-    const abandons = closed.filter((c) => !isSuccess(c.closureReason))
+    const success = closed.filter((c) => isSuccessClosure(c.closureReason))
+    const abandons = closed.filter((c) => !isSuccessClosure(c.closureReason))
     const active = candidates.filter((c) => !c.closed)
     const byZone = new Map<string, number>()
     candidates.forEach((c) => { const z = c.zone || '—'; byZone.set(z, (byZone.get(z) ?? 0) + 1) })
     const byStage = stages.map((s, i) => ({ label: s.name, value: active.filter((c) => c.stageIdx === i).length }))
     const closuresByStage = stages.map((s, i) => ({ label: s.name, value: closed.filter((c) => c.stageIdx === i).length }))
+    // Abandons rapportés à l'étape EXACTE où le candidat s'est arrêté (closedStageIdx figé).
+    const abandonsByStage = stages.map((s, i) => ({ label: s.name, value: abandons.filter((c) => stopStage(c) === i).length }))
     const byReason = new Map<string, number>()
     abandons.forEach((c) => { const r = c.closureReason || 'Non précisé'; byReason.set(r, (byReason.get(r) ?? 0) + 1) })
+    // Évolution des abandons dans le temps : regroupement par mois (12 derniers mois renseignés).
+    const byMonth = new Map<string, number>()
+    abandons.forEach((c) => {
+      const d = parseFrDate(c.closedDate)
+      if (!d) return
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+      byMonth.set(key, (byMonth.get(key) ?? 0) + 1)
+    })
+    const overTime = [...byMonth.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-12)
+      .map(([k, value]) => { const [y, mo] = k.split('-'); return { label: `${FR_MONTHS_SHORT[Number(mo) - 1]} ${y.slice(2)}`, value } })
     return {
       total, active: active.length, success: success.length, abandons: abandons.length,
       conv: total ? Math.round((success.length / total) * 100) : 0,
       byZone: [...byZone.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
-      byStage, closuresByStage,
+      byStage, closuresByStage, abandonsByStage, abandonsOverTime: overTime,
       byReason: [...byReason.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
     }
   }, [candidates, stages])
@@ -96,6 +122,9 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
     }
   }, [candidates, campaigns])
 
+  // Étape qui fait le plus perdre (plus fort volume d'arrêts).
+  const worstStage = m.abandonsByStage.reduce<{ label: string; value: number } | null>((best, s) => (s.value > 0 && (!best || s.value > best.value) ? s : best), null)
+
   return (
     <div style={{ animation: 'crmUp .3s ease' }}>
       <div style={{ marginBottom: 22 }}>
@@ -118,6 +147,29 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
         <div style={card}><h3 style={cardTitle}>Candidats en cours par étape</h3><Bars data={m.byStage} indexColor empty="Aucun candidat en cours." /></div>
         <div style={card}><h3 style={cardTitle}>Clôtures par étape</h3><Bars data={m.closuresByStage} indexColor empty="Aucune clôture." /></div>
         <div style={card}><h3 style={cardTitle}>Motifs d'abandon</h3><Bars data={m.byReason} color="#9B2C2C" empty="Aucun abandon enregistré." /></div>
+      </div>
+
+      {/* ---- Abandons du parcours : étape d'arrêt, motifs, évolution ---- */}
+      <div style={{ marginTop: 26, marginBottom: 14 }}>
+        <p style={eyebrow}>Funnel candidat</p>
+        <h2 style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', margin: '4px 0 0' }}>Analyse des abandons</h2>
+        <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '6px 0 0', maxWidth: '60ch' }}>Où les candidats arrêtent leur parcours, pour quels motifs et comment les abandons évoluent dans le temps — de quoi repérer l'étape qui fait le plus perdre.</p>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, alignItems: 'start' }}>
+        <div style={card}>
+          <h3 style={cardTitle}>Abandons par étape</h3>
+          <Bars data={m.abandonsByStage} color="#9B2C2C" empty="Aucun abandon enregistré." />
+          {worstStage && <p style={{ fontSize: '11.5px', color: '#8A847C', margin: '12px 0 0', lineHeight: 1.5 }}>Étape la plus à risque : <b style={{ color: '#9B2C2C' }}>{worstStage.label}</b> ({worstStage.value} arrêt{worstStage.value > 1 ? 's' : ''}).</p>}
+        </div>
+        <div style={card}>
+          <h3 style={cardTitle}>Principales raisons d'arrêt</h3>
+          <Bars data={m.byReason} color="#9B2C2C" empty="Aucun abandon enregistré." />
+        </div>
+        <div style={card}>
+          <h3 style={cardTitle}>Évolution des abandons</h3>
+          <Bars data={m.abandonsOverTime} color="#6b4420" empty="Pas encore d'historique daté." />
+        </div>
       </div>
 
       {/* Coûts de recrutement */}

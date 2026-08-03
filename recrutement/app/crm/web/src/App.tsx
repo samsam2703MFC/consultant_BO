@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, LEAD_STATUSES, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
-  initials, zoneShort, docLabel, clamp, avatar, status, chip,
+  initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, stopStage,
 } from './data'
 import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
@@ -375,7 +375,12 @@ export default function App() {
     const reason = s.closureReason.trim()
     if (!reason) return                       // motif requis
     const note = s.closureNote.trim()
-    patchCand((c) => { c.closed = true; c.closureNote = note; c.closureReason = reason; c.closedDate = today(); c.waiting = false })
+    const by = user?.name || user?.email || ''
+    // On fige l'étape exacte où le candidat s'arrête + l'auteur de l'action (audit).
+    patchCand((c) => {
+      c.closed = true; c.closureNote = note; c.closureReason = reason; c.closedDate = today()
+      c.closedStageIdx = clamp(c.stageIdx, N); c.closedBy = by; c.waiting = false
+    })
     set({ showClosure: false, stageModalOpen: false, closureNote: '', closureReason: '' })
   }
 
@@ -487,7 +492,7 @@ export default function App() {
         <main className="crm-main" style={{ maxWidth: 1120, margin: '0 auto' }}>
           {s.view === 'accueil' && (
             <Dashboard
-              candidates={s.candidates} stages={s.stages} unread={unread} userName={user?.name ?? ''}
+              candidates={s.candidates} stages={s.stages} unread={unread} userName={user?.name ?? ''} campaigns={campaigns}
               onOpenCandidate={(idx) => set({ view: 'candidates', openCand: idx, openIdx: null })}
               goto={(v) => set({ view: v, openIdx: null, openCand: null })}
             />
@@ -794,13 +799,21 @@ export default function App() {
                 </div>
               </div>
               <div style={{ padding: 24 }}>
-                {candClosed && (
-                  <div style={{ background: '#E7F2EA', border: '1px solid rgba(26,102,41,.2)', borderRadius: 14, padding: '16px 18px', marginBottom: 20 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 8, flexWrap: 'wrap' }}><CheckCircle /><span style={{ fontSize: '13.5px', fontWeight: 600, color: '#1A6629' }}>Dossier clôturé · {cd.closedDate}</span>{cd.closureReason && <span style={{ fontSize: '11.5px', fontWeight: 600, background: '#fff', border: '1px solid rgba(26,102,41,.25)', color: '#1A6629', borderRadius: 999, padding: '2px 10px' }}>{cd.closureReason}</span>}</div>
-                    {cd.closureNote && <div style={{ fontSize: '13px', lineHeight: 1.55, color: '#3F5B4C' }}>{cd.closureNote}</div>}
-                    <button className="crm-add" onClick={() => window.print()} style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(26,102,41,.3)', background: '#fff', color: '#1A6629', borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}><Printer sm />Imprimer le dossier complet</button>
+                {candClosed && (() => {
+                  const ok = isSuccessClosure(cd.closureReason)
+                  const t = ok
+                    ? { bg: '#E7F2EA', bd: 'rgba(26,102,41,.2)', fg: '#1A6629', chipBd: 'rgba(26,102,41,.25)', note: '#3F5B4C', title: `Dossier clôturé · ${cd.closedDate}` }
+                    : { bg: '#FBEEEF', bd: 'rgba(155,44,44,.22)', fg: '#9B2C2C', chipBd: 'rgba(155,44,44,.28)', note: '#7A3A3A', title: `Parcours arrêté · ${cd.closedDate}` }
+                  const stopName = s.stages[stopStage(cd)]?.name
+                  return (
+                  <div style={{ background: t.bg, border: `1px solid ${t.bd}`, borderRadius: 14, padding: '16px 18px', marginBottom: 20 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 8, flexWrap: 'wrap' }}><CheckCircle /><span style={{ fontSize: '13.5px', fontWeight: 600, color: t.fg }}>{t.title}</span>{cd.closureReason && <span style={{ fontSize: '11.5px', fontWeight: 600, background: '#fff', border: `1px solid ${t.chipBd}`, color: t.fg, borderRadius: 999, padding: '2px 10px' }}>{cd.closureReason}</span>}</div>
+                    <div style={{ fontSize: '12px', color: '#8A847C', marginBottom: cd.closureNote ? 8 : 0 }}>{stopName ? <>Arrêté à l'étape <b style={{ color: '#5C5950' }}>« {stopName} »</b></> : null}{cd.closedBy ? <> · par <b style={{ color: '#5C5950' }}>{cd.closedBy}</b></> : null}</div>
+                    {cd.closureNote && <div style={{ fontSize: '13px', lineHeight: 1.55, color: t.note }}>{cd.closureNote}</div>}
+                    <button className="crm-add" onClick={() => window.print()} style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 7, border: `1px solid ${t.chipBd}`, background: '#fff', color: t.fg, borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}><Printer sm />Imprimer le dossier complet</button>
                   </div>
-                )}
+                  )
+                })()}
                 {candInfoOpen && (
                   <div style={{ animation: 'crmUp .2s ease' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '9px 12px', marginBottom: 16 }}>
@@ -971,7 +984,7 @@ export default function App() {
                   {canAdvance && <button className="crm-cta" onClick={advanceStage} style={{ width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>Valider l'étape & passer à la suivante<ArrowR /></button>}
                   {canClose && <button className="crm-cta" onClick={() => set({ showClosure: true, closureNote: '', closureReason: 'Parcours abouti — boutique ouverte' })} style={{ width: '100%', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><CheckCircle white />Clôturer le parcours</button>}
                   {!canAdvance && !canClose && advanceHint && <div style={{ width: '100%', boxSizing: 'border-box', background: '#F4EFE8', color: '#8A847C', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>{advanceHint}</div>}
-                  {!cd.closed && !canClose && <button onClick={() => set({ showClosure: true, closureNote: '', closureReason: '' })} style={{ width: '100%', marginTop: 10, background: 'none', border: '1px solid rgba(155,44,44,.28)', color: '#9B2C2C', borderRadius: 999, padding: 11, fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>Clôturer / abandonner le dossier…</button>}
+                  {!cd.closed && !canClose && <button onClick={() => set({ showClosure: true, closureNote: '', closureReason: '' })} style={{ width: '100%', marginTop: 10, background: 'none', border: '1px solid rgba(155,44,44,.28)', color: '#9B2C2C', borderRadius: 999, padding: 11, fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>Arrêter le parcours candidat…</button>}
                 </section>
               </div>
             </div>
@@ -985,19 +998,19 @@ export default function App() {
             <div style={{ position: 'relative', width: 'min(460px,96vw)', background: '#FCFBF8', borderRadius: 16, boxShadow: '0 24px 60px rgba(28,59,46,.26)', overflow: 'hidden', animation: 'crmUp .25s ease' }}>
               <div style={{ padding: '24px 24px 0' }}>
                 <span style={{ width: 44, height: 44, borderRadius: 12, background: '#E7F2EA', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}><CheckCircle big /></span>
-                <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 6 }}>Clôturer le dossier</div>
-                <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#8A847C', marginBottom: 18 }}>Le dossier de <b style={{ color: '#232220', fontWeight: 600 }}>{cd.name}</b> sera clôturé à l'étape « {mStage!.name} ». Indiquez le motif et, si besoin, une note.</div>
-                <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Motif de clôture *</label>
+                <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 6 }}>{canClose ? 'Clôturer le dossier' : 'Arrêter le parcours candidat'}</div>
+                <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#8A847C', marginBottom: 18 }}>Le parcours de <b style={{ color: '#232220', fontWeight: 600 }}>{cd.name}</b> sera {canClose ? 'clôturé' : 'arrêté'} à l'étape « {mStage!.name} ». Indiquez le motif et, si besoin, une note. L'arrêt est enregistré avec la date et votre nom.</div>
+                <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Motif d'arrêt *</label>
                 <select className="crm-in" value={s.closureReason} onChange={(e) => set({ closureReason: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', marginBottom: 14, appearance: 'auto' }}>
                   <option value="">— Choisir un motif —</option>
-                  {CLOSURE_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                  {(settings?.closureReasons?.length ? settings.closureReasons : CLOSURE_REASONS).map((r) => <option key={r} value={r}>{r}</option>)}
                 </select>
                 <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Note de clôture</label>
                 <textarea className="crm-in" rows={4} value={s.closureNote} onChange={(e) => set({ closureNote: e.target.value })} placeholder="Ex. : Boutique ouverte le 12/09 — dossier complet. Ou : financement refusé par la banque le 03/07." style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
               </div>
               <div style={{ display: 'flex', gap: 10, padding: '18px 24px 22px' }}>
                 <button onClick={() => set({ showClosure: false })} style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer' }}>Annuler</button>
-                <button className="crm-cta" onClick={confirmClosure} disabled={!s.closureReason.trim()} style={{ flex: 1, background: s.closureReason.trim() ? '#1A6629' : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', transition: 'filter .2s' }}>Clôturer le dossier</button>
+                <button className="crm-cta" onClick={confirmClosure} disabled={!s.closureReason.trim()} style={{ flex: 1, background: s.closureReason.trim() ? (canClose ? '#1A6629' : '#9B2C2C') : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', transition: 'filter .2s' }}>{canClose ? 'Clôturer le dossier' : 'Confirmer l\'arrêt du parcours'}</button>
               </div>
             </div>
           </div>
@@ -1060,7 +1073,10 @@ export default function App() {
       {addOpen && (
         <AddCandidateModal
           campaigns={campaigns}
-          zones={s.opportunities.filter((o) => !o.archived).map((o) => (o.spot ? `${o.city} — ${o.spot}` : o.city))}
+          zones={[...new Set([
+            ...s.opportunities.filter((o) => !o.archived).map(oppName),
+            ...s.zones.map((z) => z.name),
+          ])].filter((z) => z && z !== PENDING_ZONE)}
           stages={s.stages}
           onClose={() => setAddOpen(false)}
           onCreated={(c) => {
@@ -1150,12 +1166,17 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
         </div>
         <div style={{ textAlign: 'right', fontSize: '12px', color: '#8A847C' }}>Édité le {today()}</div>
       </div>
-      {candClosed && (
-        <div style={{ border: '1px solid rgba(26,102,41,.3)', borderRadius: 10, padding: '14px 16px', marginBottom: 24 }}>
-          <div style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#1A6629', marginBottom: 6 }}>Dossier clôturé · {cd.closedDate}{cd.closureReason ? ' — ' + cd.closureReason : ''}</div>
+      {candClosed && (() => {
+        const ok = isSuccessClosure(cd.closureReason)
+        const stopName = stages[stopStage(cd)]?.name
+        return (
+        <div style={{ border: `1px solid ${ok ? 'rgba(26,102,41,.3)' : 'rgba(155,44,44,.3)'}`, borderRadius: 10, padding: '14px 16px', marginBottom: 24 }}>
+          <div style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: ok ? '#1A6629' : '#9B2C2C', marginBottom: 6 }}>{ok ? 'Dossier clôturé' : 'Parcours arrêté'} · {cd.closedDate}{cd.closureReason ? ' — ' + cd.closureReason : ''}</div>
+          <div style={{ fontSize: '12px', color: '#5C5950', marginBottom: cd.closureNote ? 6 : 0 }}>{stopName ? `Arrêté à l'étape « ${stopName} »` : ''}{cd.closedBy ? ` · par ${cd.closedBy}` : ''}</div>
           {cd.closureNote && <div style={{ fontSize: '13px', lineHeight: 1.55, color: '#3F5B4C' }}>{cd.closureNote}</div>}
         </div>
-      )}
+        )
+      })()}
       {stages.map((stg, i) => {
         const done = i < csidx || candClosed
         const current = i === csidx && !candClosed
@@ -1333,6 +1354,7 @@ function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
   const submit = async () => {
     if (busy) return
     if (!firstName.trim() && !lastName.trim()) { setErr('Renseignez au moins un prénom ou un nom.'); return }
+    if (!zone.trim()) { setErr('Sélectionnez la localisation souhaitée.'); return }
     setBusy(true); setErr('')
     const c = await createCandidate({
       firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim(), phone: phone.trim(),
@@ -1387,9 +1409,12 @@ function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 150 }}>
-              <label style={lbl}>Localisation souhaitée</label>
-              <input list="add-cand-zones" style={inp} value={zone} onChange={(e) => setZone(e.target.value)} placeholder="ex. Namur" />
-              <datalist id="add-cand-zones">{zones.map((z) => <option key={z} value={z} />)}</datalist>
+              <label style={lbl}>Localisation souhaitée *</label>
+              <select style={sel} value={zone} onChange={(e) => setZone(e.target.value)}>
+                <option value="">— Choisir une localisation —</option>
+                {zones.map((z) => <option key={z} value={z}>{z}</option>)}
+              </select>
+              {zones.length === 0 && <div style={{ fontSize: '10.5px', color: '#B8B2A8', marginTop: 4 }}>Aucune localisation — ajoutez-en dans l'onglet Emplacements.</div>}
             </div>
             <div style={{ flex: 1, minWidth: 150 }}>
               <label style={lbl}>Étape du parcours</label>
@@ -1403,7 +1428,7 @@ function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
             <textarea rows={3} style={{ ...inp, resize: 'vertical', lineHeight: 1.5 }} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Contexte, premier échange, prochaine action…" />
           </div>
           {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>⚠ {err}</div>}
-          <button onClick={submit} disabled={busy} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '14px 0', fontSize: '14.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Créer le candidat'}</button>
+          <button onClick={submit} disabled={busy || !zone.trim()} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '14px 0', fontSize: '14.5px', fontWeight: 600, cursor: busy || !zone.trim() ? 'default' : 'pointer', fontFamily: 'inherit', opacity: busy || !zone.trim() ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Créer le candidat'}</button>
         </div>
       </div>
     </div>
