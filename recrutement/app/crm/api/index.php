@@ -118,6 +118,19 @@ function opp_ensure_market_columns(): void
     } catch (Throwable $e) { /* privilèges/absence : dégradation propre */ }
 }
 
+/** Colonne appt_date de crm_stages (date de RDV proposée par étape) — créée
+ *  automatiquement au besoin. Best-effort. */
+function crm_ensure_stage_appt_date(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE 'appt_date'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_stages ADD COLUMN appt_date DATE NULL');
+    } catch (Throwable $e) { /* dégradation propre */ }
+}
+
 /** All opportunities (active AND archived) for the CRM manager. */
 function opps_all(): array
 {
@@ -3084,6 +3097,7 @@ function read_state(): array
     ensure_crm_marketing_schema();
     $pdo = db();
     // stages + their docs
+    crm_ensure_stage_appt_date();
     $stages = [];
     $srows = $pdo->query('SELECT * FROM crm_stages ORDER BY position')->fetchAll();
     $docsByStage = [];
@@ -3097,6 +3111,7 @@ function read_state(): array
             'needsAppointment' => (bool) ($s['needs_appointment'] ?? 0),
             'apptDurationMin'  => (int) ($s['appt_duration_min'] ?? 60),
             'apptLocation'     => $s['appt_location'] ?? '',
+            'apptDate'         => $s['appt_date'] ?? null,
             'docs' => $docsByStage[$s['id']] ?? [],
         ];
     }
@@ -3208,23 +3223,26 @@ function write_state(array $st): void
             $orphans[] = ['row' => $row, 'notes' => $ns->fetchAll(), 'docs' => $ds->fetchAll()];
         }
 
+        crm_ensure_stage_appt_date();
         $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
         foreach (['crm_candidate_docs', 'crm_notes', 'crm_candidates', 'crm_stage_docs', 'crm_stages', 'crm_zones'] as $t) {
             $pdo->exec("DELETE FROM $t");
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
-        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location) VALUES (?,?,?,?,?,?,?,?)');
+        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date) VALUES (?,?,?,?,?,?,?,?,?)');
         $insDoc = $pdo->prepare('INSERT INTO crm_stage_docs (stage_id,position,name,required) VALUES (?,?,?,?)');
         foreach (($st['stages'] ?? []) as $i => $s) {
             $dur = (int) ($s['apptDurationMin'] ?? 60);
             if ($dur < 5) $dur = 5;
             if ($dur > 1440) $dur = 1440;
+            $apptDate = (isset($s['apptDate']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $s['apptDate'])) ? (string) $s['apptDate'] : null;
             $insStage->execute([
                 $i, (string) ($s['name'] ?? ''), !empty($s['blocking']) ? 1 : 0,
                 (string) ($s['subject'] ?? ''), (string) ($s['body'] ?? ''),
                 !empty($s['needsAppointment']) ? 1 : 0, $dur,
                 isset($s['apptLocation']) && $s['apptLocation'] !== '' ? mb_substr((string) $s['apptLocation'], 0, 255) : null,
+                $apptDate,
             ]);
             $sid = (int) $pdo->lastInsertId();
             foreach (($s['docs'] ?? []) as $di => $d) {

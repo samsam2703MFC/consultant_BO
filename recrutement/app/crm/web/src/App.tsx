@@ -810,6 +810,11 @@ export default function App() {
                     </div>
                     <datalist id="crm-lieux">{(settings?.apptLocations ?? []).map((l) => <option key={locationText(l)} value={locationText(l)} />)}</datalist>
                   </div>
+                  <div style={{ gridColumn: '1 / -1' }}>
+                    <label style={drawerLabel}>Date proposée du rendez-vous (facultatif)</label>
+                    <input className="crm-in" type="date" value={cur.apptDate ?? ''} onChange={(e) => patchCur({ apptDate: e.target.value })} style={{ ...drawerInput, maxWidth: 220 }} />
+                    <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 4 }}>Pré-remplit la date lors de la prise de rendez-vous à cette étape (heure ajustable).</div>
+                  </div>
                 </div>
               )}
             </section>
@@ -1157,7 +1162,8 @@ export default function App() {
 function StageAppointmentCard({ candidate, stage }: { candidate: string; stage: Stage }) {
   const durMin = stage.apptDurationMin ?? 60
   const durLabel = durMin % 60 === 0 ? `${durMin / 60} h` : `${durMin} min`
-  const [when, setWhen] = useState('')
+  // Date proposée dans les paramètres de l'étape → pré-remplit le sélecteur (heure par défaut 09:00).
+  const [when, setWhen] = useState(stage.apptDate ? `${stage.apptDate}T09:00` : '')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<{ ok: boolean; msg: string } | null>(null)
 
