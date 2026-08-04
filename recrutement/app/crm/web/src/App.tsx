@@ -1611,14 +1611,17 @@ function CandidateTimeline({ messages, appointments, notes }: { messages: Messag
 function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: StageFile[]; onChange: () => void }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  // Label personnalisé du document ; à défaut, le nom du fichier téléversé.
+  const [docLabel, setDocLabel] = useState('')
   const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]; e.target.value = ''
     if (!f) return
     setBusy(true); setErr('')
-    const res = await uploadStageFile(stageIdx, f, f.name.replace(/\.[^.]+$/, ''))
+    const name = docLabel.trim() || f.name.replace(/\.[^.]+$/, '')
+    const res = await uploadStageFile(stageIdx, f, name)
     setBusy(false)
     if (res.id == null) { setErr(res.error || 'Échec de l\'envoi (PDF/JPG/PNG/DOCX, max 25 Mo).'); return }
-    onChange()
+    setDocLabel(''); onChange()
   }
   const remove = async (id: number) => { if (await deleteStageFile(id)) onChange() }
   return (
@@ -1637,10 +1640,16 @@ function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: 
           </div>
         ))}
         {files.length === 0 && <div style={{ textAlign: 'center', padding: 12, fontSize: '12.5px', color: '#B8B2A8', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 12 }}>Aucune annexe pour cette étape.</div>}
-        <label className="crm-add" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: 12, fontSize: '13px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>
-          <Plus />{busy ? 'Envoi…' : 'Ajouter une annexe (PDF)'}
-          <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx" onChange={onPick} disabled={busy} style={{ display: 'none' }} />
-        </label>
+        {/* Label personnalisé du document + upload (ex. « Étude de marché » ➡ + Upload PDF). */}
+        <div style={{ display: 'flex', gap: 8, alignItems: 'stretch', flexWrap: 'wrap' }}>
+          <input className="crm-in" value={docLabel} onChange={(e) => setDocLabel(e.target.value)} placeholder="Nom du document (ex. Étude de marché)"
+            style={{ flex: '1 1 220px', minWidth: 0, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', color: '#232220', background: '#fff', border: '1px solid rgba(35,34,32,.16)', borderRadius: 12, padding: '11px 13px' }} />
+          <label className="crm-add" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
+            <Plus />{busy ? 'Envoi…' : 'Upload PDF'}
+            <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx" onChange={onPick} disabled={busy} style={{ display: 'none' }} />
+          </label>
+        </div>
+        <div style={{ fontSize: '11px', color: '#B8B2A8' }}>Donnez un nom au document puis choisissez le fichier. Sans nom, le nom du fichier est utilisé. PDF/JPG/PNG/DOCX, 25 Mo max.</div>
         {err && <div style={{ fontSize: '12px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
       </div>
     </section>

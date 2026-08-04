@@ -10,6 +10,8 @@ export type Opportunity = {
   id: number; position: number; city: string; spot: string; surface: string
   revenue: string; investment: string; completion: string; status: string
   kind: OppKind; photo: string | null; archived: number
+  // Études de marché (PDF) attachées à l'emplacement.
+  marketPre?: string | null; marketFull?: string | null
   // onLanding : proposé dans la liste « Emplacement souhaité » de la page franchise.
   // ready : faux tant que la migration landing-zones.sql n'a pas été passée.
   onLanding?: boolean; ready?: boolean
@@ -301,6 +303,21 @@ export async function archiveOpportunity(id: number, archived: boolean): Promise
 
 export async function deleteOpportunity(id: number): Promise<boolean> {
   try { const r = await apiFetch(`/opportunities/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
+/** Téléverse une étude de marché (PDF) pour un emplacement — slot « pre » (pré-étude) ou « full » (étude complète). */
+export async function uploadOpportunityMarketFile(id: number, slot: 'pre' | 'full', file: File): Promise<{ ok: boolean; file?: string; error?: string }> {
+  try {
+    const fd = new FormData(); fd.append('file', file); fd.append('slot', slot)
+    const r = await apiFetch(`/opportunities/${id}/market-file`, { method: 'POST', body: fd })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return { ok: false, error: (d && (d.detail || d.error)) || `Échec (HTTP ${r.status}).` }
+    return { ok: true, file: (d && d.file) || undefined }
+  } catch { return { ok: false, error: 'Réseau indisponible.' } }
+}
+/** Détache l'étude de marché (slot « pre » ou « full ») d'un emplacement. */
+export async function clearOpportunityMarketFile(id: number, slot: 'pre' | 'full'): Promise<boolean> {
+  try { const r = await apiFetch(`/opportunities/${id}/market-file/${slot}`, { method: 'DELETE' }); return r.ok } catch { return false }
 }
 
 /**

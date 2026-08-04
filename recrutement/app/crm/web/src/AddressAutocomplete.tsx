@@ -17,15 +17,20 @@ export function loadGoogleMaps(key: string): Promise<any> {
   return mapsPromise
 }
 
-/** Champ adresse : autocomplétion Google Places si une clé Maps est fournie, sinon input simple. */
-export default function AddressAutocomplete({ value, onChange, apiKey, placeholder, style, inputRef }: {
-  value: string; onChange: (v: string) => void; apiKey?: string; placeholder?: string
+/** Coordonnées retournées par la sélection d'un lieu Google. */
+export type GeoPlace = { address: string; lat: number | null; lng: number | null }
+
+/** Champ adresse : autocomplétion Google Places si une clé Maps est fournie, sinon input simple.
+ *  `onPlace` reçoit l'adresse ET la géolocalisation (lat/lng) du lieu choisi. */
+export default function AddressAutocomplete({ value, onChange, onPlace, apiKey, placeholder, style, inputRef }: {
+  value: string; onChange: (v: string) => void; onPlace?: (p: GeoPlace) => void; apiKey?: string; placeholder?: string
   style?: React.CSSProperties; inputRef?: React.RefObject<HTMLInputElement>
 }) {
   const localRef = useRef<HTMLInputElement>(null)
   const ref = inputRef ?? localRef
   const acRef = useRef<any>(null)
   const onChangeRef = useRef(onChange); onChangeRef.current = onChange
+  const onPlaceRef = useRef(onPlace); onPlaceRef.current = onPlace
 
   useEffect(() => {
     if (!apiKey || !ref.current || acRef.current) return
@@ -33,13 +38,15 @@ export default function AddressAutocomplete({ value, onChange, apiKey, placehold
     loadGoogleMaps(apiKey).then((g) => {
       if (cancelled || !ref.current || acRef.current || !g?.maps?.places?.Autocomplete) return
       const ac = new g.maps.places.Autocomplete(ref.current, {
-        fields: ['formatted_address', 'name'],
+        fields: ['formatted_address', 'name', 'geometry'],
         componentRestrictions: { country: ['be', 'fr', 'lu'] },
       })
       ac.addListener('place_changed', () => {
         const p = ac.getPlace()
         const addr = (p && (p.formatted_address || p.name)) || (ref.current ? ref.current.value : '')
         onChangeRef.current(addr)
+        const loc = p?.geometry?.location
+        if (loc && onPlaceRef.current) onPlaceRef.current({ address: addr, lat: loc.lat(), lng: loc.lng() })
       })
       acRef.current = ac
     }).catch(() => { /* clé invalide / réseau : on garde la saisie manuelle */ })
