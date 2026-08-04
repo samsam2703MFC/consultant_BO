@@ -119,15 +119,15 @@ export default function App() {
   const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string } | null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
-  // Indicateur e-mail par candidat : ensemble des prospects ayant au moins un
-  // e-mail (envoyé ou reçu). Chaque ligne du Suivi candidats affiche l'icône
-  // Mail apricot seulement si son nom y figure. `msgFocus` = candidat vers
-  // lequel ouvrir la messagerie au clic sur l'icône.
-  const [emailProspects, setEmailProspects] = useState<Set<string>>(new Set())
+  // Indicateur e-mail par candidat : ensemble des candidats ayant au moins un
+  // e-mail reçu NON LU. La ligne du Suivi candidats affiche l'icône Mail apricot
+  // tant qu'un e-mail n'a pas été ouvert ; l'icône disparaît une fois lu.
+  // `msgFocus` = candidat vers lequel ouvrir la messagerie au clic sur l'icône.
+  const [unreadMailCands, setUnreadMailCands] = useState<Set<string>>(new Set())
   const [msgFocus, setMsgFocus] = useState<string | null>(null)
-  const reloadEmailProspects = () => {
-    listMessages().then((r) => setEmailProspects(new Set(
-      r.messages.filter((m) => m.channel === 'email' && m.prospect).map((m) => m.prospect as string),
+  const refreshUnreadMail = () => {
+    listMessages().then((r) => setUnreadMailCands(new Set(
+      r.messages.filter((m) => m.direction === 'entrant' && m.read === false && m.prospect).map((m) => m.prospect as string),
     )))
   }
   /** Ouvre la messagerie filtrée sur la conversation du candidat. */
@@ -200,7 +200,7 @@ export default function App() {
     getSettings().then(setSettings)
     listCampaigns().then(setCampaigns)
     reloadStageFiles()
-    reloadEmailProspects()
+    refreshUnreadMail()
     listTemplates().then(setTemplates)
   }, [auth])
   const doLogout = async () => { await logout(); loaded.current = false; setUser(null); setAuth('out') }
@@ -230,6 +230,9 @@ export default function App() {
     if (!seenReady.current || s.view !== 'candidates') return
     markSeen(s.candidates)
   }, [s.view, s.candidates])
+  // Revenir sur le Suivi candidats réévalue l'indicateur e-mail non lu : après
+  // avoir ouvert les e-mails dans la Messagerie, l'icône apricot disparaît.
+  useEffect(() => { if (s.view === 'candidates') refreshUnreadMail() }, [s.view])
   const newCandidates = seenReady.current ? s.candidates.filter((c) => !seen.has(candKey(c))).length : 0
   useEffect(() => {
     if (!loaded.current) return
@@ -248,7 +251,7 @@ export default function App() {
       if (authRef.current !== 'in' || editingRef.current) return
       getState().then((d) => { if (d) set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES }) })
       listOpportunities().then((o) => set({ opportunities: o }))
-      reloadEmailProspects()
+      refreshUnreadMail()
     }
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
@@ -265,6 +268,7 @@ export default function App() {
         try { new Notification("L'Atelier By — nouvel e-mail", { body: `${n} e-mail(s) reçu(s) non lu(s).`, tag: 'crm-mail' }) } catch { /* ignore */ }
       }
       prevUnread.current = n; setUnread(n)
+      if (s.view === 'candidates') refreshUnreadMail()   // garde l'icône Mail des lignes à jour
     }) }
     refresh()
     const iv = setInterval(refresh, 90000)
@@ -366,7 +370,7 @@ export default function App() {
     else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status}. À vérifier dans Messagerie.`)
     else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)
     listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))   // rafraîchir l'indicateur ✉
-    reloadEmailProspects()                                                    // maj de l'icône Mail de la ligne du candidat
+    refreshUnreadMail()                                                    // maj de l'icône Mail de la ligne du candidat
   }
   /** Génère (et éventuellement envoie à signer) un modèle d'étape pour un candidat, en 1 clic. */
   const genStageDoc = async (c: Candidate, stageName: string, tpl: DocTemplate, sign: boolean) => {
@@ -576,10 +580,10 @@ export default function App() {
                       </div>
                       <div className="crm-cand-status" style={{ width: 120, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
                       <div style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'center' }}>
-                        {emailProspects.has(c.name) && (
+                        {unreadMailCands.has(c.name) && (
                           <button
                             onClick={(e) => { e.stopPropagation(); openCandidateMail(c.name) }}
-                            className="crm-mailind" title={`Voir les e-mails de ${c.name}`} aria-label={`E-mails de ${c.name}`}
+                            className="crm-mailind" title={`E-mail non lu — ouvrir la conversation de ${c.name}`} aria-label={`E-mail non lu de ${c.name}`}
                             style={{ width: 30, height: 30, borderRadius: 8, border: 'none', background: '#FBEBDA', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flex: '0 0 auto' }}
                           >
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={APRICOT} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
