@@ -535,6 +535,8 @@ export type AiSettings = {
   costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
   // Motifs d'arrêt du parcours candidat — paramétrables par l'administrateur.
   closureReasons?: string[]
+  // Templates d'e-mails prédéfinis à l'arrêt du parcours (facultatif ; défauts front sinon).
+  closureTemplates?: { name: string; subject: string; body: string }[]
   dsConfigured?: boolean; dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string
   dsConsentUrl?: string; dsRedirectUri?: string
   pushAvailable?: boolean; cronToken?: string

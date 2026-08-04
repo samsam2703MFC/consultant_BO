@@ -57,6 +57,16 @@ const STAGE_VARS: { key: string; desc: string }[] = [
   { key: 'representant', desc: 'Nom du représentant de la marque (Paramètres)' },
 ]
 
+/** Templates d'e-mails prédéfinis à l'arrêt du parcours (surchargables via settings.closureTemplates). */
+const CLOSURE_TEMPLATES: { name: string; subject: string; body: string }[] = [
+  { name: 'Candidature non retenue', subject: "Votre candidature — L'Atelier By",
+    body: "Bonjour {prenom},\n\nNous vous remercions pour l'intérêt que vous portez à L'Atelier By et pour le temps consacré à votre candidature.\n\nAprès étude attentive de votre dossier, nous ne sommes pas en mesure d'y donner une suite favorable à ce stade. Nous vous souhaitons beaucoup de réussite dans vos projets.\n\nBien à vous,\nL'équipe recrutement — L'Atelier By" },
+  { name: 'Désistement du candidat', subject: "Suite à votre décision — L'Atelier By",
+    body: "Bonjour {prenom},\n\nNous prenons note de votre décision de ne pas poursuivre le parcours de franchise L'Atelier By. Nous respectons ce choix et restons à votre disposition si votre projet venait à évoluer.\n\nBien à vous,\nL'équipe L'Atelier By" },
+  { name: 'Projet reporté', subject: "Votre projet — L'Atelier By",
+    body: "Bonjour {prenom},\n\nComme convenu, nous mettons votre dossier en pause. Recontactez-nous dès que vous souhaiterez reprendre votre projet : nous serons ravis de poursuivre l'aventure avec vous.\n\nBien à vous,\nL'équipe L'Atelier By" },
+]
+
 interface State {
   view: View
   openIdx: number | null
@@ -125,6 +135,11 @@ export default function App() {
   // `msgFocus` = candidat vers lequel ouvrir la messagerie au clic sur l'icône.
   const [unreadMailCands, setUnreadMailCands] = useState<Set<string>>(new Set())
   const [msgFocus, setMsgFocus] = useState<string | null>(null)
+  // Arrêt du parcours : e-mail d'information au candidat (template prédéfini, éditable).
+  const [stopMail, setStopMail] = useState(false)
+  const [stopTpl, setStopTpl] = useState('')
+  const [stopSubject, setStopSubject] = useState('')
+  const [stopBody, setStopBody] = useState('')
   const refreshUnreadMail = () => {
     listMessages().then((r) => setUnreadMailCands(new Set(
       r.messages.filter((m) => m.direction === 'entrant' && m.read === false && m.prospect).map((m) => m.prospect as string),
@@ -232,7 +247,20 @@ export default function App() {
   }, [s.view, s.candidates])
   // Revenir sur le Suivi candidats réévalue l'indicateur e-mail non lu : après
   // avoir ouvert les e-mails dans la Messagerie, l'icône apricot disparaît.
-  useEffect(() => { if (s.view === 'candidates') refreshUnreadMail() }, [s.view])
+  useEffect(() => {
+    if (s.view !== 'candidates') return
+    refreshUnreadMail()
+    // Entrer dans le suivi recharge la liste depuis le serveur : les candidats
+    // du formulaire landing y apparaissent aussitôt (bug « ne remontent pas »).
+    if (!editingRef.current) getState().then((d) => { if (d) set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES }) })
+  }, [s.view])
+  // À l'ouverture de la modale d'arrêt : proposer l'e-mail si le candidat a une
+  // adresse et le SMTP est connecté ; réinitialiser le template.
+  useEffect(() => {
+    if (!s.showClosure) return
+    setStopTpl(''); setStopSubject(''); setStopBody('')
+    setStopMail(!!(cd?.email && settings?.smtpConfigured))
+  }, [s.showClosure])
   const newCandidates = seenReady.current ? s.candidates.filter((c) => !seen.has(candKey(c))).length : 0
   useEffect(() => {
     if (!loaded.current) return
@@ -254,7 +282,10 @@ export default function App() {
       refreshUnreadMail()
     }
     window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
+    // Rafraîchissement périodique : les candidats arrivés par le formulaire de la
+    // landing remontent automatiquement dans le suivi, sans rechargement manuel.
+    const iv = setInterval(onFocus, 60000)
+    return () => { clearInterval(iv); window.removeEventListener('focus', onFocus) }
   }, [])
 
   // ---- e-mails reçus non lus : pastille apricot + notification navigateur ----
@@ -398,17 +429,33 @@ export default function App() {
     patchCand((x) => { x.stageIdx = Math.min(N - 1, x.stageIdx + 1) }); set({ stageModalOpen: false })
     void sendStageEmail(c, nextStage, nextIdx)
   }
-  const confirmClosure = () => {
+  const confirmClosure = async () => {
     const reason = s.closureReason.trim()
     if (!reason) return                       // motif requis
     const note = s.closureNote.trim()
     const by = user?.name || user?.email || ''
+    const c = cd
     // On fige l'étape exacte où le candidat s'arrête + l'auteur de l'action (audit).
-    patchCand((c) => {
-      c.closed = true; c.closureNote = note; c.closureReason = reason; c.closedDate = today()
-      c.closedStageIdx = clamp(c.stageIdx, N); c.closedBy = by; c.waiting = false
+    patchCand((x) => {
+      x.closed = true; x.closureNote = note; x.closureReason = reason; x.closedDate = today()
+      x.closedStageIdx = clamp(x.stageIdx, N); x.closedBy = by; x.waiting = false
     })
+    const send = stopMail && !!c?.email && stopBody.trim() !== ''
     set({ showClosure: false, stageModalOpen: false, closureNote: '', closureReason: '' })
+    // Envoi automatique de l'e-mail d'information au candidat (template d'arrêt).
+    if (send && c) {
+      const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject: stopSubject, body: stopBody, tags: ['Arrêt parcours'] })
+      if (res.ok && res.status === 'envoye') showFlash(true, `Parcours de ${c.name} arrêté — e-mail envoyé.`)
+      else if (res.ok) showFlash(false, `Parcours arrêté. E-mail enregistré en ${res.status} (Messagerie).`)
+      else showFlash(false, `Parcours arrêté. Échec de l'e-mail : ${res.error || 'erreur'}.`)
+    }
+  }
+  // Templates d'arrêt (surchargeables via settings), et remplissage objet/corps.
+  const closureTemplates = settings?.closureTemplates?.length ? settings.closureTemplates : CLOSURE_TEMPLATES
+  const pickStopTemplate = (name: string) => {
+    setStopTpl(name)
+    const t = closureTemplates.find((x) => x.name === name)
+    if (t && cd && mStage) { const vars = buildVars(cd, mStage, settings); setStopSubject(applyVars(t.subject, vars)); setStopBody(applyVars(t.body, vars)) }
   }
 
   // ================= derived =================
@@ -1058,6 +1105,25 @@ export default function App() {
                 </select>
                 <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Note de clôture</label>
                 <textarea className="crm-in" rows={4} value={s.closureNote} onChange={(e) => set({ closureNote: e.target.value })} placeholder="Ex. : Boutique ouverte le 12/09 — dossier complet. Ou : financement refusé par la banque le 03/07." style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
+                {cd.email && (
+                  <div style={{ marginTop: 16, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14 }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '13px', color: '#232220', fontWeight: 500, cursor: 'pointer' }}>
+                      <input type="checkbox" checked={stopMail} onChange={(e) => setStopMail(e.target.checked)} style={{ width: 15, height: 15, accentColor: ACCENT }} />
+                      Envoyer un e-mail d'information au candidat
+                    </label>
+                    {stopMail && (
+                      <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <select className="crm-in" value={stopTpl} onChange={(e) => pickStopTemplate(e.target.value)} style={{ ...drawerInput, fontSize: '13px', appearance: 'auto' }}>
+                          <option value="">— Template d'e-mail prédéfini —</option>
+                          {closureTemplates.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
+                        </select>
+                        <input className="crm-in" value={stopSubject} onChange={(e) => setStopSubject(e.target.value)} placeholder="Objet de l'e-mail" style={{ ...drawerInput, fontSize: '13px' }} />
+                        <textarea className="crm-in" rows={5} value={stopBody} onChange={(e) => setStopBody(e.target.value)} placeholder="Choisissez un template ou rédigez le message…" style={{ ...drawerInput, fontSize: '13px', lineHeight: 1.5, resize: 'vertical' }} />
+                        {!settings?.smtpConfigured && <div style={{ fontSize: '11.5px', color: '#9B2C2C' }}>E-mail non connecté : le message sera enregistré en brouillon dans la Messagerie.</div>}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
               <div style={{ display: 'flex', gap: 10, padding: '18px 24px 22px' }}>
                 <button onClick={() => set({ showClosure: false })} style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer' }}>Annuler</button>
