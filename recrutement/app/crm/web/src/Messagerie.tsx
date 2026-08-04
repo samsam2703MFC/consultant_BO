@@ -58,14 +58,16 @@ const rowWho = (m: Message) => m.prospect || (m.direction === 'entrant' ? (m.fro
 const snippet = (m: Message) => m.body.split('\n').find((l) => l.trim())?.trim() ?? ''
 const isUnread = (m: Message) => m.direction === 'entrant' && m.read === false
 
-export default function Messagerie({ candidates, user, onUnread }: { candidates: ProspectLite[]; user: string; onUnread?: (n: number) => void }) {
+export default function Messagerie({ candidates, user, onUnread, initialProspect }: { candidates: ProspectLite[]; user: string; onUnread?: (n: number) => void; initialProspect?: string | null }) {
   const [messages, setMessages] = useState<Message[]>([])
   const [hiddenMsgs, setHiddenMsgs] = useState<Message[]>([])
   const [smtpConfigured, setSmtpConfigured] = useState(false)
   const [imapConfigured, setImapConfigured] = useState(false)
   const [loading, setLoading] = useState(true)
   const [fetching, setFetching] = useState(false)
-  const [selected, setSelected] = useState<string>('@recus') // '@recus' = boîte de réception (défaut façon boîte mail)
+  // Ouverture ciblée depuis le Suivi candidats (clic sur l'icône Mail d'une
+  // ligne) : on démarre sur la conversation de ce candidat ; sinon boîte de réception.
+  const [selected, setSelected] = useState<string>(initialProspect || '@recus') // '@recus' = boîte de réception (défaut façon boîte mail)
   const [search, setSearch] = useState('')
   const [openId, setOpenId] = useState<number | null>(null)
   const [compose, setCompose] = useState<null | { prospect?: string; to?: string; subject?: string }>(null)
@@ -90,6 +92,9 @@ export default function Messagerie({ candidates, user, onUnread }: { candidates:
     await loadHidden()
   }
   useEffect(() => { if (selected === '@masques') void loadHidden() }, [selected])
+  // Si le candidat ciblé change (nouveau clic depuis le Suivi candidats), on
+  // recadre le fil sur sa conversation.
+  useEffect(() => { if (initialProspect) setSelected(initialProspect) }, [initialProspect])
   const relever = async () => {
     setFetching(true)
     const r = await fetchInbox()
