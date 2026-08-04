@@ -619,6 +619,8 @@ function settings_public(): array
         'imapHost'       => setting('imap_host'),
         'imapPort'       => setting('imap_port'),
         'imapUser'       => setting('imap_user'),
+        // Actualisation automatique de la boîte mail (secondes ; défaut 10).
+        'mailPollSeconds' => (int) (setting('mail_poll_seconds') ?: 10),
         'costFixed'      => (float) (setting('cost_fixed') ?: 0),
         'costSignature'  => (float) (setting('cost_signature') ?: 0),
         'costAds'        => (float) (setting('cost_ads') ?: 0),
@@ -2804,6 +2806,8 @@ try {
         if (isset($b['mailLayout'])) setting_put('mail_layout', mb_substr((string) $b['mailLayout'], 0, 20000));
         if (isset($b['mailHtml']))   setting_put('mail_html', !empty($b['mailHtml']) ? '1' : '0');
         if (isset($b['siteUrl']))    setting_put('site_url', trim((string) $b['siteUrl']));
+        // Intervalle d'actualisation automatique de la boîte mail (3–3600 s).
+        if (isset($b['mailPollSeconds'])) setting_put('mail_poll_seconds', (string) max(3, min(3600, (int) $b['mailPollSeconds'])));
         if (isset($b['apptColors']) && is_array($b['apptColors'])) {
             $map = [];
             foreach ($b['apptColors'] as $k => $v) {

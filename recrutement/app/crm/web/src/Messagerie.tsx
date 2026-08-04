@@ -76,13 +76,13 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
   const [showSettings, setShowSettings] = useState(false)
   const [settings, setSettings] = useState<AiSettings | null>(null)
 
-  const reload = async () => {
-    setLoading(true)
+  const reload = async (silent = false) => {
+    if (!silent) setLoading(true)
     const { messages, smtpConfigured, imapConfigured } = await listMessages()
     setMessages(messages)
     setSmtpConfigured(smtpConfigured)
     setImapConfigured(imapConfigured)
-    setLoading(false)
+    if (!silent) setLoading(false)
   }
   const loadHidden = async () => { const { messages } = await listMessages({ hidden: true }); setHiddenMsgs(messages) }
   const setHidden = async (id: number, hidden: boolean) => {
@@ -102,16 +102,23 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
     if (r.ok) { await reload(); alert(r.added ? `${r.added} nouvel(s) e-mail(s) reçu(s).` : 'Aucun nouvel e-mail.') }
     else alert('Relève impossible : ' + (r.error || 'erreur'))
   }
-  useEffect(() => { void reload() }, [])
-  // Relève IMAP automatique toutes les 3 min tant que la réception est active.
+  useEffect(() => { void reload(); getSettings().then(setSettings) }, [])
+  // Actualisation automatique de la boîte à l'intervalle réglé dans les
+  // Paramètres (défaut 10 s) : relève IMAP (si la réception est active) puis
+  // rechargement silencieux de la liste, pour voir arriver les e-mails sans
+  // action manuelle. Suspendue quand l'onglet est en arrière-plan.
+  const pollSeconds = Math.max(3, settings?.mailPollSeconds ?? 10)
   useEffect(() => {
-    if (!imapConfigured) return
     const iv = setInterval(async () => {
-      const r = await fetchInbox()
-      if (r.ok && r.added) void reload()
-    }, 180000)
+      if (typeof document !== 'undefined' && document.hidden) return
+      if (imapConfigured) {
+        const r = await fetchInbox()
+        if (r.ok && r.added) { await reload(true); return }
+      }
+      await reload(true)
+    }, pollSeconds * 1000)
     return () => clearInterval(iv)
-  }, [imapConfigured])
+  }, [imapConfigured, pollSeconds])
 
   // Pastille de l'onglet : suit le nombre réel de non-lus (lecture par message).
   const unreadCount = useMemo(() => messages.filter(isUnread).length, [messages])
@@ -165,6 +172,7 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
     if (s === '') return messages
     if (s === '—') return messages.filter((m) => !m.prospect)
     if (s === '@etapes') return messages.filter((m) => (m.tags ?? []).includes('Étape'))
+    if (s === '@nonlus') return messages.filter(isUnread)
     if (s === '@recus') return messages.filter((m) => m.direction === 'entrant')
     if (s === '@envoyes') return messages.filter((m) => m.direction === 'sortant' && m.channel === 'email')
     if (s.startsWith('#')) return messages.filter((m) => (m.tags ?? []).includes(s.slice(1)))
@@ -202,6 +210,7 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
   const folderLabel = selected === '' ? 'Tous les échanges'
     : selected === '—' ? 'Sans prospect'
     : selected === '@etapes' ? 'Étapes'
+    : selected === '@nonlus' ? 'Non lus'
     : selected === '@recus' ? 'Boîte de réception'
     : selected === '@envoyes' ? 'Envoyés'
     : selected === '@masques' ? 'Masqués'
@@ -261,6 +270,7 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
           <div className="crm-msg-side-scroll" style={{ maxHeight: 560, overflowY: 'auto' }}>
             <SideGroup title="Dossiers">
               <SideItem icon="📥" name="Boîte de réception" active={selected === '@recus'} count={nRecus} hot={unreadCount} onClick={() => goFolder('@recus')} bold />
+              <SideItem icon="📬" name="Non lus" active={selected === '@nonlus'} count={0} hot={unreadCount} onClick={() => goFolder('@nonlus')} />
               <SideItem icon="📤" name="Envoyés" active={selected === '@envoyes'} count={nEnvoyes} onClick={() => goFolder('@envoyes')} />
               <SideItem icon="📩" name="Étapes" active={selected === '@etapes'} count={nEtapes} onClick={() => goFolder('@etapes')} />
               <SideItem icon="🗂" name="Tous les échanges" active={selected === ''} count={messages.length} onClick={() => goFolder('')} />
@@ -713,6 +723,8 @@ function SmtpSettingsModal({ settings, onClose, onPersist }: { settings: AiSetti
   const [imapEnabled, setImapEnabled] = useState(!!settings.imapEnabled)
   const [imapHost, setImapHost] = useState(settings.imapHost ?? '')
   const [imapPort, setImapPort] = useState(settings.imapPort ?? '993')
+  // Actualisation automatique de la boîte (secondes).
+  const [pollSec, setPollSec] = useState(String(settings.mailPollSeconds ?? 10))
 
   // Pré-remplissage intelligent : l'expéditeur (et le destinataire de test)
   // suivent l'utilisateur tant qu'ils n'ont pas été édités à la main.
@@ -728,7 +740,7 @@ function SmtpSettingsModal({ settings, onClose, onPersist }: { settings: AiSetti
   }
 
   const buildPayload = () => {
-    const p: Record<string, string | boolean> = { smtpHost: host.trim(), smtpPort: port.trim(), smtpSecure: secure, smtpUser: userName.trim(), smtpFrom: (from || userName).trim(), smtpFromName: fromName.trim(), imapEnabled, imapHost: imapHost.trim(), imapPort: imapPort.trim() }
+    const p: Record<string, string | boolean | number> = { smtpHost: host.trim(), smtpPort: port.trim(), smtpSecure: secure, smtpUser: userName.trim(), smtpFrom: (from || userName).trim(), smtpFromName: fromName.trim(), imapEnabled, imapHost: imapHost.trim(), imapPort: imapPort.trim(), mailPollSeconds: Math.max(3, parseInt(pollSec, 10) || 10) }
     if (pass.trim()) p.smtpPass = pass
     return p as Parameters<typeof saveSettings>[0]
   }
@@ -816,6 +828,15 @@ function SmtpSettingsModal({ settings, onClose, onPersist }: { settings: AiSetti
                 <div><label style={label}>Port</label><input style={input} value={imapPort} onChange={(e) => setImapPort(e.target.value)} placeholder="993" /></div>
               </div>
             )}
+          </div>
+
+          {/* Actualisation automatique de la boîte */}
+          <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14 }}>
+            <label style={label}>Actualisation automatique (secondes)</label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <input style={{ ...input, width: 110 }} type="number" min={3} max={3600} value={pollSec} onChange={(e) => setPollSec(e.target.value)} />
+              <span style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.45, flex: 1, minWidth: 180 }}>La boîte se recharge et relève les nouveaux e-mails à cet intervalle (défaut&nbsp;: 10&nbsp;s, minimum 3&nbsp;s).</span>
+            </div>
           </div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
