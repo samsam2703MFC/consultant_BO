@@ -65,6 +65,7 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
   const [imapConfigured, setImapConfigured] = useState(false)
   const [loading, setLoading] = useState(true)
   const [fetching, setFetching] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   // Ouverture ciblée depuis le Suivi candidats (clic sur l'icône Mail d'une
   // ligne) : on démarre sur la conversation de ce candidat ; sinon boîte de réception.
   const [selected, setSelected] = useState<string>(initialProspect || '@recus') // '@recus' = boîte de réception (défaut façon boîte mail)
@@ -101,6 +102,13 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
     setFetching(false)
     if (r.ok) { await reload(); alert(r.added ? `${r.added} nouvel(s) e-mail(s) reçu(s).` : 'Aucun nouvel e-mail.') }
     else alert('Relève impossible : ' + (r.error || 'erreur'))
+  }
+  // Actualisation manuelle immédiate (relève + rechargement silencieux).
+  const refreshNow = async () => {
+    if (refreshing) return
+    setRefreshing(true)
+    try { if (imapConfigured) await fetchInbox(); await reload(true) }
+    finally { setRefreshing(false) }
   }
   useEffect(() => { void reload(); getSettings().then(setSettings) }, [])
   // Actualisation automatique de la boîte à l'intervalle réglé dans les
@@ -252,6 +260,8 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
             <span style={{ width: 8, height: 8, borderRadius: 999, background: smtpConfigured ? '#1A6629' : '#CFC8BC' }} />
             {smtpConfigured ? 'E-mail connecté' : 'E-mail non connecté'}
           </span>
+          <button style={{ ...btn(), opacity: refreshing ? 0.6 : 1 }} disabled={refreshing} onClick={refreshNow} title="Actualiser la boîte maintenant">{refreshing ? '⟳ Actualisation…' : '⟳ Actualiser'}</button>
+          <button style={{ ...btn(), color: '#8A847C', fontWeight: 500 }} onClick={openSettings} title="Régler l'intervalle d'actualisation automatique de la boîte">⟳ Auto : {pollSeconds}s</button>
           {imapConfigured && <button style={{ ...btn(), opacity: fetching ? 0.6 : 1 }} disabled={fetching} onClick={relever}>{fetching ? 'Relève…' : '⭳ Relever les e-mails'}</button>}
           <button style={btn()} onClick={openSettings}>⚙ E-mail</button>
         </div>
