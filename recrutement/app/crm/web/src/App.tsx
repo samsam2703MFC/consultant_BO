@@ -119,6 +119,19 @@ export default function App() {
   const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string } | null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
+  // Indicateur e-mail par candidat : ensemble des prospects ayant au moins un
+  // e-mail (envoyé ou reçu). Chaque ligne du Suivi candidats affiche l'icône
+  // Mail apricot seulement si son nom y figure. `msgFocus` = candidat vers
+  // lequel ouvrir la messagerie au clic sur l'icône.
+  const [emailProspects, setEmailProspects] = useState<Set<string>>(new Set())
+  const [msgFocus, setMsgFocus] = useState<string | null>(null)
+  const reloadEmailProspects = () => {
+    listMessages().then((r) => setEmailProspects(new Set(
+      r.messages.filter((m) => m.channel === 'email' && m.prospect).map((m) => m.prospect as string),
+    )))
+  }
+  /** Ouvre la messagerie filtrée sur la conversation du candidat. */
+  const openCandidateMail = (name: string) => { setMsgFocus(name); set({ view: 'messagerie', openIdx: null, openCand: null }) }
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const showFlash = (ok: boolean, msg: string) => {
@@ -187,6 +200,7 @@ export default function App() {
     getSettings().then(setSettings)
     listCampaigns().then(setCampaigns)
     reloadStageFiles()
+    reloadEmailProspects()
     listTemplates().then(setTemplates)
   }, [auth])
   const doLogout = async () => { await logout(); loaded.current = false; setUser(null); setAuth('out') }
@@ -234,6 +248,7 @@ export default function App() {
       if (authRef.current !== 'in' || editingRef.current) return
       getState().then((d) => { if (d) set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES }) })
       listOpportunities().then((o) => set({ opportunities: o }))
+      reloadEmailProspects()
     }
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
@@ -351,6 +366,7 @@ export default function App() {
     else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status}. À vérifier dans Messagerie.`)
     else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)
     listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))   // rafraîchir l'indicateur ✉
+    reloadEmailProspects()                                                    // maj de l'icône Mail de la ligne du candidat
   }
   /** Génère (et éventuellement envoie à signer) un modèle d'étape pour un candidat, en 1 clic. */
   const genStageDoc = async (c: Candidate, stageName: string, tpl: DocTemplate, sign: boolean) => {
@@ -492,7 +508,7 @@ export default function App() {
                 <Tab active={s.view === 'emplacements'} onClick={() => set({ view: 'emplacements', openIdx: null, openCand: null })} icon={<><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /></>}>Emplacements</Tab>
                 <Tab active={s.view === 'documents'} onClick={() => set({ view: 'documents', openIdx: null, openCand: null })} icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></>}>Documents</Tab>
                 <Tab active={s.view === 'rendezvous'} onClick={() => set({ view: 'rendezvous', openIdx: null, openCand: null })} icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous</Tab>
-                <Tab active={s.view === 'messagerie'} notify={unread > 0} onClick={() => set({ view: 'messagerie', openIdx: null, openCand: null })} icon={<><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m22 6-10 7L2 6" /></>}>Messagerie</Tab>
+                <Tab active={s.view === 'messagerie'} notify={unread > 0} onClick={() => { setMsgFocus(null); set({ view: 'messagerie', openIdx: null, openCand: null }) }} icon={<><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m22 6-10 7L2 6" /></>}>Messagerie</Tab>
                 <Tab active={s.view === 'archives'} onClick={() => set({ view: 'archives', openIdx: null, openCand: null })} icon={<><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" /></>}>Archives</Tab>
                 <Tab active={s.view === 'analyse'} onClick={() => set({ view: 'analyse', openIdx: null, openCand: null })} icon={<><path d="M3 3v18h18" /><rect x="7" y="12" width="3" height="5" /><rect x="12" y="8" width="3" height="9" /><rect x="17" y="5" width="3" height="12" /></>}>Analyse</Tab>
               </div>
@@ -534,6 +550,7 @@ export default function App() {
                   <span className="crm-hidecol" style={{ width: 150, flex: '0 0 auto' }}>Localisation</span>
                   <span style={{ width: 210, flex: '0 0 auto' }}>Étape actuelle</span>
                   <span style={{ width: 120, flex: '0 0 auto' }}>Statut</span>
+                  <span style={{ width: 34, flex: '0 0 auto' }} />
                   <span className="crm-hidecol" style={{ width: 34, flex: '0 0 auto' }} />
                 </div>
                 {pipelineCands.length === 0 && (
@@ -558,6 +575,17 @@ export default function App() {
                         <div style={{ height: 5, borderRadius: 5, background: '#EFEAE1', overflow: 'hidden' }}><div style={{ width: ((sidx + 1) / N * 100) + '%', height: '100%', background: ACCENT, borderRadius: 5, transition: 'width .3s' }} /></div>
                       </div>
                       <div className="crm-cand-status" style={{ width: 120, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
+                      <div style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'center' }}>
+                        {emailProspects.has(c.name) && (
+                          <button
+                            onClick={(e) => { e.stopPropagation(); openCandidateMail(c.name) }}
+                            className="crm-mailind" title={`Voir les e-mails de ${c.name}`} aria-label={`E-mails de ${c.name}`}
+                            style={{ width: 30, height: 30, borderRadius: 8, border: 'none', background: '#FBEBDA', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flex: '0 0 auto' }}
+                          >
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={APRICOT} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
+                          </button>
+                        )}
+                      </div>
                       <div className="crm-hidecol" style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end' }}><Chevron /></div>
                     </div>
                   )
@@ -634,7 +662,7 @@ export default function App() {
 
           {s.view === 'rendezvous' && <Appointments candidates={s.candidates} stages={s.stages} />}
 
-          {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} onUnread={(n) => { setUnread(n); prevUnread.current = n }} />}
+          {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} initialProspect={msgFocus} onUnread={(n) => { setUnread(n); prevUnread.current = n }} />}
 
           {s.view === 'archives' && <Archives candidates={s.candidates} stages={s.stages} />}
 
