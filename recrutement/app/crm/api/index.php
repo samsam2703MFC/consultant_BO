@@ -88,6 +88,9 @@ function opp_row(array $r): array
         'status'     => $r['status'],
         'kind'       => $r['kind'],
         'photo'      => $r['photo'],
+        // Études de marché (PDF) attachées à l'emplacement (colonnes auto-créées).
+        'marketPre'  => $r['market_pre_file'] ?? null,
+        'marketFull' => $r['market_full_file'] ?? null,
         'archived'   => (int) $r['archived'],
         // proposé dans la liste « Emplacement souhaité » de la page franchise ;
         // ready = false tant que la migration landing-zones.sql n'est pas passée
@@ -99,11 +102,56 @@ function opp_row(array $r): array
     ];
 }
 
+/** Colonnes des études de marché (PDF) — créées automatiquement au besoin, sur
+ *  le modèle « l'API applique le schéma au premier appel » (pas de migration
+ *  manuelle requise). Best-effort : l'emplacement fonctionne même sans. */
+function opp_ensure_market_columns(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'market_pre_file'")->fetch();
+        if (!$has) {
+            db()->exec('ALTER TABLE cd_opportunities ADD COLUMN market_pre_file VARCHAR(255) NULL, ADD COLUMN market_full_file VARCHAR(255) NULL');
+        }
+    } catch (Throwable $e) { /* privilèges/absence : dégradation propre */ }
+}
+
 /** All opportunities (active AND archived) for the CRM manager. */
 function opps_all(): array
 {
+    opp_ensure_market_columns();
     $rows = db()->query('SELECT * FROM cd_opportunities ORDER BY archived, position, id')->fetchAll();
     return array_map('opp_row', $rows);
+}
+
+/** Store an uploaded market-study PDF (slot = pre|full) and save its web path. */
+function opp_market_file(int $id, string $slot): array
+{
+    opp_ensure_market_columns();
+    $col = $slot === 'full' ? 'market_full_file' : 'market_pre_file';
+    if (empty($_FILES['file']) || ($_FILES['file']['error'] ?? 1) !== UPLOAD_ERR_OK) out(['error' => 'no_file'], 422);
+    $f = $_FILES['file'];
+    $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+    if ($ext !== 'pdf') out(['error' => 'bad_type', 'detail' => 'PDF uniquement.'], 422);
+    if ((int) $f['size'] > 25 * 1024 * 1024) out(['error' => 'too_large', 'detail' => 'Fichier trop volumineux (25 Mo max).'], 422);
+    $dir = __DIR__ . '/../uploads/opportunities';
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) out(['error' => 'mkdir_failed'], 500);
+    $name = $id . '-' . $slot . '-' . bin2hex(random_bytes(4)) . '.pdf';
+    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
+    $web = '/crm/uploads/opportunities/' . $name;
+    db()->prepare("UPDATE cd_opportunities SET $col = ? WHERE id = ?")->execute([$web, $id]);
+    return ['ok' => true, 'file' => $web, 'slot' => $slot];
+}
+
+/** Detach a market-study PDF (slot = pre|full) from an opportunity. */
+function opp_market_clear(int $id, string $slot): array
+{
+    opp_ensure_market_columns();
+    $col = $slot === 'full' ? 'market_full_file' : 'market_pre_file';
+    db()->prepare("UPDATE cd_opportunities SET $col = NULL WHERE id = ?")->execute([$id]);
+    return ['ok' => true, 'slot' => $slot];
 }
 
 /** La colonne on_landing existe-t-elle ? (migration landing-zones.sql passée) */
@@ -2572,6 +2620,13 @@ try {
     }
     if ($method === 'POST' && preg_match('#^/opportunities/(\d+)/photo$#', $path, $m)) {
         out(opp_photo((int) $m[1]));
+    }
+    if ($method === 'POST' && preg_match('#^/opportunities/(\d+)/market-file$#', $path, $m)) {
+        $slot = (($_POST['slot'] ?? 'pre') === 'full') ? 'full' : 'pre';
+        out(opp_market_file((int) $m[1], $slot));
+    }
+    if ($method === 'DELETE' && preg_match('#^/opportunities/(\d+)/market-file/(pre|full)$#', $path, $m)) {
+        out(opp_market_clear((int) $m[1], $m[2]));
     }
 
     /* --- Annexes PDF par étape (jointes aux e-mails de clôture d'étape) --- */

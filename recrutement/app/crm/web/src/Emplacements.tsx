@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   listOpportunities, saveOpportunity, archiveOpportunity, deleteOpportunity,
-  uploadOpportunityPhoto, type Opportunity, type OppKind,
+  uploadOpportunityPhoto, uploadOpportunityMarketFile, clearOpportunityMarketFile,
+  getSettings, type Opportunity, type OppKind,
 } from './api'
+import AddressAutocomplete from './AddressAutocomplete'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -35,25 +37,42 @@ export default function Emplacements() {
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<Partial<Opportunity> | null>(null)
   const [photoFile, setPhotoFile] = useState<File | null>(null)
+  // Études de marché en attente d'envoi (jointes à l'enregistrement).
+  const [preFile, setPreFile] = useState<File | null>(null)
+  const [fullFile, setFullFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
+  const [mapsKey, setMapsKey] = useState<string>('')
   const fileRef = useRef<HTMLInputElement>(null)
 
   const load = () => listOpportunities().then(setItems)
   useEffect(() => { load() }, [])
+  // Clé Google Maps (Paramètres) → active la recherche d'adresse géolocalisée.
+  useEffect(() => { getSettings().then((s) => setMapsKey(s.mapsApiKey || '')) }, [])
 
   const set = (patch: Partial<Opportunity>) => setEditing((e) => (e ? { ...e, ...patch } : e))
-  const openNew = () => { setEditing(emptyOpp()); setPhotoFile(null) }
-  const openEdit = (o: Opportunity) => { setEditing({ ...o }); setPhotoFile(null) }
-  const close = () => { setEditing(null); setPhotoFile(null) }
+  const resetFiles = () => { setPhotoFile(null); setPreFile(null); setFullFile(null) }
+  const openNew = () => { setEditing(emptyOpp()); resetFiles() }
+  const openEdit = (o: Opportunity) => { setEditing({ ...o }); resetFiles() }
+  const close = () => { setEditing(null); resetFiles() }
 
   const save = async () => {
     if (!editing || busy) return
     setBusy(true)
     const id = await saveOpportunity(editing.id ?? null, editing)
     if (id != null && photoFile) await uploadOpportunityPhoto(id, photoFile)
+    if (id != null && preFile) await uploadOpportunityMarketFile(id, 'pre', preFile)
+    if (id != null && fullFile) await uploadOpportunityMarketFile(id, 'full', fullFile)
     setBusy(false)
     close()
     await load()
+  }
+  /** Détache une étude déjà enregistrée (emplacement existant). */
+  const clearMarket = async (slot: 'pre' | 'full') => {
+    if (!editing?.id) { slot === 'pre' ? setPreFile(null) : setFullFile(null); return }
+    if (await clearOpportunityMarketFile(editing.id, slot)) {
+      set(slot === 'pre' ? { marketPre: null } : { marketFull: null })
+      slot === 'pre' ? setPreFile(null) : setFullFile(null)
+    }
   }
   const toggleArchive = async (o: Opportunity) => { await archiveOpportunity(o.id, !o.archived); await load() }
   /** Propose (ou retire) l'emplacement dans la liste du formulaire de la page franchise. */
@@ -136,7 +155,12 @@ export default function Emplacements() {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <Field label="Ville"><input style={input} value={editing.city ?? ''} onChange={(e) => set({ city: e.target.value })} /></Field>
-              <Field label="Emplacement / adresse"><input style={input} value={editing.spot ?? ''} onChange={(e) => set({ spot: e.target.value })} /></Field>
+              <Field label="Emplacement / adresse (Google)">
+                <AddressAutocomplete value={editing.spot ?? ''} apiKey={mapsKey || undefined} style={input}
+                  placeholder={mapsKey ? 'Rechercher une adresse…' : 'Adresse (clé Google Maps non configurée)'}
+                  onChange={(v) => set({ spot: v })}
+                  onPlace={(p) => set({ spot: p.address, lat: p.lat, lng: p.lng })} />
+              </Field>
               <Field label="Type (affiché)">
                 <select style={{ ...input, appearance: 'auto' }} value={editing.kind} onChange={(e) => set({ kind: e.target.value as OppKind })}>
                   {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
@@ -151,7 +175,22 @@ export default function Emplacements() {
               <Field label="Latitude (carte du site)"><input type="number" step="any" style={input} value={editing.lat ?? ''} onChange={(e) => set({ lat: e.target.value === '' ? null : parseFloat(e.target.value) })} placeholder="ex. 50.5981" /></Field>
               <Field label="Longitude (carte du site)"><input type="number" step="any" style={input} value={editing.lng ?? ''} onChange={(e) => set({ lng: e.target.value === '' ? null : parseFloat(e.target.value) })} placeholder="ex. 4.3285" /></Field>
             </div>
-            <p style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 0 0', lineHeight: 1.5 }}>Avec des coordonnées, l'emplacement apparaît en épingle sur la carte de la page franchise (openstreetmap.org — clic droit → « Afficher l'adresse » pour les trouver). Sans coordonnées, il n'y figure pas.</p>
+            <p style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 0 0', lineHeight: 1.5 }}>
+              Recherchez l'adresse ci-dessus via Google pour remplir automatiquement la latitude et la longitude — l'emplacement apparaît alors en épingle sur la carte de la page franchise. Vous pouvez aussi les saisir à la main.
+              {editing.lat != null && editing.lng != null && (
+                <> <a href={`https://www.google.com/maps/search/?api=1&query=${editing.lat},${editing.lng}`} target="_blank" rel="noreferrer" style={{ color: ACCENT, fontWeight: 600 }}>Voir sur Google Maps ↗</a></>
+              )}
+            </p>
+
+            {/* Études de marché (PDF) attachées à l'emplacement */}
+            <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', margin: '18px 0 0', paddingTop: 16 }}>
+              <div style={{ fontSize: '12px', color: '#5C5950', fontWeight: 600, marginBottom: 10 }}>Études de marché (PDF)</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <MarketFile title="Pré-étude de marché" url={editing.marketPre} pending={preFile} onPick={setPreFile} onClear={() => clearMarket('pre')} />
+                <MarketFile title="Étude de marché complète" url={editing.marketFull} pending={fullFile} onPick={setFullFile} onClear={() => clearMarket('full')} />
+              </div>
+              {!editing.id && (preFile || fullFile) && <p style={{ fontSize: '11px', color: '#B8B2A8', margin: '8px 0 0' }}>Les études seront jointes à l'enregistrement de l'emplacement.</p>}
+            </div>
 
             <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
               <button onClick={save} disabled={busy} style={{ flex: 1, background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 13, fontSize: '14px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: FONT }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
@@ -166,6 +205,33 @@ export default function Emplacements() {
 
 function Field({ label: l, children }: { label: string; children: React.ReactNode }) {
   return <div><label style={label}>{l}</label>{children}</div>
+}
+
+/** Ligne d'étude de marché : fichier existant (lien) ou en attente, + upload/remplacement/retrait. */
+function MarketFile({ title, url, pending, onPick, onClear }: {
+  title: string; url?: string | null; pending: File | null; onPick: (f: File | null) => void; onClear: () => void
+}) {
+  const has = !!url || !!pending
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: '10px 12px' }}>
+      <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 8, background: '#F4EFE8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }}>📄</span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220' }}>{title}</div>
+        <div style={{ fontSize: '11.5px', color: '#8A847C', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {pending
+            ? `${pending.name} — à enregistrer`
+            : url
+              ? <a href={url} target="_blank" rel="noreferrer" style={{ color: '#2E5FA6', fontWeight: 600, textDecoration: 'none' }}>Voir le PDF ↗</a>
+              : 'Aucun fichier'}
+        </div>
+      </div>
+      {has && <button type="button" onClick={onClear} title="Retirer" style={{ ...btn(), color: ACCENT }}>✕</button>}
+      <label style={{ ...btn(), cursor: 'pointer', whiteSpace: 'nowrap' }}>
+        {has ? 'Remplacer' : '+ Upload PDF'}
+        <input type="file" accept="application/pdf,.pdf" onChange={(e) => { onPick(e.target.files?.[0] ?? null); e.currentTarget.value = '' }} style={{ display: 'none' }} />
+      </label>
+    </div>
+  )
 }
 
 function btn(): React.CSSProperties {
