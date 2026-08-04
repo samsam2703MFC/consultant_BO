@@ -62,6 +62,20 @@ function lead_fill(string $tpl, array $v): string
     ]);
 }
 
+/** E-mail de la 1re étape du parcours CRM (« Dossier reçu ») — source unique de
+ *  l'accusé envoyé au candidat, pour fusionner l'ancien « demande d'information »
+ *  et l'étape « Dossier reçu » en une seule et même étape. */
+function first_stage_email(PDO $pdo): ?array
+{
+    try {
+        $r = $pdo->query('SELECT email_subject, email_body FROM crm_stages ORDER BY position LIMIT 1')->fetch();
+        if ($r && trim((string) ($r['email_subject'] ?? '')) !== '') {
+            return ['subject' => (string) $r['email_subject'], 'body' => (string) ($r['email_body'] ?? '')];
+        }
+    } catch (Throwable $e) { /* crm_stages absente : repli sur l'accusé par défaut */ }
+    return null;
+}
+
 /**
  * Trace un échange dans la messagerie du CRM (table crm_messages, liée au
  * prospect par son nom). Best-effort : table absente = aucun effet.
@@ -116,8 +130,13 @@ function lead_mails(PDO $pdo, array $v): array
         ]);
     }
 
-    $subject = lead_fill(lead_tpl('lead_ack_subject', LEAD_ACK_SUBJECT), $v);
-    $body    = lead_fill(lead_tpl('lead_ack_body', LEAD_ACK_BODY), $v);
+    // Accusé unique = e-mail de la 1re étape « Dossier reçu » (fin du doublon avec
+    // « demande d'information »), enrichi de l'accès à l'espace candidat.
+    $stage0 = first_stage_email($pdo);
+    $ackSubject = $stage0 ? $stage0['subject'] : lead_tpl('lead_ack_subject', LEAD_ACK_SUBJECT);
+    $ackBody    = $stage0 ? (rtrim($stage0['body']) . "\n\n{acces_portail}") : lead_tpl('lead_ack_body', LEAD_ACK_BODY);
+    $subject = lead_fill($ackSubject, $v);
+    $body    = lead_fill($ackBody, $v);
     // Version journalisée : le mot de passe temporaire est masqué.
     $logBody = !empty($v['accountPassword'])
         ? str_replace($v['accountPassword'], '••••••••', $body) : $body;
