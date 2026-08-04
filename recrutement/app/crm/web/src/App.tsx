@@ -321,17 +321,24 @@ export default function App() {
     patchCand((c) => { c.notes = [{ text: t, private: priv, author: 'Vous', date: "à l'instant" } as Note, ...c.notes] })
     set({ noteDraft: '', notePrivate: false })
   }
-  /** Envoie l'e-mail de l'étape au candidat (variables résolues), après confirmation. */
-  const sendStageEmail = async (c: Candidate, stage: Stage, stageIdx: number) => {
+  /**
+   * Ouvre l'aperçu de l'e-mail de l'étape pour le candidat (variables résolues),
+   * prêt à l'envoi. Renvoie true si l'aperçu s'affiche, false sinon (pas d'e-mail
+   * configuré, pas d'adresse candidat, ou SMTP non connecté). Les messages
+   * d'invite (`msg`) permettent d'adapter le libellé selon le contexte
+   * (validation d'étape vs encodage manuel d'un nouveau candidat).
+   */
+  const sendStageEmail = async (c: Candidate, stage: Stage, stageIdx: number, msg?: { noEmail?: string; noSmtp?: string }): Promise<boolean> => {
     const subjTpl = (stage.subject || '').trim()
     const bodyTpl = (stage.body || '').trim()
-    if (!subjTpl && !bodyTpl) return                       // pas d'e-mail configuré pour cette étape
-    if (!c.email) { showFlash(false, `Étape validée. Renseignez l'e-mail de ${c.name} dans son dossier pour l'envoi automatique.`); return }
-    if (!settings?.smtpConfigured) { showFlash(false, `Étape validée. Connectez l'e-mail (⚙ dans Messagerie) pour l'envoi automatique.`); return }
+    if (!subjTpl && !bodyTpl) return false                 // pas d'e-mail configuré pour cette étape
+    if (!c.email) { showFlash(false, msg?.noEmail ?? `Étape validée. Renseignez l'e-mail de ${c.name} dans son dossier pour l'envoi automatique.`); return false }
+    if (!settings?.smtpConfigured) { showFlash(false, msg?.noSmtp ?? `Étape validée. Connectez l'e-mail (⚙ dans Messagerie) pour l'envoi automatique.`); return false }
     const vars = buildVars(c, stage, settings)
     const subject = applyVars(subjTpl, vars)
     const body = applyVars(bodyTpl, vars)
     setStagePreview({ c, stage, stageIdx, subject, body })   // aperçu avant envoi
+    return true
   }
   /** Envoi effectif de l'e-mail d'étape, après l'aperçu. */
   const confirmSendStageEmail = async () => {
@@ -1087,6 +1094,13 @@ export default function App() {
             setAddOpen(false)
             set((st) => ({ candidates: [...st.candidates, c], view: 'candidates', openCand: st.candidates.length }))
             showFlash(true, `Candidat « ${c.name} » ajouté${c.campaignId ? ' et relié à sa campagne' : ''}. Retrouvez-le dans le pipeline et l'Analyse.`)
+            // Encodage manuel : l'e-mail de la 1re étape s'affiche aussitôt en
+            // aperçu complet, prêt à être envoyé au candidat depuis cette modale.
+            const first = s.stages[0]
+            if (first) void sendStageEmail(c, first, 0, {
+              noEmail: `Candidat « ${c.name} » ajouté. Renseignez son e-mail pour lui envoyer l'e-mail de la 1re étape « ${first.name} ».`,
+              noSmtp: `Candidat « ${c.name} » ajouté. Connectez l'e-mail (⚙ Messagerie) pour envoyer l'e-mail de la 1re étape « ${first.name} ».`,
+            })
           }}
         />
       )}
