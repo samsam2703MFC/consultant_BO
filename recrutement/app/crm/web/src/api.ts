@@ -280,6 +280,25 @@ export async function listAnsweredForms(): Promise<Set<string>> {
   } catch { return new Set() }
 }
 
+// ---- Vidéothèque de l'espace candidat (cd_videos) ----
+export type PortalVideo = { id: number; position: number; title: string; duration: string; url: string; requiresN2: boolean }
+export async function listPortalVideos(): Promise<PortalVideo[]> {
+  try { const r = await apiFetch('/portal-videos'); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.videos) ? d.videos : [] } catch { return [] }
+}
+export async function savePortalVideo(id: number | null, data: Partial<PortalVideo> & { move?: 'up' | 'down' }): Promise<PortalVideo | null> {
+  try {
+    const r = id == null
+      ? await apiFetch('/portal-videos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      : await apiFetch(`/portal-videos/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return d?.video ?? null
+  } catch { return null }
+}
+export async function deletePortalVideo(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/portal-videos/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
 // ---- Campagnes marketing (crm_campaigns) ----
 // Vivent hors de /state : gérées une par une par leurs propres endpoints.
 export type Campaign = {

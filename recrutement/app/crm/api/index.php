@@ -67,6 +67,32 @@ function crm_log(?int $userId, string $email, string $event): void
 
 function crm_authenticated(): bool { return !empty($_SESSION['crm_auth']); }
 
+/* ---- Vidéothèque de l'espace candidat (cd_videos) -------------------------
+ * Gérée depuis Paramètres → Vidéothèque. La colonne video_url (lien YouTube/
+ * Vimeo/mp4) s'ajoute toute seule : sans lien, la vidéo reste « à cocher vu ». */
+function ensure_portal_videos_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        $has = (bool) db()->query("SHOW COLUMNS FROM cd_videos LIKE 'video_url'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE cd_videos ADD COLUMN video_url VARCHAR(500) NULL');
+    } catch (Throwable $e) { /* table absente : les routes renverront vide */ }
+}
+
+function portal_video_row(array $r): array
+{
+    return [
+        'id' => (int) $r['id'], 'position' => (int) $r['position'],
+        'title' => (string) $r['title'], 'duration' => (string) $r['duration'],
+        'url' => (string) ($r['video_url'] ?? ''),
+        'requiresN2' => (int) ($r['requires_n2'] ?? 0) === 1,
+    ];
+}
+
+
+
 /* ---- Formulaires du parcours (crm_forms / crm_form_fields) ----------------
  * Les questions posées au candidat étaient écrites en dur dans le portail :
  * en changer une demandait un déploiement. Elles vivent maintenant en base,
@@ -3258,6 +3284,77 @@ try {
             $rows = db()->query('SELECT DISTINCT email, form_id FROM crm_form_answers')->fetchAll();
             out(['answered' => array_map(fn ($r) => ['email' => (string) $r['email'], 'formId' => (int) $r['form_id']], $rows)]);
         } catch (Throwable $e) { out(['answered' => []]); }   // table pas encore créée
+    }
+
+    /* --- Vidéothèque de l'espace candidat --------------------------------- */
+    if ($method === 'GET' && $path === '/portal-videos') {
+        ensure_portal_videos_schema();
+        try {
+            $rows = db()->query('SELECT * FROM cd_videos ORDER BY position, id')->fetchAll();
+            out(['videos' => array_map('portal_video_row', $rows)]);
+        } catch (Throwable $e) { out(['videos' => []]); }
+    }
+    if ($method === 'POST' && $path === '/portal-videos') {
+        ensure_portal_videos_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $title = mb_substr(trim((string) ($b['title'] ?? '')), 0, 140);
+        if ($title === '') out(['error' => 'title_required'], 422);
+        $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM cd_videos')->fetchColumn();
+        db()->prepare('INSERT INTO cd_videos (position, title, duration, thumb, requires_n2, video_url) VALUES (?,?,?,?,?,?)')
+            ->execute([
+                $pos, $title,
+                mb_substr(trim((string) ($b['duration'] ?? '')), 0, 12) ?: '—',
+                'clip1.svg',                                          // vignette générique
+                !empty($b['requiresN2']) ? 1 : 0,
+                trim((string) ($b['url'] ?? '')) !== '' ? mb_substr(trim((string) $b['url']), 0, 500) : null,
+            ]);
+        audit_log('portal_video_added', 'video', $title);
+        $r = db()->query('SELECT * FROM cd_videos WHERE id = ' . (int) db()->lastInsertId())->fetch();
+        out(['video' => portal_video_row($r)]);
+    }
+    if ($method === 'PUT' && preg_match('#^/portal-videos/(\d+)$#', $path, $vm)) {
+        ensure_portal_videos_schema();
+        $vid = (int) $vm[1];
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $cur = db()->query('SELECT * FROM cd_videos WHERE id = ' . $vid)->fetch();
+        if (!$cur) out(['error' => 'not_found'], 404);
+        // Déplacement : échange de position avec la voisine.
+        if (($b['move'] ?? '') === 'up' || ($b['move'] ?? '') === 'down') {
+            $dir = $b['move'] === 'up' ? '<' : '>';
+            $ord = $b['move'] === 'up' ? 'DESC' : 'ASC';
+            $st = db()->prepare("SELECT id, position FROM cd_videos WHERE position $dir ? ORDER BY position $ord LIMIT 1");
+            $st->execute([(int) $cur['position']]);
+            if ($n = $st->fetch()) {
+                db()->prepare('UPDATE cd_videos SET position = ? WHERE id = ?')->execute([(int) $n['position'], $vid]);
+                db()->prepare('UPDATE cd_videos SET position = ? WHERE id = ?')->execute([(int) $cur['position'], (int) $n['id']]);
+            }
+        } else {
+            $title = array_key_exists('title', $b) ? mb_substr(trim((string) $b['title']), 0, 140) : (string) $cur['title'];
+            if ($title === '') out(['error' => 'title_required'], 422);
+            db()->prepare('UPDATE cd_videos SET title = ?, duration = ?, requires_n2 = ?, video_url = ? WHERE id = ?')
+                ->execute([
+                    $title,
+                    array_key_exists('duration', $b) ? (mb_substr(trim((string) $b['duration']), 0, 12) ?: '—') : (string) $cur['duration'],
+                    array_key_exists('requiresN2', $b) ? (!empty($b['requiresN2']) ? 1 : 0) : (int) $cur['requires_n2'],
+                    array_key_exists('url', $b) ? (trim((string) $b['url']) !== '' ? mb_substr(trim((string) $b['url']), 0, 500) : null) : ($cur['video_url'] ?? null),
+                    $vid,
+                ]);
+            audit_log('portal_video_updated', 'video', $title);
+        }
+        $r = db()->query('SELECT * FROM cd_videos WHERE id = ' . $vid)->fetch();
+        out(['video' => portal_video_row($r)]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/portal-videos/(\d+)$#', $path, $vm)) {
+        ensure_portal_videos_schema();
+        $vid = (int) $vm[1];
+        $cur = db()->query('SELECT title FROM cd_videos WHERE id = ' . $vid)->fetch();
+        if (!$cur) out(['error' => 'not_found'], 404);
+        try { db()->prepare('DELETE FROM cd_video_progress WHERE video_id = ?')->execute([$vid]); } catch (Throwable $e) { /* fk cascade */ }
+        db()->prepare('DELETE FROM cd_videos WHERE id = ?')->execute([$vid]);
+        audit_log('portal_video_deleted', 'video', (string) $cur['title']);
+        out(['ok' => true]);
     }
 
     /* --- Micro-modules attachés aux étapes (#5) --- */

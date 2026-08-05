@@ -78,9 +78,9 @@ export default function Header({
           </span>
         </div>
 
-        <nav className="la-nav-wrap" style={{ display: 'flex', alignItems: 'center', gap: 30 }}>
+        <nav className="la-nav-wrap" style={{ display: 'flex', alignItems: 'center', gap: 30, overflowX: 'auto', scrollbarWidth: 'none' }}>
           <button className="la-nav" onClick={() => onNav('dashboard')} style={navStyle(view === 'dashboard')}>
-            Tableau de bord
+            Accueil
           </button>
           <button className="la-nav" onClick={() => onNav('parcours')} style={navStyle(view === 'parcours')}>
             Mon parcours

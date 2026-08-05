@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { RUBY, ABR, INK, MUT, FNT } from '../lib/theme'
-import BackButton from '../components/BackButton'
 import { api } from '../lib/api'
 import type { Video } from '../lib/types'
 
@@ -18,10 +17,11 @@ export default function Videos({
   const v = videos[sel] || videos[0]
   const seen = videos.filter((vi) => vi.progress >= 100).length
 
-  // Pas encore de fichiers vidéo : « lire » vaut lecture — la progression
-  // est enregistrée (et le badge Curieux tombe à 3 vidéos vues).
+  // Si un lien est réglé dans le CRM (YouTube, Vimeo, .mp4), il s'ouvre dans
+  // un nouvel onglet ; la vidéo est marquée vue dans les deux cas.
   const watch = async () => {
     if (!v || v.locked || marking) return
+    if (v.url) { try { window.open(v.url, '_blank', 'noopener') } catch { /* bloqué : on marque quand même */ } }
     setMarking(true)
     try { await api.videoProgress(v.id, 100); onWatched() } catch { /* réessayable */ }
     setMarking(false)
@@ -30,7 +30,6 @@ export default function Videos({
   if (!v) {
     return (
       <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 28px 72px', animation: 'laUp .35s ease both' }}>
-        <BackButton onClick={onBack} />
         <h1 style={{ fontWeight: 400, fontSize: '32px', letterSpacing: '-.02em', margin: '0 0 14px' }}>Vidéothèque</h1>
         <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: MUT, maxWidth: '52ch' }}>
           Les vidéos du parcours « Comment ça marche » seront bientôt disponibles ici.
@@ -41,7 +40,6 @@ export default function Videos({
 
   return (
     <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 28px 72px', animation: 'laUp .35s ease both' }}>
-      <BackButton onClick={onBack} />
       <div style={{ marginBottom: 26 }}>
         <p style={{ fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: MUT, fontWeight: 500, margin: '0 0 12px' }}>Comment ça marche</p>
         <h1 style={{ fontWeight: 400, fontSize: '32px', letterSpacing: '-.02em', margin: 0 }}>Vidéothèque</h1>

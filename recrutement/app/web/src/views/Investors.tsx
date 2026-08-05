@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { RUBY, ABR, INK, MUT, FNT, PLUM, fmt } from '../lib/theme'
 import { Lock } from '../components/Icons'
-import BackButton from '../components/BackButton'
 import type { Investor } from '../lib/types'
 
 export default function Investors({
@@ -29,7 +28,6 @@ export default function Investors({
 
   return (
     <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 28px 72px', animation: 'laUp .35s ease both' }}>
-      <BackButton onClick={onBack} />
       <div style={{ maxWidth: 620, marginBottom: 28 }}>
         <p style={{ fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: MUT, fontWeight: 500, margin: '0 0 12px' }}>Financement</p>
         <h1 style={{ fontWeight: 400, fontSize: '32px', letterSpacing: '-.02em', margin: '0 0 14px' }}>Investisseurs disponibles pour votre entreprise</h1>

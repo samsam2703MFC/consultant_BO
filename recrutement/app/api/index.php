@@ -803,6 +803,7 @@ function videos(int $cid): array
             'title'    => $r['title'],
             'duration' => $r['duration'],
             'thumb'    => $r['thumb'],
+            'url'      => (string) ($r['video_url'] ?? ''),
             'progress' => $prog,
             'locked'   => $locked,
             'status'   => $locked ? 'Niveau 2' : ($prog >= 100 ? 'Vu' : ($prog > 0 ? $prog . ' %' : $r['duration'])),

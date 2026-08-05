@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { RUBY, ABR, INK, MUT, HAIR, FONT } from '../lib/theme'
 import { Clock, Check } from '../components/Icons'
-import BackButton from '../components/BackButton'
 import { api } from '../lib/api'
 import type { Agenda as AgendaData } from '../lib/types'
 
@@ -48,7 +47,6 @@ export default function Agenda({
 
   return (
     <main className="la-pad" style={{ maxWidth: 920, margin: '0 auto', padding: '32px 28px 72px', animation: 'laUp .35s ease both' }}>
-      <BackButton onClick={onBack} />
       <div style={{ marginBottom: 24 }}>
         <p style={{ fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: MUT, fontWeight: 500, margin: '0 0 12px' }}>Rendez-vous</p>
         <h1 style={{ fontWeight: 400, fontSize: '32px', letterSpacing: '-.02em', margin: '0 0 10px' }}>Réservez votre entretien découverte</h1>

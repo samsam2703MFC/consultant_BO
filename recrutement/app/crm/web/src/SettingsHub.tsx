@@ -4,6 +4,7 @@ import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
 import FormsBlock from './FormsBlock'
+import VideothequeBlock from './VideothequeBlock'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -90,7 +91,7 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
 
 /** Onglets du back office « Paramètres » (le 5e, « Étapes du parcours », vit dans App.tsx
  *  aux côtés de son propre état d'édition — ce composant ne gère que les 4 autres). */
-export type SettingsHubTab = 'formulaires' | 'general' | 'integrations' | 'autres'
+export type SettingsHubTab = 'formulaires' | 'videotheque' | 'general' | 'integrations' | 'autres'
 
 export default function SettingsHub({ settings, onSaved, tab, stageNames }: { settings: AiSettings; onSaved: (s: AiSettings) => void; tab: SettingsHubTab; stageNames: string[] }) {
   return (
@@ -102,6 +103,7 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames }: { se
         <SitePhotosBlock />
         <SiteVideosBlock />
       </>)}
+      {tab === 'videotheque' && <VideothequeBlock />}
       {tab === 'general' && (<>
         <ContactsBlock settings={settings} onSaved={onSaved} />
         <LocationsBlock settings={settings} onSaved={onSaved} />

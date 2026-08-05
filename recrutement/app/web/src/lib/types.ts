@@ -43,6 +43,8 @@ export interface Video {
   title: string
   duration: string
   thumb: string
+  /** Lien réglé dans le CRM (YouTube, Vimeo, .mp4) — vide : rien à ouvrir. */
+  url: string
   progress: number
   locked: boolean
   status: string

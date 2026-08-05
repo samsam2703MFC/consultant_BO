@@ -131,18 +131,23 @@ export default function App() {
         )}
       </div>
       {sections.map && <div id="sec-map" style={{ scrollMarginTop: 76 }}><Emplacement candidate={candidate} opportunities={data.opportunities} onChosen={load} /></div>}
-      {/* Frontière claire entre « mon projet » et « découvrir le groupe ». */}
+      {/* Zone « Découvrir le groupe » : bande de fond légèrement plus chaude,
+          pour que l'œil sépare d'instinct « mon projet » des contenus L'Atelier By. */}
       {(sections.videos || sections.investors) && (
-        <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '34px 28px 0' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.1)' }} />
-            <span style={{ fontSize: 11, letterSpacing: '.22em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, whiteSpace: 'nowrap' }}>Découvrir L'Atelier By</span>
-            <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.1)' }} />
+        <div style={{ background: '#F7F4EF', borderTop: '1px solid rgba(35,34,32,.07)', marginTop: 34 }}>
+          <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '30px 28px 0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+              <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.1)' }} />
+              <span style={{ fontSize: 11, letterSpacing: '.22em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, whiteSpace: 'nowrap' }}>Découvrir L'Atelier By</span>
+              <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.1)' }} />
+            </div>
           </div>
+          {sections.videos && <div id="sec-videos" style={{ scrollMarginTop: 76 }}><Videos videos={data.videos} onBack={goDash} onWatched={load} /></div>}
+          {sections.investors && <div id="sec-investisseurs" style={{ scrollMarginTop: 76 }}><Investors investors={data.investors} level={candidate.level} onBack={goDash} /></div>}
         </div>
       )}
-      {sections.videos && <div id="sec-videos" style={{ scrollMarginTop: 76 }}><Videos videos={data.videos} onBack={goDash} onWatched={load} /></div>}
-      {sections.investors && <div id="sec-investisseurs" style={{ scrollMarginTop: 76 }}><Investors investors={data.investors} level={candidate.level} onBack={goDash} /></div>}
+      {/* Retour en haut — la page est longue, un geste doit suffire. */}
+      <BackToTop />
 
       {/* Surcouche « utilisateur » : identité, réponses aux formulaires et
           documents — ouverte depuis l'avatar ou le badge « Mon dossier ». */}
@@ -163,3 +168,19 @@ export default function App() {
   )
 }
 
+/** Bouton flottant « retour en haut », visible après un vrai défilement. */
+function BackToTop() {
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    const onScroll = () => setShow(window.scrollY > 600)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  if (!show) return null
+  return (
+    <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="Retour en haut"
+      style={{ position: 'fixed', right: 22, bottom: 22, zIndex: 90, width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: '#5C5950', cursor: 'pointer', boxShadow: '0 8px 24px rgba(28,25,22,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6" /></svg>
+    </button>
+  )
+}
