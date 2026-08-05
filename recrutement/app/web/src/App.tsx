@@ -119,7 +119,9 @@ export default function App() {
       <Dashboard candidate={candidate} data={data} zone="infos" />
       <div id="sec-agenda" style={{ scrollMarginTop: 76 }}>
         {sections.agenda ? (
-          <Agenda agenda={data.agenda} level={candidate.level} onBack={goDash} onBooked={load} />
+          <Agenda agenda={data.agenda} interlocutor={candidate.interlocutor}
+            interlocutorPhoto={data.teamPhotos?.[candidate.interlocutor.trim().toLowerCase()]}
+            onBack={goDash} onBooked={load} />
         ) : (
           /* Section coupée dans le CRM : grisée plutôt qu'absente. */
           <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '30px 28px' }}>

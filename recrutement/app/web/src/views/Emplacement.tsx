@@ -42,26 +42,39 @@ export default function Emplacement({ candidate, opportunities, onChosen }: {
     }
   }
 
+  // Flèches du carrousel : défilement d'une carte, au clic.
+  const scrollBy = (dir: number) => {
+    const el = document.getElementById('empl-carousel')
+    if (el) el.scrollBy({ left: dir * 268, behavior: 'smooth' })
+  }
+
   return (
     <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '36px 28px 56px' }}>
-      <p style={{ fontSize: 11, letterSpacing: '.16em', textTransform: 'uppercase', color: FNT, fontWeight: 600, margin: 0 }}>Votre boutique</p>
-      <h2 style={{ fontWeight: 400, fontSize: 26, letterSpacing: '-.02em', margin: '5px 0 18px' }}>
+      <p style={{ fontSize: 11, letterSpacing: '.22em', textTransform: 'uppercase', color: MUT, fontWeight: 500, margin: '0 0 12px' }}>Votre boutique</p>
+      <h2 style={{ fontWeight: 400, fontSize: 30, letterSpacing: '-.02em', margin: '0 0 8px' }}>
         {hasChosen && !changing ? 'Votre emplacement' : 'Choisissez votre emplacement'}
       </h2>
 
       {hasChosen && !changing ? (
-        <div style={{ background: '#fff', border: '1.5px solid ' + RUBY, borderRadius: 18, overflow: 'hidden', maxWidth: 520, boxShadow: '0 8px 28px rgba(141,29,44,.1)' }}>
-          {chosenOpp?.photo && <img src={chosenOpp.photo} alt={zone} style={{ width: '100%', height: 190, objectFit: 'cover', display: 'block' }} />}
-          <div style={{ padding: '20px 24px 22px' }}>
+        <div style={{ background: '#fff', border: '1.5px solid ' + RUBY, borderRadius: 18, overflow: 'hidden', maxWidth: 680, boxShadow: '0 8px 28px rgba(141,29,44,.1)', display: 'flex', flexWrap: 'wrap' }}>
+          {chosenOpp?.photo
+            ? <img src={chosenOpp.photo} alt={zone} style={{ flex: '1 1 260px', minHeight: 200, maxHeight: 260, objectFit: 'cover', display: 'block' }} />
+            : <div style={{ flex: '1 1 260px', minHeight: 200, background: '#F4EFE8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke={FNT} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round"><path d="M2 20h20" /><path d="M4 20V8l8-5 8 5v12" /><path d="M9 20v-6h6v6" /></svg>
+              </div>}
+          <div style={{ flex: '1 1 280px', padding: '22px 26px 24px', display: 'flex', flexDirection: 'column' }}>
             <div style={{ fontSize: 11, letterSpacing: '.16em', textTransform: 'uppercase', color: RUBY, fontWeight: 600, marginBottom: 6 }}>Emplacement souhaité</div>
-            <div style={{ fontSize: 21, fontWeight: 400, letterSpacing: '-.01em', color: INK }}>{zone}</div>
+            <div style={{ fontSize: 22, fontWeight: 400, letterSpacing: '-.01em', color: INK }}>{zone}</div>
             {chosenOpp && (
               <div style={{ fontSize: 13, color: MUT, marginTop: 6, lineHeight: 1.55 }}>
                 {[chosenOpp.surf, chosenOpp.status].filter(Boolean).join(' · ')}
               </div>
             )}
+            <div style={{ fontSize: 12.5, color: '#1A6629', fontWeight: 600, marginTop: 10 }}>
+              ✓ Transmis à votre interlocuteur — vous en parlerez ensemble.
+            </div>
             <button onClick={() => setChanging(true)}
-              style={{ marginTop: 16, background: 'transparent', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', borderRadius: 999, padding: '9px 18px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ marginTop: 'auto', alignSelf: 'flex-start', paddingTop: 14, background: 'transparent', border: 'none', color: MUT, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
               Changer d'emplacement
             </button>
           </div>
@@ -72,11 +85,23 @@ export default function Emplacement({ candidate, opportunities, onChosen }: {
         </div>
       ) : (
         <>
-          <p style={{ fontSize: 13.5, color: MUT, margin: '0 0 16px', maxWidth: '58ch', lineHeight: 1.6 }}>
-            Un clic suffit : votre choix est transmis à votre interlocuteur, vous pourrez en reparler ensemble.
-          </p>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, margin: '0 0 16px' }}>
+            <p style={{ fontSize: 13.5, color: MUT, margin: 0, maxWidth: '58ch', lineHeight: 1.6 }}>
+              Un clic suffit : votre choix est transmis à votre interlocuteur, vous pourrez en reparler ensemble.
+            </p>
+            {choices.length > 3 && (
+              <div style={{ display: 'flex', gap: 8, flex: '0 0 auto' }}>
+                {[-1, 1].map((d) => (
+                  <button key={d} onClick={() => scrollBy(d)} aria-label={d < 0 ? 'Précédent' : 'Suivant'}
+                    style={{ width: 36, height: 36, borderRadius: '50%', border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">{d < 0 ? <path d="m15 18-6-6 6-6" /> : <path d="m9 18 6-6-6-6" />}</svg>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           {/* Carrousel : défilement horizontal des emplacements disponibles. */}
-          <div style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 10, scrollSnapType: 'x mandatory' }}>
+          <div id="empl-carousel" style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 10, scrollSnapType: 'x mandatory' }}>
             {choices.map((o) => {
               const l = label(o)
               const loading = busy === l
@@ -99,6 +124,9 @@ export default function Emplacement({ candidate, opportunities, onChosen }: {
                   <div style={{ padding: '13px 15px 15px' }}>
                     <div style={{ fontSize: 14.5, fontWeight: 600, color: INK }}>{o.city}</div>
                     {o.spot && <div style={{ fontSize: 12, color: MUT, marginTop: 2 }}>{o.spot}</div>}
+                    {(o.surf || o.status) && (
+                      <div style={{ fontSize: 11.5, color: FNT, marginTop: 5 }}>{[o.surf, o.status].filter(Boolean).join(' · ')}</div>
+                    )}
                     <div style={{ marginTop: 10, fontSize: 12, fontWeight: 600, color: RUBY }}>
                       {loading ? 'Enregistrement…' : 'Choisir cet emplacement →'}
                     </div>
