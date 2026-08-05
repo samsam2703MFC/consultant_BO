@@ -96,7 +96,7 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames }: { se
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {tab === 'formulaires' && (<>
-        <FormsBlock />
+        <FormsBlock settings={settings} onSaved={onSaved} />
         <PortalBlock settings={settings} onSaved={onSaved} stageNames={stageNames} />
         <LandingContentBlock settings={settings} onSaved={onSaved} />
         <SitePhotosBlock />

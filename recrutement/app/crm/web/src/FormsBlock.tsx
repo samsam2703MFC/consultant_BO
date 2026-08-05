@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { listForms, saveForm, deleteForm, FORM_FIELD_TYPES, type CrmForm, type FormField, type FormFieldType } from './api'
+import { listForms, saveForm, deleteForm, saveSettings, FORM_FIELD_TYPES, type AiSettings, type CrmForm, type FormField, type FormFieldType } from './api'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -19,7 +19,45 @@ const hasOptions = (t: FormFieldType) => t === 'choice' || t === 'multi'
  * changer une demandait un déploiement. Elles se composent maintenant ici, et
  * chaque étape peut rattacher un formulaire à son micro-module « Questionnaire ».
  */
-export default function FormsBlock() {
+/** Notification interne envoyée au consultant quand un candidat valide un
+ *  micro-module (premier envoi d'un questionnaire). Jamais au candidat. */
+function NotifyBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [subj, setSubj] = useState(settings.formNotifySubject || 'Micro-module validé — {nom}')
+  const [body, setBody] = useState(settings.formNotifyBody || 'Le candidat {nom} pour la localisation de {zone} a rempli le formulaire « {formulaire} ».')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const r = await saveSettings({ formNotifySubject: subj.trim(), formNotifyBody: body.trim() })
+    setSaving(false)
+    if (r) { onSaved(r); setMsg({ ok: true, text: 'Modèle enregistré.' }) } else setMsg({ ok: false, text: "Échec de l'enregistrement." })
+  }
+  return (
+    <div style={{ marginTop: 20, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 18 }}>
+      <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220' }}>Notification au consultant</div>
+      <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 3, lineHeight: 1.5 }}>
+        Envoyée à l'adresse de l'équipe (Paramètres → Formulaire franchise) dès qu'un candidat remplit un questionnaire pour la première fois — jamais au candidat.
+        Variables : <b>{'{nom}'}</b>, <b>{'{zone}'}</b>, <b>{'{formulaire}'}</b>, <b>{'{email}'}</b>.
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 10, marginTop: 12 }} className="crm-contacts-grid">
+        <div>
+          <label style={label}>Objet</label>
+          <input style={input} value={subj} onChange={(e) => setSubj(e.target.value)} />
+        </div>
+        <div>
+          <label style={label}>Message (une ligne suffit)</label>
+          <input style={input} value={body} onChange={(e) => setBody(e.target.value)} />
+        </div>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12 }}>
+        <span style={{ fontSize: '12.5px', fontWeight: 600, color: msg ? (msg.ok ? '#1A6629' : ACCENT) : 'transparent' }}>{msg?.text ?? '.'}</span>
+        <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer le modèle'}</button>
+      </div>
+    </div>
+  )
+}
+
+export default function FormsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
   const [forms, setForms] = useState<CrmForm[]>([])
   const [openId, setOpenId] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
@@ -74,6 +112,7 @@ export default function FormsBlock() {
             onSaved={reload} onDelete={() => remove(f)} />
         ))}
       </div>
+      <NotifyBlock settings={settings} onSaved={onSaved} />
     </div>
   )
 }

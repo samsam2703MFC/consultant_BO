@@ -22,6 +22,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/db.php';
+require __DIR__ . '/mailer.php';
 $config = require __DIR__ . '/config.php';
 $GLOBALS['app_config'] = $config;
 
@@ -213,6 +214,10 @@ function form_submit(int $cid, int $formId, array $b): array
         $values[(int) $f['id']] = mb_substr($v, 0, 4000);
     }
 
+    // Premier envoi ou correction ? Le consultant n'est prévenu qu'une fois,
+    // au premier envoi — pas à chaque retouche d'une réponse.
+    $firstSubmit = form_submitted_at($formId, $email) === null;
+
     ensure_form_answers_schema();
     $pdo = db();
     $pdo->beginTransaction();
@@ -227,7 +232,44 @@ function form_submit(int $cid, int $formId, array $b): array
         $pdo->rollBack();
         json_out(['error' => 'save_failed'], 500);
     }
+    if ($firstSubmit) form_notify_consultant($cid, $def, $email);
     return ['ok' => true, 'submittedAt' => form_submitted_at($formId, $email)];
+}
+
+/**
+ * Prévient le consultant qu'un candidat vient de valider un micro-module
+ * (questionnaire rempli). E-mail interne uniquement — jamais au candidat.
+ * Best-effort : un échec d'envoi ne doit pas faire échouer l'enregistrement,
+ * la copie tracée dans la Messagerie du CRM garde de toute façon la trace.
+ */
+function form_notify_consultant(int $cid, array $def, string $email): void
+{
+    try {
+        $c = candidate_row($cid);
+        $name = trim((string) ($c['first_name'] ?? '') . ' ' . (string) ($c['last_name'] ?? ''));
+        $zone = trim((string) ($c['zone'] ?? '')) ?: 'localisation non renseignée';
+        // Modèle surchargeable depuis la base (crm_settings) sans redéploiement.
+        $subjTpl = setting('form_notify_subject') ?: 'Micro-module validé — {nom}';
+        $bodyTpl = setting('form_notify_body')
+            ?: "Le candidat {nom} pour la localisation de {zone} a rempli le formulaire « {formulaire} ».";
+        $vars = ['{nom}' => $name, '{zone}' => $zone, '{formulaire}' => (string) $def['name'], '{email}' => $email];
+        $subject = strtr($subjTpl, $vars);
+        $body = strtr($bodyTpl, $vars);
+        $to = setting('lead_mail_to') ?: (setting('recruiter_email') ?: 'franchise@atelierby.be');
+        $sent = false; $err = null;
+        if (smtp_configured()) $sent = smtp_send($to, $subject, $body, $err, [], mail_html_for($body));
+        // Trace dans la Messagerie du CRM, reliée à la fiche du candidat.
+        try {
+            db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+                ->execute([
+                    $name !== '' ? $name : null, 'sortant', 'email', $to, setting('smtp_from'),
+                    $subject, $body,
+                    $sent ? 'envoye' : 'echec',
+                    $sent ? null : ($err ?: ($to === '' ? 'destinataire manquant' : 'SMTP non configuré (CRM → Paramètres → E-mail)')),
+                    'Micro-module', 'Espace candidat',
+                ]);
+        } catch (Throwable $e) { /* messagerie indisponible : l'e-mail reste tenté */ }
+    } catch (Throwable $e) { /* la notification ne bloque jamais la réponse */ }
 }
 
 /** Visibilité des sections + contact affiché sur le tableau de bord. */

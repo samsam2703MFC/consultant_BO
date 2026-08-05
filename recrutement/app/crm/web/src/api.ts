@@ -720,6 +720,7 @@ export type AiSettings = {
   leadNotifySubject?: string; leadNotifyBody?: string
   portalSections?: { videos: boolean; badges: boolean; documents: boolean; map: boolean; investors: boolean; agenda: boolean }
   portalN2Stage?: number
+  formNotifySubject?: string; formNotifyBody?: string
   portalContactEmail?: string; portalWhatsapp?: string
   landingOffer?: LandingOfferItem[] | null
   landingNumbers?: LandingNumbers | null
@@ -756,6 +757,7 @@ export async function saveSettings(data: {
   leadNotifySubject?: string; leadNotifyBody?: string
   portalSections?: { videos: boolean; badges: boolean; documents: boolean; map: boolean; investors: boolean; agenda: boolean }
   portalN2Stage?: number
+  formNotifySubject?: string; formNotifyBody?: string
   portalContactEmail?: string; portalWhatsapp?: string
   landingOffer?: LandingOfferItem[]
   landingNumbers?: LandingNumbers

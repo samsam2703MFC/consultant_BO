@@ -985,6 +985,9 @@ function settings_public(): array
         ],
         // Étape du parcours à partir de laquelle l'espace candidat s'ouvre au Niveau 2.
         'portalN2Stage'  => (int) (setting('portal_n2_stage') ?? 3),
+        // Notification interne quand un candidat valide un micro-module.
+        'formNotifySubject' => setting('form_notify_subject') ?: '',
+        'formNotifyBody'    => setting('form_notify_body') ?: '',
         'portalContactEmail' => setting('portal_contact_email') ?: '',
         'portalWhatsapp'     => setting('portal_whatsapp') ?: '',
         'smtpConfigured' => smtp_configured(),
@@ -3886,6 +3889,8 @@ try {
             }
         }
         if (isset($b['portalN2Stage'])) setting_put('portal_n2_stage', (string) max(1, (int) $b['portalN2Stage']));
+        if (isset($b['formNotifySubject'])) setting_put('form_notify_subject', trim((string) $b['formNotifySubject']));
+        if (isset($b['formNotifyBody']))    setting_put('form_notify_body', trim((string) $b['formNotifyBody']));
         if (isset($b['portalContactEmail'])) setting_put('portal_contact_email', trim((string) $b['portalContactEmail']));
         if (isset($b['portalWhatsapp'])) setting_put('portal_whatsapp', trim((string) $b['portalWhatsapp']));
         // Contacts utilisés comme variables dans les e-mails d'étape.
