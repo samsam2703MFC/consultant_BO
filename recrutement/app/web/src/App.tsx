@@ -41,10 +41,16 @@ export default function App() {
 
   if (needLogin) return <LoginScreen onDone={load} />
 
+  // Espace « one page » : toutes les sections vivent sur la même page, la
+  // navigation fait défiler jusqu'à l'ancre demandée au lieu de changer d'écran.
   const nav = (v: View) => {
     setView(v)
     setQuiz(false)
-    try { window.scrollTo(0, 0) } catch { /* ignore */ }
+    try {
+      const el = document.getElementById('sec-' + v)
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      else window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch { /* ignore */ }
   }
 
   const goDash = () => nav('dashboard')
@@ -75,12 +81,7 @@ export default function App() {
     investors: data.sections?.investors !== false,
     agenda: data.sections?.agenda !== false,
   }
-  const viewSection: Partial<Record<View, keyof typeof sections>> = {
-    videos: 'videos', badges: 'badges', documents: 'documents',
-    map: 'map', investisseurs: 'investors', agenda: 'agenda',
-  }
-  const sectionKey = viewSection[view]
-  const effView: View = sectionKey && !sections[sectionKey] ? 'dashboard' : view
+  const effView: View = view
 
   const logout = async () => {
     try { await api.logout() } catch { /* la session locale suffit */ }
@@ -93,15 +94,17 @@ export default function App() {
     <div style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', background: '#FCFBF8', minHeight: '100vh', WebkitFontSmoothing: 'antialiased' }}>
       <Header view={effView} isN1={n1} initials={candidate.initials} sections={sections} onNav={nav} onProfil={() => nav('profil')} onLogout={logout} />
 
-      {effView === 'dashboard' && <Dashboard candidate={candidate} steps={data.journey} data={data} sections={sections} onNav={nav} />}
-      {effView === 'parcours' && <Parcours />}
-      {effView === 'badges' && sections.badges && <Badges badges={data.badges} onBack={goDash} />}
-      {effView === 'videos' && sections.videos && <Videos videos={data.videos} onBack={goDash} onOpenQuiz={() => setQuiz(true)} onWatched={load} />}
-      {effView === 'map' && sections.map && <Map locations={data.locations} opportunities={data.opportunities} level={candidate.level} onBack={goDash} />}
-      {effView === 'investisseurs' && sections.investors && <Investors investors={data.investors} level={candidate.level} onBack={goDash} />}
-      {effView === 'documents' && sections.documents && <Documents documents={data.documents} onBack={goDash} />}
-      {effView === 'agenda' && sections.agenda && <Agenda agenda={data.agenda} level={candidate.level} onBack={goDash} onBooked={load} />}
-      {effView === 'profil' && <Profile candidate={candidate} onBack={goDash} onApplied={load} />}
+      {/* Une seule page : le tableau de bord (qui ouvre sur le questionnaire à
+          compléter s'il y en a un), puis chaque section à la suite. */}
+      <div id="sec-dashboard"><Dashboard candidate={candidate} steps={data.journey} data={data} sections={sections} onNav={nav} /></div>
+      <div id="sec-parcours" style={{ scrollMarginTop: 76 }}><Parcours /></div>
+      {sections.videos && <div id="sec-videos" style={{ scrollMarginTop: 76 }}><Videos videos={data.videos} onBack={goDash} onOpenQuiz={() => setQuiz(true)} onWatched={load} /></div>}
+      {sections.documents && <div id="sec-documents" style={{ scrollMarginTop: 76 }}><Documents documents={data.documents} onBack={goDash} /></div>}
+      {sections.badges && <div id="sec-badges" style={{ scrollMarginTop: 76 }}><Badges badges={data.badges} onBack={goDash} /></div>}
+      {sections.map && <div id="sec-map" style={{ scrollMarginTop: 76 }}><Map locations={data.locations} opportunities={data.opportunities} level={candidate.level} onBack={goDash} /></div>}
+      {sections.investors && <div id="sec-investisseurs" style={{ scrollMarginTop: 76 }}><Investors investors={data.investors} level={candidate.level} onBack={goDash} /></div>}
+      {sections.agenda && <div id="sec-agenda" style={{ scrollMarginTop: 76 }}><Agenda agenda={data.agenda} level={candidate.level} onBack={goDash} onBooked={load} /></div>}
+      <div id="sec-profil" style={{ scrollMarginTop: 76 }}><Profile candidate={candidate} onBack={goDash} onApplied={load} /></div>
 
       <Footer />
 
