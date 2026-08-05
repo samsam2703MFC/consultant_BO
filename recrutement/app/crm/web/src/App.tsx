@@ -186,6 +186,16 @@ export default function App() {
   const [searchResults, setSearchResults] = useState<SearchResult[]>([])
   const [candAppts, setCandAppts] = useState<Appointment[]>([])
   const [candFormAnswers, setCandFormAnswers] = useState<FormAnswerSet[]>([])
+  // Module déplié dans la modale « Étape en cours » (menu déroulant des réponses).
+  const [stageModalModuleOpen, setStageModalModuleOpen] = useState<number | null>(null)
+  // Visionneuse des réponses d'un formulaire (clic sur une pastille verte).
+  const [answersView, setAnswersView] = useState<{ cand: string; set: FormAnswerSet } | null>(null)
+  const openAnswers = async (candName: string, email: string, formId: number) => {
+    // Fiche ouverte : les réponses sont déjà chargées ; sinon on va les chercher.
+    let set = candFormAnswers.find((a) => a.formId === formId)
+    if (!set && email) set = (await listFormAnswers(email)).find((a) => a.formId === formId)
+    if (set) setAnswersView({ cand: candName, set })
+  }
   // Couples « email|formId » déjà remplis, tous candidats — pastilles du Suivi.
   const [answeredForms, setAnsweredForms] = useState<Set<string>>(new Set())
   const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string } | null>(null)
@@ -807,8 +817,9 @@ export default function App() {
                           const fid = Number((sm.config as { formId?: number } | null)?.formId ?? 0)
                           const done = sm.moduleKey === 'questionnaire' && fid > 0 && !!c.email && answeredForms.has(`${c.email.toLowerCase()}|${fid}`)
                           return (
-                            <span key={sm.id} title={`${sm.title} — ${done ? 'validé par le candidat' : 'en attente'}`}
-                              style={{ width: 24, height: 24, borderRadius: 7, background: done ? '#E7F2EA' : '#F1EFEA', border: '1px solid ' + (done ? 'rgba(26,102,41,.25)' : 'rgba(35,34,32,.1)'), display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <span key={sm.id} title={`${sm.title} — ${done ? 'validé par le candidat · voir ses réponses' : 'en attente'}`}
+                              onClick={done ? (e) => { e.stopPropagation(); void openAnswers(c.name, c.email ?? '', fid) } : undefined}
+                              style={{ width: 24, height: 24, borderRadius: 7, background: done ? '#E7F2EA' : '#F1EFEA', border: '1px solid ' + (done ? 'rgba(26,102,41,.25)' : 'rgba(35,34,32,.1)'), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: done ? 'pointer' : 'default' }}>
                               {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 12, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(sm.moduleKey).icon}</span>}
                             </span>
                           )
@@ -1147,8 +1158,9 @@ export default function App() {
                     const fid = Number((sm.config as { formId?: number } | null)?.formId ?? 0)
                     const done = sm.moduleKey === 'questionnaire' && fid > 0 && candFormAnswers.some((a) => a.formId === fid)
                     return (
-                      <span key={sm.id} title={`${sm.title} — ${done ? 'validé par le candidat' : 'en attente'}`}
-                        style={{ width: 26, height: 26, flex: '0 0 auto', borderRadius: 8, background: done ? '#E7F2EA' : '#F1EFEA', border: '1px solid ' + (done ? 'rgba(26,102,41,.25)' : 'rgba(35,34,32,.1)'), display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <span key={sm.id} title={`${sm.title} — ${done ? 'validé par le candidat · voir ses réponses' : 'en attente'}`}
+                        onClick={done ? (e) => { e.stopPropagation(); void openAnswers(cd.name, cd.email ?? '', fid) } : undefined}
+                        style={{ width: 26, height: 26, flex: '0 0 auto', borderRadius: 8, background: done ? '#E7F2EA' : '#F1EFEA', border: '1px solid ' + (done ? 'rgba(26,102,41,.25)' : 'rgba(35,34,32,.1)'), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: done ? 'pointer' : 'default' }}>
                         {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 13, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(sm.moduleKey).icon}</span>}
                       </span>
                     )
@@ -1270,22 +1282,43 @@ export default function App() {
                             ? candFormAnswers.find((a) => a.formId === fid) : undefined
                           const done = !!answer
                           const trackable = sm.moduleKey === 'questionnaire' && fid > 0
+                          const expanded = stageModalModuleOpen === sm.id
                           return (
-                            <div key={sm.id} style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 14px' }}>
-                              <span title={done ? 'Validé par le candidat' : 'En attente du candidat'} style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, background: done ? '#E7F2EA' : '#F1EFEA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 15, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(sm.moduleKey).icon}</span>}
-                              </span>
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                  <span style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sm.title}</span>
-                                  <span style={sm.required ? reqBadgeSm : optBadgeSm}>{sm.required ? 'Requis' : 'Facultatif'}</span>
+                            <div key={sm.id} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, overflow: 'hidden' }}>
+                              <div
+                                role={done ? 'button' : undefined} tabIndex={done ? 0 : undefined}
+                                onClick={done ? () => setStageModalModuleOpen(expanded ? null : sm.id) : undefined}
+                                onKeyDown={done ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setStageModalModuleOpen(expanded ? null : sm.id) } } : undefined}
+                                style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', cursor: done ? 'pointer' : 'default' }}>
+                                <span title={done ? 'Validé par le candidat' : 'En attente du candidat'} style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, background: done ? '#E7F2EA' : '#F1EFEA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                  {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 15, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(sm.moduleKey).icon}</span>}
+                                </span>
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                    <span style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sm.title}</span>
+                                    <span style={sm.required ? reqBadgeSm : optBadgeSm}>{sm.required ? 'Requis' : 'Facultatif'}</span>
+                                  </div>
+                                  <div style={{ fontSize: '11.5px', color: done ? '#1A6629' : '#8A847C', marginTop: 2 }}>
+                                    {done ? `Validé · réponses reçues le ${frDateTime(answer!.submittedAt)} — cliquer pour ${expanded ? 'replier' : 'voir les réponses'}`
+                                      : trackable ? 'En attente — le candidat n\'a pas encore répondu'
+                                      : 'En attente — le suivi de ce module arrive avec son écran'}
+                                  </div>
                                 </div>
-                                <div style={{ fontSize: '11.5px', color: done ? '#1A6629' : '#8A847C', marginTop: 2 }}>
-                                  {done ? `Validé · réponses reçues le ${frDateTime(answer!.submittedAt)}`
-                                    : trackable ? 'En attente — le candidat n\'a pas encore répondu'
-                                    : 'En attente — le suivi de ce module arrive avec son écran'}
-                                </div>
+                                {done && <span style={{ flex: '0 0 auto', color: '#B8B2A8', fontSize: 13, transform: expanded ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>}
                               </div>
+                              {/* Menu déroulant : les réponses du candidat, question par question. */}
+                              {expanded && answer && (
+                                <div style={{ borderTop: '1px dashed rgba(35,34,32,.14)', padding: '12px 14px 13px 56px', display: 'flex', flexDirection: 'column', gap: 9, background: '#FCFBF8' }}>
+                                  {answer.answers.map((a, ai) => (
+                                    <div key={ai}>
+                                      <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 2 }}>{a.label}</div>
+                                      <div style={{ fontSize: '13px', color: '#232220', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+                                        {a.value.trim() !== '' ? a.value : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           )
                         })}
@@ -1431,6 +1464,28 @@ export default function App() {
               {/* L'étape a déjà été validée : « Annuler » laissait croire au contraire. */}
               <button onClick={dismissStagePreview} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Passer sans e-mail</button>
               <button onClick={confirmSendStageEmail} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}><Paperclip />Envoyer l'e-mail</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Réponses d'un formulaire — ouverte d'un clic sur une pastille verte. */}
+      {answersView && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div onClick={() => setAnswersView(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
+          <div style={{ position: 'relative', width: 'min(520px, 96vw)', maxHeight: '86vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, padding: '22px 24px 20px', boxShadow: '0 24px 60px rgba(28,59,46,.28)', animation: 'crmUp .22s ease' }}>
+            <button onClick={() => setAnswersView(null)} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, ...closeBtn }}><Close /></button>
+            <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 5 }}>Réponses · {answersView.cand}</div>
+            <div style={{ fontSize: '18px', fontWeight: 400, letterSpacing: '-.01em' }}>{answersView.set.formName}</div>
+            <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 3, marginBottom: 16 }}>Reçues le {frDateTime(answersView.set.submittedAt)}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+              {answersView.set.answers.map((a, i) => (
+                <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '10px 13px' }}>
+                  <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 3 }}>{a.label}</div>
+                  <div style={{ fontSize: '13.5px', color: '#232220', lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
+                    {a.value.trim() !== '' ? a.value : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
