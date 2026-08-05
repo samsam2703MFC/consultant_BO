@@ -3246,6 +3246,16 @@ try {
         out(['answers' => array_values($byForm)]);
     }
 
+    /* --- Formulaires déjà remplis, tous candidats confondus -------------
+     * Alimente les pastilles du Suivi candidats : une paire (email, formulaire)
+     * par premier envoi. Léger : deux colonnes, une ligne par couple. */
+    if ($method === 'GET' && $path === '/forms/answered') {
+        try {
+            $rows = db()->query('SELECT DISTINCT email, form_id FROM crm_form_answers')->fetchAll();
+            out(['answered' => array_map(fn ($r) => ['email' => (string) $r['email'], 'formId' => (int) $r['form_id']], $rows)]);
+        } catch (Throwable $e) { out(['answered' => []]); }   // table pas encore créée
+    }
+
     /* --- Micro-modules attachés aux étapes (#5) --- */
     if ($method === 'GET' && $path === '/stage-modules') {
         ensure_stage_modules_schema();

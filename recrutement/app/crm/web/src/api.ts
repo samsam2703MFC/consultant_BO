@@ -268,6 +268,18 @@ export async function listFormAnswers(email: string): Promise<FormAnswerSet[]> {
   } catch { return [] }
 }
 
+/** Couples (email, formulaire) déjà remplis — pastilles du Suivi candidats. */
+export async function listAnsweredForms(): Promise<Set<string>> {
+  try {
+    const r = await apiFetch('/forms/answered')
+    if (!r.ok) return new Set()
+    const d = await r.json()
+    const out = new Set<string>()
+    if (Array.isArray(d?.answered)) d.answered.forEach((a: { email: string; formId: number }) => out.add(`${String(a.email).toLowerCase()}|${a.formId}`))
+    return out
+  } catch { return new Set() }
+}
+
 // ---- Campagnes marketing (crm_campaigns) ----
 // Vivent hors de /state : gérées une par une par leurs propres endpoints.
 export type Campaign = {

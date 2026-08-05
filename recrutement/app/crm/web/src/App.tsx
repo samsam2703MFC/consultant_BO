@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type DocState, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -186,6 +186,8 @@ export default function App() {
   const [searchResults, setSearchResults] = useState<SearchResult[]>([])
   const [candAppts, setCandAppts] = useState<Appointment[]>([])
   const [candFormAnswers, setCandFormAnswers] = useState<FormAnswerSet[]>([])
+  // Couples « email|formId » déjà remplis, tous candidats — pastilles du Suivi.
+  const [answeredForms, setAnsweredForms] = useState<Set<string>>(new Set())
   const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string } | null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
@@ -296,6 +298,7 @@ export default function App() {
     listCampaigns().then(setCampaigns)
     reloadStageFiles()
     reloadStageModules()
+    listAnsweredForms().then(setAnsweredForms)
     refreshUnreadMail()
     listTemplates().then(setTemplates)
   }, [auth])
@@ -386,6 +389,7 @@ export default function App() {
       listCampaigns().then(setCampaigns)
       reloadStageFiles()
       reloadStageModules()
+      listAnsweredForms().then(setAnsweredForms)
       refreshUnreadMail()
     }
     window.addEventListener('focus', onFocus)
@@ -795,6 +799,20 @@ export default function App() {
                       <div className="crm-cand-stage" style={{ width: 210, flex: '0 0 auto' }}>
                         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}><span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stg.name}</span><span style={{ fontSize: '11px', color: '#B8B2A8', flex: '0 0 auto' }}>{sidx + 1}/{N}</span></div>
                         <div style={{ height: 5, borderRadius: 5, background: '#EFEAE1', overflow: 'hidden' }}><div style={{ width: ((sidx + 1) / N * 100) + '%', height: '100%', background: ACCENT, borderRadius: 5, transition: 'width .3s' }} /></div>
+                      </div>
+                      {/* Micro-modules de l'étape du candidat : ✓ verte = validé,
+                          pictogramme grisé = en attente de sa réponse. */}
+                      <div className="crm-hidecol" style={{ flex: '0 0 auto', display: 'flex', gap: 5 }}>
+                        {stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled).map((sm) => {
+                          const fid = Number((sm.config as { formId?: number } | null)?.formId ?? 0)
+                          const done = sm.moduleKey === 'questionnaire' && fid > 0 && !!c.email && answeredForms.has(`${c.email.toLowerCase()}|${fid}`)
+                          return (
+                            <span key={sm.id} title={`${sm.title} — ${done ? 'validé par le candidat' : 'en attente'}`}
+                              style={{ width: 24, height: 24, borderRadius: 7, background: done ? '#E7F2EA' : '#F1EFEA', border: '1px solid ' + (done ? 'rgba(26,102,41,.25)' : 'rgba(35,34,32,.1)'), display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                              {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 12, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(sm.moduleKey).icon}</span>}
+                            </span>
+                          )
+                        })}
                       </div>
                       <div className="crm-cand-status" style={{ width: 120, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
                       <div style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'center' }}>
