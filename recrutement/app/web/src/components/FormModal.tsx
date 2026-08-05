@@ -186,6 +186,21 @@ function Field({ f, value, onChange, onToggle, style }: {
       </div>
     )
   }
+  if (f.ftype === 'periode') {
+    return <PeriodeField value={s} onChange={onChange} style={style} />
+  }
+  if (f.ftype === 'trimestre') {
+    return (
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {quarterOptions().map((o) => (
+          <button key={o} type="button" onClick={() => onChange(o)} style={pill(s === o)}>{o}</button>
+        ))}
+      </div>
+    )
+  }
+  if (f.ftype === 'experience') {
+    return <ExperienceField value={s} onChange={onChange} style={style} />
+  }
   if (f.ftype === 'multi') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -210,4 +225,105 @@ const pill = (on: boolean): React.CSSProperties => ({
 const frDate = (iso: string) => {
   const d = new Date(iso.replace(' ', 'T'))
   return isNaN(d.getTime()) ? iso : d.toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
+}
+
+
+/* ---- Types structurés ----------------------------------------------------
+ * Les valeurs restent des chaînes lisibles : c'est ce que la fiche CRM
+ * affiche telle quelle, et ce que le candidat retrouve pré-rempli. */
+
+const monthToLabel = (m: string) => {          // "2026-01" -> "01/2026"
+  const [y, mo] = m.split('-'); return mo && y ? `${mo}/${y}` : ''
+}
+const labelToMonth = (l: string) => {          // "01/2026" -> "2026-01"
+  const [mo, y] = (l || '').split('/'); return mo && y ? `${y}-${mo}` : ''
+}
+
+/** Période « de … à … » — deux mois. */
+function PeriodeField({ value, onChange, style }: { value: string; onChange: (v: string) => void; style: React.CSSProperties }) {
+  const m = value.match(/^de (\S+) à (\S+)$/)
+  const from = m ? labelToMonth(m[1]) : ''
+  const to = m ? labelToMonth(m[2]) : ''
+  const emit = (f: string, t: string) => onChange(f && t ? `de ${monthToLabel(f)} à ${monthToLabel(t)}` : f ? `de ${monthToLabel(f)} à …` : '')
+  return (
+    <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 7 }}>
+        De <input type="month" value={from} onChange={(e) => emit(e.target.value, to)} style={{ ...style, width: 'auto' }} />
+      </label>
+      <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 7 }}>
+        à <input type="month" value={to} onChange={(e) => emit(from, e.target.value)} style={{ ...style, width: 'auto' }} />
+      </label>
+    </div>
+  )
+}
+
+/** Trimestres proposés : « Dès que possible » puis les 8 prochains (T1 2026…). */
+function quarterOptions(): string[] {
+  const out = ['Dès que possible']
+  const now = new Date()
+  let q = Math.floor(now.getMonth() / 3) + 1
+  let y = now.getFullYear()
+  for (let i = 0; i < 8; i++) {
+    out.push(`T${q} ${y}`)
+    q++; if (q > 4) { q = 1; y++ }
+  }
+  return out
+}
+
+type Exp = { from: string; to: string; poste: string; resp: boolean }
+const EXP_SEP = ' · '
+const expToLine = (e: Exp) =>
+  `${monthToLabel(e.from) || '…'} → ${e.to ? monthToLabel(e.to) : "aujourd'hui"}${EXP_SEP}${e.poste.trim()}${e.resp ? EXP_SEP + "responsabilités d'équipe" : ''}`
+const lineToExp = (l: string): Exp => {
+  const parts = l.split(EXP_SEP)
+  const range = (parts[0] || '').split(' → ')
+  return {
+    from: labelToMonth(range[0] || ''),
+    to: range[1] === "aujourd'hui" ? '' : labelToMonth(range[1] || ''),
+    poste: parts[1] || '',
+    resp: parts.includes("responsabilités d'équipe"),
+  }
+}
+
+/** Parcours professionnel : expériences répétables (période, poste, responsabilités). */
+function ExperienceField({ value, onChange, style }: { value: string; onChange: (v: string) => void; style: React.CSSProperties }) {
+  const entries: Exp[] = value.trim() ? value.split('\n').map(lineToExp) : [{ from: '', to: '', poste: '', resp: false }]
+  const emit = (list: Exp[]) =>
+    onChange(list.filter((e) => e.poste.trim() !== '' || e.from !== '').map(expToLine).join('\n'))
+  const patch = (i: number, p: Partial<Exp>) => emit(entries.map((e, ei) => (ei === i ? { ...e, ...p } : e)))
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {entries.map((e, i) => (
+        <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 12, padding: '12px 13px' }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 9 }}>
+            <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 6 }}>
+              De <input type="month" value={e.from} onChange={(ev) => patch(i, { from: ev.target.value })} style={{ ...style, width: 'auto', padding: '8px 10px' }} />
+            </label>
+            <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 6 }}>
+              à <input type="month" value={e.to} onChange={(ev) => patch(i, { to: ev.target.value })} style={{ ...style, width: 'auto', padding: '8px 10px' }} />
+            </label>
+            <label style={{ fontSize: 12.5, color: INK, display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+              <input type="checkbox" checked={e.to === ''} onChange={(ev) => patch(i, { to: ev.target.checked ? '' : e.from })} style={{ width: 15, height: 15, accentColor: RUBY }} />
+              Poste actuel
+            </label>
+          </div>
+          <input value={e.poste} onChange={(ev) => patch(i, { poste: ev.target.value })} placeholder="Poste occupé — ex. Responsable de magasin" style={{ ...style, marginBottom: 9 }} />
+          <label style={{ fontSize: 13, color: INK, display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+            <input type="checkbox" checked={e.resp} onChange={(ev) => patch(i, { resp: ev.target.checked })} style={{ width: 15, height: 15, accentColor: RUBY }} />
+            Responsabilités d'équipe (management)
+          </label>
+          {entries.length > 1 && (
+            <button type="button" onClick={() => emit(entries.filter((_, ei) => ei !== i))}
+              style={{ marginTop: 9, background: 'transparent', border: 'none', color: RUBY, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>
+              Retirer cette expérience
+            </button>
+          )}
+        </div>
+      ))}
+      <button type="button" onClick={() => emit([...entries, { from: '', to: '', poste: '', resp: false }])}
+        style={{ alignSelf: 'flex-start', background: '#fff', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', borderRadius: 999, padding: '8px 16px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+        + Ajouter une expérience
+      </button>
+    </div>
+  )
 }

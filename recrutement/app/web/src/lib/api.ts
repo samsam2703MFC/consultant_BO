@@ -34,7 +34,7 @@ export type ParcoursModule = {
 }
 
 /* Formulaire d'étape composé dans le CRM (Paramètres → Formulaires). */
-export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date'
+export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date' | 'periode' | 'trimestre' | 'experience'
 export type FormField = {
   id: number; label: string; ftype: FormFieldType
   options: string[]; required: boolean; help: string

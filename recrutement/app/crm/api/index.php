@@ -72,7 +72,7 @@ function crm_authenticated(): bool { return !empty($_SESSION['crm_auth']); }
  * en changer une demandait un déploiement. Elles vivent maintenant en base,
  * regroupées en formulaires que l'on rattache à une étape (micro-module
  * « Questionnaire », config.formId). */
-const FORM_FIELD_TYPES = ['text', 'textarea', 'choice', 'multi', 'bool', 'number', 'date'];
+const FORM_FIELD_TYPES = ['text', 'textarea', 'choice', 'multi', 'bool', 'number', 'date', 'periode', 'trimestre', 'experience'];
 
 function ensure_forms_schema(): void
 {
