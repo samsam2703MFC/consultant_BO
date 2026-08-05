@@ -132,7 +132,7 @@ export default function App() {
           </div>
         )}
       </div>
-      {sections.map && <div id="sec-map" style={{ scrollMarginTop: 76 }}><Emplacement candidate={candidate} opportunities={data.opportunities} onChosen={load} /></div>}
+      {sections.map && <div id="sec-map" style={{ scrollMarginTop: 76 }}><Emplacement candidate={candidate} opportunities={data.opportunities} locations={data.locations} onChosen={load} /></div>}
       {/* Zone « Découvrir le groupe » : bande de fond légèrement plus chaude,
           pour que l'œil sépare d'instinct « mon projet » des contenus L'Atelier By. */}
       {(sections.videos || sections.investors) && (
