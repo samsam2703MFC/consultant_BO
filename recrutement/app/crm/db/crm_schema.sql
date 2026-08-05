@@ -6,6 +6,7 @@
 USE atelierby_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS crm_audit_log;
 DROP TABLE IF EXISTS crm_campaigns;
 DROP TABLE IF EXISTS crm_messages;
 DROP TABLE IF EXISTS crm_appointments;
@@ -149,6 +150,27 @@ CREATE TABLE crm_login_log (
   INDEX idx_crm_login_log_user (user_id),
   INDEX idx_crm_login_log_created (created_at),
   FOREIGN KEY (user_id) REFERENCES crm_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Journal de traçabilité (Module #12) — chaque action associée au consultant
+-- réellement connecté (auteur, e-mail, id), avec date/heure et session. Exploité
+-- par le back office (onglet Consultants → Journal). L'API la crée aussi au besoin.
+CREATE TABLE crm_audit_log (
+  id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id     INT UNSIGNED NULL,                 -- consultant connecté (crm_users.id), NULL = système
+  user_name   VARCHAR(160) NOT NULL DEFAULT '',
+  user_email  VARCHAR(190) NOT NULL DEFAULT '',
+  session_id  VARCHAR(64)  NOT NULL DEFAULT '',  -- identifiant de session (session utilisateur)
+  action      VARCHAR(64)  NOT NULL,             -- verbe : login, email_sent, note_added, appointment_saved…
+  entity_type VARCHAR(48)  NOT NULL DEFAULT '',  -- candidate, message, appointment, document, stage, user, module…
+  entity_ref  VARCHAR(190) NOT NULL DEFAULT '',  -- nom du prospect / libellé / id
+  detail      TEXT NULL,                         -- contexte (JSON)
+  ip          VARCHAR(45)  NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,  -- date + heure
+  INDEX idx_audit_user (user_id),
+  INDEX idx_audit_created (created_at),
+  INDEX idx_audit_entity (entity_type, entity_ref),
+  INDEX idx_audit_action (action)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---- Publipostage & Lexique documentaire (Modules 1 & 4) ----

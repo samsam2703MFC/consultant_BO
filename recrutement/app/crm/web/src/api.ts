@@ -199,6 +199,43 @@ export async function createCandidate(data: {
   } catch { return null }
 }
 
+// ---- Consultants (crm_users) + Journal d'activité (crm_audit_log) — admin ----
+export type AdminUser = { id: number; email: string; name: string; role: 'admin' | 'consultant'; active: boolean; createdAt: string; lastLoginAt: string }
+export async function listUsers(): Promise<AdminUser[]> {
+  try { const r = await apiFetch('/users'); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.users) ? d.users : [] } catch { return [] }
+}
+export async function createUser(data: { email: string; name: string; role: string; password: string }): Promise<{ user?: AdminUser; error?: string }> {
+  try {
+    const r = await apiFetch('/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d?.user) return { user: d.user }
+    return { error: (d && d.error) || `HTTP ${r.status}` }
+  } catch { return { error: 'network' } }
+}
+export async function updateUser(id: number, data: Partial<{ name: string; role: string; active: boolean; password: string }>): Promise<{ user?: AdminUser; error?: string }> {
+  try {
+    const r = await apiFetch(`/users/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d?.user) return { user: d.user }
+    return { error: (d && d.error) || `HTTP ${r.status}` }
+  } catch { return { error: 'network' } }
+}
+export type AuditEntry = {
+  id: number; userId: number | null; userName: string; userEmail: string; session: string
+  action: string; entityType: string; entityRef: string; detail: string; ip: string; createdAt: string
+}
+export async function listAudit(opts?: { limit?: number; user?: number }): Promise<AuditEntry[]> {
+  try {
+    const q = new URLSearchParams()
+    if (opts?.limit) q.set('limit', String(opts.limit))
+    if (opts?.user) q.set('user', String(opts.user))
+    const r = await apiFetch('/audit' + (q.toString() ? '?' + q.toString() : ''))
+    if (!r.ok) return []
+    const d = await r.json()
+    return Array.isArray(d?.audit) ? d.audit : []
+  } catch { return [] }
+}
+
 // ---- Carrousel « En images » de la page franchise (fl_photos) ----
 export type SitePhoto = {
   id: number; position: number; src: string; tint: string | null; imgW: string | null

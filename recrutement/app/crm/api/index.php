@@ -73,6 +73,84 @@ function require_crm_auth(): void
     if (!crm_authenticated() || !crm_current_user()) out(['error' => 'unauthenticated'], 401);
 }
 
+/** Stop the request with 403 unless the connected consultant is an administrator. */
+function require_crm_admin(): void
+{
+    $u = crm_current_user();
+    if (!$u || ($u['role'] ?? '') !== 'admin') out(['error' => 'forbidden'], 403);
+}
+
+/* ---- Journal de traçabilité (crm_audit_log) — Module #12 ----
+ * Chaque action du CRM est associée au consultant réellement connecté
+ * (auteur, e-mail, id), avec la date/heure et l'identifiant de session.
+ * Exploité par le back office (onglet Consultants → Journal). Best-effort :
+ * l'audit n'interrompt jamais une requête. La table se crée au 1er appel. */
+function ensure_audit_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        db()->exec('CREATE TABLE IF NOT EXISTS crm_audit_log (
+            id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            user_id     INT UNSIGNED NULL,
+            user_name   VARCHAR(160) NOT NULL DEFAULT \'\',
+            user_email  VARCHAR(190) NOT NULL DEFAULT \'\',
+            session_id  VARCHAR(64)  NOT NULL DEFAULT \'\',
+            action      VARCHAR(64)  NOT NULL,
+            entity_type VARCHAR(48)  NOT NULL DEFAULT \'\',
+            entity_ref  VARCHAR(190) NOT NULL DEFAULT \'\',
+            detail      TEXT NULL,
+            ip          VARCHAR(45)  NULL,
+            created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_audit_user (user_id),
+            INDEX idx_audit_created (created_at),
+            INDEX idx_audit_entity (entity_type, entity_ref),
+            INDEX idx_audit_action (action)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
+}
+
+/**
+ * Trace une action au journal. $detail peut être un tableau (encodé en JSON) ou
+ * une chaîne. L'auteur = consultant connecté ; permet à la marque d'utiliser une
+ * adresse d'envoi générique (franchise@atelierby.be) tout en sachant QUI a agi.
+ */
+function audit_log(string $action, string $entityType = '', string $entityRef = '', $detail = null, ?array $actor = null): void
+{
+    try {
+        ensure_audit_schema();
+        $u = $actor ?? crm_current_user();
+        $det = is_array($detail) ? json_encode($detail, JSON_UNESCAPED_UNICODE) : ($detail !== null && $detail !== '' ? (string) $detail : null);
+        db()->prepare('INSERT INTO crm_audit_log (user_id,user_name,user_email,session_id,action,entity_type,entity_ref,detail,ip) VALUES (?,?,?,?,?,?,?,?,?)')
+            ->execute([
+                $u ? (int) $u['id'] : null,
+                mb_substr((string) ($u['name'] ?? ''), 0, 160),
+                mb_substr((string) ($u['email'] ?? ''), 0, 190),
+                mb_substr((string) session_id(), 0, 64),
+                mb_substr($action, 0, 64),
+                mb_substr($entityType, 0, 48),
+                mb_substr($entityRef, 0, 190),
+                $det !== null ? mb_substr($det, 0, 4000) : null,
+                $_SERVER['REMOTE_ADDR'] ?? null,
+            ]);
+    } catch (Throwable $e) { /* l'audit ne bloque jamais la requête */ }
+}
+
+/** Ligne consultant normalisée pour le back office (jamais le hash). */
+function crm_user_row(array $r): array
+{
+    return [
+        'id'          => (int) $r['id'],
+        'email'       => (string) $r['email'],
+        'name'        => (string) $r['name'],
+        'role'        => (string) $r['role'],
+        'active'      => (int) $r['active'] === 1,
+        'createdAt'   => (string) ($r['created_at'] ?? ''),
+        'lastLoginAt' => $r['last_login_at'] ? (string) $r['last_login_at'] : '',
+    ];
+}
+
 /* ---- emplacements / opportunités (cd_opportunities) ---- */
 function opp_row(array $r): array
 {
@@ -2038,6 +2116,7 @@ function create_manual_candidate($b): array
     ]);
     $id = (int) db()->lastInsertId();
     $r = db()->query('SELECT * FROM crm_candidates WHERE id = ' . $id)->fetch();
+    audit_log('candidate_created', 'candidate', (string) $r['name'], ['manual' => true, 'zone' => (string) $r['zone'], 'campaignId' => $r['campaign_id'] !== null ? (int) $r['campaign_id'] : null]);
     return ['ok' => true, 'candidate' => [
         'name' => $r['name'], 'zone' => $r['zone'], 'stageIdx' => (int) $r['stage_idx'],
         'email' => $r['email'] ?? '', 'waiting' => false, 'updated' => $r['updated_label'],
@@ -2399,6 +2478,7 @@ try {
         $_SESSION['crm_user_id'] = (int) $u['id'];
         db()->prepare('UPDATE crm_users SET last_login_at = NOW() WHERE id = ?')->execute([(int) $u['id']]);
         crm_log((int) $u['id'], $email, 'success');
+        audit_log('login', 'user', $email, ['role' => $u['role']], ['id' => (int) $u['id'], 'name' => $u['name'], 'email' => $u['email']]);
         out(['ok' => true, 'user' => ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']]]);
     }
     if ($method === 'POST' && $path === '/logout') {
@@ -2406,6 +2486,7 @@ try {
             $st = db()->prepare('SELECT email FROM crm_users WHERE id = ?');
             $st->execute([(int) $_SESSION['crm_user_id']]);
             crm_log((int) $_SESSION['crm_user_id'], (string) ($st->fetchColumn() ?: ''), 'logout');
+            audit_log('logout', 'user', '');
         }
         $_SESSION = [];
         session_destroy();
@@ -2485,7 +2566,77 @@ try {
         $body = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($body)) out(['error' => 'bad_body'], 422);
         write_state($body);
+        audit_log('state_saved', 'crm', '', ['stages' => count($body['stages'] ?? []), 'candidates' => count($body['candidates'] ?? [])]);
         out(['ok' => true]);
+    }
+
+    /* --- Consultants (crm_users) + Journal d'activité (crm_audit_log) — admin --- */
+    if ($method === 'GET' && $path === '/users') {
+        require_crm_admin();
+        $rows = db()->query('SELECT id, email, name, role, active, created_at, last_login_at FROM crm_users ORDER BY active DESC, name')->fetchAll();
+        out(['users' => array_map('crm_user_row', $rows)]);
+    }
+    if ($method === 'POST' && $path === '/users') {
+        require_crm_admin();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $email = strtolower(trim((string) ($b['email'] ?? '')));
+        $name  = mb_substr(trim((string) ($b['name'] ?? '')), 0, 160);
+        $role  = ($b['role'] ?? '') === 'admin' ? 'admin' : 'consultant';
+        $pw    = (string) ($b['password'] ?? '');
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) out(['error' => 'email_invalid'], 422);
+        if ($name === '') out(['error' => 'name_required'], 422);
+        if (strlen($pw) < 6) out(['error' => 'weak_password'], 422);
+        if (crm_find_user($email)) out(['error' => 'email_exists'], 409);
+        db()->prepare('INSERT INTO crm_users (email, password_hash, name, role, active) VALUES (?,?,?,?,1)')
+            ->execute([$email, password_hash($pw, PASSWORD_BCRYPT), $name, $role]);
+        $id = (int) db()->lastInsertId();
+        audit_log('user_created', 'user', $email, ['role' => $role, 'name' => $name]);
+        $row = db()->query('SELECT id, email, name, role, active, created_at, last_login_at FROM crm_users WHERE id = ' . $id)->fetch();
+        out(['user' => crm_user_row($row)]);
+    }
+    if ($method === 'PUT' && preg_match('#^/users/(\d+)$#', $path, $mm)) {
+        require_crm_admin();
+        $uid = (int) $mm[1];
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $cur = db()->query('SELECT id, email, name, role, active FROM crm_users WHERE id = ' . $uid)->fetch();
+        if (!$cur) out(['error' => 'not_found'], 404);
+        $me = crm_current_user();
+        $name = array_key_exists('name', $b) ? mb_substr(trim((string) $b['name']), 0, 160) : (string) $cur['name'];
+        $role = array_key_exists('role', $b) ? (($b['role'] === 'admin') ? 'admin' : 'consultant') : (string) $cur['role'];
+        $active = array_key_exists('active', $b) ? (!empty($b['active']) ? 1 : 0) : (int) $cur['active'];
+        // Garde-fou : un admin ne peut ni se rétrograder ni se désactiver lui-même
+        // (évite de se verrouiller hors de l'administration).
+        if ($me && (int) $me['id'] === $uid) { $role = 'admin'; $active = 1; }
+        if ($name === '') out(['error' => 'name_required'], 422);
+        db()->prepare('UPDATE crm_users SET name=?, role=?, active=? WHERE id=?')->execute([$name, $role, $active, $uid]);
+        if (isset($b['password']) && (string) $b['password'] !== '') {
+            if (strlen((string) $b['password']) < 6) out(['error' => 'weak_password'], 422);
+            db()->prepare('UPDATE crm_users SET password_hash=? WHERE id=?')->execute([password_hash((string) $b['password'], PASSWORD_BCRYPT), $uid]);
+        }
+        audit_log('user_updated', 'user', (string) $cur['email'], ['role' => $role, 'active' => (bool) $active, 'pwChanged' => isset($b['password']) && (string) $b['password'] !== '']);
+        $row = db()->query('SELECT id, email, name, role, active, created_at, last_login_at FROM crm_users WHERE id = ' . $uid)->fetch();
+        out(['user' => crm_user_row($row)]);
+    }
+    if ($method === 'GET' && $path === '/audit') {
+        require_crm_admin();
+        ensure_audit_schema();
+        $limit = max(1, min(500, (int) ($_GET['limit'] ?? 200)));
+        $where = '';
+        $params = [];
+        if (isset($_GET['user']) && $_GET['user'] !== '') { $where = 'WHERE user_id = ?'; $params[] = (int) $_GET['user']; }
+        $st = db()->prepare("SELECT id, user_id, user_name, user_email, session_id, action, entity_type, entity_ref, detail, ip, created_at FROM crm_audit_log $where ORDER BY id DESC LIMIT $limit");
+        $st->execute($params);
+        $rows = array_map(fn ($r) => [
+            'id' => (int) $r['id'], 'userId' => $r['user_id'] !== null ? (int) $r['user_id'] : null,
+            'userName' => (string) $r['user_name'], 'userEmail' => (string) $r['user_email'],
+            'session' => (string) $r['session_id'], 'action' => (string) $r['action'],
+            'entityType' => (string) $r['entity_type'], 'entityRef' => (string) $r['entity_ref'],
+            'detail' => $r['detail'] !== null ? (string) $r['detail'] : '', 'ip' => (string) ($r['ip'] ?? ''),
+            'createdAt' => (string) $r['created_at'],
+        ], $st->fetchAll());
+        out(['audit' => $rows]);
     }
 
     /* --- Campagnes marketing (crm_campaigns) --- */
@@ -2718,7 +2869,9 @@ try {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         $u = crm_current_user();
-        out(['ok' => true, 'id' => document_save($b, $u['name'] ?? null)]);
+        $docId = document_save($b, $u['name'] ?? null);
+        audit_log('document_saved', 'document', mb_substr((string) ($b['name'] ?? ''), 0, 190), ['prospect' => (string) ($b['prospect'] ?? ''), 'status' => (string) ($b['status'] ?? '')]);
+        out(['ok' => true, 'id' => $docId]);
     }
     if ($method === 'PUT' && preg_match('#^/documents/(\d+)/status$#', $path, $m)) {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
@@ -2748,13 +2901,16 @@ try {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         $u = crm_current_user();
-        out(['ok' => true, 'id' => appt_save(null, $b, $u['name'] ?? null)]);
+        $apptId = appt_save(null, $b, $u['name'] ?? null);
+        audit_log('appointment_saved', 'appointment', (string) ($b['prospect'] ?? ''), ['title' => (string) ($b['title'] ?? ''), 'startsAt' => (string) ($b['startsAt'] ?? '')]);
+        out(['ok' => true, 'id' => $apptId]);
     }
     if ($method === 'PUT' && preg_match('#^/appointments/(\d+)$#', $path, $m)) {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         $u = crm_current_user();
         appt_save((int) $m[1], $b, $u['name'] ?? null);
+        audit_log('appointment_updated', 'appointment', (string) ($b['prospect'] ?? ''), ['id' => (int) $m[1]]);
         out(['ok' => true]);
     }
     if ($method === 'DELETE' && preg_match('#^/appointments/(\d+)$#', $path, $m)) {
@@ -2790,7 +2946,10 @@ try {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         $u = crm_current_user();
-        out(msg_create($b, $u['name'] ?? null));
+        $res = msg_create($b, $u['name'] ?? null);
+        $channel = (string) ($b['channel'] ?? 'email');
+        audit_log($channel === 'note' ? 'note_added' : 'email_sent', 'message', (string) ($b['prospect'] ?? ''), ['channel' => $channel, 'subject' => mb_substr((string) ($b['subject'] ?? ''), 0, 120)]);
+        out($res);
     }
     if ($method === 'POST' && preg_match('#^/messages/(\d+)/resend$#', $path, $m)) {
         out(msg_resend((int) $m[1]));
