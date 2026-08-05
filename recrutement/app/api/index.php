@@ -922,7 +922,10 @@ function bootstrap(int $cid): array
         'videos'        => section_on('videos') ? videos($cid) : [],
         'documents'     => section_on('documents') ? documents($cid) : [],
         'locations'     => section_on('map') ? locations() : [],
-        'opportunities' => (section_on('map') && $n2) ? opportunities() : [],
+        // Emplacements : même source que l'onglet Localisation du CRM
+        // (cd_opportunities) et que la page franchise publique — pas de
+        // niveau requis, le candidat y choisit son emplacement dès le début.
+        'opportunities' => section_on('map') ? opportunities() : [],
         'investors'     => (section_on('investors') && $n2) ? investors() : [],
         'agenda'        => section_on('agenda') ? agenda($cid) : ['days' => [], 'booked' => null],
     ] + portal_prefs();

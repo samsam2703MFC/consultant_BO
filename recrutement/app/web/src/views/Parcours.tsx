@@ -108,11 +108,12 @@ export default function Parcours() {
         )}
       </div>
 
-      {/* Le voyage : une tuile par étape, reliées par un trait. */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 0, rowGap: 22, marginBottom: 26 }}>
+      {/* Le voyage : une tuile par étape. Grille à colonnes égales — toutes les
+          tuiles ont la même largeur et les bords des rangées s'alignent. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 14, marginBottom: 26 }}>
         {data.steps.map((s, i) => (
           <StepTile key={s.position} step={s} icon={STEP_ICONS[i % STEP_ICONS.length]} week={weeks[i]}
-            selected={open === s.position} last={i === data.steps.length - 1}
+            selected={open === s.position}
             onSelect={() => s.state !== 'locked' && setOpen(open === s.position ? null : s.position)} />
         ))}
       </div>
@@ -129,15 +130,14 @@ export default function Parcours() {
 }
 
 /** Une tuile du voyage. En cours = aura rubis ; à venir = grisée + cadenas. */
-function StepTile({ step, icon, week, selected, last, onSelect }: {
+function StepTile({ step, icon, week, selected, onSelect }: {
   step: ParcoursStep; icon: React.ReactNode; week: string | null
-  selected: boolean; last: boolean; onSelect: () => void
+  selected: boolean; onSelect: () => void
 }) {
   const locked = step.state === 'locked'
   const isDone = step.state === 'done'
   const active = step.state === 'active'
   return (
-    <div style={{ display: 'flex', alignItems: 'center', flex: '1 1 150px', minWidth: 150, maxWidth: 220 }}>
       <div
         role={locked ? undefined : 'button'}
         tabIndex={locked ? undefined : 0}
@@ -145,7 +145,7 @@ function StepTile({ step, icon, week, selected, last, onSelect }: {
         onKeyDown={(e) => { if (!locked && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelect() } }}
         aria-disabled={locked}
         style={{
-          position: 'relative', flex: 1, minHeight: 132, borderRadius: 16, padding: '16px 14px 13px',
+          position: 'relative', minHeight: 132, borderRadius: 16, padding: '16px 14px 13px',
           display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 8,
           cursor: locked ? 'default' : 'pointer', transition: 'transform .2s, box-shadow .25s',
           background: locked ? 'rgba(35,34,32,.035)' : '#fff',
@@ -181,9 +181,6 @@ function StepTile({ step, icon, week, selected, last, onSelect }: {
           {active && step.missingRequired > 0 && <span> · {step.missingRequired} doc.</span>}
         </span>
       </div>
-      {/* Trait qui relie les tuiles — la route du voyage. */}
-      {!last && <span aria-hidden style={{ width: 18, height: 2, flex: '0 0 auto', background: isDone ? 'rgba(26,102,41,.35)' : 'rgba(35,34,32,.14)' }} />}
-    </div>
   )
 }
 

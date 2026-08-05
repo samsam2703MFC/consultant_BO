@@ -26,6 +26,8 @@ export default function App() {
   const [needLogin, setNeedLogin] = useState(false)
   const [view, setView] = useState<View>('dashboard')
   const [quiz, setQuiz] = useState(false)
+  // Profil en surcouche : identité, réponses, documents — ouvert depuis le header.
+  const [profilOpen, setProfilOpen] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -46,6 +48,9 @@ export default function App() {
   const nav = (v: View) => {
     setView(v)
     setQuiz(false)
+    // Profil et documents ne sont plus des sections de la page : ils vivent
+    // dans la surcouche « utilisateur », ouverte depuis le header.
+    if (v === 'profil' || v === 'documents') { setProfilOpen(true); return }
     try {
       const el = document.getElementById('sec-' + v)
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -92,12 +97,14 @@ export default function App() {
 
   return (
     <div style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', background: '#FCFBF8', minHeight: '100vh', WebkitFontSmoothing: 'antialiased' }}>
-      <Header view={effView} isN1={n1} initials={candidate.initials} sections={sections} onNav={nav} onProfil={() => nav('profil')} onLogout={logout} />
+      <Header view={effView} isN1={n1} initials={candidate.initials} completion={candidate.completion} sections={sections} onNav={nav} onProfil={() => setProfilOpen(true)} onLogout={logout} />
 
-      {/* Page unique. Ordre voulu : bandeaux + questionnaire à compléter, le
-          parcours tout en haut, puis interlocuteur & dossier, l'agenda en
-          première section (grisé s'il est coupé), et le profil qui regroupe
-          réponses et documents. */}
+      {/* Page unique, dans l'ordre logique du candidat :
+          1. ce qu'on lui demande (questionnaire à compléter)
+          2. le voyage qu'il a devant lui (parcours, particularités des étapes)
+          3. son interlocuteur, ses rendez-vous, son emplacement
+          4. les informations sur le groupe (vidéos, badges, investisseurs)
+          Le profil (dossier, réponses, documents) vit dans le header. */}
       <div id="sec-dashboard"><Dashboard candidate={candidate} data={data} zone="top" /></div>
       <div id="sec-parcours" style={{ scrollMarginTop: 76 }}><Parcours /></div>
       <Dashboard candidate={candidate} data={data} zone="infos" />
@@ -114,15 +121,24 @@ export default function App() {
           </div>
         )}
       </div>
+      {sections.map && <div id="sec-map" style={{ scrollMarginTop: 76 }}><Emplacement candidate={candidate} opportunities={data.opportunities} onChosen={load} /></div>}
       {sections.videos && <div id="sec-videos" style={{ scrollMarginTop: 76 }}><Videos videos={data.videos} onBack={goDash} onOpenQuiz={() => setQuiz(true)} onWatched={load} /></div>}
       {sections.badges && <div id="sec-badges" style={{ scrollMarginTop: 76 }}><Badges badges={data.badges} onBack={goDash} /></div>}
-      {sections.map && <div id="sec-map" style={{ scrollMarginTop: 76 }}><Emplacement candidate={candidate} opportunities={data.opportunities} onChosen={load} /></div>}
       {sections.investors && <div id="sec-investisseurs" style={{ scrollMarginTop: 76 }}><Investors investors={data.investors} level={candidate.level} onBack={goDash} /></div>}
-      <div id="sec-profil" style={{ scrollMarginTop: 76 }}>
-        <Profile candidate={candidate} />
-        {/* Mes documents vivent dans le profil du candidat. */}
-        {sections.documents && <div id="sec-documents" style={{ scrollMarginTop: 76 }}><Documents documents={data.documents} onBack={goDash} /></div>}
-      </div>
+
+      {/* Surcouche « utilisateur » : identité, réponses aux formulaires et
+          documents — ouverte depuis l'avatar ou le badge « Mon dossier ». */}
+      {profilOpen && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 300 }}>
+          <div onClick={() => setProfilOpen(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(27,26,24,.5)', backdropFilter: 'blur(3px)' }} />
+          <div style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(720px, 96vw)', background: '#FCFBF8', boxShadow: '-16px 0 40px rgba(28,25,22,.2)', overflowY: 'auto' }}>
+            <button onClick={() => setProfilOpen(false)} aria-label="Fermer"
+              style={{ position: 'sticky', top: 14, marginLeft: 'calc(100% - 52px)', width: 36, height: 36, borderRadius: '50%', border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: MUT, fontSize: 20, lineHeight: 1, cursor: 'pointer', zIndex: 2 }}>×</button>
+            <Profile candidate={candidate} />
+            {sections.documents && <Documents documents={data.documents} onBack={() => setProfilOpen(false)} />}
+          </div>
+        </div>
+      )}
 
       <Footer />
 

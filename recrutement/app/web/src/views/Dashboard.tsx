@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { RUBY, ABR, INK, MUT, HAIR } from '../lib/theme'
-import { Check } from '../components/Icons'
+import { RUBY, ABR, INK, MUT } from '../lib/theme'
 import type { Bootstrap, Candidate } from '../lib/types'
 import { api } from '../lib/api'
 import FormModal from '../components/FormModal'
@@ -48,13 +47,6 @@ export default function Dashboard({ candidate, data, zone }: {
 
   const contactEmail = data.contact?.email || 'franchise@atelierby.be'
   const whatsapp = data.contact?.whatsapp || ''
-
-  const checklist = [
-    { text: 'Coordonnées & zone', done: true },
-    { text: 'Motivation & profil', done: true },
-    { text: 'Capacité de financement', done: n2 },
-    { text: 'Entretien découverte', done: false },
-  ]
 
   if (zone === 'top') {
     return (
@@ -118,7 +110,7 @@ export default function Dashboard({ candidate, data, zone }: {
   /* zone « infos » — interlocuteur + dossier, sous le parcours. */
   return (
     <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '4px 28px 10px' }}>
-      <section className="la-cols" style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 22 }}>
+      <section>
         {/* Votre interlocuteur recrutement */}
         <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 18, padding: '26px 30px', display: 'flex', alignItems: 'center', gap: 22, flexWrap: 'wrap' }}>
           {(() => {
@@ -155,24 +147,6 @@ export default function Dashboard({ candidate, data, zone }: {
           </div>
         </div>
 
-        {/* Votre dossier */}
-        <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: '24px 26px 20px', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <span style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: MUT, fontWeight: 500 }}>Votre dossier</span>
-            <span style={{ fontSize: '28px', fontWeight: 400, color: RUBY, letterSpacing: '-.02em' }}>{candidate.completion}%</span>
-          </div>
-          <div style={{ height: 7, borderRadius: 999, background: '#F4EFE8', overflow: 'hidden', margin: '12px 0 16px' }}>
-            <div style={{ height: '100%', width: candidate.completion + '%', background: 'linear-gradient(90deg,#8D1D2C,#c23a4b)', borderRadius: 999, transition: 'width .4s ease' }} />
-          </div>
-          {checklist.map((c) => (
-            <div key={c.text} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: '1px solid rgba(35,34,32,.06)' }}>
-              <span style={{ width: 18, height: 18, borderRadius: '50%', flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', background: c.done ? ABR : '#F4EFE8', border: c.done ? 'none' : '1px solid ' + HAIR }}>
-                {c.done && <Check size={11} width={2.4} stroke={INK} />}
-              </span>
-              <span style={{ fontSize: '12.5px', color: c.done ? INK : MUT, whiteSpace: 'nowrap' }}>{c.text}</span>
-            </div>
-          ))}
-        </div>
       </section>
     </div>
   )

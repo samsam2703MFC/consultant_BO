@@ -22,6 +22,7 @@ export default function Header({
   view,
   isN1,
   initials,
+  completion,
   sections,
   onNav,
   onProfil,
@@ -30,6 +31,8 @@ export default function Header({
   view: View
   isN1: boolean
   initials: string
+  /** Avancement du dossier (%) — badge « Mon dossier » du header. */
+  completion: number
   sections: NonNullable<Bootstrap['sections']>
   onNav: (v: View) => void
   onProfil: () => void
@@ -107,6 +110,16 @@ export default function Header({
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {/* Mon dossier : l'avancement vit dans le header, pas dans la page. */}
+          <button
+            onClick={onProfil}
+            title="Mon dossier — ouvrir mon profil"
+            className="la-hidecol"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 999, padding: '7px 13px', cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' }}
+          >
+            <span style={{ fontSize: '11.5px', color: MUT, fontWeight: 500 }}>Mon dossier</span>
+            <span style={{ fontSize: '12.5px', color: RUBY, fontWeight: 600 }}>{completion}%</span>
+          </button>
           <button
             onClick={onProfil}
             title="Ma fiche profil"
