@@ -1472,7 +1472,9 @@ export default function App() {
       {answersView && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div onClick={() => setAnswersView(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
-          <div style={{ position: 'relative', width: 'min(520px, 96vw)', maxHeight: '86vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, padding: '22px 24px 20px', boxShadow: '0 24px 60px rgba(28,59,46,.28)', animation: 'crmUp .22s ease' }}>
+          {/* Rendue hors du conteneur .crm-app : la police et la couleur doivent
+              être redéclarées ici, comme sur les autres modales flottantes. */}
+          <div style={{ position: 'relative', width: 'min(520px, 96vw)', maxHeight: '86vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, padding: '22px 24px 20px', boxShadow: '0 24px 60px rgba(28,59,46,.28)', animation: 'crmUp .22s ease', fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', WebkitFontSmoothing: 'antialiased' }}>
             <button onClick={() => setAnswersView(null)} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, ...closeBtn }}><Close /></button>
             <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 5 }}>Réponses · {answersView.cand}</div>
             <div style={{ fontSize: '18px', fontWeight: 400, letterSpacing: '-.01em' }}>{answersView.set.formName}</div>
