@@ -285,16 +285,27 @@ const lineToExp = (l: string): Exp => {
   }
 }
 
-/** Parcours professionnel : expériences répétables (période, poste,
- *  responsabilités), 3 au maximum — on veut les plus significatives, pas un CV. */
+/** Parcours professionnel : les 3 dernières expériences (période, poste,
+ *  responsabilités), de la plus récente à la plus ancienne.
+ *
+ *  Les lignes vivent dans un état local : la valeur sérialisée ne retient que
+ *  les expériences renseignées, donc une ligne tout juste ajoutée (encore
+ *  vide) disparaissait aussitôt si on la dérivait de la valeur — le bouton
+ *  « + Ajouter » semblait ne rien faire. */
 const MAX_EXPERIENCES = 3
 function ExperienceField({ value, onChange, style }: { value: string; onChange: (v: string) => void; style: React.CSSProperties }) {
-  const entries: Exp[] = (value.trim() ? value.split('\n').map(lineToExp) : [{ from: '', to: '', poste: '', resp: false }]).slice(0, MAX_EXPERIENCES)
-  const emit = (list: Exp[]) =>
+  const [entries, setEntries] = useState<Exp[]>(() =>
+    (value.trim() ? value.split('\n').map(lineToExp) : [{ from: '', to: '', poste: '', resp: false }]).slice(0, MAX_EXPERIENCES))
+  const emit = (list: Exp[]) => {
+    setEntries(list)
     onChange(list.filter((e) => e.poste.trim() !== '' || e.from !== '').map(expToLine).join('\n'))
+  }
   const patch = (i: number, p: Partial<Exp>) => emit(entries.map((e, ei) => (ei === i ? { ...e, ...p } : e)))
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ fontSize: 12.5, color: MUT, lineHeight: 1.5 }}>
+        Vos <b style={{ color: INK }}>3 dernières expériences professionnelles</b>, de la plus récente à la plus ancienne.
+      </div>
       {entries.map((e, i) => (
         <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 12, padding: '12px 13px' }}>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 9 }}>

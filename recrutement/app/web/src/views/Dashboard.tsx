@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { RUBY, ABR, INK, MUT, FNT, HAIR } from '../lib/theme'
 import { Check } from '../components/Icons'
 import Tracker from '../components/Tracker'
 import ModuleCard from '../components/ModuleCard'
 import type { Bootstrap, Candidate, Step } from '../lib/types'
+import { api } from '../lib/api'
+import FormModal from '../components/FormModal'
 import type { View } from '../App'
 
 const mIcon = (children: ReactNode) => (
@@ -28,6 +30,31 @@ export default function Dashboard({
   const n2 = candidate.level === 2
   const n1 = !n2
   const completion = candidate.completion
+
+  // Questionnaires posés par le parcours (micro-modules des étapes atteintes).
+  // Celui qui attend une réponse passe en PREMIÈRE tuile de la page : c'est la
+  // prochaine action du candidat, avant tout le reste.
+  type PendingForm = { formId: number; title: string; subtitle: string; answeredAt: string | null }
+  const [journeyForms, setJourneyForms] = useState<PendingForm[]>([])
+  const [openFormId, setOpenFormId] = useState<number | null>(null)
+  const loadForms = () => {
+    api.parcours().then((p) => {
+      if (!p.ready) return
+      const mods: PendingForm[] = []
+      p.steps.forEach((st) => {
+        if (!st.accessible) return
+        st.modules.forEach((m) => {
+          const fid = Number((m.config as { formId?: number } | null)?.formId ?? 0)
+          if (m.moduleKey === 'questionnaire' && fid > 0) {
+            mods.push({ formId: fid, title: m.title, subtitle: m.subtitle, answeredAt: m.answeredAt })
+          }
+        })
+      })
+      setJourneyForms(mods)
+    }).catch(() => { /* le tableau de bord vit sans */ })
+  }
+  useEffect(loadForms, [])
+  const pendingForm = journeyForms.find((f) => !f.answeredAt) ?? null
 
   // Compteurs réels du candidat — rien d'inventé.
   const badgesEarned = data.badges.filter((b) => b.earned).length
@@ -68,6 +95,27 @@ export default function Dashboard({
             </div>
           </div>
         </div>
+      )}
+      {pendingForm && !candidate.stopped && (
+        <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '22px 28px 0' }}>
+          <div style={{ background: '#fff', border: '1.5px solid ' + RUBY, borderRadius: 18, padding: '22px 26px', display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap', boxShadow: '0 6px 24px rgba(141,29,44,.08)', animation: 'laUp .5s ease both' }}>
+            <span style={{ width: 46, height: 46, flex: '0 0 auto', borderRadius: 12, background: '#F9EEF0', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 21 }}>📝</span>
+            <div style={{ flex: 1, minWidth: 220 }}>
+              <div style={{ fontSize: '11px', letterSpacing: '.18em', textTransform: 'uppercase', color: RUBY, fontWeight: 600, marginBottom: 4 }}>À compléter</div>
+              <div style={{ fontSize: '17px', fontWeight: 600, color: INK, letterSpacing: '-.01em' }}>{pendingForm.title}</div>
+              <div style={{ fontSize: '13px', color: MUT, marginTop: 3, lineHeight: 1.5 }}>
+                {pendingForm.subtitle || 'Quelques questions avant la suite de votre parcours — deux minutes suffisent.'}
+              </div>
+            </div>
+            <button onClick={() => setOpenFormId(pendingForm.formId)}
+              style={{ flex: '0 0 auto', background: RUBY, color: '#fff', border: 'none', borderRadius: 999, padding: '13px 26px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              Répondre maintenant
+            </button>
+          </div>
+        </div>
+      )}
+      {openFormId !== null && (
+        <FormModal formId={openFormId} onClose={() => setOpenFormId(null)} onSaved={loadForms} />
       )}
       {n2 && !candidate.stopped && (
         <div style={{ background: RUBY, color: '#fff', overflow: 'hidden', position: 'relative', animation: 'laUp .5s ease both' }}>
