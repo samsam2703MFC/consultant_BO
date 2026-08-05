@@ -218,7 +218,7 @@ export const FORM_FIELD_TYPES: { value: FormFieldType; label: string; hint: stri
   { value: 'date', label: 'Date', hint: '' },
   { value: 'periode', label: 'Période (de … à …)', hint: 'deux mois, début et fin' },
   { value: 'trimestre', label: 'Trimestre', hint: 'disponibilité : T1 2026, T2 2026…' },
-  { value: 'experience', label: 'Parcours professionnel', hint: 'expériences : période, poste, responsabilités' },
+  { value: 'experience', label: 'Parcours professionnel', hint: 'expériences : période, poste, responsabilités — 3 max' },
 ]
 export const formFieldType = (t: string) => FORM_FIELD_TYPES.find((x) => x.value === t) ?? FORM_FIELD_TYPES[0]
 
