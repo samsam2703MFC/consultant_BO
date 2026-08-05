@@ -14,7 +14,7 @@ import GuideCenter from './Guide'
 import Messagerie from './Messagerie'
 import Archives from './Archives'
 import Analytics from './Analytics'
-import SettingsHub from './SettingsHub'
+import SettingsHub, { type SettingsHubTab } from './SettingsHub'
 
 const ACCENT = '#8D1D2C'
 const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
@@ -24,6 +24,16 @@ const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; 
   modele: { label: 'Modèle', color: '#4B3F7A', bg: '#EFEDF6' },
 }
 type View = 'accueil' | 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings'
+
+// ---- onglets du back office « Paramètres » (#3) ----
+type SettingsTab = 'etapes' | SettingsHubTab
+const SETTINGS_TABS: { key: SettingsTab; label: string; icon: React.ReactNode }[] = [
+  { key: 'etapes', label: 'Étapes du parcours', icon: <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></> },
+  { key: 'formulaires', label: 'Formulaires', icon: <><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><rect x="9" y="3" width="6" height="4" rx="1" /></> },
+  { key: 'general', label: 'Paramètres généraux', icon: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></> },
+  { key: 'integrations', label: 'Intégrations', icon: <><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></> },
+  { key: 'autres', label: 'Autres paramètres', icon: <><path d="M12 2 2 7l10 5 10-5-10-5Z" /><path d="m2 17 10 5 10-5" /><path d="m2 12 10 5 10-5" /></> },
+]
 
 // ---- variables de fusion des e-mails d'étape ----
 const firstName = (name: string) => (name || '').trim().split(/\s+/)[0] || ''
@@ -121,7 +131,7 @@ export default function App() {
   const [openStageEmail, setOpenStageEmail] = useState<number | null>(null)
   const [templates, setTemplates] = useState<DocTemplate[]>([])
   const [genBusy, setGenBusy] = useState(false)
-  const [stagesOpen, setStagesOpen] = useState(false)
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('etapes')
   const [saveErr, setSaveErr] = useState(false)
   const [search, setSearch] = useState('')
   const [searchResults, setSearchResults] = useState<SearchResult[]>([])
@@ -726,54 +736,50 @@ export default function App() {
               <div style={{ marginBottom: 20 }}>
                 <p style={eyebrow}>Paramètres</p>
                 <h1 style={{ ...h1, marginBottom: 10 }}>Paramètres</h1>
-                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '60ch' }}>Toutes les intégrations et réglages de L'Atelier By, regroupés ici : contacts, e-mail, agenda, IA, signature — puis les étapes du parcours.</p>
+                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '60ch' }}>Toutes les intégrations et réglages de L'Atelier By, regroupés par thème.</p>
               </div>
-              {settings && <SettingsHub settings={settings} onSaved={setSettings} />}
-              <button
-                onClick={() => setStagesOpen((o) => !o)}
-                aria-expanded={stagesOpen}
-                style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 14, margin: '30px 0 0', background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px', cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s' }}>
-                <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#F4EFE8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
-                </span>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: '17px', fontWeight: 600, letterSpacing: '-.01em', color: '#232220' }}>Étapes du parcours</span>
-                  <span style={{ display: 'block', fontSize: '12.5px', color: '#8A847C', marginTop: 3 }}>{s.stages.length} étape{s.stages.length > 1 ? 's' : ''} · modèle d'e-mail, documents et blocage</span>
-                </span>
-                <span style={{ flex: '0 0 auto', transform: stagesOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s', color: '#8A847C', display: 'flex' }}><ChevDown /></span>
-              </button>
-              {stagesOpen && (
-              <div style={{ animation: 'crmUp .25s ease' }}>
-              <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '14px 0 12px', maxWidth: '60ch' }}>Un modèle d'e-mail, les documents à fournir et le caractère bloquant — configurés une fois, appliqués à tous les candidats. Cliquez sur l'engrenage d'une étape.</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {s.stages.map((stg, i) => (
-                  <div key={i} className="crm-card" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 18, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px', boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
-                    {s.openIdx === i && <span style={{ position: 'absolute', left: 0, top: 14, bottom: 14, width: 3, borderRadius: '0 3px 3px 0', background: ACCENT }} />}
-                    <div style={{ width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '15px', flex: '0 0 auto', letterSpacing: '-.01em', background: s.openIdx === i ? ACCENT : '#232220', color: '#FCFBF8' }}>{i + 1}</div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>{stg.name}</div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, maxWidth: 340, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 8, padding: '5px 11px', fontSize: '12px', color: '#5C5950', minWidth: 0 }}>
-                          <MailSm /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{stg.subject}</span>
-                        </span>
-                        <span style={stg.docs.length === 0 ? { display: 'inline-flex', alignItems: 'center', gap: 7, borderRadius: 8, padding: '5px 11px', fontSize: '12px', color: '#B8B2A8' } : { display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F7EFE6', border: '1px solid rgba(107,68,32,.14)', borderRadius: 8, padding: '5px 11px', fontSize: '12px', fontWeight: 500, color: '#6b4420' }}>
-                          <FileSm />{docLabel(stg.docs.length)}
-                        </span>
-                        {stg.blocking
-                          ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 8, padding: '5px 11px', fontSize: '12px', fontWeight: 600, color: ACCENT }}><LockSm />Bloquant</span>
-                          : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, borderRadius: 8, padding: '5px 4px', fontSize: '12px', color: '#B8B2A8' }}>Non bloquant</span>}
+              <nav style={{ marginBottom: 22 }}>
+                <div className="crm-navtoggle" style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 3, background: '#F1ECE4', border: '1px solid rgba(35,34,32,.07)', borderRadius: 13, padding: 4, maxWidth: '100%' }}>
+                  {SETTINGS_TABS.map((t) => (
+                    <Tab key={t.key} active={settingsTab === t.key} onClick={() => setSettingsTab(t.key)} icon={t.icon}>{t.label}</Tab>
+                  ))}
+                </div>
+              </nav>
+
+              {settingsTab === 'etapes' ? (
+                <div>
+                  <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '0 0 16px', maxWidth: '60ch' }}>Un modèle d'e-mail, les documents à fournir et le caractère bloquant — configurés une fois, appliqués à tous les candidats. Cliquez sur l'engrenage d'une étape.</p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    {s.stages.map((stg, i) => (
+                      <div key={i} className="crm-card" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 18, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px', boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
+                        {s.openIdx === i && <span style={{ position: 'absolute', left: 0, top: 14, bottom: 14, width: 3, borderRadius: '0 3px 3px 0', background: ACCENT }} />}
+                        <div style={{ width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '15px', flex: '0 0 auto', letterSpacing: '-.01em', background: s.openIdx === i ? ACCENT : '#232220', color: '#FCFBF8' }}>{i + 1}</div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>{stg.name}</div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, maxWidth: 340, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 8, padding: '5px 11px', fontSize: '12px', color: '#5C5950', minWidth: 0 }}>
+                              <MailSm /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{stg.subject}</span>
+                            </span>
+                            <span style={stg.docs.length === 0 ? { display: 'inline-flex', alignItems: 'center', gap: 7, borderRadius: 8, padding: '5px 11px', fontSize: '12px', color: '#B8B2A8' } : { display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F7EFE6', border: '1px solid rgba(107,68,32,.14)', borderRadius: 8, padding: '5px 11px', fontSize: '12px', fontWeight: 500, color: '#6b4420' }}>
+                              <FileSm />{docLabel(stg.docs.length)}
+                            </span>
+                            {stg.blocking
+                              ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 8, padding: '5px 11px', fontSize: '12px', fontWeight: 600, color: ACCENT }}><LockSm />Bloquant</span>
+                              : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, borderRadius: 8, padding: '5px 4px', fontSize: '12px', color: '#B8B2A8' }}>Non bloquant</span>}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '0 0 auto' }}>
+                          <button onClick={() => moveStage(i, -1)} aria-label="Monter" style={arrowBtn(i === 0)}><ChevUp /></button>
+                          <button onClick={() => moveStage(i, 1)} aria-label="Descendre" style={arrowBtn(i === N - 1)}><ChevDown /></button>
+                        </div>
+                        <button className="crm-gear" onClick={() => set({ openIdx: i })} aria-label="Configurer l'étape" style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(35,34,32,.12)', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}><Gear stroke="#5C5950" /></button>
                       </div>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '0 0 auto' }}>
-                      <button onClick={() => moveStage(i, -1)} aria-label="Monter" style={arrowBtn(i === 0)}><ChevUp /></button>
-                      <button onClick={() => moveStage(i, 1)} aria-label="Descendre" style={arrowBtn(i === N - 1)}><ChevDown /></button>
-                    </div>
-                    <button className="crm-gear" onClick={() => set({ openIdx: i })} aria-label="Configurer l'étape" style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(35,34,32,.12)', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}><Gear stroke="#5C5950" /></button>
+                    ))}
+                    <button className="crm-add" onClick={addStage} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 16, padding: 16, fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter une étape</button>
                   </div>
-                ))}
-                <button className="crm-add" onClick={addStage} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 16, padding: 16, fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter une étape</button>
-              </div>
-              </div>
+                </div>
+              ) : (
+                settings && <SettingsHub settings={settings} onSaved={setSettings} tab={settingsTab} />
               )}
             </div>
           )}

@@ -87,25 +87,37 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
   )
 }
 
-export default function SettingsHub({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+/** Onglets du back office « Paramètres » (le 5e, « Étapes du parcours », vit dans App.tsx
+ *  aux côtés de son propre état d'édition — ce composant ne gère que les 4 autres). */
+export type SettingsHubTab = 'formulaires' | 'general' | 'integrations' | 'autres'
+
+export default function SettingsHub({ settings, onSaved, tab }: { settings: AiSettings; onSaved: (s: AiSettings) => void; tab: SettingsHubTab }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <ContactsBlock settings={settings} onSaved={onSaved} />
-      <EmailBlock settings={settings} onSaved={onSaved} />
-      <PortalBlock settings={settings} onSaved={onSaved} />
-      <LandingContentBlock settings={settings} onSaved={onSaved} />
-      <SitePhotosBlock />
-      <SiteVideosBlock />
-      <CampaignsBlock />
-      <ClosureReasonsBlock settings={settings} onSaved={onSaved} />
-      <PubliciteBlock settings={settings} onSaved={onSaved} />
-      <NotificationsBlock settings={settings} />
-      <GoogleBlock settings={settings} onSaved={onSaved} />
-      <LocationsBlock settings={settings} onSaved={onSaved} />
-      <DocLayoutBlock settings={settings} onSaved={onSaved} />
-      <MailLayoutBlock settings={settings} onSaved={onSaved} />
-      <AiBlock settings={settings} onSaved={onSaved} />
-      <DocusignBlock settings={settings} onSaved={onSaved} />
+      {tab === 'formulaires' && (<>
+        <PortalBlock settings={settings} onSaved={onSaved} />
+        <LandingContentBlock settings={settings} onSaved={onSaved} />
+        <SitePhotosBlock />
+        <SiteVideosBlock />
+      </>)}
+      {tab === 'general' && (<>
+        <ContactsBlock settings={settings} onSaved={onSaved} />
+        <LocationsBlock settings={settings} onSaved={onSaved} />
+        <NotificationsBlock settings={settings} />
+        <ClosureReasonsBlock settings={settings} onSaved={onSaved} />
+        <CampaignsBlock />
+        <PubliciteBlock settings={settings} onSaved={onSaved} />
+      </>)}
+      {tab === 'integrations' && (<>
+        <EmailBlock settings={settings} onSaved={onSaved} />
+        <GoogleBlock settings={settings} onSaved={onSaved} />
+        <AiBlock settings={settings} onSaved={onSaved} />
+        <DocusignBlock settings={settings} onSaved={onSaved} />
+      </>)}
+      {tab === 'autres' && (<>
+        <DocLayoutBlock settings={settings} onSaved={onSaved} />
+        <MailLayoutBlock settings={settings} onSaved={onSaved} />
+      </>)}
     </div>
   )
 }
