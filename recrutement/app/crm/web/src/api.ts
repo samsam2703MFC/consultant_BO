@@ -204,6 +204,52 @@ export async function issuePortalAccess(email: string, fallback?: { name?: strin
   } catch { return null }
 }
 
+// ---- Formulaires du parcours (crm_forms / crm_form_fields) ----
+// Un formulaire = une liste de questions, rattachable à une étape via le
+// micro-module « Questionnaire ». Enregistré en bloc, comme les étapes.
+export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date'
+export const FORM_FIELD_TYPES: { value: FormFieldType; label: string; hint: string }[] = [
+  { value: 'text', label: 'Texte court', hint: 'une ligne' },
+  { value: 'textarea', label: 'Texte long', hint: 'plusieurs lignes' },
+  { value: 'choice', label: 'Choix unique', hint: 'une seule réponse parmi la liste' },
+  { value: 'multi', label: 'Choix multiple', hint: 'plusieurs réponses possibles' },
+  { value: 'bool', label: 'Oui / Non', hint: '' },
+  { value: 'number', label: 'Nombre', hint: 'montant, durée…' },
+  { value: 'date', label: 'Date', hint: '' },
+]
+export const formFieldType = (t: string) => FORM_FIELD_TYPES.find((x) => x.value === t) ?? FORM_FIELD_TYPES[0]
+
+export type FormField = { id?: number; label: string; ftype: FormFieldType; options: string[]; required: boolean; help: string }
+export type CrmForm = { id: number; position: number; name: string; intro: string; archived: boolean; fields: FormField[]; createdBy?: string; createdAt?: string }
+
+export async function listForms(includeArchived = false): Promise<CrmForm[]> {
+  try {
+    const r = await apiFetch('/forms' + (includeArchived ? '?all=1' : ''))
+    if (!r.ok) return []
+    const d = await r.json()
+    return Array.isArray(d?.forms) ? d.forms : []
+  } catch { return [] }
+}
+export async function saveForm(id: number | null, data: Partial<CrmForm>): Promise<CrmForm | null> {
+  try {
+    const r = id == null
+      ? await apiFetch('/forms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      : await apiFetch(`/forms/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return d?.form ?? null
+  } catch { return null }
+}
+/** Renvoie null si tout va bien, sinon le message expliquant le refus. */
+export async function deleteForm(id: number): Promise<string | null> {
+  try {
+    const r = await apiFetch(`/forms/${id}`, { method: 'DELETE' })
+    if (r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.message) || 'Suppression impossible.'
+  } catch { return 'Connexion impossible.' }
+}
+
 // ---- Campagnes marketing (crm_campaigns) ----
 // Vivent hors de /state : gérées une par une par leurs propres endpoints.
 export type Campaign = {

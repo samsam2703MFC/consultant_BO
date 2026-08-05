@@ -1,0 +1,189 @@
+import { useEffect, useState } from 'react'
+import { listForms, saveForm, deleteForm, FORM_FIELD_TYPES, type CrmForm, type FormField, type FormFieldType } from './api'
+
+const ACCENT = '#8D1D2C'
+const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
+
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
+const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
+const btn: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+
+const NEW_FIELD = (): FormField => ({ label: '', ftype: 'text', options: [], required: false, help: '' })
+const hasOptions = (t: FormFieldType) => t === 'choice' || t === 'multi'
+
+/**
+ * Bibliothèque des formulaires du parcours.
+ *
+ * Les questions posées au candidat étaient écrites en dur dans le portail : en
+ * changer une demandait un déploiement. Elles se composent maintenant ici, et
+ * chaque étape peut rattacher un formulaire à son micro-module « Questionnaire ».
+ */
+export default function FormsBlock() {
+  const [forms, setForms] = useState<CrmForm[]>([])
+  const [openId, setOpenId] = useState<number | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const reload = async () => { setForms(await listForms(true)); setLoading(false) }
+  useEffect(() => { void reload() }, [])
+
+  const create = async () => {
+    const f = await saveForm(null, { name: 'Nouveau formulaire', fields: [NEW_FIELD()] })
+    if (!f) { setMsg({ ok: false, text: 'Création impossible.' }); return }
+    await reload(); setOpenId(f.id); setMsg(null)
+  }
+
+  const remove = async (f: CrmForm) => {
+    if (!confirm(`Supprimer le formulaire « ${f.name} » et ses questions ?`)) return
+    const err = await deleteForm(f.id)
+    if (err) { setMsg({ ok: false, text: err }); return }
+    setMsg({ ok: true, text: 'Formulaire supprimé.' })
+    if (openId === f.id) setOpenId(null)
+    await reload()
+  }
+
+  return (
+    <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '20px 22px' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 20 }}>📝</span>
+        <div style={{ flex: 1, minWidth: 220 }}>
+          <div style={{ fontSize: '15.5px', fontWeight: 600, color: '#232220' }}>Formulaires du parcours</div>
+          <div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 3, lineHeight: 1.5 }}>
+            Les questions posées au candidat dans son espace. Rattachez un formulaire à une étape depuis
+            <b> Étapes du parcours → micro-module « Questionnaire »</b>.
+          </div>
+        </div>
+        <button style={primary} onClick={create}>+ Nouveau formulaire</button>
+      </div>
+
+      {msg && (
+        <div style={{ marginTop: 14, fontSize: '12.5px', fontWeight: 600, color: msg.ok ? '#1A6629' : ACCENT }}>{msg.text}</div>
+      )}
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
+        {loading && <div style={{ fontSize: '13px', color: '#8A847C' }}>Chargement…</div>}
+        {!loading && forms.length === 0 && (
+          <div style={{ fontSize: '13px', color: '#8A847C', background: '#F9F8F5', border: '1px dashed rgba(35,34,32,.16)', borderRadius: 12, padding: '18px 16px', lineHeight: 1.55 }}>
+            Aucun formulaire. Créez-en un, ajoutez-y vos questions, puis rattachez-le à l'étape de votre choix.
+          </div>
+        )}
+        {forms.map((f) => (
+          <FormRow key={f.id} form={f} open={openId === f.id}
+            onToggle={() => setOpenId(openId === f.id ? null : f.id)}
+            onSaved={reload} onDelete={() => remove(f)} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function FormRow({ form, open, onToggle, onSaved, onDelete }: {
+  form: CrmForm; open: boolean; onToggle: () => void; onSaved: () => Promise<void>; onDelete: () => void
+}) {
+  const [name, setName] = useState(form.name)
+  const [intro, setIntro] = useState(form.intro)
+  const [fields, setFields] = useState<FormField[]>(form.fields)
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  // Rouvrir une fiche repart de ce que le serveur a réellement enregistré.
+  useEffect(() => { setName(form.name); setIntro(form.intro); setFields(form.fields); setMsg(null) }, [form])
+
+  const patch = (i: number, p: Partial<FormField>) => setFields((l) => l.map((f, fi) => (fi === i ? { ...f, ...p } : f)))
+  const move = (i: number, d: number) => setFields((l) => {
+    const j = i + d; if (j < 0 || j >= l.length) return l
+    const out = l.slice(); const t = out[i]; out[i] = out[j]; out[j] = t; return out
+  })
+
+  const save = async () => {
+    if (saving) return
+    if (name.trim() === '') { setMsg({ ok: false, text: 'Donnez un nom au formulaire.' }); return }
+    const clean = fields.filter((f) => f.label.trim() !== '')
+    if (clean.length !== fields.length) setFields(clean)
+    setSaving(true); setMsg(null)
+    const r = await saveForm(form.id, { name: name.trim(), intro: intro.trim(), fields: clean })
+    setSaving(false)
+    if (!r) { setMsg({ ok: false, text: "Échec de l'enregistrement." }); return }
+    setMsg({ ok: true, text: `Enregistré — ${clean.length} question${clean.length > 1 ? 's' : ''}.` })
+    await onSaved()
+  }
+
+  return (
+    <div style={{ border: '1px solid ' + (open ? 'rgba(141,29,44,.25)' : 'rgba(35,34,32,.12)'), borderRadius: 12, overflow: 'hidden' }}>
+      <div role="button" tabIndex={0} onClick={onToggle}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle() } }}
+        style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 15px', cursor: 'pointer', background: open ? '#F9EEF0' : '#fff' }}>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: '#232220' }}>{form.name}</span>
+          <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>
+            {form.fields.length === 0 ? 'Aucune question' : `${form.fields.length} question${form.fields.length > 1 ? 's' : ''}`}
+            {form.archived && ' · archivé'}
+          </span>
+        </span>
+        <span style={{ fontSize: '11px', color: '#B8B2A8', fontWeight: 600 }}>{open ? 'Fermer' : 'Modifier'}</span>
+      </div>
+
+      {open && (
+        <div style={{ padding: '4px 15px 16px', borderTop: '1px solid rgba(35,34,32,.08)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 12, marginTop: 14 }} className="crm-contacts-grid">
+            <div>
+              <label style={label}>Nom du formulaire</label>
+              <input style={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Questions préalables à l'entretien" />
+            </div>
+            <div>
+              <label style={label}>Introduction <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(affichée au candidat, facultative)</span></label>
+              <input style={input} value={intro} onChange={(e) => setIntro(e.target.value)} placeholder="Quelques mots pour situer le questionnaire" />
+            </div>
+          </div>
+
+          <div style={{ fontSize: '12px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, margin: '22px 0 10px' }}>Questions</div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {fields.map((f, i) => (
+              <div key={i} style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '12px 13px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <span style={{ width: 22, height: 22, flex: '0 0 auto', borderRadius: '50%', background: ACCENT, color: '#fff', fontSize: '11.5px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
+                  <input style={{ ...input, flex: 1, background: '#fff' }} value={f.label} onChange={(e) => patch(i, { label: e.target.value })} placeholder="Intitulé de la question" />
+                  <button style={btn} title="Monter" onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
+                  <button style={btn} title="Descendre" onClick={() => move(i, 1)} disabled={i === fields.length - 1}>↓</button>
+                  <button style={{ ...btn, color: ACCENT }} title="Supprimer la question" onClick={() => setFields((l) => l.filter((_, fi) => fi !== i))}>✕</button>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '180px 1fr auto', gap: 10, alignItems: 'center' }} className="crm-contacts-grid">
+                  <select style={{ ...input, background: '#fff' }} value={f.ftype}
+                    onChange={(e) => patch(i, { ftype: e.target.value as FormFieldType, options: hasOptions(e.target.value as FormFieldType) ? f.options : [] })}>
+                    {FORM_FIELD_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                  </select>
+                  <input style={{ ...input, background: '#fff' }} value={f.help} onChange={(e) => patch(i, { help: e.target.value })} placeholder="Précision affichée sous la question (facultative)" />
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', color: '#5C5950', whiteSpace: 'nowrap', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={f.required} onChange={(e) => patch(i, { required: e.target.checked })} style={{ width: 15, height: 15, accentColor: ACCENT }} />
+                    Obligatoire
+                  </label>
+                </div>
+                {hasOptions(f.ftype) && (
+                  <div style={{ marginTop: 10 }}>
+                    <label style={label}>Réponses proposées <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(une par ligne)</span></label>
+                    <textarea style={{ ...input, background: '#fff', minHeight: 74, resize: 'vertical', lineHeight: 1.5 }}
+                      value={f.options.join('\n')}
+                      onChange={(e) => patch(i, { options: e.target.value.split('\n').map((o) => o.replace(/\r/g, '')) })}
+                      placeholder={'Oui\nNon\nJe ne sais pas'} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <button style={{ ...btn, marginTop: 12 }} onClick={() => setFields((l) => [...l, NEW_FIELD()])}>+ Ajouter une question</button>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 18, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <button style={{ ...btn, color: ACCENT, borderColor: 'rgba(141,29,44,.3)' }} onClick={onDelete}>Supprimer le formulaire</button>
+              {msg && <span style={{ fontSize: '12.5px', fontWeight: 600, color: msg.ok ? '#1A6629' : ACCENT }}>{msg.text}</span>}
+            </div>
+            <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer'}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -67,6 +67,114 @@ function crm_log(?int $userId, string $email, string $event): void
 
 function crm_authenticated(): bool { return !empty($_SESSION['crm_auth']); }
 
+/* ---- Formulaires du parcours (crm_forms / crm_form_fields) ----------------
+ * Les questions posées au candidat étaient écrites en dur dans le portail :
+ * en changer une demandait un déploiement. Elles vivent maintenant en base,
+ * regroupées en formulaires que l'on rattache à une étape (micro-module
+ * « Questionnaire », config.formId). */
+const FORM_FIELD_TYPES = ['text', 'textarea', 'choice', 'multi', 'bool', 'number', 'date'];
+
+function ensure_forms_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    db()->exec(
+        'CREATE TABLE IF NOT EXISTS crm_forms (
+           id         INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+           position   INT UNSIGNED NOT NULL DEFAULT 0,
+           name       VARCHAR(160) NOT NULL,
+           intro      VARCHAR(500) NOT NULL DEFAULT \'\',
+           archived   TINYINT(1)   NOT NULL DEFAULT 0,
+           created_by VARCHAR(160) NOT NULL DEFAULT \'\',
+           created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+    );
+    db()->exec(
+        'CREATE TABLE IF NOT EXISTS crm_form_fields (
+           id       INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+           form_id  INT UNSIGNED NOT NULL,
+           position INT UNSIGNED NOT NULL DEFAULT 0,
+           label    VARCHAR(255) NOT NULL,
+           ftype    VARCHAR(20)  NOT NULL DEFAULT \'text\',
+           options  TEXT         NULL,
+           required TINYINT(1)   NOT NULL DEFAULT 0,
+           help     VARCHAR(255) NOT NULL DEFAULT \'\',
+           KEY idx_form_fields_form (form_id)
+         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+    );
+}
+
+/** Une ligne de crm_form_fields → objet destiné au navigateur. */
+function form_field_row(array $r): array
+{
+    $opt = $r['options'] !== null && $r['options'] !== '' ? json_decode((string) $r['options'], true) : null;
+    return [
+        'id'       => (int) $r['id'],
+        'position' => (int) $r['position'],
+        'label'    => (string) $r['label'],
+        'ftype'    => in_array($r['ftype'], FORM_FIELD_TYPES, true) ? (string) $r['ftype'] : 'text',
+        'options'  => is_array($opt) ? array_values(array_map('strval', $opt)) : [],
+        'required' => (int) $r['required'] === 1,
+        'help'     => (string) $r['help'],
+    ];
+}
+
+/** Formulaires + leurs questions, dans l'ordre. */
+function forms_all(bool $withArchived = false): array
+{
+    ensure_forms_schema();
+    $sql = 'SELECT * FROM crm_forms' . ($withArchived ? '' : ' WHERE archived = 0') . ' ORDER BY position, id';
+    $forms = [];
+    $byId = [];
+    foreach (db()->query($sql)->fetchAll() as $r) {
+        $id = (int) $r['id'];
+        $forms[$id] = [
+            'id' => $id, 'position' => (int) $r['position'], 'name' => (string) $r['name'],
+            'intro' => (string) $r['intro'], 'archived' => (int) $r['archived'] === 1,
+            'createdBy' => (string) $r['created_by'], 'createdAt' => (string) $r['created_at'],
+            'fields' => [],
+        ];
+        $byId[$id] = true;
+    }
+    if ($forms) {
+        $ids = implode(',', array_map('intval', array_keys($forms)));
+        foreach (db()->query("SELECT * FROM crm_form_fields WHERE form_id IN ($ids) ORDER BY position, id")->fetchAll() as $f) {
+            $forms[(int) $f['form_id']]['fields'][] = form_field_row($f);
+        }
+    }
+    return array_values($forms);
+}
+
+/** Remplace en bloc les questions d'un formulaire (même logique que les étapes). */
+function form_replace_fields(int $formId, array $fields): void
+{
+    db()->prepare('DELETE FROM crm_form_fields WHERE form_id = ?')->execute([$formId]);
+    $ins = db()->prepare('INSERT INTO crm_form_fields (form_id, position, label, ftype, options, required, help) VALUES (?,?,?,?,?,?,?)');
+    $pos = 0;
+    foreach ($fields as $f) {
+        if (!is_array($f)) continue;
+        $label = mb_substr(trim((string) ($f['label'] ?? '')), 0, 255);
+        if ($label === '') continue;                       // une question sans intitulé n'existe pas
+        $type = in_array($f['ftype'] ?? '', FORM_FIELD_TYPES, true) ? (string) $f['ftype'] : 'text';
+        $opts = [];
+        if (in_array($type, ['choice', 'multi'], true) && isset($f['options']) && is_array($f['options'])) {
+            foreach ($f['options'] as $o) {
+                $o = mb_substr(trim((string) $o), 0, 160);
+                if ($o !== '' && !in_array($o, $opts, true)) $opts[] = $o;
+            }
+        }
+        $ins->execute([
+            $formId, $pos++, $label, $type,
+            $opts ? json_encode($opts, JSON_UNESCAPED_UNICODE) : null,
+            !empty($f['required']) ? 1 : 0,
+            mb_substr(trim((string) ($f['help'] ?? '')), 0, 255),
+        ]);
+    }
+}
+
+
+
 /* ---- Accès à l'espace candidat depuis le CRM ------------------------------
  * Un candidat encodé à la main n'a pas encore de compte portail : il est créé
  * au moment où le consultant compose l'e-mail d'accueil, pas avant. On évite
@@ -3026,6 +3134,70 @@ try {
         // accès a été délivré, et par qui.
         audit_log('portal_access_issued', 'candidate', $email, ['created' => $created]);
         out(['ok' => true, 'password' => $pw, 'portalUrl' => crm_portal_url(), 'created' => $created]);
+    }
+
+    /* --- Bibliothèque de formulaires du parcours ------------------------
+     * Un formulaire = une liste de questions. On l'enregistre en bloc (comme
+     * les étapes) : le navigateur envoie l'état complet, le serveur remplace. */
+    if ($method === 'GET' && $path === '/forms') {
+        out(['forms' => forms_all(isset($_GET['all']))]);
+    }
+    if ($method === 'POST' && $path === '/forms') {
+        ensure_forms_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 160);
+        if ($name === '') out(['error' => 'name_required'], 422);
+        $u = crm_current_user();
+        $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_forms')->fetchColumn();
+        db()->prepare('INSERT INTO crm_forms (position, name, intro, created_by) VALUES (?,?,?,?)')
+            ->execute([$pos, $name, mb_substr(trim((string) ($b['intro'] ?? '')), 0, 500), mb_substr((string) ($u['name'] ?? ''), 0, 160)]);
+        $id = (int) db()->lastInsertId();
+        if (isset($b['fields']) && is_array($b['fields'])) form_replace_fields($id, $b['fields']);
+        audit_log('form_created', 'form', $name);
+        foreach (forms_all(true) as $f) if ($f['id'] === $id) out(['form' => $f]);
+        out(['error' => 'not_found'], 404);
+    }
+    if ($method === 'PUT' && preg_match('#^/forms/(\d+)$#', $path, $mm)) {
+        ensure_forms_schema();
+        $fid = (int) $mm[1];
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $cur = db()->query('SELECT * FROM crm_forms WHERE id = ' . $fid)->fetch();
+        if (!$cur) out(['error' => 'not_found'], 404);
+        $name = array_key_exists('name', $b) ? mb_substr(trim((string) $b['name']), 0, 160) : (string) $cur['name'];
+        if ($name === '') out(['error' => 'name_required'], 422);
+        db()->prepare('UPDATE crm_forms SET name = ?, intro = ?, archived = ? WHERE id = ?')->execute([
+            $name,
+            array_key_exists('intro', $b) ? mb_substr(trim((string) $b['intro']), 0, 500) : (string) $cur['intro'],
+            array_key_exists('archived', $b) ? (!empty($b['archived']) ? 1 : 0) : (int) $cur['archived'],
+            $fid,
+        ]);
+        if (isset($b['fields']) && is_array($b['fields'])) form_replace_fields($fid, $b['fields']);
+        audit_log('form_updated', 'form', $name, ['fields' => isset($b['fields']) && is_array($b['fields']) ? count($b['fields']) : null]);
+        foreach (forms_all(true) as $f) if ($f['id'] === $fid) out(['form' => $f]);
+        out(['error' => 'not_found'], 404);
+    }
+    if ($method === 'DELETE' && preg_match('#^/forms/(\d+)$#', $path, $mm)) {
+        ensure_forms_schema();
+        $fid = (int) $mm[1];
+        $cur = db()->query('SELECT name FROM crm_forms WHERE id = ' . $fid)->fetch();
+        if (!$cur) out(['error' => 'not_found'], 404);
+        // Un formulaire encore rattaché à une étape ne disparaît pas en silence.
+        ensure_stage_modules_schema();
+        $used = [];
+        foreach (db()->query("SELECT stage_idx, config FROM crm_stage_modules WHERE module_key = 'questionnaire'")->fetchAll() as $m) {
+            $cfg = $m['config'] ? json_decode((string) $m['config'], true) : null;
+            if (is_array($cfg) && (int) ($cfg['formId'] ?? 0) === $fid) $used[] = (int) $m['stage_idx'] + 1;
+        }
+        if ($used) {
+            out(['error' => 'form_in_use', 'stages' => $used,
+                 'message' => 'Ce formulaire est rattaché à l\'étape ' . implode(', ', $used) . '. Détachez-le avant de le supprimer.'], 409);
+        }
+        db()->prepare('DELETE FROM crm_form_fields WHERE form_id = ?')->execute([$fid]);
+        db()->prepare('DELETE FROM crm_forms WHERE id = ?')->execute([$fid]);
+        audit_log('form_deleted', 'form', (string) $cur['name']);
+        out(['ok' => true]);
     }
 
     /* --- Micro-modules attachés aux étapes (#5) --- */

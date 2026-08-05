@@ -3,6 +3,7 @@ import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testW
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
+import FormsBlock from './FormsBlock'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -95,6 +96,7 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames }: { se
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {tab === 'formulaires' && (<>
+        <FormsBlock />
         <PortalBlock settings={settings} onSaved={onSaved} stageNames={stageNames} />
         <LandingContentBlock settings={settings} onSaved={onSaved} />
         <SitePhotosBlock />

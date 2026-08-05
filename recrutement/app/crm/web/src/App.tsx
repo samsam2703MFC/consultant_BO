@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type DocState, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -2016,6 +2016,23 @@ function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: 
 function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modules: StageModule[]; onChange: () => void }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [err, setErr] = useState('')
+  // Formulaires disponibles : le module « Questionnaire » en désigne un.
+  const [forms, setForms] = useState<CrmForm[]>([])
+  useEffect(() => { listForms().then(setForms) }, [])
+  /** Rattache (ou détache) un formulaire au module Questionnaire de cette étape. */
+  const pickForm = async (m: StageModule, formId: number) => {
+    if (busy) return
+    setBusy(m.moduleKey); setErr('')
+    const f = forms.find((x) => x.id === formId)
+    const ok = !!(await saveStageModule(m.id, {
+      config: formId ? { ...(m.config ?? {}), formId } : {},
+      // Le titre affiché au candidat suit le formulaire choisi.
+      title: f ? f.name : stageModuleKind('questionnaire').label,
+    }))
+    setBusy(null)
+    if (!ok) { setErr('Échec de la mise à jour. Réessayez.'); return }
+    onChange()
+  }
   // Une case = un type de module. Cocher l'attache à l'étape, décocher le retire.
   const attached = (key: StageModuleKey) => modules.find((m) => m.moduleKey === key)
 
@@ -2051,8 +2068,8 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
           const m = attached(k.value)
           const on = !!m
           const loading = busy === k.value
-          return (
-            <div key={k.value} style={{ display: 'flex', alignItems: 'center', gap: 12, background: on ? '#F9EEF0' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.25)' : 'rgba(35,34,32,.12)'), borderRadius: 12, padding: '11px 13px', transition: 'background .15s,border-color .15s' }}>
+          const row = (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: on ? '#F9EEF0' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.25)' : 'rgba(35,34,32,.12)'), borderRadius: 12, padding: '11px 13px', transition: 'background .15s,border-color .15s' }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, cursor: loading ? 'default' : 'pointer' }}>
                 <input type="checkbox" checked={on} disabled={loading} onChange={() => toggle(k.value)}
                   style={{ width: 17, height: 17, flex: '0 0 auto', accentColor: ACCENT, cursor: loading ? 'default' : 'pointer' }} />
@@ -2070,6 +2087,26 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
               )}
             </div>
           )
+          // Le questionnaire n'a de sens qu'avec un formulaire : on le choisit ici,
+          // dans la bibliothèque composée sous Paramètres → Formulaires.
+          const linked = k.value === 'questionnaire' && on && m
+            ? (
+              <div key="q-form" style={{ margin: '-2px 0 0 40px', padding: '10px 13px', background: '#fff', border: '1px solid rgba(141,29,44,.18)', borderTop: 'none', borderRadius: '0 0 12px 12px' }}>
+                <label style={{ display: 'block', fontSize: '11.5px', color: '#5C5950', fontWeight: 600, marginBottom: 6 }}>Formulaire posé au candidat</label>
+                <select value={Number((m.config as { formId?: number } | null)?.formId ?? 0)} disabled={loading}
+                  onChange={(e) => pickForm(m, Number(e.target.value))}
+                  style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 9, padding: '9px 11px' }}>
+                  <option value={0}>— Aucun formulaire choisi —</option>
+                  {forms.map((f) => <option key={f.id} value={f.id}>{f.name} ({f.fields.length} question{f.fields.length > 1 ? 's' : ''})</option>)}
+                </select>
+                {!(m.config as { formId?: number } | null)?.formId && (
+                  <div style={{ fontSize: '11.5px', color: '#9B2C2C', marginTop: 6 }}>
+                    ⚠ Sans formulaire, le candidat voit une carte vide. {forms.length === 0 && 'Créez-en un dans Paramètres → Formulaires.'}
+                  </div>
+                )}
+              </div>
+            ) : null
+          return <div key={k.value}>{row}{linked}</div>
         })}
       </div>
       {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500, marginTop: 10 }}>⚠ {err}</div>}
