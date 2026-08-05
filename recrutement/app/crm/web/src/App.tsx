@@ -1103,6 +1103,18 @@ export default function App() {
                     <div style={{ fontSize: '13px', color: '#5C5950' }}>Étape {csidx + 1}/{N} · <b style={{ color: '#232220', fontWeight: 600 }}>{mStage!.name}</b></div>
                     <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>Gérer les documents & annotations</div>
                   </div>
+                  {/* Micro-modules de l'étape : pastille verte (validé) ou grisée (en
+                      attente) visible sans ouvrir la modale. */}
+                  {stageModules.filter((sm) => sm.stageIdx === csidx && sm.enabled).map((sm) => {
+                    const fid = Number((sm.config as { formId?: number } | null)?.formId ?? 0)
+                    const done = sm.moduleKey === 'questionnaire' && fid > 0 && candFormAnswers.some((a) => a.formId === fid)
+                    return (
+                      <span key={sm.id} title={`${sm.title} — ${done ? 'validé par le candidat' : 'en attente'}`}
+                        style={{ width: 26, height: 26, flex: '0 0 auto', borderRadius: 8, background: done ? '#E7F2EA' : '#F1EFEA', border: '1px solid ' + (done ? 'rgba(26,102,41,.25)' : 'rgba(35,34,32,.1)'), display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                        {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 13, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(sm.moduleKey).icon}</span>}
+                      </span>
+                    )
+                  })}
                   <Chevron />
                 </button>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12, color: ACCENT }}><Pin /><span style={sectionLabel}>Localisation</span></div>
