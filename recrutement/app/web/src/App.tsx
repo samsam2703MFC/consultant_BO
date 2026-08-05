@@ -10,7 +10,7 @@ import Dashboard from './views/Dashboard'
 import Parcours from './views/Parcours'
 import Badges from './views/Badges'
 import Videos from './views/Videos'
-import Map from './views/Map'
+import Emplacement from './views/Emplacement'
 import Investors from './views/Investors'
 import Documents from './views/Documents'
 import Agenda from './views/Agenda'
@@ -94,17 +94,35 @@ export default function App() {
     <div style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', background: '#FCFBF8', minHeight: '100vh', WebkitFontSmoothing: 'antialiased' }}>
       <Header view={effView} isN1={n1} initials={candidate.initials} sections={sections} onNav={nav} onProfil={() => nav('profil')} onLogout={logout} />
 
-      {/* Une seule page : le tableau de bord (qui ouvre sur le questionnaire à
-          compléter s'il y en a un), puis chaque section à la suite. */}
-      <div id="sec-dashboard"><Dashboard candidate={candidate} steps={data.journey} data={data} sections={sections} onNav={nav} /></div>
+      {/* Page unique. Ordre voulu : bandeaux + questionnaire à compléter, le
+          parcours tout en haut, puis interlocuteur & dossier, l'agenda en
+          première section (grisé s'il est coupé), et le profil qui regroupe
+          réponses et documents. */}
+      <div id="sec-dashboard"><Dashboard candidate={candidate} data={data} zone="top" /></div>
       <div id="sec-parcours" style={{ scrollMarginTop: 76 }}><Parcours /></div>
+      <Dashboard candidate={candidate} data={data} zone="infos" />
+      <div id="sec-agenda" style={{ scrollMarginTop: 76 }}>
+        {sections.agenda ? (
+          <Agenda agenda={data.agenda} level={candidate.level} onBack={goDash} onBooked={load} />
+        ) : (
+          /* Section coupée dans le CRM : grisée plutôt qu'absente. */
+          <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '30px 28px' }}>
+            <div style={{ background: 'rgba(35,34,32,.035)', border: '1px dashed rgba(35,34,32,.16)', borderRadius: 18, padding: '26px 28px', opacity: 0.7 }}>
+              <p style={{ fontSize: 11, letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }}>Rendez-vous & entretien</p>
+              <p style={{ fontSize: 13.5, color: MUT, margin: '8px 0 0', lineHeight: 1.6 }}>La prise de rendez-vous n'est pas encore ouverte pour votre parcours — votre interlocuteur vous proposera un créneau.</p>
+            </div>
+          </div>
+        )}
+      </div>
       {sections.videos && <div id="sec-videos" style={{ scrollMarginTop: 76 }}><Videos videos={data.videos} onBack={goDash} onOpenQuiz={() => setQuiz(true)} onWatched={load} /></div>}
-      {sections.documents && <div id="sec-documents" style={{ scrollMarginTop: 76 }}><Documents documents={data.documents} onBack={goDash} /></div>}
       {sections.badges && <div id="sec-badges" style={{ scrollMarginTop: 76 }}><Badges badges={data.badges} onBack={goDash} /></div>}
-      {sections.map && <div id="sec-map" style={{ scrollMarginTop: 76 }}><Map locations={data.locations} opportunities={data.opportunities} level={candidate.level} onBack={goDash} /></div>}
+      {sections.map && <div id="sec-map" style={{ scrollMarginTop: 76 }}><Emplacement candidate={candidate} opportunities={data.opportunities} onChosen={load} /></div>}
       {sections.investors && <div id="sec-investisseurs" style={{ scrollMarginTop: 76 }}><Investors investors={data.investors} level={candidate.level} onBack={goDash} /></div>}
-      {sections.agenda && <div id="sec-agenda" style={{ scrollMarginTop: 76 }}><Agenda agenda={data.agenda} level={candidate.level} onBack={goDash} onBooked={load} /></div>}
-      <div id="sec-profil" style={{ scrollMarginTop: 76 }}><Profile candidate={candidate} onBack={goDash} onApplied={load} /></div>
+      <div id="sec-profil" style={{ scrollMarginTop: 76 }}>
+        <Profile candidate={candidate} />
+        {/* Mes documents vivent dans le profil du candidat. */}
+        {sections.documents && <div id="sec-documents" style={{ scrollMarginTop: 76 }}><Documents documents={data.documents} onBack={goDash} /></div>}
+      </div>
 
       <Footer />
 

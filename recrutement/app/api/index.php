@@ -468,6 +468,12 @@ try {
             require_active($cid);
             json_out(register_interest($cid, body()));
 
+        // Le candidat choisit son emplacement dans le carrousel : la zone est
+        // reprise sur son compte ET sur sa fiche CRM (liaison par e-mail).
+        case 'POST /location-choice':
+            require_active($cid);
+            json_out(choose_location($cid, body()));
+
         default:
             json_out(['error' => 'not_found', 'path' => $path], 404);
     }
@@ -973,6 +979,41 @@ function submit_application(int $cid, array $b): array
         'candidate' => candidate_payload($cid),
         'badge'     => ['code' => 'valide', 'name' => 'Candidat Validé'],
     ];
+}
+
+/** Enregistre l'emplacement choisi par le candidat (carrousel de l'espace). */
+function choose_location(int $cid, array $b): array
+{
+    $zone = mb_substr(trim((string) ($b['zone'] ?? '')), 0, 120);
+    if ($zone === '') json_out(['error' => 'zone_required'], 422);
+    // Seuls les emplacements réellement proposés sont acceptés : pas de zone
+    // arbitraire injectée depuis le navigateur.
+    $known = false;
+    try {
+        foreach (db()->query("SELECT city, spot FROM cd_opportunities WHERE archived = 0")->fetchAll() as $o) {
+            $label = trim((string) $o['city'] . ((string) $o['spot'] !== '' ? ' — ' . (string) $o['spot'] : ''));
+            if ($label === $zone || (string) $o['city'] === $zone) { $known = true; $zone = $label; break; }
+        }
+    } catch (Throwable $e) { /* table absente : on refuse plutôt que d'accepter n'importe quoi */ }
+    if (!$known) json_out(['error' => 'zone_unknown'], 422);
+
+    $c = candidate_row($cid);
+    db()->prepare('UPDATE cd_candidates SET zone = ? WHERE id = ?')->execute([$zone, $cid]);
+    // Répercussion sur la fiche CRM + annotation pour l'équipe.
+    try {
+        $email = strtolower(trim((string) ($c['email'] ?? '')));
+        if ($email !== '') {
+            $st = db()->prepare('SELECT id FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
+            $st->execute([$email]);
+            if ($crmId = $st->fetchColumn()) {
+                db()->prepare('UPDATE crm_candidates SET zone = ? WHERE id = ?')->execute([$zone, (int) $crmId]);
+                $pos = (int) db()->query('SELECT COALESCE(MAX(position),-1)+1 FROM crm_notes WHERE candidate_id = ' . (int) $crmId)->fetchColumn();
+                db()->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label) VALUES (?,?,?,0,?,?)')
+                    ->execute([(int) $crmId, $pos, 'Emplacement choisi depuis son espace : ' . $zone, 'Espace candidat', "aujourd'hui"]);
+            }
+        }
+    } catch (Throwable $e) { /* la zone du portail est déjà à jour */ }
+    return ['ok' => true, 'zone' => $zone, 'candidate' => candidate_payload($cid)];
 }
 
 function pass_quiz(int $cid, array $b = []): array

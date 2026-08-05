@@ -100,6 +100,12 @@ export const api = {
       body: JSON.stringify({ answers }),
     }),
 
+  chooseLocation: (zone: string) =>
+    req<{ ok: boolean; zone: string }>('/location-choice', {
+      method: 'POST',
+      body: JSON.stringify({ zone }),
+    }),
+
   interest: (kind: string, ref: string) =>
     req<{ ok: boolean }>('/interest', {
       method: 'POST',
