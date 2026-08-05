@@ -253,7 +253,11 @@ export default function App() {
   useEffect(() => {
     if (auth !== 'in') return
     getState().then((d) => {
-      if (d) set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES })
+      // Si la lecture échoue (réseau, 5xx, JSON invalide), on NE débloque PAS la
+      // sauvegarde auto : l'état local est encore celui par défaut (aucun candidat,
+      // étapes en dur) et un PUT /state écraserait la configuration réelle.
+      if (!d) { setSaveErr(true); return }
+      set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES })
       loaded.current = true
     })
     listOpportunities().then((o) => set({ opportunities: o }))
