@@ -7,12 +7,10 @@ import type { Video } from '../lib/types'
 export default function Videos({
   videos,
   onBack,
-  onOpenQuiz,
   onWatched,
 }: {
   videos: Video[]
   onBack: () => void
-  onOpenQuiz: () => void
   onWatched: () => void
 }) {
   const [sel, setSel] = useState(0)
@@ -66,18 +64,9 @@ export default function Videos({
             <span style={{ position: 'absolute', bottom: 12, right: 12, background: 'rgba(35,34,32,.82)', color: '#fff', fontSize: '11px', padding: '3px 8px', borderRadius: 6 }}>{v.progress >= 100 ? 'Vu ✓' : v.duration}</span>
           </div>
           <h2 style={{ fontWeight: 400, fontSize: '22px', letterSpacing: '-.01em', margin: '18px 0 8px' }}>{v.title}</h2>
-          <p style={{ fontSize: '14px', lineHeight: 1.6, color: MUT, margin: '0 0 20px', maxWidth: '56ch' }}>
-            Une vidéo courte du parcours « Comment ça marche ». Regardez-la en entier, puis validez vos acquis avec un court quiz pour débloquer un badge.
+          <p style={{ fontSize: '14px', lineHeight: 1.6, color: MUT, margin: 0, maxWidth: '56ch' }}>
+            Une vidéo courte du parcours « Comment ça marche » — l'idéal pour préparer votre échange avec notre équipe.
           </p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 14, padding: '18px 20px', flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 180 }}>
-              <div style={{ fontSize: '14px', fontWeight: 600, color: INK, marginBottom: 3 }}>Quiz express · 3 questions</div>
-              <div style={{ fontSize: '12.5px', color: MUT }}>Réussissez pour gagner le badge « Connaisseur ».</div>
-            </div>
-            <button onClick={onOpenQuiz} className="la-cta" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: ABR, color: '#6b4420', border: 'none', borderRadius: 999, padding: '12px 20px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s,gap .25s' }}>
-              Commencer le quiz →
-            </button>
-          </div>
         </div>
 
         <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: 12 }}>

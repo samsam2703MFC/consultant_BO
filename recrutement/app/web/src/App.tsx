@@ -5,10 +5,8 @@ import type { Bootstrap } from './lib/types'
 import Header from './components/Header'
 import LoginScreen from './components/LoginScreen'
 import Footer from './components/Footer'
-import QuizModal from './components/QuizModal'
 import Dashboard from './views/Dashboard'
 import Parcours from './views/Parcours'
-import Badges from './views/Badges'
 import Videos from './views/Videos'
 import Emplacement from './views/Emplacement'
 import Investors from './views/Investors'
@@ -17,7 +15,7 @@ import Agenda from './views/Agenda'
 import Profile from './views/Profile'
 
 export type View =
-  | 'dashboard' | 'parcours' | 'badges' | 'videos' | 'map'
+  | 'dashboard' | 'parcours' | 'videos' | 'map'
   | 'investisseurs' | 'documents' | 'agenda' | 'profil'
 
 export default function App() {
@@ -25,7 +23,6 @@ export default function App() {
   const [error, setError] = useState(false)
   const [needLogin, setNeedLogin] = useState(false)
   const [view, setView] = useState<View>('dashboard')
-  const [quiz, setQuiz] = useState(false)
   // Profil en surcouche : identité, réponses, documents — ouvert depuis le header.
   const [profilOpen, setProfilOpen] = useState(false)
 
@@ -44,7 +41,7 @@ export default function App() {
   // Scroll-spy : en page unique, le menu du header suit la section visible.
   useEffect(() => {
     if (!data) return
-    const ids = ['dashboard', 'parcours', 'agenda', 'map', 'videos', 'badges', 'investisseurs']
+    const ids = ['dashboard', 'parcours', 'agenda', 'map', 'videos', 'investisseurs']
     const obs = new IntersectionObserver((entries) => {
       const hit = entries.filter((e) => e.isIntersecting)
         .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
@@ -60,7 +57,6 @@ export default function App() {
   // navigation fait défiler jusqu'à l'ancre demandée au lieu de changer d'écran.
   const nav = (v: View) => {
     setView(v)
-    setQuiz(false)
     // Profil et documents ne sont plus des sections de la page : ils vivent
     // dans la surcouche « utilisateur », ouverte depuis le header.
     if (v === 'profil' || v === 'documents') { setProfilOpen(true); return }
@@ -136,7 +132,7 @@ export default function App() {
       </div>
       {sections.map && <div id="sec-map" style={{ scrollMarginTop: 76 }}><Emplacement candidate={candidate} opportunities={data.opportunities} onChosen={load} /></div>}
       {/* Frontière claire entre « mon projet » et « découvrir le groupe ». */}
-      {(sections.videos || sections.badges || sections.investors) && (
+      {(sections.videos || sections.investors) && (
         <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '34px 28px 0' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.1)' }} />
@@ -145,8 +141,7 @@ export default function App() {
           </div>
         </div>
       )}
-      {sections.videos && <div id="sec-videos" style={{ scrollMarginTop: 76 }}><Videos videos={data.videos} onBack={goDash} onOpenQuiz={() => setQuiz(true)} onWatched={load} /></div>}
-      {sections.badges && <div id="sec-badges" style={{ scrollMarginTop: 76 }}><Badges badges={data.badges} onBack={goDash} /></div>}
+      {sections.videos && <div id="sec-videos" style={{ scrollMarginTop: 76 }}><Videos videos={data.videos} onBack={goDash} onWatched={load} /></div>}
       {sections.investors && <div id="sec-investisseurs" style={{ scrollMarginTop: 76 }}><Investors investors={data.investors} level={candidate.level} onBack={goDash} /></div>}
 
       {/* Surcouche « utilisateur » : identité, réponses aux formulaires et
@@ -164,16 +159,6 @@ export default function App() {
       )}
 
       <Footer />
-
-      {quiz && sections.videos && (
-        <QuizModal
-          name={candidate.firstName}
-          onClose={() => setQuiz(false)}
-          onGoBadges={() => nav('badges')}
-          onEarned={load}
-        />
-      )}
-
     </div>
   )
 }
