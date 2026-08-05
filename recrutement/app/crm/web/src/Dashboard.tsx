@@ -120,6 +120,10 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
           <div>
             <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }}>Parcours candidat</p>
             <h2 style={{ fontSize: '19px', fontWeight: 400, letterSpacing: '-.01em', margin: '3px 0 0' }}>Santé du funnel</h2>
+            <button onClick={() => goto('analyse')} title="Ouvrir l'analyse détaillée" style={{ marginTop: 9, display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid rgba(141,29,44,.25)', background: '#fff', color: ACCENT, borderRadius: 999, padding: '7px 13px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', transition: 'background .2s' }}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18" /><rect x="7" y="12" width="3" height="5" /><rect x="12" y="8" width="3" height="9" /><rect x="17" y="5" width="3" height="12" /></svg>
+              Analyse détaillée<span style={{ color: '#8A847C', fontWeight: 500 }}>· {sum.total ? Math.round(sum.converted / sum.total * 100) : 0}% conv.</span>
+            </button>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <select value={period} onChange={(e) => setPeriod(e.target.value)} style={fsel} title="Période">{PERIODS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select>

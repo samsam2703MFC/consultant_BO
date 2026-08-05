@@ -534,6 +534,10 @@ export default function App() {
                       <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name || '—'}</div>
                       {user?.email && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.email}</div>}
                     </div>
+                    <button role="menuitem" onClick={() => { setAcctOpen(false); set({ view: 'archives', openIdx: null, openCand: null }) }} className="crm-menuitem" style={acctItem(s.view === 'archives')}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={s.view === 'archives' ? ACCENT : '#5C5950'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" /></svg>
+                      <span>Archives</span>
+                    </button>
                     <button role="menuitem" onClick={() => { setAcctOpen(false); set({ view: 'settings', openIdx: null, openCand: null }) }} className="crm-menuitem" style={acctItem(s.view === 'settings')}>
                       <Gear stroke={s.view === 'settings' ? ACCENT : '#5C5950'} />
                       <span>Paramètres</span>
@@ -560,8 +564,6 @@ export default function App() {
                 <Tab active={s.view === 'documents'} onClick={() => set({ view: 'documents', openIdx: null, openCand: null })} icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></>}>Documents</Tab>
                 <Tab active={s.view === 'rendezvous'} onClick={() => set({ view: 'rendezvous', openIdx: null, openCand: null })} icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous</Tab>
                 <Tab active={s.view === 'messagerie'} notify={unread > 0} onClick={() => { setMsgFocus(null); set({ view: 'messagerie', openIdx: null, openCand: null }) }} icon={<><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m22 6-10 7L2 6" /></>}>Messagerie</Tab>
-                <Tab active={s.view === 'archives'} onClick={() => set({ view: 'archives', openIdx: null, openCand: null })} icon={<><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" /></>}>Archives</Tab>
-                <Tab active={s.view === 'analyse'} onClick={() => set({ view: 'analyse', openIdx: null, openCand: null })} icon={<><path d="M3 3v18h18" /><rect x="7" y="12" width="3" height="5" /><rect x="12" y="8" width="3" height="9" /><rect x="17" y="5" width="3" height="12" /></>}>Analyse</Tab>
               </div>
             </nav>
           </div>
