@@ -41,6 +41,19 @@ export default function App() {
 
   useEffect(() => { load() }, [load])
 
+  // Scroll-spy : en page unique, le menu du header suit la section visible.
+  useEffect(() => {
+    if (!data) return
+    const ids = ['dashboard', 'parcours', 'agenda', 'map', 'videos', 'badges', 'investisseurs']
+    const obs = new IntersectionObserver((entries) => {
+      const hit = entries.filter((e) => e.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
+      if (hit) setView(hit.target.id.replace('sec-', '') as View)
+    }, { rootMargin: '-30% 0px -60% 0px' })
+    ids.forEach((id) => { const el = document.getElementById('sec-' + id); if (el) obs.observe(el) })
+    return () => obs.disconnect()
+  }, [data])
+
   if (needLogin) return <LoginScreen onDone={load} />
 
   // Espace « one page » : toutes les sections vivent sur la même page, la
@@ -105,7 +118,7 @@ export default function App() {
           3. son interlocuteur, ses rendez-vous, son emplacement
           4. les informations sur le groupe (vidéos, badges, investisseurs)
           Le profil (dossier, réponses, documents) vit dans le header. */}
-      <div id="sec-dashboard"><Dashboard candidate={candidate} data={data} zone="top" /></div>
+      <div id="sec-dashboard"><Dashboard candidate={candidate} data={data} zone="top" sections={sections} onNav={(v) => nav(v as View)} /></div>
       <div id="sec-parcours" style={{ scrollMarginTop: 76 }}><Parcours /></div>
       <Dashboard candidate={candidate} data={data} zone="infos" />
       <div id="sec-agenda" style={{ scrollMarginTop: 76 }}>
@@ -122,6 +135,16 @@ export default function App() {
         )}
       </div>
       {sections.map && <div id="sec-map" style={{ scrollMarginTop: 76 }}><Emplacement candidate={candidate} opportunities={data.opportunities} onChosen={load} /></div>}
+      {/* Frontière claire entre « mon projet » et « découvrir le groupe ». */}
+      {(sections.videos || sections.badges || sections.investors) && (
+        <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '34px 28px 0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.1)' }} />
+            <span style={{ fontSize: 11, letterSpacing: '.22em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, whiteSpace: 'nowrap' }}>Découvrir L'Atelier By</span>
+            <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.1)' }} />
+          </div>
+        </div>
+      )}
       {sections.videos && <div id="sec-videos" style={{ scrollMarginTop: 76 }}><Videos videos={data.videos} onBack={goDash} onOpenQuiz={() => setQuiz(true)} onWatched={load} /></div>}
       {sections.badges && <div id="sec-badges" style={{ scrollMarginTop: 76 }}><Badges badges={data.badges} onBack={goDash} /></div>}
       {sections.investors && <div id="sec-investisseurs" style={{ scrollMarginTop: 76 }}><Investors investors={data.investors} level={candidate.level} onBack={goDash} /></div>}

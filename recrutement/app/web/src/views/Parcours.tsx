@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, type Parcours as ParcoursData, type ParcoursStep, type ParcoursModule } from '../lib/api'
 import { RUBY, INK, MUT, FNT, HAIR, PAPER } from '../lib/theme'
 import FormModal from '../components/FormModal'
@@ -51,6 +51,15 @@ export default function Parcours() {
   const [data, setData] = useState<ParcoursData | null>(null)
   const [open, setOpen] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
+  // Cliquer une tuile fait défiler jusqu'au détail — mais pas au premier
+  // affichage de la page, où l'étape active s'ouvre toute seule.
+  const userClicked = useRef(false)
+  const detailRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (open !== null && userClicked.current) {
+      detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }
+  }, [open])
   // Questionnaire ouvert : identifiant du formulaire posé par le micro-module.
   const [formId, setFormId] = useState<number | null>(null)
 
@@ -114,12 +123,14 @@ export default function Parcours() {
         {data.steps.map((s, i) => (
           <StepTile key={s.position} step={s} icon={STEP_ICONS[i % STEP_ICONS.length]} week={weeks[i]}
             selected={open === s.position}
-            onSelect={() => s.state !== 'locked' && setOpen(open === s.position ? null : s.position)} />
+            onSelect={() => { if (s.state === 'locked') return; userClicked.current = true; setOpen(open === s.position ? null : s.position) }} />
         ))}
       </div>
 
       {opened && opened.state !== 'locked' && (
-        <StepDetail step={opened} onOpenForm={setFormId} />
+        <div ref={detailRef} style={{ scrollMarginTop: 82 }}>
+          <StepDetail step={opened} onOpenForm={setFormId} />
+        </div>
       )}
 
       {formId !== null && (

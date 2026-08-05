@@ -13,10 +13,12 @@ import FormModal from '../components/FormModal'
  * L'ancien tableau de bord (hero, tuiles de navigation, tracker) a disparu :
  * la page unique montre déjà chaque section en entier.
  */
-export default function Dashboard({ candidate, data, zone }: {
+export default function Dashboard({ candidate, data, zone, sections, onNav }: {
   candidate: Candidate
   data: Bootstrap
   zone: 'top' | 'infos'
+  sections?: NonNullable<Bootstrap['sections']>
+  onNav?: (v: string) => void
 }) {
   const n2 = candidate.level === 2
 
@@ -25,12 +27,15 @@ export default function Dashboard({ candidate, data, zone }: {
   type PendingForm = { formId: number; title: string; subtitle: string; answeredAt: string | null }
   const [journeyForms, setJourneyForms] = useState<PendingForm[]>([])
   const [openFormId, setOpenFormId] = useState<number | null>(null)
+  // Étape en cours : sert au message « votre prochaine action ».
+  const [activeStep, setActiveStep] = useState<{ name: string; missing: number } | null>(null)
   const loadForms = () => {
     if (zone !== 'top') return
     api.parcours().then((p) => {
       if (!p.ready) return
       const mods: PendingForm[] = []
       p.steps.forEach((st) => {
+        if (st.state === 'active') setActiveStep({ name: st.name, missing: st.missingRequired })
         if (!st.accessible) return
         st.modules.forEach((m) => {
           const fid = Number((m.config as { formId?: number } | null)?.formId ?? 0)
@@ -44,6 +49,24 @@ export default function Dashboard({ candidate, data, zone }: {
   }
   useEffect(loadForms, [zone])
   const pendingForm = journeyForms.find((f) => !f.answeredAt) ?? null
+
+  // « Votre prochaine action » : UNE priorité claire à la fois — questionnaire,
+  // documents manquants, entretien à réserver, emplacement à choisir, vidéo
+  // suivante. Le candidat sait toujours quoi faire, sans chercher.
+  const zoneChosen = (candidate.zone || '').trim() !== '' && (candidate.zone || '').trim().toLowerCase() !== 'en attente'
+  const nextVideo = sections?.videos ? data.videos.find((v) => !v.locked && v.progress < 100) : undefined
+  const nextAction: { text: string; cta: string; target: string } | null =
+    candidate.stopped ? null
+    : pendingForm ? null   // la grande carte « À compléter » est déjà là
+    : activeStep && activeStep.missing > 0
+      ? { text: `${activeStep.missing} document${activeStep.missing > 1 ? 's' : ''} à fournir pour l'étape « ${activeStep.name} »`, cta: 'Voir mon étape', target: 'parcours' }
+    : sections?.agenda && !data.agenda.booked && data.agenda.days.length > 0
+      ? { text: 'Réservez votre entretien : des créneaux sont ouverts.', cta: 'Choisir un créneau', target: 'agenda' }
+    : sections?.map && !zoneChosen && data.opportunities.some((o) => o.kind === 'avail')
+      ? { text: 'Choisissez l\'emplacement qui vous fait rêver.', cta: 'Voir les emplacements', target: 'map' }
+    : nextVideo
+      ? { text: `Découvrez « ${nextVideo.title} » — quelques minutes pour comprendre le concept.`, cta: 'Regarder', target: 'videos' }
+      : null
 
   const contactEmail = data.contact?.email || 'franchise@atelierby.be'
   const whatsapp = data.contact?.whatsapp || ''
@@ -103,6 +126,30 @@ export default function Dashboard({ candidate, data, zone }: {
         {openFormId !== null && (
           <FormModal formId={openFormId} onClose={() => setOpenFormId(null)} onSaved={loadForms} />
         )}
+        {/* Bonjour + la prochaine action : une seule priorité à la fois. */}
+        <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '26px 28px 0' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 18, flexWrap: 'wrap' }}>
+            <div style={{ minWidth: 0 }}>
+              <h1 style={{ fontWeight: 400, fontSize: '30px', lineHeight: 1.15, letterSpacing: '-.02em', margin: 0 }}>
+                Bonjour {candidate.firstName},<br />
+                <span style={{ color: RUBY }}>voici où vous en êtes.</span>
+              </h1>
+              {nextAction && (
+                <p style={{ fontSize: '14px', color: MUT, margin: '10px 0 0', lineHeight: 1.55 }}>{nextAction.text}</p>
+              )}
+              {!nextAction && !pendingForm && !candidate.stopped && (
+                <p style={{ fontSize: '14px', color: MUT, margin: '10px 0 0', lineHeight: 1.55 }}>Votre dossier est à jour — notre équipe revient vers vous très vite.</p>
+              )}
+            </div>
+            {nextAction && onNav && (
+              <button onClick={() => onNav(nextAction.target)}
+                style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 9, background: RUBY, color: '#fff', border: 'none', borderRadius: 999, padding: '13px 24px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                {nextAction.cta}
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+              </button>
+            )}
+          </div>
+        </div>
       </>
     )
   }
