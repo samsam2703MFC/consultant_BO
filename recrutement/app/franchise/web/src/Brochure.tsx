@@ -79,11 +79,12 @@ const DEFAULT_TEAM: TeamGroup[] = [
 ]
 
 // Boutiques du réseau (identique à la landing) : nom, localisation, exploitant, croissance, visuel, teinte.
-const SHOPS: [string, string, string, string, string, string][] = [
-  ['Halle', 'Brabant flamand · depuis 2016', 'Karim Vandenberghe', '+18 %', 'croissant.png', '#F6E7D6'],
-  ['Corbais', 'Brabant wallon · depuis 2018', 'Sophie Dumont', '+24 %', 'cake.png', '#EFE7DA'],
-  ['Gosselies', 'Hainaut · depuis 2020', 'Laurent Piret', '+31 %', 'bread-1.png', '#F1E3D0'],
-  ['Sombreffe', 'Namur · depuis 2019', 'Nathalie Lambert', '+21 %', 'savoury-tart.png', '#F5E9DC'],
+// Aucun chiffre de performance ni nom d'exploitant : implantations réelles seules.
+const SHOPS: [string, string, string, string][] = [
+  ['Halle', 'Brabant flamand · depuis 2016', 'croissant.png', '#F6E7D6'],
+  ['Corbais', 'Brabant wallon · depuis 2018', 'cake.png', '#EFE7DA'],
+  ['Gosselies', 'Hainaut · depuis 2020', 'bread-1.png', '#F1E3D0'],
+  ['Sombreffe', 'Namur · depuis 2019', 'savoury-tart.png', '#F5E9DC'],
 ]
 
 const PARCOURS: [string, string, string, string][] = [
@@ -205,13 +206,12 @@ export default function Brochure() {
           <SecHead n="01" eyebrow={L('Notre réseau', 'reseau.eyebrow')} title={L('4 boutiques en Wallonie et Brabant', 'reseau.title')} />
           <p className="br-lede">{L('De Halle à Sombreffe, nos boutiques sont alimentées chaque jour par nos ateliers de production : un atelier central et plusieurs franchisés producteurs. Un maillage régional, une production maîtrisée en interne.', 'reseau.lede')}</p>
           <div className="br-shops">
-            {SHOPS.map(([name, loc, op, growth, img, bg]) => (
+            {SHOPS.map(([name, loc, img, bg]) => (
               <div key={name} className="br-shop">
                 <div className="br-shop-img" style={{ background: bg }}><img src={`img/${img}`} alt="" /></div>
                 <div className="br-shop-body">
-                  <div className="br-shop-top"><span className="br-shop-name">{name}</span><span className="br-shop-growth">↗ {growth}</span></div>
+                  <div className="br-shop-top"><span className="br-shop-name">{name}</span></div>
                   <div className="br-shop-loc">{loc}</div>
-                  <div className="br-shop-op">{op}</div>
                 </div>
               </div>
             ))}

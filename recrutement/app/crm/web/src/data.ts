@@ -93,13 +93,9 @@ export const STAGES: Stage[] = [
     docs: [{ name: 'Bail commercial', required: true }, { name: "Attestations d'assurance", required: true }, { name: 'Enregistrement AFSCA', required: true }] },
 ]
 
-export const ZONES: Zone[] = [
-  { name: 'Nivelles — Grand-Place', type: 'Emplacement disponible', kind: 'available', meta: '95 m² · T4 2026' },
-  { name: 'Louvain-la-Neuve — Agora', type: 'Emplacement disponible', kind: 'available', meta: '78 m² · T1 2027' },
-  { name: 'Namur', type: 'Zone ciblée', kind: 'target', meta: 'En prospection' },
-  { name: 'Wavre', type: 'Boutique existante', kind: 'shop', meta: 'depuis 2021' },
-  { name: 'Charleroi', type: 'Zone ciblée', kind: 'target', meta: 'En prospection' },
-]
+// Aucune zone de démonstration : les emplacements réels sont créés depuis
+// l'onglet « Emplacements » du CRM (cd_opportunities).
+export const ZONES: Zone[] = []
 
 // No demo candidates — the CRM loads real candidates from the API.
 export const CANDIDATES: Candidate[] = []

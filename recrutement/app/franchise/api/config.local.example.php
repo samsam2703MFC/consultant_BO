@@ -15,6 +15,4 @@ return [
     ],
     // Same-origin in production; leave as-is unless the API is on another host.
     'cors_origins' => '',
-    // true = auto-login the demo candidate (no login screen).
-    'demo_mode' => true,
 ];

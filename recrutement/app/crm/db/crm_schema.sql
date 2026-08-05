@@ -384,12 +384,8 @@ INSERT INTO crm_stage_docs (stage_id, position, name, required) VALUES
  ((SELECT id FROM crm_stages WHERE position=7),1,'Attestations d''assurance',1),
  ((SELECT id FROM crm_stages WHERE position=7),2,'Enregistrement AFSCA',1);
 
-INSERT INTO crm_zones (position, name, type, kind, meta) VALUES
- (0,'Nivelles — Grand-Place','Emplacement disponible','available','95 m² · T4 2026'),
- (1,'Louvain-la-Neuve — Agora','Emplacement disponible','available','78 m² · T1 2027'),
- (2,'Namur','Zone ciblée','target','En prospection'),
- (3,'Wavre','Boutique existante','shop','depuis 2021'),
- (4,'Charleroi','Zone ciblée','target','En prospection');
+-- Zones : aucun seed. Les emplacements réels sont créés depuis le CRM
+-- (onglet « Emplacements », table cd_opportunities).
 
 -- No demo candidates / notes / documents — the CRM starts empty and is filled
 -- with real candidates through the app.

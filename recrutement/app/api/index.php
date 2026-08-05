@@ -17,7 +17,6 @@
  *   POST /quiz                       pass the concept quiz -> award "Connaisseur"
  *   POST /appointments  {slot_id}    book an interview slot
  *   POST /interest      {kind,ref}   register interest in a location/opportunity
- *   POST /demo/level    {level}      demo control: force level 1 or 2
  */
 
 declare(strict_types=1);
@@ -27,12 +26,6 @@ $config = require __DIR__ . '/config.php';
 $GLOBALS['app_config'] = $config;
 
 session_start();
-
-/** Mode démo actif ? (config.local.php — false en production) */
-function demo_mode(): bool
-{
-    return !empty($GLOBALS['app_config']['demo_mode']);
-}
 
 /** Réglage du CRM (table crm_settings, même base) — null si absent. */
 function setting(string $key): ?string
@@ -115,7 +108,7 @@ function current_candidate_id(array $config): int
     if (!empty($_SESSION['candidate_id'])) {
         return (int) $_SESSION['candidate_id'];
     }
-    json_out(['error' => 'unauthenticated', 'demoMode' => (bool) $config['demo_mode']], 401);
+    json_out(['error' => 'unauthenticated'], 401);
 }
 
 /* ------------------------------------------------------------ routing --- */
@@ -135,13 +128,6 @@ try {
         $_SESSION = [];
         session_destroy();
         json_out(['ok' => true]);
-    }
-    if ($method === 'POST' && $path === '/demo-login') {
-        if (empty($config['demo_mode'])) {
-            json_out(['error' => 'demo_disabled'], 403);
-        }
-        $_SESSION['candidate_id'] = (int) $config['demo_candidate_id'];
-        json_out(['ok' => true, 'candidate' => candidate_payload((int) $config['demo_candidate_id'])]);
     }
 } catch (Throwable $e) {
     json_out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
@@ -209,12 +195,6 @@ try {
 
         case 'POST /interest':
             json_out(register_interest($cid, body()));
-
-        case 'POST /demo/level':
-            if (!demo_mode()) {
-                json_out(['error' => 'demo_disabled'], 403);
-            }
-            json_out(set_level($cid, body()));
 
         default:
             json_out(['error' => 'not_found', 'path' => $path], 404);
@@ -627,7 +607,6 @@ function bootstrap(int $cid): array
         'opportunities' => opportunities(),
         'investors'     => investors(),
         'agenda'        => agenda($cid),
-        'demoMode'      => demo_mode(),
     ] + portal_prefs();
 }
 
@@ -769,16 +748,6 @@ function register_interest(int $cid, array $b): array
     return ['ok' => true, 'kind' => $b['kind'] ?? null, 'ref' => $b['ref'] ?? null];
 }
 
-function set_level(int $cid, array $b): array
-{
-    $level = (int) ($b['level'] ?? 1);
-    $level = $level === 2 ? 2 : 1;
-    $step = $level === 2 ? 3 : 2;
-    $completion = $level === 2 ? 90 : 65;
-    db()->prepare('UPDATE cd_candidates SET level = ?, current_step = ?, completion = ? WHERE id = ?')
-        ->execute([$level, $step, $completion, $cid]);
-    return ['ok' => true, 'candidate' => candidate_payload($cid)];
-}
 
 /* ------------------------------------------------------------- utils --- */
 function fr_month(int $m): string

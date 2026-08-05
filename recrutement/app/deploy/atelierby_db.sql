@@ -5,7 +5,7 @@
 
 -- =====================================================================
 --  L'Atelier By — Espace Candidat Franchisé
---  MySQL schema + demo seed (persona: Thomas Lambert)
+--  MySQL schema (aucune donnée de démonstration)
 --
 --  Usage:
 --    mysql -u root -p < schema.sql
@@ -265,37 +265,9 @@ INSERT INTO cd_documents (position, title, meta, status, icon, requires_n2, lega
   (4, 'Modèle de contrat de franchise',                      'Pour relecture avant signature',      'a_lire', 'file-lines',1, NULL),
   (5, 'Sommaire du parcours de formation',                  'Les 12 mois, étape par étape',        'a_lire', 'file-list',0, NULL);
 
-INSERT INTO cd_locations (name, type, pos_x, pos_y, open_year, note, surface, dispo, rent, lease, catchment) VALUES
-  ('Halle',    'shop', 29, 44, '2019', 'Première boutique du réseau — Brabant flamand.', NULL,NULL,NULL,NULL,NULL),
-  ('Wavre',    'shop', 52, 50, '2021', 'Cœur du Brabant wallon.',                        NULL,NULL,NULL,NULL,NULL),
-  ('Corbais',  'shop', 55, 58, '2022', 'Mont-Saint-Guibert.',                            NULL,NULL,NULL,NULL,NULL),
-  ('Gembloux', 'shop', 59, 66, '2023', 'Namur.',                                         NULL,NULL,NULL,NULL,NULL),
-  ('Sombreffe','shop', 51, 70, '2023', 'Boutique d''Harmonie.',                          NULL,NULL,NULL,NULL,NULL),
-  ('Gosselies','shop', 45, 78, '2024', 'Charleroi.',                                     NULL,NULL,NULL,NULL,NULL),
-  ('Nivelles — Grand-Place',   'available', 42, 63, NULL,NULL, '95 m²', 'T4 2026', '≈ 3 200 €/mois', '9 ans · disponible', '42 000 habitants · 8 min à pied'),
-  ('Louvain-la-Neuve — Agora', 'available', 61, 55, NULL,NULL, '78 m²', 'T1 2027', '≈ 2 700 €/mois', 'En négociation',      'Zone universitaire · fort passage'),
-  ('Namur',        'target', 66, 72, NULL,NULL,NULL,NULL,NULL,NULL,NULL),
-  ('Bruxelles Sud','target', 44, 40, NULL,NULL,NULL,NULL,NULL,NULL,NULL),
-  ('Louvain',      'target', 64, 44, NULL,NULL,NULL,NULL,NULL,NULL,NULL);
-
-INSERT INTO cd_opportunities (position, city, spot, surface, revenue, investment, completion, status, kind) VALUES
-  (1, 'Nivelles',         'Grand-Place',                '95 m²',  '640 k€', '220 k€', 'T4 2026', 'Disponible',           'avail'),
-  (2, 'Louvain-la-Neuve', 'Place de l''Agora',          '78 m²',  '580 k€', '195 k€', 'T1 2027', 'Disponible',           'avail'),
-  (3, 'Waterloo',         'Chaussée de Bruxelles',      '100 m²', '690 k€', '235 k€', 'T1 2027', 'Bail signé',           'signed'),
-  (4, 'Wavre',            'Rue du Commerce',            '88 m²',  '610 k€', '210 k€', 'T3 2026', 'Travaux en cours',     'works'),
-  (5, 'Namur',            'Rue de Fer',                 '110 m²', '720 k€', '250 k€', 'T2 2027', 'Prospection avancée',  'prospect'),
-  (6, 'Ottignies',        'Quartier de la gare',        '72 m²',  '540 k€', '185 k€', 'T2 2027', 'Disponible',           'avail'),
-  (7, 'Bruxelles Sud',    'Uccle — Ch. d''Alsemberg',   '120 m²', '760 k€', '265 k€', 'T3 2027', 'Prospection',          'prospect');
-
--- Les emplacements disponibles sont proposés sur la page franchise par défaut.
-UPDATE cd_opportunities SET on_landing = 1 WHERE kind = 'avail';
-UPDATE cd_opportunities SET lat = 50.598130, lng = 4.328520 WHERE city = 'Nivelles';
-UPDATE cd_opportunities SET lat = 50.668460, lng = 4.611620 WHERE city = 'Louvain-la-Neuve';
-UPDATE cd_opportunities SET lat = 50.715030, lng = 4.399870 WHERE city = 'Waterloo';
-UPDATE cd_opportunities SET lat = 50.717710, lng = 4.611390 WHERE city = 'Wavre';
-UPDATE cd_opportunities SET lat = 50.467000, lng = 4.866960 WHERE city = 'Namur';
-UPDATE cd_opportunities SET lat = 50.665650, lng = 4.567480 WHERE city = 'Ottignies';
-UPDATE cd_opportunities SET lat = 50.803060, lng = 4.338550 WHERE city = 'Bruxelles Sud';
+-- Emplacements et localisations : AUCUN seed. Ils sont créés depuis le CRM
+-- (onglet « Emplacements ») avec les surfaces, loyers et chiffres réels, puis
+-- publiés sur la page franchise et la carte du réseau.
 
 -- Pas d'investisseurs ni de créneaux d'agenda en seed : ces contenus se
 -- gèrent en base (cd_investors, cd_agenda_slots) quand ils deviennent réels.

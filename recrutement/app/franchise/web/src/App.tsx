@@ -29,11 +29,13 @@ const NAV = [
   ['zones', 'nav.zones', 'Implantations'],
 ] as const
 
+// Boutiques du réseau. Aucun chiffre de performance ni nom d'exploitant n'est
+// affiché : seules les informations d'implantation réelles figurent ici.
 const SHOPS = [
-  ['Halle', 'Brabant flamand · depuis 2016', 'Karim Vandenberghe', '+18 %', 'croissant.png', '#F6E7D6', 118],
-  ['Corbais', 'Brabant wallon · depuis 2018', 'Sophie Dumont', '+24 %', 'cake.png', '#EFE7DA', 118],
-  ['Gosselies', 'Hainaut · depuis 2020', 'Laurent Piret', '+31 %', 'bread-1.png', '#F1E3D0', 118],
-  ['Sombreffe', 'Namur · depuis 2019', 'Nathalie Lambert', '+21 %', 'savoury-tart.png', '#F5E9DC', 118],
+  ['Halle', 'Brabant flamand · depuis 2016', 'croissant.png', '#F6E7D6', 118],
+  ['Corbais', 'Brabant wallon · depuis 2018', 'cake.png', '#EFE7DA', 118],
+  ['Gosselies', 'Hainaut · depuis 2020', 'bread-1.png', '#F1E3D0', 118],
+  ['Sombreffe', 'Namur · depuis 2019', 'savoury-tart.png', '#F5E9DC', 118],
 ] as const
 
 // Diapositives du carrousel « En images » — servies par GET /photos (table
@@ -41,23 +43,16 @@ const SHOPS = [
 // que si l'API est injoignable (aperçu statique). Une src en 'img/…' est un
 // visuel détouré sur fond teinté ; une src en '/…' est une photo plein cadre.
 type Photo = { src: string; tint: string; w: string; fr: string; sfr: string; nl: string; snl: string }
-const FALLBACK_PHOTOS: Photo[] = [
-  { src: 'img/sandwiches.png', tint: '#F1E3D0', w: '72%', fr: 'La boutique de Wavre', sfr: 'Cœur du Brabant wallon · depuis 2022', nl: 'De winkel in Waver', snl: 'hart van Waals-Brabant · sinds 2022' },
-  { src: 'img/croissant.png', tint: '#F6E7D6', w: '54%', fr: 'Viennoiseries ProdAtelier', sfr: 'livrées chaque matin', nl: 'Viennoiserie van ProdAtelier', snl: 'elke ochtend geleverd' },
-  { src: 'img/cake.png', tint: '#EFE7DA', w: '50%', fr: 'Pâtisserie fine', sfr: '100 % maison', nl: 'Fijne patisserie', snl: '100 % huisgemaakt' },
-  { src: 'img/savoury-tart.png', tint: '#F5E9DC', w: '56%', fr: 'Le salé du midi', sfr: 'préparé sur place', nl: 'Hartig voor de middag', snl: 'ter plaatse bereid' },
-  { src: 'img/cupcake.png', tint: '#F6E7D6', w: '46%', fr: 'Créations de saison', sfr: 'éditions limitées', nl: 'Seizoenscreaties', snl: 'limited editions' },
-  { src: 'img/bread-1.png', tint: '#F1E3D0', w: '58%', fr: 'Boulangerie au levain', sfr: 'cuite du jour', nl: 'Zuurdesembrood', snl: 'vers gebakken' },
-]
+// Aucune photo de démonstration : le carrousel n'affiche que les photos
+// réellement téléversées depuis le CRM (GET /photos).
+const FALLBACK_PHOTOS: Photo[] = []
 
 // Vidéos du carrousel « En vidéo » — servies par GET /videos (table fl_videos,
 // 1 à 5 vidéos gérées depuis le CRM). Liste de secours pour l'aperçu hors ligne.
 type Video = { url: string; fr: string; sfr: string; nl: string; snl: string; portrait?: boolean }
-const FALLBACK_VIDEOS: Video[] = [
-  { url: '', fr: "Bienvenue chez L'Atelier By", sfr: "Présentation de l'enseigne", nl: "Welkom bij L'Atelier By", snl: 'Voorstelling van het merk' },
-  { url: '', fr: 'Paroles de franchisés', sfr: 'Ils ont ouvert leur boutique', nl: 'Woord van franchisenemers', snl: 'Zij openden hun winkel' },
-  { url: '', fr: 'Dans les coulisses de nos ateliers de production', sfr: 'Notre production maîtrisée en interne', nl: 'Achter de schermen van onze productieateliers', snl: 'Onze productie in eigen beheer' },
-]
+// Aucune vidéo de démonstration : seules les vidéos configurées dans le CRM
+// (GET /videos) s'affichent.
+const FALLBACK_VIDEOS: Video[] = []
 const VID_BGS = ['linear-gradient(135deg,#3a2f2b,#1f1a18)', 'linear-gradient(135deg,#5a3a2a,#2a1c16)', 'linear-gradient(135deg,#4a3f38,#211c19)']
 
 // ------- Contenus éditables du back office CRM (crm_settings, zéro table) -------
@@ -463,13 +458,12 @@ export default function App() {
             <div style={{ textAlign: 'center', marginTop: 16 }}><span style={{ fontSize: 'clamp(16px,2vw,20px)', fontWeight: 400, color: '#232220', letterSpacing: '-.01em', maxWidth: '40ch', lineHeight: 1.4, display: 'inline-block' }}>{L('reseau.key', '« Un modèle éprouvé, réplicable, avec une production 100 % maîtrisée en interne. »')}</span></div>
           </div>
           <div className="la-shops la-rev" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
-            {SHOPS.map(([name, loc, op, growth, img, bg, w]) => (
+            {SHOPS.map(([name, loc, img, bg, w]) => (
               <a key={name} href="#contact" onClick={nav('contact')} className="la-shop" style={{ textDecoration: 'none', color: 'inherit', background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', transition: 'transform .3s', display: 'block' }}>
                 <div style={{ height: 132, background: bg as string, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}><img className="la-shop-img" src={`img/${img}`} alt="" style={{ width: w as number, height: 'auto', transition: 'transform .4s' }} /></div>
                 <div style={{ padding: '14px 16px' }}>
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}><div style={{ fontSize: '15px', fontWeight: 600, letterSpacing: '-.01em' }}>{name}</div><span style={{ fontSize: '11.5px', fontWeight: 600, color: '#1E7A4B', background: '#E7F2EA', borderRadius: 20, padding: '2px 8px', whiteSpace: 'nowrap' }}>↗ {growth}</span></div>
+                  <div style={{ fontSize: '15px', fontWeight: 600, letterSpacing: '-.01em' }}>{name}</div>
                   <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{loc}</div>
-                  <div style={{ fontSize: '12px', color: '#5C5950', marginTop: 6 }}>{op}</div>
                 </div>
               </a>
             ))}

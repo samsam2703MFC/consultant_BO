@@ -49,12 +49,6 @@ export default function App() {
 
   const goDash = () => nav('dashboard')
 
-  const toggleLevel = async (level: 1 | 2) => {
-    await api.setLevel(level)
-    await load()
-    nav('dashboard')
-  }
-
   if (error) {
     return (
       <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: MUT, fontFamily: "'Gotham',sans-serif", padding: 24, textAlign: 'center' }}>
@@ -120,23 +114,7 @@ export default function App() {
         />
       )}
 
-      {data.demoMode && <DemoToggle level={candidate.level} onToggle={toggleLevel} />}
     </div>
   )
 }
 
-/** Discreet demo control (mirrors the prototype's Tweaks `startLevel`). */
-function DemoToggle({ level, onToggle }: { level: number; onToggle: (l: 1 | 2) => void }) {
-  const btn = (active: boolean): React.CSSProperties => ({
-    border: 'none', cursor: 'pointer', borderRadius: 999, padding: '5px 12px',
-    fontSize: 11, fontWeight: 600, fontFamily: 'inherit',
-    background: active ? RUBY : 'transparent', color: active ? '#fff' : MUT,
-  })
-  return (
-    <div style={{ position: 'fixed', bottom: 16, right: 16, zIndex: 300, display: 'flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,.92)', backdropFilter: 'blur(8px)', border: '1px solid rgba(35,34,32,.12)', borderRadius: 999, padding: '5px 6px 5px 12px', boxShadow: '0 6px 20px rgba(28,59,46,.12)' }}>
-      <span style={{ fontSize: 10, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, fontWeight: 600 }}>Démo</span>
-      <button style={btn(level === 1)} onClick={() => onToggle(1)}>Niveau 1</button>
-      <button style={btn(level === 2)} onClick={() => onToggle(2)}>Niveau 2</button>
-    </div>
-  )
-}

@@ -82,10 +82,4 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ kind, ref }),
     }),
-
-  setLevel: (level: 1 | 2) =>
-    req<{ ok: boolean; candidate: Candidate }>('/demo/level', {
-      method: 'POST',
-      body: JSON.stringify({ level }),
-    }),
 }

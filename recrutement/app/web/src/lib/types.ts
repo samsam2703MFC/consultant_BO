@@ -100,7 +100,6 @@ export interface Bootstrap {
   opportunities: Opportunity[]
   investors: Investor[]
   agenda: Agenda
-  demoMode?: boolean
   /** Sections activées/désactivées depuis les paramètres du CRM. */
   sections?: {
     videos: boolean

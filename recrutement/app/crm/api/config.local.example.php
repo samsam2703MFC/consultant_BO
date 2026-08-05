@@ -15,8 +15,6 @@ return [
     ],
     // Same-origin in production; leave as-is unless the API is on another host.
     'cors_origins' => '',
-    // true = auto-login the demo candidate (no login screen).
-    'demo_mode' => true,
     // NB: CRM consultant accounts live in the `crm_users` table, not here.
     // Create one with a bcrypt password:
     //   php -r "echo password_hash('votre-mot-de-passe', PASSWORD_BCRYPT), PHP_EOL;"
