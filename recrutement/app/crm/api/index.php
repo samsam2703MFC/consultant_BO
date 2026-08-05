@@ -89,7 +89,13 @@ function crm_portal_url(): string
     if ($v !== null && trim($v) !== '') return trim($v);
     $v = setting('site_url');
     if ($v !== null && trim($v) !== '') return rtrim(trim($v), '/') . '/espace-candidat/';
-    return '/espace-candidat/';
+    // Dernier recours : déduite de la requête. Un chemin relatif ne veut rien
+    // dire dans un e-mail — l'adresse doit toujours être complète.
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+    if ($host === '') return '/espace-candidat/';
+    return ($https ? 'https' : 'http') . '://' . $host . '/espace-candidat/';
 }
 
 
