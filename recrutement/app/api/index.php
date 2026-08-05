@@ -210,6 +210,11 @@ function form_submit(int $cid, int $formId, array $b): array
     foreach ($def['fields'] as $f) {
         $raw = $in[(string) $f['id']] ?? ($in[$f['id']] ?? null);
         $v = is_array($raw) ? implode(' · ', array_map(fn ($x) => trim((string) $x), $raw)) : trim((string) ($raw ?? ''));
+        // Parcours professionnel : 3 expériences au maximum (une par ligne),
+        // même si le navigateur en envoie davantage.
+        if (($f['ftype'] ?? '') === 'experience' && $v !== '') {
+            $v = implode("\n", array_slice(preg_split('/\r?\n/', $v) ?: [], 0, 3));
+        }
         if ($f['required'] && $v === '') json_out(['error' => 'incomplete', 'field' => $f['id'], 'label' => $f['label']], 422);
         $values[(int) $f['id']] = mb_substr($v, 0, 4000);
     }

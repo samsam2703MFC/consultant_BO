@@ -285,9 +285,11 @@ const lineToExp = (l: string): Exp => {
   }
 }
 
-/** Parcours professionnel : expériences répétables (période, poste, responsabilités). */
+/** Parcours professionnel : expériences répétables (période, poste,
+ *  responsabilités), 3 au maximum — on veut les plus significatives, pas un CV. */
+const MAX_EXPERIENCES = 3
 function ExperienceField({ value, onChange, style }: { value: string; onChange: (v: string) => void; style: React.CSSProperties }) {
-  const entries: Exp[] = value.trim() ? value.split('\n').map(lineToExp) : [{ from: '', to: '', poste: '', resp: false }]
+  const entries: Exp[] = (value.trim() ? value.split('\n').map(lineToExp) : [{ from: '', to: '', poste: '', resp: false }]).slice(0, MAX_EXPERIENCES)
   const emit = (list: Exp[]) =>
     onChange(list.filter((e) => e.poste.trim() !== '' || e.from !== '').map(expToLine).join('\n'))
   const patch = (i: number, p: Partial<Exp>) => emit(entries.map((e, ei) => (ei === i ? { ...e, ...p } : e)))
@@ -320,10 +322,14 @@ function ExperienceField({ value, onChange, style }: { value: string; onChange: 
           )}
         </div>
       ))}
-      <button type="button" onClick={() => emit([...entries, { from: '', to: '', poste: '', resp: false }])}
-        style={{ alignSelf: 'flex-start', background: '#fff', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', borderRadius: 999, padding: '8px 16px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-        + Ajouter une expérience
-      </button>
+      {entries.length < MAX_EXPERIENCES ? (
+        <button type="button" onClick={() => emit([...entries, { from: '', to: '', poste: '', resp: false }])}
+          style={{ alignSelf: 'flex-start', background: '#fff', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', borderRadius: 999, padding: '8px 16px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+          + Ajouter une expérience ({entries.length}/{MAX_EXPERIENCES})
+        </button>
+      ) : (
+        <div style={{ fontSize: 12, color: FNT }}>Maximum {MAX_EXPERIENCES} expériences — indiquez les plus significatives.</div>
+      )}
     </div>
   )
 }
