@@ -5,7 +5,7 @@ import { NL } from './i18n'
 
 const RUBY = '#8D1D2C'
 const API = (import.meta.env.VITE_API_BASE as string) || './api'
-type Account = { email: string; created: boolean; password: string | null; portalUrl: string }
+type Account = { email: string; status: 'created' | 'existing' | 'pending'; portalUrl: string }
 
 // Emplacements proposés dans le formulaire — publiés depuis le CRM (GET /zones),
 // à partir des opportunités disponibles du portail.
@@ -351,7 +351,7 @@ export default function App() {
     try {
       const r = await fetch(`${API}/lead`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
       const j = await r.json().catch(() => null)
-      if (j && j.account) acct = { email: j.account.email, created: !!j.account.created, password: j.account.password, portalUrl: j.portalUrl || '/espace-candidat/' }
+      if (j && j.account) acct = { email: j.account.email, status: j.account.status || 'pending', portalUrl: j.portalUrl || '/espace-candidat/' }
     } catch { /* show modal anyway */ }
     setAccount(acct); setSending(false); setModal(true); f.reset(); setZoneChoice('')
   }
@@ -891,16 +891,24 @@ export default function App() {
             <h3 style={{ fontWeight: 400, fontSize: '25px', letterSpacing: '-.01em', lineHeight: 1.2, margin: '0 auto', maxWidth: '18ch' }}>{L('modal.title', 'Votre demande est bien reçue.')}</h3>
             <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: '14px auto 0', maxWidth: '36ch' }}>{L('modal.body', 'Nous vous recontactons dans les plus brefs délais pour organiser une présentation détaillée de la franchise.')}</p>
 
-            {account && account.created && account.password && (
+            {/* Les identifiants ne s'affichent plus à l'écran : ils partent par
+                e-mail, à l'adresse du candidat. Quiconque remplissait le
+                formulaire avec l'adresse d'un tiers récupérait sinon l'accès à
+                son espace. */}
+            {account && account.status === 'created' && (
               <div style={{ marginTop: 20, background: '#F7EFE6', border: '1px solid rgba(141,29,44,.16)', borderRadius: 14, padding: '18px 20px', textAlign: 'left' }}>
                 <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: RUBY, fontWeight: 600, marginBottom: 10 }}>Votre espace candidat est créé</div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: '13px', padding: '4px 0' }}><span style={{ color: '#8A847C' }}>E-mail</span><b style={{ color: '#232220', fontWeight: 600 }}>{account.email}</b></div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: '13px', padding: '4px 0' }}><span style={{ color: '#8A847C' }}>Mot de passe temporaire</span><b style={{ color: '#232220', fontWeight: 600, fontFamily: 'monospace' }}>{account.password}</b></div>
+                <p style={{ fontSize: '13px', lineHeight: 1.6, color: '#5C5950', margin: 0 }}>
+                  Vos identifiants viennent d'être envoyés à <b style={{ color: '#232220' }}>{account.email}</b>. Pensez à vérifier vos courriers indésirables.
+                </p>
                 <a href={account.portalUrl} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 14, background: RUBY, color: '#fff', borderRadius: 999, padding: '11px 20px', fontSize: '13px', fontWeight: 600, textDecoration: 'none' }}>Accéder à mon espace candidat<Arrow /></a>
               </div>
             )}
-            {account && !account.created && (
+            {account && account.status === 'existing' && (
               <p style={{ marginTop: 14, fontSize: '13px', color: '#8A847C' }}>Un espace candidat existe déjà pour cet e-mail — <a href={account.portalUrl} style={{ color: RUBY, fontWeight: 600 }}>connectez-vous</a>.</p>
+            )}
+            {account && account.status === 'pending' && (
+              <p style={{ marginTop: 14, fontSize: '13px', color: '#8A847C' }}>Votre demande est enregistrée. Notre équipe vous transmet vos accès à l'espace candidat par e-mail dans les meilleurs délais.</p>
             )}
 
             <button onClick={() => setModal(false)} style={{ marginTop: 22, display: 'inline-flex', alignItems: 'center', gap: 9, fontSize: '13px', letterSpacing: '.03em', color: '#232220', background: 'transparent', border: '1px solid rgba(35,34,32,.16)', borderRadius: 999, padding: '12px 24px', cursor: 'pointer' }}>{L('modal.close', 'Fermer')}</button>

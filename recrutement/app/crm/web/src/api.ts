@@ -59,15 +59,33 @@ export async function login(email: string, password: string): Promise<CrmUser | 
   }
 }
 
-/** Set/reset a consultant password from the login form; on success the server
- *  signs the consultant in and returns the user. */
-export async function resetPassword(email: string, password: string): Promise<{ ok: boolean; user?: CrmUser; error?: string }> {
+/** Étape 1 du mot de passe oublié : demander un code par e-mail. La réponse est
+ *  volontairement la même que le compte existe ou non — le serveur ne dit jamais
+ *  quelles adresses correspondent à un consultant. */
+export async function requestPasswordCode(email: string): Promise<{ ok: boolean; message?: string }> {
   try {
-    const r = await fetch(`${BASE}/reset-password`, {
+    const r = await fetch(`${BASE}/password/forgot`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email }),
+    })
+    const d = await r.json().catch(() => null)
+    return { ok: r.ok, message: (d && d.message) || undefined }
+  } catch {
+    return { ok: false }
+  }
+}
+
+/** Étape 2 : code reçu par e-mail + nouveau mot de passe. Le serveur connecte
+ *  le consultant dans la foulée. */
+export async function resetPassword(email: string, code: string, password: string): Promise<{ ok: boolean; user?: CrmUser; error?: string }> {
+  try {
+    const r = await fetch(`${BASE}/password/reset`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, code, password }),
     })
     const d = await r.json().catch(() => null)
     if (r.ok) return { ok: true, user: (d && d.user) || undefined }

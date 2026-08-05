@@ -20,7 +20,7 @@ const ACTION_LABELS: Record<string, string> = {
 }
 const ERR_LABELS: Record<string, string> = {
   email_invalid: 'E-mail invalide.', email_exists: 'Cet e-mail a déjà un compte.',
-  name_required: 'Le nom est requis.', weak_password: 'Mot de passe trop court (min. 6 caractères).',
+  name_required: 'Le nom est requis.', weak_password: 'Mot de passe trop court (min. 10 caractères).',
   forbidden: 'Réservé aux administrateurs.', network: 'Réseau indisponible.',
 }
 const errText = (e?: string) => (e ? (ERR_LABELS[e] || e) : '')
@@ -104,7 +104,7 @@ function ConsultantRow({ u, isMe, onChanged }: { u: AdminUser; isMe: boolean; on
       </div>
       {pwOpen && (
         <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <input type="password" style={{ ...input, flex: 1, minWidth: 160 }} value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Nouveau mot de passe (min. 6)" />
+          <input type="password" style={{ ...input, flex: 1, minWidth: 160 }} value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Nouveau mot de passe (min. 10)" />
           <button style={primary} disabled={busy || pw.length < 6} onClick={() => patch({ password: pw })}>Définir</button>
         </div>
       )}
@@ -132,7 +132,7 @@ function AddConsultant({ onDone }: { onDone: () => void }) {
         <div><label style={label}>Nom</label><input style={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="Marie Dupont" /></div>
         <div><label style={label}>E-mail</label><input type="email" style={input} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="marie@atelierby.be" /></div>
         <div><label style={label}>Rôle</label><select style={{ ...input, appearance: 'auto' }} value={role} onChange={(e) => setRole(e.target.value)}><option value="consultant">Consultant</option><option value="admin">Administrateur</option></select></div>
-        <div><label style={label}>Mot de passe</label><input type="password" style={input} value={pw} onChange={(e) => setPw(e.target.value)} placeholder="min. 6 caractères" /></div>
+        <div><label style={label}>Mot de passe</label><input type="password" style={input} value={pw} onChange={(e) => setPw(e.target.value)} placeholder="min. 10 caractères" /></div>
       </div>
       {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500, marginTop: 8 }}>⚠ {err}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>

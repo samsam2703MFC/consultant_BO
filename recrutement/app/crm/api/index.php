@@ -67,6 +67,59 @@ function crm_log(?int $userId, string $email, string $event): void
 
 function crm_authenticated(): bool { return !empty($_SESSION['crm_auth']); }
 
+/* ---- Réinitialisation de mot de passe consultant (crm_password_resets) ----
+ * Auparavant, /reset-password acceptait n'importe quel e-mail sans preuve :
+ * connaître l'adresse d'un consultant suffisait à prendre son compte. On passe
+ * par un code à usage unique envoyé sur la boîte du consultant lui-même.
+ * Un code sans lien (plutôt qu'une URL) évite qu'un en-tête Host falsifié
+ * détourne le jeton vers un autre domaine. */
+function ensure_password_reset_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        db()->exec(
+            'CREATE TABLE IF NOT EXISTS crm_password_resets (
+               id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+               user_id      INT UNSIGNED NOT NULL,
+               code_hash    CHAR(64)     NOT NULL,
+               expires_at   DATETIME     NOT NULL,
+               used_at      DATETIME     NULL,
+               attempts     TINYINT UNSIGNED NOT NULL DEFAULT 0,
+               request_ip   VARCHAR(45)  NULL,
+               created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               KEY idx_user (user_id),
+               KEY idx_code (code_hash)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+    } catch (Throwable $e) { /* la route renverra une erreur explicite */ }
+    // Le journal d'accès doit pouvoir noter la demande et l'échec de code :
+    // sans ces valeurs, l'ENUM refuse la ligne et la trace se perd.
+    try {
+        $col = db()->query("SHOW COLUMNS FROM crm_login_log LIKE 'event'")->fetch();
+        if ($col && strpos((string) ($col['Type'] ?? ''), 'reset_requested') === false) {
+            db()->exec("ALTER TABLE crm_login_log MODIFY COLUMN event ENUM('success','failure','logout','reset','reset_requested','reset_failure') NOT NULL");
+        }
+    } catch (Throwable $e) { /* trace best-effort, jamais bloquante */ }
+}
+
+/** Code lisible à recopier : 8 caractères, sans O/0/I/1 pour éviter les confusions. */
+function crm_reset_code(): string
+{
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 32 signes → 40 bits
+    $out = '';
+    for ($i = 0; $i < 8; $i++) $out .= $alphabet[random_int(0, 31)];
+    return $out;
+}
+
+function crm_reset_hash(string $code): string
+{
+    return hash('sha256', strtoupper(trim($code)));
+}
+
+
+
 /** Stop the request with 401 unless a still-active consultant is signed in. */
 function require_crm_auth(): void
 {
@@ -2696,26 +2749,86 @@ try {
             'user' => $u ? ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']] : null,
         ]);
     }
-    // Set/reset a consultant's password from the login form, then sign them in.
-    // NOTE: no secondary check — anyone who knows a consultant's e-mail can reset
-    // that account's password (account-takeover risk accepted for convenience).
-    // Re-introduce a guard (admin code / e-mail link) to harden this.
-    if ($method === 'POST' && $path === '/reset-password') {
+    /* --- Mot de passe oublié : étape 1, demande d'un code ---------------- *
+     * Réponse toujours identique : la route ne doit pas révéler quels e-mails
+     * correspondent à un compte consultant. */
+    if ($method === 'POST' && $path === '/password/forgot') {
+        ensure_password_reset_schema();
         $body = json_decode(file_get_contents('php://input') ?: 'null', true);
         $email = is_array($body) ? strtolower(trim((string) ($body['email'] ?? ''))) : '';
-        $pw    = is_array($body) ? (string) ($body['password'] ?? '') : '';
-        if (strlen($pw) < 6) out(['error' => 'weak_password'], 422);
-        $u = $email !== '' ? crm_find_user($email) : null;
-        if (!$u) out(['error' => 'user_not_found'], 404);
+        $done = ['ok' => true, 'message' => "Si un compte consultant existe pour cette adresse, un code vient de lui être envoyé."];
+        usleep(300000);                                   // même temps de réponse dans tous les cas
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) out($done);
+        $u = crm_find_user($email);
+        if (!$u || (int) $u['active'] !== 1) out($done);
         $uid = (int) $u['id'];
-        db()->prepare('UPDATE crm_users SET password_hash = ?, active = 1, last_login_at = NOW() WHERE id = ?')
+        try {
+            // Pas plus de 3 demandes par heure et par compte : sinon la boîte du
+            // consultant devient une cible de harcèlement.
+            $st = db()->prepare('SELECT COUNT(*) FROM crm_password_resets WHERE user_id = ? AND created_at > (NOW() - INTERVAL 1 HOUR)');
+            $st->execute([$uid]);
+            if ((int) $st->fetchColumn() >= 3) out($done);
+            // Une nouvelle demande annule les codes encore valides.
+            db()->prepare('UPDATE crm_password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL')->execute([$uid]);
+            $code = crm_reset_code();
+            db()->prepare('INSERT INTO crm_password_resets (user_id, code_hash, expires_at, request_ip) VALUES (?,?,(NOW() + INTERVAL 30 MINUTE),?)')
+                ->execute([$uid, crm_reset_hash($code), $_SERVER['REMOTE_ADDR'] ?? null]);
+        } catch (Throwable $e) { out($done); }
+        if (smtp_configured()) {
+            $subject = 'Votre code de réinitialisation — CRM L\'Atelier By';
+            $mail = "Bonjour " . ($u['name'] ?: '') . ",\n\n"
+                . "Une réinitialisation du mot de passe de votre compte consultant a été demandée.\n\n"
+                . "Votre code : " . $code . "\n\n"
+                . "Saisissez-le sur l'écran de connexion du CRM avec votre nouveau mot de passe.\n"
+                . "Ce code est valable 30 minutes et ne fonctionne qu'une fois.\n\n"
+                . "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.";
+            $err = null;
+            smtp_send((string) $u['email'], $subject, $mail, $err, [], mail_html_for($mail));
+        }
+        crm_log($uid, $email, 'reset_requested');
+        out($done);
+    }
+
+    /* --- Mot de passe oublié : étape 2, code + nouveau mot de passe ------- */
+    if ($method === 'POST' && $path === '/password/reset') {
+        ensure_password_reset_schema();
+        $body = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $email = is_array($body) ? strtolower(trim((string) ($body['email'] ?? ''))) : '';
+        $code  = is_array($body) ? strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) ($body['code'] ?? ''))) : '';
+        $pw    = is_array($body) ? (string) ($body['password'] ?? '') : '';
+        if (strlen($pw) < 10) out(['error' => 'weak_password'], 422);
+        usleep(300000);
+        $u = $email !== '' ? crm_find_user($email) : null;
+        // Message unique : un code refusé ne doit pas dire si l'adresse existe.
+        $reject = function () use ($email) {
+            crm_log(null, $email, 'reset_failure');
+            out(['error' => 'bad_code'], 400);
+        };
+        if (!$u || (int) $u['active'] !== 1 || $code === '') $reject();
+        $uid = (int) $u['id'];
+        $st = db()->prepare('SELECT id, attempts, code_hash FROM crm_password_resets WHERE user_id = ? AND used_at IS NULL AND expires_at > NOW() ORDER BY id DESC LIMIT 1');
+        $st->execute([$uid]);
+        $row = $st->fetch();
+        if (!$row) $reject();
+        // 5 essais par code, puis il est brûlé. Avec 3 codes par heure au plus,
+        // cela borne les tentatives à 15/heure contre 32^8 combinaisons.
+        if ((int) $row['attempts'] >= 5) {
+            db()->prepare('UPDATE crm_password_resets SET used_at = NOW() WHERE id = ?')->execute([(int) $row['id']]);
+            $reject();
+        }
+        if (!hash_equals((string) $row['code_hash'], crm_reset_hash($code))) {
+            db()->prepare('UPDATE crm_password_resets SET attempts = attempts + 1 WHERE id = ?')->execute([(int) $row['id']]);
+            $reject();
+        }
+        db()->prepare('UPDATE crm_users SET password_hash = ?, last_login_at = NOW() WHERE id = ?')
             ->execute([password_hash($pw, PASSWORD_BCRYPT), $uid]);
+        db()->prepare('UPDATE crm_password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL')->execute([$uid]);
         crm_log($uid, $email, 'reset');
-        // sign the consultant in immediately
         session_regenerate_id(true);
         $_SESSION['crm_auth'] = true;
         $_SESSION['crm_user_id'] = $uid;
         crm_log($uid, $email, 'success');
+        audit_log('password_reset', 'user', $email, [], ['id' => $uid, 'name' => $u['name'], 'email' => $u['email']]);
         out(['ok' => true, 'user' => ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']]]);
     }
 
@@ -2884,7 +2997,7 @@ try {
         $pw    = (string) ($b['password'] ?? '');
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) out(['error' => 'email_invalid'], 422);
         if ($name === '') out(['error' => 'name_required'], 422);
-        if (strlen($pw) < 6) out(['error' => 'weak_password'], 422);
+        if (strlen($pw) < 10) out(['error' => 'weak_password'], 422);
         if (crm_find_user($email)) out(['error' => 'email_exists'], 409);
         db()->prepare('INSERT INTO crm_users (email, password_hash, name, role, active) VALUES (?,?,?,?,1)')
             ->execute([$email, password_hash($pw, PASSWORD_BCRYPT), $name, $role]);
@@ -2910,7 +3023,7 @@ try {
         if ($name === '') out(['error' => 'name_required'], 422);
         db()->prepare('UPDATE crm_users SET name=?, role=?, active=? WHERE id=?')->execute([$name, $role, $active, $uid]);
         if (isset($b['password']) && (string) $b['password'] !== '') {
-            if (strlen((string) $b['password']) < 6) out(['error' => 'weak_password'], 422);
+            if (strlen((string) $b['password']) < 10) out(['error' => 'weak_password'], 422);
             db()->prepare('UPDATE crm_users SET password_hash=? WHERE id=?')->execute([password_hash((string) $b['password'], PASSWORD_BCRYPT), $uid]);
         }
         audit_log('user_updated', 'user', (string) $cur['email'], ['role' => $role, 'active' => (bool) $active, 'pwChanged' => isset($b['password']) && (string) $b['password'] !== '']);

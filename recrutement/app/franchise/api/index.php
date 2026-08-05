@@ -380,10 +380,41 @@ $mails = lead_mails($pdo, [
     'accountCreated' => $account['created'], 'accountPassword' => $account['password'],
 ]);
 
-out(['ok' => true, 'zone' => $zone, 'mails' => $mails, 'account' => $account, 'portalUrl' => '/espace-candidat/']);
+// Le mot de passe n'existant nulle part ailleurs que dans cet e-mail, un envoi
+// qui échoue laisserait un espace candidat auquel personne ne peut se connecter.
+// Dans ce cas on retire le compte tout juste créé : la candidature reste
+// enregistrée (fl_leads + fiche CRM) et l'équipe voit l'échec dans la
+// Messagerie. Le compte sera recréé au prochain envoi réussi.
+$status = $account['created'] ? 'created' : 'existing';
+if ($account['created'] && !$mails['candidate']) {
+    try {
+        $pdo->prepare('DELETE FROM cd_candidates WHERE email = ?')->execute([$email]);
+        $status = 'pending';
+    } catch (Throwable $e) { /* on garde le compte plutôt que de perdre la trace */ }
+}
+
+// Le mot de passe temporaire ne quitte JAMAIS le serveur par la réponse HTTP :
+// il ne part que dans l'e-mail adressé au candidat. Sinon, n'importe qui
+// pouvait soumettre le formulaire avec l'adresse d'un tiers, recevoir le mot de
+// passe de l'espace ainsi créé et s'y connecter à sa place.
+out([
+    'ok' => true,
+    'zone' => $zone,
+    'mails' => $mails,
+    // created = compte ouvert et identifiants envoyés · existing = le candidat en
+    // avait déjà un · pending = l'e-mail n'est pas parti, l'équipe prend le relais.
+    'account' => ['email' => $email, 'status' => $status],
+    'portalUrl' => '/espace-candidat/',
+]);
 
 function gen_password(): string
 {
-    // readable temp password, e.g. "atelier-4821"
-    return 'atelier-' . str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+    // Mot de passe temporaire lisible mais imprévisible : 10 signes tirés d'un
+    // alphabet sans O/0/I/1 (~50 bits). L'ancien format « atelier-4821 » ne
+    // comptait que 10 000 possibilités — tous les comptes du portail étaient
+    // ouverts à qui les essayait.
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    $out = '';
+    for ($i = 0; $i < 10; $i++) $out .= $alphabet[random_int(0, 31)];
+    return $out;
 }
