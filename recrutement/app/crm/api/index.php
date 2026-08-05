@@ -1350,6 +1350,43 @@ function normalize_dt($v): ?string
     return strlen($s) === 16 ? $s . ':00' : $s;
 }
 
+/* ---- Rendez-vous : type + modalités d'accueil (Module #7/#8) ----
+ * Type obligatoire (téléphone / visio / visite physique) et informations
+ * pratiques : lien visioconférence, personne d'accueil et son téléphone.
+ * Colonnes ajoutées au 1er appel (compatible MySQL 8 / MariaDB). */
+function ensure_appt_meeting_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    $cols = [
+        'appt_type'  => "ADD COLUMN appt_type  VARCHAR(20)  NOT NULL DEFAULT 'physique'",
+        'meet_url'   => 'ADD COLUMN meet_url   VARCHAR(500) NULL',
+        'host_name'  => 'ADD COLUMN host_name  VARCHAR(160) NULL',
+        'host_email' => 'ADD COLUMN host_email VARCHAR(190) NULL',
+        'host_phone' => 'ADD COLUMN host_phone VARCHAR(60)  NULL',
+        'host_notified_at' => 'ADD COLUMN host_notified_at DATETIME NULL',
+    ];
+    foreach ($cols as $name => $ddl) {
+        try {
+            $has = db()->query("SHOW COLUMNS FROM crm_appointments LIKE " . db()->quote($name))->fetch();
+            if (!$has) db()->exec("ALTER TABLE crm_appointments $ddl");
+        } catch (Throwable $e) { /* colonne déjà là / droits : sans gravité */ }
+    }
+}
+
+/** Types de rendez-vous acceptés (le type est obligatoire). */
+const APPT_TYPES = ['telephone', 'visio', 'physique'];
+/** Libellé lisible d'un type de rendez-vous. */
+function appt_type_label(?string $t): string
+{
+    switch ((string) $t) {
+        case 'telephone': return 'Téléphone';
+        case 'visio': return 'Visioconférence';
+        default: return 'Visite physique';
+    }
+}
+
 function appt_row(array $r): array
 {
     return [
@@ -1364,12 +1401,19 @@ function appt_row(array $r): array
         'gcalLink'  => $r['gcal_link'],
         'synced'    => !empty($r['gcal_event_id']),
         'createdBy' => $r['created_by'],
+        // Type + modalités d'accueil (#7/#8)
+        'apptType'  => (string) ($r['appt_type'] ?? 'physique'),
+        'meetUrl'   => $r['meet_url'] ?? null,
+        'hostName'  => $r['host_name'] ?? null,
+        'hostEmail' => $r['host_email'] ?? null,
+        'hostPhone' => $r['host_phone'] ?? null,
     ];
 }
 
 /** All appointments, optionally filtered by prospect, newest first. */
 function appts_all(array $q): array
 {
+    ensure_appt_meeting_schema();
     $sql = 'SELECT * FROM crm_appointments';
     $args = [];
     if (!empty($q['prospect'])) { $sql .= ' WHERE prospect = ?'; $args[] = (string) $q['prospect']; }
@@ -1422,7 +1466,16 @@ function appt_ics(array $row, string $organizer): string
         'DTEND:' . $end,
         'SUMMARY:' . $esc((string) $row['title']),
     ];
-    if (!empty($row['location'])) $lines[] = 'LOCATION:' . $esc((string) $row['location']);
+    // Lieu : pour une visio, le lien de connexion fait office de lieu.
+    $place = (string) ($row['location'] ?? '');
+    if (($row['appt_type'] ?? '') === 'visio' && !empty($row['meet_url'])) $place = (string) $row['meet_url'];
+    if ($place !== '') $lines[] = 'LOCATION:' . $esc($place);
+    // Description enrichie : type, modalités d'accueil, puis les notes.
+    $head = 'Type : ' . appt_type_label($row['appt_type'] ?? null);
+    if (!empty($row['meet_url'])) $head .= "\nLien visioconférence : " . (string) $row['meet_url'];
+    if (!empty($row['host_name'])) $head .= "\nPersonne d'accueil : " . (string) $row['host_name'];
+    if (!empty($row['host_phone'])) $head .= "\nTéléphone : " . (string) $row['host_phone'];
+    $desc = $desc !== '' ? ($head . "\n\n" . $desc) : $head;
     if ($desc !== '') $lines[] = 'DESCRIPTION:' . $esc($desc);
     $lines[] = 'ORGANIZER:mailto:' . $organizer;
     $lines[] = 'STATUS:' . ($cancelled ? 'CANCELLED' : 'CONFIRMED');
@@ -1445,7 +1498,11 @@ function appt_notify_candidate(array $row): void
     $body = $cancelled
         ? "Bonjour,\n\nLe rendez-vous « {$row['title']} »" . ($when ? " du $when" : '') . " est annulé.\n\nL'Atelier By"
         : "Bonjour,\n\nVoici votre rendez-vous : « {$row['title']} »" . ($when ? " le $when" : '') . '.'
+            . "\nType : " . appt_type_label($row['appt_type'] ?? null)
             . (!empty($row['location']) ? "\nLieu : {$row['location']}" : '')
+            . (!empty($row['meet_url']) ? "\nLien visioconférence : {$row['meet_url']}" : '')
+            . (!empty($row['host_name']) ? "\nVous serez accueilli(e) par : {$row['host_name']}" : '')
+            . (!empty($row['host_phone']) ? "\nTéléphone de contact : {$row['host_phone']}" : '')
             . "\n\nLe fichier joint (.ics) vous permet de l'ajouter à votre agenda en un clic.\n\nL'Atelier By";
     $ics = appt_ics($row, $from);
     $err = null;
@@ -1454,6 +1511,84 @@ function appt_notify_candidate(array $row): void
         'mime'     => 'text/calendar; method=' . ($cancelled ? 'CANCEL' : 'REQUEST') . '; charset=utf-8',
         'data'     => $ics,
     ]], mail_html_for($body));
+}
+
+/**
+ * Prévient la personne d'accueil qu'un rendez-vous lui est confié (#9).
+ * Reprend les informations du candidat, la date, l'heure, le type de rendez-vous,
+ * les informations pratiques et joint le lien calendrier (.ics). Best-effort.
+ */
+function appt_notify_host(array $row, bool $force = false): void
+{
+    if (!smtp_configured()) return;
+    $to = trim((string) ($row['host_email'] ?? ''));
+    if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) return;
+    $cancelled = ($row['status'] ?? '') === 'annule';
+    // Un seul envoi par RDV, sauf changement d'horaire/statut (force) ou annulation.
+    if (!$force && !$cancelled && !empty($row['host_notified_at'])) return;
+
+    $when = ''; $day = ''; $hour = '';
+    try {
+        $d = new DateTime((string) $row['starts_at'], new DateTimeZone('Europe/Brussels'));
+        $day = $d->format('d/m/Y'); $hour = $d->format('H\hi'); $when = "$day à $hour";
+    } catch (Throwable $e) {}
+    $type = appt_type_label($row['appt_type'] ?? null);
+    $prospect = trim((string) ($row['prospect'] ?? '')) ?: 'Candidat';
+    $candEmail = candidate_email($row['prospect'] ?? null);
+    $candPhone = null;
+    try {
+        $st = db()->prepare("SELECT phone FROM crm_candidates WHERE name = ? AND phone <> '' ORDER BY id LIMIT 1");
+        $st->execute([(string) ($row['prospect'] ?? '')]);
+        $candPhone = $st->fetchColumn() ?: null;
+    } catch (Throwable $e) { /* colonne absente : sans gravité */ }
+
+    $subject = ($cancelled ? 'Rendez-vous annulé' : 'Rendez-vous à assurer')
+        . ' — ' . $prospect . ($when ? " · $when" : '');
+    $lines = [];
+    $lines[] = 'Bonjour ' . trim((string) ($row['host_name'] ?? '')) . ',';
+    $lines[] = '';
+    $lines[] = $cancelled
+        ? "Le rendez-vous suivant, qui vous était confié, est annulé :"
+        : "Un rendez-vous vous est confié :";
+    $lines[] = '';
+    $lines[] = '· Candidat : ' . $prospect;
+    if ($candEmail) $lines[] = '· E-mail du candidat : ' . $candEmail;
+    if ($candPhone) $lines[] = '· Téléphone du candidat : ' . $candPhone;
+    $lines[] = '· Objet : ' . (string) $row['title'];
+    if ($day) $lines[] = '· Date : ' . $day;
+    if ($hour) $lines[] = '· Heure : ' . $hour;
+    $lines[] = '· Type de rendez-vous : ' . $type;
+    if (!empty($row['location'])) $lines[] = '· Lieu : ' . (string) $row['location'];
+    if (!empty($row['meet_url'])) $lines[] = '· Lien visioconférence : ' . (string) $row['meet_url'];
+    if (!empty($row['host_phone'])) $lines[] = '· Téléphone de contact : ' . (string) $row['host_phone'];
+    if (!empty($row['notes'])) { $lines[] = ''; $lines[] = 'Informations pratiques :'; $lines[] = (string) $row['notes']; }
+    $lines[] = '';
+    $lines[] = $cancelled
+        ? "Aucune action de votre part n'est nécessaire."
+        : "Le fichier joint (.ics) vous permet de l'ajouter à votre agenda en un clic.";
+    $lines[] = '';
+    $lines[] = "L'Atelier By";
+    $body = implode("\n", $lines);
+
+    $err = null;
+    $ics = appt_ics($row, (string) setting('smtp_from'));
+    $ok = smtp_send($to, $subject, $body, $err, [[
+        'filename' => 'rendez-vous.ics',
+        'mime'     => 'text/calendar; method=' . ($cancelled ? 'CANCEL' : 'REQUEST') . '; charset=utf-8',
+        'data'     => $ics,
+    ]], mail_html_for($body));
+    if ($ok && !$cancelled) {
+        try { db()->prepare('UPDATE crm_appointments SET host_notified_at = NOW() WHERE id = ?')->execute([(int) $row['id']]); } catch (Throwable $e) {}
+    }
+    // Trace l'envoi dans la messagerie du CRM, rattaché au prospect.
+    try {
+        db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, subject, body, status, error, tags) VALUES (?,?,?,?,?,?,?,?,?)')
+            ->execute([
+                trim((string) ($row['prospect'] ?? '')) !== '' ? mb_substr((string) $row['prospect'], 0, 200) : null,
+                'sortant', 'email', $to, $subject, $body,
+                $ok ? 'envoye' : 'echec', $err, 'Rendez-vous,Accueil',
+            ]);
+    } catch (Throwable $e) { /* journalisation best-effort */ }
 }
 
 /** Envoie les rappels des RDV commençant dans moins de 24h (une seule fois). */
@@ -1484,11 +1619,15 @@ function appt_send_reminders(): int
 
 function appt_save(?int $id, array $b, ?string $user): int
 {
+    ensure_appt_meeting_schema();
     $statuses = ['prevu', 'confirme', 'annule', 'termine'];
     $title = mb_substr(trim((string) ($b['title'] ?? '')), 0, 200);
     if ($title === '') out(['error' => 'title_required'], 422);
     $start = normalize_dt($b['startsAt'] ?? '');
     if ($start === null) out(['error' => 'bad_start'], 422);
+    // Le type de rendez-vous est obligatoire (téléphone / visio / visite physique).
+    $type = (string) ($b['apptType'] ?? '');
+    if (!in_array($type, APPT_TYPES, true)) out(['error' => 'appt_type_required'], 422);
 
     $f = [
         'prospect'  => isset($b['prospect']) && $b['prospect'] !== '' ? mb_substr((string) $b['prospect'], 0, 200) : null,
@@ -1498,6 +1637,11 @@ function appt_save(?int $id, array $b, ?string $user): int
         'location'  => isset($b['location']) && $b['location'] !== '' ? mb_substr((string) $b['location'], 0, 200) : null,
         'notes'     => isset($b['notes']) && $b['notes'] !== '' ? (string) $b['notes'] : null,
         'status'    => in_array($b['status'] ?? '', $statuses, true) ? $b['status'] : 'prevu',
+        'appt_type' => $type,
+        'meet_url'  => isset($b['meetUrl']) && $b['meetUrl'] !== '' ? mb_substr((string) $b['meetUrl'], 0, 500) : null,
+        'host_name' => isset($b['hostName']) && $b['hostName'] !== '' ? mb_substr((string) $b['hostName'], 0, 160) : null,
+        'host_email' => isset($b['hostEmail']) && $b['hostEmail'] !== '' ? mb_substr((string) $b['hostEmail'], 0, 190) : null,
+        'host_phone' => isset($b['hostPhone']) && $b['hostPhone'] !== '' ? mb_substr((string) $b['hostPhone'], 0, 60) : null,
     ];
     $wasCreate = $id === null;
     $old = $wasCreate ? null : db()->query('SELECT starts_at, status FROM crm_appointments WHERE id = ' . (int) $id)->fetch();
@@ -1541,6 +1685,8 @@ function appt_save(?int $id, array $b, ?string $user): int
     $changed = $wasCreate || ($old && ((string) $old['starts_at'] !== (string) ($row['starts_at'] ?? '')
         || (string) $old['status'] !== (string) ($row['status'] ?? '')));
     if ($row && $changed) { try { appt_notify_candidate($row); } catch (Throwable $e) { /* jamais bloquant */ } }
+    // Prévient la personne d'accueil (#9) — à la création, ou si l'horaire/statut change.
+    if ($row) { try { appt_notify_host($row, $changed && !$wasCreate); } catch (Throwable $e) { /* jamais bloquant */ } }
 
     return (int) $id;
 }

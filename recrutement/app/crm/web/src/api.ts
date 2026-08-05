@@ -640,10 +640,22 @@ export async function testGcal(): Promise<GcalTest> {
 
 // ---- Rendez-vous (Module 5) ----
 export type ApptStatus = 'prevu' | 'confirme' | 'annule' | 'termine'
+/** Type de rendez-vous — obligatoire (#7). */
+export type ApptType = 'telephone' | 'visio' | 'physique'
+export const APPT_TYPES: { value: ApptType; label: string; icon: string }[] = [
+  { value: 'telephone', label: 'Téléphone', icon: '📞' },
+  { value: 'visio', label: 'Visioconférence', icon: '💻' },
+  { value: 'physique', label: 'Visite physique', icon: '📍' },
+]
+export const apptTypeLabel = (t?: string | null) => APPT_TYPES.find((x) => x.value === t)?.label ?? 'Visite physique'
+
 export type Appointment = {
   id: number; prospect: string | null; title: string
   startsAt: string; endsAt: string | null; location: string | null; notes: string | null
   status: ApptStatus; gcalLink: string | null; synced: boolean; createdBy: string | null
+  // Type + modalités d'accueil (#7/#8)
+  apptType: ApptType; meetUrl: string | null
+  hostName: string | null; hostEmail: string | null; hostPhone: string | null
 }
 
 export async function listAppointments(prospect?: string): Promise<{ appointments: Appointment[]; gcalConfigured: boolean }> {

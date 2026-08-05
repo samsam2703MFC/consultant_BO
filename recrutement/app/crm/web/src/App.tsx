@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -44,19 +44,30 @@ const VAR_RE = /\{\{\s*([\w.-]+)\s*\}\}|\{\s*([\w.-]+)\s*\}/g
 /** Remplace {clé} / {{clé}} par les valeurs (laisse tel quel si inconnue). */
 const applyVars = (text: string, vars: Record<string, string>): string =>
   (text || '').replace(VAR_RE, (m, a, b) => { const k = a ?? b; return k in vars ? vars[k] : m })
-const buildVars = (c: Candidate, stage: Stage, settings: AiSettings | null): Record<string, string> => ({
-  prenom: firstName(c.name),
-  nom: c.name,
-  email: c.email || '',
-  zone: c.zone,
-  date: new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' }),
-  etape: stage.name,
-  email_recruteur: settings?.recruiterEmail || '',
-  recruteur: settings?.recruiterEmail || '',
-  email_marque: settings?.brandRepEmail || '',
-  representant: settings?.brandRepName || '',
-  representant_marque: settings?.brandRepName || '',
-})
+const buildVars = (c: Candidate, stage: Stage, settings: AiSettings | null, appt?: Appointment | null): Record<string, string> => {
+  const at = appt ? new Date(appt.startsAt.replace(' ', 'T')) : null
+  return {
+    prenom: firstName(c.name),
+    nom: c.name,
+    email: c.email || '',
+    zone: c.zone,
+    date: new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' }),
+    etape: stage.name,
+    email_recruteur: settings?.recruiterEmail || '',
+    recruteur: settings?.recruiterEmail || '',
+    email_marque: settings?.brandRepEmail || '',
+    representant: settings?.brandRepName || '',
+    representant_marque: settings?.brandRepName || '',
+    // Rendez-vous (#8) — vides tant qu'aucun RDV n'est planifié pour ce candidat.
+    rdv_date: at ? at.toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : '',
+    rdv_heure: at ? at.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) : '',
+    rdv_type: appt ? apptTypeLabel(appt.apptType) : '',
+    rdv_lieu: appt?.location || '',
+    rdv_lien: appt?.meetUrl || '',
+    rdv_accueil: appt?.hostName || '',
+    rdv_telephone: appt?.hostPhone || '',
+  }
+}
 /** Variables reconnues, pour l'aide affichée dans l'éditeur d'étape. */
 const STAGE_VARS: { key: string; desc: string }[] = [
   { key: 'prenom', desc: 'Prénom du candidat' },
@@ -68,7 +79,26 @@ const STAGE_VARS: { key: string; desc: string }[] = [
   { key: 'email_recruteur', desc: 'E-mail du recruteur (Paramètres)' },
   { key: 'email_marque', desc: 'E-mail du représentant de la marque (Paramètres)' },
   { key: 'representant', desc: 'Nom du représentant de la marque (Paramètres)' },
+  // Rendez-vous à venir du candidat (renseignés à la validation du RDV).
+  { key: 'rdv_date', desc: 'Date du prochain rendez-vous' },
+  { key: 'rdv_heure', desc: 'Heure du prochain rendez-vous' },
+  { key: 'rdv_type', desc: 'Type de rendez-vous (téléphone, visio, visite)' },
+  { key: 'rdv_lieu', desc: 'Lieu du rendez-vous' },
+  { key: 'rdv_lien', desc: 'Lien de visioconférence' },
+  { key: 'rdv_accueil', desc: "Personne d'accueil" },
+  { key: 'rdv_telephone', desc: "Téléphone de la personne d'accueil" },
 ]
+
+/** Prochain rendez-vous actif d'un candidat (le plus proche à venir, sinon le dernier). */
+function nextAppointment(appts: Appointment[]): Appointment | null {
+  const live = appts.filter((a) => a.status !== 'annule')
+  if (live.length === 0) return null
+  const now = Date.now()
+  const toTs = (s: string) => new Date(s.replace(' ', 'T')).getTime()
+  const upcoming = live.filter((a) => toTs(a.startsAt) >= now).sort((x, y) => toTs(x.startsAt) - toTs(y.startsAt))
+  if (upcoming.length) return upcoming[0]
+  return [...live].sort((x, y) => toTs(y.startsAt) - toTs(x.startsAt))[0]
+}
 
 /** Templates d'e-mails prédéfinis à l'arrêt du parcours (surchargables via settings.closureTemplates). */
 const CLOSURE_TEMPLATES: { name: string; subject: string; body: string }[] = [
@@ -397,7 +427,9 @@ export default function App() {
     if (!subjTpl && !bodyTpl) return false                 // pas d'e-mail configuré pour cette étape
     if (!c.email) { showFlash(false, msg?.noEmail ?? `Étape validée. Renseignez l'e-mail de ${c.name} dans son dossier pour l'envoi automatique.`); return false }
     if (!settings?.smtpConfigured) { showFlash(false, msg?.noSmtp ?? `Étape validée. Connectez l'e-mail (⚙ dans Messagerie) pour l'envoi automatique.`); return false }
-    const vars = buildVars(c, stage, settings)
+    // Rendez-vous du candidat → alimente les variables {rdv_*} du modèle.
+    const appts = (await listAppointments(c.name)).appointments
+    const vars = buildVars(c, stage, settings, nextAppointment(appts))
     const subject = applyVars(subjTpl, vars)
     const body = applyVars(bodyTpl, vars)
     setStagePreview({ c, stage, stageIdx, subject, body })   // aperçu avant envoi
@@ -468,7 +500,7 @@ export default function App() {
   const pickStopTemplate = (name: string) => {
     setStopTpl(name)
     const t = closureTemplates.find((x) => x.name === name)
-    if (t && cd && mStage) { const vars = buildVars(cd, mStage, settings); setStopSubject(applyVars(t.subject, vars)); setStopBody(applyVars(t.body, vars)) }
+    if (t && cd && mStage) { const vars = buildVars(cd, mStage, settings, nextAppointment(candAppts)); setStopSubject(applyVars(t.subject, vars)); setStopBody(applyVars(t.body, vars)) }
   }
 
   // ================= derived =================
@@ -954,7 +986,7 @@ export default function App() {
                 </select>
                 <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 22, lineHeight: 1.45 }}>« {PENDING_ZONE} » tant que le candidat n'a pas d'emplacement attribué — c'est le cas des demandes venues du formulaire de la page franchise.</div>
                 {mStage!.needsAppointment && !candClosed && (
-                  <StageAppointmentCard candidate={cd.name} stage={mStage!} />
+                  <StageAppointmentCard candidate={cd.name} stage={mStage!} locations={settings?.apptLocations ?? []} />
                 )}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 16 }}><CheckCircle stroke={ACCENT} /><span style={sectionLabel}>Progression du parcours</span></div>
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -1240,37 +1272,13 @@ export default function App() {
 
 
 /* ===== rendez-vous requis par l'étape (alimente le Module 5 + Google Agenda) ===== */
-function StageAppointmentCard({ candidate, stage }: { candidate: string; stage: Stage }) {
+function StageAppointmentCard({ candidate, stage, locations }: { candidate: string; stage: Stage; locations: AppLocation[] }) {
   const durMin = stage.apptDurationMin ?? 60
   const durLabel = durMin % 60 === 0 ? `${durMin / 60} h` : `${durMin} min`
   // Date proposée dans les paramètres de l'étape → pré-remplit le sélecteur (heure par défaut 09:00).
   const [when, setWhen] = useState(stage.apptDate ? `${stage.apptDate}T09:00` : '')
-  const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const [done, setDone] = useState<{ ok: boolean; msg: string } | null>(null)
-
-  const addMinutes = (local: string, min: number): string => {
-    const d = new Date(local)
-    d.setMinutes(d.getMinutes() + min)
-    const p = (n: number) => String(n).padStart(2, '0')
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
-  }
-  const plan = async () => {
-    if (!when) { setDone({ ok: false, msg: 'Choisissez une date et une heure.' }); return }
-    setBusy(true); setDone(null)
-    const id = await saveAppointment(null, {
-      prospect: candidate,
-      title: `${stage.name} — ${candidate}`,
-      startsAt: when,
-      endsAt: addMinutes(when, durMin),
-      location: stage.apptLocation || null,
-      status: 'prevu',
-    })
-    setBusy(false)
-    setDone(id == null
-      ? { ok: false, msg: "Échec de la planification. Réessayez." }
-      : { ok: true, msg: 'Rendez-vous planifié — visible dans l\'onglet « Rendez-vous ».' })
-    if (id != null) setWhen('')
-  }
 
   return (
     <div style={{ background: '#EEF2FA', border: '1px solid rgba(63,91,122,.2)', borderRadius: 14, padding: '15px 18px', marginBottom: 24 }}>
@@ -1283,9 +1291,132 @@ function StageAppointmentCard({ candidate, stage }: { candidate: string; stage: 
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} style={{ flex: '1 1 200px', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 9, padding: '9px 11px', fontSize: '13px', fontFamily: 'inherit', color: '#232220', outline: 'none' }} />
-        <button onClick={plan} disabled={busy} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>{busy ? '…' : 'Planifier'}</button>
+        <button onClick={() => { if (!when) { setDone({ ok: false, msg: 'Choisissez une date et une heure.' }); return } setDone(null); setConfirming(true) }}
+          style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Planifier…</button>
       </div>
       {done && <div style={{ fontSize: '12px', fontWeight: 500, marginTop: 9, color: done.ok ? '#1A6629' : '#9B2C2C' }}>{done.ok ? '✓ ' : '⚠ '}{done.msg}</div>}
+      {confirming && (
+        <AppointmentConfirmModal
+          candidate={candidate} stage={stage} when={when} durMin={durMin} locations={locations}
+          onClose={() => setConfirming(false)}
+          onDone={(msg) => { setConfirming(false); setDone({ ok: true, msg }); setWhen('') }}
+        />
+      )}
+    </div>
+  )
+}
+
+/**
+ * Modale de validation d'un rendez-vous (#8) — toute date ajoutée y passe.
+ * Enregistre : date, heure, lieu, lien visioconférence, personne d'accueil et
+ * son téléphone ; le type de rendez-vous est obligatoire (#7). Ces données
+ * alimentent les variables des modèles ({rdv_date}, {rdv_heure}, {rdv_type}…)
+ * et déclenchent l'e-mail automatique à la personne d'accueil (#9).
+ */
+function AppointmentConfirmModal({ candidate, stage, when, durMin, locations, onClose, onDone }: {
+  candidate: string; stage: Stage; when: string; durMin: number; locations: AppLocation[]
+  onClose: () => void; onDone: (msg: string) => void
+}) {
+  const [apptType, setApptType] = useState<ApptType | ''>('')
+  const [startsAt, setStartsAt] = useState(when)
+  const [location, setLocation] = useState(stage.apptLocation || '')
+  const [meetUrl, setMeetUrl] = useState('')
+  const [hostName, setHostName] = useState('')
+  const [hostEmail, setHostEmail] = useState('')
+  const [hostPhone, setHostPhone] = useState('')
+  const [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  const addMinutes = (local: string, min: number): string => {
+    const d = new Date(local); d.setMinutes(d.getMinutes() + min)
+    const p = (n: number) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+  }
+  const pretty = (() => { try { return new Date(startsAt).toLocaleString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) } catch { return startsAt } })()
+
+  const confirm = async () => {
+    if (!startsAt) { setErr('La date et l\'heure sont requises.'); return }
+    if (!apptType) { setErr('Le type de rendez-vous est obligatoire.'); return }
+    if (apptType === 'visio' && !meetUrl.trim()) { setErr('Indiquez le lien de visioconférence.'); return }
+    if (hostEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(hostEmail.trim())) { setErr("L'e-mail de la personne d'accueil est invalide."); return }
+    setBusy(true); setErr('')
+    const id = await saveAppointment(null, {
+      prospect: candidate, title: `${stage.name} — ${candidate}`,
+      startsAt, endsAt: addMinutes(startsAt, durMin),
+      location: location.trim() || null, notes: notes.trim() || null, status: 'prevu',
+      apptType, meetUrl: meetUrl.trim() || null,
+      hostName: hostName.trim() || null, hostEmail: hostEmail.trim() || null, hostPhone: hostPhone.trim() || null,
+    })
+    setBusy(false)
+    if (id == null) { setErr('Échec de la planification. Réessayez.'); return }
+    onDone(hostEmail.trim()
+      ? `Rendez-vous planifié — ${hostName.trim() || "la personne d'accueil"} a été prévenu(e) par e-mail.`
+      : 'Rendez-vous planifié — visible dans l\'onglet « Rendez-vous ».')
+  }
+
+  const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 5 }
+  const fld: React.CSSProperties = { ...drawerInput, fontSize: '14px' }
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />
+      <div style={{ position: 'relative', width: 'min(560px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, padding: '22px 22px 24px', boxShadow: '0 24px 60px rgba(28,25,22,.34)', animation: 'crmUp .22s ease', fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+          <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em' }}>Valider le rendez-vous</div>
+          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
+        </div>
+        <div style={{ fontSize: '12.5px', color: '#8A847C', margin: '0 0 16px', lineHeight: 1.5 }}>
+          Étape « {stage.name} » avec <b style={{ color: '#232220' }}>{candidate}</b> — {pretty}. Complétez les informations pratiques avant validation.
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <label style={lbl}>Date et heure *</label>
+            <input type="datetime-local" className="crm-in" style={fld} value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+          </div>
+          <div>
+            <label style={lbl}>Type de rendez-vous *</label>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {APPT_TYPES.map((t) => {
+                const on = apptType === t.value
+                return (
+                  <button key={t.value} type="button" onClick={() => setApptType(t.value)}
+                    style={{ flex: '1 1 120px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.16)'), background: on ? '#F9EEF0' : '#fff', color: on ? ACCENT : '#5C5950', borderRadius: 10, padding: '11px 10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    <span>{t.icon}</span>{t.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div>
+            <label style={lbl}>Lieu</label>
+            <input className="crm-in" list="stage-appt-lieux" style={fld} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Adresse du rendez-vous" />
+            <datalist id="stage-appt-lieux">{locations.map((l) => <option key={locationText(l)} value={locationText(l)} />)}</datalist>
+          </div>
+          {apptType === 'visio' && (
+            <div>
+              <label style={lbl}>Lien de visioconférence *</label>
+              <input className="crm-in" style={fld} value={meetUrl} onChange={(e) => setMeetUrl(e.target.value)} placeholder="https://meet.google.com/…" />
+            </div>
+          )}
+          <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14 }}>
+            <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: 10 }}>Personne d'accueil</div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>Nom</label><input className="crm-in" style={fld} value={hostName} onChange={(e) => setHostName(e.target.value)} placeholder="Qui accueille" /></div>
+              <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>E-mail</label><input type="email" className="crm-in" style={fld} value={hostEmail} onChange={(e) => setHostEmail(e.target.value)} placeholder="notification auto" /></div>
+              <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>Téléphone</label><input className="crm-in" style={fld} value={hostPhone} onChange={(e) => setHostPhone(e.target.value)} placeholder="+32 4 …" /></div>
+            </div>
+          </div>
+          <div>
+            <label style={lbl}>Informations pratiques</label>
+            <textarea className="crm-in" rows={3} style={{ ...fld, resize: 'vertical', lineHeight: 1.5 }} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Accès, étage, code, documents à apporter…" />
+          </div>
+          {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>⚠ {err}</div>}
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+            <button onClick={onClose} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+            <button className="crm-cta" onClick={confirm} disabled={busy} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '12px 22px', fontSize: '13.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>{busy ? 'Validation…' : 'Valider le rendez-vous'}</button>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
@@ -1673,7 +1804,11 @@ function CandidateTimeline({ messages, appointments, notes }: { messages: Messag
   }
   for (const a of appointments) {
     const t = new Date((a.startsAt || '').replace(' ', 'T')).getTime()
-    items.push({ icon: '🗓', title: a.title, sub: 'Rendez-vous' + (a.status === 'annule' ? ' (annulé)' : ''), when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0 })
+    // Le type de rendez-vous et la personne d'accueil restent visibles dans l'historique.
+    const parts = ['Rendez-vous · ' + apptTypeLabel(a.apptType)]
+    if (a.hostName) parts.push('accueil : ' + a.hostName)
+    if (a.status === 'annule') parts.push('annulé')
+    items.push({ icon: APPT_TYPES.find((x) => x.value === a.apptType)?.icon ?? '🗓', title: a.title, sub: parts.join(' · '), when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0 })
   }
   items.sort((x, y) => y.sort - x.sort)
   if (items.length === 0) return null

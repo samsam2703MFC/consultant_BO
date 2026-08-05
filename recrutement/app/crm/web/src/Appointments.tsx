@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   listAppointments, saveAppointment, deleteAppointment, getSettings, saveSettings, locationText,
-  type Appointment, type ApptStatus, type AiSettings, type AppLocation,
+  APPT_TYPES, apptTypeLabel,
+  type Appointment, type ApptStatus, type ApptType, type AiSettings, type AppLocation,
 } from './api'
 import type { Stage } from './data'
 
@@ -39,8 +40,19 @@ const fmtTime = (d: Date) => d.toLocaleTimeString('fr-BE', { hour: '2-digit', mi
 type Draft = {
   id: number | null; prospect: string; title: string
   startsAt: string; endsAt: string; location: string; notes: string; status: ApptStatus
+  apptType: ApptType | ''; meetUrl: string; hostName: string; hostEmail: string; hostPhone: string
 }
-const emptyDraft = (): Draft => ({ id: null, prospect: '', title: '', startsAt: '', endsAt: '', location: '', notes: '', status: 'prevu' })
+const emptyDraft = (): Draft => ({
+  id: null, prospect: '', title: '', startsAt: '', endsAt: '', location: '', notes: '', status: 'prevu',
+  apptType: '', meetUrl: '', hostName: '', hostEmail: '', hostPhone: '',
+})
+/** Pastille du type de rendez-vous — reprise dans l'agenda, la fiche et l'historique. */
+export const apptTypeChip = (t?: string | null): React.CSSProperties => ({
+  display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 999, padding: '3px 9px',
+  fontSize: '11px', fontWeight: 600, whiteSpace: 'nowrap',
+  background: t === 'visio' ? '#EFEDF6' : t === 'telephone' ? '#F7EFE6' : '#E7F2EA',
+  color: t === 'visio' ? '#4B3F7A' : t === 'telephone' ? '#6b4420' : '#1A6629',
+})
 
 export default function Appointments({ candidates, stages }: { candidates: ProspectLite[]; stages: Stage[] }) {
   const [items, setItems] = useState<Appointment[]>([])
@@ -82,6 +94,8 @@ export default function Appointments({ candidates, stages }: { candidates: Prosp
     id: a.id, prospect: a.prospect ?? '', title: a.title,
     startsAt: toLocalInput(a.startsAt), endsAt: toLocalInput(a.endsAt),
     location: a.location ?? '', notes: a.notes ?? '', status: a.status,
+    apptType: a.apptType ?? 'physique', meetUrl: a.meetUrl ?? '',
+    hostName: a.hostName ?? '', hostEmail: a.hostEmail ?? '', hostPhone: a.hostPhone ?? '',
   })
 
   const onDelete = async (a: Appointment) => {
@@ -218,6 +232,7 @@ function ApptRow({ a, onEdit, onDelete }: { a: Appointment; onEdit: (a: Appointm
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span style={{ fontSize: '14.5px', fontWeight: 600, color: '#232220' }}>{a.title}</span>
+          <span style={apptTypeChip(a.apptType)}>{APPT_TYPES.find((t) => t.value === a.apptType)?.icon} {apptTypeLabel(a.apptType)}</span>
           <span style={statusStyle(a.status)}>{statusLabel(a.status)}</span>
           {a.synced && (
             a.gcalLink
@@ -229,6 +244,8 @@ function ApptRow({ a, onEdit, onDelete }: { a: Appointment; onEdit: (a: Appointm
           {a.prospect && <span style={{ fontWeight: 600, color: '#5C5950' }}>{a.prospect}</span>}
           {a.prospect && a.location ? ' · ' : ''}
           {a.location}
+          {a.hostName && <span> · accueil : <b style={{ fontWeight: 600, color: '#5C5950' }}>{a.hostName}</b>{a.hostPhone ? ` (${a.hostPhone})` : ''}</span>}
+          {a.apptType === 'visio' && a.meetUrl && <> · <a href={a.meetUrl} target="_blank" rel="noreferrer" style={{ color: '#4B3F7A', fontWeight: 600, textDecoration: 'none' }}>lien visio</a></>}
         </div>
       </div>
       <div style={{ flex: '0 0 auto', display: 'flex', gap: 7 }}>
@@ -279,11 +296,16 @@ function ApptDrawer({ draft, candidates, stages, gcalConfigured, locations, onCl
   const save = async () => {
     if (!d.title.trim()) { setErr('Le titre est requis.'); return }
     if (!d.startsAt) { setErr('La date et l\'heure de début sont requises.'); return }
+    if (!d.apptType) { setErr('Le type de rendez-vous est obligatoire.'); return }
+    if (d.apptType === 'visio' && !d.meetUrl.trim()) { setErr('Indiquez le lien de visioconférence.'); return }
+    if (d.hostEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.hostEmail.trim())) { setErr("L'e-mail de la personne d'accueil est invalide.") ; return }
     setSaving(true); setErr('')
     const id = await saveAppointment(d.id, {
       prospect: d.prospect || null, title: d.title.trim(),
       startsAt: d.startsAt, endsAt: d.endsAt || null,
       location: d.location || null, notes: d.notes || null, status: d.status,
+      apptType: d.apptType, meetUrl: d.meetUrl.trim() || null,
+      hostName: d.hostName.trim() || null, hostEmail: d.hostEmail.trim() || null, hostPhone: d.hostPhone.trim() || null,
     })
     setSaving(false)
     if (id == null) { setErr('Échec de l\'enregistrement. Réessayez.'); return }
@@ -329,6 +351,21 @@ function ApptDrawer({ draft, candidates, stages, gcalConfigured, locations, onCl
               <input type="datetime-local" style={input} value={d.endsAt} onChange={(e) => patch({ endsAt: e.target.value })} />
             </div>
           </div>
+          {/* Type de rendez-vous — obligatoire (#7) */}
+          <div>
+            <label style={label}>Type de rendez-vous *</label>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {APPT_TYPES.map((t) => {
+                const on = d.apptType === t.value
+                return (
+                  <button key={t.value} type="button" onClick={() => patch({ apptType: t.value })}
+                    style={{ flex: '1 1 120px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.16)'), background: on ? '#F9EEF0' : '#fff', color: on ? ACCENT : '#5C5950', borderRadius: 10, padding: '11px 10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                    <span>{t.icon}</span>{t.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
             <div>
               <label style={label}>Lieu</label>
@@ -340,6 +377,33 @@ function ApptDrawer({ draft, candidates, stages, gcalConfigured, locations, onCl
               <select style={input} value={d.status} onChange={(e) => patch({ status: e.target.value as ApptStatus })}>
                 {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select>
+            </div>
+          </div>
+          {d.apptType === 'visio' && (
+            <div>
+              <label style={label}>Lien de visioconférence *</label>
+              <input style={input} value={d.meetUrl} onChange={(e) => patch({ meetUrl: e.target.value })} placeholder="https://meet.google.com/…" />
+            </div>
+          )}
+          {/* Personne d'accueil — reçoit l'e-mail automatique (#9) */}
+          <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14 }}>
+            <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 10 }}>Personne d'accueil</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+              <div>
+                <label style={label}>Nom</label>
+                <input style={input} value={d.hostName} onChange={(e) => patch({ hostName: e.target.value })} placeholder="Qui accueille le candidat" />
+              </div>
+              <div>
+                <label style={label}>E-mail</label>
+                <input type="email" style={input} value={d.hostEmail} onChange={(e) => patch({ hostEmail: e.target.value })} placeholder="pour l'informer automatiquement" />
+              </div>
+              <div>
+                <label style={label}>Téléphone</label>
+                <input style={input} value={d.hostPhone} onChange={(e) => patch({ hostPhone: e.target.value })} placeholder="+32 4 …" />
+              </div>
+            </div>
+            <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 7, lineHeight: 1.45 }}>
+              Avec un e-mail renseigné, la personne d'accueil reçoit automatiquement le rendez-vous (infos candidat, date, heure, type, informations pratiques et lien calendrier).
             </div>
           </div>
           <div>

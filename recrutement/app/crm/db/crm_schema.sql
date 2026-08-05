@@ -250,6 +250,13 @@ CREATE TABLE crm_appointments (
   location      VARCHAR(200) NULL,
   notes         TEXT NULL,
   status        ENUM('prevu','confirme','annule','termine') NOT NULL DEFAULT 'prevu',
+  -- Type de rendez-vous (obligatoire) + modalités d'accueil (Modules #7/#8).
+  appt_type     VARCHAR(20) NOT NULL DEFAULT 'physique',  -- telephone | visio | physique
+  meet_url      VARCHAR(500) NULL,                        -- lien visioconférence
+  host_name     VARCHAR(160) NULL,                        -- personne d'accueil
+  host_email    VARCHAR(190) NULL,                        -- son e-mail (notification auto #9)
+  host_phone    VARCHAR(60)  NULL,                        -- son numéro de téléphone
+  host_notified_at DATETIME NULL,                         -- évite les renvois à l'accueil
   gcal_event_id VARCHAR(255) NULL,
   gcal_event_id_2 VARCHAR(255) NULL,
   gcal_link     VARCHAR(500) NULL,
