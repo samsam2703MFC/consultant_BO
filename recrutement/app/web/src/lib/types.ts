@@ -116,4 +116,6 @@ export interface Bootstrap {
   }
   /** Contact affiché sur le tableau de bord (paramètres du CRM). */
   contact?: { email: string; whatsapp: string }
+  /** Photos de l'équipe (nom en minuscules → URL), réglées dans le CRM. */
+  teamPhotos?: Record<string, string>
 }

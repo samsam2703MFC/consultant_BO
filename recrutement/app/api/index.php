@@ -293,6 +293,23 @@ function portal_prefs(): array
             'email'    => setting('portal_contact_email') ?: (setting('recruiter_email') ?: 'franchise@atelierby.be'),
             'whatsapp' => preg_replace('/\D/', '', (string) (setting('portal_whatsapp') ?? '')),
         ],
+        // Visage de l'interlocuteur : la photo réglée dans l'équipe du CRM
+        // (landing_team), retrouvée par nom — même portrait sur la landing et ici.
+        'teamPhotos' => (function () {
+            $v = setting('landing_team');
+            $d = $v ? json_decode($v, true) : null;
+            $out = [];
+            if (is_array($d)) {
+                foreach ($d as $g) {
+                    foreach ((array) ($g['members'] ?? []) as $m) {
+                        $n = mb_strtolower(trim((string) ($m['name'] ?? '')));
+                        $ph = trim((string) ($m['photo'] ?? ''));
+                        if ($n !== '' && $ph !== '') $out[$n] = $ph;
+                    }
+                }
+            }
+            return $out;
+        })(),
     ];
 }
 
