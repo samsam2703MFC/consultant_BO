@@ -101,6 +101,135 @@ function require_active(int $cid): void
     }
 }
 
+
+/* ---- Formulaires du parcours : lecture et réponses ------------------------
+ * Les questions sont composées dans le CRM (crm_forms / crm_form_fields) et
+ * rattachées à une étape par le micro-module « Questionnaire ». Le candidat y
+ * répond ici ; ses réponses repartent dans sa fiche. */
+function ensure_form_answers_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    db()->exec(
+        'CREATE TABLE IF NOT EXISTS crm_form_answers (
+           id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+           form_id      INT UNSIGNED NOT NULL,
+           field_id     INT UNSIGNED NOT NULL,
+           email        VARCHAR(190) NOT NULL,
+           value        TEXT         NULL,
+           submitted_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+           UNIQUE KEY uq_answer (form_id, field_id, email),
+           KEY idx_answers_email (email)
+         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+    );
+}
+
+/** Définition d'un formulaire (questions ordonnées), ou null s'il n'existe pas. */
+function form_definition(int $formId): ?array
+{
+    try {
+        $st = db()->prepare('SELECT id, name, intro FROM crm_forms WHERE id = ? AND archived = 0');
+        $st->execute([$formId]);
+        $f = $st->fetch();
+        if (!$f) return null;
+        $fields = [];
+        $st = db()->prepare('SELECT * FROM crm_form_fields WHERE form_id = ? ORDER BY position, id');
+        $st->execute([$formId]);
+        foreach ($st->fetchAll() as $r) {
+            $opt = ($r['options'] !== null && $r['options'] !== '') ? json_decode((string) $r['options'], true) : null;
+            $fields[] = [
+                'id' => (int) $r['id'], 'label' => (string) $r['label'], 'ftype' => (string) $r['ftype'],
+                'options' => is_array($opt) ? array_values(array_map('strval', $opt)) : [],
+                'required' => (int) $r['required'] === 1, 'help' => (string) $r['help'],
+            ];
+        }
+        return ['id' => (int) $f['id'], 'name' => (string) $f['name'], 'intro' => (string) $f['intro'], 'fields' => $fields];
+    } catch (Throwable $e) { return null; }
+}
+
+/** Réponses déjà données par ce candidat : [field_id => valeur]. */
+function form_answers(int $formId, string $email): array
+{
+    if ($email === '') return [];
+    try {
+        ensure_form_answers_schema();
+        $st = db()->prepare('SELECT field_id, value FROM crm_form_answers WHERE form_id = ? AND email = ?');
+        $st->execute([$formId, $email]);
+        $out = [];
+        foreach ($st->fetchAll() as $r) $out[(string) (int) $r['field_id']] = (string) ($r['value'] ?? '');
+        return $out;
+    } catch (Throwable $e) { return []; }
+}
+
+/** Date du dernier envoi de ce formulaire par ce candidat, ou null. */
+function form_submitted_at(int $formId, string $email): ?string
+{
+    if ($email === '') return null;
+    try {
+        ensure_form_answers_schema();
+        $st = db()->prepare('SELECT MAX(submitted_at) FROM crm_form_answers WHERE form_id = ? AND email = ?');
+        $st->execute([$formId, $email]);
+        $v = $st->fetchColumn();
+        return ($v === false || $v === null) ? null : (string) $v;
+    } catch (Throwable $e) { return null; }
+}
+
+/**
+ * Le candidat a-t-il le droit de répondre à ce formulaire ? Oui seulement s'il
+ * est posé par un micro-module d'une étape qu'il a atteinte — sinon n'importe
+ * qui pourrait répondre à un questionnaire d'une étape encore verrouillée.
+ */
+function form_is_open_for(int $cid, int $formId): bool
+{
+    $p = parcours($cid);
+    if (empty($p['ready'])) return false;
+    foreach ($p['steps'] as $step) {
+        if (!$step['accessible']) continue;
+        foreach ($step['modules'] as $m) {
+            if ($m['moduleKey'] === 'questionnaire' && (int) (($m['config']['formId'] ?? 0)) === $formId) return true;
+        }
+    }
+    return false;
+}
+
+/** Enregistre les réponses du candidat (remplace les précédentes). */
+function form_submit(int $cid, int $formId, array $b): array
+{
+    $def = form_definition($formId);
+    if (!$def) json_out(['error' => 'form_not_found'], 404);
+    if (!form_is_open_for($cid, $formId)) json_out(['error' => 'form_locked'], 403);
+    $email = strtolower(trim((string) (candidate_row($cid)['email'] ?? '')));
+    if ($email === '') json_out(['error' => 'no_email'], 422);
+
+    $in = (isset($b['answers']) && is_array($b['answers'])) ? $b['answers'] : [];
+    // Les réponses arrivent indexées par identifiant de question ; les cases à
+    // cocher multiples sous forme de tableau, recomposées en une seule ligne.
+    $values = [];
+    foreach ($def['fields'] as $f) {
+        $raw = $in[(string) $f['id']] ?? ($in[$f['id']] ?? null);
+        $v = is_array($raw) ? implode(' · ', array_map(fn ($x) => trim((string) $x), $raw)) : trim((string) ($raw ?? ''));
+        if ($f['required'] && $v === '') json_out(['error' => 'incomplete', 'field' => $f['id'], 'label' => $f['label']], 422);
+        $values[(int) $f['id']] = mb_substr($v, 0, 4000);
+    }
+
+    ensure_form_answers_schema();
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $st = $pdo->prepare(
+            'INSERT INTO crm_form_answers (form_id, field_id, email, value, submitted_at) VALUES (?,?,?,?,NOW())
+             ON DUPLICATE KEY UPDATE value = VALUES(value), submitted_at = VALUES(submitted_at)'
+        );
+        foreach ($values as $fieldId => $v) $st->execute([$formId, $fieldId, $email, $v]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        json_out(['error' => 'save_failed'], 500);
+    }
+    return ['ok' => true, 'submittedAt' => form_submitted_at($formId, $email)];
+}
+
 /** Visibilité des sections + contact affiché sur le tableau de bord. */
 function portal_prefs(): array
 {
@@ -189,6 +318,22 @@ try {
 $cid = current_candidate_id($config);
 
 try {
+    // Formulaires d'étape — chemin porteur d'un identifiant, donc hors du switch.
+    if (preg_match('#^/forms/(\d+)$#', $path, $fm)) {
+        $fid = (int) $fm[1];
+        if ($method === 'GET') {
+            $def = form_definition($fid);
+            if (!$def) json_out(['error' => 'form_not_found'], 404);
+            if (!form_is_open_for($cid, $fid)) json_out(['error' => 'form_locked'], 403);
+            $mail = strtolower(trim((string) (candidate_row($cid)['email'] ?? '')));
+            json_out($def + ['answers' => form_answers($fid, $mail), 'submittedAt' => form_submitted_at($fid, $mail)]);
+        }
+        if ($method === 'POST') {
+            require_active($cid);
+            json_out(form_submit($cid, $fid, body()));
+        }
+    }
+
     switch ("$method $path") {
         case 'GET /':
         case 'GET /bootstrap':
@@ -515,7 +660,15 @@ function parcours(int $cid): array
         foreach ($docs as $d) if ($d['required'] && !$d['received']) $missing++;
         // Un micro-module n'est ouvert que si l'étape est déclenchée (active/terminée).
         $unlocked = $state !== 'locked';
-        $mods = array_map(fn (array $m) => $m + ['available' => $unlocked], $modsByStage[$pos] ?? []);
+        // Un questionnaire déjà rempli le dit sur sa carte, avec sa date.
+        $mods = array_map(function (array $m) use ($unlocked, $email) {
+            $answeredAt = null;
+            if ($unlocked && $m['moduleKey'] === 'questionnaire') {
+                $fid = (int) ($m['config']['formId'] ?? 0);
+                if ($fid > 0) $answeredAt = form_submitted_at($fid, $email);
+            }
+            return $m + ['available' => $unlocked, 'answeredAt' => $answeredAt];
+        }, $modsByStage[$pos] ?? []);
         $steps[] = [
             'position'  => $pos,
             'name'      => (string) $s['name'],

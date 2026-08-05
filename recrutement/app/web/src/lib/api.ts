@@ -29,6 +29,19 @@ export class ApiError extends Error {
 export type ParcoursModule = {
   id: number; moduleKey: string; title: string; subtitle: string
   required: boolean; available: boolean; config: Record<string, unknown> | null
+  /** Questionnaire déjà rempli : date du dernier envoi, sinon null. */
+  answeredAt: string | null
+}
+
+/* Formulaire d'étape composé dans le CRM (Paramètres → Formulaires). */
+export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date'
+export type FormField = {
+  id: number; label: string; ftype: FormFieldType
+  options: string[]; required: boolean; help: string
+}
+export type FormDef = {
+  id: number; name: string; intro: string; fields: FormField[]
+  answers: Record<string, string>; submittedAt: string | null
 }
 export type ParcoursStep = {
   position: number; name: string; blocking: boolean
@@ -75,6 +88,14 @@ export const api = {
     req<{ ok: boolean; booked: string }>('/appointments', {
       method: 'POST',
       body: JSON.stringify({ slot_id: slotId }),
+    }),
+
+  form: (id: number) => req<FormDef>(`/forms/${id}`),
+
+  submitForm: (id: number, answers: Record<string, string | string[]>) =>
+    req<{ ok: boolean; submittedAt: string | null }>(`/forms/${id}`, {
+      method: 'POST',
+      body: JSON.stringify({ answers }),
     }),
 
   interest: (kind: string, ref: string) =>

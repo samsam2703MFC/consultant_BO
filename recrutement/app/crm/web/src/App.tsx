@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type DocState, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -1090,6 +1090,7 @@ export default function App() {
                     </div>
                     <ApptColorPicker name={cd.name} settings={settings} onSettings={setSettings} />
                     <CandidateProfile portal={cd.portal} />
+                    <CandidateFormAnswers email={cd.email ?? ''} />
                     <CandidateTimeline messages={candMsgs} appointments={candAppts} notes={cd.notes} />
                   </div>
                 )}
@@ -1831,6 +1832,45 @@ function Tab({ active, onClick, icon, children, notify, count }: { active: boole
     </span>
     {children}
   </button>
+}
+
+/**
+ * Réponses du candidat aux questionnaires de son parcours. Lecture seule : le
+ * consultant voit ce qui a été répondu, sans pouvoir le réécrire à sa place.
+ */
+function CandidateFormAnswers({ email }: { email: string }) {
+  const [sets, setSets] = useState<FormAnswerSet[]>([])
+  useEffect(() => { if (email) listFormAnswers(email).then(setSets); else setSets([]) }, [email])
+  if (!sets.length) return null
+  return (
+    <section style={{ marginBottom: 22 }}>
+      <SectionHead icon={<><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><rect x="9" y="3" width="6" height="4" rx="1" /><path d="M9 12h6M9 16h4" /></>}>Réponses aux questionnaires</SectionHead>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {sets.map((s) => (
+          <div key={s.formId} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 15px' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+              <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>{s.formName}</span>
+              <span style={{ fontSize: '11.5px', color: '#8A847C' }}>répondu le {frDateTime(s.submittedAt)}</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+              {s.answers.map((a, i) => (
+                <div key={i}>
+                  <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 2 }}>{a.label}</div>
+                  <div style={{ fontSize: '13px', color: '#232220', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+                    {a.value.trim() !== '' ? a.value : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+const frDateTime = (v: string) => {
+  const d = new Date((v || '').replace(' ', 'T'))
+  return isNaN(d.getTime()) ? v : d.toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
 }
 
 /** Fiche candidat : données du portail par familles (onglets). Lecture seule. */

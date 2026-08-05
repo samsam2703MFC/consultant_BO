@@ -38,3 +38,16 @@ CREATE TABLE IF NOT EXISTS crm_form_fields (
   help     VARCHAR(255) NOT NULL DEFAULT '',      -- précision affichée sous la question
   KEY idx_form_fields_form (form_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Les réponses du candidat : une ligne par question, remplacée s'il corrige.
+-- Reliées au candidat par son e-mail, la clé qui relie déjà les deux espaces.
+CREATE TABLE IF NOT EXISTS crm_form_answers (
+  id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  form_id      INT UNSIGNED NOT NULL,
+  field_id     INT UNSIGNED NOT NULL,
+  email        VARCHAR(190) NOT NULL,
+  value        TEXT         NULL,                 -- choix multiples joints par « · »
+  submitted_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_answer (form_id, field_id, email),
+  KEY idx_answers_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

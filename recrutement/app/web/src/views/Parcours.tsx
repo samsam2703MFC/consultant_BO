@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type Parcours as ParcoursData, type ParcoursStep, type ParcoursModule } from '../lib/api'
 import { RUBY, INK, MUT, FNT, HAIR, PAPER } from '../lib/theme'
 import { Check, Lock } from '../components/Icons'
+import FormModal from '../components/FormModal'
 
 /**
  * Parcours candidat — les étapes viennent du back office (#4) et portent leurs
@@ -27,6 +28,8 @@ export default function Parcours() {
   const [data, setData] = useState<ParcoursData | null>(null)
   const [open, setOpen] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
+  // Questionnaire ouvert : identifiant du formulaire posé par le micro-module.
+  const [formId, setFormId] = useState<number | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -36,6 +39,10 @@ export default function Parcours() {
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [])
+
+  // Après l'envoi d'un questionnaire, relire le parcours : la carte du module
+  // passe à « Répondu » sans que le candidat ait à recharger la page.
+  const refresh = () => { api.parcours().then(setData).catch(() => { /* on garde l'affichage courant */ }) }
 
   if (loading) return <div style={{ color: MUT, fontSize: 14, padding: '28px 2px' }}>Chargement de votre parcours…</div>
   if (!data || !data.ready || data.steps.length === 0) {
@@ -74,14 +81,20 @@ export default function Parcours() {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {data.steps.map((s) => (
-          <StepCard key={s.position} step={s} open={open === s.position} onToggle={() => setOpen(open === s.position ? null : s.position)} />
+          <StepCard key={s.position} step={s} open={open === s.position}
+            onToggle={() => setOpen(open === s.position ? null : s.position)}
+            onOpenForm={setFormId} />
         ))}
       </div>
+
+      {formId !== null && (
+        <FormModal formId={formId} onClose={() => setFormId(null)} onSaved={refresh} />
+      )}
     </div>
   )
 }
 
-function StepCard({ step, open, onToggle }: { step: ParcoursStep; open: boolean; onToggle: () => void }) {
+function StepCard({ step, open, onToggle, onOpenForm }: { step: ParcoursStep; open: boolean; onToggle: () => void; onOpenForm: (formId: number) => void }) {
   const locked = step.state === 'locked'
   const isDone = step.state === 'done'
   const tone = isDone ? '#1A6629' : locked ? FNT : RUBY
@@ -158,7 +171,7 @@ function StepCard({ step, open, onToggle }: { step: ParcoursStep; open: boolean;
             <div>
               <SubTitle>Vos modules</SubTitle>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10 }}>
-                {step.modules.map((m) => <ModuleCard key={m.id} m={m} />)}
+                {step.modules.map((m) => <ModuleCard key={m.id} m={m} onOpenForm={onOpenForm} />)}
               </div>
             </div>
           )}
@@ -172,22 +185,35 @@ function StepCard({ step, open, onToggle }: { step: ParcoursStep; open: boolean;
   )
 }
 
-/** Carte d'un micro-module — son écran métier fait l'objet d'un développement dédié. */
-function ModuleCard({ m }: { m: ParcoursModule }) {
+/** Carte d'un micro-module. Le questionnaire s'ouvre ; les autres types
+ *  affichent leur état en attendant leur écran métier. */
+function ModuleCard({ m, onOpenForm }: { m: ParcoursModule; onOpenForm: (formId: number) => void }) {
+  const cfgFormId = Number((m.config as { formId?: number } | null)?.formId ?? 0)
+  const openable = m.available && m.moduleKey === 'questionnaire' && cfgFormId > 0
+  const answered = !!m.answeredAt
   return (
-    <div style={{
-      border: '1px solid ' + (m.available ? 'rgba(35,34,32,.12)' : HAIR), borderRadius: 14, padding: '13px 15px',
-      background: m.available ? '#fff' : 'rgba(35,34,32,.03)', opacity: m.available ? 1 : 0.6,
-      display: 'flex', flexDirection: 'column', gap: 6, minHeight: 84,
-    }}>
+    <div
+      role={openable ? 'button' : undefined}
+      tabIndex={openable ? 0 : undefined}
+      onClick={openable ? () => onOpenForm(cfgFormId) : undefined}
+      onKeyDown={openable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenForm(cfgFormId) } } : undefined}
+      style={{
+        border: '1px solid ' + (m.available ? 'rgba(35,34,32,.12)' : HAIR), borderRadius: 14, padding: '13px 15px',
+        background: m.available ? '#fff' : 'rgba(35,34,32,.03)', opacity: m.available ? 1 : 0.6,
+        display: 'flex', flexDirection: 'column', gap: 6, minHeight: 84,
+        cursor: openable ? 'pointer' : 'default',
+      }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 17 }}>{KIND_ICON[m.moduleKey] ?? '🧩'}</span>
         <span style={{ fontSize: 13.5, fontWeight: 600, color: INK, flex: 1, minWidth: 0 }}>{m.title}</span>
         {m.required && <span style={{ fontSize: 10, fontWeight: 700, color: RUBY, background: '#F9EEF0', borderRadius: 999, padding: '1px 7px' }}>REQUIS</span>}
       </div>
       {m.subtitle && <div style={{ fontSize: 12, color: MUT, lineHeight: 1.45 }}>{m.subtitle}</div>}
-      <div style={{ marginTop: 'auto', fontSize: 11.5, fontWeight: 600, color: m.available ? '#1A6629' : FNT }}>
-        {m.available ? 'Disponible' : 'Verrouillé'}
+      <div style={{ marginTop: 'auto', fontSize: 11.5, fontWeight: 600, color: answered ? '#1A6629' : m.available ? RUBY : FNT }}>
+        {!m.available ? 'Verrouillé'
+          : answered ? '✓ Répondu — modifier mes réponses'
+          : openable ? 'Répondre au questionnaire →'
+          : 'Disponible'}
       </div>
     </div>
   )

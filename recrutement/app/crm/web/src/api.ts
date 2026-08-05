@@ -250,6 +250,21 @@ export async function deleteForm(id: number): Promise<string | null> {
   } catch { return 'Connexion impossible.' }
 }
 
+/** Réponses d'un candidat aux formulaires du parcours, groupées par formulaire. */
+export type FormAnswerSet = {
+  formId: number; formName: string; submittedAt: string
+  answers: { label: string; value: string; ftype: string }[]
+}
+export async function listFormAnswers(email: string): Promise<FormAnswerSet[]> {
+  if (!email) return []
+  try {
+    const r = await apiFetch('/forms/answers?email=' + encodeURIComponent(email))
+    if (!r.ok) return []
+    const d = await r.json()
+    return Array.isArray(d?.answers) ? d.answers : []
+  } catch { return [] }
+}
+
 // ---- Campagnes marketing (crm_campaigns) ----
 // Vivent hors de /state : gérées une par une par leurs propres endpoints.
 export type Campaign = {

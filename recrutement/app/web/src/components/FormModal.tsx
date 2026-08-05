@@ -1,0 +1,213 @@
+import { useEffect, useState } from 'react'
+import { api, ApiError, type FormDef, type FormField } from '../lib/api'
+import { RUBY, INK, MUT, FNT, HAIR } from '../lib/theme'
+
+/**
+ * Questionnaire d'une étape. Les questions viennent du CRM (Paramètres →
+ * Formulaires) : rien n'est écrit en dur ici, chaque type de réponse a son
+ * champ. Les réponses déjà données reviennent pré-remplies — le candidat peut
+ * les corriger tant que l'étape lui reste ouverte.
+ */
+export default function FormModal({ formId, onClose, onSaved }: {
+  formId: number
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const [def, setDef] = useState<FormDef | null>(null)
+  const [values, setValues] = useState<Record<string, string | string[]>>({})
+  const [loadErr, setLoadErr] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    api.form(formId).then((d) => {
+      if (!alive) return
+      setDef(d)
+      const v: Record<string, string | string[]> = {}
+      d.fields.forEach((f) => {
+        const raw = d.answers[String(f.id)] ?? ''
+        v[String(f.id)] = f.ftype === 'multi' ? (raw ? raw.split(' · ') : []) : raw
+      })
+      setValues(v)
+    }).catch((e) => {
+      if (!alive) return
+      setLoadErr(e instanceof ApiError && e.status === 403
+        ? "Ce questionnaire n'est pas encore ouvert pour votre parcours."
+        : 'Questionnaire indisponible pour le moment.')
+    })
+    return () => { alive = false }
+  }, [formId])
+
+  // Échap ferme, comme partout ailleurs dans l'espace.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const set = (id: number, v: string | string[]) => setValues((s) => ({ ...s, [String(id)]: v }))
+  const toggleMulti = (id: number, opt: string) => setValues((s) => {
+    const cur = Array.isArray(s[String(id)]) ? (s[String(id)] as string[]) : []
+    return { ...s, [String(id)]: cur.includes(opt) ? cur.filter((o) => o !== opt) : [...cur, opt] }
+  })
+
+  const submit = async () => {
+    if (!def || busy) return
+    // Contrôle local pour éviter un aller-retour ; le serveur revérifie.
+    const missing = def.fields.find((f) => {
+      const v = values[String(f.id)]
+      return f.required && (Array.isArray(v) ? v.length === 0 : !String(v ?? '').trim())
+    })
+    if (missing) { setErr(`« ${missing.label} » est obligatoire.`); return }
+    setBusy(true); setErr('')
+    try {
+      await api.submitForm(def.id, values)
+      setDone(true)
+      onSaved()
+    } catch {
+      setErr("Envoi impossible pour le moment. Réessayez dans un instant.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const inputStyle: React.CSSProperties = {
+    width: '100%', boxSizing: 'border-box', font: 'inherit', fontSize: 14, color: INK,
+    background: '#fff', border: '1px solid rgba(35,34,32,.16)', borderRadius: 10, padding: '11px 13px',
+  }
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18 }}>
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(27,26,24,.55)', backdropFilter: 'blur(3px)' }} />
+      <div style={{ position: 'relative', width: '100%', maxWidth: 560, maxHeight: '90vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, padding: '30px 30px 24px', boxShadow: '0 40px 90px -30px rgba(0,0,0,.5)' }}>
+        <button onClick={onClose} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, width: 34, height: 34, borderRadius: '50%', border: 'none', background: 'transparent', color: MUT, fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
+
+        {loadErr && <p style={{ fontSize: 14, color: RUBY, margin: 0, lineHeight: 1.6 }}>{loadErr}</p>}
+        {!loadErr && !def && <p style={{ fontSize: 14, color: MUT, margin: 0 }}>Chargement…</p>}
+
+        {def && done && (
+          <div style={{ textAlign: 'center', padding: '10px 0' }}>
+            <div style={{ width: 52, height: 52, margin: '0 auto 18px', borderRadius: '50%', background: RUBY, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F2C9A0" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
+            </div>
+            <h3 style={{ fontWeight: 400, fontSize: 22, margin: '0 0 10px' }}>Merci, vos réponses sont enregistrées.</h3>
+            <p style={{ fontSize: 14, color: MUT, lineHeight: 1.6, margin: '0 auto', maxWidth: '34ch' }}>
+              Notre équipe en prend connaissance. Vous pouvez les modifier tant que cette étape reste ouverte.
+            </p>
+            <button onClick={onClose} style={{ marginTop: 22, background: RUBY, color: '#fff', border: 'none', borderRadius: 999, padding: '12px 26px', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', font: 'inherit', fontFamily: 'inherit' }}>Fermer</button>
+          </div>
+        )}
+
+        {def && !done && (
+          <>
+            <p style={{ fontSize: 11, letterSpacing: '.2em', textTransform: 'uppercase', color: FNT, fontWeight: 500, margin: '0 0 10px' }}>Questionnaire</p>
+            <h3 style={{ fontWeight: 400, fontSize: 23, letterSpacing: '-.01em', lineHeight: 1.25, margin: 0 }}>{def.name}</h3>
+            {def.intro && <p style={{ fontSize: 14, color: MUT, lineHeight: 1.6, margin: '10px 0 0' }}>{def.intro}</p>}
+            {def.submittedAt && (
+              <p style={{ fontSize: 12.5, color: '#1A6629', fontWeight: 600, margin: '12px 0 0' }}>
+                Déjà envoyé le {frDate(def.submittedAt)} — vous pouvez corriger vos réponses.
+              </p>
+            )}
+
+            {def.fields.length === 0 && (
+              <p style={{ fontSize: 14, color: MUT, lineHeight: 1.6, marginTop: 20 }}>
+                Ce questionnaire ne contient encore aucune question.
+              </p>
+            )}
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 24 }}>
+              {def.fields.map((f, i) => (
+                <div key={f.id}>
+                  <label style={{ display: 'block', fontSize: 13.5, color: INK, fontWeight: 500, marginBottom: 7, lineHeight: 1.45 }}>
+                    <span style={{ color: FNT, fontWeight: 600, marginRight: 7 }}>{i + 1}.</span>
+                    {f.label}
+                    {f.required && <span style={{ color: RUBY, marginLeft: 4 }}>*</span>}
+                  </label>
+                  <Field f={f} value={values[String(f.id)]} onChange={(v) => set(f.id, v)} onToggle={(o) => toggleMulti(f.id, o)} style={inputStyle} />
+                  {f.help && <div style={{ fontSize: 12, color: FNT, marginTop: 5, lineHeight: 1.45 }}>{f.help}</div>}
+                </div>
+              ))}
+            </div>
+
+            {err && <p style={{ fontSize: 13, color: RUBY, margin: '18px 0 0', fontWeight: 500 }}>{err}</p>}
+
+            {def.fields.length > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 24, paddingTop: 18, borderTop: '1px solid ' + HAIR }}>
+                <button onClick={onClose} style={{ background: 'transparent', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+                <button onClick={submit} disabled={busy} style={{ background: RUBY, color: '#fff', border: 'none', borderRadius: 999, padding: '11px 24px', fontSize: 13.5, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: 'inherit' }}>
+                  {busy ? 'Envoi…' : 'Envoyer mes réponses'}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Le champ de saisie correspondant au type de réponse choisi dans le CRM. */
+function Field({ f, value, onChange, onToggle, style }: {
+  f: FormField
+  value: string | string[] | undefined
+  onChange: (v: string) => void
+  onToggle: (opt: string) => void
+  style: React.CSSProperties
+}) {
+  const s = typeof value === 'string' ? value : ''
+  const arr = Array.isArray(value) ? value : []
+
+  if (f.ftype === 'textarea') {
+    return <textarea value={s} onChange={(e) => onChange(e.target.value)} style={{ ...style, minHeight: 96, resize: 'vertical', lineHeight: 1.5 }} />
+  }
+  if (f.ftype === 'number') {
+    return <input value={s} onChange={(e) => onChange(e.target.value)} inputMode="numeric" style={style} />
+  }
+  if (f.ftype === 'date') {
+    return <input type="date" value={s} onChange={(e) => onChange(e.target.value)} style={style} />
+  }
+  if (f.ftype === 'bool') {
+    return (
+      <div style={{ display: 'flex', gap: 8 }}>
+        {['Oui', 'Non'].map((o) => (
+          <button key={o} type="button" onClick={() => onChange(o)} style={pill(s === o)}>{o}</button>
+        ))}
+      </div>
+    )
+  }
+  if (f.ftype === 'choice') {
+    return (
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {f.options.map((o) => (
+          <button key={o} type="button" onClick={() => onChange(o)} style={pill(s === o)}>{o}</button>
+        ))}
+      </div>
+    )
+  }
+  if (f.ftype === 'multi') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+        {f.options.map((o) => (
+          <label key={o} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5, color: INK, cursor: 'pointer', background: '#fff', border: '1px solid ' + (arr.includes(o) ? RUBY : 'rgba(35,34,32,.16)'), borderRadius: 10, padding: '10px 13px' }}>
+            <input type="checkbox" checked={arr.includes(o)} onChange={() => onToggle(o)} style={{ width: 16, height: 16, accentColor: RUBY }} />
+            {o}
+          </label>
+        ))}
+      </div>
+    )
+  }
+  return <input value={s} onChange={(e) => onChange(e.target.value)} style={style} />
+}
+
+const pill = (on: boolean): React.CSSProperties => ({
+  background: on ? RUBY : '#fff', color: on ? '#fff' : '#5C5950',
+  border: '1px solid ' + (on ? RUBY : 'rgba(35,34,32,.16)'), borderRadius: 999,
+  padding: '9px 18px', fontSize: 13.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit',
+})
+
+const frDate = (iso: string) => {
+  const d = new Date(iso.replace(' ', 'T'))
+  return isNaN(d.getTime()) ? iso : d.toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
+}

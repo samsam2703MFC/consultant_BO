@@ -3200,6 +3200,49 @@ try {
         out(['ok' => true]);
     }
 
+    /* --- Réponses d'un candidat aux formulaires du parcours -------------- */
+    if ($method === 'GET' && $path === '/forms/answers') {
+        ensure_forms_schema();
+        $email = strtolower(trim((string) ($_GET['email'] ?? '')));
+        if ($email === '') out(['answers' => []]);
+        try {
+            db()->exec(
+                'CREATE TABLE IF NOT EXISTS crm_form_answers (
+                   id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                   form_id      INT UNSIGNED NOT NULL,
+                   field_id     INT UNSIGNED NOT NULL,
+                   email        VARCHAR(190) NOT NULL,
+                   value        TEXT         NULL,
+                   submitted_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                   UNIQUE KEY uq_answer (form_id, field_id, email),
+                   KEY idx_answers_email (email)
+                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+            );
+            // Une ligne par question répondue, regroupée ensuite par formulaire.
+            $st = db()->prepare(
+                'SELECT a.form_id, a.field_id, a.value, a.submitted_at,
+                        f.name AS form_name, ff.label, ff.position, ff.ftype
+                   FROM crm_form_answers a
+                   JOIN crm_forms f       ON f.id  = a.form_id
+                   JOIN crm_form_fields ff ON ff.id = a.field_id
+                  WHERE a.email = ?
+                  ORDER BY f.position, f.id, ff.position, ff.id'
+            );
+            $st->execute([$email]);
+        } catch (Throwable $e) { out(['answers' => []]); }
+        $byForm = [];
+        foreach ($st->fetchAll() as $r) {
+            $fid = (int) $r['form_id'];
+            if (!isset($byForm[$fid])) {
+                $byForm[$fid] = ['formId' => $fid, 'formName' => (string) $r['form_name'], 'submittedAt' => (string) $r['submitted_at'], 'answers' => []];
+            }
+            // La fiche affiche la date du dernier envoi du formulaire.
+            if ((string) $r['submitted_at'] > $byForm[$fid]['submittedAt']) $byForm[$fid]['submittedAt'] = (string) $r['submitted_at'];
+            $byForm[$fid]['answers'][] = ['label' => (string) $r['label'], 'value' => (string) ($r['value'] ?? ''), 'ftype' => (string) $r['ftype']];
+        }
+        out(['answers' => array_values($byForm)]);
+    }
+
     /* --- Micro-modules attachés aux étapes (#5) --- */
     if ($method === 'GET' && $path === '/stage-modules') {
         ensure_stage_modules_schema();
