@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
+  STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type DocState, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -168,6 +168,9 @@ export default function App() {
   const [genBusy, setGenBusy] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('etapes')
   const [saveErr, setSaveErr] = useState(false)
+  // Un autre consultant a enregistré depuis notre lecture : on suspend
+  // l'enregistrement automatique jusqu'à ce que l'utilisateur recharge.
+  const [staleConflict, setStaleConflict] = useState(false)
   const [search, setSearch] = useState('')
   const [searchResults, setSearchResults] = useState<SearchResult[]>([])
   const [candAppts, setCandAppts] = useState<Appointment[]>([])
@@ -211,10 +214,26 @@ export default function App() {
   const set = (patch: Partial<State> | ((st: State) => Partial<State>)) =>
     setS((st) => ({ ...st, ...(typeof patch === 'function' ? patch(st) : patch) }))
 
+  // Lus par le gestionnaire Échap, qui n'est pas réabonné à chaque frappe : il
+  // faut une réf (sa fermeture retiendrait sinon une valeur périmée).
+  const stagePreviewRef = useRef<typeof stagePreview>(null); stagePreviewRef.current = stagePreview
+  const guideOpenRef = useRef(false); guideOpenRef.current = guideOpen
+  /** Fermer l'aperçu sans envoyer : l'étape reste validée, on le dit clairement. */
+  const dismissStagePreview = () => {
+    const p = stagePreviewRef.current
+    if (!p) return
+    setStagePreview(null)
+    showFlash(false, `Étape validée pour ${p.c.name}. Aucun e-mail n'a été envoyé.`)
+  }
+
   // ---- Échap ferme l'overlay au premier plan (modale la plus haute d'abord) ----
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || acctOpen) return
+      // L'aperçu de l'e-mail d'étape est la couche la plus haute (z-index 210) :
+      // Échap doit le fermer en premier, pas la modale qui se trouve dessous.
+      if (stagePreviewRef.current) { dismissStagePreview(); return }
+      if (guideOpenRef.current) { setGuideOpen(false); return }
       if (s.showClosure) { set({ showClosure: false }); return }
       if (openStageEmail != null) { setOpenStageEmail(null); return }
       if (s.stageModalOpen) { set({ stageModalOpen: false, noteDraft: '', notePrivate: false }); return }
@@ -314,11 +333,29 @@ export default function App() {
   const newCandidates = seenReady.current ? s.candidates.filter((c) => !seen.has(candKey(c))).length : 0
   useEffect(() => {
     if (!loaded.current) return
+    // Conflit non résolu : on arrête d'écrire. Réessayer ne ferait qu'échouer
+    // en boucle, et l'utilisateur doit d'abord décider quoi faire de ses
+    // modifications (bouton « Recharger » du bandeau).
+    if (staleConflict) return
     const t = setTimeout(() => {
-      saveState({ stages: s.stages, candidates: s.candidates, zones: s.zones }).then((ok) => setSaveErr(!ok))
+      saveState({ stages: s.stages, candidates: s.candidates, zones: s.zones }).then((r) => {
+        setSaveErr(!r.ok)
+        if (!r.ok && r.stale) setStaleConflict(true)
+      })
     }, 600)
     return () => clearTimeout(t)
-  }, [s.stages, s.candidates, s.zones])
+  }, [s.stages, s.candidates, s.zones, staleConflict])
+
+  // Reprise après conflit : on relit le serveur (ce qui rafraîchit aussi la
+  // révision) et on repart de son état. Les modifications non enregistrées de
+  // cet onglet sont perdues — c'est le prix pour ne pas effacer celles de l'autre.
+  const reloadAfterConflict = async () => {
+    const d = await getState()
+    if (!d) { setFlash({ ok: false, msg: 'Rechargement impossible — vérifiez votre connexion.' }); return }
+    set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES })
+    setStaleConflict(false); setSaveErr(false)
+    setFlash({ ok: true, msg: 'État rechargé depuis le serveur.' })
+  }
 
   // reload when the tab regains focus (so candidates created by the landing
   // form show up) — but not while a drawer/modal is open mid-edit
@@ -329,6 +366,14 @@ export default function App() {
       if (authRef.current !== 'in' || editingRef.current) return
       getState().then((d) => { if (d) set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES }) })
       listOpportunities().then((o) => set({ opportunities: o }))
+      // Les réglages (emplacements de rendez-vous, sections du portail…), les
+      // campagnes et les annexes d'étape vivent hors de /state : sans ça, un
+      // consultant qui les modifiait restait invisible pour les autres onglets
+      // jusqu'au prochain rechargement complet du navigateur.
+      getSettings().then((v) => { if (v) setSettings(v) })
+      listCampaigns().then(setCampaigns)
+      reloadStageFiles()
+      reloadStageModules()
       refreshUnreadMail()
     }
     window.addEventListener('focus', onFocus)
@@ -395,19 +440,53 @@ export default function App() {
     const stages = st.stages.concat([{ name: 'Nouvelle étape', blocking: false, subject: "Objet de l'e-mail", body: 'Bonjour {prenom},\n\n', docs: [] }])
     return { stages, view: 'settings', openIdx: stages.length - 1 }
   })
-  const deleteStage = () => set((st) => {
-    if (st.openIdx == null || st.stages.length <= 1) return {}
-    const stages = st.stages.slice(); stages.splice(st.openIdx, 1)
-    const candidates = st.candidates.map((c) => ({ ...c, stageIdx: clamp(c.stageIdx, stages.length) }))
-    return { stages, candidates, openIdx: null }
-  })
-  const moveStage = (i: number, dir: number) => set((st) => {
-    const j = i + dir; if (j < 0 || j >= st.stages.length) return {}
-    const stages = st.stages.slice(); const tmp = stages[i]; stages[i] = stages[j]; stages[j] = tmp
-    const candidates = st.candidates.map((c) => { let k = c.stageIdx; if (k === i) k = j; else if (k === j) k = i; return { ...c, stageIdx: k } })
-    let openIdx = st.openIdx; if (openIdx === i) openIdx = j; else if (openIdx === j) openIdx = i
-    return { stages, candidates, openIdx }
-  })
+  // Les documents reçus sont indexés « étape|nom » : déplacer ou supprimer une
+  // étape doit réécrire ces clés, sinon les pièces déjà fournies changent d'étape.
+  const remapDocState = (ds: DocState, map: (idx: number) => number | null): DocState => {
+    const out: DocState = {}
+    Object.entries(ds || {}).forEach(([key, v]) => {
+      const sep = key.indexOf('|'); if (sep < 0) return
+      const idx = Number(key.slice(0, sep)); const name = key.slice(sep + 1)
+      const next = map(idx); if (next === null) return          // étape supprimée → document retiré
+      out[`${next}|${name}`] = v
+    })
+    return out
+  }
+  const deleteStage = () => {
+    const idx = s.openIdx
+    if (idx == null || s.stages.length <= 1) return
+    if (!confirm(`Supprimer l'étape « ${s.stages[idx].name} » ? Ses annexes, micro-modules et documents reçus seront retirés.`)) return
+    set((st) => {
+      const stages = st.stages.slice(); stages.splice(idx, 1)
+      const shift = (k: number) => (k === idx ? null : k > idx ? k - 1 : k)
+      const candidates = st.candidates.map((c) => ({
+        ...c,
+        stageIdx: clamp(c.stageIdx > idx ? c.stageIdx - 1 : c.stageIdx, stages.length),
+        closedStageIdx: c.closedStageIdx == null ? c.closedStageIdx : (shift(c.closedStageIdx) ?? clamp(c.closedStageIdx, stages.length)),
+        docState: remapDocState(c.docState, shift),
+      }))
+      return { stages, candidates, openIdx: null }
+    })
+    // Annexes + micro-modules vivent hors du cycle /state : on les réaligne côté serveur.
+    remapStages({ op: 'delete', idx }).then((ok) => { reloadStageFiles(); reloadStageModules(); if (!ok) showFlash(false, "Étape supprimée, mais le réalignement des annexes/modules a échoué.") })
+  }
+  const moveStage = (i: number, dir: number) => {
+    const j = i + dir
+    if (j < 0 || j >= s.stages.length) return
+    const swap = (k: number) => (k === i ? j : k === j ? i : k)
+    set((st) => {
+      const stages = st.stages.slice(); const tmp = stages[i]; stages[i] = stages[j]; stages[j] = tmp
+      const candidates = st.candidates.map((c) => ({
+        ...c,
+        stageIdx: swap(c.stageIdx),
+        closedStageIdx: c.closedStageIdx == null ? c.closedStageIdx : swap(c.closedStageIdx),
+        docState: remapDocState(c.docState, swap),
+      }))
+      let openIdx = st.openIdx; if (openIdx === i) openIdx = j; else if (openIdx === j) openIdx = i
+      return { stages, candidates, openIdx }
+    })
+    remapStages({ op: 'move', from: i, to: j }).then((ok) => { reloadStageFiles(); reloadStageModules(); if (!ok) showFlash(false, "Étape déplacée, mais le réalignement des annexes/modules a échoué.") })
+  }
 
   // ---- candidate mutations ----
   const patchCand = (fn: (c: Candidate) => void) => set((st) => {
@@ -487,12 +566,19 @@ export default function App() {
     const note = s.closureNote.trim()
     const by = user?.name || user?.email || ''
     const c = cd
+    // « Prévenir le candidat » coché mais aucun modèle choisi : l'envoi était
+    // abandonné en silence et le consultant croyait le message parti. On
+    // contrôle AVANT d'arrêter le parcours, pour qu'il puisse corriger.
+    if (stopMail && c?.email && (stopSubject.trim() === '' || stopBody.trim() === '')) {
+      showFlash(false, "Choisissez un modèle d'e-mail (ou décochez « Prévenir le candidat ») avant de confirmer l'arrêt.")
+      return
+    }
     // On fige l'étape exacte où le candidat s'arrête + l'auteur de l'action (audit).
     patchCand((x) => {
       x.closed = true; x.closureNote = note; x.closureReason = reason; x.closedDate = today()
       x.closedStageIdx = clamp(x.stageIdx, N); x.closedBy = by; x.waiting = false
     })
-    const send = stopMail && !!c?.email && stopBody.trim() !== ''
+    const send = stopMail && !!c?.email
     set({ showClosure: false, stageModalOpen: false, closureNote: '', closureReason: '' })
     // Envoi automatique de l'e-mail d'information au candidat (template d'arrêt).
     if (send && c) {
@@ -825,7 +911,7 @@ export default function App() {
                   ? <Consultants settings={settings} user={user} />
                   : <p style={{ fontSize: '13.5px', color: '#8A847C' }}>Réservé aux administrateurs.</p>
               ) : (
-                settings && <SettingsHub settings={settings} onSaved={setSettings} tab={settingsTab} />
+                settings && <SettingsHub settings={settings} onSaved={setSettings} tab={settingsTab} stageNames={s.stages.map((st) => st.name)} />
               )}
             </div>
           )}
@@ -1197,7 +1283,7 @@ export default function App() {
       {/* TOAST */}
       {stagePreview && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 210, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div onClick={() => setStagePreview(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
+          <div onClick={dismissStagePreview} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
           <div style={{ position: 'relative', width: 'min(640px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '24px 24px 20px', boxShadow: '0 20px 60px rgba(20,19,18,.3)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
               <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>Aperçu · e-mail de l'étape « {stagePreview.stage.name} »</div>
@@ -1216,9 +1302,10 @@ export default function App() {
                 ? <iframe title="aperçu-email" srcDoc={applyMailLayout(settings?.mailLayout, textToEmailHtml(stagePreview.body))} sandbox="" style={{ width: '100%', height: '46vh', border: 'none', background: '#fff', display: 'block' }} />
                 : <div style={{ padding: '14px', fontSize: '13.5px', lineHeight: 1.6, color: '#3A3833', whiteSpace: 'pre-wrap', maxHeight: '46vh', overflowY: 'auto' }}>{stagePreview.body}</div>}
             </div>
-            <div style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 2px 0' }}>Les annexes PDF de l'étape (et les PDF de préparation de l'étape suivante) sont jointes automatiquement.</div>
+            <div style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 2px 0' }}>Les annexes PDF de l'étape (et les PDF de préparation de l'étape suivante) sont jointes automatiquement. L'étape est déjà validée : fermer cette fenêtre ne l'annule pas, cela renonce seulement à l'e-mail.</div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
-              <button onClick={() => setStagePreview(null)} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+              {/* L'étape a déjà été validée : « Annuler » laissait croire au contraire. */}
+              <button onClick={dismissStagePreview} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Passer sans e-mail</button>
               <button onClick={confirmSendStageEmail} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}><Paperclip />Envoyer l'e-mail</button>
             </div>
           </div>
@@ -1268,7 +1355,13 @@ export default function App() {
           <span>{flash.msg}</span>
         </div>
       )}
-      {saveErr && (
+      {staleConflict ? (
+        <div style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 190, maxWidth: 'min(420px, 92vw)', background: '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 16px', fontSize: '13px', lineHeight: 1.55, boxShadow: '0 12px 32px rgba(20,19,18,.28)' }}>
+          <div style={{ fontWeight: 700, marginBottom: 4 }}>⚠ Un autre consultant a enregistré</div>
+          <div style={{ opacity: .88 }}>Pour ne pas effacer son travail, l'enregistrement automatique est suspendu. Rechargez l'état du serveur — vos modifications non enregistrées seront perdues.</div>
+          <button onClick={reloadAfterConflict} style={{ marginTop: 10, background: '#fff', color: '#3A1417', border: 0, borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>Recharger l'état du serveur</button>
+        </div>
+      ) : saveErr && (
         <div title="Vérifiez votre connexion — vos dernières modifications ne sont pas sauvegardées." style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 190, display: 'inline-flex', alignItems: 'center', gap: 8, background: '#3A1417', color: '#fff', borderRadius: 999, padding: '9px 15px', fontSize: '12.5px', fontWeight: 600, boxShadow: '0 8px 24px rgba(20,19,18,.28)' }}>
           <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#E38A3C', flex: '0 0 auto' }} />
           Non enregistré

@@ -48,6 +48,59 @@ function section_on(string $key): bool
     return setting('portal_sec_' . $key) !== '0';
 }
 
+/**
+ * Une section désactivée dans le CRM ne doit pas seulement disparaître du menu :
+ * son contenu ne doit plus sortir de l'API. Sans ça, n'importe qui pouvait lire
+ * /investors ou /documents en tapant l'URL alors que la section était coupée.
+ */
+function require_section(string $key): void
+{
+    if (!section_on($key)) json_out(['error' => 'section_disabled'], 403);
+}
+
+/**
+ * Étape du parcours CRM à partir de laquelle l'espace candidat passe au
+ * Niveau 2 (emplacements, montage financier, investisseurs). Réglable dans
+ * Paramètres → Portail. Auparavant la deuxième étape suffisait : un candidat
+ * à peine encodé voyait déjà les données confidentielles.
+ */
+function portal_n2_stage(): int
+{
+    $v = setting('portal_n2_stage');
+    return $v === null ? 3 : max(1, (int) $v);
+}
+
+/** Un arrêt « abouti » (boutique ouverte) n'est pas un abandon : le portail reste ouvert. */
+function closure_is_success(?string $reason): bool
+{
+    return $reason !== null && preg_match('/abouti|ouverte/i', $reason) === 1;
+}
+
+/** Niveau effectif du candidat (parcours CRM + clôture pris en compte). */
+function candidate_level(int $cid): int
+{
+    return (int) derived_state(candidate_row($cid))['level'];
+}
+
+/** Contenus réservés au Niveau 2 : le refus vient du serveur, pas du navigateur. */
+function require_level_2(int $cid): void
+{
+    if (candidate_level($cid) < 2) json_out(['error' => 'level_required', 'level' => 2], 403);
+}
+
+/**
+ * Parcours arrêté par le consultant : le candidat garde la lecture de son
+ * dossier, mais ne peut plus rien y déclencher (réserver un entretien, déposer
+ * une candidature, manifester un intérêt).
+ */
+function require_active(int $cid): void
+{
+    if (derived_state(candidate_row($cid))['stopped']) {
+        json_out(['error' => 'journey_closed',
+                  'message' => 'Votre parcours a été clôturé. Contactez votre interlocuteur.'], 403);
+    }
+}
+
 /** Visibilité des sections + contact affiché sur le tableau de bord. */
 function portal_prefs(): array
 {
@@ -151,49 +204,59 @@ try {
         case 'GET /parcours':
             json_out(parcours($cid));
 
+        // Chaque section vérifie côté serveur qu'elle est bien activée : couper
+        // une section dans le CRM doit en fermer l'accès, pas seulement la cacher.
         case 'GET /badges':
+            require_section('badges');
             json_out(['badges' => badges($cid)]);
 
         case 'GET /videos':
+            require_section('videos');
             json_out(['videos' => videos($cid)]);
 
         case 'GET /documents':
+            require_section('documents');
             json_out(['documents' => documents($cid)]);
 
         case 'GET /locations':
+            require_section('map');
             json_out(['locations' => locations()]);
 
         case 'GET /opportunities':
+            require_section('map');
             json_out(['opportunities' => opportunities()]);
 
         case 'GET /investors':
+            require_section('investors');
+            require_level_2($cid);
             json_out(['investors' => investors()]);
 
         case 'GET /agenda':
+            require_section('agenda');
             json_out(agenda($cid));
 
+        // Toute action du candidat suppose un parcours toujours ouvert.
         case 'POST /application':
+            require_active($cid);
             json_out(submit_application($cid, body()));
 
         case 'POST /quiz':
-            if (!section_on('videos')) {
-                json_out(['error' => 'section_disabled'], 403);
-            }
+            require_section('videos');
+            require_active($cid);
             json_out(pass_quiz($cid, body()));
 
         case 'POST /videos/progress':
-            if (!section_on('videos')) {
-                json_out(['error' => 'section_disabled'], 403);
-            }
+            require_section('videos');
+            require_active($cid);
             json_out(video_progress($cid, body()));
 
         case 'POST /appointments':
-            if (!section_on('agenda')) {
-                json_out(['error' => 'section_disabled'], 403);
-            }
+            require_section('agenda');
+            require_active($cid);
             json_out(book_appointment($cid, body()));
 
         case 'POST /interest':
+            require_active($cid);
             json_out(register_interest($cid, body()));
 
         default:
@@ -244,17 +307,36 @@ function derived_state(array $c): array
     $level = (int) $c['level'];
     $step = (int) $c['current_step'];
     $comp = (int) $c['completion'];
-    if ($level < 2 && !empty($c['email'])) {
+    $closed = false; $reason = '';
+    if (!empty($c['email'])) {
         try {
-            $st = db()->prepare('SELECT stage_idx FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
-            $st->execute([$c['email']]);
-            $sidx = $st->fetchColumn();
-            if ($sidx !== false && (int) $sidx >= 1) {
-                $level = 2; $step = max($step, 3); $comp = max($comp, 90);
+            // Une même requête interroge le parcours plusieurs fois (bootstrap
+            // appelle documents, vidéos, emplacements…) : on ne relit le CRM
+            // qu'une fois. Aucune route du portail n'écrit dans crm_candidates.
+            static $crmCache = [];
+            $key = (string) $c['email'];
+            if (!array_key_exists($key, $crmCache)) {
+                $st = db()->prepare('SELECT stage_idx, closed, closure_reason FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
+                $st->execute([$key]);
+                $crmCache[$key] = $st->fetch() ?: null;
+            }
+            $r = $crmCache[$key];
+            if ($r) {
+                $closed = (int) ($r['closed'] ?? 0) === 1;
+                $reason = (string) ($r['closure_reason'] ?? '');
+                if ($level < 2 && (int) $r['stage_idx'] >= portal_n2_stage()) {
+                    $level = 2; $step = max($step, 3); $comp = max($comp, 90);
+                }
             }
         } catch (Throwable $e) { /* crm table/column may be absent — ignore */ }
     }
-    return ['level' => $level, 'step' => $step, 'completion' => $comp];
+    // Parcours arrêté par le consultant : l'espace se referme. Le candidat garde
+    // l'accès à son dossier mais plus aux contenus confidentiels du Niveau 2.
+    // Exception : un arrêt « abouti » (boutique ouverte) n'est pas un abandon.
+    $stopped = $closed && !closure_is_success($reason);
+    if ($stopped) $level = 1;
+    return ['level' => $level, 'step' => $step, 'completion' => $comp,
+            'closed' => $closed, 'stopped' => $stopped, 'closureReason' => $reason];
 }
 
 function candidate_payload(int $cid): array
@@ -275,10 +357,17 @@ function candidate_payload(int $cid): array
         'completion'   => $d['completion'],
         'appliedOn'    => $c['applied_on'],
         'interlocutor' => $c['interlocutor'],
-        'statusLabel'  => $n2 ? 'Candidat validé' : "Dossier en cours d'analyse",
-        'agendaMeta'   => ($appt = next_appointment_label($cid)) !== null
-            ? 'Entretien réservé · ' . $appt : 'Entretien à planifier',
-        'profilDone'   => ($level === 2) && application_exists($cid),
+        'closed'       => (bool) $d['closed'],
+        'stopped'      => (bool) $d['stopped'],
+        'closureReason' => (string) $d['closureReason'],
+        'statusLabel'  => $d['stopped'] ? 'Parcours clôturé'
+            : ($d['closed'] ? 'Parcours abouti' : ($n2 ? 'Candidat validé' : "Dossier en cours d'analyse")),
+        'agendaMeta'   => $d['stopped'] ? 'Parcours clôturé'
+            : (($appt = next_appointment_label($cid)) !== null
+                ? 'Entretien réservé · ' . $appt : 'Entretien à planifier'),
+        // « Profil complété » = le formulaire a été rendu. Il ne dépend plus du
+        // Niveau 2, que seul l'avancement du parcours dans le CRM accorde.
+        'profilDone'   => application_exists($cid),
     ];
 }
 
@@ -444,7 +533,7 @@ function parcours(int $cid): array
 
 function badges(int $cid): array
 {
-    $level = (int) candidate_row($cid)['level'];
+    $level = candidate_level($cid); // niveau effectif (parcours CRM + clôture)
     $st = db()->prepare(
         'SELECT b.*, cb.earned_label
            FROM cd_badges b
@@ -471,7 +560,7 @@ function badges(int $cid): array
 
 function videos(int $cid): array
 {
-    $level = (int) candidate_row($cid)['level'];
+    $level = candidate_level($cid); // niveau effectif (parcours CRM + clôture)
     $st = db()->prepare(
         'SELECT v.*, COALESCE(vp.progress, 0) AS progress
            FROM cd_videos v
@@ -499,7 +588,7 @@ function videos(int $cid): array
 
 function documents(int $cid): array
 {
-    $level = (int) candidate_row($cid)['level'];
+    $level = candidate_level($cid); // niveau effectif (parcours CRM + clôture)
     $rows = db()->query('SELECT * FROM cd_documents ORDER BY position')->fetchAll();
     $out = [];
     foreach ($rows as $r) {
@@ -597,16 +686,20 @@ function agenda(int $cid): array
 
 function bootstrap(int $cid): array
 {
+    // Le chargement initial n'envoie que ce à quoi ce candidat a droit : une
+    // section coupée dans le CRM, ou un contenu réservé au Niveau 2, ne part
+    // pas « caché côté navigateur » — il ne part pas du tout.
+    $n2 = candidate_level($cid) >= 2;
     return [
         'candidate'     => candidate_payload($cid),
         'journey'       => journey($cid),
-        'badges'        => badges($cid),
-        'videos'        => videos($cid),
-        'documents'     => documents($cid),
-        'locations'     => locations(),
-        'opportunities' => opportunities(),
-        'investors'     => investors(),
-        'agenda'        => agenda($cid),
+        'badges'        => section_on('badges') ? badges($cid) : [],
+        'videos'        => section_on('videos') ? videos($cid) : [],
+        'documents'     => section_on('documents') ? documents($cid) : [],
+        'locations'     => section_on('map') ? locations() : [],
+        'opportunities' => (section_on('map') && $n2) ? opportunities() : [],
+        'investors'     => (section_on('investors') && $n2) ? investors() : [],
+        'agenda'        => section_on('agenda') ? agenda($cid) : ['days' => [], 'booked' => null],
     ] + portal_prefs();
 }
 
@@ -642,8 +735,11 @@ function submit_application(int $cid, array $b): array
             (string) $b['motivation'],
         ]);
 
-        // Unlock level 2: advance active step to "Entretien", bump completion.
-        $pdo->prepare('UPDATE cd_candidates SET level = 2, current_step = 3, completion = 90 WHERE id = ?')
+        // Le dossier est complet, la barre de progression avance — mais le
+        // Niveau 2 ne s'ouvre PAS ici : remplir soi-même un formulaire ne peut
+        // pas donner accès aux emplacements et aux investisseurs. C'est
+        // l'avancement du parcours dans le CRM qui l'ouvre (voir derived_state).
+        $pdo->prepare('UPDATE cd_candidates SET current_step = 3, completion = 90 WHERE id = ?')
             ->execute([$cid]);
 
         award_badge($cid, 'valide', 'Débloqué · ' . date('j') . ' ' . fr_month((int) date('n')));
@@ -687,7 +783,7 @@ function video_progress(int $cid, array $b): array
     if (!$row) {
         json_out(['error' => 'video_not_found'], 404);
     }
-    $level = (int) candidate_row($cid)['level'];
+    $level = candidate_level($cid); // niveau effectif (parcours CRM + clôture)
     if ((int) $row['requires_n2'] === 1 && $level < 2) {
         json_out(['error' => 'locked'], 403);
     }

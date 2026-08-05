@@ -91,11 +91,11 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
  *  aux côtés de son propre état d'édition — ce composant ne gère que les 4 autres). */
 export type SettingsHubTab = 'formulaires' | 'general' | 'integrations' | 'autres'
 
-export default function SettingsHub({ settings, onSaved, tab }: { settings: AiSettings; onSaved: (s: AiSettings) => void; tab: SettingsHubTab }) {
+export default function SettingsHub({ settings, onSaved, tab, stageNames }: { settings: AiSettings; onSaved: (s: AiSettings) => void; tab: SettingsHubTab; stageNames: string[] }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {tab === 'formulaires' && (<>
-        <PortalBlock settings={settings} onSaved={onSaved} />
+        <PortalBlock settings={settings} onSaved={onSaved} stageNames={stageNames} />
         <LandingContentBlock settings={settings} onSaved={onSaved} />
         <SitePhotosBlock />
         <SiteVideosBlock />
@@ -316,16 +316,17 @@ const PORTAL_SECTIONS: Array<{ key: 'videos' | 'badges' | 'documents' | 'map' | 
   { key: 'agenda', label: 'Agenda', hint: 'réservation de créneaux (niveau 2)' },
 ]
 
-function PortalBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+function PortalBlock({ settings, onSaved, stageNames }: { settings: AiSettings; onSaved: (s: AiSettings) => void; stageNames: string[] }) {
   const all = { videos: true, badges: true, documents: true, map: true, investors: true, agenda: true }
   const [secs, setSecs] = useState({ ...all, ...(settings.portalSections ?? {}) })
   const [email, setEmail] = useState(settings.portalContactEmail ?? '')
   const [wa, setWa] = useState(settings.portalWhatsapp ?? '')
+  const [n2, setN2] = useState(settings.portalN2Stage ?? 3)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const save = async () => {
     setSaving(true); setMsg(null)
-    const r = await saveSettings({ portalSections: secs, portalContactEmail: email.trim(), portalWhatsapp: wa.trim() })
+    const r = await saveSettings({ portalSections: secs, portalN2Stage: n2, portalContactEmail: email.trim(), portalWhatsapp: wa.trim() })
     setSaving(false)
     if (r) { onSaved(r); setMsg({ ok: true, text: 'Espace candidat mis à jour.' }) } else setMsg({ ok: false, text: "Échec de l'enregistrement." })
   }
@@ -343,6 +344,15 @@ function PortalBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
             </span>
           </label>
         ))}
+      </div>
+      <div style={{ marginTop: 14 }}>
+        <label style={label}>Niveau 2 ouvert à partir de l'étape</label>
+        <select style={input} value={n2} onChange={(e) => setN2(Number(e.target.value))}>
+          {stageNames.map((n, i) => (i === 0 ? null : <option key={i} value={i}>{i + 1}. {n}</option>))}
+        </select>
+        <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5 }}>
+          Tant que le candidat n'a pas atteint cette étape, son espace reste au Niveau 1 : ni emplacements, ni montage financier, ni investisseurs.
+        </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 14 }} className="crm-contacts-grid">
         <div>

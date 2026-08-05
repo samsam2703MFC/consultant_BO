@@ -96,6 +96,15 @@ export async function globalSearch(q: string): Promise<SearchResult[]> {
   } catch { return [] }
 }
 
+// Révision de l'état renvoyée par le serveur à chaque lecture. On la lui
+// retourne à l'enregistrement : s'il l'a fait évoluer entre-temps (un autre
+// consultant a sauvegardé), il refuse l'écriture (409) au lieu d'écraser son
+// travail. Gardée ici plutôt que dans l'état React : c'est une donnée de
+// transport, pas d'affichage.
+let stateRev: number | null = null
+
+export type SaveStateResult = { ok: true } | { ok: false; stale: boolean }
+
 export async function getState(): Promise<CrmState | null> {
   try {
     const r = await apiFetch('/state')
@@ -104,6 +113,7 @@ export async function getState(): Promise<CrmState | null> {
     if (!d || !Array.isArray(d.stages) || !Array.isArray(d.candidates)) return null
     // normalise docState: server may send {} as object
     d.candidates.forEach((c: Candidate) => { if (!c.docState || Array.isArray(c.docState)) c.docState = {} })
+    stateRev = typeof d.rev === 'number' ? d.rev : null
     return d as CrmState
   } catch {
     return null
@@ -137,16 +147,23 @@ export async function setOpportunityLanding(id: number, onLanding: boolean): Pro
   }
 }
 
-export async function saveState(state: CrmState): Promise<boolean> {
+export async function saveState(state: CrmState): Promise<SaveStateResult> {
   try {
     const r = await apiFetch('/state', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(state),
+      body: JSON.stringify({ ...state, rev: stateRev }),
     })
-    return r.ok
+    // 409 : quelqu'un d'autre a enregistré depuis notre lecture. On ne met PAS
+    // à jour la révision — tant que l'utilisateur n'a pas rechargé, toute
+    // nouvelle tentative doit échouer plutôt que d'effacer le travail de l'autre.
+    if (r.status === 409) return { ok: false, stale: true }
+    if (!r.ok) return { ok: false, stale: false }
+    const d = await r.json().catch(() => null)
+    if (typeof d?.rev === 'number') stateRev = d.rev
+    return { ok: true }
   } catch {
-    return false
+    return { ok: false, stale: false }
   }
 }
 
@@ -231,6 +248,13 @@ export async function saveStageModule(id: number | null, data: Partial<StageModu
     const d = await r.json().catch(() => null)
     return (d && d.module) || null
   } catch { return null }
+}
+/** Réaligne annexes et micro-modules après un déplacement/suppression d'étape. */
+export async function remapStages(body: { op: 'move'; from: number; to: number } | { op: 'delete'; idx: number }): Promise<boolean> {
+  try {
+    const r = await apiFetch('/stages/remap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    return r.ok
+  } catch { return false }
 }
 export async function deleteStageModule(id: number): Promise<boolean> {
   try { const r = await apiFetch(`/stage-modules/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
@@ -594,6 +618,7 @@ export type AiSettings = {
   leadAckSubject?: string; leadAckBody?: string
   leadNotifySubject?: string; leadNotifyBody?: string
   portalSections?: { videos: boolean; badges: boolean; documents: boolean; map: boolean; investors: boolean; agenda: boolean }
+  portalN2Stage?: number
   portalContactEmail?: string; portalWhatsapp?: string
   landingOffer?: LandingOfferItem[] | null
   landingNumbers?: LandingNumbers | null
@@ -629,6 +654,7 @@ export async function saveSettings(data: {
   leadAckSubject?: string; leadAckBody?: string
   leadNotifySubject?: string; leadNotifyBody?: string
   portalSections?: { videos: boolean; badges: boolean; documents: boolean; map: boolean; investors: boolean; agenda: boolean }
+  portalN2Stage?: number
   portalContactEmail?: string; portalWhatsapp?: string
   landingOffer?: LandingOfferItem[]
   landingNumbers?: LandingNumbers

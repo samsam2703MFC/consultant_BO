@@ -789,6 +789,8 @@ function settings_public(): array
             'investors' => setting('portal_sec_investors') !== '0',
             'agenda'    => setting('portal_sec_agenda') !== '0',
         ],
+        // Étape du parcours à partir de laquelle l'espace candidat s'ouvre au Niveau 2.
+        'portalN2Stage'  => (int) (setting('portal_n2_stage') ?? 3),
         'portalContactEmail' => setting('portal_contact_email') ?: '',
         'portalWhatsapp'     => setting('portal_whatsapp') ?: '',
         'smtpConfigured' => smtp_configured(),
@@ -2760,8 +2762,46 @@ try {
     if ($method === 'PUT' && $path === '/state') {
         $body = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($body)) out(['error' => 'bad_body'], 422);
-        write_state($body);
+        $rev = write_state($body);
         audit_log('state_saved', 'crm', '', ['stages' => count($body['stages'] ?? []), 'candidates' => count($body['candidates'] ?? [])]);
+        out(['ok' => true, 'rev' => $rev]);
+    }
+
+    /* --- Réindexation des étapes : garde annexes et micro-modules alignés ---
+     * crm_stage_files et crm_stage_modules référencent l'étape par sa POSITION.
+     * Déplacer ou supprimer une étape doit donc décaler ces lignes, sinon les
+     * annexes et modules d'une étape se retrouvent sur une autre. Les documents
+     * reçus (crm_candidate_docs) suivent le cycle /state (clés docState), remappées
+     * côté navigateur. */
+    if ($method === 'POST' && $path === '/stages/remap') {
+        ensure_stage_modules_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $op = (string) ($b['op'] ?? '');
+        $tables = ['crm_stage_files', 'crm_stage_modules'];
+        $TMP = 100000;   // sentinelle hors plage (les colonnes sont UNSIGNED)
+        try {
+            if ($op === 'move') {
+                $from = max(0, (int) ($b['from'] ?? -1));
+                $to   = max(0, (int) ($b['to'] ?? -1));
+                if ($from === $to) out(['ok' => true]);
+                foreach ($tables as $t) {
+                    db()->prepare("UPDATE $t SET stage_idx = ? WHERE stage_idx = ?")->execute([$TMP, $from]);
+                    db()->prepare("UPDATE $t SET stage_idx = ? WHERE stage_idx = ?")->execute([$from, $to]);
+                    db()->prepare("UPDATE $t SET stage_idx = ? WHERE stage_idx = ?")->execute([$to, $TMP]);
+                }
+                audit_log('stages_reordered', 'stage', '', ['from' => $from, 'to' => $to]);
+            } elseif ($op === 'delete') {
+                $idx = max(0, (int) ($b['idx'] ?? -1));
+                foreach ($tables as $t) {
+                    db()->prepare("DELETE FROM $t WHERE stage_idx = ?")->execute([$idx]);
+                    db()->prepare("UPDATE $t SET stage_idx = stage_idx - 1 WHERE stage_idx > ?")->execute([$idx]);
+                }
+                audit_log('stage_deleted', 'stage', '', ['idx' => $idx]);
+            } else {
+                out(['error' => 'bad_op'], 422);
+            }
+        } catch (Throwable $e) { out(['error' => 'remap_failed', 'message' => $e->getMessage()], 500); }
         out(['ok' => true]);
     }
 
@@ -3407,6 +3447,7 @@ try {
                 }
             }
         }
+        if (isset($b['portalN2Stage'])) setting_put('portal_n2_stage', (string) max(1, (int) $b['portalN2Stage']));
         if (isset($b['portalContactEmail'])) setting_put('portal_contact_email', trim((string) $b['portalContactEmail']));
         if (isset($b['portalWhatsapp'])) setting_put('portal_whatsapp', trim((string) $b['portalWhatsapp']));
         // Contacts utilisés comme variables dans les e-mails d'étape.
@@ -3604,10 +3645,14 @@ function read_state(): array
             'portal' => ($em !== '' && isset($portalByEmail[$em])) ? $portalByEmail[$em] : null,
         ];
     }
-    return ['stages' => $stages, 'candidates' => $candidates, 'zones' => $zones];
+    // Révision de l'état : sert à détecter qu'un autre consultant a enregistré
+    // entre-temps (voir write_state) et à refuser un écrasement aveugle.
+    return ['stages' => $stages, 'candidates' => $candidates, 'zones' => $zones,
+            'rev' => (int) (setting('state_rev') ?? 0)];
 }
 
-function write_state(array $st): void
+/** Écrit tout l'état du CRM et renvoie la nouvelle révision. */
+function write_state(array $st): int
 {
     // Garde-fou : l'écriture remplace TOUT le CRM. Un corps tronqué (requête
     // interrompue, appel mal formé) ne doit pas effacer étapes et candidats.
@@ -3616,10 +3661,31 @@ function write_state(array $st): void
         out(['error' => 'incomplete_state', 'message' => 'État incomplet : « stages » et « candidates » sont requis.'], 422);
     }
 
+    // Contrôle de concurrence : le navigateur renvoie la révision qu'il a chargée.
+    // Si un autre consultant a enregistré depuis, on refuse (409) au lieu d'écraser
+    // son travail ; le navigateur recharge alors l'état et prévient l'utilisateur.
+    $expectRev = (array_key_exists('rev', $st) && $st['rev'] !== null) ? (int) $st['rev'] : null;
+    $curRev = (int) (setting('state_rev') ?? 0);
+    if ($expectRev !== null && $expectRev !== $curRev) {
+        out(['error' => 'stale_state', 'rev' => $curRev,
+             'message' => 'Un autre consultant a enregistré entre-temps.'], 409);
+    }
+
     ensure_crm_marketing_schema();
     $pdo = db();
     $pdo->beginTransaction();
     try {
+        // Relecture de la révision sous verrou : deux enregistrements lancés à
+        // la même seconde ont pu passer le contrôle ci-dessus tous les deux.
+        // Ici, le second attend le premier et voit sa nouvelle valeur.
+        $lock = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ? FOR UPDATE');
+        $lock->execute(['state_rev']);
+        $curRev = (int) ($lock->fetchColumn() ?: 0);
+        if ($expectRev !== null && $expectRev !== $curRev) {
+            $pdo->rollBack();
+            out(['error' => 'stale_state', 'rev' => $curRev,
+                 'message' => 'Un autre consultant a enregistré entre-temps.'], 409);
+        }
         // L'écriture remplace toute la table des candidats par ce que le
         // navigateur a en mémoire. Une demande arrivée entre-temps par le
         // formulaire de la page franchise n'y figure pas : on la met de côté
@@ -3744,9 +3810,14 @@ function write_state(array $st): void
                 $insCDoc->execute([$cid, (int) $d['stage_idx'], $d['doc_name'], $d['file_name'], (int) $d['received']]);
             }
         }
+        // Nouvelle révision, dans la même transaction que l'écriture : deux
+        // enregistrements simultanés ne peuvent pas produire la même valeur.
+        $newRev = $curRev + 1;
+        setting_put('state_rev', (string) $newRev);
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();
         throw $e;
     }
+    return $newRev;
 }

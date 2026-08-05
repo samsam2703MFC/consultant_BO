@@ -54,7 +54,22 @@ export default function Dashboard({
 
   return (
     <>
-      {n2 && (
+      {/* Parcours arrêté : on le dit franchement, avant tout le reste, et on
+          n'affiche évidemment plus le bandeau « dossier validé ». */}
+      {candidate.stopped && (
+        <div style={{ background: INK, color: '#fff', animation: 'laUp .5s ease both' }}>
+          <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '16px 28px' }}>
+            <div style={{ fontSize: '15px', fontWeight: 600, letterSpacing: '-.01em' }}>
+              {candidate.firstName}, votre parcours de candidature a été clôturé.
+            </div>
+            <div style={{ fontSize: '12.5px', color: 'rgba(255,255,255,.82)', marginTop: 2 }}>
+              Votre espace reste consultable, mais les nouvelles démarches y sont suspendues.
+              Pour toute question, écrivez à {contactEmail}.
+            </div>
+          </div>
+        </div>
+      )}
+      {n2 && !candidate.stopped && (
         <div style={{ background: RUBY, color: '#fff', overflow: 'hidden', position: 'relative', animation: 'laUp .5s ease both' }}>
           <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '16px 28px', display: 'flex', alignItems: 'center', gap: 16 }}>
             <svg width="34" height="34" viewBox="0 0 48 48" fill="none" stroke={ABR} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto' }}>

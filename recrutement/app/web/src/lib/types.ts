@@ -13,6 +13,11 @@ export interface Candidate {
   statusLabel: string
   agendaMeta: string
   profilDone: boolean
+  /** Parcours clôturé dans le CRM (abouti ou arrêté). */
+  closed: boolean
+  /** Clôturé pour abandon : l'espace se referme, les actions sont bloquées. */
+  stopped: boolean
+  closureReason: string
 }
 
 export interface Step {
