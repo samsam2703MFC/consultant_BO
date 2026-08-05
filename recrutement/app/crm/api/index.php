@@ -3673,7 +3673,11 @@ function write_state(array $st): void
             $insZone->execute([$i, (string) ($z['name'] ?? ''), (string) ($z['type'] ?? ''), $kind, (string) ($z['meta'] ?? '')]);
         }
 
-        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,first_name,last_name,phone,lead_status,source,campaign_id,is_manual,notes_text,created_by,closed_stage_idx,closed_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        // created_at est réécrit explicitement : sans lui, la colonne
+        // (DEFAULT CURRENT_TIMESTAMP) repartirait à « maintenant » à chaque
+        // sauvegarde, faussant les filtres par période, le coût par lead et le
+        // compteur « nouveaux candidats » de la PWA propriétaire.
+        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,first_name,last_name,phone,lead_status,source,campaign_id,is_manual,notes_text,created_by,closed_stage_idx,closed_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $insNote = $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label) VALUES (?,?,?,?,?,?)');
         $insCDoc = $pdo->prepare('INSERT INTO crm_candidate_docs (candidate_id,stage_idx,doc_name,file_name,received) VALUES (?,?,?,?,?)');
         foreach (($st['candidates'] ?? []) as $i => $c) {
@@ -3697,6 +3701,7 @@ function write_state(array $st): void
                 mb_substr((string) ($c['createdBy'] ?? ''), 0, 160),
                 isset($c['closedStageIdx']) && $c['closedStageIdx'] !== null && $c['closedStageIdx'] !== '' ? (int) $c['closedStageIdx'] : null,
                 mb_substr((string) ($c['closedBy'] ?? ''), 0, 160),
+                crm_datetime_or_now($c['createdAt'] ?? null),   // conserve la date d'origine
             ]);
             $cid = (int) $pdo->lastInsertId();
             foreach (($c['notes'] ?? []) as $ni => $n) {
@@ -3729,6 +3734,7 @@ function write_state(array $st): void
                 (string) ($r['created_by'] ?? ''),
                 isset($r['closed_stage_idx']) && $r['closed_stage_idx'] !== null ? (int) $r['closed_stage_idx'] : null,
                 (string) ($r['closed_by'] ?? ''),
+                crm_datetime_or_now($r['created_at'] ?? null),  // la fiche garde sa date d'origine
             ]);
             $cid = (int) $pdo->lastInsertId();
             foreach ($o['notes'] as $ni => $n) {
