@@ -4,6 +4,8 @@ export type Stage = {
   needsAppointment?: boolean; apptDurationMin?: number; apptLocation?: string
   // Date de RDV proposée par défaut pour cette étape (YYYY-MM-DD) — pré-remplit la prise de RDV.
   apptDate?: string
+  // Rétro-agenda : durée indicative de l'étape en jours, affichée au candidat.
+  durationDays?: number | null
 }
 export type Note = { text: string; private: boolean; author: string; date: string }
 export type DocState = Record<string, { received: boolean; file: string }>

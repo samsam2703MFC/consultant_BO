@@ -45,6 +45,8 @@ export type FormDef = {
 }
 export type ParcoursStep = {
   position: number; name: string; blocking: boolean
+  /** Rétro-agenda : durée indicative de l'étape en jours (réglée dans le CRM). */
+  durationDays: number | null
   state: 'done' | 'active' | 'locked'; accessible: boolean
   documents: { name: string; required: boolean; received: boolean }[]
   missingRequired: number

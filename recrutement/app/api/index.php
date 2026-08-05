@@ -656,7 +656,7 @@ function parcours(int $cid): array
     // Étapes du back office. Sans table crm_stages, le parcours reste vide et le
     // portail retombe sur son affichage historique.
     try {
-        $stages = db()->query('SELECT id, position, name, blocking FROM crm_stages ORDER BY position')->fetchAll();
+        $stages = db()->query('SELECT * FROM crm_stages ORDER BY position')->fetchAll();
     } catch (Throwable $e) { return ['ready' => false, 'steps' => []]; }
     if (!$stages) return ['ready' => false, 'steps' => []];
 
@@ -737,6 +737,8 @@ function parcours(int $cid): array
             'position'  => $pos,
             'name'      => (string) $s['name'],
             'blocking'  => (int) $s['blocking'] === 1,
+            // Rétro-agenda : durée indicative réglée dans le CRM (jours), ou null.
+            'durationDays' => isset($s['duration_days']) && $s['duration_days'] !== null ? (int) $s['duration_days'] : null,
             'state'     => $state,
             'accessible' => $unlocked,
             'documents' => $docs,

@@ -1,17 +1,14 @@
 import { useEffect, useState } from 'react'
 import { api, type Parcours as ParcoursData, type ParcoursStep, type ParcoursModule } from '../lib/api'
 import { RUBY, INK, MUT, FNT, HAIR, PAPER } from '../lib/theme'
-import { Check, Lock } from '../components/Icons'
 import FormModal from '../components/FormModal'
 
 /**
  * Parcours candidat — les étapes viennent du back office (#4) et portent leurs
- * micro-modules (#5). Règles d'accès :
- *   · étape non atteinte → grisée et verrouillée (inaccessible)
- *   · étape atteinte     → disponible, ses modules s'ouvrent
- *   · étape passée       → terminée
- * Chaque micro-module a son propre développement : ici on affiche sa carte,
- * son état (disponible/verrouillé) et son point d'entrée.
+ * micro-modules (#5). Présenté comme un voyage : une tuile par étape, reliées
+ * entre elles ; la tuile en cours rayonne (aura rubis), les étapes à venir
+ * sont grisées avec leur cadenas. Le rétro-agenda (durée réglée dans le CRM)
+ * situe chaque étape en semaines.
  */
 
 const KIND_ICON: Record<string, string> = {
@@ -19,9 +16,35 @@ const KIND_ICON: Record<string, string> = {
   taches: '🗒', investissement: '💶', formation: '🎓', autre: '🧩',
 }
 
+/* Icônes fines (trait 1.4, façon Lucide) qui racontent le voyage : une par
+ * position, en boucle si le parcours compte plus d'étapes. */
+const THIN = 1.4
+const STEP_ICONS: React.ReactNode[] = [
+  <><path d="M4 6h16v12H4z" /><path d="m4 7 8 6 8-6" /></>,                                          // dossier reçu
+  <><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.7a2 2 0 0 1-.4 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.5 2.7.6a2 2 0 0 1 1.9 2.2Z" /></>, // échange tél.
+  <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M9 13h6M9 17h4" /></>, // dossier
+  <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>, // rencontre
+  <><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.6" /><path d="M6 12h.01M18 12h.01" /></>,       // financement
+  <><path d="M12 19l7-7 3 3-7 7-3-3z" /><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" /><path d="M2 2l7.6 7.6" /><circle cx="11" cy="11" r="2" /></>, // signature
+  <><path d="M2 20h20" /><path d="M4 20V8l8-5 8 5v12" /><path d="M9 20v-6h6v6" /></>,                 // travaux boutique
+  <><path d="M4 22V4c5-3 9 3 14 0v12c-5 3-9-3-14 0" /></>,                                            // ouverture (drapeau)
+]
+
 const card: React.CSSProperties = {
   background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18,
   boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.05)',
+}
+
+/** Rétro-agenda : « Sem. 1 », « Sem. 2-3 »… d'après les durées cumulées. */
+function weekLabels(steps: ParcoursStep[]): (string | null)[] {
+  let day = 0
+  return steps.map((s) => {
+    if (!s.durationDays) { return null }
+    const from = Math.floor(day / 7) + 1
+    day += s.durationDays
+    const to = Math.ceil(day / 7)
+    return to > from ? `Sem. ${from}-${to}` : `Sem. ${from}`
+  })
 }
 
 export default function Parcours() {
@@ -44,29 +67,35 @@ export default function Parcours() {
   // passe à « Répondu » sans que le candidat ait à recharger la page.
   const refresh = () => { api.parcours().then(setData).catch(() => { /* on garde l'affichage courant */ }) }
 
-  if (loading) return <div style={{ color: MUT, fontSize: 14, padding: '28px 2px' }}>Chargement de votre parcours…</div>
+  if (loading) return <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 28px', color: MUT, fontSize: 14 }}>Chargement de votre parcours…</main>
   if (!data || !data.ready || data.steps.length === 0) {
     return (
-      <div style={{ ...card, padding: '26px 26px 24px' }}>
-        <h1 style={{ fontWeight: 400, fontSize: 22, letterSpacing: '-.01em', margin: '0 0 8px' }}>Votre parcours</h1>
-        <p style={{ fontSize: 14, lineHeight: 1.6, color: MUT, margin: 0 }}>
-          Votre parcours n'est pas encore ouvert. Il apparaîtra ici dès que votre dossier sera pris en charge par notre équipe.
-        </p>
-      </div>
+      <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 28px 56px' }}>
+        <div style={{ ...card, padding: '26px 26px 24px' }}>
+          <h1 style={{ fontWeight: 400, fontSize: 22, letterSpacing: '-.01em', margin: '0 0 8px' }}>Votre parcours</h1>
+          <p style={{ fontSize: 14, lineHeight: 1.6, color: MUT, margin: 0 }}>
+            Votre parcours n'est pas encore ouvert. Il apparaîtra ici dès que votre dossier sera pris en charge par notre équipe.
+          </p>
+        </div>
+      </main>
     )
   }
 
   const done = data.steps.filter((s) => s.state === 'done').length
   const pct = Math.round((done / data.steps.length) * 100)
+  const weeks = weekLabels(data.steps)
+  const totalDays = data.steps.reduce((n, s) => n + (s.durationDays ?? 0), 0)
+  const opened = open !== null ? data.steps.find((s) => s.position === open) ?? null : null
 
   return (
-    <div>
-      <div style={{ marginBottom: 22 }}>
-        <p style={{ fontSize: 11, letterSpacing: '.16em', textTransform: 'uppercase', color: FNT, fontWeight: 600, margin: 0 }}>Votre progression</p>
+    <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '36px 28px 56px' }}>
+      <div style={{ marginBottom: 26 }}>
+        <p style={{ fontSize: 11, letterSpacing: '.16em', textTransform: 'uppercase', color: FNT, fontWeight: 600, margin: 0 }}>Votre voyage vers l'ouverture</p>
         <h1 style={{ fontWeight: 400, fontSize: 28, letterSpacing: '-.02em', margin: '5px 0 0' }}>
           Parcours en {data.steps.length} étapes
+          {totalDays > 0 && <span style={{ fontSize: 15, color: MUT }}> · environ {Math.ceil(totalDays / 7)} semaines</span>}
         </h1>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14, maxWidth: 560 }}>
           <div style={{ flex: 1, height: 8, borderRadius: 999, background: 'rgba(35,34,32,.09)', overflow: 'hidden' }}>
             <div style={{ width: pct + '%', height: '100%', borderRadius: 999, background: RUBY, transition: 'width .4s ease' }} />
           </div>
@@ -79,108 +108,144 @@ export default function Parcours() {
         )}
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {data.steps.map((s) => (
-          <StepCard key={s.position} step={s} open={open === s.position}
-            onToggle={() => setOpen(open === s.position ? null : s.position)}
-            onOpenForm={setFormId} />
+      {/* Le voyage : une tuile par étape, reliées par un trait. */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 0, rowGap: 22, marginBottom: 26 }}>
+        {data.steps.map((s, i) => (
+          <StepTile key={s.position} step={s} icon={STEP_ICONS[i % STEP_ICONS.length]} week={weeks[i]}
+            selected={open === s.position} last={i === data.steps.length - 1}
+            onSelect={() => s.state !== 'locked' && setOpen(open === s.position ? null : s.position)} />
         ))}
       </div>
+
+      {opened && opened.state !== 'locked' && (
+        <StepDetail step={opened} onOpenForm={setFormId} />
+      )}
 
       {formId !== null && (
         <FormModal formId={formId} onClose={() => setFormId(null)} onSaved={refresh} />
       )}
+    </main>
+  )
+}
+
+/** Une tuile du voyage. En cours = aura rubis ; à venir = grisée + cadenas. */
+function StepTile({ step, icon, week, selected, last, onSelect }: {
+  step: ParcoursStep; icon: React.ReactNode; week: string | null
+  selected: boolean; last: boolean; onSelect: () => void
+}) {
+  const locked = step.state === 'locked'
+  const isDone = step.state === 'done'
+  const active = step.state === 'active'
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', flex: '1 1 150px', minWidth: 150, maxWidth: 220 }}>
+      <div
+        role={locked ? undefined : 'button'}
+        tabIndex={locked ? undefined : 0}
+        onClick={onSelect}
+        onKeyDown={(e) => { if (!locked && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelect() } }}
+        aria-disabled={locked}
+        style={{
+          position: 'relative', flex: 1, minHeight: 132, borderRadius: 16, padding: '16px 14px 13px',
+          display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 8,
+          cursor: locked ? 'default' : 'pointer', transition: 'transform .2s, box-shadow .25s',
+          background: locked ? 'rgba(35,34,32,.035)' : '#fff',
+          border: '1px solid ' + (active || selected ? 'rgba(141,29,44,.45)' : isDone ? 'rgba(26,102,41,.25)' : 'rgba(35,34,32,.1)'),
+          // L'étape en cours rayonne : c'est là que le candidat doit regarder.
+          boxShadow: active
+            ? '0 0 0 3px rgba(141,29,44,.14), 0 10px 34px rgba(141,29,44,.22)'
+            : selected ? '0 6px 22px rgba(28,59,46,.1)' : '0 1px 2px rgba(28,59,46,.05)',
+          transform: active ? 'translateY(-2px)' : 'none',
+          opacity: locked ? 0.62 : 1,
+        }}>
+        {/* Cadenas gris des étapes encore verrouillées, en haut à droite. */}
+        {locked && (
+          <span aria-label="Étape verrouillée" style={{ position: 'absolute', top: 8, right: 9, color: FNT }}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={THIN} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+          </span>
+        )}
+        {isDone && (
+          <span aria-label="Étape terminée" style={{ position: 'absolute', top: 8, right: 9, color: '#1A6629' }}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
+          </span>
+        )}
+        <span style={{
+          width: 46, height: 46, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: active ? RUBY : isDone ? '#E7F2EA' : 'rgba(35,34,32,.05)',
+          color: active ? '#fff' : isDone ? '#1A6629' : locked ? FNT : INK,
+        }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={THIN} strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
+        </span>
+        <span style={{ fontSize: 12.5, fontWeight: 600, color: locked ? MUT : INK, lineHeight: 1.3 }}>{step.name}</span>
+        <span style={{ marginTop: 'auto', fontSize: 10.5, fontWeight: 600, letterSpacing: '.06em', color: active ? RUBY : isDone ? '#1A6629' : FNT }}>
+          {week ?? `Étape ${step.position + 1}`}
+          {active && step.missingRequired > 0 && <span> · {step.missingRequired} doc.</span>}
+        </span>
+      </div>
+      {/* Trait qui relie les tuiles — la route du voyage. */}
+      {!last && <span aria-hidden style={{ width: 18, height: 2, flex: '0 0 auto', background: isDone ? 'rgba(26,102,41,.35)' : 'rgba(35,34,32,.14)' }} />}
     </div>
   )
 }
 
-function StepCard({ step, open, onToggle, onOpenForm }: { step: ParcoursStep; open: boolean; onToggle: () => void; onOpenForm: (formId: number) => void }) {
-  const locked = step.state === 'locked'
-  const isDone = step.state === 'done'
-  const tone = isDone ? '#1A6629' : locked ? FNT : RUBY
-  const canOpen = !locked && (step.documents.length > 0 || step.annexes.length > 0 || step.modules.length > 0)
-
+/** Détail de l'étape sélectionnée : documents, annexes, micro-modules. */
+function StepDetail({ step, onOpenForm }: { step: ParcoursStep; onOpenForm: (formId: number) => void }) {
   return (
-    <section style={{ ...card, opacity: locked ? 0.62 : 1, borderColor: !locked && !isDone ? 'rgba(141,29,44,.28)' : 'rgba(35,34,32,.1)' }}>
-      <div
-        role={canOpen ? 'button' : undefined}
-        tabIndex={canOpen ? 0 : undefined}
-        onClick={() => canOpen && onToggle()}
-        onKeyDown={(e) => { if (canOpen && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onToggle() } }}
-        style={{ display: 'flex', alignItems: 'center', gap: 15, padding: '17px 20px', cursor: canOpen ? 'pointer' : 'default' }}
-        aria-disabled={locked}
-      >
-        <span style={{
-          width: 38, height: 38, flex: '0 0 auto', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: isDone ? '#E7F2EA' : locked ? 'rgba(35,34,32,.06)' : RUBY,
-          color: isDone ? '#1A6629' : locked ? FNT : '#fff', fontWeight: 600, fontSize: 14,
-        }}>
-          {isDone ? <Check /> : locked ? <Lock /> : step.position + 1}
+    <section style={{ ...card, borderColor: step.state === 'active' ? 'rgba(141,29,44,.28)' : 'rgba(35,34,32,.1)', animation: 'laUp .3s ease both' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 20px', borderBottom: '1px solid ' + HAIR }}>
+        <span style={{ fontSize: 15.5, fontWeight: 600, color: INK, flex: 1, minWidth: 0 }}>{step.name}</span>
+        {step.durationDays != null && (
+          <span style={{ fontSize: 11.5, color: MUT, flex: '0 0 auto' }}>Durée indicative : {step.durationDays} jour{step.durationDays > 1 ? 's' : ''}</span>
+        )}
+        <span style={{ flex: '0 0 auto', fontSize: 11.5, fontWeight: 600, color: step.state === 'done' ? '#1A6629' : RUBY, borderRadius: 999, padding: '4px 11px', background: step.state === 'done' ? '#E7F2EA' : '#F9EEF0' }}>
+          {step.state === 'done' ? 'Terminée' : 'En cours'}
         </span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 15.5, fontWeight: 600, color: locked ? MUT : INK, letterSpacing: '-.01em' }}>{step.name}</div>
-          <div style={{ fontSize: 12, color: MUT, marginTop: 3 }}>
-            {isDone ? 'Étape terminée' : locked ? 'À débloquer — étape suivante de votre parcours' : 'Étape en cours'}
-            {!locked && step.missingRequired > 0 && (
-              <span style={{ color: RUBY, fontWeight: 600 }}> · {step.missingRequired} document{step.missingRequired > 1 ? 's' : ''} à fournir</span>
-            )}
-            {!locked && step.modules.length > 0 && <span> · {step.modules.length} module{step.modules.length > 1 ? 's' : ''}</span>}
-          </div>
-        </div>
-        <span style={{ flex: '0 0 auto', fontSize: 11.5, fontWeight: 600, color: tone, borderRadius: 999, padding: '4px 11px', background: isDone ? '#E7F2EA' : locked ? 'rgba(35,34,32,.05)' : '#F9EEF0' }}>
-          {isDone ? 'Terminée' : locked ? 'Verrouillée' : 'En cours'}
-        </span>
-        {canOpen && <span style={{ flex: '0 0 auto', color: FNT, fontSize: 13, transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>}
       </div>
-
-      {open && !locked && (
-        <div style={{ borderTop: '1px solid ' + HAIR, padding: '16px 20px 20px', display: 'flex', flexDirection: 'column', gap: 18 }}>
-          {step.documents.length > 0 && (
-            <div>
-              <SubTitle>Documents à fournir</SubTitle>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                {step.documents.map((d) => (
-                  <div key={d.name} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5, color: INK }}>
-                    <span style={{
-                      width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      background: d.received ? '#E7F2EA' : 'rgba(35,34,32,.06)', color: d.received ? '#1A6629' : FNT, fontSize: 11,
-                    }}>{d.received ? '✓' : '·'}</span>
-                    <span style={{ flex: 1, minWidth: 0, color: d.received ? MUT : INK }}>{d.name}</span>
-                    {d.required && !d.received && <span style={{ fontSize: 10.5, fontWeight: 700, color: RUBY, background: '#F9EEF0', borderRadius: 999, padding: '2px 8px' }}>REQUIS</span>}
-                    {d.received && <span style={{ fontSize: 11.5, color: '#1A6629', fontWeight: 600 }}>Reçu</span>}
-                  </div>
-                ))}
-              </div>
+      <div style={{ padding: '16px 20px 20px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+        {step.documents.length > 0 && (
+          <div>
+            <SubTitle>Documents à fournir</SubTitle>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+              {step.documents.map((d) => (
+                <div key={d.name} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5, color: INK }}>
+                  <span style={{
+                    width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    background: d.received ? '#E7F2EA' : 'rgba(35,34,32,.06)', color: d.received ? '#1A6629' : FNT, fontSize: 11,
+                  }}>{d.received ? '✓' : '·'}</span>
+                  <span style={{ flex: 1, minWidth: 0, color: d.received ? MUT : INK }}>{d.name}</span>
+                  {d.required && !d.received && <span style={{ fontSize: 10.5, fontWeight: 700, color: RUBY, background: '#F9EEF0', borderRadius: 999, padding: '2px 8px' }}>REQUIS</span>}
+                  {d.received && <span style={{ fontSize: 11.5, color: '#1A6629', fontWeight: 600 }}>Reçu</span>}
+                </div>
+              ))}
             </div>
-          )}
+          </div>
+        )}
 
-          {step.annexes.length > 0 && (
-            <div>
-              <SubTitle>Documents mis à votre disposition</SubTitle>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {step.annexes.map((a) => (
-                  <span key={a.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: PAPER, border: '1px solid ' + HAIR, borderRadius: 10, padding: '8px 12px', fontSize: 12.5, color: INK }}>
-                    📎 {a.name}
-                  </span>
-                ))}
-              </div>
+        {step.annexes.length > 0 && (
+          <div>
+            <SubTitle>Documents mis à votre disposition</SubTitle>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {step.annexes.map((a) => (
+                <span key={a.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: PAPER, border: '1px solid ' + HAIR, borderRadius: 10, padding: '8px 12px', fontSize: 12.5, color: INK }}>
+                  📎 {a.name}
+                </span>
+              ))}
             </div>
-          )}
+          </div>
+        )}
 
-          {step.modules.length > 0 && (
-            <div>
-              <SubTitle>Vos modules</SubTitle>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10 }}>
-                {step.modules.map((m) => <ModuleCard key={m.id} m={m} onOpenForm={onOpenForm} />)}
-              </div>
+        {step.modules.length > 0 && (
+          <div>
+            <SubTitle>Vos modules</SubTitle>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10 }}>
+              {step.modules.map((m) => <ModuleCard key={m.id} m={m} onOpenForm={onOpenForm} />)}
             </div>
-          )}
+          </div>
+        )}
 
-          {step.documents.length === 0 && step.annexes.length === 0 && step.modules.length === 0 && (
-            <p style={{ fontSize: 13, color: MUT, margin: 0 }}>Rien à faire de votre côté pour cette étape — notre équipe revient vers vous.</p>
-          )}
-        </div>
-      )}
+        {step.documents.length === 0 && step.annexes.length === 0 && step.modules.length === 0 && (
+          <p style={{ fontSize: 13, color: MUT, margin: 0 }}>Rien à faire de votre côté pour cette étape — notre équipe revient vers vous.</p>
+        )}
+      </div>
     </section>
   )
 }

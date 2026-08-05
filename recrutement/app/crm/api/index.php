@@ -449,6 +449,10 @@ function crm_ensure_stage_appt_date(): void
     try {
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE 'appt_date'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_stages ADD COLUMN appt_date DATE NULL');
+        // Rétro-agenda : durée indicative de l'étape (en jours), réglée dans
+        // l'éditeur d'étape et affichée sur le parcours du candidat.
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE 'duration_days'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_stages ADD COLUMN duration_days SMALLINT UNSIGNED NULL');
     } catch (Throwable $e) { /* dégradation propre */ }
 }
 
@@ -4023,6 +4027,7 @@ function read_state(): array
             'apptDurationMin'  => (int) ($s['appt_duration_min'] ?? 60),
             'apptLocation'     => $s['appt_location'] ?? '',
             'apptDate'         => $s['appt_date'] ?? null,
+            'durationDays'     => isset($s['duration_days']) && $s['duration_days'] !== null ? (int) $s['duration_days'] : null,
             'docs' => $docsByStage[$s['id']] ?? [],
         ];
     }
@@ -4166,7 +4171,7 @@ function write_state(array $st): int
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
-        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date) VALUES (?,?,?,?,?,?,?,?,?)');
+        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days) VALUES (?,?,?,?,?,?,?,?,?,?)');
         $insDoc = $pdo->prepare('INSERT INTO crm_stage_docs (stage_id,position,name,required) VALUES (?,?,?,?)');
         foreach (($st['stages'] ?? []) as $i => $s) {
             $dur = (int) ($s['apptDurationMin'] ?? 60);
@@ -4179,6 +4184,7 @@ function write_state(array $st): int
                 !empty($s['needsAppointment']) ? 1 : 0, $dur,
                 isset($s['apptLocation']) && $s['apptLocation'] !== '' ? mb_substr((string) $s['apptLocation'], 0, 255) : null,
                 $apptDate,
+                isset($s['durationDays']) && (int) $s['durationDays'] > 0 ? min(365, (int) $s['durationDays']) : null,
             ]);
             $sid = (int) $pdo->lastInsertId();
             foreach (($s['docs'] ?? []) as $di => $d) {

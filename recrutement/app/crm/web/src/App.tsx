@@ -1017,6 +1017,24 @@ export default function App() {
             </section>
             <StageAnnexes stageIdx={s.openIdx!} files={stageFiles.filter((f) => f.stageIdx === s.openIdx)} onChange={reloadStageFiles} />
             <StageModules stageIdx={s.openIdx!} modules={stageModules.filter((m) => m.stageIdx === s.openIdx)} onChange={reloadStageModules} />
+            {/* Rétro-agenda : durée indicative de l'étape, reprise sur le parcours
+                du candidat (« Semaine 2-3 », total du voyage). Vide = non annoncée. */}
+            <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px' }}>
+                <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#F3EFE7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8a6d3b" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></svg>
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Durée prévue de l'étape</div>
+                  <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>Rétro-agenda affiché au candidat sur son parcours. Laisser vide pour ne rien annoncer.</div>
+                </div>
+                <input className="crm-in" type="number" min={1} max={365} placeholder="—"
+                  value={cur.durationDays ?? ''}
+                  onChange={(e) => { const v = parseInt(e.target.value, 10); patchCur({ durationDays: isFinite(v) && v > 0 ? Math.min(365, v) : null }) }}
+                  style={{ ...drawerInput, width: 74, textAlign: 'center', flex: '0 0 auto' }} />
+                <span style={{ fontSize: '12.5px', color: '#8A847C', flex: '0 0 auto' }}>jours</span>
+              </div>
+            </section>
             <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: cur.needsAppointment ? 14 : 0 }}>
                 <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#EEF2FA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

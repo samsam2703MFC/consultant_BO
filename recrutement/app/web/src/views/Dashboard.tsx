@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { RUBY, ABR, INK, MUT, FNT, HAIR } from '../lib/theme'
 import { Check } from '../components/Icons'
-import Tracker from '../components/Tracker'
 import ModuleCard from '../components/ModuleCard'
 import type { Bootstrap, Candidate, Step } from '../lib/types'
 import { api } from '../lib/api'
@@ -160,7 +159,8 @@ export default function Dashboard({
           </div>
         </section>
 
-        <Tracker steps={steps} />
+        {/* L'ancien tracker (cd_journey_steps) faisait double emploi avec le
+            Parcours piloté par le CRM, juste en dessous sur la même page. */}
 
         {/* NEXT ACTION + COMPLETION */}
         <section className="la-cols" style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 22, marginBottom: 26 }}>
