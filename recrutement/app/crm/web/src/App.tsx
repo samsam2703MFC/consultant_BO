@@ -2098,9 +2098,8 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
 
   return (
     <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
-      <SectionHead icon={<><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><path d="M17.5 14v7M14 17.5h7" /></>} noMargin>Micro-modules déclenchés</SectionHead>
-      <p style={{ fontSize: '12px', color: '#8A847C', margin: '8px 0 14px', lineHeight: 1.5 }}>
-        Cochez les modules que cette étape déclenche. Ils apparaissent dans l'espace candidat <b>dès que l'étape est atteinte</b>. Les écrans de chaque module seront greffés ensuite.
+      <p style={{ fontSize: '12px', color: '#8A847C', margin: '0 0 14px', lineHeight: 1.5 }}>
+        Cochez les modules que cette étape déclenche : ils apparaissent dans l'espace candidat <b>dès que l'étape est atteinte</b>, avec le titre et le sous-titre réglés ci-dessous.
       </p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -2108,7 +2107,7 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
           const m = attached(k.value)
           const on = !!m
           const loading = busy === k.value
-          const hasPanel = k.value === 'questionnaire' && on && !!m
+          const hasPanel = on && !!m
           const row = (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: on ? '#F9EEF0' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.25)' : 'rgba(35,34,32,.12)'), borderBottom: hasPanel ? 'none' : undefined, borderRadius: hasPanel ? '12px 12px 0 0' : 12, padding: '11px 13px', transition: 'background .15s,border-color .15s' }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, cursor: loading ? 'default' : 'pointer' }}>
@@ -2130,31 +2129,48 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
           )
           // Le questionnaire n'a de sens qu'avec un formulaire : on le choisit ici,
           // dans la bibliothèque composée sous Paramètres → Formulaires.
-          const picked = hasPanel ? Number((m!.config as { formId?: number } | null)?.formId ?? 0) : 0
+          const picked = hasPanel && k.value === 'questionnaire' ? Number((m!.config as { formId?: number } | null)?.formId ?? 0) : 0
           const linked = hasPanel && m
             ? (
-              <div key="q-form" style={{ padding: '11px 13px 13px 42px', background: '#F9EEF0', border: '1px solid rgba(141,29,44,.25)', borderTop: '1px dashed rgba(141,29,44,.3)', borderRadius: '0 0 12px 12px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '11.5px', color: '#5C5950', fontWeight: 600, marginBottom: 7 }}>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5C5950" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M7 7h10v14H7zM9 3h6v4H9z" /><path d="M10 12h4M10 16h4" /></svg>
-                  Formulaire posé au candidat
-                </label>
-                <select value={picked} disabled={loading}
-                  onChange={(e) => pickForm(m, Number(e.target.value))}
-                  style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', fontWeight: picked ? 600 : 400, color: picked ? '#232220' : '#8A847C', background: '#fff', border: '1px solid ' + (picked ? 'rgba(35,34,32,.14)' : 'rgba(141,29,44,.4)'), borderRadius: 9, padding: '9px 11px', cursor: 'pointer' }}>
-                  <option value={0}>Choisir un formulaire…</option>
-                  {forms.map((f) => <option key={f.id} value={f.id}>{f.name} — {f.fields.length} question{f.fields.length > 1 ? 's' : ''}</option>)}
-                </select>
-                {!picked && (
-                  <div style={{ fontSize: '11.5px', color: '#9B2C2C', lineHeight: 1.5, marginTop: 7 }}>
-                    Tant qu'aucun formulaire n'est choisi, le candidat voit une carte vide.
-                    {forms.length === 0 && <> Composez vos questions dans <b>Paramètres → Formulaires</b>, puis revenez le choisir ici.</>}
+              <div key="mod-cfg" style={{ padding: '11px 13px 13px 42px', background: '#F9EEF0', border: '1px solid rgba(141,29,44,.25)', borderTop: '1px dashed rgba(141,29,44,.3)', borderRadius: '0 0 12px 12px', display: 'flex', flexDirection: 'column', gap: 9 }}>
+                {k.value === 'questionnaire' && (<>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', color: '#5C5950', fontWeight: 600, marginBottom: 6 }}>Formulaire posé au candidat</label>
+                    <select value={picked} disabled={loading}
+                      onChange={(e) => pickForm(m, Number(e.target.value))}
+                      style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', fontWeight: picked ? 600 : 400, color: picked ? '#232220' : '#8A847C', background: '#fff', border: '1px solid ' + (picked ? 'rgba(35,34,32,.14)' : 'rgba(141,29,44,.4)'), borderRadius: 9, padding: '9px 11px', cursor: 'pointer' }}>
+                      <option value={0}>Choisir un formulaire…</option>
+                      {forms.map((f) => <option key={f.id} value={f.id}>{f.name} — {f.fields.length} question{f.fields.length > 1 ? 's' : ''}</option>)}
+                    </select>
+                    {!picked && (
+                      <div style={{ fontSize: '11.5px', color: '#9B2C2C', lineHeight: 1.5, marginTop: 7 }}>
+                        Tant qu'aucun formulaire n'est choisi, le candidat voit une carte vide.
+                        {forms.length === 0 && <> Composez vos questions dans <b>Paramètres → Formulaires</b>, puis revenez le choisir ici.</>}
+                      </div>
+                    )}
+                    {!!picked && (
+                      <div style={{ fontSize: '11.5px', color: '#1A6629', fontWeight: 600, marginTop: 7 }}>
+                        ✓ Le candidat répond à ce formulaire dès qu'il atteint l'étape.
+                      </div>
+                    )}
                   </div>
-                )}
-                {!!picked && (
-                  <div style={{ fontSize: '11.5px', color: '#1A6629', fontWeight: 600, marginTop: 7 }}>
-                    ✓ Le candidat répond à ce formulaire dès qu'il atteint l'étape.
+                </>)}
+                {/* Réglages communs : ce que le candidat lit sur la carte du module.
+                    Enregistrés à la sortie du champ, pas à chaque frappe. */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 9 }} className="crm-contacts-grid">
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', color: '#5C5950', fontWeight: 600, marginBottom: 6 }}>Titre affiché au candidat</label>
+                    <input key={'t' + m.id + m.title} defaultValue={m.title} disabled={loading}
+                      onBlur={(e) => { const v = e.target.value.trim(); if (v !== '' && v !== m.title) void saveStageModule(m.id, { title: v }).then((ok) => { if (ok) onChange(); else setErr('Échec de la mise à jour. Réessayez.') }) }}
+                      style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', color: '#232220', background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 9, padding: '9px 11px' }} />
                   </div>
-                )}
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', color: '#5C5950', fontWeight: 600, marginBottom: 6 }}>Sous-titre <span style={{ fontWeight: 400, color: '#B8B2A8' }}>(consigne, facultatif)</span></label>
+                    <input key={'s' + m.id + m.subtitle} defaultValue={m.subtitle} disabled={loading} placeholder="Ex. À compléter avant notre premier échange"
+                      onBlur={(e) => { const v = e.target.value.trim(); if (v !== m.subtitle) void saveStageModule(m.id, { subtitle: v }).then((ok) => { if (ok) onChange(); else setErr('Échec de la mise à jour. Réessayez.') }) }}
+                      style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', color: '#232220', background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 9, padding: '9px 11px' }} />
+                  </div>
+                </div>
               </div>
             ) : null
           return <div key={k.value}>{row}{linked}</div>
