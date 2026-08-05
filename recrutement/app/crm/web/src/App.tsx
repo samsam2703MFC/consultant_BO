@@ -1883,92 +1883,71 @@ function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: 
 }
 
 /**
- * Micro-modules attachés à une étape (socle #5).
- * On attache ici un module à l'étape et on le décrit ; son écran métier fera
- * l'objet d'un développement spécifique. Côté espace candidat, le module devient
- * disponible dès que l'étape est déclenchée (active ou terminée).
+ * Micro-modules déclenchés par une étape (socle #5).
+ * Il suffit de cocher les modules que l'étape déclenche ; leur écran métier sera
+ * greffé plus tard (développement spécifique par module). Côté espace candidat,
+ * un module coché devient disponible dès que l'étape est atteinte.
  */
 function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modules: StageModule[]; onChange: () => void }) {
-  const [adding, setAdding] = useState(false)
-  const [kind, setKind] = useState<StageModuleKey>('documents')
-  const [title, setTitle] = useState('')
-  const [subtitle, setSubtitle] = useState('')
-  const [required, setRequired] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
   const [err, setErr] = useState('')
+  // Une case = un type de module. Cocher l'attache à l'étape, décocher le retire.
+  const attached = (key: StageModuleKey) => modules.find((m) => m.moduleKey === key)
 
-  const add = async () => {
-    const t = title.trim() || stageModuleKind(kind).label
-    setBusy(true); setErr('')
-    const m = await saveStageModule(null, { stageIdx, moduleKey: kind, title: t, subtitle: subtitle.trim(), required })
-    setBusy(false)
-    if (!m) { setErr("Échec de l'ajout du module."); return }
-    setTitle(''); setSubtitle(''); setRequired(false); setAdding(false); onChange()
+  const toggle = async (key: StageModuleKey) => {
+    if (busy) return
+    setBusy(key); setErr('')
+    const cur = attached(key)
+    const ok = cur
+      ? await deleteStageModule(cur.id)
+      : !!(await saveStageModule(null, { stageIdx, moduleKey: key, title: stageModuleKind(key).label }))
+    setBusy(null)
+    if (!ok) { setErr('Échec de la mise à jour. Réessayez.'); return }
+    onChange()
   }
-  const toggle = async (m: StageModule) => { await saveStageModule(m.id, { enabled: !m.enabled }); onChange() }
-  const remove = async (m: StageModule) => { if (!confirm(`Retirer le module « ${m.title} » de cette étape ?`)) return; await deleteStageModule(m.id); onChange() }
+  const toggleRequired = async (m: StageModule) => {
+    if (busy) return
+    setBusy(m.moduleKey); setErr('')
+    const ok = !!(await saveStageModule(m.id, { required: !m.required }))
+    setBusy(null)
+    if (!ok) { setErr('Échec de la mise à jour. Réessayez.'); return }
+    onChange()
+  }
 
-  const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }
   return (
     <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
-      <SectionHead icon={<><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><path d="M17.5 14v7M14 17.5h7" /></>} noMargin>Micro-modules de l'étape</SectionHead>
+      <SectionHead icon={<><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><path d="M17.5 14v7M14 17.5h7" /></>} noMargin>Micro-modules déclenchés</SectionHead>
       <p style={{ fontSize: '12px', color: '#8A847C', margin: '8px 0 14px', lineHeight: 1.5 }}>
-        Attachez à cette étape les modules que le candidat verra dans son espace : documents, questionnaire, validation, tâches, investissement, formation… Ils se débloquent <b>dès que l'étape est déclenchée</b>.
+        Cochez les modules que cette étape déclenche. Ils apparaissent dans l'espace candidat <b>dès que l'étape est atteinte</b>. Les écrans de chaque module seront greffés ensuite.
       </p>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {modules.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Aucun micro-module sur cette étape.</div>}
-        {modules.map((m) => {
-          const k = stageModuleKind(m.moduleKey)
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+        {STAGE_MODULE_KINDS.filter((k) => k.value !== 'autre').map((k) => {
+          const m = attached(k.value)
+          const on = !!m
+          const loading = busy === k.value
           return (
-            <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: '11px 13px', opacity: m.enabled ? 1 : 0.55 }}>
-              <span style={{ fontSize: 19, flex: '0 0 auto' }}>{k.icon}</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>
-                  {m.title}
-                  {m.required && <span style={{ marginLeft: 7, fontSize: 10, fontWeight: 700, color: ACCENT, background: '#F9EEF0', borderRadius: 999, padding: '1px 7px' }}>REQUIS</span>}
-                </div>
-                <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>{k.label}{m.subtitle ? ` · ${m.subtitle}` : ''}</div>
-              </div>
-              <button onClick={() => toggle(m)} title={m.enabled ? 'Désactiver' : 'Activer'} style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: m.enabled ? '#1A6629' : '#8A847C', borderRadius: 8, padding: '6px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{m.enabled ? 'Actif' : 'Inactif'}</button>
-              <button onClick={() => remove(m)} aria-label="Retirer" style={{ border: '1px solid rgba(155,44,44,.2)', background: '#fff', color: '#9B2C2C', borderRadius: 8, padding: '6px 10px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
+            <div key={k.value} style={{ display: 'flex', alignItems: 'center', gap: 12, background: on ? '#F9EEF0' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.25)' : 'rgba(35,34,32,.12)'), borderRadius: 12, padding: '11px 13px', transition: 'background .15s,border-color .15s' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, cursor: loading ? 'default' : 'pointer' }}>
+                <input type="checkbox" checked={on} disabled={loading} onChange={() => toggle(k.value)}
+                  style={{ width: 17, height: 17, flex: '0 0 auto', accentColor: ACCENT, cursor: loading ? 'default' : 'pointer' }} />
+                <span style={{ fontSize: 18, flex: '0 0 auto' }}>{k.icon}</span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: on ? '#232220' : '#5C5950' }}>{k.label}</span>
+                  <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>{k.hint}</span>
+                </span>
+              </label>
+              {on && m && (
+                <button onClick={() => toggleRequired(m)} disabled={loading} title="Rendre ce module obligatoire pour l'étape"
+                  style={{ flex: '0 0 auto', border: '1px solid ' + (m.required ? ACCENT : 'rgba(35,34,32,.16)'), background: m.required ? ACCENT : '#fff', color: m.required ? '#fff' : '#8A847C', borderRadius: 999, padding: '5px 12px', fontSize: '11px', fontWeight: 700, cursor: loading ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+                  {m.required ? 'REQUIS' : 'Facultatif'}
+                </button>
+              )}
             </div>
           )
         })}
       </div>
-
-      {!adding ? (
-        <button className="crm-add" onClick={() => setAdding(true)} style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}><Plus />Attacher un micro-module</button>
-      ) : (
-        <div style={{ marginTop: 12, border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: 14, background: '#F9F8F5' }}>
-          <label style={lbl}>Type de module</label>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginBottom: 12 }}>
-            {STAGE_MODULE_KINDS.map((k) => {
-              const on = kind === k.value
-              return (
-                <button key={k.value} type="button" onClick={() => setKind(k.value)} title={k.hint}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.16)'), background: on ? '#F9EEF0' : '#fff', color: on ? ACCENT : '#5C5950', borderRadius: 999, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                  <span>{k.icon}</span>{k.label}
-                </button>
-              )
-            })}
-          </div>
-          <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 12 }}>{stageModuleKind(kind).hint} — l'écran de ce module fera l'objet d'un développement dédié.</div>
-          <label style={lbl}>Titre affiché au candidat</label>
-          <input className="crm-in" style={{ ...drawerInput, fontSize: '14px', marginBottom: 10 }} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={stageModuleKind(kind).label} />
-          <label style={lbl}>Sous-titre (facultatif)</label>
-          <input className="crm-in" style={{ ...drawerInput, fontSize: '13.5px', marginBottom: 10 }} value={subtitle} onChange={(e) => setSubtitle(e.target.value)} placeholder="Précision affichée sous le titre" />
-          <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', marginBottom: 12 }}>
-            <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT, cursor: 'pointer' }} />
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#5C5950' }}>Module requis pour cette étape</span>
-          </label>
-          {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500, marginBottom: 10 }}>⚠ {err}</div>}
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-            <button onClick={() => { setAdding(false); setErr('') }} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
-            <button onClick={add} disabled={busy} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>{busy ? '…' : 'Attacher'}</button>
-          </div>
-        </div>
-      )}
+      {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500, marginTop: 10 }}>⚠ {err}</div>}
     </section>
   )
 }
