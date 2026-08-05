@@ -185,6 +185,25 @@ export async function saveState(state: CrmState): Promise<SaveStateResult> {
   }
 }
 
+/** Ouvre (ou réinitialise) l'accès à l'espace candidat et rend le mot de passe
+ *  temporaire, pour la variable {mdp} de l'e-mail d'accueil. Le serveur ne le
+ *  conserve pas : c'est la seule occasion de le lire. */
+export type PortalAccess = { password: string; portalUrl: string; created: boolean }
+export async function issuePortalAccess(email: string, fallback?: { name?: string; zone?: string }): Promise<PortalAccess | null> {
+  try {
+    const r = await apiFetch('/candidates/portal-access', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, name: fallback?.name ?? '', zone: fallback?.zone ?? '' }),
+    })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return d && typeof d.password === 'string'
+      ? { password: d.password, portalUrl: String(d.portalUrl || ''), created: !!d.created }
+      : null
+  } catch { return null }
+}
+
 // ---- Campagnes marketing (crm_campaigns) ----
 // Vivent hors de /state : gérées une par une par leurs propres endpoints.
 export type Campaign = {
@@ -924,6 +943,9 @@ export async function sendMessage(data: {
   annexesStage?: string
   /** Annexes PDF fixes de l'étape (par index) + de la prochaine étape (préparation). */
   stageFileIdx?: number; nextStageFileIdx?: number
+  /** Secret présent dans le corps (mot de passe de l'espace candidat) : envoyé
+   *  au candidat, masqué dans la copie gardée par la Messagerie. */
+  secret?: string
 }): Promise<{ ok: boolean; id?: number; status?: MsgStatus; error?: string | null }> {
   try {
     const r = await apiFetch('/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })

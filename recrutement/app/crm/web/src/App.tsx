@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type DocState, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -44,6 +44,13 @@ const VAR_RE = /\{\{\s*([\w.-]+)\s*\}\}|\{\s*([\w.-]+)\s*\}/g
 /** Remplace {clé} / {{clé}} par les valeurs (laisse tel quel si inconnue). */
 const applyVars = (text: string, vars: Record<string, string>): string =>
   (text || '').replace(VAR_RE, (m, a, b) => { const k = a ?? b; return k in vars ? vars[k] : m })
+/** Variables réellement présentes dans un modèle — même lecture que applyVars,
+ *  donc {mdp}, {{mdp}} et { mdp } sont reconnus de la même façon. */
+const varsUsed = (text: string): Set<string> => {
+  const out = new Set<string>()
+  for (const m of (text || '').matchAll(VAR_RE)) out.add(m[1] ?? m[2])
+  return out
+}
 const buildVars = (c: Candidate, stage: Stage, settings: AiSettings | null, appt?: Appointment | null): Record<string, string> => {
   const at = appt ? new Date(appt.startsAt.replace(' ', 'T')) : null
   return {
@@ -76,6 +83,10 @@ const STAGE_VARS: { key: string; desc: string }[] = [
   { key: 'zone', desc: 'Zone / emplacement' },
   { key: 'date', desc: 'Date du jour' },
   { key: 'etape', desc: 'Nom de l’étape' },
+  // Identifiants de l'espace candidat : le compte est ouvert (ou son mot de
+  // passe renouvelé) au moment où l'e-mail est composé.
+  { key: 'mdp', desc: 'Mot de passe de l’espace candidat (renouvelé à chaque envoi)' },
+  { key: 'portail', desc: 'Adresse de l’espace candidat' },
   { key: 'email_recruteur', desc: 'E-mail du recruteur (Paramètres)' },
   { key: 'email_marque', desc: 'E-mail du représentant de la marque (Paramètres)' },
   { key: 'representant', desc: 'Nom du représentant de la marque (Paramètres)' },
@@ -174,7 +185,7 @@ export default function App() {
   const [search, setSearch] = useState('')
   const [searchResults, setSearchResults] = useState<SearchResult[]>([])
   const [candAppts, setCandAppts] = useState<Appointment[]>([])
-  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string } | null>(null)
+  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string } | null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
   // Indicateur e-mail par candidat : ensemble des candidats ayant au moins un
@@ -516,18 +527,35 @@ export default function App() {
     // Rendez-vous du candidat → alimente les variables {rdv_*} du modèle.
     const appts = (await listAppointments(c.name)).appointments
     const vars = buildVars(c, stage, settings, nextAppointment(appts))
+    // {mdp} / {portail} : le modèle réclame les identifiants de l'espace
+    // candidat. On ouvre le compte (ou on lui remet un mot de passe neuf) au
+    // moment de composer le message — le serveur ne garde pas le mot de passe
+    // en clair, c'est notre seule occasion de le lire. Un candidat encodé à la
+    // main n'avait sinon aucun compte, et {mdp} partait tel quel dans l'e-mail.
+    let secret: string | undefined
+    const used = varsUsed(subjTpl + '\n' + bodyTpl)
+    if (used.has('mdp') || used.has('portail')) {
+      const acc = await issuePortalAccess(c.email, { name: c.name, zone: c.zone })
+      if (!acc) {
+        showFlash(false, `Impossible d'ouvrir l'espace candidat de ${c.name} — e-mail non composé.`)
+        return false
+      }
+      vars.mdp = acc.password
+      vars.portail = acc.portalUrl
+      secret = acc.password
+    }
     const subject = applyVars(subjTpl, vars)
     const body = applyVars(bodyTpl, vars)
-    setStagePreview({ c, stage, stageIdx, subject, body })   // aperçu avant envoi
+    setStagePreview({ c, stage, stageIdx, subject, body, secret })   // aperçu avant envoi
     return true
   }
   /** Envoi effectif de l'e-mail d'étape, après l'aperçu. */
   const confirmSendStageEmail = async () => {
     const p = stagePreview; if (!p) return
     setStagePreview(null)
-    const { c, stage, stageIdx, subject, body } = p
+    const { c, stage, stageIdx, subject, body, secret } = p
     const nextIdx = Math.min(N - 1, stageIdx + 1)
-    const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body, tags: ['Étape', stage.name], annexesStage: stage.name, stageFileIdx: stageIdx, nextStageFileIdx: nextIdx > stageIdx ? nextIdx : undefined })
+    const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body, secret, tags: ['Étape', stage.name], annexesStage: stage.name, stageFileIdx: stageIdx, nextStageFileIdx: nextIdx > stageIdx ? nextIdx : undefined })
     if (res.ok && res.status === 'envoye') showFlash(true, `E-mail « ${subject} » envoyé à ${c.name} (documents de l'étape joints le cas échéant).`)
     else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status}. À vérifier dans Messagerie.`)
     else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)

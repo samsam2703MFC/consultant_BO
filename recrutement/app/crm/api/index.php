@@ -67,6 +67,33 @@ function crm_log(?int $userId, string $email, string $event): void
 
 function crm_authenticated(): bool { return !empty($_SESSION['crm_auth']); }
 
+/* ---- Accès à l'espace candidat depuis le CRM ------------------------------
+ * Un candidat encodé à la main n'a pas encore de compte portail : il est créé
+ * au moment où le consultant compose l'e-mail d'accueil, pas avant. On évite
+ * ainsi un espace ouvert dont personne ne connaîtrait le mot de passe.
+ * Le mot de passe en clair n'est jamais stocké : il est tiré au sort ici,
+ * renvoyé une seule fois au navigateur pour remplir la variable {mdp}, et
+ * seule son empreinte bcrypt reste en base. */
+function crm_temp_password(): string
+{
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // sans O/0/I/1
+    $out = '';
+    for ($i = 0; $i < 10; $i++) $out .= $alphabet[random_int(0, 31)];
+    return $out;
+}
+
+/** URL publique de l'espace candidat (réglage partagé avec la page franchise). */
+function crm_portal_url(): string
+{
+    $v = setting('portal_url');
+    if ($v !== null && trim($v) !== '') return trim($v);
+    $v = setting('site_url');
+    if ($v !== null && trim($v) !== '') return rtrim(trim($v), '/') . '/espace-candidat/';
+    return '/espace-candidat/';
+}
+
+
+
 /* ---- Réinitialisation de mot de passe consultant (crm_password_resets) ----
  * Auparavant, /reset-password acceptait n'importe quel e-mail sans preuve :
  * connaître l'adresse d'un consultant suffisait à prendre son compte. On passe
@@ -2502,6 +2529,9 @@ function msgs_all(array $q): array
 }
 
 /** Compose/log a message; sends the e-mail when channel=email & direction=sortant. */
+/** Marque laissée à la place d'un secret dans le journal de la messagerie. */
+const MSG_SECRET_MASK = '••••••••';
+
 function msg_create(array $b, ?string $user): array
 {
     $direction = in_array($b['direction'] ?? '', ['sortant', 'entrant'], true) ? $b['direction'] : 'sortant';
@@ -2558,14 +2588,21 @@ function msg_create(array $b, ?string $user): array
         $tags = $clean ? implode(',', $clean) : null;
     }
 
+    // Le mot de passe de l'espace candidat part dans l'e-mail mais n'est jamais
+    // écrit dans la messagerie : la table serait sinon un annuaire d'accès en
+    // clair. Le message envoyé garde le vrai texte, la copie journalisée non.
+    $secret = isset($b['secret']) ? (string) $b['secret'] : '';
+    $logBody = ($secret !== '' && strpos($body, $secret) !== false)
+        ? str_replace($secret, MSG_SECRET_MASK, $body) : $body;
+
     if (msgs_cc_ready()) {
         db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, cc_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-            ->execute([$prospect, $direction, $channel, $to ?: null, $cc ? mb_substr(implode(', ', $cc), 0, 255) : null, $from, $subject ?: null, $body, $status, $error, $tags, $user !== null ? mb_substr($user, 0, 160) : null]);
+            ->execute([$prospect, $direction, $channel, $to ?: null, $cc ? mb_substr(implode(', ', $cc), 0, 255) : null, $from, $subject ?: null, $logBody, $status, $error, $tags, $user !== null ? mb_substr($user, 0, 160) : null]);
     } else {
         // migration messagerie-cc.sql pas encore passée : le mail part avec ses
         // copies, seul le journal ne retient pas la liste Cc.
         db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-            ->execute([$prospect, $direction, $channel, $to ?: null, $from, $subject ?: null, $body, $status, $error, $tags, $user !== null ? mb_substr($user, 0, 160) : null]);
+            ->execute([$prospect, $direction, $channel, $to ?: null, $from, $subject ?: null, $logBody, $status, $error, $tags, $user !== null ? mb_substr($user, 0, 160) : null]);
     }
     return ['ok' => true, 'id' => (int) db()->lastInsertId(), 'status' => $status, 'error' => $error];
 }
@@ -2593,6 +2630,13 @@ function msg_resend(int $id): array
     if (!$m) out(['error' => 'not_found'], 404);
     if ($m['channel'] !== 'email' || $m['direction'] !== 'sortant') out(['error' => 'not_sendable'], 422);
     if (!smtp_configured()) out(['error' => 'smtp_not_configured'], 400);
+    // Le mot de passe a été masqué à l'enregistrement : le renvoyer tel quel
+    // enverrait un message inutilisable. Il faut repartir de la fiche candidat,
+    // qui délivrera un nouvel accès.
+    if (strpos((string) $m['body'], MSG_SECRET_MASK) !== false) {
+        out(['error' => 'contains_secret',
+             'message' => "Ce message contient les identifiants de l'espace candidat, qui ne sont pas conservés. Renvoyez l'e-mail depuis la fiche du candidat pour générer un nouvel accès."], 422);
+    }
     $err = null;
     $cc = isset($m['cc_addr']) && $m['cc_addr'] !== null ? array_map('trim', explode(',', (string) $m['cc_addr'])) : [];
     $sent = smtp_send((string) $m['to_addr'], (string) ($m['subject'] ?: '(sans objet)'), (string) $m['body'], $err, [], mail_html_for((string) $m['body']), $cc);
@@ -2916,6 +2960,66 @@ try {
             }
         } catch (Throwable $e) { out(['error' => 'remap_failed', 'message' => $e->getMessage()], 500); }
         out(['ok' => true]);
+    }
+
+    /* --- Accès à l'espace candidat : ouvre le compte et rend un mot de passe
+     * temporaire, pour remplir la variable {mdp} de l'e-mail d'accueil.
+     * Chaque appel remet un mot de passe neuf : un e-mail d'accueil renvoyé
+     * annule le précédent. Réservé aux consultants connectés (route située
+     * après require_crm_auth). */
+    if ($method === 'POST' && $path === '/candidates/portal-access') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $email = strtolower(trim((string) ($b['email'] ?? '')));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) out(['error' => 'email_invalid'], 422);
+        // On reprend l'identité de la fiche CRM : le compte portail doit porter
+        // le même nom et la même localisation que le suivi.
+        $c = null;
+        try {
+            $st = db()->prepare('SELECT first_name, last_name, name, zone FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
+            $st->execute([$email]);
+            $c = $st->fetch() ?: null;
+        } catch (Throwable $e) { /* fiche absente : on se rabat sur le corps de la requête */ }
+        $first = trim((string) ($c['first_name'] ?? '')) ?: trim((string) ($b['firstName'] ?? ''));
+        $last  = trim((string) ($c['last_name'] ?? ''))  ?: trim((string) ($b['lastName'] ?? ''));
+        if ($first === '' && $last === '') {
+            $whole = trim((string) ($c['name'] ?? '')) ?: trim((string) ($b['name'] ?? ''));
+            $sp = mb_strpos($whole, ' ');
+            $first = $sp === false ? $whole : mb_substr($whole, 0, $sp);
+            $last  = $sp === false ? '' : trim(mb_substr($whole, $sp + 1));
+        }
+        if ($first === '' && $last === '') out(['error' => 'name_required'], 422);
+        $zone = mb_substr(trim((string) ($c['zone'] ?? '')) ?: trim((string) ($b['zone'] ?? '')), 0, 120);
+        $pw = crm_temp_password();
+        $u = crm_current_user();
+        try {
+            $st = db()->prepare('SELECT id FROM cd_candidates WHERE email = ? LIMIT 1');
+            $st->execute([$email]);
+            $pid = $st->fetchColumn();
+            if ($pid) {
+                db()->prepare('UPDATE cd_candidates SET password_hash = ? WHERE id = ?')
+                    ->execute([password_hash($pw, PASSWORD_BCRYPT), (int) $pid]);
+                $created = false;
+            } else {
+                db()->prepare(
+                    'INSERT INTO cd_candidates
+                       (first_name,last_name,email,password_hash,zone,level,current_step,completion,applied_on,interlocutor)
+                     VALUES (?,?,?,?,?,1,1,20,CURDATE(),?)'
+                )->execute([
+                    mb_substr($first, 0, 80), mb_substr($last, 0, 80), $email,
+                    password_hash($pw, PASSWORD_BCRYPT),
+                    $zone !== '' ? $zone : 'En attente',
+                    mb_substr((string) ($u['name'] ?? 'Pierre Boseret'), 0, 120),
+                ]);
+                $created = true;
+            }
+        } catch (Throwable $e) {
+            out(['error' => 'portal_account_failed', 'message' => $e->getMessage()], 500);
+        }
+        // Le mot de passe n'est pas journalisé : la trace note seulement qu'un
+        // accès a été délivré, et par qui.
+        audit_log('portal_access_issued', 'candidate', $email, ['created' => $created]);
+        out(['ok' => true, 'password' => $pw, 'portalUrl' => crm_portal_url(), 'created' => $created]);
     }
 
     /* --- Micro-modules attachés aux étapes (#5) --- */
