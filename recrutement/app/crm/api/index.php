@@ -137,6 +137,55 @@ function audit_log(string $action, string $entityType = '', string $entityRef = 
     } catch (Throwable $e) { /* l'audit ne bloque jamais la requête */ }
 }
 
+/* ---- Micro-modules attachés aux étapes (Module #5) ----
+ * Une étape du parcours peut porter des micro-modules (documents, questionnaire,
+ * validation, tâches, investissement, formation…). Ce socle stocke l'attache et
+ * la configuration ; chaque micro-module fait l'objet d'un développement propre
+ * qui lira sa `config` (JSON). Étape déclenchée → micro-module disponible. */
+function ensure_stage_modules_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        db()->exec('CREATE TABLE IF NOT EXISTS crm_stage_modules (
+            id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            stage_idx  INT UNSIGNED NOT NULL,
+            position   INT UNSIGNED NOT NULL DEFAULT 0,
+            module_key VARCHAR(48)  NOT NULL,
+            title      VARCHAR(160) NOT NULL,
+            subtitle   VARCHAR(255) NULL,
+            config     TEXT NULL,
+            required   TINYINT(1) NOT NULL DEFAULT 0,
+            enabled    TINYINT(1) NOT NULL DEFAULT 1,
+            created_by VARCHAR(160) NOT NULL DEFAULT \'\',
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_crm_stage_modules_stage (stage_idx, position)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
+}
+
+/** Types de micro-modules reconnus (le socle ; chacun sera développé à part). */
+const STAGE_MODULE_KEYS = ['documents', 'questionnaire', 'validation', 'taches', 'investissement', 'formation', 'autre'];
+
+/** Ligne de micro-module normalisée pour le front. */
+function stage_module_row(array $r): array
+{
+    $cfg = null;
+    if (!empty($r['config'])) { $d = json_decode((string) $r['config'], true); $cfg = is_array($d) ? $d : null; }
+    return [
+        'id'        => (int) $r['id'],
+        'stageIdx'  => (int) $r['stage_idx'],
+        'position'  => (int) $r['position'],
+        'moduleKey' => (string) $r['module_key'],
+        'title'     => (string) $r['title'],
+        'subtitle'  => (string) ($r['subtitle'] ?? ''),
+        'config'    => $cfg,
+        'required'  => (int) $r['required'] === 1,
+        'enabled'   => (int) $r['enabled'] === 1,
+    ];
+}
+
 /** Ligne consultant normalisée pour le back office (jamais le hash). */
 function crm_user_row(array $r): array
 {
@@ -2713,6 +2762,69 @@ try {
         if (!is_array($body)) out(['error' => 'bad_body'], 422);
         write_state($body);
         audit_log('state_saved', 'crm', '', ['stages' => count($body['stages'] ?? []), 'candidates' => count($body['candidates'] ?? [])]);
+        out(['ok' => true]);
+    }
+
+    /* --- Micro-modules attachés aux étapes (#5) --- */
+    if ($method === 'GET' && $path === '/stage-modules') {
+        ensure_stage_modules_schema();
+        $rows = db()->query('SELECT * FROM crm_stage_modules ORDER BY stage_idx, position, id')->fetchAll();
+        out(['modules' => array_map('stage_module_row', $rows)]);
+    }
+    if ($method === 'POST' && $path === '/stage-modules') {
+        ensure_stage_modules_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $key = (string) ($b['moduleKey'] ?? '');
+        if (!in_array($key, STAGE_MODULE_KEYS, true)) out(['error' => 'module_key_invalid'], 422);
+        $title = mb_substr(trim((string) ($b['title'] ?? '')), 0, 160);
+        if ($title === '') out(['error' => 'title_required'], 422);
+        $stageIdx = max(0, (int) ($b['stageIdx'] ?? 0));
+        $u = crm_current_user();
+        $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_stage_modules WHERE stage_idx = ' . $stageIdx)->fetchColumn();
+        db()->prepare('INSERT INTO crm_stage_modules (stage_idx,position,module_key,title,subtitle,config,required,enabled,created_by) VALUES (?,?,?,?,?,?,?,?,?)')
+            ->execute([
+                $stageIdx, $pos, $key, $title,
+                mb_substr(trim((string) ($b['subtitle'] ?? '')), 0, 255),
+                isset($b['config']) && is_array($b['config']) ? json_encode($b['config'], JSON_UNESCAPED_UNICODE) : null,
+                !empty($b['required']) ? 1 : 0,
+                array_key_exists('enabled', $b) && empty($b['enabled']) ? 0 : 1,
+                mb_substr((string) ($u['name'] ?? ''), 0, 160),
+            ]);
+        $id = (int) db()->lastInsertId();
+        audit_log('stage_module_added', 'stage_module', $title, ['stageIdx' => $stageIdx, 'moduleKey' => $key]);
+        out(['module' => stage_module_row(db()->query('SELECT * FROM crm_stage_modules WHERE id = ' . $id)->fetch())]);
+    }
+    if ($method === 'PUT' && preg_match('#^/stage-modules/(\d+)$#', $path, $mm)) {
+        ensure_stage_modules_schema();
+        $mid = (int) $mm[1];
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $cur = db()->query('SELECT * FROM crm_stage_modules WHERE id = ' . $mid)->fetch();
+        if (!$cur) out(['error' => 'not_found'], 404);
+        $key = array_key_exists('moduleKey', $b) ? (string) $b['moduleKey'] : (string) $cur['module_key'];
+        if (!in_array($key, STAGE_MODULE_KEYS, true)) out(['error' => 'module_key_invalid'], 422);
+        $title = array_key_exists('title', $b) ? mb_substr(trim((string) $b['title']), 0, 160) : (string) $cur['title'];
+        if ($title === '') out(['error' => 'title_required'], 422);
+        db()->prepare('UPDATE crm_stage_modules SET stage_idx=?, module_key=?, title=?, subtitle=?, config=?, required=?, enabled=? WHERE id=?')
+            ->execute([
+                array_key_exists('stageIdx', $b) ? max(0, (int) $b['stageIdx']) : (int) $cur['stage_idx'],
+                $key, $title,
+                array_key_exists('subtitle', $b) ? mb_substr(trim((string) $b['subtitle']), 0, 255) : (string) ($cur['subtitle'] ?? ''),
+                array_key_exists('config', $b) ? (is_array($b['config']) ? json_encode($b['config'], JSON_UNESCAPED_UNICODE) : null) : $cur['config'],
+                array_key_exists('required', $b) ? (!empty($b['required']) ? 1 : 0) : (int) $cur['required'],
+                array_key_exists('enabled', $b) ? (!empty($b['enabled']) ? 1 : 0) : (int) $cur['enabled'],
+                $mid,
+            ]);
+        audit_log('stage_module_updated', 'stage_module', $title, ['id' => $mid]);
+        out(['module' => stage_module_row(db()->query('SELECT * FROM crm_stage_modules WHERE id = ' . $mid)->fetch())]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/stage-modules/(\d+)$#', $path, $mm)) {
+        ensure_stage_modules_schema();
+        $mid = (int) $mm[1];
+        $cur = db()->query('SELECT title FROM crm_stage_modules WHERE id = ' . $mid)->fetch();
+        db()->prepare('DELETE FROM crm_stage_modules WHERE id = ?')->execute([$mid]);
+        audit_log('stage_module_removed', 'stage_module', (string) ($cur['title'] ?? ''), ['id' => $mid]);
         out(['ok' => true]);
     }
 

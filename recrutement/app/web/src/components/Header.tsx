@@ -79,6 +79,9 @@ export default function Header({
           <button className="la-nav" onClick={() => onNav('dashboard')} style={navStyle(view === 'dashboard')}>
             Tableau de bord
           </button>
+          <button className="la-nav" onClick={() => onNav('parcours')} style={navStyle(view === 'parcours')}>
+            Mon parcours
+          </button>
           {sections.videos && (
             <button className="la-nav" onClick={() => onNav('videos')} style={navStyle(view === 'videos')}>
               Vidéothèque

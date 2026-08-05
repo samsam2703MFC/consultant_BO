@@ -7,6 +7,7 @@ import LoginScreen from './components/LoginScreen'
 import Footer from './components/Footer'
 import QuizModal from './components/QuizModal'
 import Dashboard from './views/Dashboard'
+import Parcours from './views/Parcours'
 import Badges from './views/Badges'
 import Videos from './views/Videos'
 import Map from './views/Map'
@@ -16,7 +17,7 @@ import Agenda from './views/Agenda'
 import Profile from './views/Profile'
 
 export type View =
-  | 'dashboard' | 'badges' | 'videos' | 'map'
+  | 'dashboard' | 'parcours' | 'badges' | 'videos' | 'map'
   | 'investisseurs' | 'documents' | 'agenda' | 'profil'
 
 export default function App() {
@@ -99,6 +100,7 @@ export default function App() {
       <Header view={effView} isN1={n1} initials={candidate.initials} sections={sections} onNav={nav} onProfil={() => nav('profil')} onLogout={logout} />
 
       {effView === 'dashboard' && <Dashboard candidate={candidate} steps={data.journey} data={data} sections={sections} onNav={nav} />}
+      {effView === 'parcours' && <Parcours />}
       {effView === 'badges' && sections.badges && <Badges badges={data.badges} onBack={goDash} />}
       {effView === 'videos' && sections.videos && <Videos videos={data.videos} onBack={goDash} onOpenQuiz={() => setQuiz(true)} onWatched={load} />}
       {effView === 'map' && sections.map && <Map locations={data.locations} opportunities={data.opportunities} level={candidate.level} onBack={goDash} />}

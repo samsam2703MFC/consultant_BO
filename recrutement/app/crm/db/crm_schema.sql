@@ -6,6 +6,7 @@
 USE atelierby_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS crm_stage_modules;
 DROP TABLE IF EXISTS crm_audit_log;
 DROP TABLE IF EXISTS crm_campaigns;
 DROP TABLE IF EXISTS crm_messages;
@@ -171,6 +172,26 @@ CREATE TABLE crm_audit_log (
   INDEX idx_audit_created (created_at),
   INDEX idx_audit_entity (entity_type, entity_ref),
   INDEX idx_audit_action (action)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Micro-modules attachés aux étapes du parcours (Module #5) — socle.
+-- Une étape peut porter des micro-modules (documents, questionnaire, validation,
+-- tâches, investissement, formation…). Cette table stocke l'attache et la
+-- configuration ; chaque micro-module fait l'objet d'un développement propre qui
+-- lira sa `config` (JSON). Étape déclenchée → micro-module disponible.
+CREATE TABLE crm_stage_modules (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  stage_idx  INT UNSIGNED NOT NULL,          -- étape ciblée (index 0-based, comme crm_stage_files)
+  position   INT UNSIGNED NOT NULL DEFAULT 0,
+  module_key VARCHAR(48)  NOT NULL,          -- documents | questionnaire | validation | taches | investissement | formation | autre
+  title      VARCHAR(160) NOT NULL,
+  subtitle   VARCHAR(255) NULL,
+  config     TEXT NULL,                      -- JSON propre au micro-module (dev spécifique)
+  required   TINYINT(1) NOT NULL DEFAULT 0,
+  enabled    TINYINT(1) NOT NULL DEFAULT 1,
+  created_by VARCHAR(160) NOT NULL DEFAULT '',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_crm_stage_modules_stage (stage_idx, position)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---- Publipostage & Lexique documentaire (Modules 1 & 4) ----

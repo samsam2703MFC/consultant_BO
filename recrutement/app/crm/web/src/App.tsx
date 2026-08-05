@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type PortalProfile,
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign } from './api'
+import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -158,6 +158,8 @@ export default function App() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [addOpen, setAddOpen] = useState(false)
   const [stageFiles, setStageFiles] = useState<StageFile[]>([])
+  const [stageModules, setStageModules] = useState<StageModule[]>([])
+  const reloadStageModules = () => { listStageModules().then(setStageModules) }
   const [unread, setUnread] = useState(0)
   const [candInfoOpen, setCandInfoOpen] = useState(false)
   const [candMsgs, setCandMsgs] = useState<Message[]>([])
@@ -258,6 +260,7 @@ export default function App() {
     getSettings().then(setSettings)
     listCampaigns().then(setCampaigns)
     reloadStageFiles()
+    reloadStageModules()
     refreshUnreadMail()
     listTemplates().then(setTemplates)
   }, [auth])
@@ -874,6 +877,7 @@ export default function App() {
               </div>
             </section>
             <StageAnnexes stageIdx={s.openIdx!} files={stageFiles.filter((f) => f.stageIdx === s.openIdx)} onChange={reloadStageFiles} />
+            <StageModules stageIdx={s.openIdx!} modules={stageModules.filter((m) => m.stageIdx === s.openIdx)} onChange={reloadStageModules} />
             <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: cur.needsAppointment ? 14 : 0 }}>
                 <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#EEF2FA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1874,6 +1878,97 @@ function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: 
         <div style={{ fontSize: '11px', color: '#B8B2A8' }}>Donnez un nom au document puis choisissez le fichier. Sans nom, le nom du fichier est utilisé. PDF/JPG/PNG/DOCX, 25 Mo max.</div>
         {err && <div style={{ fontSize: '12px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
       </div>
+    </section>
+  )
+}
+
+/**
+ * Micro-modules attachés à une étape (socle #5).
+ * On attache ici un module à l'étape et on le décrit ; son écran métier fera
+ * l'objet d'un développement spécifique. Côté espace candidat, le module devient
+ * disponible dès que l'étape est déclenchée (active ou terminée).
+ */
+function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modules: StageModule[]; onChange: () => void }) {
+  const [adding, setAdding] = useState(false)
+  const [kind, setKind] = useState<StageModuleKey>('documents')
+  const [title, setTitle] = useState('')
+  const [subtitle, setSubtitle] = useState('')
+  const [required, setRequired] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  const add = async () => {
+    const t = title.trim() || stageModuleKind(kind).label
+    setBusy(true); setErr('')
+    const m = await saveStageModule(null, { stageIdx, moduleKey: kind, title: t, subtitle: subtitle.trim(), required })
+    setBusy(false)
+    if (!m) { setErr("Échec de l'ajout du module."); return }
+    setTitle(''); setSubtitle(''); setRequired(false); setAdding(false); onChange()
+  }
+  const toggle = async (m: StageModule) => { await saveStageModule(m.id, { enabled: !m.enabled }); onChange() }
+  const remove = async (m: StageModule) => { if (!confirm(`Retirer le module « ${m.title} » de cette étape ?`)) return; await deleteStageModule(m.id); onChange() }
+
+  const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }
+  return (
+    <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
+      <SectionHead icon={<><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><path d="M17.5 14v7M14 17.5h7" /></>} noMargin>Micro-modules de l'étape</SectionHead>
+      <p style={{ fontSize: '12px', color: '#8A847C', margin: '8px 0 14px', lineHeight: 1.5 }}>
+        Attachez à cette étape les modules que le candidat verra dans son espace : documents, questionnaire, validation, tâches, investissement, formation… Ils se débloquent <b>dès que l'étape est déclenchée</b>.
+      </p>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {modules.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Aucun micro-module sur cette étape.</div>}
+        {modules.map((m) => {
+          const k = stageModuleKind(m.moduleKey)
+          return (
+            <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: '11px 13px', opacity: m.enabled ? 1 : 0.55 }}>
+              <span style={{ fontSize: 19, flex: '0 0 auto' }}>{k.icon}</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>
+                  {m.title}
+                  {m.required && <span style={{ marginLeft: 7, fontSize: 10, fontWeight: 700, color: ACCENT, background: '#F9EEF0', borderRadius: 999, padding: '1px 7px' }}>REQUIS</span>}
+                </div>
+                <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>{k.label}{m.subtitle ? ` · ${m.subtitle}` : ''}</div>
+              </div>
+              <button onClick={() => toggle(m)} title={m.enabled ? 'Désactiver' : 'Activer'} style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: m.enabled ? '#1A6629' : '#8A847C', borderRadius: 8, padding: '6px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{m.enabled ? 'Actif' : 'Inactif'}</button>
+              <button onClick={() => remove(m)} aria-label="Retirer" style={{ border: '1px solid rgba(155,44,44,.2)', background: '#fff', color: '#9B2C2C', borderRadius: 8, padding: '6px 10px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
+            </div>
+          )
+        })}
+      </div>
+
+      {!adding ? (
+        <button className="crm-add" onClick={() => setAdding(true)} style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}><Plus />Attacher un micro-module</button>
+      ) : (
+        <div style={{ marginTop: 12, border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: 14, background: '#F9F8F5' }}>
+          <label style={lbl}>Type de module</label>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginBottom: 12 }}>
+            {STAGE_MODULE_KINDS.map((k) => {
+              const on = kind === k.value
+              return (
+                <button key={k.value} type="button" onClick={() => setKind(k.value)} title={k.hint}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.16)'), background: on ? '#F9EEF0' : '#fff', color: on ? ACCENT : '#5C5950', borderRadius: 999, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                  <span>{k.icon}</span>{k.label}
+                </button>
+              )
+            })}
+          </div>
+          <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 12 }}>{stageModuleKind(kind).hint} — l'écran de ce module fera l'objet d'un développement dédié.</div>
+          <label style={lbl}>Titre affiché au candidat</label>
+          <input className="crm-in" style={{ ...drawerInput, fontSize: '14px', marginBottom: 10 }} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={stageModuleKind(kind).label} />
+          <label style={lbl}>Sous-titre (facultatif)</label>
+          <input className="crm-in" style={{ ...drawerInput, fontSize: '13.5px', marginBottom: 10 }} value={subtitle} onChange={(e) => setSubtitle(e.target.value)} placeholder="Précision affichée sous le titre" />
+          <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', marginBottom: 12 }}>
+            <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT, cursor: 'pointer' }} />
+            <span style={{ fontSize: '13px', fontWeight: 600, color: '#5C5950' }}>Module requis pour cette étape</span>
+          </label>
+          {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500, marginBottom: 10 }}>⚠ {err}</div>}
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+            <button onClick={() => { setAdding(false); setErr('') }} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+            <button onClick={add} disabled={busy} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>{busy ? '…' : 'Attacher'}</button>
+          </div>
+        </div>
+      )}
     </section>
   )
 }

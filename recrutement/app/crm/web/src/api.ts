@@ -199,6 +199,43 @@ export async function createCandidate(data: {
   } catch { return null }
 }
 
+// ---- Micro-modules attachés aux étapes (crm_stage_modules) — socle #5 ----
+// Chaque micro-module fera l'objet d'un développement spécifique : ce socle gère
+// l'attache à une étape, son libellé et sa configuration (JSON libre).
+export type StageModuleKey = 'documents' | 'questionnaire' | 'validation' | 'taches' | 'investissement' | 'formation' | 'autre'
+export const STAGE_MODULE_KINDS: { value: StageModuleKey; label: string; icon: string; hint: string }[] = [
+  { value: 'documents', label: 'Documents', icon: '📄', hint: 'Pièces à fournir ou à consulter' },
+  { value: 'questionnaire', label: 'Questionnaire', icon: '📝', hint: 'Formulaire à compléter par le candidat' },
+  { value: 'validation', label: 'Validation', icon: '✅', hint: 'Accord/contrôle à donner avant de poursuivre' },
+  { value: 'taches', label: 'Tâches', icon: '🗒', hint: 'Liste d’actions à réaliser' },
+  { value: 'investissement', label: 'Investissement', icon: '💶', hint: 'Simulation et plan de financement' },
+  { value: 'formation', label: 'Formation', icon: '🎓', hint: 'Parcours de formation associé' },
+  { value: 'autre', label: 'Autre', icon: '🧩', hint: 'Module spécifique' },
+]
+export const stageModuleKind = (k: string) => STAGE_MODULE_KINDS.find((x) => x.value === k) ?? STAGE_MODULE_KINDS[STAGE_MODULE_KINDS.length - 1]
+
+export type StageModule = {
+  id: number; stageIdx: number; position: number; moduleKey: StageModuleKey
+  title: string; subtitle: string; config: Record<string, unknown> | null
+  required: boolean; enabled: boolean
+}
+export async function listStageModules(): Promise<StageModule[]> {
+  try { const r = await apiFetch('/stage-modules'); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.modules) ? d.modules : [] } catch { return [] }
+}
+export async function saveStageModule(id: number | null, data: Partial<StageModule>): Promise<StageModule | null> {
+  try {
+    const r = id == null
+      ? await apiFetch('/stage-modules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      : await apiFetch(`/stage-modules/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.module) || null
+  } catch { return null }
+}
+export async function deleteStageModule(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/stage-modules/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
 // ---- Consultants (crm_users) + Journal d'activité (crm_audit_log) — admin ----
 export type AdminUser = { id: number; email: string; name: string; role: 'admin' | 'consultant'; active: boolean; createdAt: string; lastLoginAt: string }
 export async function listUsers(): Promise<AdminUser[]> {

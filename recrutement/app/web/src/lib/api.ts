@@ -25,8 +25,25 @@ export class ApiError extends Error {
   }
 }
 
+/* Parcours piloté par le back office (#4) + micro-modules attachés (#5). */
+export type ParcoursModule = {
+  id: number; moduleKey: string; title: string; subtitle: string
+  required: boolean; available: boolean; config: Record<string, unknown> | null
+}
+export type ParcoursStep = {
+  position: number; name: string; blocking: boolean
+  state: 'done' | 'active' | 'locked'; accessible: boolean
+  documents: { name: string; required: boolean; received: boolean }[]
+  missingRequired: number
+  annexes: { id: number; name: string }[]
+  modules: ParcoursModule[]
+}
+export type Parcours = { ready: boolean; closed?: boolean; activeStep?: number; steps: ParcoursStep[] }
+
 export const api = {
   bootstrap: () => req<Bootstrap>('/bootstrap'),
+
+  parcours: () => req<Parcours>('/parcours'),
 
   login: (email: string, password: string) =>
     req<{ ok: boolean; candidate: Candidate }>('/login', {

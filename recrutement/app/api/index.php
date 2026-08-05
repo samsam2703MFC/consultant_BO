@@ -161,6 +161,10 @@ try {
         case 'GET /journey':
             json_out(['steps' => journey($cid)]);
 
+        // Parcours piloté par les étapes du back office (#4) + micro-modules (#5).
+        case 'GET /parcours':
+            json_out(parcours($cid));
+
         case 'GET /badges':
             json_out(['badges' => badges($cid)]);
 
@@ -350,6 +354,112 @@ function journey(int $cid): array
         ];
     }
     return $out;
+}
+
+/**
+ * Parcours candidat piloté par le back office (#4/#5).
+ *
+ * Les étapes proviennent de `crm_stages` (configurées dans le CRM) et l'étape
+ * atteinte du candidat de `crm_candidates.stage_idx` (liaison par e-mail).
+ * Chaque étape expose ses documents requis (avec l'état « fourni »), ses
+ * annexes et ses micro-modules attachés (crm_stage_modules).
+ *
+ * Règles d'accès :
+ *   - position < étape atteinte   → 'done'   : étape terminée
+ *   - position = étape atteinte   → 'active' : étape disponible
+ *   - position > étape atteinte   → 'locked' : affichée en gris, inaccessible
+ * Un micro-module n'est « disponible » que sur une étape active ou terminée.
+ */
+function parcours(int $cid): array
+{
+    $c = candidate_row($cid);
+    $email = strtolower(trim((string) ($c['email'] ?? '')));
+
+    // Étapes du back office. Sans table crm_stages, le parcours reste vide et le
+    // portail retombe sur son affichage historique.
+    try {
+        $stages = db()->query('SELECT id, position, name, blocking FROM crm_stages ORDER BY position')->fetchAll();
+    } catch (Throwable $e) { return ['ready' => false, 'steps' => []]; }
+    if (!$stages) return ['ready' => false, 'steps' => []];
+
+    // Dossier CRM du candidat (étape atteinte + clôture éventuelle).
+    $crmId = null; $active = 0; $closed = false;
+    if ($email !== '') {
+        try {
+            $st = db()->prepare('SELECT id, stage_idx, closed FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
+            $st->execute([$email]);
+            if ($r = $st->fetch()) {
+                $crmId = (int) $r['id'];
+                $active = max(0, (int) $r['stage_idx']);
+                $closed = (int) $r['closed'] === 1;
+            }
+        } catch (Throwable $e) { /* CRM indisponible : parcours au départ */ }
+    }
+
+    // Documents requis par étape + ceux déjà fournis par ce candidat.
+    $docsByStage = [];
+    try {
+        $rows = db()->query('SELECT sd.stage_id, sd.name, sd.required, s.position
+                               FROM crm_stage_docs sd JOIN crm_stages s ON s.id = sd.stage_id
+                              ORDER BY s.position, sd.position')->fetchAll();
+        foreach ($rows as $r) $docsByStage[(int) $r['position']][] = ['name' => (string) $r['name'], 'required' => (int) $r['required'] === 1];
+    } catch (Throwable $e) { /* sans documents */ }
+    $received = [];
+    if ($crmId !== null) {
+        try {
+            $st = db()->prepare('SELECT stage_idx, doc_name FROM crm_candidate_docs WHERE candidate_id = ? AND received = 1');
+            $st->execute([$crmId]);
+            foreach ($st->fetchAll() as $r) $received[(int) $r['stage_idx'] . '|' . (string) $r['doc_name']] = true;
+        } catch (Throwable $e) { /* sans état de dépôt */ }
+    }
+
+    // Annexes téléversées par étape (documents mis à disposition du candidat).
+    $filesByStage = [];
+    try {
+        foreach (db()->query('SELECT id, stage_idx, name FROM crm_stage_files ORDER BY stage_idx, id')->fetchAll() as $r) {
+            $filesByStage[(int) $r['stage_idx']][] = ['id' => (int) $r['id'], 'name' => (string) $r['name']];
+        }
+    } catch (Throwable $e) { /* sans annexes */ }
+
+    // Micro-modules attachés (socle #5 — chaque module a son développement propre).
+    $modsByStage = [];
+    try {
+        foreach (db()->query('SELECT * FROM crm_stage_modules WHERE enabled = 1 ORDER BY stage_idx, position, id')->fetchAll() as $r) {
+            $cfg = null;
+            if (!empty($r['config'])) { $d = json_decode((string) $r['config'], true); $cfg = is_array($d) ? $d : null; }
+            $modsByStage[(int) $r['stage_idx']][] = [
+                'id' => (int) $r['id'], 'moduleKey' => (string) $r['module_key'],
+                'title' => (string) $r['title'], 'subtitle' => (string) ($r['subtitle'] ?? ''),
+                'required' => (int) $r['required'] === 1, 'config' => $cfg,
+            ];
+        }
+    } catch (Throwable $e) { /* table absente : aucun micro-module */ }
+
+    $steps = [];
+    foreach ($stages as $s) {
+        $pos = (int) $s['position'];
+        $state = $pos < $active ? 'done' : ($pos === $active ? 'active' : 'locked');
+        $docs = array_map(function (array $d) use ($pos, $received) {
+            return ['name' => $d['name'], 'required' => $d['required'], 'received' => isset($received[$pos . '|' . $d['name']])];
+        }, $docsByStage[$pos] ?? []);
+        $missing = 0;
+        foreach ($docs as $d) if ($d['required'] && !$d['received']) $missing++;
+        // Un micro-module n'est ouvert que si l'étape est déclenchée (active/terminée).
+        $unlocked = $state !== 'locked';
+        $mods = array_map(fn (array $m) => $m + ['available' => $unlocked], $modsByStage[$pos] ?? []);
+        $steps[] = [
+            'position'  => $pos,
+            'name'      => (string) $s['name'],
+            'blocking'  => (int) $s['blocking'] === 1,
+            'state'     => $state,
+            'accessible' => $unlocked,
+            'documents' => $docs,
+            'missingRequired' => $missing,
+            'annexes'   => $unlocked ? ($filesByStage[$pos] ?? []) : [],
+            'modules'   => $mods,
+        ];
+    }
+    return ['ready' => true, 'closed' => $closed, 'activeStep' => $active, 'steps' => $steps];
 }
 
 function badges(int $cid): array
