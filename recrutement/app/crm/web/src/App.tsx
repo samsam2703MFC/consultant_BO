@@ -185,6 +185,7 @@ export default function App() {
   const [search, setSearch] = useState('')
   const [searchResults, setSearchResults] = useState<SearchResult[]>([])
   const [candAppts, setCandAppts] = useState<Appointment[]>([])
+  const [candFormAnswers, setCandFormAnswers] = useState<FormAnswerSet[]>([])
   const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string } | null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
@@ -425,7 +426,9 @@ export default function App() {
     if (c?.name) {
       listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))
       listAppointments(c.name).then((r) => setCandAppts(r.appointments))
-    } else { setCandMsgs([]); setCandAppts([]) }
+      // Réponses aux questionnaires : colorent l'état des micro-modules de l'étape.
+      if (c.email) listFormAnswers(c.email).then(setCandFormAnswers); else setCandFormAnswers([])
+    } else { setCandMsgs([]); setCandAppts([]); setCandFormAnswers([]) }
   }, [s.openCand])
 
   useEffect(() => {
@@ -1198,6 +1201,48 @@ export default function App() {
                     {mStage!.docs.length === 0 && <div style={{ textAlign: 'center', padding: 14, fontSize: '13px', color: '#B8B2A8', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 12 }}>Aucun document requis à cette étape.</div>}
                   </div>
                 </section>
+                {(() => {
+                  // Micro-modules de l'étape en cours, avec leur état pour CE candidat.
+                  // Vert = validé (questionnaire répondu) ; grisé = en attente. Les
+                  // types sans suivi restent grisés jusqu'à leur écran métier.
+                  const mods = stageModules.filter((sm) => sm.stageIdx === csidx && sm.enabled)
+                  if (!mods.length) return null
+                  return (
+                    <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginBottom: 26 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><path d="M17.5 14v7M14 17.5h7" /></svg>
+                        <span style={sectionLabel}>Micro-modules</span>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                        {mods.map((sm) => {
+                          const fid = Number((sm.config as { formId?: number } | null)?.formId ?? 0)
+                          const answer = sm.moduleKey === 'questionnaire' && fid
+                            ? candFormAnswers.find((a) => a.formId === fid) : undefined
+                          const done = !!answer
+                          const trackable = sm.moduleKey === 'questionnaire' && fid > 0
+                          return (
+                            <div key={sm.id} style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 14px' }}>
+                              <span title={done ? 'Validé par le candidat' : 'En attente du candidat'} style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, background: done ? '#E7F2EA' : '#F1EFEA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 15, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(sm.moduleKey).icon}</span>}
+                              </span>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                  <span style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sm.title}</span>
+                                  <span style={sm.required ? reqBadgeSm : optBadgeSm}>{sm.required ? 'Requis' : 'Facultatif'}</span>
+                                </div>
+                                <div style={{ fontSize: '11.5px', color: done ? '#1A6629' : '#8A847C', marginTop: 2 }}>
+                                  {done ? `Validé · réponses reçues le ${frDateTime(answer!.submittedAt)}`
+                                    : trackable ? 'En attente — le candidat n\'a pas encore répondu'
+                                    : 'En attente — le suivi de ce module arrive avec son écran'}
+                                </div>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </section>
+                  )
+                })()}
                 {(() => {
                   const tpls = templates.filter((t) => (t.stageLabel || '') === mStage!.name)
                   return (
@@ -2103,7 +2148,9 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
       </p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-        {STAGE_MODULE_KINDS.filter((k) => k.value !== 'autre').map((k) => {
+        {/* « Documents » est retiré de l'offre : l'étape a déjà sa liste de
+            documents à fournir, juste au-dessus — le module ferait double emploi. */}
+        {STAGE_MODULE_KINDS.filter((k) => k.value !== 'autre' && k.value !== 'documents').map((k) => {
           const m = attached(k.value)
           const on = !!m
           const loading = busy === k.value
