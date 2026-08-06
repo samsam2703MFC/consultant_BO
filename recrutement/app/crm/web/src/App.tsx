@@ -234,6 +234,12 @@ export default function App() {
   }
   // Couples « email|formId » déjà remplis, tous candidats — pastilles du Suivi.
   const [answeredForms, setAnsweredForms] = useState<Set<string>>(new Set())
+  // Badges filtrants du pipeline : plage d'étapes (min → max, pour ne pas
+  // lister les 14) et micro-modules demandés faits ou non (tous / oui / non).
+  // pipeMax = 0 signifie « jusqu'à la dernière étape ».
+  const [pipeMin, setPipeMin] = useState(1)
+  const [pipeMax, setPipeMax] = useState(0)
+  const [pipeMods, setPipeMods] = useState<'all' | 'yes' | 'no'>('all')
   const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string } | null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
@@ -777,7 +783,35 @@ export default function App() {
   // « Candidats en suivi » : les candidats dont le parcours est arrêté/abandonné
   // sortent du pipeline (retrouvables dans Archives, la recherche et le tableau
   // de bord). On garde l'index d'origine pour ouvrir la bonne fiche.
-  const pipelineCands = s.candidates.map((c, i) => ({ c, i })).filter(({ c }) => !isAbandoned(c))
+  const pipelineCandsAll = s.candidates.map((c, i) => ({ c, i })).filter(({ c }) => !isAbandoned(c))
+  // Micro-modules demandés à l'étape courante du candidat : true = tous faits,
+  // false = au moins un en attente, null = aucun module vérifiable (seul le
+  // questionnaire a un signal d'achèvement fiable — mêmes règles que les
+  // pastilles des lignes du Suivi).
+  const candModsDone = (c: Candidate): boolean | null => {
+    const sidx = clamp(c.stageIdx, N)
+    const fids = stageModules
+      .filter((sm) => sm.stageIdx === sidx && sm.enabled && sm.moduleKey === 'questionnaire')
+      .map((sm) => Number((sm.config as { formId?: number } | null)?.formId ?? 0))
+      .filter((fid) => fid > 0)
+    if (!fids.length) return null
+    const em = (c.email ?? '').toLowerCase()
+    if (!em) return false
+    return fids.every((fid) => answeredForms.has(`${em}|${fid}`))
+  }
+  const pipeMaxEff = pipeMax > 0 ? Math.min(pipeMax, N) : N
+  const pipeStageOn = pipeMin > 1 || pipeMaxEff < N
+  const pipeFiltersOn = pipeStageOn || pipeMods !== 'all'
+  const pipelineCands = pipelineCandsAll.filter(({ c }) => {
+    const sn = clamp(c.stageIdx, N) + 1
+    if (sn < pipeMin || sn > pipeMaxEff) return false
+    if (pipeMods !== 'all') {
+      const done = candModsDone(c)
+      if (done === null) return false
+      if (pipeMods === 'yes' ? !done : done) return false
+    }
+    return true
+  })
 
   if (auth === 'checking') return <div style={{ minHeight: '100vh', background: '#FCFBF8' }} />
   if (auth === 'out') return <LoginGate onDone={(u) => { setUser(u); setAuth('in') }} />
@@ -892,6 +926,46 @@ export default function App() {
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>Candidat
                   </button>
                 </div>
+              </div>
+              {/* Badges filtrants : plage d'étapes (x → y) + micro-modules faits. */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap', marginBottom: 14 }}>
+                <span style={{ fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>Filtrer</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: pipeStageOn ? '#F9EEF0' : '#fff', border: '1px solid ' + (pipeStageOn ? 'rgba(141,29,44,.3)' : 'rgba(35,34,32,.12)'), borderRadius: 999, padding: '5px 11px', fontSize: '12px', fontWeight: 600, color: pipeStageOn ? ACCENT : '#5C5950' }}>
+                  Étape
+                  <select value={pipeMin} onChange={(e) => { const v = Number(e.target.value); setPipeMin(v); if (pipeMaxEff < v) setPipeMax(v) }}
+                    style={{ border: 'none', background: 'transparent', fontFamily: 'inherit', fontSize: '12px', fontWeight: 700, color: 'inherit', cursor: 'pointer', outline: 'none', padding: 0 }}>
+                    {s.stages.map((_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}
+                  </select>
+                  <span style={{ color: '#B8B2A8' }}>→</span>
+                  <select value={pipeMaxEff} onChange={(e) => { const v = Number(e.target.value); setPipeMax(v >= N ? 0 : v); if (v < pipeMin) setPipeMin(v) }}
+                    style={{ border: 'none', background: 'transparent', fontFamily: 'inherit', fontSize: '12px', fontWeight: 700, color: 'inherit', cursor: 'pointer', outline: 'none', padding: 0 }}>
+                    {s.stages.map((_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}
+                  </select>
+                  <span style={{ fontWeight: 500, color: pipeStageOn ? ACCENT : '#B8B2A8' }}>/ {N}</span>
+                  {pipeStageOn && (
+                    <button onClick={() => { setPipeMin(1); setPipeMax(0) }} title="Toutes les étapes" aria-label="Réinitialiser le filtre d'étapes"
+                      style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, marginLeft: 2, color: 'inherit', fontSize: '13px', lineHeight: 1, fontFamily: 'inherit' }}>×</button>
+                  )}
+                </span>
+                <button onClick={() => setPipeMods(pipeMods === 'all' ? 'yes' : pipeMods === 'yes' ? 'no' : 'all')}
+                  title="Micro-modules demandés (questionnaires…) : tous les candidats / faits / à faire"
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: 'inherit', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600,
+                    background: pipeMods === 'yes' ? '#E7F2EA' : pipeMods === 'no' ? '#F9EEF0' : '#fff',
+                    border: '1px solid ' + (pipeMods === 'yes' ? 'rgba(26,102,41,.3)' : pipeMods === 'no' ? 'rgba(141,29,44,.3)' : 'rgba(35,34,32,.12)'),
+                    color: pipeMods === 'yes' ? '#1A6629' : pipeMods === 'no' ? ACCENT : '#5C5950',
+                  }}>
+                  {pipeMods === 'all' ? 'Modules : tous' : pipeMods === 'yes' ? '✓ Modules faits' : '✗ Modules à faire'}
+                </button>
+                {pipeFiltersOn && (
+                  <>
+                    <span style={{ fontSize: '12px', color: '#8A847C' }}>{pipelineCands.length} / {pipelineCandsAll.length} candidat{pipelineCandsAll.length > 1 ? 's' : ''}</span>
+                    <button onClick={() => { setPipeMin(1); setPipeMax(0); setPipeMods('all') }}
+                      style={{ border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', fontWeight: 600, color: '#8A847C', textDecoration: 'underline', padding: 0 }}>
+                      Réinitialiser
+                    </button>
+                  </>
+                )}
               </div>
               <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
                 <div className="crm-cand-head" style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 22px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
