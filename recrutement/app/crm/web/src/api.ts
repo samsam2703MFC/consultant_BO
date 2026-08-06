@@ -742,7 +742,7 @@ export async function analyzeDocument(id: number): Promise<{ ai?: DocAI; error?:
   } catch { return { error: 'network' } }
 }
 
-export type AppLocation = { label: string; address: string }
+export type AppLocation = { label: string; address: string; manager?: string; managerPhone?: string; managerEmail?: string }
 /** Texte affiché/enregistré pour un lieu : « Nom — Adresse » (ou l'un des deux). */
 export const locationText = (l: AppLocation): string => (l.label && l.address) ? `${l.label} — ${l.address}` : (l.label || l.address)
 

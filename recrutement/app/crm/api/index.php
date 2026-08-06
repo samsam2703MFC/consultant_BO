@@ -1037,7 +1037,14 @@ function settings_public(): array
                 if (is_string($it)) { $a = trim($it); if ($a !== '') $out[] = ['label' => '', 'address' => $a]; }
                 elseif (is_array($it)) {
                     $label = trim((string) ($it['label'] ?? '')); $addr = trim((string) ($it['address'] ?? ''));
-                    if ($label !== '' || $addr !== '') $out[] = ['label' => $label, 'address' => $addr];
+                    if ($label !== '' || $addr !== '') $out[] = [
+                        'label' => $label, 'address' => $addr,
+                        // Responsable du site : nom + coordonnées, pour les
+                        // variables {responsable_site}, {tel_…}, {email_…}.
+                        'manager'      => trim((string) ($it['manager'] ?? '')),
+                        'managerPhone' => trim((string) ($it['managerPhone'] ?? '')),
+                        'managerEmail' => trim((string) ($it['managerEmail'] ?? '')),
+                    ];
                 }
             }
             return $out;
@@ -4021,7 +4028,12 @@ try {
                 if (!is_array($it)) continue;
                 $label = mb_substr(trim((string) ($it['label'] ?? '')), 0, 120);
                 $addr  = mb_substr(trim((string) ($it['address'] ?? '')), 0, 200);
-                if ($label !== '' || $addr !== '') $locs[] = ['label' => $label, 'address' => $addr];
+                if ($label !== '' || $addr !== '') $locs[] = [
+                    'label' => $label, 'address' => $addr,
+                    'manager'      => mb_substr(trim((string) ($it['manager'] ?? '')), 0, 160),
+                    'managerPhone' => mb_substr(trim((string) ($it['managerPhone'] ?? '')), 0, 60),
+                    'managerEmail' => mb_substr(trim((string) ($it['managerEmail'] ?? '')), 0, 190),
+                ];
             }
             setting_put('appt_locations', json_encode(array_slice($locs, 0, 100), JSON_UNESCAPED_UNICODE));
         }

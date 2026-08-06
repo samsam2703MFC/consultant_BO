@@ -54,7 +54,19 @@ const varsUsed = (text: string): Set<string> => {
 }
 const buildVars = (c: Candidate, stage: Stage, settings: AiSettings | null, appt?: Appointment | null): Record<string, string> => {
   const at = appt ? new Date(appt.startsAt.replace(' ', 'T')) : null
+  // Responsable du site : celui du lieu du prochain rendez-vous (Paramètres →
+  // Lieux). Le lieu du RDV peut être « Nom — adresse » ou l'un des deux seuls.
+  const apptLoc = (appt?.location || '').trim().toLowerCase()
+  const site = apptLoc
+    ? (settings?.apptLocations ?? []).find((l) => {
+        const lab = (l.label || '').trim().toLowerCase(); const adr = (l.address || '').trim().toLowerCase()
+        return (lab !== '' && apptLoc.includes(lab)) || (adr !== '' && apptLoc.includes(adr))
+      })
+    : undefined
   return {
+    responsable_site: site?.manager || '',
+    tel_responsable_site: site?.managerPhone || '',
+    email_responsable_site: site?.managerEmail || '',
     prenom: firstName(c.name),
     nom: c.name,
     email: c.email || '',
@@ -99,6 +111,10 @@ const STAGE_VARS: { key: string; desc: string }[] = [
   { key: 'rdv_lien', desc: 'Lien de visioconférence' },
   { key: 'rdv_accueil', desc: "Personne d'accueil" },
   { key: 'rdv_telephone', desc: "Téléphone de la personne d'accueil" },
+  // Responsable du site du rendez-vous (Paramètres → Lieux de rendez-vous).
+  { key: 'responsable_site', desc: 'Responsable du site du rendez-vous (Paramètres → Lieux)' },
+  { key: 'tel_responsable_site', desc: 'Téléphone du responsable de site' },
+  { key: 'email_responsable_site', desc: 'E-mail du responsable de site' },
 ]
 
 /** Prochain rendez-vous actif d'un candidat (le plus proche à venir, sinon le dernier). */

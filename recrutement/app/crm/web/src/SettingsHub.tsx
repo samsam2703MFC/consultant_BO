@@ -1044,21 +1044,38 @@ function LocationsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
     await persist([...list, { label: lab, address: adr }])
   }
   const remove = async (i: number) => { await persist(list.filter((_, j) => j !== i)) }
+  // Responsable du site : enregistré à la sortie du champ (pas à chaque frappe).
+  const patchManager = async (i: number, p: Partial<AppLocation>) => {
+    const next = list.map((l, j) => (j === i ? { ...l, ...p } : l))
+    setList(next)
+    await persist(next)
+  }
   const suggest = (name: string) => { setLabelDraft(name); setTimeout(() => addrRef.current?.focus(), 0) }
   const existingLabels = list.map((l) => l.label)
+  const mgrInput: React.CSSProperties = { ...input, fontSize: '12.5px', padding: '8px 10px' }
   return (
-    <Section icon="📍" title="Lieux de rendez-vous" subtitle="Nom + adresse réutilisables pour les RDV et les étapes (proposés automatiquement)." status={<Dot on={list.length > 0} />}
-      help={<>Chaque lieu = un <b>nom</b> (ex. « Centrale ») et son <b>adresse</b> réelle. L'adresse est utilisée par Google Agenda (carte) et dans l'invitation du candidat ; le nom sert juste à le reconnaître. Ces lieux sont ensuite <b>proposés en autocomplétion</b> dans le champ « Lieu » d'un RDV et d'une étape. Pour « Franchisé », vous pouvez laisser l'adresse vide et la préciser au moment du RDV.</>}>
+    <Section icon="📍" title="Lieux de rendez-vous & responsables de site" subtitle="Nom + adresse réutilisables pour les RDV, et le responsable de chaque site (variables d'e-mail)." status={<Dot on={list.length > 0} />}
+      help={<>Chaque lieu = un <b>nom</b> (ex. « Centrale ») et son <b>adresse</b> réelle. L'adresse est utilisée par Google Agenda (carte) et dans l'invitation du candidat ; le nom sert juste à le reconnaître. Ces lieux sont ensuite <b>proposés en autocomplétion</b> dans le champ « Lieu » d'un RDV et d'une étape. Le <b>responsable du site</b> (nom, téléphone, e-mail) alimente les variables <b>{'{responsable_site}'}</b>, <b>{'{tel_responsable_site}'}</b> et <b>{'{email_responsable_site}'}</b> des e-mails d'étape — résolues d'après le lieu du prochain rendez-vous du candidat.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {list.map((l, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '9px 12px' }}>
-              <span style={{ flex: '0 0 auto', fontSize: 14 }}>📍</span>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                {l.label && <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.label}</span>}
-                <span style={{ display: 'block', fontSize: l.label ? '11.5px' : '13px', color: l.address ? '#8A847C' : '#B8B2A8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.address || 'adresse à préciser au RDV'}</span>
-              </span>
-              <button onClick={() => remove(i)} disabled={saving} aria-label="Retirer" style={{ flex: '0 0 auto', background: 'none', border: 'none', color: '#9B2C2C', fontSize: 16, cursor: 'pointer', lineHeight: 1 }}>✕</button>
+            <div key={i} style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '9px 12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ flex: '0 0 auto', fontSize: 14 }}>📍</span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  {l.label && <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.label}</span>}
+                  <span style={{ display: 'block', fontSize: l.label ? '11.5px' : '13px', color: l.address ? '#8A847C' : '#B8B2A8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.address || 'adresse à préciser au RDV'}</span>
+                </span>
+                <button onClick={() => remove(i)} disabled={saving} aria-label="Retirer" style={{ flex: '0 0 auto', background: 'none', border: 'none', color: '#9B2C2C', fontSize: 16, cursor: 'pointer', lineHeight: 1 }}>✕</button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, marginTop: 8 }}>
+                <input key={'m' + i + (l.manager ?? '')} style={mgrInput} defaultValue={l.manager ?? ''} placeholder="Responsable du site"
+                  onBlur={(e) => { const v = e.target.value.trim(); if (v !== (l.manager ?? '')) void patchManager(i, { manager: v }) }} />
+                <input key={'p' + i + (l.managerPhone ?? '')} style={mgrInput} defaultValue={l.managerPhone ?? ''} placeholder="Téléphone — +32 4 …"
+                  onBlur={(e) => { const v = e.target.value.trim(); if (v !== (l.managerPhone ?? '')) void patchManager(i, { managerPhone: v }) }} />
+                <input key={'e' + i + (l.managerEmail ?? '')} type="email" style={mgrInput} defaultValue={l.managerEmail ?? ''} placeholder="E-mail du responsable"
+                  onBlur={(e) => { const v = e.target.value.trim(); if (v !== (l.managerEmail ?? '')) void patchManager(i, { managerEmail: v }) }} />
+              </div>
             </div>
           ))}
           {list.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', textAlign: 'center', padding: '10px', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 10 }}>Aucun lieu enregistré.</div>}
