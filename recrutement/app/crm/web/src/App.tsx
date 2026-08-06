@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type DocState,
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
 } from './data'
-import { getState, saveState, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -254,7 +254,12 @@ export default function App() {
   // Applique un état relu du serveur SANS le réenregistrer aussitôt : le prochain
   // passage de l'effet d'autosave est neutralisé (voir skipSave). Toute relecture
   // (chargement, focus, refresh périodique, reprise après conflit) passe par ici.
-  const applyServerState = (d: { stages: State['stages']; candidates: State['candidates']; zones?: State['zones'] }) => {
+  const applyServerState = (d: { stages: State['stages']; candidates: State['candidates']; zones?: State['zones']; rev?: number }) => {
+    // Instantané périmé : une lecture partie avant notre dernier enregistrement
+    // a pu revenir avec une révision plus ancienne. L'appliquer annulerait
+    // visuellement ce qu'on vient de sauvegarder — on l'ignore (getState a déjà
+    // gardé la révision la plus récente, monotone).
+    if (typeof d.rev === 'number' && currentStateRev() != null && d.rev < (currentStateRev() as number)) return
     skipSave.current = true
     set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES })
   }

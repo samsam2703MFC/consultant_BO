@@ -121,6 +121,9 @@ export async function globalSearch(q: string): Promise<SearchResult[]> {
 // transport, pas d'affichage.
 let stateRev: number | null = null
 
+/** Révision d'état connue par ce navigateur (monotone). */
+export function currentStateRev(): number | null { return stateRev }
+
 export type SaveStateResult = { ok: true } | { ok: false; stale: boolean }
 
 export async function getState(): Promise<CrmState | null> {
@@ -131,7 +134,11 @@ export async function getState(): Promise<CrmState | null> {
     if (!d || !Array.isArray(d.stages) || !Array.isArray(d.candidates)) return null
     // normalise docState: server may send {} as object
     d.candidates.forEach((c: Candidate) => { if (!c.docState || Array.isArray(c.docState)) c.docState = {} })
-    stateRev = typeof d.rev === 'number' ? d.rev : null
+    // Révision MONOTONE : une lecture partie AVANT un de nos propres
+    // enregistrements peut revenir APRÈS lui avec une révision plus ancienne.
+    // La laisser écraser `stateRev` ferait repartir la prochaine sauvegarde
+    // avec un numéro périmé → faux conflit 409. On ne recule jamais.
+    if (typeof d.rev === 'number' && (stateRev == null || d.rev >= stateRev)) stateRev = d.rev
     return d as CrmState
   } catch {
     return null
