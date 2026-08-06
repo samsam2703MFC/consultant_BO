@@ -1281,7 +1281,11 @@ export default function App() {
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   {s.stages.map((stg, i) => {
                     const done = i < csidx, current = i === csidx
-                    const mail = candMsgs.find((m) => m.direction === 'sortant' && (m.tags ?? []).includes('Étape') && (m.tags ?? []).includes(stg.name))
+                    // Le DERNIER e-mail de l'étape : la liste arrive du plus ancien au
+                    // plus récent — après un renvoi, c'est la nouvelle version (avec les
+                    // variables à jour) qui doit s'afficher dans la progression.
+                    const stageMails = candMsgs.filter((m) => m.direction === 'sortant' && (m.tags ?? []).includes('Étape') && (m.tags ?? []).includes(stg.name))
+                    const mail = stageMails.length ? stageMails[stageMails.length - 1] : undefined
                     const mailOpen = openStageEmail === i
                     return (
                       <div key={i} style={{ display: 'flex', gap: 14 }}>
