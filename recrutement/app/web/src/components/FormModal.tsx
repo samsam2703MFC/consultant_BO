@@ -111,13 +111,14 @@ export default function FormModal({ formId, onClose, onSaved }: {
 
         {def && !done && (
           <>
-            <p style={{ fontSize: 11, letterSpacing: '.2em', textTransform: 'uppercase', color: FNT, fontWeight: 500, margin: '0 0 10px' }}>Questionnaire</p>
-            <h3 style={{ fontWeight: 400, fontSize: 23, letterSpacing: '-.01em', lineHeight: 1.25, margin: 0 }}>{def.name}</h3>
+            <p style={{ fontSize: 11, letterSpacing: '.22em', textTransform: 'uppercase', color: MUT, fontWeight: 500, margin: '0 0 12px' }}>Questionnaire</p>
+            <h3 style={{ fontWeight: 400, fontSize: 25, letterSpacing: '-.02em', lineHeight: 1.2, margin: 0 }}>{def.name}</h3>
             {def.intro && <p style={{ fontSize: 14, color: MUT, lineHeight: 1.6, margin: '10px 0 0' }}>{def.intro}</p>}
             {def.submittedAt && (
-              <p style={{ fontSize: 12.5, color: '#1A6629', fontWeight: 600, margin: '12px 0 0' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, marginTop: 14, background: '#E7F2EA', border: '1px solid rgba(26,102,41,.2)', color: '#1A6629', borderRadius: 999, padding: '6px 13px', fontSize: 12, fontWeight: 600 }}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
                 Déjà envoyé le {frDate(def.submittedAt)} — vous pouvez corriger vos réponses.
-              </p>
+              </span>
             )}
 
             {def.fields.length === 0 && (
@@ -126,16 +127,20 @@ export default function FormModal({ formId, onClose, onSaved }: {
               </p>
             )}
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 24 }}>
+            {/* Une question = un bloc aéré : numéro rubis, intitulé net, aide en
+                retrait — la hiérarchie visuelle suit celle du reste du portail. */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 26, marginTop: 26 }}>
               {def.fields.map((f, i) => (
                 <div key={f.id}>
-                  <label style={{ display: 'block', fontSize: 13.5, color: INK, fontWeight: 500, marginBottom: 7, lineHeight: 1.45 }}>
-                    <span style={{ color: FNT, fontWeight: 600, marginRight: 7 }}>{i + 1}.</span>
-                    {f.label}
-                    {f.required && <span style={{ color: RUBY, marginLeft: 4 }}>*</span>}
+                  <label style={{ display: 'flex', alignItems: 'baseline', gap: 9, fontSize: 15, color: INK, fontWeight: 600, marginBottom: 10, lineHeight: 1.4, letterSpacing: '-.01em' }}>
+                    <span style={{ color: RUBY, fontWeight: 600, flex: '0 0 auto', fontVariantNumeric: 'tabular-nums' }}>{i + 1}.</span>
+                    <span style={{ minWidth: 0 }}>
+                      {f.label}
+                      {f.required && <span style={{ color: RUBY, marginLeft: 4 }}>*</span>}
+                    </span>
                   </label>
                   <Field f={f} value={values[String(f.id)]} onChange={(v) => set(f.id, v)} onToggle={(o) => toggleMulti(f.id, o)} style={inputStyle} />
-                  {f.help && <div style={{ fontSize: 12, color: FNT, marginTop: 5, lineHeight: 1.45 }}>{f.help}</div>}
+                  {f.help && <div style={{ fontSize: 12.5, color: MUT, marginTop: 7, lineHeight: 1.5 }}>{f.help}</div>}
                 </div>
               ))}
             </div>
