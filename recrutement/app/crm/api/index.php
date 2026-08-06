@@ -2534,6 +2534,13 @@ function ensure_crm_marketing_schema(): void
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
 
+    // Localisation unique de la campagne : l'emplacement (magasin) concerné —
+    // base de l'analyse géographique (carte, distances).
+    try {
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_campaigns LIKE 'emplacement_id'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_campaigns ADD COLUMN emplacement_id INT UNSIGNED NULL');
+    } catch (Throwable $e) { /* dégradation propre */ }
+
     // Colonnes candidat — ajout guardé (compatible MySQL 8 et MariaDB, qui
     // n'ont pas tous « ADD COLUMN IF NOT EXISTS »).
     $cols = [
@@ -2657,6 +2664,107 @@ function crm_datetime_or_now($v): string
 }
 
 /** Ligne de campagne normalisée pour le front. */
+/** Id d'emplacement validé (existe dans cd_opportunities), sinon null. */
+function campaign_emplacement_or_null($v): ?int
+{
+    if ($v === null || $v === '' ) return null;
+    $id = (int) $v;
+    if ($id <= 0) return null;
+    try {
+        $ok = db()->query('SELECT id FROM cd_opportunities WHERE id = ' . $id)->fetchColumn();
+        return $ok ? $id : null;
+    } catch (Throwable $e) { return null; }
+}
+
+/* =====================================================================
+ *  Géographie — géocodage (Nominatim/OSM, avec cache), provinces belges,
+ *  distances à vol d'oiseau (Haversine). Base de l'analyse de localisation.
+ * ===================================================================== */
+function geo_ensure_cache(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        db()->exec('CREATE TABLE IF NOT EXISTS crm_geo_cache (
+            id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            query      VARCHAR(190) NOT NULL,
+            lat        DECIMAL(9,6) NULL,
+            lng        DECIMAL(9,6) NULL,
+            ok         TINYINT(1)   NOT NULL DEFAULT 0,
+            created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_geo_query (query)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    } catch (Throwable $e) { /* dégradation propre */ }
+}
+
+/**
+ * Géocode une requête (cache d'abord ; sinon Nominatim, 1 requête/seconde max,
+ * User-Agent identifiant l'app comme demandé par la politique OSM). Rend
+ * ['lat','lng'] ou null. $live autorise (ou non) l'appel réseau : les vues
+ * passent un budget de géocodages neufs par requête pour rester réactives.
+ */
+function geo_lookup(string $q, bool $live, ?bool &$wasLive = null): ?array
+{
+    static $lastLive = 0.0;
+    $wasLive = false;
+    $q = mb_substr(trim(preg_replace('/\s+/', ' ', $q)), 0, 190);
+    if ($q === '') return null;
+    geo_ensure_cache();
+    try {
+        $st = db()->prepare('SELECT lat, lng, ok FROM crm_geo_cache WHERE query = ?');
+        $st->execute([$q]);
+        if ($r = $st->fetch()) {
+            return ((int) $r['ok'] === 1 && $r['lat'] !== null) ? ['lat' => (float) $r['lat'], 'lng' => (float) $r['lng']] : null;
+        }
+    } catch (Throwable $e) { return null; }
+    if (!$live) return null;
+    $wasLive = true;
+    // Politesse Nominatim : au plus une requête réseau par seconde.
+    $wait = 1.05 - (microtime(true) - $lastLive);
+    if ($wait > 0) usleep((int) ($wait * 1000000));
+    $lastLive = microtime(true);
+    $url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=be&q=' . rawurlencode($q);
+    $ctx = stream_context_create(['http' => ['timeout' => 6, 'header' => "User-Agent: AtelierBy-CRM/1.0 (recrutement@atelierby.be)\r\n"]]);
+    $lat = null; $lng = null; $ok = 0;
+    try {
+        $raw = @file_get_contents($url, false, $ctx);
+        $d = $raw ? json_decode($raw, true) : null;
+        if (is_array($d) && isset($d[0]['lat'], $d[0]['lon'])) { $lat = (float) $d[0]['lat']; $lng = (float) $d[0]['lon']; $ok = 1; }
+    } catch (Throwable $e) { /* réseau : on mettra ok=0 en cache */ }
+    try {
+        db()->prepare('INSERT IGNORE INTO crm_geo_cache (query, lat, lng, ok) VALUES (?,?,?,?)')->execute([$q, $lat, $lng, $ok]);
+    } catch (Throwable $e) { /* cache best-effort */ }
+    return $ok ? ['lat' => $lat, 'lng' => $lng] : null;
+}
+
+/** Province belge d'après le code postal (déterministe, aucune API). */
+function be_province(string $zip): string
+{
+    $n = (int) preg_replace('/\D/', '', $zip);
+    if ($n >= 1000 && $n <= 1299) return 'Bruxelles-Capitale';
+    if ($n >= 1300 && $n <= 1499) return 'Brabant wallon';
+    if (($n >= 1500 && $n <= 1999) || ($n >= 3000 && $n <= 3499)) return 'Brabant flamand';
+    if ($n >= 2000 && $n <= 2999) return 'Anvers';
+    if ($n >= 3500 && $n <= 3999) return 'Limbourg';
+    if ($n >= 4000 && $n <= 4999) return 'Liège';
+    if ($n >= 5000 && $n <= 5999) return 'Namur';
+    if (($n >= 6000 && $n <= 6599) || ($n >= 7000 && $n <= 7999)) return 'Hainaut';
+    if ($n >= 6600 && $n <= 6999) return 'Luxembourg';
+    if ($n >= 8000 && $n <= 8999) return 'Flandre-Occidentale';
+    if ($n >= 9000 && $n <= 9999) return 'Flandre-Orientale';
+    return 'Inconnue';
+}
+
+/** Distance à vol d'oiseau (km) — formule de Haversine. */
+function geo_distance_km(float $lat1, float $lng1, float $lat2, float $lng2): float
+{
+    $R = 6371.0;
+    $dLat = deg2rad($lat2 - $lat1); $dLng = deg2rad($lng2 - $lng1);
+    $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+    return $R * 2 * atan2(sqrt($a), sqrt(1 - $a));
+}
+
 function campaign_row(array $r): array
 {
     return [
@@ -2668,6 +2776,7 @@ function campaign_row(array $r): array
         'startDate' => $r['start_date'] ?: '',
         'endDate'   => $r['end_date'] ?: '',
         'spend'     => (float) ($r['spend'] ?? 0),
+        'emplacementId' => isset($r['emplacement_id']) && $r['emplacement_id'] !== null ? (int) $r['emplacement_id'] : null,
         'createdBy' => (string) ($r['created_by'] ?? ''),
         'createdAt' => (string) ($r['created_at'] ?? ''),
     ];
@@ -3697,7 +3806,7 @@ try {
         if ($name === '') out(['error' => 'name_required'], 422);
         $u = crm_current_user();
         $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_campaigns')->fetchColumn();
-        $st = db()->prepare('INSERT INTO crm_campaigns (position,name,ctype,platform,start_date,end_date,spend,created_by) VALUES (?,?,?,?,?,?,?,?)');
+        $st = db()->prepare('INSERT INTO crm_campaigns (position,name,ctype,platform,start_date,end_date,spend,emplacement_id,created_by) VALUES (?,?,?,?,?,?,?,?,?)');
         $st->execute([
             $pos, $name,
             mb_substr(trim((string) ($b['ctype'] ?? '')), 0, 80),
@@ -3705,6 +3814,7 @@ try {
             crm_date_or_null($b['startDate'] ?? null),
             crm_date_or_null($b['endDate'] ?? null),
             max(0, (float) ($b['spend'] ?? 0)),
+            campaign_emplacement_or_null($b['emplacementId'] ?? null),
             mb_substr((string) ($u['name'] ?? ''), 0, 160),
         ]);
         $id = (int) db()->lastInsertId();
@@ -3717,7 +3827,7 @@ try {
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 160);
         if ($name === '') out(['error' => 'name_required'], 422);
-        $st = db()->prepare('UPDATE crm_campaigns SET name=?,ctype=?,platform=?,start_date=?,end_date=?,spend=? WHERE id=?');
+        $st = db()->prepare('UPDATE crm_campaigns SET name=?,ctype=?,platform=?,start_date=?,end_date=?,spend=?,emplacement_id=? WHERE id=?');
         $st->execute([
             $name,
             mb_substr(trim((string) ($b['ctype'] ?? '')), 0, 80),
@@ -3725,6 +3835,7 @@ try {
             crm_date_or_null($b['startDate'] ?? null),
             crm_date_or_null($b['endDate'] ?? null),
             max(0, (float) ($b['spend'] ?? 0)),
+            campaign_emplacement_or_null($b['emplacementId'] ?? null),
             (int) $m[1],
         ]);
         $row = db()->query('SELECT * FROM crm_campaigns WHERE id = ' . (int) $m[1])->fetch();
@@ -3740,6 +3851,79 @@ try {
         // recharger, sinon leur prochain enregistrement ressuscite le lien.
         crm_bump_state_rev();
         out(['ok' => true]);
+    }
+
+    /* --- Analyse de localisation d'une campagne : magasin + candidats
+     * géocodés, distances (Haversine), provinces. Le géocodage neuf est
+     * budgété (Nominatim : 1 req/s) : `pending` > 0 → le front rappelle
+     * l'endpoint jusqu'à cache complet. --- */
+    if ($method === 'GET' && preg_match('#^/geo/campaign/(\d+)$#', $path, $gm)) {
+        ensure_crm_marketing_schema();
+        geo_ensure_cache();
+        $cid = (int) $gm[1];
+        $k = db()->query('SELECT * FROM crm_campaigns WHERE id = ' . $cid)->fetch();
+        if (!$k) out(['error' => 'not_found'], 404);
+        $LIVE_BUDGET = 12;                       // max ~13 s de géocodage par appel
+        $liveUsed = 0; $pending = 0;
+
+        // Magasin = l'emplacement rattaché à la campagne.
+        $store = null;
+        if (!empty($k['emplacement_id'])) {
+            $o = db()->query('SELECT * FROM cd_opportunities WHERE id = ' . (int) $k['emplacement_id'])->fetch();
+            if ($o) {
+                $zip = (string) ($o['postal_code'] ?? '');
+                $lat = isset($o['lat']) && $o['lat'] !== null ? (float) $o['lat'] : null;
+                $lng = isset($o['lng']) && $o['lng'] !== null ? (float) $o['lng'] : null;
+                if ($lat === null || $lng === null) {
+                    $q = trim(implode(', ', array_filter([(string) $o['spot'], trim($zip . ' ' . (string) $o['city'])])) . ', Belgique');
+                    $wasLive = false;
+                    $pos = geo_lookup($q, $liveUsed < $LIVE_BUDGET, $wasLive);
+                    if ($wasLive) $liveUsed++;
+                    if ($pos) { $lat = $pos['lat']; $lng = $pos['lng']; }
+                    elseif ($liveUsed >= $LIVE_BUDGET) $pending++;
+                }
+                $store = [
+                    'id' => (int) $o['id'],
+                    'name' => trim((string) $o['city'] . ((string) $o['spot'] !== '' ? ' — ' . $o['spot'] : '')),
+                    'city' => (string) $o['city'], 'address' => (string) $o['spot'],
+                    'zip' => $zip, 'province' => $zip !== '' ? be_province($zip) : '',
+                    'lat' => $lat, 'lng' => $lng,
+                ];
+            }
+        }
+
+        // Candidats de la campagne — géocodés par code postal (précision commune).
+        $st = db()->prepare('SELECT name, zone, postal_code, stage_idx, closed, closure_reason, created_at FROM crm_candidates WHERE campaign_id = ? ORDER BY name');
+        $st->execute([$cid]);
+        $cands = [];
+        foreach ($st->fetchAll() as $r) {
+            $zip = trim((string) ($r['postal_code'] ?? ''));
+            $lat = null; $lng = null; $geocodable = $zip !== '';
+            if ($geocodable) {
+                $wasLive = false;
+                $pos = geo_lookup($zip . ', Belgique', $liveUsed < $LIVE_BUDGET, $wasLive);
+                if ($wasLive) $liveUsed++;
+                if ($pos) { $lat = $pos['lat']; $lng = $pos['lng']; }
+                elseif ($liveUsed >= $LIVE_BUDGET && $pos === null) {
+                    // Peut-être simplement pas encore géocodé (budget épuisé).
+                    $stc = db()->prepare('SELECT id FROM crm_geo_cache WHERE query = ?');
+                    $stc->execute([mb_substr($zip . ', Belgique', 0, 190)]);
+                    if (!$stc->fetch()) $pending++;
+                }
+            }
+            $dist = ($lat !== null && $store && $store['lat'] !== null)
+                ? round(geo_distance_km($store['lat'], $store['lng'], $lat, $lng), 1) : null;
+            $closed = (int) ($r['closed'] ?? 0) === 1;
+            $cands[] = [
+                'name' => (string) $r['name'], 'zone' => (string) $r['zone'],
+                'zip' => $zip, 'province' => $zip !== '' ? be_province($zip) : '',
+                'lat' => $lat, 'lng' => $lng, 'distanceKm' => $dist,
+                'status' => $closed ? ((string) ($r['closure_reason'] ?? '') !== '' && preg_match('/abouti|ouverte/i', (string) $r['closure_reason']) ? 'converti' : 'arrêté') : 'actif',
+                'createdAt' => (string) ($r['created_at'] ?? ''),
+                'geocoded' => $lat !== null,
+            ];
+        }
+        out(['campaign' => campaign_row($k), 'store' => $store, 'candidates' => $cands, 'pending' => $pending]);
     }
 
     /* --- Candidat saisi manuellement (crm_candidates) --- */

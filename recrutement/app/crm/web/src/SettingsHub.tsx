@@ -423,11 +423,14 @@ function ClosureReasonsBlock({ settings, onSaved }: { settings: AiSettings; onSa
 function CampaignsBlock() {
   const [rows, setRows] = useState<CampRow[]>([])
   const [loaded, setLoaded] = useState(false)
+  // Emplacements actifs : la « localisation unique » de chaque campagne.
+  const [opps, setOpps] = useState<{ id: number; label: string }[]>([])
+  useEffect(() => { getOpportunities().then((l) => setOpps(l.filter((o) => !o.archived).map((o) => ({ id: o.id, label: (o.spot || '').trim() ? `${o.city} — ${o.spot}` : o.city })))) }, [])
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   useEffect(() => { listCampaigns().then((l) => { setRows(l); setLoaded(true) }) }, [])
   const patch = (i: number, p: Partial<CampRow>) => setRows((l) => l.map((c, ci) => (ci === i ? { ...c, ...p } : c)))
-  const addRow = () => setRows((l) => [...l, { id: 0, _new: true, name: '', ctype: '', platform: '', startDate: '', endDate: '', spend: 0 }])
+  const addRow = () => setRows((l) => [...l, { id: 0, _new: true, name: '', ctype: '', platform: '', startDate: '', endDate: '', spend: 0, emplacementId: null }])
   const removeRow = async (i: number) => {
     const row = rows[i]
     if (row.id && !row._new) { const ok = await deleteCampaign(row.id); if (!ok) { setMsg({ ok: false, text: "Suppression impossible." }); return } }
@@ -441,7 +444,7 @@ function CampaignsBlock() {
     let ok = true
     const saved: CampRow[] = []
     for (const c of toSave) {
-      const res = await saveCampaign(c._new ? null : c.id, { name: c.name, ctype: c.ctype, platform: c.platform, startDate: c.startDate, endDate: c.endDate, spend: c.spend })
+      const res = await saveCampaign(c._new ? null : c.id, { name: c.name, ctype: c.ctype, platform: c.platform, startDate: c.startDate, endDate: c.endDate, spend: c.spend, emplacementId: c.emplacementId ?? null })
       if (res) saved.push(res); else ok = false
     }
     setSaving(false)
@@ -476,6 +479,11 @@ function CampaignsBlock() {
               <label style={{ fontSize: '11px', color: '#8A847C', fontWeight: 600, marginLeft: 6 }}>Coût pub.</label>
               <input style={{ ...input, width: 110 }} type="number" min={0} step={50} value={Number.isFinite(c.spend) ? c.spend : 0} onChange={(e) => patch(i, { spend: Math.max(0, Number(e.target.value) || 0) })} />
               <span style={{ fontSize: '12px', color: '#8A847C' }}>€</span>
+              <label style={{ fontSize: '11px', color: '#8A847C', fontWeight: 600, marginLeft: 6 }} title="Le magasin concerné par la campagne — base de l'analyse de localisation">Magasin</label>
+              <select style={{ ...input, width: 200 }} value={c.emplacementId ?? ''} onChange={(e) => patch(i, { emplacementId: e.target.value === '' ? null : Number(e.target.value) })}>
+                <option value="">— Aucun emplacement —</option>
+                {opps.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+              </select>
             </div>
           </div>
         ))}
