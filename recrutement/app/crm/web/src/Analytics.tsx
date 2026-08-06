@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from 'react'
 import { type Candidate, type Stage, isSuccessClosure, isConverted, stopStage } from './data'
 import { saveSettings, type AiSettings, type Campaign } from './api'
+import GeoSection from './GeoAnalysis'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -274,6 +275,9 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
         )}
         <p style={{ fontSize: '11.5px', color: '#8A847C', margin: '14px 0 0', lineHeight: 1.5 }}>Le coût par lead rapporte la dépense de la campagne au nombre de candidats qui y sont rattachés. La conversion compte les candidats aboutis (boutique ouverte) ou marqués « Converti ».</p>
       </div>
+
+      {/* Analyse géographique par campagne : carte OSM, distances, régions. */}
+      <GeoSection campaigns={campaigns} />
     </div>
   )
 }
