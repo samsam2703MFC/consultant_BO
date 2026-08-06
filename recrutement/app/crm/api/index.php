@@ -2534,6 +2534,7 @@ function ensure_crm_marketing_schema(): void
         'first_name'  => "ADD COLUMN first_name  VARCHAR(120) NOT NULL DEFAULT ''",
         'last_name'   => "ADD COLUMN last_name   VARCHAR(120) NOT NULL DEFAULT ''",
         'phone'       => "ADD COLUMN phone       VARCHAR(60)  NOT NULL DEFAULT ''",
+        'postal_code' => "ADD COLUMN postal_code VARCHAR(12) NOT NULL DEFAULT ''",
         'lead_status' => "ADD COLUMN lead_status VARCHAR(60)  NOT NULL DEFAULT ''",
         'source'      => "ADD COLUMN source      VARCHAR(120) NOT NULL DEFAULT ''",
         'campaign_id' => 'ADD COLUMN campaign_id INT UNSIGNED NULL',
@@ -2598,8 +2599,8 @@ function create_manual_candidate($b): array
     $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_candidates')->fetchColumn();
     $st = db()->prepare('INSERT INTO crm_candidates
         (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,
-         first_name,last_name,phone,lead_status,source,campaign_id,is_manual,notes_text,created_by,created_at)
-        VALUES (?,?,?,?,?,0,?,0,\'\',NULL,\'\',?,?,?,?,?,?,1,?,?,?)');
+         first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,created_at)
+        VALUES (?,?,?,?,?,0,?,0,\'\',NULL,\'\',?,?,?,?,?,?,?,1,?,?,?)');
     $createdAt = crm_datetime_or_now($b['createdAt'] ?? null);
     $st->execute([
         $pos, $name,
@@ -2609,6 +2610,7 @@ function create_manual_candidate($b): array
         "à l'instant",
         $first, $last,
         mb_substr(trim((string) ($b['phone'] ?? '')), 0, 60),
+        mb_substr(trim((string) ($b['postalCode'] ?? '')), 0, 12),
         mb_substr(trim((string) ($b['leadStatus'] ?? '')), 0, 60),
         mb_substr(trim((string) ($b['source'] ?? '')), 0, 120),
         $campaignId,
@@ -2630,7 +2632,7 @@ function create_manual_candidate($b): array
         'docState' => (object) [], 'notes' => [],
         'closed' => false, 'closureNote' => '', 'closureReason' => '', 'closedDate' => '',
         'firstName' => (string) $r['first_name'], 'lastName' => (string) $r['last_name'],
-        'phone' => (string) $r['phone'], 'leadStatus' => (string) $r['lead_status'],
+        'phone' => (string) $r['phone'], 'postalCode' => (string) ($r['postal_code'] ?? ''), 'leadStatus' => (string) $r['lead_status'],
         'source' => (string) $r['source'],
         'campaignId' => $r['campaign_id'] !== null ? (int) $r['campaign_id'] : null,
         'manual' => true, 'notesText' => (string) ($r['notes_text'] ?? ''),
@@ -3190,6 +3192,38 @@ try {
             }
         } catch (Throwable $e) { error_log('crm remap: ' . $e->getMessage()); out(['error' => 'remap_failed'], 500); }
         out(['ok' => true]);
+    }
+
+    /* --- Renommer un candidat : le nom est la clé de rattachement des
+     * rendez-vous, messages et documents — on re-pointe tout d'un bloc, puis
+     * on bump la révision pour que les autres onglets rechargent. Le fiche
+     * elle-même est renommée ici aussi : sans e-mail, un candidat renommé
+     * seulement côté navigateur serait dupliqué par la préservation des
+     * orphelins au prochain enregistrement complet. --- */
+    if ($method === 'POST' && $path === '/candidates/rename') {
+        ensure_crm_marketing_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $old = trim((string) ($b['oldName'] ?? ''));
+        $new = mb_substr(trim((string) ($b['newName'] ?? '')), 0, 160);
+        $first = mb_substr(trim((string) ($b['firstName'] ?? '')), 0, 120);
+        $last = mb_substr(trim((string) ($b['lastName'] ?? '')), 0, 120);
+        if ($old === '' || $new === '') out(['error' => 'name_required'], 422);
+        try {
+            db()->prepare('UPDATE crm_candidates SET name = ?, first_name = ?, last_name = ? WHERE name = ?')
+                ->execute([$new, $first, $last, $old]);
+            if ($new !== $old) {
+                foreach (['crm_appointments', 'crm_messages', 'crm_documents'] as $t) {
+                    try { db()->prepare("UPDATE $t SET prospect = ? WHERE prospect = ?")->execute([$new, $old]); } catch (Throwable $e) { /* table absente */ }
+                }
+            }
+            crm_bump_state_rev();
+            audit_log('candidate_renamed', 'candidate', $new, ['from' => $old]);
+            out(['ok' => true, 'rev' => (int) (setting('state_rev') ?? 0)]);
+        } catch (Throwable $e) {
+            error_log('crm rename: ' . $e->getMessage());
+            out(['error' => 'server_error'], 500);
+        }
     }
 
     /* --- Accès à l'espace candidat : ouvre le compte et rend un mot de passe
@@ -4358,6 +4392,7 @@ function read_state(): array
             'campaignId' => isset($c['campaign_id']) && $c['campaign_id'] !== null ? (int) $c['campaign_id'] : null,
             'manual'     => (bool) ($c['is_manual'] ?? 0),
             'notesText'  => (string) ($c['notes_text'] ?? ''),
+            'postalCode' => (string) ($c['postal_code'] ?? ''),
             'createdBy'  => (string) ($c['created_by'] ?? ''),
             'createdAt'  => (string) ($c['created_at'] ?? ''),
             'portal' => ($em !== '' && isset($portalByEmail[$em])) ? $portalByEmail[$em] : null,
@@ -4474,7 +4509,7 @@ function write_state(array $st): int
         // (DEFAULT CURRENT_TIMESTAMP) repartirait à « maintenant » à chaque
         // sauvegarde, faussant les filtres par période, le coût par lead et le
         // compteur « nouveaux candidats » de la PWA propriétaire.
-        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,first_name,last_name,phone,lead_status,source,campaign_id,is_manual,notes_text,created_by,closed_stage_idx,closed_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,closed_stage_idx,closed_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $insNote = $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label,stage_idx,starred) VALUES (?,?,?,?,?,?,?,?)');
         $insCDoc = $pdo->prepare('INSERT INTO crm_candidate_docs (candidate_id,stage_idx,doc_name,file_name,received) VALUES (?,?,?,?,?)');
         foreach (($st['candidates'] ?? []) as $i => $c) {
@@ -4490,6 +4525,7 @@ function write_state(array $st): int
                 mb_substr((string) ($c['firstName'] ?? ''), 0, 120),
                 mb_substr((string) ($c['lastName'] ?? ''), 0, 120),
                 mb_substr((string) ($c['phone'] ?? ''), 0, 60),
+                mb_substr((string) ($c['postalCode'] ?? ''), 0, 12),
                 mb_substr((string) ($c['leadStatus'] ?? ''), 0, 60),
                 mb_substr((string) ($c['source'] ?? ''), 0, 120),
                 (isset($c['campaignId']) && $c['campaignId'] !== null && $c['campaignId'] !== '') ? (int) $c['campaignId'] : null,
@@ -4523,7 +4559,7 @@ function write_state(array $st): int
                 (int) $r['waiting'], $r['updated_label'],
                 (int) $r['closed'], $r['closure_note'], $r['closure_reason'], $r['closed_date'],
                 (string) ($r['first_name'] ?? ''), (string) ($r['last_name'] ?? ''),
-                (string) ($r['phone'] ?? ''), (string) ($r['lead_status'] ?? ''),
+                (string) ($r['phone'] ?? ''), (string) ($r['postal_code'] ?? ''), (string) ($r['lead_status'] ?? ''),
                 (string) ($r['source'] ?? ''),
                 isset($r['campaign_id']) && $r['campaign_id'] !== null ? (int) $r['campaign_id'] : null,
                 (int) ($r['is_manual'] ?? 0),

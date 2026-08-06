@@ -24,7 +24,7 @@ export type Candidate = {
   closedStageIdx?: number | null; closedBy?: string
   portal?: PortalProfile | null
   // Saisie manuelle & rattachement marketing (module Analyse).
-  firstName?: string; lastName?: string; phone?: string
+  firstName?: string; lastName?: string; phone?: string; postalCode?: string
   leadStatus?: string; source?: string; campaignId?: number | null
   manual?: boolean; notesText?: string; createdBy?: string; createdAt?: string
 }

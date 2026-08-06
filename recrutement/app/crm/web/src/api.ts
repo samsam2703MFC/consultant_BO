@@ -356,8 +356,23 @@ export async function deleteCampaign(id: number): Promise<boolean> {
 // ---- Candidat saisi manuellement (crm_candidates) ----
 // Écrit directement en base (hors cycle /state) : le serveur pose is_manual,
 // created_by et created_at. Renvoie la fiche créée, prête à insérer en mémoire.
+/** Renomme un candidat : la fiche ET ses rattachements (rendez-vous,
+ *  messages, documents) suivent — le nom est leur clé. La révision d'état
+ *  renvoyée évite un faux conflit sur l'enregistrement suivant. */
+export async function renameCandidate(data: { oldName: string; newName: string; firstName: string; lastName: string }): Promise<boolean> {
+  try {
+    const r = await apiFetch('/candidates/rename', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+    })
+    if (!r.ok) return false
+    const d = await r.json().catch(() => null)
+    if (typeof d?.rev === 'number' && (stateRev == null || d.rev >= stateRev)) stateRev = d.rev
+    return true
+  } catch { return false }
+}
+
 export async function createCandidate(data: {
-  firstName: string; lastName: string; email?: string; phone?: string
+  firstName: string; lastName: string; email?: string; phone?: string; postalCode?: string
   leadStatus?: string; source?: string; campaignId?: number | null
   zone?: string; stageIdx?: number; notes?: string; createdAt?: string
 }): Promise<Candidate | null> {

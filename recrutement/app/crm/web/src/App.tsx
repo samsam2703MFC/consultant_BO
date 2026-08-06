@@ -3,7 +3,7 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type DocState,
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
 } from './data'
-import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -1266,10 +1266,36 @@ export default function App() {
                 })()}
                 {candInfoOpen && (
                   <div style={{ animation: 'crmUp .2s ease', marginBottom: 20 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '9px 12px', marginBottom: 16 }}>
+                    {/* Identité éditable : le renommage re-pointe côté serveur les
+                        rendez-vous, messages et documents rattachés au nom. */}
+                    <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+                      {([['Prénom', 'firstName'], ['Nom', 'lastName']] as const).map(([lab, key]) => (
+                        <div key={key} style={{ flex: 1, minWidth: 150 }}>
+                          <label style={{ display: 'block', fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 4 }}>{lab}</label>
+                          <input className="crm-in" defaultValue={(cd[key] as string) ?? ''} key={cd.name + key}
+                            onBlur={async (e) => {
+                              const v = e.target.value.trim()
+                              if (v === ((cd[key] as string) ?? '').trim()) return
+                              const first = key === 'firstName' ? v : (cd.firstName ?? '').trim()
+                              const last = key === 'lastName' ? v : (cd.lastName ?? '').trim()
+                              const newName = `${first} ${last}`.trim()
+                              if (!newName) { showFlash(false, 'Le candidat doit garder au moins un prénom ou un nom.'); return }
+                              const ok = await renameCandidate({ oldName: cd.name, newName, firstName: first, lastName: last })
+                              if (!ok) { showFlash(false, 'Renommage impossible — vérifiez la connexion.'); return }
+                              patchCand((c) => { c.firstName = first; c.lastName = last; c.name = newName })
+                              showFlash(true, `Fiche renommée : ${newName} (rendez-vous, messages et documents suivent).`)
+                            }}
+                            style={{ width: '100%', boxSizing: 'border-box', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }} />
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '9px 12px', marginBottom: 16, flexWrap: 'wrap' }}>
                       <MailSm />
                       <input type="email" value={cd.email ?? ''} onChange={(e) => patchCand((c) => { c.email = e.target.value })} placeholder="e-mail du candidat (pour l'envoi automatique des étapes)"
-                        className="crm-in" style={{ flex: 1, minWidth: 0, border: '1px solid transparent', background: 'none', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '5px 7px', margin: '-3px 0', borderRadius: 8 }} />
+                        className="crm-in" style={{ flex: 1, minWidth: 180, border: '1px solid transparent', background: 'none', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '5px 7px', margin: '-3px 0', borderRadius: 8 }} />
+                      <span style={{ fontSize: '11.5px', color: '#8A847C', flex: '0 0 auto' }}>CP</span>
+                      <input value={cd.postalCode ?? ''} onChange={(e) => patchCand((c) => { c.postalCode = e.target.value })} placeholder="1435" inputMode="numeric" maxLength={12}
+                        className="crm-in" style={{ flex: '0 0 74px', border: '1px solid transparent', background: 'none', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '5px 7px', margin: '-3px 0', borderRadius: 8 }} />
                     </div>
                     <ApptColorPicker name={cd.name} settings={settings} onSettings={setSettings} />
                     {/* Les données du portail (expérience, financement, motivation…)
@@ -2081,6 +2107,7 @@ function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [postalCode, setPostalCode] = useState('')
   const [source, setSource] = useState('')
   const [campaignId, setCampaignId] = useState<string>('')
   const [zone, setZone] = useState('')
@@ -2105,6 +2132,7 @@ function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
     // Étape 0 imposée + date d'encodage côté serveur (createdAt non transmis).
     const c = await createCandidate({
       firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim(), phone: phone.trim(),
+      postalCode: postalCode.trim(),
       source: source.trim(), campaignId: campaignId ? Number(campaignId) : null,
       zone: zone.trim(), stageIdx: 0, notes: notes.trim(),
     })
@@ -2128,6 +2156,7 @@ function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>E-mail</label><input className="crm-in" type="email" style={field} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="marie.dupont@email.be" /></div>
             <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Téléphone</label><input className="crm-in" style={field} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+32 4 …" /></div>
+            <div style={{ flex: '0 1 130px', minWidth: 110 }}><label style={lbl}>Code postal</label><input className="crm-in" inputMode="numeric" maxLength={12} style={field} value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="1435" /></div>
           </div>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 150 }}>
