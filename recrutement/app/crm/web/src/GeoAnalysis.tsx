@@ -72,29 +72,50 @@ export function CampaignMap({ stores, candidates, height = 420, onSelect }: {
 
     const pts: L.LatLng[] = []
     const geocoded = candidates.filter((c) => c.lat != null && c.lng != null)
-    // Clustering au-delà de 25 candidats : la carte reste lisible à plusieurs milliers.
-    const group: L.LayerGroup = geocoded.length > 25 ? L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 44 }) : L.layerGroup()
     const colors = storeColorMap(stores)
+    const root = L.layerGroup()
+
+    // UN groupe de clustering PAR magasin : les clusters portent la couleur du
+    // magasin (fond clair, bord et chiffre foncés) — un cluster ne mélange
+    // jamais les candidats de deux magasins.
+    const byStore = new Map<number | null, typeof geocoded>()
     geocoded.forEach((c) => {
-      const pair = (c.storeId != null ? colors.get(c.storeId) : undefined) ?? UNLINKED
-      const storeName = c.storeId != null ? stores.find((st) => st.id === c.storeId)?.name : undefined
-      const m = L.marker([c.lat as number, c.lng as number], { icon: candIcon(pair.light) })
-      m.bindTooltip(`${c.name}${c.zip ? ' · ' + c.zip : ''}${storeName ? ' → ' + storeName : ''}`, { direction: 'top', offset: [0, -22] })
-      m.on('click', () => onSelect({ kind: 'candidate', cand: c }))
-      group.addLayer(m)
-      pts.push(L.latLng(c.lat as number, c.lng as number))
+      const key = c.storeId ?? null
+      const arr = byStore.get(key) ?? []
+      arr.push(c)
+      byStore.set(key, arr)
     })
+    byStore.forEach((list, storeId) => {
+      const pair = (storeId != null ? colors.get(storeId) : undefined) ?? UNLINKED
+      const cluster = L.markerClusterGroup({
+        showCoverageOnHover: false, maxClusterRadius: 44,
+        iconCreateFunction: (cl) => L.divIcon({
+          className: '', iconSize: [38, 38],
+          html: `<div style="width:38px;height:38px;border-radius:50%;background:${pair.light};border:2.5px solid ${pair.dark};color:${pair.dark};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12.5px;font-family:'Gotham',system-ui,sans-serif;box-shadow:0 2px 8px rgba(28,25,22,.25)">${cl.getChildCount()}</div>`,
+        }),
+      })
+      const storeName = storeId != null ? stores.find((st) => st.id === storeId)?.name : undefined
+      list.forEach((c) => {
+        const m = L.marker([c.lat as number, c.lng as number], { icon: candIcon(pair.light) })
+        m.bindTooltip(`${c.name}${c.zip ? ' · ' + c.zip : ''}${storeName ? ' → ' + storeName : ''}`, { direction: 'top', offset: [0, -22] })
+        m.on('click', () => onSelect({ kind: 'candidate', cand: c }))
+        cluster.addLayer(m)
+        pts.push(L.latLng(c.lat as number, c.lng as number))
+      })
+      root.addLayer(cluster)
+    })
+
     stores.forEach((store) => {
       if (store.lat == null || store.lng == null) return
       const pair = colors.get(store.id) ?? UNLINKED
       const m = L.marker([store.lat, store.lng], { icon: storeIcon(pair.dark), zIndexOffset: 1000 })
       m.bindTooltip(`Magasin — ${store.name}`, { direction: 'top', offset: [0, -28] })
       m.on('click', () => onSelect({ kind: 'store', store }))
-      group.addLayer(m)
+      root.addLayer(m)
       pts.push(L.latLng(store.lat, store.lng))
     })
-    group.addTo(map)
-    layerRef.current = group
+    root.addTo(map)
+    layerRef.current = root
     if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(0.18))
     else if (pts.length === 1) map.setView(pts[0], 11)
     else map.setView([50.5, 4.5], 8)          // Belgique par défaut
