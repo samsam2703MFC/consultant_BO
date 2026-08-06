@@ -275,6 +275,18 @@ export async function listFormAnswers(email: string): Promise<FormAnswerSet[]> {
   } catch { return [] }
 }
 
+/** Saisie des réponses PAR LE CONSULTANT (entretien téléphonique) : mêmes
+ *  règles que l'espace candidat, même table côté serveur — la réponse vaut
+ *  « répondu » partout. Renvoie null si tout va bien, sinon le message. */
+export async function fillFormAnswers(formId: number, email: string, answers: Record<string, string | string[]>): Promise<string | null> {
+  try {
+    const r = await apiFetch(`/forms/${formId}/fill`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, answers }) })
+    if (r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.message) || 'Enregistrement impossible pour le moment.'
+  } catch { return 'Connexion impossible.' }
+}
+
 /** Couples (email, formulaire) déjà remplis — pastilles du Suivi candidats. */
 export async function listAnsweredForms(): Promise<Set<string>> {
   try {

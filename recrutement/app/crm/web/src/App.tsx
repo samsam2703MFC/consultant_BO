@@ -15,6 +15,7 @@ import Messagerie from './Messagerie'
 import Archives from './Archives'
 import Analytics from './Analytics'
 import SettingsHub, { type SettingsHubTab } from './SettingsHub'
+import FormFillModal from './FormFill'
 import Consultants from './Consultants'
 
 const ACCENT = '#8D1D2C'
@@ -234,6 +235,10 @@ export default function App() {
   }
   // Couples « email|formId » déjà remplis, tous candidats — pastilles du Suivi.
   const [answeredForms, setAnsweredForms] = useState<Set<string>>(new Set())
+  // Saisie d'un questionnaire PAR LE CONSULTANT (entretien téléphonique) :
+  // le candidat n'a pas répondu en ligne, on remplit le formulaire à sa place
+  // depuis la modale de validation d'étape.
+  const [formFill, setFormFill] = useState<{ form: CrmForm; email: string; cand: string } | null>(null)
   // Badges filtrants du pipeline : plage d'étapes (min → max, pour ne pas
   // lister les 14) et micro-modules demandés faits ou non (tous / oui / non).
   // pipeMax = 0 signifie « jusqu'à la dernière étape ».
@@ -1582,6 +1587,23 @@ export default function App() {
                                       : 'En attente — le suivi de ce module arrive avec son écran'}
                                   </div>
                                 </div>
+                                {/* Pas encore répondu : le consultant peut poser les
+                                    questions (au téléphone) et saisir les réponses à
+                                    la place du candidat — mode écriture. */}
+                                {trackable && !done && (
+                                  <button
+                                    onClick={async (e) => {
+                                      e.stopPropagation()
+                                      if (!cd.email) { showFlash(false, `Renseignez l'e-mail de ${cd.name} dans sa fiche pour saisir ses réponses.`); return }
+                                      const f = (await listForms(true)).find((x) => x.id === fid)
+                                      if (!f) { showFlash(false, 'Formulaire introuvable — vérifiez Paramètres → Formulaires.'); return }
+                                      setFormFill({ form: f, email: cd.email, cand: cd.name })
+                                    }}
+                                    title="Le candidat est au téléphone ? Posez-lui les questions et saisissez ses réponses à sa place."
+                                    style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 999, padding: '6px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                                    📞 Remplir avec le candidat
+                                  </button>
+                                )}
                                 {done && <span style={{ flex: '0 0 auto', color: '#B8B2A8', fontSize: 13, transform: expanded ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>}
                               </div>
                               {/* Menu déroulant : les réponses du candidat, question par question. */}
@@ -1775,6 +1797,21 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+      {/* Saisie d'un questionnaire par le consultant, à la place du candidat. */}
+      {formFill && (
+        <FormFillModal
+          form={formFill.form} candName={formFill.cand} email={formFill.email}
+          onClose={() => setFormFill(null)}
+          onSaved={async () => {
+            setFormFill(null)
+            // La réponse vaut « répondu » partout : fiche, pastilles, blocages.
+            const [ans, all] = await Promise.all([listFormAnswers(formFill.email), listAnsweredForms()])
+            setCandFormAnswers(ans)
+            setAnsweredForms(all)
+            showFlash(true, `Réponses enregistrées pour ${formFill.cand} — le micro-module est validé.`)
+          }}
+        />
       )}
       {guideOpen && <GuideCenter onClose={() => setGuideOpen(false)} onGo={(view) => set({ view: view as View, openIdx: null, openCand: null })} />}
       {/* Note rapide (mobile) : bouton flottant + formulaire. Masqué en Messagerie

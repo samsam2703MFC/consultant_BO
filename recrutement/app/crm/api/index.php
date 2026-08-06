@@ -3553,6 +3553,68 @@ try {
         } catch (Throwable $e) { out(['answered' => []]); }   // table pas encore créée
     }
 
+    /* --- Remplissage d'un questionnaire PAR LE CONSULTANT ----------------
+     * Entretien téléphonique : le candidat n'a pas répondu en ligne, le
+     * consultant lui pose les questions et saisit les réponses à sa place
+     * depuis la modale de validation d'étape. Même table et même encodage
+     * que l'espace candidat (choix multiples joints par « · », parcours
+     * professionnel limité à 3 expériences), mêmes contrôles « requis » —
+     * la réponse vaut donc « répondu » partout (pastilles, blocages, fiche). */
+    if ($method === 'POST' && preg_match('#^/forms/(\d+)/fill$#', $path, $mm)) {
+        ensure_forms_schema();
+        $fid = (int) $mm[1];
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $email = strtolower(trim((string) ($b['email'] ?? '')));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            out(['error' => 'email_invalid', 'message' => "Renseignez l'e-mail du candidat dans sa fiche avant de remplir le questionnaire."], 422);
+        }
+        $def = null;
+        foreach (forms_all(true) as $f) if ($f['id'] === $fid) { $def = $f; break; }
+        if (!$def) out(['error' => 'not_found'], 404);
+        $in = (isset($b['answers']) && is_array($b['answers'])) ? $b['answers'] : [];
+        $values = [];
+        foreach ($def['fields'] as $f) {
+            $raw = $in[(string) $f['id']] ?? null;
+            $v = is_array($raw) ? implode(' · ', array_map(fn ($x) => trim((string) $x), $raw)) : trim((string) ($raw ?? ''));
+            if (($f['ftype'] ?? '') === 'experience' && $v !== '') {
+                $v = implode("\n", array_slice(preg_split('/\r?\n/', $v) ?: [], 0, 3));
+            }
+            if (!empty($f['required']) && $v === '') {
+                out(['error' => 'incomplete', 'message' => 'La question « ' . $f['label'] . ' » est obligatoire.'], 422);
+            }
+            $values[(int) $f['id']] = mb_substr($v, 0, 4000);
+        }
+        db()->exec(
+            'CREATE TABLE IF NOT EXISTS crm_form_answers (
+               id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+               form_id      INT UNSIGNED NOT NULL,
+               field_id     INT UNSIGNED NOT NULL,
+               email        VARCHAR(190) NOT NULL,
+               value        TEXT         NULL,
+               submitted_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               UNIQUE KEY uq_answer (form_id, field_id, email),
+               KEY idx_answers_email (email)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+        $pdo = db();
+        $pdo->beginTransaction();
+        try {
+            $st = $pdo->prepare(
+                'INSERT INTO crm_form_answers (form_id, field_id, email, value, submitted_at) VALUES (?,?,?,?,NOW())
+                 ON DUPLICATE KEY UPDATE value = VALUES(value), submitted_at = VALUES(submitted_at)'
+            );
+            foreach ($values as $fieldId => $v) $st->execute([$fid, $fieldId, $email, $v]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            out(['error' => 'save_failed'], 500);
+        }
+        $u = crm_current_user();
+        audit_log('form_filled_by_consultant', 'form', (string) $def['name'], ['email' => $email, 'saisiPar' => (string) ($u['name'] ?? '')]);
+        out(['ok' => true]);
+    }
+
     /* --- Vidéothèque de l'espace candidat --------------------------------- */
     if ($method === 'GET' && $path === '/portal-videos') {
         ensure_portal_videos_schema();
