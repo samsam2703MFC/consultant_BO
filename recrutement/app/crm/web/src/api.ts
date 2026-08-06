@@ -330,8 +330,9 @@ export async function deletePortalVideo(id: number): Promise<boolean> {
 export type Campaign = {
   id: number; position?: number; name: string; ctype: string; platform: string
   startDate: string; endDate: string; spend: number
-  /** Emplacement (magasin) de la campagne — base de l'analyse géographique. */
+  /** Emplacements (magasins) de la campagne — une campagne peut en viser plusieurs. */
   emplacementId?: number | null
+  emplacementIds?: number[]
   createdBy?: string; createdAt?: string
 }
 
@@ -342,7 +343,7 @@ export type GeoCandidate = {
   lat: number | null; lng: number | null; distanceKm: number | null
   status: 'actif' | 'converti' | 'arrêté'; createdAt: string; geocoded: boolean
 }
-export type GeoCampaign = { campaign: Campaign; store: GeoStore | null; candidates: GeoCandidate[]; pending: number }
+export type GeoCampaign = { campaign: Campaign; store: GeoStore | null; stores: GeoStore[]; candidates: GeoCandidate[]; pending: number }
 export async function fetchGeoCampaign(id: number): Promise<GeoCampaign | null> {
   try {
     const r = await apiFetch(`/geo/campaign/${id}`)

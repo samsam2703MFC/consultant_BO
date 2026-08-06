@@ -2534,11 +2534,19 @@ function ensure_crm_marketing_schema(): void
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
 
-    // Localisation unique de la campagne : l'emplacement (magasin) concerné —
-    // base de l'analyse géographique (carte, distances).
+    // Localisations de la campagne : une campagne peut viser PLUSIEURS
+    // emplacements (magasins) — table de liaison, base de l'analyse géo.
     try {
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_campaigns LIKE 'emplacement_id'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_campaigns ADD COLUMN emplacement_id INT UNSIGNED NULL');
+        db()->exec('CREATE TABLE IF NOT EXISTS crm_campaign_emplacements (
+            campaign_id    INT UNSIGNED NOT NULL,
+            emplacement_id INT UNSIGNED NOT NULL,
+            PRIMARY KEY (campaign_id, emplacement_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        // Migration douce : l'ancien lien unique rejoint la table de liaison.
+        db()->exec('INSERT IGNORE INTO crm_campaign_emplacements (campaign_id, emplacement_id)
+                    SELECT id, emplacement_id FROM crm_campaigns WHERE emplacement_id IS NOT NULL');
     } catch (Throwable $e) { /* dégradation propre */ }
 
     // Colonnes candidat — ajout guardé (compatible MySQL 8 et MariaDB, qui
@@ -2664,6 +2672,31 @@ function crm_datetime_or_now($v): string
 }
 
 /** Ligne de campagne normalisée pour le front. */
+/** Liste des emplacements d'une campagne (table de liaison). */
+function campaign_emplacement_ids(int $campaignId): array
+{
+    try {
+        $st = db()->prepare('SELECT emplacement_id FROM crm_campaign_emplacements WHERE campaign_id = ? ORDER BY emplacement_id');
+        $st->execute([$campaignId]);
+        return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    } catch (Throwable $e) { return []; }
+}
+
+/** Remplace les emplacements d'une campagne (ids validés contre cd_opportunities). */
+function campaign_set_emplacements(int $campaignId, array $ids): void
+{
+    $clean = [];
+    foreach ($ids as $v) { $id = campaign_emplacement_or_null($v); if ($id !== null) $clean[$id] = true; }
+    try {
+        db()->prepare('DELETE FROM crm_campaign_emplacements WHERE campaign_id = ?')->execute([$campaignId]);
+        $ins = db()->prepare('INSERT IGNORE INTO crm_campaign_emplacements (campaign_id, emplacement_id) VALUES (?,?)');
+        foreach (array_keys($clean) as $id) $ins->execute([$campaignId, $id]);
+        // Compat : la colonne historique garde le premier lien (ou NULL).
+        $first = array_key_first($clean);
+        db()->prepare('UPDATE crm_campaigns SET emplacement_id = ? WHERE id = ?')->execute([$first ?? null, $campaignId]);
+    } catch (Throwable $e) { /* best-effort */ }
+}
+
 /** Id d'emplacement validé (existe dans cd_opportunities), sinon null. */
 function campaign_emplacement_or_null($v): ?int
 {
@@ -2777,6 +2810,7 @@ function campaign_row(array $r): array
         'endDate'   => $r['end_date'] ?: '',
         'spend'     => (float) ($r['spend'] ?? 0),
         'emplacementId' => isset($r['emplacement_id']) && $r['emplacement_id'] !== null ? (int) $r['emplacement_id'] : null,
+        'emplacementIds' => campaign_emplacement_ids((int) $r['id']),
         'createdBy' => (string) ($r['created_by'] ?? ''),
         'createdAt' => (string) ($r['created_at'] ?? ''),
     ];
@@ -3818,6 +3852,7 @@ try {
             mb_substr((string) ($u['name'] ?? ''), 0, 160),
         ]);
         $id = (int) db()->lastInsertId();
+        campaign_set_emplacements($id, is_array($b['emplacementIds'] ?? null) ? $b['emplacementIds'] : (isset($b['emplacementId']) ? [$b['emplacementId']] : []));
         $row = db()->query('SELECT * FROM crm_campaigns WHERE id = ' . $id)->fetch();
         out(['campaign' => campaign_row($row)]);
     }
@@ -3838,6 +3873,7 @@ try {
             campaign_emplacement_or_null($b['emplacementId'] ?? null),
             (int) $m[1],
         ]);
+        campaign_set_emplacements((int) $m[1], is_array($b['emplacementIds'] ?? null) ? $b['emplacementIds'] : (isset($b['emplacementId']) ? [$b['emplacementId']] : []));
         $row = db()->query('SELECT * FROM crm_campaigns WHERE id = ' . (int) $m[1])->fetch();
         if (!$row) out(['error' => 'not_found'], 404);
         out(['campaign' => campaign_row($row)]);
@@ -3866,31 +3902,31 @@ try {
         $LIVE_BUDGET = 12;                       // max ~13 s de géocodage par appel
         $liveUsed = 0; $pending = 0;
 
-        // Magasin = l'emplacement rattaché à la campagne.
-        $store = null;
-        if (!empty($k['emplacement_id'])) {
-            $o = db()->query('SELECT * FROM cd_opportunities WHERE id = ' . (int) $k['emplacement_id'])->fetch();
-            if ($o) {
-                $zip = (string) ($o['postal_code'] ?? '');
-                $lat = isset($o['lat']) && $o['lat'] !== null ? (float) $o['lat'] : null;
-                $lng = isset($o['lng']) && $o['lng'] !== null ? (float) $o['lng'] : null;
-                if ($lat === null || $lng === null) {
-                    $q = trim(implode(', ', array_filter([(string) $o['spot'], trim($zip . ' ' . (string) $o['city'])])) . ', Belgique');
-                    $wasLive = false;
-                    $pos = geo_lookup($q, $liveUsed < $LIVE_BUDGET, $wasLive);
-                    if ($wasLive) $liveUsed++;
-                    if ($pos) { $lat = $pos['lat']; $lng = $pos['lng']; }
-                    elseif ($liveUsed >= $LIVE_BUDGET) $pending++;
-                }
-                $store = [
-                    'id' => (int) $o['id'],
-                    'name' => trim((string) $o['city'] . ((string) $o['spot'] !== '' ? ' — ' . $o['spot'] : '')),
-                    'city' => (string) $o['city'], 'address' => (string) $o['spot'],
-                    'zip' => $zip, 'province' => $zip !== '' ? be_province($zip) : '',
-                    'lat' => $lat, 'lng' => $lng,
-                ];
+        // Magasins = les emplacements rattachés à la campagne (un ou plusieurs).
+        $stores = [];
+        foreach (campaign_emplacement_ids($cid) as $eid) {
+            $o = db()->query('SELECT * FROM cd_opportunities WHERE id = ' . (int) $eid)->fetch();
+            if (!$o) continue;
+            $zip = (string) ($o['postal_code'] ?? '');
+            $lat = isset($o['lat']) && $o['lat'] !== null ? (float) $o['lat'] : null;
+            $lng = isset($o['lng']) && $o['lng'] !== null ? (float) $o['lng'] : null;
+            if ($lat === null || $lng === null) {
+                $q = trim(implode(', ', array_filter([(string) $o['spot'], trim($zip . ' ' . (string) $o['city'])])) . ', Belgique');
+                $wasLive = false;
+                $pos = geo_lookup($q, $liveUsed < $LIVE_BUDGET, $wasLive);
+                if ($wasLive) $liveUsed++;
+                if ($pos) { $lat = $pos['lat']; $lng = $pos['lng']; }
+                elseif ($liveUsed >= $LIVE_BUDGET) $pending++;
             }
+            $stores[] = [
+                'id' => (int) $o['id'],
+                'name' => trim((string) $o['city'] . ((string) $o['spot'] !== '' ? ' — ' . $o['spot'] : '')),
+                'city' => (string) $o['city'], 'address' => (string) $o['spot'],
+                'zip' => $zip, 'province' => $zip !== '' ? be_province($zip) : '',
+                'lat' => $lat, 'lng' => $lng,
+            ];
         }
+        $store = $stores[0] ?? null;             // compat : premier magasin
 
         // Candidats de la campagne — géocodés par code postal (précision commune).
         $st = db()->prepare('SELECT name, zone, postal_code, stage_idx, closed, closure_reason, created_at FROM crm_candidates WHERE campaign_id = ? ORDER BY name');
@@ -3911,8 +3947,15 @@ try {
                     if (!$stc->fetch()) $pending++;
                 }
             }
-            $dist = ($lat !== null && $store && $store['lat'] !== null)
-                ? round(geo_distance_km($store['lat'], $store['lng'], $lat, $lng), 1) : null;
+            // Distance au magasin LE PLUS PROCHE de la campagne.
+            $dist = null;
+            if ($lat !== null) {
+                foreach ($stores as $sto) {
+                    if ($sto['lat'] === null) continue;
+                    $d = round(geo_distance_km((float) $sto['lat'], (float) $sto['lng'], $lat, $lng), 1);
+                    if ($dist === null || $d < $dist) $dist = $d;
+                }
+            }
             $closed = (int) ($r['closed'] ?? 0) === 1;
             $cands[] = [
                 'name' => (string) $r['name'], 'zone' => (string) $r['zone'],
@@ -3923,7 +3966,7 @@ try {
                 'geocoded' => $lat !== null,
             ];
         }
-        out(['campaign' => campaign_row($k), 'store' => $store, 'candidates' => $cands, 'pending' => $pending]);
+        out(['campaign' => campaign_row($k), 'store' => $store, 'stores' => $stores, 'candidates' => $cands, 'pending' => $pending]);
     }
 
     /* --- Candidat saisi manuellement (crm_candidates) --- */

@@ -33,8 +33,8 @@ const candIcon = L.divIcon({
 export type GeoSelection = { kind: 'store'; store: GeoStore } | { kind: 'candidate'; cand: GeoCandidate }
 
 /* ---- la carte ------------------------------------------------------------- */
-export function CampaignMap({ store, candidates, height = 420, onSelect }: {
-  store: GeoStore | null; candidates: GeoCandidate[]; height?: number
+export function CampaignMap({ stores, candidates, height = 420, onSelect }: {
+  stores: GeoStore[]; candidates: GeoCandidate[]; height?: number
   onSelect: (s: GeoSelection) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -62,26 +62,27 @@ export function CampaignMap({ store, candidates, height = 420, onSelect }: {
       group.addLayer(m)
       pts.push(L.latLng(c.lat as number, c.lng as number))
     })
-    if (store && store.lat != null && store.lng != null) {
+    stores.forEach((store) => {
+      if (store.lat == null || store.lng == null) return
       const m = L.marker([store.lat, store.lng], { icon: storeIcon, zIndexOffset: 1000 })
       m.bindTooltip(`Magasin — ${store.name}`, { direction: 'top', offset: [0, -28] })
       m.on('click', () => onSelect({ kind: 'store', store }))
       group.addLayer(m)
       pts.push(L.latLng(store.lat, store.lng))
-    }
+    })
     group.addTo(map)
     layerRef.current = group
     if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(0.18))
     else if (pts.length === 1) map.setView(pts[0], 11)
     else map.setView([50.5, 4.5], 8)          // Belgique par défaut
-  }, [store, candidates, onSelect])
+  }, [stores, candidates, onSelect])
   useEffect(() => () => { mapRef.current?.remove(); mapRef.current = null }, [])
   return (
     <div style={{ position: 'relative' }}>
       <div ref={ref} style={{ height, borderRadius: 14, border: '1px solid rgba(35,34,32,.12)', zIndex: 0 }} />
       {/* Légende */}
       <div style={{ position: 'absolute', left: 10, bottom: 10, zIndex: 500, background: 'rgba(255,255,255,.95)', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '7px 12px', display: 'flex', gap: 14, fontSize: '11.5px', color: '#3A3833', fontWeight: 600 }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: '50%', background: ACCENT }} />Magasin</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: '50%', background: ACCENT }} />Magasin{stores.length > 1 ? 's' : ''}</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: '50%', background: YELLOW, border: '1px solid #a97f10' }} />Candidat</span>
       </div>
     </div>
@@ -89,6 +90,12 @@ export function CampaignMap({ store, candidates, height = 420, onSelect }: {
 }
 
 /* ---- statistiques utilitaires --------------------------------------------- */
+/** Haversine côté client — distances vers UN magasin précis (modale). */
+const havKm = (aLat: number, aLng: number, bLat: number, bLng: number) => {
+  const R = 6371, dLat = (bLat - aLat) * Math.PI / 180, dLng = (bLng - aLng) * Math.PI / 180
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * Math.PI / 180) * Math.cos(bLat * Math.PI / 180) * Math.sin(dLng / 2) ** 2
+  return R * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))
+}
 const median = (xs: number[]) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
 const pct80 = (xs: number[]) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil(s.length * 0.8) - 1)] }
 const DIST_BUCKETS = [
@@ -118,8 +125,11 @@ export function GeoMarkerModal({ sel, data, onClose }: { sel: GeoSelection; data
     return () => document.removeEventListener('keydown', onKey, true)
   }, [onClose])
 
-  const geocoded = data.candidates.filter((c) => c.distanceKm != null)
-  const avg = geocoded.length ? geocoded.reduce((n, c) => n + (c.distanceKm as number), 0) / geocoded.length : null
+  // Distance moyenne vers LE magasin cliqué (pas le plus proche) : recalculée ici.
+  const storeDists = sel.kind === 'store' && sel.store.lat != null
+    ? data.candidates.filter((c) => c.lat != null).map((c) => havKm(sel.store.lat as number, sel.store.lng as number, c.lat as number, c.lng as number))
+    : []
+  const avg = storeDists.length ? storeDists.reduce((a, b) => a + b, 0) / storeDists.length : null
   const province = sel.kind === 'store' ? sel.store.province : sel.cand.province
   const inProv = data.candidates.filter((c) => c.province === province && province !== '')
   const inProvDist = inProv.map((c) => c.distanceKm).filter((d): d is number => d != null)
@@ -195,7 +205,7 @@ export function GeoMarkerModal({ sel, data, onClose }: { sel: GeoSelection; data
 
 /* ---- section complète pour l'onglet Analyse -------------------------------- */
 export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
-  const linked = campaigns.filter((c) => c.emplacementId != null)
+  const linked = campaigns.filter((c) => (c.emplacementIds?.length ?? 0) > 0 || c.emplacementId != null)
   const [campId, setCampId] = useState<number | null>(null)
   const [data, setData] = useState<GeoCampaign | null>(null)
   const [loading, setLoading] = useState(false)
@@ -311,9 +321,9 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
       {err && <div style={{ ...panel, textAlign: 'center', color: RUBY, fontSize: '13px' }}>{err}</div>}
 
       {data && (<>
-        {data.store == null && (
+        {data.stores.every((st) => st.lat == null) && (
           <div style={{ ...panel, marginBottom: 14, borderColor: 'rgba(155,44,44,.25)', color: RUBY, fontSize: '12.5px' }}>
-            Cette campagne n'a pas de magasin localisable — vérifiez l'emplacement (adresse, code postal) dans l'onglet Emplacements.
+            Aucun magasin localisable pour cette campagne — vérifiez les emplacements (adresse, code postal) dans l'onglet Emplacements.
           </div>
         )}
         {data.pending > 0 && (
@@ -325,7 +335,7 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
         {/* KPI */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 14 }}>
           <Kpi label="Candidats de la campagne" value={String(filtered.length)} />
-          <Kpi label="Distance moyenne → magasin" value={dists.length ? (dists.reduce((a, b) => a + b, 0) / dists.length).toFixed(1) + ' km' : '—'} />
+          <Kpi label="Distance moyenne → magasin le plus proche" value={dists.length ? (dists.reduce((a, b) => a + b, 0) / dists.length).toFixed(1) + ' km' : '—'} />
           <Kpi label="Rayon couvrant 80 %" value={dists.length ? pct80(dists).toFixed(1) + ' km' : '—'} />
           <Kpi label="Régions couvertes" value={String(byProv.length)} />
         </div>
@@ -334,7 +344,7 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
         <div style={{ ...panel, marginBottom: 14 }}>
           {cands.length === 0
             ? <div style={{ textAlign: 'center', color: '#8A847C', fontSize: '13px', padding: '30px 0' }}>Aucun candidat rattaché à cette campagne — la carte apparaîtra dès le premier candidat relié.</div>
-            : <CampaignMap store={data.store} candidates={filtered} onSelect={setSel} />}
+            : <CampaignMap stores={data.stores} candidates={filtered} onSelect={setSel} />}
         </div>
 
         {/* Graphiques */}

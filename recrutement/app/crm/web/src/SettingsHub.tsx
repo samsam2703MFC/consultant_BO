@@ -430,7 +430,7 @@ function CampaignsBlock() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   useEffect(() => { listCampaigns().then((l) => { setRows(l); setLoaded(true) }) }, [])
   const patch = (i: number, p: Partial<CampRow>) => setRows((l) => l.map((c, ci) => (ci === i ? { ...c, ...p } : c)))
-  const addRow = () => setRows((l) => [...l, { id: 0, _new: true, name: '', ctype: '', platform: '', startDate: '', endDate: '', spend: 0, emplacementId: null }])
+  const addRow = () => setRows((l) => [...l, { id: 0, _new: true, name: '', ctype: '', platform: '', startDate: '', endDate: '', spend: 0, emplacementIds: [] }])
   const removeRow = async (i: number) => {
     const row = rows[i]
     if (row.id && !row._new) { const ok = await deleteCampaign(row.id); if (!ok) { setMsg({ ok: false, text: "Suppression impossible." }); return } }
@@ -444,7 +444,7 @@ function CampaignsBlock() {
     let ok = true
     const saved: CampRow[] = []
     for (const c of toSave) {
-      const res = await saveCampaign(c._new ? null : c.id, { name: c.name, ctype: c.ctype, platform: c.platform, startDate: c.startDate, endDate: c.endDate, spend: c.spend, emplacementId: c.emplacementId ?? null })
+      const res = await saveCampaign(c._new ? null : c.id, { name: c.name, ctype: c.ctype, platform: c.platform, startDate: c.startDate, endDate: c.endDate, spend: c.spend, emplacementIds: c.emplacementIds ?? (c.emplacementId != null ? [c.emplacementId] : []) })
       if (res) saved.push(res); else ok = false
     }
     setSaving(false)
@@ -479,10 +479,21 @@ function CampaignsBlock() {
               <label style={{ fontSize: '11px', color: '#8A847C', fontWeight: 600, marginLeft: 6 }}>Coût pub.</label>
               <input style={{ ...input, width: 110 }} type="number" min={0} step={50} value={Number.isFinite(c.spend) ? c.spend : 0} onChange={(e) => patch(i, { spend: Math.max(0, Number(e.target.value) || 0) })} />
               <span style={{ fontSize: '12px', color: '#8A847C' }}>€</span>
-              <label style={{ fontSize: '11px', color: '#8A847C', fontWeight: 600, marginLeft: 6 }} title="Le magasin concerné par la campagne — base de l'analyse de localisation">Magasin</label>
-              <select style={{ ...input, width: 200 }} value={c.emplacementId ?? ''} onChange={(e) => patch(i, { emplacementId: e.target.value === '' ? null : Number(e.target.value) })}>
-                <option value="">— Aucun emplacement —</option>
-                {opps.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+              <label style={{ fontSize: '11px', color: '#8A847C', fontWeight: 600, marginLeft: 6 }} title="Les magasins concernés par la campagne — base de l'analyse de localisation">Magasins</label>
+              {(c.emplacementIds ?? (c.emplacementId != null ? [c.emplacementId] : [])).map((eid) => (
+                <span key={eid} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, background: '#F9EEF0', color: ACCENT, border: '1px solid rgba(141,29,44,.18)', borderRadius: 999, padding: '4px 6px 4px 11px' }}>
+                  {opps.find((o) => o.id === eid)?.label ?? '#' + eid}
+                  <button onClick={() => patch(i, { emplacementIds: (c.emplacementIds ?? []).filter((x) => x !== eid) })} aria-label="Retirer"
+                    style={{ border: 'none', background: 'none', color: ACCENT, cursor: 'pointer', fontSize: 13, lineHeight: 1, padding: 0 }}>×</button>
+                </span>
+              ))}
+              <select style={{ ...input, width: 180 }} value="" onChange={(e) => {
+                const id = Number(e.target.value); if (!id) return
+                const cur = c.emplacementIds ?? (c.emplacementId != null ? [c.emplacementId] : [])
+                if (!cur.includes(id)) patch(i, { emplacementIds: [...cur, id] })
+              }}>
+                <option value="">+ Ajouter un magasin…</option>
+                {opps.filter((o) => !(c.emplacementIds ?? []).includes(o.id)).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
               </select>
             </div>
           </div>
