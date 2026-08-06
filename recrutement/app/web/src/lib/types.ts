@@ -97,6 +97,16 @@ export interface AgendaSlot { id: number; label: string }
 export interface AgendaDay { day: string; times: AgendaSlot[] }
 export interface Agenda { days: AgendaDay[]; booked: string | null }
 
+/** Prochain rendez-vous du candidat, planifié par son consultant (CRM). */
+export interface Rdv {
+  title: string
+  when: string      // « mardi 12 août · 10h00 »
+  type: string      // Téléphone | Visioconférence | Sur place
+  location: string
+  host: string
+  meetUrl: string
+}
+
 export interface Bootstrap {
   candidate: Candidate
   journey: Step[]
@@ -107,6 +117,8 @@ export interface Bootstrap {
   opportunities: Opportunity[]
   investors: Investor[]
   agenda: Agenda
+  /** Prochain rendez-vous fixé par le consultant dans le CRM (null si aucun). */
+  rdv?: Rdv | null
   /** Sections activées/désactivées depuis les paramètres du CRM. */
   sections?: {
     videos: boolean

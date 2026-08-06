@@ -102,6 +102,40 @@ function portal_video_row(array $r): array
     ];
 }
 
+/** « Mes documents » de l'espace candidat (cd_documents) — gérés depuis les
+ *  paramètres du CRM. La table vient du schéma portail ; on la crée si le
+ *  serveur n'a jamais importé ce schéma. */
+function ensure_portal_docs_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        db()->exec(
+            "CREATE TABLE IF NOT EXISTS cd_documents (
+               id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+               position    TINYINT UNSIGNED NOT NULL,
+               title       VARCHAR(160) NOT NULL,
+               meta        VARCHAR(160) NOT NULL,
+               status      ENUM('lu','a_lire','signe') NOT NULL DEFAULT 'a_lire',
+               icon        VARCHAR(40)  NOT NULL DEFAULT 'file',
+               requires_n2 TINYINT(1)   NOT NULL DEFAULT 0,
+               legal_note  VARCHAR(255) NULL
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+        );
+    } catch (Throwable $e) { /* droits manquants : les routes renverront vide */ }
+}
+
+function portal_doc_row(array $r): array
+{
+    return [
+        'id' => (int) $r['id'], 'position' => (int) $r['position'],
+        'title' => (string) $r['title'], 'meta' => (string) $r['meta'],
+        'requiresN2' => (int) ($r['requires_n2'] ?? 0) === 1,
+        'legalNote' => (string) ($r['legal_note'] ?? ''),
+    ];
+}
+
 
 
 /* ---- Formulaires du parcours (crm_forms / crm_form_fields) ----------------
@@ -3392,6 +3426,76 @@ try {
         try { db()->prepare('DELETE FROM cd_video_progress WHERE video_id = ?')->execute([$vid]); } catch (Throwable $e) { /* fk cascade */ }
         db()->prepare('DELETE FROM cd_videos WHERE id = ?')->execute([$vid]);
         audit_log('portal_video_deleted', 'video', (string) $cur['title']);
+        out(['ok' => true]);
+    }
+
+    /* --- « Mes documents » de l'espace candidat (cd_documents) --- */
+    if ($method === 'GET' && $path === '/portal-docs') {
+        ensure_portal_docs_schema();
+        try {
+            $rows = db()->query('SELECT * FROM cd_documents ORDER BY position, id')->fetchAll();
+            out(['docs' => array_map('portal_doc_row', $rows)]);
+        } catch (Throwable $e) { out(['docs' => []]); }
+    }
+    if ($method === 'POST' && $path === '/portal-docs') {
+        ensure_portal_docs_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $title = mb_substr(trim((string) ($b['title'] ?? '')), 0, 160);
+        if ($title === '') out(['error' => 'title_required'], 422);
+        $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM cd_documents')->fetchColumn();
+        db()->prepare('INSERT INTO cd_documents (position, title, meta, status, icon, requires_n2, legal_note) VALUES (?,?,?,?,?,?,?)')
+            ->execute([
+                $pos, $title,
+                mb_substr(trim((string) ($b['meta'] ?? '')), 0, 160),
+                'a_lire', 'file',
+                !empty($b['requiresN2']) ? 1 : 0,
+                trim((string) ($b['legalNote'] ?? '')) !== '' ? mb_substr(trim((string) $b['legalNote']), 0, 255) : null,
+            ]);
+        audit_log('portal_doc_added', 'document', $title);
+        $r = db()->query('SELECT * FROM cd_documents WHERE id = ' . (int) db()->lastInsertId())->fetch();
+        out(['doc' => portal_doc_row($r)]);
+    }
+    if ($method === 'PUT' && preg_match('#^/portal-docs/(\d+)$#', $path, $dm)) {
+        ensure_portal_docs_schema();
+        $did = (int) $dm[1];
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $cur = db()->query('SELECT * FROM cd_documents WHERE id = ' . $did)->fetch();
+        if (!$cur) out(['error' => 'not_found'], 404);
+        // Déplacement : échange de position avec le voisin.
+        if (($b['move'] ?? '') === 'up' || ($b['move'] ?? '') === 'down') {
+            $dir = $b['move'] === 'up' ? '<' : '>';
+            $ord = $b['move'] === 'up' ? 'DESC' : 'ASC';
+            $st = db()->prepare("SELECT id, position FROM cd_documents WHERE position $dir ? ORDER BY position $ord LIMIT 1");
+            $st->execute([(int) $cur['position']]);
+            if ($n = $st->fetch()) {
+                db()->prepare('UPDATE cd_documents SET position = ? WHERE id = ?')->execute([(int) $n['position'], $did]);
+                db()->prepare('UPDATE cd_documents SET position = ? WHERE id = ?')->execute([(int) $cur['position'], (int) $n['id']]);
+            }
+        } else {
+            $title = array_key_exists('title', $b) ? mb_substr(trim((string) $b['title']), 0, 160) : (string) $cur['title'];
+            if ($title === '') out(['error' => 'title_required'], 422);
+            db()->prepare('UPDATE cd_documents SET title = ?, meta = ?, requires_n2 = ?, legal_note = ? WHERE id = ?')
+                ->execute([
+                    $title,
+                    array_key_exists('meta', $b) ? mb_substr(trim((string) $b['meta']), 0, 160) : (string) $cur['meta'],
+                    array_key_exists('requiresN2', $b) ? (!empty($b['requiresN2']) ? 1 : 0) : (int) $cur['requires_n2'],
+                    array_key_exists('legalNote', $b) ? (trim((string) $b['legalNote']) !== '' ? mb_substr(trim((string) $b['legalNote']), 0, 255) : null) : ($cur['legal_note'] ?? null),
+                    $did,
+                ]);
+            audit_log('portal_doc_updated', 'document', $title);
+        }
+        $r = db()->query('SELECT * FROM cd_documents WHERE id = ' . $did)->fetch();
+        out(['doc' => portal_doc_row($r)]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/portal-docs/(\d+)$#', $path, $dm)) {
+        ensure_portal_docs_schema();
+        $did = (int) $dm[1];
+        $cur = db()->query('SELECT title FROM cd_documents WHERE id = ' . $did)->fetch();
+        if (!$cur) out(['error' => 'not_found'], 404);
+        db()->prepare('DELETE FROM cd_documents WHERE id = ?')->execute([$did]);
+        audit_log('portal_doc_deleted', 'document', (string) $cur['title']);
         out(['ok' => true]);
     }
 

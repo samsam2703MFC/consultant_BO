@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type Parcours as ParcoursData, type ParcoursStep, type ParcoursModule } from '../lib/api'
 import { RUBY, INK, MUT, FNT, HAIR, PAPER } from '../lib/theme'
 import FormModal from '../components/FormModal'
+import type { Rdv } from '../lib/types'
 
 /**
  * Parcours candidat — les étapes viennent du back office (#4) et portent leurs
@@ -47,7 +48,7 @@ function weekLabels(steps: ParcoursStep[]): (string | null)[] {
   })
 }
 
-export default function Parcours() {
+export default function Parcours({ rdv = null }: { rdv?: Rdv | null }) {
   const [data, setData] = useState<ParcoursData | null>(null)
   const [open, setOpen] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
@@ -104,7 +105,9 @@ export default function Parcours() {
           Parcours en {data.steps.length} étapes
           {totalDays > 0 && <span style={{ fontSize: 15, color: MUT }}> · environ {Math.ceil(totalDays / 7)} semaines</span>}
         </h1>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14, maxWidth: 560 }}>
+        {/* Jauge pleine largeur : une rangée à elle seule, alignée sur la grille
+            des tuiles en dessous. */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14 }}>
           <div style={{ flex: 1, height: 8, borderRadius: 999, background: 'rgba(35,34,32,.09)', overflow: 'hidden' }}>
             <div style={{ width: pct + '%', height: '100%', borderRadius: 999, background: RUBY, transition: 'width .4s ease' }} />
           </div>
@@ -116,6 +119,34 @@ export default function Parcours() {
           </div>
         )}
       </div>
+
+      {/* Rendez-vous fixé par le consultant : dans le langage visuel des tuiles
+          du parcours (icône, aura rubis), pleine largeur au-dessus du voyage. */}
+      {rdv && (
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 16, background: '#fff', borderRadius: 16,
+          padding: '16px 18px', marginBottom: 18, flexWrap: 'wrap',
+          border: '1px solid rgba(141,29,44,.45)',
+          boxShadow: '0 0 0 3px rgba(141,29,44,.14), 0 10px 34px rgba(141,29,44,.18)',
+        }}>
+          <span style={{ width: 46, height: 46, flex: '0 0 auto', borderRadius: 14, background: RUBY, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={THIN} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+          </span>
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <div style={{ fontSize: 11, letterSpacing: '.16em', textTransform: 'uppercase', color: RUBY, fontWeight: 600 }}>Votre prochain rendez-vous</div>
+            <div style={{ fontSize: 16, fontWeight: 600, color: INK, marginTop: 3 }}>{rdv.when}</div>
+            <div style={{ fontSize: 12.5, color: MUT, marginTop: 2 }}>
+              {[rdv.type, rdv.location, rdv.host ? 'avec ' + rdv.host : ''].filter(Boolean).join(' · ')}
+            </div>
+          </div>
+          {rdv.meetUrl && (
+            <a href={rdv.meetUrl} target="_blank" rel="noreferrer"
+              style={{ flex: '0 0 auto', background: RUBY, color: '#fff', borderRadius: 999, padding: '11px 20px', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>
+              Rejoindre la visioconférence
+            </a>
+          )}
+        </div>
+      )}
 
       {/* Le voyage : une tuile par étape. Grille à colonnes égales — toutes les
           tuiles ont la même largeur et les bords des rangées s'alignent. */}

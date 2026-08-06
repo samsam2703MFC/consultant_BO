@@ -5,6 +5,7 @@ import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHt
 import AddressAutocomplete from './AddressAutocomplete'
 import FormsBlock from './FormsBlock'
 import VideothequeBlock from './VideothequeBlock'
+import PortalDocsBlock from './PortalDocsBlock'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -103,7 +104,10 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames }: { se
         <SitePhotosBlock />
         <SiteVideosBlock />
       </>)}
-      {tab === 'videotheque' && <VideothequeBlock />}
+      {tab === 'videotheque' && (<>
+        <VideothequeBlock />
+        <PortalDocsBlock />
+      </>)}
       {tab === 'general' && (<>
         <ContactsBlock settings={settings} onSaved={onSaved} />
         <LocationsBlock settings={settings} onSaved={onSaved} />

@@ -11,12 +11,11 @@ import Videos from './views/Videos'
 import Emplacement from './views/Emplacement'
 import Investors from './views/Investors'
 import Documents from './views/Documents'
-import Agenda from './views/Agenda'
 import Profile from './views/Profile'
 
 export type View =
   | 'dashboard' | 'parcours' | 'videos' | 'map'
-  | 'investisseurs' | 'documents' | 'agenda' | 'profil'
+  | 'investisseurs' | 'documents' | 'profil'
 
 export default function App() {
   const [data, setData] = useState<Bootstrap | null>(null)
@@ -49,7 +48,7 @@ export default function App() {
   // Scroll-spy : en page unique, le menu du header suit la section visible.
   useEffect(() => {
     if (!data) return
-    const ids = ['dashboard', 'parcours', 'agenda', 'map', 'videos', 'investisseurs']
+    const ids = ['dashboard', 'parcours', 'map', 'videos', 'investisseurs']
     const obs = new IntersectionObserver((entries) => {
       const hit = entries.filter((e) => e.isIntersecting)
         .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
@@ -123,23 +122,10 @@ export default function App() {
           4. les informations sur le groupe (vidéos, badges, investisseurs)
           Le profil (dossier, réponses, documents) vit dans le header. */}
       <div id="sec-dashboard"><Dashboard candidate={candidate} data={data} zone="top" sections={sections} onNav={(v) => nav(v as View)} /></div>
-      <div id="sec-parcours" style={{ scrollMarginTop: 76 }}><Parcours /></div>
+      {/* La prise de rendez-vous en ligne est retirée : le rendez-vous fixé par
+          le consultant (CRM) s'affiche dans le parcours et dans le dossier. */}
+      <div id="sec-parcours" style={{ scrollMarginTop: 76 }}><Parcours rdv={data.rdv ?? null} /></div>
       <Dashboard candidate={candidate} data={data} zone="infos" />
-      <div id="sec-agenda" style={{ scrollMarginTop: 76 }}>
-        {sections.agenda ? (
-          <Agenda agenda={data.agenda} interlocutor={candidate.interlocutor}
-            interlocutorPhoto={data.teamPhotos?.[candidate.interlocutor.trim().toLowerCase()]}
-            onBack={goDash} onBooked={load} />
-        ) : (
-          /* Section coupée dans le CRM : grisée plutôt qu'absente. */
-          <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '30px 28px' }}>
-            <div style={{ background: 'rgba(35,34,32,.035)', border: '1px dashed rgba(35,34,32,.16)', borderRadius: 18, padding: '26px 28px', opacity: 0.7 }}>
-              <p style={{ fontSize: 11, letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }}>Rendez-vous & entretien</p>
-              <p style={{ fontSize: 13.5, color: MUT, margin: '8px 0 0', lineHeight: 1.6 }}>La prise de rendez-vous n'est pas encore ouverte pour votre parcours — votre interlocuteur vous proposera un créneau.</p>
-            </div>
-          </div>
-        )}
-      </div>
       {sections.map && <div id="sec-map" style={{ scrollMarginTop: 76 }}><Emplacement candidate={candidate} opportunities={data.opportunities} locations={data.locations} onChosen={load} /></div>}
       {/* Zone « Découvrir le groupe » : bande de fond légèrement plus chaude,
           pour que l'œil sépare d'instinct « mon projet » des contenus L'Atelier By. */}
@@ -168,6 +154,26 @@ export default function App() {
             <button onClick={() => setProfilOpen(false)} aria-label="Fermer"
               style={{ position: 'sticky', top: 14, marginLeft: 'calc(100% - 52px)', width: 36, height: 36, borderRadius: '50%', border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: MUT, fontSize: 20, lineHeight: 1, cursor: 'pointer', zIndex: 2 }}>×</button>
             <Profile candidate={candidate} />
+            {/* Prochain rendez-vous (fixé par le consultant) — dans le dossier. */}
+            {data.rdv && (
+              <div className="la-pad" style={{ maxWidth: 920, margin: '0 auto', padding: '0 28px 8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1.5px solid ' + RUBY, borderRadius: 16, padding: '16px 20px', flexWrap: 'wrap' }}>
+                  <span style={{ width: 40, height: 40, flex: '0 0 auto', borderRadius: 12, background: '#F9EEF0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={RUBY} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+                  </span>
+                  <div style={{ flex: 1, minWidth: 200 }}>
+                    <div style={{ fontSize: 11, letterSpacing: '.16em', textTransform: 'uppercase', color: RUBY, fontWeight: 600 }}>Votre prochain rendez-vous</div>
+                    <div style={{ fontSize: 15, fontWeight: 600, color: '#232220', marginTop: 3 }}>{data.rdv.when}</div>
+                    <div style={{ fontSize: 12.5, color: MUT, marginTop: 2 }}>
+                      {[data.rdv.type, data.rdv.location, data.rdv.host ? 'avec ' + data.rdv.host : ''].filter(Boolean).join(' · ')}
+                    </div>
+                  </div>
+                  {data.rdv.meetUrl && (
+                    <a href={data.rdv.meetUrl} target="_blank" rel="noreferrer" style={{ flex: '0 0 auto', background: RUBY, color: '#fff', borderRadius: 999, padding: '10px 18px', fontSize: 12.5, fontWeight: 600, textDecoration: 'none' }}>Rejoindre la visio</a>
+                  )}
+                </div>
+              </div>
+            )}
             {sections.documents && <Documents documents={data.documents} onBack={() => setProfilOpen(false)} />}
           </div>
         </div>

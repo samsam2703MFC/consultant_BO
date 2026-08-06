@@ -831,6 +831,52 @@ function videos(int $cid): array
     return $out;
 }
 
+/**
+ * Prochain rendez-vous du candidat, planifié par son consultant dans le CRM
+ * (crm_appointments, rattaché par le nom de la fiche CRM — même e-mail).
+ * La prise de rendez-vous en ligne a été retirée : le rendez-vous s'affiche
+ * dans le parcours et le dossier dès que le consultant l'a fixé.
+ */
+function next_rdv(int $cid): ?array
+{
+    try {
+        $c = candidate_row($cid);
+        $email = strtolower(trim((string) ($c['email'] ?? '')));
+        if ($email === '') return null;
+        $st = db()->prepare('SELECT name FROM crm_candidates WHERE LOWER(email) = ? LIMIT 1');
+        $st->execute([$email]);
+        $name = (string) ($st->fetchColumn() ?: '');
+        if ($name === '') return null;
+        $st = db()->prepare(
+            "SELECT * FROM crm_appointments
+              WHERE prospect = ? AND status IN ('prevu','confirme') AND starts_at >= NOW()
+              ORDER BY starts_at ASC LIMIT 1"
+        );
+        $st->execute([$name]);
+        $r = $st->fetch();
+        if (!$r) return null;
+        // « mardi 12 août · 10h00 » — en français, heure belge.
+        $when = (string) $r['starts_at'];
+        try {
+            $d = new DateTime($when, new DateTimeZone('Europe/Brussels'));
+            $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+            $when = $jours[(int) $d->format('w')] . ' ' . (int) $d->format('j') . ' ' . fr_month((int) $d->format('n'))
+                  . ' · ' . $d->format('H\hi');
+        } catch (Throwable $e) { /* libellé brut à défaut */ }
+        $types = ['telephone' => 'Téléphone', 'visio' => 'Visioconférence', 'physique' => 'Sur place'];
+        return [
+            'title'    => (string) $r['title'],
+            'when'     => $when,
+            'type'     => $types[(string) ($r['appt_type'] ?? '')] ?? 'Rendez-vous',
+            'location' => (string) ($r['location'] ?? ''),
+            'host'     => (string) ($r['host_name'] ?? ''),
+            'meetUrl'  => (string) ($r['meet_url'] ?? ''),
+        ];
+    } catch (Throwable $e) {
+        return null;                       // tables CRM absentes : pas de rendez-vous
+    }
+}
+
 function documents(int $cid): array
 {
     $level = candidate_level($cid); // niveau effectif (parcours CRM + clôture)
@@ -954,6 +1000,9 @@ function bootstrap(int $cid): array
         'opportunities' => section_on('map') ? opportunities() : [],
         'investors'     => (section_on('investors') && $n2) ? investors() : [],
         'agenda'        => section_on('agenda') ? agenda($cid) : ['days' => [], 'booked' => null],
+        // Prochain rendez-vous fixé par le consultant (CRM) : affiché dans le
+        // parcours et le dossier — la prise de rendez-vous en ligne est retirée.
+        'rdv'           => next_rdv($cid),
     ] + portal_prefs();
 }
 

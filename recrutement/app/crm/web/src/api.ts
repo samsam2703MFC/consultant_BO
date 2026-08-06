@@ -302,6 +302,25 @@ export async function savePortalVideo(id: number | null, data: Partial<PortalVid
     return d?.video ?? null
   } catch { return null }
 }
+// « Mes documents » de l'espace candidat — gérés dans Paramètres.
+export type PortalDoc = { id: number; position: number; title: string; meta: string; requiresN2: boolean; legalNote: string }
+export async function listPortalDocs(): Promise<PortalDoc[]> {
+  try { const r = await apiFetch('/portal-docs'); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.docs) ? d.docs : [] } catch { return [] }
+}
+export async function savePortalDoc(id: number | null, data: Partial<PortalDoc> & { move?: 'up' | 'down' }): Promise<PortalDoc | null> {
+  try {
+    const r = id == null
+      ? await apiFetch('/portal-docs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      : await apiFetch(`/portal-docs/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return d?.doc ?? null
+  } catch { return null }
+}
+export async function deletePortalDoc(id: number): Promise<boolean> {
+  try { const r = await apiFetch(`/portal-docs/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
 export async function deletePortalVideo(id: number): Promise<boolean> {
   try { const r = await apiFetch(`/portal-videos/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
 }

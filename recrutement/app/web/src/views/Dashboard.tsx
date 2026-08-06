@@ -61,8 +61,10 @@ export default function Dashboard({ candidate, data, zone, sections, onNav }: {
     : pendingForm ? null   // la grande carte « À compléter » est déjà là
     : activeStep && activeStep.missing > 0
       ? { text: `${activeStep.missing} document${activeStep.missing > 1 ? 's' : ''} à fournir pour l'étape « ${activeStep.name} »`, cta: 'Voir mon étape', target: 'parcours' }
-    : sections?.agenda && !data.agenda.booked && data.agenda.days.length > 0
-      ? { text: 'Réservez votre entretien : des créneaux sont ouverts.', cta: 'Choisir un créneau', target: 'agenda' }
+    /* La prise de rendez-vous en ligne est retirée : le rendez-vous fixé par
+       le consultant s'affiche dans le parcours et le dossier. */
+    : data.rdv
+      ? { text: `Votre prochain rendez-vous : ${data.rdv.when}.`, cta: 'Voir le détail', target: 'parcours' }
     : sections?.map && !zoneChosen && data.opportunities.some((o) => o.kind === 'avail')
       ? { text: 'Choisissez l\'emplacement qui vous fait rêver.', cta: 'Voir les emplacements', target: 'map' }
     : nextVideo
