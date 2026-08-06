@@ -341,6 +341,8 @@ export type GeoStore = { id: number; name: string; city: string; address: string
 export type GeoCandidate = {
   name: string; zone: string; zip: string; province: string
   lat: number | null; lng: number | null; distanceKm: number | null
+  /** Magasin de rattachement (zone souhaitée, sinon le plus proche). */
+  storeId?: number | null
   status: 'actif' | 'converti' | 'arrêté'; createdAt: string; geocoded: boolean
 }
 export type GeoCampaign = { campaign: Campaign; store: GeoStore | null; stores: GeoStore[]; candidates: GeoCandidate[]; pending: number }

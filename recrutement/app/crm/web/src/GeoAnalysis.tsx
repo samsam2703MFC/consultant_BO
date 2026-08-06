@@ -20,14 +20,33 @@ const RUBY = '#9B2C2C'
 const GREEN = '#1A6629'
 const YELLOW = '#E0A81E'
 
+/* ---- couleurs par magasin : foncée = le magasin, claire = SES candidats ----- */
+export type ColorPair = { dark: string; light: string }
+const STORE_COLORS: ColorPair[] = [
+  { dark: '#8D1D2C', light: '#E8A9B2' },   // rubis
+  { dark: '#1A6629', light: '#A5D3AE' },   // vert
+  { dark: '#2E5E8C', light: '#A9C6E0' },   // bleu
+  { dark: '#4B3F7A', light: '#B7AFD8' },   // violet
+  { dark: '#6b4420', light: '#D3B492' },   // brun
+  { dark: '#0F766E', light: '#99D5CF' },   // sarcelle
+  { dark: '#B8842E', light: '#EBD3A4' },   // ambre
+  { dark: '#834C69', light: '#DBB4C9' },   // prune
+]
+const UNLINKED: ColorPair = { dark: '#5C5950', light: '#CFC9BF' }
+export const storeColorMap = (stores: GeoStore[]): Map<number, ColorPair> => {
+  const m = new Map<number, ColorPair>()
+  stores.forEach((st, i) => m.set(st.id, STORE_COLORS[i % STORE_COLORS.length]))
+  return m
+}
+
 /* ---- marqueurs personnalisés (divIcon : aucun asset externe) -------------- */
-const storeIcon = L.divIcon({
+const storeIcon = (color: string) => L.divIcon({
   className: '', iconSize: [26, 34], iconAnchor: [13, 32],
-  html: `<svg width="26" height="34" viewBox="0 0 24 30" fill="${ACCENT}" xmlns="http://www.w3.org/2000/svg"><path d="M12 0C6 0 2 4 2 10c0 7 10 20 10 20s10-13 10-20C22 4 18 0 12 0z"/><circle cx="12" cy="10" r="4" fill="#fff"/></svg>`,
+  html: `<svg width="26" height="34" viewBox="0 0 24 30" fill="${color}" xmlns="http://www.w3.org/2000/svg"><path d="M12 0C6 0 2 4 2 10c0 7 10 20 10 20s10-13 10-20C22 4 18 0 12 0z"/><circle cx="12" cy="10" r="4" fill="#fff"/></svg>`,
 })
-const candIcon = L.divIcon({
+const candIcon = (color: string) => L.divIcon({
   className: '', iconSize: [20, 26], iconAnchor: [10, 24],
-  html: `<svg width="20" height="26" viewBox="0 0 24 30" fill="${YELLOW}" stroke="#a97f10" stroke-width="1" xmlns="http://www.w3.org/2000/svg"><path d="M12 0C6 0 2 4 2 10c0 7 10 20 10 20s10-13 10-20C22 4 18 0 12 0z"/><circle cx="12" cy="10" r="3.6" fill="#fff" stroke="none"/></svg>`,
+  html: `<svg width="20" height="26" viewBox="0 0 24 30" fill="${color}" stroke="rgba(35,34,32,.35)" stroke-width="1" xmlns="http://www.w3.org/2000/svg"><path d="M12 0C6 0 2 4 2 10c0 7 10 20 10 20s10-13 10-20C22 4 18 0 12 0z"/><circle cx="12" cy="10" r="3.6" fill="#fff" stroke="none"/></svg>`,
 })
 
 export type GeoSelection = { kind: 'store'; store: GeoStore } | { kind: 'candidate'; cand: GeoCandidate }
@@ -55,16 +74,20 @@ export function CampaignMap({ stores, candidates, height = 420, onSelect }: {
     const geocoded = candidates.filter((c) => c.lat != null && c.lng != null)
     // Clustering au-delà de 25 candidats : la carte reste lisible à plusieurs milliers.
     const group: L.LayerGroup = geocoded.length > 25 ? L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 44 }) : L.layerGroup()
+    const colors = storeColorMap(stores)
     geocoded.forEach((c) => {
-      const m = L.marker([c.lat as number, c.lng as number], { icon: candIcon })
-      m.bindTooltip(`${c.name}${c.zip ? ' · ' + c.zip : ''}`, { direction: 'top', offset: [0, -22] })
+      const pair = (c.storeId != null ? colors.get(c.storeId) : undefined) ?? UNLINKED
+      const storeName = c.storeId != null ? stores.find((st) => st.id === c.storeId)?.name : undefined
+      const m = L.marker([c.lat as number, c.lng as number], { icon: candIcon(pair.light) })
+      m.bindTooltip(`${c.name}${c.zip ? ' · ' + c.zip : ''}${storeName ? ' → ' + storeName : ''}`, { direction: 'top', offset: [0, -22] })
       m.on('click', () => onSelect({ kind: 'candidate', cand: c }))
       group.addLayer(m)
       pts.push(L.latLng(c.lat as number, c.lng as number))
     })
     stores.forEach((store) => {
       if (store.lat == null || store.lng == null) return
-      const m = L.marker([store.lat, store.lng], { icon: storeIcon, zIndexOffset: 1000 })
+      const pair = colors.get(store.id) ?? UNLINKED
+      const m = L.marker([store.lat, store.lng], { icon: storeIcon(pair.dark), zIndexOffset: 1000 })
       m.bindTooltip(`Magasin — ${store.name}`, { direction: 'top', offset: [0, -28] })
       m.on('click', () => onSelect({ kind: 'store', store }))
       group.addLayer(m)
@@ -80,10 +103,26 @@ export function CampaignMap({ stores, candidates, height = 420, onSelect }: {
   return (
     <div style={{ position: 'relative' }}>
       <div ref={ref} style={{ height, borderRadius: 14, border: '1px solid rgba(35,34,32,.12)', zIndex: 0 }} />
-      {/* Légende */}
-      <div style={{ position: 'absolute', left: 10, bottom: 10, zIndex: 500, background: 'rgba(255,255,255,.95)', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '7px 12px', display: 'flex', gap: 14, fontSize: '11.5px', color: '#3A3833', fontWeight: 600 }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: '50%', background: ACCENT }} />Magasin{stores.length > 1 ? 's' : ''}</span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: '50%', background: YELLOW, border: '1px solid #a97f10' }} />Candidat</span>
+      {/* Légende : une paire de couleurs par magasin — foncé = le magasin,
+          clair = les candidats qui lui sont rattachés. */}
+      <div style={{ position: 'absolute', left: 10, bottom: 10, zIndex: 500, background: 'rgba(255,255,255,.95)', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 5, fontSize: '11px', color: '#3A3833', fontWeight: 600, maxWidth: 260 }}>
+        {stores.map((st) => {
+          const pair = storeColorMap(stores).get(st.id) ?? UNLINKED
+          return (
+            <span key={st.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ width: 11, height: 11, borderRadius: '50%', background: pair.dark, flex: '0 0 auto' }} />
+              <span style={{ width: 9, height: 9, borderRadius: '50%', background: pair.light, border: '1px solid rgba(35,34,32,.25)', flex: '0 0 auto' }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{st.name}</span>
+            </span>
+          )
+        })}
+        {candidates.some((c) => c.storeId == null) && (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ width: 9, height: 9, borderRadius: '50%', background: UNLINKED.light, border: '1px solid rgba(35,34,32,.25)', flex: '0 0 auto' }} />
+            <span>Non rattachés</span>
+          </span>
+        )}
+        <span style={{ fontWeight: 400, color: '#8A847C' }}>foncé = magasin · clair = ses candidats</span>
       </div>
     </div>
   )
@@ -172,6 +211,7 @@ export function GeoMarkerModal({ sel, data, onClose }: { sel: GeoSelection; data
           <div style={row}><span style={k}>Statut dans le pipeline</span><span style={{ ...v, color: sel.cand.status === 'converti' ? GREEN : sel.cand.status === 'arrêté' ? RUBY : '#232220' }}>{sel.cand.status}</span></div>
           <div style={row}><span style={k}>Date de candidature</span><span style={v}>{sel.cand.createdAt ? sel.cand.createdAt.slice(0, 10) : '—'}</span></div>
           {sel.cand.zone && <div style={row}><span style={k}>Emplacement souhaité</span><span style={v}>{sel.cand.zone}</span></div>}
+          {sel.cand.storeId != null && <div style={row}><span style={k}>Magasin de rattachement</span><span style={v}>{data.stores.find((st) => st.id === sel.cand.storeId)?.name ?? '—'}</span></div>}
         </>)}
 
         {province !== '' && (<>
@@ -269,8 +309,8 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
   const buckets = DIST_BUCKETS.map((b) => ({ label: b.label, value: dists.filter((d) => d >= b.min && d < b.max).length }))
 
   const exportCsv = () => {
-    const head = ['Nom', 'Code postal', 'Province', 'Distance (km)', 'Statut', 'Candidature', 'Géocodé']
-    const lines = sorted.map((c) => [c.name, c.zip, c.province, c.distanceKm ?? '', c.status, c.createdAt.slice(0, 10), c.geocoded ? 'oui' : 'non']
+    const head = ['Nom', 'Magasin', 'Code postal', 'Province', 'Distance (km)', 'Statut', 'Candidature', 'Géocodé']
+    const lines = sorted.map((c) => [c.name, (c.storeId != null ? data?.stores.find((x) => x.id === c.storeId)?.name : '') ?? '', c.zip, c.province, c.distanceKm ?? '', c.status, c.createdAt.slice(0, 10), c.geocoded ? 'oui' : 'non']
       .map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';'))
     const blob = new Blob(['﻿' + [head.join(';'), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
@@ -369,11 +409,16 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
           {sorted.length === 0 ? <GeoEmpty /> : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{th('name', 'Nom')}{th('zip', 'Commune (CP)')}{th('province', 'Région')}{th('distanceKm', 'Distance')}{th('status', 'Statut')}{th('createdAt', 'Candidature')}</tr></thead>
+                <thead><tr>{th('name', 'Nom')}{th('storeId', 'Magasin')}{th('zip', 'Commune (CP)')}{th('province', 'Région')}{th('distanceKm', 'Distance')}{th('status', 'Statut')}{th('createdAt', 'Candidature')}</tr></thead>
                 <tbody>
                   {sorted.map((c, i) => (
                     <tr key={i}>
                       <td style={{ ...td, fontWeight: 600 }}>{c.name}{!c.geocoded && <span title="Adresse non géocodable — absent de la carte" style={{ marginLeft: 6, fontSize: '10px', fontWeight: 700, color: '#a97f10', background: '#FDF3DC', borderRadius: 999, padding: '1px 7px' }}>hors carte</span>}</td>
+                      <td style={td}>{(() => {
+                        const st = c.storeId != null ? data.stores.find((x) => x.id === c.storeId) : undefined
+                        const pair = (c.storeId != null ? storeColorMap(data.stores).get(c.storeId) : undefined) ?? UNLINKED
+                        return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 9, height: 9, borderRadius: '50%', background: pair.dark, flex: '0 0 auto' }} />{st?.name ?? '—'}</span>
+                      })()}</td>
                       <td style={td}>{c.zip || '—'}</td>
                       <td style={td}>{c.province || '—'}</td>
                       <td style={td}>{c.distanceKm == null ? '—' : c.distanceKm + ' km'}</td>

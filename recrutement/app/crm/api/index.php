@@ -3947,13 +3947,27 @@ try {
                     if (!$stc->fetch()) $pending++;
                 }
             }
-            // Distance au magasin LE PLUS PROCHE de la campagne.
-            $dist = null;
-            if ($lat !== null) {
+            // Rattachement au magasin : d'abord l'emplacement souhaité du candidat
+            // (sa zone correspond à un magasin de la campagne), sinon le magasin
+            // géocodé le plus proche. La distance est celle vers SON magasin.
+            $norm = function (string $x): string { return mb_strtolower(trim(preg_replace('/\s*[—–-]\s*$/u', '', $x))); };
+            $zoneN = $norm((string) ($r['zone'] ?? ''));
+            $storeId = null; $dist = null;
+            if ($zoneN !== '') {
+                foreach ($stores as $sto) {
+                    if ($norm($sto['name']) === $zoneN || $norm($sto['city']) === $zoneN) { $storeId = $sto['id']; break; }
+                }
+            }
+            if ($storeId !== null && $lat !== null) {
+                foreach ($stores as $sto) {
+                    if ($sto['id'] === $storeId && $sto['lat'] !== null) { $dist = round(geo_distance_km((float) $sto['lat'], (float) $sto['lng'], $lat, $lng), 1); }
+                }
+            }
+            if ($storeId === null && $lat !== null) {
                 foreach ($stores as $sto) {
                     if ($sto['lat'] === null) continue;
                     $d = round(geo_distance_km((float) $sto['lat'], (float) $sto['lng'], $lat, $lng), 1);
-                    if ($dist === null || $d < $dist) $dist = $d;
+                    if ($dist === null || $d < $dist) { $dist = $d; $storeId = $sto['id']; }
                 }
             }
             $closed = (int) ($r['closed'] ?? 0) === 1;
@@ -3961,6 +3975,7 @@ try {
                 'name' => (string) $r['name'], 'zone' => (string) $r['zone'],
                 'zip' => $zip, 'province' => $zip !== '' ? be_province($zip) : '',
                 'lat' => $lat, 'lng' => $lng, 'distanceKm' => $dist,
+                'storeId' => $storeId,
                 'status' => $closed ? ((string) ($r['closure_reason'] ?? '') !== '' && preg_match('/abouti|ouverte/i', (string) $r['closure_reason']) ? 'converti' : 'arrêté') : 'actif',
                 'createdAt' => (string) ($r['created_at'] ?? ''),
                 'geocoded' => $lat !== null,
