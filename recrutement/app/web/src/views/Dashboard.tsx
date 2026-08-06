@@ -3,6 +3,7 @@ import { RUBY, ABR, INK, MUT } from '../lib/theme'
 import type { Bootstrap, Candidate } from '../lib/types'
 import { api } from '../lib/api'
 import FormModal from '../components/FormModal'
+import HostAvatar from '../components/HostAvatar'
 
 /**
  * Blocs d'accueil de la page unique, en deux zones :
@@ -160,14 +161,9 @@ export default function Dashboard({ candidate, data, zone, sections, onNav }: {
       <section>
         {/* Votre interlocuteur recrutement */}
         <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 18, padding: '26px 30px', display: 'flex', alignItems: 'center', gap: 22, flexWrap: 'wrap' }}>
-          {(() => {
-            // Portrait : la photo réglée dans le CRM (équipe), sinon les initiales.
-            const photo = data.teamPhotos?.[candidate.interlocutor.trim().toLowerCase()]
-            const initials = candidate.interlocutor.trim().split(/\s+/).map((w) => w[0] ?? '').join('').slice(0, 2).toUpperCase() || 'LB'
-            return photo
-              ? <img src={photo} alt={candidate.interlocutor} style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover', flex: '0 0 auto', border: '1px solid rgba(35,34,32,.1)' }} />
-              : <div style={{ width: 64, height: 64, borderRadius: '50%', background: ABR, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto', color: '#6b4420', fontSize: '20px', fontWeight: 600 }}>{initials}</div>
-          })()}
+          {/* Portrait : la photo réglée dans le CRM (équipe), sinon (ou si elle
+              ne charge pas) les initiales. */}
+          <HostAvatar photo={data.teamPhotos?.[candidate.interlocutor.trim().toLowerCase()]} name={candidate.interlocutor} size={64} />
           <div style={{ minWidth: 0, flex: 1 }}>
             <span style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: MUT, fontWeight: 500 }}>Votre interlocuteur recrutement</span>
             <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', marginTop: 3 }}>{candidate.interlocutor}</div>

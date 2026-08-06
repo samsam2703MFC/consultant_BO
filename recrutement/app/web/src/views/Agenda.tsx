@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { RUBY, ABR, INK, MUT, HAIR, FONT } from '../lib/theme'
+import { RUBY, INK, MUT, HAIR, FONT } from '../lib/theme'
 import { Clock, Check } from '../components/Icons'
+import HostAvatar from '../components/HostAvatar'
 import { api } from '../lib/api'
 import type { Agenda as AgendaData } from '../lib/types'
 
@@ -46,11 +47,6 @@ export default function Agenda({
     color: selected ? RUBY : INK, fontSize: '13px', fontWeight: 500, cursor: 'pointer',
     fontFamily: FONT, transition: 'all .2s', whiteSpace: 'nowrap',
   })
-
-  const initials = interlocutor.trim().split(/\s+/).map((w) => w[0] ?? '').join('').slice(0, 2).toUpperCase() || 'LB'
-  const avatar = interlocutorPhoto
-    ? <img src={interlocutorPhoto} alt={interlocutor} style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', flex: '0 0 auto', border: '1px solid rgba(35,34,32,.1)' }} />
-    : <span style={{ width: 34, height: 34, borderRadius: '50%', background: ABR, color: '#6b4420', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto', fontSize: '12px', fontWeight: 600 }}>{initials}</span>
 
   const showSlots = !chosen || changing
 
@@ -105,7 +101,7 @@ export default function Agenda({
                   <span style={{ fontSize: '13.5px', color: INK }}>Visioconférence</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  {avatar}
+                  <HostAvatar photo={interlocutorPhoto} name={interlocutor} size={34} />
                   <span style={{ fontSize: '13.5px', color: INK }}>avec {interlocutor}</span>
                 </div>
               </div>
