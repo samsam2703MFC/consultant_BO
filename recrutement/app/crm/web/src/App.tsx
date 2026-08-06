@@ -812,9 +812,11 @@ export default function App() {
                         <div style={{ height: 5, borderRadius: 5, background: '#EFEAE1', overflow: 'hidden' }}><div style={{ width: ((sidx + 1) / N * 100) + '%', height: '100%', background: ACCENT, borderRadius: 5, transition: 'width .3s' }} /></div>
                       </div>
                       {/* Micro-modules de l'étape du candidat : ✓ verte = validé,
-                          pictogramme grisé = en attente de sa réponse. */}
-                      <div className="crm-hidecol" style={{ flex: '0 0 auto', display: 'flex', gap: 5 }}>
-                        {stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled).map((sm) => {
+                          pictogramme grisé = en attente. Largeur FIXE quelle que
+                          soit la ligne : les colonnes ne bougent jamais, avec ou
+                          sans pastille (2 pastilles max, puis « +n »). */}
+                      <div className="crm-hidecol" style={{ width: 56, flex: '0 0 auto', display: 'flex', gap: 5, alignItems: 'center' }}>
+                        {stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled).slice(0, 2).map((sm) => {
                           const fid = Number((sm.config as { formId?: number } | null)?.formId ?? 0)
                           const done = sm.moduleKey === 'questionnaire' && fid > 0 && !!c.email && answeredForms.has(`${c.email.toLowerCase()}|${fid}`)
                           return (
@@ -825,6 +827,9 @@ export default function App() {
                             </span>
                           )
                         })}
+                        {stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled).length > 2 && (
+                          <span style={{ fontSize: 10.5, color: '#B8B2A8', fontWeight: 600 }}>+{stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled).length - 2}</span>
+                        )}
                       </div>
                       <div className="crm-cand-status" style={{ width: 120, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
                       <div style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'center' }}>
