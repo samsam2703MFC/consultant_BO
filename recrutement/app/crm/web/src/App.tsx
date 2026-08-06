@@ -761,10 +761,18 @@ export default function App() {
   // Localisations proposées dans la fiche candidat : emplacements réels
   // (cd_opportunities) et zones du CRM. « En attente » couvre les candidats
   // venus du formulaire sans emplacement choisi.
+  // UNIQUEMENT les emplacements actifs (onglet Emplacements, non archivés).
+  // La valeur actuelle du candidat est normalisée vers le libellé canonique
+  // (« Tubize — » hérité s'affiche « Tubize ») ; une zone historique qui ne
+  // correspond à aucun emplacement actif reste proposée pour ne pas mentir
+  // sur la fiche, mais rien d'autre ne s'ajoute.
+  const activeOppNames = s.opportunities.filter((o) => !o.archived).map(oppName)
+  const cdZoneCanonical = cd && cd.zone && cd.zone !== PENDING_ZONE
+    ? (activeOppNames.find((n) => zoneKey(n) === zoneKey(cd.zone)) ?? cd.zone)
+    : ''
   const zoneOptions = [...new Set([
-    ...s.opportunities.filter((o) => !o.archived).map(oppName),
-    ...s.zones.map((z) => z.name),
-    ...(cd && cd.zone && cd.zone !== PENDING_ZONE ? [cd.zone] : []),
+    ...activeOppNames,
+    ...(cdZoneCanonical && !activeOppNames.some((n) => zoneKey(n) === zoneKey(cdZoneCanonical)) ? [cdZoneCanonical] : []),
   ])]
   // « Candidats en suivi » : les candidats dont le parcours est arrêté/abandonné
   // sortent du pipeline (retrouvables dans Archives, la recherche et le tableau
@@ -1294,7 +1302,7 @@ export default function App() {
                   <Chevron />
                 </button>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12, color: ACCENT }}><Pin /><span style={sectionLabel}>Localisation</span></div>
-                <select className="crm-in" value={cd.zone || PENDING_ZONE} onChange={(e) => { const v = e.target.value; patchCand((c) => { c.zone = v }) }} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>
+                <select className="crm-in" value={cdZoneCanonical || PENDING_ZONE} onChange={(e) => { const v = e.target.value; patchCand((c) => { c.zone = v }) }} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>
                   <option value={PENDING_ZONE}>{PENDING_ZONE}</option>
                   {zoneOptions.map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
