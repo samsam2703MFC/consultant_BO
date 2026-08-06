@@ -183,6 +183,18 @@ export default function App() {
   // Un autre consultant a enregistré depuis notre lecture : on suspend
   // l'enregistrement automatique jusqu'à ce que l'utilisateur recharge.
   const [staleConflict, setStaleConflict] = useState(false)
+  // Ne PAS réécrire un état qui vient d'être relu du serveur (chargement,
+  // rafraîchissement au focus / périodique, reprise après conflit) : sans ce
+  // garde-fou, chaque relecture déclenchait une sauvegarde « à blanc » qui
+  // incrémentait la révision — et l'onglet d'en face voyait alors un faux
+  // conflit à chaque rafraîchissement. Seules les vraies modifications locales
+  // doivent enregistrer.
+  const skipSave = useRef(false)
+  // Sérialisation des enregistrements : jamais deux PUT /state en vol en même
+  // temps. Le second partirait avec l'ancienne révision (le premier ne l'a pas
+  // encore mise à jour) et se ferait rejeter par son propre travail (409).
+  const savingRef = useRef(false)
+  const saveAgainRef = useRef(false)
   const [search, setSearch] = useState('')
   const [searchResults, setSearchResults] = useState<SearchResult[]>([])
   const [candAppts, setCandAppts] = useState<Appointment[]>([])
@@ -238,6 +250,14 @@ export default function App() {
   const N = s.stages.length
   const set = (patch: Partial<State> | ((st: State) => Partial<State>)) =>
     setS((st) => ({ ...st, ...(typeof patch === 'function' ? patch(st) : patch) }))
+
+  // Applique un état relu du serveur SANS le réenregistrer aussitôt : le prochain
+  // passage de l'effet d'autosave est neutralisé (voir skipSave). Toute relecture
+  // (chargement, focus, refresh périodique, reprise après conflit) passe par ici.
+  const applyServerState = (d: { stages: State['stages']; candidates: State['candidates']; zones?: State['zones'] }) => {
+    skipSave.current = true
+    set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES })
+  }
 
   // Lus par le gestionnaire Échap, qui n'est pas réabonné à chaque frappe : il
   // faut une réf (sa fermeture retiendrait sinon une valeur périmée).
@@ -301,7 +321,7 @@ export default function App() {
       // sauvegarde auto : l'état local est encore celui par défaut (aucun candidat,
       // étapes en dur) et un PUT /state écraserait la configuration réelle.
       if (!d) { setSaveErr(true); return }
-      set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES })
+      applyServerState(d)
       loaded.current = true
     })
     listOpportunities().then((o) => set({ opportunities: o }))
@@ -347,7 +367,7 @@ export default function App() {
     refreshUnreadMail()
     // Entrer dans le suivi recharge la liste depuis le serveur : les candidats
     // du formulaire landing y apparaissent aussitôt (bug « ne remontent pas »).
-    if (!editingRef.current) getState().then((d) => { if (d) set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES }) })
+    if (!editingRef.current) getState().then((d) => { if (d) applyServerState(d) })
   }, [s.view])
   // À l'ouverture de la modale d'arrêt : proposer l'e-mail si le candidat a une
   // adresse et le SMTP est connecté ; réinitialiser le template.
@@ -357,18 +377,32 @@ export default function App() {
     setStopMail(!!(cd?.email && settings?.smtpConfigured))
   }, [s.showClosure])
   const newCandidates = seenReady.current ? s.candidates.filter((c) => !seen.has(candKey(c))).length : 0
+  // Toujours le dernier état sous la main : l'enregistrement re-déclenché après
+  // celui en vol part avec les modifications les plus récentes, jamais périmées.
+  const stateForSaveRef = useRef({ stages: s.stages, candidates: s.candidates, zones: s.zones })
+  stateForSaveRef.current = { stages: s.stages, candidates: s.candidates, zones: s.zones }
+  const flushSave = () => {
+    if (staleConflict) return
+    // Un seul PUT /state en vol : si un autre est déjà parti, on note qu'il
+    // faudra rejouer à son retour, avec l'état frais.
+    if (savingRef.current) { saveAgainRef.current = true; return }
+    savingRef.current = true
+    saveState(stateForSaveRef.current).then((r) => {
+      savingRef.current = false
+      setSaveErr(!r.ok)
+      if (!r.ok && r.stale) { setStaleConflict(true); saveAgainRef.current = false; return }
+      if (saveAgainRef.current) { saveAgainRef.current = false; flushSave() }
+    })
+  }
   useEffect(() => {
     if (!loaded.current) return
+    // État venant du serveur (relecture) : ne pas le réécrire (voir skipSave).
+    if (skipSave.current) { skipSave.current = false; return }
     // Conflit non résolu : on arrête d'écrire. Réessayer ne ferait qu'échouer
     // en boucle, et l'utilisateur doit d'abord décider quoi faire de ses
     // modifications (bouton « Recharger » du bandeau).
     if (staleConflict) return
-    const t = setTimeout(() => {
-      saveState({ stages: s.stages, candidates: s.candidates, zones: s.zones }).then((r) => {
-        setSaveErr(!r.ok)
-        if (!r.ok && r.stale) setStaleConflict(true)
-      })
-    }, 600)
+    const t = setTimeout(flushSave, 600)
     return () => clearTimeout(t)
   }, [s.stages, s.candidates, s.zones, staleConflict])
 
@@ -378,7 +412,7 @@ export default function App() {
   const reloadAfterConflict = async () => {
     const d = await getState()
     if (!d) { setFlash({ ok: false, msg: 'Rechargement impossible — vérifiez votre connexion.' }); return }
-    set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES })
+    applyServerState(d)
     setStaleConflict(false); setSaveErr(false)
     setFlash({ ok: true, msg: 'État rechargé depuis le serveur.' })
   }
@@ -390,7 +424,7 @@ export default function App() {
   useEffect(() => {
     const onFocus = () => {
       if (authRef.current !== 'in' || editingRef.current) return
-      getState().then((d) => { if (d) set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES }) })
+      getState().then((d) => { if (d) applyServerState(d) })
       listOpportunities().then((o) => set({ opportunities: o }))
       // Les réglages (emplacements de rendez-vous, sections du portail…), les
       // campagnes et les annexes d'étape vivent hors de /state : sans ça, un
