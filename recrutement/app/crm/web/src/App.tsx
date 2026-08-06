@@ -1166,8 +1166,8 @@ export default function App() {
                     <CandidateTimeline messages={candMsgs} appointments={candAppts} stages={s.stages} currentStage={csidx} />
                   </div>
                 )}
-                <button className="crm-card" onClick={() => set({ stageModalOpen: true })} style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '15px 18px', marginBottom: 24, cursor: 'pointer', transition: 'border-color .2s,box-shadow .25s' }}>
-                  <span style={chip(status(cd, s.stages))}>{status(cd, s.stages).label}</span>
+                <button className="crm-card" onClick={() => set({ stageModalOpen: true })} style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: 24, cursor: 'pointer', transition: 'border-color .2s,box-shadow .25s' }}>
+                  <span style={{ ...chip(status(cd, s.stages)), flex: '0 0 auto' }}>{status(cd, s.stages).label}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: '13px', color: '#5C5950' }}>Étape {csidx + 1}/{N} · <b style={{ color: '#232220', fontWeight: 600 }}>{mStage!.name}</b></div>
                     <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>Gérer les documents & annotations</div>
