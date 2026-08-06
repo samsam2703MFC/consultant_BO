@@ -1422,6 +1422,7 @@ export default function App() {
                 <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 6 }}><Speech /><span style={sectionLabel}>Annotations de cette étape</span></div>
                   <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginBottom: 14 }}>Le fil complet, étape par étape, est dans la fiche du candidat (« voir la fiche »).</div>
+                  {cd.notes.some((n) => n.stageIdx === csidx) && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
                     {cd.notes.filter((n) => n.stageIdx === csidx).map((n, i) => (
                       <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '12px 14px' }}>
@@ -1438,8 +1439,8 @@ export default function App() {
                         <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#5C5950' }}>{n.text}</div>
                       </div>
                     ))}
-                    {cd.notes.filter((n) => n.stageIdx === csidx).length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: 2 }}>Aucune annotation sur cette étape.</div>}
                   </div>
+                  )}
                   <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: 12 }}>
                     <textarea className="crm-in" rows={2} value={s.noteDraft} onChange={(e) => set({ noteDraft: e.target.value })} placeholder="Ajouter une annotation…" style={{ width: '100%', boxSizing: 'border-box', border: 'none', background: 'none', fontSize: '13.5px', lineHeight: 1.5, color: '#232220', outline: 'none', resize: 'vertical' }} />
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
