@@ -348,6 +348,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
 function json_out($data, int $code = 200): void
 {
     http_response_code($code);
+    // Données candidat toujours fraîches : jamais de JSON resservi du cache
+    // navigateur (le badge « Mon dossier », le parcours… doivent suivre le CRM).
+    header('Cache-Control: no-store');
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
@@ -548,9 +551,11 @@ function derived_state(array $c): array
             // appelle documents, vidéos, emplacements…) : on ne relit le CRM
             // qu'une fois. Aucune route du portail n'écrit dans crm_candidates.
             static $crmCache = [];
-            $key = (string) $c['email'];
+            // Correspondance insensible à la casse et aux espaces : la fiche
+            // CRM a pu être encodée « Jean@… » quand le portail a « jean@… ».
+            $key = strtolower(trim((string) $c['email']));
             if (!array_key_exists($key, $crmCache)) {
-                $st = db()->prepare('SELECT stage_idx, closed, closure_reason FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
+                $st = db()->prepare('SELECT stage_idx, closed, closure_reason FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY id DESC LIMIT 1');
                 $st->execute([$key]);
                 $crmCache[$key] = $st->fetch() ?: null;
             }
