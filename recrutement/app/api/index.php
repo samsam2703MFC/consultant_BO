@@ -1052,6 +1052,7 @@ function opportunities(): array
         return [
             'city'       => $r['city'],
             'spot'       => $r['spot'],
+            'zip'        => (string) ($r['postal_code'] ?? ''),
             'surf'       => $r['surface'],
             'ca'         => $r['revenue'],
             'inv'        => $r['investment'],

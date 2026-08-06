@@ -23,7 +23,7 @@ const kindStyle = (k: string): React.CSSProperties => {
 const kindLabel = (k: string) => KINDS.find((x) => x.value === k)?.label ?? k
 
 const emptyOpp = (): Partial<Opportunity> => ({
-  position: 0, city: '', spot: '', surface: '', revenue: '', investment: '',
+  position: 0, city: '', spot: '', postalCode: '', surface: '', revenue: '', investment: '',
   completion: '', status: 'Disponible', kind: 'avail', photo: null, archived: 0, lat: null, lng: null,
 })
 
@@ -155,6 +155,7 @@ export default function Emplacements() {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <Field label="Ville"><input style={input} value={editing.city ?? ''} onChange={(e) => set({ city: e.target.value })} /></Field>
+              <Field label="Code postal"><input style={input} inputMode="numeric" maxLength={12} value={editing.postalCode ?? ''} onChange={(e) => set({ postalCode: e.target.value })} placeholder="1435" /></Field>
               <Field label="Emplacement / adresse (Google)">
                 <AddressAutocomplete value={editing.spot ?? ''} apiKey={mapsKey || undefined} style={input}
                   placeholder={mapsKey ? 'Rechercher une adresse…' : 'Adresse (clé Google Maps non configurée)'}

@@ -478,6 +478,7 @@ function opp_row(array $r): array
         'investment' => $r['investment'],
         'completion' => $r['completion'],
         'status'     => $r['status'],
+        'postalCode' => (string) ($r['postal_code'] ?? ''),
         'kind'       => $r['kind'],
         'photo'      => $r['photo'],
         // Études de marché (PDF) attachées à l'emplacement (colonnes auto-créées).
@@ -507,6 +508,9 @@ function opp_ensure_market_columns(): void
         if (!$has) {
             db()->exec('ALTER TABLE cd_opportunities ADD COLUMN market_pre_file VARCHAR(255) NULL, ADD COLUMN market_full_file VARCHAR(255) NULL');
         }
+        // Code postal de l'emplacement (formulaire Emplacements + carte du portail).
+        $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'postal_code'")->fetch();
+        if (!$has) db()->exec("ALTER TABLE cd_opportunities ADD COLUMN postal_code VARCHAR(12) NOT NULL DEFAULT ''");
     } catch (Throwable $e) { /* privilèges/absence : dégradation propre */ }
 }
 
@@ -597,11 +601,13 @@ function opp_has_map_columns(): bool
 /** Insert (id null) or update an opportunity; returns its id. */
 function opp_save(?int $id, array $b): int
 {
+    opp_ensure_market_columns();                    // crée postal_code au besoin
     $kinds = ['avail', 'signed', 'works', 'prospect'];
     $f = [
         'position'   => (int) ($b['position'] ?? 0),
         'city'       => mb_substr(trim((string) ($b['city'] ?? '')), 0, 80),
         'spot'       => mb_substr(trim((string) ($b['spot'] ?? '')), 0, 120),
+        'postal_code' => mb_substr(trim((string) ($b['postalCode'] ?? '')), 0, 12),
         'surface'    => mb_substr(trim((string) ($b['surface'] ?? '')), 0, 20),
         'revenue'    => mb_substr(trim((string) ($b['revenue'] ?? '')), 0, 20),
         'investment' => mb_substr(trim((string) ($b['investment'] ?? '')), 0, 20),

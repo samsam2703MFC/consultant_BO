@@ -77,6 +77,8 @@ export interface MapLocation {
 export interface Opportunity {
   city: string
   spot: string
+  /** Code postal de l'emplacement — précise l'adresse (carte, géocodage). */
+  zip?: string
   surf: string
   ca: string
   inv: string

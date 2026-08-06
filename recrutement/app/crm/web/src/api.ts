@@ -7,7 +7,7 @@ export type Session = { authenticated: boolean; user: CrmUser | null }
 
 export type OppKind = 'avail' | 'signed' | 'works' | 'prospect'
 export type Opportunity = {
-  id: number; position: number; city: string; spot: string; surface: string
+  id: number; position: number; city: string; spot: string; postalCode?: string; surface: string
   revenue: string; investment: string; completion: string; status: string
   kind: OppKind; photo: string | null; archived: number
   // Études de marché (PDF) attachées à l'emplacement.

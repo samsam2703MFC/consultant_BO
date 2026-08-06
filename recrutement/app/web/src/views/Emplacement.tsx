@@ -24,7 +24,7 @@ export default function Emplacement({ candidate, opportunities, locations, onCho
 
   const label = (o: Opportunity) => `${o.city}${o.spot ? ' — ' + o.spot : ''}`
   // Adresse réelle géocodable : ville + rue/emplacement, séparés par une virgule.
-  const addrOf = (o: Opportunity) => [o.spot, o.city].filter(Boolean).join(', ')
+  const addrOf = (o: Opportunity) => [o.spot, [o.zip, o.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')
   // Seuls les emplacements disponibles se choisissent.
   const choices = opportunities.filter((o) => o.kind === 'avail')
   const zone = (candidate.zone || '').trim()
