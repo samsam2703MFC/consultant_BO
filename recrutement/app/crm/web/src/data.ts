@@ -7,7 +7,7 @@ export type Stage = {
   // Rétro-agenda : durée indicative de l'étape en jours, affichée au candidat.
   durationDays?: number | null
 }
-export type Note = { text: string; private: boolean; author: string; date: string }
+export type Note = { text: string; private: boolean; author: string; date: string; stageIdx?: number | null }
 export type DocState = Record<string, { received: boolean; file: string }>
 /** Données saisies par le candidat dans le portail (lecture seule côté CRM). */
 export type PortalProfile = {

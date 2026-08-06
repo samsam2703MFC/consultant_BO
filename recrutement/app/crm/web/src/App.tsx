@@ -529,7 +529,9 @@ export default function App() {
     // Signée par le consultant réellement connecté (et non « Vous ») : la note
     // reste attribuable une fois relue par un autre membre de l'équipe.
     const author = user?.name || user?.email || 'Consultant'
-    patchCand((c) => { c.notes = [{ text: t, private: priv, author, date: "à l'instant" } as Note, ...c.notes] })
+    // Rattachée à l'étape où en est le candidat : l'annotation suit le parcours.
+    const stageIdx = cd ? clamp(cd.stageIdx, N) : null
+    patchCand((c) => { c.notes = [{ text: t, private: priv, author, date: "à l'instant", stageIdx } as Note, ...c.notes] })
     set({ noteDraft: '', notePrivate: false })
   }
   /**
@@ -1369,9 +1371,12 @@ export default function App() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
                     {cd.notes.map((n, i) => (
                       <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '12px 14px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
                           <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220' }}>{n.author}</span>
                           <span style={{ fontSize: '11px', color: '#B8B2A8' }}>{n.date}</span>
+                          {n.stageIdx != null && s.stages[n.stageIdx] && (
+                            <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#5C5950', background: '#F1ECE4', borderRadius: 999, padding: '2px 9px' }}>Étape {n.stageIdx + 1} · {s.stages[n.stageIdx].name}</span>
+                          )}
                           <span style={{ flex: 1 }} />
                           <span style={n.private ? notePrivBadge : notePubBadge}>{n.private ? <><LockTiny />Privée</> : <><EyeTiny />Publique</>}</span>
                         </div>
@@ -1744,18 +1749,33 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
         </div>
         )
       })()}
-      {(() => {
-        // Rapport partageable : on ne reporte QUE les annotations publiques ;
-        // les privées restent à la seule vue des consultants (jamais imprimées).
-        const pub = cd.notes.filter((n) => !n.private)
-        if (pub.length === 0) return null
+      {cd.notes.length > 0 && (() => {
+        // Le dossier PDF est l'outil complet du consultant : il reprend TOUTES
+        // les annotations, groupées par étape (les notes générales en tête).
+        // Les privées y figurent, clairement marquées « interne ».
+        const byStage = new Map<number, typeof cd.notes>()
+        const general: typeof cd.notes = []
+        cd.notes.forEach((n) => {
+          if (n.stageIdx == null || !stages[n.stageIdx]) { general.push(n); return }
+          const arr = byStage.get(n.stageIdx) ?? []; arr.push(n); byStage.set(n.stageIdx, arr)
+        })
+        const groups: { title: string; notes: typeof cd.notes }[] = []
+        if (general.length) groups.push({ title: 'Notes générales', notes: general })
+        ;[...byStage.keys()].sort((a, b) => a - b).forEach((si) => groups.push({ title: `Étape ${si + 1} — ${stages[si].name}`, notes: byStage.get(si)! }))
         return (
           <div style={{ pageBreakInside: 'avoid', border: '1px solid rgba(35,34,32,.15)', borderRadius: 10, padding: '14px 16px', marginBottom: 24 }}>
-            <div style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#5C5950', marginBottom: 10 }}>Annotations</div>
-            {pub.map((n, ni) => (
-              <div key={ni} style={{ padding: '7px 0', borderTop: ni ? '1px dotted rgba(35,34,32,.14)' : 'none' }}>
-                <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 2 }}>{n.author}{n.date ? ' · ' + n.date : ''}</div>
-                <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#3A3833' }}>{n.text}</div>
+            <div style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#5C5950', marginBottom: 10 }}>Annotations du dossier</div>
+            {groups.map((g, gi) => (
+              <div key={gi} style={{ marginTop: gi ? 12 : 0 }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#8D1D2C', marginBottom: 4 }}>{g.title}</div>
+                {g.notes.map((n, ni) => (
+                  <div key={ni} style={{ padding: '6px 0', borderTop: ni ? '1px dotted rgba(35,34,32,.12)' : 'none' }}>
+                    <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 2 }}>
+                      {n.author}{n.date ? ' · ' + n.date : ''}{n.private ? ' · privée (interne)' : ''}
+                    </div>
+                    <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#3A3833' }}>{n.text}</div>
+                  </div>
+                ))}
               </div>
             ))}
           </div>
