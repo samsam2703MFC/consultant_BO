@@ -526,7 +526,10 @@ export default function App() {
   const submitNote = () => {
     const t = s.noteDraft.trim(); if (!t) return
     const priv = s.notePrivate
-    patchCand((c) => { c.notes = [{ text: t, private: priv, author: 'Vous', date: "à l'instant" } as Note, ...c.notes] })
+    // Signée par le consultant réellement connecté (et non « Vous ») : la note
+    // reste attribuable une fois relue par un autre membre de l'équipe.
+    const author = user?.name || user?.email || 'Consultant'
+    patchCand((c) => { c.notes = [{ text: t, private: priv, author, date: "à l'instant" } as Note, ...c.notes] })
     set({ noteDraft: '', notePrivate: false })
   }
   /**
@@ -800,7 +803,15 @@ export default function App() {
                       <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 13 }}>
                         <span style={avatar(i)}>{initials(c.name)}</span>
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: '14.5px', fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
+                          <div style={{ fontSize: '14.5px', fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: 7 }}>
+                            {c.name}
+                            {c.notes.length > 0 && (
+                              <span title={`${c.notes.length} annotation${c.notes.length > 1 ? 's' : ''}${c.notes.some((n) => n.private) ? ' (dont des notes privées)' : ''}`}
+                                style={{ flex: '0 0 auto', display: 'inline-flex', color: c.notes.some((n) => n.private) ? '#8A847C' : '#1A6629' }}>
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+                              </span>
+                            )}
+                          </div>
                           <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 1 }}>Mis à jour {c.updated}</div>
                         </div>
                       </div>
@@ -1379,7 +1390,7 @@ export default function App() {
                       <span style={{ flex: 1 }} />
                       <button className="crm-cta" onClick={submitNote} style={{ border: 'none', background: '#232220', color: '#fff', borderRadius: 9, padding: '9px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s' }}>Ajouter</button>
                     </div>
-                    <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 8, lineHeight: 1.4 }}>Une annotation <b style={{ color: '#1A6629', fontWeight: 600 }}>publique</b> est visible par le candidat ; une <b style={{ color: '#5C5950', fontWeight: 600 }}>privée</b> reste interne à l'équipe.</div>
+                    <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 8, lineHeight: 1.4 }}>Une annotation <b style={{ color: '#1A6629', fontWeight: 600 }}>publique</b> peut figurer dans les rapports partagés ; une <b style={{ color: '#5C5950', fontWeight: 600 }}>privée</b> reste sur la fiche, entre consultants.</div>
                   </div>
                 </section>
                 <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 20, marginTop: 22 }}>
@@ -1731,6 +1742,23 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
           <div style={{ fontSize: '12px', color: '#5C5950', marginBottom: cd.closureNote ? 6 : 0 }}>{stopName ? `Arrêté à l'étape « ${stopName} »` : ''}{cd.closedBy ? ` · par ${cd.closedBy}` : ''}</div>
           {cd.closureNote && <div style={{ fontSize: '13px', lineHeight: 1.55, color: '#3F5B4C' }}>{cd.closureNote}</div>}
         </div>
+        )
+      })()}
+      {(() => {
+        // Rapport partageable : on ne reporte QUE les annotations publiques ;
+        // les privées restent à la seule vue des consultants (jamais imprimées).
+        const pub = cd.notes.filter((n) => !n.private)
+        if (pub.length === 0) return null
+        return (
+          <div style={{ pageBreakInside: 'avoid', border: '1px solid rgba(35,34,32,.15)', borderRadius: 10, padding: '14px 16px', marginBottom: 24 }}>
+            <div style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#5C5950', marginBottom: 10 }}>Annotations</div>
+            {pub.map((n, ni) => (
+              <div key={ni} style={{ padding: '7px 0', borderTop: ni ? '1px dotted rgba(35,34,32,.14)' : 'none' }}>
+                <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 2 }}>{n.author}{n.date ? ' · ' + n.date : ''}</div>
+                <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#3A3833' }}>{n.text}</div>
+              </div>
+            ))}
+          </div>
         )
       })()}
       {stages.map((stg, i) => {
