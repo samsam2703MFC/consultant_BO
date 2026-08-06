@@ -482,6 +482,9 @@ function crm_ensure_stage_appt_date(): void
         // Étape rattachée à une annotation (NULL = note générale du dossier).
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_notes LIKE 'stage_idx'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_notes ADD COLUMN stage_idx SMALLINT NULL');
+        // Note épinglée (étoile) : sortie du fil d'activité, mise en avant.
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_notes LIKE 'starred'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_notes ADD COLUMN starred TINYINT(1) NOT NULL DEFAULT 0');
     } catch (Throwable $e) { /* dégradation propre */ }
 }
 
@@ -4138,7 +4141,7 @@ function read_state(): array
     // candidates + notes + docs
     $notesByCand = [];
     foreach ($pdo->query('SELECT * FROM crm_notes ORDER BY candidate_id, position')->fetchAll() as $n) {
-        $notesByCand[$n['candidate_id']][] = ['text' => $n['body'], 'private' => (bool) $n['is_private'], 'author' => $n['author'], 'date' => $n['date_label'], 'stageIdx' => isset($n['stage_idx']) && $n['stage_idx'] !== null ? (int) $n['stage_idx'] : null];
+        $notesByCand[$n['candidate_id']][] = ['text' => $n['body'], 'private' => (bool) $n['is_private'], 'author' => $n['author'], 'date' => $n['date_label'], 'stageIdx' => isset($n['stage_idx']) && $n['stage_idx'] !== null ? (int) $n['stage_idx'] : null, 'starred' => (bool) ($n['starred'] ?? 0)];
     }
     $docsByCand = [];
     foreach ($pdo->query('SELECT * FROM crm_candidate_docs')->fetchAll() as $d) {
@@ -4303,7 +4306,7 @@ function write_state(array $st): int
         // sauvegarde, faussant les filtres par période, le coût par lead et le
         // compteur « nouveaux candidats » de la PWA propriétaire.
         $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,first_name,last_name,phone,lead_status,source,campaign_id,is_manual,notes_text,created_by,closed_stage_idx,closed_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
-        $insNote = $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label,stage_idx) VALUES (?,?,?,?,?,?,?)');
+        $insNote = $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label,stage_idx,starred) VALUES (?,?,?,?,?,?,?,?)');
         $insCDoc = $pdo->prepare('INSERT INTO crm_candidate_docs (candidate_id,stage_idx,doc_name,file_name,received) VALUES (?,?,?,?,?)');
         foreach (($st['candidates'] ?? []) as $i => $c) {
             $email = trim((string) ($c['email'] ?? ''));
@@ -4330,7 +4333,7 @@ function write_state(array $st): int
             ]);
             $cid = (int) $pdo->lastInsertId();
             foreach (($c['notes'] ?? []) as $ni => $n) {
-                $insNote->execute([$cid, $ni, (string) ($n['text'] ?? ''), !empty($n['private']) ? 1 : 0, (string) ($n['author'] ?? ''), (string) ($n['date'] ?? ''), (isset($n['stageIdx']) && $n['stageIdx'] !== null && $n['stageIdx'] !== '') ? (int) $n['stageIdx'] : null]);
+                $insNote->execute([$cid, $ni, (string) ($n['text'] ?? ''), !empty($n['private']) ? 1 : 0, (string) ($n['author'] ?? ''), (string) ($n['date'] ?? ''), (isset($n['stageIdx']) && $n['stageIdx'] !== null && $n['stageIdx'] !== '') ? (int) $n['stageIdx'] : null, !empty($n['starred']) ? 1 : 0]);
             }
             foreach ((array) ($c['docState'] ?? []) as $key => $d) {
                 if (!is_array($d) || empty($d['received'])) continue;
@@ -4363,7 +4366,7 @@ function write_state(array $st): int
             ]);
             $cid = (int) $pdo->lastInsertId();
             foreach ($o['notes'] as $ni => $n) {
-                $insNote->execute([$cid, $ni, $n['body'], (int) $n['is_private'], $n['author'], $n['date_label'], isset($n['stage_idx']) && $n['stage_idx'] !== null ? (int) $n['stage_idx'] : null]);
+                $insNote->execute([$cid, $ni, $n['body'], (int) $n['is_private'], $n['author'], $n['date_label'], isset($n['stage_idx']) && $n['stage_idx'] !== null ? (int) $n['stage_idx'] : null, (int) ($n['starred'] ?? 0)]);
             }
             foreach ($o['docs'] as $d) {
                 $insCDoc->execute([$cid, (int) $d['stage_idx'], $d['doc_name'], $d['file_name'], (int) $d['received']]);

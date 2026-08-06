@@ -534,6 +534,9 @@ export default function App() {
     patchCand((c) => { c.notes = [{ text: t, private: priv, author, date: "à l'instant", stageIdx } as Note, ...c.notes] })
     set({ noteDraft: '', notePrivate: false })
   }
+  // Épingle / désépingle une annotation. Une note étoilée est mise à part
+  // (section « épinglées ») ; la retirer la renvoie dans le fil d'activité.
+  const toggleNoteStar = (idx: number) => patchCand((c) => { c.notes = c.notes.map((n, i) => (i === idx ? { ...n, starred: !n.starred } : n)) })
   /**
    * Ouvre l'aperçu de l'e-mail de l'étape pour le candidat (variables résolues),
    * prêt à l'envoi. Renvoie true si l'aperçu s'affiche, false sinon (pas d'e-mail
@@ -1162,8 +1165,8 @@ export default function App() {
                         faisaient double emploi avec les réponses aux questionnaires,
                         qui sont désormais la source unique affichée ici. */}
                     <CandidateFormAnswers email={cd.email ?? ''} />
-                    <CandidateNotesThread notes={cd.notes} stages={s.stages} />
-                    <CandidateTimeline messages={candMsgs} appointments={candAppts} stages={s.stages} currentStage={csidx} />
+                    <PinnedNotes notes={cd.notes} onToggleStar={toggleNoteStar} />
+                    <CandidateTimeline messages={candMsgs} appointments={candAppts} notes={cd.notes} stages={s.stages} currentStage={csidx} onToggleStar={toggleNoteStar} />
                   </div>
                 )}
                 <button className="crm-card" onClick={() => set({ stageModalOpen: true })} style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: 24, cursor: 'pointer', transition: 'border-color .2s,box-shadow .25s' }}>
@@ -1381,6 +1384,7 @@ export default function App() {
                           )}
                           <span style={{ flex: 1 }} />
                           <span style={n.private ? notePrivBadge : notePubBadge}>{n.private ? <><LockTiny />Privée</> : <><EyeTiny />Publique</>}</span>
+                          <StarToggle on={!!n.starred} onClick={() => toggleNoteStar(cd.notes.indexOf(n))} />
                         </div>
                         <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#5C5950' }}>{n.text}</div>
                       </div>
@@ -1773,7 +1777,7 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
                 {g.notes.map((n, ni) => (
                   <div key={ni} style={{ padding: '6px 0', borderTop: ni ? '1px dotted rgba(35,34,32,.12)' : 'none' }}>
                     <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 2 }}>
-                      {n.author}{n.date ? ' · ' + n.date : ''}{n.private ? ' · privée (interne)' : ''}
+                      {n.author}{n.date ? ' · ' + n.date : ''}{n.private ? ' · privée (interne)' : ''}{n.starred ? ' · ★ épinglée' : ''}
                     </div>
                     <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#3A3833' }}>{n.text}</div>
                   </div>
@@ -2129,37 +2133,36 @@ function Help({ title, children, align = 'left' }: { title?: string; children: R
   )
 }
 
-/** Fil des annotations du candidat, groupé par étape du parcours (notes
- *  générales en tête). Chaque étape ne montre que SES annotations. */
-function CandidateNotesThread({ notes, stages }: { notes: Note[]; stages: Stage[] }) {
-  if (notes.length === 0) return null
-  const general = notes.filter((n) => n.stageIdx == null || !stages[n.stageIdx])
-  const groups: { key: string; title: string; notes: Note[] }[] = []
-  if (general.length) groups.push({ key: 'gen', title: 'Notes générales', notes: general })
-  stages.forEach((st, i) => {
-    const ns = notes.filter((n) => n.stageIdx === i)
-    if (ns.length) groups.push({ key: 'st' + i, title: `Étape ${i + 1} · ${st.name}`, notes: ns })
-  })
+/** Bouton étoile pour épingler / désépingler une annotation. Plein = épinglée. */
+function StarToggle({ on, onClick }: { on: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick} title={on ? 'Retirer l’épingle (renvoie la note dans le fil d’activité)' : 'Épingler cette note en haut de la fiche'}
+      style={{ flex: '0 0 auto', border: 'none', background: 'none', cursor: 'pointer', padding: 2, lineHeight: 0, color: on ? '#E0A81E' : '#C9C3B8' }}>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.8 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z" /></svg>
+    </button>
+  )
+}
+
+/** Notes épinglées (★) — mises à part du fil d'activité. Retirer l'étoile
+ *  renvoie la note dans le fil. Les autres annotations vivent dans le fil
+ *  d'activité (voir CandidateTimeline). */
+function PinnedNotes({ notes, onToggleStar }: { notes: Note[]; onToggleStar: (idx: number) => void }) {
+  const pinned = notes.map((n, i) => ({ n, i })).filter((x) => x.n.starred)
+  if (pinned.length === 0) return null
   return (
     <section style={{ marginBottom: 22 }}>
-      <SectionHead icon={<><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></>}>Fil des annotations</SectionHead>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {groups.map((g) => (
-          <div key={g.key}>
-            <div style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#8D1D2C', fontWeight: 700, marginBottom: 7 }}>{g.title}</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {g.notes.map((n, i) => (
-                <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 13px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
-                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#232220' }}>{n.author}</span>
-                    <span style={{ fontSize: '11px', color: '#B8B2A8' }}>{n.date}</span>
-                    <span style={{ flex: 1 }} />
-                    <span style={n.private ? notePrivBadge : notePubBadge}>{n.private ? <><LockTiny />Privée</> : <><EyeTiny />Publique</>}</span>
-                  </div>
-                  <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#5C5950' }}>{n.text}</div>
-                </div>
-              ))}
+      <SectionHead icon={<><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.8 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z" /></>}>Notes épinglées</SectionHead>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {pinned.map(({ n, i }) => (
+          <div key={i} style={{ background: '#FFFDF5', border: '1px solid rgba(224,168,30,.32)', borderRadius: 12, padding: '11px 13px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: '#232220' }}>{n.author}</span>
+              <span style={{ fontSize: '11px', color: '#B8B2A8' }}>{n.date}</span>
+              <span style={{ flex: 1 }} />
+              <span style={n.private ? notePrivBadge : notePubBadge}>{n.private ? <><LockTiny />Privée</> : <><EyeTiny />Publique</>}</span>
+              <StarToggle on onClick={() => onToggleStar(i)} />
             </div>
+            <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#5C5950' }}>{n.text}</div>
           </div>
         ))}
       </div>
@@ -2171,9 +2174,9 @@ function CandidateNotesThread({ notes, stages }: { notes: Note[]; stages: Stage[
  *  sections repliables. Un e-mail est rattaché à l'étape dont il porte le nom
  *  en tag (les e-mails d'étape le portent) ; sinon il tombe dans « Hors étape ».
  *  Les rendez-vous suivent l'étape du candidat au moment où on l'ouvre. */
-function CandidateTimeline({ messages, appointments, stages, currentStage }: { messages: Message[]; appointments: Appointment[]; stages: Stage[]; currentStage: number }) {
+function CandidateTimeline({ messages, appointments, notes, stages, currentStage, onToggleStar }: { messages: Message[]; appointments: Appointment[]; notes: Note[]; stages: Stage[]; currentStage: number; onToggleStar: (idx: number) => void }) {
   const fmt = (t: number) => new Date(t).toLocaleDateString('fr-BE', { day: '2-digit', month: 'short', year: '2-digit' }) + ' · ' + new Date(t).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
-  type Item = { icon: string; title: string; sub: string; when: string; sort: number; stage: number }
+  type Item = { icon: string; title: string; sub: string; when: string; sort: number; stage: number; note?: { idx: number; private: boolean } }
   const items: Item[] = []
   const stageOf = (tags?: string[]) => {
     if (!tags) return -1
@@ -2191,6 +2194,15 @@ function CandidateTimeline({ messages, appointments, stages, currentStage }: { m
     if (a.status === 'annule') parts.push('annulé')
     items.push({ icon: APPT_TYPES.find((x) => x.value === a.apptType)?.icon ?? '🗓', title: a.title, sub: parts.join(' · '), when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0, stage: currentStage })
   }
+  // Annotations NON épinglées : elles vivent dans le fil, à l'étape à laquelle
+  // elles sont rattachées (sinon « Hors étape »). Faute d'horodatage fiable, on
+  // les place en tête de leur groupe, la plus récente d'abord (cd.notes est déjà
+  // trié du plus récent au plus ancien). Les épinglées restent à part.
+  notes.forEach((n, gi) => {
+    if (n.starred) return
+    const stage = (n.stageIdx != null && stages[n.stageIdx]) ? n.stageIdx : -1
+    items.push({ icon: '📝', title: n.text, sub: `Note · ${n.author}${n.private ? ' · privée' : ''} · ${n.date}`, when: '', sort: 9e15 - gi, stage, note: { idx: gi, private: n.private } })
+  })
   if (items.length === 0) return null
   items.sort((x, y) => y.sort - x.sort)
   // Groupes : une étape par bloc (celles qui ont de l'activité), plus « Hors étape ».
@@ -2218,9 +2230,14 @@ function CandidateTimeline({ messages, appointments, stages, currentStage }: { m
                 <div key={k} style={{ display: 'flex', gap: 11, padding: '9px 2px', borderTop: '1px solid rgba(35,34,32,.06)' }}>
                   <span style={{ flex: '0 0 auto', fontSize: 15, lineHeight: '18px' }}>{it.icon}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.title}</div>
+                    {it.note ? (
+                      <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#232220', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{it.title}</div>
+                    ) : (
+                      <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.title}</div>
+                    )}
                     <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 1 }}>{it.sub}{it.when ? ' · ' + it.when : ''}</div>
                   </div>
+                  {it.note && <StarToggle on={false} onClick={() => onToggleStar(it.note!.idx)} />}
                 </div>
               ))}
             </div>
