@@ -559,7 +559,20 @@ function derived_state(array $c): array
                 $closed = (int) ($r['closed'] ?? 0) === 1;
                 $reason = (string) ($r['closure_reason'] ?? '');
                 if ($level < 2 && (int) $r['stage_idx'] >= portal_n2_stage()) {
-                    $level = 2; $step = max($step, 3); $comp = max($comp, 90);
+                    $level = 2; $step = max($step, 3);
+                }
+                // Progression RÉELLE du dossier : étapes terminées / total du
+                // parcours CRM (le champ completion de cd_candidates est une
+                // valeur d'amorçage, jamais mise à jour — « 65 % » alors que le
+                // candidat est à 1/14). Un parcours abouti vaut 100 %.
+                static $stageCount = null;
+                if ($stageCount === null) {
+                    $stageCount = (int) db()->query('SELECT COUNT(*) FROM crm_stages')->fetchColumn();
+                }
+                if ($stageCount > 0) {
+                    $doneStages = max(0, min((int) $r['stage_idx'], $stageCount));
+                    $comp = (int) round($doneStages / $stageCount * 100);
+                    if ($closed && closure_is_success($reason)) $comp = 100;
                 }
             }
         } catch (Throwable $e) { /* crm table/column may be absent — ignore */ }
