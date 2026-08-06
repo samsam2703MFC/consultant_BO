@@ -1088,15 +1088,33 @@ export default function App() {
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
                         {z.list.map(({ c, i }) => {
-                          const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]; const st = status(c, s.stages)
+                          const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]
+                          // Micro-modules demandés à l'étape courante : une seule
+                          // colonne d'icône (la première pastille, « +n » en info-bulle)
+                          // — même logique que les lignes du Suivi.
+                          const mods = stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled)
+                          const m0 = mods[0]
+                          const fid = m0 ? Number((m0.config as { formId?: number } | null)?.formId ?? 0) : 0
+                          const done = !!m0 && m0.moduleKey === 'questionnaire' && fid > 0 && !!c.email && answeredForms.has(`${c.email!.toLowerCase()}|${fid}`)
                           return (
-                            <div key={i} onClick={() => set({ openCand: i })} className="crm-row" style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', transition: 'background .18s' }}>
+                            <div key={i} onClick={() => set({ openCand: i })} className="crm-row" style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', transition: 'background .18s' }}>
                               <span style={avatar(i, 30)}>{initials(c.name)}</span>
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
-                                <div style={{ fontSize: '11.5px', color: '#8A847C' }}>{stg.name} · {sidx + 1}/{N}</div>
+                                <div style={{ fontSize: '11.5px', color: '#8A847C', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stg.name}</div>
                               </div>
-                              <span style={{ width: 9, height: 9, borderRadius: '50%', background: st.dot, flex: '0 0 auto' }} />
+                              {/* Colonnes de largeur FIXE : l'icône module puis le badge
+                                  d'étape restent alignés verticalement sur toutes les tuiles. */}
+                              <span style={{ width: 24, height: 24, flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                                {m0 && (
+                                  <span title={`${mods.map((m) => m.title).join(' · ')} — ${done ? 'validé par le candidat · voir ses réponses' : 'en attente'}${mods.length > 1 ? ` (+${mods.length - 1})` : ''}`}
+                                    onClick={done ? (e) => { e.stopPropagation(); void openAnswers(c.name, c.email ?? '', fid) } : undefined}
+                                    style={{ width: 24, height: 24, borderRadius: 7, background: done ? '#E7F2EA' : '#F1EFEA', border: '1px solid ' + (done ? 'rgba(26,102,41,.25)' : 'rgba(35,34,32,.1)'), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: done ? 'pointer' : 'default' }}>
+                                    {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 12, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(m0.moduleKey).icon}</span>}
+                                  </span>
+                                )}
+                              </span>
+                              <span title={stg.name} style={{ width: 46, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', fontSize: '11px', fontWeight: 700, color: '#5C5950', background: '#F1EFEA', border: '1px solid rgba(35,34,32,.08)', borderRadius: 999, padding: '3px 0' }}>{sidx + 1}/{N}</span>
                             </div>
                           )
                         })}
