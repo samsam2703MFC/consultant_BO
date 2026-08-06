@@ -566,19 +566,21 @@ function derived_state(array $c): array
                 if ($level < 2 && (int) $r['stage_idx'] >= portal_n2_stage()) {
                     $level = 2; $step = max($step, 3);
                 }
-                // Progression RÉELLE du dossier : étapes terminées / total du
-                // parcours CRM (le champ completion de cd_candidates est une
-                // valeur d'amorçage, jamais mise à jour — « 65 % » alors que le
-                // candidat est à 1/14). Un parcours abouti vaut 100 %.
-                static $stageCount = null;
-                if ($stageCount === null) {
-                    $stageCount = (int) db()->query('SELECT COUNT(*) FROM crm_stages')->fetchColumn();
-                }
-                if ($stageCount > 0) {
-                    $doneStages = max(0, min((int) $r['stage_idx'], $stageCount));
-                    $comp = (int) round($doneStages / $stageCount * 100);
-                    if ($closed && closure_is_success($reason)) $comp = 100;
-                }
+            }
+            // Progression RÉELLE du dossier : étapes terminées / total du
+            // parcours CRM — la même jauge que « x/14 terminées ». Le champ
+            // completion de cd_candidates est une valeur d'amorçage jamais mise
+            // à jour (« 65 % » alors que le parcours affiche 0/14) : dès que le
+            // parcours existe, il fait foi — fiche CRM introuvable = 0 étape
+            // terminée, exactement comme l'affichage du parcours.
+            static $stageCount = null;
+            if ($stageCount === null) {
+                $stageCount = (int) db()->query('SELECT COUNT(*) FROM crm_stages')->fetchColumn();
+            }
+            if ($stageCount > 0) {
+                $doneStages = $r ? max(0, min((int) $r['stage_idx'], $stageCount)) : 0;
+                $comp = (int) round($doneStages / $stageCount * 100);
+                if ($closed && closure_is_success($reason)) $comp = 100;
             }
         } catch (Throwable $e) { /* crm table/column may be absent — ignore */ }
     }
@@ -707,7 +709,9 @@ function parcours(int $cid): array
     $crmId = null; $active = 0; $closed = false;
     if ($email !== '') {
         try {
-            $st = db()->prepare('SELECT id, stage_idx, closed FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
+            // Insensible à la casse/espaces : même normalisation que le badge
+            // « Mon dossier » — les deux doivent trouver la même fiche.
+            $st = db()->prepare('SELECT id, stage_idx, closed FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY id DESC LIMIT 1');
             $st->execute([$email]);
             if ($r = $st->fetch()) {
                 $crmId = (int) $r['id'];
