@@ -219,8 +219,9 @@ function form_submit(int $cid, int $formId, array $b): array
         $values[(int) $f['id']] = mb_substr($v, 0, 4000);
     }
 
-    // Premier envoi ou correction ? Le consultant n'est prévenu qu'une fois,
-    // au premier envoi — pas à chaque retouche d'une réponse.
+    // Premier envoi ou correction ? Les deux préviennent le consultant — une
+    // correction silencieuse lui ferait lire des réponses périmées. L'objet
+    // distingue simplement les deux cas.
     $firstSubmit = form_submitted_at($formId, $email) === null;
 
     ensure_form_answers_schema();
@@ -237,7 +238,7 @@ function form_submit(int $cid, int $formId, array $b): array
         $pdo->rollBack();
         json_out(['error' => 'save_failed'], 500);
     }
-    if ($firstSubmit) form_notify_consultant($cid, $def, $email);
+    form_notify_consultant($cid, $def, $email, $firstSubmit);
     return ['ok' => true, 'submittedAt' => form_submitted_at($formId, $email)];
 }
 
@@ -247,7 +248,7 @@ function form_submit(int $cid, int $formId, array $b): array
  * Best-effort : un échec d'envoi ne doit pas faire échouer l'enregistrement,
  * la copie tracée dans la Messagerie du CRM garde de toute façon la trace.
  */
-function form_notify_consultant(int $cid, array $def, string $email): void
+function form_notify_consultant(int $cid, array $def, string $email, bool $first = true): void
 {
     try {
         $c = candidate_row($cid);
@@ -258,8 +259,8 @@ function form_notify_consultant(int $cid, array $def, string $email): void
         $bodyTpl = setting('form_notify_body')
             ?: "Le candidat {nom} pour la localisation de {zone} a rempli le formulaire « {formulaire} ».";
         $vars = ['{nom}' => $name, '{zone}' => $zone, '{formulaire}' => (string) $def['name'], '{email}' => $email];
-        $subject = strtr($subjTpl, $vars);
-        $body = strtr($bodyTpl, $vars);
+        $subject = strtr($subjTpl, $vars) . ($first ? '' : ' (réponses mises à jour)');
+        $body = strtr($bodyTpl, $vars) . ($first ? '' : "\n\nIl s'agit d'une mise à jour de réponses déjà envoyées.");
         $to = setting('lead_mail_to') ?: (setting('recruiter_email') ?: 'franchise@atelierby.be');
         $sent = false; $err = null;
         if (smtp_configured()) $sent = smtp_send($to, $subject, $body, $err, [], mail_html_for($body));
