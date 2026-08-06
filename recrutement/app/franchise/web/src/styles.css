@@ -8,6 +8,10 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; background: #FCFBF8; scroll-behavior: smooth; }
+/* Police de marque sur body : tout ce qui se monte hors du conteneur de
+   l'app (portails React, modales, overlays) en hérite d'office — plus de
+   retombée sur la police système. */
+body { font-family: 'Gotham', -apple-system, system-ui, sans-serif; color: #232220; -webkit-font-smoothing: antialiased; }
 #root { min-height: 100vh; }
 section[id] { scroll-margin-top: 88px; }
 ::selection { background: #8D1D2C; color: #fff; }
