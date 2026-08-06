@@ -5,6 +5,12 @@ import type { Bootstrap, Candidate } from './types'
 // Apache Alias). Override with VITE_API_BASE for a cross-origin API.
 const BASE = (import.meta.env.VITE_API_BASE as string) || './api'
 
+// Session expirée en cours de route : TOUS les appels passent par req(), donc
+// un seul point d'accroche suffit pour ramener l'écran de connexion — plutôt
+// que des états trompeurs (« parcours pas encore ouvert », erreurs muettes).
+let onUnauthorized: (() => void) | null = null
+export function setUnauthorizedHandler(fn: (() => void) | null) { onUnauthorized = fn }
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(BASE + path, {
     credentials: 'include',
@@ -12,6 +18,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   })
   if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/login') && onUnauthorized) onUnauthorized()
     let detail: unknown = null
     try { detail = await res.json() } catch { /* ignore */ }
     throw new ApiError(res.status, detail)

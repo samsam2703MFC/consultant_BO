@@ -532,6 +532,9 @@ export default function App() {
         stageIdx: clamp(c.stageIdx > idx ? c.stageIdx - 1 : c.stageIdx, stages.length),
         closedStageIdx: c.closedStageIdx == null ? c.closedStageIdx : (shift(c.closedStageIdx) ?? clamp(c.closedStageIdx, stages.length)),
         docState: remapDocState(c.docState, shift),
+        // Les annotations suivent leur étape : celles de l'étape supprimée
+        // deviennent générales (null), les suivantes se décalent d'un cran.
+        notes: c.notes.map((n) => (n.stageIdx == null ? n : { ...n, stageIdx: shift(n.stageIdx) })),
       }))
       return { stages, candidates, openIdx: null }
     })
@@ -549,6 +552,8 @@ export default function App() {
         stageIdx: swap(c.stageIdx),
         closedStageIdx: c.closedStageIdx == null ? c.closedStageIdx : swap(c.closedStageIdx),
         docState: remapDocState(c.docState, swap),
+        // Les annotations restent rattachées à LEUR étape quand elle bouge.
+        notes: c.notes.map((n) => (n.stageIdx == null ? n : { ...n, stageIdx: swap(n.stageIdx) })),
       }))
       let openIdx = st.openIdx; if (openIdx === i) openIdx = j; else if (openIdx === j) openIdx = i
       return { stages, candidates, openIdx }

@@ -19,7 +19,17 @@
 
 declare(strict_types=1);
 
+// Production : jamais d'erreur PHP dans la réponse JSON — tout au log serveur.
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
+
 session_name('pwa_rec_own');
+// Cookie durci : HttpOnly + SameSite=Lax + Secure en HTTPS (détection proxy
+// incluse) — conditionnel pour ne pas casser le développement en http://.
+$secureCookie = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $secureCookie, 'httponly' => true, 'samesite' => 'Lax']);
 session_start();
 
 header('Content-Type: application/json; charset=utf-8');
@@ -206,10 +216,12 @@ try {
         $email = strtolower(trim((string) ($b['email'] ?? '')));
         $pass = (string) ($b['password'] ?? '');
         if ($email === '' || $pass === '') out(['error' => 'invalid'], 422);
-        $st = db()->prepare('SELECT name, email, role, password_hash FROM crm_users WHERE LOWER(email) = ? LIMIT 1');
+        // Même règle que le CRM : un compte désactivé ne se connecte plus.
+        $st = db()->prepare('SELECT name, email, role, password_hash, active FROM crm_users WHERE LOWER(email) = ? LIMIT 1');
         $st->execute([$email]);
         $u = $st->fetch();
-        if (!$u || !password_verify($pass, (string) $u['password_hash'])) out(['error' => 'bad_credentials'], 401);
+        if (!$u || !password_verify($pass, (string) $u['password_hash']) || !(int) ($u['active'] ?? 1)) out(['error' => 'bad_credentials'], 401);
+        session_regenerate_id(true);                     // anti-fixation de session
         $_SESSION['owner'] = ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']];
         out(['ok' => true, 'user' => $_SESSION['owner']]);
     }
@@ -224,6 +236,7 @@ try {
             usleep(350000);                              // freine la force brute
             out(['error' => 'bad_token'], 401);
         }
+        session_regenerate_id(true);                     // anti-fixation de session
         $_SESSION['owner'] = ['name' => 'Propriétaire', 'email' => '', 'role' => 'owner'];
         out(['ok' => true, 'user' => $_SESSION['owner']]);
     }
@@ -406,5 +419,6 @@ try {
 
     out(['error' => 'not_found'], 404);
 } catch (Throwable $e) {
-    out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
+    error_log('pwa_rec_own api: ' . $e->getMessage());
+    out(['error' => 'server_error'], 500);
 }

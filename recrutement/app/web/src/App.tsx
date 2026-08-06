@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, ApiError } from './lib/api'
+import { api, ApiError, setUnauthorizedHandler } from './lib/api'
 import { RUBY, MUT } from './lib/theme'
 import type { Bootstrap } from './lib/types'
 import Header from './components/Header'
@@ -37,6 +37,14 @@ export default function App() {
   }, [])
 
   useEffect(() => { load() }, [load])
+
+  // Session expirée pendant l'utilisation (onglet resté ouvert) : n'importe
+  // quel appel API en 401 ramène l'écran de connexion, au lieu de laisser des
+  // sections se vider ou afficher des messages trompeurs.
+  useEffect(() => {
+    setUnauthorizedHandler(() => setNeedLogin(true))
+    return () => setUnauthorizedHandler(null)
+  }, [])
 
   // Scroll-spy : en page unique, le menu du header suit la section visible.
   useEffect(() => {

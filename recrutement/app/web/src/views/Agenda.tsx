@@ -28,16 +28,25 @@ export default function Agenda({
 }) {
   const [chosen, setChosen] = useState<string | null>(agenda.booked)
   const [changing, setChanging] = useState(false)
+  const [bookErr, setBookErr] = useState('')
 
   const book = async (slotId: number, label: string) => {
-    setChosen(label) // optimiste
+    // Optimiste, mais JAMAIS de fausse confirmation : si l'enregistrement
+    // échoue (session expirée, créneau déjà pris, panne), on revient à l'état
+    // précédent, on ré-affiche les créneaux et on le dit clairement.
+    const prev = chosen
+    const prevChanging = changing
+    setChosen(label)
     setChanging(false)
+    setBookErr('')
     try {
       const r = await api.book(slotId)
       setChosen(r.booked)
       onBooked() // le reste de la page reflète le rendez-vous aussitôt
     } catch {
-      /* la valeur optimiste reste affichée ; le prochain chargement corrigera */
+      setChosen(prev)
+      setChanging(prevChanging || !prev)
+      setBookErr("La réservation n'a pas pu être enregistrée — le créneau est peut-être déjà pris ou votre session a expiré. Rechargez la page et réessayez.")
     }
   }
 
@@ -61,6 +70,12 @@ export default function Agenda({
           Un premier échange pour parler de votre projet, votre zone et vos questions.
         </p>
       </div>
+
+      {bookErr && (
+        <div role="alert" style={{ background: '#FBEEEF', border: '1px solid rgba(155,44,44,.28)', color: '#9B2C2C', borderRadius: 12, padding: '12px 16px', fontSize: '13px', fontWeight: 500, lineHeight: 1.5, marginBottom: 18 }}>
+          {bookErr}
+        </div>
+      )}
 
       {/* Confirmation en tête quand le rendez-vous est pris. */}
       {chosen && (

@@ -3,3 +3,7 @@ web/dist/
 /public/
 *.tsbuildinfo
 *.log
+
+# identifiants locaux DB + clé Anthropic (jamais commités)
+api/config.local.php
+api/.env

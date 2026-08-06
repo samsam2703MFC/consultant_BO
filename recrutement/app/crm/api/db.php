@@ -25,7 +25,8 @@ function db(): PDO
     } catch (PDOException $e) {
         http_response_code(500);
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['error' => 'db_connection_failed', 'message' => $e->getMessage()]);
+        error_log('db connect: ' . $e->getMessage());
+        echo json_encode(['error' => 'db_connection_failed']);
         exit;
     }
 

@@ -11,6 +11,12 @@
  */
 declare(strict_types=1);
 
+// Production : jamais d'erreur PHP dans la réponse JSON — tout au log serveur.
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
+
+
 require __DIR__ . '/db.php';
 require __DIR__ . '/mailer.php';
 $config = require __DIR__ . '/config.php';
@@ -369,7 +375,8 @@ try {
     $pdo->commit();
 } catch (Throwable $e) {
     $pdo->rollBack();
-    out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
+    error_log('franchise api: ' . $e->getMessage());
+    out(['error' => 'server_error'], 500);
 }
 
 // La demande est enregistrée : les e-mails partent ensuite, hors transaction,

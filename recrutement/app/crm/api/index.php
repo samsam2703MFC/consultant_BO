@@ -9,12 +9,23 @@
  */
 declare(strict_types=1);
 
+// Production : jamais d'erreur PHP dans la réponse JSON — tout au log serveur.
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
+
 require __DIR__ . '/db.php';
 $config = require __DIR__ . '/config.php';
 
 // Dedicated session name so the consultant login never collides with the
 // candidate portal session on a shared domain.
 session_name('crm_sid');
+// Cookie durci : HttpOnly + SameSite=Lax (anti-CSRF de base sur les routes
+// mutantes) + Secure dès que la connexion est en HTTPS (détection proxy
+// incluse) — conditionnel pour ne pas casser le développement en http://.
+$secureCookie = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $secureCookie, 'httponly' => true, 'samesite' => 'Lax']);
 session_start();
 
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -937,6 +948,21 @@ function setting_put(string $key, string $value): void
 {
     db()->prepare('INSERT INTO crm_settings (skey, svalue) VALUES (?, ?) ON DUPLICATE KEY UPDATE svalue = VALUES(svalue)')
         ->execute([$key, $value]);
+}
+
+/**
+ * Incrémente la révision d'état. À appeler après TOUTE écriture directe dans
+ * une table possédée par /state (crm_candidates…) faite hors de write_state :
+ * sans ça, un onglet ouvert garde une révision « à jour » en apparence et son
+ * prochain enregistrement complet écrase (ou ressuscite) la modification.
+ * Avec le bump, il reçoit un 409 et recharge — rien ne se perd en silence.
+ */
+function crm_bump_state_rev(): void
+{
+    try {
+        db()->exec("INSERT INTO crm_settings (skey, svalue) VALUES ('state_rev', '1')
+                    ON DUPLICATE KEY UPDATE svalue = CAST(svalue AS UNSIGNED) + 1");
+    } catch (Throwable $e) { /* best-effort : ne bloque jamais l'écriture principale */ }
 }
 
 /** Motifs d'arrêt du parcours par défaut (repris côté front si l'admin n'en a pas défini). */
@@ -2546,8 +2572,13 @@ function create_manual_candidate($b): array
     ]);
     $id = (int) db()->lastInsertId();
     $r = db()->query('SELECT * FROM crm_candidates WHERE id = ' . $id)->fetch();
+    // Écriture directe dans une table /state : les autres onglets doivent le
+    // savoir (409 + rechargement) plutôt que d'écraser la fiche au prochain
+    // enregistrement complet. Le créateur, lui, reçoit la nouvelle révision
+    // dans la réponse pour continuer sans conflit.
+    crm_bump_state_rev();
     audit_log('candidate_created', 'candidate', (string) $r['name'], ['manual' => true, 'zone' => (string) $r['zone'], 'campaignId' => $r['campaign_id'] !== null ? (int) $r['campaign_id'] : null]);
-    return ['ok' => true, 'candidate' => [
+    return ['ok' => true, 'rev' => (int) (setting('state_rev') ?? 0), 'candidate' => [
         'name' => $r['name'], 'zone' => $r['zone'], 'stageIdx' => (int) $r['stage_idx'],
         'email' => $r['email'] ?? '', 'waiting' => false, 'updated' => $r['updated_label'],
         'docState' => (object) [], 'notes' => [],
@@ -3111,7 +3142,7 @@ try {
             } else {
                 out(['error' => 'bad_op'], 422);
             }
-        } catch (Throwable $e) { out(['error' => 'remap_failed', 'message' => $e->getMessage()], 500); }
+        } catch (Throwable $e) { error_log('crm remap: ' . $e->getMessage()); out(['error' => 'remap_failed'], 500); }
         out(['ok' => true]);
     }
 
@@ -3167,7 +3198,8 @@ try {
                 $created = true;
             }
         } catch (Throwable $e) {
-            out(['error' => 'portal_account_failed', 'message' => $e->getMessage()], 500);
+            error_log('crm portal-access: ' . $e->getMessage());
+            out(['error' => 'portal_account_failed'], 500);
         }
         // Le mot de passe n'est pas journalisé : la trace note seulement qu'un
         // accès a été délivré, et par qui.
@@ -3548,6 +3580,9 @@ try {
         // On détache les candidats liés puis on archive (préserve l'historique).
         db()->prepare('UPDATE crm_candidates SET campaign_id = NULL WHERE campaign_id = ?')->execute([(int) $m[1]]);
         db()->prepare('UPDATE crm_campaigns SET archived = 1 WHERE id = ?')->execute([(int) $m[1]]);
+        // campaign_id vit dans une table /state : les onglets ouverts doivent
+        // recharger, sinon leur prochain enregistrement ressuscite le lien.
+        crm_bump_state_rev();
         out(['ok' => true]);
     }
 
@@ -4077,7 +4112,8 @@ try {
 
     out(['error' => 'not_found', 'path' => $path], 404);
 } catch (Throwable $e) {
-    out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
+    error_log('crm api: ' . $e->getMessage());
+    out(['error' => 'server_error'], 500);
 }
 
 /** Recherche globale : candidats, e-mails, contrats (documents), modèles. */
@@ -4233,6 +4269,12 @@ function write_state(array $st): int
     }
 
     ensure_crm_marketing_schema();
+    // IMPORTANT : tout ce qui peut faire un ALTER TABLE doit tourner AVANT la
+    // transaction. En MySQL, un ALTER provoque un COMMIT implicite : lancé au
+    // milieu, il relâcherait le verrou FOR UPDATE et laisserait le DELETE +
+    // ré-insertions s'exécuter hors transaction (perte de données possible si
+    // une ligne échoue, et commit() final en erreur → faux 500/409 côté client).
+    crm_ensure_stage_appt_date();
     $pdo = db();
     $pdo->beginTransaction();
     try {
@@ -4248,18 +4290,25 @@ function write_state(array $st): int
                  'message' => 'Un autre consultant a enregistré entre-temps.'], 409);
         }
         // L'écriture remplace toute la table des candidats par ce que le
-        // navigateur a en mémoire. Une demande arrivée entre-temps par le
-        // formulaire de la page franchise n'y figure pas : on la met de côté
-        // avec ses annotations pour la réinsérer après, sinon elle disparaît.
-        $known = [];
+        // navigateur a en mémoire. Une fiche arrivée entre-temps (formulaire de
+        // la page franchise, ou « Nouveau candidat » d'un autre consultant) n'y
+        // figure pas : on la met de côté avec ses annotations pour la réinsérer
+        // après, sinon elle disparaît. Clé d'identité : l'e-mail quand il
+        // existe, sinon le nom — un candidat encodé sans e-mail doit survivre
+        // aussi (avant, il était silencieusement supprimé).
+        $knownEmails = []; $knownNames = [];
         foreach (($st['candidates'] ?? []) as $c) {
             $e = strtolower(trim((string) ($c['email'] ?? '')));
-            if ($e !== '') $known[$e] = true;
+            if ($e !== '') $knownEmails[$e] = true;
+            $n = mb_strtolower(trim((string) ($c['name'] ?? '')));
+            if ($n !== '') $knownNames[$n] = true;
         }
         $orphans = [];
         foreach ($pdo->query('SELECT * FROM crm_candidates ORDER BY position')->fetchAll() as $row) {
             $e = strtolower(trim((string) ($row['email'] ?? '')));
-            if ($e === '' || isset($known[$e])) continue;
+            $n = mb_strtolower(trim((string) ($row['name'] ?? '')));
+            $represented = ($e !== '' && isset($knownEmails[$e])) || ($e === '' && $n !== '' && isset($knownNames[$n]));
+            if ($represented) continue;
             $ns = $pdo->prepare('SELECT * FROM crm_notes WHERE candidate_id = ? ORDER BY position');
             $ns->execute([$row['id']]);
             $ds = $pdo->prepare('SELECT * FROM crm_candidate_docs WHERE candidate_id = ?');
@@ -4267,7 +4316,6 @@ function write_state(array $st): int
             $orphans[] = ['row' => $row, 'notes' => $ns->fetchAll(), 'docs' => $ds->fetchAll()];
         }
 
-        crm_ensure_stage_appt_date();
         $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
         foreach (['crm_candidate_docs', 'crm_notes', 'crm_candidates', 'crm_stage_docs', 'crm_stages', 'crm_zones'] as $t) {
             $pdo->exec("DELETE FROM $t");

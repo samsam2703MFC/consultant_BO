@@ -21,11 +21,24 @@
 
 declare(strict_types=1);
 
+// Production : jamais d'erreur PHP dans la réponse JSON (fuite de chemins /
+// corruption du corps) — tout va dans le log serveur.
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
+
 require __DIR__ . '/db.php';
 require __DIR__ . '/mailer.php';
 $config = require __DIR__ . '/config.php';
 $GLOBALS['app_config'] = $config;
 
+// Cookie de session durci : HttpOnly (illisible en JS), SameSite=Lax (bloque
+// les requêtes cross-site porteuses du cookie → protège les routes mutantes),
+// Secure dès que la connexion est en HTTPS (détection proxy incluse). Le
+// Secure est conditionnel pour ne pas casser le développement en http://.
+$secureCookie = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $secureCookie, 'httponly' => true, 'samesite' => 'Lax']);
 session_start();
 
 /** Réglage du CRM (table crm_settings, même base) — null si absent. */
@@ -377,7 +390,8 @@ try {
         json_out(['ok' => true]);
     }
 } catch (Throwable $e) {
-    json_out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
+    error_log('portal api: ' . $e->getMessage());
+    json_out(['error' => 'server_error'], 500);
 }
 
 $cid = current_candidate_id($config);
@@ -479,7 +493,8 @@ try {
             json_out(['error' => 'not_found', 'path' => $path], 404);
     }
 } catch (Throwable $e) {
-    json_out(['error' => 'server_error', 'message' => $e->getMessage()], 500);
+    error_log('portal api: ' . $e->getMessage());
+    json_out(['error' => 'server_error'], 500);
 }
 
 /* =====================================================================
@@ -508,6 +523,9 @@ function login_candidate(array $b): array
     if (!$r || !password_verify($pw, (string) $r['password_hash'])) {
         json_out(['error' => 'bad_credentials'], 401);
     }
+    // Anti-fixation : nouvel identifiant de session au moment où l'on devient
+    // authentifié — un id de session pré-connu d'un tiers devient inutilisable.
+    session_regenerate_id(true);
     $_SESSION['candidate_id'] = (int) $r['id'];
     return ['ok' => true, 'candidate' => candidate_payload((int) $r['id'])];
 }
@@ -885,9 +903,23 @@ function investors(): array
 
 function agenda(int $cid): array
 {
-    $rows = db()->query('SELECT * FROM cd_agenda_slots ORDER BY day_order, time_label')->fetchAll();
+    // Réservation actuelle du candidat (affichage + pour garder SON créneau
+    // visible dans la liste quand il veut en changer).
+    $st = db()->prepare(
+        'SELECT a.slot_id, s.day_label, s.time_label
+           FROM cd_appointments a JOIN cd_agenda_slots s ON s.id = a.slot_id
+          WHERE a.candidate_id = ? ORDER BY a.id DESC LIMIT 1'
+    );
+    $st->execute([$cid]);
+    $booking = $st->fetch();
+    $ownSlot = $booking ? (int) $booking['slot_id'] : 0;
+
+    // Un créneau réservé par quelqu'un d'autre n'est plus proposé : sans ce
+    // filtre, deux candidats pouvaient « réserver » la même plage.
+    $rs = db()->prepare('SELECT * FROM cd_agenda_slots WHERE is_booked = 0 OR id = ? ORDER BY day_order, time_label');
+    $rs->execute([$ownSlot]);
     $days = [];
-    foreach ($rows as $r) {
+    foreach ($rs->fetchAll() as $r) {
         $days[$r['day_label']][] = [
             'id'    => (int) $r['id'],
             'label' => $r['time_label'],
@@ -897,14 +929,6 @@ function agenda(int $cid): array
     foreach ($days as $day => $times) {
         $out[] = ['day' => $day, 'times' => $times];
     }
-    // current booking, if any
-    $st = db()->prepare(
-        'SELECT s.day_label, s.time_label
-           FROM cd_appointments a JOIN cd_agenda_slots s ON s.id = a.slot_id
-          WHERE a.candidate_id = ? ORDER BY a.id DESC LIMIT 1'
-    );
-    $st->execute([$cid]);
-    $booking = $st->fetch();
     return [
         'days'    => $out,
         'booked'  => $booking ? ($booking['day_label'] . ' · ' . $booking['time_label']) : null,
@@ -1088,15 +1112,39 @@ function book_appointment(int $cid, array $b): array
     if ($slotId <= 0) {
         json_out(['error' => 'missing_slot'], 422);
     }
-    $st = db()->prepare('SELECT * FROM cd_agenda_slots WHERE id = ?');
-    $st->execute([$slotId]);
-    $slot = $st->fetch();
-    if (!$slot) {
-        json_out(['error' => 'slot_not_found'], 404);
+    // Transaction + verrou : deux candidats qui cliquent le même créneau à la
+    // même seconde ne peuvent pas le réserver tous les deux — le second reçoit
+    // un 409 clair. « Changer de créneau » REMPLACE le rendez-vous précédent et
+    // libère l'ancien créneau (avant : les rendez-vous s'empilaient et chaque
+    // créneau touché restait bloqué pour toujours).
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $st = $pdo->prepare('SELECT * FROM cd_agenda_slots WHERE id = ? FOR UPDATE');
+        $st->execute([$slotId]);
+        $slot = $st->fetch();
+        if (!$slot) {
+            $pdo->rollBack();
+            json_out(['error' => 'slot_not_found'], 404);
+        }
+        $own = $pdo->prepare('SELECT slot_id FROM cd_appointments WHERE candidate_id = ?');
+        $own->execute([$cid]);
+        $ownSlots = array_map('intval', $own->fetchAll(PDO::FETCH_COLUMN));
+        if ((int) $slot['is_booked'] === 1 && !in_array($slotId, $ownSlots, true)) {
+            $pdo->rollBack();
+            json_out(['error' => 'slot_taken'], 409);
+        }
+        foreach ($ownSlots as $s) {
+            if ($s !== $slotId) $pdo->prepare('UPDATE cd_agenda_slots SET is_booked = 0 WHERE id = ?')->execute([$s]);
+        }
+        $pdo->prepare('DELETE FROM cd_appointments WHERE candidate_id = ?')->execute([$cid]);
+        $pdo->prepare('INSERT INTO cd_appointments (candidate_id, slot_id) VALUES (?,?)')->execute([$cid, $slotId]);
+        $pdo->prepare('UPDATE cd_agenda_slots SET is_booked = 1 WHERE id = ?')->execute([$slotId]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
     }
-    db()->prepare('INSERT INTO cd_appointments (candidate_id, slot_id) VALUES (?,?)')
-        ->execute([$cid, $slotId]);
-    db()->prepare('UPDATE cd_agenda_slots SET is_booked = 1 WHERE id = ?')->execute([$slotId]);
     return [
         'ok'     => true,
         'booked' => $slot['day_label'] . ' · ' . $slot['time_label'],

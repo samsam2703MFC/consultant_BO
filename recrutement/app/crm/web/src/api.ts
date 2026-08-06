@@ -350,6 +350,10 @@ export async function createCandidate(data: {
     const d = await r.json().catch(() => null)
     const c = d && d.candidate
     if (!c) return null
+    // La création écrit directement en base et incrémente la révision d'état ;
+    // on adopte la nouvelle valeur pour que NOTRE prochain enregistrement ne se
+    // fasse pas rejeter (409) par notre propre création.
+    if (typeof d.rev === 'number' && (stateRev == null || d.rev >= stateRev)) stateRev = d.rev
     if (!c.docState || Array.isArray(c.docState)) c.docState = {}
     return c as Candidate
   } catch { return null }
