@@ -159,3 +159,9 @@ button, input, select, textarea { font-family: inherit; }
   .crm-print { display: block !important; }
   @page { margin: 16mm; }
 }
+
+/* Fil d'activité par étape : la flèche pivote quand la section est ouverte,
+   et le marqueur natif de <summary> est masqué. */
+.crm-app details > summary::-webkit-details-marker { display: none; }
+.crm-app details[open] > summary .crm-caret { transform: rotate(90deg); }
+.crm-app .crm-caret { transition: transform .15s ease; }

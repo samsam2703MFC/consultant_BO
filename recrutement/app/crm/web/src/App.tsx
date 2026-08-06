@@ -1163,7 +1163,7 @@ export default function App() {
                         qui sont désormais la source unique affichée ici. */}
                     <CandidateFormAnswers email={cd.email ?? ''} />
                     <CandidateNotesThread notes={cd.notes} stages={s.stages} />
-                    <CandidateTimeline messages={candMsgs} appointments={candAppts} notes={cd.notes} />
+                    <CandidateTimeline messages={candMsgs} appointments={candAppts} stages={s.stages} currentStage={csidx} />
                   </div>
                 )}
                 <button className="crm-card" onClick={() => set({ stageModalOpen: true })} style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '15px 18px', marginBottom: 24, cursor: 'pointer', transition: 'border-color .2s,box-shadow .25s' }}>
@@ -2167,39 +2167,64 @@ function CandidateNotesThread({ notes, stages }: { notes: Note[]; stages: Stage[
   )
 }
 
-function CandidateTimeline({ messages, appointments, notes }: { messages: Message[]; appointments: Appointment[]; notes: Note[] }) {
+/** Fil d'activité (e-mails, rendez-vous) regroupé par étape du parcours, en
+ *  sections repliables. Un e-mail est rattaché à l'étape dont il porte le nom
+ *  en tag (les e-mails d'étape le portent) ; sinon il tombe dans « Hors étape ».
+ *  Les rendez-vous suivent l'étape du candidat au moment où on l'ouvre. */
+function CandidateTimeline({ messages, appointments, stages, currentStage }: { messages: Message[]; appointments: Appointment[]; stages: Stage[]; currentStage: number }) {
   const fmt = (t: number) => new Date(t).toLocaleDateString('fr-BE', { day: '2-digit', month: 'short', year: '2-digit' }) + ' · ' + new Date(t).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
-  type Item = { icon: string; title: string; sub: string; when: string; sort: number }
+  type Item = { icon: string; title: string; sub: string; when: string; sort: number; stage: number }
   const items: Item[] = []
-  // Les annotations ont leur propre fil par étape (CandidateNotesThread) — on
-  // ne les remet pas dans le fil d'activité générique.
-  void notes
+  const stageOf = (tags?: string[]) => {
+    if (!tags) return -1
+    for (let i = 0; i < stages.length; i++) if (tags.includes(stages[i].name)) return i
+    return -1
+  }
   for (const m of messages) {
     const t = new Date((m.createdAt || '').replace(' ', 'T')).getTime(); const inb = m.direction === 'entrant'
-    items.push({ icon: inb ? '📥' : '📤', title: m.subject || '(sans objet)', sub: inb ? 'E-mail reçu' : 'E-mail envoyé', when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0 })
+    items.push({ icon: inb ? '📥' : '📤', title: m.subject || '(sans objet)', sub: inb ? 'E-mail reçu' : 'E-mail envoyé', when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0, stage: stageOf(m.tags) })
   }
   for (const a of appointments) {
     const t = new Date((a.startsAt || '').replace(' ', 'T')).getTime()
-    // Le type de rendez-vous et la personne d'accueil restent visibles dans l'historique.
     const parts = ['Rendez-vous · ' + apptTypeLabel(a.apptType)]
     if (a.hostName) parts.push('accueil : ' + a.hostName)
     if (a.status === 'annule') parts.push('annulé')
-    items.push({ icon: APPT_TYPES.find((x) => x.value === a.apptType)?.icon ?? '🗓', title: a.title, sub: parts.join(' · '), when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0 })
+    items.push({ icon: APPT_TYPES.find((x) => x.value === a.apptType)?.icon ?? '🗓', title: a.title, sub: parts.join(' · '), when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0, stage: currentStage })
   }
-  items.sort((x, y) => y.sort - x.sort)
   if (items.length === 0) return null
+  items.sort((x, y) => y.sort - x.sort)
+  // Groupes : une étape par bloc (celles qui ont de l'activité), plus « Hors étape ».
+  const groups: { key: string; title: string; items: Item[] }[] = []
+  stages.forEach((st, i) => {
+    const its = items.filter((it) => it.stage === i)
+    if (its.length) groups.push({ key: 's' + i, title: `Étape ${i + 1} · ${st.name}`, items: its })
+  })
+  const loose = items.filter((it) => it.stage < 0)
+  if (loose.length) groups.push({ key: 'x', title: 'Hors étape', items: loose })
   return (
     <section style={{ marginTop: 22 }}>
       <SectionHead icon={<><circle cx="12" cy="12" r="9" /><path d="M12 8v4l3 2" /></>}>Fil d'activité</SectionHead>
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        {items.slice(0, 20).map((it, k) => (
-          <div key={k} style={{ display: 'flex', gap: 11, padding: '9px 2px', borderTop: k > 0 ? '1px solid rgba(35,34,32,.06)' : 'none' }}>
-            <span style={{ flex: '0 0 auto', fontSize: 15, lineHeight: '18px' }}>{it.icon}</span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.title}</div>
-              <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 1 }}>{it.sub}{it.when ? ' · ' + it.when : ''}</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {groups.map((g, gi) => (
+          // Étape courante ouverte par défaut ; les autres repliées.
+          <details key={g.key} open={g.key === 's' + currentStage || (groups.length === 1)} style={{ border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, background: '#fff', overflow: 'hidden' }}>
+            <summary style={{ cursor: 'pointer', listStyle: 'none', display: 'flex', alignItems: 'center', gap: 9, padding: '11px 13px', fontSize: '12.5px', fontWeight: 600, color: '#232220' }}>
+              <svg className="crm-caret" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#B8B2A8" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto' }}><path d="m9 18 6-6-6-6" /></svg>
+              <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.title}</span>
+              <span style={{ fontSize: '11px', color: '#B8B2A8', fontWeight: 600, flex: '0 0 auto' }}>{g.items.length}</span>
+            </summary>
+            <div style={{ padding: '0 13px 8px', display: 'flex', flexDirection: 'column' }}>
+              {g.items.map((it, k) => (
+                <div key={k} style={{ display: 'flex', gap: 11, padding: '9px 2px', borderTop: '1px solid rgba(35,34,32,.06)' }}>
+                  <span style={{ flex: '0 0 auto', fontSize: 15, lineHeight: '18px' }}>{it.icon}</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.title}</div>
+                    <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 1 }}>{it.sub}{it.when ? ' · ' + it.when : ''}</div>
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
+          </details>
         ))}
       </div>
     </section>
