@@ -169,3 +169,13 @@ button, input, select, textarea { font-family: inherit; }
 .crm-app details > summary::-webkit-details-marker { display: none; }
 .crm-app details[open] > summary .crm-caret { transform: rotate(90deg); }
 .crm-app .crm-caret { transition: transform .15s ease; }
+
+/* Accueil — grille de 6 tuiles : 2 par ligne, 1 colonne en mobile. */
+.crm-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 860px) { .crm-tiles { grid-template-columns: 1fr; } }
+.crm-tile { transition: transform .18s ease, box-shadow .22s ease, border-color .2s ease; }
+.crm-tile:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(28,59,46,.12); border-color: rgba(141,29,44,.3) !important; }
+.crm-tile:focus-visible { outline: 2px solid #8D1D2C; outline-offset: 2px; }
+/* Squelette de chargement des tuiles. */
+@keyframes crmShimmer { 0% { background-position: -400px 0 } 100% { background-position: 400px 0 } }
+.crm-skel { background: linear-gradient(90deg, #F1ECE4 25%, #FAF7F2 50%, #F1ECE4 75%); background-size: 800px 100%; animation: crmShimmer 1.3s infinite linear; border-radius: 8px; }

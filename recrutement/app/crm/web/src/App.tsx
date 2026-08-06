@@ -867,6 +867,7 @@ export default function App() {
           {s.view === 'accueil' && (
             <Dashboard
               candidates={s.candidates} stages={s.stages} unread={unread} userName={user?.name ?? ''} campaigns={campaigns}
+              ready={loaded.current}
               onOpenCandidate={(idx) => set({ view: 'candidates', openCand: idx, openIdx: null })}
               goto={(v) => set({ view: v, openIdx: null, openCand: null })}
             />
