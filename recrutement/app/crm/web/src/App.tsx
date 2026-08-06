@@ -1162,6 +1162,7 @@ export default function App() {
                         faisaient double emploi avec les réponses aux questionnaires,
                         qui sont désormais la source unique affichée ici. */}
                     <CandidateFormAnswers email={cd.email ?? ''} />
+                    <CandidateNotesThread notes={cd.notes} stages={s.stages} />
                     <CandidateTimeline messages={candMsgs} appointments={candAppts} notes={cd.notes} />
                   </div>
                 )}
@@ -1367,9 +1368,10 @@ export default function App() {
                   )
                 })()}
                 <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}><Speech /><span style={sectionLabel}>Annotations</span></div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 6 }}><Speech /><span style={sectionLabel}>Annotations de cette étape</span></div>
+                  <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginBottom: 14 }}>Le fil complet, étape par étape, est dans la fiche du candidat (« voir la fiche »).</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-                    {cd.notes.map((n, i) => (
+                    {cd.notes.filter((n) => (n.stageIdx ?? csidx) === csidx).map((n, i) => (
                       <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '12px 14px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
                           <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220' }}>{n.author}</span>
@@ -1383,7 +1385,7 @@ export default function App() {
                         <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#5C5950' }}>{n.text}</div>
                       </div>
                     ))}
-                    {cd.notes.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: 2 }}>Aucune annotation pour le moment.</div>}
+                    {cd.notes.filter((n) => (n.stageIdx ?? csidx) === csidx).length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: 2 }}>Aucune annotation sur cette étape.</div>}
                   </div>
                   <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: 12 }}>
                     <textarea className="crm-in" rows={2} value={s.noteDraft} onChange={(e) => set({ noteDraft: e.target.value })} placeholder="Ajouter une annotation…" style={{ width: '100%', boxSizing: 'border-box', border: 'none', background: 'none', fontSize: '13.5px', lineHeight: 1.5, color: '#232220', outline: 'none', resize: 'vertical' }} />
@@ -2127,11 +2129,51 @@ function Help({ title, children, align = 'left' }: { title?: string; children: R
   )
 }
 
+/** Fil des annotations du candidat, groupé par étape du parcours (notes
+ *  générales en tête). Chaque étape ne montre que SES annotations. */
+function CandidateNotesThread({ notes, stages }: { notes: Note[]; stages: Stage[] }) {
+  if (notes.length === 0) return null
+  const general = notes.filter((n) => n.stageIdx == null || !stages[n.stageIdx])
+  const groups: { key: string; title: string; notes: Note[] }[] = []
+  if (general.length) groups.push({ key: 'gen', title: 'Notes générales', notes: general })
+  stages.forEach((st, i) => {
+    const ns = notes.filter((n) => n.stageIdx === i)
+    if (ns.length) groups.push({ key: 'st' + i, title: `Étape ${i + 1} · ${st.name}`, notes: ns })
+  })
+  return (
+    <section style={{ marginBottom: 22 }}>
+      <SectionHead icon={<><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></>}>Fil des annotations</SectionHead>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {groups.map((g) => (
+          <div key={g.key}>
+            <div style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#8D1D2C', fontWeight: 700, marginBottom: 7 }}>{g.title}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {g.notes.map((n, i) => (
+                <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 13px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
+                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#232220' }}>{n.author}</span>
+                    <span style={{ fontSize: '11px', color: '#B8B2A8' }}>{n.date}</span>
+                    <span style={{ flex: 1 }} />
+                    <span style={n.private ? notePrivBadge : notePubBadge}>{n.private ? <><LockTiny />Privée</> : <><EyeTiny />Publique</>}</span>
+                  </div>
+                  <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#5C5950' }}>{n.text}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 function CandidateTimeline({ messages, appointments, notes }: { messages: Message[]; appointments: Appointment[]; notes: Note[] }) {
   const fmt = (t: number) => new Date(t).toLocaleDateString('fr-BE', { day: '2-digit', month: 'short', year: '2-digit' }) + ' · ' + new Date(t).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
   type Item = { icon: string; title: string; sub: string; when: string; sort: number }
   const items: Item[] = []
-  for (const n of notes) items.push({ icon: '📝', title: n.text, sub: (n.private ? 'Note privée · ' : 'Note · ') + n.author, when: n.date, sort: Number.MAX_SAFE_INTEGER })
+  // Les annotations ont leur propre fil par étape (CandidateNotesThread) — on
+  // ne les remet pas dans le fil d'activité générique.
+  void notes
   for (const m of messages) {
     const t = new Date((m.createdAt || '').replace(' ', 'T')).getTime(); const inb = m.direction === 'entrant'
     items.push({ icon: inb ? '📥' : '📤', title: m.subject || '(sans objet)', sub: inb ? 'E-mail reçu' : 'E-mail envoyé', when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0 })
