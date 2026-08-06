@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { api, ApiError, type FormDef, type FormField } from '../lib/api'
 import { RUBY, INK, MUT, FNT, HAIR } from '../lib/theme'
 
@@ -78,8 +79,13 @@ export default function FormModal({ formId, onClose, onSaved }: {
     background: '#fff', border: '1px solid rgba(35,34,32,.16)', borderRadius: 10, padding: '11px 13px',
   }
 
-  return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18 }}>
+  // Rendue via un portail vers <body> : ouverte depuis la surcouche profil
+  // (elle-même en position fixe), la modale sortait dans le même contexte
+  // d'empilement et entrait en collision avec les formulaires affichés
+  // derrière. Au niveau du document, au-dessus de tout (z 500), le problème
+  // disparaît quel que soit l'endroit d'où on l'ouvre.
+  return createPortal(
+    <div style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18 }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(27,26,24,.55)', backdropFilter: 'blur(3px)' }} />
       <div style={{ position: 'relative', width: '100%', maxWidth: 560, maxHeight: '90vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, padding: '30px 30px 24px', boxShadow: '0 40px 90px -30px rgba(0,0,0,.5)' }}>
         <button onClick={onClose} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, width: 34, height: 34, borderRadius: '50%', border: 'none', background: 'transparent', color: MUT, fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
@@ -144,7 +150,8 @@ export default function FormModal({ formId, onClose, onSaved }: {
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
@@ -190,10 +197,11 @@ function Field({ f, value, onChange, onToggle, style }: {
     return <PeriodeField value={s} onChange={onChange} style={style} />
   }
   if (f.ftype === 'trimestre') {
+    // Liste verticale : un trimestre par ligne, plus lisible qu'un nuage de pastilles.
     return (
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 7, alignItems: 'stretch' }}>
         {quarterOptions().map((o) => (
-          <button key={o} type="button" onClick={() => onChange(o)} style={pill(s === o)}>{o}</button>
+          <button key={o} type="button" onClick={() => onChange(o)} style={{ ...pill(s === o), textAlign: 'left', borderRadius: 10, width: '100%' }}>{o}</button>
         ))}
       </div>
     )
@@ -257,31 +265,37 @@ function PeriodeField({ value, onChange, style }: { value: string; onChange: (v:
   )
 }
 
-/** Trimestres proposés : « Dès que possible » puis les 8 prochains (T1 2026…). */
+/** Trimestres proposés : « Dès que possible » puis les 6 prochains, en toutes
+ *  lettres (« 1er Trimestre 2026 ») — affichés en liste, l'un au-dessus de
+ *  l'autre. */
 function quarterOptions(): string[] {
+  const names = ['1er', '2e', '3e', '4e']
   const out = ['Dès que possible']
   const now = new Date()
   let q = Math.floor(now.getMonth() / 3) + 1
   let y = now.getFullYear()
-  for (let i = 0; i < 8; i++) {
-    out.push(`T${q} ${y}`)
+  for (let i = 0; i < 6; i++) {
+    out.push(`${names[q - 1]} Trimestre ${y}`)
     q++; if (q > 4) { q = 1; y++ }
   }
   return out
 }
 
-type Exp = { from: string; to: string; poste: string; resp: boolean }
+type Exp = { from: string; to: string; poste: string; resp: string }
 const EXP_SEP = ' · '
+const RESP_PREFIX = 'Responsabilités : '
 const expToLine = (e: Exp) =>
-  `${monthToLabel(e.from) || '…'} → ${e.to ? monthToLabel(e.to) : "aujourd'hui"}${EXP_SEP}${e.poste.trim()}${e.resp ? EXP_SEP + "responsabilités d'équipe" : ''}`
+  `${monthToLabel(e.from) || '…'} → ${e.to ? monthToLabel(e.to) : "aujourd'hui"}${EXP_SEP}${e.poste.trim()}${e.resp.trim() ? EXP_SEP + RESP_PREFIX + e.resp.trim() : ''}`
 const lineToExp = (l: string): Exp => {
   const parts = l.split(EXP_SEP)
   const range = (parts[0] || '').split(' → ')
+  const respPart = parts.slice(2).find((p) => p.startsWith(RESP_PREFIX))
   return {
     from: labelToMonth(range[0] || ''),
     to: range[1] === "aujourd'hui" ? '' : labelToMonth(range[1] || ''),
     poste: parts[1] || '',
-    resp: parts.includes("responsabilités d'équipe"),
+    // Anciennes réponses : la case cochée s'écrivait « responsabilités d'équipe ».
+    resp: respPart ? respPart.slice(RESP_PREFIX.length) : (parts.includes("responsabilités d'équipe") ? "responsabilités d'équipe" : ''),
   }
 }
 
@@ -295,7 +309,7 @@ const lineToExp = (l: string): Exp => {
 const MAX_EXPERIENCES = 3
 function ExperienceField({ value, onChange, style }: { value: string; onChange: (v: string) => void; style: React.CSSProperties }) {
   const [entries, setEntries] = useState<Exp[]>(() =>
-    (value.trim() ? value.split('\n').map(lineToExp) : [{ from: '', to: '', poste: '', resp: false }]).slice(0, MAX_EXPERIENCES))
+    (value.trim() ? value.split('\n').map(lineToExp) : [{ from: '', to: '', poste: '', resp: '' }]).slice(0, MAX_EXPERIENCES))
   const emit = (list: Exp[]) => {
     setEntries(list)
     onChange(list.filter((e) => e.poste.trim() !== '' || e.from !== '').map(expToLine).join('\n'))
@@ -312,19 +326,23 @@ function ExperienceField({ value, onChange, style }: { value: string; onChange: 
             <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 6 }}>
               De <input type="month" value={e.from} onChange={(ev) => patch(i, { from: ev.target.value })} style={{ ...style, width: 'auto', padding: '8px 10px' }} />
             </label>
-            <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 6 }}>
-              à <input type="month" value={e.to} onChange={(ev) => patch(i, { to: ev.target.value })} style={{ ...style, width: 'auto', padding: '8px 10px' }} />
-            </label>
-            <label style={{ fontSize: 12.5, color: INK, display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-              <input type="checkbox" checked={e.to === ''} onChange={(ev) => patch(i, { to: ev.target.checked ? '' : e.from })} style={{ width: 15, height: 15, accentColor: RUBY }} />
-              Poste actuel
-            </label>
+            {/* « Poste actuel » n'a de sens que sur l'expérience la plus récente
+                (la première) : cochée, elle n'a pas de mois de fin. */}
+            {!(i === 0 && e.to === '') && (
+              <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 6 }}>
+                à <input type="month" value={e.to} onChange={(ev) => patch(i, { to: ev.target.value })} style={{ ...style, width: 'auto', padding: '8px 10px' }} />
+              </label>
+            )}
+            {i === 0 && (
+              <label style={{ fontSize: 12.5, color: INK, display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                <input type="checkbox" checked={e.to === ''} onChange={(ev) => patch(i, { to: ev.target.checked ? '' : e.from })} style={{ width: 15, height: 15, accentColor: RUBY }} />
+                Poste actuel
+              </label>
+            )}
           </div>
           <input value={e.poste} onChange={(ev) => patch(i, { poste: ev.target.value })} placeholder="Poste occupé — ex. Responsable de magasin" style={{ ...style, marginBottom: 9 }} />
-          <label style={{ fontSize: 13, color: INK, display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-            <input type="checkbox" checked={e.resp} onChange={(ev) => patch(i, { resp: ev.target.checked })} style={{ width: 15, height: 15, accentColor: RUBY }} />
-            Responsabilités d'équipe (management)
-          </label>
+          <input value={e.resp} onChange={(ev) => patch(i, { resp: ev.target.value })}
+            placeholder="Responsabilités — ex. équipe de 6 personnes, ouverture/fermeture, gestion des stocks" style={style} />
           {entries.length > 1 && (
             <button type="button" onClick={() => emit(entries.filter((_, ei) => ei !== i))}
               style={{ marginTop: 9, background: 'transparent', border: 'none', color: RUBY, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>
@@ -334,7 +352,7 @@ function ExperienceField({ value, onChange, style }: { value: string; onChange: 
         </div>
       ))}
       {entries.length < MAX_EXPERIENCES ? (
-        <button type="button" onClick={() => emit([...entries, { from: '', to: '', poste: '', resp: false }])}
+        <button type="button" onClick={() => emit([...entries, { from: '', to: '', poste: '', resp: '' }])}
           style={{ alignSelf: 'flex-start', background: '#fff', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', borderRadius: 999, padding: '8px 16px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
           + Ajouter une expérience ({entries.length}/{MAX_EXPERIENCES})
         </button>

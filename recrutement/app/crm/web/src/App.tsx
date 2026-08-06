@@ -1283,6 +1283,13 @@ export default function App() {
                               <div style={{ fontSize: '11px', color: '#8A847C', marginBottom: 4 }}>À {mail.to} · {mail.createdAt.slice(0, 16).replace('T', ' ')}</div>
                               {mail.subject && <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', marginBottom: 4 }}>{mail.subject}</div>}
                               <div style={{ fontSize: '12px', lineHeight: 1.5, color: '#5C5950', whiteSpace: 'pre-wrap', maxHeight: 160, overflowY: 'auto' }}>{mail.body}</div>
+                              {/* Renvoi : variables re-résolues au moment du clic — {mdp}
+                                  ouvre (ou régénère) l'accès portail avec un mot de passe
+                                  neuf, comme au premier envoi. Aperçu avant départ. */}
+                              <button onClick={() => { void sendStageEmail(cd, stg, i, { noSmtp: 'Connectez l\'e-mail (⚙ dans Messagerie) pour renvoyer ce message.' }) }}
+                                style={{ marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 999, padding: '6px 13px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                                ↻ Renvoyer cet e-mail (mot de passe régénéré si le modèle contient {'{mdp}'})
+                              </button>
                             </div>
                           )}
                         </div>

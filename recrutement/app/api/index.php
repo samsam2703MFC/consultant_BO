@@ -392,6 +392,76 @@ try {
         session_destroy();
         json_out(['ok' => true]);
     }
+    /* Mot de passe oublié — mêmes garde-fous que le CRM : code à usage unique
+     * envoyé par e-mail (30 min, 5 essais, 3 demandes/heure), réponse uniforme
+     * qui ne révèle jamais si l'adresse existe. */
+    if ($method === 'POST' && $path === '/password/forgot') {
+        cd_ensure_password_resets();
+        $b = body();
+        $email = strtolower(trim((string) ($b['email'] ?? '')));
+        $done = ['ok' => true, 'message' => 'Si un compte existe pour cette adresse, un code vient de lui être envoyé.'];
+        usleep(300000);                                   // même temps de réponse dans tous les cas
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) json_out($done);
+        $st = db()->prepare('SELECT id, first_name FROM cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1');
+        $st->execute([$email]);
+        $c = $st->fetch();
+        if (!$c) json_out($done);
+        $cid2 = (int) $c['id'];
+        try {
+            $st = db()->prepare('SELECT COUNT(*) FROM cd_password_resets WHERE candidate_id = ? AND created_at > (NOW() - INTERVAL 1 HOUR)');
+            $st->execute([$cid2]);
+            if ((int) $st->fetchColumn() >= 3) json_out($done);
+            db()->prepare('UPDATE cd_password_resets SET used_at = NOW() WHERE candidate_id = ? AND used_at IS NULL')->execute([$cid2]);
+            $code = cd_reset_code();
+            db()->prepare('INSERT INTO cd_password_resets (candidate_id, code_hash, expires_at, request_ip) VALUES (?,?,(NOW() + INTERVAL 30 MINUTE),?)')
+                ->execute([$cid2, cd_reset_hash($code), $_SERVER['REMOTE_ADDR'] ?? null]);
+        } catch (Throwable $e) { json_out($done); }
+        if (smtp_configured()) {
+            $subject = "Votre code d'accès — Espace candidat L'Atelier By";
+            $mail = 'Bonjour ' . ((string) $c['first_name'] ?: '') . ",\n\n"
+                . "Vous avez demandé un nouveau mot de passe pour votre espace candidat.\n\n"
+                . 'Votre code : ' . $code . "\n\n"
+                . "Saisissez-le sur l'écran de connexion avec votre nouveau mot de passe.\n"
+                . "Ce code est valable 30 minutes et ne fonctionne qu'une fois.\n\n"
+                . "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.";
+            $err = null;
+            smtp_send($email, $subject, $mail, $err, [], mail_html_for($mail));
+        }
+        json_out($done);
+    }
+    if ($method === 'POST' && $path === '/password/reset') {
+        cd_ensure_password_resets();
+        $b = body();
+        $email = strtolower(trim((string) ($b['email'] ?? '')));
+        $code = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) ($b['code'] ?? '')));
+        $pw = (string) ($b['password'] ?? '');
+        if (strlen($pw) < 8) json_out(['error' => 'weak_password', 'message' => 'Choisissez un mot de passe d\'au moins 8 caractères.'], 422);
+        usleep(300000);
+        $st = db()->prepare('SELECT id FROM cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1');
+        $st->execute([$email]);
+        $c = $st->fetch();
+        $reject = function () { json_out(['error' => 'bad_code'], 400); };
+        if (!$c || $code === '') $reject();
+        $cid2 = (int) $c['id'];
+        $st = db()->prepare('SELECT id, attempts, code_hash FROM cd_password_resets WHERE candidate_id = ? AND used_at IS NULL AND expires_at > NOW() ORDER BY id DESC LIMIT 1');
+        $st->execute([$cid2]);
+        $row = $st->fetch();
+        if (!$row) $reject();
+        if ((int) $row['attempts'] >= 5) {
+            db()->prepare('UPDATE cd_password_resets SET used_at = NOW() WHERE id = ?')->execute([(int) $row['id']]);
+            $reject();
+        }
+        if (!hash_equals((string) $row['code_hash'], cd_reset_hash($code))) {
+            db()->prepare('UPDATE cd_password_resets SET attempts = attempts + 1 WHERE id = ?')->execute([(int) $row['id']]);
+            $reject();
+        }
+        db()->prepare('UPDATE cd_candidates SET password_hash = ? WHERE id = ?')
+            ->execute([password_hash($pw, PASSWORD_BCRYPT), $cid2]);
+        db()->prepare('UPDATE cd_password_resets SET used_at = NOW() WHERE candidate_id = ? AND used_at IS NULL')->execute([$cid2]);
+        session_regenerate_id(true);
+        $_SESSION['candidate_id'] = $cid2;
+        json_out(['ok' => true, 'candidate' => candidate_payload($cid2)]);
+    }
 } catch (Throwable $e) {
     error_log('portal api: ' . $e->getMessage());
     json_out(['error' => 'server_error'], 500);
@@ -516,6 +586,43 @@ function candidate_row(int $cid): array
 }
 
 /** Authenticate a candidate by e-mail + password → set the session. */
+/** Codes « mot de passe oublié » du portail (cd_password_resets). */
+function cd_ensure_password_resets(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        db()->exec(
+            'CREATE TABLE IF NOT EXISTS cd_password_resets (
+               id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+               candidate_id INT UNSIGNED NOT NULL,
+               code_hash    CHAR(64)     NOT NULL,
+               expires_at   DATETIME     NOT NULL,
+               used_at      DATETIME     NULL,
+               attempts     TINYINT UNSIGNED NOT NULL DEFAULT 0,
+               request_ip   VARCHAR(45)  NULL,
+               created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               KEY idx_cand (candidate_id),
+               KEY idx_code (code_hash)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+    } catch (Throwable $e) { /* droits manquants : la route répondra uniforme */ }
+}
+
+function cd_reset_code(): string
+{
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 32 signes → 40 bits
+    $out = '';
+    for ($i = 0; $i < 8; $i++) $out .= $alphabet[random_int(0, 31)];
+    return $out;
+}
+
+function cd_reset_hash(string $code): string
+{
+    return hash('sha256', strtoupper(trim($code)));
+}
+
 function login_candidate(array $b): array
 {
     $email = strtolower(trim((string) ($b['email'] ?? '')));

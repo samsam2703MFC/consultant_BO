@@ -75,6 +75,20 @@ export const api = {
 
   logout: () => req<{ ok: boolean }>('/logout', { method: 'POST' }),
 
+  /** Demande de mot de passe : un code à usage unique part par e-mail. */
+  forgotPassword: (email: string) =>
+    req<{ ok: boolean; message: string }>('/password/forgot', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  /** Code reçu + nouveau mot de passe → connecté dans la foulée. */
+  resetPassword: (email: string, code: string, password: string) =>
+    req<{ ok: boolean; candidate: Candidate }>('/password/reset', {
+      method: 'POST',
+      body: JSON.stringify({ email, code, password }),
+    }),
+
   submitApplication: (form: Record<string, string>) =>
     req<{ ok: boolean; candidate: Candidate; badge: { code: string; name: string } }>(
       '/application',
