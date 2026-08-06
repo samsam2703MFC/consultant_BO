@@ -68,7 +68,7 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
   const [refreshing, setRefreshing] = useState(false)
   // Ouverture ciblée depuis le Suivi candidats (clic sur l'icône Mail d'une
   // ligne) : on démarre sur la conversation de ce candidat ; sinon boîte de réception.
-  const [selected, setSelected] = useState<string>(initialProspect || '@recus') // '@recus' = boîte de réception (défaut façon boîte mail)
+  const [selected, setSelected] = useState<string>(initialProspect || '@nonlus') // '@nonlus' = Non lus (position standard à l'ouverture)
   const [search, setSearch] = useState('')
   const [openId, setOpenId] = useState<number | null>(null)
   const [compose, setCompose] = useState<null | { prospect?: string; to?: string; subject?: string }>(null)
