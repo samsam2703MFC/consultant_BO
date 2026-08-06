@@ -522,10 +522,20 @@ export default function App() {
   }
   // Supprimable depuis le tiroir d'édition (openIdx) ET directement depuis la
   // liste des étapes (corbeille sur la ligne) — même logique, deux accès.
-  const deleteStage = () => { if (s.openIdx != null) deleteStageAt(s.openIdx) }
+  // Confirmation intégrée (bouton « armé » 5 s) plutôt que confirm() : le
+  // navigateur peut supprimer silencieusement les boîtes de dialogue natives
+  // (« ne plus afficher ») et la suppression semblait alors ne rien faire.
+  const armTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [deleteArm, setDeleteArm] = useState<number | null>(null)
+  const askDeleteStage = (idx: number) => {
+    if (armTimer.current) clearTimeout(armTimer.current)
+    if (deleteArm === idx) { setDeleteArm(null); deleteStageAt(idx); return }
+    setDeleteArm(idx)
+    armTimer.current = setTimeout(() => setDeleteArm(null), 5000)
+  }
+  const deleteStage = () => { if (s.openIdx != null) askDeleteStage(s.openIdx) }
   const deleteStageAt = (idx: number) => {
     if (s.stages.length <= 1) return
-    if (!confirm(`Supprimer l'étape « ${s.stages[idx].name} » ? Ses annexes, micro-modules et documents reçus seront retirés.`)) return
     set((st) => {
       const stages = st.stages.slice(); stages.splice(idx, 1)
       const shift = (k: number) => (k === idx ? null : k > idx ? k - 1 : k)
@@ -1045,9 +1055,10 @@ export default function App() {
                         </div>
                         <button className="crm-gear" onClick={() => set({ openIdx: i })} aria-label="Configurer l'étape" style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(35,34,32,.12)', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}><Gear stroke="#5C5950" /></button>
                         {N > 1 && (
-                          <button className="crm-trash" onClick={() => deleteStageAt(i)} aria-label="Supprimer cette étape" title="Supprimer cette étape"
-                            style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(155,44,44,.2)', background: '#fff', color: '#9B2C2C', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}>
-                            <Trash />
+                          <button className="crm-trash" onClick={() => askDeleteStage(i)} aria-label="Supprimer cette étape"
+                            title={deleteArm === i ? 'Cliquez à nouveau pour confirmer' : 'Supprimer cette étape'}
+                            style={{ height: 38, minWidth: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(155,44,44,' + (deleteArm === i ? '.6' : '.2') + ')', background: deleteArm === i ? '#9B2C2C' : '#fff', color: deleteArm === i ? '#fff' : '#9B2C2C', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: deleteArm === i ? '0 12px' : 0, fontSize: '12px', fontWeight: 700, fontFamily: 'inherit', transition: 'all .2s' }}>
+                            <Trash />{deleteArm === i ? 'Confirmer ?' : ''}
                           </button>
                         )}
                       </div>
@@ -1181,7 +1192,7 @@ export default function App() {
               </div>
             </section>
             <button className="crm-cta" onClick={() => set({ openIdx: null })} style={{ width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s' }}>Terminé</button>
-            {N > 1 && <button className="crm-trash" onClick={deleteStage} style={{ width: '100%', marginTop: 10, background: 'none', border: 'none', color: '#8A847C', borderRadius: 999, padding: 10, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, transition: 'background .2s' }}><Trash />Supprimer cette étape</button>}
+            {N > 1 && <button className="crm-trash" onClick={deleteStage} style={{ width: '100%', marginTop: 10, background: s.openIdx != null && deleteArm === s.openIdx ? '#9B2C2C' : 'none', border: 'none', color: s.openIdx != null && deleteArm === s.openIdx ? '#fff' : '#8A847C', borderRadius: 999, padding: 10, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, transition: 'background .2s' }}><Trash />{s.openIdx != null && deleteArm === s.openIdx ? 'Cliquez à nouveau pour confirmer la suppression' : 'Supprimer cette étape'}</button>}
             <p style={{ textAlign: 'center', fontSize: '11.5px', color: '#B8B2A8', margin: '12px 0 0' }}>Les modifications sont enregistrées automatiquement.</p>
           </Drawer>
         )}
