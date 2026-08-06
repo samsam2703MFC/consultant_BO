@@ -85,7 +85,10 @@ export default function FormModal({ formId, onClose, onSaved }: {
   // derrière. Au niveau du document, au-dessus de tout (z 500), le problème
   // disparaît quel que soit l'endroit d'où on l'ouvre.
   return createPortal(
-    <div style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18 }}>
+    // Montée sur <body>, la modale sort du conteneur de l'app qui porte la
+    // police et la couleur de texte : on les redéclare ici, sinon le
+    // questionnaire retombe sur la police système.
+    <div style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18, fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: INK, WebkitFontSmoothing: 'antialiased' }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(27,26,24,.55)', backdropFilter: 'blur(3px)' }} />
       <div style={{ position: 'relative', width: '100%', maxWidth: 560, maxHeight: '90vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, padding: '30px 30px 24px', boxShadow: '0 40px 90px -30px rgba(0,0,0,.5)' }}>
         <button onClick={onClose} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, width: 34, height: 34, borderRadius: '50%', border: 'none', background: 'transparent', color: MUT, fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
