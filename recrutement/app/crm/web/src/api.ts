@@ -343,9 +343,13 @@ export type GeoCandidate = {
   lat: number | null; lng: number | null; distanceKm: number | null
   /** Magasin de rattachement (zone souhaitée, sinon le plus proche). */
   storeId?: number | null
+  /** Étape atteinte (badge « x/y » avec stageCount). */
+  stageIdx?: number
+  /** Micro-modules demandés jusqu'à l'étape atteinte : remplis / total (null si aucun). */
+  modules?: { done: number; total: number } | null
   status: 'actif' | 'converti' | 'arrêté'; createdAt: string; geocoded: boolean
 }
-export type GeoCampaign = { campaign: Campaign; store: GeoStore | null; stores: GeoStore[]; candidates: GeoCandidate[]; pending: number }
+export type GeoCampaign = { campaign: Campaign; store: GeoStore | null; stores: GeoStore[]; candidates: GeoCandidate[]; stageCount: number; pending: number }
 export async function fetchGeoCampaign(id: number): Promise<GeoCampaign | null> {
   try {
     const r = await apiFetch(`/geo/campaign/${id}`)

@@ -3928,8 +3928,23 @@ try {
         }
         $store = $stores[0] ?? null;             // compat : premier magasin
 
+        // Étapes + micro-modules « questionnaire » : pour le badge « étape x/y »
+        // et le badge oui/non « modules demandés faits » de chaque candidat.
+        $stageCount = 0; $qModules = []; $answered = [];
+        try { $stageCount = (int) db()->query('SELECT COUNT(*) FROM crm_stages')->fetchColumn(); } catch (Throwable $e) {}
+        try {
+            foreach (db()->query("SELECT stage_idx, config FROM crm_stage_modules WHERE module_key = 'questionnaire' AND enabled = 1")->fetchAll() as $qm) {
+                $cfg = json_decode((string) ($qm['config'] ?? ''), true);
+                $fid = is_array($cfg) ? (int) ($cfg['formId'] ?? 0) : 0;
+                if ($fid > 0) $qModules[] = ['stageIdx' => (int) $qm['stage_idx'], 'formId' => $fid];
+            }
+            foreach (db()->query('SELECT DISTINCT form_id, email FROM crm_form_answers')->fetchAll() as $a) {
+                $answered[(int) $a['form_id'] . '|' . strtolower(trim((string) $a['email']))] = true;
+            }
+        } catch (Throwable $e) { /* tables absentes : badges neutres */ }
+
         // Candidats de la campagne — géocodés par code postal (précision commune).
-        $st = db()->prepare('SELECT name, zone, postal_code, stage_idx, closed, closure_reason, created_at FROM crm_candidates WHERE campaign_id = ? ORDER BY name');
+        $st = db()->prepare('SELECT name, email, zone, postal_code, stage_idx, closed, closure_reason, created_at FROM crm_candidates WHERE campaign_id = ? ORDER BY name');
         $st->execute([$cid]);
         $cands = [];
         foreach ($st->fetchAll() as $r) {
@@ -3971,8 +3986,19 @@ try {
                 }
             }
             $closed = (int) ($r['closed'] ?? 0) === 1;
+            // Modules demandés jusqu'à l'étape atteinte : combien sont remplis ?
+            $sidx = (int) ($r['stage_idx'] ?? 0);
+            $email = strtolower(trim((string) ($r['email'] ?? '')));
+            $modTotal = 0; $modDone = 0;
+            foreach ($qModules as $qm) {
+                if ($qm['stageIdx'] > $sidx) continue;
+                $modTotal++;
+                if ($email !== '' && isset($answered[$qm['formId'] . '|' . $email])) $modDone++;
+            }
             $cands[] = [
                 'name' => (string) $r['name'], 'zone' => (string) $r['zone'],
+                'stageIdx' => $sidx,
+                'modules' => $modTotal > 0 ? ['done' => $modDone, 'total' => $modTotal] : null,
                 'zip' => $zip, 'province' => $zip !== '' ? be_province($zip) : '',
                 'lat' => $lat, 'lng' => $lng, 'distanceKm' => $dist,
                 'storeId' => $storeId,
@@ -3981,7 +4007,7 @@ try {
                 'geocoded' => $lat !== null,
             ];
         }
-        out(['campaign' => campaign_row($k), 'store' => $store, 'stores' => $stores, 'candidates' => $cands, 'pending' => $pending]);
+        out(['campaign' => campaign_row($k), 'store' => $store, 'stores' => $stores, 'candidates' => $cands, 'stageCount' => $stageCount, 'pending' => $pending]);
     }
 
     /* --- Candidat saisi manuellement (crm_candidates) --- */

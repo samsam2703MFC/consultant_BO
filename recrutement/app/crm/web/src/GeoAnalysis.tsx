@@ -229,6 +229,8 @@ export function GeoMarkerModal({ sel, data, onClose }: { sel: GeoSelection; data
           <div style={row}><span style={k}>Localité (code postal)</span><span style={v}>{sel.cand.zip || 'non renseigné'}</span></div>
           <div style={row}><span style={k}>Province</span><span style={v}>{sel.cand.province || '—'}</span></div>
           <div style={row}><span style={k}>Distance au magasin</span><span style={v}>{sel.cand.distanceKm == null ? '—' : sel.cand.distanceKm + ' km'}</span></div>
+          <div style={row}><span style={k}>Étape du parcours</span><span style={v}><StageBadge idx={sel.cand.stageIdx} total={data.stageCount} /></span></div>
+          <div style={row}><span style={k}>Micro-modules demandés faits</span><span style={v}><ModulesBadge m={sel.cand.modules} /></span></div>
           <div style={row}><span style={k}>Statut dans le pipeline</span><span style={{ ...v, color: sel.cand.status === 'converti' ? GREEN : sel.cand.status === 'arrêté' ? RUBY : '#232220' }}>{sel.cand.status}</span></div>
           <div style={row}><span style={k}>Date de candidature</span><span style={v}>{sel.cand.createdAt ? sel.cand.createdAt.slice(0, 10) : '—'}</span></div>
           {sel.cand.zone && <div style={row}><span style={k}>Emplacement souhaité</span><span style={v}>{sel.cand.zone}</span></div>}
@@ -310,7 +312,9 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
   }), [cands, fProv, fDist, fStatus])
   const dists = filtered.map((c) => c.distanceKm).filter((d): d is number => d != null)
   const sorted = useMemo(() => [...filtered].sort((a, b) => {
-    const av = a[sort.key]; const bv = b[sort.key]
+    // « Modules » se trie par taux de complétion (les objets ne se comparent pas).
+    const val = (c: GeoCandidate) => sort.key === 'modules' ? (c.modules ? c.modules.done / Math.max(1, c.modules.total) : null) : c[sort.key]
+    const av = val(a); const bv = val(b)
     if (av == null && bv == null) return 0
     if (av == null) return 1
     if (bv == null) return -1
@@ -330,8 +334,8 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
   const buckets = DIST_BUCKETS.map((b) => ({ label: b.label, value: dists.filter((d) => d >= b.min && d < b.max).length }))
 
   const exportCsv = () => {
-    const head = ['Nom', 'Magasin', 'Code postal', 'Province', 'Distance (km)', 'Statut', 'Candidature', 'Géocodé']
-    const lines = sorted.map((c) => [c.name, (c.storeId != null ? data?.stores.find((x) => x.id === c.storeId)?.name : '') ?? '', c.zip, c.province, c.distanceKm ?? '', c.status, c.createdAt.slice(0, 10), c.geocoded ? 'oui' : 'non']
+    const head = ['Nom', 'Magasin', 'Code postal', 'Province', 'Distance (km)', 'Étape', 'Modules faits', 'Statut', 'Candidature', 'Géocodé']
+    const lines = sorted.map((c) => [c.name, (c.storeId != null ? data?.stores.find((x) => x.id === c.storeId)?.name : '') ?? '', c.zip, c.province, c.distanceKm ?? '', c.stageIdx != null && data ? `${c.stageIdx + 1}/${data.stageCount}` : '', c.modules ? `${c.modules.done}/${c.modules.total}` : '', c.status, c.createdAt.slice(0, 10), c.geocoded ? 'oui' : 'non']
       .map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';'))
     const blob = new Blob(['﻿' + [head.join(';'), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
@@ -430,7 +434,7 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
           {sorted.length === 0 ? <GeoEmpty /> : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{th('name', 'Nom')}{th('storeId', 'Magasin')}{th('zip', 'Commune (CP)')}{th('province', 'Région')}{th('distanceKm', 'Distance')}{th('status', 'Statut')}{th('createdAt', 'Candidature')}</tr></thead>
+                <thead><tr>{th('name', 'Nom')}{th('storeId', 'Magasin')}{th('zip', 'Commune (CP)')}{th('province', 'Région')}{th('distanceKm', 'Distance')}{th('stageIdx', 'Étape')}{th('modules', 'Modules')}{th('status', 'Statut')}{th('createdAt', 'Candidature')}</tr></thead>
                 <tbody>
                   {sorted.map((c, i) => (
                     <tr key={i}>
@@ -443,6 +447,8 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
                       <td style={td}>{c.zip || '—'}</td>
                       <td style={td}>{c.province || '—'}</td>
                       <td style={td}>{c.distanceKm == null ? '—' : c.distanceKm + ' km'}</td>
+                      <td style={td}><StageBadge idx={c.stageIdx} total={data.stageCount} /></td>
+                      <td style={td}><ModulesBadge m={c.modules} /></td>
                       <td style={{ ...td, color: c.status === 'converti' ? GREEN : c.status === 'arrêté' ? RUBY : '#3A3833', fontWeight: 600 }}>{c.status}</td>
                       <td style={td}>{c.createdAt ? c.createdAt.slice(0, 10) : '—'}</td>
                     </tr>
@@ -456,6 +462,27 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
 
       {sel && data && <GeoMarkerModal sel={sel} data={data} onClose={() => setSel(null)} />}
     </section>
+  )
+}
+
+/** Badge compact « étape x/y » — sans dérouler les 14 étapes. */
+function StageBadge({ idx, total }: { idx?: number; total: number }) {
+  if (idx == null || total <= 0) return <span style={{ color: '#B8B2A8' }}>—</span>
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '11px', fontWeight: 700, background: '#F1ECE4', color: '#5C5950', borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap' }}>
+      {Math.min(idx + 1, total)}<span style={{ fontWeight: 400, color: '#8A847C' }}>/{total}</span>
+    </span>
+  )
+}
+/** Badge oui/non : les micro-modules demandés (questionnaires…) sont-ils remplis ? */
+function ModulesBadge({ m }: { m?: { done: number; total: number } | null }) {
+  if (!m || m.total === 0) return <span style={{ color: '#B8B2A8' }}>—</span>
+  const ok = m.done >= m.total
+  return (
+    <span title={`${m.done}/${m.total} micro-module${m.total > 1 ? 's' : ''} rempli${m.done > 1 ? 's' : ''}`}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11px', fontWeight: 700, borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap', background: ok ? '#E7F2EA' : '#FBEEEF', color: ok ? GREEN : RUBY, border: '1px solid ' + (ok ? 'rgba(26,102,41,.25)' : 'rgba(155,44,44,.25)') }}>
+      {ok ? '✓ oui' : '✗ non'}<span style={{ fontWeight: 500, opacity: .75 }}>{m.done}/{m.total}</span>
+    </span>
   )
 }
 
