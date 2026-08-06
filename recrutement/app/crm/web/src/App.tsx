@@ -1188,7 +1188,7 @@ export default function App() {
                   )
                 })()}
                 {candInfoOpen && (
-                  <div style={{ animation: 'crmUp .2s ease' }}>
+                  <div style={{ animation: 'crmUp .2s ease', marginBottom: 20 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '9px 12px', marginBottom: 16 }}>
                       <MailSm />
                       <input type="email" value={cd.email ?? ''} onChange={(e) => patchCand((c) => { c.email = e.target.value })} placeholder="e-mail du candidat (pour l'envoi automatique des étapes)"
