@@ -692,11 +692,26 @@ export default function App() {
   const mStage = cd ? s.stages[csidx] : null
   let missingReq = 0
   if (cd && mStage) mStage.docs.forEach((d) => { const ds = cd.docState[csidx + '|' + d.name]; if (d.required && !(ds && ds.received)) missingReq++ })
+  // Micro-modules requis non validés par le candidat : un questionnaire marqué
+  // « requis » et pas encore rempli est un élément bloquant au même titre qu'un
+  // document requis manquant — sinon l'étape se validait sans lui.
+  let missingReqMods = 0
+  if (cd && mStage) stageModules.forEach((sm) => {
+    if (sm.stageIdx !== csidx || !sm.enabled || !sm.required) return
+    const fid = Number((sm.config as { formId?: number } | null)?.formId ?? 0)
+    // Seul le questionnaire a un signal d'achèvement fiable (réponses du candidat).
+    if (sm.moduleKey !== 'questionnaire' || fid <= 0) return
+    if (!candFormAnswers.some((a) => a.formId === fid)) missingReqMods++
+  })
   const candClosed = cd?.closed ?? false
   const atLast = cd ? csidx >= N - 1 && !candClosed : false
-  const canAdvance = cd ? csidx < N - 1 && !(mStage!.blocking && missingReq > 0) && !candClosed : false
-  const canClose = atLast && !(mStage!.blocking && missingReq > 0)
-  const advanceHint = cd && mStage!.blocking && missingReq > 0 ? `Étape bloquante : ${missingReq} document(s) requis manquant(s).` : ''
+  // Étape bloquante : ni document ni module requis ne doit manquer pour avancer.
+  const blockedByReq = !!(cd && mStage && mStage.blocking && (missingReq + missingReqMods) > 0)
+  const canAdvance = cd ? csidx < N - 1 && !blockedByReq && !candClosed : false
+  const canClose = atLast && !blockedByReq
+  const advanceHint = blockedByReq
+    ? `Étape bloquante : ${[missingReq ? `${missingReq} document(s) requis` : '', missingReqMods ? `${missingReqMods} formulaire(s) requis` : ''].filter(Boolean).join(' et ')} manquant(s).`
+    : ''
   const countWaiting = s.candidates.filter((c) => c.waiting && s.stages[clamp(c.stageIdx, N)].blocking).length
   // Localisations proposées dans la fiche candidat : emplacements réels
   // (cd_opportunities) et zones du CRM. « En attente » couvre les candidats
@@ -1408,7 +1423,7 @@ export default function App() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 6 }}><Speech /><span style={sectionLabel}>Annotations de cette étape</span></div>
                   <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginBottom: 14 }}>Le fil complet, étape par étape, est dans la fiche du candidat (« voir la fiche »).</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-                    {cd.notes.filter((n) => (n.stageIdx ?? csidx) === csidx).map((n, i) => (
+                    {cd.notes.filter((n) => n.stageIdx === csidx).map((n, i) => (
                       <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '12px 14px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
                           <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220' }}>{n.author}</span>
@@ -1423,7 +1438,7 @@ export default function App() {
                         <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#5C5950' }}>{n.text}</div>
                       </div>
                     ))}
-                    {cd.notes.filter((n) => (n.stageIdx ?? csidx) === csidx).length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: 2 }}>Aucune annotation sur cette étape.</div>}
+                    {cd.notes.filter((n) => n.stageIdx === csidx).length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: 2 }}>Aucune annotation sur cette étape.</div>}
                   </div>
                   <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: 12 }}>
                     <textarea className="crm-in" rows={2} value={s.noteDraft} onChange={(e) => set({ noteDraft: e.target.value })} placeholder="Ajouter une annotation…" style={{ width: '100%', boxSizing: 'border-box', border: 'none', background: 'none', fontSize: '13.5px', lineHeight: 1.5, color: '#232220', outline: 'none', resize: 'vertical' }} />
@@ -2253,7 +2268,7 @@ function CandidateTimeline({ messages, appointments, notes, stages, currentStage
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {groups.map((g, gi) => (
           // Étape courante ouverte par défaut ; les autres repliées.
-          <details key={g.key} open={g.key === 's' + currentStage || (groups.length === 1)} style={{ border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, background: '#fff', overflow: 'hidden' }}>
+          <details key={g.key} style={{ border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, background: '#fff', overflow: 'hidden' }}>
             <summary style={{ cursor: 'pointer', listStyle: 'none', display: 'flex', alignItems: 'center', gap: 9, padding: '11px 13px', fontSize: '12.5px', fontWeight: 600, color: '#232220' }}>
               <svg className="crm-caret" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#B8B2A8" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto' }}><path d="m9 18 6-6-6-6" /></svg>
               <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.title}</span>
