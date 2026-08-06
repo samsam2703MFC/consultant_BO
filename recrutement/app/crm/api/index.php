@@ -1867,6 +1867,11 @@ function appt_notify_host(array $row, bool $force = false): void
     if (!smtp_configured()) return;
     $to = trim((string) ($row['host_email'] ?? ''));
     if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) return;
+    // Notification INTERNE : si l'adresse saisie comme « accueil » est celle du
+    // candidat (champ mal compris), on n'envoie pas — le candidat ne doit
+    // jamais recevoir « Rendez-vous à assurer » avec ses propres coordonnées.
+    $candAddr = strtolower(trim((string) (candidate_email($row['prospect'] ?? null) ?? '')));
+    if ($candAddr !== '' && strtolower($to) === $candAddr) return;
     $cancelled = ($row['status'] ?? '') === 'annule';
     // Un seul envoi par RDV, sauf changement d'horaire/statut (force) ou annulation.
     if (!$force && !$cancelled && !empty($row['host_notified_at'])) return;

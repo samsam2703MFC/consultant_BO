@@ -1295,6 +1295,19 @@ export default function App() {
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                             <div style={{ fontSize: '13.5px', fontWeight: current ? 600 : 500, color: current ? '#232220' : done ? '#5C5950' : '#B8B2A8' }}>{stg.name}</div>
                             {mail && <button onClick={() => setOpenStageEmail(mailOpen ? null : i)} title={`E-mail envoyé le ${mail.createdAt.slice(0, 10)} — cliquer pour voir`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid rgba(26,102,41,.22)', background: mailOpen ? '#E7F2EA' : '#fff', color: '#1A6629', borderRadius: 999, padding: '1px 8px', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}><MailSm />envoyé</button>}
+                            {/* Étape passée sans e-mail (ou pas encore envoyé) : l'envoi
+                                reste possible à tout moment, variables résolues au clic. */}
+                            {!mail && (
+                              <button title="Envoyer l'e-mail de cette étape au candidat"
+                                onClick={async () => {
+                                  const hasTpl = (stg.subject || '').trim() !== '' || (stg.body || '').trim() !== ''
+                                  if (!hasTpl) { showFlash(false, `Aucun modèle d'e-mail pour « ${stg.name} » — composez-le dans Paramètres → Étapes du parcours.`); return }
+                                  await sendStageEmail(cd, stg, i, { noEmail: `Renseignez l'e-mail de ${cd.name} dans sa fiche pour envoyer ce message.`, noSmtp: 'Connectez l\'e-mail (⚙ dans Messagerie) pour envoyer ce message.' })
+                                }}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 999, padding: '1px 8px', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                                <MailSm />envoyer
+                              </button>
+                            )}
                           </div>
                           {current && <div style={{ fontSize: '12px', color: ACCENT, marginTop: 2 }}>Étape en cours</div>}
                           {mail && mailOpen && (
@@ -1795,10 +1808,10 @@ function AppointmentConfirmModal({ candidate, stage, when, durMin, locations, on
             </div>
           )}
           <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14 }}>
-            <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: 10 }}>Personne d'accueil</div>
+            <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: 10 }}>Personne d'accueil <span style={{ fontWeight: 400, color: '#8A847C' }}>— côté équipe, pas le candidat</span></div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>Nom</label><input className="crm-in" style={fld} value={hostName} onChange={(e) => setHostName(e.target.value)} placeholder="Qui accueille" /></div>
-              <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>E-mail</label><input type="email" className="crm-in" style={fld} value={hostEmail} onChange={(e) => setHostEmail(e.target.value)} placeholder="notification auto" /></div>
+              <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>E-mail de l'accueil (interne)</label><input type="email" className="crm-in" style={fld} value={hostEmail} onChange={(e) => setHostEmail(e.target.value)} placeholder="reçoit « Rendez-vous à assurer »" /></div>
               <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>Téléphone</label><input className="crm-in" style={fld} value={hostPhone} onChange={(e) => setHostPhone(e.target.value)} placeholder="+32 4 …" /></div>
             </div>
           </div>

@@ -387,15 +387,15 @@ function ApptDrawer({ draft, candidates, stages, gcalConfigured, locations, onCl
           )}
           {/* Personne d'accueil — reçoit l'e-mail automatique (#9) */}
           <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14 }}>
-            <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 10 }}>Personne d'accueil</div>
+            <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 10 }}>Personne d'accueil <span style={{ fontWeight: 400, color: '#8A847C' }}>— côté équipe, pas le candidat</span></div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
               <div>
                 <label style={label}>Nom</label>
                 <input style={input} value={d.hostName} onChange={(e) => patch({ hostName: e.target.value })} placeholder="Qui accueille le candidat" />
               </div>
               <div>
-                <label style={label}>E-mail</label>
-                <input type="email" style={input} value={d.hostEmail} onChange={(e) => patch({ hostEmail: e.target.value })} placeholder="pour l'informer automatiquement" />
+                <label style={label}>E-mail de l'accueil (interne)</label>
+                <input type="email" style={input} value={d.hostEmail} onChange={(e) => patch({ hostEmail: e.target.value })} placeholder="reçoit « Rendez-vous à assurer »" />
               </div>
               <div>
                 <label style={label}>Téléphone</label>
