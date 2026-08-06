@@ -160,7 +160,14 @@ const today = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', mon
 const candKey = (c: { email?: string; name: string }) => (c.email || c.name).trim().toLowerCase()
 
 /** Libellé d'un emplacement, identique à celui de l'écran Emplacements. */
-const oppName = (o: { city: string; spot: string }) => `${o.city} — ${o.spot}`.trim()
+// Libellé canonique d'un emplacement — IDENTIQUE partout (menu Localisation,
+// formulaire manuel, colonnes « Par localisation », portail candidat) : sans
+// spot, PAS de tiret orphelin (« Tubize — » ≠ « Tubize » envoyait le candidat
+// dans « Non positionnés »).
+const oppName = (o: { city: string; spot: string }) => ((o.spot || '').trim() ? `${o.city} — ${o.spot}` : o.city).trim()
+// Comparaison tolérante des zones : espaces, casse et tiret final ignorés —
+// répare aussi les fiches déjà enregistrées avec l'ancien « Ville — ».
+const zoneKey = (z: string) => (z || '').trim().replace(/\s*[—–-]\s*$/, '').toLowerCase()
 
 export default function App() {
   const [s, setS] = useState<State>({
@@ -974,12 +981,14 @@ export default function App() {
                   }
                   const withIdx = s.candidates.map((c, i) => ({ c, i }))
                   const cards = s.opportunities.filter((o) => !o.archived).map((o) => {
-                    const name = o.spot ? `${o.city} — ${o.spot}` : o.city
+                    const name = oppName(o)
                     const k = KMAP[o.kind] ?? { label: o.kind, bg: '#F1ECE4', fg: '#8A847C' }
-                    return { name, type: k.label, bg: k.bg, fg: k.fg, meta: [o.surface, o.completion].filter(Boolean).join(' · '), list: withIdx.filter((x) => x.c.zone === name) }
+                    // Correspondance tolérante (zoneKey) : « Tubize — » enregistré
+                    // hier rejoint bien la colonne « Tubize ».
+                    return { name, type: k.label, bg: k.bg, fg: k.fg, meta: [o.surface, o.completion].filter(Boolean).join(' · '), list: withIdx.filter((x) => zoneKey(x.c.zone) === zoneKey(name)) }
                   })
-                  const names = new Set(cards.map((c) => c.name))
-                  const orphans = withIdx.filter((x) => !names.has(x.c.zone))
+                  const keys = new Set(cards.map((c) => zoneKey(c.name)))
+                  const orphans = withIdx.filter((x) => !keys.has(zoneKey(x.c.zone)))
                   const all = orphans.length
                     ? [...cards, { name: 'Non positionnés', type: 'Sans emplacement', bg: '#F1ECE4', fg: '#8A847C', meta: '', list: orphans }]
                     : cards
