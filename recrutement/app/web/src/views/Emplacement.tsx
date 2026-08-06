@@ -23,11 +23,21 @@ export default function Emplacement({ candidate, opportunities, locations, onCho
   const [changing, setChanging] = useState(false)
 
   const label = (o: Opportunity) => `${o.city}${o.spot ? ' — ' + o.spot : ''}`
+  // Adresse réelle géocodable : ville + rue/emplacement, séparés par une virgule.
+  const addrOf = (o: Opportunity) => [o.spot, o.city].filter(Boolean).join(', ')
   // Seuls les emplacements disponibles se choisissent.
   const choices = opportunities.filter((o) => o.kind === 'avail')
   const zone = (candidate.zone || '').trim()
   const hasChosen = zone !== '' && zone.toLowerCase() !== 'en attente'
   const chosenOpp = hasChosen ? opportunities.find((o) => label(o) === zone || o.city === zone) ?? null : null
+  // Adresse survolée dans le carrousel : la carte suit le doigt du candidat.
+  const [preview, setPreview] = useState<string | null>(null)
+  const chosenAddr = chosenOpp ? addrOf(chosenOpp) : (hasChosen ? zone : null)
+  // Ce que la carte affiche : l'emplacement choisi, sinon celui survolé, sinon
+  // le premier disponible — toujours une vraie adresse, jamais un dessin.
+  const mapQuery = (hasChosen && !changing)
+    ? chosenAddr
+    : (preview ?? (choices[0] ? addrOf(choices[0]) : chosenAddr))
 
   const pick = async (o: Opportunity) => {
     if (busy) return
@@ -59,7 +69,7 @@ export default function Emplacement({ candidate, opportunities, locations, onCho
 
       {/* Deux colonnes : le contenu (carte choisie ou carrousel) et la carte du
           réseau à côté — repères visuels immédiats. */}
-      <div className="la-cols" style={{ display: 'grid', gridTemplateColumns: locations.length ? '1fr 1fr' : '1fr', gap: 20, alignItems: 'start' }}>
+      <div className="la-cols" style={{ display: 'grid', gridTemplateColumns: mapQuery ? '1fr 1fr' : '1fr', gap: 20, alignItems: 'start' }}>
       <div style={{ minWidth: 0 }}>
       {hasChosen && !changing ? (
         <div style={{ background: '#fff', border: '1.5px solid ' + RUBY, borderRadius: 18, overflow: 'hidden', boxShadow: '0 8px 28px rgba(141,29,44,.1)', display: 'flex', flexWrap: 'wrap' }}>
@@ -120,7 +130,8 @@ export default function Emplacement({ candidate, opportunities, locations, onCho
                     border: '1px solid rgba(35,34,32,.12)', cursor: loading ? 'default' : 'pointer',
                     transition: 'transform .2s, box-shadow .25s', opacity: loading ? 0.6 : 1,
                   }}
-                  onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 10px 30px rgba(141,29,44,.16)'; e.currentTarget.style.transform = 'translateY(-2px)' }}
+                  onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 10px 30px rgba(141,29,44,.16)'; e.currentTarget.style.transform = 'translateY(-2px)'; setPreview(addrOf(o)) }}
+                  onFocus={() => setPreview(addrOf(o))}
                   onMouseLeave={(e) => { e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.transform = 'none' }}>
                   {o.photo
                     ? <img src={o.photo} alt={l} style={{ width: '100%', height: 130, objectFit: 'cover', display: 'block' }} />
@@ -152,39 +163,30 @@ export default function Emplacement({ candidate, opportunities, locations, onCho
       {err && <p style={{ fontSize: 13, color: RUBY, fontWeight: 500, marginTop: 12 }}>{err}</p>}
       </div>
 
-      {locations.length > 0 && <MiniMap locations={locations} chosenZone={hasChosen ? zone : ''} />}
+      {mapQuery && <RealMap query={mapQuery} />}
       </div>
     </main>
   )
 }
 
-/** Carte du réseau : boutiques ouvertes (rubis) et zones disponibles (abricot).
- *  L'emplacement choisi par le candidat est mis en évidence. */
-function MiniMap({ locations, chosenZone }: { locations: MapLocation[]; chosenZone: string }) {
-  const cz = chosenZone.toLowerCase()
+/** Vraie carte de l'emplacement, géocodée depuis l'adresse (ville + rue).
+ *  Google Maps en intégration sans clé : le champ `q` géocode le texte, la
+ *  carte se recentre à chaque changement d'adresse (survol du carrousel). */
+function RealMap({ query }: { query: string }) {
+  const enc = encodeURIComponent(query)
+  const embed = `https://www.google.com/maps?q=${enc}&z=15&hl=fr&output=embed`
+  const open = `https://www.google.com/maps/search/?api=1&query=${enc}`
   return (
     <div style={{ position: 'relative', background: '#F4EFE8', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', aspectRatio: '4/3', minHeight: 300 }}>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
-        <path d="M18 30 Q26 20 38 22 Q46 16 56 22 Q66 20 70 30 Q80 34 76 46 Q82 58 72 66 Q70 80 56 82 Q46 90 38 82 Q26 82 24 70 Q14 62 20 50 Q12 40 18 30 Z" fill="#FBF3EC" stroke="rgba(141,29,44,.16)" strokeWidth={0.5} />
-      </svg>
-      {locations.map((p) => {
-        const mine = cz !== '' && cz.includes(p.name.toLowerCase())
-        return (
-          <div key={p.name} title={p.name} style={{ position: 'absolute', left: p.x + '%', top: p.y + '%', transform: 'translate(-50%,-100%)', zIndex: mine ? 3 : 2 }}>
-            {p.type === 'shop' ? (
-              <svg width="22" height="27" viewBox="0 0 24 30" fill={RUBY}><path d="M12 0C6 0 2 4 2 10c0 7 10 20 10 20s10-13 10-20C22 4 18 0 12 0z" /><circle cx="12" cy="10" r="4" fill="#fff" /></svg>
-            ) : (
-              <svg width="24" height="29" viewBox="0 0 24 30" fill={mine ? RUBY : ABR} stroke={mine ? RUBY : '#c17a2a'} strokeWidth={1.2}><path d="M12 0C6 0 2 4 2 10c0 7 10 20 10 20s10-13 10-20C22 4 18 0 12 0z" /><circle cx="12" cy="10" r="3.6" fill="#fff" stroke="none" /></svg>
-            )}
-            {(p.type !== 'shop' || mine) && (
-              <span style={{ position: 'absolute', top: 1, left: '50%', transform: 'translateX(-50%)', fontSize: '9.5px', fontWeight: 600, color: mine ? RUBY : '#6b4420', whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 1px 2px rgba(252,251,248,.9)' }}>{p.name}</span>
-            )}
-          </div>
-        )
-      })}
-      <div style={{ position: 'absolute', left: 12, bottom: 10, display: 'flex', gap: 14, fontSize: 10.5, color: MUT }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: RUBY }} />Boutiques</span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: ABR, border: '1px solid #c17a2a' }} />Disponibles</span>
+      {/* key = URL : forcer le rechargement de l'iframe quand l'adresse change. */}
+      <iframe key={embed} title={`Carte — ${query}`} src={embed} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 'none', display: 'block' }} />
+      <div style={{ position: 'absolute', left: 12, right: 12, bottom: 12, display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'space-between', pointerEvents: 'none' }}>
+        <span style={{ pointerEvents: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '70%', background: 'rgba(255,255,255,.95)', border: '1px solid rgba(35,34,32,.12)', borderRadius: 999, padding: '6px 12px', fontSize: 12, fontWeight: 600, color: INK, boxShadow: '0 2px 10px rgba(28,59,46,.12)' }}>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={RUBY} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto' }}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{query}</span>
+        </span>
+        <a href={open} target="_blank" rel="noreferrer" style={{ pointerEvents: 'auto', flex: '0 0 auto', background: RUBY, color: '#fff', borderRadius: 999, padding: '6px 13px', fontSize: 11.5, fontWeight: 600, textDecoration: 'none', boxShadow: '0 2px 10px rgba(141,29,44,.2)' }}>Agrandir</a>
       </div>
     </div>
   )
