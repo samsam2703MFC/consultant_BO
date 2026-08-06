@@ -80,7 +80,7 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
   )
 
   if (tile) {
-    return <TileDetail tile={tile} stats={stats} periodDays={pDays} candidates={candidates}
+    return <TileDetail tile={tile} stats={stats} periodDays={pDays} candidates={candidates} campaigns={campaigns}
       onBack={() => navTile(null)} onOpenCandidate={onOpenCandidate} />
   }
 

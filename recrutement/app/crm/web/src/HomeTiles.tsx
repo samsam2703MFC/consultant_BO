@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Campaign } from './api'
 import { clamp, isConverted, isAbandoned, stopStage, type Candidate, type Stage } from './data'
+import GeoSection from './GeoAnalysis'
 
 /**
  * Accueil — 6 tuiles analytiques (2 par ligne), chacune ouvrant une vue
@@ -281,9 +282,9 @@ function tileSummaries(m: HomeStats, periodDays: number | null) {
 }
 
 /* ---- vues détaillées ------------------------------------------------------ */
-export function TileDetail({ tile, stats, periodDays, onBack, onOpenCandidate, candidates }: {
+export function TileDetail({ tile, stats, periodDays, onBack, onOpenCandidate, candidates, campaigns = [] }: {
   tile: TileKey; stats: HomeStats; periodDays: number | null; onBack: () => void
-  onOpenCandidate: (idx: number) => void; candidates: Candidate[]
+  onOpenCandidate: (idx: number) => void; candidates: Candidate[]; campaigns?: Campaign[]
 }) {
   const m = stats
   const idxOf = (c: Candidate) => candidates.indexOf(c)
@@ -400,15 +401,15 @@ export function TileDetail({ tile, stats, periodDays, onBack, onOpenCandidate, c
           </div>
         )}
 
-        {tile === 'geo' && (
+        {tile === 'geo' && (<>
           <div style={section}>
             <h3 style={h3}>Candidats par emplacement</h3>
             {m.zones.length === 0 ? <EmptyNote /> : <Bars data={m.zones} labelWidth={220} />}
-            <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 12, lineHeight: 1.5 }}>
-              La carte interactive (magasin / candidats, distances, données régionales) vit dans <b>Analyse → Analyse de localisation</b>.
-            </div>
           </div>
-        )}
+          {/* L'analyse complète (carte OSM, distances, régions, tableau, filtres)
+              vit ICI, dans la tuile — même composant que l'onglet Analyse. */}
+          <GeoSection campaigns={campaigns} />
+        </>)}
 
         {d.reco && (
           <div style={{ ...section, borderColor: 'rgba(141,29,44,.22)', background: '#FDF9F6' }}>
