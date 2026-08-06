@@ -520,9 +520,11 @@ export default function App() {
     })
     return out
   }
-  const deleteStage = () => {
-    const idx = s.openIdx
-    if (idx == null || s.stages.length <= 1) return
+  // Supprimable depuis le tiroir d'édition (openIdx) ET directement depuis la
+  // liste des étapes (corbeille sur la ligne) — même logique, deux accès.
+  const deleteStage = () => { if (s.openIdx != null) deleteStageAt(s.openIdx) }
+  const deleteStageAt = (idx: number) => {
+    if (s.stages.length <= 1) return
     if (!confirm(`Supprimer l'étape « ${s.stages[idx].name} » ? Ses annexes, micro-modules et documents reçus seront retirés.`)) return
     set((st) => {
       const stages = st.stages.slice(); stages.splice(idx, 1)
@@ -1042,6 +1044,12 @@ export default function App() {
                           <button onClick={() => moveStage(i, 1)} aria-label="Descendre" style={arrowBtn(i === N - 1)}><ChevDown /></button>
                         </div>
                         <button className="crm-gear" onClick={() => set({ openIdx: i })} aria-label="Configurer l'étape" style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(35,34,32,.12)', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}><Gear stroke="#5C5950" /></button>
+                        {N > 1 && (
+                          <button className="crm-trash" onClick={() => deleteStageAt(i)} aria-label="Supprimer cette étape" title="Supprimer cette étape"
+                            style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(155,44,44,.2)', background: '#fff', color: '#9B2C2C', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}>
+                            <Trash />
+                          </button>
+                        )}
                       </div>
                     ))}
                     <button className="crm-add" onClick={addStage} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 16, padding: 16, fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter une étape</button>
