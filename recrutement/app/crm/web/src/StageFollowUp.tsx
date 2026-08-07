@@ -93,7 +93,7 @@ export function FollowUpBlock({ fu, onChange, defaults, stageIdx, stageName }: {
           </div>
           <div style={{ marginBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-              <label style={lbl}>E-mail de relance — corps <span style={{ fontWeight: 400 }}>(variables : {'{prenom} {nom} {etape} {zone} {date} {portail}'})</span></label>
+              <label style={lbl}>E-mail de relance — corps <span style={{ fontWeight: 400 }}>(variables : {'{prenom} {nom} {etape} {zone} {date} {portail} {formulaire}'} — le questionnaire de l'étape est ajouté en bouton connecté si absent)</span></label>
               <Chip custom={has('body')} onReset={() => set('body', null)} />
             </div>
             <textarea rows={5} value={has('body') ? String(v.body) : ''} placeholder={String(defaults.body ?? '')} onChange={(e) => set('body', e.target.value || null)} style={{ ...inp, resize: 'vertical', lineHeight: 1.5 }} />

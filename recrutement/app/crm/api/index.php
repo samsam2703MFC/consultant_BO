@@ -2277,6 +2277,44 @@ function followup_run(bool $dry = false, bool $force = false): array
     return $out;
 }
 
+/** Réémet un accès portail (mot de passe temporaire) pour un deeplink connecté —
+ *  même logique que la route /candidates/portal-access, déclenchée par le moteur. */
+function followup_portal_password(string $email, array $c): string
+{
+    $first = trim((string) ($c['first_name'] ?? ''));
+    $last  = trim((string) ($c['last_name'] ?? ''));
+    if ($first === '' && $last === '') {
+        $whole = trim((string) ($c['name'] ?? ''));
+        $sp = mb_strpos($whole, ' ');
+        $first = $sp === false ? $whole : mb_substr($whole, 0, $sp);
+        $last  = $sp === false ? '' : trim(mb_substr($whole, $sp + 1));
+    }
+    if ($first === '' && $last === '') return '';
+    $pw = crm_temp_password();
+    try {
+        $st = db()->prepare('SELECT id FROM cd_candidates WHERE email = ? LIMIT 1');
+        $st->execute([$email]);
+        $pid = $st->fetchColumn();
+        if ($pid) {
+            db()->prepare('UPDATE cd_candidates SET password_hash = ? WHERE id = ?')
+                ->execute([password_hash($pw, PASSWORD_BCRYPT), (int) $pid]);
+        } else {
+            db()->prepare(
+                'INSERT INTO cd_candidates
+                   (first_name,last_name,email,password_hash,zone,level,current_step,completion,applied_on,interlocutor)
+                 VALUES (?,?,?,?,?,1,1,20,CURDATE(),?)'
+            )->execute([
+                mb_substr($first, 0, 80), mb_substr($last, 0, 80), $email,
+                password_hash($pw, PASSWORD_BCRYPT),
+                mb_substr(trim((string) ($c['zone'] ?? '')) ?: 'En attente', 0, 120),
+                'Automatisation',
+            ]);
+        }
+        audit_log('portal_access_issued', 'candidate', $email, ['created' => !$pid, 'via' => 'relance']);
+        return $pw;
+    } catch (Throwable $e) { return ''; }
+}
+
 /** Envoie UNE relance (unicité garantie en base) + journal Messagerie + log. */
 function followup_send_reminder(array $c, int $sidx, string $stageName, int $no, array $cfg, DateTime $entered): bool
 {
@@ -2292,8 +2330,33 @@ function followup_send_reminder(array $c, int $sidx, string $stageName, int $no,
         'date' => (new DateTime('now', new DateTimeZone('Europe/Brussels')))->format('d/m/Y'),
         'portail' => crm_portal_url(),
     ];
+    // Questionnaire relié à l'étape : même bouton connecté que l'e-mail d'étape
+    // (deeplink #form=<id>&u=&k=, accès portail réémis), sauf si la case
+    // « bouton questionnaire » de l'étape est décochée. {formulaire} disponible
+    // dans le modèle ; sinon le bouton est ajouté en pied d'e-mail.
+    $vars['formulaire'] = '';
+    try {
+        $st = db()->prepare("SELECT config FROM crm_stage_modules WHERE stage_idx = ? AND module_key = 'questionnaire' LIMIT 1");
+        $st->execute([$sidx]);
+        $mod = json_decode((string) ($st->fetchColumn() ?: ''), true);
+        $formId = (int) (is_array($mod) ? ($mod['formId'] ?? 0) : 0);
+        $fb = db()->prepare('SELECT form_button FROM crm_stages WHERE position = ? LIMIT 1');
+        $fb->execute([$sidx]);
+        $fbv = $fb->fetchColumn();
+        if ($formId > 0 && ($fbv === null || $fbv === false || (int) $fbv !== 0) && !empty($c['email'])) {
+            $pw = followup_portal_password(strtolower(trim((string) $c['email'])), $c);
+            if ($pw !== '') {
+                $vars['formulaire'] = crm_portal_url() . '#form=' . $formId
+                    . '&u=' . rawurlencode(strtolower(trim((string) $c['email'])))
+                    . '&k=' . rawurlencode($pw);
+            }
+        }
+    } catch (Throwable $e) { /* module ou colonne absents : pas de bouton */ }
     $subject = followup_apply_vars((string) $cfg['subject'], $vars);
     $body = followup_apply_vars((string) $cfg['body'], $vars);
+    if ($vars['formulaire'] !== '' && strpos((string) $cfg['body'], '{formulaire}') === false) {
+        $body .= "\n\n👉 Remplir le questionnaire de l'étape : " . $vars['formulaire'];
+    }
     if (strpos($body, '{portail}') === false && strpos($body, $vars['portail']) === false) {
         $body .= "\n\n👉 Mon espace candidat : " . $vars['portail'];
     }
