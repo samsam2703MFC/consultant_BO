@@ -1416,17 +1416,28 @@ export default function App() {
                         </div>
                       ))}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '9px 12px', marginBottom: 16, flexWrap: 'wrap' }}>
-                      <MailSm />
-                      <input type="email" value={cd.email ?? ''} onChange={(e) => patchCand((c) => { c.email = e.target.value })} placeholder="e-mail du candidat (pour l'envoi automatique des étapes)"
-                        className="crm-in" style={{ flex: 1, minWidth: 180, border: '1px solid transparent', background: 'none', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '5px 7px', margin: '-3px 0', borderRadius: 8 }} />
-                      <PhoneSm />
-                      <input type="tel" value={cd.phone ?? ''} onChange={(e) => patchCand((c) => { c.phone = e.target.value })} placeholder="+32 4…"
-                        className="crm-in" style={{ flex: '0 0 130px', border: '1px solid transparent', background: 'none', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '5px 7px', margin: '-3px 0', borderRadius: 8 }} />
-                      <span style={{ fontSize: '11.5px', color: '#8A847C', flex: '0 0 auto' }}>CP</span>
-                      <input value={cd.postalCode ?? ''} onChange={(e) => patchCand((c) => { c.postalCode = e.target.value })} placeholder="1435" inputMode="numeric" maxLength={12}
-                        className="crm-in" style={{ flex: '0 0 74px', border: '1px solid transparent', background: 'none', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '5px 7px', margin: '-3px 0', borderRadius: 8 }} />
-                    </div>
+                    {/* Coordonnées : champs étiquetés sur une grille fixe (même style que
+                        Prénom/Nom) — fini le repli hasardeux e-mail/téléphone/CP. */}
+                    {(() => {
+                      const coordLbl: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 5, fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 4 }
+                      const coordIn: React.CSSProperties = { width: '100%', boxSizing: 'border-box', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }
+                      return (
+                        <div className="crm-rgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
+                          <div style={{ gridColumn: '1 / -1' }}>
+                            <label style={coordLbl}><MailSm />E-mail <span style={{ fontWeight: 400 }}>· envoi automatique des étapes</span></label>
+                            <input type="email" className="crm-in" style={coordIn} value={cd.email ?? ''} onChange={(e) => patchCand((c) => { c.email = e.target.value })} placeholder="prenom.nom@exemple.be" />
+                          </div>
+                          <div>
+                            <label style={coordLbl}><PhoneSm />Téléphone</label>
+                            <input type="tel" className="crm-in" style={coordIn} value={cd.phone ?? ''} onChange={(e) => patchCand((c) => { c.phone = e.target.value })} placeholder="+32 470 12 34 56" />
+                          </div>
+                          <div>
+                            <label style={coordLbl}><Pin sm />Code postal</label>
+                            <input className="crm-in" style={coordIn} value={cd.postalCode ?? ''} onChange={(e) => patchCand((c) => { c.postalCode = e.target.value })} placeholder="1435" inputMode="numeric" maxLength={12} />
+                          </div>
+                        </div>
+                      )
+                    })()}
                     <ApptColorPicker name={cd.name} settings={settings} onSettings={setSettings} />
                     {/* Les données du portail (expérience, financement, motivation…)
                         faisaient double emploi avec les réponses aux questionnaires,
