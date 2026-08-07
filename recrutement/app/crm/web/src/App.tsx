@@ -1346,7 +1346,12 @@ export default function App() {
                   <span style={{ ...avatar(ci!, 44), position: 'relative' }}>{initials(cd.name)}<span style={{ position: 'absolute', bottom: -2, right: -2, width: 16, height: 16, borderRadius: '50%', background: '#fff', border: '1px solid rgba(35,34,32,.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, color: '#5C5950', transform: candInfoOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}>▾</span></span>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cd.name}</div>
-                    <div style={{ fontSize: '12px', color: '#8A847C', display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}><Pin sm />{cd.zone} · <span style={{ color: ACCENT, fontWeight: 600 }}>{candInfoOpen ? 'masquer la fiche' : 'voir la fiche'}</span></div>
+                    <div style={{ fontSize: '12px', color: '#8A847C', display: 'flex', alignItems: 'center', gap: 5, marginTop: 2, flexWrap: 'wrap' }}>
+                      {/* Téléphone sous le nom (demande client) : cliquable pour appeler,
+                          sans déclencher l'ouverture/fermeture de la fiche. */}
+                      {cd.phone && <><PhoneSm /><span onClick={(e) => { e.stopPropagation(); window.location.href = `tel:${cd.phone!.replace(/[^+\d]/g, '')}` }} title={`Appeler ${cd.name}`} style={{ color: '#5C5950', fontWeight: 600, whiteSpace: 'nowrap' }}>{cd.phone}</span> · </>}
+                      <Pin sm />{cd.zone} · <span style={{ color: ACCENT, fontWeight: 600 }}>{candInfoOpen ? 'masquer la fiche' : 'voir la fiche'}</span>
+                    </div>
                   </div>
                 </button>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
@@ -1399,6 +1404,9 @@ export default function App() {
                       <MailSm />
                       <input type="email" value={cd.email ?? ''} onChange={(e) => patchCand((c) => { c.email = e.target.value })} placeholder="e-mail du candidat (pour l'envoi automatique des étapes)"
                         className="crm-in" style={{ flex: 1, minWidth: 180, border: '1px solid transparent', background: 'none', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '5px 7px', margin: '-3px 0', borderRadius: 8 }} />
+                      <PhoneSm />
+                      <input type="tel" value={cd.phone ?? ''} onChange={(e) => patchCand((c) => { c.phone = e.target.value })} placeholder="+32 4…"
+                        className="crm-in" style={{ flex: '0 0 130px', border: '1px solid transparent', background: 'none', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '5px 7px', margin: '-3px 0', borderRadius: 8 }} />
                       <span style={{ fontSize: '11.5px', color: '#8A847C', flex: '0 0 auto' }}>CP</span>
                       <input value={cd.postalCode ?? ''} onChange={(e) => patchCand((c) => { c.postalCode = e.target.value })} placeholder="1435" inputMode="numeric" maxLength={12}
                         className="crm-in" style={{ flex: '0 0 74px', border: '1px solid transparent', background: 'none', fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '5px 7px', margin: '-3px 0', borderRadius: 8 }} />
@@ -2791,6 +2799,7 @@ const Chevron = () => sv(<path d="m9 18 6-6-6-6" />, { w: 18, s: '#C7C1B7', sw: 
 const ChevUp = () => sv(<path d="m18 15-6-6-6 6" />, { w: 14, sw: 2 })
 const ChevDown = () => sv(<path d="m6 9 6 6 6-6" />, { w: 14, sw: 2 })
 const MailSm = () => sv(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>, { w: 13, s: '#8A847C' })
+const PhoneSm = () => sv(<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />, { w: 12, s: '#8A847C', style: { flex: '0 0 auto' } })
 const FileSm = ({ stroke = 'currentColor', big }: { stroke?: string; big?: boolean }) => sv(<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></>, { w: big ? 15 : 13, s: stroke })
 const LockSm = ({ big }: { big?: boolean }) => sv(<><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>, { w: big ? 18 : 12, s: ACCENT, sw: big ? 1.7 : 1.9 })
 const Plus = () => sv(<path d="M12 5v14M5 12h14" />, { w: 16, sw: 1.9 })
