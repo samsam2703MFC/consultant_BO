@@ -1943,12 +1943,18 @@ export default function App() {
                               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                                 <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 14px' }}>
                                   <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: 9 }}>Actions sur le document</div>
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                                    <button disabled={missing.length > 0} onClick={() => printAsPdf(docFileName(open, cd.name).replace(/\.pdf$/, ''), viewHtml)} title="Ouvre l'aperçu A4 : choisissez « Enregistrer en PDF » dans la fenêtre d'impression" style={{ ...actBtn(missing.length > 0), background: ACCENT, color: '#fff', border: 'none' }}>⬇ Télécharger le PDF</button>
-                                    <button disabled={missing.length > 0} onClick={() => printAsPdf(`${open.name} — ${cd.name}`, viewHtml)} style={actBtn(missing.length > 0)}>🖨 Imprimer</button>
-                                    <button disabled={genBusy || missing.length > 0} onClick={sendOpenDoc} style={actBtn(genBusy || missing.length > 0)}>✉ Envoyer par e-mail au candidat</button>
-                                    <button disabled={genBusy || missing.length > 0} onClick={() => genStageDoc(cd, vStage!.name, open, true, docVals)} title="Générer puis envoyer à signer (DocuSign)" style={actBtn(genBusy || missing.length > 0)}>✍ Envoyer à signer</button>
-                                  </div>
+                                  {/* 4 mini-icônes discrètes sur une ligne (demande client). */}
+                                  {(() => {
+                                    const ico = (dim: boolean, accent?: boolean): React.CSSProperties => ({ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: accent ? 'none' : '1px solid rgba(35,34,32,.14)', background: accent ? ACCENT : '#fff', color: accent ? '#fff' : '#5C5950', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', cursor: dim ? 'default' : 'pointer', fontFamily: 'inherit', opacity: dim ? 0.5 : 1, padding: 0 })
+                                    return (
+                                      <div style={{ display: 'flex', gap: 7 }}>
+                                        <button disabled={missing.length > 0} onClick={() => printAsPdf(docFileName(open, cd.name).replace(/\.pdf$/, ''), viewHtml)} title="Télécharger le PDF (Enregistrer en PDF dans la fenêtre d'impression)" aria-label="Télécharger le PDF" style={ico(missing.length > 0, true)}>⬇</button>
+                                        <button disabled={missing.length > 0} onClick={() => printAsPdf(`${open.name} — ${cd.name}`, viewHtml)} title="Imprimer" aria-label="Imprimer" style={ico(missing.length > 0)}>🖨</button>
+                                        <button disabled={genBusy || missing.length > 0} onClick={sendOpenDoc} title="Envoyer par e-mail au candidat" aria-label="Envoyer par e-mail au candidat" style={ico(genBusy || missing.length > 0)}>✉</button>
+                                        <button disabled={genBusy || missing.length > 0} onClick={() => genStageDoc(cd, vStage!.name, open, true, docVals)} title="Envoyer à signer (DocuSign)" aria-label="Envoyer à signer" style={ico(genBusy || missing.length > 0)}>✍</button>
+                                      </div>
+                                    )
+                                  })()}
                                   <div style={{ fontSize: '10.5px', color: '#8A847C', marginTop: 10, lineHeight: 1.5, wordBreak: 'break-all' }}>Fichier : <span style={{ fontFamily: 'ui-monospace,monospace', fontSize: '10px' }}>{docFileName(open, cd.name)}</span></div>
                                   {missing.length > 0 && <div style={{ fontSize: '11px', color: ACCENT, marginTop: 8, lineHeight: 1.5 }}>Variables obligatoires sans valeur : {missing.join(', ')} — à encoder dans <b>Paramètres → Documents → ✎ le modèle → Variables personnalisées</b> (colonne « valeur par défaut »).</div>}
                                 </div>
