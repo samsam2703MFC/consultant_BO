@@ -11,7 +11,7 @@
 
 ## Badges de fraîcheur (pipeline + localisation)
 
-- Logique dans `app/crm/web/src/data.ts` (`freshness`, `freshTip`) : point vert < 12 h
+- Logique dans `app/crm/web/src/data.ts` (`freshness`, `freshTip`) : point vert < 24 h
   après l'encodage, puis le nombre de jours selon l'**inactivité** (le compteur repart à
   zéro à chaque validation d'étape via `stageChangedAt`, sinon il court depuis `createdAt`).
   Paliers : 2 j neutre · 4 j ambre · 7 j bordeaux · 10 j piste morte (💀).

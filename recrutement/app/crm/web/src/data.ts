@@ -83,7 +83,7 @@ export const isAbandoned = (c: Candidate) => !!c.closed && !isSuccessClosure(c.c
 export const stopStage = (c: Candidate) => (c.closedStageIdx ?? c.stageIdx)
 
 /* ---- Badges de fraîcheur (pipeline & « Par localisation ») ----------------
- * « Nouveau » pendant les 12 h qui suivent l'encodage, puis J+n selon
+ * « Nouveau » pendant les 24 h qui suivent l'encodage, puis J+n selon
  * l'INACTIVITÉ : le compteur repart à zéro à chaque validation d'étape
  * (stageChangedAt), sinon il court depuis l'encodage. Paliers de couleur :
  * 2 j neutre, 4 j ambre, 7 j bordeaux, 10 j piste morte (💀).
@@ -101,7 +101,7 @@ export function freshness(c: Candidate, now = Date.now()): Freshness | null {
   if (c.closed) return null
   const created = parseDbDate(c.createdAt)
   if (!created) return null
-  if (now - created.getTime() < 12 * 3600_000) return { kind: 'new' }
+  if (now - created.getTime() < 24 * 3600_000) return { kind: 'new' }
   const ref = parseDbDate(c.stageChangedAt) ?? created
   const days = Math.floor((now - ref.getTime()) / 86_400_000)
   // Badge toujours allumé (demande client) : avant 2 j d'inactivité, palier 0
