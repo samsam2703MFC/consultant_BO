@@ -2254,10 +2254,29 @@ function PrintSuivi({ cd, stages, csidx, msgs, appt, annexes, printedBy }: {
       {stg.docs.map((d, i) => { const ds = cd.docState[csidx + '|' + d.name]; const ok = !!(ds && ds.received); return (
         <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '5px 0', borderBottom: '1px dotted rgba(35,34,32,.14)', fontSize: '12.5px' }}>
           <span style={{ color: ok ? '#1A6629' : ruby, fontWeight: 700 }}>{ok ? '✓' : '✕'}</span>
-          <span style={{ flex: 1 }}>{d.name} <span style={{ fontSize: '9px', color: mut, border: '1px solid rgba(35,34,32,.18)', borderRadius: 999, padding: '0 7px', textTransform: 'uppercase', letterSpacing: '.06em' }}>{d.required ? 'requis' : 'facultatif'}</span></span>
+          <span style={{ flex: 1 }}>{d.name} <span style={{ fontSize: '9px', color: d.required && stg.blocking ? ruby : mut, border: '1px solid ' + (d.required && stg.blocking ? 'rgba(141,29,44,.4)' : 'rgba(35,34,32,.18)'), borderRadius: 999, padding: '0 7px', textTransform: 'uppercase', letterSpacing: '.06em', fontWeight: d.required && stg.blocking ? 700 : 400 }}>{d.required ? (stg.blocking ? 'requis · bloquant' : 'requis') : 'facultatif'}</span></span>
           <span style={{ color: mut, fontSize: '11px' }}>{ok ? ds.file : 'manquant'}</span>
         </div>
       ) })}
+      {/* Étape SUIVANTE : nom, caractère bloquant et documents à prévoir. */}
+      {csidx + 1 < stages.length && (() => { const nxt = stages[csidx + 1]; return (
+        <>
+          <div className="sv-item" style={{ display: 'flex', alignItems: 'center', gap: 14, border: rule, borderRadius: 9, padding: '10px 16px', margin: '14px 0 8px', background: '#F9F6F1' }}>
+            <span style={{ width: 34, height: 34, borderRadius: '50%', background: '#EFEAE1', color: '#5C5950', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', fontWeight: 600, flex: '0 0 auto' }}>{csidx + 2}</span>
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: 600 }}>Étape suivante : {nxt.name} {nxt.blocking && <span style={{ fontSize: '9px', color: ruby, border: '1px solid rgba(141,29,44,.4)', borderRadius: 999, padding: '0 7px', textTransform: 'uppercase', letterSpacing: '.06em', fontWeight: 700, verticalAlign: '2px' }}>étape bloquante</span>}</div>
+              <div style={{ fontSize: '11px', color: mut }}>{nxt.needsAppointment ? 'Rendez-vous requis · ' : ''}{nxt.docs.length ? `${nxt.docs.length} document(s) à prévoir` : 'aucun document à prévoir'}</div>
+            </div>
+          </div>
+          {nxt.docs.map((d, i) => { const ds = cd.docState[(csidx + 1) + '|' + d.name]; const ok = !!(ds && ds.received); return (
+            <div key={'n' + i} style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '5px 0', borderBottom: '1px dotted rgba(35,34,32,.14)', fontSize: '12.5px' }}>
+              <span style={{ color: ok ? '#1A6629' : faint, fontWeight: 700 }}>{ok ? '✓' : '○'}</span>
+              <span style={{ flex: 1 }}>{d.name} <span style={{ fontSize: '9px', color: d.required && nxt.blocking ? ruby : mut, border: '1px solid ' + (d.required && nxt.blocking ? 'rgba(141,29,44,.4)' : 'rgba(35,34,32,.18)'), borderRadius: 999, padding: '0 7px', textTransform: 'uppercase', letterSpacing: '.06em', fontWeight: d.required && nxt.blocking ? 700 : 400 }}>{d.required ? (nxt.blocking ? 'requis · bloquant' : 'requis') : 'facultatif'}</span></span>
+              <span style={{ color: mut, fontSize: '11px' }}>{ok ? ds.file : 'à prévoir'}</span>
+            </div>
+          ) })}
+        </>
+      ) })()}
       <div className="sv-h" style={h2}>2. Fil des annotations (publiques &amp; privées)</div>
       {cd.notes.length === 0 && <div style={{ fontSize: '12px', color: faint }}>Aucune annotation.</div>}
       {cd.notes.map((n, i) => (
