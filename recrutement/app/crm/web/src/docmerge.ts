@@ -358,11 +358,23 @@ export function expandDocCharts(body: string, values: Record<string, string>): s
   // Attribut SVG mangé par l'export (documents importés avant le correctif) : réparé au rendu.
   body = body.replace(/sc-camel-view-box=/gi, 'viewBox=')
   if (!/<sc-for\b/i.test(body)) return body
-  const legend: { color: string; key: string }[] = []
-  const legRe = /background:\s*(#[0-9A-Fa-f]{3,8})\b[^>]*>\s*<\/span>[\s\S]{0,400}?\{\{\s*(pct[\w.-]*)\s*\}\}/g
+  // Pastille en hexadécimal OU en variable CSS (ex. var(--color-primary)) —
+  // la variable est résolue dans le CSS du document pour le calcul de
+  // contraste, et transmise telle quelle au SVG (qui hérite du CSS).
+  const cssVarHex = (expr: string): string | null => {
+    const nm = /var\(\s*(--[\w-]+)\s*\)/.exec(expr)
+    if (!nm) return null
+    const def = new RegExp(nm[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*:\\s*(#[0-9A-Fa-f]{3,8})').exec(body)
+    return def ? def[1] : null
+  }
+  const legend: { color: string; hex: string; key: string }[] = []
+  const legRe = /background:\s*(#[0-9A-Fa-f]{3,8}\b|var\(--[\w-]+\))[^>]*>\s*<\/span>[\s\S]{0,400}?\{\{\s*(pct[\w.-]*)\s*\}\}/g
   let m: RegExpExecArray | null
   while ((m = legRe.exec(body))) {
-    if (!legend.some((l) => l.key === m![2])) legend.push({ color: m[1], key: m[2] })
+    if (!legend.some((l) => l.key === m![2])) {
+      const color = m[1]
+      legend.push({ color, hex: color.startsWith('#') ? color : (cssVarHex(color) ?? '#8D1D2C'), key: m[2] })
+    }
   }
   const parts = legend
     .map((l) => ({ ...l, val: parseFloat((values[l.key] ?? '').replace(',', '.').replace(/[^\d.]/g, '')) }))
@@ -377,7 +389,7 @@ export function expandDocCharts(body: string, values: Record<string, string>): s
       const x1 = Math.cos(a0) * R, y1 = Math.sin(a0) * R
       const x2 = Math.cos(a1) * R, y2 = Math.sin(a1) * R
       const mid = (a0 + a1) / 2
-      const hex = p.color.length === 4 ? '#' + [...p.color.slice(1)].map((c) => c + c).join('') : p.color
+      const hex = p.hex.length === 4 ? '#' + [...p.hex.slice(1)].map((c) => c + c).join('') : p.hex
       const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0)
       const vals: Record<string, string> = {
         'p.d': `M0,0 L${x1.toFixed(2)},${y1.toFixed(2)} A${R},${R} 0 ${(a1 - a0) > Math.PI ? 1 : 0} 1 ${x2.toFixed(2)},${y2.toFixed(2)} Z`,
