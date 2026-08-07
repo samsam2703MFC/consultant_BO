@@ -271,9 +271,17 @@ function form_notify_consultant(int $cid, array $def, string $email, bool $first
         $subjTpl = setting('form_notify_subject') ?: 'Micro-module validé — {nom}';
         $bodyTpl = setting('form_notify_body')
             ?: "Le candidat {nom} pour la localisation de {zone} a rempli le formulaire « {formulaire} ».";
-        $vars = ['{nom}' => $name, '{zone}' => $zone, '{formulaire}' => (string) $def['name'], '{email}' => $email];
+        // Deeplink CRM : ouvre la fiche du candidat + la modale des réponses en un
+        // clic (le consultant doit être connecté au CRM — rien ne s'ouvre sinon).
+        $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+        $link = $host !== '' ? ('https://' . $host . '/crm/#candidat=' . rawurlencode($email) . '&form=' . (int) ($def['id'] ?? 0)) : '';
+        $vars = ['{nom}' => $name, '{zone}' => $zone, '{formulaire}' => (string) $def['name'], '{email}' => $email, '{lien}' => $link];
         $subject = strtr($subjTpl, $vars) . ($first ? '' : ' (réponses mises à jour)');
         $body = strtr($bodyTpl, $vars) . ($first ? '' : "\n\nIl s'agit d'une mise à jour de réponses déjà envoyées.");
+        // Modèle sans {lien} : le bouton d'accès direct est ajouté en pied d'e-mail.
+        if ($link !== '' && strpos($bodyTpl, '{lien}') === false) {
+            $body .= "\n\n👉 Ouvrir la fiche & voir les réponses : " . $link;
+        }
         $to = setting('lead_mail_to') ?: (setting('recruiter_email') ?: 'franchise@atelierby.be');
         $sent = false; $err = null;
         if (smtp_configured()) $sent = smtp_send($to, $subject, $body, $err, [], mail_html_for($body));

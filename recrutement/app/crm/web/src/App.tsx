@@ -75,6 +75,9 @@ const buildVars = (c: Candidate, stage: Stage, settings: AiSettings | null, appt
     zone: c.zone,
     date: new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' }),
     etape: stage.name,
+    // Adresse de l'espace candidat, sans ouvrir/renouveler le compte : la vraie
+    // URL (avec identifiants) ne remplace celle-ci que si le modèle utilise {mdp}.
+    portail: `${location.origin}/espace-candidat/`,
     email_recruteur: settings?.recruiterEmail || '',
     recruteur: settings?.recruiterEmail || '',
     email_marque: settings?.brandRepEmail || '',
@@ -145,6 +148,8 @@ interface State {
   openIdx: number | null
   openCand: number | null
   stageModalOpen: boolean
+  // Étape passée ouverte en consultation/édition dans le panneau (null = étape en cours).
+  viewStage: number | null
   noteDraft: string
   notePrivate: boolean
   showClosure: boolean
@@ -173,7 +178,7 @@ const zoneKey = (z: string) => (z || '').trim().replace(/\s*[—–-]\s*$/, '').
 
 export default function App() {
   const [s, setS] = useState<State>({
-    view: 'accueil', openIdx: null, openCand: null, stageModalOpen: false,
+    view: 'accueil', openIdx: null, openCand: null, stageModalOpen: false, viewStage: null,
     noteDraft: '', notePrivate: true, showClosure: false, closureNote: '', closureReason: '',
     stages: STAGES.map((x) => ({ ...x, docs: x.docs.map((d) => ({ ...d })) })),
     candidates: CANDIDATES.map((c) => ({ ...c, docState: { ...c.docState }, notes: c.notes.map((n) => ({ ...n })) })),
@@ -272,6 +277,26 @@ export default function App() {
   /** Ouvre la messagerie filtrée sur la conversation du candidat. */
   const openCandidateMail = (name: string) => { setMsgFocus(name); set({ view: 'messagerie', openIdx: null, openCand: null }) }
 
+  // Deeplink des e-mails internes : /crm/#candidat=<email>&form=<id> ouvre la
+  // fiche du candidat et, si « form » est présent, la modale de ses réponses au
+  // questionnaire. Appliqué une fois la session et les candidats chargés (le
+  // hash survit à l'écran de connexion), puis retiré de la barre d'adresse.
+  const deepDone = useRef(false)
+  useEffect(() => {
+    if (deepDone.current || !user || s.candidates.length === 0) return
+    const m = /[#&]candidat=([^&]+)/.exec(location.hash)
+    if (!m) return
+    deepDone.current = true
+    const email = decodeURIComponent(m[1]).trim().toLowerCase()
+    const fm = /[#&]form=(\d+)/.exec(location.hash)
+    history.replaceState(null, '', location.pathname + location.search)
+    const idx = s.candidates.findIndex((c) => (c.email || '').trim().toLowerCase() === email)
+    if (idx < 0) { showFlash(false, `Lien : aucun candidat avec l'adresse ${email}.`); return }
+    set({ view: 'candidates', openCand: idx, openIdx: null })
+    if (fm) { const c = s.candidates[idx]; void openAnswers(c.name, c.email ?? '', Number(fm[1])) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, s.candidates])
+
   // À l'ouverture du panneau d'étape (« Gérer les documents & annotations ») :
   // focus automatique sur la zone d'annotation, centrée au milieu (demande client).
   useEffect(() => {
@@ -336,8 +361,8 @@ export default function App() {
       if (guideOpenRef.current) { setGuideOpen(false); return }
       if (s.showClosure) { set({ showClosure: false }); return }
       if (openStageEmail != null) { setOpenStageEmail(null); return }
-      if (s.stageModalOpen) { set({ stageModalOpen: false, noteDraft: '', notePrivate: true }); return }
-      if (s.openCand != null) { set({ openCand: null, stageModalOpen: false }); return }
+      if (s.stageModalOpen) { set({ stageModalOpen: false, viewStage: null, noteDraft: '', notePrivate: true }); return }
+      if (s.openCand != null) { set({ openCand: null, stageModalOpen: false, viewStage: null }); return }
       if (s.openIdx != null) { set({ openIdx: null }) }
     }
     document.addEventListener('keydown', onKey)
@@ -635,8 +660,9 @@ export default function App() {
     // Signée par le consultant réellement connecté (et non « Vous ») : la note
     // reste attribuable une fois relue par un autre membre de l'équipe.
     const author = user?.name || user?.email || 'Consultant'
-    // Rattachée à l'étape où en est le candidat : l'annotation suit le parcours.
-    const stageIdx = cd ? clamp(cd.stageIdx, N) : null
+    // Rattachée à l'étape affichée dans le panneau : l'étape passée en
+    // consultation si c'est le cas, sinon l'étape où en est le candidat.
+    const stageIdx = cd ? (s.viewStage != null ? clamp(s.viewStage, N) : clamp(cd.stageIdx, N)) : null
     patchCand((c) => { c.notes = [{ text: t, private: priv, author, date: "à l'instant", stageIdx } as Note, ...c.notes] })
     set({ noteDraft: '', notePrivate: true })
   }
@@ -677,7 +703,10 @@ export default function App() {
       secret = acc.password
     }
     const subject = applyVars(subjTpl, vars)
-    const body = applyVars(bodyTpl, vars)
+    let body = applyVars(bodyTpl, vars)
+    // Accès en un clic pour le candidat : si le modèle ne mentionne ni {portail}
+    // ni {mdp}, le lien vers son espace est ajouté en pied d'e-mail.
+    if (!used.has('portail') && !used.has('mdp') && vars.portail) body += `\n\n👉 Mon espace candidat : ${vars.portail}`
     setStagePreview({ c, stage, stageIdx, subject, body, secret })   // aperçu avant envoi
     return true
   }
@@ -763,6 +792,11 @@ export default function App() {
   const cd = ci == null ? null : s.candidates[ci]
   const csidx = cd ? clamp(cd.stageIdx, N) : 0
   const mStage = cd ? s.stages[csidx] : null
+  // Étape AFFICHÉE dans le panneau : une étape passée en consultation/édition
+  // (viewStage) ou l'étape en cours. La progression du candidat ne bouge pas.
+  const msidx = s.viewStage != null ? clamp(s.viewStage, N) : csidx
+  const vStage = cd ? s.stages[msidx] : null
+  const viewingPast = !!cd && s.viewStage != null && msidx !== csidx
   let missingReq = 0
   if (cd && mStage) mStage.docs.forEach((d) => { const ds = cd.docState[csidx + '|' + d.name]; if (d.required && !(ds && ds.received)) missingReq++ })
   // Micro-modules requis non validés par le candidat : un questionnaire marqué
@@ -1355,7 +1389,7 @@ export default function App() {
         {/* CANDIDATE DRAWER */}
         {cd && (
           <div style={{ position: 'fixed', inset: 0, zIndex: 100 }}>
-            <div onClick={() => set({ openCand: null, stageModalOpen: false })} style={overlay} />
+            <div onClick={() => set({ openCand: null, stageModalOpen: false, viewStage: null })} style={overlay} />
             <div style={drawerPanel}>
               <div style={{ ...drawerHead, alignItems: 'center' }}>
                 <button onClick={() => setCandInfoOpen((v) => !v)} title="Voir la fiche du candidat" style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0, border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', padding: 0 }}>
@@ -1372,7 +1406,7 @@ export default function App() {
                 </button>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
                   <button className="crm-gear" onClick={() => window.print()} aria-label="Imprimer le parcours" style={{ width: 34, height: 34, borderRadius: 9, border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}><Printer /></button>
-                  <button onClick={() => set({ openCand: null, stageModalOpen: false })} aria-label="Fermer" style={closeBtn}><Close /></button>
+                  <button onClick={() => set({ openCand: null, stageModalOpen: false, viewStage: null })} aria-label="Fermer" style={closeBtn}><Close /></button>
                 </div>
               </div>
               <div style={{ padding: 24 }}>
@@ -1447,7 +1481,7 @@ export default function App() {
                     <CandidateTimeline messages={candMsgs} appointments={candAppts} notes={cd.notes} stages={s.stages} currentStage={csidx} onToggleStar={toggleNoteStar} />
                   </div>
                 )}
-                <button className="crm-card" onClick={() => set({ stageModalOpen: true })} style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: 24, cursor: 'pointer', transition: 'border-color .2s,box-shadow .25s' }}>
+                <button className="crm-card" onClick={() => set({ stageModalOpen: true, viewStage: null })} style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: 24, cursor: 'pointer', transition: 'border-color .2s,box-shadow .25s' }}>
                   <span style={{ ...chip(status(cd, s.stages)), flex: '0 0 auto' }}>{status(cd, s.stages).label}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: '13px', color: '#5C5950' }}>Étape {csidx + 1}/{N} · <b style={{ color: '#232220', fontWeight: 600 }}>{mStage!.name}</b></div>
@@ -1516,13 +1550,8 @@ export default function App() {
                                 étape (compteur d'inactivité remis à zéro) et son panneau
                                 documents & annotations se rouvre aussitôt. */}
                             {done && !candClosed && (
-                              <button title={`Revenir à l'étape « ${stg.name} » pour la rééditer`}
-                                onClick={() => {
-                                  if (!window.confirm(`Revenir à l'étape « ${stg.name} » ?\n\n${cd.name} repassera à cette étape ; les étapes suivantes seront à revalider.`)) return
-                                  patchCand((x) => { x.stageIdx = i; x.stageChangedAt = nowDb() })
-                                  set({ stageModalOpen: true })
-                                  showFlash(true, `Étape « ${stg.name} » rouverte pour ${cd.name}.`)
-                                }}
+                              <button title={`Ouvrir l'étape « ${stg.name} » — consulter et annoter, sans modifier la progression`}
+                                onClick={() => set({ stageModalOpen: true, viewStage: i })}
                                 style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 999, padding: '1px 8px', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
                                 className="crm-add">
                                 ↩ rééditer
@@ -1570,14 +1599,14 @@ export default function App() {
         {/* STAGE MODAL */}
         {cd && s.stageModalOpen && (
           <div style={{ position: 'fixed', inset: 0, zIndex: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-            <div onClick={() => set({ stageModalOpen: false, noteDraft: '', notePrivate: true })} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.46)', backdropFilter: 'blur(3px)' }} />
+            <div onClick={() => set({ stageModalOpen: false, viewStage: null, noteDraft: '', notePrivate: true })} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.46)', backdropFilter: 'blur(3px)' }} />
             <div ref={modalRef} tabIndex={-1} style={{ position: 'relative', width: 'min(560px,96vw)', maxHeight: '88vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, boxShadow: '0 24px 60px rgba(28,59,46,.26)', outline: 'none', animation: 'crmUp .25s ease' }}>
               <div style={{ position: 'sticky', top: 0, zIndex: 2, background: 'rgba(252,251,248,.96)', backdropFilter: 'blur(10px)', borderBottom: '1px solid rgba(35,34,32,.08)', padding: '20px 24px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14 }}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 6 }}>Étape en cours · {cd.name}</div>
-                  <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em' }}>Étape {csidx + 1} · {mStage!.name}</div>
+                  <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 6 }}>{viewingPast ? 'Étape validée · consultation' : 'Étape en cours'} · {cd.name}</div>
+                  <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em' }}>Étape {msidx + 1} · {vStage!.name}</div>
                 </div>
-                <button onClick={() => set({ stageModalOpen: false, noteDraft: '', notePrivate: true })} aria-label="Fermer" style={closeBtn}><Close /></button>
+                <button onClick={() => set({ stageModalOpen: false, viewStage: null, noteDraft: '', notePrivate: true })} aria-label="Fermer" style={closeBtn}><Close /></button>
               </div>
               <div style={{ padding: '22px 24px' }}>
                 <section style={{ marginBottom: 26 }}>
@@ -1586,8 +1615,8 @@ export default function App() {
                     <span style={{ fontSize: '11.5px', color: '#8A847C' }}>{missingReq === 0 ? 'Tous les documents requis sont réunis' : `${missingReq} document(s) requis manquant(s)`}</span>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                    {mStage!.docs.map((d, i) => {
-                      const key = csidx + '|' + d.name; const ds = cd.docState[key]; const received = !!(ds && ds.received)
+                    {vStage!.docs.map((d, i) => {
+                      const key = msidx + '|' + d.name; const ds = cd.docState[key]; const received = !!(ds && ds.received)
                       return (
                         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 14px' }}>
                           <span style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, background: received ? '#E7F2EA' : '#F9EEF0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{received ? <Check stroke="#1A6629" /> : <Alert />}</span>
@@ -1601,14 +1630,14 @@ export default function App() {
                         </div>
                       )
                     })}
-                    {mStage!.docs.length === 0 && <div style={{ textAlign: 'center', padding: 14, fontSize: '13px', color: '#B8B2A8', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 12 }}>Aucun document requis à cette étape.</div>}
+                    {vStage!.docs.length === 0 && <div style={{ textAlign: 'center', padding: 14, fontSize: '13px', color: '#B8B2A8', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 12 }}>Aucun document requis à cette étape.</div>}
                   </div>
                 </section>
                 {(() => {
                   // Micro-modules de l'étape en cours, avec leur état pour CE candidat.
                   // Vert = validé (questionnaire répondu) ; grisé = en attente. Les
                   // types sans suivi restent grisés jusqu'à leur écran métier.
-                  const mods = stageModules.filter((sm) => sm.stageIdx === csidx && sm.enabled)
+                  const mods = stageModules.filter((sm) => sm.stageIdx === msidx && sm.enabled)
                   if (!mods.length) return null
                   return (
                     <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginBottom: 26 }}>
@@ -1685,7 +1714,7 @@ export default function App() {
                   )
                 })()}
                 {(() => {
-                  const tpls = templates.filter((t) => (t.stageLabel || '') === mStage!.name)
+                  const tpls = templates.filter((t) => (t.stageLabel || '') === vStage!.name)
                   return (
                     <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}><FileSm stroke={ACCENT} big /><span style={sectionLabel}>Documents à générer</span></div>
@@ -1696,8 +1725,8 @@ export default function App() {
                           {tpls.map((t) => (
                             <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 14px', flexWrap: 'wrap' }}>
                               <span style={{ flex: 1, minWidth: 110, fontSize: '13.5px', fontWeight: 600 }}>{t.name}</span>
-                              <button disabled={genBusy} onClick={() => genStageDoc(cd, mStage!.name, t, false)} style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: genBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: genBusy ? 0.6 : 1 }}>Générer</button>
-                              <button disabled={genBusy} onClick={() => genStageDoc(cd, mStage!.name, t, true)} title="Générer puis envoyer à signer (DocuSign)" style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: genBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: genBusy ? 0.6 : 1 }}>Générer &amp; signer</button>
+                              <button disabled={genBusy} onClick={() => genStageDoc(cd, vStage!.name, t, false)} style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: genBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: genBusy ? 0.6 : 1 }}>Générer</button>
+                              <button disabled={genBusy} onClick={() => genStageDoc(cd, vStage!.name, t, true)} title="Générer puis envoyer à signer (DocuSign)" style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: genBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: genBusy ? 0.6 : 1 }}>Générer &amp; signer</button>
                             </div>
                           ))}
                         </div>
@@ -1708,9 +1737,9 @@ export default function App() {
                 <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 6 }}><Speech /><span style={sectionLabel}>Annotations de cette étape</span></div>
                   <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginBottom: 14 }}>Le fil complet, étape par étape, est dans la fiche du candidat (« voir la fiche »).</div>
-                  {cd.notes.some((n) => n.stageIdx === csidx) && (
+                  {cd.notes.some((n) => n.stageIdx === msidx) && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-                    {cd.notes.filter((n) => n.stageIdx === csidx).map((n, i) => (
+                    {cd.notes.filter((n) => n.stageIdx === msidx).map((n, i) => (
                       <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '12px 14px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
                           <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220' }}>{n.author}</span>
@@ -1758,10 +1787,13 @@ export default function App() {
                   </div>
                 </section>
                 <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 20, marginTop: 22 }}>
-                  {canAdvance && <button className="crm-cta" onClick={advanceStage} style={{ width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>Valider l'étape & passer à la suivante<ArrowR /></button>}
-                  {canClose && <button className="crm-cta" onClick={() => set({ showClosure: true, closureNote: '', closureReason: 'Parcours abouti — boutique ouverte' })} style={{ width: '100%', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><CheckCircle white />Clôturer le parcours</button>}
-                  {!canAdvance && !canClose && advanceHint && <div style={{ width: '100%', boxSizing: 'border-box', background: '#F4EFE8', color: '#8A847C', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>{advanceHint}</div>}
-                  {!cd.closed && !canClose && <button onClick={() => set({ showClosure: true, closureNote: '', closureReason: '' })} style={{ width: '100%', marginTop: 10, background: 'none', border: '1px solid rgba(155,44,44,.28)', color: '#9B2C2C', borderRadius: 999, padding: 11, fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>Arrêter le parcours candidat…</button>}
+                  {/* Étape passée en consultation : la progression ne bouge pas — pas de
+                      validation ni d'arrêt depuis ce panneau, juste lecture & annotation. */}
+                  {viewingPast && <div style={{ width: '100%', boxSizing: 'border-box', background: '#E7F2EA', color: '#1A6629', border: '1px solid rgba(26,102,41,.2)', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>Étape déjà validée — consultation & annotation, la progression du candidat n'est pas modifiée.</div>}
+                  {!viewingPast && canAdvance && <button className="crm-cta" onClick={advanceStage} style={{ width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>Valider l'étape & passer à la suivante<ArrowR /></button>}
+                  {!viewingPast && canClose && <button className="crm-cta" onClick={() => set({ showClosure: true, closureNote: '', closureReason: 'Parcours abouti — boutique ouverte' })} style={{ width: '100%', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><CheckCircle white />Clôturer le parcours</button>}
+                  {!viewingPast && !canAdvance && !canClose && advanceHint && <div style={{ width: '100%', boxSizing: 'border-box', background: '#F4EFE8', color: '#8A847C', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>{advanceHint}</div>}
+                  {!viewingPast && !cd.closed && !canClose && <button onClick={() => set({ showClosure: true, closureNote: '', closureReason: '' })} style={{ width: '100%', marginTop: 10, background: 'none', border: '1px solid rgba(155,44,44,.28)', color: '#9B2C2C', borderRadius: 999, padding: 11, fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>Arrêter le parcours candidat…</button>}
                 </section>
               </div>
             </div>
