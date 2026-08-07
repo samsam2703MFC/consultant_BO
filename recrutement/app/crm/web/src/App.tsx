@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type DocState,
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
+  freshness, freshTip, nowDb,
 } from './data'
 import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
@@ -701,7 +702,8 @@ export default function App() {
     const c = cd
     const nextIdx = Math.min(N - 1, csidx + 1)
     const nextStage = s.stages[nextIdx]
-    patchCand((x) => { x.stageIdx = Math.min(N - 1, x.stageIdx + 1) }); set({ stageModalOpen: false })
+    // Badge de fraîcheur : la validation d'étape remet le compteur d'inactivité à zéro.
+    patchCand((x) => { x.stageIdx = Math.min(N - 1, x.stageIdx + 1); x.stageChangedAt = nowDb() }); set({ stageModalOpen: false })
     void sendStageEmail(c, nextStage, nextIdx)
   }
   const confirmClosure = async () => {
@@ -975,6 +977,8 @@ export default function App() {
               <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
                 <div className="crm-cand-head" style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 22px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
                   <span style={{ flex: 1, minWidth: 0 }}>Candidat</span>
+                  {/* Colonne badge de fraîcheur — largeur FIXE : les badges restent alignés. */}
+                  <span style={{ width: 64, flex: '0 0 auto' }} />
                   <span className="crm-hidecol" style={{ width: 150, flex: '0 0 auto' }}>Localisation</span>
                   <span style={{ width: 210, flex: '0 0 auto' }}>Étape actuelle</span>
                   <span style={{ width: 120, flex: '0 0 auto' }}>Statut</span>
@@ -1003,6 +1007,8 @@ export default function App() {
                           <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 1 }}>Mis à jour {c.updated}</div>
                         </div>
                       </div>
+                      {/* Badge de fraîcheur — colonne de largeur FIXE (alignement vertical). */}
+                      <div style={{ width: 64, flex: '0 0 auto', display: 'flex', alignItems: 'center' }}><FreshBadge c={c} /></div>
                       <div className="crm-hidecol" style={{ width: 150, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.zone && c.zone !== PENDING_ZONE ? undefined : '#B8B2A8' }}>{c.zone ? zoneShort(c.zone) : PENDING_ZONE}</span>
                       </div>
@@ -1108,8 +1114,9 @@ export default function App() {
                                 <div style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
                                 <div style={{ fontSize: '11.5px', color: '#8A847C', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stg.name}</div>
                               </div>
-                              {/* Colonnes de largeur FIXE : l'icône module puis le badge
-                                  d'étape restent alignés verticalement sur toutes les tuiles. */}
+                              {/* Colonnes de largeur FIXE : badge de fraîcheur, icône module
+                                  puis badge d'étape restent alignés verticalement sur toutes les tuiles. */}
+                              <span style={{ width: 58, flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end' }}><FreshBadge c={c} /></span>
                               <span style={{ width: 24, height: 24, flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                                 {m0 && (
                                   <span title={`${mods.map((m) => m.title).join(' · ')} — ${done ? 'validé par le candidat · voir ses réponses' : 'en attente'}${mods.length > 1 ? ` (+${mods.length - 1})` : ''}`}
@@ -2762,6 +2769,25 @@ function ZoneCandRow({ c, i, stages, onOpen }: { c: Candidate; i: number; stages
 }
 function SectionHead({ icon, children, noMargin }: { icon: React.ReactNode; children: React.ReactNode; noMargin?: boolean }) {
   return <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: noMargin ? 0 : 14 }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{icon}</svg><span style={sectionLabel}>{children}</span></div>
+}
+
+/** Badge de fraîcheur d'un candidat (voir freshness() dans data.ts). Toujours
+ *  rendu dans une colonne de largeur FIXE pour que les badges restent alignés
+ *  verticalement d'une ligne à l'autre. */
+function FreshBadge({ c }: { c: Candidate }) {
+  const f = freshness(c)
+  if (!f) return null
+  const base: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 999, padding: '2px 8px', fontWeight: 600, whiteSpace: 'nowrap' }
+  if (f.kind === 'new') return (
+    <span title={freshTip(c)} style={{ ...base, background: '#E7F2EA', color: '#1A6629', border: '1px solid rgba(26,102,41,.22)', fontSize: '9.5px', letterSpacing: '.05em' }}>
+      <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#1A6629' }} />Nouveau
+    </span>
+  )
+  const T = f.tier === 10 ? { bg: '#232220', fg: '#FCFBF8', bd: '#232220' }
+    : f.tier === 7 ? { bg: '#F9EEF0', fg: ACCENT, bd: 'rgba(141,29,44,.28)' }
+    : f.tier === 4 ? { bg: '#FBEBDA', fg: '#B25E0B', bd: 'rgba(227,138,60,.3)' }
+    : { bg: '#F1EFEA', fg: '#8A847C', bd: 'rgba(35,34,32,.1)' }
+  return <span title={freshTip(c)} style={{ ...base, background: T.bg, color: T.fg, border: '1px solid ' + T.bd, fontSize: '10px' }}>{f.tier === 10 ? '💀 ' : ''}J+{f.days}</span>
 }
 
 /* icons */

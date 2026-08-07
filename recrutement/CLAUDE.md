@@ -1,0 +1,25 @@
+# Mémo projet — L'Atelier By
+
+## Règles d'UI (demandes explicites du client)
+
+- **Badges toujours alignés en colonnes** : tout badge ou pastille affiché dans une
+  liste (pipeline « Candidats en suivi », tuiles « Par localisation », etc.) doit
+  vivre dans sa **propre colonne de largeur fixe** (`width` fixe + `flex: '0 0 auto'`),
+  jamais accolé à un texte de longueur variable — les badges doivent rester alignés
+  verticalement d'une ligne à l'autre. Voir les colonnes existantes (badge de
+  fraîcheur, pastilles micro-modules, badge d'étape x/y) dans `app/crm/web/src/App.tsx`.
+
+## Badges de fraîcheur (pipeline + localisation)
+
+- Logique dans `app/crm/web/src/data.ts` (`freshness`, `freshTip`) : « Nouveau » < 12 h
+  après l'encodage, puis J+n selon l'**inactivité** (le compteur repart à zéro à chaque
+  validation d'étape via `stageChangedAt`, sinon il court depuis `createdAt`).
+  Paliers : 2 j neutre · 4 j ambre · 7 j bordeaux · 10 j piste morte (💀).
+  Info-bulle : « Encodé le … par … · dernière étape validée le … ».
+- Colonne `crm_candidates.stage_changed_at` (DATETIME NULL, auto-migration dans
+  `ensure_crm_marketing_schema`), aller-retour via `read_state`/`write_state`.
+
+## Déploiement
+
+- Le déploiement en production se fait via le workflow GitHub Actions `deploy.yml`
+  (workflow_dispatch sur `main`).

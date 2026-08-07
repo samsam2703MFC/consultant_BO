@@ -27,6 +27,8 @@ export type Candidate = {
   firstName?: string; lastName?: string; phone?: string; postalCode?: string
   leadStatus?: string; source?: string; campaignId?: number | null
   manual?: boolean; notesText?: string; createdBy?: string; createdAt?: string
+  // Badges de fraîcheur : date de la dernière validation d'étape (absente = jamais).
+  stageChangedAt?: string
 }
 
 /** Statuts de suivi d'un lead saisi manuellement. */
@@ -60,6 +62,54 @@ export const isConverted = (c: Candidate) => isSuccessClosure(c.closureReason) |
 export const isAbandoned = (c: Candidate) => !!c.closed && !isSuccessClosure(c.closureReason)
 /** Étape exacte où le candidat s'est arrêté (fige closedStageIdx, sinon l'étape courante). */
 export const stopStage = (c: Candidate) => (c.closedStageIdx ?? c.stageIdx)
+
+/* ---- Badges de fraîcheur (pipeline & « Par localisation ») ----------------
+ * « Nouveau » pendant les 12 h qui suivent l'encodage, puis J+n selon
+ * l'INACTIVITÉ : le compteur repart à zéro à chaque validation d'étape
+ * (stageChangedAt), sinon il court depuis l'encodage. Paliers de couleur :
+ * 2 j neutre, 4 j ambre, 7 j bordeaux, 10 j piste morte (💀).
+ * Aucun badge pour un dossier clôturé ou sans date d'encodage. */
+export type Freshness = { kind: 'new' } | { kind: 'age'; days: number; tier: 2 | 4 | 7 | 10 }
+
+const parseDbDate = (s?: string): Date | null => {
+  if (!s) return null
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(s.trim())
+  if (!m) return null
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] ?? 0), Number(m[5] ?? 0), Number(m[6] ?? 0))
+}
+
+export function freshness(c: Candidate, now = Date.now()): Freshness | null {
+  if (c.closed) return null
+  const created = parseDbDate(c.createdAt)
+  if (!created) return null
+  if (now - created.getTime() < 12 * 3600_000) return { kind: 'new' }
+  const ref = parseDbDate(c.stageChangedAt) ?? created
+  const days = Math.floor((now - ref.getTime()) / 86_400_000)
+  if (days < 2) return null
+  return { kind: 'age', days, tier: days >= 10 ? 10 : days >= 7 ? 7 : days >= 4 ? 4 : 2 }
+}
+
+/** Info-bulle du badge : « Encodé le 28/07/2026 par Pierre · dernière étape validée le 04/08/2026 ». */
+export function freshTip(c: Candidate): string {
+  const fmt = (s?: string) => {
+    const d = parseDbDate(s)
+    return d ? `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}` : ''
+  }
+  const parts: string[] = []
+  const enc = fmt(c.createdAt)
+  if (enc) parts.push(`Encodé le ${enc}${c.createdBy ? ` par ${c.createdBy}` : ''}`)
+  const st = fmt(c.stageChangedAt)
+  if (st) parts.push(`dernière étape validée le ${st}`)
+  const f = freshness(c)
+  if (f?.kind === 'age' && f.tier === 10) parts.push('piste morte ?')
+  return parts.join(' · ')
+}
+
+/** Horodatage « maintenant » au format DATETIME de la base (heure locale). */
+export const nowDb = () => {
+  const d = new Date(); const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+}
 
 export type Zone = { name: string; type: string; kind: 'available' | 'shop' | 'target'; meta: string }
 
