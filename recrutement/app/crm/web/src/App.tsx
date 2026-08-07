@@ -5,7 +5,7 @@ import {
   freshness, freshTip, nowDb,
 } from './data'
 import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
-import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName } from './docmerge'
+import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 import Documents, { FitPreview, printAsPdf } from './Documents'
@@ -810,7 +810,7 @@ export default function App() {
     if (miss.length) { showFlash(false, `Variables à saisir pour « ${tpl.name} » : ${miss.join(', ')}.`); return }
     setGenBusy(true)
     const name = `${tpl.name} — ${c.name}`
-    const id = await saveDocument({ templateId: tpl.id, typeId: tpl.typeId, name, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(tpl.body, values))) })
+    const id = await saveDocument({ templateId: tpl.id, typeId: tpl.typeId, name, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(expandDocCharts(tpl.body, values), values))) })
     if (id == null) { setGenBusy(false); showFlash(false, 'Échec de la génération du document.'); return }
     if (sign) {
       if (!c.email) { setGenBusy(false); showFlash(false, `Document généré. Renseignez l'e-mail de ${c.name} pour l'envoyer à signer.`); return }
@@ -829,7 +829,7 @@ export default function App() {
       const allVars = effectiveVars(t.body, t.variables)
       const values = resolveDocValues(allVars, { name: c.name, zone: c.zone, email: c.email, portal: c.portal }, stageName, user?.name ?? '')
       if (missingRequired(allVars, values).length) continue
-      await saveDocument({ templateId: t.id, typeId: t.typeId, name: `${t.name} — ${c.name}`, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(t.body, values))) })
+      await saveDocument({ templateId: t.id, typeId: t.typeId, name: `${t.name} — ${c.name}`, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(expandDocCharts(t.body, values), values))) })
     }
   }
   const advanceStage = async () => {
@@ -1843,14 +1843,17 @@ export default function App() {
                   let missing: string[] = []
                   if (open) {
                     const allVars = effectiveVars(open.body, open.variables)
+                    // Variables techniques du camembert (boucle sc-for) : consommées par
+                    // le dessin, jamais à saisir à la main.
+                    const isChartVar = /<sc-for\b/i.test(open.body) ? (k: string) => k === 'parts' || k.startsWith('p.') : () => false
                     const values = resolveDocValues(allVars, { name: cd.name, zone: cd.zone, email: cd.email, portal: cd.portal }, vStage!.name, user?.name ?? '')
                     // Modifiables ici : les variables à saisie manuelle (préremplies avec la
                     // valeur par défaut encodée dans le modèle) + toute variable restée vide.
-                    manualVars = allVars.filter((v) => v.source === 'manual' || !(values[v.key] ?? '').trim()).map((v) => ({ key: v.key, label: v.label || v.key, required: !!v.required, def: values[v.key] ?? '' }))
+                    manualVars = allVars.filter((v) => !isChartVar(v.key) && (v.source === 'manual' || !(values[v.key] ?? '').trim())).map((v) => ({ key: v.key, label: v.label || v.key, required: !!v.required, def: values[v.key] ?? '' }))
                     for (const m of manualVars) values[m.key] = docVals[m.key] ?? m.def
-                    missing = allVars.filter((v) => v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
-                    viewHtml = applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(open.body, values)))
-                    mergedPairs = allVars.map((v) => [v.key, values[v.key] ?? ''])
+                    missing = allVars.filter((v) => !isChartVar(v.key) && v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
+                    viewHtml = applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(expandDocCharts(open.body, values), values)))
+                    mergedPairs = allVars.filter((v) => !isChartVar(v.key)).map((v) => [v.key, values[v.key] ?? ''])
                   }
                   const sendOpenDoc = async () => {
                     if (!open || genBusy) return

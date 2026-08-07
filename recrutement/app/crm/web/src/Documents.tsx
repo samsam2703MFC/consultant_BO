@@ -8,7 +8,7 @@ import {
   type DocAI, type AiSettings, type TemplateFile,
 } from './api'
 import type { PortalProfile } from './data'
-import { mergeDoc, keysInBody, todayFR, autoValue, applyLayout, withDocBreaks, PLACEHOLDER_RE, escapeHtml, effectiveVars, sanitizeDocHtml } from './docmerge'
+import { mergeDoc, mergeDocStrict, keysInBody, todayFR, autoValue, applyLayout, withDocBreaks, PLACEHOLDER_RE, escapeHtml, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -377,15 +377,18 @@ function TemplateEditor({ value, types, stages, layout, onClose, onSaved }: { va
     if (!vars.some((v) => v.key === key)) setVars([...vars, { key, label: item.label.replace(/^[^—]*—\s*/, ''), source: item.value, required: false }])
     setTimeout(() => { if (ta) { ta.focus(); const pos = s + token.length; ta.setSelectionRange(pos, pos) } }, 0)
   }
-  // Aperçu : chaque variable remplacée par un exemple « libellé » surligné.
-  const previewValues = Object.fromEntries(vars.filter((v) => v.key).map((v) => [v.key, `«${v.label || v.key}»`])) as Record<string, string>
-  // Aperçu : soit les variables surlignées en gras (vérification), soit le rendu normal.
+  // Aperçu : valeur par défaut de la variable si encodée, sinon (surlignage) son libellé.
+  const previewValues = Object.fromEntries(vars.filter((v) => v.key).map((v) => [v.key, (v.defaultValue ?? '').trim()])) as Record<string, string>
+  // Surlignage coché : chaque variable en gras (valeur par défaut ou libellé — sans guillemets).
+  // Décoché : rendu FIDÈLE au document final (variable sans valeur = vide).
   const previewInner = hlVars
     ? (t.body ?? '').replace(new RegExp(PLACEHOLDER_RE.source, 'g'), (_m: string, k1: string, k2: string) => {
         const k = k1 ?? k2
-        return `<b style="color:#8D1D2C;background:#F9EEF0;padding:0 3px;border-radius:3px">${escapeHtml(previewValues[k] ?? `«${k}»`)}</b>`
+        const v = vars.find((x) => x.key === k)
+        const shown = (v?.defaultValue ?? '').trim() || v?.label || k
+        return `<b style="color:#8D1D2C;background:#F9EEF0;padding:0 3px;border-radius:3px">${escapeHtml(shown)}</b>`
       })
-    : merge(t.body ?? '', previewValues)
+    : mergeDocStrict(expandDocCharts(t.body ?? '', previewValues), previewValues)
   const previewHtml = applyLayout(layout, previewInner)   // contenu habillé de la mise en page
 
   const detect = () => {
@@ -531,7 +534,7 @@ function TemplateEditor({ value, types, stages, layout, onClose, onSaved }: { va
           </label>
         </div>
         <iframe title="aperçu-modèle" srcDoc={previewHtml || '<p style="color:#B8B2A8;font-family:sans-serif">Le rendu du document s\'affiche ici…</p>'} sandbox="" style={{ width: '100%', height: 'min(72vh, 640px)', border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
-        <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6 }}>Les variables s'affichent en «&nbsp;libellé&nbsp;» ; les vraies valeurs seront injectées à la génération.</div>
+        <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6 }}>Surlignage coché : chaque variable montre sa valeur par défaut (ou son libellé). Décoché : rendu fidèle au document final.</div>
       </div>
       </div>{/* fin grille 2 colonnes */}
       <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
@@ -684,7 +687,7 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
   }, [candIdx, prospect, stageName, template])
 
   const missing = allVars.filter((v) => v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
-  const html = useMemo(() => applyLayout(layout, sanitizeDocHtml(merge(template.body, values))), [template.body, values, layout])
+  const html = useMemo(() => applyLayout(layout, sanitizeDocHtml(mergeDocStrict(expandDocCharts(template.body, values), values))), [template.body, values, layout])
 
   const generate = async () => {
     if (busy) return

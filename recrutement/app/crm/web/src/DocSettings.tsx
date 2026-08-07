@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { listTemplates, saveTemplate, deleteTemplate, type DocTemplate, type TemplateVar, type TplStageLink, type AiSettings } from './api'
 import {
-  PLACEHOLDER_RE, escapeHtml, mergeDoc, mergeDocStrict, applyLayout, withDocBreaks, resolveDocValues,
+  PLACEHOLDER_RE, escapeHtml, mergeDoc, mergeDocStrict, applyLayout, withDocBreaks, resolveDocValues, expandDocCharts,
   DOC_REGISTRY, REGISTRY_BY_KEY, effectiveVars, sanitizeDocHtml, slugify, docFileName, unbundleHtml,
 } from './docmerge'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
@@ -466,12 +466,12 @@ export function PreviewModal({ template, candidates, stageNames, user, layout, o
       // Candidat réel : rendu FIDÈLE au document final — une variable sans
       // valeur reste vide (pas de « guillemets d'exemple » dans le PDF).
       values = resolveDocValues(vars, { name: cand.name, zone: cand.zone, email: cand.email, portal: cand.portal }, stageNames[cand.stageIdx] ?? stageName, user)
-      return applyLayout(layout, sanitizeDocHtml(mergeDocStrict(template.body, values)))
+      return applyLayout(layout, sanitizeDocHtml(mergeDocStrict(expandDocCharts(template.body, values), values)))
     }
     // Mode « valeurs d'exemple » : chaque variable montre son libellé entre « » —
     // pour vérifier la structure, pas pour imprimer.
     values = Object.fromEntries(vars.map((v) => [v.key, (v.defaultValue ?? '').trim() || `«${v.label || v.key}»`]))
-    return applyLayout(layout, sanitizeDocHtml(mergeDoc(template.body, values)))
+    return applyLayout(layout, sanitizeDocHtml(mergeDoc(expandDocCharts(template.body, values), values)))
   }, [template, cand, layout, stageName, user, stageNames])
 
   return (

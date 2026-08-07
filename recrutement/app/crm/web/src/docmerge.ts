@@ -177,6 +177,8 @@ export async function unbundleHtml(src: string): Promise<string> {
     })
     // Scripts du bundle : outillage d'export, jamais exécutés au rendu — retirés.
     html = html.replace(/<script\b[\s\S]*?<\/script\s*>/gi, '').replace(/<script\b[^>]*\/?>/gi, '')
+    // Attribut SVG mangé par l'export (camelCase encodé) : viewBox restauré.
+    html = html.replace(/sc-camel-view-box=/gi, 'viewBox=')
     // Géométrie de page : l'élément <doc-page> était dimensionné par le
     // runtime de l'outil (position absolue, taille A4 injectée en JS). Sans
     // lui la page s'effondre à 0 — on fixe l'A4 (794×1123 px @96 dpi) en CSS,
@@ -343,6 +345,54 @@ export function effectiveVars(body: string, declared: DocVar[]): DocVar[] {
     .filter((k) => !have.has(k) && REGISTRY_BY_KEY[k])
     .map((k) => ({ key: k, label: REGISTRY_BY_KEY[k].label, source: REGISTRY_BY_KEY[k].source, required: false }))
   return [...declared, ...extra]
+}
+
+/* ---- Camembert des documents importés ----
+ * Les exports contiennent un SVG avec des boucles de gabarit
+ * <sc-for list="{{ parts }}" as="p">…{{ p.d }}/{{ p.color }}…</sc-for>
+ * qu'un runtime (retiré à l'import) déroulait en tranches. On les déroule ici :
+ * les tranches sont calculées depuis les variables pct* du document, chaque
+ * pourcentage étant apparié à sa couleur via la LÉGENDE du document
+ * (pastille colorée suivie du {{ pctXxx }} correspondant). */
+export function expandDocCharts(body: string, values: Record<string, string>): string {
+  // Attribut SVG mangé par l'export (documents importés avant le correctif) : réparé au rendu.
+  body = body.replace(/sc-camel-view-box=/gi, 'viewBox=')
+  if (!/<sc-for\b/i.test(body)) return body
+  const legend: { color: string; key: string }[] = []
+  const legRe = /background:\s*(#[0-9A-Fa-f]{3,8})\b[^>]*>\s*<\/span>[\s\S]{0,400}?\{\{\s*(pct[\w.-]*)\s*\}\}/g
+  let m: RegExpExecArray | null
+  while ((m = legRe.exec(body))) {
+    if (!legend.some((l) => l.key === m![2])) legend.push({ color: m[1], key: m[2] })
+  }
+  const parts = legend
+    .map((l) => ({ ...l, val: parseFloat((values[l.key] ?? '').replace(',', '.').replace(/[^\d.]/g, '')) }))
+    .filter((p) => isFinite(p.val) && p.val > 0)
+  const total = parts.reduce((s, p) => s + p.val, 0)
+  const expand = (tpl: string): string => {
+    if (!parts.length || total <= 0) return ''
+    let a0 = -Math.PI / 2
+    return parts.map((p) => {
+      const a1 = a0 + (p.val / total) * 2 * Math.PI
+      const R = 50, LR = 33
+      const x1 = Math.cos(a0) * R, y1 = Math.sin(a0) * R
+      const x2 = Math.cos(a1) * R, y2 = Math.sin(a1) * R
+      const mid = (a0 + a1) / 2
+      const hex = p.color.length === 4 ? '#' + [...p.color.slice(1)].map((c) => c + c).join('') : p.color
+      const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0)
+      const vals: Record<string, string> = {
+        'p.d': `M0,0 L${x1.toFixed(2)},${y1.toFixed(2)} A${R},${R} 0 ${(a1 - a0) > Math.PI ? 1 : 0} 1 ${x2.toFixed(2)},${y2.toFixed(2)} Z`,
+        'p.color': p.color,
+        'p.lx': (Math.cos(mid) * LR).toFixed(2),
+        'p.ly': (Math.sin(mid) * LR).toFixed(2),
+        'p.txtFg': (0.299 * r + 0.587 * g + 0.114 * bl) > 150 ? '#232220' : '#FFFFFF',
+        // tranche trop fine : pas de libellé dedans (la légende le donne)
+        'p.tag': (p.val / total) >= 0.05 ? `${p.val} %` : '',
+      }
+      a0 = a1
+      return tpl.replace(/\{\{\s*(p\.[\w-]+)\s*\}\}/g, (_m0, k: string) => vals[k] ?? '')
+    }).join('')
+  }
+  return body.replace(/<sc-for\b[^>]*>([\s\S]*?)<\/sc-for\s*>/gi, (_m0, tpl: string) => expand(tpl))
 }
 
 /** Assainit le HTML d'un modèle avant rendu : retire <script> et attributs on*.
