@@ -159,7 +159,7 @@ export const textToEmailHtml = (text: string): string => {
     if (t === '') return ''
     const m = /^👉\s*(.+?)\s*:\s*(https?:\/\/\S+)$/u.exec(t)
     if (m) {
-      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr><td align="center"><a href="${escapeHtml(m[2])}" style="display:inline-block;background:#8D1D2C;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:13px 30px;border-radius:999px;font-family:'Gotham',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${escapeHtml(m[1])}</a></td></tr></table>`
+      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr><td align="center"><a href="${escapeHtml(m[2])}" style="display:inline-block;width:300px;max-width:92%;box-sizing:border-box;text-align:center;background:#8D1D2C;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:13px 18px;border-radius:999px;font-family:'Gotham',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${escapeHtml(m[1])}</a></td></tr></table>`
     }
     const esc = escapeHtml(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#8D1D2C;">$1</a>')
     return `<p style="margin:0 0 14px;">${esc.replace(/\n/g, '<br>')}</p>`
