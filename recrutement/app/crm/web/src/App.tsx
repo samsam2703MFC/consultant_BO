@@ -1744,7 +1744,8 @@ export default function App() {
         {cd && s.stageModalOpen && (
           <div style={{ position: 'fixed', inset: 0, zIndex: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
             <div onClick={() => set({ stageModalOpen: false, viewStage: null, noteDraft: '', notePrivate: true })} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.46)', backdropFilter: 'blur(3px)' }} />
-            <div ref={modalRef} tabIndex={-1} style={{ position: 'relative', width: 'min(560px,96vw)', maxHeight: '88vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, boxShadow: '0 24px 60px rgba(28,59,46,.26)', outline: 'none', animation: 'crmUp .25s ease' }}>
+            {/* Largeur : 560 px + 40 % (demande client). */}
+            <div ref={modalRef} tabIndex={-1} style={{ position: 'relative', width: 'min(784px,96vw)', maxHeight: '88vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, boxShadow: '0 24px 60px rgba(28,59,46,.26)', outline: 'none', animation: 'crmUp .25s ease' }}>
               <div style={{ position: 'sticky', top: 0, zIndex: 2, background: 'rgba(252,251,248,.96)', backdropFilter: 'blur(10px)', borderBottom: '1px solid rgba(35,34,32,.08)', padding: '20px 24px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 6 }}>{viewingPast ? 'Étape validée · consultation' : 'Étape en cours'} · {cd.name}</div>
@@ -1967,10 +1968,18 @@ export default function App() {
                   <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginBottom: 14 }}>Le fil complet, étape par étape, est dans la fiche du candidat (« voir la fiche »).</div>
                   {cd.notes.some((n) => n.stageIdx === msidx) && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-                    {cd.notes.filter((n) => n.stageIdx === msidx).map((n, i) => (
+                    {cd.notes.filter((n) => n.stageIdx === msidx).map((n, i) => n.type === 'appel' ? (
+                      // Note d'appel : UNE ligne minimaliste — pastille couleur, résultat, auteur · date.
+                      <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 9, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '8px 14px', minWidth: 0 }}>
+                        <CallDot ok={n.subType === 'repondu'} size={20} />
+                        <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', whiteSpace: 'nowrap', flex: '0 0 auto' }}>{n.subType === 'repondu' ? 'Appel — réponse obtenue' : 'Appel — pas de réponse'}</span>
+                        <span style={{ fontSize: '11px', color: '#B8B2A8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{n.author} · {n.date}</span>
+                        <span style={{ flex: 1 }} />
+                        <StarToggle on={!!n.starred} onClick={() => toggleNoteStar(cd.notes.indexOf(n))} />
+                      </div>
+                    ) : (
                       <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '12px 14px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-                          {n.type === 'appel' && <CallDot ok={n.subType === 'repondu'} />}
                           <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220' }}>{n.author}</span>
                           <span style={{ fontSize: '11px', color: '#B8B2A8' }}>{n.date}</span>
                           {n.stageIdx != null && s.stages[n.stageIdx] && (
@@ -2971,7 +2980,13 @@ function CandidateTimeline({ messages, appointments, notes, stages, currentStage
     if (n.starred) return
     const stage = (n.stageIdx != null && stages[n.stageIdx]) ? n.stageIdx : -1
     const isCall = n.type === 'appel'
-    items.push({ icon: isCall ? '' : '📝', title: n.text, sub: `${isCall ? 'Appel' : 'Note'} · ${n.author}${n.private ? ' · privée' : ''} · ${n.date}`, when: '', sort: 9e15 - gi, stage, note: { idx: gi, private: n.private }, call: isCall ? n.subType === 'repondu' : undefined })
+    items.push({
+      icon: isCall ? '' : '📝',
+      // Appel : libellé court sur une ligne (le détail complet reste dans la note).
+      title: isCall ? (n.subType === 'repondu' ? 'Appel — réponse obtenue' : 'Appel — pas de réponse') : n.text,
+      sub: `${isCall ? 'Appel' : 'Note'} · ${n.author}${n.private ? ' · privée' : ''} · ${n.date}`,
+      when: '', sort: 9e15 - gi, stage, note: { idx: gi, private: n.private }, call: isCall ? n.subType === 'repondu' : undefined,
+    })
   })
   if (items.length === 0) return null
   items.sort((x, y) => y.sort - x.sort)
