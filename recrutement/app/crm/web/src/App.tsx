@@ -1651,8 +1651,9 @@ export default function App() {
                   <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em' }}>Étape {msidx + 1} · {vStage!.name}</div>
                 </div>
                 <div style={{ display: 'flex', gap: 8, flex: '0 0 auto' }}>
-                  <button className="crm-gear" onClick={() => void doPrintSuivi()} title="Imprimer le document de suivi (étape, annotations, e-mails + annexes PDF)" aria-label="Imprimer le document de suivi"
-                    style={{ width: 34, height: 34, borderRadius: 9, border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}><Printer /></button>
+                  {/* Imprimante RUBY (demande client) : bien visible dans l'en-tête du panneau. */}
+                  <button className="crm-cta" onClick={() => void doPrintSuivi()} title="Imprimer le document de suivi (étape, annotations, e-mails + annexes PDF)" aria-label="Imprimer le document de suivi"
+                    style={{ width: 34, height: 34, borderRadius: 9, border: 'none', background: ACCENT, color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'filter .2s' }}><Printer /></button>
                   <button onClick={() => set({ stageModalOpen: false, viewStage: null, noteDraft: '', notePrivate: true })} aria-label="Fermer" style={closeBtn}><Close /></button>
                 </div>
               </div>
