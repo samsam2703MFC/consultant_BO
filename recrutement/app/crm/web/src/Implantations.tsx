@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   listImplantations, getImplantation, saveImplantation, saveImplReseau, listConsultantNames,
-  saveImplPoste, addImplLigne, updateImplLigne, deleteImplLigne,
+  addImplLigne, updateImplLigne, deleteImplLigne,
   type ImplListItem, type Implantation, type ImplFour, type ImplReseau, type ImplRefPoste,
 } from './api'
 import type { Candidate } from './data'
@@ -557,25 +557,11 @@ function CatalogueTab({ reseau, isAdmin, onReseau }: { reseau: ImplReseau; isAdm
                   </div>
                 )}
                 {p.lignes.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8', padding: '6px 0' }}>{p.code === 'provision' ? 'Poste calculé (provision_pct du référentiel) — pas de ligne de catalogue.' : 'Aucune ligne au catalogue pour ce poste.'}</div>}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 12, flexWrap: 'wrap' }}>
-                  {isAdmin && p.code !== 'provision' && (
+                {isAdmin && p.code !== 'provision' && (
+                  <div style={{ marginTop: 12 }}>
                     <button onClick={() => void run(addImplLigne(p.code, { produit: 'Nouvelle ligne', qty: 1, prixNet: 0 }))} disabled={busy} style={{ border: '1px dashed rgba(35,34,32,.25)', background: 'none', color: '#5C5950', borderRadius: 999, padding: '6px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Ajouter une ligne</button>
-                  )}
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px', color: '#5C5950' }}>
-                    <input type="checkbox" disabled={!isAdmin} checked={p.confrontable} onChange={(e) => void run(saveImplPoste(p.code, { confrontable: e.target.checked }))} />
-                    Confrontable (ouvert aux factures du franchisé)
-                  </label>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px', color: '#5C5950' }}>
-                    Quotité d’apport
-                    <input type="number" step="any" disabled={!isAdmin} defaultValue={p.apportPct} onBlur={(e) => { const n = Number(e.target.value); if (isFinite(n) && n !== p.apportPct) void run(saveImplPoste(p.code, { apportPct: n })) }}
-                      style={{ ...cellIn, width: 64, textAlign: 'right' }} /> %
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px', color: '#5C5950' }}>
-                    Échelle
-                    <input type="number" step="0.01" disabled={!isAdmin} defaultValue={p.echelle} onBlur={(e) => { const n = Number(e.target.value); if (isFinite(n) && n !== p.echelle) void run(saveImplPoste(p.code, { echelle: n })) }}
-                      style={{ ...cellIn, width: 64, textAlign: 'right' }} />
-                  </span>
-                </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
