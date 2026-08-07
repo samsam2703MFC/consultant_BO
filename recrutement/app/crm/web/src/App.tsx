@@ -1535,9 +1535,8 @@ export default function App() {
                   {zoneOptions.map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
                 <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 22, lineHeight: 1.45 }}>« {PENDING_ZONE} » tant que le candidat n'a pas d'emplacement attribué — c'est le cas des demandes venues du formulaire de la page franchise.</div>
-                {mStage!.needsAppointment && !candClosed && (
-                  <StageAppointmentCard candidate={cd.name} stage={mStage!} locations={settings?.apptLocations ?? []} />
-                )}
+                {/* Prise de rendez-vous : UNIQUEMENT dans le panneau de validation
+                    d'étape (demande client) — plus de carte ici dans la fiche. */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 16 }}><CheckCircle stroke={ACCENT} /><span style={sectionLabel}>Progression du parcours</span></div>
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   {s.stages.map((stg, i) => {
@@ -1813,6 +1812,14 @@ export default function App() {
                     <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 8, lineHeight: 1.4 }}>Une annotation <b style={{ color: '#1A6629', fontWeight: 600 }}>publique</b> peut figurer dans les rapports partagés ; une <b style={{ color: '#5C5950', fontWeight: 600 }}>privée</b> reste sur la fiche, entre consultants.</div>
                   </div>
                 </section>
+                {/* RDV de l'étape EN COURS : planification/replanification — la carte
+                    n'existe plus dans la fiche, tout se passe dans ce panneau. */}
+                {!viewingPast && vStage!.needsAppointment && !candClosed && (
+                  <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginTop: 22 }}>
+                    <SectionHead icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous de cette étape</SectionHead>
+                    <StageAppointmentCard candidate={cd.name} stage={vStage!} locations={settings?.apptLocations ?? []} />
+                  </section>
+                )}
                 {/* RDV de l'étape suivante : à planifier ICI, avant de valider —
                     l'e-mail composé à la validation reprend ces informations
                     ({rdv_date}, {rdv_heure}, {rdv_lieu}…). */}
