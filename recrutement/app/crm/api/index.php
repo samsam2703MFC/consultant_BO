@@ -2748,6 +2748,9 @@ function ensure_crm_marketing_schema(): void
         'closed_by'   => "ADD COLUMN closed_by   VARCHAR(160) NOT NULL DEFAULT ''",
         // Badges de fraîcheur : date de la dernière validation d'étape (NULL = jamais).
         'stage_changed_at' => 'ADD COLUMN stage_changed_at DATETIME NULL',
+        // Profil : sexe + tranche d'âge (badges de la fiche candidat).
+        'gender'      => "ADD COLUMN gender      VARCHAR(10) NOT NULL DEFAULT ''",
+        'age_bracket' => "ADD COLUMN age_bracket VARCHAR(10) NOT NULL DEFAULT ''",
     ];
     foreach ($cols as $name => $ddl) {
         try {
@@ -5029,6 +5032,9 @@ function read_state(): array
             'createdAt'  => (string) ($c['created_at'] ?? ''),
             // Badges de fraîcheur : dernière validation d'étape (vide = jamais).
             'stageChangedAt' => (string) ($c['stage_changed_at'] ?? ''),
+            // Profil : sexe + tranche d'âge (badges de la fiche).
+            'gender'     => (string) ($c['gender'] ?? ''),
+            'ageBracket' => (string) ($c['age_bracket'] ?? ''),
             'portal' => ($em !== '' && isset($portalByEmail[$em])) ? $portalByEmail[$em] : null,
         ];
     }
@@ -5143,7 +5149,7 @@ function write_state(array $st): int
         // (DEFAULT CURRENT_TIMESTAMP) repartirait à « maintenant » à chaque
         // sauvegarde, faussant les filtres par période, le coût par lead et le
         // compteur « nouveaux candidats » de la PWA propriétaire.
-        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,closed_stage_idx,closed_by,created_at,stage_changed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,closed_stage_idx,closed_by,created_at,stage_changed_at,gender,age_bracket) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $insNote = $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label,stage_idx,starred,note_type,note_subtype) VALUES (?,?,?,?,?,?,?,?,?,?)');
         $insCDoc = $pdo->prepare('INSERT INTO crm_candidate_docs (candidate_id,stage_idx,doc_name,file_name,received) VALUES (?,?,?,?,?)');
         foreach (($st['candidates'] ?? []) as $i => $c) {
@@ -5170,6 +5176,8 @@ function write_state(array $st): int
                 mb_substr((string) ($c['closedBy'] ?? ''), 0, 160),
                 crm_datetime_or_now($c['createdAt'] ?? null),   // conserve la date d'origine
                 crm_datetime_or_null($c['stageChangedAt'] ?? null),
+                in_array($c['gender'] ?? '', ['homme', 'femme'], true) ? (string) $c['gender'] : '',
+                mb_substr((string) ($c['ageBracket'] ?? ''), 0, 10),
             ]);
             $cid = (int) $pdo->lastInsertId();
             foreach (($c['notes'] ?? []) as $ni => $n) {
@@ -5204,6 +5212,8 @@ function write_state(array $st): int
                 (string) ($r['closed_by'] ?? ''),
                 crm_datetime_or_now($r['created_at'] ?? null),  // la fiche garde sa date d'origine
                 crm_datetime_or_null($r['stage_changed_at'] ?? null),
+                (string) ($r['gender'] ?? ''),
+                (string) ($r['age_bracket'] ?? ''),
             ]);
             $cid = (int) $pdo->lastInsertId();
             foreach ($o['notes'] as $ni => $n) {

@@ -32,7 +32,13 @@ export type Candidate = {
   manual?: boolean; notesText?: string; createdBy?: string; createdAt?: string
   // Badges de fraîcheur : date de la dernière validation d'étape (absente = jamais).
   stageChangedAt?: string
+  // Profil : sexe + tranche d'âge (badges de la fiche).
+  gender?: 'homme' | 'femme' | ''
+  ageBracket?: string
 }
+
+/** Tranches d'âge proposées dans la fiche (badges à sélection unique). */
+export const AGE_BRACKETS = ['<25', '25-35', '35-45', '45-55', '55+']
 
 /** Statuts de suivi d'un lead saisi manuellement. */
 export const LEAD_STATUSES = ['Nouveau', 'Contacté', 'Qualifié', 'Rendez-vous', 'Converti', 'Perdu']

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, type Stage, type Candidate, type Note, type Zone, type DocState,
+  STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, AGE_BRACKETS, type Stage, type Candidate, type Note, type Zone, type DocState,
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
   freshness, freshTip, nowDb,
 } from './data'
@@ -1571,6 +1571,34 @@ export default function App() {
                             <label style={coordLbl}><Pin sm />Code postal</label>
                             <input className="crm-in" style={coordIn} value={cd.postalCode ?? ''} onChange={(e) => patchCand((c) => { c.postalCode = e.target.value })} placeholder="1435" inputMode="numeric" maxLength={12} />
                           </div>
+                          {/* Profil : sexe + tranche d'âge — badges à sélection unique
+                              (re-cliquer désélectionne), alignés sur leur propre ligne. */}
+                          {(() => {
+                            const chipStyle = (on: boolean): React.CSSProperties => ({
+                              border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.15)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : '#5C5950',
+                              borderRadius: 999, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto',
+                            })
+                            return (
+                              <>
+                                <div>
+                                  <label style={coordLbl}>Sexe</label>
+                                  <div style={{ display: 'flex', gap: 6 }}>
+                                    {([['homme', 'Homme'], ['femme', 'Femme']] as const).map(([v, lbl]) => (
+                                      <button key={v} onClick={() => patchCand((c) => { c.gender = c.gender === v ? '' : v })} style={chipStyle(cd.gender === v)}>{lbl}</button>
+                                    ))}
+                                  </div>
+                                </div>
+                                <div>
+                                  <label style={coordLbl}>Tranche d'âge</label>
+                                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                    {AGE_BRACKETS.map((b) => (
+                                      <button key={b} onClick={() => patchCand((c) => { c.ageBracket = c.ageBracket === b ? '' : b })} style={chipStyle(cd.ageBracket === b)}>{b}</button>
+                                    ))}
+                                  </div>
+                                </div>
+                              </>
+                            )
+                          })()}
                         </div>
                       )
                     })()}
