@@ -1,11 +1,18 @@
 import { Fragment, useMemo, useState } from 'react'
-import { type Candidate, type Stage, isSuccessClosure, isConverted, stopStage, AGE_BRACKETS } from './data'
+import { type Candidate, type Stage, isSuccessClosure, isConverted, stopStage, AGE_BRACKETS, PENDING_ZONE } from './data'
 import { saveSettings, type AiSettings, type Campaign } from './api'
 import GeoSection from './GeoAnalysis'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
-const SERIES = ['#8D1D2C', '#6b4420', '#3F5B4C', '#4B3F7A', '#B8842E', '#2E5E8C', '#9B6A2F', '#5C5950']
+// Palette des graphiques (validée daltonisme + contraste) : une teinte par
+// graphique, l'emphase rubis ne montre que l'information clé.
+const DATA_HUE = '#A02D3E'    // rubis données
+const DATA_PALE = '#E4CBCF'   // en retrait (l'emphase est ailleurs)
+const DATA_GRAY = '#D8D2C7'   // « non renseigné » / hors catégorie
+const DATA_TRACK = '#F1ECE4'  // rail des barres
+const DATA_RED = '#9B2C2C'    // abandons
+const DATA_GOLD = '#C9973B'   // 2e série (jauge Hommes/Femmes)
 
 const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
@@ -58,23 +65,27 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
     const overTime = [...byMonth.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-12)
       .map(([k, value]) => { const [y, mo] = k.split('-'); return { label: `${FR_MONTHS_SHORT[Number(mo) - 1]} ${y.slice(2)}`, value } })
     // Profil : sexe et tranche d'âge (badges de la fiche / de l'encodage).
-    const count = (list: Candidate[]) => list.length
-    const byGender = [
-      { label: 'Hommes', value: count(candidates.filter((c) => c.gender === 'homme')) },
-      { label: 'Femmes', value: count(candidates.filter((c) => c.gender === 'femme')) },
-      { label: 'Non renseigné', value: count(candidates.filter((c) => !c.gender)) },
-    ]
+    const byGender = {
+      h: candidates.filter((c) => c.gender === 'homme').length,
+      f: candidates.filter((c) => c.gender === 'femme').length,
+      nr: candidates.filter((c) => !c.gender).length,
+    }
     const byAge = [
-      ...AGE_BRACKETS.map((b) => ({ label: b, value: count(candidates.filter((c) => c.ageBracket === b)) })),
-      { label: 'Non renseigné', value: count(candidates.filter((c) => !c.ageBracket)) },
+      ...AGE_BRACKETS.map((b) => ({ label: b, value: candidates.filter((c) => c.ageBracket === b).length, gray: false })),
+      { label: 'N. r.', value: candidates.filter((c) => !c.ageBracket).length, gray: true },
     ]
+    // Sous-titres des KPI : encodés ce mois-ci, part d'archivages automatiques.
+    const now = new Date()
+    const ymKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    const newThisMonth = candidates.filter((c) => (c.createdAt || '').slice(0, 7) === ymKey).length
+    const autoArch = abandons.filter((c) => c.autoArchived).length
     return {
       total, active: active.length, success: success.length, abandons: abandons.length,
       conv: total ? Math.round((success.length / total) * 100) : 0,
       byZone: [...byZone.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
       byStage, closuresByStage, abandonsByStage, abandonsOverTime: overTime,
       byReason: [...byReason.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
-      byGender, byAge,
+      byGender, byAge, newThisMonth, autoArch,
     }
   }, [candidates, stages])
 
@@ -148,43 +159,86 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
 
       {/* KPIs */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 16 }}>
-        <Stat label="Candidats" value={m.total} />
+        <Stat label="Candidats" value={m.total} sub={m.newThisMonth > 0 ? `+${m.newThisMonth} ce mois` : undefined} subColor="#1A6629" />
         <Stat label="En cours" value={m.active} accent="#6b4420" />
         <Stat label="Signatures" value={m.success} accent="#1A6629" />
-        <Stat label="Abandons" value={m.abandons} accent="#9B2C2C" />
+        <Stat label="Abandons" value={m.abandons} accent="#9B2C2C" sub={m.autoArch > 0 ? `dont ${m.autoArch} automatique${m.autoArch > 1 ? 's' : ''}` : undefined} subColor="#9B2C2C" />
         <Stat label="Taux de conversion" value={m.conv + ' %'} accent={ACCENT} />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, alignItems: 'start' }}>
-        <div style={card}><h3 style={cardTitle}>Candidats par emplacement</h3><Bars data={m.byZone} empty="Aucun candidat." /></div>
-        <div style={card}><h3 style={cardTitle}>Candidats en cours par étape</h3><Bars data={m.byStage} indexColor empty="Aucun candidat en cours." /></div>
-        <div style={card}><h3 style={cardTitle}>Clôtures par étape</h3><Bars data={m.closuresByStage} indexColor empty="Aucune clôture." /></div>
-        <div style={card}><h3 style={cardTitle}>Motifs d'abandon</h3><Bars data={m.byReason} color="#9B2C2C" empty="Aucun abandon enregistré." /></div>
-        <div style={card}><h3 style={cardTitle}>Répartition Hommes / Femmes</h3><Bars data={m.byGender} indexColor empty="Renseignez le sexe dans les fiches candidats." /></div>
-        <div style={card}><h3 style={cardTitle}>Répartition par tranche d'âge</h3><Bars data={m.byAge} color="#6b4420" empty="Renseignez la tranche d'âge dans les fiches candidats." /></div>
+      {/* Colonnes avec axe + emphase : seule l'étape la plus chargée est en rubis. */}
+      <div style={card}>
+        <h3 style={cardTitle}>Candidats en cours par étape</h3>
+        <Cols data={m.byStage} empty="Aucun candidat en cours." />
+        {(() => {
+          const hot = m.byStage.reduce<{ label: string; value: number } | null>((b, s) => (s.value > 0 && (!b || s.value > b.value) ? s : b), null)
+          return hot ? (
+            <p style={{ fontSize: '11.5px', color: '#8A847C', margin: '14px 0 0', lineHeight: 1.5 }}>
+              <b style={{ color: DATA_HUE }}>{hot.value} candidat{hot.value > 1 ? 's' : ''} en « {hot.label} »</b>
+              {m.active > 0 ? ` — ${Math.round((hot.value / m.active) * 100)} % des candidats en cours.` : '.'}
+            </p>
+          ) : null
+        })()}
       </div>
 
-      {/* ---- Abandons du parcours : étape d'arrêt, motifs, évolution ---- */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16, alignItems: 'start', marginTop: 16 }}>
+        <div style={card}>
+          <h3 style={cardTitle}>Profil des candidats</h3>
+          {(() => {
+            const { h, f, nr } = m.byGender
+            const tot = h + f + nr
+            if (tot === 0) return <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }}>Aucun candidat.</div>
+            const pc = (n: number) => Math.round((n / tot) * 100)
+            return (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: '12.5px', color: '#3A3833', marginBottom: 7 }}>
+                  <span><b style={{ fontSize: '15px', color: '#232220' }}>{h}</b> Hommes · {pc(h)} %</span>
+                  <span>{pc(f)} % · Femmes <b style={{ fontSize: '15px', color: '#232220' }}>{f}</b></span>
+                </div>
+                <div style={{ display: 'flex', height: 18, gap: 2, borderRadius: 6, overflow: 'hidden', marginBottom: 6 }}>
+                  {h > 0 && <div style={{ width: `${(h / tot) * 100}%`, background: DATA_HUE }} />}
+                  {f > 0 && <div style={{ width: `${(f / tot) * 100}%`, background: DATA_GOLD }} />}
+                  {nr > 0 && <div style={{ width: `${(nr / tot) * 100}%`, background: DATA_GRAY }} />}
+                </div>
+                {nr > 0 && <div style={{ fontSize: '11px', color: '#B8B2A8', marginBottom: 18 }}>{nr} fiche{nr > 1 ? 's' : ''} sans profil renseigné (gris)</div>}
+              </>
+            )
+          })()}
+          <Cols data={m.byAge} height={130} empty="Renseignez la tranche d'âge dans les fiches candidats." />
+          {(() => {
+            const hot = m.byAge.filter((a) => !a.gray).reduce<{ label: string; value: number } | null>((b, s) => (s.value > 0 && (!b || s.value > b.value) ? s : b), null)
+            return hot && m.total > 0 ? (
+              <p style={{ fontSize: '11.5px', color: '#8A847C', margin: '14px 0 0', lineHeight: 1.5 }}>
+                Le cœur du recrutement : <b style={{ color: DATA_HUE }}>{hot.label} ans</b> ({Math.round((hot.value / m.total) * 100)} % des candidats).
+              </p>
+            ) : null
+          })()}
+        </div>
+        <div style={card}>
+          <h3 style={cardTitle}>Abandons : évolution et motifs</h3>
+          <LineChart data={m.abandonsOverTime} />
+          <div style={{ marginTop: 18 }}>
+            <Bars data={m.byReason} color={DATA_RED} pct empty="Aucun abandon enregistré." />
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, alignItems: 'start', marginTop: 16 }}>
+        <div style={card}><h3 style={cardTitle}>Candidats par emplacement</h3><Bars data={m.byZone} pct grayLabels={[PENDING_ZONE]} empty="Aucun candidat." /></div>
+        <div style={card}><h3 style={cardTitle}>Clôtures par étape</h3><Bars data={m.closuresByStage} empty="Aucune clôture." /></div>
+      </div>
+
+      {/* ---- Abandons du parcours : étape d'arrêt exacte ---- */}
       <div style={{ marginTop: 26, marginBottom: 14 }}>
         <p style={eyebrow}>Funnel candidat</p>
         <h2 style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', margin: '4px 0 0' }}>Analyse des abandons</h2>
-        <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '6px 0 0', maxWidth: '60ch' }}>Où les candidats arrêtent leur parcours, pour quels motifs et comment les abandons évoluent dans le temps — de quoi repérer l'étape qui fait le plus perdre.</p>
+        <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '6px 0 0', maxWidth: '60ch' }}>Où les candidats arrêtent leur parcours — de quoi repérer l'étape qui fait le plus perdre (motifs et évolution ci-dessus).</p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, alignItems: 'start' }}>
-        <div style={card}>
-          <h3 style={cardTitle}>Abandons par étape</h3>
-          <Bars data={m.abandonsByStage} color="#9B2C2C" empty="Aucun abandon enregistré." />
-          {worstStage && <p style={{ fontSize: '11.5px', color: '#8A847C', margin: '12px 0 0', lineHeight: 1.5 }}>Étape la plus à risque : <b style={{ color: '#9B2C2C' }}>{worstStage.label}</b> ({worstStage.value} arrêt{worstStage.value > 1 ? 's' : ''}).</p>}
-        </div>
-        <div style={card}>
-          <h3 style={cardTitle}>Principales raisons d'arrêt</h3>
-          <Bars data={m.byReason} color="#9B2C2C" empty="Aucun abandon enregistré." />
-        </div>
-        <div style={card}>
-          <h3 style={cardTitle}>Évolution des abandons</h3>
-          <Bars data={m.abandonsOverTime} color="#6b4420" empty="Pas encore d'historique daté." />
-        </div>
+      <div style={card}>
+        <h3 style={cardTitle}>Abandons par étape</h3>
+        <Cols data={m.abandonsByStage} color={DATA_RED} pale="#E8CFCF" empty="Aucun abandon enregistré." />
+        {worstStage && <p style={{ fontSize: '11.5px', color: '#8A847C', margin: '14px 0 0', lineHeight: 1.5 }}>Étape la plus à risque : <b style={{ color: DATA_RED }}>{worstStage.label}</b> ({worstStage.value} arrêt{worstStage.value > 1 ? 's' : ''} sur {m.abandons}).</p>}
       </div>
 
       {/* Coûts de recrutement */}
@@ -203,7 +257,7 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
             ...camps.map((c) => ({ label: `Pub · ${c.name}${c.provider ? ` — ${c.provider}` : ''}`, value: Number.isFinite(c.amount) ? c.amount : 0 })),
             { label: camps.length ? 'Publicité (hors campagnes)' : 'Publicité', value: costs.ads },
             { label: 'Foires & salons', value: costs.fairs },
-          ]} indexColor money empty="Renseignez les coûts ci-dessus." />
+          ]} money empty="Renseignez les coûts ci-dessus." />
         </div>
       </div>
 
@@ -256,11 +310,11 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, alignItems: 'start' }}>
         <div style={card}>
           <h3 style={cardTitle}>Manuel vs automatique</h3>
-          <Bars data={[{ label: 'Saisis manuellement', value: mk.manual }, { label: 'Leads automatiques (portail/landing)', value: mk.auto }]} indexColor empty="Aucun candidat." />
+          <Bars data={[{ label: 'Saisis manuellement', value: mk.manual }, { label: 'Leads automatiques (portail/landing)', value: mk.auto }]} empty="Aucun candidat." />
         </div>
         <div style={card}>
           <h3 style={cardTitle}>Candidats par provenance</h3>
-          <Bars data={mk.bySource} indexColor empty="Aucune provenance renseignée." />
+          <Bars data={mk.bySource} pct empty="Aucune provenance renseignée." />
         </div>
       </div>
 
@@ -298,33 +352,111 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
 
 const hcell: React.CSSProperties = { fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }
 
-function Stat({ label, value, accent, small }: { label: string; value: number | string; accent?: string; small?: boolean }) {
+function Stat({ label, value, accent, small, sub, subColor }: { label: string; value: number | string; accent?: string; small?: boolean; sub?: string; subColor?: string }) {
   return (
     <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '15px 17px' }}>
       <div style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 500, marginBottom: 6 }}>{label}</div>
       <div style={{ fontSize: small ? '20px' : '28px', fontWeight: 400, letterSpacing: '-.02em', color: accent ?? '#232220' }}>{value}</div>
+      {sub && <div style={{ fontSize: '11px', fontWeight: 600, marginTop: 4, color: subColor ?? '#8A847C' }}>{sub}</div>}
     </div>
   )
 }
 
-/** Barres horizontales minimalistes. */
-function Bars({ data, color, indexColor, money, empty }: { data: { label: string; value: number }[]; color?: string; indexColor?: boolean; money?: boolean; empty?: string }) {
+/** Barres horizontales : rail complet, une seule teinte, valeur (et part en %)
+ *  alignées à droite en colonne — la couleur ne code plus le rang. */
+function Bars({ data, color = DATA_HUE, money, pct, grayLabels, empty }: {
+  data: { label: string; value: number }[]; color?: string; money?: boolean; pct?: boolean; grayLabels?: string[]; empty?: string
+}) {
   const max = Math.max(1, ...data.map((d) => d.value))
+  const total = data.reduce((s, d) => s + d.value, 0)
   const shown = data.filter((d) => d.value > 0 || !money)
   if (shown.length === 0 || shown.every((d) => d.value === 0)) return <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }}>{empty ?? 'Aucune donnée.'}</div>
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {shown.map((d, i) => (
-        <div key={d.label + i}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginBottom: 4 }}>
-            <span style={{ fontSize: '12.5px', color: '#3A3833', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.label}</span>
-            <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', flex: '0 0 auto' }}>{money ? eur(d.value) : d.value}</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+      {shown.map((d, i) => {
+        const gray = grayLabels?.includes(d.label)
+        return (
+          <div key={d.label + i} style={{ display: 'grid', gridTemplateColumns: 'minmax(110px, 185px) 1fr auto', gap: 12, alignItems: 'center' }}>
+            <span title={d.label} style={{ fontSize: '12.5px', color: gray ? '#8A847C' : '#3A3833', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.label}</span>
+            <div style={{ height: 14, borderRadius: '0 4px 4px 0', background: DATA_TRACK, overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${d.value > 0 ? Math.max(2, (d.value / max) * 100) : 0}%`, borderRadius: '0 4px 4px 0', background: gray ? DATA_GRAY : color, transition: 'width .35s ease' }} />
+            </div>
+            <span style={{ fontSize: '12.5px', fontWeight: 600, color: d.value === 0 ? '#B8B2A8' : '#232220', fontVariantNumeric: 'tabular-nums', textAlign: 'right', whiteSpace: 'nowrap' }}>
+              {money ? eur(d.value) : d.value}
+              {pct && total > 0 && !money && <span style={{ fontWeight: 400, color: '#8A847C', marginLeft: 6 }}>{Math.round((d.value / total) * 100)} %</span>}
+            </span>
           </div>
-          <div style={{ height: 8, borderRadius: 999, background: '#F1ECE4', overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: Math.max(2, (d.value / max) * 100) + '%', borderRadius: 999, background: indexColor ? SERIES[i % SERIES.length] : (color ?? ACCENT), transition: 'width .35s ease' }} />
+        )
+      })}
+    </div>
+  )
+}
+
+/** Colonnes verticales : axe gradué, grille discrète, emphase automatique sur
+ *  le maximum (rubis) — le reste en retrait, le « non renseigné » en gris. */
+function Cols({ data, color = DATA_HUE, pale = DATA_PALE, height = 190, empty }: {
+  data: { label: string; value: number; gray?: boolean }[]; color?: string; pale?: string; height?: number; empty?: string
+}) {
+  const max = Math.max(...data.map((d) => d.value), 0)
+  if (max === 0) return <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }}>{empty ?? 'Aucune donnée.'}</div>
+  const step = max <= 4 ? 1 : Math.ceil(max / 3)
+  const top = Math.ceil(max / step) * step
+  const ticks: number[] = []
+  for (let t = 0; t <= top; t += step) ticks.push(t)
+  const plot = height - 26   // place pour la valeur au-dessus de la colonne
+  return (
+    <div style={{ paddingLeft: 26 }}>
+      <div style={{ position: 'relative', height, borderBottom: '1px solid #E4DED4' }}>
+        {ticks.map((t) => (
+          <div key={t} style={{ position: 'absolute', left: 0, right: 0, bottom: (t / top) * plot, height: 1, background: t === 0 ? 'transparent' : '#EFEAE2' }}>
+            <span style={{ position: 'absolute', right: '100%', paddingRight: 8, top: -6, fontSize: '11px', color: '#B8B2A8', fontVariantNumeric: 'tabular-nums' }}>{t}</span>
           </div>
+        ))}
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'flex-end', gap: 16, padding: '0 8px' }}>
+          {data.map((d, i) => (
+            <div key={d.label + i} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
+              <span style={{ fontSize: '12.5px', fontWeight: 600, color: d.gray ? '#8A847C' : d.value === max ? color : d.value === 0 ? '#B8B2A8' : '#232220' }}>{d.value}</span>
+              <div style={{ width: '100%', maxWidth: 40, height: Math.max(d.value === 0 ? 2 : 3, Math.round((d.value / top) * plot)), borderRadius: '4px 4px 0 0', background: d.gray ? DATA_GRAY : d.value === max ? color : pale }} />
+            </div>
+          ))}
         </div>
-      ))}
+      </div>
+      <div style={{ display: 'flex', gap: 16, padding: '8px 8px 0' }}>
+        {data.map((d, i) => <span key={i} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: '11px', color: '#8A847C', lineHeight: 1.3 }}>{d.label}</span>)}
+      </div>
+    </div>
+  )
+}
+
+/** Courbe mensuelle : trait 2px, aire légère, point terminal, axe 0..max propre. */
+function LineChart({ data, color = DATA_RED, height = 150 }: { data: { label: string; value: number }[]; color?: string; height?: number }) {
+  if (data.length < 2) return <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }}>Pas encore d'historique daté.</div>
+  const W = 340, H = height, padL = 34, padR = 14, padT = 12, padB = 8
+  const max = Math.max(...data.map((d) => d.value), 1)
+  const step = max <= 4 ? 1 : Math.ceil(max / 3)
+  const top = Math.ceil(max / step) * step
+  const x = (i: number) => padL + (i * (W - padL - padR)) / (data.length - 1)
+  const y = (v: number) => padT + (1 - v / top) * (H - padT - padB)
+  const pts = data.map((d, i) => `${x(i)},${y(d.value)}`).join(' ')
+  const last = data[data.length - 1]
+  const ticks: number[] = []
+  for (let t = 0; t <= top; t += step) ticks.push(t)
+  return (
+    <div>
+      <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ display: 'block' }}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#E4DED4' : '#EFEAE2'} strokeWidth={1} />
+            <text x={padL - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill="#B8B2A8">{t}</text>
+          </g>
+        ))}
+        <polygon points={`${pts} ${x(data.length - 1)},${y(0)} ${x(0)},${y(0)}`} fill={color} opacity={0.08} />
+        <polyline points={pts} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={x(data.length - 1)} cy={y(last.value)} r={5} fill={color} stroke="#fff" strokeWidth={2} />
+      </svg>
+      <div style={{ display: 'flex', justifyContent: 'space-between', padding: `4px ${padR}px 0 ${padL}px` }}>
+        {data.map((d, i) => <span key={i} style={{ fontSize: '11px', color: '#8A847C' }}>{d.label}</span>)}
+      </div>
     </div>
   )
 }
