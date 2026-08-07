@@ -1719,7 +1719,7 @@ export default function App() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
                       <div style={{ display: 'flex', gap: 3, background: '#F4EFE8', borderRadius: 9, padding: 3, flex: 1, maxWidth: 230 }}>
                         <button onClick={() => set({ notePrivate: false })} style={s.notePrivate ? segOff : { ...segBase, color: '#1A6629', background: '#E7F2EA' }}><EyeTiny />Publique</button>
-                        <button onClick={() => set({ notePrivate: true })} style={s.notePrivate ? { ...segBase, color: '#5C5950', background: '#F1ECE4' } : segOff}><LockTiny />Privée</button>
+                        <button onClick={() => set({ notePrivate: true })} style={s.notePrivate ? { ...segBase, color: ACCENT, background: '#F9EEF0' } : segOff}><LockTiny />Privée</button>
                       </div>
                       <button
                         disabled={notePolishing || !s.noteDraft.trim()}
@@ -2203,7 +2203,7 @@ const optBadge: React.CSSProperties = { fontSize: '11px', fontWeight: 500, color
 const reqBadgeSm: React.CSSProperties = { fontSize: '10.5px', fontWeight: 600, color: '#8D1D2C', background: '#F9EEF0', borderRadius: 999, padding: '2px 8px' }
 const optBadgeSm: React.CSSProperties = { fontSize: '10.5px', fontWeight: 500, color: '#8A847C', background: '#F1ECE4', borderRadius: 999, padding: '2px 8px' }
 const notePubBadge: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '10.5px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '2px 9px' }
-const notePrivBadge: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '10.5px', fontWeight: 600, color: '#8A847C', background: '#F1ECE4', borderRadius: 999, padding: '2px 9px' }
+const notePrivBadge: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '10.5px', fontWeight: 600, color: '#8D1D2C', background: '#F9EEF0', borderRadius: 999, padding: '2px 9px' }
 const segBase: React.CSSProperties = { flex: 1, textAlign: 'center', border: 'none', cursor: 'pointer', font: 'inherit', fontSize: '12.5px', fontWeight: 600, padding: '8px 10px', borderRadius: 8, transition: 'all .18s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }
 const segOff: React.CSSProperties = { ...segBase, color: '#8A847C', background: 'transparent' }
 const arrowBtn = (dis: boolean): React.CSSProperties => ({ width: 26, height: 18, borderRadius: 6, border: '1px solid rgba(35,34,32,.12)', background: '#fff', cursor: dis ? 'default' : 'pointer', color: dis ? '#D8D3CA' : '#8A847C', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 })
