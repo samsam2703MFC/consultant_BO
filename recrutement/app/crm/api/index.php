@@ -2561,6 +2561,61 @@ function crm_loc_seed_ref(): void
         $st = db()->prepare('INSERT INTO crm_loc_ref_postes (crm_loc_refp_code,crm_loc_refp_libelle,crm_loc_refp_description,crm_loc_refp_financement,crm_loc_refp_confrontable,crm_loc_refp_module,crm_loc_refp_brut,crm_loc_refp_echelle,crm_loc_refp_position) VALUES (?,?,?,?,?,?,?,?,?)');
         foreach ($postes as $i => $p) $st->execute([...$p, $i]);
     }
+    if (!(int) db()->query('SELECT COUNT(*) FROM crm_loc_ref_lignes')->fetchColumn()) {
+        // Catalogue de départ : les lignes de chaque poste (somme = brut du poste).
+        // Base de l'investissement — à affiner ligne par ligne dans l'onglet Catalogue.
+        $lignes = [
+            ['honoraires', 'Architecte & permis', 'bureau_etudes', 9800],
+            ['honoraires', 'Bureau d’études techniques', 'bureau_etudes', 7500],
+            ['honoraires', 'Coordination sécurité', 'bureau_etudes', 3500],
+            ['honoraires', 'Études de sol & mesurage', 'bureau_etudes', 4000],
+            ['gros_oeuvre', 'Démolition & évacuation', 'entreprise_generale', 12500],
+            ['gros_oeuvre', 'Maçonnerie & percements', 'entreprise_generale', 22000],
+            ['gros_oeuvre', 'Chape & sols', 'entreprise_generale', 18500],
+            ['gros_oeuvre', 'Cloisons & faux plafonds', 'entreprise_generale', 16500],
+            ['gros_oeuvre', 'Carrelage & faïence', 'entreprise_generale', 14000],
+            ['gros_oeuvre', 'Plomberie & sanitaire', 'entreprise_generale', 12000],
+            ['gros_oeuvre', 'HVAC & extraction', 'hvac', 24000],
+            ['gros_oeuvre', 'Peinture & finitions', 'peintre', 14000],
+            ['electricite', 'Tableau & alimentation 60 kVA', 'electricien', 8500],
+            ['electricite', 'Câblage & prises', 'electricien', 9000],
+            ['electricite', 'Éclairage boutique', 'electricien', 7500],
+            ['electricite', 'Courants faibles & réseau', 'electricien', 4000],
+            ['froid', 'Chambre froide positive', 'frigoriste', 18500],
+            ['froid', 'Chambre froide négative', 'frigoriste', 21500],
+            ['froid', 'Vitrines réfrigérées', 'frigoriste', 26200],
+            ['froid', 'Cellule de refroidissement', 'frigoriste', 14000],
+            ['production', 'Four à soles', 'production', 38500],
+            ['production', 'Pétrin & batteur', 'production', 17612],
+            ['production', 'Armoires de pousse', 'production', 15500],
+            ['production', 'Laminoir', 'production', 9800],
+            ['production', 'Tables inox & bacs', 'production', 12200],
+            ['production', 'Petit équipement labo', 'production', 8500],
+            ['agencement', 'Comptoir & caisse', 'agenceur', 12400],
+            ['agencement', 'Mobilier & présentation', 'agenceur', 9000],
+            ['agencement', 'Système de caisse & POS', 'agenceur', 5500],
+            ['enseigne', 'Enseigne de façade', 'enseigniste', 15500],
+            ['enseigne', 'Signalétique intérieure', 'enseigniste', 6000],
+            ['enseigne', 'Habillage de vitrine', 'enseigniste', 6500],
+            ['droits', 'Droit d’entrée', null, 20000],
+            ['droits', 'Licence de marque & savoir-faire', null, 29000],
+            ['droits', 'Assistance à l’ouverture', null, 20000],
+            ['formation', 'Parcours de formation (option A)', null, 30000],
+            ['petit_materiel', 'Petit matériel de vente', 'petit_materiel', 3650],
+            ['petit_materiel', 'Consommables d’ouverture', 'petit_materiel', 3000],
+            ['petit_materiel', 'Tenues & EPI', 'petit_materiel', 3000],
+            ['module_cafe', 'Aménagement de la salle', 'entreprise_generale', 32000],
+            ['module_cafe', 'Machine espresso & moulins', 'production', 18500],
+            ['module_cafe', 'Mobilier café', 'agenceur', 21000],
+            ['module_cafe', 'Vaisselle & petit équipement', 'petit_materiel', 15000],
+            ['module_producteur', 'Four supplémentaire', 'production', 42000],
+            ['module_producteur', 'Ligne de production complète', 'production', 55404],
+            ['module_producteur', 'Armoires de pousse supplémentaires', 'production', 18000],
+            ['module_producteur', 'Aménagement labo étendu', 'entreprise_generale', 15000],
+        ];
+        $st = db()->prepare('INSERT INTO crm_loc_ref_lignes (crm_loc_refl_poste, crm_loc_refl_produit, crm_loc_refl_fournisseur, crm_loc_refl_prix_net) VALUES (?,?,?,?)');
+        foreach ($lignes as $l) $st->execute($l);
+    }
     if (!(int) db()->query('SELECT COUNT(*) FROM crm_loc_ref_prix_m2')->fetchColumn()) {
         $rows = [
             ['gros_oeuvre', 'Gros œuvre', 420, 560, 'totale'], ['chape_sols', 'Chape & sols', 55, 78, 'totale'],
@@ -2638,11 +2693,19 @@ function crm_loc_ref_out(): array
     $out['formation_option'] = (string) ($ref['crm_loc_ref_formation_option'] ?? 'A_parcours_paye');
     $out['formation_cout'] = (float) ($ref['crm_loc_ref_formation_cout'] ?? 30000);
     $out['formation_dette_pct'] = (float) ($ref['crm_loc_ref_formation_dette_pct'] ?? 100);
+    $byPoste = [];
+    foreach (db()->query('SELECT * FROM crm_loc_ref_lignes ORDER BY crm_loc_refl_poste, crm_loc_refl_id')->fetchAll() as $l) {
+        $byPoste[$l['crm_loc_refl_poste']][] = [
+            'id' => (int) $l['crm_loc_refl_id'], 'produit' => $l['crm_loc_refl_produit'],
+            'fournisseur' => $l['crm_loc_refl_fournisseur'], 'prixNet' => (float) $l['crm_loc_refl_prix_net'],
+        ];
+    }
     $postes = array_map(fn ($p) => [
         'code' => $p['crm_loc_refp_code'], 'libelle' => $p['crm_loc_refp_libelle'],
         'description' => (string) ($p['crm_loc_refp_description'] ?? ''), 'financement' => $p['crm_loc_refp_financement'],
         'apportPct' => (float) $p['crm_loc_refp_apport_pct'], 'confrontable' => (bool) $p['crm_loc_refp_confrontable'],
         'module' => $p['crm_loc_refp_module'], 'brut' => (float) $p['crm_loc_refp_brut'], 'echelle' => (float) $p['crm_loc_refp_echelle'],
+        'lignes' => $byPoste[$p['crm_loc_refp_code']] ?? [],
     ], db()->query('SELECT * FROM crm_loc_ref_postes ORDER BY crm_loc_refp_position')->fetchAll());
     $prix = array_map(fn ($p) => [
         'ouvrage' => $p['crm_loc_refm_ouvrage'], 'libelle' => $p['crm_loc_refm_libelle'],
@@ -4207,6 +4270,60 @@ try {
     }
     if ($method === 'GET' && $path === '/implantations-ref') {
         ensure_crm_loc_schema();
+        out(crm_loc_ref_out());
+    }
+    /* Catalogue des postes (base de l'investissement) — édition réservée aux admins. */
+    if ($method === 'PUT' && preg_match('#^/implantations-postes/([a-z_]{2,60})$#', $path, $m)) {
+        ensure_crm_loc_schema();
+        $u = crm_current_user();
+        if (($u['role'] ?? '') !== 'admin') out(['error' => 'admin_only'], 403);
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $sets = []; $vals = [];
+        if (array_key_exists('apportPct', $b)) { $sets[] = 'crm_loc_refp_apport_pct = ?'; $vals[] = (float) $b['apportPct']; }
+        if (array_key_exists('confrontable', $b)) { $sets[] = 'crm_loc_refp_confrontable = ?'; $vals[] = !empty($b['confrontable']) ? 1 : 0; }
+        if (array_key_exists('echelle', $b)) { $sets[] = 'crm_loc_refp_echelle = ?'; $vals[] = max(0, (float) $b['echelle']); }
+        if ($sets) {
+            $vals[] = $m[1];
+            db()->prepare('UPDATE crm_loc_ref_postes SET ' . implode(', ', $sets) . ' WHERE crm_loc_refp_code = ?')->execute($vals);
+            audit_log('implantation_poste_saved', 'implantation', $m[1], array_keys($b));
+        }
+        out(crm_loc_ref_out());
+    }
+    if ($method === 'POST' && $path === '/implantations-lignes') {
+        ensure_crm_loc_schema();
+        $u = crm_current_user();
+        if (($u['role'] ?? '') !== 'admin') out(['error' => 'admin_only'], 403);
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b) || empty($b['poste'])) out(['error' => 'bad_body'], 422);
+        $ok = db()->prepare('SELECT crm_loc_refp_code FROM crm_loc_ref_postes WHERE crm_loc_refp_code = ?');
+        $ok->execute([(string) $b['poste']]);
+        if (!$ok->fetchColumn()) out(['error' => 'poste_inconnu'], 422);
+        db()->prepare('INSERT INTO crm_loc_ref_lignes (crm_loc_refl_poste, crm_loc_refl_produit, crm_loc_refl_fournisseur, crm_loc_refl_prix_net) VALUES (?,?,?,?)')
+            ->execute([(string) $b['poste'], mb_substr(trim((string) ($b['produit'] ?? 'Nouvelle ligne')) ?: 'Nouvelle ligne', 0, 190),
+                trim((string) ($b['fournisseur'] ?? '')) ?: null, (float) ($b['prixNet'] ?? 0)]);
+        audit_log('implantation_ligne_added', 'implantation', (string) $b['poste'], []);
+        out(crm_loc_ref_out());
+    }
+    if ($method === 'PUT' && preg_match('#^/implantations-lignes/(\d+)$#', $path, $m)) {
+        ensure_crm_loc_schema();
+        $u = crm_current_user();
+        if (($u['role'] ?? '') !== 'admin') out(['error' => 'admin_only'], 403);
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $sets = []; $vals = [];
+        if (array_key_exists('produit', $b)) { $sets[] = 'crm_loc_refl_produit = ?'; $vals[] = mb_substr(trim((string) $b['produit']) ?: 'Ligne', 0, 190); }
+        if (array_key_exists('fournisseur', $b)) { $sets[] = 'crm_loc_refl_fournisseur = ?'; $vals[] = trim((string) $b['fournisseur']) ?: null; }
+        if (array_key_exists('prixNet', $b)) { $sets[] = 'crm_loc_refl_prix_net = ?'; $vals[] = (float) $b['prixNet']; }
+        if ($sets) { $vals[] = (int) $m[1]; db()->prepare('UPDATE crm_loc_ref_lignes SET ' . implode(', ', $sets) . ' WHERE crm_loc_refl_id = ?')->execute($vals); }
+        out(crm_loc_ref_out());
+    }
+    if ($method === 'DELETE' && preg_match('#^/implantations-lignes/(\d+)$#', $path, $m)) {
+        ensure_crm_loc_schema();
+        $u = crm_current_user();
+        if (($u['role'] ?? '') !== 'admin') out(['error' => 'admin_only'], 403);
+        db()->prepare('DELETE FROM crm_loc_ref_lignes WHERE crm_loc_refl_id = ?')->execute([(int) $m[1]]);
+        audit_log('implantation_ligne_deleted', 'implantation', $m[1], []);
         out(crm_loc_ref_out());
     }
     if ($method === 'PUT' && $path === '/implantations-ref') {

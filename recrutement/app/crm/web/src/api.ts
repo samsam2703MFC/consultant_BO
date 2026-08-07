@@ -837,7 +837,8 @@ export async function followupReactivate(names: string[]): Promise<number> {
 
 /* ---- Implantations (crm_loc_*) : back-office par point de vente ---- */
 export type ImplListItem = { id: string; code: string; nom: string; ville: string; adresse: string; statut: string }
-export type ImplRefPoste = { code: string; libelle: string; description: string; financement: string; apportPct: number; confrontable: boolean; module: string | null; brut: number; echelle: number }
+export type ImplRefLigne = { id: number; produit: string; fournisseur: string | null; prixNet: number }
+export type ImplRefPoste = { code: string; libelle: string; description: string; financement: string; apportPct: number; confrontable: boolean; module: string | null; brut: number; echelle: number; lignes: ImplRefLigne[] }
 export type ImplRefPrix = { ouvrage: string; libelle: string; prixMin: number; prixNet: number; surface: string }
 export type ImplRefFour = { corps: string; libelle: string; entreprise: string | null; reference: string | null }
 export type ImplReseau = { ref: Record<string, number | string>; postes: ImplRefPoste[]; prixM2: ImplRefPrix[]; fournisseurs: ImplRefFour[] }
@@ -873,6 +874,20 @@ export async function saveImplReseau(ref: Record<string, number | string>): Prom
     const r = await apiFetch('/implantations-ref', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref }) })
     return r.ok ? await r.json() : null
   } catch { return null }
+}
+/* Catalogue des postes (base de l'investissement) — édition réservée aux admins.
+   Chaque appel renvoie le référentiel réseau complet mis à jour. */
+export async function saveImplPoste(code: string, body: { apportPct?: number; confrontable?: boolean; echelle?: number }): Promise<ImplReseau | null> {
+  try { const r = await apiFetch('/implantations-postes/' + code, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok ? await r.json() : null } catch { return null }
+}
+export async function addImplLigne(poste: string, body: { produit?: string; fournisseur?: string; prixNet?: number }): Promise<ImplReseau | null> {
+  try { const r = await apiFetch('/implantations-lignes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ poste, ...body }) }); return r.ok ? await r.json() : null } catch { return null }
+}
+export async function updateImplLigne(id: number, body: { produit?: string; fournisseur?: string; prixNet?: number }): Promise<ImplReseau | null> {
+  try { const r = await apiFetch('/implantations-lignes/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok ? await r.json() : null } catch { return null }
+}
+export async function deleteImplLigne(id: number): Promise<ImplReseau | null> {
+  try { const r = await apiFetch('/implantations-lignes/' + id, { method: 'DELETE' }); return r.ok ? await r.json() : null } catch { return null }
 }
 
 export async function polishNote(text: string): Promise<{ text?: string; error?: string }> {

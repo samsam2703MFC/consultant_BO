@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   listImplantations, getImplantation, saveImplantation, saveImplReseau, listConsultantNames,
-  type ImplListItem, type Implantation, type ImplFour, type ImplReseau,
+  saveImplPoste, addImplLigne, updateImplLigne, deleteImplLigne,
+  type ImplListItem, type Implantation, type ImplFour, type ImplReseau, type ImplRefPoste,
 } from './api'
 import type { Candidate } from './data'
 
@@ -123,6 +124,8 @@ const SECTIONS: Section[] = [
 ]
 
 const fmtE = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' €'
+/** Brut d'un poste = somme de ses lignes de catalogue (sinon le montant stocké). */
+const posteBrut = (p: ImplRefPoste) => (p.lignes.length ? p.lignes.reduce((s, l) => s + l.prixNet, 0) : p.brut)
 const mens = (P: number, tauxPct: number, nMois: number) => { if (P <= 0 || nMois <= 0) return 0; const t = tauxPct / 100 / 12; return t === 0 ? P / nMois : P * t / (1 - Math.pow(1 + t, -nMois)) }
 
 export default function Implantations({ isAdmin, candidates = [], stages = [] }: { isAdmin: boolean; candidates?: Candidate[]; stages?: string[] }) {
@@ -132,7 +135,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [] }:
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
-  const [netOpen, setNetOpen] = useState(false)
+  const [tab, setTab] = useState<'impl' | 'reseau' | 'catalogue'>('impl')
 
   const [consultants, setConsultants] = useState<string[]>([])
   useEffect(() => { void listImplantations().then((l) => { setList(l); if (l.length && !id) setId(l[0].id) }); void listConsultantNames().then(setConsultants) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -154,7 +157,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [] }:
     for (const p of d.reseau.postes) {
       if (p.module === 'cafe' && !v.module_cafe) continue
       if (p.module === 'producteur' && !v.module_producteur) continue
-      const retenu = p.brut * p.echelle
+      const retenu = posteBrut(p) * p.echelle
       if (p.financement === 'leasing') leasing += retenu; else credit += retenu
     }
     const provision = (credit + leasing) * eff('provision_pct') / 100
@@ -244,19 +247,33 @@ export default function Implantations({ isAdmin, candidates = [], stages = [] }:
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginBottom: 14 }}>
         <div>
           <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }}>Implantations</p>
-          <h1 style={{ fontSize: '26px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }}>{d ? String(d.v.nom || '—') : 'Chargement…'}</h1>
+          <h1 style={{ fontSize: '26px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }}>{tab === 'reseau' ? 'Référentiel réseau 🔒' : tab === 'catalogue' ? 'Catalogue des postes' : d ? String(d.v.nom || '—') : 'Chargement…'}</h1>
         </div>
-        <select className="crm-in" value={id} onChange={(e) => setId(e.target.value)} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 11, padding: '9px 13px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', appearance: 'auto' }}>
-          {list.map((l) => <option key={l.id} value={l.id}>📍 {l.ville || l.nom}{l.adresse ? ' — ' + l.adresse : ''}</option>)}
-        </select>
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
-          {msg && <span style={{ fontSize: '12px', fontWeight: 600, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
-          <span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 999, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>
-          <button onClick={save} disabled={busy || !d} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 22px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+        {/* UX à 3 onglets : le dossier, le fixe réseau, la base de l'investissement. */}
+        <div style={{ display: 'flex', gap: 4, background: '#F1ECE4', borderRadius: 11, padding: 3, flex: '0 0 auto' }}>
+          {([['impl', 'Implantation'], ['reseau', 'Référentiel'], ['catalogue', 'Catalogue des postes']] as const).map(([k, lb]) => (
+            <button key={k} onClick={() => setTab(k)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, background: tab === k ? '#fff' : 'transparent', color: tab === k ? ACCENT : '#8A847C', boxShadow: tab === k ? '0 1px 3px rgba(35,34,32,.12)' : 'none' }}>{lb}</button>
+          ))}
         </div>
+        {tab === 'impl' && (
+          <select className="crm-in" value={id} onChange={(e) => setId(e.target.value)} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 11, padding: '9px 13px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', appearance: 'auto' }}>
+            {list.map((l) => <option key={l.id} value={l.id}>📍 {l.ville || l.nom}{l.adresse ? ' — ' + l.adresse : ''}</option>)}
+          </select>
+        )}
+        {tab === 'impl' && (
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+            {msg && <span style={{ fontSize: '12px', fontWeight: 600, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
+            <span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 999, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>
+            <button onClick={save} disabled={busy || !d} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 22px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+          </div>
+        )}
       </div>
 
-      {c && d && (
+      {tab === 'reseau' && d && <ReseauTab reseau={d.reseau} isAdmin={isAdmin} onSaved={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
+      {tab === 'catalogue' && d && <CatalogueTab reseau={d.reseau} isAdmin={isAdmin} onReseau={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
+      {(tab === 'reseau' || tab === 'catalogue') && !d && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement…</div>}
+
+      {tab === 'impl' && c && d && (
         <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
           {([['Surface', c.surface.toLocaleString('fr-BE') + ' m²', ''],
             ['CA plan', fmtE(c.caM) + ' / mois', ''],
@@ -271,6 +288,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [] }:
         </div>
       )}
 
+      {tab === 'impl' && (
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 268px) 1fr', gap: 16, alignItems: 'start' }} className="crm-msg-grid">
         <nav style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: 8, position: 'sticky', top: 14 }}>
           {SECTIONS.map((s, i) => (
@@ -284,7 +302,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [] }:
           <button onClick={() => go('investissement')} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 12px', borderRadius: 9, fontSize: '12.5px', fontWeight: 600, color: '#3A3833', border: 'none', background: 'none', textAlign: 'left', fontFamily: 'inherit', cursor: 'pointer' }}>
             8 · Investissement<span style={{ marginLeft: 'auto', background: '#EFF4F0', border: '1px solid rgba(26,102,41,.2)', color: '#1A6629', borderRadius: 999, padding: '2px 9px', fontSize: '10px', fontWeight: 600 }}>simulateur</span>
           </button>
-          <button onClick={() => setNetOpen(true)} style={{ marginTop: 10, borderTop: '1px solid rgba(35,34,32,.09)', paddingTop: 12, display: 'flex', alignItems: 'center', gap: 9, color: '#8A847C', cursor: 'pointer', background: 'none', border: 'none', borderRadius: 0, width: '100%', textAlign: 'left', fontFamily: 'inherit', padding: '12px 10px 6px' }}>
+          <button onClick={() => setTab('reseau')} style={{ marginTop: 10, borderTop: '1px solid rgba(35,34,32,.09)', paddingTop: 12, display: 'flex', alignItems: 'center', gap: 9, color: '#8A847C', cursor: 'pointer', background: 'none', border: 'none', borderRadius: 0, width: '100%', textAlign: 'left', fontFamily: 'inherit', padding: '12px 10px 6px' }}>
             <span style={{ width: 32, height: 32, borderRadius: 9, background: '#F1ECE4', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', flex: '0 0 auto' }}>⚙️</span>
             <span style={{ fontSize: '11px', lineHeight: 1.35 }}><b style={{ display: 'block', color: '#5C5950', fontSize: '12px' }}>Référentiel réseau 🔒</b>fixe pour toutes les implantations — réglé une fois</span>
           </button>
@@ -381,26 +399,25 @@ export default function Implantations({ isAdmin, candidates = [], stages = [] }:
           )}
         </main>
       </div>
-
-      {netOpen && d && <ReseauDrawer reseau={d.reseau} isAdmin={isAdmin} onClose={() => setNetOpen(false)} onSaved={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
+      )}
     </div>
   )
 }
 
-/* Tiroir « Référentiel réseau » : le fixe, réglé une fois. Les défauts numériques
- * sont éditables par un administrateur ; catalogues affichés en lecture. */
-function ReseauDrawer({ reseau, isAdmin, onClose, onSaved }: { reseau: ImplReseau; isAdmin: boolean; onClose: () => void; onSaved: (r: ImplReseau) => void }) {
+/* Onglet « Référentiel » : le fixe réseau, réglé une fois. Défauts numériques
+ * éditables par un administrateur ; prix au m² et fournisseurs réseau en lecture. */
+function ReseauTab({ reseau, isAdmin, onSaved }: { reseau: ImplReseau; isAdmin: boolean; onSaved: (r: ImplReseau) => void }) {
   const [ref, setRef] = useState<Record<string, number | string>>({ ...reseau.ref })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  useEffect(() => { setRef({ ...reseau.ref }) }, [reseau])
   const save = async () => {
     setBusy(true); setMsg('')
     const r = await saveImplReseau(ref)
     setBusy(false)
     if (r) { onSaved(r); setMsg('✓ Défauts réseau enregistrés') } else setMsg('Échec (réservé aux administrateurs).')
   }
-  // Étiquettes d'unités en COLONNE FIXE (règle projet : jamais accolées à une
-  // largeur variable) — les champs et leurs unités restent alignés verticalement.
+  // Étiquettes d'unités en colonne fixe : champs et unités alignés verticalement.
   const numField = (k: string, lib: string, unit: string) => (
     <div key={k} style={{ display: 'grid', gridTemplateColumns: '1fr 82px 62px', gap: 8, alignItems: 'center', padding: '7px 0', borderBottom: '1px solid #F5F1EA', fontSize: '12.5px' }}>
       <span>{lib}<span style={{ ...mono, display: 'block' }}>crm_loc_ref_{k}</span></span>
@@ -414,62 +431,141 @@ function ReseauDrawer({ reseau, isAdmin, onClose, onSaved }: { reseau: ImplResea
     ['📊 Structure de coûts (% du CA)', [['food_cost_pct', 'Food cost', '%'], ['emballage_pct', 'Emballages', '%'], ['energie_pct', 'Énergie', '%'], ['royalties_pct', 'Royalties', '%'], ['marketing_pct', 'Redevance marketing', '%'], ['maintenance_pct', 'Maintenance & nettoyage', '%'], ['assurances_pct', 'Assurances & licences', '%'], ['autres_pct', 'Autres frais généraux', '%'], ['personnel_pct', 'Personnel', '%']]],
   ]
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 240 }}>
-      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.38)', backdropFilter: 'blur(1px)' }} />
-      <aside style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(520px, 94vw)', background: '#FCFBF8', boxShadow: '-18px 0 50px rgba(28,25,22,.3)', padding: '22px 24px', overflowY: 'auto', borderRadius: '18px 0 0 18px', animation: 'crmUp .2s ease', fontFamily: FONT }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-          <span style={{ width: 34, height: 34, borderRadius: 10, background: '#F1ECE4', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px' }}>⚙️</span>
-          <h2 style={{ fontSize: '17px', fontWeight: 600, margin: 0 }}>Référentiel réseau</h2>
-          <button onClick={onClose} aria-label="Fermer" style={{ marginLeft: 'auto', width: 30, height: 30, borderRadius: 999, border: '1px solid rgba(35,34,32,.15)', background: '#fff', color: '#5C5950', cursor: 'pointer', fontSize: '13px' }}>✕</button>
-        </div>
-        <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, marginBottom: 14 }}>🔒 Fixe pour toutes les implantations — réglé une fois{isAdmin ? '' : ' (lecture seule : réservé aux administrateurs)'}. Chaque dossier en hérite automatiquement.</div>
+    <div>
+      <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 14px', maxWidth: '92ch' }}>🔒 Fixe pour toutes les implantations — réglé une fois{isAdmin ? '' : ' (lecture seule : réservé aux administrateurs)'}. Chaque dossier en hérite automatiquement. Les postes du budget et leurs lignes vivent dans l'onglet « Catalogue des postes ».</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 14, alignItems: 'start' }}>
         {groups.map(([titre, items]) => (
-          <details key={titre} open={titre.includes('financement')} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, marginBottom: 9, padding: '4px 14px 8px' }}>
-            <summary style={{ cursor: 'pointer', fontSize: '12.5px', fontWeight: 600, padding: '9px 0' }}>{titre}</summary>
+          <div key={titre} style={card}>
+            <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>{titre}</h3>
             {items.map(([k, lib, unit]) => numField(k, lib, unit))}
-          </details>
+          </div>
         ))}
-        <details style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, marginBottom: 9, padding: '4px 14px 10px' }}>
-          <summary style={{ cursor: 'pointer', fontSize: '12.5px', fontWeight: 600, padding: '9px 0' }}>📦 Catalogue des postes ({reseau.postes.length}) <span style={mono}>crm_loc_ref_postes</span></summary>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <tbody>
-              {reseau.postes.map((p) => (
-                <tr key={p.code}>
-                  <td style={{ ...td, fontSize: '11.5px' }}>{p.libelle}{p.module && <span style={{ marginLeft: 5, color: '#B8B2A8', fontSize: '10px' }}>module</span>}</td>
-                  <td style={{ ...td, fontSize: '11px', color: '#8A847C', whiteSpace: 'nowrap' }}>{p.financement === 'leasing' ? 'Leasing' : 'Crédit'}</td>
-                  <td style={{ ...td, fontSize: '11.5px', textAlign: 'right', whiteSpace: 'nowrap' }}>{p.brut > 0 ? fmtE(p.brut) : 'calculé'}</td>
-                  <td style={{ ...td, fontSize: '11px', color: '#8A847C', textAlign: 'right' }}>× {p.echelle.toFixed(2).replace('.', ',')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </details>
-        <details style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, marginBottom: 9, padding: '4px 14px 10px' }}>
-          <summary style={{ cursor: 'pointer', fontSize: '12.5px', fontWeight: 600, padding: '9px 0' }}>📐 Prix de référence au m² ({reseau.prixM2.length}) <span style={mono}>crm_loc_ref_prix_m2</span></summary>
+        <div style={card}>
+          <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>📐 Prix de référence au m² <span style={mono}>crm_loc_ref_prix_m2</span></h3>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <tbody>
               {reseau.prixM2.map((p) => (
-                <tr key={p.ouvrage}><td style={{ ...td, fontSize: '11.5px' }}>{p.libelle}</td><td style={{ ...td, fontSize: '11.5px', textAlign: 'right', whiteSpace: 'nowrap' }}>{p.prixMin} – {p.prixNet} €/m²</td><td style={{ ...td, fontSize: '11px', color: '#8A847C', textAlign: 'right' }}>{p.surface}</td></tr>
+                <tr key={p.ouvrage}><td style={{ ...td, fontSize: '12px' }}>{p.libelle}</td><td style={{ ...td, fontSize: '12px', textAlign: 'right', whiteSpace: 'nowrap' }}>{p.prixMin} – {p.prixNet} €/m²</td><td style={{ ...td, fontSize: '11px', color: '#8A847C', textAlign: 'right' }}>{p.surface}</td></tr>
               ))}
             </tbody>
           </table>
-        </details>
-        <details style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, marginBottom: 9, padding: '4px 14px 10px' }}>
-          <summary style={{ cursor: 'pointer', fontSize: '12.5px', fontWeight: 600, padding: '9px 0' }}>🤝 Fournisseurs réseau ({reseau.fournisseurs.length}) <span style={mono}>crm_loc_ref_fournisseurs</span></summary>
+        </div>
+        <div style={card}>
+          <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>🤝 Fournisseurs réseau <span style={mono}>crm_loc_ref_fournisseurs</span></h3>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <tbody>
               {reseau.fournisseurs.map((f) => (
-                <tr key={f.corps}><td style={{ ...td, fontSize: '11.5px' }}>{f.libelle}</td><td style={{ ...td, fontSize: '11.5px', textAlign: 'right', color: f.entreprise ? '#232220' : '#B8B2A8' }}>{f.entreprise ?? 'à nommer au dossier'}</td></tr>
+                <tr key={f.corps}><td style={{ ...td, fontSize: '12px' }}>{f.libelle}</td><td style={{ ...td, fontSize: '12px', textAlign: 'right', color: f.entreprise ? '#232220' : '#B8B2A8' }}>{f.entreprise ?? 'à nommer au dossier'}</td></tr>
               ))}
             </tbody>
           </table>
-        </details>
-        <div style={{ background: '#FBF6EC', border: '1px solid rgba(158,113,35,.25)', borderRadius: 10, padding: '10px 13px', fontSize: '11px', color: '#8A6215', lineHeight: 1.5, margin: '8px 0 12px' }}>⚠️ Modifier le référentiel change les valeurs de <b>toutes</b> les implantations.</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {msg && <span style={{ fontSize: '12px', fontWeight: 600, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
-          {isAdmin && <button onClick={save} disabled={busy} style={{ marginLeft: 'auto', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer les défauts réseau'}</button>}
+          <div style={{ fontSize: '11px', color: '#8A847C', marginTop: 8 }}>Les prestataires locaux se nomment dans chaque dossier (onglet Implantation → Fournisseurs de la zone).</div>
         </div>
-      </aside>
+      </div>
+      <div style={{ background: '#FBF6EC', border: '1px solid rgba(158,113,35,.25)', borderRadius: 10, padding: '10px 13px', fontSize: '11px', color: '#8A6215', lineHeight: 1.5, margin: '2px 0 12px' }}>⚠️ Modifier le référentiel change les valeurs de <b>toutes</b> les implantations.</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        {msg && <span style={{ fontSize: '12px', fontWeight: 600, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
+        {isAdmin && <button onClick={save} disabled={busy} style={{ marginLeft: 'auto', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 20px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer les défauts réseau'}</button>}
+      </div>
+    </div>
+  )
+}
+
+/* Onglet « Catalogue des postes » : la base de l'investissement. Chaque poste
+ * se déplie sur ses lignes (produit, fournisseur, prix net) ; le brut du poste
+ * est la somme de ses lignes, le retenu = brut × échelle. Édition admin. */
+function CatalogueTab({ reseau, isAdmin, onReseau }: { reseau: ImplReseau; isAdmin: boolean; onReseau: (r: ImplReseau) => void }) {
+  const [openPoste, setOpenPoste] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const run = async (p: Promise<ImplReseau | null>) => {
+    if (busy) return
+    setBusy(true)
+    const r = await p
+    setBusy(false)
+    if (r) onReseau(r)
+  }
+  const totBrut = reseau.postes.reduce((s, p) => s + posteBrut(p), 0)
+  const totRetenu = reseau.postes.reduce((s, p) => s + posteBrut(p) * p.echelle, 0)
+  const nLignes = reseau.postes.reduce((s, p) => s + p.lignes.length, 0)
+  const finLbl: Record<string, string> = { credit: 'Crédit bancaire', leasing: 'Leasing matériel', garantie: 'Garantie locative', ligne_credit: 'Ligne de crédit', pret_marque: 'Prêt de la marque' }
+  const cellIn: React.CSSProperties = { fontFamily: FONT, fontSize: '12.5px', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 8, padding: '5px 9px', width: '100%', boxSizing: 'border-box' }
+  return (
+    <div>
+      <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 14px', maxWidth: '96ch' }}>
+        La base de l'investissement : les {reseau.postes.length} postes du budget et leurs lignes de catalogue <span style={mono}>crm_loc_ref_postes · crm_loc_ref_lignes</span>.
+        Le brut d'un poste est la somme de ses lignes ; le montant retenu au budget = brut × échelle. Les modules ne comptent que si le compteur de surfaces du dossier les active.{isAdmin ? '' : ' Lecture seule : l\'édition est réservée aux administrateurs.'}
+      </div>
+      <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
+        {([['Postes', String(reseau.postes.length)], ['Lignes au catalogue', String(nLignes)], ['Total brut', fmtE(totBrut)], ['Total retenu (échelles appliquées)', fmtE(totRetenu)]] as const).map(([l, v]) => (
+          <div key={l} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '10px 16px' }}>
+            <div style={{ fontSize: '9.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }}>{l}</div>
+            <div style={{ fontSize: '17px', marginTop: 3, fontWeight: 600, whiteSpace: 'nowrap' }}>{v}</div>
+          </div>
+        ))}
+      </div>
+      {reseau.postes.map((p) => {
+        const open = openPoste === p.code
+        const brut = posteBrut(p)
+        return (
+          <div key={p.code} style={{ ...card, padding: 0, overflow: 'hidden', marginBottom: 10 }}>
+            {/* Ligne du poste : libellé à gauche, badges et montants en COLONNES FIXES. */}
+            <button onClick={() => setOpenPoste(open ? null : p.code)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '13px 18px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
+              <span style={{ color: '#B8B2A8', flex: '0 0 auto', width: 14 }}>{open ? '▾' : '▸'}</span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <b style={{ fontSize: '13.5px', color: '#232220', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.libelle}</b>
+                <span style={{ fontSize: '11px', color: '#8A847C' }}>{p.description}</span>
+              </span>
+              <span style={{ width: 118, flex: '0 0 auto' }}><span style={{ fontSize: '10.5px', fontWeight: 600, background: p.financement === 'leasing' ? '#EAF0F9' : '#F9EEF0', color: p.financement === 'leasing' ? '#2E5FA6' : ACCENT, borderRadius: 999, padding: '3px 10px' }}>{finLbl[p.financement] ?? p.financement}</span></span>
+              <span style={{ width: 74, flex: '0 0 auto', textAlign: 'center' }}>{p.module ? <span style={{ fontSize: '10.5px', fontWeight: 600, background: '#F1ECE4', color: '#8A847C', borderRadius: 999, padding: '3px 10px' }}>module</span> : ''}</span>
+              <span style={{ width: 56, flex: '0 0 auto', fontSize: '11.5px', color: '#8A847C', textAlign: 'right' }}>{p.lignes.length} ligne{p.lignes.length > 1 ? 's' : ''}</span>
+              <span style={{ width: 92, flex: '0 0 auto', fontSize: '12.5px', textAlign: 'right', color: '#8A847C', fontVariantNumeric: 'tabular-nums' }}>{p.code === 'provision' ? 'calculée' : fmtE(brut)}</span>
+              <span style={{ width: 58, flex: '0 0 auto', fontSize: '11.5px', color: '#8A847C', textAlign: 'right' }}>× {p.echelle.toFixed(2).replace('.', ',')}</span>
+              <span style={{ width: 96, flex: '0 0 auto', fontSize: '13px', fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{p.code === 'provision' ? '—' : fmtE(brut * p.echelle)}</span>
+            </button>
+            {open && (
+              <div style={{ padding: '0 18px 16px 44px' }}>
+                {p.lignes.length > 0 && (
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead><tr><th style={th}>Produit / service</th><th style={{ ...th, width: 190 }}>Fournisseur</th><th style={{ ...th, textAlign: 'right', width: 110 }}>Prix net</th>{isAdmin && <th style={{ ...th, width: 30 }}></th>}</tr></thead>
+                    <tbody>
+                      {p.lignes.map((l) => (
+                        <tr key={l.id}>
+                          <td style={td}>{isAdmin ? <input defaultValue={l.produit} onBlur={(e) => { if (e.target.value.trim() !== l.produit) void run(updateImplLigne(l.id, { produit: e.target.value.trim() })) }} style={cellIn} /> : l.produit}</td>
+                          <td style={td}>{isAdmin ? <input defaultValue={l.fournisseur ?? ''} onBlur={(e) => { if ((e.target.value.trim() || null) !== (l.fournisseur ?? null)) void run(updateImplLigne(l.id, { fournisseur: e.target.value.trim() })) }} style={cellIn} /> : (l.fournisseur ?? '—')}</td>
+                          <td style={{ ...td, textAlign: 'right' }}>{isAdmin
+                            ? <input type="number" step="any" defaultValue={l.prixNet} onBlur={(e) => { const n = Number(e.target.value); if (isFinite(n) && n !== l.prixNet) void run(updateImplLigne(l.id, { prixNet: n })) }} style={{ ...cellIn, textAlign: 'right', width: 100 }} />
+                            : <span style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtE(l.prixNet)}</span>}</td>
+                          {isAdmin && <td style={{ ...td, textAlign: 'center' }}><button title="Supprimer la ligne" onClick={() => { if (window.confirm(`Supprimer « ${l.produit} » ?`)) void run(deleteImplLigne(l.id)) }} style={{ border: 'none', background: 'none', color: '#9B2C2C', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>✕</button></td>}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                {p.lignes.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8', padding: '6px 0' }}>{p.code === 'provision' ? 'Poste calculé (provision_pct du référentiel) — pas de ligne de catalogue.' : 'Aucune ligne au catalogue pour ce poste.'}</div>}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 12, flexWrap: 'wrap' }}>
+                  {isAdmin && p.code !== 'provision' && (
+                    <button onClick={() => void run(addImplLigne(p.code, { produit: 'Nouvelle ligne', prixNet: 0 }))} disabled={busy} style={{ border: '1px dashed rgba(35,34,32,.25)', background: 'none', color: '#5C5950', borderRadius: 999, padding: '6px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Ajouter une ligne</button>
+                  )}
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px', color: '#5C5950' }}>
+                    <input type="checkbox" disabled={!isAdmin} checked={p.confrontable} onChange={(e) => void run(saveImplPoste(p.code, { confrontable: e.target.checked }))} />
+                    Confrontable (ouvert aux factures du franchisé)
+                  </label>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px', color: '#5C5950' }}>
+                    Quotité d’apport
+                    <input type="number" step="any" disabled={!isAdmin} defaultValue={p.apportPct} onBlur={(e) => { const n = Number(e.target.value); if (isFinite(n) && n !== p.apportPct) void run(saveImplPoste(p.code, { apportPct: n })) }}
+                      style={{ ...cellIn, width: 64, textAlign: 'right' }} /> %
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px', color: '#5C5950' }}>
+                    Échelle
+                    <input type="number" step="0.01" disabled={!isAdmin} defaultValue={p.echelle} onBlur={(e) => { const n = Number(e.target.value); if (isFinite(n) && n !== p.echelle) void run(saveImplPoste(p.code, { echelle: n })) }}
+                      style={{ ...cellIn, width: 64, textAlign: 'right' }} />
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }
