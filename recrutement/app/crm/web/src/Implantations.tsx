@@ -8,7 +8,8 @@ import type { Candidate } from './data'
 /* Back-office des implantations — maquette v4 validée (livraison-implantations.zip).
  * Une seule vue « dossier » (le spécifique) ; le référentiel réseau (fixe pour
  * toutes les implantations) vit derrière l'icône ⚙️ en bas du menu, en tiroir.
- * Chaque champ affiche sa colonne crm_loc_… ; NULL dans « over » = hérité. */
+ * Chaque champ affiche sa colonne crm_loc_… — toutes les implantations
+ * suivent le référentiel réseau (pas de surcharge locale). */
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -168,7 +169,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [] }:
     return { surface, labo, caM, budget, credit, leasing, apport, pret, charge: mCred + mLeas + mPret, endet }
   }, [d])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const patch = (fn: (x: Implantation) => void) => { setD((x) => { if (!x) return x; const y = { ...x, v: { ...x.v }, over: { ...x.over }, pm2: [...x.pm2], fours: [...x.fours] }; fn(y); return y }); setDirty(true) }
+  const patch = (fn: (x: Implantation) => void) => { setD((x) => { if (!x) return x; const y = { ...x, v: { ...x.v }, fours: [...x.fours] }; fn(y); return y }); setDirty(true) }
 
   const save = async () => {
     if (!d || busy) return

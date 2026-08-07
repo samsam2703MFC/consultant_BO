@@ -1,6 +1,6 @@
 -- 021 — Back-office des implantations (tables crm_loc_*).
--- Le SPÉCIFIQUE au dossier : crm_loc (fiche + colonnes de surcharge NULL = héritée),
--- crm_loc_prix_m2, crm_loc_postes, crm_loc_fournisseurs.
+-- Le SPÉCIFIQUE au dossier : crm_loc (la fiche) + crm_loc_fournisseurs
+-- (prestataires retenus sur la zone).
 -- Le FIXE réseau (tiroir ⚙️, réglé une fois) : crm_loc_ref (1 ligne de défauts),
 -- crm_loc_ref_postes, crm_loc_ref_lignes, crm_loc_ref_prix_m2, crm_loc_ref_fournisseurs.
 --
@@ -14,7 +14,8 @@
 --
 -- Règles clés :
 --   · toutes les tables et colonnes portent le préfixe crm_loc_ ;
---   · une colonne de surcharge NULL = valeur héritée de crm_loc_ref (zéro ≠ vide) ;
+--   · pas de surcharge locale : toutes les implantations suivent le référentiel
+--     réseau (décision client — les écarts au réseau ont été retirés) ;
 --   · les champs calculés (investissement, apport, endettement…) sont refusés en
 --     écriture par l'API — seule la publication du simulateur les écrira (étape 3) ;
 --   · le référentiel réseau n'est modifiable que par un administrateur.

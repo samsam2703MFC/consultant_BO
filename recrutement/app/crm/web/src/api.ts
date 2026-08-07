@@ -842,16 +842,12 @@ export type ImplRefPrix = { ouvrage: string; libelle: string; prixMin: number; p
 export type ImplRefFour = { corps: string; libelle: string; entreprise: string | null; reference: string | null }
 export type ImplReseau = { ref: Record<string, number | string>; postes: ImplRefPoste[]; prixM2: ImplRefPrix[]; fournisseurs: ImplRefFour[] }
 export type ImplFour = { corps: string; entreprise: string; contact: string; tel: string; email: string; devisRecu: boolean }
-export type ImplPm2 = { ouvrage: string; prixNet: number }
 export type Implantation = {
   v: Record<string, unknown> & { id: string; updatedAt: string; updatedBy: string }
-  over: Record<string, number>
   sim: Record<string, number | string | null>
-  pm2: ImplPm2[]
   fours: ImplFour[]
   reseau: ImplReseau
 }
-const asObj = (x: unknown): Record<string, number> => (x && !Array.isArray(x) && typeof x === 'object' ? (x as Record<string, number>) : {})
 
 export async function listConsultantNames(): Promise<string[]> {
   try { const r = await apiFetch('/consultants'); const d = r.ok ? await r.json() : null; return Array.isArray(d?.consultants) ? d.consultants : [] } catch { return [] }
@@ -864,14 +860,12 @@ export async function getImplantation(id: string): Promise<Implantation | null> 
     const r = await apiFetch('/implantations/' + id)
     if (!r.ok) return null
     const d = await r.json()
-    d.over = asObj(d.over)
     d.sim = d.sim && !Array.isArray(d.sim) ? d.sim : {}
-    d.pm2 = Array.isArray(d.pm2) ? d.pm2 : []
     d.fours = Array.isArray(d.fours) ? d.fours : []
     return d as Implantation
   } catch { return null }
 }
-export async function saveImplantation(id: string, body: { v?: Record<string, unknown>; over?: Record<string, number>; pm2?: ImplPm2[]; fours?: ImplFour[] }): Promise<boolean> {
+export async function saveImplantation(id: string, body: { v?: Record<string, unknown>; fours?: ImplFour[] }): Promise<boolean> {
   try { const r = await apiFetch('/implantations/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok } catch { return false }
 }
 export async function saveImplReseau(ref: Record<string, number | string>): Promise<ImplReseau | null> {

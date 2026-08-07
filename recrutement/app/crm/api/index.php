@@ -2393,8 +2393,8 @@ function followup_archive(array $c, int $sidx, string $stageName, array $cfg, Da
 
 /* ==========================================================================
  * Implantations — back-office par point de vente (tables crm_loc_*).
- * DOSSIER : crm_loc (fiche + colonnes de surcharge NULL = héritée),
- *           crm_loc_prix_m2, crm_loc_postes, crm_loc_fournisseurs.
+ * DOSSIER : crm_loc (la fiche) + crm_loc_fournisseurs. Pas de surcharge
+ *           locale : toutes les implantations suivent le référentiel réseau.
  * RÉSEAU  : crm_loc_ref (1 ligne de défauts), crm_loc_ref_postes,
  *           crm_loc_ref_lignes, crm_loc_ref_prix_m2, crm_loc_ref_fournisseurs.
  * Spécification : livraison-implantations.zip (documentation §2 à §11).
@@ -2408,8 +2408,8 @@ function crm_loc_uuid(): string
     return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
 }
 
-/** Colonnes de surcharge (NULL = hérité du réseau) — mêmes clés que crm_loc_ref_*. */
-function crm_loc_over_cols(): array
+/** Clés du référentiel réseau (défauts financiers et de coûts — crm_loc_ref_*). */
+function crm_loc_ref_keys(): array
 {
     return ['food_cost_pct', 'emballage_pct', 'energie_pct', 'royalties_pct', 'marketing_pct',
         'maintenance_pct', 'assurances_pct', 'autres_pct', 'personnel_pct',
@@ -2475,25 +2475,12 @@ function ensure_crm_loc_schema(): void
         'crm_loc_date_debut_travaux DATE NULL', 'crm_loc_date_debut_formation DATE NULL',
         'crm_loc_formation_option VARCHAR(40) NULL', 'crm_loc_date_ouverture_reelle DATE NULL',
     ];
-    foreach (crm_loc_over_cols() as $c) $vCols[] = "crm_loc_$c DECIMAL(12,2) NULL";
     foreach (crm_loc_sim_cols() as $c) $vCols[] = $c === 'scenario_publie_at' ? 'crm_loc_scenario_publie_at DATETIME NULL' : "crm_loc_$c DECIMAL(14,2) NULL";
     db()->exec('CREATE TABLE IF NOT EXISTS crm_loc (
         crm_loc_id CHAR(36) PRIMARY KEY, ' . implode(', ', $vCols) . ',
         crm_loc_updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         crm_loc_updated_by VARCHAR(160) NULL,
         UNIQUE KEY uq_crm_loc_code (crm_loc_code)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    db()->exec('CREATE TABLE IF NOT EXISTS crm_loc_prix_m2 (
-        crm_loc_pm2_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-        crm_loc_pm2_loc_id CHAR(36) NOT NULL, crm_loc_pm2_ouvrage VARCHAR(60) NOT NULL,
-        crm_loc_pm2_prix_net DECIMAL(12,2) NOT NULL,
-        UNIQUE KEY uq_pm2 (crm_loc_pm2_loc_id, crm_loc_pm2_ouvrage)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    db()->exec('CREATE TABLE IF NOT EXISTS crm_loc_postes (
-        crm_loc_pos_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-        crm_loc_pos_loc_id CHAR(36) NOT NULL, crm_loc_pos_poste VARCHAR(60) NOT NULL,
-        crm_loc_pos_apport_pct DECIMAL(5,2) NULL, crm_loc_pos_confrontable TINYINT(1) NULL,
-        UNIQUE KEY uq_pos (crm_loc_pos_loc_id, crm_loc_pos_poste)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     db()->exec('CREATE TABLE IF NOT EXISTS crm_loc_fournisseurs (
         crm_loc_fou_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -2504,7 +2491,7 @@ function ensure_crm_loc_schema(): void
         UNIQUE KEY uq_fou (crm_loc_fou_loc_id, crm_loc_fou_corps)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     $refCols = [];
-    foreach (crm_loc_over_cols() as $c) $refCols[] = "crm_loc_ref_$c DECIMAL(12,2) NOT NULL DEFAULT 0";
+    foreach (crm_loc_ref_keys() as $c) $refCols[] = "crm_loc_ref_$c DECIMAL(12,2) NOT NULL DEFAULT 0";
     db()->exec('CREATE TABLE IF NOT EXISTS crm_loc_ref (
         crm_loc_ref_id TINYINT PRIMARY KEY, ' . implode(', ', $refCols) . ",
         crm_loc_ref_formation_option VARCHAR(40) NOT NULL DEFAULT 'A_parcours_paye',
@@ -2638,18 +2625,16 @@ function crm_loc_row_out(array $r): array
         if (in_array($c, ['parking', 'module_cafe', 'module_producteur', 'evacuation_ok', 'extraction_ok'], true)) $val = (bool) $val;
         $v[$c] = $val;
     }
-    $over = [];
-    foreach (crm_loc_over_cols() as $c) { $val = $r["crm_loc_$c"] ?? null; if ($val !== null) $over[$c] = (float) $val; }
     $sim = [];
     foreach (crm_loc_sim_cols() as $c) $sim[$c] = $r["crm_loc_$c"] ?? null;
-    return ['v' => $v, 'over' => $over, 'sim' => $sim];
+    return ['v' => $v, 'sim' => $sim];
 }
 
 function crm_loc_ref_out(): array
 {
     $ref = db()->query('SELECT * FROM crm_loc_ref WHERE crm_loc_ref_id = 1')->fetch() ?: [];
     $out = [];
-    foreach (crm_loc_over_cols() as $c) $out[$c] = (float) ($ref["crm_loc_ref_$c"] ?? 0);
+    foreach (crm_loc_ref_keys() as $c) $out[$c] = (float) ($ref["crm_loc_ref_$c"] ?? 0);
     $out['formation_option'] = (string) ($ref['crm_loc_ref_formation_option'] ?? 'A_parcours_paye');
     $out['formation_cout'] = (float) ($ref['crm_loc_ref_formation_cout'] ?? 30000);
     $out['formation_dette_pct'] = (float) ($ref['crm_loc_ref_formation_dette_pct'] ?? 100);
@@ -4174,9 +4159,6 @@ try {
         $r = $st->fetch();
         if (!$r) out(['error' => 'not_found'], 404);
         $o = crm_loc_row_out($r);
-        $pm = db()->prepare('SELECT crm_loc_pm2_ouvrage, crm_loc_pm2_prix_net FROM crm_loc_prix_m2 WHERE crm_loc_pm2_loc_id = ?');
-        $pm->execute([$m[1]]);
-        $o['pm2'] = array_map(fn ($p) => ['ouvrage' => $p['crm_loc_pm2_ouvrage'], 'prixNet' => (float) $p['crm_loc_pm2_prix_net']], $pm->fetchAll());
         $fo = db()->prepare('SELECT * FROM crm_loc_fournisseurs WHERE crm_loc_fou_loc_id = ?');
         $fo->execute([$m[1]]);
         $o['fours'] = array_map(fn ($f) => [
@@ -4205,25 +4187,10 @@ try {
                 $sets[] = "crm_loc_$c = ?"; $vals[] = is_array($val) ? json_encode($val, JSON_UNESCAPED_UNICODE) : $val;
             }
         }
-        if (array_key_exists('over', $b) && is_array($b['over'] ?? null)) {
-            foreach (crm_loc_over_cols() as $c) {
-                // clé absente ou null = surcharge levée (retour au réseau) — zéro reste zéro.
-                $val = $b['over'][$c] ?? null;
-                $sets[] = "crm_loc_$c = ?"; $vals[] = ($val === null || $val === '') ? null : (float) $val;
-            }
-        }
         $u = crm_current_user();
         $sets[] = 'crm_loc_updated_by = ?'; $vals[] = mb_substr((string) ($u['name'] ?? ''), 0, 160);
         $vals[] = $m[1];
         db()->prepare('UPDATE crm_loc SET ' . implode(', ', $sets) . ' WHERE crm_loc_id = ?')->execute($vals);
-        if (isset($b['pm2']) && is_array($b['pm2'])) {
-            db()->prepare('DELETE FROM crm_loc_prix_m2 WHERE crm_loc_pm2_loc_id = ?')->execute([$m[1]]);
-            $ins = db()->prepare('INSERT INTO crm_loc_prix_m2 (crm_loc_pm2_loc_id, crm_loc_pm2_ouvrage, crm_loc_pm2_prix_net) VALUES (?,?,?)');
-            foreach ($b['pm2'] as $p) {
-                if (!is_array($p) || empty($p['ouvrage']) || !isset($p['prixNet'])) continue;
-                $ins->execute([$m[1], mb_substr((string) $p['ouvrage'], 0, 60), (float) $p['prixNet']]);
-            }
-        }
         if (isset($b['fours']) && is_array($b['fours'])) {
             db()->prepare('DELETE FROM crm_loc_fournisseurs WHERE crm_loc_fou_loc_id = ?')->execute([$m[1]]);
             $ins = db()->prepare('INSERT INTO crm_loc_fournisseurs (crm_loc_fou_loc_id, crm_loc_fou_corps, crm_loc_fou_entreprise, crm_loc_fou_contact, crm_loc_fou_tel, crm_loc_fou_email, crm_loc_fou_devis_recu) VALUES (?,?,?,?,?,?,?)');
@@ -4249,7 +4216,7 @@ try {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b) || !is_array($b['ref'] ?? null)) out(['error' => 'bad_body'], 422);
         $sets = []; $vals = [];
-        foreach (crm_loc_over_cols() as $c) {
+        foreach (crm_loc_ref_keys() as $c) {
             if (!array_key_exists($c, $b['ref'])) continue;
             $sets[] = "crm_loc_ref_$c = ?"; $vals[] = (float) $b['ref'][$c];
         }
