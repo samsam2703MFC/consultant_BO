@@ -1512,6 +1512,22 @@ export default function App() {
                                 <MailSm />envoyer
                               </button>
                             )}
+                            {/* Rééditer une étape déjà validée : le candidat revient à cette
+                                étape (compteur d'inactivité remis à zéro) et son panneau
+                                documents & annotations se rouvre aussitôt. */}
+                            {done && !candClosed && (
+                              <button title={`Revenir à l'étape « ${stg.name} » pour la rééditer`}
+                                onClick={() => {
+                                  if (!window.confirm(`Revenir à l'étape « ${stg.name} » ?\n\n${cd.name} repassera à cette étape ; les étapes suivantes seront à revalider.`)) return
+                                  patchCand((x) => { x.stageIdx = i; x.stageChangedAt = nowDb() })
+                                  set({ stageModalOpen: true })
+                                  showFlash(true, `Étape « ${stg.name} » rouverte pour ${cd.name}.`)
+                                }}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 999, padding: '1px 8px', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
+                                className="crm-add">
+                                ↩ rééditer
+                              </button>
+                            )}
                           </div>
                           {current && <div style={{ fontSize: '12px', color: ACCENT, marginTop: 2 }}>Étape en cours</div>}
                           {mail && mailOpen && (
@@ -2193,7 +2209,7 @@ const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.22em',
 const h1: React.CSSProperties = { fontWeight: 400, fontSize: '32px', lineHeight: 1.1, letterSpacing: '-.02em', margin: 0 }
 const sectionLabel: React.CSSProperties = { fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }
 const overlay: React.CSSProperties = { position: 'absolute', inset: 0, background: 'rgba(35,34,32,.34)', backdropFilter: 'blur(2px)' }
-const drawerPanel: React.CSSProperties = { position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(680px,94vw)', background: '#FCFBF8', boxShadow: '-16px 0 40px rgba(28,59,46,.14)', overflowY: 'auto', animation: 'crmSlide .28s ease' }
+const drawerPanel: React.CSSProperties = { position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(1020px,94vw)', background: '#FCFBF8', boxShadow: '-16px 0 40px rgba(28,59,46,.14)', overflowY: 'auto', animation: 'crmSlide .28s ease' }
 const drawerHead: React.CSSProperties = { position: 'sticky', top: 0, zIndex: 2, background: 'rgba(252,251,248,.94)', backdropFilter: 'blur(10px)', borderBottom: '1px solid rgba(35,34,32,.08)', padding: '20px 24px', display: 'flex', justifyContent: 'space-between', gap: 14 }
 const drawerLabel: React.CSSProperties = { display: 'block', fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 8 }
 const drawerInput: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 10, padding: '11px 13px', color: '#232220', outline: 'none', transition: 'border-color .2s' }
