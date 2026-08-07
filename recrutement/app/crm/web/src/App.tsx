@@ -236,6 +236,8 @@ export default function App() {
   // Panneau d'étape → documents reliés : modèle ouvert dans la visionneuse + saisies manuelles.
   const [openDocTpl, setOpenDocTpl] = useState<number | null>(null)
   const [docVals, setDocVals] = useState<Record<string, string>>({})
+  // Bloc « Appel au candidat » de la modale d'étape : anti-double-clic.
+  const [callBusy, setCallBusy] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('etapes')
   const [saveErr, setSaveErr] = useState(false)
   // Un autre consultant a enregistré depuis notre lecture : on suspend
@@ -709,6 +711,22 @@ export default function App() {
   // Épingle / désépingle une annotation. Une note étoilée est mise à part
   // (section « épinglées ») ; la retirer la renvoie dans le fil d'activité.
   const toggleNoteStar = (idx: number) => patchCand((c) => { c.notes = c.notes.map((n, i) => (i === idx ? { ...n, starred: !n.starred } : n)) })
+  /** Consigne un appel téléphonique depuis la modale d'étape : chaque clic crée
+   *  une NOUVELLE note publique typée (pas un toggle) dans le fil de suivi —
+   *  mêmes règles (édition, épingle) que n'importe quelle note publique. */
+  const logCall = (sub: 'repondu' | 'sans_reponse') => {
+    if (!cd || callBusy) return
+    setCallBusy(true)
+    const author = user?.name || user?.email || 'Consultant'
+    const stageIdx = s.viewStage != null ? clamp(s.viewStage, N) : clamp(cd.stageIdx, N)
+    const stageName = s.stages[stageIdx]?.name ?? ''
+    const now = new Date()
+    const date = now.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + now.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
+    const text = `📞 Appel au candidat — ${sub === 'repondu' ? 'Réponse obtenue' : 'Pas de réponse'} — étape : ${stageName}`
+    patchCand((c) => { c.notes = [{ text, private: false, author, date, stageIdx, type: 'appel', subType: sub } as Note, ...c.notes] })
+    showFlash(true, sub === 'repondu' ? `Appel consigné : ${cd.name} a répondu.` : `Appel consigné : pas de réponse de ${cd.name}.`)
+    window.setTimeout(() => setCallBusy(false), 700)
+  }
   /**
    * Ouvre l'aperçu de l'e-mail de l'étape pour le candidat (variables résolues),
    * prêt à l'envoi. Renvoie true si l'aperçu s'affiche, false sinon (pas d'e-mail
@@ -1680,6 +1698,18 @@ export default function App() {
                   <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 6 }}>{viewingPast ? 'Étape validée · consultation' : 'Étape en cours'} · {cd.name}</div>
                   <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em' }}>Étape {msidx + 1} · {vStage!.name}</div>
                 </div>
+                {/* Appel au candidat : chaque clic consigne une note publique dans le fil (pas un toggle). */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7, flex: '0 0 auto', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: '6px 10px', background: '#fff' }} title="Consigner un appel téléphonique au candidat">
+                  <span style={{ fontSize: '10px', fontWeight: 600, color: '#8A847C', letterSpacing: '.04em', lineHeight: 1.2, maxWidth: 64 }}>Appel au candidat</span>
+                  <button disabled={callBusy} onClick={() => logCall('repondu')} aria-label="Appel — le candidat a répondu" title="Appel — le candidat a répondu"
+                    style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(26,102,41,.35)', background: '#E7F2EA', cursor: callBusy ? 'default' : 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', opacity: callBusy ? 0.55 : 1, padding: 0 }}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1A6629" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
+                  </button>
+                  <button disabled={callBusy} onClick={() => logCall('sans_reponse')} aria-label="Appel — pas de réponse" title="Appel — pas de réponse"
+                    style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(141,29,44,.35)', background: '#F9EEF0', cursor: callBusy ? 'default' : 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', opacity: callBusy ? 0.55 : 1, padding: 0 }}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" /><path d="M2 2l20 20" /></svg>
+                  </button>
+                </div>
                 <button onClick={() => set({ stageModalOpen: false, viewStage: null, noteDraft: '', notePrivate: true })} aria-label="Fermer" style={closeBtn}><Close /></button>
               </div>
               <div style={{ padding: '22px 24px' }}>
@@ -1899,6 +1929,7 @@ export default function App() {
                     {cd.notes.filter((n) => n.stageIdx === msidx).map((n, i) => (
                       <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '12px 14px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+                          {n.type === 'appel' && <CallDot ok={n.subType === 'repondu'} />}
                           <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220' }}>{n.author}</span>
                           <span style={{ fontSize: '11px', color: '#B8B2A8' }}>{n.date}</span>
                           {n.stageIdx != null && s.stages[n.stageIdx] && (
@@ -2852,6 +2883,7 @@ function PinnedNotes({ notes, onToggleStar }: { notes: Note[]; onToggleStar: (id
         {pinned.map(({ n, i }) => (
           <div key={i} style={{ background: '#FFFDF5', border: '1px solid rgba(224,168,30,.32)', borderRadius: 12, padding: '11px 13px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
+              {n.type === 'appel' && <CallDot ok={n.subType === 'repondu'} size={20} />}
               <span style={{ fontSize: '12px', fontWeight: 600, color: '#232220' }}>{n.author}</span>
               <span style={{ fontSize: '11px', color: '#B8B2A8' }}>{n.date}</span>
               <span style={{ flex: 1 }} />
@@ -2872,7 +2904,7 @@ function PinnedNotes({ notes, onToggleStar }: { notes: Note[]; onToggleStar: (id
  *  Les rendez-vous suivent l'étape du candidat au moment où on l'ouvre. */
 function CandidateTimeline({ messages, appointments, notes, stages, currentStage, onToggleStar }: { messages: Message[]; appointments: Appointment[]; notes: Note[]; stages: Stage[]; currentStage: number; onToggleStar: (idx: number) => void }) {
   const fmt = (t: number) => new Date(t).toLocaleDateString('fr-BE', { day: '2-digit', month: 'short', year: '2-digit' }) + ' · ' + new Date(t).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
-  type Item = { icon: string; title: string; sub: string; when: string; sort: number; stage: number; note?: { idx: number; private: boolean } }
+  type Item = { icon: string; title: string; sub: string; when: string; sort: number; stage: number; note?: { idx: number; private: boolean }; call?: boolean }
   const items: Item[] = []
   const stageOf = (tags?: string[]) => {
     if (!tags) return -1
@@ -2897,7 +2929,8 @@ function CandidateTimeline({ messages, appointments, notes, stages, currentStage
   notes.forEach((n, gi) => {
     if (n.starred) return
     const stage = (n.stageIdx != null && stages[n.stageIdx]) ? n.stageIdx : -1
-    items.push({ icon: '📝', title: n.text, sub: `Note · ${n.author}${n.private ? ' · privée' : ''} · ${n.date}`, when: '', sort: 9e15 - gi, stage, note: { idx: gi, private: n.private } })
+    const isCall = n.type === 'appel'
+    items.push({ icon: isCall ? '' : '📝', title: n.text, sub: `${isCall ? 'Appel' : 'Note'} · ${n.author}${n.private ? ' · privée' : ''} · ${n.date}`, when: '', sort: 9e15 - gi, stage, note: { idx: gi, private: n.private }, call: isCall ? n.subType === 'repondu' : undefined })
   })
   if (items.length === 0) return null
   items.sort((x, y) => y.sort - x.sort)
@@ -2924,7 +2957,9 @@ function CandidateTimeline({ messages, appointments, notes, stages, currentStage
             <div style={{ padding: '0 13px 8px', display: 'flex', flexDirection: 'column' }}>
               {g.items.map((it, k) => (
                 <div key={k} style={{ display: 'flex', gap: 11, padding: '9px 2px', borderTop: '1px solid rgba(35,34,32,.06)' }}>
-                  <span style={{ flex: '0 0 auto', fontSize: 15, lineHeight: '18px' }}>{it.icon}</span>
+                  {it.call !== undefined
+                    ? <CallDot ok={it.call} size={20} />
+                    : <span style={{ flex: '0 0 auto', fontSize: 15, lineHeight: '18px' }}>{it.icon}</span>}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     {it.note ? (
                       <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#232220', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{it.title}</div>
@@ -3185,6 +3220,15 @@ const ChevUp = () => sv(<path d="m18 15-6-6-6 6" />, { w: 14, sw: 2 })
 const ChevDown = () => sv(<path d="m6 9 6 6 6-6" />, { w: 14, sw: 2 })
 const MailSm = () => sv(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>, { w: 13, s: '#8A847C' })
 const PhoneSm = () => sv(<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />, { w: 12, s: '#8A847C', style: { flex: '0 0 auto' } })
+/** Pastille « appel » au code couleur : vert = le candidat a répondu, ruby = sans réponse. */
+const CallDot = ({ ok, size = 22 }: { ok: boolean; size?: number }) => (
+  <span title={ok ? 'Appel — réponse obtenue' : 'Appel — pas de réponse'} style={{ width: size, height: size, borderRadius: Math.round(size / 3), background: ok ? '#E7F2EA' : '#F9EEF0', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}>
+    <svg width={Math.round(size * 0.55)} height={Math.round(size * 0.55)} viewBox="0 0 24 24" fill="none" stroke={ok ? '#1A6629' : ACCENT} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+      {!ok && <path d="M2 2l20 20" />}
+    </svg>
+  </span>
+)
 const FileSm = ({ stroke = 'currentColor', big }: { stroke?: string; big?: boolean }) => sv(<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></>, { w: big ? 15 : 13, s: stroke })
 const LockSm = ({ big }: { big?: boolean }) => sv(<><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>, { w: big ? 18 : 12, s: ACCENT, sw: big ? 1.7 : 1.9 })
 const Plus = () => sv(<path d="M12 5v14M5 12h14" />, { w: 16, sw: 1.9 })

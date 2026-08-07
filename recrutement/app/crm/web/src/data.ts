@@ -7,7 +7,10 @@ export type Stage = {
   // Rétro-agenda : durée indicative de l'étape en jours, affichée au candidat.
   durationDays?: number | null
 }
-export type Note = { text: string; private: boolean; author: string; date: string; stageIdx?: number | null; starred?: boolean }
+/** `type`/`subType` : notes générées par une action (ex. type 'appel',
+ *  sous-type 'repondu' | 'sans_reponse') — rendues avec leur pictogramme
+ *  au code couleur, sinon note libre classique. */
+export type Note = { text: string; private: boolean; author: string; date: string; stageIdx?: number | null; starred?: boolean; type?: string | null; subType?: string | null }
 export type DocState = Record<string, { received: boolean; file: string }>
 /** Données saisies par le candidat dans le portail (lecture seule côté CRM). */
 export type PortalProfile = {
