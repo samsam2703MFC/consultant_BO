@@ -2040,7 +2040,6 @@ export default function App() {
                 {!viewingPast && canAdvance && s.stages[csidx + 1]?.needsAppointment && (
                   <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginTop: 22 }}>
                     <SectionHead icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous de l'étape suivante</SectionHead>
-                    <div style={{ fontSize: '12.5px', lineHeight: 1.55, color: '#8A847C', margin: '-4px 0 12px' }}>« {s.stages[csidx + 1].name} » demande un rendez-vous : planifiez-le <b style={{ color: '#232220' }}>avant de valider</b> — l'e-mail envoyé au candidat reprendra automatiquement la date, l'heure et le lieu ({'{rdv_date}'}, {'{rdv_heure}'}, {'{rdv_lieu}'}…).</div>
                     <StageAppointmentCard candidate={cd.name} stage={s.stages[csidx + 1]} locations={settings?.apptLocations ?? []} />
                   </section>
                 )}
