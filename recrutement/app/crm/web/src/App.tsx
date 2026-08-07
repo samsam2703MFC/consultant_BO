@@ -2233,7 +2233,8 @@ function PrintSuivi({ cd, stages, csidx, msgs, appt, annexes, printedBy }: {
   return (
     <div className="crm-print crm-sv" style={{ fontSize: '13px', lineHeight: 1.55, color: '#232220' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '3px solid ' + ruby, paddingBottom: 14, marginBottom: 18 }}>
-        <div style={{ fontSize: '17px', fontWeight: 600, letterSpacing: '.08em' }}>L'ATELIER<span style={{ display: 'block', fontSize: '9px', letterSpacing: '.22em', color: mut, fontWeight: 400, textTransform: 'uppercase', marginTop: 2 }}>Sucré · Salé · À emporter</span></div>
+        {/* Logo officiel (demande client) — le même que le CRM et les e-mails. */}
+        <img src="img/logo.png" alt="L'Atelier By" style={{ width: 150, height: 'auto', display: 'block' }} />
         <div style={{ textAlign: 'right', fontSize: '10.5px', color: mut, lineHeight: 1.6 }}>Document interne — recrutement franchise<br />Imprimé le {pp(now.getDate())}/{pp(now.getMonth() + 1)}/{now.getFullYear()} à {pp(now.getHours())}h{pp(now.getMinutes())}{printedBy ? ` par ${printedBy}` : ''}</div>
       </div>
       <div style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.01em', marginBottom: 4 }}>Document de suivi — {cd.name}</div>
