@@ -1804,6 +1804,25 @@ function candidate_email(?string $name): ?string
 }
 
 /** Fabrique un fichier .ics (RFC 5545) pour un rendez-vous. */
+/** Lien « Ajouter à Google Agenda » d'un RDV — rendu en bouton charte dans les e-mails. */
+function appt_gcal_url(array $row): string
+{
+    try {
+        $tz = new DateTimeZone('Europe/Brussels');
+        $s = new DateTime((string) $row['starts_at'], $tz);
+        $e = !empty($row['ends_at']) ? new DateTime((string) $row['ends_at'], $tz) : (clone $s)->modify('+1 hour');
+        $fmt = fn (DateTime $d) => $d->format('Ymd\THis');
+        return 'https://calendar.google.com/calendar/render?' . http_build_query([
+            'action'   => 'TEMPLATE',
+            'text'     => (string) (($row['title'] ?? '') ?: "Rendez-vous — L'Atelier By"),
+            'dates'    => $fmt($s) . '/' . $fmt($e),
+            'ctz'      => 'Europe/Brussels',
+            'location' => (string) (($row['location'] ?? '') ?: ($row['meet_url'] ?? '')),
+            'details'  => trim("Rendez-vous L'Atelier By" . (!empty($row['meet_url']) ? "\nVisioconférence : " . (string) $row['meet_url'] : '')),
+        ]);
+    } catch (Throwable $e) { return ''; }
+}
+
 function appt_ics(array $row, string $organizer): string
 {
     $tzUtc = new DateTimeZone('UTC');
@@ -1939,6 +1958,10 @@ function appt_notify_host(array $row, bool $force = false): void
     $lines[] = $cancelled
         ? "Aucune action de votre part n'est nécessaire."
         : "Le fichier joint (.ics) vous permet de l'ajouter à votre agenda en un clic.";
+    if (!$cancelled && ($gcal = appt_gcal_url($row)) !== '') {
+        $lines[] = '';
+        $lines[] = '👉 Ajouter à mon calendrier : ' . $gcal;
+    }
     $lines[] = '';
     $lines[] = "L'Atelier By";
     $body = implode("\n", $lines);
@@ -1978,9 +2001,12 @@ function appt_send_reminders(): int
             $when = '';
             try { $d = new DateTime((string) $row['starts_at'], new DateTimeZone('Europe/Brussels')); $when = $d->format('d/m/Y à H\hi'); } catch (Throwable $e) {}
             $subject = 'Rappel — ' . (string) $row['title'];
+            $gcal = appt_gcal_url($row);
             $body = "Bonjour,\n\nPetit rappel : vous avez rendez-vous « {$row['title']} »" . ($when ? " le $when" : ' prochainement') . '.'
                 . (!empty($row['location']) ? "\nLieu : {$row['location']}" : '')
-                . "\n\nLe fichier joint (.ics) vous permet de le retrouver dans votre agenda.\n\nÀ très vite,\nL'Atelier By";
+                . "\n\nLe fichier joint (.ics) vous permet de le retrouver dans votre agenda."
+                . ($gcal !== '' ? "\n\n👉 Ajouter à mon calendrier : $gcal" : '')
+                . "\n\nÀ très vite,\nL'Atelier By";
             $err = null;
             $ics = appt_ics($row, (string) setting('smtp_from'));
             if (smtp_send($to, $subject, $body, $err, [['filename' => 'rendez-vous.ics', 'mime' => 'text/calendar; method=REQUEST; charset=utf-8', 'data' => $ics]], mail_html_for($body))) $sent++;

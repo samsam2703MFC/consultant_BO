@@ -123,6 +123,21 @@ const STAGE_VARS: { key: string; desc: string }[] = [
 ]
 
 /** Prochain rendez-vous actif d'un candidat (le plus proche à venir, sinon le dernier). */
+/** Lien « Ajouter à Google Agenda » d'un RDV — rendu en bouton charte dans l'e-mail. */
+const gcalUrl = (a: Appointment): string => {
+  const p = (n: number) => String(n).padStart(2, '0')
+  const f = (d: Date) => `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}T${p(d.getHours())}${p(d.getMinutes())}00`
+  const st = new Date(a.startsAt.replace(' ', 'T'))
+  const en = a.endsAt ? new Date(a.endsAt.replace(' ', 'T')) : new Date(st.getTime() + 3600_000)
+  const q = new URLSearchParams({
+    action: 'TEMPLATE', text: a.title || "Rendez-vous — L'Atelier By",
+    dates: `${f(st)}/${f(en)}`, ctz: 'Europe/Brussels',
+    location: a.location || a.meetUrl || '',
+    details: `Rendez-vous L'Atelier By${a.meetUrl ? `\nVisioconférence : ${a.meetUrl}` : ''}`,
+  })
+  return `https://calendar.google.com/calendar/render?${q.toString()}`
+}
+
 function nextAppointment(appts: Appointment[]): Appointment | null {
   const live = appts.filter((a) => a.status !== 'annule')
   if (live.length === 0) return null
@@ -707,6 +722,9 @@ export default function App() {
     // Accès en un clic pour le candidat : si le modèle ne mentionne ni {portail}
     // ni {mdp}, le lien vers son espace est ajouté en pied d'e-mail.
     if (!used.has('portail') && !used.has('mdp') && vars.portail) body += `\n\n👉 Mon espace candidat : ${vars.portail}`
+    // E-mail avec rendez-vous : bouton « Ajouter à mon calendrier » (Google Agenda).
+    const apptForMail = nextAppointment(appts)
+    if (apptForMail && (stage.needsAppointment || used.has('rdv_date') || used.has('rdv_heure'))) body += `\n\n👉 Ajouter à mon calendrier : ${gcalUrl(apptForMail)}`
     setStagePreview({ c, stage, stageIdx, subject, body, secret })   // aperçu avant envoi
     return true
   }
