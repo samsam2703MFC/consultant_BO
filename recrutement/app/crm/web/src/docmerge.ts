@@ -120,11 +120,11 @@ export const withDocBreaks = (layout: string | null | undefined, chapters?: bool
 /** Mise en page e-mail par défaut — charte, compatible messageries (tableaux + styles en ligne).
  *  `{{contenu}}` = corps de l'e-mail ; `{{logo}}` = URL du logo. */
 export const DEFAULT_MAIL_LAYOUT = `<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><style>{{police}}</style></head>
 <body style="margin:0;padding:0;background:#F4EFE8;-webkit-text-size-adjust:100%;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4EFE8;">
 <tr><td align="center" style="padding:24px 12px;">
-  <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border-top:4px solid #8D1D2C;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border-top:4px solid #8D1D2C;font-family:'Gotham',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
     <tr><td style="padding:28px 32px 8px;">
       <img src="{{logo}}" alt="L'Atelier By" width="150" style="display:block;border:0;height:auto;max-width:150px;">
     </td></tr>
@@ -136,21 +136,36 @@ export const DEFAULT_MAIL_LAYOUT = `<!doctype html>
       <a href="mailto:franchise@atelierby.be" style="color:#8D1D2C;text-decoration:none;">franchise@atelierby.be</a>
     </td></tr>
   </table>
-  <div style="color:#B8B2A8;font-size:11px;padding:14px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Cet e-mail vous est adressé par L'Atelier By.</div>
+  <div style="color:#B8B2A8;font-size:11px;padding:14px 0;font-family:'Gotham',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Cet e-mail vous est adressé par L'Atelier By.</div>
 </td></tr>
 </table>
 </body></html>`
 
-/** Corps texte (avec sauts de ligne) → HTML e-mail : paragraphes, <br>, liens cliquables. */
+/** Corps texte (avec sauts de ligne) → HTML e-mail : paragraphes, <br>, liens cliquables.
+ *  Un bloc « 👉 Libellé : URL » seul sur sa ligne devient un bouton charte centré
+ *  (même règle que text_to_email_html côté PHP — garder les deux synchronisés). */
 export const textToEmailHtml = (text: string): string => {
-  const esc = escapeHtml(text.trim()).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#8D1D2C;">$1</a>')
-  const html = esc.split(/\n{2,}/).map((b) => (b === '' ? '' : `<p style="margin:0 0 14px;">${b.replace(/\n/g, '<br>')}</p>`)).join('')
+  const html = text.trim().split(/\n{2,}/).map((raw) => {
+    const t = raw.trim()
+    if (t === '') return ''
+    const m = /^👉\s*(.+?)\s*:\s*(https?:\/\/\S+)$/u.exec(t)
+    if (m) {
+      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr><td align="center"><a href="${escapeHtml(m[2])}" style="display:inline-block;background:#8D1D2C;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:13px 30px;border-radius:999px;font-family:'Gotham',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${escapeHtml(m[1])}</a></td></tr></table>`
+    }
+    const esc = escapeHtml(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#8D1D2C;">$1</a>')
+    return `<p style="margin:0 0 14px;">${esc.replace(/\n/g, '<br>')}</p>`
+  }).join('')
   return html || '<p style="margin:0;">&nbsp;</p>'
 }
 
 /** Injecte le contenu HTML dans la mise en page e-mail ; résout {{logo}} et {{contenu}}. */
+const mailFontCss = (): string => {
+  const b = location.origin
+  return `@font-face{font-family:'Gotham';src:url('${b}/crm/fonts/Gotham_Regular_New.otf') format('opentype');font-weight:400;font-style:normal;}`
+    + `@font-face{font-family:'Gotham';src:url('${b}/crm/fonts/Gotham_Medium.otf') format('opentype');font-weight:500 800;font-style:normal;}`
+}
 export const applyMailLayout = (layout: string | null | undefined, contentHtml: string): string => {
-  const l = ((layout ?? '').trim() || DEFAULT_MAIL_LAYOUT).replace(/\{\{?\s*logo\s*\}?\}/g, () => logoUrl())
+  const l = ((layout ?? '').trim() || DEFAULT_MAIL_LAYOUT).replace(/\{\{?\s*police\s*\}?\}/g, () => mailFontCss()).replace(/\{\{?\s*logo\s*\}?\}/g, () => logoUrl())
   return /\{\{?\s*contenu\s*\}?\}/.test(l) ? l.replace(/\{\{?\s*contenu\s*\}?\}/, () => contentHtml) : (l + '\n' + contentHtml)
 }
 

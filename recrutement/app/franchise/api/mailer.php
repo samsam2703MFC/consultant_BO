@@ -57,6 +57,16 @@ function mail_logo_url(): string
     return $u !== '' ? $u : mail_base_url() . '/crm/img/logo.png';
 }
 
+
+/** @font-face Gotham (URL absolue) — pour les messageries qui chargent les polices web ;
+ *  les autres retombent proprement sur la pile système via font-family. */
+function mail_font_css(): string
+{
+    $b = mail_base_url();
+    return "@font-face{font-family:'Gotham';src:url('" . $b . "/crm/fonts/Gotham_Regular_New.otf') format('opentype');font-weight:400;font-style:normal;}"
+        . "@font-face{font-family:'Gotham';src:url('" . $b . "/crm/fonts/Gotham_Medium.otf') format('opentype');font-weight:500 800;font-style:normal;}";
+}
+
 /** Les e-mails sortants sont-ils habillés en HTML ? (par défaut : oui). */
 function mail_html_enabled(): bool
 {
@@ -69,11 +79,11 @@ function default_mail_layout(): string
 {
     return <<<'HTML'
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><style>{{police}}</style></head>
 <body style="margin:0;padding:0;background:#F4EFE8;-webkit-text-size-adjust:100%;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4EFE8;">
 <tr><td align="center" style="padding:24px 12px;">
-  <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border-top:4px solid #8D1D2C;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border-top:4px solid #8D1D2C;font-family:'Gotham',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
     <tr><td style="padding:28px 32px 8px;">
       <img src="{{logo}}" alt="L'Atelier By" width="150" style="display:block;border:0;height:auto;max-width:150px;">
     </td></tr>
@@ -85,7 +95,7 @@ function default_mail_layout(): string
       <a href="mailto:franchise@atelierby.be" style="color:#8D1D2C;text-decoration:none;">franchise@atelierby.be</a>
     </td></tr>
   </table>
-  <div style="color:#B8B2A8;font-size:11px;padding:14px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Cet e-mail vous est adressé par L'Atelier By.</div>
+  <div style="color:#B8B2A8;font-size:11px;padding:14px 0;font-family:'Gotham',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Cet e-mail vous est adressé par L'Atelier By.</div>
 </td></tr>
 </table>
 </body></html>
@@ -95,13 +105,22 @@ HTML;
 /** Convertit un corps texte (avec sauts de ligne) en HTML e-mail : paragraphes, <br>, liens. */
 function text_to_email_html(string $text): string
 {
-    $esc = htmlspecialchars(trim($text), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $esc = preg_replace('#(https?://[^\s<]+)#', '<a href="$1" style="color:#8D1D2C;">$1</a>', $esc);
-    $blocks = preg_split('/\n{2,}/', $esc);
     $html = '';
-    foreach ($blocks as $b) {
-        $b = str_replace("\n", "<br>", $b);
-        if ($b !== '') $html .= '<p style="margin:0 0 14px;">' . $b . '</p>';
+    foreach (preg_split('/\n{2,}/', trim($text)) as $raw) {
+        $raw = trim((string) $raw);
+        if ($raw === '') continue;
+        // Bloc « 👉 Libellé : URL » seul sur sa ligne → bouton charte centré.
+        if (preg_match('#^👉\s*(.+?)\s*:\s*(https?://\S+)$#u', $raw, $m)) {
+            $lbl = htmlspecialchars($m[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $url = htmlspecialchars($m[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $html .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr><td align="center">'
+                . '<a href="' . $url . '" style="display:inline-block;background:#8D1D2C;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:13px 30px;border-radius:999px;font-family:\'Gotham\',-apple-system,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">' . $lbl . '</a>'
+                . '</td></tr></table>';
+            continue;
+        }
+        $b = htmlspecialchars($raw, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $b = preg_replace('#(https?://[^\s<]+)#', '<a href="$1" style="color:#8D1D2C;">$1</a>', $b);
+        $html .= '<p style="margin:0 0 14px;">' . str_replace("\n", '<br>', $b) . '</p>';
     }
     return $html !== '' ? $html : '<p style="margin:0;">&nbsp;</p>';
 }
@@ -110,6 +129,7 @@ function text_to_email_html(string $text): string
 function apply_mail_layout(string $layout, string $contentHtml): string
 {
     $l = trim($layout) !== '' ? $layout : default_mail_layout();
+    $l = preg_replace_callback('/\{\{?\s*police\s*\}?\}/', fn() => mail_font_css(), $l);
     $l = preg_replace_callback('/\{\{?\s*logo\s*\}?\}/', fn() => mail_logo_url(), $l);
     $done = false;
     $l = preg_replace_callback('/\{\{?\s*contenu\s*\}?\}/', function () use ($contentHtml, &$done) {
