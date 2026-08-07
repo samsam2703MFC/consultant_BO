@@ -2772,24 +2772,15 @@ function SectionHead({ icon, children, noMargin }: { icon: React.ReactNode; chil
 }
 
 /** Badge de fraîcheur d'un candidat (voir freshness() dans data.ts) : pastille
- *  ronde de TAILLE UNIQUE (26 px) quel que soit l'état — point vert < 12 h,
- *  nombre de jours d'inactivité coloré par palier, crâne dès 10 j. Toujours
- *  rendue dans une colonne de largeur FIXE pour que les badges restent alignés
- *  verticalement d'une ligne à l'autre. */
+ *  ronde de TAILLE UNIQUE quel que soit l'état — point vert < 12 h, nombre de
+ *  jours d'inactivité coloré par palier, crâne dès 10 j. Toujours rendue dans
+ *  une colonne de largeur FIXE pour rester alignée verticalement. Toute
+ *  l'apparence (taille, couleurs) se règle dans styles.css (.crm-fresh…). */
 function FreshBadge({ c }: { c: Candidate }) {
   const f = freshness(c)
   if (!f) return null
-  const base: React.CSSProperties = { width: 26, height: 26, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '11px', flex: '0 0 auto', boxSizing: 'border-box' }
-  if (f.kind === 'new') return (
-    <span title={freshTip(c)} style={{ ...base, background: '#E7F2EA', border: '1px solid rgba(26,102,41,.25)' }}>
-      <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#1A6629' }} />
-    </span>
-  )
-  const T = f.tier === 10 ? { bg: '#232220', fg: '#FCFBF8', bd: '#232220' }
-    : f.tier === 7 ? { bg: '#F9EEF0', fg: ACCENT, bd: 'rgba(141,29,44,.3)' }
-    : f.tier === 4 ? { bg: '#FBEBDA', fg: '#B25E0B', bd: 'rgba(227,138,60,.32)' }
-    : { bg: '#F1EFEA', fg: '#8A847C', bd: 'rgba(35,34,32,.12)' }
-  return <span title={freshTip(c)} style={{ ...base, background: T.bg, color: T.fg, border: '1px solid ' + T.bd, fontSize: f.tier === 10 ? '12px' : '11px' }}>{f.tier === 10 ? '💀' : Math.min(f.days, 99)}</span>
+  if (f.kind === 'new') return <span className="crm-fresh crm-fresh--new" title={freshTip(c)} />
+  return <span className={`crm-fresh crm-fresh--t${f.tier}`} title={freshTip(c)}>{f.tier === 10 ? '💀' : Math.min(f.days, 99)}</span>
 }
 
 /* icons */
