@@ -108,6 +108,7 @@ const STAGE_VARS: { key: string; desc: string }[] = [
   // passe renouvelé) au moment où l'e-mail est composé.
   { key: 'mdp', desc: 'Mot de passe de l’espace candidat (renouvelé à chaque envoi)' },
   { key: 'portail', desc: 'Adresse de l’espace candidat' },
+  { key: 'formulaire', desc: 'Lien direct vers le questionnaire de l’étape (ajouté tout seul en bouton si absent du modèle)' },
   { key: 'email_recruteur', desc: 'E-mail du recruteur (Paramètres)' },
   { key: 'email_marque', desc: 'E-mail du représentant de la marque (Paramètres)' },
   { key: 'representant', desc: 'Nom du représentant de la marque (Paramètres)' },
@@ -743,6 +744,10 @@ export default function App() {
     // Rendez-vous du candidat → alimente les variables {rdv_*} du modèle.
     const appts = (await listAppointments(c.name)).appointments
     const vars = buildVars(c, stage, settings, nextAppointment(appts))
+    // Formulaire (micro-module « Questionnaire ») rattaché à l'étape : lien
+    // direct vers l'espace candidat, qui ouvre le questionnaire en un clic.
+    const stageForm = stageModules.find((sm) => sm.stageIdx === stageIdx && sm.enabled && sm.moduleKey === 'questionnaire' && Number((sm.config as { formId?: number } | null)?.formId ?? 0) > 0)
+    vars.formulaire = stageForm ? `${location.origin}/espace-candidat/#form=${Number((stageForm.config as { formId?: number }).formId)}` : ''
     // {mdp} / {portail} : le modèle réclame les identifiants de l'espace
     // candidat. On ouvre le compte (ou on lui remet un mot de passe neuf) au
     // moment de composer le message — le serveur ne garde pas le mot de passe
@@ -762,6 +767,9 @@ export default function App() {
     }
     const subject = applyVars(subjTpl, vars)
     let body = applyVars(bodyTpl, vars)
+    // Questionnaire de l'étape : si le modèle ne place pas {formulaire} lui-même,
+    // le bouton « Remplir le questionnaire » est ajouté automatiquement.
+    if (vars.formulaire && !used.has('formulaire')) body += `\n\n👉 Remplir le questionnaire de l'étape : ${vars.formulaire}`
     // Accès en un clic pour le candidat : si le modèle ne mentionne ni {portail}
     // ni {mdp}, le lien vers son espace est ajouté en pied d'e-mail.
     if (!used.has('portail') && !used.has('mdp') && vars.portail) body += `\n\n👉 Mon espace candidat : ${vars.portail}`

@@ -49,6 +49,16 @@ export default function Dashboard({ candidate, data, zone, sections, onNav }: {
     }).catch(() => { /* la page vit sans */ })
   }
   useEffect(loadForms, [zone])
+  // Deeplink des e-mails d'étape : /espace-candidat/#form=<id> ouvre le
+  // questionnaire en un clic (le hash survit à l'écran de connexion), puis
+  // est retiré de l'URL pour ne pas rouvrir la modale au prochain passage.
+  useEffect(() => {
+    if (zone !== 'top') return
+    const m = /(?:^|[#&])form=(\d+)/.exec(window.location.hash)
+    if (!m) return
+    setOpenFormId(parseInt(m[1], 10))
+    window.history.replaceState(null, '', window.location.pathname + window.location.search)
+  }, [zone])
   const pendingForm = journeyForms.find((f) => !f.answeredAt) ?? null
 
   // « Votre prochaine action » : UNE priorité claire à la fois — questionnaire,
