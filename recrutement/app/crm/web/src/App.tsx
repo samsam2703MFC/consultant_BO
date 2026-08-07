@@ -1812,11 +1812,13 @@ export default function App() {
                     <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 8, lineHeight: 1.4 }}>Une annotation <b style={{ color: '#1A6629', fontWeight: 600 }}>publique</b> peut figurer dans les rapports partagés ; une <b style={{ color: '#5C5950', fontWeight: 600 }}>privée</b> reste sur la fiche, entre consultants.</div>
                   </div>
                 </section>
-                {/* RDV de l'étape EN COURS : planification/replanification — la carte
-                    n'existe plus dans la fiche, tout se passe dans ce panneau. */}
-                {!viewingPast && vStage!.needsAppointment && !candClosed && (
+                {/* RDV de l'étape AFFICHÉE (en cours ou validée en consultation) :
+                    planification/replanification — la carte n'existe plus dans la
+                    fiche, tout se passe dans ce panneau. */}
+                {vStage!.needsAppointment && !candClosed && (
                   <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginTop: 22 }}>
                     <SectionHead icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous de cette étape</SectionHead>
+                    {viewingPast && <div style={{ fontSize: '12.5px', lineHeight: 1.55, color: '#8A847C', margin: '-4px 0 12px' }}>Replanifiez ici si besoin, puis renvoyez l'e-mail de l'étape ci-dessous : il repartira avec la nouvelle date et le nouveau lieu.</div>}
                     <StageAppointmentCard candidate={cd.name} stage={vStage!} locations={settings?.apptLocations ?? []} />
                   </section>
                 )}
@@ -1833,7 +1835,18 @@ export default function App() {
                 <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 20, marginTop: 22 }}>
                   {/* Étape passée en consultation : la progression ne bouge pas — pas de
                       validation ni d'arrêt depuis ce panneau, juste lecture & annotation. */}
-                  {viewingPast && <div style={{ width: '100%', boxSizing: 'border-box', background: '#E7F2EA', color: '#1A6629', border: '1px solid rgba(26,102,41,.2)', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>Étape déjà validée — consultation & annotation, la progression du candidat n'est pas modifiée.</div>}
+                  {viewingPast && (
+                    <>
+                      <div style={{ width: '100%', boxSizing: 'border-box', background: '#E7F2EA', color: '#1A6629', border: '1px solid rgba(26,102,41,.2)', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>Étape déjà validée — consultation & annotation, la progression du candidat n'est pas modifiée.</div>
+                      {/* Renvoi de l'e-mail de CETTE étape : variables re-résolues au clic
+                          (RDV replanifié compris), aperçu avant l'envoi. */}
+                      <button
+                        onClick={() => { void sendStageEmail(cd, vStage!, msidx, { noEmail: `Renseignez l'e-mail de ${cd.name} dans sa fiche pour envoyer ce message.`, noSmtp: 'Connectez l\'e-mail (⚙ dans Messagerie) pour envoyer ce message.' }) }}
+                        style={{ width: '100%', marginTop: 10, background: 'none', border: '1px solid rgba(141,29,44,.3)', color: ACCENT, borderRadius: 999, padding: 12, fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
+                        <MailSm />Renvoyer l'e-mail de cette étape (aperçu avant envoi)
+                      </button>
+                    </>
+                  )}
                   {!viewingPast && canAdvance && <button className="crm-cta" onClick={advanceStage} style={{ width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>Valider l'étape & passer à la suivante<ArrowR /></button>}
                   {!viewingPast && canClose && <button className="crm-cta" onClick={() => set({ showClosure: true, closureNote: '', closureReason: 'Parcours abouti — boutique ouverte' })} style={{ width: '100%', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><CheckCircle white />Clôturer le parcours</button>}
                   {!viewingPast && !canAdvance && !canClose && advanceHint && <div style={{ width: '100%', boxSizing: 'border-box', background: '#F4EFE8', color: '#8A847C', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>{advanceHint}</div>}
