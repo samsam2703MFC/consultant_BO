@@ -174,7 +174,7 @@ const zoneKey = (z: string) => (z || '').trim().replace(/\s*[—–-]\s*$/, '').
 export default function App() {
   const [s, setS] = useState<State>({
     view: 'accueil', openIdx: null, openCand: null, stageModalOpen: false,
-    noteDraft: '', notePrivate: false, showClosure: false, closureNote: '', closureReason: '',
+    noteDraft: '', notePrivate: true, showClosure: false, closureNote: '', closureReason: '',
     stages: STAGES.map((x) => ({ ...x, docs: x.docs.map((d) => ({ ...d })) })),
     candidates: CANDIDATES.map((c) => ({ ...c, docState: { ...c.docState }, notes: c.notes.map((n) => ({ ...n })) })),
     zones: ZONES.map((z) => ({ ...z })),
@@ -336,7 +336,7 @@ export default function App() {
       if (guideOpenRef.current) { setGuideOpen(false); return }
       if (s.showClosure) { set({ showClosure: false }); return }
       if (openStageEmail != null) { setOpenStageEmail(null); return }
-      if (s.stageModalOpen) { set({ stageModalOpen: false, noteDraft: '', notePrivate: false }); return }
+      if (s.stageModalOpen) { set({ stageModalOpen: false, noteDraft: '', notePrivate: true }); return }
       if (s.openCand != null) { set({ openCand: null, stageModalOpen: false }); return }
       if (s.openIdx != null) { set({ openIdx: null }) }
     }
@@ -638,7 +638,7 @@ export default function App() {
     // Rattachée à l'étape où en est le candidat : l'annotation suit le parcours.
     const stageIdx = cd ? clamp(cd.stageIdx, N) : null
     patchCand((c) => { c.notes = [{ text: t, private: priv, author, date: "à l'instant", stageIdx } as Note, ...c.notes] })
-    set({ noteDraft: '', notePrivate: false })
+    set({ noteDraft: '', notePrivate: true })
   }
   // Épingle / désépingle une annotation. Une note étoilée est mise à part
   // (section « épinglées ») ; la retirer la renvoie dans le fil d'activité.
@@ -1554,14 +1554,14 @@ export default function App() {
         {/* STAGE MODAL */}
         {cd && s.stageModalOpen && (
           <div style={{ position: 'fixed', inset: 0, zIndex: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-            <div onClick={() => set({ stageModalOpen: false, noteDraft: '', notePrivate: false })} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.46)', backdropFilter: 'blur(3px)' }} />
+            <div onClick={() => set({ stageModalOpen: false, noteDraft: '', notePrivate: true })} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.46)', backdropFilter: 'blur(3px)' }} />
             <div ref={modalRef} tabIndex={-1} style={{ position: 'relative', width: 'min(560px,96vw)', maxHeight: '88vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, boxShadow: '0 24px 60px rgba(28,59,46,.26)', outline: 'none', animation: 'crmUp .25s ease' }}>
               <div style={{ position: 'sticky', top: 0, zIndex: 2, background: 'rgba(252,251,248,.96)', backdropFilter: 'blur(10px)', borderBottom: '1px solid rgba(35,34,32,.08)', padding: '20px 24px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 6 }}>Étape en cours · {cd.name}</div>
                   <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em' }}>Étape {csidx + 1} · {mStage!.name}</div>
                 </div>
-                <button onClick={() => set({ stageModalOpen: false, noteDraft: '', notePrivate: false })} aria-label="Fermer" style={closeBtn}><Close /></button>
+                <button onClick={() => set({ stageModalOpen: false, noteDraft: '', notePrivate: true })} aria-label="Fermer" style={closeBtn}><Close /></button>
               </div>
               <div style={{ padding: '22px 24px' }}>
                 <section style={{ marginBottom: 26 }}>
