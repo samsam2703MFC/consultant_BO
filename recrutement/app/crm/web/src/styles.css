@@ -204,3 +204,9 @@ button, input, select, textarea { font-family: inherit; }
   .crm-sv .sv-h { break-after: avoid; page-break-after: avoid; }
   .crm-sv .sv-item { break-inside: avoid; page-break-inside: avoid; }
 }
+
+/* Document de suivi : typographie d'impression soignée. */
+@media print {
+  .crm-sv { font-family: 'Gotham', -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .crm-sv p, .crm-sv div { orphans: 3; widows: 3; }
+}

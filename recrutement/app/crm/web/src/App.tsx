@@ -1555,7 +1555,13 @@ export default function App() {
                 <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 22, lineHeight: 1.45 }}>« {PENDING_ZONE} » tant que le candidat n'a pas d'emplacement attribué — c'est le cas des demandes venues du formulaire de la page franchise.</div>
                 {/* Prise de rendez-vous : UNIQUEMENT dans le panneau de validation
                     d'étape (demande client) — plus de carte ici dans la fiche. */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 16 }}><CheckCircle stroke={ACCENT} /><span style={sectionLabel}>Progression du parcours</span></div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 16 }}>
+                  <CheckCircle stroke={ACCENT} /><span style={sectionLabel}>Progression du parcours</span>
+                  {/* Imprimante RUBY (demande client) : imprime le document de suivi
+                      (étape actuelle & suivante, annotations, e-mails, annexes PDF). */}
+                  <button className="crm-cta" onClick={() => void doPrintSuivi()} title="Imprimer le document de suivi (étapes, annotations, e-mails + annexes PDF)" aria-label="Imprimer le document de suivi"
+                    style={{ marginLeft: 'auto', width: 32, height: 32, borderRadius: 9, border: 'none', background: ACCENT, color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'filter .2s', flex: '0 0 auto' }}><Printer sm /></button>
+                </div>
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   {s.stages.map((stg, i) => {
                     const done = i < csidx, current = i === csidx
@@ -1650,12 +1656,7 @@ export default function App() {
                   <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 6 }}>{viewingPast ? 'Étape validée · consultation' : 'Étape en cours'} · {cd.name}</div>
                   <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em' }}>Étape {msidx + 1} · {vStage!.name}</div>
                 </div>
-                <div style={{ display: 'flex', gap: 8, flex: '0 0 auto' }}>
-                  {/* Imprimante RUBY (demande client) : bien visible dans l'en-tête du panneau. */}
-                  <button className="crm-cta" onClick={() => void doPrintSuivi()} title="Imprimer le document de suivi (étape, annotations, e-mails + annexes PDF)" aria-label="Imprimer le document de suivi"
-                    style={{ width: 34, height: 34, borderRadius: 9, border: 'none', background: ACCENT, color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'filter .2s' }}><Printer /></button>
-                  <button onClick={() => set({ stageModalOpen: false, viewStage: null, noteDraft: '', notePrivate: true })} aria-label="Fermer" style={closeBtn}><Close /></button>
-                </div>
+                <button onClick={() => set({ stageModalOpen: false, viewStage: null, noteDraft: '', notePrivate: true })} aria-label="Fermer" style={closeBtn}><Close /></button>
               </div>
               <div style={{ padding: '22px 24px' }}>
                 <section style={{ marginBottom: 26 }}>
