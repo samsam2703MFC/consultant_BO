@@ -1838,14 +1838,16 @@ export default function App() {
                   const tpls = templates.filter((t) => t.active !== false && tplStageLinks(t).some((l) => l.stageLabel === vStage!.name))
                   const open = tpls.find((t) => t.id === openDocTpl) ?? null
                   let viewHtml = ''
-                  let manualVars: { key: string; label: string; required: boolean }[] = []
+                  let manualVars: { key: string; label: string; required: boolean; def: string }[] = []
                   let mergedPairs: [string, string][] = []
                   let missing: string[] = []
                   if (open) {
                     const allVars = effectiveVars(open.body, open.variables)
                     const values = resolveDocValues(allVars, { name: cd.name, zone: cd.zone, email: cd.email, portal: cd.portal }, vStage!.name, user?.name ?? '')
-                    manualVars = allVars.filter((v) => !(values[v.key] ?? '').trim()).map((v) => ({ key: v.key, label: v.label || v.key, required: !!v.required }))
-                    for (const m of manualVars) values[m.key] = docVals[m.key] ?? ''
+                    // Modifiables ici : les variables à saisie manuelle (préremplies avec la
+                    // valeur par défaut encodée dans le modèle) + toute variable restée vide.
+                    manualVars = allVars.filter((v) => v.source === 'manual' || !(values[v.key] ?? '').trim()).map((v) => ({ key: v.key, label: v.label || v.key, required: !!v.required, def: values[v.key] ?? '' }))
+                    for (const m of manualVars) values[m.key] = docVals[m.key] ?? m.def
                     missing = allVars.filter((v) => v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
                     viewHtml = applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(open.body, values)))
                     mergedPairs = allVars.map((v) => [v.key, values[v.key] ?? ''])
@@ -1911,7 +1913,7 @@ export default function App() {
                                       {manualVars.map((v) => (
                                         <div key={v.key}>
                                           <label style={{ display: 'block', fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 3 }}>{v.label}{v.required && <span style={{ color: ACCENT }}> *</span>}</label>
-                                          <input className="crm-in" value={docVals[v.key] ?? ''} onChange={(e) => setDocVals((x) => ({ ...x, [v.key]: e.target.value }))} placeholder={`{{${v.key}}}`} style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12.5px', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 8, padding: '7px 9px', color: '#232220' }} />
+                                          <input className="crm-in" value={docVals[v.key] ?? v.def} onChange={(e) => setDocVals((x) => ({ ...x, [v.key]: e.target.value }))} placeholder={`{{${v.key}}}`} style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12.5px', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 8, padding: '7px 9px', color: '#232220' }} />
                                         </div>
                                       ))}
                                     </div>

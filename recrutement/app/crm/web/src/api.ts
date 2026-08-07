@@ -667,7 +667,7 @@ async function shrinkImage(file: File, maxSide = 1600, quality = 0.82): Promise<
 // ---- Documents : Lexique + publipostage (Modules 1 & 4) ----
 export type DocType = { id: number; type_key: string; label: string; position: number }
 export type VarSource = 'manual' | 'system.today' | 'system.user' | 'candidate.name' | 'candidate.zone' | 'candidate.stage'
-export type TemplateVar = { key: string; label: string; source: VarSource | string; required: boolean }
+export type TemplateVar = { key: string; label: string; source: VarSource | string; required: boolean; defaultValue?: string }
 export type TemplateFile = { id: number; name: string; fileUrl: string; mime: string | null; createdAt?: string }
 /** Lien modèle↔étape : le document apparaît dans le panneau de cette étape. */
 export type TplStageLink = { stageLabel: string; required: boolean; trigger: 'manuel' | 'entree_etape' }

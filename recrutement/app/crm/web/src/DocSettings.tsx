@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { listTemplates, saveTemplate, deleteTemplate, type DocTemplate, type TemplateVar, type TplStageLink, type AiSettings } from './api'
 import {
-  PLACEHOLDER_RE, escapeHtml, mergeDoc, applyLayout, withDocBreaks, resolveDocValues,
+  PLACEHOLDER_RE, escapeHtml, mergeDoc, mergeDocStrict, applyLayout, withDocBreaks, resolveDocValues,
   DOC_REGISTRY, REGISTRY_BY_KEY, effectiveVars, sanitizeDocHtml, slugify, docFileName, unbundleHtml,
 } from './docmerge'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
@@ -380,16 +380,17 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
             <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: 6 }}>Variables personnalisées du document</div>
             {declared.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8', marginBottom: 6 }}>Aucune — « Déclarer » une variable inconnue, ou ajoutez-en une.</div>}
             {declared.map((v, i) => (
-              <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr auto auto', gap: 6, alignItems: 'center', marginBottom: 6 }}>
+              <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto auto', gap: 6, alignItems: 'center', marginBottom: 6 }}>
                 <input value={v.key} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, key: e.target.value.trim() } : x))} placeholder="clé" style={{ ...input, padding: '6px 9px', fontSize: '11.5px', fontFamily: 'ui-monospace,monospace' }} />
                 <input value={v.label} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} placeholder="libellé (aide à la saisie)" style={{ ...input, padding: '6px 9px', fontSize: '11.5px' }} />
+                <input value={v.defaultValue ?? ''} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, defaultValue: e.target.value } : x))} placeholder="valeur par défaut" title="Valeur appliquée à la génération (ajustable par candidat dans le panneau d'étape). Vide = à saisir." style={{ ...input, padding: '6px 9px', fontSize: '11.5px', background: (v.defaultValue ?? '') !== '' ? '#F1ECE4' : '#F9F8F5' }} />
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '10.5px', color: '#5C5950' }} title="Bloque la génération tant que la valeur n'est pas remplie">
                   <input type="checkbox" checked={v.required} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, required: e.target.checked } : x))} />oblig.
                 </label>
                 <button onClick={() => cleanup(v.key)} title="Retirer" style={{ ...mini, color: ACCENT }}>✕</button>
               </div>
             ))}
-            <div style={{ fontSize: '10.5px', color: '#B8B2A8', margin: '4px 0 8px', lineHeight: 1.5 }}>Valeur saisie à la génération (depuis le panneau d'étape) — les clés du registre système se remplissent toutes seules.</div>
+            <div style={{ fontSize: '10.5px', color: '#B8B2A8', margin: '4px 0 8px', lineHeight: 1.5 }}>C'est ici qu'on <b>encode la valeur</b> d'une variable personnalisée (colonne « valeur par défaut ») : appliquée à tous les documents générés, ajustable par candidat dans le panneau d'étape. Vide = à saisir à la génération. Les clés du registre système se remplissent toutes seules depuis la fiche.</div>
             <button onClick={() => setVars([...declared, { key: '', label: '', source: 'manual', required: false }])} style={mini}>＋ Ajouter une variable</button>
           </div>
         </div>
@@ -462,11 +463,14 @@ export function PreviewModal({ template, candidates, stageNames, user, layout, o
     const vars = effectiveVars(template.body, template.variables ?? [])
     let values: Record<string, string>
     if (cand) {
+      // Candidat réel : rendu FIDÈLE au document final — une variable sans
+      // valeur reste vide (pas de « guillemets d'exemple » dans le PDF).
       values = resolveDocValues(vars, { name: cand.name, zone: cand.zone, email: cand.email, portal: cand.portal }, stageNames[cand.stageIdx] ?? stageName, user)
-      for (const v of vars) if (!(values[v.key] ?? '').trim()) values[v.key] = `«${v.label || v.key}»`
-    } else {
-      values = Object.fromEntries(vars.map((v) => [v.key, `«${v.label || v.key}»`]))
+      return applyLayout(layout, sanitizeDocHtml(mergeDocStrict(template.body, values)))
     }
+    // Mode « valeurs d'exemple » : chaque variable montre son libellé entre « » —
+    // pour vérifier la structure, pas pour imprimer.
+    values = Object.fromEntries(vars.map((v) => [v.key, (v.defaultValue ?? '').trim() || `«${v.label || v.key}»`]))
     return applyLayout(layout, sanitizeDocHtml(mergeDoc(template.body, values)))
   }, [template, cand, layout, stageName, user, stageNames])
 

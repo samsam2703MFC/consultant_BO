@@ -263,7 +263,7 @@ export const todayFR = () => new Date().toLocaleDateString('fr-BE', { day: '2-di
 const eur = (n?: number | null) => (n === null || n === undefined) ? '' : new Intl.NumberFormat('fr-BE').format(n) + ' €'
 
 export type MergeCtx = { name?: string; zone?: string; email?: string | null; portal?: PortalProfile | null }
-export type DocVar = { key: string; label?: string; source: string; required?: boolean }
+export type DocVar = { key: string; label?: string; source: string; required?: boolean; defaultValue?: string }
 
 /** Valeur automatique d'une source, ou null si saisie manuelle. */
 export function autoValue(source: string, ctx: MergeCtx, stageName: string, user: string): string | null {
@@ -289,10 +289,14 @@ export function autoValue(source: string, ctx: MergeCtx, stageName: string, user
   }
 }
 
-/** Résout toutes les variables auto d'un modèle ; le manuel reste vide. */
+/** Résout toutes les variables auto d'un modèle ; une variable manuelle prend
+ *  sa VALEUR PAR DÉFAUT (encodée dans le modèle), sinon reste vide. */
 export function resolveDocValues(vars: DocVar[], ctx: MergeCtx, stageName: string, user: string): Record<string, string> {
   const out: Record<string, string> = {}
-  for (const v of vars) { const a = autoValue(v.source, ctx, stageName, user); out[v.key] = a ?? '' }
+  for (const v of vars) {
+    const a = autoValue(v.source, ctx, stageName, user)
+    out[v.key] = (a !== null && a !== '') ? a : (v.defaultValue ?? '')
+  }
   return out
 }
 

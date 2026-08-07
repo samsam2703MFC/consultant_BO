@@ -895,6 +895,10 @@ function ensure_doc_templates_v2(): void
                     SELECT t.id, t.stage_label, 0, 'manuel', 0 FROM crm_doc_templates t
                     WHERE t.stage_label IS NOT NULL AND t.stage_label <> ''
                       AND NOT EXISTS (SELECT 1 FROM crm_doc_template_stages s WHERE s.template_id = t.id)");
+        // Valeur par défaut d'une variable personnalisée (encodée dans le modèle,
+        // ajustable à la génération) — Paramètres → Documents → Variables.
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_doc_variables LIKE 'default_value'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_doc_variables ADD COLUMN default_value VARCHAR(500) NULL');
     } catch (Throwable $e) { /* déjà appliquée / droits : sans gravité */ }
 }
 
@@ -905,9 +909,10 @@ function templates_all(): array
     ensure_doc_templates_v2();
     $tpls = db()->query('SELECT * FROM crm_doc_templates ORDER BY name')->fetchAll();
     $byTpl = [];
-    foreach (db()->query('SELECT template_id, var_key, label, source, required FROM crm_doc_variables ORDER BY position, id') as $v) {
+    foreach (db()->query('SELECT * FROM crm_doc_variables ORDER BY position, id') as $v) {
         $byTpl[(int) $v['template_id']][] = [
             'key' => $v['var_key'], 'label' => $v['label'], 'source' => $v['source'], 'required' => (int) $v['required'] === 1,
+            'defaultValue' => (string) ($v['default_value'] ?? ''),
         ];
     }
     $filesByTpl = [];
@@ -983,13 +988,14 @@ function template_save(?int $id, array $b): int
         foreach ($links as $lbl => $l) $insL->execute([$id, $lbl, $l['required'], $l['trig'], $p++]);
     }
     $pdo->prepare('DELETE FROM crm_doc_variables WHERE template_id = ?')->execute([$id]);
-    $ins = $pdo->prepare('INSERT INTO crm_doc_variables (template_id, var_key, label, source, required, position) VALUES (?,?,?,?,?,?)');
+    $ins = $pdo->prepare('INSERT INTO crm_doc_variables (template_id, var_key, label, source, required, position, default_value) VALUES (?,?,?,?,?,?,?)');
     $pos = 0;
     foreach ((is_array($b['variables'] ?? null) ? $b['variables'] : []) as $v) {
         if (!is_array($v)) continue;
         $key = mb_substr(trim((string) ($v['key'] ?? '')), 0, 60);
         if ($key === '') continue;
-        $ins->execute([$id, $key, mb_substr((string) ($v['label'] ?? $key), 0, 160), mb_substr((string) ($v['source'] ?? 'manual'), 0, 40), !empty($v['required']) ? 1 : 0, $pos++]);
+        $def = mb_substr(trim((string) ($v['defaultValue'] ?? '')), 0, 500);
+        $ins->execute([$id, $key, mb_substr((string) ($v['label'] ?? $key), 0, 160), mb_substr((string) ($v['source'] ?? 'manual'), 0, 40), !empty($v['required']) ? 1 : 0, $pos++, $def !== '' ? $def : null]);
     }
     return $id;
 }
