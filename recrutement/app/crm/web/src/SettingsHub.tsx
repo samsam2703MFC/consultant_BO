@@ -1222,11 +1222,12 @@ function MailLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved:
 function AiBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
   const [key, setKey] = useState('')
   const [model, setModel] = useState(settings.aiModel || 'claude-opus-5')
+  const [polish, setPolish] = useState(settings.notePolishPrompt ?? '')
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const save = async () => {
     setSaving(true); setMsg(null)
-    const data: Parameters<typeof saveSettings>[0] = { aiModel: model.trim() }
+    const data: Parameters<typeof saveSettings>[0] = { aiModel: model.trim(), notePolishPrompt: polish.trim() }
     if (key.trim()) data.anthropicApiKey = key.trim()
     const r = await saveSettings(data)
     setSaving(false)
@@ -1239,6 +1240,12 @@ function AiBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiS
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
           <div><label style={label}>Clé API Anthropic {settings.aiConfigured ? '(laisser vide pour conserver)' : ''}</label><input style={input} type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" autoComplete="new-password" /></div>
           <div><label style={label}>Modèle</label><input style={input} value={model} onChange={(e) => setModel(e.target.value)} placeholder="claude-opus-5" /></div>
+        </div>
+        <div>
+          <label style={label}>Prompt du bouton « ✨ Corriger » des annotations</label>
+          <textarea style={{ ...input, minHeight: 96, resize: 'vertical', lineHeight: 1.5 }} value={polish} onChange={(e) => setPolish(e.target.value)}
+            placeholder="Corrige l'orthographe et met en forme…" />
+          <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 4 }}>Consigne envoyée à l'IA quand un consultant clique « ✨ Corriger » sur une annotation — l'annotation est ajoutée à la suite. Videz le champ puis enregistrez pour revenir au prompt par défaut (corrige l'orthographe et met en forme, sans changer le sens).</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Saved msg={msg} />

@@ -1027,6 +1027,7 @@ function settings_public(): array
     return [
         'aiConfigured'   => ai_key() !== null,
         'aiModel'        => ai_model(),
+        'notePolishPrompt' => note_polish_prompt(),
         'gcalConfigured' => gcal_configured(),
         'gcalCalendarId' => setting('google_calendar_id'),
         'gcalCalendarId2' => setting('google_calendar_id_2') ?: '',
@@ -1163,6 +1164,16 @@ function ai_model(): string
 {
     global $config;
     return setting('ai_model') ?: ($config['ai_model'] ?? 'claude-opus-5');
+}
+
+/** Prompt par défaut du bouton « Corriger » des annotations (Paramètres → IA). */
+const NOTE_POLISH_DEFAULT = "Corrige l'orthographe, la grammaire et la ponctuation de cette annotation de CRM (rédigée en français) et mets-la légèrement en forme : phrases complètes et claires, tirets pour les énumérations si utile. Conserve STRICTEMENT le sens, le ton, les noms propres, chiffres, dates et abréviations métier — n'ajoute, ne retire et n'invente aucune information. Réponds UNIQUEMENT avec le texte corrigé, sans commentaire ni guillemets.";
+
+/** Prompt effectif : celui saisi dans les Paramètres, sinon le défaut. */
+function note_polish_prompt(): string
+{
+    $p = trim((string) (setting('note_polish_prompt') ?? ''));
+    return $p !== '' ? $p : NOTE_POLISH_DEFAULT;
 }
 
 /** Store an uploaded document file + metadata in the Lexique; returns its id. */
@@ -4284,7 +4295,7 @@ try {
         if ($text === '') out(['error' => 'empty_text'], 422);
         $key = ai_key();
         if (!$key) out(['error' => 'ai_not_configured'], 400);
-        $prompt = "Corrige l'orthographe, la grammaire et la ponctuation de cette annotation de CRM (rédigée en français) et mets-la légèrement en forme : phrases complètes et claires, tirets pour les énumérations si utile. Conserve STRICTEMENT le sens, le ton, les noms propres, chiffres, dates et abréviations métier — n'ajoute, ne retire et n'invente aucune information. Réponds UNIQUEMENT avec le texte corrigé, sans commentaire ni guillemets.\n\nAnnotation :\n" . mb_substr($text, 0, 8000);
+        $prompt = note_polish_prompt() . "\n\nAnnotation :\n" . mb_substr($text, 0, 8000);
         $payload = json_encode([
             'model' => ai_model(), 'max_tokens' => 2000,
             'messages' => [['role' => 'user', 'content' => $prompt]],
@@ -4410,6 +4421,10 @@ try {
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         if (isset($b['anthropicApiKey']) && trim((string) $b['anthropicApiKey']) !== '') {
             setting_put('anthropic_api_key', trim((string) $b['anthropicApiKey']));
+        }
+        // Prompt du bouton « Corriger » des annotations : vide = retour au défaut.
+        if (isset($b['notePolishPrompt'])) {
+            setting_put('note_polish_prompt', trim((string) $b['notePolishPrompt']));
         }
         if (isset($b['aiModel']) && trim((string) $b['aiModel']) !== '') {
             setting_put('ai_model', trim((string) $b['aiModel']));

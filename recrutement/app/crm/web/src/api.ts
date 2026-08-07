@@ -833,7 +833,7 @@ export type LandingTeamGroup = { label: string; labelNl?: string; members: Landi
 export type AdCampaign = { name: string; provider: string; amount: number; zones: string[] }
 
 export type AiSettings = {
-  aiConfigured: boolean; aiModel: string
+  aiConfigured: boolean; aiModel: string; notePolishPrompt?: string
   gcalConfigured?: boolean; gcalCalendarId?: string | null; gcalCalendarId2?: string | null; gcalServiceEmail?: string; mapsApiKey?: string
   apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
@@ -875,7 +875,7 @@ export async function getSettings(): Promise<AiSettings> {
   } catch { return DEFAULT_SETTINGS }
 }
 export async function saveSettings(data: {
-  anthropicApiKey?: string; aiModel?: string
+  anthropicApiKey?: string; aiModel?: string; notePolishPrompt?: string
   leadMailEnabled?: boolean; leadMailTo?: string
   leadAckSubject?: string; leadAckBody?: string
   leadNotifySubject?: string; leadNotifyBody?: string
