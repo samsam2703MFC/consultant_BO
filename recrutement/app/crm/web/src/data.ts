@@ -6,6 +6,9 @@ export type Stage = {
   apptDate?: string
   // Rétro-agenda : durée indicative de l'étape en jours, affichée au candidat.
   durationDays?: number | null
+  // Bouton « Remplir le questionnaire » ajouté tout seul à l'e-mail d'étape
+  // quand l'étape a un micro-module Questionnaire (true/absent = oui).
+  formButton?: boolean
 }
 /** `type`/`subType` : notes générées par une action (ex. type 'appel',
  *  sous-type 'repondu' | 'sans_reponse') — rendues avec leur pictogramme

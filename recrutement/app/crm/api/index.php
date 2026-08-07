@@ -528,6 +528,9 @@ function crm_ensure_stage_appt_date(): void
         // l'éditeur d'étape et affichée sur le parcours du candidat.
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE 'duration_days'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_stages ADD COLUMN duration_days SMALLINT UNSIGNED NULL');
+        // Bouton « Remplir le questionnaire » auto dans l'e-mail d'étape (1 = oui).
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE 'form_button'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_stages ADD COLUMN form_button TINYINT(1) NOT NULL DEFAULT 1');
         // Étape rattachée à une annotation (NULL = note générale du dossier).
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_notes LIKE 'stage_idx'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_notes ADD COLUMN stage_idx SMALLINT NULL');
@@ -4957,6 +4960,7 @@ function read_state(): array
             'apptLocation'     => $s['appt_location'] ?? '',
             'apptDate'         => $s['appt_date'] ?? null,
             'durationDays'     => isset($s['duration_days']) && $s['duration_days'] !== null ? (int) $s['duration_days'] : null,
+            'formButton'       => (int) ($s['form_button'] ?? 1) === 1,
             'docs' => $docsByStage[$s['id']] ?? [],
         ];
     }
@@ -5118,7 +5122,7 @@ function write_state(array $st): int
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
-        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days) VALUES (?,?,?,?,?,?,?,?,?,?)');
+        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
         $insDoc = $pdo->prepare('INSERT INTO crm_stage_docs (stage_id,position,name,required) VALUES (?,?,?,?)');
         foreach (($st['stages'] ?? []) as $i => $s) {
             $dur = (int) ($s['apptDurationMin'] ?? 60);
@@ -5132,6 +5136,8 @@ function write_state(array $st): int
                 isset($s['apptLocation']) && $s['apptLocation'] !== '' ? mb_substr((string) $s['apptLocation'], 0, 255) : null,
                 $apptDate,
                 isset($s['durationDays']) && (int) $s['durationDays'] > 0 ? min(365, (int) $s['durationDays']) : null,
+                // Absent (ancien navigateur) = oui, comportement historique.
+                array_key_exists('formButton', $s) ? (!empty($s['formButton']) ? 1 : 0) : 1,
             ]);
             $sid = (int) $pdo->lastInsertId();
             foreach (($s['docs'] ?? []) as $di => $d) {

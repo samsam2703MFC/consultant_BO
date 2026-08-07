@@ -775,8 +775,9 @@ export default function App() {
     const subject = applyVars(subjTpl, vars)
     let body = applyVars(bodyTpl, vars)
     // Questionnaire de l'étape : si le modèle ne place pas {formulaire} lui-même,
-    // le bouton « Remplir le questionnaire » est ajouté automatiquement.
-    if (vars.formulaire && !used.has('formulaire')) body += `\n\n👉 Remplir le questionnaire de l'étape : ${vars.formulaire}`
+    // le bouton « Remplir le questionnaire » est ajouté automatiquement — sauf si
+    // l'étape l'a désactivé (case dans Paramètres → Étapes du parcours).
+    if (vars.formulaire && !used.has('formulaire') && stage.formButton !== false) body += `\n\n👉 Remplir le questionnaire de l'étape : ${vars.formulaire}`
     // Accès en un clic pour le candidat : si le modèle ne mentionne ni {portail}
     // ni {mdp}, le lien vers son espace est ajouté en pied d'e-mail.
     if (!used.has('portail') && !used.has('mdp') && vars.portail) body += `\n\n👉 Mon espace candidat : ${vars.portail}`
@@ -1393,6 +1394,14 @@ export default function App() {
                 <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 7, lineHeight: 1.5 }}>
                   Les e-mails « recruteur » et « représentant de la marque » se règlent dans <b>Paramètres → Contacts</b>. L'e-mail du candidat se saisit dans sa fiche.
                 </div>
+                {/* Oui/non : bouton du questionnaire ajouté tout seul à l'e-mail. */}
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 12, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '10px 12px', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={cur.formButton !== false} onChange={(e) => patchCur({ formButton: e.target.checked })} style={{ marginTop: 2 }} />
+                  <span style={{ fontSize: '12px', color: '#5C5950', lineHeight: 1.5 }}>
+                    <b>Bouton « Remplir le questionnaire » automatique</b> — si l'étape a un micro-module Questionnaire, le bouton (connexion incluse) est ajouté à l'e-mail.
+                    Décochez pour l'omettre, ou placez <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px', fontFamily: 'ui-monospace,monospace' }}>{'{formulaire}'}</code> dans le corps pour choisir son emplacement vous-même.
+                  </span>
+                </label>
               </div>
             </section>
             <section style={{ marginBottom: 28, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24 }}>
