@@ -270,7 +270,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [] }:
       </div>
 
       {tab === 'reseau' && d && <ReseauTab reseau={d.reseau} isAdmin={isAdmin} onSaved={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
-      {tab === 'catalogue' && d && <CatalogueTab reseau={d.reseau} isAdmin={isAdmin} onReseau={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
+      {tab === 'catalogue' && d && <CatalogueTab reseau={d.reseau} onReseau={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
       {(tab === 'reseau' || tab === 'catalogue') && !d && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement…</div>}
 
       {tab === 'impl' && c && d && (
@@ -474,7 +474,8 @@ function ReseauTab({ reseau, isAdmin, onSaved }: { reseau: ImplReseau; isAdmin: 
 /* Onglet « Catalogue des postes » : la base de l'investissement. Chaque poste
  * se déplie sur ses lignes (produit, fournisseur, prix net) ; le brut du poste
  * est la somme de ses lignes, le retenu = brut × échelle. Édition admin. */
-function CatalogueTab({ reseau, isAdmin, onReseau }: { reseau: ImplReseau; isAdmin: boolean; onReseau: (r: ImplReseau) => void }) {
+function CatalogueTab({ reseau, onReseau }: { reseau: ImplReseau; onReseau: (r: ImplReseau) => void }) {
+  const isAdmin = true   // édition ouverte à tous les consultants connectés (décision client)
   const [openPoste, setOpenPoste] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const run = async (p: Promise<ImplReseau | null>) => {
@@ -493,7 +494,7 @@ function CatalogueTab({ reseau, isAdmin, onReseau }: { reseau: ImplReseau; isAdm
     <div>
       <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 14px', maxWidth: '96ch' }}>
         La base de l'investissement : les {reseau.postes.length} postes du budget et leurs lignes de catalogue <span style={mono}>crm_loc_ref_postes · crm_loc_ref_lignes</span>.
-        Le brut d'un poste est la somme de ses lignes ; le montant retenu au budget = brut × échelle. Les modules ne comptent que si le compteur de surfaces du dossier les active.{isAdmin ? '' : ' Lecture seule : l\'édition est réservée aux administrateurs.'}
+        Le brut d'un poste est la somme de ses lignes ; le montant retenu au budget = brut × échelle. Les modules ne comptent que si le compteur de surfaces du dossier les active.
       </div>
       <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
         {([['Postes', String(reseau.postes.length)], ['Lignes au catalogue', String(nLignes)], ['Total brut', fmtE(totBrut)], ['Total retenu (échelles appliquées)', fmtE(totRetenu)]] as const).map(([l, v]) => (

@@ -4283,8 +4283,6 @@ try {
     /* Catalogue des postes (base de l'investissement) — édition réservée aux admins. */
     if ($method === 'PUT' && preg_match('#^/implantations-postes/([a-z_]{2,60})$#', $path, $m)) {
         ensure_crm_loc_schema();
-        $u = crm_current_user();
-        if (($u['role'] ?? '') !== 'admin') out(['error' => 'admin_only'], 403);
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         $sets = []; $vals = [];
@@ -4300,8 +4298,6 @@ try {
     }
     if ($method === 'POST' && $path === '/implantations-lignes') {
         ensure_crm_loc_schema();
-        $u = crm_current_user();
-        if (($u['role'] ?? '') !== 'admin') out(['error' => 'admin_only'], 403);
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b) || empty($b['poste'])) out(['error' => 'bad_body'], 422);
         $ok = db()->prepare('SELECT crm_loc_refp_code FROM crm_loc_ref_postes WHERE crm_loc_refp_code = ?');
@@ -4317,8 +4313,6 @@ try {
     }
     if ($method === 'PUT' && preg_match('#^/implantations-lignes/(\d+)$#', $path, $m)) {
         ensure_crm_loc_schema();
-        $u = crm_current_user();
-        if (($u['role'] ?? '') !== 'admin') out(['error' => 'admin_only'], 403);
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         $sets = []; $vals = [];
@@ -4332,8 +4326,6 @@ try {
     }
     if ($method === 'DELETE' && preg_match('#^/implantations-lignes/(\d+)$#', $path, $m)) {
         ensure_crm_loc_schema();
-        $u = crm_current_user();
-        if (($u['role'] ?? '') !== 'admin') out(['error' => 'admin_only'], 403);
         db()->prepare('DELETE FROM crm_loc_ref_lignes WHERE crm_loc_refl_id = ?')->execute([(int) $m[1]]);
         audit_log('implantation_ligne_deleted', 'implantation', $m[1], []);
         out(crm_loc_ref_out());
