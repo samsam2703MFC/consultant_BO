@@ -3052,12 +3052,17 @@ function create_manual_candidate($b): array
         if ($ok) $campaignId = $cid;
     }
 
+    // Profil optionnel dès l'encodage : sexe + tranche d'âge (mêmes valeurs que la fiche).
+    $gender = in_array($b['gender'] ?? '', ['homme', 'femme'], true) ? (string) $b['gender'] : '';
+    $ageBracket = in_array($b['ageBracket'] ?? '', ['<25', '25-35', '35-45', '45-55', '55+'], true) ? (string) $b['ageBracket'] : '';
+
     $u = crm_current_user();
     $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_candidates')->fetchColumn();
     $st = db()->prepare('INSERT INTO crm_candidates
         (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,
-         first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,created_at)
-        VALUES (?,?,?,?,?,0,?,0,\'\',NULL,\'\',?,?,?,?,?,?,?,1,?,?,?)');
+         first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,created_at,
+         gender,age_bracket)
+        VALUES (?,?,?,?,?,0,?,0,\'\',NULL,\'\',?,?,?,?,?,?,?,1,?,?,?,?,?)');
     $createdAt = crm_datetime_or_now($b['createdAt'] ?? null);
     $st->execute([
         $pos, $name,
@@ -3074,6 +3079,7 @@ function create_manual_candidate($b): array
         isset($b['notes']) && trim((string) $b['notes']) !== '' ? (string) $b['notes'] : null,
         mb_substr((string) ($u['name'] ?? ''), 0, 160),
         $createdAt,
+        $gender, $ageBracket,
     ]);
     $id = (int) db()->lastInsertId();
     $r = db()->query('SELECT * FROM crm_candidates WHERE id = ' . $id)->fetch();
@@ -3094,6 +3100,7 @@ function create_manual_candidate($b): array
         'campaignId' => $r['campaign_id'] !== null ? (int) $r['campaign_id'] : null,
         'manual' => true, 'notesText' => (string) ($r['notes_text'] ?? ''),
         'createdBy' => (string) $r['created_by'], 'createdAt' => (string) $r['created_at'],
+        'gender' => (string) ($r['gender'] ?? ''), 'ageBracket' => (string) ($r['age_bracket'] ?? ''),
         'portal' => null,
     ]];
 }

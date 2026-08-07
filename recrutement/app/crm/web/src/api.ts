@@ -413,6 +413,7 @@ export async function createCandidate(data: {
   firstName: string; lastName: string; email?: string; phone?: string; postalCode?: string
   leadStatus?: string; source?: string; campaignId?: number | null
   zone?: string; stageIdx?: number; notes?: string; createdAt?: string
+  gender?: string; ageBracket?: string
 }): Promise<Candidate | null> {
   try {
     const r = await apiFetch('/candidates', {

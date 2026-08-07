@@ -2760,6 +2760,8 @@ function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
   const [source, setSource] = useState('')
   const [campaignId, setCampaignId] = useState<string>('')
   const [zone, setZone] = useState('')
+  const [gender, setGender] = useState('')
+  const [ageBracket, setAgeBracket] = useState('')
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -2784,6 +2786,7 @@ function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
       postalCode: postalCode.trim(),
       source: source.trim(), campaignId: campaignId ? Number(campaignId) : null,
       zone: zone.trim(), stageIdx: 0, notes: notes.trim(),
+      gender, ageBracket,
     })
     setBusy(false)
     if (c) onCreated(c); else setErr("Échec de l'enregistrement. Vérifiez votre connexion et réessayez.")
@@ -2807,6 +2810,33 @@ function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
             <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Téléphone</label><input className="crm-in" style={field} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+32 4 …" /></div>
             <div style={{ flex: '0 1 130px', minWidth: 110 }}><label style={lbl}>Code postal</label><input className="crm-in" inputMode="numeric" maxLength={12} style={field} value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="1435" /></div>
           </div>
+          {/* Profil : mêmes badges que la fiche candidat (re-cliquer désélectionne). */}
+          {(() => {
+            const chipStyle = (on: boolean): React.CSSProperties => ({
+              border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.15)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : '#5C5950',
+              borderRadius: 999, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto',
+            })
+            return (
+              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                <div style={{ flex: '0 0 auto' }}>
+                  <label style={lbl}>Sexe</label>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {([['homme', 'Homme'], ['femme', 'Femme']] as const).map(([v, txt]) => (
+                      <button key={v} onClick={() => setGender(gender === v ? '' : v)} style={chipStyle(gender === v)}>{txt}</button>
+                    ))}
+                  </div>
+                </div>
+                <div style={{ flex: 1, minWidth: 220 }}>
+                  <label style={lbl}>Tranche d'âge</label>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {AGE_BRACKETS.map((b) => (
+                      <button key={b} onClick={() => setAgeBracket(ageBracket === b ? '' : b)} style={chipStyle(ageBracket === b)}>{b}</button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )
+          })()}
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 150 }}>
               <label style={lbl}>Source / provenance</label>
