@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import FrDateTimeInput from './FrDateTimeInput'
 import {
   listAppointments, saveAppointment, deleteAppointment, getSettings, saveSettings, locationText,
   APPT_TYPES, apptTypeLabel,
@@ -344,11 +345,11 @@ function ApptDrawer({ draft, candidates, stages, gcalConfigured, locations, onCl
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
             <div>
               <label style={label}>Début *</label>
-              <input type="datetime-local" style={input} value={d.startsAt} onChange={(e) => patch({ startsAt: e.target.value })} />
+              <FrDateTimeInput value={d.startsAt} onChange={(v) => patch({ startsAt: v })} />
             </div>
             <div>
               <label style={label}>Fin</label>
-              <input type="datetime-local" style={input} value={d.endsAt} onChange={(e) => patch({ endsAt: e.target.value })} />
+              <FrDateTimeInput value={d.endsAt} onChange={(v) => patch({ endsAt: v })} />
             </div>
           </div>
           {/* Type de rendez-vous — obligatoire (#7) */}

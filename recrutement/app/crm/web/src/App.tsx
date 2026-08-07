@@ -18,6 +18,7 @@ import Analytics from './Analytics'
 import SettingsHub, { type SettingsHubTab } from './SettingsHub'
 import FormFillModal from './FormFill'
 import Consultants from './Consultants'
+import FrDateTimeInput from './FrDateTimeInput'
 
 const ACCENT = '#8D1D2C'
 const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
@@ -2057,7 +2058,7 @@ function StageAppointmentCard({ candidate, stage, locations }: { candidate: stri
         Durée&nbsp;: <b>{durLabel}</b>{stage.apptLocation ? <> · Lieu&nbsp;: <b>{stage.apptLocation}</b></> : ''}
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} style={{ flex: '1 1 200px', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 9, padding: '9px 11px', fontSize: '13px', fontFamily: 'inherit', color: '#232220', outline: 'none' }} />
+        <FrDateTimeInput value={when} onChange={setWhen} style={{ flex: '1 1 220px' }} />
         <button onClick={() => { if (!when) { setDone({ ok: false, msg: 'Choisissez une date et une heure.' }); return } setDone(null); setConfirming(true) }}
           style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Planifier…</button>
       </div>
@@ -2138,7 +2139,7 @@ function AppointmentConfirmModal({ candidate, stage, when, durMin, locations, on
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div>
             <label style={lbl}>Date et heure *</label>
-            <input type="datetime-local" className="crm-in" style={fld} value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+            <FrDateTimeInput value={startsAt} onChange={setStartsAt} />
           </div>
           <div>
             <label style={lbl}>Type de rendez-vous *</label>
