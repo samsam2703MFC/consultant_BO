@@ -69,7 +69,7 @@ export const stopStage = (c: Candidate) => (c.closedStageIdx ?? c.stageIdx)
  * (stageChangedAt), sinon il court depuis l'encodage. Paliers de couleur :
  * 2 j neutre, 4 j ambre, 7 j bordeaux, 10 j piste morte (💀).
  * Aucun badge pour un dossier clôturé ou sans date d'encodage. */
-export type Freshness = { kind: 'new' } | { kind: 'age'; days: number; tier: 2 | 4 | 7 | 10 }
+export type Freshness = { kind: 'new' } | { kind: 'age'; days: number; tier: 0 | 2 | 4 | 7 | 10 }
 
 const parseDbDate = (s?: string): Date | null => {
   if (!s) return null
@@ -85,8 +85,9 @@ export function freshness(c: Candidate, now = Date.now()): Freshness | null {
   if (now - created.getTime() < 12 * 3600_000) return { kind: 'new' }
   const ref = parseDbDate(c.stageChangedAt) ?? created
   const days = Math.floor((now - ref.getTime()) / 86_400_000)
-  if (days < 2) return null
-  return { kind: 'age', days, tier: days >= 10 ? 10 : days >= 7 ? 7 : days >= 4 ? 4 : 2 }
+  // Badge toujours allumé (demande client) : avant 2 j d'inactivité, palier 0
+  // — pastille neutre très claire, « tout va bien ».
+  return { kind: 'age', days, tier: days >= 10 ? 10 : days >= 7 ? 7 : days >= 4 ? 4 : days >= 2 ? 2 : 0 }
 }
 
 /** Info-bulle du badge : « Encodé le 28/07/2026 par Pierre · dernière étape validée le 04/08/2026 ». */

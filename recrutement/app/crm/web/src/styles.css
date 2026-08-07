@@ -187,7 +187,14 @@ button, input, select, textarea { font-family: inherit; }
 /* À 10 px, le chiffre n'est plus lisible : point plein, couleur = palier
    (le nombre de jours reste dans l'info-bulle au survol). */
 .crm-fresh--new { background: #1A6629; }
+.crm-fresh--t0  { background: #E2DCD1; }   /* état par défaut « tout va bien », toujours visible */
 .crm-fresh--t2  { background: #C9C2B6; }
 .crm-fresh--t4  { background: #E38A3C; }
 .crm-fresh--t7  { background: #8D1D2C; }
 .crm-fresh--t10 { background: #232220; }
+
+/* « Candidats par localisation » : 3 tuiles par ligne (~30 % plus larges que
+   l'ancien auto-fill 320 px), 2 puis 1 colonne sur écrans étroits. */
+.crm-loc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+@media (max-width: 1100px) { .crm-loc-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 720px)  { .crm-loc-grid { grid-template-columns: 1fr; } }

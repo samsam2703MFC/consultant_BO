@@ -785,6 +785,16 @@ export async function uploadDocument(file: File, meta: { name?: string; typeId?:
   } catch { return null }
 }
 
+/** Corrige & met en forme une annotation via l'IA. Renvoie {text} ou {error}. */
+export async function polishNote(text: string): Promise<{ text?: string; error?: string }> {
+  try {
+    const r = await apiFetch('/notes/polish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d && d.text) return { text: d.text as string }
+    return { error: (d && (d.error + (d.detail ? ' — ' + d.detail : ''))) || 'error' }
+  } catch { return { error: 'network' } }
+}
+
 /** Run the AI reading/interpretation on a document. Returns {ai} or {error}. */
 export async function analyzeDocument(id: number): Promise<{ ai?: DocAI; error?: string }> {
   try {

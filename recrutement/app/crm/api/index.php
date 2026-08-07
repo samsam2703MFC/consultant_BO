@@ -4276,6 +4276,43 @@ try {
     if ($method === 'POST' && preg_match('#^/documents/(\d+)/analyze$#', $path, $m)) {
         out(ai_analyze((int) $m[1]));
     }
+    /* Mini bouton « Corriger » des annotations : orthographe + mise en forme
+     * par l'IA (même clé/modèle que l'analyse de documents), sens préservé. */
+    if ($method === 'POST' && $path === '/notes/polish') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $text = is_array($b) ? trim((string) ($b['text'] ?? '')) : '';
+        if ($text === '') out(['error' => 'empty_text'], 422);
+        $key = ai_key();
+        if (!$key) out(['error' => 'ai_not_configured'], 400);
+        $prompt = "Corrige l'orthographe, la grammaire et la ponctuation de cette annotation de CRM (rédigée en français) et mets-la légèrement en forme : phrases complètes et claires, tirets pour les énumérations si utile. Conserve STRICTEMENT le sens, le ton, les noms propres, chiffres, dates et abréviations métier — n'ajoute, ne retire et n'invente aucune information. Réponds UNIQUEMENT avec le texte corrigé, sans commentaire ni guillemets.\n\nAnnotation :\n" . mb_substr($text, 0, 8000);
+        $payload = json_encode([
+            'model' => ai_model(), 'max_tokens' => 2000,
+            'messages' => [['role' => 'user', 'content' => $prompt]],
+        ], JSON_UNESCAPED_UNICODE);
+        $ch = curl_init('https://api.anthropic.com/v1/messages');
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_HTTPHEADER     => ['x-api-key: ' . $key, 'anthropic-version: 2023-06-01', 'content-type: application/json'],
+            CURLOPT_POSTFIELDS     => $payload,
+            CURLOPT_TIMEOUT        => 60,
+        ]);
+        $resp = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $cerr = curl_error($ch);
+        curl_close($ch);
+        if ($resp === false) out(['error' => 'ai_request_failed', 'detail' => $cerr], 502);
+        $data = json_decode((string) $resp, true);
+        if ($code >= 400) out(['error' => 'ai_error', 'status' => $code, 'detail' => $data['error']['message'] ?? mb_substr((string) $resp, 0, 300)], 502);
+        if (($data['stop_reason'] ?? '') === 'refusal') out(['error' => 'ai_refusal'], 200);
+        $outText = '';
+        foreach (($data['content'] ?? []) as $blk) {
+            if (($blk['type'] ?? '') === 'text') $outText .= $blk['text'];
+        }
+        $outText = trim($outText);
+        if ($outText === '') out(['error' => 'ai_empty'], 502);
+        out(['ok' => true, 'text' => $outText]);
+    }
     if ($method === 'DELETE' && preg_match('#^/documents/(\d+)$#', $path, $m)) {
         db()->prepare('DELETE FROM crm_documents WHERE id = ?')->execute([(int) $m[1]]);
         out(['ok' => true]);

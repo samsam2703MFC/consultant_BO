@@ -4,7 +4,7 @@ import {
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
   freshness, freshTip, nowDb,
 } from './data'
-import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -191,6 +191,10 @@ export default function App() {
   const [quickNote, setQuickNote] = useState(false)
   const navRef = useRef<HTMLDivElement>(null)
   const acctRef = useRef<HTMLDivElement>(null)
+  // Zone « Ajouter une annotation » : focalisée et centrée à l'ouverture de la fiche.
+  const noteRef = useRef<HTMLTextAreaElement>(null)
+  // Mini bouton ✨ « Corriger » : correction orthographe + mise en forme par l'IA.
+  const [notePolishing, setNotePolishing] = useState(false)
   const [settings, setSettings] = useState<AiSettings | null>(null)
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [addOpen, setAddOpen] = useState(false)
@@ -267,6 +271,17 @@ export default function App() {
   }
   /** Ouvre la messagerie filtrée sur la conversation du candidat. */
   const openCandidateMail = (name: string) => { setMsgFocus(name); set({ view: 'messagerie', openIdx: null, openCand: null }) }
+
+  // À l'ouverture du panneau d'étape (« Gérer les documents & annotations ») :
+  // focus automatique sur la zone d'annotation, centrée au milieu (demande client).
+  useEffect(() => {
+    if (!s.stageModalOpen) return
+    const t = setTimeout(() => {
+      noteRef.current?.focus({ preventScroll: true })
+      noteRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }, 300)
+    return () => clearTimeout(t)
+  }, [s.stageModalOpen])
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const showFlash = (ok: boolean, msg: string) => {
@@ -1063,7 +1078,8 @@ export default function App() {
                 <h1 style={{ ...h1, marginBottom: 10 }}>Candidats par localisation</h1>
                 <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '58ch' }}>Quels candidats sont positionnés sur quel emplacement. Les emplacements affichés proviennent de l'onglet « Emplacements ».</p>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(320px,1fr))', gap: 16 }}>
+              {/* 3 tuiles par ligne (demande client : colonnes ~30 % plus larges). */}
+              <div className="crm-loc-grid">
                 {(() => {
                   // Buckets derived from the live emplacements (cd_opportunities) so
                   // this view stays in sync with the « Emplacements » tab. Any
@@ -1685,12 +1701,29 @@ export default function App() {
                   </div>
                   )}
                   <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: 12 }}>
-                    <textarea className="crm-in" rows={2} value={s.noteDraft} onChange={(e) => set({ noteDraft: e.target.value })} placeholder="Ajouter une annotation…" style={{ width: '100%', boxSizing: 'border-box', border: 'none', background: 'none', fontSize: '13.5px', lineHeight: 1.5, color: '#232220', outline: 'none', resize: 'vertical' }} />
+                    {/* Zone 4× plus grande (8 lignes au lieu de 2) + focus auto centré à l'ouverture. */}
+                    <textarea ref={noteRef} className="crm-in" rows={8} value={s.noteDraft} onChange={(e) => set({ noteDraft: e.target.value })} placeholder="Ajouter une annotation…"
+                      onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' })}
+                      style={{ width: '100%', boxSizing: 'border-box', border: 'none', background: 'none', fontSize: '13.5px', lineHeight: 1.5, color: '#232220', outline: 'none', resize: 'vertical' }} />
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
                       <div style={{ display: 'flex', gap: 3, background: '#F4EFE8', borderRadius: 9, padding: 3, flex: 1, maxWidth: 230 }}>
                         <button onClick={() => set({ notePrivate: false })} style={s.notePrivate ? segOff : { ...segBase, color: '#1A6629', background: '#E7F2EA' }}><EyeTiny />Publique</button>
                         <button onClick={() => set({ notePrivate: true })} style={s.notePrivate ? { ...segBase, color: '#5C5950', background: '#F1ECE4' } : segOff}><LockTiny />Privée</button>
                       </div>
+                      <button
+                        disabled={notePolishing || !s.noteDraft.trim()}
+                        onClick={async () => {
+                          const t = s.noteDraft.trim(); if (!t || notePolishing) return
+                          setNotePolishing(true)
+                          const r = await polishNote(t)
+                          setNotePolishing(false)
+                          if (r.text) set({ noteDraft: r.text })
+                          else showFlash(false, r.error?.startsWith('ai_not_configured') ? 'IA non configurée — renseignez la clé dans les Paramètres.' : 'Correction indisponible pour le moment — réessayez.')
+                        }}
+                        title="Corriger l'orthographe et mettre en forme l'annotation (IA)"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flex: '0 0 auto', border: '1px solid rgba(35,34,32,.15)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '5px 10px', fontSize: '11px', fontWeight: 600, cursor: notePolishing || !s.noteDraft.trim() ? 'default' : 'pointer', fontFamily: 'inherit', opacity: notePolishing || !s.noteDraft.trim() ? .5 : 1 }}>
+                        ✨ {notePolishing ? 'Correction…' : 'Corriger'}
+                      </button>
                       <span style={{ flex: 1 }} />
                       <button className="crm-cta" onClick={submitNote} style={{ border: 'none', background: '#232220', color: '#fff', borderRadius: 9, padding: '9px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s' }}>Ajouter</button>
                     </div>
