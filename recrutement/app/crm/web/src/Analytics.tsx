@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react'
-import { type Candidate, type Stage, isSuccessClosure, isConverted, stopStage } from './data'
+import { type Candidate, type Stage, isSuccessClosure, isConverted, stopStage, AGE_BRACKETS } from './data'
 import { saveSettings, type AiSettings, type Campaign } from './api'
 import GeoSection from './GeoAnalysis'
 
@@ -57,12 +57,24 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
     })
     const overTime = [...byMonth.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-12)
       .map(([k, value]) => { const [y, mo] = k.split('-'); return { label: `${FR_MONTHS_SHORT[Number(mo) - 1]} ${y.slice(2)}`, value } })
+    // Profil : sexe et tranche d'âge (badges de la fiche / de l'encodage).
+    const count = (list: Candidate[]) => list.length
+    const byGender = [
+      { label: 'Hommes', value: count(candidates.filter((c) => c.gender === 'homme')) },
+      { label: 'Femmes', value: count(candidates.filter((c) => c.gender === 'femme')) },
+      { label: 'Non renseigné', value: count(candidates.filter((c) => !c.gender)) },
+    ]
+    const byAge = [
+      ...AGE_BRACKETS.map((b) => ({ label: b, value: count(candidates.filter((c) => c.ageBracket === b)) })),
+      { label: 'Non renseigné', value: count(candidates.filter((c) => !c.ageBracket)) },
+    ]
     return {
       total, active: active.length, success: success.length, abandons: abandons.length,
       conv: total ? Math.round((success.length / total) * 100) : 0,
       byZone: [...byZone.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
       byStage, closuresByStage, abandonsByStage, abandonsOverTime: overTime,
       byReason: [...byReason.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
+      byGender, byAge,
     }
   }, [candidates, stages])
 
@@ -148,6 +160,8 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
         <div style={card}><h3 style={cardTitle}>Candidats en cours par étape</h3><Bars data={m.byStage} indexColor empty="Aucun candidat en cours." /></div>
         <div style={card}><h3 style={cardTitle}>Clôtures par étape</h3><Bars data={m.closuresByStage} indexColor empty="Aucune clôture." /></div>
         <div style={card}><h3 style={cardTitle}>Motifs d'abandon</h3><Bars data={m.byReason} color="#9B2C2C" empty="Aucun abandon enregistré." /></div>
+        <div style={card}><h3 style={cardTitle}>Répartition Hommes / Femmes</h3><Bars data={m.byGender} indexColor empty="Renseignez le sexe dans les fiches candidats." /></div>
+        <div style={card}><h3 style={cardTitle}>Répartition par tranche d'âge</h3><Bars data={m.byAge} color="#6b4420" empty="Renseignez la tranche d'âge dans les fiches candidats." /></div>
       </div>
 
       {/* ---- Abandons du parcours : étape d'arrêt, motifs, évolution ---- */}
