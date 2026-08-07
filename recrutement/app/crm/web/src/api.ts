@@ -793,6 +793,47 @@ export async function uploadDocument(file: File, meta: { name?: string; typeId?:
 }
 
 /** Corrige & met en forme une annotation via l'IA. Renvoie {text} ou {error}. */
+// ---- Relances & inactivité (config par étape, héritée des défauts globaux) ----
+export type FollowupCfg = {
+  enabled?: boolean | null; delayDays?: number | null; max?: number | null; intervalDays?: number | null
+  archiveDays?: number | null; archiveReason?: string | null; subject?: string | null; body?: string | null
+  notifyConsultant?: boolean | null; businessDays?: boolean | null; runHour?: number | null
+  excludedStatuses?: string[] | null
+}
+export type FollowupEntry = { candidate: string; email: string; reminderNo?: number }
+export type FollowupRunResult = {
+  dry?: boolean; skipped?: string
+  reminded: FollowupEntry[]; archived: FollowupEntry[]
+  byStage: Record<string, { stageIdx: number; stage: string; reminded: FollowupEntry[]; archived: FollowupEntry[] }>
+}
+export type FollowupLog = { candidate: string; stageIdx: number; stageLabel: string; event: string; reminderNo: number; trigger: string; payload?: { reason?: string; subject?: string } | null; createdAt: string }
+export type FollowupStat = { stageIdx: number; stageLabel: string; reminders: number; archived: number; candidates: number; replied: number }
+
+export async function followupDryRun(): Promise<FollowupRunResult | null> {
+  try { const r = await apiFetch('/followup/dry-run'); return r.ok ? await r.json() : null } catch { return null }
+}
+export async function followupRunNow(): Promise<FollowupRunResult | null> {
+  try { const r = await apiFetch('/followup/run', { method: 'POST' }); return r.ok ? await r.json() : null } catch { return null }
+}
+export async function followupLogs(prospect?: string): Promise<FollowupLog[]> {
+  try {
+    const r = await apiFetch('/followup/logs' + (prospect ? `?prospect=${encodeURIComponent(prospect)}` : ''))
+    if (!r.ok) return []
+    const d = await r.json()
+    return Array.isArray(d?.logs) ? d.logs : []
+  } catch { return [] }
+}
+export async function followupStats(): Promise<FollowupStat[]> {
+  try { const r = await apiFetch('/followup/stats'); const d = r.ok ? await r.json() : null; return Array.isArray(d?.stats) ? d.stats : [] } catch { return [] }
+}
+export async function followupReactivate(names: string[]): Promise<number> {
+  try {
+    const r = await apiFetch('/followup/reactivate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ names }) })
+    const d = r.ok ? await r.json() : null
+    return d?.reactivated ?? 0
+  } catch { return 0 }
+}
+
 export async function polishNote(text: string): Promise<{ text?: string; error?: string }> {
   try {
     const r = await apiFetch('/notes/polish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
@@ -841,6 +882,7 @@ export type AdCampaign = { name: string; provider: string; amount: number; zones
 
 export type AiSettings = {
   aiConfigured: boolean; aiModel: string; notePolishPrompt?: string
+  followupDefaults?: FollowupCfg
   gcalConfigured?: boolean; gcalCalendarId?: string | null; gcalCalendarId2?: string | null; gcalServiceEmail?: string; mapsApiKey?: string
   apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
@@ -883,6 +925,7 @@ export async function getSettings(): Promise<AiSettings> {
 }
 export async function saveSettings(data: {
   anthropicApiKey?: string; aiModel?: string; notePolishPrompt?: string
+  followupDefaults?: FollowupCfg
   leadMailEnabled?: boolean; leadMailTo?: string
   leadAckSubject?: string; leadAckBody?: string
   leadNotifySubject?: string; leadNotifyBody?: string

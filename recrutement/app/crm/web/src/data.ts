@@ -9,6 +9,9 @@ export type Stage = {
   // Bouton « Remplir le questionnaire » ajouté tout seul à l'e-mail d'étape
   // quand l'étape a un micro-module Questionnaire (true/absent = oui).
   formButton?: boolean
+  // Relance & inactivité : surcharges de CETTE étape — chaque clé absente/null
+  // hérite des défauts globaux (Paramètres). Voir FollowupCfg côté api.ts.
+  fu?: Record<string, unknown> | null
 }
 /** `type`/`subType` : notes générées par une action (ex. type 'appel',
  *  sous-type 'repondu' | 'sans_reponse') — rendues avec leur pictogramme
@@ -38,6 +41,10 @@ export type Candidate = {
   // Profil : sexe + tranche d'âge (badges de la fiche).
   gender?: 'homme' | 'femme' | ''
   ageBracket?: string
+  // Relances : dernière activité côté fiche (notes, appels, documents reçus…)
+  // + marqueur d'archivage automatique (réversible via « Réactiver »).
+  lastActivityAt?: string
+  autoArchived?: boolean
 }
 
 /** Tranches d'âge proposées dans la fiche (badges à sélection unique). */

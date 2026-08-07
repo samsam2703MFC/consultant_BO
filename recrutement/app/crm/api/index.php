@@ -3757,7 +3757,7 @@ try {
         ensure_followup_schema();
         $stats = [];
         try {
-            foreach (db()->query("SELECT stage_idx, stage_label, SUM(event='relance') AS reminders, SUM(event='archivage') AS archived, COUNT(DISTINCT candidate) AS candidates FROM crm_followup_logs GROUP BY stage_idx, stage_label ORDER BY stage_idx") as $r) {
+            foreach (db()->query("SELECT stage_idx, stage_label, SUM(event='relance') AS reminders, SUM(event='archivage') AS archived, COUNT(DISTINCT candidate) AS candidates FROM crm_followup_logs WHERE event IN ('relance','archivage') GROUP BY stage_idx, stage_label ORDER BY stage_idx") as $r) {
                 $replied = 0;
                 try {
                     $st = db()->prepare("SELECT COUNT(DISTINCT l.candidate) FROM crm_followup_logs l WHERE l.stage_idx = ? AND l.event='relance' AND EXISTS (SELECT 1 FROM crm_messages m WHERE m.prospect = l.candidate AND m.direction='entrant' AND m.created_at > l.created_at)");
@@ -3788,8 +3788,10 @@ try {
                 $backTo = isset($c['closed_stage_idx']) && $c['closed_stage_idx'] !== null ? (int) $c['closed_stage_idx'] : (int) $c['stage_idx'];
                 db()->prepare("UPDATE crm_candidates SET closed = 0, auto_archived = 0, closure_reason = NULL, closure_note = '', closed_date = '', closed_by = '', stage_idx = ?, stage_changed_at = NOW(), last_activity_at = NOW() WHERE id = ?")
                     ->execute([$backTo, (int) $c['id']]);
+                $lblSt = db()->prepare('SELECT name FROM crm_stages WHERE position = ? LIMIT 1');
+                $lblSt->execute([$backTo]);
                 db()->prepare("INSERT INTO crm_followup_logs (candidate, stage_idx, stage_label, event, reminder_no, trigger_by, entered_at, payload) VALUES (?,?,?,?,0,'manuel',NOW(),NULL)")
-                    ->execute([$name, $backTo, '', 'reactivation']);
+                    ->execute([$name, $backTo, (string) ($lblSt->fetchColumn() ?: ''), 'reactivation']);
                 audit_log('candidate_reactivated', 'candidate', $name, ['stage_idx' => $backTo]);
                 $done++;
             } catch (Throwable $e) { /* candidat suivant */ }

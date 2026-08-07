@@ -4,7 +4,7 @@ import {
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
   freshness, freshTip, nowDb,
 } from './data'
-import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -20,6 +20,7 @@ import SettingsHub, { type SettingsHubTab } from './SettingsHub'
 import FormFillModal from './FormFill'
 import Consultants from './Consultants'
 import FrDateTimeInput, { FrDateInput } from './FrDateTimeInput'
+import { FollowUpBlock, FollowupOverview } from './StageFollowUp'
 
 const ACCENT = '#8D1D2C'
 const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
@@ -259,6 +260,7 @@ export default function App() {
   const [search, setSearch] = useState('')
   const [searchResults, setSearchResults] = useState<SearchResult[]>([])
   const [candAppts, setCandAppts] = useState<Appointment[]>([])
+  const [candFuLogs, setCandFuLogs] = useState<FollowupLog[]>([])
   const [candFormAnswers, setCandFormAnswers] = useState<FormAnswerSet[]>([])
   // Module déplié dans la modale « Étape en cours » (menu déroulant des réponses).
   const [stageModalModuleOpen, setStageModalModuleOpen] = useState<number | null>(null)
@@ -598,6 +600,7 @@ export default function App() {
     if (c?.name) {
       listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))
       listAppointments(c.name).then((r) => setCandAppts(r.appointments))
+      followupLogs(c.name).then(setCandFuLogs)
       // Réponses aux questionnaires : colorent l'état des micro-modules de l'étape.
       if (c.email) listFormAnswers(c.email).then(setCandFormAnswers); else setCandFormAnswers([])
     } else { setCandMsgs([]); setCandAppts([]); setCandFormAnswers([]) }
@@ -706,7 +709,7 @@ export default function App() {
     // Rattachée à l'étape affichée dans le panneau : l'étape passée en
     // consultation si c'est le cas, sinon l'étape où en est le candidat.
     const stageIdx = cd ? (s.viewStage != null ? clamp(s.viewStage, N) : clamp(cd.stageIdx, N)) : null
-    patchCand((c) => { c.notes = [{ text: t, private: priv, author, date: "à l'instant", stageIdx } as Note, ...c.notes] })
+    patchCand((c) => { c.notes = [{ text: t, private: priv, author, date: "à l'instant", stageIdx } as Note, ...c.notes]; c.lastActivityAt = nowDb() })
     set({ noteDraft: '', notePrivate: true })
   }
   // Épingle / désépingle une annotation. Une note étoilée est mise à part
@@ -724,7 +727,7 @@ export default function App() {
     const now = new Date()
     const date = now.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + now.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
     const text = `📞 Appel au candidat — ${sub === 'repondu' ? 'Réponse obtenue' : 'Pas de réponse'} — étape : ${stageName}`
-    patchCand((c) => { c.notes = [{ text, private: false, author, date, stageIdx, type: 'appel', subType: sub } as Note, ...c.notes] })
+    patchCand((c) => { c.notes = [{ text, private: false, author, date, stageIdx, type: 'appel', subType: sub } as Note, ...c.notes]; if (sub === 'repondu') c.lastActivityAt = nowDb() })
     showFlash(true, sub === 'repondu' ? `Appel consigné : ${cd.name} a répondu.` : `Appel consigné : pas de réponse de ${cd.name}.`)
     window.setTimeout(() => setCallBusy(false), 700)
   }
@@ -1322,6 +1325,7 @@ export default function App() {
               {settingsTab === 'etapes' ? (
                 <div>
                   <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '0 0 16px', maxWidth: '60ch' }}>Un modèle d'e-mail, les documents à fournir et le caractère bloquant — configurés une fois, appliqués à tous les candidats. Cliquez sur l'engrenage d'une étape.</p>
+                  {settings && <FollowupOverview stages={s.stages} settings={settings} onSaved={setSettings} onOpenStage={(i) => set({ openIdx: i })} />}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {s.stages.map((stg, i) => (
                       <div key={i} className="crm-card" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 18, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px', boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
@@ -1404,6 +1408,7 @@ export default function App() {
                 </label>
               </div>
             </section>
+            <FollowUpBlock fu={cur.fu} onChange={(fu) => patchCur({ fu })} defaults={settings?.followupDefaults ?? {}} stageIdx={s.openIdx!} stageName={cur.name} />
             <section style={{ marginBottom: 28, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
                 <SectionHead icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></>} noMargin>Documents à fournir</SectionHead>
@@ -1534,6 +1539,33 @@ export default function App() {
                     {cd.closureNote && <div style={{ fontSize: '13px', lineHeight: 1.55, color: t.note }}>{cd.closureNote}</div>}
                     <button className="crm-add" onClick={() => window.print()} style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 7, border: `1px solid ${t.chipBd}`, background: '#fff', color: t.fg, borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}><Printer sm />Imprimer le dossier complet</button>
                   </div>
+                  )
+                })()}
+                {/* Relances automatiques : dernière relance envoyée + archivage auto
+                    (traçable via crm_followup_logs) avec réactivation en un clic. */}
+                {(() => {
+                  const lastRel = candFuLogs.find((l) => l.event === 'relance')
+                  const auto = !!cd.closed && !!cd.autoArchived
+                  if (!lastRel && !auto) return null
+                  const fmt = (dt: string) => { const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(dt); return m ? `${m[3]}/${m[2]}/${m[1]} à ${m[4]}h${m[5]}` : dt }
+                  const stopName = s.stages[stopStage(cd)]?.name
+                  const badge = (bd: string, fg: string): React.CSSProperties => ({ fontSize: '11.5px', fontWeight: 600, background: '#fff', border: `1px solid ${bd}`, color: fg, borderRadius: 999, padding: '4px 12px', flex: '0 0 auto' })
+                  return (
+                    <div style={{ background: '#FBF6EC', border: '1px solid rgba(158,113,35,.22)', borderRadius: 14, padding: '13px 18px', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
+                      {lastRel && <span style={badge('rgba(158,113,35,.32)', '#8A6215')}>⏰ Relance n° {lastRel.reminderNo} envoyée le {fmt(lastRel.createdAt)} (étape : {lastRel.stageLabel})</span>}
+                      {auto && <span style={badge('rgba(155,44,44,.3)', '#9B2C2C')}>Archivé automatiquement{cd.closedDate ? ` le ${cd.closedDate}` : ''}{stopName ? ` depuis « ${stopName} »` : ''}{cd.closureReason ? ` — ${cd.closureReason}` : ''}</span>}
+                      {auto && (
+                        <button
+                          onClick={async () => {
+                            const n = await followupReactivate([cd.name])
+                            if (n > 0) { showFlash(true, `Candidat réactivé — il reprend à l'étape « ${stopName ?? '—'} ».`); setTimeout(() => window.location.reload(), 900) }
+                            else showFlash(false, 'Réactivation impossible — vérifiez la connexion et réessayez.')
+                          }}
+                          style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '7px 16px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }}>
+                          Réactiver
+                        </button>
+                      )}
+                    </div>
                   )
                 })()}
                 {candInfoOpen && (
@@ -1783,7 +1815,7 @@ export default function App() {
                           </div>
                           {received
                             ? <button onClick={() => patchCand((c) => { const o = { ...c.docState }; delete o[key]; c.docState = o })} style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#8A847C', borderRadius: 8, padding: '6px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>Retirer</button>
-                            : <label style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}><Paperclip />Joindre<input type="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) { const nm = f.name; patchCand((c) => { c.docState = { ...c.docState, [key]: { received: true, file: nm } } }) } }} style={{ display: 'none' }} /></label>}
+                            : <label style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}><Paperclip />Joindre<input type="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) { const nm = f.name; patchCand((c) => { c.docState = { ...c.docState, [key]: { received: true, file: nm } }; c.lastActivityAt = nowDb() }) } }} style={{ display: 'none' }} /></label>}
                         </div>
                       )
                     })}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listMessages, listDocuments, type Message, type DocItem } from './api'
-import { type Candidate, type Stage, initials } from './data'
+import { listMessages, listDocuments, followupReactivate, type Message, type DocItem } from './api'
+import { type Candidate, type Stage, initials, stopStage } from './data'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -21,7 +21,7 @@ export default function Archives({ candidates, stages }: { candidates: Candidate
   const [messages, setMessages] = useState<Message[]>([])
   const [documents, setDocuments] = useState<DocItem[]>([])
   const [loading, setLoading] = useState(true)
-  const [mode, setMode] = useState<'candidat' | 'localisation'>('candidat')
+  const [mode, setMode] = useState<'candidat' | 'localisation' | 'auto'>('candidat')
   const [selected, setSelected] = useState<string>('')     // candidate name or zone
   const [q, setQ] = useState('')
   const [printTarget, setPrintTarget] = useState<{ kind: 'dossier' | 'emails' | 'zone'; id: string } | null>(null)
@@ -87,15 +87,17 @@ export default function Archives({ candidates, stages }: { candidates: Candidate
           </p>
         </div>
         <div style={{ display: 'flex', gap: 4, background: '#F1ECE4', borderRadius: 11, padding: 3 }}>
-          {(['candidat', 'localisation'] as const).map((m) => (
-            <button key={m} onClick={() => { setMode(m); setSelected('') }} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, padding: '7px 14px', borderRadius: 9, background: mode === m ? '#fff' : 'transparent', color: mode === m ? ACCENT : '#8A847C', boxShadow: mode === m ? '0 1px 3px rgba(35,34,32,.12)' : 'none' }}>{m === 'candidat' ? 'Par candidat' : 'Par localisation'}</button>
+          {(['candidat', 'localisation', 'auto'] as const).map((m) => (
+            <button key={m} onClick={() => { setMode(m); setSelected('') }} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, padding: '7px 14px', borderRadius: 9, background: mode === m ? '#fff' : 'transparent', color: mode === m ? ACCENT : '#8A847C', boxShadow: mode === m ? '0 1px 3px rgba(35,34,32,.12)' : 'none' }}>{m === 'candidat' ? 'Par candidat' : m === 'localisation' ? 'Par localisation' : 'Archivés auto'}</button>
           ))}
         </div>
       </div>
 
       <input style={{ ...input, marginBottom: 16 }} placeholder="Rechercher un candidat, un objet, un contenu d'e-mail…" value={q} onChange={(e) => setQ(e.target.value)} />
 
-      {loading ? <div style={{ fontSize: '13.5px', color: '#B8B2A8' }}>Chargement…</div> : (
+      {loading ? <div style={{ fontSize: '13.5px', color: '#B8B2A8' }}>Chargement…</div> : mode === 'auto' ? (
+        <AutoArchivedPanel candidates={candidates} stages={stages} q={ql} onOpen={(name) => { setMode('candidat'); setSelected(name) }} />
+      ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(210px, 280px) 1fr', gap: 18, alignItems: 'start' }} className="crm-msg-grid">
           {/* Left list */}
           <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, overflow: 'hidden', maxHeight: 560, overflowY: 'auto' }}>
@@ -156,6 +158,74 @@ export default function Archives({ candidates, stages }: { candidates: Candidate
           return <PrintCandidate b={b} stages={stages} emailsOnly={printTarget.kind === 'emails'} />
         })()}
       </div>
+    </div>
+  )
+}
+
+/** Candidats archivés automatiquement (relances sans réponse) : filtre par étape
+ *  de sortie + réactivation individuelle ou en masse. La réactivation remet le
+ *  candidat à l'étape où il s'était arrêté (serveur : /followup/reactivate). */
+function AutoArchivedPanel({ candidates, stages, q, onOpen }: { candidates: Candidate[]; stages: Stage[]; q: string; onOpen: (name: string) => void }) {
+  const [stageFilter, setStageFilter] = useState<string>('')   // '' = toutes, sinon index en texte
+  const [checked, setChecked] = useState<Record<string, boolean>>({})
+  const [busy, setBusy] = useState(false)
+  const list = useMemo(() => candidates
+    .filter((c) => c.closed && c.autoArchived)
+    .filter((c) => !q || c.name.toLowerCase().includes(q) || (c.zone || '').toLowerCase().includes(q))
+    .filter((c) => stageFilter === '' || stopStage(c) === Number(stageFilter))
+    .sort((a, b) => (b.closedDate || '').localeCompare(a.closedDate || '') || a.name.localeCompare(b.name)),
+    [candidates, q, stageFilter])
+  const selNames = list.filter((c) => checked[c.name]).map((c) => c.name)
+  const allChecked = list.length > 0 && selNames.length === list.length
+  const reactivate = async (names: string[]) => {
+    if (busy || names.length === 0) return
+    setBusy(true)
+    const n = await followupReactivate(names)
+    if (n > 0) window.location.reload()
+    else { setBusy(false); alert('Réactivation impossible — vérifiez la connexion et réessayez.') }
+  }
+  const chip: React.CSSProperties = { fontSize: '11px', fontWeight: 600, background: '#F7EFE6', border: '1px solid rgba(141,29,44,.18)', color: ACCENT, borderRadius: 999, padding: '3px 10px', display: 'inline-block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
+  return (
+    <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 14, padding: 18 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+        <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, flex: '1 1 auto' }}>
+          Archivés automatiquement — {list.length} candidat(s)
+        </div>
+        <select value={stageFilter} onChange={(e) => { setStageFilter(e.target.value); setChecked({}) }} style={{ fontFamily: FONT, fontSize: '12.5px', color: '#3A3833', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 9, padding: '7px 10px', cursor: 'pointer', flex: '0 0 auto' }}>
+          <option value="">Toutes les étapes de sortie</option>
+          {stages.map((s, i) => <option key={i} value={i}>{s.name}</option>)}
+        </select>
+        <button disabled={busy || selNames.length === 0} onClick={() => reactivate(selNames)}
+          style={{ border: 'none', background: selNames.length ? ACCENT : '#C7C1B6', color: '#fff', borderRadius: 999, padding: '8px 16px', fontSize: '12.5px', fontWeight: 600, cursor: selNames.length && !busy ? 'pointer' : 'default', fontFamily: FONT, flex: '0 0 auto' }}>
+          {busy ? 'Réactivation…' : `Réactiver la sélection${selNames.length ? ` (${selNames.length})` : ''}`}
+        </button>
+      </div>
+      {list.length === 0 ? <Empty t="Aucun candidat archivé automatiquement (avec ce filtre)." /> : (
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 4px 10px', fontSize: '12px', color: '#8A847C', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+            <input type="checkbox" checked={allChecked} onChange={(e) => { const on = e.target.checked; const next: Record<string, boolean> = {}; if (on) list.forEach((c) => { next[c.name] = true }); setChecked(next) }} style={{ flex: '0 0 auto' }} />
+            Tout sélectionner
+          </label>
+          {list.map((c) => {
+            const stg = stages[stopStage(c)]?.name ?? '—'
+            return (
+              <div key={c.name} style={{ display: 'flex', alignItems: 'center', gap: 10, borderTop: '1px solid rgba(35,34,32,.06)', padding: '10px 4px' }}>
+                <input type="checkbox" checked={!!checked[c.name]} onChange={(e) => setChecked({ ...checked, [c.name]: e.target.checked })} style={{ flex: '0 0 auto' }} />
+                <button onClick={() => onOpen(c.name)} style={{ flex: 1, minWidth: 0, textAlign: 'left', border: 'none', background: 'none', cursor: 'pointer', padding: 0, fontFamily: FONT }}>
+                  <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</div>
+                  <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.zone || '—'}{c.closureReason ? ` · ${c.closureReason}` : ''}</div>
+                </button>
+                {/* Colonnes fixes : étape de sortie, date, action — badges alignés. */}
+                <div style={{ width: 170, flex: '0 0 auto' }}><span style={chip}>{stg}</span></div>
+                <div style={{ width: 84, flex: '0 0 auto', fontSize: '11.5px', color: '#8A847C' }}>{c.closedDate || '—'}</div>
+                <div style={{ width: 92, flex: '0 0 auto' }}>
+                  <button disabled={busy} onClick={() => reactivate([c.name])} style={{ width: '100%', border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 999, padding: '6px 0', fontSize: '11.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>Réactiver</button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
