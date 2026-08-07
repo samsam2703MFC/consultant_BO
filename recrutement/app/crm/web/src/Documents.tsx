@@ -599,7 +599,7 @@ function TemplateAnnexes({ templateId, initial }: { templateId?: number; initial
 // ---------- Generation (individual publipostage) ----------
 // Aperçu A4 mis à l'échelle pour tenir dans la fenêtre (fit-to-window).
 // « Ajuster largeur » = pleine largeur + défilement vertical ; « Page entière » = tout visible.
-export function FitPreview({ html }: { html: string }) {
+export function FitPreview({ html, simple }: { html: string; simple?: boolean }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -639,7 +639,7 @@ export function FitPreview({ html }: { html: string }) {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
         <label style={{ ...label, marginBottom: 0 }}>Aperçu {pageCount > 1 && <span style={{ color: '#B8B2A8', fontWeight: 500 }}>· {pageCount} pages A4</span>}</label>
-        <div style={{ display: 'inline-flex', gap: 5 }}>{seg('width', 'Ajuster largeur')}{seg('page', 'Page entière')}</div>
+        {!simple && <div style={{ display: 'inline-flex', gap: 5 }}>{seg('width', 'Ajuster largeur')}{seg('page', 'Page entière')}</div>}
       </div>
       <div ref={boxRef} style={{ flex: '1 1 auto', minHeight: 0, overflow: 'auto', background: '#EDE7DE', border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: 12 }}>
         <div style={{ width: A4W * scale, height: contentH * scale, flex: '0 0 auto', position: 'relative' }}>

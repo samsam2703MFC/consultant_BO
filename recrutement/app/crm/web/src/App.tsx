@@ -4,7 +4,7 @@ import {
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
   freshness, freshTip, nowDb,
 } from './data'
-import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -1875,22 +1875,16 @@ export default function App() {
                   const tpls = templates.filter((t) => t.active !== false && tplStageLinks(t).some((l) => l.stageLabel === vStage!.name))
                   const open = tpls.find((t) => t.id === openDocTpl) ?? null
                   let viewHtml = ''
-                  let manualVars: { key: string; label: string; required: boolean; def: string }[] = []
-                  let mergedPairs: [string, string][] = []
                   let missing: string[] = []
                   if (open) {
+                    // Les valeurs viennent de la fiche candidat (registre) et des valeurs
+                    // par défaut ENCODÉES DANS LE MODÈLE (Paramètres → Documents) — aucune
+                    // saisie ici : le panneau ne montre que les actions et l'aperçu.
                     const allVars = effectiveVars(open.body, open.variables)
-                    // Variables techniques du camembert (boucle sc-for) : consommées par
-                    // le dessin, jamais à saisir à la main.
                     const isChartVar = /<sc-for\b/i.test(open.body) ? (k: string) => k === 'parts' || k.startsWith('p.') : () => false
                     const values = resolveDocValues(allVars, { name: cd.name, zone: cd.zone, email: cd.email, portal: cd.portal }, vStage!.name, user?.name ?? '')
-                    // Modifiables ici : les variables à saisie manuelle (préremplies avec la
-                    // valeur par défaut encodée dans le modèle) + toute variable restée vide.
-                    manualVars = allVars.filter((v) => !isChartVar(v.key) && (v.source === 'manual' || !(values[v.key] ?? '').trim())).map((v) => ({ key: v.key, label: v.label || v.key, required: !!v.required, def: values[v.key] ?? '' }))
-                    for (const m of manualVars) values[m.key] = docVals[m.key] ?? m.def
                     missing = allVars.filter((v) => !isChartVar(v.key) && v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
                     viewHtml = applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(expandDocCharts(open.body, values), values)))
-                    mergedPairs = allVars.filter((v) => !isChartVar(v.key)).map((v) => [v.key, values[v.key] ?? ''])
                   }
                   const sendOpenDoc = async () => {
                     if (!open || genBusy) return
@@ -1924,10 +1918,21 @@ export default function App() {
                                   <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600 }}>{t.name}</span>
                                   <span style={{ display: 'block', fontSize: '11px', color: '#8A847C', marginTop: 1 }}>{(t.code || '') && <span style={{ fontFamily: 'ui-monospace,monospace' }}>{t.code} · </span>}{(t.format ?? 'pdf').toUpperCase()} · généré avec les données de {cd.name}</span>
                                 </span>
-                                <span style={{ width: 170, flex: '0 0 auto', display: 'flex', gap: 5, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                                  <span style={{ fontSize: '10px', fontWeight: 600, borderRadius: 999, padding: '2px 9px', background: l.required ? '#F9EEF0' : '#F1ECE4', color: l.required ? ACCENT : '#8A847C', whiteSpace: 'nowrap' }}>{l.required ? 'obligatoire' : 'facultatif'}</span>
-                                  <span style={{ fontSize: '10px', fontWeight: 600, borderRadius: 999, padding: '2px 9px', background: '#F1ECE4', color: '#8A847C', whiteSpace: 'nowrap' }}>{l.trigger === 'entree_etape' ? "à l'entrée de l'étape" : 'manuel'}</span>
-                                </span>
+                                {/* Bascule « joint à l'e-mail » : cochée = le document est généré et
+                                    joint tout seul à la validation de l'étape (réglage du MODÈLE,
+                                    commun à tous les candidats de cette étape). */}
+                                <label title="Cochée : le document est généré automatiquement et joint à l'e-mail envoyé au candidat à la validation de l'étape. Décochée : génération manuelle depuis ce panneau." style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: '0 0 auto', fontSize: '11.5px', fontWeight: 600, color: l.trigger === 'entree_etape' ? '#1A6629' : '#8A847C', background: l.trigger === 'entree_etape' ? '#E7F2EA' : '#F1ECE4', borderRadius: 999, padding: '6px 12px', cursor: genBusy ? 'default' : 'pointer' }}>
+                                  <input type="checkbox" checked={l.trigger === 'entree_etape'} disabled={genBusy}
+                                    onChange={async (e) => {
+                                      const on = e.target.checked
+                                      setGenBusy(true)
+                                      await saveTemplate(t.id, { ...t, stages: tplStageLinks(t).map((x) => x.stageLabel === vStage!.name ? { ...x, trigger: on ? 'entree_etape' as const : 'manuel' as const } : x) })
+                                      await listTemplates().then(setTemplates)
+                                      setGenBusy(false)
+                                      showFlash(true, on ? `« ${t.name} » sera joint automatiquement à l'e-mail de l'étape.` : `« ${t.name} » repasse en génération manuelle.`)
+                                    }} />
+                                  Joint à l'e-mail de l'étape
+                                </label>
                                 <button onClick={() => { setOpenDocTpl(isOpen ? null : t.id); setDocVals({}) }} style={{ border: isOpen ? 'none' : '1px solid rgba(35,34,32,.14)', background: isOpen ? ACCENT : '#fff', color: isOpen ? '#fff' : '#5C5950', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }}>{isOpen ? 'Fermer ▴' : 'Ouvrir ▾'}</button>
                               </div>
                             )
@@ -1944,32 +1949,11 @@ export default function App() {
                                     <button disabled={genBusy || missing.length > 0} onClick={() => genStageDoc(cd, vStage!.name, open, true, docVals)} title="Générer puis envoyer à signer (DocuSign)" style={actBtn(genBusy || missing.length > 0)}>✍ Envoyer à signer</button>
                                   </div>
                                   <div style={{ fontSize: '10.5px', color: '#8A847C', marginTop: 10, lineHeight: 1.5, wordBreak: 'break-all' }}>Fichier : <span style={{ fontFamily: 'ui-monospace,monospace', fontSize: '10px' }}>{docFileName(open, cd.name)}</span></div>
-                                  {missing.length > 0 && <div style={{ fontSize: '11px', color: ACCENT, marginTop: 8, lineHeight: 1.5 }}>Variables obligatoires à saisir : {missing.join(', ')}</div>}
-                                </div>
-                                {manualVars.length > 0 && (
-                                  <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 14px' }}>
-                                    <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: 8 }}>À saisir pour ce document</div>
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                      {manualVars.map((v) => (
-                                        <div key={v.key}>
-                                          <label style={{ display: 'block', fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 3 }}>{v.label}{v.required && <span style={{ color: ACCENT }}> *</span>}</label>
-                                          <input className="crm-in" value={docVals[v.key] ?? v.def} onChange={(e) => setDocVals((x) => ({ ...x, [v.key]: e.target.value }))} placeholder={`{{${v.key}}}`} style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12.5px', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 8, padding: '7px 9px', color: '#232220' }} />
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </div>
-                                )}
-                                <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 14px' }}>
-                                  <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: 6 }}>Données fusionnées</div>
-                                  <div style={{ fontSize: '11.5px', color: '#5C5950', lineHeight: 1.8, maxHeight: 180, overflowY: 'auto' }}>
-                                    {mergedPairs.map(([k, v]) => (
-                                      <div key={k} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><span style={{ fontFamily: 'ui-monospace,monospace', fontSize: '10.5px', color: '#8A847C' }}>{`{{${k}}}`}</span> → <b>{v || '—'}</b></div>
-                                    ))}
-                                  </div>
+                                  {missing.length > 0 && <div style={{ fontSize: '11px', color: ACCENT, marginTop: 8, lineHeight: 1.5 }}>Variables obligatoires sans valeur : {missing.join(', ')} — à encoder dans <b>Paramètres → Documents → ✎ le modèle → Variables personnalisées</b> (colonne « valeur par défaut »).</div>}
                                 </div>
                               </div>
                               <div style={{ minWidth: 0, height: 'min(60vh, 560px)', display: 'flex', flexDirection: 'column' }}>
-                                <FitPreview html={viewHtml} />
+                                <FitPreview html={viewHtml} simple />
                               </div>
                             </div>
                           )}
