@@ -835,6 +835,49 @@ export async function followupReactivate(names: string[]): Promise<number> {
   } catch { return 0 }
 }
 
+/* ---- Implantations (crm_loc_*) : back-office par point de vente ---- */
+export type ImplListItem = { id: string; code: string; nom: string; ville: string; adresse: string; statut: string }
+export type ImplRefPoste = { code: string; libelle: string; description: string; financement: string; apportPct: number; confrontable: boolean; module: string | null; brut: number; echelle: number }
+export type ImplRefPrix = { ouvrage: string; libelle: string; prixMin: number; prixNet: number; surface: string }
+export type ImplRefFour = { corps: string; libelle: string; entreprise: string | null; reference: string | null }
+export type ImplReseau = { ref: Record<string, number | string>; postes: ImplRefPoste[]; prixM2: ImplRefPrix[]; fournisseurs: ImplRefFour[] }
+export type ImplFour = { corps: string; entreprise: string; contact: string; tel: string; email: string; devisRecu: boolean }
+export type ImplPm2 = { ouvrage: string; prixNet: number }
+export type Implantation = {
+  v: Record<string, unknown> & { id: string; updatedAt: string; updatedBy: string }
+  over: Record<string, number>
+  sim: Record<string, number | string | null>
+  pm2: ImplPm2[]
+  fours: ImplFour[]
+  reseau: ImplReseau
+}
+const asObj = (x: unknown): Record<string, number> => (x && !Array.isArray(x) && typeof x === 'object' ? (x as Record<string, number>) : {})
+
+export async function listImplantations(): Promise<ImplListItem[]> {
+  try { const r = await apiFetch('/implantations'); const d = r.ok ? await r.json() : null; return Array.isArray(d?.implantations) ? d.implantations : [] } catch { return [] }
+}
+export async function getImplantation(id: string): Promise<Implantation | null> {
+  try {
+    const r = await apiFetch('/implantations/' + id)
+    if (!r.ok) return null
+    const d = await r.json()
+    d.over = asObj(d.over)
+    d.sim = d.sim && !Array.isArray(d.sim) ? d.sim : {}
+    d.pm2 = Array.isArray(d.pm2) ? d.pm2 : []
+    d.fours = Array.isArray(d.fours) ? d.fours : []
+    return d as Implantation
+  } catch { return null }
+}
+export async function saveImplantation(id: string, body: { v?: Record<string, unknown>; over?: Record<string, number>; pm2?: ImplPm2[]; fours?: ImplFour[] }): Promise<boolean> {
+  try { const r = await apiFetch('/implantations/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok } catch { return false }
+}
+export async function saveImplReseau(ref: Record<string, number | string>): Promise<ImplReseau | null> {
+  try {
+    const r = await apiFetch('/implantations-ref', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref }) })
+    return r.ok ? await r.json() : null
+  } catch { return null }
+}
+
 export async function polishNote(text: string): Promise<{ text?: string; error?: string }> {
   try {
     const r = await apiFetch('/notes/polish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })

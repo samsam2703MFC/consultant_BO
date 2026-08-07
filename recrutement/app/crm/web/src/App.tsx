@@ -21,6 +21,7 @@ import FormFillModal from './FormFill'
 import Consultants from './Consultants'
 import FrDateTimeInput, { FrDateInput } from './FrDateTimeInput'
 import { FollowUpBlock, FollowupOverview } from './StageFollowUp'
+import Implantations from './Implantations'
 
 const ACCENT = '#8D1D2C'
 const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
@@ -29,10 +30,10 @@ const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; 
   contrat: { label: 'Contrat', color: '#6b4420', bg: '#F4EFE8' },
   modele: { label: 'Modèle', color: '#4B3F7A', bg: '#EFEDF6' },
 }
-type View = 'accueil' | 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings'
+type View = 'accueil' | 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings' | 'implantations'
 
 // ---- onglets du back office « Paramètres » (#3) ----
-type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
+type SettingsTab = 'etapes' | SettingsHubTab | 'consultants' | 'localisation'
 // `adminOnly` : onglet réservé aux administrateurs (gestion des consultants + journal).
 const SETTINGS_TABS: { key: SettingsTab; label: string; icon: React.ReactNode; adminOnly?: boolean }[] = [
   { key: 'etapes', label: 'Étapes du parcours', icon: <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></> },
@@ -42,6 +43,7 @@ const SETTINGS_TABS: { key: SettingsTab; label: string; icon: React.ReactNode; a
   { key: 'general', label: 'Paramètres généraux', icon: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></> },
   { key: 'integrations', label: 'Intégrations', icon: <><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></> },
   { key: 'autres', label: 'Autres paramètres', icon: <><path d="M12 2 2 7l10 5 10-5-10-5Z" /><path d="m2 17 10 5 10-5" /><path d="m2 12 10 5 10-5" /></> },
+  { key: 'localisation', label: 'Localisation', icon: <><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></> },
   { key: 'consultants', label: 'Consultants', adminOnly: true, icon: <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></> },
 ]
 
@@ -1028,6 +1030,10 @@ export default function App() {
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={s.view === 'archives' ? ACCENT : '#5C5950'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" /></svg>
                       <span>Archives</span>
                     </button>
+                    <button role="menuitem" onClick={() => { setAcctOpen(false); set({ view: 'implantations', openIdx: null, openCand: null }) }} className="crm-menuitem" style={acctItem(s.view === 'implantations')}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={s.view === 'implantations' ? ACCENT : '#5C5950'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></svg>
+                      <span>Implantations</span>
+                    </button>
                     <button role="menuitem" onClick={() => { setAcctOpen(false); set({ view: 'settings', openIdx: null, openCand: null }) }} className="crm-menuitem" style={acctItem(s.view === 'settings')}>
                       <Gear stroke={s.view === 'settings' ? ACCENT : '#5C5950'} />
                       <span>Paramètres</span>
@@ -1305,6 +1311,8 @@ export default function App() {
 
           {s.view === 'archives' && <Archives candidates={s.candidates} stages={s.stages} />}
 
+          {s.view === 'implantations' && <Implantations isAdmin={user?.role === 'admin'} />}
+
           {s.view === 'analyse' && settings && <Analytics candidates={s.candidates} stages={s.stages} settings={settings} onSettings={setSettings} campaigns={campaigns} />}
 
           {s.view === 'settings' && (
@@ -1362,6 +1370,8 @@ export default function App() {
                     <button className="crm-add" onClick={addStage} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 16, padding: 16, fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter une étape</button>
                   </div>
                 </div>
+              ) : settingsTab === 'localisation' ? (
+                <Implantations isAdmin={user?.role === 'admin'} />
               ) : settingsTab === 'consultants' ? (
                 user?.role === 'admin' && settings
                   ? <Consultants settings={settings} user={user} />
