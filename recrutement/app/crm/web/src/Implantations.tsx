@@ -398,13 +398,14 @@ function ReseauDrawer({ reseau, isAdmin, onClose, onSaved }: { reseau: ImplResea
     setBusy(false)
     if (r) { onSaved(r); setMsg('✓ Défauts réseau enregistrés') } else setMsg('Échec (réservé aux administrateurs).')
   }
+  // Étiquettes d'unités en COLONNE FIXE (règle projet : jamais accolées à une
+  // largeur variable) — les champs et leurs unités restent alignés verticalement.
   const numField = (k: string, lib: string, unit: string) => (
-    <div key={k} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 10, alignItems: 'center', padding: '7px 0', borderBottom: '1px solid #F5F1EA', fontSize: '12.5px' }}>
+    <div key={k} style={{ display: 'grid', gridTemplateColumns: '1fr 82px 62px', gap: 8, alignItems: 'center', padding: '7px 0', borderBottom: '1px solid #F5F1EA', fontSize: '12.5px' }}>
       <span>{lib}<span style={{ ...mono, display: 'block' }}>crm_loc_ref_{k}</span></span>
-      <span style={{ whiteSpace: 'nowrap' }}>
-        <input type="number" step="any" disabled={!isAdmin} value={Number(ref[k] ?? 0)} onChange={(e) => setRef((x) => ({ ...x, [k]: Number(e.target.value) }))}
-          style={{ fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, background: isAdmin ? '#F9F8F5' : '#F1ECE4', border: '1px solid rgba(35,34,32,.12)', borderRadius: 8, padding: '5px 9px', width: 82, textAlign: 'right' }} /> {unit}
-      </span>
+      <input type="number" step="any" disabled={!isAdmin} value={Number(ref[k] ?? 0)} onChange={(e) => setRef((x) => ({ ...x, [k]: Number(e.target.value) }))}
+        style={{ fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, background: isAdmin ? '#F9F8F5' : '#F1ECE4', border: '1px solid rgba(35,34,32,.12)', borderRadius: 8, padding: '5px 9px', width: '100%', boxSizing: 'border-box', textAlign: 'right' }} />
+      <span style={{ fontSize: '11px', color: '#8A847C', whiteSpace: 'nowrap' }}>{unit}</span>
     </div>
   )
   const groups: [string, [string, string, string][]][] = [
@@ -420,7 +421,7 @@ function ReseauDrawer({ reseau, isAdmin, onClose, onSaved }: { reseau: ImplResea
           <h2 style={{ fontSize: '17px', fontWeight: 600, margin: 0 }}>Référentiel réseau</h2>
           <button onClick={onClose} aria-label="Fermer" style={{ marginLeft: 'auto', width: 30, height: 30, borderRadius: 999, border: '1px solid rgba(35,34,32,.15)', background: '#fff', color: '#5C5950', cursor: 'pointer', fontSize: '13px' }}>✕</button>
         </div>
-        <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, marginBottom: 14 }}>🔒 Fixe pour toutes les implantations — réglé une fois{isAdmin ? '' : ' (lecture seule : réservé aux administrateurs)'}. Chaque dossier en hérite ; les écarts se font dans le dossier, jamais ici.</div>
+        <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, marginBottom: 14 }}>🔒 Fixe pour toutes les implantations — réglé une fois{isAdmin ? '' : ' (lecture seule : réservé aux administrateurs)'}. Chaque dossier en hérite automatiquement.</div>
         {groups.map(([titre, items]) => (
           <details key={titre} open={titre.includes('financement')} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, marginBottom: 9, padding: '4px 14px 8px' }}>
             <summary style={{ cursor: 'pointer', fontSize: '12.5px', fontWeight: 600, padding: '9px 0' }}>{titre}</summary>
@@ -462,7 +463,7 @@ function ReseauDrawer({ reseau, isAdmin, onClose, onSaved }: { reseau: ImplResea
             </tbody>
           </table>
         </details>
-        <div style={{ background: '#FBF6EC', border: '1px solid rgba(158,113,35,.25)', borderRadius: 10, padding: '10px 13px', fontSize: '11px', color: '#8A6215', lineHeight: 1.5, margin: '8px 0 12px' }}>⚠️ Modifier le référentiel change les défauts de <b>toutes</b> les implantations qui n'ont pas d'écart local sur la valeur.</div>
+        <div style={{ background: '#FBF6EC', border: '1px solid rgba(158,113,35,.25)', borderRadius: 10, padding: '10px 13px', fontSize: '11px', color: '#8A6215', lineHeight: 1.5, margin: '8px 0 12px' }}>⚠️ Modifier le référentiel change les valeurs de <b>toutes</b> les implantations.</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {msg && <span style={{ fontSize: '12px', fontWeight: 600, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
           {isAdmin && <button onClick={save} disabled={busy} style={{ marginLeft: 'auto', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer les défauts réseau'}</button>}
