@@ -4151,6 +4151,12 @@ try {
     }
 
     /* --- Implantations (crm_loc_*) : back-office par point de vente --- */
+    if ($method === 'GET' && $path === '/consultants') {
+        // Noms des consultants actifs — pour la drop-liste « Responsable réseau »
+        // (accessible à tout utilisateur connecté, contrairement à GET /users).
+        $rows = db()->query('SELECT name FROM crm_users WHERE active = 1 ORDER BY name')->fetchAll(PDO::FETCH_COLUMN);
+        out(['consultants' => array_values(array_filter(array_map('strval', $rows)))]);
+    }
     if ($method === 'GET' && $path === '/implantations') {
         ensure_crm_loc_schema();
         crm_loc_seed_from_opportunities();

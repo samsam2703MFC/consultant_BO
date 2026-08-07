@@ -1311,7 +1311,7 @@ export default function App() {
 
           {s.view === 'archives' && <Archives candidates={s.candidates} stages={s.stages} />}
 
-          {s.view === 'implantations' && <Implantations isAdmin={user?.role === 'admin'} />}
+          {s.view === 'implantations' && <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} />}
 
           {s.view === 'analyse' && settings && <Analytics candidates={s.candidates} stages={s.stages} settings={settings} onSettings={setSettings} campaigns={campaigns} />}
 
@@ -1371,7 +1371,7 @@ export default function App() {
                   </div>
                 </div>
               ) : settingsTab === 'localisation' ? (
-                <Implantations isAdmin={user?.role === 'admin'} />
+                <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} />
               ) : settingsTab === 'consultants' ? (
                 user?.role === 'admin' && settings
                   ? <Consultants settings={settings} user={user} />

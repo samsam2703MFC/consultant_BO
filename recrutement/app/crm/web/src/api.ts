@@ -853,6 +853,9 @@ export type Implantation = {
 }
 const asObj = (x: unknown): Record<string, number> => (x && !Array.isArray(x) && typeof x === 'object' ? (x as Record<string, number>) : {})
 
+export async function listConsultantNames(): Promise<string[]> {
+  try { const r = await apiFetch('/consultants'); const d = r.ok ? await r.json() : null; return Array.isArray(d?.consultants) ? d.consultants : [] } catch { return [] }
+}
 export async function listImplantations(): Promise<ImplListItem[]> {
   try { const r = await apiFetch('/implantations'); const d = r.ok ? await r.json() : null; return Array.isArray(d?.implantations) ? d.implantations : [] } catch { return [] }
 }
