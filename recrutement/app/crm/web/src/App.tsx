@@ -1362,7 +1362,7 @@ export default function App() {
                   ? <Consultants settings={settings} user={user} />
                   : <p style={{ fontSize: '13.5px', color: '#8A847C' }}>Réservé aux administrateurs.</p>
               ) : (
-                settings && <SettingsHub settings={settings} onSaved={setSettings} tab={settingsTab} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} />
+                settings && <SettingsHub settings={settings} onSaved={setSettings} tab={settingsTab} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} />
               )}
             </div>
           )}

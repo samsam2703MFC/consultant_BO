@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { listTemplates, saveTemplate, deleteTemplate, type DocTemplate, type TemplateVar, type TplStageLink, type AiSettings } from './api'
 import {
   PLACEHOLDER_RE, escapeHtml, mergeDoc, applyLayout, withDocBreaks, resolveDocValues,
-  DOC_REGISTRY, REGISTRY_BY_KEY, effectiveVars, sanitizeDocHtml, slugify, docFileName,
+  DOC_REGISTRY, REGISTRY_BY_KEY, effectiveVars, sanitizeDocHtml, slugify, docFileName, unbundleHtml,
 } from './docmerge'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 
@@ -41,8 +41,10 @@ const bodyKeyCounts = (body: string): { key: string; n: number }[] => {
 }
 
 /* =================== Onglet Paramètres → Documents =================== */
-export default function DocTemplatesTab({ settings, stageNames, candidates, user }: {
+export default function DocTemplatesTab({ settings, stageNames, candidates, user, onChanged }: {
   settings: AiSettings; stageNames: string[]; candidates: ProspectLite[]; user: string
+  /** Prévenu à chaque modification : l'app recharge sa liste de modèles (panneau d'étape). */
+  onChanged?: () => void
 }) {
   const [templates, setTemplates] = useState<DocTemplate[]>([])
   const [editing, setEditing] = useState<Partial<DocTemplate> | null>(null)
@@ -53,8 +55,8 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
   const importRef = useRef<HTMLInputElement>(null)
   const layout = withDocBreaks(settings.docLayout, settings.docBreakChapters, settings.docBreakSubchapters)
 
-  const reload = () => { void listTemplates().then(setTemplates) }
-  useEffect(reload, [])
+  const reload = () => { void listTemplates().then(setTemplates); onChanged?.() }
+  useEffect(reload, [])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const filtered = templates.filter((t) => {
     const links = tplStageLinks(t)
@@ -87,17 +89,15 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
     await deleteTemplate(t.id)
     reload()
   }
-  const onImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]
-    if (!f) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      const body = String(reader.result ?? '')
-      const name = f.name.replace(/\.html?$/i, '').replace(/[-_]+/g, ' ').trim() || 'Document importé'
-      setEditing({ name, code: slugify(name), format: 'pdf', active: true, body, variables: [], stages: [] })
-    }
-    reader.readAsText(f)
     if (importRef.current) importRef.current.value = ''
+    if (!f) return
+    // Bundle auto-extractible (export d'outil de mise en page) : le vrai
+    // document + ses ressources sont reconstruits ; un HTML simple passe tel quel.
+    const body = await unbundleHtml(await f.text())
+    const name = f.name.replace(/^[0-9a-f]{8}(-[0-9a-f]{4}){0,3}(-[0-9a-f]{12})?-/i, '').replace(/\.html?$/i, '').replace(/[-_]+/g, ' ').trim() || 'Document importé'
+    setEditing({ name, code: slugify(name), format: 'pdf', active: true, body, variables: [], stages: [] })
   }
 
   if (editing) {
@@ -227,13 +227,11 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
   }
   const cleanup = (key: string) => setVars(declared.filter((v) => v.key !== key))
 
-  const onImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]
-    if (!f) return
-    const reader = new FileReader()
-    reader.onload = () => set({ body: String(reader.result ?? '') })
-    reader.readAsText(f)
     if (importRef.current) importRef.current.value = ''
+    if (!f) return
+    set({ body: await unbundleHtml(await f.text()) })
   }
 
   const save = async () => {
@@ -336,8 +334,10 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
         <div style={{ minWidth: 0 }}>
           <p style={seclbl}>3 · Variables</p>
           <div style={{ ...card, padding: '14px 16px', marginBottom: 12 }}>
-            <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: 6 }}>
-              Variables détectées dans ce document {unknown.length > 0 && <span style={st('inconnue')}>{unknown.length} inconnue{unknown.length > 1 ? 's' : ''}</span>}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '12px', fontWeight: 600, marginBottom: 6, flexWrap: 'wrap' }}>
+              <span>Variables détectées dans ce document</span>
+              {unknown.length > 0 && <span style={st('inconnue')}>{unknown.length} inconnue{unknown.length > 1 ? 's' : ''}</span>}
+              {unknown.length > 1 && <button onClick={() => setVars([...declared, ...unknown.map((u) => ({ key: u.key, label: u.key, source: 'manual', required: false }))])} style={mini}>Tout déclarer</button>}
             </div>
             {rows.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8' }}>Aucune variable <code>{'{{…}}'}</code> dans le corps pour l'instant.</div>}
             {rows.map((r) => (

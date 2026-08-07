@@ -96,14 +96,14 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
  *  aux côtés de son propre état d'édition — ce composant ne gère que les 4 autres). */
 export type SettingsHubTab = 'formulaires' | 'videotheque' | 'documents' | 'general' | 'integrations' | 'autres'
 
-export default function SettingsHub({ settings, onSaved, tab, stageNames, candidates, user }: {
+export default function SettingsHub({ settings, onSaved, tab, stageNames, candidates, user, onDocTemplatesChanged }: {
   settings: AiSettings; onSaved: (s: AiSettings) => void; tab: SettingsHubTab; stageNames: string[]
-  candidates?: ProspectLite[]; user?: string
+  candidates?: ProspectLite[]; user?: string; onDocTemplatesChanged?: () => void
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {tab === 'documents' && (<>
-        <DocTemplatesTab settings={settings} stageNames={stageNames} candidates={candidates ?? []} user={user ?? ''} />
+        <DocTemplatesTab settings={settings} stageNames={stageNames} candidates={candidates ?? []} user={user ?? ''} onChanged={onDocTemplatesChanged} />
         <DocLayoutBlock settings={settings} onSaved={onSaved} />
       </>)}
       {tab === 'formulaires' && (<>

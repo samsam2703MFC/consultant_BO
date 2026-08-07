@@ -108,10 +108,91 @@ body.doc-desk{ background:var(--bg); margin:0; padding:24px 0; display:flex; fle
 const logoUrl = (): string => {
   try { return new URL('img/logo.png', document.baseURI).href } catch { return 'img/logo.png' }
 }
-/** Injecte le contenu (déjà fusionné) dans la mise en page ; supporte {{contenu}}/{contenu} et {{logo}}. */
+/** Injecte le contenu (déjà fusionné) dans la mise en page ; supporte {{contenu}}/{contenu} et {{logo}}.
+ *  Un document COMPLET (<!doctype…/<html…, ex. HTML importé avec son propre
+ *  style A4) porte sa propre mise en page : il est rendu tel quel. */
 export const applyLayout = (layout: string | null | undefined, content: string): string => {
+  if (/^\s*(<!doctype|<html)/i.test(content)) return content
   let l = ((layout ?? '').trim() || DEFAULT_DOC_LAYOUT).replace(/\{\{?\s*logo\s*\}?\}/g, logoUrl())
   return /\{\{?\s*contenu\s*\}?\}/.test(l) ? l.replace(/\{\{?\s*contenu\s*\}?\}/, () => content) : (l + '\n' + content)
+}
+
+/* ---- Import d'un « bundle » HTML auto-extractible ----
+ * Certains exports (fichiers d'export d'outils de mise en page) sont des pages
+ * qui reconstruisent le vrai document en JavaScript : le contenu est dans
+ * <script type="__bundler/template"> (chaîne JSON) et les ressources (logo,
+ * polices…) dans <script type="__bundler/manifest"> (base64, souvent gzip).
+ * À l'import on reconstruit un document AUTONOME : ressources inlinées en
+ * data:, scripts d'outillage retirés — le résultat s'édite, se prévisualise
+ * et s'imprime sans JavaScript. Un fichier HTML ordinaire ressort tel quel. */
+const b64ToBytes = (b64: string): Uint8Array => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+const bytesToB64 = (u: Uint8Array): string => {
+  let bin = ''
+  for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000))
+  return btoa(bin)
+}
+const gunzipB64 = async (b64: string): Promise<string | null> => {
+  if (typeof DecompressionStream === 'undefined') return null
+  try {
+    const ds = new DecompressionStream('gzip')
+    const buf = await new Response(new Blob([b64ToBytes(b64) as unknown as BlobPart]).stream().pipeThrough(ds)).arrayBuffer()
+    return bytesToB64(new Uint8Array(buf))
+  } catch { return null }
+}
+export async function unbundleHtml(src: string): Promise<string> {
+  const part = (t: string): string | null => {
+    const m = new RegExp('<script type="__bundler/' + t + '"[^>]*>([\\s\\S]*?)<\\/script>').exec(src)
+    return m ? m[1].trim() : null
+  }
+  const tplRaw = part('template')
+  if (!tplRaw) return src
+  try {
+    let html = JSON.parse(tplRaw) as string
+    const man = JSON.parse(part('manifest') ?? '{}') as Record<string, { mime?: string; data?: string; compressed?: boolean }>
+    const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+    const cache = new Map<string, string | null>()
+    const dataUri = async (id: string): Promise<string | null> => {
+      if (cache.has(id)) return cache.get(id)!
+      const r = man[id]
+      let out: string | null = null
+      if (r?.data && !/javascript|ecmascript/i.test(r.mime ?? '')) {
+        const b64 = r.compressed ? await gunzipB64(r.data) : r.data
+        if (b64) out = `data:${r.mime || 'application/octet-stream'};base64,${b64}`
+      }
+      cache.set(id, out)
+      return out
+    }
+    // Résolution AVANT remplacement (les remplacements de String.replace ne peuvent pas être async).
+    const ids = new Set<string>()
+    for (const m of html.matchAll(new RegExp('(?:src|href)="(' + UUID + ')"', 'g'))) ids.add(m[1])
+    for (const m of html.matchAll(new RegExp('url\\((["\']?)(' + UUID + ')\\1\\)', 'g'))) ids.add(m[2])
+    for (const id of ids) await dataUri(id)
+    html = html.replace(new RegExp('(src|href)="(' + UUID + ')"', 'g'), (m0, attr: string, id: string) => {
+      const u = cache.get(id)
+      return u ? `${attr}="${u}"` : m0
+    })
+    html = html.replace(new RegExp('url\\((["\']?)(' + UUID + ')\\1\\)', 'g'), (m0, _q: string, id: string) => {
+      const u = cache.get(id)
+      return u ? `url(${u})` : m0
+    })
+    // Scripts du bundle : outillage d'export, jamais exécutés au rendu — retirés.
+    html = html.replace(/<script\b[\s\S]*?<\/script\s*>/gi, '').replace(/<script\b[^>]*\/?>/gi, '')
+    // Géométrie de page : l'élément <doc-page> était dimensionné par le
+    // runtime de l'outil (position absolue, taille A4 injectée en JS). Sans
+    // lui la page s'effondre à 0 — on fixe l'A4 (794×1123 px @96 dpi) en CSS,
+    // avec saut de page à l'impression.
+    if (/<doc-page/i.test(html)) {
+      const shim = '<style id="doc-page-shim">'
+        + 'x-dc{display:block}'
+        // :not(:defined) masquait la page tant que le runtime (retiré) n'avait
+        // pas enregistré l'élément — on force l'affichage.
+        + 'doc-page{display:block;visibility:visible!important;position:relative!important;left:0!important;top:0!important;width:794px;height:1123px;margin:0 auto;overflow:hidden;box-sizing:border-box}'
+        + '@media print{@page{size:A4;margin:0}body{background:#fff}doc-page{margin:0;break-after:page}doc-page:last-of-type{break-after:auto}}'
+        + '</style>'
+      html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, () => shim + '</head>') : shim + html
+    }
+    return html
+  } catch { return src }
 }
 
 /** Injecte des règles de saut de page dans la mise en page (avant chapitres H2 / sous-chapitres H3).
