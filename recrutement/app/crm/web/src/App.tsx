@@ -741,13 +741,22 @@ export default function App() {
       showFlash(r.ok, r.ok ? `« ${tpl.name} » généré et envoyé à signer à ${c.name}.` : `Document généré. Envoi DocuSign échoué : ${r.error || ''}.`)
     } else { setGenBusy(false); showFlash(true, `« ${tpl.name} » généré pour ${c.name} (onglet Documents).`) }
   }
-  const advanceStage = () => {
+  const advanceStage = async () => {
     if (!cd) return
     const c = cd
     const nextIdx = Math.min(N - 1, csidx + 1)
     const nextStage = s.stages[nextIdx]
+    // RDV requis à l'étape suivante : sans rendez-vous planifié, les variables
+    // {rdv_*} de l'e-mail partiraient vides — on prévient avant de valider
+    // (la planification se fait dans ce même panneau, juste au-dessus).
+    if (nextStage.needsAppointment) {
+      const appts = (await listAppointments(c.name)).appointments
+      if (!nextAppointment(appts)) {
+        if (!window.confirm(`« ${nextStage.name} » demande un rendez-vous et aucun n'est planifié pour ${c.name}.\n\nL'e-mail de l'étape partirait sans date, heure ni lieu de rendez-vous. Valider quand même ?`)) return
+      }
+    }
     // Badge de fraîcheur : la validation d'étape remet le compteur d'inactivité à zéro.
-    patchCand((x) => { x.stageIdx = Math.min(N - 1, x.stageIdx + 1); x.stageChangedAt = nowDb() }); set({ stageModalOpen: false })
+    patchCand((x) => { x.stageIdx = Math.min(N - 1, x.stageIdx + 1); x.stageChangedAt = nowDb() }); set({ stageModalOpen: false, viewStage: null })
     void sendStageEmail(c, nextStage, nextIdx)
   }
   const confirmClosure = async () => {
@@ -1786,6 +1795,16 @@ export default function App() {
                     <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 8, lineHeight: 1.4 }}>Une annotation <b style={{ color: '#1A6629', fontWeight: 600 }}>publique</b> peut figurer dans les rapports partagés ; une <b style={{ color: '#5C5950', fontWeight: 600 }}>privée</b> reste sur la fiche, entre consultants.</div>
                   </div>
                 </section>
+                {/* RDV de l'étape suivante : à planifier ICI, avant de valider —
+                    l'e-mail composé à la validation reprend ces informations
+                    ({rdv_date}, {rdv_heure}, {rdv_lieu}…). */}
+                {!viewingPast && canAdvance && s.stages[csidx + 1]?.needsAppointment && (
+                  <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginTop: 22 }}>
+                    <SectionHead icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous de l'étape suivante</SectionHead>
+                    <div style={{ fontSize: '12.5px', lineHeight: 1.55, color: '#8A847C', margin: '-4px 0 12px' }}>« {s.stages[csidx + 1].name} » demande un rendez-vous : planifiez-le <b style={{ color: '#232220' }}>avant de valider</b> — l'e-mail envoyé au candidat reprendra automatiquement la date, l'heure et le lieu ({'{rdv_date}'}, {'{rdv_heure}'}, {'{rdv_lieu}'}…).</div>
+                    <StageAppointmentCard candidate={cd.name} stage={s.stages[csidx + 1]} locations={settings?.apptLocations ?? []} />
+                  </section>
+                )}
                 <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 20, marginTop: 22 }}>
                   {/* Étape passée en consultation : la progression ne bouge pas — pas de
                       validation ni d'arrêt depuis ce panneau, juste lecture & annotation. */}
