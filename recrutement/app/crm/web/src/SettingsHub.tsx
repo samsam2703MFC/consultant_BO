@@ -6,6 +6,8 @@ import AddressAutocomplete from './AddressAutocomplete'
 import FormsBlock from './FormsBlock'
 import VideothequeBlock from './VideothequeBlock'
 import PortalDocsBlock from './PortalDocsBlock'
+import DocTemplatesTab from './DocSettings'
+import type { ProspectLite } from './Documents'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -92,11 +94,18 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
 
 /** Onglets du back office « Paramètres » (le 5e, « Étapes du parcours », vit dans App.tsx
  *  aux côtés de son propre état d'édition — ce composant ne gère que les 4 autres). */
-export type SettingsHubTab = 'formulaires' | 'videotheque' | 'general' | 'integrations' | 'autres'
+export type SettingsHubTab = 'formulaires' | 'videotheque' | 'documents' | 'general' | 'integrations' | 'autres'
 
-export default function SettingsHub({ settings, onSaved, tab, stageNames }: { settings: AiSettings; onSaved: (s: AiSettings) => void; tab: SettingsHubTab; stageNames: string[] }) {
+export default function SettingsHub({ settings, onSaved, tab, stageNames, candidates, user }: {
+  settings: AiSettings; onSaved: (s: AiSettings) => void; tab: SettingsHubTab; stageNames: string[]
+  candidates?: ProspectLite[]; user?: string
+}) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {tab === 'documents' && (<>
+        <DocTemplatesTab settings={settings} stageNames={stageNames} candidates={candidates ?? []} user={user ?? ''} />
+        <DocLayoutBlock settings={settings} onSaved={onSaved} />
+      </>)}
       {tab === 'formulaires' && (<>
         <FormsBlock settings={settings} onSaved={onSaved} />
         <PortalBlock settings={settings} onSaved={onSaved} stageNames={stageNames} />
@@ -123,7 +132,7 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames }: { se
         <DocusignBlock settings={settings} onSaved={onSaved} />
       </>)}
       {tab === 'autres' && (<>
-        <DocLayoutBlock settings={settings} onSaved={onSaved} />
+        {/* La mise en page des documents a déménagé dans l'onglet « Documents ». */}
         <MailLayoutBlock settings={settings} onSaved={onSaved} />
       </>)}
     </div>

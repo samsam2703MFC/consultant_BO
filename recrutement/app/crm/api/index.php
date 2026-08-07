@@ -854,10 +854,50 @@ function doc_type_save(array $b): int
     return (int) $st->fetchColumn();
 }
 
+/**
+ * Migration auto-appliquée : modèles de documents v2 — code (slug), description,
+ * format de sortie, statut actif/archivé, et rattachement MULTI-étapes via la
+ * table pivot crm_doc_template_stages (avec « obligatoire » et déclencheur).
+ * Idempotent ; cf. migration 015_doc_templates_v2.sql pour l'équivalent SQL.
+ */
+function ensure_doc_templates_v2(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        foreach ([
+            'code'        => "ADD COLUMN code VARCHAR(80) NULL AFTER name",
+            'description' => "ADD COLUMN description VARCHAR(255) NULL AFTER code",
+            'fmt'         => "ADD COLUMN fmt VARCHAR(10) NOT NULL DEFAULT 'pdf' AFTER description",
+            'active'      => "ADD COLUMN active TINYINT(1) NOT NULL DEFAULT 1 AFTER fmt",
+        ] as $col => $ddl) {
+            $has = (bool) db()->query("SHOW COLUMNS FROM crm_doc_templates LIKE '$col'")->fetch();
+            if (!$has) db()->exec("ALTER TABLE crm_doc_templates $ddl");
+        }
+        db()->exec('CREATE TABLE IF NOT EXISTS crm_doc_template_stages (
+            id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            template_id INT UNSIGNED NOT NULL,
+            stage_label VARCHAR(160) NOT NULL,
+            required    TINYINT(1) NOT NULL DEFAULT 0,
+            trig        VARCHAR(20) NOT NULL DEFAULT \'manuel\',
+            position    INT UNSIGNED NOT NULL DEFAULT 0,
+            INDEX idx_crm_tpl_stages_tpl (template_id),
+            INDEX idx_crm_tpl_stages_stage (stage_label)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        // Migration douce : l'ancien rattachement 1-étape (stage_label) rejoint le pivot.
+        db()->exec("INSERT INTO crm_doc_template_stages (template_id, stage_label, required, trig, position)
+                    SELECT t.id, t.stage_label, 0, 'manuel', 0 FROM crm_doc_templates t
+                    WHERE t.stage_label IS NOT NULL AND t.stage_label <> ''
+                      AND NOT EXISTS (SELECT 1 FROM crm_doc_template_stages s WHERE s.template_id = t.id)");
+    } catch (Throwable $e) { /* déjà appliquée / droits : sans gravité */ }
+}
+
 /** All templates, each with its ordered list of merge variables. */
 function templates_all(): array
 {
     ensure_template_files_table();
+    ensure_doc_templates_v2();
     $tpls = db()->query('SELECT * FROM crm_doc_templates ORDER BY name')->fetchAll();
     $byTpl = [];
     foreach (db()->query('SELECT template_id, var_key, label, source, required FROM crm_doc_variables ORDER BY position, id') as $v) {
@@ -871,12 +911,25 @@ function templates_all(): array
             'id' => (int) $f['id'], 'name' => (string) $f['name'], 'fileUrl' => (string) $f['file_path'], 'mime' => $f['mime'], 'createdAt' => $f['created_at'],
         ];
     }
+    $stagesByTpl = [];
+    try {
+        foreach (db()->query('SELECT template_id, stage_label, required, trig FROM crm_doc_template_stages ORDER BY position, id') as $s) {
+            $stagesByTpl[(int) $s['template_id']][] = [
+                'stageLabel' => (string) $s['stage_label'], 'required' => (int) $s['required'] === 1, 'trigger' => (string) $s['trig'],
+            ];
+        }
+    } catch (Throwable $e) { /* pivot absent (droits) : liens vides */ }
     return array_map(fn ($t) => [
         'id'        => (int) $t['id'],
         'typeId'    => $t['type_id'] !== null ? (int) $t['type_id'] : null,
         'name'      => $t['name'],
+        'code'      => (string) ($t['code'] ?? ''),
+        'description' => (string) ($t['description'] ?? ''),
+        'format'    => in_array($t['fmt'] ?? 'pdf', ['pdf', 'html'], true) ? $t['fmt'] : 'pdf',
+        'active'    => (int) ($t['active'] ?? 1) === 1,
         'body'      => $t['body'],
         'stageLabel' => $t['stage_label'] ?? '',
+        'stages'    => $stagesByTpl[(int) $t['id']] ?? [],
         'variables' => $byTpl[(int) $t['id']] ?? [],
         'annexes'   => $filesByTpl[(int) $t['id']] ?? [],
         'updatedAt' => $t['updated_at'],
@@ -886,16 +939,43 @@ function templates_all(): array
 /** Insert (id null) or update a template, replacing its variables. Returns id. */
 function template_save(?int $id, array $b): int
 {
+    ensure_doc_templates_v2();
     $pdo = db();
     $typeId = isset($b['typeId']) && $b['typeId'] !== null && $b['typeId'] !== '' ? (int) $b['typeId'] : null;
     $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 160);
     $body = (string) ($b['body'] ?? '');
-    $stage = isset($b['stageLabel']) && $b['stageLabel'] !== '' ? mb_substr((string) $b['stageLabel'], 0, 160) : null;
+    // Liens multi-étapes (pivot) ; stage_label reste synchronisé sur le premier
+    // lien pour la compatibilité (recherche globale, anciens écrans).
+    $links = [];
+    foreach ((is_array($b['stages'] ?? null) ? $b['stages'] : []) as $l) {
+        if (!is_array($l)) continue;
+        $lbl = mb_substr(trim((string) ($l['stageLabel'] ?? '')), 0, 160);
+        if ($lbl === '' || isset($links[$lbl])) continue;
+        $links[$lbl] = [
+            'required' => !empty($l['required']) ? 1 : 0,
+            'trig'     => in_array($l['trigger'] ?? 'manuel', ['manuel', 'entree_etape'], true) ? (string) $l['trigger'] : 'manuel',
+        ];
+    }
+    $stage = array_key_exists('stages', $b)
+        ? (count($links) ? array_key_first($links) : null)
+        : (isset($b['stageLabel']) && $b['stageLabel'] !== '' ? mb_substr((string) $b['stageLabel'], 0, 160) : null);
+    $code = mb_substr(trim((string) ($b['code'] ?? '')), 0, 80) ?: null;
+    $desc = mb_substr(trim((string) ($b['description'] ?? '')), 0, 255) ?: null;
+    $fmt = in_array($b['format'] ?? 'pdf', ['pdf', 'html'], true) ? (string) $b['format'] : 'pdf';
+    $active = array_key_exists('active', $b) ? (!empty($b['active']) ? 1 : 0) : 1;
     if ($id === null) {
-        $pdo->prepare('INSERT INTO crm_doc_templates (type_id, name, body, stage_label) VALUES (?,?,?,?)')->execute([$typeId, $name, $body, $stage]);
+        $pdo->prepare('INSERT INTO crm_doc_templates (type_id, name, code, description, fmt, active, body, stage_label) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([$typeId, $name, $code, $desc, $fmt, $active, $body, $stage]);
         $id = (int) $pdo->lastInsertId();
     } else {
-        $pdo->prepare('UPDATE crm_doc_templates SET type_id = ?, name = ?, body = ?, stage_label = ? WHERE id = ?')->execute([$typeId, $name, $body, $stage, $id]);
+        $pdo->prepare('UPDATE crm_doc_templates SET type_id = ?, name = ?, code = ?, description = ?, fmt = ?, active = ?, body = ?, stage_label = ? WHERE id = ?')
+            ->execute([$typeId, $name, $code, $desc, $fmt, $active, $body, $stage, $id]);
+    }
+    if (array_key_exists('stages', $b)) {
+        $pdo->prepare('DELETE FROM crm_doc_template_stages WHERE template_id = ?')->execute([$id]);
+        $insL = $pdo->prepare('INSERT INTO crm_doc_template_stages (template_id, stage_label, required, trig, position) VALUES (?,?,?,?,?)');
+        $p = 0;
+        foreach ($links as $lbl => $l) $insL->execute([$id, $lbl, $l['required'], $l['trig'], $p++]);
     }
     $pdo->prepare('DELETE FROM crm_doc_variables WHERE template_id = ?')->execute([$id]);
     $ins = $pdo->prepare('INSERT INTO crm_doc_variables (template_id, var_key, label, source, required, position) VALUES (?,?,?,?,?,?)');
@@ -2454,6 +2534,39 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
     return $out;
 }
 
+/** Un document précis (par id), prêt à joindre à un e-mail — + annexes de son modèle. */
+function single_document_attachment(int $id): array
+{
+    $st = db()->prepare('SELECT name, body, file_path, mime, template_id FROM crm_documents WHERE id = ?');
+    $st->execute([$id]);
+    $d = $st->fetch();
+    if (!$d) return [];
+    $out = [];
+    $name = trim((string) ($d['name'] ?? '')) ?: 'document';
+    if (!empty($d['file_path'])) {
+        $path = __DIR__ . '/../uploads/documents/' . basename((string) $d['file_path']);
+        $data = is_file($path) ? (string) @file_get_contents($path) : '';
+        if ($data !== '') {
+            $ext = pathinfo((string) $d['file_path'], PATHINFO_EXTENSION);
+            $fname = ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) ? "$name.$ext" : $name;
+            $out[] = ['filename' => $fname, 'mime' => (string) ($d['mime'] ?: 'application/octet-stream'), 'data' => $data];
+        }
+    } else {
+        $html = (string) ($d['body'] ?? '');
+        if (trim($html) !== '') {
+            $data = preg_match('/<!doctype|<html/i', $html)
+                ? $html
+                : "<!doctype html><meta charset=\"utf-8\"><title>" . htmlspecialchars($name) . "</title>\n" . $html;
+            $out[] = ['filename' => "$name.html", 'mime' => 'text/html', 'data' => $data];
+        }
+    }
+    $tplId = isset($d['template_id']) && $d['template_id'] !== null ? (int) $d['template_id'] : 0;
+    if ($out && $tplId > 0) {
+        foreach (template_annex_files($tplId) as $a) $out[] = $a;
+    }
+    return $out;
+}
+
 /** Annexes PDF fixes attachées à une étape (par index), prêtes à joindre. */
 function stage_annex_files(int $stageIdx, string $prefix = ''): array
 {
@@ -3015,6 +3128,10 @@ function msg_create(array $b, ?string $user): array
         $annexes = ($prospect !== null && !empty($b['annexesStage']))
             ? stage_document_attachments($prospect, (string) $b['annexesStage'])
             : [];
+        // Envoi ciblé d'UN document généré (panneau d'étape → « Envoyer par e-mail »).
+        if (isset($b['attachDocumentId']) && is_numeric($b['attachDocumentId'])) {
+            $annexes = array_merge($annexes, single_document_attachment((int) $b['attachDocumentId']));
+        }
         if (isset($b['stageFileIdx']) && is_numeric($b['stageFileIdx'])) {
             $annexes = array_merge($annexes, stage_annex_files((int) $b['stageFileIdx']));
         }
@@ -4280,6 +4397,7 @@ try {
         out(['ok' => true]);
     }
     if ($method === 'DELETE' && preg_match('#^/doc-templates/(\d+)$#', $path, $m)) {
+        try { db()->prepare('DELETE FROM crm_doc_template_stages WHERE template_id = ?')->execute([(int) $m[1]]); } catch (Throwable $e) { /* pivot absent */ }
         db()->prepare('DELETE FROM crm_doc_templates WHERE id = ?')->execute([(int) $m[1]]);
         out(['ok' => true]);
     }

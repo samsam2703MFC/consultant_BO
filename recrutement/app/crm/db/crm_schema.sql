@@ -14,6 +14,7 @@ DROP TABLE IF EXISTS crm_appointments;
 DROP TABLE IF EXISTS crm_settings;
 DROP TABLE IF EXISTS crm_documents;
 DROP TABLE IF EXISTS crm_doc_variables;
+DROP TABLE IF EXISTS crm_doc_template_stages;
 DROP TABLE IF EXISTS crm_doc_templates;
 DROP TABLE IF EXISTS crm_doc_types;
 DROP TABLE IF EXISTS crm_login_log;
@@ -209,11 +210,28 @@ CREATE TABLE crm_doc_templates (
   id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   type_id    INT UNSIGNED NULL,
   name       VARCHAR(160) NOT NULL,
+  code       VARCHAR(80)  NULL,                  -- identifiant technique (slug)
+  description VARCHAR(255) NULL,
+  fmt        VARCHAR(10)  NOT NULL DEFAULT 'pdf', -- format de sortie : 'pdf' | 'html'
+  active     TINYINT(1)   NOT NULL DEFAULT 1,     -- 0 = archivé
   body       MEDIUMTEXT NOT NULL,
-  stage_label VARCHAR(160) NULL,                 -- étape à laquelle le modèle est rattaché (génération 1-clic)
+  stage_label VARCHAR(160) NULL,                 -- 1er lien d'étape (compatibilité ; source de vérité : pivot)
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (type_id) REFERENCES crm_doc_types(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Rattachement multi-étapes d'un modèle (obligatoire + déclencheur par étape).
+CREATE TABLE crm_doc_template_stages (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  template_id INT UNSIGNED NOT NULL,
+  stage_label VARCHAR(160) NOT NULL,
+  required    TINYINT(1) NOT NULL DEFAULT 0,
+  trig        VARCHAR(20) NOT NULL DEFAULT 'manuel',
+  position    INT UNSIGNED NOT NULL DEFAULT 0,
+  INDEX idx_crm_tpl_stages_tpl (template_id),
+  INDEX idx_crm_tpl_stages_stage (stage_label),
+  FOREIGN KEY (template_id) REFERENCES crm_doc_templates(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE crm_doc_variables (

@@ -8,7 +8,7 @@ import {
   type DocAI, type AiSettings, type TemplateFile,
 } from './api'
 import type { PortalProfile } from './data'
-import { mergeDoc, keysInBody, todayFR, autoValue, applyLayout, withDocBreaks, PLACEHOLDER_RE, escapeHtml } from './docmerge'
+import { mergeDoc, keysInBody, todayFR, autoValue, applyLayout, withDocBreaks, PLACEHOLDER_RE, escapeHtml, effectiveVars, sanitizeDocHtml } from './docmerge'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -55,14 +55,19 @@ const statusLabel = (s: string) => STATUSES.find((x) => x.value === s)?.label ??
 // Fusion & résolution des variables : logique partagée (docmerge.ts).
 const merge = mergeDoc
 
-/** Ouvre une vue A4 imprimable (en-tête logo, pied de page) et lance l'impression → PDF. */
+/** Ouvre une vue A4 imprimable (en-tête logo, pied de page) et lance l'impression → PDF.
+ *  Le <title> injecté devient le nom de fichier proposé par « Enregistrer en PDF ». */
 const PRINT_JS = '<script>window.onload=function(){setTimeout(function(){window.focus();window.print();},350);};<\/script>'
-function printAsPdf(name: string, bodyHtml: string) {
+export function printAsPdf(name: string, bodyHtml: string) {
   const w = window.open('', '_blank')
   if (!w) { window.alert('Autorisez les fenêtres pop-up pour générer le PDF.'); return }
   // Si le document porte déjà sa mise en page (papier à en-tête), on l'imprime tel quel.
   if (/<!doctype|<style|@page/i.test(bodyHtml)) {
-    w.document.write(bodyHtml + PRINT_JS)
+    const t = '<title>' + escapeHtml(name) + '</title>'
+    const withTitle = /<title[\s>]/i.test(bodyHtml)
+      ? bodyHtml.replace(/<title[\s>][\s\S]*?<\/title>/i, () => t)
+      : (/<head[\s>]/i.test(bodyHtml) ? bodyHtml.replace(/<head(\s[^>]*)?>/i, (m0) => m0 + t) : t + bodyHtml)
+    w.document.write(withTitle + PRINT_JS)
     w.document.close()
     return
   }
@@ -591,7 +596,7 @@ function TemplateAnnexes({ templateId, initial }: { templateId?: number; initial
 // ---------- Generation (individual publipostage) ----------
 // Aperçu A4 mis à l'échelle pour tenir dans la fenêtre (fit-to-window).
 // « Ajuster largeur » = pleine largeur + défilement vertical ; « Page entière » = tout visible.
-function FitPreview({ html }: { html: string }) {
+export function FitPreview({ html }: { html: string }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -659,6 +664,8 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
   const [stageName, setStageName] = useState<string>(stages[cand?.stageIdx ?? 0]?.name ?? stages[0]?.name ?? '')
   const [values, setValues] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  // Variables effectives : les déclarées + les clés du registre système présentes dans le corps.
+  const allVars = useMemo(() => effectiveVars(template.body, template.variables), [template])
 
   // Le nom de prospect est éditable dans ce formulaire → on le passe explicitement.
   const auto = (source: string): string | null =>
@@ -667,7 +674,7 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
   useEffect(() => {
     setValues((prev) => {
       const next: Record<string, string> = {}
-      for (const v of template.variables) {
+      for (const v of allVars) {
         const a = auto(v.source)
         next[v.key] = a !== null ? a : (prev[v.key] ?? '')
       }
@@ -676,8 +683,8 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [candIdx, prospect, stageName, template])
 
-  const missing = template.variables.filter((v) => v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
-  const html = useMemo(() => applyLayout(layout, merge(template.body, values)), [template.body, values, layout])
+  const missing = allVars.filter((v) => v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
+  const html = useMemo(() => applyLayout(layout, sanitizeDocHtml(merge(template.body, values))), [template.body, values, layout])
 
   const generate = async () => {
     if (busy) return
@@ -713,8 +720,8 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
           </div>
           <label style={label}>Variables</label>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {template.variables.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Ce modèle n'a pas de variable.</div>}
-            {template.variables.map((v) => {
+            {allVars.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Ce modèle n'a pas de variable.</div>}
+            {allVars.map((v) => {
               const isAuto = auto(v.source) !== null
               return (
                 <div key={v.key}>

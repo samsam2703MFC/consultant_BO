@@ -5,10 +5,11 @@ import {
   freshness, freshTip, nowDb,
 } from './data'
 import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
-import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
+import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
-import Documents from './Documents'
+import Documents, { FitPreview, printAsPdf } from './Documents'
+import { tplStageLinks } from './DocSettings'
 import Appointments from './Appointments'
 import Dashboard from './Dashboard'
 import GuideCenter from './Guide'
@@ -36,6 +37,7 @@ const SETTINGS_TABS: { key: SettingsTab; label: string; icon: React.ReactNode; a
   { key: 'etapes', label: 'Étapes du parcours', icon: <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></> },
   { key: 'formulaires', label: 'Formulaires', icon: <><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><rect x="9" y="3" width="6" height="4" rx="1" /></> },
   { key: 'videotheque', label: 'Vidéos & documents', icon: <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m10 9 5 3-5 3z" /></> },
+  { key: 'documents', label: 'Documents', icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M9 13h6M9 17h6" /></> },
   { key: 'general', label: 'Paramètres généraux', icon: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></> },
   { key: 'integrations', label: 'Intégrations', icon: <><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></> },
   { key: 'autres', label: 'Autres paramètres', icon: <><path d="M12 2 2 7l10 5 10-5-10-5Z" /><path d="m2 17 10 5 10-5" /><path d="m2 12 10 5 10-5" /></> },
@@ -231,6 +233,9 @@ export default function App() {
   const [openStageEmail, setOpenStageEmail] = useState<number | null>(null)
   const [templates, setTemplates] = useState<DocTemplate[]>([])
   const [genBusy, setGenBusy] = useState(false)
+  // Panneau d'étape → documents reliés : modèle ouvert dans la visionneuse + saisies manuelles.
+  const [openDocTpl, setOpenDocTpl] = useState<number | null>(null)
+  const [docVals, setDocVals] = useState<Record<string, string>>({})
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('etapes')
   const [saveErr, setSaveErr] = useState(false)
   // Un autre consultant a enregistré depuis notre lecture : on suspend
@@ -340,6 +345,8 @@ export default function App() {
     }, 300)
     return () => clearTimeout(t)
   }, [s.stageModalOpen])
+  // Visionneuse de documents du panneau d'étape : repartir fermée à chaque ouverture.
+  useEffect(() => { setOpenDocTpl(null); setDocVals({}) }, [s.stageModalOpen, s.viewStage, s.openCand])
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const showFlash = (ok: boolean, msg: string) => {
@@ -760,15 +767,17 @@ export default function App() {
     refreshUnreadMail()                                                    // maj de l'icône Mail de la ligne du candidat
   }
   /** Génère (et éventuellement envoie à signer) un modèle d'étape pour un candidat, en 1 clic. */
-  const genStageDoc = async (c: Candidate, stageName: string, tpl: DocTemplate, sign: boolean) => {
+  const genStageDoc = async (c: Candidate, stageName: string, tpl: DocTemplate, sign: boolean, manual?: Record<string, string>) => {
     if (genBusy) return
     const ctx = { name: c.name, zone: c.zone, email: c.email, portal: c.portal }
-    const values = resolveDocValues(tpl.variables, ctx, stageName, user?.name ?? '')
-    const miss = missingRequired(tpl.variables, values)
-    if (miss.length) { showFlash(false, `Variables à saisir pour « ${tpl.name} » : ${miss.join(', ')} — générez-le depuis l'onglet Documents.`); return }
+    const allVars = effectiveVars(tpl.body, tpl.variables)
+    const values = resolveDocValues(allVars, ctx, stageName, user?.name ?? '')
+    for (const [k, v] of Object.entries(manual ?? {})) if (!(values[k] ?? '').trim()) values[k] = v
+    const miss = missingRequired(allVars, values)
+    if (miss.length) { showFlash(false, `Variables à saisir pour « ${tpl.name} » : ${miss.join(', ')}.`); return }
     setGenBusy(true)
     const name = `${tpl.name} — ${c.name}`
-    const id = await saveDocument({ templateId: tpl.id, typeId: tpl.typeId, name, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), mergeDoc(tpl.body, values)) })
+    const id = await saveDocument({ templateId: tpl.id, typeId: tpl.typeId, name, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(tpl.body, values))) })
     if (id == null) { setGenBusy(false); showFlash(false, 'Échec de la génération du document.'); return }
     if (sign) {
       if (!c.email) { setGenBusy(false); showFlash(false, `Document généré. Renseignez l'e-mail de ${c.name} pour l'envoyer à signer.`); return }
@@ -776,6 +785,19 @@ export default function App() {
       setGenBusy(false)
       showFlash(r.ok, r.ok ? `« ${tpl.name} » généré et envoyé à signer à ${c.name}.` : `Document généré. Envoi DocuSign échoué : ${r.error || ''}.`)
     } else { setGenBusy(false); showFlash(true, `« ${tpl.name} » généré pour ${c.name} (onglet Documents).`) }
+  }
+  /** Déclencheur « à l'entrée de l'étape » : les modèles reliés à l'étape se
+   *  génèrent tout seuls à la validation (et partent avec l'e-mail d'étape).
+   *  Un modèle dont une variable obligatoire manque reste à générer à la main. */
+  const autoGenStageDocs = async (c: Candidate, stageName: string) => {
+    for (const t of templates) {
+      if (t.active === false) continue
+      if (!tplStageLinks(t).some((l) => l.stageLabel === stageName && l.trigger === 'entree_etape')) continue
+      const allVars = effectiveVars(t.body, t.variables)
+      const values = resolveDocValues(allVars, { name: c.name, zone: c.zone, email: c.email, portal: c.portal }, stageName, user?.name ?? '')
+      if (missingRequired(allVars, values).length) continue
+      await saveDocument({ templateId: t.id, typeId: t.typeId, name: `${t.name} — ${c.name}`, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(t.body, values))) })
+    }
   }
   const advanceStage = async () => {
     if (!cd) return
@@ -793,6 +815,8 @@ export default function App() {
     }
     // Badge de fraîcheur : la validation d'étape remet le compteur d'inactivité à zéro.
     patchCand((x) => { x.stageIdx = Math.min(N - 1, x.stageIdx + 1); x.stageChangedAt = nowDb() }); set({ stageModalOpen: false, viewStage: null })
+    // Documents « à l'entrée de l'étape » générés AVANT l'e-mail : ils partent en pièces jointes.
+    await autoGenStageDocs(c, nextStage.name)
     void sendStageEmail(c, nextStage, nextIdx)
   }
   const confirmClosure = async () => {
@@ -1305,7 +1329,7 @@ export default function App() {
                   ? <Consultants settings={settings} user={user} />
                   : <p style={{ fontSize: '13.5px', color: '#8A847C' }}>Réservé aux administrateurs.</p>
               ) : (
-                settings && <SettingsHub settings={settings} onSaved={setSettings} tab={settingsTab} stageNames={s.stages.map((st) => st.name)} />
+                settings && <SettingsHub settings={settings} onSaved={setSettings} tab={settingsTab} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} />
               )}
             </div>
           )}
@@ -1764,21 +1788,104 @@ export default function App() {
                   )
                 })()}
                 {(() => {
-                  const tpls = templates.filter((t) => (t.stageLabel || '') === vStage!.name)
+                  // Documents de l'étape : modèles reliés (pivot multi-étapes, avec
+                  // retombée sur l'ancien champ 1-étape), visionneuse A4 intégrée.
+                  const tpls = templates.filter((t) => t.active !== false && tplStageLinks(t).some((l) => l.stageLabel === vStage!.name))
+                  const open = tpls.find((t) => t.id === openDocTpl) ?? null
+                  let viewHtml = ''
+                  let manualVars: { key: string; label: string; required: boolean }[] = []
+                  let mergedPairs: [string, string][] = []
+                  let missing: string[] = []
+                  if (open) {
+                    const allVars = effectiveVars(open.body, open.variables)
+                    const values = resolveDocValues(allVars, { name: cd.name, zone: cd.zone, email: cd.email, portal: cd.portal }, vStage!.name, user?.name ?? '')
+                    manualVars = allVars.filter((v) => !(values[v.key] ?? '').trim()).map((v) => ({ key: v.key, label: v.label || v.key, required: !!v.required }))
+                    for (const m of manualVars) values[m.key] = docVals[m.key] ?? ''
+                    missing = allVars.filter((v) => v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
+                    viewHtml = applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(open.body, values)))
+                    mergedPairs = allVars.map((v) => [v.key, values[v.key] ?? ''])
+                  }
+                  const sendOpenDoc = async () => {
+                    if (!open || genBusy) return
+                    if (!cd.email) { showFlash(false, `Renseignez l'e-mail de ${cd.name} pour envoyer le document.`); return }
+                    setGenBusy(true)
+                    const dname = `${open.name} — ${cd.name}`
+                    const id = await saveDocument({ templateId: open.id, typeId: open.typeId, name: dname, prospect: cd.name, stageLabel: vStage!.name, status: 'envoye', body: viewHtml })
+                    if (id == null) { setGenBusy(false); showFlash(false, 'Échec de la génération du document.'); return }
+                    const res = await sendMessage({ prospect: cd.name, direction: 'sortant', channel: 'email', to: cd.email, subject: open.name, body: `Bonjour ${firstName(cd.name)},\n\nVeuillez trouver en pièce jointe le document « ${open.name} ».\n\nBien à vous,\n${user?.name ?? "L'Atelier By"}`, tags: ['Document', vStage!.name], attachDocumentId: id })
+                    setGenBusy(false)
+                    if (res.ok && res.status === 'envoye') showFlash(true, `« ${open.name} » envoyé à ${cd.name} (copie classée dans Documents).`)
+                    else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status ?? 'brouillon'}. À vérifier dans Messagerie.`)
+                    else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)
+                    listMessages({ prospect: cd.name }).then((r) => setCandMsgs(r.messages))
+                  }
+                  const actBtn = (dim: boolean): React.CSSProperties => ({ border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 14px', fontSize: '12.5px', fontWeight: 600, cursor: dim ? 'default' : 'pointer', fontFamily: 'inherit', opacity: dim ? 0.55 : 1, width: '100%' })
                   return (
                     <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}><FileSm stroke={ACCENT} big /><span style={sectionLabel}>Documents à générer</span></div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}><FileSm stroke={ACCENT} big /><span style={sectionLabel}>Documents de l'étape</span></div>
                       {tpls.length === 0 ? (
-                        <div style={{ fontSize: '12.5px', color: '#B8B2A8', lineHeight: 1.5 }}>Aucun modèle rattaché à cette étape. Rattachez-en un dans <b>Documents → un modèle → « Étape rattachée »</b>, il sera générable ici en un clic (variables du candidat pré-remplies).</div>
+                        <div style={{ fontSize: '12.5px', color: '#B8B2A8', lineHeight: 1.5 }}>Aucun modèle relié à cette étape. Reliez-en un dans <b>Paramètres → Documents → un modèle → « Étapes reliées »</b> : il sera lisible ici avec les données du candidat, imprimable et envoyable en un clic.</div>
                       ) : (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                          {tpls.map((t) => (
-                            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 14px', flexWrap: 'wrap' }}>
-                              <span style={{ flex: 1, minWidth: 110, fontSize: '13.5px', fontWeight: 600 }}>{t.name}</span>
-                              <button disabled={genBusy} onClick={() => genStageDoc(cd, vStage!.name, t, false)} style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: genBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: genBusy ? 0.6 : 1 }}>Générer</button>
-                              <button disabled={genBusy} onClick={() => genStageDoc(cd, vStage!.name, t, true)} title="Générer puis envoyer à signer (DocuSign)" style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: genBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: genBusy ? 0.6 : 1 }}>Générer &amp; signer</button>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          {tpls.map((t) => {
+                            const l = tplStageLinks(t).find((x) => x.stageLabel === vStage!.name)!
+                            const isOpen = open?.id === t.id
+                            return (
+                              <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid ' + (isOpen ? ACCENT : 'rgba(35,34,32,.1)'), boxShadow: isOpen ? `0 0 0 1px ${ACCENT} inset` : 'none', borderRadius: 12, padding: '10px 14px', flexWrap: 'wrap' }}>
+                                <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 9, background: isOpen ? '#F9EEF0' : '#F1ECE4', color: isOpen ? ACCENT : '#5C5950', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px' }}>📄</span>
+                                <span style={{ flex: 1, minWidth: 140 }}>
+                                  <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600 }}>{t.name}</span>
+                                  <span style={{ display: 'block', fontSize: '11px', color: '#8A847C', marginTop: 1 }}>{(t.code || '') && <span style={{ fontFamily: 'ui-monospace,monospace' }}>{t.code} · </span>}{(t.format ?? 'pdf').toUpperCase()} · généré avec les données de {cd.name}</span>
+                                </span>
+                                <span style={{ width: 170, flex: '0 0 auto', display: 'flex', gap: 5, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                                  <span style={{ fontSize: '10px', fontWeight: 600, borderRadius: 999, padding: '2px 9px', background: l.required ? '#F9EEF0' : '#F1ECE4', color: l.required ? ACCENT : '#8A847C', whiteSpace: 'nowrap' }}>{l.required ? 'obligatoire' : 'facultatif'}</span>
+                                  <span style={{ fontSize: '10px', fontWeight: 600, borderRadius: 999, padding: '2px 9px', background: '#F1ECE4', color: '#8A847C', whiteSpace: 'nowrap' }}>{l.trigger === 'entree_etape' ? "à l'entrée de l'étape" : 'manuel'}</span>
+                                </span>
+                                <button onClick={() => { setOpenDocTpl(isOpen ? null : t.id); setDocVals({}) }} style={{ border: isOpen ? 'none' : '1px solid rgba(35,34,32,.14)', background: isOpen ? ACCENT : '#fff', color: isOpen ? '#fff' : '#5C5950', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }}>{isOpen ? 'Fermer ▴' : 'Ouvrir ▾'}</button>
+                              </div>
+                            )
+                          })}
+                          {open && (
+                            <div className="crm-stagedoc-grid" style={{ marginTop: 6 }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 14px' }}>
+                                  <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: 9 }}>Actions sur le document</div>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                                    <button disabled={missing.length > 0} onClick={() => printAsPdf(docFileName(open, cd.name).replace(/\.pdf$/, ''), viewHtml)} title="Ouvre l'aperçu A4 : choisissez « Enregistrer en PDF » dans la fenêtre d'impression" style={{ ...actBtn(missing.length > 0), background: ACCENT, color: '#fff', border: 'none' }}>⬇ Télécharger le PDF</button>
+                                    <button disabled={missing.length > 0} onClick={() => printAsPdf(`${open.name} — ${cd.name}`, viewHtml)} style={actBtn(missing.length > 0)}>🖨 Imprimer</button>
+                                    <button disabled={genBusy || missing.length > 0} onClick={sendOpenDoc} style={actBtn(genBusy || missing.length > 0)}>✉ Envoyer par e-mail au candidat</button>
+                                    <button disabled={genBusy || missing.length > 0} onClick={() => genStageDoc(cd, vStage!.name, open, true, docVals)} title="Générer puis envoyer à signer (DocuSign)" style={actBtn(genBusy || missing.length > 0)}>✍ Envoyer à signer</button>
+                                  </div>
+                                  <div style={{ fontSize: '10.5px', color: '#8A847C', marginTop: 10, lineHeight: 1.5, wordBreak: 'break-all' }}>Fichier : <span style={{ fontFamily: 'ui-monospace,monospace', fontSize: '10px' }}>{docFileName(open, cd.name)}</span></div>
+                                  {missing.length > 0 && <div style={{ fontSize: '11px', color: ACCENT, marginTop: 8, lineHeight: 1.5 }}>Variables obligatoires à saisir : {missing.join(', ')}</div>}
+                                </div>
+                                {manualVars.length > 0 && (
+                                  <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 14px' }}>
+                                    <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: 8 }}>À saisir pour ce document</div>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                      {manualVars.map((v) => (
+                                        <div key={v.key}>
+                                          <label style={{ display: 'block', fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 3 }}>{v.label}{v.required && <span style={{ color: ACCENT }}> *</span>}</label>
+                                          <input className="crm-in" value={docVals[v.key] ?? ''} onChange={(e) => setDocVals((x) => ({ ...x, [v.key]: e.target.value }))} placeholder={`{{${v.key}}}`} style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12.5px', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 8, padding: '7px 9px', color: '#232220' }} />
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                                <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 14px' }}>
+                                  <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: 6 }}>Données fusionnées</div>
+                                  <div style={{ fontSize: '11.5px', color: '#5C5950', lineHeight: 1.8, maxHeight: 180, overflowY: 'auto' }}>
+                                    {mergedPairs.map(([k, v]) => (
+                                      <div key={k} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><span style={{ fontFamily: 'ui-monospace,monospace', fontSize: '10.5px', color: '#8A847C' }}>{`{{${k}}}`}</span> → <b>{v || '—'}</b></div>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+                              <div style={{ minWidth: 0, height: 'min(60vh, 560px)', display: 'flex', flexDirection: 'column' }}>
+                                <FitPreview html={viewHtml} />
+                              </div>
                             </div>
-                          ))}
+                          )}
                         </div>
                       )}
                     </section>

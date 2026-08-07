@@ -669,7 +669,14 @@ export type DocType = { id: number; type_key: string; label: string; position: n
 export type VarSource = 'manual' | 'system.today' | 'system.user' | 'candidate.name' | 'candidate.zone' | 'candidate.stage'
 export type TemplateVar = { key: string; label: string; source: VarSource | string; required: boolean }
 export type TemplateFile = { id: number; name: string; fileUrl: string; mime: string | null; createdAt?: string }
-export type DocTemplate = { id: number; typeId: number | null; name: string; body: string; stageLabel?: string; variables: TemplateVar[]; annexes?: TemplateFile[]; updatedAt: string }
+/** Lien modèle↔étape : le document apparaît dans le panneau de cette étape. */
+export type TplStageLink = { stageLabel: string; required: boolean; trigger: 'manuel' | 'entree_etape' }
+export type DocTemplate = {
+  id: number; typeId: number | null; name: string; body: string
+  code?: string; description?: string; format?: 'pdf' | 'html'; active?: boolean
+  stageLabel?: string; stages?: TplStageLink[]
+  variables: TemplateVar[]; annexes?: TemplateFile[]; updatedAt: string
+}
 export type DocStatus = 'brouillon' | 'genere' | 'envoye' | 'signe'
 export type DocField = { libelle: string; valeur: string }
 export type DocAI = { summary: string; fields: DocField[]; alerts: string[]; model: string; at?: string }
@@ -1131,6 +1138,8 @@ export async function sendMessage(data: {
   to?: string; cc?: string; subject?: string; body: string; tags?: string[]
   /** Étape à joindre : ses documents sont ajoutés en pièces jointes (clôture d'étape). */
   annexesStage?: string
+  /** Un document précis (crm_documents.id) à joindre — envoi ciblé depuis le panneau d'étape. */
+  attachDocumentId?: number
   /** Annexes PDF fixes de l'étape (par index) + de la prochaine étape (préparation). */
   stageFileIdx?: number; nextStageFileIdx?: number
   /** Secret présent dans le corps (mot de passe de l'espace candidat) : envoyé

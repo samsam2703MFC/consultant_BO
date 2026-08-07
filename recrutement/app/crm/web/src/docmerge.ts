@@ -11,6 +11,15 @@ export const mergeDoc = (body: string, values: Record<string, string>): string =
     return k in values ? escapeHtml(values[k]) : m
   })
 
+/** Comme mergeDoc, mais une clé inconnue devient VIDE au lieu de rester en
+ *  clair — pour les rendus finaux (panneau d'étape, génération). L'éditeur,
+ *  lui, garde le placeholder visible et signale la variable comme inconnue. */
+export const mergeDocStrict = (body: string, values: Record<string, string>): string =>
+  body.replace(PLACEHOLDER_RE, (_m, k1: string, k2: string) => {
+    const k = k1 ?? k2
+    return k in values ? escapeHtml(values[k]) : ''
+  })
+
 export const keysInBody = (body: string): string[] => {
   const set = new Set<string>()
   let m: RegExpExecArray | null
@@ -209,3 +218,59 @@ export function resolveDocValues(vars: DocVar[], ctx: MergeCtx, stageName: strin
 export function missingRequired(vars: DocVar[], values: Record<string, string>): string[] {
   return vars.filter((v) => v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
 }
+
+/* ---- Registre système des variables de document (onglet Paramètres → Documents) ----
+ * Une clé du registre est « reconnue » dans tout modèle sans déclaration : sa
+ * valeur vient de la fiche candidat / du contexte à la génération. */
+export type RegistryItem = { key: string; label: string; source: string }
+export const DOC_REGISTRY: { cat: string; items: RegistryItem[] }[] = [
+  { cat: 'Candidat', items: [
+    { key: 'nom', label: 'Nom complet', source: 'candidate.name' },
+    { key: 'prenom', label: 'Prénom', source: 'candidate.firstName' },
+    { key: 'email', label: 'E-mail', source: 'candidate.email' },
+    { key: 'zone', label: 'Zone / emplacement', source: 'candidate.zone' },
+    { key: 'age', label: 'Âge', source: 'candidate.age' },
+    { key: 'disponibilite', label: 'Disponibilité', source: 'candidate.dispo' },
+    { key: 'parcours', label: 'Parcours professionnel', source: 'candidate.parcours' },
+    { key: 'experience', label: 'Expérience boulangerie', source: 'candidate.expBoul' },
+    { key: 'apport', label: 'Apport (€)', source: 'candidate.apport' },
+    { key: 'pret_bancaire', label: 'Prêt bancaire', source: 'candidate.needBank' },
+    { key: 'pret_subordonne', label: 'Prêt subordonné', source: 'candidate.needSubord' },
+    { key: 'motivation', label: 'Motivation', source: 'candidate.motivation' },
+  ] },
+  { cat: 'Parcours', items: [
+    { key: 'etape', label: 'Étape courante', source: 'candidate.stage' },
+  ] },
+  { cat: 'Système', items: [
+    { key: 'date', label: 'Date du jour', source: 'system.today' },
+    { key: 'consultant', label: 'Consultant connecté', source: 'system.user' },
+  ] },
+]
+export const REGISTRY_BY_KEY: Record<string, RegistryItem> = Object.fromEntries(
+  DOC_REGISTRY.flatMap((g) => g.items).map((i) => [i.key, i])
+)
+
+/** Variables effectives d'un modèle : les déclarées + les clés du registre
+ *  présentes dans le corps (reconnues sans déclaration). */
+export function effectiveVars(body: string, declared: DocVar[]): DocVar[] {
+  const have = new Set(declared.map((v) => v.key))
+  const extra = keysInBody(body)
+    .filter((k) => !have.has(k) && REGISTRY_BY_KEY[k])
+    .map((k) => ({ key: k, label: REGISTRY_BY_KEY[k].label, source: REGISTRY_BY_KEY[k].source, required: false }))
+  return [...declared, ...extra]
+}
+
+/** Assainit le HTML d'un modèle avant rendu : retire <script> et attributs on*.
+ *  (Les aperçus passent en plus par des iframes sandbox.) */
+export const sanitizeDocHtml = (html: string): string =>
+  html
+    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')
+    .replace(/<script\b[^>]*\/?>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+
+export const slugify = (s: string): string =>
+  s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+/** Nom de fichier normalisé d'un document généré : {code}_{candidat}_{date}.pdf */
+export const docFileName = (tpl: { code?: string; name: string }, candName: string): string =>
+  `${tpl.code || slugify(tpl.name) || 'document'}_${slugify(candName) || 'candidat'}_${new Date().toISOString().slice(0, 10)}.pdf`
