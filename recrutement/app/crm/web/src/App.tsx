@@ -18,7 +18,7 @@ import Analytics from './Analytics'
 import SettingsHub, { type SettingsHubTab } from './SettingsHub'
 import FormFillModal from './FormFill'
 import Consultants from './Consultants'
-import FrDateTimeInput from './FrDateTimeInput'
+import FrDateTimeInput, { FrDateInput } from './FrDateTimeInput'
 
 const ACCENT = '#8D1D2C'
 const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
@@ -1395,7 +1395,7 @@ export default function App() {
                   </div>
                   <div style={{ gridColumn: '1 / -1' }}>
                     <label style={drawerLabel}>Date proposée du rendez-vous (facultatif)</label>
-                    <input className="crm-in" type="date" value={cur.apptDate ?? ''} onChange={(e) => patchCur({ apptDate: e.target.value })} style={{ ...drawerInput, maxWidth: 220 }} />
+                    <FrDateInput value={cur.apptDate ?? ''} onChange={(v) => patchCur({ apptDate: v })} style={{ maxWidth: 220 }} />
                     <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 4 }}>Pré-remplit la date lors de la prise de rendez-vous à cette étape (heure ajustable).</div>
                   </div>
                 </div>
