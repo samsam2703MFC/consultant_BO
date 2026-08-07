@@ -41,6 +41,11 @@ jobs:
           check "$H/franchise-landing/"                "Landing franchise"            200 '<div id="root">'
           check "$H/espace-candidat/"                  "Espace candidat"              200 '<div id="root">'
           check "$H/crm/"                              "CRM"                          200 '<div id="root">'
+          # Version réellement servie : le bundle JS référencé par l'index du CRM
+          # doit contenir le code des badges de fraîcheur (marqueur « piste morte »).
+          JS=$(grep -o 'assets/index-[A-Za-z0-9_-]*\.js' /tmp/body | head -1 || true)
+          echo "   bundle CRM servi : ${JS:-INTROUVABLE}"
+          [ -n "$JS" ] && check "$H/crm/$JS"           "Bundle CRM à jour (badges)"   200 'piste morte'
           check "$H/pwa_rec_own/"                      "Suivi recrutement (owner)"    200 '<div id="root">'
           echo "== PWA =="
           check "$H/pwa_rec_own/manifest.webmanifest"  "Manifest"                     200 'standalone'
