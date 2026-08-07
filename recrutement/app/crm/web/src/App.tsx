@@ -2292,14 +2292,12 @@ function PrintSuivi({ cd, stages, csidx, msgs, appt, annexes, printedBy }: {
       ))}
       <div className="sv-h" style={h2}>3. Fil des e-mails — toutes étapes</div>
       {emails.length === 0 && <div style={{ fontSize: '12px', color: faint }}>Aucun e-mail échangé.</div>}
+      {/* Liste compacte (demande client) : objet + jour et heure d'envoi, sans le corps. */}
       {emails.map((m, i) => (
-        <div key={i} className="sv-item" style={{ border: rule, borderRadius: 9, marginBottom: 8, overflow: 'hidden' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, background: '#F9F6F1', padding: '7px 14px', borderBottom: rule, fontSize: '11px', color: mut, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: ruby }}>{m.direction === 'sortant' ? 'Envoyé' : 'Reçu'}</span>
-            <b style={{ color: '#232220', fontSize: '12.5px' }}>{m.subject || '(sans objet)'}</b>
-            <span style={{ marginLeft: 'auto', color: faint }}>{fmtD(m.createdAt)}</span>
-          </div>
-          <div style={{ padding: '8px 14px', fontSize: '11.5px', color: '#4c4842', whiteSpace: 'pre-line' }}>{m.body}</div>
+        <div key={i} className="sv-item" style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '6px 0', borderBottom: '1px dotted rgba(35,34,32,.14)', fontSize: '12.5px' }}>
+          <span style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: m.direction === 'sortant' ? ruby : '#1A6629', flex: '0 0 44px' }}>{m.direction === 'sortant' ? 'Envoyé' : 'Reçu'}</span>
+          <b style={{ flex: 1, color: '#232220' }}>{m.subject || '(sans objet)'}</b>
+          <span style={{ color: mut, fontSize: '11px', flex: '0 0 auto' }}>{fmtD(m.createdAt)}</span>
         </div>
       ))}
       <div className="sv-h" style={h2}>4. Documents annexes du dossier</div>
