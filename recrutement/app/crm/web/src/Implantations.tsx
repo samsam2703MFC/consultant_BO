@@ -125,7 +125,7 @@ const SECTIONS: Section[] = [
 
 const fmtE = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' €'
 /** Brut d'un poste = somme de ses lignes de catalogue (sinon le montant stocké). */
-const posteBrut = (p: ImplRefPoste) => (p.lignes.length ? p.lignes.reduce((s, l) => s + l.prixNet, 0) : p.brut)
+const posteBrut = (p: ImplRefPoste) => (p.lignes.length ? p.lignes.reduce((s, l) => s + l.qty * l.prixNet, 0) : p.brut)
 const mens = (P: number, tauxPct: number, nMois: number) => { if (P <= 0 || nMois <= 0) return 0; const t = tauxPct / 100 / 12; return t === 0 ? P / nMois : P * t / (1 - Math.pow(1 + t, -nMois)) }
 
 export default function Implantations({ isAdmin, candidates = [], stages = [] }: { isAdmin: boolean; candidates?: Candidate[]; stages?: string[] }) {
@@ -525,26 +525,41 @@ function CatalogueTab({ reseau, isAdmin, onReseau }: { reseau: ImplReseau; isAdm
             {open && (
               <div style={{ padding: '0 18px 16px 44px' }}>
                 {p.lignes.length > 0 && (
-                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                    <thead><tr><th style={th}>Produit / service</th><th style={{ ...th, width: 190 }}>Fournisseur</th><th style={{ ...th, textAlign: 'right', width: 110 }}>Prix net</th>{isAdmin && <th style={{ ...th, width: 30 }}></th>}</tr></thead>
+                  <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
+                    <thead><tr>
+                      <th style={th}>Produit / service</th>
+                      <th style={{ ...th, width: 150 }}>Modèle</th>
+                      <th style={{ ...th, width: 150 }}>Fournisseur</th>
+                      <th style={{ ...th, textAlign: 'right', width: 62 }}>Qté</th>
+                      <th style={{ ...th, textAlign: 'right', width: 96 }}>Prix unitaire</th>
+                      <th style={{ ...th, textAlign: 'right', width: 92 }}>Total net</th>
+                      {isAdmin && <th style={{ ...th, width: 30 }}></th>}
+                    </tr></thead>
                     <tbody>
                       {p.lignes.map((l) => (
                         <tr key={l.id}>
                           <td style={td}>{isAdmin ? <input defaultValue={l.produit} onBlur={(e) => { if (e.target.value.trim() !== l.produit) void run(updateImplLigne(l.id, { produit: e.target.value.trim() })) }} style={cellIn} /> : l.produit}</td>
+                          <td style={td}>{isAdmin ? <input defaultValue={l.modele} placeholder="réf. / modèle" onBlur={(e) => { if (e.target.value.trim() !== l.modele) void run(updateImplLigne(l.id, { modele: e.target.value.trim() })) }} style={cellIn} /> : (l.modele || '—')}</td>
                           <td style={td}>{isAdmin ? <input defaultValue={l.fournisseur ?? ''} onBlur={(e) => { if ((e.target.value.trim() || null) !== (l.fournisseur ?? null)) void run(updateImplLigne(l.id, { fournisseur: e.target.value.trim() })) }} style={cellIn} /> : (l.fournisseur ?? '—')}</td>
                           <td style={{ ...td, textAlign: 'right' }}>{isAdmin
-                            ? <input type="number" step="any" defaultValue={l.prixNet} onBlur={(e) => { const n = Number(e.target.value); if (isFinite(n) && n !== l.prixNet) void run(updateImplLigne(l.id, { prixNet: n })) }} style={{ ...cellIn, textAlign: 'right', width: 100 }} />
+                            ? <input type="number" step="any" min={0} defaultValue={l.qty} onBlur={(e) => { const n = Number(e.target.value); if (isFinite(n) && n !== l.qty) void run(updateImplLigne(l.id, { qty: n })) }} style={{ ...cellIn, textAlign: 'right', width: 56 }} />
+                            : <span style={{ fontVariantNumeric: 'tabular-nums' }}>{l.qty}</span>}</td>
+                          <td style={{ ...td, textAlign: 'right' }}>{isAdmin
+                            ? <input type="number" step="any" defaultValue={l.prixNet} onBlur={(e) => { const n = Number(e.target.value); if (isFinite(n) && n !== l.prixNet) void run(updateImplLigne(l.id, { prixNet: n })) }} style={{ ...cellIn, textAlign: 'right', width: 88 }} />
                             : <span style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtE(l.prixNet)}</span>}</td>
+                          <td style={{ ...td, textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmtE(l.qty * l.prixNet)}</td>
                           {isAdmin && <td style={{ ...td, textAlign: 'center' }}><button title="Supprimer la ligne" onClick={() => { if (window.confirm(`Supprimer « ${l.produit} » ?`)) void run(deleteImplLigne(l.id)) }} style={{ border: 'none', background: 'none', color: '#9B2C2C', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>✕</button></td>}
                         </tr>
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 )}
                 {p.lignes.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8', padding: '6px 0' }}>{p.code === 'provision' ? 'Poste calculé (provision_pct du référentiel) — pas de ligne de catalogue.' : 'Aucune ligne au catalogue pour ce poste.'}</div>}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 12, flexWrap: 'wrap' }}>
                   {isAdmin && p.code !== 'provision' && (
-                    <button onClick={() => void run(addImplLigne(p.code, { produit: 'Nouvelle ligne', prixNet: 0 }))} disabled={busy} style={{ border: '1px dashed rgba(35,34,32,.25)', background: 'none', color: '#5C5950', borderRadius: 999, padding: '6px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Ajouter une ligne</button>
+                    <button onClick={() => void run(addImplLigne(p.code, { produit: 'Nouvelle ligne', qty: 1, prixNet: 0 }))} disabled={busy} style={{ border: '1px dashed rgba(35,34,32,.25)', background: 'none', color: '#5C5950', borderRadius: 999, padding: '6px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Ajouter une ligne</button>
                   )}
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px', color: '#5C5950' }}>
                     <input type="checkbox" disabled={!isAdmin} checked={p.confrontable} onChange={(e) => void run(saveImplPoste(p.code, { confrontable: e.target.checked }))} />

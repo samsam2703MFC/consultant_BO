@@ -2512,8 +2512,13 @@ function ensure_crm_loc_schema(): void
     db()->exec('CREATE TABLE IF NOT EXISTS crm_loc_ref_lignes (
         crm_loc_refl_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         crm_loc_refl_poste VARCHAR(60) NOT NULL, crm_loc_refl_produit VARCHAR(190) NOT NULL,
-        crm_loc_refl_fournisseur VARCHAR(60) NULL, crm_loc_refl_prix_net DECIMAL(12,2) NOT NULL
+        crm_loc_refl_modele VARCHAR(160) NULL,
+        crm_loc_refl_fournisseur VARCHAR(60) NULL,
+        crm_loc_refl_qty DECIMAL(10,2) NOT NULL DEFAULT 1,
+        crm_loc_refl_prix_net DECIMAL(12,2) NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    // Table déjà en place ? On ajoute qty (défaut 1) et modèle sans rien casser.
+    try { if (!db()->query("SHOW COLUMNS FROM crm_loc_ref_lignes LIKE 'crm_loc_refl_qty'")->fetch()) db()->exec("ALTER TABLE crm_loc_ref_lignes ADD COLUMN crm_loc_refl_modele VARCHAR(160) NULL AFTER crm_loc_refl_produit, ADD COLUMN crm_loc_refl_qty DECIMAL(10,2) NOT NULL DEFAULT 1 AFTER crm_loc_refl_fournisseur"); } catch (Throwable $e) {}
     db()->exec('CREATE TABLE IF NOT EXISTS crm_loc_ref_prix_m2 (
         crm_loc_refm_ouvrage VARCHAR(60) PRIMARY KEY, crm_loc_refm_libelle VARCHAR(160) NOT NULL,
         crm_loc_refm_prix_min DECIMAL(12,2) NOT NULL, crm_loc_refm_prix_net DECIMAL(12,2) NOT NULL,
@@ -2697,7 +2702,10 @@ function crm_loc_ref_out(): array
     foreach (db()->query('SELECT * FROM crm_loc_ref_lignes ORDER BY crm_loc_refl_poste, crm_loc_refl_id')->fetchAll() as $l) {
         $byPoste[$l['crm_loc_refl_poste']][] = [
             'id' => (int) $l['crm_loc_refl_id'], 'produit' => $l['crm_loc_refl_produit'],
-            'fournisseur' => $l['crm_loc_refl_fournisseur'], 'prixNet' => (float) $l['crm_loc_refl_prix_net'],
+            'modele' => (string) ($l['crm_loc_refl_modele'] ?? ''),
+            'fournisseur' => $l['crm_loc_refl_fournisseur'],
+            'qty' => (float) ($l['crm_loc_refl_qty'] ?? 1),
+            'prixNet' => (float) $l['crm_loc_refl_prix_net'],
         ];
     }
     $postes = array_map(fn ($p) => [
@@ -4299,9 +4307,11 @@ try {
         $ok = db()->prepare('SELECT crm_loc_refp_code FROM crm_loc_ref_postes WHERE crm_loc_refp_code = ?');
         $ok->execute([(string) $b['poste']]);
         if (!$ok->fetchColumn()) out(['error' => 'poste_inconnu'], 422);
-        db()->prepare('INSERT INTO crm_loc_ref_lignes (crm_loc_refl_poste, crm_loc_refl_produit, crm_loc_refl_fournisseur, crm_loc_refl_prix_net) VALUES (?,?,?,?)')
+        db()->prepare('INSERT INTO crm_loc_ref_lignes (crm_loc_refl_poste, crm_loc_refl_produit, crm_loc_refl_modele, crm_loc_refl_fournisseur, crm_loc_refl_qty, crm_loc_refl_prix_net) VALUES (?,?,?,?,?,?)')
             ->execute([(string) $b['poste'], mb_substr(trim((string) ($b['produit'] ?? 'Nouvelle ligne')) ?: 'Nouvelle ligne', 0, 190),
-                trim((string) ($b['fournisseur'] ?? '')) ?: null, (float) ($b['prixNet'] ?? 0)]);
+                trim((string) ($b['modele'] ?? '')) ?: null,
+                trim((string) ($b['fournisseur'] ?? '')) ?: null,
+                max(0, (float) ($b['qty'] ?? 1)), (float) ($b['prixNet'] ?? 0)]);
         audit_log('implantation_ligne_added', 'implantation', (string) $b['poste'], []);
         out(crm_loc_ref_out());
     }
@@ -4313,7 +4323,9 @@ try {
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         $sets = []; $vals = [];
         if (array_key_exists('produit', $b)) { $sets[] = 'crm_loc_refl_produit = ?'; $vals[] = mb_substr(trim((string) $b['produit']) ?: 'Ligne', 0, 190); }
+        if (array_key_exists('modele', $b)) { $sets[] = 'crm_loc_refl_modele = ?'; $vals[] = mb_substr(trim((string) $b['modele']), 0, 160) ?: null; }
         if (array_key_exists('fournisseur', $b)) { $sets[] = 'crm_loc_refl_fournisseur = ?'; $vals[] = trim((string) $b['fournisseur']) ?: null; }
+        if (array_key_exists('qty', $b)) { $sets[] = 'crm_loc_refl_qty = ?'; $vals[] = max(0, (float) $b['qty']); }
         if (array_key_exists('prixNet', $b)) { $sets[] = 'crm_loc_refl_prix_net = ?'; $vals[] = (float) $b['prixNet']; }
         if ($sets) { $vals[] = (int) $m[1]; db()->prepare('UPDATE crm_loc_ref_lignes SET ' . implode(', ', $sets) . ' WHERE crm_loc_refl_id = ?')->execute($vals); }
         out(crm_loc_ref_out());
