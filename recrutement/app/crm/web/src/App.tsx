@@ -4,7 +4,7 @@ import {
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
   freshness, freshTip, nowDb,
 } from './data'
-import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, type CrmUser, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -216,6 +216,9 @@ export default function App() {
   const noteRef = useRef<HTMLTextAreaElement>(null)
   // Mini bouton ✨ « Corriger » : correction orthographe + mise en forme par l'IA.
   const [notePolishing, setNotePolishing] = useState(false)
+  // 🖨 Document de suivi : rendu d'impression dédié + annexes PDF fusionnées.
+  const [printSuivi, setPrintSuivi] = useState(false)
+  const [annexDocs, setAnnexDocs] = useState<DocItem[]>([])
   const [settings, setSettings] = useState<AiSettings | null>(null)
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [addOpen, setAddOpen] = useState(false)
@@ -292,6 +295,20 @@ export default function App() {
   }
   /** Ouvre la messagerie filtrée sur la conversation du candidat. */
   const openCandidateMail = (name: string) => { setMsgFocus(name); set({ view: 'messagerie', openIdx: null, openCand: null }) }
+
+  /** 🖨 Imprime le document de suivi : étape en cours + documents, fil des
+   *  annotations (publiques & privées), fil des e-mails, annexes. Les PDF
+   *  annexes s'ouvrent fusionnés dans un onglet à imprimer à la suite. */
+  const doPrintSuivi = async () => {
+    if (!cd) return
+    const docs = (await listDocuments({ prospect: cd.name })).filter((d) => d.fileUrl)
+    setAnnexDocs(docs)
+    if (docs.length) window.open(`api/documents/annexes.pdf?prospect=${encodeURIComponent(cd.name)}`, '_blank')
+    setPrintSuivi(true)
+    // window.print() bloque tant que la boîte d'impression est ouverte ; petit
+    // délai après retour pour laisser le moteur terminer son rendu.
+    setTimeout(() => { window.print(); setTimeout(() => setPrintSuivi(false), 1200) }, 150)
+  }
 
   // Deeplink des e-mails internes : /crm/#candidat=<email>&form=<id> ouvre la
   // fiche du candidat et, si « form » est présent, la modale de ses réponses au
@@ -1633,7 +1650,11 @@ export default function App() {
                   <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 6 }}>{viewingPast ? 'Étape validée · consultation' : 'Étape en cours'} · {cd.name}</div>
                   <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em' }}>Étape {msidx + 1} · {vStage!.name}</div>
                 </div>
-                <button onClick={() => set({ stageModalOpen: false, viewStage: null, noteDraft: '', notePrivate: true })} aria-label="Fermer" style={closeBtn}><Close /></button>
+                <div style={{ display: 'flex', gap: 8, flex: '0 0 auto' }}>
+                  <button className="crm-gear" onClick={() => void doPrintSuivi()} title="Imprimer le document de suivi (étape, annotations, e-mails + annexes PDF)" aria-label="Imprimer le document de suivi"
+                    style={{ width: 34, height: 34, borderRadius: 9, border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}><Printer /></button>
+                  <button onClick={() => set({ stageModalOpen: false, viewStage: null, noteDraft: '', notePrivate: true })} aria-label="Fermer" style={closeBtn}><Close /></button>
+                </div>
               </div>
               <div style={{ padding: '22px 24px' }}>
                 <section style={{ marginBottom: 26 }}>
@@ -1905,7 +1926,9 @@ export default function App() {
 
       {/* PRINT DOSSIER */}
       <div className="crm-print" style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220' }}>
-        {cd && <PrintDossier cd={cd} stages={s.stages} csidx={csidx} candClosed={candClosed} />}
+        {cd && (printSuivi
+          ? <PrintSuivi cd={cd} stages={s.stages} csidx={csidx} msgs={candMsgs} appt={nextAppointment(candAppts)} annexes={annexDocs} printedBy={user?.name || ''} />
+          : <PrintDossier cd={cd} stages={s.stages} csidx={csidx} candClosed={candClosed} />)}
       </div>
 
       {/* TOAST */}
@@ -2190,6 +2213,91 @@ function AppointmentConfirmModal({ candidate, stage, when, durMin, locations, on
 }
 
 /* ================= print ================= */
+
+/** « Document de suivi » imprimable (icône 🖨 du panneau d'étape) — maquette
+ *  validée par le client : en-tête charte, étape actuelle + documents, fil des
+ *  annotations (publiques & privées), fil des e-mails de toutes les étapes,
+ *  liste des annexes. Sauts de page maîtrisés via styles.css (.crm-sv). */
+function PrintSuivi({ cd, stages, csidx, msgs, appt, annexes, printedBy }: {
+  cd: Candidate; stages: Stage[]; csidx: number; msgs: Message[]; appt: Appointment | null; annexes: DocItem[]; printedBy: string
+}) {
+  const stg = stages[csidx]
+  const fmtD = (v?: string | null) => { if (!v) return ''; const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(v); return m ? `${m[3]}/${m[2]}/${m[1]}${m[4] ? ` · ${m[4]}h${m[5]}` : ''}` : v }
+  const emails = msgs.filter((m) => m.channel === 'email').slice().reverse()
+  const ruby = '#8D1D2C', mut = '#8A847C', faint = '#B8B2A8', rule = '1px solid rgba(35,34,32,.14)'
+  const h2: React.CSSProperties = { fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.18em', color: ruby, borderBottom: rule, paddingBottom: 6, margin: '26px 0 12px' }
+  const badge = (priv: boolean): React.CSSProperties => ({ display: 'inline-block', fontSize: '9px', fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', borderRadius: 999, padding: '1px 8px', color: priv ? ruby : '#1A6629', border: '1px solid ' + (priv ? 'rgba(141,29,44,.35)' : 'rgba(26,102,41,.35)') })
+  const now = new Date(); const pp = (n: number) => String(n).padStart(2, '0')
+  return (
+    <div className="crm-print crm-sv" style={{ fontSize: '13px', lineHeight: 1.55, color: '#232220' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '3px solid ' + ruby, paddingBottom: 14, marginBottom: 18 }}>
+        <div style={{ fontSize: '17px', fontWeight: 600, letterSpacing: '.08em' }}>L'ATELIER<span style={{ display: 'block', fontSize: '9px', letterSpacing: '.22em', color: mut, fontWeight: 400, textTransform: 'uppercase', marginTop: 2 }}>Sucré · Salé · À emporter</span></div>
+        <div style={{ textAlign: 'right', fontSize: '10.5px', color: mut, lineHeight: 1.6 }}>Document interne — recrutement franchise<br />Imprimé le {pp(now.getDate())}/{pp(now.getMonth() + 1)}/{now.getFullYear()} à {pp(now.getHours())}h{pp(now.getMinutes())}{printedBy ? ` par ${printedBy}` : ''}</div>
+      </div>
+      <div style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.01em', marginBottom: 4 }}>Document de suivi — {cd.name}</div>
+      <div style={{ fontSize: '13px', color: mut, marginBottom: 18 }}>Étape actuelle : <b style={{ color: '#232220' }}>{csidx + 1}/{stages.length} · {stg.name}</b>{cd.zone ? <> · {cd.zone}</> : null}</div>
+      <div className="sv-item" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: '8px 16px', background: '#F9F6F1', border: rule, borderRadius: 10, padding: '12px 16px', marginBottom: 8 }}>
+        {([['Téléphone', cd.phone || '—'], ['E-mail', cd.email || '—'], ['Localisation', cd.zone || '—'], ['Encodé le', fmtD(cd.createdAt) || '—']] as const).map(([k, v]) => (
+          <div key={k}><div style={{ fontSize: '9px', textTransform: 'uppercase', letterSpacing: '.14em', color: mut }}>{k}</div><div style={{ fontWeight: 500 }}>{v}</div></div>
+        ))}
+      </div>
+      <div className="sv-h" style={h2}>1. Étape actuelle &amp; documents</div>
+      <div className="sv-item" style={{ display: 'flex', alignItems: 'center', gap: 14, border: rule, borderLeft: '4px solid ' + ruby, borderRadius: 9, padding: '12px 16px', marginBottom: 10 }}>
+        <span style={{ width: 34, height: 34, borderRadius: '50%', background: ruby, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', fontWeight: 600, flex: '0 0 auto' }}>{csidx + 1}</span>
+        <div>
+          <div style={{ fontSize: '16px', fontWeight: 600 }}>{stg.name}</div>
+          <div style={{ fontSize: '12px', color: mut }}>{cd.waiting ? 'En attente' : 'En cours'}{appt ? <> · rendez-vous le {fmtD(appt.startsAt)}{appt.location ? ` — ${appt.location}` : ''}</> : null}</div>
+        </div>
+      </div>
+      {stg.docs.length === 0 && <div style={{ fontSize: '12px', color: faint }}>Aucun document requis à cette étape.</div>}
+      {stg.docs.map((d, i) => { const ds = cd.docState[csidx + '|' + d.name]; const ok = !!(ds && ds.received); return (
+        <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '5px 0', borderBottom: '1px dotted rgba(35,34,32,.14)', fontSize: '12.5px' }}>
+          <span style={{ color: ok ? '#1A6629' : ruby, fontWeight: 700 }}>{ok ? '✓' : '✕'}</span>
+          <span style={{ flex: 1 }}>{d.name} <span style={{ fontSize: '9px', color: mut, border: '1px solid rgba(35,34,32,.18)', borderRadius: 999, padding: '0 7px', textTransform: 'uppercase', letterSpacing: '.06em' }}>{d.required ? 'requis' : 'facultatif'}</span></span>
+          <span style={{ color: mut, fontSize: '11px' }}>{ok ? ds.file : 'manquant'}</span>
+        </div>
+      ) })}
+      <div className="sv-h" style={h2}>2. Fil des annotations (publiques &amp; privées)</div>
+      {cd.notes.length === 0 && <div style={{ fontSize: '12px', color: faint }}>Aucune annotation.</div>}
+      {cd.notes.map((n, i) => (
+        <div key={i} className="sv-item" style={{ border: rule, borderRadius: 9, padding: '10px 14px', marginBottom: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 4, fontSize: '11px', color: mut, flexWrap: 'wrap' }}>
+            <b style={{ color: '#232220', fontSize: '12.5px' }}>{n.author}</b><span style={{ color: faint }}>{n.date}</span>
+            <span style={badge(n.private)}>{n.private ? '🔒 Privée' : '👁 Publique'}</span>
+            {n.stageIdx != null && stages[n.stageIdx] && <span style={{ marginLeft: 'auto', fontSize: '9.5px', textTransform: 'uppercase', letterSpacing: '.1em' }}>Étape {n.stageIdx + 1} · {stages[n.stageIdx].name}</span>}
+          </div>
+          <div style={{ fontSize: '12.5px' }}>{n.text}</div>
+        </div>
+      ))}
+      <div className="sv-h" style={h2}>3. Fil des e-mails — toutes étapes</div>
+      {emails.length === 0 && <div style={{ fontSize: '12px', color: faint }}>Aucun e-mail échangé.</div>}
+      {emails.map((m, i) => (
+        <div key={i} className="sv-item" style={{ border: rule, borderRadius: 9, marginBottom: 8, overflow: 'hidden' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, background: '#F9F6F1', padding: '7px 14px', borderBottom: rule, fontSize: '11px', color: mut, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: ruby }}>{m.direction === 'sortant' ? 'Envoyé' : 'Reçu'}</span>
+            <b style={{ color: '#232220', fontSize: '12.5px' }}>{m.subject || '(sans objet)'}</b>
+            <span style={{ marginLeft: 'auto', color: faint }}>{fmtD(m.createdAt)}</span>
+          </div>
+          <div style={{ padding: '8px 14px', fontSize: '11.5px', color: '#4c4842', whiteSpace: 'pre-line' }}>{m.body}</div>
+        </div>
+      ))}
+      <div className="sv-h" style={h2}>4. Documents annexes du dossier</div>
+      {annexes.length === 0 && <div style={{ fontSize: '12px', color: faint }}>Aucune annexe.</div>}
+      {annexes.map((d) => (
+        <div key={d.id} style={{ display: 'flex', gap: 8, padding: '5px 0', borderBottom: '1px dotted rgba(35,34,32,.14)', fontSize: '12.5px' }}>
+          <span>📎 {d.name}</span>
+          <span style={{ marginLeft: 'auto', color: mut, fontSize: '11px' }}>{d.stageLabel ? d.stageLabel + ' · ' : ''}{fmtD(d.createdAt)}</span>
+        </div>
+      ))}
+      {annexes.length > 0 && <div style={{ fontSize: '10.5px', color: faint, marginTop: 6 }}>Les annexes PDF se sont ouvertes fusionnées dans un onglet séparé — imprimez-les à la suite de ce document.</div>}
+      <div style={{ marginTop: 26, paddingTop: 8, borderTop: rule, fontSize: '10px', color: faint, display: 'flex', justifyContent: 'space-between' }}>
+        <span>L'Atelier By — Recrutement franchise · document confidentiel (contient des notes privées)</span>
+        <span>{cd.name}</span>
+      </div>
+    </div>
+  )
+}
+
 function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages: Stage[]; csidx: number; candClosed: boolean }) {
   const N = stages.length
   return (

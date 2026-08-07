@@ -198,3 +198,9 @@ button, input, select, textarea { font-family: inherit; }
 .crm-loc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 @media (max-width: 1100px) { .crm-loc-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 720px)  { .crm-loc-grid { grid-template-columns: 1fr; } }
+
+/* Document de suivi (🖨 du panneau d'étape) : sauts de page maîtrisés. */
+@media print {
+  .crm-sv .sv-h { break-after: avoid; page-break-after: avoid; }
+  .crm-sv .sv-item { break-inside: avoid; page-break-inside: avoid; }
+}

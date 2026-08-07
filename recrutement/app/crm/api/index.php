@@ -4305,6 +4305,64 @@ try {
     if ($method === 'GET' && $path === '/documents') {
         out(['documents' => documents_all($_GET)]);
     }
+    /* Annexes du dossier candidat fusionnées en UN PDF (impression du document
+     * de suivi) : PDF importés page à page (FPDI embarqué), images posées en
+     * pleine page. Un fichier illisible devient une page d'avertissement au
+     * lieu de faire échouer toute la fusion. */
+    if ($method === 'GET' && $path === '/documents/annexes.pdf') {
+        $prospect = trim((string) ($_GET['prospect'] ?? ''));
+        if ($prospect === '') out(['error' => 'prospect_required'], 422);
+        if (!defined('FPDF_FONTPATH')) define('FPDF_FONTPATH', __DIR__ . '/lib/fpdf/font/');
+        require_once __DIR__ . '/lib/fpdf/fpdf.php';
+        spl_autoload_register(function ($class) {
+            if (strpos($class, 'setasign\\Fpdi\\') === 0) {
+                $f = __DIR__ . '/lib/fpdi/src/' . str_replace('\\', '/', substr($class, strlen('setasign\\Fpdi\\'))) . '.php';
+                if (is_file($f)) require $f;
+            }
+        });
+        $st = db()->prepare('SELECT name, file_path, mime FROM crm_documents WHERE prospect = ? AND file_path IS NOT NULL AND file_path <> \'\' ORDER BY created_at, id');
+        $st->execute([$prospect]);
+        $rows = $st->fetchAll();
+        $lat = fn (string $s): string => (string) @iconv('UTF-8', 'ISO-8859-1//TRANSLIT', $s);
+        $pdf = new \setasign\Fpdi\Fpdi();
+        $pages = 0;
+        foreach ($rows as $r) {
+            $file = __DIR__ . '/../uploads/documents/' . basename((string) $r['file_path']);
+            if (!is_file($file)) continue;
+            $mime = strtolower((string) ($r['mime'] ?? ''));
+            try {
+                if ($mime === 'application/pdf') {
+                    $n = $pdf->setSourceFile($file);
+                    for ($i = 1; $i <= $n; $i++) {
+                        $tpl = $pdf->importPage($i);
+                        $sz = $pdf->getTemplateSize($tpl);
+                        $pdf->AddPage($sz['width'] > $sz['height'] ? 'L' : 'P', [$sz['width'], $sz['height']]);
+                        $pdf->useTemplate($tpl);
+                        $pages++;
+                    }
+                } elseif (strpos($mime, 'image/') === 0 && $mime !== 'image/webp') {
+                    $pdf->AddPage();
+                    $pdf->SetFont('helvetica', '', 9);
+                    $pdf->Cell(0, 6, $lat((string) $r['name']), 0, 1);
+                    $pdf->Image($file, 10, 20, 190);
+                    $pages++;
+                }
+            } catch (Throwable $e) {
+                // PDF chiffré / trop récent pour la fusion : page d'avertissement.
+                $pdf->AddPage();
+                $pdf->SetFont('helvetica', 'B', 12);
+                $pdf->Cell(0, 10, $lat('Annexe non fusionnable : ' . (string) $r['name']), 0, 1);
+                $pdf->SetFont('helvetica', '', 10);
+                $pdf->MultiCell(0, 6, $lat('Ce fichier n\'a pas pu être intégré (protégé ou format non pris en charge). Ouvrez-le depuis l\'onglet Documents du CRM pour l\'imprimer séparément.'));
+                $pages++;
+            }
+        }
+        if ($pages === 0) out(['error' => 'no_annexes', 'message' => 'Aucune annexe imprimable pour ce candidat.'], 404);
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="annexes-' . preg_replace('/[^A-Za-z0-9]+/', '-', $prospect) . '.pdf"');
+        echo $pdf->Output('S');
+        exit;
+    }
     if ($method === 'GET' && preg_match('#^/documents/(\d+)$#', $path, $m)) {
         $d = document_get((int) $m[1]);
         if (!$d) out(['error' => 'not_found'], 404);
