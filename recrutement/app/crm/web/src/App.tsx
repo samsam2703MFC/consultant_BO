@@ -1906,7 +1906,7 @@ export default function App() {
                     <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}><FileSm stroke={ACCENT} big /><span style={sectionLabel}>Documents de l'étape</span></div>
                       {tpls.length === 0 ? (
-                        <div style={{ fontSize: '12.5px', color: '#B8B2A8', lineHeight: 1.5 }}>Aucun modèle relié à cette étape. Reliez-en un dans <b>Paramètres → Documents → un modèle → « Étapes reliées »</b> : il sera lisible ici avec les données du candidat, imprimable et envoyable en un clic.</div>
+                        <div style={{ fontSize: '12.5px', color: '#B8B2A8', lineHeight: 1.5 }}>Aucun modèle relié à cette étape.</div>
                       ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                           {tpls.map((t) => {
