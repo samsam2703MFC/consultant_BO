@@ -183,10 +183,10 @@ button, input, select, textarea { font-family: inherit; }
 /* Badges de fraîcheur — pastille ronde de TAILLE UNIQUE pour tous les états
    (règle client : jamais de largeur variable, alignement en colonne).
    Tout se règle ici : taille via --crm-fresh-size, couleurs par palier. */
-.crm-fresh { --crm-fresh-size: 26px; width: var(--crm-fresh-size); height: var(--crm-fresh-size); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 11px; flex: 0 0 auto; box-sizing: border-box; }
+.crm-fresh { --crm-fresh-size: 20px; width: var(--crm-fresh-size); height: var(--crm-fresh-size); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 10px; flex: 0 0 auto; box-sizing: border-box; }
 .crm-fresh--new { background: #E7F2EA; border: 1px solid rgba(26,102,41,.25); }
-.crm-fresh--new::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #1A6629; }
+.crm-fresh--new::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #1A6629; }
 .crm-fresh--t2  { background: #F1EFEA; color: #8A847C; border: 1px solid rgba(35,34,32,.12); }
 .crm-fresh--t4  { background: #FBEBDA; color: #B25E0B; border: 1px solid rgba(227,138,60,.32); }
 .crm-fresh--t7  { background: #F9EEF0; color: #8D1D2C; border: 1px solid rgba(141,29,44,.3); }
-.crm-fresh--t10 { background: #232220; color: #FCFBF8; border: 1px solid #232220; font-size: 12px; }
+.crm-fresh--t10 { background: #232220; color: #FCFBF8; border: 1px solid #232220; font-size: 11px; }

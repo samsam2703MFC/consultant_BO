@@ -979,9 +979,9 @@ export default function App() {
                   <span style={{ flex: 1, minWidth: 0 }}>Candidat</span>
                   {/* Colonne badge de fraîcheur — largeur FIXE : les badges restent alignés. */}
                   <span style={{ width: 26, flex: '0 0 auto' }} />
-                  <span className="crm-hidecol" style={{ width: 150, flex: '0 0 auto' }}>Localisation</span>
-                  <span style={{ width: 210, flex: '0 0 auto' }}>Étape actuelle</span>
-                  <span style={{ width: 120, flex: '0 0 auto' }}>Statut</span>
+                  <span className="crm-hidecol" style={{ width: 180, flex: '0 0 auto' }}>Localisation</span>
+                  <span style={{ width: 252, flex: '0 0 auto' }}>Étape actuelle</span>
+                  <span style={{ width: 144, flex: '0 0 auto' }}>Statut</span>
                   <span style={{ width: 34, flex: '0 0 auto' }} />
                   <span className="crm-hidecol" style={{ width: 34, flex: '0 0 auto' }} />
                 </div>
@@ -1009,10 +1009,10 @@ export default function App() {
                       </div>
                       {/* Badge de fraîcheur — colonne de largeur FIXE (alignement vertical). */}
                       <div style={{ width: 26, flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FreshBadge c={c} /></div>
-                      <div className="crm-hidecol" style={{ width: 150, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <div className="crm-hidecol" style={{ width: 180, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.zone && c.zone !== PENDING_ZONE ? undefined : '#B8B2A8' }}>{c.zone ? zoneShort(c.zone) : PENDING_ZONE}</span>
                       </div>
-                      <div className="crm-cand-stage" style={{ width: 210, flex: '0 0 auto' }}>
+                      <div className="crm-cand-stage" style={{ width: 252, flex: '0 0 auto' }}>
                         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}><span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stg.name}</span><span style={{ fontSize: '11px', color: '#B8B2A8', flex: '0 0 auto' }}>{sidx + 1}/{N}</span></div>
                         <div style={{ height: 5, borderRadius: 5, background: '#EFEAE1', overflow: 'hidden' }}><div style={{ width: ((sidx + 1) / N * 100) + '%', height: '100%', background: ACCENT, borderRadius: 5, transition: 'width .3s' }} /></div>
                       </div>
@@ -1036,7 +1036,7 @@ export default function App() {
                           <span style={{ fontSize: 10.5, color: '#B8B2A8', fontWeight: 600 }}>+{stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled).length - 2}</span>
                         )}
                       </div>
-                      <div className="crm-cand-status" style={{ width: 120, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
+                      <div className="crm-cand-status" style={{ width: 144, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
                       <div style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'center' }}>
                         {unreadMailCands.has(c.name) && (
                           <button
