@@ -35,7 +35,25 @@ export default function App() {
     }
   }, [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    // Deeplink « avec mot de passe » des e-mails d'étape :
+    // #form=<id>&u=<email>&k=<mot de passe> connecte le candidat tout seul,
+    // puis le questionnaire s'ouvre (le #form=… reste, u/k sont retirés de
+    // l'URL immédiatement pour ne pas laisser le mot de passe dans la barre
+    // d'adresse ni l'historique).
+    const h = window.location.hash
+    const mu = /[#&]u=([^&]+)/.exec(h)
+    const mk = /[#&]k=([^&]+)/.exec(h)
+    if (mu && mk) {
+      const cleaned = '#' + h.slice(1).split('&').filter((p) => !/^[uk]=/.test(p)).join('&')
+      window.history.replaceState(null, '', window.location.pathname + window.location.search + (cleaned === '#' ? '' : cleaned))
+      api.login(decodeURIComponent(mu[1]), decodeURIComponent(mk[1]))
+        .then(() => load())
+        .catch(() => load())   // identifiants périmés : écran de connexion classique
+      return
+    }
+    load()
+  }, [load])
 
   // Session expirée pendant l'utilisation (onglet resté ouvert) : n'importe
   // quel appel API en 401 ramène l'écran de connexion, au lieu de laisser des

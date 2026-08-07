@@ -755,15 +755,22 @@ export default function App() {
     // main n'avait sinon aucun compte, et {mdp} partait tel quel dans l'e-mail.
     let secret: string | undefined
     const used = varsUsed(subjTpl + '\n' + bodyTpl)
-    if (used.has('mdp') || used.has('portail')) {
+    // Identifiants requis : si le modèle les réclame ({mdp}/{portail}), OU si un
+    // questionnaire est relié à l'étape — le deeplink du formulaire embarque
+    // alors les identifiants (&u=…&k=…) et connecte le candidat tout seul.
+    if (used.has('mdp') || used.has('portail') || vars.formulaire) {
       const acc = await issuePortalAccess(c.email, { name: c.name, zone: c.zone })
-      if (!acc) {
+      if (!acc && (used.has('mdp') || used.has('portail'))) {
         showFlash(false, `Impossible d'ouvrir l'espace candidat de ${c.name} — e-mail non composé.`)
         return false
       }
-      vars.mdp = acc.password
-      vars.portail = acc.portalUrl
-      secret = acc.password
+      if (acc) {
+        if (used.has('mdp') || used.has('portail')) { vars.mdp = acc.password; vars.portail = acc.portalUrl }
+        if (vars.formulaire) vars.formulaire += `&u=${encodeURIComponent(c.email || '')}&k=${encodeURIComponent(acc.password)}`
+        secret = acc.password
+      }
+      // Compte impossible à ouvrir mais modèle sans {mdp} : le lien du
+      // questionnaire part sans identifiants (connexion classique).
     }
     const subject = applyVars(subjTpl, vars)
     let body = applyVars(bodyTpl, vars)
