@@ -1,0 +1,20 @@
+-- 021 — Back-office des implantations (tables crm_loc_*).
+-- Le SPÉCIFIQUE au dossier : crm_loc (fiche + colonnes de surcharge NULL = héritée),
+-- crm_loc_prix_m2, crm_loc_postes, crm_loc_fournisseurs.
+-- Le FIXE réseau (tiroir ⚙️, réglé une fois) : crm_loc_ref (1 ligne de défauts),
+-- crm_loc_ref_postes, crm_loc_ref_lignes, crm_loc_ref_prix_m2, crm_loc_ref_fournisseurs.
+--
+-- L'API applique ce schéma toute seule au premier appel (ensure_crm_loc_schema) :
+-- création des tables, seed des défauts réseau (food cost 37 %, crédit 4,9 % / 84 mois,
+-- plafond d'endettement 8 %…), des 13 postes, des 12 ouvrages au m² et des 10 corps
+-- de métier, puis création d'une fiche par emplacement actif (cd_opportunities).
+-- Ce fichier documente le schéma ; le détail des colonnes, formules et règles
+-- d'héritage vit dans la livraison « livraison-implantations.zip »
+-- (documentation-implantations.txt, §2 à §11).
+--
+-- Règles clés :
+--   · toutes les tables et colonnes portent le préfixe crm_loc_ ;
+--   · une colonne de surcharge NULL = valeur héritée de crm_loc_ref (zéro ≠ vide) ;
+--   · les champs calculés (investissement, apport, endettement…) sont refusés en
+--     écriture par l'API — seule la publication du simulateur les écrira (étape 3) ;
+--   · le référentiel réseau n'est modifiable que par un administrateur.
