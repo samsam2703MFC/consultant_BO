@@ -978,7 +978,7 @@ export default function App() {
                 <div className="crm-cand-head" style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 22px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
                   <span style={{ flex: 1, minWidth: 0 }}>Candidat</span>
                   {/* Colonne badge de fraîcheur — largeur FIXE : les badges restent alignés. */}
-                  <span style={{ width: 64, flex: '0 0 auto' }} />
+                  <span style={{ width: 26, flex: '0 0 auto' }} />
                   <span className="crm-hidecol" style={{ width: 150, flex: '0 0 auto' }}>Localisation</span>
                   <span style={{ width: 210, flex: '0 0 auto' }}>Étape actuelle</span>
                   <span style={{ width: 120, flex: '0 0 auto' }}>Statut</span>
@@ -1008,7 +1008,7 @@ export default function App() {
                         </div>
                       </div>
                       {/* Badge de fraîcheur — colonne de largeur FIXE (alignement vertical). */}
-                      <div style={{ width: 64, flex: '0 0 auto', display: 'flex', alignItems: 'center' }}><FreshBadge c={c} /></div>
+                      <div style={{ width: 26, flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FreshBadge c={c} /></div>
                       <div className="crm-hidecol" style={{ width: 150, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.zone && c.zone !== PENDING_ZONE ? undefined : '#B8B2A8' }}>{c.zone ? zoneShort(c.zone) : PENDING_ZONE}</span>
                       </div>
@@ -1116,7 +1116,7 @@ export default function App() {
                               </div>
                               {/* Colonnes de largeur FIXE : badge de fraîcheur, icône module
                                   puis badge d'étape restent alignés verticalement sur toutes les tuiles. */}
-                              <span style={{ width: 58, flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end' }}><FreshBadge c={c} /></span>
+                              <span style={{ width: 26, flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><FreshBadge c={c} /></span>
                               <span style={{ width: 24, height: 24, flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                                 {m0 && (
                                   <span title={`${mods.map((m) => m.title).join(' · ')} — ${done ? 'validé par le candidat · voir ses réponses' : 'en attente'}${mods.length > 1 ? ` (+${mods.length - 1})` : ''}`}
@@ -2771,23 +2771,25 @@ function SectionHead({ icon, children, noMargin }: { icon: React.ReactNode; chil
   return <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: noMargin ? 0 : 14 }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{icon}</svg><span style={sectionLabel}>{children}</span></div>
 }
 
-/** Badge de fraîcheur d'un candidat (voir freshness() dans data.ts). Toujours
- *  rendu dans une colonne de largeur FIXE pour que les badges restent alignés
+/** Badge de fraîcheur d'un candidat (voir freshness() dans data.ts) : pastille
+ *  ronde de TAILLE UNIQUE (26 px) quel que soit l'état — point vert < 12 h,
+ *  nombre de jours d'inactivité coloré par palier, crâne dès 10 j. Toujours
+ *  rendue dans une colonne de largeur FIXE pour que les badges restent alignés
  *  verticalement d'une ligne à l'autre. */
 function FreshBadge({ c }: { c: Candidate }) {
   const f = freshness(c)
   if (!f) return null
-  const base: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 999, padding: '2px 8px', fontWeight: 600, whiteSpace: 'nowrap' }
+  const base: React.CSSProperties = { width: 26, height: 26, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '11px', flex: '0 0 auto', boxSizing: 'border-box' }
   if (f.kind === 'new') return (
-    <span title={freshTip(c)} style={{ ...base, background: '#E7F2EA', color: '#1A6629', border: '1px solid rgba(26,102,41,.22)', fontSize: '9.5px', letterSpacing: '.05em' }}>
-      <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#1A6629' }} />Nouveau
+    <span title={freshTip(c)} style={{ ...base, background: '#E7F2EA', border: '1px solid rgba(26,102,41,.25)' }}>
+      <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#1A6629' }} />
     </span>
   )
   const T = f.tier === 10 ? { bg: '#232220', fg: '#FCFBF8', bd: '#232220' }
-    : f.tier === 7 ? { bg: '#F9EEF0', fg: ACCENT, bd: 'rgba(141,29,44,.28)' }
-    : f.tier === 4 ? { bg: '#FBEBDA', fg: '#B25E0B', bd: 'rgba(227,138,60,.3)' }
-    : { bg: '#F1EFEA', fg: '#8A847C', bd: 'rgba(35,34,32,.1)' }
-  return <span title={freshTip(c)} style={{ ...base, background: T.bg, color: T.fg, border: '1px solid ' + T.bd, fontSize: '10px' }}>{f.tier === 10 ? '💀 ' : ''}J+{f.days}</span>
+    : f.tier === 7 ? { bg: '#F9EEF0', fg: ACCENT, bd: 'rgba(141,29,44,.3)' }
+    : f.tier === 4 ? { bg: '#FBEBDA', fg: '#B25E0B', bd: 'rgba(227,138,60,.32)' }
+    : { bg: '#F1EFEA', fg: '#8A847C', bd: 'rgba(35,34,32,.12)' }
+  return <span title={freshTip(c)} style={{ ...base, background: T.bg, color: T.fg, border: '1px solid ' + T.bd, fontSize: f.tier === 10 ? '12px' : '11px' }}>{f.tier === 10 ? '💀' : Math.min(f.days, 99)}</span>
 }
 
 /* icons */
