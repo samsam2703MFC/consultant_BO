@@ -608,10 +608,33 @@ function ReseauTab({ reseau, isAdmin, onSaved }: { reseau: ImplReseau; isAdmin: 
           <div key={titre} style={card}>
             <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>{titre}</h3>
             {items.map(([k, lib, unit]) => numField(k, lib, unit))}
+            {/* Marges dérivées de la structure (recalculées en direct pendant la
+                saisie) : brute = 100 − food cost ; nette disponible pour la
+                rémunération = 100 − total des % (avant loyer et financement). */}
+            {titre.startsWith('Structure de coûts') && (() => {
+              const n = (k: string) => Number(ref[k] ?? 0)
+              const tot = ['food_cost_pct', 'emballage_pct', 'energie_pct', 'royalties_pct', 'marketing_pct', 'maintenance_pct', 'assurances_pct', 'autres_pct', 'personnel_pct'].reduce((s, k) => s + n(k), 0)
+              const brute = 100 - n('food_cost_pct')
+              const nette = 100 - tot
+              const pctTxt = (v: number) => v.toFixed(1).replace('.', ',').replace(',0', '') + ' %'
+              const line = (lib: string, sub: string, v: number, warn = false) => (
+                <div key={lib} style={{ display: 'grid', gridTemplateColumns: '1fr 82px 62px', gap: 8, alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #F5F1EA' }}>
+                  <span style={{ fontSize: '12.5px', fontWeight: 700 }}>{lib}<span style={{ display: 'block', fontSize: '10.5px', color: '#B8B2A8', fontWeight: 400 }}>{sub}</span></span>
+                  <span style={{ fontSize: '13px', fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: warn ? '#9B2C2C' : '#1A6629' }}>{pctTxt(v)}</span>
+                  <span style={{ fontSize: '11px', color: '#8A847C' }}>calculé</span>
+                </div>
+              )
+              return (
+                <div style={{ marginTop: 6, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '4px 12px' }}>
+                  {line('Marge brute', '100 % − food cost', brute, brute < 0)}
+                  {line('Marge nette disponible pour rémunération', `100 % − total de la structure (${pctTxt(tot)}) — avant loyer et charge financière`, nette, nette < 0)}
+                </div>
+              )
+            })()}
           </div>
         ))}
         <div style={card}>
-          <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>📐 Prix de référence au m² <span style={mono}>crm_loc_ref_prix_m2</span></h3>
+          <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>Prix de référence au m² <span style={mono}>crm_loc_ref_prix_m2</span></h3>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <tbody>
               {reseau.prixM2.map((p) => (
@@ -621,7 +644,7 @@ function ReseauTab({ reseau, isAdmin, onSaved }: { reseau: ImplReseau; isAdmin: 
           </table>
         </div>
         <div style={card}>
-          <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>🤝 Fournisseurs réseau <span style={mono}>crm_loc_ref_fournisseurs</span></h3>
+          <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>Fournisseurs réseau <span style={mono}>crm_loc_ref_fournisseurs</span></h3>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <tbody>
               {reseau.fournisseurs.map((f) => (
