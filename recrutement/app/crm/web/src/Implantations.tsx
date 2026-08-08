@@ -188,8 +188,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
   const patch = (fn: (x: Implantation) => void) => { setD((x) => { if (!x) return x; const y = { ...x, v: { ...x.v }, fours: [...x.fours] }; fn(y); return y }); setDirty(true) }
 
   /* Complétude par section (prop 3) : champs saisissables remplis / total —
-   * les champs calculés et les cases oui/non ne comptent pas. Fournisseurs :
-   * prestataires retenus (réseau inclus) / corps de métier. */
+   * les champs calculés et les cases oui/non ne comptent pas. */
   const compl = useMemo(() => {
     if (!d) return null
     const per: Record<string, { filled: number; total: number; missing: string[] }> = {}
@@ -198,9 +197,6 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
       const missing = fs.filter((ch) => { const v = d.v[ch[0]]; return v === null || v === undefined || String(v).trim() === '' }).map((ch) => ch[1])
       per[s.id] = { filled: fs.length - missing.length, total: fs.length, missing }
     }
-    const retenus = d.reseau.fournisseurs.filter((rf) => rf.entreprise).length
-      + d.fours.filter((f) => f.entreprise.trim() !== '').length
-    per.fournisseurs = { filled: Math.min(retenus, d.reseau.fournisseurs.length), total: d.reseau.fournisseurs.length, missing: [] }
     let f = 0; let t = 0
     Object.values(per).forEach((p) => { f += p.filled; t += p.total })
     return { per, pct: t ? Math.round((f / t) * 100) : 0 }
@@ -432,56 +428,13 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             )
           })}
 
-          {d && compl && (() => {
-            const open = openSec === 'fournisseurs'
-            return (
-            <div id="impl-fournisseurs" style={{ ...card, padding: 0, overflow: 'hidden', marginBottom: 10 }}>
-              <button onClick={() => setOpenSec(open ? '' : 'fournisseurs')} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
-                <span style={{ color: '#B8B2A8', width: 14, flex: '0 0 auto' }}>{open ? '▾' : '▸'}</span>
-                <b style={{ fontSize: '13.5px', color: '#232220' }}>7 · Fournisseurs de la zone</b>
-                <span style={mono}>crm_loc_fournisseurs</span>
-                {secBadge(compl.per.fournisseurs, ' retenus')}
-              </button>
-              {open && <div style={{ padding: '0 18px 18px 42px', borderTop: '1px solid #F5F1EA', paddingTop: 14 }}>
-              <div style={introS}>Les corps de métier viennent du référentiel ; on nomme ici le prestataire retenu sur CETTE zone et son interlocuteur.</div>
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 620 }}>
-                  <thead><tr><th style={th}>Corps de métier</th><th style={th}>Entreprise retenue</th><th style={th}>Interlocuteur</th><th style={th}>Téléphone</th><th style={{ ...th, textAlign: 'center' }}>Devis reçu</th></tr></thead>
-                  <tbody>
-                    {d.reseau.fournisseurs.map((rf) => {
-                      const fixed = !!rf.entreprise
-                      const f: ImplFour = d.fours.find((x) => x.corps === rf.corps) ?? { corps: rf.corps, entreprise: '', contact: '', tel: '', email: '', devisRecu: false }
-                      const set = (k: keyof ImplFour, val: string | boolean) => patch((x) => {
-                        const i2 = x.fours.findIndex((y) => y.corps === rf.corps)
-                        const next = { ...f, [k]: val }
-                        if (i2 >= 0) x.fours[i2] = next; else x.fours.push(next)
-                      })
-                      const cell: React.CSSProperties = { fontFamily: FONT, fontSize: '12.5px', background: fixed ? '#F1ECE4' : '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 8, padding: '5px 9px', width: '100%', boxSizing: 'border-box' }
-                      return (
-                        <tr key={rf.corps}>
-                          <td style={{ ...td, fontWeight: 600, whiteSpace: 'nowrap' }}>{rf.libelle}{fixed && <span style={{ marginLeft: 6, background: '#F1ECE4', color: '#8A847C', borderRadius: 999, padding: '2px 8px', fontSize: '10px', fontWeight: 600 }}>réseau</span>}</td>
-                          <td style={td}><input value={fixed ? `${rf.entreprise} (${rf.reference ?? 'réseau'})` : f.entreprise} readOnly={fixed} placeholder="à retenir…" onChange={(e) => set('entreprise', e.target.value)} style={cell} /></td>
-                          <td style={td}><input value={fixed ? '' : f.contact} readOnly={fixed} onChange={(e) => set('contact', e.target.value)} style={cell} /></td>
-                          <td style={td}><input value={fixed ? '' : f.tel} readOnly={fixed} onChange={(e) => set('tel', e.target.value)} style={cell} /></td>
-                          <td style={{ ...td, textAlign: 'center' }}><input type="checkbox" disabled={fixed} checked={f.devisRecu} onChange={(e) => set('devisRecu', e.target.checked)} /></td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              </div>}
-            </div>
-            )
-          })()}
-
           {d && c && (() => {
             const open = openSec === 'investissement'
             return (
             <div id="impl-investissement" style={{ ...card, padding: 0, overflow: 'hidden', marginBottom: 10 }}>
               <button onClick={() => setOpenSec(open ? '' : 'investissement')} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
                 <span style={{ color: '#B8B2A8', width: 14, flex: '0 0 auto' }}>{open ? '▾' : '▸'}</span>
-                <b style={{ fontSize: '13.5px', color: '#232220' }}>8 · Investissement</b>
+                <b style={{ fontSize: '13.5px', color: '#232220' }}>7 · Investissement</b>
                 <span style={mono}>crm_loc — écrit par le simulateur</span>
                 <span style={{ marginLeft: 'auto', flex: '0 0 auto', background: '#F9EEF0', color: ACCENT, borderRadius: 999, padding: '3px 10px', fontSize: '10.5px', fontWeight: 700 }}>simulateur</span>
               </button>
@@ -568,7 +521,7 @@ function ReseauTab({ reseau, isAdmin, onSaved }: { reseau: ImplReseau; isAdmin: 
               ))}
             </tbody>
           </table>
-          <div style={{ fontSize: '11px', color: '#8A847C', marginTop: 8 }}>Les prestataires locaux se nomment dans chaque dossier (onglet Implantation → Fournisseurs de la zone).</div>
+          <div style={{ fontSize: '11px', color: '#8A847C', marginTop: 8 }}>Les fournisseurs imposés du réseau — les lignes du catalogue des postes s'y réfèrent.</div>
         </div>
       </div>
       <div style={{ background: '#FBF6EC', border: '1px solid rgba(158,113,35,.25)', borderRadius: 10, padding: '10px 13px', fontSize: '11px', color: '#8A6215', lineHeight: 1.5, margin: '2px 0 12px' }}>⚠️ Modifier le référentiel change les valeurs de <b>toutes</b> les implantations.</div>
