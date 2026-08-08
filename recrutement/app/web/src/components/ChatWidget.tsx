@@ -66,6 +66,27 @@ export default function ChatWidget({ interlocutor }: { interlocutor: string }) {
     setBusy(false)
   }
 
+  // ── Disponibilités (agent) : chips jours / moments tant qu'une demande
+  //    du consultant attend une réponse. ──
+  const [dJours, setDJours] = useState<string[]>([])
+  const [dMoments, setDMoments] = useState<string[]>([])
+  const lastOf = (kind: string) => { let k = -1; msgs.forEach((m, i) => { if (m.kind === kind) k = i }); return k }
+  const dispoPending = lastOf('dispo_request') > lastOf('dispo_reply')
+  const toggle = (list: string[], set: (v: string[]) => void, v: string) =>
+    set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
+  const sendDispo = async () => {
+    if (busy || (!dJours.length && !dMoments.length)) return
+    const body = [dJours.join(', '), dMoments.join(' · ')].filter(Boolean).join(' — ')
+    setBusy(true)
+    try {
+      const r = await api.chatSend(body, 'dispo_reply')
+      setMsgs(r.messages)
+      setDJours([]); setDMoments([])
+      scrollDown()
+    } catch { /* réessaie au prochain clic */ }
+    setBusy(false)
+  }
+
   const openPanel = () => { setOpen(true); void loadThread() }
 
   const fmtDay = (dt: string) => {
@@ -127,6 +148,35 @@ export default function ChatWidget({ interlocutor }: { interlocutor: string }) {
                 </div>
               )
             })}
+            {/* Le sélecteur de disponibilités, tant que la demande attend. */}
+            {dispoPending && (
+              <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '12px 13px', marginBottom: 10 }}>
+                {([
+                  ['Vos jours', ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'], dJours, setDJours],
+                  ['Vos moments', ['Matin (9h–12h)', 'Midi (12h–14h)', 'Après-midi', 'Après 17h'], dMoments, setDMoments],
+                ] as const).map(([lbl, opts, sel, set]) => (
+                  <div key={lbl}>
+                    <div style={{ fontSize: 10.5, letterSpacing: '.12em', color: '#B8B2A8', fontWeight: 500, textTransform: 'uppercase', margin: '2px 2px 7px' }}>{lbl}</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginBottom: 10 }}>
+                      {opts.map((o) => {
+                        const on = sel.includes(o)
+                        return (
+                          <button key={o} onClick={() => toggle(sel as string[], set as (v: string[]) => void, o)}
+                            style={{ border: `1.5px solid ${on ? RUBY : 'rgba(35,34,32,.18)'}`, background: on ? RUBY : '#fff', color: on ? '#fff' : '#5C5950', fontSize: 12, fontWeight: 500, padding: '6px 12px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit' }}>
+                            {o}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))}
+                <button onClick={() => void sendDispo()} disabled={busy || (!dJours.length && !dMoments.length)}
+                  style={{ width: '100%', border: 'none', background: RUBY, color: '#fff', fontSize: 13, fontWeight: 500, borderRadius: 999, padding: 11, cursor: 'pointer', fontFamily: 'inherit', opacity: busy || (!dJours.length && !dMoments.length) ? 0.5 : 1 }}>
+                  Valider mes disponibilités
+                </button>
+                <div style={{ fontSize: 10.5, color: '#B8B2A8', textAlign: 'center', marginTop: 7 }}>Ou précisez librement dans le champ ci-dessous.</div>
+              </div>
+            )}
           </div>
 
           <div style={{ display: 'flex', gap: 10, padding: '11px 13px', borderTop: '1px solid rgba(35,34,32,.08)', background: '#fff', alignItems: 'center', flex: '0 0 auto' }}>

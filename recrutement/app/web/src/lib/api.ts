@@ -71,12 +71,16 @@ export type MonImplantation = {
   tauxEndettement?: number; caAnnuelPlan?: number
 }
 
-/** Chatbox candidat ↔ consultant : un message du fil. */
+/** Chatbox candidat ↔ consultant : un message du fil. Les kinds spéciaux
+ *  portent le flux de l'agent : dispo_request (chips jours / moments côté
+ *  candidat), dispo_reply (sa réponse — le bandeau « À joindre » du CRM),
+ *  question (question d'étape posée par l'agent). */
 export type ChatMessage = {
   id: number
   sender: 'consultant' | 'candidat'
   senderName: string
   body: string
+  kind: 'text' | 'dispo_request' | 'dispo_reply' | 'question'
   createdAt: string
 }
 
@@ -88,8 +92,8 @@ export const api = {
 
   /** Chatbox : le fil (l'ouvrir acquitte les messages du consultant). */
   chatList: () => req<{ available: boolean; messages: ChatMessage[] }>('/chat'),
-  chatSend: (body: string) =>
-    req<{ available: boolean; messages: ChatMessage[] }>('/chat', { method: 'POST', body: JSON.stringify({ body }) }),
+  chatSend: (body: string, kind?: 'dispo_reply') =>
+    req<{ available: boolean; messages: ChatMessage[] }>('/chat', { method: 'POST', body: JSON.stringify({ body, ...(kind ? { kind } : {}) }) }),
   /** Badge de la bulle : compteur seul, ne marque rien comme lu. */
   chatUnread: () => req<{ unread: number; available: boolean }>('/chat-unread'),
 
