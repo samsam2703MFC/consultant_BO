@@ -560,6 +560,18 @@ try {
             $name = trim(((string) ($c['first_name'] ?? '')) . ' ' . ((string) ($c['last_name'] ?? '')));
             db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, read_by_candidat) VALUES (?, 'candidat', ?, ?, 1)")
                 ->execute([$email, mb_substr($name !== '' ? $name : $email, 0, 120), mb_substr($body, 0, 4000)]);
+            // Accusé automatique (demande client) : ce n'est PAS un chatbot — on
+            // le dit au candidat et on l'invite à tout poser. Un seul accusé par
+            // échange : tant que le consultant n'a pas répondu en personne, les
+            // messages suivants du candidat n'en redéclenchent pas.
+            $st = db()->prepare("SELECT sender_name FROM crm_chat_messages WHERE chat_email = ? AND sender = 'consultant' ORDER BY id DESC LIMIT 1");
+            $st->execute([$email]);
+            $lastCons = $st->fetchColumn();
+            if ($lastCons === false || $lastCons !== 'Réponse automatique') {
+                $qui = trim((string) ($c['interlocutor'] ?? '')) ?: 'votre consultant';
+                db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, read_by_crm, read_by_candidat) VALUES (?, 'consultant', 'Réponse automatique', ?, 1, 1)")
+                    ->execute([$email, "Merci pour votre message ! Ceci n'est pas un robot : posez toutes vos questions, $qui vous lit et vous répond dès que possible."]);
+            }
         }
         // GET /chat comme POST /chat rendent le fil complet ; ouvrir le panneau
         // acquitte les messages du consultant.

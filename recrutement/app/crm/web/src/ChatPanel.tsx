@@ -76,19 +76,27 @@ export default function ChatPanel({ email, candName }: { email: string; candName
                 Aucun échange pour l'instant. Votre message apparaîtra dans la bulle 💬 de l'espace candidat de {firstName}.
               </div>
             )}
-            {(msgs ?? []).map((m) => (
-              <div key={m.id}>
-                <div style={{
-                  maxWidth: '86%', fontSize: '12.5px', lineHeight: 1.5, padding: '9px 12px', borderRadius: 12, marginBottom: 3, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-                  ...(m.sender === 'candidat'
-                    ? { background: ACCENT, color: '#fff', marginLeft: 'auto', borderBottomRightRadius: 4 }
-                    : { background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderBottomLeftRadius: 4 }),
-                }}>{m.body}</div>
-                <div style={{ fontSize: '10px', color: '#B8B2A8', margin: '0 4px 9px', textAlign: m.sender === 'candidat' ? 'right' : 'left' }}>
-                  {m.senderName || (m.sender === 'candidat' ? firstName : 'Consultant')} · {fmt(m.createdAt)}
+            {(msgs ?? []).map((m) => {
+              // L'accusé « ce n'est pas un robot » envoyé par le portail : grisé
+              // et en italique, pour que le consultant le distingue au premier
+              // coup d'œil de ses propres réponses.
+              const auto = m.sender === 'consultant' && m.senderName === 'Réponse automatique'
+              return (
+                <div key={m.id}>
+                  <div style={{
+                    maxWidth: '86%', fontSize: '12.5px', lineHeight: 1.5, padding: '9px 12px', borderRadius: 12, marginBottom: 3, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+                    ...(m.sender === 'candidat'
+                      ? { background: ACCENT, color: '#fff', marginLeft: 'auto', borderBottomRightRadius: 4 }
+                      : auto
+                        ? { background: '#F7F4EF', border: '1px dashed rgba(35,34,32,.18)', color: '#8A847C', fontStyle: 'italic', borderBottomLeftRadius: 4 }
+                        : { background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderBottomLeftRadius: 4 }),
+                  }}>{m.body}</div>
+                  <div style={{ fontSize: '10px', color: '#B8B2A8', margin: '0 4px 9px', textAlign: m.sender === 'candidat' ? 'right' : 'left' }}>
+                    {auto ? 'Réponse automatique du portail' : m.senderName || (m.sender === 'candidat' ? firstName : 'Consultant')} · {fmt(m.createdAt)}
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
           <div style={{ display: 'flex', gap: 9, marginTop: 11 }}>
             <input value={text} onChange={(e) => setText(e.target.value)}

@@ -107,19 +107,26 @@ export default function ChatWidget({ interlocutor }: { interlocutor: string }) {
                 {interlocutor ? `${interlocutor} vous répond directement dans ce fil.` : 'Votre consultant vous répond directement dans ce fil.'}
               </div>
             )}
-            {msgs.map((m) => (
-              <div key={m.id}>
-                <div style={{
-                  maxWidth: '82%', fontSize: 13, lineHeight: 1.5, padding: '10px 13px', borderRadius: 15, marginBottom: 3, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-                  ...(m.sender === 'candidat'
-                    ? { background: RUBY, color: '#fff', marginLeft: 'auto', borderBottomRightRadius: 5 }
-                    : { background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderBottomLeftRadius: 5 }),
-                }}>{m.body}</div>
-                <div style={{ fontSize: 10, color: '#B8B2A8', margin: '0 4px 9px', textAlign: m.sender === 'candidat' ? 'right' : 'left' }}>
-                  {m.sender === 'candidat' ? 'Vous' : m.senderName || 'Votre consultant'} · {fmtDay(m.createdAt)}
+            {msgs.map((m) => {
+              // L'accusé automatique se distingue d'un vrai message du
+              // consultant : bulle beige, italique, étiquetée comme telle.
+              const auto = m.sender === 'consultant' && m.senderName === 'Réponse automatique'
+              return (
+                <div key={m.id}>
+                  <div style={{
+                    maxWidth: '82%', fontSize: auto ? 12.5 : 13, lineHeight: 1.5, padding: '10px 13px', borderRadius: 15, marginBottom: 3, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+                    ...(m.sender === 'candidat'
+                      ? { background: RUBY, color: '#fff', marginLeft: 'auto', borderBottomRightRadius: 5 }
+                      : auto
+                        ? { background: '#F7F4EF', border: '1px dashed rgba(35,34,32,.18)', color: '#5C5950', fontStyle: 'italic', borderBottomLeftRadius: 5 }
+                        : { background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderBottomLeftRadius: 5 }),
+                  }}>{m.body}</div>
+                  <div style={{ fontSize: 10, color: '#B8B2A8', margin: '0 4px 9px', textAlign: m.sender === 'candidat' ? 'right' : 'left' }}>
+                    {m.sender === 'candidat' ? 'Vous' : auto ? 'Réponse automatique' : m.senderName || 'Votre consultant'} · {fmtDay(m.createdAt)}
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
 
           <div style={{ display: 'flex', gap: 10, padding: '11px 13px', borderTop: '1px solid rgba(35,34,32,.08)', background: '#fff', alignItems: 'center', flex: '0 0 auto' }}>
