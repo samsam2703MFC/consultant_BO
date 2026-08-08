@@ -4661,7 +4661,8 @@ try {
     if ($method === 'PUT' && $path === '/implantations-ref') {
         ensure_crm_loc_schema();
         // Édition ouverte à tous les utilisateurs connectés (décision client,
-        // comme le catalogue des postes) — l'audit trace qui a modifié quoi.
+        // comme le catalogue des postes) — updated_by et l'audit tracent qui.
+        $u = crm_current_user();
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b) || !is_array($b['ref'] ?? null)) out(['error' => 'bad_body'], 422);
         $sets = []; $vals = [];
