@@ -306,7 +306,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
         ))}
       </div>
 
-      {tab === 'reseau' && d && <ReseauTab reseau={d.reseau} isAdmin={isAdmin} onSaved={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
+      {tab === 'reseau' && d && <ReseauTab reseau={d.reseau} onSaved={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
       {tab === 'catalogue' && d && <CatalogueTab reseau={d.reseau} onReseau={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
       {(tab === 'reseau' || tab === 'catalogue') && !d && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement…</div>}
 
@@ -576,7 +576,10 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
 
 /* Onglet « Référentiel » : le fixe réseau, réglé une fois. Défauts numériques
  * éditables par un administrateur ; prix au m² et fournisseurs réseau en lecture. */
-function ReseauTab({ reseau, isAdmin, onSaved }: { reseau: ImplReseau; isAdmin: boolean; onSaved: (r: ImplReseau) => void }) {
+function ReseauTab({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (r: ImplReseau) => void }) {
+  // Édition ouverte à tous les utilisateurs connectés (décision client) —
+  // même règle que le catalogue des postes, l'audit serveur trace les écritures.
+  const isAdmin = true
   const [ref, setRef] = useState<Record<string, number | string>>({ ...reseau.ref })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
@@ -585,7 +588,7 @@ function ReseauTab({ reseau, isAdmin, onSaved }: { reseau: ImplReseau; isAdmin: 
     setBusy(true); setMsg('')
     const r = await saveImplReseau(ref)
     setBusy(false)
-    if (r) { onSaved(r); setMsg('✓ Défauts réseau enregistrés') } else setMsg('Échec (réservé aux administrateurs).')
+    if (r) { onSaved(r); setMsg('✓ Défauts réseau enregistrés') } else setMsg("Échec de l'enregistrement — vérifiez la connexion.")
   }
   // Étiquettes d'unités en colonne fixe : champs et unités alignés verticalement.
   const numField = (k: string, lib: string, unit: string) => (
@@ -602,7 +605,7 @@ function ReseauTab({ reseau, isAdmin, onSaved }: { reseau: ImplReseau; isAdmin: 
   ]
   return (
     <div>
-      <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 14px', maxWidth: '92ch' }}>Fixe pour toutes les implantations — réglé une fois{isAdmin ? '' : ' (lecture seule : réservé aux administrateurs)'}. Chaque dossier en hérite automatiquement. Les postes du budget et leurs lignes vivent dans l'onglet « Catalogue des postes ».</div>
+      <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 14px', maxWidth: '92ch' }}>Fixe pour toutes les implantations — réglé une fois. Chaque dossier en hérite automatiquement. Les postes du budget et leurs lignes vivent dans l'onglet « Catalogue des postes ».</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 14, alignItems: 'start' }}>
         {groups.map(([titre, items]) => (
           <div key={titre} style={card}>
