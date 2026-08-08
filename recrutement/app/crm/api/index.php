@@ -2727,6 +2727,48 @@ function crm_loc_ref_out(): array
     return ['ref' => $out, 'postes' => $postes, 'prixM2' => $prix, 'fournisseurs' => $fours];
 }
 
+/** Moteur du simulateur — les formules de la documentation §6, côté serveur.
+ *  Reconstruit le budget depuis le catalogue (Σ qty × prix par poste, × échelle,
+ *  modules selon le compteur), applique le référentiel réseau et rend le
+ *  scénario complet. C'est CE résultat que « Publier » fige sur la fiche. */
+function crm_loc_simuler(array $r): array
+{
+    $reseau = crm_loc_ref_out();
+    $ref = $reseau['ref'];
+    $mens = function (float $P, float $tauxPct, float $nMois): float {
+        if ($P <= 0 || $nMois <= 0) return 0.0;
+        $t = $tauxPct / 100 / 12;
+        return $t == 0.0 ? $P / $nMois : $P * $t / (1 - pow(1 + $t, -$nMois));
+    };
+    $credit = 0.0; $leasing = 0.0;
+    foreach ($reseau['postes'] as $p) {
+        if ($p['module'] === 'cafe' && empty($r['crm_loc_module_cafe'])) continue;
+        if ($p['module'] === 'producteur' && empty($r['crm_loc_module_producteur'])) continue;
+        $brut = $p['brut'];
+        if (!empty($p['lignes'])) { $brut = 0.0; foreach ($p['lignes'] as $l) $brut += $l['qty'] * $l['prixNet']; }
+        $retenu = $brut * $p['echelle'];
+        if ($p['financement'] === 'leasing') $leasing += $retenu; else $credit += $retenu;
+    }
+    $credit += ($credit + $leasing) * $ref['provision_pct'] / 100;
+    $budget = $credit + $leasing;
+    $apport = $credit * $ref['apport_credit_pct'] / 100 + $leasing * $ref['apport_leasing_pct'] / 100;
+    $pret = max(0.0, $apport - (float) ($r['crm_loc_apport_candidat'] ?? 0));
+    $caM = (float) ($r['crm_loc_ca_annuel_plan'] ?? 0) / 12;
+    $mCred = $mens($credit * (1 - $ref['apport_credit_pct'] / 100), $ref['credit_taux'], $ref['credit_duree_mois']);
+    $mLeas = $mens($leasing * (1 - $ref['apport_leasing_pct'] / 100), $ref['leasing_taux'], $ref['leasing_duree_mois']);
+    $mPret = $mens($pret, $ref['pret_marque_taux'], $ref['pret_marque_duree_mois']);
+    return [
+        'investissement_total' => round($budget, 2),
+        'credit_montant' => round($credit, 2),
+        'leasing_montant' => round($leasing, 2),
+        'apport_exige' => round($apport, 2),
+        'pret_marque' => round($pret, 2),
+        'charge_mensuelle' => round($mCred + $mLeas + $mPret, 2),
+        'taux_endettement' => $caM > 0 ? round((($mCred + $mPret) / $caM) * 100, 2) : 0,
+        'ca_mensuel_plan' => round($caM, 2),
+    ];
+}
+
 /** Envoie les rappels des RDV commençant dans moins de 24h (une seule fois). */
 function appt_send_reminders(): int
 {
@@ -4279,6 +4321,38 @@ try {
     if ($method === 'GET' && $path === '/implantations-ref') {
         ensure_crm_loc_schema();
         out(crm_loc_ref_out());
+    }
+    /* Simulateur → CRM : publier fige le scénario calculé sur la fiche (étape 3). */
+    if ($method === 'POST' && preg_match('#^/implantations/([0-9a-f-]{36})/publier$#', $path, $m)) {
+        ensure_crm_loc_schema();
+        $st = db()->prepare('SELECT * FROM crm_loc WHERE crm_loc_id = ?');
+        $st->execute([$m[1]]);
+        $r = $st->fetch();
+        if (!$r) out(['error' => 'not_found'], 404);
+        $sim = crm_loc_simuler($r);
+        $u = crm_current_user();
+        db()->prepare('UPDATE crm_loc SET crm_loc_investissement_total = ?, crm_loc_credit_montant = ?, crm_loc_leasing_montant = ?, crm_loc_apport_exige = ?, crm_loc_pret_marque = ?, crm_loc_charge_mensuelle = ?, crm_loc_taux_endettement = ?, crm_loc_scenario_publie_at = NOW(), crm_loc_updated_by = ? WHERE crm_loc_id = ?')
+            ->execute([$sim['investissement_total'], $sim['credit_montant'], $sim['leasing_montant'], $sim['apport_exige'], $sim['pret_marque'], $sim['charge_mensuelle'], $sim['taux_endettement'], mb_substr((string) ($u['name'] ?? ''), 0, 160), $m[1]]);
+        audit_log('implantation_scenario_published', 'implantation', (string) $r['crm_loc_code'], $sim);
+        $sim['scenario_publie_at'] = date('Y-m-d H:i:s');
+        out(['ok' => true, 'sim' => $sim]);
+    }
+    /* CRM → simulateur : le contrat JSON complet et effectif d'une implantation
+       (fiche + référentiel + catalogue + scénario calculé) — lu par le
+       microservice de calcul et par l'espace candidat. */
+    if ($method === 'GET' && preg_match('#^/implantations/([0-9a-f-]{36})/simulateur$#', $path, $m)) {
+        ensure_crm_loc_schema();
+        $st = db()->prepare('SELECT * FROM crm_loc WHERE crm_loc_id = ?');
+        $st->execute([$m[1]]);
+        $r = $st->fetch();
+        if (!$r) out(['error' => 'not_found'], 404);
+        $o = crm_loc_row_out($r);
+        out([
+            'implantation' => $o['v'],
+            'scenarioPublie' => $o['sim'],
+            'resultatCalcule' => crm_loc_simuler($r),
+            'reseau' => crm_loc_ref_out(),
+        ]);
     }
     /* Catalogue des postes (base de l'investissement) — édition réservée aux admins. */
     if ($method === 'PUT' && preg_match('#^/implantations-postes/([a-z_]{2,60})$#', $path, $m)) {
