@@ -4,7 +4,7 @@ import {
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
   freshness, freshTip, nowDb,
 } from './data'
-import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -234,6 +234,14 @@ export default function App() {
   const reloadStageModules = () => { listStageModules().then(setStageModules) }
   const [unread, setUnread] = useState(0)
   const [candInfoOpen, setCandInfoOpen] = useState(false)
+  // Chatbox : messages candidats non lus (badge 💬 du pipeline, clé = e-mail) —
+  // rafraîchi une fois connecté, puis à l'ouverture ET à la fermeture d'une
+  // fiche (l'ouverture acquitte). Avant la connexion : 401, on ne tente rien.
+  const [chatBadges, setChatBadges] = useState<Record<string, number>>({})
+  useEffect(() => { if (user) void chatUnread().then(setChatBadges) }, [user, s.openCand])
+  // Relances : prochaine échéance par candidat (« ⏰ J-x », étapes actives seulement).
+  const [fuNext, setFuNext] = useState<Record<string, FollowupNext>>({})
+  useEffect(() => { if (user) void followupNext().then(setFuNext) }, [user, s.openCand])
   const [candMsgs, setCandMsgs] = useState<Message[]>([])
   const [openStageEmail, setOpenStageEmail] = useState<number | null>(null)
   const [templates, setTemplates] = useState<DocTemplate[]>([])
@@ -855,6 +863,9 @@ export default function App() {
     }
     // Badge de fraîcheur : la validation d'étape remet le compteur d'inactivité à zéro.
     patchCand((x) => { x.stageIdx = Math.min(N - 1, x.stageIdx + 1); x.stageChangedAt = nowDb() }); set({ stageModalOpen: false, viewStage: null })
+    // Chatbox : si la nouvelle étape a des questions configurées, Mr Pierre les
+    // pose tout seul dans la bulle du candidat (silencieux s'il n'y en a pas).
+    if ((c.email ?? '').includes('@')) void sendChatAction(c.email!.trim().toLowerCase(), { kind: 'stage_questions', stageIdx: nextIdx, stageLabel: nextStage.name })
     // Documents « à l'entrée de l'étape » générés AVANT l'e-mail : ils partent en pièces jointes.
     await autoGenStageDocs(c, nextStage.name)
     void sendStageEmail(c, nextStage, nextIdx)
@@ -1141,9 +1152,11 @@ export default function App() {
                   <span style={{ flex: 1, minWidth: 0 }}>Candidat</span>
                   {/* Colonne badge de fraîcheur — largeur FIXE : les badges restent alignés. */}
                   <span style={{ width: 26, flex: '0 0 auto' }} />
-                  <span className="crm-hidecol" style={{ width: 180, flex: '0 0 auto' }}>Localisation</span>
-                  <span style={{ width: 252, flex: '0 0 auto' }}>Étape actuelle</span>
-                  <span style={{ width: 144, flex: '0 0 auto' }}>Statut</span>
+                  {/* Colonne 💬 non-lus / ⏰ relance — largeur FIXE elle aussi. */}
+                  <span style={{ width: 58, flex: '0 0 auto' }} />
+                  <span className="crm-hidecol" style={{ width: 150, flex: '0 0 auto' }}>Localisation</span>
+                  <span style={{ width: 218, flex: '0 0 auto' }}>Étape actuelle</span>
+                  <span style={{ width: 126, flex: '0 0 auto' }}>Statut</span>
                   <span style={{ width: 34, flex: '0 0 auto' }} />
                   <span className="crm-hidecol" style={{ width: 34, flex: '0 0 auto' }} />
                 </div>
@@ -1171,10 +1184,36 @@ export default function App() {
                       </div>
                       {/* Badge de fraîcheur — colonne de largeur FIXE (alignement vertical). */}
                       <div style={{ width: 26, flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FreshBadge c={c} /></div>
-                      <div className="crm-hidecol" style={{ width: 180, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {/* 💬 non-lus chatbox + ⏰ prochaine relance (étapes actives
+                          seulement) — UNE colonne FIXE, pastilles empilées. */}
+                      <div style={{ width: 58, flex: '0 0 auto', display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'center', justifyContent: 'center' }}>
+                        {(() => {
+                          const n = chatBadges[(c.email ?? '').trim().toLowerCase()] ?? 0
+                          const nx = fuNext[c.name]
+                          const arch = nx?.event === 'archivage'
+                          const tip = nx
+                            ? (arch
+                              ? `Archivage automatique dans ${nx.days} jour${nx.days > 1 ? 's' : ''}`
+                              : `Relance n° ${nx.no} dans ${nx.days} jour${nx.days > 1 ? 's' : ''}`)
+                              + (nx.ouvres ? ' (ouvrés)' : '') + (nx.days === 0 ? " — part aujourd'hui" : '')
+                            : ''
+                          return (
+                            <>
+                              {n > 0 && (
+                                <span title={`${n} message${n > 1 ? 's' : ''} non lu${n > 1 ? 's' : ''} dans la chatbox`}
+                                  style={{ fontSize: '10.5px', fontWeight: 700, background: '#C9973B', color: '#fff', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>💬 {n}</span>
+                              )}
+                              {nx && (
+                                <span title={tip} style={{ fontSize: '10px', fontWeight: 700, whiteSpace: 'nowrap', borderRadius: 999, padding: '2px 7px', background: arch ? '#FBEEEF' : '#FBF6EC', color: arch ? '#9B2C2C' : '#8A6215', border: `1px solid ${arch ? 'rgba(155,44,44,.28)' : 'rgba(158,113,35,.32)'}` }}>⏰ {nx.days === 0 ? 'auj.' : `J-${nx.days}`}</span>
+                              )}
+                            </>
+                          )
+                        })()}
+                      </div>
+                      <div className="crm-hidecol" style={{ width: 150, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.zone && c.zone !== PENDING_ZONE ? undefined : '#B8B2A8' }}>{c.zone ? zoneShort(c.zone) : PENDING_ZONE}</span>
                       </div>
-                      <div className="crm-cand-stage" style={{ width: 252, flex: '0 0 auto' }}>
+                      <div className="crm-cand-stage" style={{ width: 218, flex: '0 0 auto' }}>
                         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}><span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stg.name}</span><span style={{ fontSize: '11px', color: '#B8B2A8', flex: '0 0 auto' }}>{sidx + 1}/{N}</span></div>
                         <div style={{ height: 5, borderRadius: 5, background: '#EFEAE1', overflow: 'hidden' }}><div style={{ width: ((sidx + 1) / N * 100) + '%', height: '100%', background: ACCENT, borderRadius: 5, transition: 'width .3s' }} /></div>
                       </div>
@@ -1198,7 +1237,7 @@ export default function App() {
                           <span style={{ fontSize: 10.5, color: '#B8B2A8', fontWeight: 600 }}>+{stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled).length - 2}</span>
                         )}
                       </div>
-                      <div className="crm-cand-status" style={{ width: 144, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
+                      <div className="crm-cand-status" style={{ width: 126, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
                       <div style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'center' }}>
                         {unreadMailCands.has(c.name) && (
                           <button

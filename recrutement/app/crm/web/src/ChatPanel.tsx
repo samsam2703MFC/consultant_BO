@@ -84,17 +84,20 @@ export default function ChatPanel({ email, candName, stageIdx, stageName }: { em
     const body = text.trim()
     if (!body || busy) return
     setBusy(true)
-    const m = await sendChat(email, body)
+    const m = await sendChat(email, body, notify)
     setBusy(false)
     if (m) { setMsgs(m); setText(''); scrollDown() }
   }
 
   // Actions de l'agent Mr Pierre : demande de disponibilités / questions d'étape.
   const [flash, setFlash] = useState('')
+  // Case « prévenir par e-mail » : e-mail ultra-minimal « Mr Pierre vous a
+  // envoyé un message » + bouton connecté vers le chat (1er non-lu seulement).
+  const [notify, setNotify] = useState(true)
   const action = async (a: { kind: 'dispo_request' } | { kind: 'stage_questions'; stageIdx: number; stageLabel?: string }) => {
     if (busy) return
     setBusy(true); setFlash('')
-    const m = await sendChatAction(email, a)
+    const m = await sendChatAction(email, a, notify)
     setBusy(false)
     if (m) { setMsgs(m); scrollDown() }
     else setFlash(a.kind === 'stage_questions'
@@ -182,6 +185,10 @@ export default function ChatPanel({ email, candName, stageIdx, stageName }: { em
               ❓ Questions de l'étape en cours
             </button>
           </div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 10, fontSize: '11.5px', color: '#5C5950', cursor: 'pointer' }}>
+            <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
+            📧 Prévenir par e-mail — « Mr Pierre vous a envoyé un message » + bouton connecté vers le chat (un seul e-mail par salve)
+          </label>
           {flash && <div style={{ fontSize: '11.5px', color: '#9B2C2C', marginTop: 8, lineHeight: 1.5 }}>{flash}</div>}
           <div style={{ fontSize: '11px', color: '#8A847C', marginTop: 9, lineHeight: 1.5 }}>
             Le candidat reçoit vos messages dans la bulle 💬 de son espace, et ses réponses arrivent ici. Les actions ci-dessus sont envoyées par l'agent « Mr Pierre ».

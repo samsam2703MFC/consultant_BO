@@ -882,17 +882,19 @@ export type ChatMsg = { id: number; sender: 'consultant' | 'candidat'; senderNam
 export async function listChat(email: string): Promise<ChatMsg[]> {
   try { const r = await apiFetch('/chat/' + encodeURIComponent(email)); return r.ok ? (await r.json()).messages : [] } catch { return [] }
 }
-export async function sendChat(email: string, body: string): Promise<ChatMsg[] | null> {
+/** notify : case « prévenir par e-mail » — e-mail minimal avec bouton connecté
+ *  vers le chat, envoyé au premier non-lu d'une salve seulement. */
+export async function sendChat(email: string, body: string, notify = true): Promise<ChatMsg[] | null> {
   try {
-    const r = await apiFetch('/chat/' + encodeURIComponent(email), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body }) })
+    const r = await apiFetch('/chat/' + encodeURIComponent(email), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body, notify }) })
     return r.ok ? (await r.json()).messages : null
   } catch { return null }
 }
 /** Actions de l'agent (Mr Pierre) : demande de disponibilités ou questions de
  *  l'étape. Rend le fil mis à jour, ou null (p. ex. aucune question configurée). */
-export async function sendChatAction(email: string, action: { kind: 'dispo_request' } | { kind: 'stage_questions'; stageIdx: number; stageLabel?: string }): Promise<ChatMsg[] | null> {
+export async function sendChatAction(email: string, action: { kind: 'dispo_request' } | { kind: 'stage_questions'; stageIdx: number; stageLabel?: string }, notify = true): Promise<ChatMsg[] | null> {
   try {
-    const r = await apiFetch('/chat/' + encodeURIComponent(email), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action) })
+    const r = await apiFetch('/chat/' + encodeURIComponent(email), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...action, notify }) })
     return r.ok ? (await r.json()).messages : null
   } catch { return null }
 }
@@ -909,6 +911,16 @@ export async function saveChatQuestions(stageIdx: number, questions: string[]): 
 /** Compteur des messages candidats non lus, par e-mail (badge des fiches). */
 export async function chatUnread(): Promise<Record<string, number>> {
   try { const r = await apiFetch('/chat-unread'); return r.ok ? (await r.json()).unread : {} } catch { return {} }
+}
+/** Le pouls de la chatbox (fenêtre 30 jours) pour l'écran Analyse. */
+export type ChatStats = { messages30: number; candidats30: number; duCandidat30: number; nonLus: number }
+export async function chatStats(): Promise<ChatStats | null> {
+  try { const r = await apiFetch('/chat-stats'); return r.ok ? await r.json() : null } catch { return null }
+}
+/** Prochaine échéance de relance par candidat (« ⏰ J-x » du pipeline). */
+export type FollowupNext = { event: 'relance' | 'archivage'; no: number; days: number; ouvres: boolean }
+export async function followupNext(): Promise<Record<string, FollowupNext>> {
+  try { const r = await apiFetch('/followup/next'); return r.ok ? (await r.json()).next : {} } catch { return {} }
 }
 
 /* Catalogue des postes (base de l'investissement) — ouvert aux consultants connectés.
