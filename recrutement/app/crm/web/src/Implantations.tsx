@@ -612,12 +612,14 @@ function ReseauTab({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (r: ImplR
             <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>{titre}</h3>
             {items.map(([k, lib, unit]) => numField(k, lib, unit))}
             {/* Marges dérivées de la structure (recalculées en direct pendant la
-                saisie) : brute = 100 − food cost ; nette disponible pour la
-                rémunération = 100 − total des % (avant loyer et financement). */}
+                saisie) : brute = 100 − (food cost + emballages) ; disponible pour
+                rémunération = 100 − tous les frais SAUF le personnel. */}
             {titre.startsWith('Structure de coûts') && (() => {
               const n = (k: string) => Number(ref[k] ?? 0)
-              const tot = ['food_cost_pct', 'emballage_pct', 'energie_pct', 'royalties_pct', 'marketing_pct', 'maintenance_pct', 'assurances_pct', 'autres_pct', 'personnel_pct'].reduce((s, k) => s + n(k), 0)
-              const brute = 100 - n('food_cost_pct')
+              // Disponible pour rémunération : CA − tous les frais SAUF le
+              // personnel — c'est l'enveloppe qui paie l'équipe et le franchisé.
+              const tot = ['food_cost_pct', 'emballage_pct', 'energie_pct', 'royalties_pct', 'marketing_pct', 'maintenance_pct', 'assurances_pct', 'autres_pct'].reduce((s, k) => s + n(k), 0)
+              const brute = 100 - n('food_cost_pct') - n('emballage_pct')
               const nette = 100 - tot
               const pctTxt = (v: number) => v.toFixed(1).replace('.', ',').replace(',0', '') + ' %'
               const line = (lib: string, sub: string, v: number, warn = false) => (
@@ -629,8 +631,8 @@ function ReseauTab({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (r: ImplR
               )
               return (
                 <div style={{ marginTop: 6, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '4px 12px' }}>
-                  {line('Marge brute', '100 % − food cost', brute, brute < 0)}
-                  {line('Marge nette disponible pour rémunération', `100 % − total de la structure (${pctTxt(tot)}) — avant loyer et charge financière`, nette, nette < 0)}
+                  {line('Marge brute', '100 % − (food cost + emballages)', brute, brute < 0)}
+                  {line('Disponible pour rémunération', `100 % − tous les frais sauf le personnel (${pctTxt(tot)}) — avant loyer et charge financière`, nette, nette < 0)}
                 </div>
               )
             })()}
