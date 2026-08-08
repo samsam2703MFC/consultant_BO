@@ -244,29 +244,36 @@ export default function Implantations({ isAdmin, candidates = [], stages = [] }:
 
   return (
     <div style={{ animation: 'crmUp .3s ease' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginBottom: 14 }}>
-        <div>
-          <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }}>Implantations</p>
-          <h1 style={{ fontSize: '26px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }}>{tab === 'reseau' ? 'Référentiel réseau 🔒' : tab === 'catalogue' ? 'Catalogue des postes' : d ? String(d.v.nom || '—') : 'Chargement…'}</h1>
-        </div>
-        {/* UX à 3 onglets : le dossier, le fixe réseau, la base de l'investissement. */}
-        <div style={{ display: 'flex', gap: 4, background: '#F1ECE4', borderRadius: 11, padding: 3, flex: '0 0 auto' }}>
-          {([['impl', 'Implantation'], ['reseau', 'Référentiel'], ['catalogue', 'Catalogue des postes']] as const).map(([k, lb]) => (
-            <button key={k} onClick={() => setTab(k)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, background: tab === k ? '#fff' : 'transparent', color: tab === k ? ACCENT : '#8A847C', boxShadow: tab === k ? '0 1px 3px rgba(35,34,32,.12)' : 'none' }}>{lb}</button>
-          ))}
+      {/* En-tête : le nom de la boutique EST la drop-liste (une seule source),
+          Enregistrer à droite, les 3 onglets sur leur propre ligne dessous. */}
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap', marginBottom: 12 }}>
+        <div style={{ flex: '1 1 340px', minWidth: 0 }}>
+          <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: '0 0 6px' }}>Implantations</p>
+          {tab === 'impl' ? (
+            <div style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
+              <select className="crm-in" value={id} onChange={(e) => setId(e.target.value)} title="Changer d'implantation"
+                style={{ appearance: 'none', WebkitAppearance: 'none', background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 13, padding: '10px 44px 10px 16px', fontSize: '19px', fontWeight: 600, letterSpacing: '-.01em', color: '#232220', fontFamily: 'inherit', cursor: 'pointer', maxWidth: '100%', textOverflow: 'ellipsis' }}>
+                {list.map((l) => <option key={l.id} value={l.id}>📍 {l.nom || l.ville}{l.adresse ? ' — ' + l.adresse : ''}</option>)}
+              </select>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', right: 15, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><polyline points="6 9 12 15 18 9" /></svg>
+            </div>
+          ) : (
+            <h1 style={{ fontSize: '24px', fontWeight: 400, letterSpacing: '-.02em', margin: 0 }}>{tab === 'reseau' ? 'Référentiel réseau 🔒' : 'Catalogue des postes'}</h1>
+          )}
         </div>
         {tab === 'impl' && (
-          <select className="crm-in" value={id} onChange={(e) => setId(e.target.value)} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 11, padding: '9px 13px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', appearance: 'auto' }}>
-            {list.map((l) => <option key={l.id} value={l.id}>📍 {l.ville || l.nom}{l.adresse ? ' — ' + l.adresse : ''}</option>)}
-          </select>
-        )}
-        {tab === 'impl' && (
-          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, flex: '0 0 auto' }}>
             {msg && <span style={{ fontSize: '12px', fontWeight: 600, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
             <span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 999, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>
             <button onClick={save} disabled={busy || !d} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 22px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
           </div>
         )}
+      </div>
+      {/* Les 3 onglets, sur leur propre ligne. */}
+      <div style={{ display: 'inline-flex', gap: 4, background: '#F1ECE4', borderRadius: 11, padding: 3, marginBottom: 16 }}>
+        {([['impl', 'Implantation'], ['reseau', 'Référentiel'], ['catalogue', 'Catalogue des postes']] as const).map(([k, lb]) => (
+          <button key={k} onClick={() => setTab(k)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, background: tab === k ? '#fff' : 'transparent', color: tab === k ? ACCENT : '#8A847C', boxShadow: tab === k ? '0 1px 3px rgba(35,34,32,.12)' : 'none' }}>{lb}</button>
+        ))}
       </div>
 
       {tab === 'reseau' && d && <ReseauTab reseau={d.reseau} isAdmin={isAdmin} onSaved={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
