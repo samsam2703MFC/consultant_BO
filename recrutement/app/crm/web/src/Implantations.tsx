@@ -138,7 +138,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
-  const [tab, setTab] = useState<'impl' | 'invest' | 'reseau' | 'catalogue'>('impl')
+  const [tab, setTab] = useState<'impl' | 'invest' | 'exploit' | 'reseau' | 'catalogue'>('impl')
   const [pubBusy, setPubBusy] = useState(false)
 
   const [consultants, setConsultants] = useState<string[]>([])
@@ -279,7 +279,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap', marginBottom: 12 }}>
         <div style={{ flex: '1 1 340px', minWidth: 0 }}>
           <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: '0 0 6px' }}>Implantations</p>
-          {tab === 'impl' || tab === 'invest' ? (
+          {tab === 'impl' || tab === 'invest' || tab === 'exploit' ? (
             <div style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
               <select className="crm-in" value={id} onChange={(e) => setId(e.target.value)} title="Changer d'implantation"
                 style={{ appearance: 'none', WebkitAppearance: 'none', background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 13, padding: '10px 44px 10px 16px', fontSize: '19px', fontWeight: 600, letterSpacing: '-.01em', color: '#232220', fontFamily: 'inherit', cursor: 'pointer', maxWidth: '100%', textOverflow: 'ellipsis' }}>
@@ -301,7 +301,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
       </div>
       {/* Les 3 onglets, sur leur propre ligne. */}
       <div style={{ display: 'inline-flex', gap: 4, background: '#F1ECE4', borderRadius: 11, padding: 3, marginBottom: 16 }}>
-        {([['impl', 'Implantation'], ['invest', 'Investissement'], ['reseau', 'Référentiel'], ['catalogue', 'Catalogue des postes']] as const).map(([k, lb]) => (
+        {([['impl', 'Implantation'], ['invest', 'Investissement'], ['exploit', 'Exploitation'], ['reseau', 'Référentiel'], ['catalogue', 'Catalogue des postes']] as const).map(([k, lb]) => (
           <button key={k} onClick={() => setTab(k)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, background: tab === k ? '#fff' : 'transparent', color: tab === k ? ACCENT : '#8A847C', boxShadow: tab === k ? '0 1px 3px rgba(35,34,32,.12)' : 'none' }}>{lb}</button>
         ))}
       </div>
@@ -419,6 +419,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
           (décision client). Montants recalculés en direct, apport saisissable,
           publication vers l'espace candidat. */}
       {tab === 'invest' && d && c && (
+        <>
         <div style={card}>
           <div style={introS}>Estimation recalculée en direct depuis le compteur de surfaces et le plan de CA du dossier (formules de la documentation §6). Seul l'apport du candidat se saisit ; « Publier le scénario » fige ces montants — c'est ce que lisent l'espace candidat et le simulateur.</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '14px 22px' }}>
@@ -454,8 +455,121 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             </button>
           </div>
         </div>
+
+        {/* Détail des postes : la décomposition du budget de CE dossier. Les
+            montants viennent du Catalogue (Σ qty × prix net) ; les modules ne
+            comptent que si le compteur du dossier les active. Lecture seule —
+            l'édition se fait dans l'onglet Catalogue des postes. */}
+        <div style={card}>
+          <h3 style={{ fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10, margin: 0, flexWrap: 'wrap' }}>
+            Détail des postes du catalogue <span style={mono}>crm_loc_ref_postes · crm_loc_ref_lignes</span>
+            <button onClick={() => setTab('catalogue')} style={{ marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(35,34,32,.18)', background: 'none', color: '#5C5950', borderRadius: 999, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              Modifier dans le Catalogue des postes →
+            </button>
+          </h3>
+          <div style={introS}>Chaque montant est la somme des lignes du poste (quantité × prix net). Les postes de module grisés ne comptent pas : leur module n'est pas activé dans le compteur de surfaces de ce dossier.</div>
+          {(() => {
+            const finLbl: Record<string, string> = { credit: 'Crédit', leasing: 'Leasing', garantie: 'Garantie locative', ligne_credit: 'Ligne de crédit', pret_marque: 'Prêt de la marque' }
+            const rows = d.reseau.postes.map((p) => ({
+              p,
+              excluded: (p.module === 'cafe' && !d.v.module_cafe) || (p.module === 'producteur' && !d.v.module_producteur),
+              brut: posteBrut(p),
+            }))
+            const base = rows.filter((r) => !r.excluded && r.p.code !== 'provision').reduce((s, r) => s + r.brut, 0)
+            const provision = base * eff('provision_pct') / 100
+            return (
+              <div>
+                {rows.map(({ p, excluded, brut }) => {
+                  const isProv = p.code === 'provision'
+                  const montant = isProv ? provision : brut
+                  return (
+                    <div key={p.code} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 2px', borderBottom: '1px solid #F5F1EA', opacity: excluded ? 0.45 : 1 }}>
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <b style={{ fontSize: '12.5px', color: '#232220', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.libelle}</b>
+                        <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>{isProv ? `provision_pct du référentiel (${eff('provision_pct')} %)` : `${p.lignes.length} ligne${p.lignes.length > 1 ? 's' : ''} au catalogue`}{excluded ? ' — module non activé' : ''}</span>
+                      </span>
+                      {/* Badges et montants en colonnes FIXES : alignés ligne à ligne. */}
+                      <span style={{ width: 74, flex: '0 0 auto', textAlign: 'center' }}>{p.module ? <span style={{ fontSize: '10px', fontWeight: 600, background: '#F1ECE4', color: '#8A847C', borderRadius: 999, padding: '2px 9px' }}>module</span> : ''}</span>
+                      <span style={{ width: 118, flex: '0 0 auto', textAlign: 'center' }}>
+                        <span style={{ fontSize: '10.5px', fontWeight: 600, background: p.financement === 'leasing' ? '#EAF0F9' : '#F9EEF0', color: p.financement === 'leasing' ? '#2E5FA6' : ACCENT, borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>{finLbl[p.financement] ?? p.financement}</span>
+                      </span>
+                      <span style={{ width: 104, flex: '0 0 auto', fontSize: '12.5px', fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums', textDecoration: excluded ? 'line-through' : 'none' }}>{fmtE(montant)}</span>
+                    </div>
+                  )
+                })}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 2px 2px' }}>
+                  <b style={{ flex: 1, fontSize: '13px' }}>Budget reconstitué (crédit + leasing, provision incluse)</b>
+                  <span style={{ width: 104, flex: '0 0 auto', fontSize: '14px', fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: ACCENT }}>{fmtE(c.budget)}</span>
+                </div>
+              </div>
+            )
+          })()}
+        </div>
+        </>
       )}
       {tab === 'invest' && (!d || !c) && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement de l'implantation…</div>}
+
+      {/* Onglet Exploitation : le compte d'exploitation prévisionnel du dossier —
+          les % du référentiel réseau appliqués au CA annuel plan, le loyer réel
+          du bail, puis la charge financière du scénario d'investissement. */}
+      {tab === 'exploit' && d && c && (() => {
+        const caA = num(d.v.ca_annuel_plan)
+        const loyerA = (num(d.v.loyer_mensuel) + num(d.v.charges_mensuelles)) * 12
+        const chargesPct: [string, string][] = [
+          ['food_cost_pct', 'Food cost (matières)'],
+          ['personnel_pct', 'Personnel'],
+          ['emballage_pct', 'Emballages'],
+          ['energie_pct', 'Énergie'],
+          ['royalties_pct', 'Royalties'],
+          ['marketing_pct', 'Redevance marketing'],
+          ['maintenance_pct', 'Maintenance & nettoyage'],
+          ['assurances_pct', 'Assurances & licences'],
+          ['autres_pct', 'Autres frais généraux'],
+        ]
+        const totCharges = chargesPct.reduce((s, [k]) => s + caA * eff(k) / 100, 0) + loyerA
+        const ebitda = caA - totCharges
+        const finA = c.charge * 12
+        const resultat = ebitda - finA
+        const pctOf = (v: number) => (caA > 0 ? (v / caA * 100).toFixed(1).replace('.', ',') + ' %' : '—')
+        const row = (lib: string, sub: string, pctTxt: string, an: number, opts?: { bold?: boolean; color?: string; neg?: boolean }) => (
+          <div key={lib} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: opts?.bold ? '11px 2px' : '8px 2px', borderBottom: '1px solid #F5F1EA' }}>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ fontSize: opts?.bold ? '13px' : '12.5px', fontWeight: opts?.bold ? 700 : 600, color: opts?.color ?? '#232220', display: 'block' }}>{lib}</span>
+              {sub && <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>{sub}</span>}
+            </span>
+            {/* Colonnes FIXES : % du CA, € / an, € / mois — alignées ligne à ligne. */}
+            <span style={{ width: 74, flex: '0 0 auto', fontSize: '11.5px', color: '#8A847C', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{pctTxt}</span>
+            <span style={{ width: 112, flex: '0 0 auto', fontSize: opts?.bold ? '13.5px' : '12.5px', fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: opts?.color ?? '#232220' }}>{(opts?.neg ? '− ' : '') + fmtE(Math.abs(an))}</span>
+            <span style={{ width: 96, flex: '0 0 auto', fontSize: '11.5px', color: '#8A847C', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmtE(Math.abs(an) / 12)} / m</span>
+          </div>
+        )
+        return (
+          <div style={card}>
+            <h3 style={{ fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10, margin: 0, flexWrap: 'wrap' }}>
+              Compte d'exploitation prévisionnel <span style={mono}>référentiel réseau × plan de CA</span>
+              <button onClick={() => setTab('reseau')} style={{ marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(35,34,32,.18)', background: 'none', color: '#5C5950', borderRadius: 999, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                Régler les % dans le Référentiel →
+              </button>
+            </h3>
+            <div style={introS}>Les pourcentages viennent du référentiel réseau (fixes pour toutes les implantations) et s'appliquent au CA annuel plan du dossier ; le loyer est celui du bail, la charge financière celle du scénario d'investissement. Tout est dérivé — rien ne se saisit ici.</div>
+            {caA <= 0 ? (
+              <div style={{ fontSize: '13px', color: '#8A6215', background: '#FBF6EC', border: '1px solid #EAD9B8', borderRadius: 11, padding: '12px 15px' }}>
+                Renseignez le <b>CA annuel plan</b> (section « Plan de CA » du dossier) pour projeter le compte d'exploitation.
+              </div>
+            ) : (
+              <div>
+                {row('Chiffre d’affaires (plan)', 'CA annuel plan du dossier', '100 %', caA, { bold: true })}
+                {chargesPct.map(([k, lib]) => row(lib, `crm_loc_ref_${k} — ${eff(k)} % du CA`, eff(k) + ' %', -(caA * eff(k) / 100), { neg: true }))}
+                {row('Loyer & charges locatives', 'bail du dossier (réel, pas un %)', pctOf(loyerA), -loyerA, { neg: true })}
+                {row('Résultat d’exploitation (EBITDA)', 'CA − charges d’exploitation', pctOf(ebitda), ebitda, { bold: true, color: ebitda >= 0 ? '#1A6629' : '#9B2C2C' })}
+                {row('Charge financière', 'crédit + leasing + prêt marque (scénario d’investissement)', pctOf(finA), -finA, { neg: true })}
+                {row('Résultat avant impôt', 'EBITDA − charge financière', pctOf(resultat), resultat, { bold: true, color: resultat >= 0 ? '#1A6629' : '#9B2C2C' })}
+              </div>
+            )}
+          </div>
+        )
+      })()}
+      {tab === 'exploit' && (!d || !c) && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement de l'implantation…</div>}
     </div>
   )
 }
