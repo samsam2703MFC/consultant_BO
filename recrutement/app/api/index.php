@@ -261,6 +261,35 @@ function form_submit(int $cid, int $formId, array $b): array
  * Best-effort : un échec d'envoi ne doit pas faire échouer l'enregistrement,
  * la copie tracée dans la Messagerie du CRM garde de toute façon la trace.
  */
+/** Chatbox : prévenir l'équipe qu'un candidat a écrit (1er non-lu d'une salve
+ *  seulement — pas un e-mail par message). Même canal que les micro-modules :
+ *  adresse des leads + trace dans la Messagerie du CRM + deeplink de la fiche. */
+function chat_notify_consultant(array $c, string $email, string $preview): void
+{
+    try {
+        $name = trim((string) ($c['first_name'] ?? '') . ' ' . (string) ($c['last_name'] ?? '')) ?: $email;
+        $zone = trim((string) ($c['zone'] ?? '')) ?: 'localisation non renseignée';
+        $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+        $link = $host !== '' ? ('https://' . $host . '/crm/#candidat=' . rawurlencode($email)) : '';
+        $subject = "💬 $name vous a écrit dans la chatbox";
+        $body = "Le candidat $name ($zone) vient d'écrire dans la chatbox de son espace :\n\n« "
+            . mb_substr($preview, 0, 300) . " »\n\nSes messages suivants n'enverront pas d'autre e-mail tant que le fil n'est pas ouvert."
+            . ($link !== '' ? "\n\n👉 Ouvrir sa fiche & répondre : $link" : '');
+        $to = setting('lead_mail_to') ?: (setting('recruiter_email') ?: 'franchise@atelierby.be');
+        $sent = false; $err = null;
+        if (smtp_configured()) $sent = smtp_send($to, $subject, $body, $err, [], mail_html_for($body));
+        try {
+            db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+                ->execute([
+                    $name, 'sortant', 'email', $to, setting('smtp_from'), $subject, $body,
+                    $sent ? 'envoye' : 'echec',
+                    $sent ? null : ($err ?: 'SMTP non configuré (CRM → Paramètres → E-mail)'),
+                    'Chatbox', 'Espace candidat',
+                ]);
+        } catch (Throwable $e) { /* messagerie indisponible : l'e-mail reste tenté */ }
+    } catch (Throwable $e) { /* la notification ne bloque jamais le fil */ }
+}
+
 function form_notify_consultant(int $cid, array $def, string $email, bool $first = true): void
 {
     try {
@@ -562,8 +591,13 @@ try {
             if ($body === '') json_out(['error' => 'empty_body'], 422);
             $name = trim(((string) ($c['first_name'] ?? '')) . ' ' . ((string) ($c['last_name'] ?? '')));
             $kind = ($in['kind'] ?? '') === 'dispo_reply' ? 'dispo_reply' : 'text';
+            // Premier non-lu d'une salve → un (seul) e-mail au consultant.
+            $stU = db()->prepare("SELECT COUNT(*) FROM crm_chat_messages WHERE chat_email = ? AND sender = 'candidat' AND read_by_crm = 0");
+            $stU->execute([$email]);
+            $hadUnread = (int) $stU->fetchColumn();
             db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, kind, read_by_candidat) VALUES (?, 'candidat', ?, ?, ?, 1)")
                 ->execute([$email, mb_substr($name !== '' ? $name : $email, 0, 120), mb_substr($body, 0, 4000), $kind]);
+            if ($hadUnread === 0) chat_notify_consultant($c, $email, $body);
             $qui = trim((string) ($c['interlocutor'] ?? '')) ?: 'votre consultant';
             if ($kind === 'dispo_reply') {
                 // Les disponibilités données via les chips : l'agent confirme, et le

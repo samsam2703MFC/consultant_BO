@@ -2277,6 +2277,54 @@ function followup_run(bool $dry = false, bool $force = false): array
     return $out;
 }
 
+/** Le compte à rebours des relances, par candidat : dans combien de jours part
+ *  la prochaine relance (ou l'archivage) ? Même logique que followup_run, sans
+ *  rien envoyer — pour l'affichage « ⏰ J-x » du pipeline (uniquement les
+ *  étapes où les relances sont actives). */
+function followup_next(): array
+{
+    ensure_followup_schema();
+    $tz = new DateTimeZone('Europe/Brussels');
+    $now = new DateTime('now', $tz);
+    $defaults = followup_defaults();
+    try {
+        $stages = db()->query('SELECT position, name, fu_config FROM crm_stages ORDER BY position')->fetchAll();
+        $cands = db()->query('SELECT * FROM crm_candidates WHERE closed = 0')->fetchAll();
+    } catch (Throwable $e) { return []; }
+    $byPos = [];
+    foreach ($stages as $s) $byPos[(int) $s['position']] = $s;
+    $outv = [];
+    foreach ($cands as $c) {
+        $stage = $byPos[(int) $c['stage_idx']] ?? null;
+        if (!$stage) continue;
+        $cfg = followup_cfg($stage['fu_config'] ?? null, $defaults);
+        if (empty($cfg['enabled']) || empty($c['email'])) continue;
+        if (in_array((string) ($c['lead_status'] ?? ''), (array) $cfg['excludedStatuses'], true)) continue;
+        try { $entered = new DateTime((string) ($c['stage_changed_at'] ?: $c['created_at']), $tz); } catch (Throwable $e) { continue; }
+        $activity = followup_activity($c, $tz);
+        $actRef = $activity > $entered ? $activity : $entered;
+        try {
+            $st = db()->prepare("SELECT COUNT(*) AS n, MAX(created_at) AS last FROM crm_followup_logs WHERE candidate = ? AND stage_idx = ? AND event = 'relance' AND created_at >= ?");
+            $st->execute([(string) $c['name'], (int) $c['stage_idx'], $actRef->format('Y-m-d H:i:s')]);
+            $r = $st->fetch();
+        } catch (Throwable $e) { continue; }
+        $count = (int) ($r['n'] ?? 0);
+        $lastRem = !empty($r['last']) ? new DateTime((string) $r['last'], $tz) : null;
+        $bd = !empty($cfg['businessDays']);
+        if ($count < (int) $cfg['max']) {
+            $ref = $lastRem ?: $actRef;
+            $need = max(1, $count === 0 ? (int) $cfg['delayDays'] : (int) $cfg['intervalDays']);
+            $days = max(0, $need - followup_days_between($ref, $now, $bd));
+            $outv[(string) $c['name']] = ['event' => 'relance', 'no' => $count + 1, 'days' => $days, 'ouvres' => $bd];
+        } else {
+            $ref = ($lastRem && $lastRem > $actRef) ? $lastRem : $actRef;
+            $days = max(0, max(1, (int) $cfg['archiveDays']) - followup_days_between($ref, $now, $bd));
+            $outv[(string) $c['name']] = ['event' => 'archivage', 'no' => $count, 'days' => $days, 'ouvres' => $bd];
+        }
+    }
+    return $outv;
+}
+
 /** Réémet un accès portail (mot de passe temporaire) pour un deeplink connecté —
  *  même logique que la route /candidates/portal-access, déclenchée par le moteur. */
 function followup_portal_password(string $email, array $c): string
@@ -2809,6 +2857,30 @@ function crm_chat_thread(string $email): array
         'kind' => (string) ($r['kind'] ?? 'text'),
         'createdAt' => (string) $r['created_at'],
     ], $st->fetchAll());
+}
+
+/** E-mail ultra-minimal au candidat (case « prévenir par e-mail » du panneau
+ *  de chat) : « Mr Pierre vous a envoyé un message » + UN bouton-lien connecté
+ *  (#chat=1&u=&k= — le portail se connecte tout seul et ouvre la bulle).
+ *  Envoyé seulement pour le PREMIER non-lu d'une salve, jamais un par message. */
+function chat_notify_candidate(string $email): void
+{
+    try {
+        if (!smtp_configured()) return;
+        $lien = crm_portal_url();
+        try {
+            $st = db()->prepare('SELECT * FROM crm_candidates WHERE email = ? LIMIT 1');
+            $st->execute([$email]);
+            $c = $st->fetch();
+            if ($c) {
+                $pw = followup_portal_password($email, $c);
+                if ($pw !== '') $lien = crm_portal_url() . '#chat=1&u=' . rawurlencode($email) . '&k=' . rawurlencode($pw);
+            }
+        } catch (Throwable $e) { /* lien simple sans connexion automatique */ }
+        $body = "Mr Pierre vous a envoyé un message.\n\n👉 Ouvrir la conversation : $lien";
+        $err = null;
+        smtp_send($email, 'Mr Pierre vous a envoyé un message', $body, $err, [], mail_html_for($body));
+    } catch (Throwable $e) { /* la notification ne bloque jamais le fil */ }
 }
 
 /** Les questions d'étape de l'agent (chatbox), sous forme de liste propre. */
@@ -4225,6 +4297,10 @@ try {
 
     /* --- Relances & inactivité --- */
     // Simulation : ce que le moteur ferait aujourd'hui, groupé par étape, sans rien exécuter.
+    if ($method === 'GET' && $path === '/followup/next') {
+        // « ⏰ J-x » du pipeline : la prochaine échéance de relance par candidat.
+        out(['next' => followup_next()]);
+    }
     if ($method === 'GET' && $path === '/followup/dry-run') {
         out(followup_run(true));
     }
@@ -4310,6 +4386,17 @@ try {
         foreach ($rows as $r) $outv[(string) $r['chat_email']] = (int) $r['n'];
         out(['unread' => $outv]);
     }
+    if ($method === 'GET' && $path === '/chat-stats') {
+        // Le pouls de la chatbox pour l'écran Analyse (fenêtre de 30 jours).
+        ensure_crm_chat_schema();
+        $n = fn (string $sql) => (int) db()->query($sql)->fetchColumn();
+        out([
+            'messages30' => $n("SELECT COUNT(*) FROM crm_chat_messages WHERE created_at >= NOW() - INTERVAL 30 DAY AND sender_name <> 'Réponse automatique'"),
+            'candidats30' => $n("SELECT COUNT(DISTINCT chat_email) FROM crm_chat_messages WHERE created_at >= NOW() - INTERVAL 30 DAY AND sender = 'candidat'"),
+            'duCandidat30' => $n("SELECT COUNT(*) FROM crm_chat_messages WHERE created_at >= NOW() - INTERVAL 30 DAY AND sender = 'candidat'"),
+            'nonLus' => $n("SELECT COUNT(*) FROM crm_chat_messages WHERE sender = 'candidat' AND read_by_crm = 0"),
+        ]);
+    }
     if ($method === 'GET' && preg_match('#^/chat-questions/(\d+)$#', $path, $m)) {
         ensure_crm_chat_schema();
         out(['questions' => crm_chat_stage_questions((int) $m[1])]);
@@ -4331,6 +4418,10 @@ try {
             $b = json_decode(file_get_contents('php://input') ?: 'null', true);
             $u = crm_current_user();
             $kind = (string) ($b['kind'] ?? 'text');
+            // Premier non-lu d'une salve → un (seul) e-mail au candidat.
+            $stU = db()->prepare("SELECT COUNT(*) FROM crm_chat_messages WHERE chat_email = ? AND sender = 'consultant' AND read_by_candidat = 0");
+            $stU->execute([$email]);
+            $hadUnread = (int) $stU->fetchColumn();
             if ($kind === 'dispo_request') {
                 // L'agent Mr Pierre demande au candidat quand le joindre — le portail
                 // affiche alors les chips jours / moments jusqu'à sa réponse.
@@ -4357,6 +4448,9 @@ try {
                     ->execute([$email, mb_substr((string) ($u['name'] ?? 'Consultant'), 0, 120), mb_substr($body, 0, 4000)]);
                 audit_log('chat_message_sent', 'candidate', $email, []);
             }
+            // Case « prévenir par e-mail » du panneau (cochée par défaut) : e-mail
+            // minimal + bouton connecté, seulement au premier non-lu de la salve.
+            if (!empty($b['notify']) && $hadUnread === 0) chat_notify_candidate($email);
         } elseif ($method !== 'GET') {
             out(['error' => 'not_found'], 404);
         }
