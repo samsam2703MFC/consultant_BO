@@ -530,6 +530,49 @@ try {
         json_out($outv);
     }
 
+    // Chatbox candidat ↔ consultant : le fil vit dans crm_chat_messages (clé =
+    // e-mail du candidat) et ressort dans la fiche candidat du CRM. Même DDL
+    // des deux côtés (IF NOT EXISTS) — le premier arrivé pose la table.
+    if ($path === '/chat' || $path === '/chat-unread') {
+        $c = candidate_row($cid);
+        $email = strtolower(trim((string) ($c['email'] ?? '')));
+        if ($email === '') json_out(['messages' => [], 'unread' => 0, 'available' => false]);
+        db()->exec('CREATE TABLE IF NOT EXISTS crm_chat_messages (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            chat_email VARCHAR(190) NOT NULL,
+            sender ENUM(\'consultant\', \'candidat\') NOT NULL,
+            sender_name VARCHAR(120) NOT NULL DEFAULT \'\',
+            body TEXT NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            read_by_crm TINYINT(1) NOT NULL DEFAULT 0,
+            read_by_candidat TINYINT(1) NOT NULL DEFAULT 0,
+            KEY idx_chat_email (chat_email, id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+        // Compteur léger pour le badge de la bulle : ne marque RIEN comme lu.
+        if ($method === 'GET' && $path === '/chat-unread') {
+            $st = db()->prepare("SELECT COUNT(*) FROM crm_chat_messages WHERE chat_email = ? AND sender = 'consultant' AND read_by_candidat = 0");
+            $st->execute([$email]);
+            json_out(['unread' => (int) $st->fetchColumn(), 'available' => true]);
+        }
+        if ($method === 'POST' && $path === '/chat') {
+            $body = trim((string) (body()['body'] ?? ''));
+            if ($body === '') json_out(['error' => 'empty_body'], 422);
+            $name = trim(((string) ($c['first_name'] ?? '')) . ' ' . ((string) ($c['last_name'] ?? '')));
+            db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, read_by_candidat) VALUES (?, 'candidat', ?, ?, 1)")
+                ->execute([$email, mb_substr($name !== '' ? $name : $email, 0, 120), mb_substr($body, 0, 4000)]);
+        }
+        // GET /chat comme POST /chat rendent le fil complet ; ouvrir le panneau
+        // acquitte les messages du consultant.
+        db()->prepare("UPDATE crm_chat_messages SET read_by_candidat = 1 WHERE chat_email = ? AND sender = 'consultant' AND read_by_candidat = 0")->execute([$email]);
+        $st = db()->prepare('SELECT id, sender, sender_name, body, created_at FROM crm_chat_messages WHERE chat_email = ? ORDER BY id');
+        $st->execute([$email]);
+        json_out(['available' => true, 'messages' => array_map(fn ($r) => [
+            'id' => (int) $r['id'], 'sender' => (string) $r['sender'],
+            'senderName' => (string) $r['sender_name'], 'body' => (string) $r['body'],
+            'createdAt' => (string) $r['created_at'],
+        ], $st->fetchAll())]);
+    }
+
     switch ("$method $path") {
         case 'GET /':
         case 'GET /bootstrap':

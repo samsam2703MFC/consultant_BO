@@ -2769,6 +2769,39 @@ function crm_loc_simuler(array $r): array
     ];
 }
 
+/** Chatbox espace candidat ↔ CRM : la table du fil. Le portail (app/api)
+ *  crée la même table de son côté — DDL identique, IF NOT EXISTS des deux
+ *  côtés, donc le premier arrivé la pose et l'autre passe son chemin. */
+function ensure_crm_chat_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    db()->exec('CREATE TABLE IF NOT EXISTS crm_chat_messages (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        chat_email VARCHAR(190) NOT NULL,
+        sender ENUM(\'consultant\', \'candidat\') NOT NULL,
+        sender_name VARCHAR(120) NOT NULL DEFAULT \'\',
+        body TEXT NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        read_by_crm TINYINT(1) NOT NULL DEFAULT 0,
+        read_by_candidat TINYINT(1) NOT NULL DEFAULT 0,
+        KEY idx_chat_email (chat_email, id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+    $done = true;
+}
+
+/** Le fil complet d'un candidat, du plus ancien au plus récent. */
+function crm_chat_thread(string $email): array
+{
+    $st = db()->prepare('SELECT id, sender, sender_name, body, created_at FROM crm_chat_messages WHERE chat_email = ? ORDER BY id');
+    $st->execute([$email]);
+    return array_map(fn ($r) => [
+        'id' => (int) $r['id'], 'sender' => (string) $r['sender'],
+        'senderName' => (string) $r['sender_name'], 'body' => (string) $r['body'],
+        'createdAt' => (string) $r['created_at'],
+    ], $st->fetchAll());
+}
+
 /** Envoie les rappels des RDV commençant dans moins de 24h (une seule fois). */
 function appt_send_reminders(): int
 {
@@ -4246,6 +4279,38 @@ try {
         }
         if ($done) crm_bump_state_rev();
         out(['ok' => true, 'reactivated' => $done]);
+    }
+
+    /* --- Chatbox (crm_chat_messages) : fil consultant ↔ candidat.
+     *     Le candidat écrit depuis la bulle de l'espace candidat ; tout arrive
+     *     ici, dans le panneau « Chat avec le candidat » de la fiche. La clé
+     *     du fil est l'e-mail du candidat (le même qui ouvre son portail). --- */
+    if ($method === 'GET' && $path === '/chat-unread') {
+        ensure_crm_chat_schema();
+        $rows = db()->query("SELECT chat_email, COUNT(*) AS n FROM crm_chat_messages WHERE sender = 'candidat' AND read_by_crm = 0 GROUP BY chat_email")->fetchAll();
+        $outv = [];
+        foreach ($rows as $r) $outv[(string) $r['chat_email']] = (int) $r['n'];
+        out(['unread' => $outv]);
+    }
+    if (preg_match('#^/chat/(.+)$#', $path, $m)) {
+        ensure_crm_chat_schema();
+        $email = strtolower(trim(rawurldecode($m[1])));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) out(['error' => 'bad_email'], 422);
+        if ($method === 'POST') {
+            $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+            $body = trim((string) ($b['body'] ?? ''));
+            if ($body === '') out(['error' => 'empty_body'], 422);
+            $u = crm_current_user();
+            db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, read_by_crm) VALUES (?, 'consultant', ?, ?, 1)")
+                ->execute([$email, mb_substr((string) ($u['name'] ?? 'Consultant'), 0, 120), mb_substr($body, 0, 4000)]);
+            audit_log('chat_message_sent', 'candidate', $email, []);
+        } elseif ($method !== 'GET') {
+            out(['error' => 'not_found'], 404);
+        }
+        // GET comme POST rendent le fil complet ; ouvrir le fil côté CRM
+        // acquitte les messages du candidat.
+        db()->prepare("UPDATE crm_chat_messages SET read_by_crm = 1 WHERE chat_email = ? AND sender = 'candidat' AND read_by_crm = 0")->execute([$email]);
+        out(['messages' => crm_chat_thread($email)]);
     }
 
     /* --- Implantations (crm_loc_*) : back-office par point de vente --- */
