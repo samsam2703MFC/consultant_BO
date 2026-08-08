@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { RUBY, ABR, INK, MUT, FNT, PLUM, fmt } from '../lib/theme'
 import { Lock } from '../components/Icons'
 import type { Investor } from '../lib/types'
+import { api, type MonImplantation } from '../lib/api'
 
 export default function Investors({
   investors,
@@ -14,10 +15,25 @@ export default function Investors({
 }) {
   const n1 = level < 2
   const [apport, setApport] = useState(40)
-  const total = 220
+  // Étape 3 : le montage se base sur le scénario PUBLIÉ de l'implantation du
+  // candidat (back-office Implantations du CRM). À défaut : projet type 220 k€.
+  const [impl, setImpl] = useState<MonImplantation | null>(null)
+  useEffect(() => {
+    api.maImplantation().then((m) => {
+      setImpl(m)
+      if (m.available && m.apportExige) setApport(Math.max(20, Math.round(m.apportExige / 1000)))
+    }).catch(() => setImpl({ available: false }))
+  }, [])
+  const total = impl?.available && impl.investissementTotal ? Math.round(impl.investissementTotal / 1000) : 220
+  const sliderMax = Math.max(100, Math.round(total * 0.6))
   const rem = Math.max(0, total - apport)
-  const bank = Math.round(rem * 0.5)
-  const marque = Math.round(rem * 0.28)
+  // Répartition banque / marque : proportions réelles du scénario publié, sinon
+  // l'illustration réseau historique (50 % / 28 %).
+  const pubRem = impl?.available ? Math.max(1, (impl.creditMontant ?? 0) + (impl.leasingMontant ?? 0) + (impl.pretMarque ?? 0)) : 0
+  const bankShare = impl?.available && pubRem > 1 ? ((impl.creditMontant ?? 0) + (impl.leasingMontant ?? 0)) / pubRem * 0.78 : 0.5
+  const marqueShare = impl?.available && pubRem > 1 ? Math.max(0.1, (impl.pretMarque ?? 0) / pubRem) : 0.28
+  const bank = Math.round(rem * bankShare)
+  const marque = Math.round(rem * marqueShare)
   const invest = Math.max(0, rem - bank - marque)
   const segs = [
     { label: 'Votre apport personnel', k: apport, color: RUBY },
@@ -63,14 +79,18 @@ export default function Investors({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 20, flexWrap: 'wrap', marginBottom: 22 }}>
             <div>
               <h2 style={{ fontWeight: 400, fontSize: '20px', letterSpacing: '-.01em', margin: '0 0 4px' }}>Simulateur de montage</h2>
-              <p style={{ fontSize: '13px', color: MUT, margin: 0 }}>Projet type d'ouverture — {fmt(total)}. Déplacez votre apport pour voir le montage se recomposer.</p>
+              <p style={{ fontSize: '13px', color: MUT, margin: 0 }}>
+                {impl?.available
+                  ? <>Scénario publié pour <b style={{ color: INK }}>{impl.ville}</b> — investissement {fmt(total)}. Déplacez votre apport pour voir le montage se recomposer.</>
+                  : <>Projet type d'ouverture — {fmt(total)}. Déplacez votre apport pour voir le montage se recomposer.</>}
+              </p>
             </div>
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 500 }}>Votre apport</div>
               <div style={{ fontSize: '36px', fontWeight: 400, letterSpacing: '-.02em', color: RUBY, lineHeight: 1.1 }}>{fmt(apport)}</div>
             </div>
           </div>
-          <input type="range" min={20} max={100} step={5} value={apport} onInput={(e) => setApport(parseInt((e.target as HTMLInputElement).value, 10))} style={{ width: '100%', accentColor: RUBY, marginBottom: 6 }} />
+          <input type="range" min={20} max={sliderMax} step={5} value={apport} onInput={(e) => setApport(parseInt((e.target as HTMLInputElement).value, 10))} style={{ width: '100%', accentColor: RUBY, marginBottom: 6 }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: FNT, marginBottom: 22 }}>
             <span>20 000 €</span><span>100 000 €</span>
           </div>

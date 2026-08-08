@@ -62,8 +62,20 @@ export type ParcoursStep = {
 }
 export type Parcours = { ready: boolean; closed?: boolean; activeStep?: number; steps: ParcoursStep[] }
 
+/** Scénario d'investissement PUBLIÉ de l'implantation du candidat (CRM → portail). */
+export type MonImplantation = {
+  available: boolean
+  nom?: string; ville?: string; publieLe?: string
+  investissementTotal?: number; apportExige?: number; pretMarque?: number
+  creditMontant?: number; leasingMontant?: number; chargeMensuelle?: number
+  tauxEndettement?: number; caAnnuelPlan?: number
+}
+
 export const api = {
   bootstrap: () => req<Bootstrap>('/bootstrap'),
+
+  /** Étape 3 — implantation du candidat : scénario publié par le CRM. */
+  maImplantation: () => req<MonImplantation>('/ma-implantation'),
 
   parcours: () => req<Parcours>('/parcours'),
 

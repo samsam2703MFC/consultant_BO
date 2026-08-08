@@ -494,6 +494,42 @@ try {
         }
     }
 
+    // Étape 3 — CRM → espace candidat : le scénario d'investissement PUBLIÉ de
+    // l'implantation du candidat (rapprochée par sa zone / ville, table crm_loc
+    // gérée par le back-office Implantations du CRM). Rien de publié = indisponible.
+    if ($method === 'GET' && $path === '/ma-implantation') {
+        $zone = trim((string) (candidate_row($cid)['zone'] ?? ''));
+        $outv = ['available' => false];
+        if ($zone !== '') {
+            try {
+                $st = db()->prepare("SELECT * FROM crm_loc
+                    WHERE crm_loc_ville IS NOT NULL AND crm_loc_ville <> ''
+                      AND ? LIKE CONCAT(crm_loc_ville, '%')
+                      AND crm_loc_scenario_publie_at IS NOT NULL
+                    ORDER BY LENGTH(crm_loc_ville) DESC LIMIT 1");
+                $st->execute([$zone]);
+                $r = $st->fetch();
+                if ($r) {
+                    $outv = [
+                        'available' => true,
+                        'nom' => (string) $r['crm_loc_nom'],
+                        'ville' => (string) $r['crm_loc_ville'],
+                        'publieLe' => (string) $r['crm_loc_scenario_publie_at'],
+                        'investissementTotal' => (float) $r['crm_loc_investissement_total'],
+                        'apportExige' => (float) $r['crm_loc_apport_exige'],
+                        'pretMarque' => (float) $r['crm_loc_pret_marque'],
+                        'creditMontant' => (float) $r['crm_loc_credit_montant'],
+                        'leasingMontant' => (float) $r['crm_loc_leasing_montant'],
+                        'chargeMensuelle' => (float) $r['crm_loc_charge_mensuelle'],
+                        'tauxEndettement' => (float) $r['crm_loc_taux_endettement'],
+                        'caAnnuelPlan' => (float) ($r['crm_loc_ca_annuel_plan'] ?? 0),
+                    ];
+                }
+            } catch (Throwable $e) { /* table absente tant que le CRM n'a pas ouvert l'écran */ }
+        }
+        json_out($outv);
+    }
+
     switch ("$method $path") {
         case 'GET /':
         case 'GET /bootstrap':
