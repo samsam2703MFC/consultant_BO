@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   listImplantations, getImplantation, saveImplantation, saveImplReseau, listConsultantNames,
-  addImplLigne, updateImplLigne, deleteImplLigne,
+  addImplLigne, updateImplLigne, deleteImplLigne, publishImplScenario,
   type ImplListItem, type Implantation, type ImplFour, type ImplReseau, type ImplRefPoste,
 } from './api'
 import type { Candidate } from './data'
@@ -136,6 +136,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [] }:
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [tab, setTab] = useState<'impl' | 'reseau' | 'catalogue'>('impl')
+  const [pubBusy, setPubBusy] = useState(false)
 
   const [consultants, setConsultants] = useState<string[]>([])
   useEffect(() => { void listImplantations().then((l) => { setList(l); if (l.length && !id) setId(l[0].id) }); void listConsultantNames().then(setConsultants) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -401,6 +402,25 @@ export default function Implantations({ isAdmin, candidates = [], stages = [] }:
                   </div>
                 ))}
                 {field(['apport_candidat', 'Apport du candidat', 'money', '€', 'Seul champ saisissable de cette section.'])}
+              </div>
+              {/* Étape 3 : publier fige ces montants sur la fiche (simulateur → CRM) —
+                  l'espace candidat et le simulateur lisent le scénario PUBLIÉ. */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, flexWrap: 'wrap', borderTop: '1px solid #F5F1EA', paddingTop: 14 }}>
+                <span style={{ fontSize: '12px', color: d.sim.scenario_publie_at ? '#1A6629' : '#8A847C' }}>
+                  {d.sim.scenario_publie_at
+                    ? <>✓ Dernier scénario publié le <b>{String(d.sim.scenario_publie_at).slice(0, 16).replace('T', ' à ')}</b> — {fmtE(Number(d.sim.investissement_total ?? 0))} d'investissement, lu par l'espace candidat.</>
+                    : 'Aucun scénario publié : l’espace candidat ne voit pas encore ce montage.'}
+                </span>
+                <button disabled={pubBusy} onClick={async () => {
+                  if (dirty) { setMsg('Enregistrez d’abord vos modifications.'); return }
+                  setPubBusy(true)
+                  const sim = await publishImplScenario(String(d.v.id))
+                  setPubBusy(false)
+                  if (sim) { setD((x) => (x ? { ...x, sim } : x)); setMsg('✓ Scénario publié') }
+                  else setMsg('Échec de la publication.')
+                }} style={{ marginLeft: 'auto', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: pubBusy ? 0.6 : 1 }}>
+                  {pubBusy ? 'Publication…' : '📤 Publier le scénario'}
+                </button>
               </div>
             </div>
           )}

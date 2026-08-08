@@ -886,6 +886,14 @@ export async function addImplLigne(poste: string, body: { produit?: string; mode
 export async function updateImplLigne(id: number, body: { produit?: string; modele?: string; fournisseur?: string; qty?: number; prixNet?: number }): Promise<ImplReseau | null> {
   try { const r = await apiFetch('/implantations-lignes/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok ? await r.json() : null } catch { return null }
 }
+/* Étape 3 — simulateur → CRM : publier fige le scénario calculé sur la fiche. */
+export async function publishImplScenario(id: string): Promise<Record<string, number | string> | null> {
+  try {
+    const r = await apiFetch('/implantations/' + id + '/publier', { method: 'POST' })
+    const d = r.ok ? await r.json() : null
+    return d?.sim ?? null
+  } catch { return null }
+}
 export async function deleteImplLigne(id: number): Promise<ImplReseau | null> {
   try { const r = await apiFetch('/implantations-lignes/' + id, { method: 'DELETE' }); return r.ok ? await r.json() : null } catch { return null }
 }
