@@ -104,7 +104,7 @@ export async function logout(): Promise<void> {
   }
 }
 
-export type SearchResult = { type: 'candidat' | 'mail' | 'contrat' | 'modele'; title: string; sub: string; ref: string }
+export type SearchResult = { type: 'candidat' | 'mail' | 'contrat' | 'modele' | 'note' | 'emplacement' | 'implantation' | 'rdv'; title: string; sub: string; ref: string }
 export async function globalSearch(q: string): Promise<SearchResult[]> {
   try {
     const r = await apiFetch('/search?q=' + encodeURIComponent(q))

@@ -6147,6 +6147,39 @@ function crm_search(string $q): array
         $st->execute([$like, $like]);
         foreach ($st->fetchAll() as $r) $out[] = ['type' => 'modele', 'title' => (string) $r['name'], 'sub' => $r['stage_label'] ? 'Étape : ' . $r['stage_label'] : 'Modèle', 'ref' => (string) $r['id']];
     } catch (Throwable $e) { /* table absente : ignore */ }
+    $extrait = fn (string $t): string => mb_substr(trim(preg_replace('/\s+/', ' ', $t) ?? ''), 0, 70) . (mb_strlen(trim($t)) > 70 ? '…' : '');
+    // Annotations des fiches — publiques ET privées (le CRM est interne) ;
+    // le résultat ouvre la fiche du candidat.
+    try {
+        $st = db()->prepare('SELECT n.body, n.is_private, c.name FROM crm_notes n JOIN crm_candidates c ON c.id = n.candidate_id WHERE n.body LIKE ? ORDER BY n.id DESC LIMIT 6');
+        $st->execute([$like]);
+        foreach ($st->fetchAll() as $r) $out[] = ['type' => 'note', 'title' => (string) $r['name'], 'sub' => 'Note ' . ($r['is_private'] ? 'privée' : 'publique') . ' : ' . $extrait((string) $r['body']), 'ref' => (string) $r['name']];
+    } catch (Throwable $e) { /* table absente : ignore */ }
+    // Messages de la chatbox (candidat ↔ consultant) — ouvre la fiche aussi.
+    try {
+        // COLLATE : crm_candidates (general_ci) et crm_chat_messages (unicode_ci)
+        // n'ont pas la même collation — sans lui, la jointure jette une 1267.
+        $st = db()->prepare('SELECT m.body, m.sender_name, c.name FROM crm_chat_messages m JOIN crm_candidates c ON LOWER(c.email) COLLATE utf8mb4_unicode_ci = m.chat_email WHERE m.body LIKE ? ORDER BY m.id DESC LIMIT 6');
+        $st->execute([$like]);
+        foreach ($st->fetchAll() as $r) $out[] = ['type' => 'note', 'title' => (string) $r['name'], 'sub' => 'Chatbox (' . (string) $r['sender_name'] . ') : ' . $extrait((string) $r['body']), 'ref' => (string) $r['name']];
+    } catch (Throwable $e) { /* table absente : ignore */ }
+    // Emplacements (page franchise) et implantations (back-office).
+    try {
+        $st = db()->prepare('SELECT id, city, spot, status FROM cd_opportunities WHERE archived = 0 AND (city LIKE ? OR spot LIKE ? OR status LIKE ? OR postal_code LIKE ?) ORDER BY position LIMIT 6');
+        $st->execute([$like, $like, $like, $like]);
+        foreach ($st->fetchAll() as $r) $out[] = ['type' => 'emplacement', 'title' => trim((string) $r['city'] . ' — ' . (string) $r['spot'], ' —'), 'sub' => 'Emplacement' . ($r['status'] ? ' · ' . $r['status'] : ''), 'ref' => (string) $r['id']];
+    } catch (Throwable $e) { /* table absente : ignore */ }
+    try {
+        $st = db()->prepare('SELECT crm_loc_id, crm_loc_code, crm_loc_nom, crm_loc_ville, crm_loc_adresse FROM crm_loc WHERE crm_loc_nom LIKE ? OR crm_loc_ville LIKE ? OR crm_loc_adresse LIKE ? OR crm_loc_code LIKE ? LIMIT 6');
+        $st->execute([$like, $like, $like, $like]);
+        foreach ($st->fetchAll() as $r) $out[] = ['type' => 'implantation', 'title' => (string) ($r['crm_loc_nom'] ?: $r['crm_loc_ville']), 'sub' => trim((string) $r['crm_loc_code'] . ' · ' . (string) ($r['crm_loc_adresse'] ?? ''), ' ·'), 'ref' => (string) $r['crm_loc_id']];
+    } catch (Throwable $e) { /* table absente : ignore */ }
+    // Rendez-vous (titre, lieu, notes, candidat).
+    try {
+        $st = db()->prepare("SELECT prospect, title, location, starts_at FROM crm_appointments WHERE prospect LIKE ? OR title LIKE ? OR location LIKE ? OR notes LIKE ? ORDER BY starts_at DESC LIMIT 6");
+        $st->execute([$like, $like, $like, $like]);
+        foreach ($st->fetchAll() as $r) $out[] = ['type' => 'rdv', 'title' => (string) ($r['title'] ?: 'Rendez-vous') . ($r['prospect'] ? ' · ' . $r['prospect'] : ''), 'sub' => trim(substr((string) $r['starts_at'], 0, 16) . ' · ' . (string) ($r['location'] ?? ''), ' ·'), 'ref' => (string) ($r['prospect'] ?? '')];
+    } catch (Throwable $e) { /* table absente : ignore */ }
     return ['results' => $out];
 }
 

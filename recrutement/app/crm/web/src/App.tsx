@@ -30,6 +30,12 @@ const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; 
   mail: { label: 'Mail', color: '#2E5FA6', bg: '#EAF0F9' },
   contrat: { label: 'Contrat', color: '#6b4420', bg: '#F4EFE8' },
   modele: { label: 'Modèle', color: '#4B3F7A', bg: '#EFEDF6' },
+  // La recherche fouille AUSSI les annotations (publiques et privées), la
+  // chatbox, les emplacements, les implantations et les rendez-vous.
+  note: { label: 'Note', color: '#1A6629', bg: '#E7F2EA' },
+  emplacement: { label: 'Emplac.', color: '#8A6215', bg: '#FBF6EC' },
+  implantation: { label: 'Implant.', color: '#8A6215', bg: '#F4EFE8' },
+  rdv: { label: 'RDV', color: '#2E5FA6', bg: '#EFEDF6' },
 }
 type View = 'accueil' | 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings' | 'implantations'
 
@@ -437,10 +443,15 @@ export default function App() {
   }, [search])
   const openResult = (res: SearchResult) => {
     setSearch(''); setSearchResults([])
-    if (res.type === 'candidat') {
+    if (res.type === 'candidat' || res.type === 'note' || res.type === 'rdv') {
+      // Notes, chatbox et RDV mènent à la fiche du candidat concerné ;
+      // un RDV sans candidat retombe sur l'écran Rendez-vous.
       const idx = s.candidates.findIndex((c) => c.name === res.ref)
+      if (idx < 0 && res.type === 'rdv') { set({ view: 'rendezvous', openIdx: null, openCand: null }); return }
       set(idx >= 0 ? { view: 'candidates', openCand: idx, openIdx: null } : { view: 'candidates', openIdx: null, openCand: null })
     } else if (res.type === 'mail') set({ view: 'messagerie', openIdx: null, openCand: null })
+    else if (res.type === 'emplacement') set({ view: 'emplacements', openIdx: null, openCand: null })
+    else if (res.type === 'implantation') { setImplFocus(res.ref); set({ view: 'implantations', openIdx: null, openCand: null }) }
     else set({ view: 'documents', openIdx: null, openCand: null })
   }
 
@@ -1009,7 +1020,7 @@ export default function App() {
                 <span style={{ fontSize: '10.5px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, whiteSpace: 'nowrap' }}>CRM · Recrutement</span>
               </div>
               <div className="crm-search" style={{ position: 'relative', flex: '1 1 auto', maxWidth: 320, margin: '0 10px' }}>
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔎 Rechercher : candidat, mail, contrat, modèle…" style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.12)', background: '#fff', borderRadius: 999, padding: '8px 15px', fontSize: '12.5px', fontFamily: 'inherit', color: '#232220', outline: 'none' }} />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔎 Rechercher : candidat, note, mail, contrat, emplacement…" style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.12)', background: '#fff', borderRadius: 999, padding: '8px 15px', fontSize: '12.5px', fontFamily: 'inherit', color: '#232220', outline: 'none' }} />
                 {search.trim().length >= 2 && (
                   <div style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, boxShadow: '0 12px 32px rgba(28,26,24,.14)', padding: 6, zIndex: 70, maxHeight: 380, overflowY: 'auto' }}>
                     {searchResults.length === 0
@@ -2177,7 +2188,25 @@ export default function App() {
                   <option value="">— Choisir un motif —</option>
                   {(settings?.closureReasons?.length ? settings.closureReasons : CLOSURE_REASONS).map((r) => <option key={r} value={r}>{r}</option>)}
                 </select>
-                <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Note de clôture</label>
+                {/* Même assistant ✨ que la zone d'annotations : corrige et met en
+                    forme la note de clôture avant l'arrêt du parcours. */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                  <label style={{ fontSize: '12px', color: '#8A847C' }}>Note de clôture</label>
+                  <button
+                    disabled={notePolishing || !s.closureNote.trim()}
+                    onClick={async () => {
+                      const t = s.closureNote.trim(); if (!t || notePolishing) return
+                      setNotePolishing(true)
+                      const r = await polishNote(t)
+                      setNotePolishing(false)
+                      if (r.text) set({ closureNote: r.text })
+                      else showFlash(false, r.error?.startsWith('ai_not_configured') ? 'IA non configurée — renseignez la clé dans les Paramètres.' : 'Correction indisponible pour le moment — réessayez.')
+                    }}
+                    title="Corriger l'orthographe et mettre en forme la note (IA)"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(35,34,32,.15)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '4px 10px', fontSize: '11px', fontWeight: 600, cursor: notePolishing || !s.closureNote.trim() ? 'default' : 'pointer', fontFamily: 'inherit', opacity: notePolishing || !s.closureNote.trim() ? .5 : 1 }}>
+                    ✨ {notePolishing ? 'Correction…' : 'Corriger'}
+                  </button>
+                </div>
                 <textarea className="crm-in" rows={4} value={s.closureNote} onChange={(e) => set({ closureNote: e.target.value })} placeholder="Ex. : Boutique ouverte le 12/09 — dossier complet. Ou : financement refusé par la banque le 03/07." style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
                 {cd.email && (
                   <div style={{ marginTop: 16, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14 }}>
