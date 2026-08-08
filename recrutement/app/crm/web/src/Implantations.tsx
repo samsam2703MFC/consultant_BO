@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   listImplantations, getImplantation, saveImplantation, saveImplReseau, listConsultantNames,
-  addImplLigne, updateImplLigne, deleteImplLigne, publishImplScenario,
+  addImplLigne, updateImplLigne, deleteImplLigne, publishImplScenario, saveImplPoste,
   type ImplListItem, type Implantation, type ImplFour, type ImplReseau, type ImplRefPoste,
 } from './api'
 import type { Candidate } from './data'
@@ -158,8 +158,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [] }:
     for (const p of d.reseau.postes) {
       if (p.module === 'cafe' && !v.module_cafe) continue
       if (p.module === 'producteur' && !v.module_producteur) continue
-      const retenu = posteBrut(p) * p.echelle
-      if (p.financement === 'leasing') leasing += retenu; else credit += retenu
+      if (p.financement === 'leasing') leasing += posteBrut(p); else credit += posteBrut(p)
     }
     const provision = (credit + leasing) * eff('provision_pct') / 100
     credit += provision
@@ -499,8 +498,9 @@ function ReseauTab({ reseau, isAdmin, onSaved }: { reseau: ImplReseau; isAdmin: 
 }
 
 /* Onglet « Catalogue des postes » : la base de l'investissement. Chaque poste
- * se déplie sur ses lignes (produit, fournisseur, prix net) ; le brut du poste
- * est la somme de ses lignes, le retenu = brut × échelle. Édition admin. */
+ * se déplie sur ses lignes (produit, fournisseur, prix net) ; le montant du
+ * poste est la somme de ses lignes (les échelles ne s'appliquent plus). Le tag
+ * Crédit / Leasing du poste se bascule d'un clic et s'enregistre aussitôt. */
 function CatalogueTab({ reseau, onReseau }: { reseau: ImplReseau; onReseau: (r: ImplReseau) => void }) {
   const isAdmin = true   // édition ouverte à tous les consultants connectés (décision client)
   const [openPoste, setOpenPoste] = useState<string | null>(null)
@@ -513,7 +513,6 @@ function CatalogueTab({ reseau, onReseau }: { reseau: ImplReseau; onReseau: (r: 
     if (r) onReseau(r)
   }
   const totBrut = reseau.postes.reduce((s, p) => s + posteBrut(p), 0)
-  const totRetenu = reseau.postes.reduce((s, p) => s + posteBrut(p) * p.echelle, 0)
   const nLignes = reseau.postes.reduce((s, p) => s + p.lignes.length, 0)
   const finLbl: Record<string, string> = { credit: 'Crédit bancaire', leasing: 'Leasing matériel', garantie: 'Garantie locative', ligne_credit: 'Ligne de crédit', pret_marque: 'Prêt de la marque' }
   const cellIn: React.CSSProperties = { fontFamily: FONT, fontSize: '12.5px', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 8, padding: '5px 9px', width: '100%', boxSizing: 'border-box' }
@@ -521,10 +520,10 @@ function CatalogueTab({ reseau, onReseau }: { reseau: ImplReseau; onReseau: (r: 
     <div>
       <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 14px', maxWidth: '96ch' }}>
         La base de l'investissement : les {reseau.postes.length} postes du budget et leurs lignes de catalogue <span style={mono}>crm_loc_ref_postes · crm_loc_ref_lignes</span>.
-        Le brut d'un poste est la somme de ses lignes ; le montant retenu au budget = brut × échelle. Les modules ne comptent que si le compteur de surfaces du dossier les active.
+        Le montant d'un poste est la somme de ses lignes ; le tag Crédit / Leasing choisit son mode de financement d'un clic. Les modules ne comptent que si le compteur de surfaces du dossier les active.
       </div>
       <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
-        {([['Postes', String(reseau.postes.length)], ['Lignes au catalogue', String(nLignes)], ['Total brut', fmtE(totBrut)], ['Total retenu (échelles appliquées)', fmtE(totRetenu)]] as const).map(([l, v]) => (
+        {([['Postes', String(reseau.postes.length)], ['Lignes au catalogue', String(nLignes)], ['Total budget', fmtE(totBrut)]] as const).map(([l, v]) => (
           <div key={l} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '10px 16px' }}>
             <div style={{ fontSize: '9.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }}>{l}</div>
             <div style={{ fontSize: '17px', marginTop: 3, fontWeight: 600, whiteSpace: 'nowrap' }}>{v}</div>
@@ -543,12 +542,25 @@ function CatalogueTab({ reseau, onReseau }: { reseau: ImplReseau; onReseau: (r: 
                 <b style={{ fontSize: '13.5px', color: '#232220', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.libelle}</b>
                 <span style={{ fontSize: '11px', color: '#8A847C' }}>{p.description}</span>
               </span>
-              <span style={{ width: 118, flex: '0 0 auto' }}><span style={{ fontSize: '10.5px', fontWeight: 600, background: p.financement === 'leasing' ? '#EAF0F9' : '#F9EEF0', color: p.financement === 'leasing' ? '#2E5FA6' : ACCENT, borderRadius: 999, padding: '3px 10px' }}>{finLbl[p.financement] ?? p.financement}</span></span>
+              {/* Toggle Crédit / Leasing : un clic bascule le financement du poste et
+                  l'enregistre aussitôt. Colonne fixe pour rester aligné ligne à ligne. */}
+              <span style={{ width: 148, flex: '0 0 auto' }} onClick={(e) => e.stopPropagation()}>
+                {p.financement === 'credit' || p.financement === 'leasing' ? (
+                  <span style={{ display: 'inline-flex', border: '1px solid rgba(35,34,32,.14)', borderRadius: 999, overflow: 'hidden' }}>
+                    {([['credit', 'Crédit'], ['leasing', 'Leasing']] as const).map(([k, lbl]) => (
+                      <span key={k} role="button" title={`Financer ce poste en ${lbl.toLowerCase()}`}
+                        onClick={() => { if (p.financement !== k && !busy) void run(saveImplPoste(p.code, { financement: k })) }}
+                        style={{ fontSize: '10.5px', fontWeight: 600, padding: '3px 11px', cursor: 'pointer',
+                          background: p.financement === k ? (k === 'leasing' ? '#2E5FA6' : ACCENT) : '#fff',
+                          color: p.financement === k ? '#fff' : '#B8B2A8' }}>{lbl}</span>
+                    ))}
+                  </span>
+                ) : (
+                  <span style={{ fontSize: '10.5px', fontWeight: 600, background: '#F1ECE4', color: '#8A847C', borderRadius: 999, padding: '3px 10px' }}>{finLbl[p.financement] ?? p.financement}</span>
+                )}
+              </span>
               <span style={{ width: 74, flex: '0 0 auto', textAlign: 'center' }}>{p.module ? <span style={{ fontSize: '10.5px', fontWeight: 600, background: '#F1ECE4', color: '#8A847C', borderRadius: 999, padding: '3px 10px' }}>module</span> : ''}</span>
-              <span style={{ width: 56, flex: '0 0 auto', fontSize: '11.5px', color: '#8A847C', textAlign: 'right' }}>{p.lignes.length} ligne{p.lignes.length > 1 ? 's' : ''}</span>
-              <span style={{ width: 92, flex: '0 0 auto', fontSize: '12.5px', textAlign: 'right', color: '#8A847C', fontVariantNumeric: 'tabular-nums' }}>{p.code === 'provision' ? 'calculée' : fmtE(brut)}</span>
-              <span style={{ width: 58, flex: '0 0 auto', fontSize: '11.5px', color: '#8A847C', textAlign: 'right' }}>× {p.echelle.toFixed(2).replace('.', ',')}</span>
-              <span style={{ width: 96, flex: '0 0 auto', fontSize: '13px', fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{p.code === 'provision' ? '—' : fmtE(brut * p.echelle)}</span>
+              <span style={{ width: 110, flex: '0 0 auto', fontSize: '13px', fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{p.code === 'provision' ? 'calculée' : fmtE(brut)}</span>
             </button>
             {open && (
               <div style={{ padding: '0 18px 16px 44px' }}>

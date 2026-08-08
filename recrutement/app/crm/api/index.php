@@ -2728,9 +2728,10 @@ function crm_loc_ref_out(): array
 }
 
 /** Moteur du simulateur — les formules de la documentation §6, côté serveur.
- *  Reconstruit le budget depuis le catalogue (Σ qty × prix par poste, × échelle,
- *  modules selon le compteur), applique le référentiel réseau et rend le
- *  scénario complet. C'est CE résultat que « Publier » fige sur la fiche. */
+ *  Reconstruit le budget depuis le catalogue (Σ qty × prix par poste, modules
+ *  selon le compteur — les échelles ne s'appliquent plus, décision client),
+ *  applique le référentiel réseau et rend le scénario complet.
+ *  C'est CE résultat que « Publier » fige sur la fiche. */
 function crm_loc_simuler(array $r): array
 {
     $reseau = crm_loc_ref_out();
@@ -2746,8 +2747,7 @@ function crm_loc_simuler(array $r): array
         if ($p['module'] === 'producteur' && empty($r['crm_loc_module_producteur'])) continue;
         $brut = $p['brut'];
         if (!empty($p['lignes'])) { $brut = 0.0; foreach ($p['lignes'] as $l) $brut += $l['qty'] * $l['prixNet']; }
-        $retenu = $brut * $p['echelle'];
-        if ($p['financement'] === 'leasing') $leasing += $retenu; else $credit += $retenu;
+        if ($p['financement'] === 'leasing') $leasing += $brut; else $credit += $brut;
     }
     $credit += ($credit + $leasing) * $ref['provision_pct'] / 100;
     $budget = $credit + $leasing;
@@ -4363,6 +4363,7 @@ try {
         if (array_key_exists('apportPct', $b)) { $sets[] = 'crm_loc_refp_apport_pct = ?'; $vals[] = (float) $b['apportPct']; }
         if (array_key_exists('confrontable', $b)) { $sets[] = 'crm_loc_refp_confrontable = ?'; $vals[] = !empty($b['confrontable']) ? 1 : 0; }
         if (array_key_exists('echelle', $b)) { $sets[] = 'crm_loc_refp_echelle = ?'; $vals[] = max(0, (float) $b['echelle']); }
+        if (array_key_exists('financement', $b) && in_array($b['financement'], ['credit', 'leasing'], true)) { $sets[] = 'crm_loc_refp_financement = ?'; $vals[] = $b['financement']; }
         if ($sets) {
             $vals[] = $m[1];
             db()->prepare('UPDATE crm_loc_ref_postes SET ' . implode(', ', $sets) . ' WHERE crm_loc_refp_code = ?')->execute($vals);

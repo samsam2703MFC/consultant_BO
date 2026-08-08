@@ -875,9 +875,9 @@ export async function saveImplReseau(ref: Record<string, number | string>): Prom
     return r.ok ? await r.json() : null
   } catch { return null }
 }
-/* Catalogue des postes (base de l'investissement) — édition réservée aux admins.
+/* Catalogue des postes (base de l'investissement) — ouvert aux consultants connectés.
    Chaque appel renvoie le référentiel réseau complet mis à jour. */
-export async function saveImplPoste(code: string, body: { apportPct?: number; confrontable?: boolean; echelle?: number }): Promise<ImplReseau | null> {
+export async function saveImplPoste(code: string, body: { apportPct?: number; confrontable?: boolean; echelle?: number; financement?: 'credit' | 'leasing' }): Promise<ImplReseau | null> {
   try { const r = await apiFetch('/implantations-postes/' + code, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok ? await r.json() : null } catch { return null }
 }
 export async function addImplLigne(poste: string, body: { produit?: string; modele?: string; fournisseur?: string; qty?: number; prixNet?: number }): Promise<ImplReseau | null> {
