@@ -71,11 +71,27 @@ export type MonImplantation = {
   tauxEndettement?: number; caAnnuelPlan?: number
 }
 
+/** Chatbox candidat ↔ consultant : un message du fil. */
+export type ChatMessage = {
+  id: number
+  sender: 'consultant' | 'candidat'
+  senderName: string
+  body: string
+  createdAt: string
+}
+
 export const api = {
   bootstrap: () => req<Bootstrap>('/bootstrap'),
 
   /** Étape 3 — implantation du candidat : scénario publié par le CRM. */
   maImplantation: () => req<MonImplantation>('/ma-implantation'),
+
+  /** Chatbox : le fil (l'ouvrir acquitte les messages du consultant). */
+  chatList: () => req<{ available: boolean; messages: ChatMessage[] }>('/chat'),
+  chatSend: (body: string) =>
+    req<{ available: boolean; messages: ChatMessage[] }>('/chat', { method: 'POST', body: JSON.stringify({ body }) }),
+  /** Badge de la bulle : compteur seul, ne marque rien comme lu. */
+  chatUnread: () => req<{ unread: number; available: boolean }>('/chat-unread'),
 
   parcours: () => req<Parcours>('/parcours'),
 

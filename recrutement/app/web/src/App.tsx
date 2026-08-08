@@ -3,6 +3,7 @@ import { api, ApiError, setUnauthorizedHandler } from './lib/api'
 import { RUBY, MUT } from './lib/theme'
 import type { Bootstrap } from './lib/types'
 import Header from './components/Header'
+import ChatWidget from './components/ChatWidget'
 import LoginScreen from './components/LoginScreen'
 import Footer from './components/Footer'
 import Dashboard from './views/Dashboard'
@@ -163,6 +164,10 @@ export default function App() {
       {/* Retour en haut — la page est longue, un geste doit suffire. */}
       <BackToTop />
 
+      {/* Chatbox : le candidat écrit quand ça l'arrange, tout arrive dans la
+          fiche candidat du CRM (les candidats décrochent moins au téléphone). */}
+      <ChatWidget interlocutor={candidate.interlocutor} />
+
       {/* Surcouche « utilisateur » : identité, réponses aux formulaires et
           documents — ouverte depuis l'avatar ou le badge « Mon dossier ». */}
       {profilOpen && (
@@ -213,7 +218,8 @@ function BackToTop() {
   if (!show) return null
   return (
     <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="Retour en haut"
-      style={{ position: 'fixed', right: 22, bottom: 22, zIndex: 90, width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: '#5C5950', cursor: 'pointer', boxShadow: '0 8px 24px rgba(28,25,22,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      /* Décalé au-dessus de la bulle de la chatbox, qui occupe le coin. */
+      style={{ position: 'fixed', right: 35, bottom: 104, zIndex: 90, width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: '#5C5950', cursor: 'pointer', boxShadow: '0 8px 24px rgba(28,25,22,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6" /></svg>
     </button>
   )
