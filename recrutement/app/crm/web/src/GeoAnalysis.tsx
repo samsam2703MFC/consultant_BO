@@ -279,6 +279,9 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
   const [fDist, setFDist] = useState('all')
   const [fStatus, setFStatus] = useState('all')
   const [sort, setSort] = useState<{ key: keyof GeoCandidate; dir: 1 | -1 }>({ key: 'distanceKm', dir: 1 })
+  // Le tableau détaillé est une liste déroulante : replié par défaut (il peut
+  // faire plusieurs dizaines de lignes et noyer les graphiques au-dessus).
+  const [tableOpen, setTableOpen] = useState(false)
 
   const effId = campId ?? (linked[0]?.id ?? null)
   useEffect(() => {
@@ -320,6 +323,7 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
     if (bv == null) return -1
     return (av < bv ? -1 : av > bv ? 1 : 0) * sort.dir
   }), [filtered, sort])
+  const open = tableOpen && sorted.length > 0
 
   const byProv = useMemo(() => {
     const m = new Map<string, number>()
@@ -424,14 +428,19 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
 
         {/* Tableau détaillé */}
         <div style={panel}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
-            <h3 style={{ ...h3, margin: 0 }}>Candidats ({sorted.length})</h3>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: open ? 8 : 0 }}>
+            <button onClick={() => setTableOpen((v) => !v)} disabled={sorted.length === 0} aria-expanded={open}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: 'none', background: 'none', padding: 0, cursor: sorted.length === 0 ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8A847C" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+                style={{ flex: '0 0 auto', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .2s ease' }}><path d="m9 18 6-6-6-6" /></svg>
+              <h3 style={{ ...h3, margin: 0 }}>Candidats ({sorted.length})</h3>
+            </button>
             <button onClick={exportCsv} disabled={sorted.length === 0}
               style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '7px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
               ⬇ Exporter CSV
             </button>
           </div>
-          {sorted.length === 0 ? <GeoEmpty /> : (
+          {sorted.length === 0 ? <GeoEmpty /> : !open ? null : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>{th('name', 'Nom')}{th('storeId', 'Magasin')}{th('zip', 'Commune (CP)')}{th('province', 'Région')}{th('distanceKm', 'Distance')}{th('stageIdx', 'Étape')}{th('modules', 'Modules')}{th('status', 'Statut')}{th('createdAt', 'Candidature')}</tr></thead>
