@@ -10,7 +10,15 @@ import { api, type ChatMessage } from '../lib/api'
 const RUBY = '#8D1D2C'
 
 export default function ChatWidget({ interlocutor }: { interlocutor: string }) {
-  const [open, setOpen] = useState(false)
+  // Deeplink de l'e-mail « Mr Pierre vous a envoyé un message » :
+  // #chat=1(&u=&k= consommés par la connexion automatique) ouvre la bulle
+  // directement. Le marqueur est retiré de l'URL une fois le panneau ouvert.
+  const [open, setOpen] = useState(() => /[#&]chat\b/.test(window.location.hash))
+  useEffect(() => {
+    if (!/[#&]chat\b/.test(window.location.hash)) return
+    const rest = window.location.hash.slice(1).split('&').filter((p) => !/^chat\b/.test(p)).join('&')
+    window.history.replaceState(null, '', window.location.pathname + window.location.search + (rest ? '#' + rest : ''))
+  }, [])
   const [msgs, setMsgs] = useState<ChatMessage[]>([])
   const [unread, setUnread] = useState(0)
   const [text, setText] = useState('')
