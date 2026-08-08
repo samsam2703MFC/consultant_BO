@@ -109,18 +109,8 @@ const SECTIONS: Section[] = [
       ['ca_rampe_mois', 'Montée en charge', 'num', 'mois', ''],
     ],
   },
-  {
-    id: 'calendrier', titre: 'Calendrier & formation', table: 'crm_loc',
-    intro: "L'ouverture cible pilote le rétro-planning (58 semaines) ; l'option de formation hérite du réseau si non choisie.",
-    champs: [
-      ['date_ouverture_cible', 'Ouverture cible', 'date', '', ''],
-      ['date_signature_bail', 'Signature du bail', 'date', '', ''],
-      ['date_debut_travaux', 'Ouverture du chantier', 'date', '', ''],
-      ['date_debut_formation', 'Départ de la formation', 'date', '', ''],
-      ['formation_option', 'Option de formation', 'select', '', 'Vide = défaut réseau.', ['A_parcours_paye', 'B_heures_libres']],
-      ['date_ouverture_reelle', 'Ouverture réelle', 'date', '', ''],
-    ],
-  },
+  // « Calendrier & formation » et « Fournisseurs de la zone » retirés de
+  // l'écran (décision client) — leurs colonnes crm_loc_* restent en base.
 ]
 
 const fmtE = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' €'
@@ -148,7 +138,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
-  const [tab, setTab] = useState<'impl' | 'reseau' | 'catalogue'>('impl')
+  const [tab, setTab] = useState<'impl' | 'invest' | 'reseau' | 'catalogue'>('impl')
   const [pubBusy, setPubBusy] = useState(false)
 
   const [consultants, setConsultants] = useState<string[]>([])
@@ -289,7 +279,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap', marginBottom: 12 }}>
         <div style={{ flex: '1 1 340px', minWidth: 0 }}>
           <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: '0 0 6px' }}>Implantations</p>
-          {tab === 'impl' ? (
+          {tab === 'impl' || tab === 'invest' ? (
             <div style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
               <select className="crm-in" value={id} onChange={(e) => setId(e.target.value)} title="Changer d'implantation"
                 style={{ appearance: 'none', WebkitAppearance: 'none', background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 13, padding: '10px 44px 10px 16px', fontSize: '19px', fontWeight: 600, letterSpacing: '-.01em', color: '#232220', fontFamily: 'inherit', cursor: 'pointer', maxWidth: '100%', textOverflow: 'ellipsis' }}>
@@ -301,7 +291,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             <h1 style={{ fontSize: '24px', fontWeight: 400, letterSpacing: '-.02em', margin: 0 }}>{tab === 'reseau' ? 'Référentiel réseau' : 'Catalogue des postes'}</h1>
           )}
         </div>
-        {tab === 'impl' && (
+        {(tab === 'impl' || tab === 'invest') && (
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, flex: '0 0 auto' }}>
             {msg && <span style={{ fontSize: '12px', fontWeight: 600, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
             <span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 999, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>
@@ -311,7 +301,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
       </div>
       {/* Les 3 onglets, sur leur propre ligne. */}
       <div style={{ display: 'inline-flex', gap: 4, background: '#F1ECE4', borderRadius: 11, padding: 3, marginBottom: 16 }}>
-        {([['impl', 'Implantation'], ['reseau', 'Référentiel'], ['catalogue', 'Catalogue des postes']] as const).map(([k, lb]) => (
+        {([['impl', 'Implantation'], ['invest', 'Investissement'], ['reseau', 'Référentiel'], ['catalogue', 'Catalogue des postes']] as const).map(([k, lb]) => (
           <button key={k} onClick={() => setTab(k)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, background: tab === k ? '#fff' : 'transparent', color: tab === k ? ACCENT : '#8A847C', boxShadow: tab === k ? '0 1px 3px rgba(35,34,32,.12)' : 'none' }}>{lb}</button>
         ))}
       </div>
@@ -339,8 +329,8 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                 <span style={{ color: '#8A847C' }}>{l}</span><b style={{ whiteSpace: 'nowrap', color: col || '#232220' }}>{v}</b>
               </div>
             ))}
-            {/* Publication : l'état + le bouton vivent dans la synthèse — visibles
-                sans scroller (l'espace candidat lit le scénario PUBLIÉ). */}
+            {/* L'investissement vit dans son propre onglet (séparation demandée) :
+                ici, seulement l'état de publication + le raccourci. */}
             {d && (
               <div style={{ background: d.sim.scenario_publie_at ? '#F0F6F1' : '#FBF6EC', border: `1px solid ${d.sim.scenario_publie_at ? '#CDE3D2' : '#EAD9B8'}`, borderRadius: 11, padding: '10px 12px', marginTop: 12 }}>
                 <div style={{ fontSize: '11px', lineHeight: 1.5, color: d.sim.scenario_publie_at ? '#1A6629' : '#8A6215' }}>
@@ -348,15 +338,8 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                     ? <>✓ Scénario publié le <b>{String(d.sim.scenario_publie_at).slice(0, 16).replace('T', ' à ')}</b> — {fmtE(Number(d.sim.investissement_total ?? 0))}, lu par l'espace candidat.</>
                     : 'Aucun scénario publié : l’espace candidat ne voit pas encore ce montage.'}
                 </div>
-                <button disabled={pubBusy} onClick={async () => {
-                  if (dirty) { setMsg('Enregistrez d’abord vos modifications.'); return }
-                  setPubBusy(true)
-                  const sim = await publishImplScenario(String(d.v.id))
-                  setPubBusy(false)
-                  if (sim) { setD((x) => (x ? { ...x, sim } : x)); setMsg('✓ Scénario publié') }
-                  else setMsg('Échec de la publication.')
-                }} style={{ display: 'block', width: '100%', marginTop: 9, background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: 10, fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: pubBusy ? 0.6 : 1 }}>
-                  {pubBusy ? 'Publication…' : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, justifyContent: 'center' }}><Ic d={IC_SEND} size={13} />Publier le scénario</span>}
+                <button onClick={() => setTab('invest')} style={{ display: 'block', width: '100%', marginTop: 9, background: 'none', border: '1px solid rgba(35,34,32,.18)', color: '#5C5950', borderRadius: 999, padding: 9, fontSize: '12px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' }}>
+                  Ouvrir l'Investissement →
                 </button>
               </div>
             )}
@@ -428,40 +411,51 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             )
           })}
 
-          {d && c && (() => {
-            const open = openSec === 'investissement'
-            return (
-            <div id="impl-investissement" style={{ ...card, padding: 0, overflow: 'hidden', marginBottom: 10 }}>
-              <button onClick={() => setOpenSec(open ? '' : 'investissement')} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
-                <span style={{ color: '#B8B2A8', width: 14, flex: '0 0 auto' }}>{open ? '▾' : '▸'}</span>
-                <b style={{ fontSize: '13.5px', color: '#232220' }}>7 · Investissement</b>
-                <span style={mono}>crm_loc — écrit par le simulateur</span>
-                <span style={{ marginLeft: 'auto', flex: '0 0 auto', background: '#F9EEF0', color: ACCENT, borderRadius: 999, padding: '3px 10px', fontSize: '10.5px', fontWeight: 700 }}>simulateur</span>
-              </button>
-              {open && <div style={{ padding: '0 18px 18px 42px', borderTop: '1px solid #F5F1EA', paddingTop: 14 }}>
-              <div style={introS}>Estimation recalculée en direct depuis le compteur et le plan de CA (formules de la documentation §6). Seul l'apport du candidat se saisit ; la publication (bouton de la colonne de gauche) fige ces montants pour l'espace candidat.</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '14px 22px' }}>
-                {([['investissement_total', 'Investissement total', fmtE(c.budget)],
-                  ['credit_montant', 'Crédit bancaire', fmtE(c.credit)],
-                  ['leasing_montant', 'Leasing matériel', fmtE(c.leasing)],
-                  ['apport_exige', 'Apport exigé', fmtE(c.apport)],
-                  ['pret_marque', 'Prêt de la marque', fmtE(c.pret)],
-                  ['charge_mensuelle', 'Charge mensuelle', fmtE(c.charge)],
-                  ['taux_endettement', 'Taux d’endettement (leasing exclu)', c.endet.toFixed(1).replace('.', ',') + ' %']] as const).map(([colName, lib, val]) => (
-                  <div key={colName}>
-                    <label style={{ display: 'block', fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 4 }}>{lib}<span style={{ ...mono, display: 'block', marginTop: 1 }}>crm_loc_{colName}</span></label>
-                    <input readOnly value={val} style={{ ...inpS, background: '#F4F6F4', borderStyle: 'dashed', color: c.endet > plafond && colName === 'taux_endettement' ? '#9B2C2C' : '#1A6629' }} />
-                  </div>
-                ))}
-                {field(['apport_candidat', 'Apport du candidat', 'money', '€', 'Seul champ saisissable de cette section.'])}
-              </div>
-              </div>}
-            </div>
-            )
-          })()}
         </main>
       </div>
       )}
+
+      {/* Onglet Investissement : le simulateur du dossier, séparé de la fiche
+          (décision client). Montants recalculés en direct, apport saisissable,
+          publication vers l'espace candidat. */}
+      {tab === 'invest' && d && c && (
+        <div style={card}>
+          <div style={introS}>Estimation recalculée en direct depuis le compteur de surfaces et le plan de CA du dossier (formules de la documentation §6). Seul l'apport du candidat se saisit ; « Publier le scénario » fige ces montants — c'est ce que lisent l'espace candidat et le simulateur.</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '14px 22px' }}>
+            {([['investissement_total', 'Investissement total', fmtE(c.budget)],
+              ['credit_montant', 'Crédit bancaire', fmtE(c.credit)],
+              ['leasing_montant', 'Leasing matériel', fmtE(c.leasing)],
+              ['apport_exige', 'Apport exigé', fmtE(c.apport)],
+              ['pret_marque', 'Prêt de la marque', fmtE(c.pret)],
+              ['charge_mensuelle', 'Charge mensuelle', fmtE(c.charge)],
+              ['taux_endettement', 'Taux d’endettement (leasing exclu)', c.endet.toFixed(1).replace('.', ',') + ' %']] as const).map(([colName, lib, val]) => (
+              <div key={colName}>
+                <label style={{ display: 'block', fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 4 }}>{lib}<span style={{ ...mono, display: 'block', marginTop: 1 }}>crm_loc_{colName}</span></label>
+                <input readOnly value={val} style={{ ...inpS, background: '#F4F6F4', borderStyle: 'dashed', color: c.endet > plafond && colName === 'taux_endettement' ? '#9B2C2C' : '#1A6629' }} />
+              </div>
+            ))}
+            {field(['apport_candidat', 'Apport du candidat', 'money', '€', 'Seul champ saisissable de cet onglet.'])}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, flexWrap: 'wrap', borderTop: '1px solid #F5F1EA', paddingTop: 14 }}>
+            <span style={{ fontSize: '12px', color: d.sim.scenario_publie_at ? '#1A6629' : '#8A847C' }}>
+              {d.sim.scenario_publie_at
+                ? <>✓ Dernier scénario publié le <b>{String(d.sim.scenario_publie_at).slice(0, 16).replace('T', ' à ')}</b> — {fmtE(Number(d.sim.investissement_total ?? 0))} d'investissement, lu par l'espace candidat.</>
+                : 'Aucun scénario publié : l’espace candidat ne voit pas encore ce montage.'}
+            </span>
+            <button disabled={pubBusy} onClick={async () => {
+              if (dirty) { setMsg('Enregistrez d’abord vos modifications.'); return }
+              setPubBusy(true)
+              const sim = await publishImplScenario(String(d.v.id))
+              setPubBusy(false)
+              if (sim) { setD((x) => (x ? { ...x, sim } : x)); setMsg('✓ Scénario publié') }
+              else setMsg('Échec de la publication.')
+            }} style={{ marginLeft: 'auto', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: pubBusy ? 0.6 : 1 }}>
+              {pubBusy ? 'Publication…' : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, justifyContent: 'center' }}><Ic d={IC_SEND} size={13} />Publier le scénario</span>}
+            </button>
+          </div>
+        </div>
+      )}
+      {tab === 'invest' && (!d || !c) && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement de l'implantation…</div>}
     </div>
   )
 }
