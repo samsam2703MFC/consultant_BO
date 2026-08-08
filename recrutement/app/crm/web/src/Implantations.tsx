@@ -128,9 +128,12 @@ const fmtE = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigi
 const posteBrut = (p: ImplRefPoste) => (p.lignes.length ? p.lignes.reduce((s, l) => s + l.qty * l.prixNet, 0) : p.brut)
 const mens = (P: number, tauxPct: number, nMois: number) => { if (P <= 0 || nMois <= 0) return 0; const t = tauxPct / 100 / 12; return t === 0 ? P / nMois : P * t / (1 - Math.pow(1 + t, -nMois)) }
 
-export default function Implantations({ isAdmin, candidates = [], stages = [] }: { isAdmin: boolean; candidates?: Candidate[]; stages?: string[] }) {
+export default function Implantations({ isAdmin, candidates = [], stages = [], focusId = null, onFocusConsumed }: { isAdmin: boolean; candidates?: Candidate[]; stages?: string[]; focusId?: string | null; onFocusConsumed?: () => void }) {
   const [list, setList] = useState<ImplListItem[]>([])
-  const [id, setId] = useState('')
+  // « Ouvrir l'implantation » depuis un emplacement : on arrive directement
+  // sur le bon dossier (le focus est consommé pour les visites suivantes).
+  const [id, setId] = useState(focusId ?? '')
+  useEffect(() => { if (focusId) onFocusConsumed?.() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   const [d, setD] = useState<Implantation | null>(null)
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)

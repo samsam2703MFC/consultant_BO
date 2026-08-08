@@ -2817,6 +2817,36 @@ function crm_loc_simuler(array $r): array
     ];
 }
 
+/** Croisement Implantations → Emplacements : le dossier est la SOURCE des
+ *  chiffres (surface, CA plan, investissement publié, ouverture cible) ; à
+ *  chaque sauvegarde/publication, l'emplacement public (cd_opportunities,
+ *  page franchise) est réécrit au format d'affichage — plus de double saisie. */
+function crm_loc_sync_opp(string $locId): void
+{
+    try {
+        $st = db()->prepare('SELECT crm_loc_opp_id, crm_loc_surface_totale_m2, crm_loc_ca_annuel_plan, crm_loc_investissement_total, crm_loc_date_ouverture_cible FROM crm_loc WHERE crm_loc_id = ?');
+        $st->execute([$locId]);
+        $r = $st->fetch();
+        if (!$r || $r['crm_loc_opp_id'] === null) return;
+        $keur = function (float $v): string {
+            if ($v >= 950000) return str_replace('.', ',', (string) round($v / 1000000, 1)) . ' M€';
+            return number_format($v / 1000, 0, ',', ' ') . ' k€';
+        };
+        $sets = []; $vals = [];
+        $surf = (float) ($r['crm_loc_surface_totale_m2'] ?? 0);
+        if ($surf > 0) { $sets[] = 'surface = ?'; $vals[] = rtrim(rtrim(number_format($surf, 1, ',', ' '), '0'), ',') . ' m²'; }
+        $ca = (float) ($r['crm_loc_ca_annuel_plan'] ?? 0);
+        if ($ca > 0) { $sets[] = 'revenue = ?'; $vals[] = $keur($ca); }
+        $inv = (float) ($r['crm_loc_investissement_total'] ?? 0);
+        if ($inv > 0) { $sets[] = 'investment = ?'; $vals[] = $keur($inv); }
+        $ouv = (string) ($r['crm_loc_date_ouverture_cible'] ?? '');
+        if ($ouv !== '' && preg_match('/^(\d{4})-(\d{2})/', $ouv, $m)) { $sets[] = 'completion = ?'; $vals[] = 'T' . (int) ceil(((int) $m[2]) / 3) . ' ' . $m[1]; }
+        if (!$sets) return;
+        $vals[] = (int) $r['crm_loc_opp_id'];
+        db()->prepare('UPDATE cd_opportunities SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute($vals);
+    } catch (Throwable $e) { /* la synchro n'empêche jamais la sauvegarde */ }
+}
+
 /** Chatbox espace candidat ↔ CRM : la table du fil. Le portail (app/api)
  *  crée la même table de son côté — DDL identique, IF NOT EXISTS des deux
  *  côtés, donc le premier arrivé la pose et l'autre passe son chemin. */
@@ -4470,11 +4500,20 @@ try {
     if ($method === 'GET' && $path === '/implantations') {
         ensure_crm_loc_schema();
         crm_loc_seed_from_opportunities();
-        $rows = db()->query('SELECT crm_loc_id, crm_loc_code, crm_loc_nom, crm_loc_ville, crm_loc_adresse, crm_loc_statut FROM crm_loc ORDER BY crm_loc_ville, crm_loc_code')->fetchAll();
+        $rows = db()->query('SELECT crm_loc_id, crm_loc_code, crm_loc_nom, crm_loc_ville, crm_loc_adresse, crm_loc_statut,
+                crm_loc_opp_id, crm_loc_surface_totale_m2, crm_loc_ca_annuel_plan, crm_loc_investissement_total, crm_loc_date_ouverture_cible
+            FROM crm_loc ORDER BY crm_loc_ville, crm_loc_code')->fetchAll();
         out(['implantations' => array_map(fn ($r) => [
             'id' => $r['crm_loc_id'], 'code' => $r['crm_loc_code'], 'nom' => $r['crm_loc_nom'],
             'ville' => (string) ($r['crm_loc_ville'] ?? ''), 'adresse' => (string) ($r['crm_loc_adresse'] ?? ''),
             'statut' => $r['crm_loc_statut'],
+            // Croisement avec l'écran Emplacements : le dossier est la source
+            // des chiffres, la modale d'emplacement ne les ressaisit plus.
+            'oppId' => $r['crm_loc_opp_id'] !== null ? (int) $r['crm_loc_opp_id'] : null,
+            'surface' => $r['crm_loc_surface_totale_m2'] !== null ? (float) $r['crm_loc_surface_totale_m2'] : null,
+            'caPlan' => $r['crm_loc_ca_annuel_plan'] !== null ? (float) $r['crm_loc_ca_annuel_plan'] : null,
+            'invest' => $r['crm_loc_investissement_total'] !== null ? (float) $r['crm_loc_investissement_total'] : null,
+            'ouverture' => (string) ($r['crm_loc_date_ouverture_cible'] ?? ''),
         ], $rows)]);
     }
     if ($method === 'GET' && preg_match('#^/implantations/([0-9a-f-]{36})$#', $path, $m)) {
@@ -4528,6 +4567,7 @@ try {
             }
         }
         audit_log('implantation_saved', 'implantation', $m[1], []);
+        crm_loc_sync_opp($m[1]);   // l'emplacement public suit le dossier
         out(['ok' => true]);
     }
     if ($method === 'GET' && $path === '/implantations-ref') {
@@ -4546,6 +4586,7 @@ try {
         db()->prepare('UPDATE crm_loc SET crm_loc_investissement_total = ?, crm_loc_credit_montant = ?, crm_loc_leasing_montant = ?, crm_loc_apport_exige = ?, crm_loc_pret_marque = ?, crm_loc_charge_mensuelle = ?, crm_loc_taux_endettement = ?, crm_loc_scenario_publie_at = NOW(), crm_loc_updated_by = ? WHERE crm_loc_id = ?')
             ->execute([$sim['investissement_total'], $sim['credit_montant'], $sim['leasing_montant'], $sim['apport_exige'], $sim['pret_marque'], $sim['charge_mensuelle'], $sim['taux_endettement'], mb_substr((string) ($u['name'] ?? ''), 0, 160), $m[1]]);
         audit_log('implantation_scenario_published', 'implantation', (string) $r['crm_loc_code'], $sim);
+        crm_loc_sync_opp($m[1]);   // l'investissement publié suit sur l'emplacement
         $sim['scenario_publie_at'] = date('Y-m-d H:i:s');
         out(['ok' => true, 'sim' => $sim]);
     }

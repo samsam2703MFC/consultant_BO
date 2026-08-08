@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   listOpportunities, saveOpportunity, archiveOpportunity, deleteOpportunity,
   uploadOpportunityPhoto, uploadOpportunityMarketFile, clearOpportunityMarketFile,
-  getSettings, type Opportunity, type OppKind,
+  getSettings, listImplantations, type Opportunity, type OppKind, type ImplListItem,
 } from './api'
 import AddressAutocomplete from './AddressAutocomplete'
 
@@ -32,8 +32,12 @@ const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpaci
 const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
 
-export default function Emplacements() {
+export default function Emplacements({ onOpenImplantation }: { onOpenImplantation?: (implId: string) => void }) {
   const [items, setItems] = useState<Opportunity[]>([])
+  // Dossiers d'implantation reliés (crm_loc_opp_id) : la modale lit leurs
+  // chiffres au lieu de les ressaisir — zéro donnée redondante.
+  const [impls, setImpls] = useState<ImplListItem[]>([])
+  useEffect(() => { void listImplantations().then(setImpls) }, [])
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<Partial<Opportunity> | null>(null)
   const [photoFile, setPhotoFile] = useState<File | null>(null)
@@ -168,11 +172,54 @@ export default function Emplacements() {
                 </select>
               </Field>
               <Field label="Statut (texte libre)"><input style={input} value={editing.status ?? ''} onChange={(e) => set({ status: e.target.value })} placeholder="ex. Disponible" /></Field>
-              <Field label="Surface"><input style={input} value={editing.surface ?? ''} onChange={(e) => set({ surface: e.target.value })} placeholder="ex. 95 m²" /></Field>
-              <Field label="Échéance / fin travaux"><input style={input} value={editing.completion ?? ''} onChange={(e) => set({ completion: e.target.value })} placeholder="ex. T4 2026" /></Field>
-              <Field label="CA prévu (an 2)"><input style={input} value={editing.revenue ?? ''} onChange={(e) => set({ revenue: e.target.value })} placeholder="ex. 640 k€" /></Field>
-              <Field label="Investissement"><input style={input} value={editing.investment ?? ''} onChange={(e) => set({ investment: e.target.value })} placeholder="ex. 220 k€" /></Field>
               <Field label="Ordre d'affichage"><input type="number" style={input} value={editing.position ?? 0} onChange={(e) => set({ position: parseInt(e.target.value, 10) || 0 })} /></Field>
+              {/* Croisement avec le dossier d'implantation : quand il existe, les
+                  chiffres viennent de LÀ (une seule saisie) — sinon, champs libres. */}
+              {(() => {
+                const impl = editing.id ? impls.find((x) => x.oppId === editing.id) : undefined
+                if (!impl) {
+                  return (
+                    <>
+                      <Field label="Surface"><input style={input} value={editing.surface ?? ''} onChange={(e) => set({ surface: e.target.value })} placeholder="ex. 95 m²" /></Field>
+                      <Field label="Échéance / fin travaux"><input style={input} value={editing.completion ?? ''} onChange={(e) => set({ completion: e.target.value })} placeholder="ex. T4 2026" /></Field>
+                      <Field label="CA prévu (an 2)"><input style={input} value={editing.revenue ?? ''} onChange={(e) => set({ revenue: e.target.value })} placeholder="ex. 640 k€" /></Field>
+                      <Field label="Investissement"><input style={input} value={editing.investment ?? ''} onChange={(e) => set({ investment: e.target.value })} placeholder="ex. 220 k€" /></Field>
+                      {editing.id != null && <p style={{ gridColumn: '1 / -1', fontSize: '11px', color: '#B8B2A8', margin: 0, lineHeight: 1.5 }}>Pas encore de dossier d'implantation relié : ouvrez l'écran Implantations une fois pour le créer — ces quatre champs seront alors gérés là-bas.</p>}
+                    </>
+                  )
+                }
+                const fmtE = (v: number) => v.toLocaleString('fr-BE', { maximumFractionDigits: 0 }) + ' €'
+                const trim = (d: string) => { const m = /^(\d{4})-(\d{2})/.exec(d); return m ? `T${Math.ceil(Number(m[2]) / 3)} ${m[1]}` : '—' }
+                const vals: [string, string][] = [
+                  ['Surface', impl.surface ? `${impl.surface} m²` : '—'],
+                  ['Échéance (ouverture cible)', impl.ouverture ? trim(impl.ouverture) : '—'],
+                  ['CA prévu (plan)', impl.caPlan ? fmtE(impl.caPlan) : '—'],
+                  ['Investissement (scénario publié)', impl.invest ? fmtE(impl.invest) : 'à publier'],
+                ]
+                return (
+                  <div style={{ gridColumn: '1 / -1', background: '#F7F4EF', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 15px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                      <span style={{ fontSize: '12px', fontWeight: 600, color: '#5C5950' }}>🏗️ Chiffres du dossier d'implantation <span style={{ color: '#B8B2A8', fontWeight: 400 }}>· {impl.code}</span></span>
+                      {onOpenImplantation && (
+                        <button onClick={() => onOpenImplantation(impl.id)}
+                          style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, flex: '0 0 auto' }}>
+                          Ouvrir l'implantation →
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 14px' }}>
+                      {vals.map(([l, v]) => (
+                        <div key={l} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '12.5px' }}>
+                          <span style={{ color: '#8A847C' }}>{l}</span><b style={{ whiteSpace: 'nowrap' }}>{v}</b>
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ fontSize: '10.5px', color: '#B8B2A8', marginTop: 9, lineHeight: 1.5 }}>
+                      Gérés dans le dossier d'implantation — la page franchise est resynchronisée à chaque sauvegarde/publication du dossier. Plus de double saisie ici.
+                    </div>
+                  </div>
+                )
+              })()}
               <Field label="Latitude (carte du site)"><input type="number" step="any" style={input} value={editing.lat ?? ''} onChange={(e) => set({ lat: e.target.value === '' ? null : parseFloat(e.target.value) })} placeholder="ex. 50.5981" /></Field>
               <Field label="Longitude (carte du site)"><input type="number" step="any" style={input} value={editing.lng ?? ''} onChange={(e) => set({ lng: e.target.value === '' ? null : parseFloat(e.target.value) })} placeholder="ex. 4.3285" /></Field>
             </div>

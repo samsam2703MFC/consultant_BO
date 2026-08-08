@@ -241,6 +241,9 @@ export default function App() {
   useEffect(() => { if (user) void chatUnread().then(setChatBadges) }, [user, s.openCand])
   // Relances : prochaine échéance par candidat (« ⏰ J-x », étapes actives seulement).
   const [fuNext, setFuNext] = useState<Record<string, FollowupNext>>({})
+  // « Ouvrir l'implantation » depuis la modale d'un emplacement : le dossier
+  // à sélectionner en arrivant sur l'écran Implantations.
+  const [implFocus, setImplFocus] = useState<string | null>(null)
   useEffect(() => { if (user) void followupNext().then(setFuNext) }, [user, s.openCand])
   const [candMsgs, setCandMsgs] = useState<Message[]>([])
   const [openStageEmail, setOpenStageEmail] = useState<number | null>(null)
@@ -1341,7 +1344,7 @@ export default function App() {
             </div>
           )}
 
-          {s.view === 'emplacements' && <Emplacements />}
+          {s.view === 'emplacements' && <Emplacements onOpenImplantation={(implId) => { setImplFocus(implId); set({ view: 'implantations', openIdx: null, openCand: null }) }} />}
 
           {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} />}
 
@@ -1351,7 +1354,7 @@ export default function App() {
 
           {s.view === 'archives' && <Archives candidates={s.candidates} stages={s.stages} />}
 
-          {s.view === 'implantations' && <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} />}
+          {s.view === 'implantations' && <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} focusId={implFocus} onFocusConsumed={() => setImplFocus(null)} />}
 
           {s.view === 'analyse' && settings && <Analytics candidates={s.candidates} stages={s.stages} settings={settings} onSettings={setSettings} campaigns={campaigns} />}
 

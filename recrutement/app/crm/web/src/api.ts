@@ -836,7 +836,12 @@ export async function followupReactivate(names: string[]): Promise<number> {
 }
 
 /* ---- Implantations (crm_loc_*) : back-office par point de vente ---- */
-export type ImplListItem = { id: string; code: string; nom: string; ville: string; adresse: string; statut: string }
+/** oppId + chiffres croisés : la modale d'emplacement lit le dossier au lieu
+ *  de ressaisir surface / CA / investissement / échéance. */
+export type ImplListItem = {
+  id: string; code: string; nom: string; ville: string; adresse: string; statut: string
+  oppId: number | null; surface: number | null; caPlan: number | null; invest: number | null; ouverture: string
+}
 export type ImplRefLigne = { id: number; produit: string; modele: string; fournisseur: string | null; qty: number; prixNet: number }
 export type ImplRefPoste = { code: string; libelle: string; description: string; financement: string; apportPct: number; confrontable: boolean; module: string | null; brut: number; echelle: number; lignes: ImplRefLigne[] }
 export type ImplRefPrix = { ouvrage: string; libelle: string; prixMin: number; prixNet: number; surface: string }
