@@ -22,6 +22,7 @@ import Consultants from './Consultants'
 import FrDateTimeInput, { FrDateInput } from './FrDateTimeInput'
 import { FollowUpBlock, FollowupOverview } from './StageFollowUp'
 import Implantations from './Implantations'
+import ChatPanel from './ChatPanel'
 
 const ACCENT = '#8D1D2C'
 const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
@@ -1578,6 +1579,9 @@ export default function App() {
                     </div>
                   )
                 })()}
+                {/* Chatbox : le fil avec l'espace candidat (bulle 💬). Réservé aux
+                    candidats qui ont un e-mail — c'est la clé de leur portail. */}
+                {(cd.email ?? '').includes('@') && <ChatPanel email={cd.email!.trim().toLowerCase()} candName={cd.name} />}
                 {candInfoOpen && (
                   <div style={{ animation: 'crmUp .2s ease', marginBottom: 20 }}>
                     {/* Identité éditable : le renommage re-pointe côté serveur les

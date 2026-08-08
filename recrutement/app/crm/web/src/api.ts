@@ -875,6 +875,24 @@ export async function saveImplReseau(ref: Record<string, number | string>): Prom
     return r.ok ? await r.json() : null
   } catch { return null }
 }
+/* ============ Chatbox candidat ↔ consultant (crm_chat_messages) ============
+   Le candidat écrit depuis la bulle de son espace ; le fil ressort dans la
+   fiche (panneau « Chat avec le candidat »), clé = e-mail du candidat. */
+export type ChatMsg = { id: number; sender: 'consultant' | 'candidat'; senderName: string; body: string; createdAt: string }
+export async function listChat(email: string): Promise<ChatMsg[]> {
+  try { const r = await apiFetch('/chat/' + encodeURIComponent(email)); return r.ok ? (await r.json()).messages : [] } catch { return [] }
+}
+export async function sendChat(email: string, body: string): Promise<ChatMsg[] | null> {
+  try {
+    const r = await apiFetch('/chat/' + encodeURIComponent(email), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body }) })
+    return r.ok ? (await r.json()).messages : null
+  } catch { return null }
+}
+/** Compteur des messages candidats non lus, par e-mail (badge des fiches). */
+export async function chatUnread(): Promise<Record<string, number>> {
+  try { const r = await apiFetch('/chat-unread'); return r.ok ? (await r.json()).unread : {} } catch { return {} }
+}
+
 /* Catalogue des postes (base de l'investissement) — ouvert aux consultants connectés.
    Chaque appel renvoie le référentiel réseau complet mis à jour. */
 export async function saveImplPoste(code: string, body: { apportPct?: number; confrontable?: boolean; echelle?: number; financement?: 'credit' | 'leasing' }): Promise<ImplReseau | null> {
