@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { listChat, sendChat, type ChatMsg } from './api'
+import { listChat, sendChat, sendChatAction, getChatQuestions, saveChatQuestions, type ChatMsg } from './api'
 
 /* Panneau « Chat avec le candidat » de la fiche (étape 1 du projet chatbox).
  * Le candidat écrit depuis la bulle de son espace ; tout arrive ici, et la
@@ -8,7 +8,45 @@ import { listChat, sendChat, type ChatMsg } from './api'
 
 const ACCENT = '#A02D3E'
 
-export default function ChatPanel({ email, candName }: { email: string; candName: string }) {
+/* Bloc de réglage des questions de l'agent, posé dans le panneau de l'étape
+ * (à côté des relances) : une question par ligne, envoyées dans la chatbox
+ * par « Mr Pierre » via l'action « Questions de l'étape » de la fiche. */
+export function ChatQuestionsConfig({ stageIdx, stageName }: { stageIdx: number; stageName: string }) {
+  const [text, setText] = useState<string | null>(null)
+  const [saved, setSaved] = useState('')
+  useEffect(() => {
+    let alive = true
+    setText(null); setSaved('')
+    void getChatQuestions(stageIdx).then((qs) => { if (alive) setText(qs.join('\n')) })
+    return () => { alive = false }
+  }, [stageIdx])
+  if (text === null) return null
+  const save = async () => {
+    const qs = text.split('\n').map((q) => q.trim()).filter(Boolean)
+    const ok = await saveChatQuestions(stageIdx, qs)
+    setSaved(ok ? `✓ ${qs.length ? qs.length + ' question' + (qs.length > 1 ? 's' : '') : 'Aucune question'} pour cette étape` : 'Échec de l’enregistrement — vérifiez la connexion.')
+  }
+  return (
+    <section style={{ marginBottom: 28, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24 }}>
+      <div style={{ fontSize: '14px', fontWeight: 600, marginBottom: 6 }}>💬 Questions de la chatbox</div>
+      <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, marginBottom: 10, maxWidth: '80ch' }}>
+        Une question par ligne. Depuis la fiche d'un candidat à l'étape « {stageName} », l'action <b>« ❓ Questions de l'étape en cours »</b> les envoie dans sa bulle 💬, numérotées et signées de l'agent « Mr Pierre ».
+      </div>
+      <textarea value={text} onChange={(e) => { setText(e.target.value); setSaved('') }} rows={4}
+        placeholder={'Avez-vous déjà géré une équipe dans votre parcours ?\nVotre apport personnel se situe plutôt : < 40 k€, 40–80 k€, > 80 k€ ?'}
+        style={{ width: '100%', boxSizing: 'border-box', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, fontSize: '13px', fontFamily: 'inherit', padding: '10px 12px', lineHeight: 1.6, outline: 'none', resize: 'vertical' }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 9 }}>
+        <button onClick={() => void save()}
+          style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '8px 18px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+          Enregistrer les questions
+        </button>
+        {saved && <span style={{ fontSize: '12px', color: saved.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{saved}</span>}
+      </div>
+    </section>
+  )
+}
+
+export default function ChatPanel({ email, candName, stageIdx, stageName }: { email: string; candName: string; stageIdx: number; stageName: string }) {
   const [msgs, setMsgs] = useState<ChatMsg[] | null>(null)
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
@@ -51,8 +89,23 @@ export default function ChatPanel({ email, candName }: { email: string; candName
     if (m) { setMsgs(m); setText(''); scrollDown() }
   }
 
+  // Actions de l'agent Mr Pierre : demande de disponibilités / questions d'étape.
+  const [flash, setFlash] = useState('')
+  const action = async (a: { kind: 'dispo_request' } | { kind: 'stage_questions'; stageIdx: number; stageLabel?: string }) => {
+    if (busy) return
+    setBusy(true); setFlash('')
+    const m = await sendChatAction(email, a)
+    setBusy(false)
+    if (m) { setMsgs(m); scrollDown() }
+    else setFlash(a.kind === 'stage_questions'
+      ? `Aucune question configurée pour « ${stageName} » — réglez-les dans le panneau de l'étape (Paramètres → Étapes).`
+      : "Échec de l'envoi — vérifiez la connexion.")
+  }
+
   const fmt = (dt: string) => { const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(dt); return m ? `${m[3]}/${m[2]} à ${m[4]}h${m[5]}` : dt }
   const firstName = candName.split(' ')[0] || candName
+  // Bandeau « À joindre » : la dernière réponse de disponibilités du candidat.
+  const lastDispo = [...(msgs ?? [])].reverse().find((m) => m.kind === 'dispo_reply') ?? null
 
   return (
     <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, marginBottom: 20, overflow: 'hidden' }}>
@@ -70,6 +123,16 @@ export default function ChatPanel({ email, candName }: { email: string; candName
       </button>
       {open && (
         <div style={{ padding: '0 18px 16px' }}>
+          {/* « À joindre » : les créneaux donnés par le candidat via les chips. */}
+          {lastDispo && (
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', background: '#FBF6EC', border: '1px solid #EAD9B8', borderRadius: 12, padding: '11px 14px', marginBottom: 11 }}>
+              <span style={{ fontSize: '16px', flex: '0 0 auto' }}>☎️</span>
+              <span style={{ fontSize: '12.5px', lineHeight: 1.5, minWidth: 0 }}>
+                <b style={{ color: '#8A6A25' }}>À joindre :</b> {lastDispo.body}
+                <span style={{ display: 'block', color: '#B8B2A8', fontSize: '11px' }}>donné via la chatbox le {fmt(lastDispo.createdAt)}</span>
+              </span>
+            </div>
+          )}
           <div ref={bodyRef} style={{ background: '#FCFBF8', border: '1px solid rgba(35,34,32,.08)', borderRadius: 12, padding: 13, maxHeight: 300, overflowY: 'auto' }}>
             {msgs !== null && msgs.length === 0 && (
               <div style={{ fontSize: '12px', color: '#B8B2A8', textAlign: 'center', padding: '10px 6px', lineHeight: 1.55 }}>
@@ -108,8 +171,20 @@ export default function ChatPanel({ email, candName }: { email: string; candName
               Envoyer
             </button>
           </div>
+          {/* Actions de l'agent : elles écrivent dans le fil au nom de « Mr Pierre ». */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 11 }}>
+            <button onClick={() => void action({ kind: 'dispo_request' })} disabled={busy}
+              style={{ border: '1px dashed rgba(35,34,32,.22)', background: 'none', color: '#5C5950', fontSize: '11.5px', padding: '6px 12px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit' }}>
+              📆 Demander ses disponibilités
+            </button>
+            <button onClick={() => void action({ kind: 'stage_questions', stageIdx, stageLabel: stageName })} disabled={busy}
+              style={{ border: '1px dashed rgba(35,34,32,.22)', background: 'none', color: '#5C5950', fontSize: '11.5px', padding: '6px 12px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit' }}>
+              ❓ Questions de l'étape en cours
+            </button>
+          </div>
+          {flash && <div style={{ fontSize: '11.5px', color: '#9B2C2C', marginTop: 8, lineHeight: 1.5 }}>{flash}</div>}
           <div style={{ fontSize: '11px', color: '#8A847C', marginTop: 9, lineHeight: 1.5 }}>
-            Le candidat reçoit vos messages dans la bulle 💬 de son espace, et ses réponses arrivent ici.
+            Le candidat reçoit vos messages dans la bulle 💬 de son espace, et ses réponses arrivent ici. Les actions ci-dessus sont envoyées par l'agent « Mr Pierre ».
           </div>
         </div>
       )}

@@ -22,7 +22,7 @@ import Consultants from './Consultants'
 import FrDateTimeInput, { FrDateInput } from './FrDateTimeInput'
 import { FollowUpBlock, FollowupOverview } from './StageFollowUp'
 import Implantations from './Implantations'
-import ChatPanel from './ChatPanel'
+import ChatPanel, { ChatQuestionsConfig } from './ChatPanel'
 
 const ACCENT = '#8D1D2C'
 const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
@@ -1420,6 +1420,7 @@ export default function App() {
               </div>
             </section>
             <FollowUpBlock fu={cur.fu} onChange={(fu) => patchCur({ fu })} defaults={settings?.followupDefaults ?? {}} stageIdx={s.openIdx!} stageName={cur.name} />
+            <ChatQuestionsConfig stageIdx={s.openIdx!} stageName={cur.name} />
             <section style={{ marginBottom: 28, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
                 <SectionHead icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></>} noMargin>Documents à fournir</SectionHead>
@@ -1581,7 +1582,7 @@ export default function App() {
                 })()}
                 {/* Chatbox : le fil avec l'espace candidat (bulle 💬). Réservé aux
                     candidats qui ont un e-mail — c'est la clé de leur portail. */}
-                {(cd.email ?? '').includes('@') && <ChatPanel email={cd.email!.trim().toLowerCase()} candName={cd.name} />}
+                {(cd.email ?? '').includes('@') && <ChatPanel email={cd.email!.trim().toLowerCase()} candName={cd.name} stageIdx={csidx} stageName={mStage?.name ?? ''} />}
                 {candInfoOpen && (
                   <div style={{ animation: 'crmUp .2s ease', marginBottom: 20 }}>
                     {/* Identité éditable : le renommage re-pointe côté serveur les

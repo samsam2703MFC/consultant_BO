@@ -878,7 +878,7 @@ export async function saveImplReseau(ref: Record<string, number | string>): Prom
 /* ============ Chatbox candidat ↔ consultant (crm_chat_messages) ============
    Le candidat écrit depuis la bulle de son espace ; le fil ressort dans la
    fiche (panneau « Chat avec le candidat »), clé = e-mail du candidat. */
-export type ChatMsg = { id: number; sender: 'consultant' | 'candidat'; senderName: string; body: string; createdAt: string }
+export type ChatMsg = { id: number; sender: 'consultant' | 'candidat'; senderName: string; body: string; kind: 'text' | 'dispo_request' | 'dispo_reply' | 'question'; createdAt: string }
 export async function listChat(email: string): Promise<ChatMsg[]> {
   try { const r = await apiFetch('/chat/' + encodeURIComponent(email)); return r.ok ? (await r.json()).messages : [] } catch { return [] }
 }
@@ -887,6 +887,24 @@ export async function sendChat(email: string, body: string): Promise<ChatMsg[] |
     const r = await apiFetch('/chat/' + encodeURIComponent(email), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body }) })
     return r.ok ? (await r.json()).messages : null
   } catch { return null }
+}
+/** Actions de l'agent (Mr Pierre) : demande de disponibilités ou questions de
+ *  l'étape. Rend le fil mis à jour, ou null (p. ex. aucune question configurée). */
+export async function sendChatAction(email: string, action: { kind: 'dispo_request' } | { kind: 'stage_questions'; stageIdx: number; stageLabel?: string }): Promise<ChatMsg[] | null> {
+  try {
+    const r = await apiFetch('/chat/' + encodeURIComponent(email), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action) })
+    return r.ok ? (await r.json()).messages : null
+  } catch { return null }
+}
+/** Questions d'étape de l'agent — configurées dans le panneau de l'étape. */
+export async function getChatQuestions(stageIdx: number): Promise<string[]> {
+  try { const r = await apiFetch('/chat-questions/' + stageIdx); return r.ok ? (await r.json()).questions : [] } catch { return [] }
+}
+export async function saveChatQuestions(stageIdx: number, questions: string[]): Promise<boolean> {
+  try {
+    const r = await apiFetch('/chat-questions/' + stageIdx, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ questions }) })
+    return r.ok
+  } catch { return false }
 }
 /** Compteur des messages candidats non lus, par e-mail (badge des fiches). */
 export async function chatUnread(): Promise<Record<string, number>> {
