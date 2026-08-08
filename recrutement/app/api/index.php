@@ -543,11 +543,13 @@ try {
             sender ENUM(\'consultant\', \'candidat\') NOT NULL,
             sender_name VARCHAR(120) NOT NULL DEFAULT \'\',
             body TEXT NOT NULL,
+            kind VARCHAR(24) NOT NULL DEFAULT \'text\',
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             read_by_crm TINYINT(1) NOT NULL DEFAULT 0,
             read_by_candidat TINYINT(1) NOT NULL DEFAULT 0,
             KEY idx_chat_email (chat_email, id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+        try { db()->exec("ALTER TABLE crm_chat_messages ADD COLUMN kind VARCHAR(24) NOT NULL DEFAULT 'text' AFTER body"); } catch (Throwable $e) { /* déjà là */ }
         // Compteur léger pour le badge de la bulle : ne marque RIEN comme lu.
         if ($method === 'GET' && $path === '/chat-unread') {
             $st = db()->prepare("SELECT COUNT(*) FROM crm_chat_messages WHERE chat_email = ? AND sender = 'consultant' AND read_by_candidat = 0");
@@ -555,32 +557,42 @@ try {
             json_out(['unread' => (int) $st->fetchColumn(), 'available' => true]);
         }
         if ($method === 'POST' && $path === '/chat') {
-            $body = trim((string) (body()['body'] ?? ''));
+            $in = body();
+            $body = trim((string) ($in['body'] ?? ''));
             if ($body === '') json_out(['error' => 'empty_body'], 422);
             $name = trim(((string) ($c['first_name'] ?? '')) . ' ' . ((string) ($c['last_name'] ?? '')));
-            db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, read_by_candidat) VALUES (?, 'candidat', ?, ?, 1)")
-                ->execute([$email, mb_substr($name !== '' ? $name : $email, 0, 120), mb_substr($body, 0, 4000)]);
-            // Accusé automatique (demande client) : ce n'est PAS un chatbot — on
-            // le dit au candidat et on l'invite à tout poser. Un seul accusé par
-            // échange : tant que le consultant n'a pas répondu en personne, les
-            // messages suivants du candidat n'en redéclenchent pas.
-            $st = db()->prepare("SELECT sender_name FROM crm_chat_messages WHERE chat_email = ? AND sender = 'consultant' ORDER BY id DESC LIMIT 1");
-            $st->execute([$email]);
-            $lastCons = $st->fetchColumn();
-            if ($lastCons === false || $lastCons !== 'Réponse automatique') {
-                $qui = trim((string) ($c['interlocutor'] ?? '')) ?: 'votre consultant';
-                db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, read_by_crm, read_by_candidat) VALUES (?, 'consultant', 'Réponse automatique', ?, 1, 1)")
-                    ->execute([$email, "Merci pour votre message ! Ceci n'est pas un robot : posez toutes vos questions, $qui vous lit et vous répond dès que possible."]);
+            $kind = ($in['kind'] ?? '') === 'dispo_reply' ? 'dispo_reply' : 'text';
+            db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, kind, read_by_candidat) VALUES (?, 'candidat', ?, ?, ?, 1)")
+                ->execute([$email, mb_substr($name !== '' ? $name : $email, 0, 120), mb_substr($body, 0, 4000), $kind]);
+            $qui = trim((string) ($c['interlocutor'] ?? '')) ?: 'votre consultant';
+            if ($kind === 'dispo_reply') {
+                // Les disponibilités données via les chips : l'agent confirme, et le
+                // bandeau « À joindre » de la fiche CRM se met à jour tout seul.
+                db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, kind, read_by_crm, read_by_candidat) VALUES (?, 'consultant', 'Mr Pierre', ?, 'text', 1, 1)")
+                    ->execute([$email, "C'est noté ✅ $qui voit vos disponibilités dans votre dossier et vous joindra sur ces créneaux."]);
+            } else {
+                // Accusé automatique (demande client) : ce n'est PAS un chatbot —
+                // on le dit au candidat et on l'invite à tout poser. Un seul
+                // accusé par échange, et jamais au milieu d'un flux de l'agent
+                // (questions de l'agent, confirmation de disponibilités).
+                $st = db()->prepare("SELECT sender_name FROM crm_chat_messages WHERE chat_email = ? AND sender = 'consultant' ORDER BY id DESC LIMIT 1");
+                $st->execute([$email]);
+                $lastCons = $st->fetchColumn();
+                if ($lastCons === false || !in_array($lastCons, ['Réponse automatique', 'Mr Pierre'], true)) {
+                    db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, read_by_crm, read_by_candidat) VALUES (?, 'consultant', 'Réponse automatique', ?, 1, 1)")
+                        ->execute([$email, "Merci pour votre message ! Ceci n'est pas un robot : posez toutes vos questions, $qui vous lit et vous répond dès que possible."]);
+                }
             }
         }
         // GET /chat comme POST /chat rendent le fil complet ; ouvrir le panneau
         // acquitte les messages du consultant.
         db()->prepare("UPDATE crm_chat_messages SET read_by_candidat = 1 WHERE chat_email = ? AND sender = 'consultant' AND read_by_candidat = 0")->execute([$email]);
-        $st = db()->prepare('SELECT id, sender, sender_name, body, created_at FROM crm_chat_messages WHERE chat_email = ? ORDER BY id');
+        $st = db()->prepare('SELECT id, sender, sender_name, body, kind, created_at FROM crm_chat_messages WHERE chat_email = ? ORDER BY id');
         $st->execute([$email]);
         json_out(['available' => true, 'messages' => array_map(fn ($r) => [
             'id' => (int) $r['id'], 'sender' => (string) $r['sender'],
             'senderName' => (string) $r['sender_name'], 'body' => (string) $r['body'],
+            'kind' => (string) ($r['kind'] ?? 'text'),
             'createdAt' => (string) $r['created_at'],
         ], $st->fetchAll())]);
     }

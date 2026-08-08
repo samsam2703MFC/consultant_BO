@@ -2782,10 +2782,18 @@ function ensure_crm_chat_schema(): void
         sender ENUM(\'consultant\', \'candidat\') NOT NULL,
         sender_name VARCHAR(120) NOT NULL DEFAULT \'\',
         body TEXT NOT NULL,
+        kind VARCHAR(24) NOT NULL DEFAULT \'text\',
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         read_by_crm TINYINT(1) NOT NULL DEFAULT 0,
         read_by_candidat TINYINT(1) NOT NULL DEFAULT 0,
         KEY idx_chat_email (chat_email, id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+    // Étape 2 (agent Mr Pierre) : la colonne kind arrive après coup sur les tables déjà posées.
+    try { db()->exec("ALTER TABLE crm_chat_messages ADD COLUMN kind VARCHAR(24) NOT NULL DEFAULT 'text' AFTER body"); } catch (Throwable $e) { /* déjà là */ }
+    // Questions posées par l'agent à chaque étape (une ligne = une question).
+    db()->exec('CREATE TABLE IF NOT EXISTS crm_chat_stage_questions (
+        stage_idx INT NOT NULL PRIMARY KEY,
+        questions TEXT NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     $done = true;
 }
@@ -2793,13 +2801,23 @@ function ensure_crm_chat_schema(): void
 /** Le fil complet d'un candidat, du plus ancien au plus récent. */
 function crm_chat_thread(string $email): array
 {
-    $st = db()->prepare('SELECT id, sender, sender_name, body, created_at FROM crm_chat_messages WHERE chat_email = ? ORDER BY id');
+    $st = db()->prepare('SELECT id, sender, sender_name, body, kind, created_at FROM crm_chat_messages WHERE chat_email = ? ORDER BY id');
     $st->execute([$email]);
     return array_map(fn ($r) => [
         'id' => (int) $r['id'], 'sender' => (string) $r['sender'],
         'senderName' => (string) $r['sender_name'], 'body' => (string) $r['body'],
+        'kind' => (string) ($r['kind'] ?? 'text'),
         'createdAt' => (string) $r['created_at'],
     ], $st->fetchAll());
+}
+
+/** Les questions d'étape de l'agent (chatbox), sous forme de liste propre. */
+function crm_chat_stage_questions(int $idx): array
+{
+    $st = db()->prepare('SELECT questions FROM crm_chat_stage_questions WHERE stage_idx = ?');
+    $st->execute([$idx]);
+    $raw = (string) ($st->fetchColumn() ?: '');
+    return array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $raw) ?: []), fn ($q) => $q !== ''));
 }
 
 /** Envoie les rappels des RDV commençant dans moins de 24h (une seule fois). */
@@ -4292,18 +4310,53 @@ try {
         foreach ($rows as $r) $outv[(string) $r['chat_email']] = (int) $r['n'];
         out(['unread' => $outv]);
     }
+    if ($method === 'GET' && preg_match('#^/chat-questions/(\d+)$#', $path, $m)) {
+        ensure_crm_chat_schema();
+        out(['questions' => crm_chat_stage_questions((int) $m[1])]);
+    }
+    if ($method === 'PUT' && preg_match('#^/chat-questions/(\d+)$#', $path, $m)) {
+        ensure_crm_chat_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $qs = array_values(array_filter(array_map(fn ($q) => trim((string) $q), (array) ($b['questions'] ?? [])), fn ($q) => $q !== ''));
+        db()->prepare('REPLACE INTO crm_chat_stage_questions (stage_idx, questions) VALUES (?, ?)')
+            ->execute([(int) $m[1], implode("\n", array_map(fn ($q) => mb_substr($q, 0, 500), $qs))]);
+        audit_log('chat_questions_saved', 'stage', (string) $m[1], ['n' => count($qs)]);
+        out(['questions' => crm_chat_stage_questions((int) $m[1])]);
+    }
     if (preg_match('#^/chat/(.+)$#', $path, $m)) {
         ensure_crm_chat_schema();
         $email = strtolower(trim(rawurldecode($m[1])));
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) out(['error' => 'bad_email'], 422);
         if ($method === 'POST') {
             $b = json_decode(file_get_contents('php://input') ?: 'null', true);
-            $body = trim((string) ($b['body'] ?? ''));
-            if ($body === '') out(['error' => 'empty_body'], 422);
             $u = crm_current_user();
-            db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, read_by_crm) VALUES (?, 'consultant', ?, ?, 1)")
-                ->execute([$email, mb_substr((string) ($u['name'] ?? 'Consultant'), 0, 120), mb_substr($body, 0, 4000)]);
-            audit_log('chat_message_sent', 'candidate', $email, []);
+            $kind = (string) ($b['kind'] ?? 'text');
+            if ($kind === 'dispo_request') {
+                // L'agent Mr Pierre demande au candidat quand le joindre — le portail
+                // affiche alors les chips jours / moments jusqu'à sa réponse.
+                $qui = (string) ($u['name'] ?? 'votre consultant');
+                db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, kind, read_by_crm) VALUES (?, 'consultant', 'Mr Pierre', ?, 'dispo_request', 1)")
+                    ->execute([$email, "$qui préfère un vrai échange de vive voix ☎️ Quand est-il le plus facile de vous joindre ? Choisissez vos jours et vos moments ci-dessous."]);
+                audit_log('chat_dispo_requested', 'candidate', $email, []);
+            } elseif ($kind === 'stage_questions') {
+                // L'agent pose les questions configurées pour l'étape, numérotées.
+                $qs = crm_chat_stage_questions((int) ($b['stageIdx'] ?? -1));
+                if (!$qs) out(['error' => 'no_questions'], 422);
+                $lbl = trim((string) ($b['stageLabel'] ?? ''));
+                $ins = db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, kind, read_by_crm) VALUES (?, 'consultant', 'Mr Pierre', ?, 'question', 1)");
+                $intro = trim((string) ($u['name'] ?? '')) !== ''
+                    ? $u['name'] . ' a préparé ' . (count($qs) > 1 ? count($qs) . ' petites questions' : 'une petite question') . ($lbl !== '' ? " pour l'étape « $lbl »" : '') . ' — répondez quand ça vous arrange.'
+                    : 'Quelques questions pour faire avancer votre dossier — répondez quand ça vous arrange.';
+                $ins->execute([$email, $intro]);
+                foreach ($qs as $i => $q) $ins->execute([$email, 'Question ' . ($i + 1) . '/' . count($qs) . ' — ' . $q]);
+                audit_log('chat_stage_questions_sent', 'candidate', $email, ['n' => count($qs)]);
+            } else {
+                $body = trim((string) ($b['body'] ?? ''));
+                if ($body === '') out(['error' => 'empty_body'], 422);
+                db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, read_by_crm) VALUES (?, 'consultant', ?, ?, 1)")
+                    ->execute([$email, mb_substr((string) ($u['name'] ?? 'Consultant'), 0, 120), mb_substr($body, 0, 4000)]);
+                audit_log('chat_message_sent', 'candidate', $email, []);
+            }
         } elseif ($method !== 'GET') {
             out(['error' => 'not_found'], 404);
         }
