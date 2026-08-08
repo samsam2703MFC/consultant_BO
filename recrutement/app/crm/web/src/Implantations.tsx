@@ -8,7 +8,7 @@ import type { Candidate } from './data'
 
 /* Back-office des implantations — maquette v4 validée (livraison-implantations.zip).
  * Une seule vue « dossier » (le spécifique) ; le référentiel réseau (fixe pour
- * toutes les implantations) vit derrière l'icône ⚙️ en bas du menu, en tiroir.
+ * toutes les implantations) vit dans son onglet dédié (accès via la synthèse).
  * Chaque champ affiche sa colonne crm_loc_… — toutes les implantations
  * suivent le référentiel réseau (pas de surcharge locale). */
 
@@ -128,6 +128,16 @@ const fmtE = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigi
 const posteBrut = (p: ImplRefPoste) => (p.lignes.length ? p.lignes.reduce((s, l) => s + l.qty * l.prixNet, 0) : p.brut)
 const mens = (P: number, tauxPct: number, nMois: number) => { if (P <= 0 || nMois <= 0) return 0; const t = tauxPct / 100 / 12; return t === 0 ? P / nMois : P * t / (1 - Math.pow(1 + t, -nMois)) }
 
+
+/* Icônes au trait du design system (stroke, couleur courante) — pas d'emoji. */
+const Ic = ({ d, size = 15 }: { d: string; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto' }}><path d={d} /></svg>
+)
+const IC_CHART = 'M3 3v18h18M7 14v3M12 9v8M17 5v12'
+const IC_USERS = 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'
+const IC_GEAR = 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'
+const IC_SEND = 'M12 19V5M5 12l7-7 7 7'
+
 export default function Implantations({ isAdmin, candidates = [], stages = [], focusId = null, onFocusConsumed }: { isAdmin: boolean; candidates?: Candidate[]; stages?: string[]; focusId?: string | null; onFocusConsumed?: () => void }) {
   const [list, setList] = useState<ImplListItem[]>([])
   // « Ouvrir l'implantation » depuis un emplacement : on arrive directement
@@ -143,7 +153,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
 
   const [consultants, setConsultants] = useState<string[]>([])
   useEffect(() => { void listImplantations().then((l) => { setList(l); if (l.length && !id) setId(l[0].id) }); void listConsultantNames().then(setConsultants) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (id) { setD(null); void getImplantation(id).then((x) => { setD(x); setDirty(false) }) } }, [id])
+  useEffect(() => { if (id) { setD(null); setOpenSec(null); void getImplantation(id).then((x) => { setD(x); setDirty(false) }) } }, [id])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const num = (x: unknown) => { const n = Number(x); return isFinite(n) ? n : 0 }
   // Pas de surcharge locale : toutes les implantations suivent le référentiel réseau.
@@ -176,6 +186,37 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
   }, [d])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const patch = (fn: (x: Implantation) => void) => { setD((x) => { if (!x) return x; const y = { ...x, v: { ...x.v }, fours: [...x.fours] }; fn(y); return y }); setDirty(true) }
+
+  /* Complétude par section (prop 3) : champs saisissables remplis / total —
+   * les champs calculés et les cases oui/non ne comptent pas. Fournisseurs :
+   * prestataires retenus (réseau inclus) / corps de métier. */
+  const compl = useMemo(() => {
+    if (!d) return null
+    const per: Record<string, { filled: number; total: number; missing: string[] }> = {}
+    for (const s of SECTIONS) {
+      const fs = s.champs.filter((ch) => ch[2] !== 'calc' && ch[2] !== 'bool')
+      const missing = fs.filter((ch) => { const v = d.v[ch[0]]; return v === null || v === undefined || String(v).trim() === '' }).map((ch) => ch[1])
+      per[s.id] = { filled: fs.length - missing.length, total: fs.length, missing }
+    }
+    const retenus = d.reseau.fournisseurs.filter((rf) => rf.entreprise).length
+      + d.fours.filter((f) => f.entreprise.trim() !== '').length
+    per.fournisseurs = { filled: Math.min(retenus, d.reseau.fournisseurs.length), total: d.reseau.fournisseurs.length, missing: [] }
+    let f = 0; let t = 0
+    Object.values(per).forEach((p) => { f += p.filled; t += p.total })
+    return { per, pct: t ? Math.round((f / t) * 100) : 0 }
+  }, [d])
+
+  // Accordéon : une section ouverte à la fois — la première incomplète à l'arrivée.
+  const [openSec, setOpenSec] = useState<string | null>(null)
+  useEffect(() => {
+    if (!d || !compl) return
+    setOpenSec((prev) => prev ?? (SECTIONS.find((s) => compl.per[s.id].filled < compl.per[s.id].total)?.id ?? 'identification'))
+  }, [d, compl])
+  const secBadge = (p: { filled: number; total: number }, suffix = '') => (
+    <span style={{ marginLeft: 'auto', flex: '0 0 auto', fontSize: '10.5px', fontWeight: 700, borderRadius: 999, padding: '3px 10px', background: p.filled >= p.total ? '#E7F2EA' : '#FBF6EC', color: p.filled >= p.total ? '#1A6629' : '#8A6215' }}>
+      {p.filled}/{p.total}{suffix}{p.filled >= p.total ? ' — complet' : ''}
+    </span>
+  )
 
   const save = async () => {
     if (!d || busy) return
@@ -256,12 +297,12 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             <div style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
               <select className="crm-in" value={id} onChange={(e) => setId(e.target.value)} title="Changer d'implantation"
                 style={{ appearance: 'none', WebkitAppearance: 'none', background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 13, padding: '10px 44px 10px 16px', fontSize: '19px', fontWeight: 600, letterSpacing: '-.01em', color: '#232220', fontFamily: 'inherit', cursor: 'pointer', maxWidth: '100%', textOverflow: 'ellipsis' }}>
-                {list.map((l) => <option key={l.id} value={l.id}>📍 {l.nom || l.ville}{l.adresse ? ' — ' + l.adresse : ''}</option>)}
+                {list.map((l) => <option key={l.id} value={l.id}>{l.nom || l.ville}{l.adresse ? ' — ' + l.adresse : ''}</option>)}
               </select>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', right: 15, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><polyline points="6 9 12 15 18 9" /></svg>
             </div>
           ) : (
-            <h1 style={{ fontSize: '24px', fontWeight: 400, letterSpacing: '-.02em', margin: 0 }}>{tab === 'reseau' ? 'Référentiel réseau 🔒' : 'Catalogue des postes'}</h1>
+            <h1 style={{ fontSize: '24px', fontWeight: 400, letterSpacing: '-.02em', margin: 0 }}>{tab === 'reseau' ? 'Référentiel réseau' : 'Catalogue des postes'}</h1>
           )}
         </div>
         {tab === 'impl' && (
@@ -283,79 +324,125 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
       {tab === 'catalogue' && d && <CatalogueTab reseau={d.reseau} onReseau={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
       {(tab === 'reseau' || tab === 'catalogue') && !d && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement…</div>}
 
-      {tab === 'impl' && c && d && (
-        <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
-          {([['Surface', c.surface.toLocaleString('fr-BE') + ' m²', ''],
-            ['CA plan', fmtE(c.caM) + ' / mois', ''],
-            ['Budget reconstitué', fmtE(c.budget), ''],
-            ['Apport exigé', fmtE(c.apport), ''],
-            ['Endettement', c.endet.toFixed(1).replace('.', ',') + ' %', c.endet > plafond ? '#9B2C2C' : '#1A6629']] as const).map(([l, v, col]) => (
-            <div key={l} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '10px 16px', minWidth: 116 }}>
-              <div style={{ fontSize: '9.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }}>{l}</div>
-              <div style={{ fontSize: '17px', marginTop: 3, fontWeight: 600, color: col || '#232220', whiteSpace: 'nowrap' }}>{v}{l === 'Endettement' && <span style={{ fontSize: '10.5px', color: '#B8B2A8', fontWeight: 400 }}> / plafond {plafond} %</span>}</div>
-            </div>
-          ))}
-        </div>
-      )}
-
+      {/* Cockpit (prop 2) + complétude (prop 3) : synthèse fixe à gauche,
+          accordéon des sections à droite avec badges x/y et « Manque : … ». */}
       {tab === 'impl' && (
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 268px) 1fr', gap: 16, alignItems: 'start' }} className="crm-msg-grid">
-        <nav style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: 8, position: 'sticky', top: 14 }}>
-          {SECTIONS.map((s, i) => (
-            <button key={s.id} onClick={() => go(s.id)} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 12px', borderRadius: 9, fontSize: '12.5px', fontWeight: 600, color: '#3A3833', border: 'none', background: 'none', textAlign: 'left', fontFamily: 'inherit', cursor: 'pointer' }}>
-              {i + 1} · {s.titre}<small style={{ marginLeft: 'auto', fontWeight: 400, color: '#B8B2A8', fontSize: '11px' }}>{s.champs.length}</small>
-            </button>
-          ))}
-          <button onClick={() => go('fournisseurs')} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 12px', borderRadius: 9, fontSize: '12.5px', fontWeight: 600, color: '#3A3833', border: 'none', background: 'none', textAlign: 'left', fontFamily: 'inherit', cursor: 'pointer' }}>
-            7 · Fournisseurs de la zone<small style={{ marginLeft: 'auto', fontWeight: 400, color: '#B8B2A8', fontSize: '11px' }}>{d?.reseau.fournisseurs.length ?? 0}</small>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 320px) 1fr', gap: 16, alignItems: 'start' }} className="crm-msg-grid">
+        <div style={{ position: 'sticky', top: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px' }}>
+            <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8, color: '#232220' }}><span style={{ color: '#8A847C', display: 'inline-flex' }}><Ic d={IC_CHART} /></span>Le dossier en un œil</div>
+            {c && d && ([
+              ['Statut', String(d.v.statut ?? '—'), ''],
+              ['Surface', c.surface.toLocaleString('fr-BE') + ' m²', ''],
+              ['CA plan', fmtE(c.caM) + ' / mois', ''],
+              ['Budget reconstitué', fmtE(c.budget), ''],
+              ['Apport exigé', fmtE(c.apport), ''],
+              ['Endettement', c.endet.toFixed(1).replace('.', ',') + ' % / plafond ' + plafond + ' %', c.endet > plafond ? '#9B2C2C' : '#1A6629'],
+            ] as const).map(([l, v, col]) => (
+              <div key={l} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: '12.5px', padding: '7px 0', borderBottom: '1px dashed rgba(35,34,32,.08)' }}>
+                <span style={{ color: '#8A847C' }}>{l}</span><b style={{ whiteSpace: 'nowrap', color: col || '#232220' }}>{v}</b>
+              </div>
+            ))}
+            {/* Publication : l'état + le bouton vivent dans la synthèse — visibles
+                sans scroller (l'espace candidat lit le scénario PUBLIÉ). */}
+            {d && (
+              <div style={{ background: d.sim.scenario_publie_at ? '#F0F6F1' : '#FBF6EC', border: `1px solid ${d.sim.scenario_publie_at ? '#CDE3D2' : '#EAD9B8'}`, borderRadius: 11, padding: '10px 12px', marginTop: 12 }}>
+                <div style={{ fontSize: '11px', lineHeight: 1.5, color: d.sim.scenario_publie_at ? '#1A6629' : '#8A6215' }}>
+                  {d.sim.scenario_publie_at
+                    ? <>✓ Scénario publié le <b>{String(d.sim.scenario_publie_at).slice(0, 16).replace('T', ' à ')}</b> — {fmtE(Number(d.sim.investissement_total ?? 0))}, lu par l'espace candidat.</>
+                    : 'Aucun scénario publié : l’espace candidat ne voit pas encore ce montage.'}
+                </div>
+                <button disabled={pubBusy} onClick={async () => {
+                  if (dirty) { setMsg('Enregistrez d’abord vos modifications.'); return }
+                  setPubBusy(true)
+                  const sim = await publishImplScenario(String(d.v.id))
+                  setPubBusy(false)
+                  if (sim) { setD((x) => (x ? { ...x, sim } : x)); setMsg('✓ Scénario publié') }
+                  else setMsg('Échec de la publication.')
+                }} style={{ display: 'block', width: '100%', marginTop: 9, background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: 10, fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: pubBusy ? 0.6 : 1 }}>
+                  {pubBusy ? 'Publication…' : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, justifyContent: 'center' }}><Ic d={IC_SEND} size={13} />Publier le scénario</span>}
+                </button>
+              </div>
+            )}
+          </div>
+          {/* Candidats rattachés — dans la synthèse, plus dans l'identification. */}
+          {d && (() => {
+            const ville = String(d.v.ville ?? '').trim().toLowerCase()
+            const linked = ville ? candidates.filter((cd) => (cd.zone || '').trim().toLowerCase().startsWith(ville)) : []
+            return (
+              <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px' }}>
+                <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ color: '#8A847C', display: 'inline-flex' }}><Ic d={IC_USERS} /></span>Candidats rattachés ({linked.length})</div>
+                {linked.length === 0
+                  ? <div style={{ fontSize: '12px', color: '#B8B2A8', lineHeight: 1.5 }}>Aucun candidat n'a choisi cette localisation pour l'instant (d'après « Localisation souhaitée »).</div>
+                  : (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {linked.map((cd) => (
+                        <span key={cd.name} title={cd.closed ? 'Parcours arrêté' : (stages[cd.stageIdx] ? `Étape ${cd.stageIdx + 1} · ${stages[cd.stageIdx]}` : '')}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: cd.closed ? '#F1ECE4' : '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 999, padding: '5px 11px', fontSize: '11.5px', fontWeight: 600, color: cd.closed ? '#8A847C' : '#232220' }}>
+                          {cd.name}
+                          <small style={{ color: cd.closed ? '#9B2C2C' : '#B8B2A8', fontWeight: 600 }}>{cd.closed ? 'arch.' : `${cd.stageIdx + 1}/${Math.max(stages.length, cd.stageIdx + 1)}`}</small>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+              </div>
+            )
+          })()}
+          <button onClick={() => setTab('reseau')} style={{ display: 'flex', alignItems: 'center', gap: 9, color: '#8A847C', cursor: 'pointer', background: 'none', border: 'none', textAlign: 'left', fontFamily: 'inherit', padding: '2px 6px' }}>
+            <span style={{ width: 32, height: 32, borderRadius: 9, background: '#F1ECE4', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8A847C', flex: '0 0 auto' }}><Ic d={IC_GEAR} /></span>
+            <span style={{ fontSize: '11px', lineHeight: 1.35 }}><b style={{ display: 'block', color: '#5C5950', fontSize: '12px' }}>Référentiel réseau (verrouillé)</b>fixe pour toutes les implantations — réglé une fois</span>
           </button>
-          <button onClick={() => go('investissement')} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 12px', borderRadius: 9, fontSize: '12.5px', fontWeight: 600, color: '#3A3833', border: 'none', background: 'none', textAlign: 'left', fontFamily: 'inherit', cursor: 'pointer' }}>
-            8 · Investissement<span style={{ marginLeft: 'auto', background: '#EFF4F0', border: '1px solid rgba(26,102,41,.2)', color: '#1A6629', borderRadius: 999, padding: '2px 9px', fontSize: '10px', fontWeight: 600 }}>simulateur</span>
-          </button>
-          <button onClick={() => setTab('reseau')} style={{ marginTop: 10, borderTop: '1px solid rgba(35,34,32,.09)', paddingTop: 12, display: 'flex', alignItems: 'center', gap: 9, color: '#8A847C', cursor: 'pointer', background: 'none', border: 'none', borderRadius: 0, width: '100%', textAlign: 'left', fontFamily: 'inherit', padding: '12px 10px 6px' }}>
-            <span style={{ width: 32, height: 32, borderRadius: 9, background: '#F1ECE4', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', flex: '0 0 auto' }}>⚙️</span>
-            <span style={{ fontSize: '11px', lineHeight: 1.35 }}><b style={{ display: 'block', color: '#5C5950', fontSize: '12px' }}>Référentiel réseau 🔒</b>fixe pour toutes les implantations — réglé une fois</span>
-          </button>
-        </nav>
+        </div>
 
         <main style={{ minWidth: 0 }}>
           {!d && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement de l'implantation…</div>}
-          {d && SECTIONS.map((s, i) => (
-            <div key={s.id} id={'impl-' + s.id} style={card}>
-              <h3 style={{ fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: 0 }}>{i + 1} · {s.titre} <span style={mono}>{s.table}</span></h3>
-              <div style={introS}>{s.intro}</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '14px 22px' }}>{s.champs.map(field)}</div>
-              {s.id === 'identification' && (() => {
-                // Candidats dont la « Localisation souhaitée » correspond à cette
-                // implantation (par ville) — lecture seule, source : pipeline CRM.
-                const ville = String(d.v.ville ?? '').trim().toLowerCase()
-                const linked = ville ? candidates.filter((cd) => (cd.zone || '').trim().toLowerCase().startsWith(ville)) : []
-                return (
-                  <div style={{ marginTop: 18 }}>
-                    <label style={{ display: 'block', fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 6 }}>Candidats rattachés à cette localisation <span style={{ ...mono }}>d'après « Localisation souhaitée »</span></label>
-                    {linked.length === 0 ? (
-                      <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Aucun candidat n'a choisi cette localisation pour l'instant.</div>
-                    ) : (
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        {linked.map((cd) => (
-                          <span key={cd.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: cd.closed ? '#F1ECE4' : '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, color: cd.closed ? '#8A847C' : '#232220' }}>
-                            {cd.name}
-                            <span style={{ fontSize: '10.5px', fontWeight: 600, color: cd.closed ? '#9B2C2C' : ACCENT, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 999, padding: '2px 8px', flex: '0 0 auto' }}>
-                              {cd.closed ? 'Archivé' : `Étape ${cd.stageIdx + 1}/${Math.max(stages.length, cd.stageIdx + 1)}${stages[cd.stageIdx] ? ' · ' + stages[cd.stageIdx] : ''}`}
-                            </span>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )
-              })()}
+          {/* Barre de complétude globale : où en est le dossier, en un regard. */}
+          {d && compl && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '2px 2px 14px' }}>
+              <div style={{ flex: 1, height: 7, borderRadius: 6, background: '#EFEAE1', overflow: 'hidden' }}>
+                <div style={{ width: compl.pct + '%', height: '100%', background: ACCENT, borderRadius: 6, transition: 'width .3s' }} />
+              </div>
+              <b style={{ fontSize: '12px', color: ACCENT, whiteSpace: 'nowrap' }}>Dossier complété à {compl.pct} %</b>
             </div>
-          ))}
+          )}
+          {d && compl && SECTIONS.map((s, i) => {
+            const p = compl.per[s.id]
+            const open = openSec === s.id
+            return (
+              <div key={s.id} id={'impl-' + s.id} style={{ ...card, padding: 0, overflow: 'hidden', marginBottom: 10 }}>
+                <button onClick={() => setOpenSec(open ? '' : s.id)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
+                  <span style={{ color: '#B8B2A8', width: 14, flex: '0 0 auto' }}>{open ? '▾' : '▸'}</span>
+                  <b style={{ fontSize: '13.5px', color: '#232220' }}>{i + 1} · {s.titre}</b>
+                  <span style={mono}>{s.table}</span>
+                  {secBadge(p)}
+                </button>
+                {/* Fermée et incomplète : la ligne « Manque : … » dit quoi remplir. */}
+                {!open && p.missing.length > 0 && (
+                  <div style={{ padding: '0 18px 13px 42px', fontSize: '11.5px', color: '#8A6215' }}>
+                    Manque : <b>{p.missing.slice(0, 4).join(' · ')}</b>{p.missing.length > 4 ? ` · +${p.missing.length - 4} autres` : ''}
+                  </div>
+                )}
+                {open && (
+                  <div style={{ padding: '0 18px 18px 42px', borderTop: '1px solid #F5F1EA', paddingTop: 14 }}>
+                    <div style={introS}>{s.intro}</div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '14px 22px' }}>{s.champs.map(field)}</div>
+                  </div>
+                )}
+              </div>
+            )
+          })}
 
-          {d && (
-            <div id="impl-fournisseurs" style={card}>
-              <h3 style={{ fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10, margin: 0 }}>7 · Fournisseurs de la zone <span style={mono}>crm_loc_fournisseurs</span></h3>
+          {d && compl && (() => {
+            const open = openSec === 'fournisseurs'
+            return (
+            <div id="impl-fournisseurs" style={{ ...card, padding: 0, overflow: 'hidden', marginBottom: 10 }}>
+              <button onClick={() => setOpenSec(open ? '' : 'fournisseurs')} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
+                <span style={{ color: '#B8B2A8', width: 14, flex: '0 0 auto' }}>{open ? '▾' : '▸'}</span>
+                <b style={{ fontSize: '13.5px', color: '#232220' }}>7 · Fournisseurs de la zone</b>
+                <span style={mono}>crm_loc_fournisseurs</span>
+                {secBadge(compl.per.fournisseurs, ' retenus')}
+              </button>
+              {open && <div style={{ padding: '0 18px 18px 42px', borderTop: '1px solid #F5F1EA', paddingTop: 14 }}>
               <div style={introS}>Les corps de métier viennent du référentiel ; on nomme ici le prestataire retenu sur CETTE zone et son interlocuteur.</div>
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 620 }}>
@@ -383,13 +470,23 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                   </tbody>
                 </table>
               </div>
+              </div>}
             </div>
-          )}
+            )
+          })()}
 
-          {d && c && (
-            <div id="impl-investissement" style={card}>
-              <h3 style={{ fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10, margin: 0 }}>8 · Investissement <span style={mono}>crm_loc — écrit par le simulateur</span> <span style={{ background: '#EFF4F0', border: '1px solid rgba(26,102,41,.2)', color: '#1A6629', borderRadius: 999, padding: '2px 9px', fontSize: '10px', fontWeight: 600 }}>lecture seule</span></h3>
-              <div style={introS}>Estimation recalculée en direct depuis le compteur, le plan de CA et les écarts (formules de la documentation §6). La publication d'un scénario du simulateur écrira ces champs (étape 3) ; seul l'apport du candidat se saisit.</div>
+          {d && c && (() => {
+            const open = openSec === 'investissement'
+            return (
+            <div id="impl-investissement" style={{ ...card, padding: 0, overflow: 'hidden', marginBottom: 10 }}>
+              <button onClick={() => setOpenSec(open ? '' : 'investissement')} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
+                <span style={{ color: '#B8B2A8', width: 14, flex: '0 0 auto' }}>{open ? '▾' : '▸'}</span>
+                <b style={{ fontSize: '13.5px', color: '#232220' }}>8 · Investissement</b>
+                <span style={mono}>crm_loc — écrit par le simulateur</span>
+                <span style={{ marginLeft: 'auto', flex: '0 0 auto', background: '#F9EEF0', color: ACCENT, borderRadius: 999, padding: '3px 10px', fontSize: '10.5px', fontWeight: 700 }}>simulateur</span>
+              </button>
+              {open && <div style={{ padding: '0 18px 18px 42px', borderTop: '1px solid #F5F1EA', paddingTop: 14 }}>
+              <div style={introS}>Estimation recalculée en direct depuis le compteur et le plan de CA (formules de la documentation §6). Seul l'apport du candidat se saisit ; la publication (bouton de la colonne de gauche) fige ces montants pour l'espace candidat.</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '14px 22px' }}>
                 {([['investissement_total', 'Investissement total', fmtE(c.budget)],
                   ['credit_montant', 'Crédit bancaire', fmtE(c.credit)],
@@ -405,27 +502,10 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                 ))}
                 {field(['apport_candidat', 'Apport du candidat', 'money', '€', 'Seul champ saisissable de cette section.'])}
               </div>
-              {/* Étape 3 : publier fige ces montants sur la fiche (simulateur → CRM) —
-                  l'espace candidat et le simulateur lisent le scénario PUBLIÉ. */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, flexWrap: 'wrap', borderTop: '1px solid #F5F1EA', paddingTop: 14 }}>
-                <span style={{ fontSize: '12px', color: d.sim.scenario_publie_at ? '#1A6629' : '#8A847C' }}>
-                  {d.sim.scenario_publie_at
-                    ? <>✓ Dernier scénario publié le <b>{String(d.sim.scenario_publie_at).slice(0, 16).replace('T', ' à ')}</b> — {fmtE(Number(d.sim.investissement_total ?? 0))} d'investissement, lu par l'espace candidat.</>
-                    : 'Aucun scénario publié : l’espace candidat ne voit pas encore ce montage.'}
-                </span>
-                <button disabled={pubBusy} onClick={async () => {
-                  if (dirty) { setMsg('Enregistrez d’abord vos modifications.'); return }
-                  setPubBusy(true)
-                  const sim = await publishImplScenario(String(d.v.id))
-                  setPubBusy(false)
-                  if (sim) { setD((x) => (x ? { ...x, sim } : x)); setMsg('✓ Scénario publié') }
-                  else setMsg('Échec de la publication.')
-                }} style={{ marginLeft: 'auto', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: pubBusy ? 0.6 : 1 }}>
-                  {pubBusy ? 'Publication…' : '📤 Publier le scénario'}
-                </button>
-              </div>
+              </div>}
             </div>
-          )}
+            )
+          })()}
         </main>
       </div>
       )}
@@ -456,12 +536,12 @@ function ReseauTab({ reseau, isAdmin, onSaved }: { reseau: ImplReseau; isAdmin: 
     </div>
   )
   const groups: [string, [string, string, string][]][] = [
-    ['🏦 Conditions de financement', [['credit_taux', 'Taux du crédit', '% / an'], ['credit_duree_mois', 'Durée du crédit', 'mois'], ['leasing_taux', 'Taux du leasing', '% / an'], ['leasing_duree_mois', 'Durée du leasing', 'mois'], ['apport_credit_pct', 'Quotité d’apport — crédit', '%'], ['apport_leasing_pct', 'Quotité d’apport — leasing', '%'], ['pret_marque_pct', 'Prêt de la marque', '% invest.'], ['pret_marque_taux', 'Taux du prêt de la marque', '% / an'], ['pret_marque_duree_mois', 'Durée du prêt de la marque', 'mois'], ['ligne_credit_pct', 'Ligne de crédit opérationnelle', '% du CA'], ['provision_pct', 'Provision pour imprévus', '% budget'], ['plafond_endettement', 'Plafond d’endettement', '%']]],
-    ['📊 Structure de coûts (% du CA)', [['food_cost_pct', 'Food cost', '%'], ['emballage_pct', 'Emballages', '%'], ['energie_pct', 'Énergie', '%'], ['royalties_pct', 'Royalties', '%'], ['marketing_pct', 'Redevance marketing', '%'], ['maintenance_pct', 'Maintenance & nettoyage', '%'], ['assurances_pct', 'Assurances & licences', '%'], ['autres_pct', 'Autres frais généraux', '%'], ['personnel_pct', 'Personnel', '%']]],
+    ['Conditions de financement', [['credit_taux', 'Taux du crédit', '% / an'], ['credit_duree_mois', 'Durée du crédit', 'mois'], ['leasing_taux', 'Taux du leasing', '% / an'], ['leasing_duree_mois', 'Durée du leasing', 'mois'], ['apport_credit_pct', 'Quotité d’apport — crédit', '%'], ['apport_leasing_pct', 'Quotité d’apport — leasing', '%'], ['pret_marque_pct', 'Prêt de la marque', '% invest.'], ['pret_marque_taux', 'Taux du prêt de la marque', '% / an'], ['pret_marque_duree_mois', 'Durée du prêt de la marque', 'mois'], ['ligne_credit_pct', 'Ligne de crédit opérationnelle', '% du CA'], ['provision_pct', 'Provision pour imprévus', '% budget'], ['plafond_endettement', 'Plafond d’endettement', '%']]],
+    ['Structure de coûts (% du CA)', [['food_cost_pct', 'Food cost', '%'], ['emballage_pct', 'Emballages', '%'], ['energie_pct', 'Énergie', '%'], ['royalties_pct', 'Royalties', '%'], ['marketing_pct', 'Redevance marketing', '%'], ['maintenance_pct', 'Maintenance & nettoyage', '%'], ['assurances_pct', 'Assurances & licences', '%'], ['autres_pct', 'Autres frais généraux', '%'], ['personnel_pct', 'Personnel', '%']]],
   ]
   return (
     <div>
-      <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 14px', maxWidth: '92ch' }}>🔒 Fixe pour toutes les implantations — réglé une fois{isAdmin ? '' : ' (lecture seule : réservé aux administrateurs)'}. Chaque dossier en hérite automatiquement. Les postes du budget et leurs lignes vivent dans l'onglet « Catalogue des postes ».</div>
+      <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 14px', maxWidth: '92ch' }}>Fixe pour toutes les implantations — réglé une fois{isAdmin ? '' : ' (lecture seule : réservé aux administrateurs)'}. Chaque dossier en hérite automatiquement. Les postes du budget et leurs lignes vivent dans l'onglet « Catalogue des postes ».</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 14, alignItems: 'start' }}>
         {groups.map(([titre, items]) => (
           <div key={titre} style={card}>
