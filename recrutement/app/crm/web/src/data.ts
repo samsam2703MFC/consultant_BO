@@ -183,6 +183,9 @@ export function avatar(i: number, sz = 36): React.CSSProperties {
 
 export type Status = { label: string; bg: string; fg: string; dot: string }
 export function status(c: Candidate, stages: Stage[]): Status {
+  // Candidat hors course (parcours arrêté sans aboutir) : « Inactif » prime sur
+  // l'étape où il s'est arrêté — partout où il reste visible.
+  if (isAbandoned(c)) return { label: 'Inactif', bg: '#FBEEEF', fg: '#9B2C2C', dot: '#9B2C2C' }
   const last = stages.length - 1
   const idx = clamp(c.stageIdx, stages.length)
   const stg = stages[idx]

@@ -20,6 +20,10 @@ button, input, select, textarea { font-family: inherit; }
 @keyframes crmUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes crmSlide { from { transform: translateX(30px); opacity: .4; } to { transform: none; opacity: 1; } }
 .crm-row:hover { background: #FBFAF7 !important; }
+/* Candidat hors course (parcours arrêté) : la ligne entière passe en rouge —
+   fond teinté, filet bordeaux à gauche, nom en bordeaux. */
+.crm-row-off { background: #FDF5F5; box-shadow: inset 3px 0 0 #9B2C2C; }
+.crm-row-off:hover { background: #FBEDED !important; }
 /* Indicateur e-mail (apricot) sur une ligne candidat — survol un peu plus soutenu. */
 .crm-mailind:hover { background: #F6D9BC !important; }
 .crm-card:hover { border-color: rgba(35,34,32,.24) !important; box-shadow: 0 2px 4px rgba(28,59,46,.05),0 10px 26px rgba(28,59,46,.06) !important; }

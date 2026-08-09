@@ -304,6 +304,8 @@ export default function App() {
   const [pipeMin, setPipeMin] = useState(1)
   const [pipeMax, setPipeMax] = useState(0)
   const [pipeMods, setPipeMods] = useState<'all' | 'yes' | 'no'>('all')
+  // Pipeline : candidats actifs (défaut) ou hors course (parcours arrêté).
+  const [pipeActive, setPipeActive] = useState<'actif' | 'inactif'>('actif')
   const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string } | null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
@@ -953,7 +955,9 @@ export default function App() {
   const advanceHint = blockedByReq
     ? `Étape bloquante : ${[missingReq ? `${missingReq} document(s) requis` : '', missingReqMods ? `${missingReqMods} formulaire(s) requis` : ''].filter(Boolean).join(' et ')} manquant(s).`
     : ''
-  const countWaiting = s.candidates.filter((c) => c.waiting && s.stages[clamp(c.stageIdx, N)].blocking).length
+  // « En attente » ne compte que les candidats encore en course : un parcours
+  // arrêté n'attend plus rien de personne.
+  const countWaiting = s.candidates.filter((c) => !isAbandoned(c) && c.waiting && s.stages[clamp(c.stageIdx, N)].blocking).length
   // Localisations proposées dans la fiche candidat : emplacements réels
   // (cd_opportunities) et zones du CRM. « En attente » couvre les candidats
   // venus du formulaire sans emplacement choisi.
@@ -970,10 +974,13 @@ export default function App() {
     ...activeOppNames,
     ...(cdZoneCanonical && !activeOppNames.some((n) => zoneKey(n) === zoneKey(cdZoneCanonical)) ? [cdZoneCanonical] : []),
   ])]
-  // « Candidats en suivi » : les candidats dont le parcours est arrêté/abandonné
-  // sortent du pipeline (retrouvables dans Archives, la recherche et le tableau
-  // de bord). On garde l'index d'origine pour ouvrir la bonne fiche.
-  const pipelineCandsAll = s.candidates.map((c, i) => ({ c, i })).filter(({ c }) => !isAbandoned(c))
+  // « Candidats en suivi » : le pipeline montre les candidats actifs par défaut.
+  // Le toggle Actifs/Inactifs bascule sur les parcours arrêtés (hors course),
+  // affichés en rouge avec le statut « Inactif ». On garde l'index d'origine
+  // pour ouvrir la bonne fiche.
+  const pipelineCandsAll = s.candidates.map((c, i) => ({ c, i }))
+    .filter(({ c }) => (pipeActive === 'inactif' ? isAbandoned(c) : !isAbandoned(c)))
+  const countInactive = s.candidates.filter(isAbandoned).length
   // Micro-modules demandés à l'étape courante du candidat : true = tous faits,
   // false = au moins un en attente, null = aucun module vérifiable (seul le
   // questionnaire a un signal d'achèvement fiable — mêmes règles que les
@@ -1114,7 +1121,7 @@ export default function App() {
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
-                  <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em' }}>{pipelineCands.length}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>en cours</div></div>
+                  <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em', color: pipeActive === 'inactif' ? '#9B2C2C' : undefined }}>{pipelineCands.length}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>{pipeActive === 'inactif' ? 'hors course' : 'en cours'}</div></div>
                   <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em', color: ACCENT }}>{countWaiting}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>en attente</div></div>
                   <button onClick={() => setAddOpen(true)} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>Candidat
@@ -1124,6 +1131,21 @@ export default function App() {
               {/* Badges filtrants : plage d'étapes (x → y) + micro-modules faits. */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap', marginBottom: 14 }}>
                 <span style={{ fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>Filtrer</span>
+                {/* Actifs (défaut) / Inactifs : les parcours arrêtés restent
+                    consultables dans le pipeline, en rouge, au lieu d'en être
+                    simplement retirés. */}
+                <button onClick={() => setPipeActive(pipeActive === 'actif' ? 'inactif' : 'actif')}
+                  title={pipeActive === 'actif' ? 'Voir les candidats hors course (parcours arrêtés)' : 'Revenir aux candidats actifs'}
+                  aria-pressed={pipeActive === 'inactif'}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: 'inherit', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600,
+                    background: pipeActive === 'inactif' ? '#FBEEEF' : '#E7F2EA',
+                    border: '1px solid ' + (pipeActive === 'inactif' ? 'rgba(155,44,44,.32)' : 'rgba(26,102,41,.3)'),
+                    color: pipeActive === 'inactif' ? '#9B2C2C' : '#1A6629',
+                  }}>
+                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'currentColor', flex: '0 0 auto' }} />
+                  {pipeActive === 'inactif' ? `Inactifs (${countInactive})` : 'Actifs'}
+                </button>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: pipeStageOn ? '#F9EEF0' : '#fff', border: '1px solid ' + (pipeStageOn ? 'rgba(141,29,44,.3)' : 'rgba(35,34,32,.12)'), borderRadius: 999, padding: '5px 11px', fontSize: '12px', fontWeight: 600, color: pipeStageOn ? ACCENT : '#5C5950' }}>
                   Étape
                   <select value={pipeMin} onChange={(e) => { const v = Number(e.target.value); setPipeMin(v); if (pipeMaxEff < v) setPipeMax(v) }}
@@ -1175,16 +1197,19 @@ export default function App() {
                   <span className="crm-hidecol" style={{ width: 34, flex: '0 0 auto' }} />
                 </div>
                 {pipelineCands.length === 0 && (
-                  <div style={{ padding: '32px 22px', textAlign: 'center', fontSize: '13px', color: '#B8B2A8' }}>Aucun candidat en suivi. Les parcours arrêtés sont classés dans les Archives.</div>
+                  <div style={{ padding: '32px 22px', textAlign: 'center', fontSize: '13px', color: '#B8B2A8' }}>
+                    {pipeActive === 'inactif' ? 'Aucun candidat hors course.' : 'Aucun candidat en suivi. Les parcours arrêtés sont sous le filtre « Inactifs » et dans les Archives.'}
+                  </div>
                 )}
                 {pipelineCands.map(({ c, i }) => {
                   const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]; const st = status(c, s.stages)
+                  const off = isAbandoned(c)   // hors course : ligne rouge, statut « Inactif »
                   return (
-                    <div key={i} className="crm-row crm-cand-row" onClick={() => set({ openCand: i })} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s' }}>
+                    <div key={i} className={'crm-row crm-cand-row' + (off ? ' crm-row-off' : '')} onClick={() => set({ openCand: i })} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s' }}>
                       <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 13 }}>
                         <span style={avatar(i)}>{initials(c.name)}</span>
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: '14.5px', fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: 7 }}>
+                          <div style={{ fontSize: '14.5px', fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: 7, color: off ? '#9B2C2C' : undefined }}>
                             {c.name}
                             {c.notes.length > 0 && (
                               <span title={`${c.notes.length} annotation${c.notes.length > 1 ? 's' : ''}${c.notes.some((n) => n.private) ? ' (dont des notes privées)' : ''}`}
