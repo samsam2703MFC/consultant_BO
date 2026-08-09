@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, AGE_BRACKETS, type Stage, type Candidate, type Note, type Zone, type DocState,
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
@@ -2755,6 +2755,76 @@ const arrowBtn = (dis: boolean): React.CSSProperties => ({ width: 26, height: 18
 const acctItem = (active: boolean): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 11, width: '100%', textAlign: 'left', border: 'none', background: active ? '#F9EEF0' : 'transparent', cursor: 'pointer', borderRadius: 9, padding: '10px 11px', fontSize: '13px', fontWeight: 600, color: active ? ACCENT : '#3A3833', fontFamily: 'inherit', transition: 'background .15s' })
 
 const APRICOT = '#E38A3C'
+/* ---- champ de saisie avec recherche (combobox) ----------------------------
+ * Un menu déroulant natif devient illisible passé quelques dizaines d'entrées,
+ * surtout sur mobile : ici on tape pour filtrer, la liste se réduit en direct.
+ * `free` autorise une valeur libre (localisation), sinon seule une entrée de la
+ * liste est retenue. */
+const searchNorm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+function matchesTerms(hay: string, q: string): boolean {
+  const terms = searchNorm(q).split(/\s+/).filter(Boolean)
+  const h = searchNorm(hay)
+  return terms.every((t) => h.includes(t))
+}
+type PickerOption = { value: string; label: string; hint?: string }
+function SearchPicker({ value, onChange, options, placeholder, emptyLabel, free = false, style }: {
+  value: string; onChange: (v: string) => void
+  options: PickerOption[]; placeholder: string; emptyLabel?: string; free?: boolean
+  style: React.CSSProperties
+}) {
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  // Clic en dehors : on referme sans rien changer (le clic sur une entrée est
+  // traité avant, via onMouseDown).
+  useEffect(() => {
+    if (!open) return
+    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) { setOpen(false); setQ('') } }
+    document.addEventListener('mousedown', away)
+    return () => document.removeEventListener('mousedown', away)
+  }, [open])
+  const shown = useMemo(() => {
+    const list = q.trim() ? options.filter((o) => matchesTerms(o.label + ' ' + (o.hint ?? ''), q)) : options
+    return list.slice(0, 50)
+  }, [options, q])
+  const pick = (o: PickerOption) => { onChange(o.value); setQ(''); setOpen(false) }
+  return (
+    <div ref={box} style={{ position: 'relative' }}>
+      <div style={{ position: 'relative' }}>
+        <span aria-hidden="true" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', fontSize: '13px', color: '#8A847C', pointerEvents: 'none' }}>🔎</span>
+        <input
+          value={open ? q : value}
+          onFocus={() => { setOpen(true); setQ('') }}
+          onChange={(e) => { setQ(e.target.value); setOpen(true); if (free) onChange(e.target.value) }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') { setOpen(false); setQ('') }
+            if (e.key === 'Enter' && open && shown.length > 0) { e.preventDefault(); pick(shown[0]) }
+          }}
+          placeholder={value || placeholder}
+          style={{ ...style, paddingLeft: 32, paddingRight: value ? 34 : 12 }}
+        />
+        {value && (
+          <button onClick={() => { onChange(''); setQ(''); setOpen(false) }} aria-label="Effacer"
+            style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'none', color: '#8A847C', fontSize: '15px', cursor: 'pointer', padding: '4px 7px', fontFamily: 'inherit' }}>✕</button>
+        )}
+      </div>
+      {open && (
+        <div style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, top: 'calc(100% + 4px)', maxHeight: 210, overflowY: 'auto', background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, boxShadow: '0 8px 24px rgba(28,25,22,.14)' }}>
+          {shown.length === 0
+            ? <div style={{ padding: '11px 12px', fontSize: '12.5px', color: '#B8B2A8' }}>{emptyLabel ?? 'Aucun résultat'}</div>
+            : shown.map((o) => (
+              <button key={o.value || '__none'} onMouseDown={(e) => { e.preventDefault(); pick(o) }} className="crm-menuitem"
+                style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', background: 'none', padding: '9px 12px', cursor: 'pointer', fontFamily: 'inherit' }}>
+                <span style={{ display: 'block', fontSize: '13.5px', color: '#232220', fontWeight: o.value ? 600 : 400 }}>{o.label}</span>
+                {o.hint && <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', marginTop: 1 }}>{o.hint}</span>}
+              </button>
+            ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** Note rapide (mobile) : consigner en 10 secondes un appel, une visite, une remarque… */
 const NOTE_TYPES = ['📞 Appel', '🏪 Visite', '🤝 Réunion', '💬 Remarque', '📌 Autre']
 function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSaved }: {
@@ -2767,6 +2837,25 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
   const [priv, setPriv] = useState(false)
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
+  // Recherche dans les notes déjà enregistrées (candidat, localisation, contenu).
+  // Chargées à la première frappe seulement — inutile de tirer la Messagerie
+  // entière si l'utilisateur vient juste consigner un appel.
+  const [find, setFind] = useState('')
+  const [notes, setNotes] = useState<Message[] | null>(null)
+  const [openNote, setOpenNote] = useState<number | null>(null)
+  useEffect(() => {
+    if (!find.trim() || notes !== null) return
+    let alive = true
+    void listMessages().then((r) => { if (alive) setNotes(r.messages.filter((m) => m.channel === 'note')) })
+    return () => { alive = false }
+  }, [find, notes])
+  const found = useMemo(() => {
+    const q = find.trim()
+    if (!q || !notes) return []
+    return notes
+      .filter((m) => matchesTerms([m.prospect ?? '', m.subject ?? '', m.body, (m.tags ?? []).join(' ')].join(' '), q))
+      .slice(0, 8)
+  }, [notes, find])
   const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 5 }
   const inp: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '11px 12px' }
   const save = async () => {
@@ -2792,6 +2881,38 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
           <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {/* Retrouver une note déjà consignée — sans quitter la modale. */}
+          <div>
+            <div style={{ position: 'relative' }}>
+              <span aria-hidden="true" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', fontSize: '13px', color: '#8A847C', pointerEvents: 'none' }}>🔎</span>
+              <input value={find} onChange={(e) => { setFind(e.target.value); setOpenNote(null) }}
+                placeholder="Rechercher une note existante (candidat, lieu, contenu…)"
+                style={{ ...inp, background: '#fff', paddingLeft: 32, paddingRight: find ? 34 : 12 }} />
+              {find && (
+                <button onClick={() => { setFind(''); setOpenNote(null) }} aria-label="Effacer la recherche"
+                  style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'none', color: '#8A847C', fontSize: '15px', cursor: 'pointer', padding: '4px 7px', fontFamily: 'inherit' }}>✕</button>
+              )}
+            </div>
+            {find.trim() && (
+              <div style={{ marginTop: 6, border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, background: '#fff', maxHeight: 240, overflowY: 'auto' }}>
+                {notes === null
+                  ? <div style={{ padding: '11px 12px', fontSize: '12.5px', color: '#B8B2A8' }}>Recherche…</div>
+                  : found.length === 0
+                    ? <div style={{ padding: '11px 12px', fontSize: '12.5px', color: '#B8B2A8' }}>Aucune note ne correspond.</div>
+                    : found.map((m) => (
+                      <button key={m.id} onClick={() => setOpenNote(openNote === m.id ? null : m.id)} className="crm-menuitem"
+                        style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', background: 'none', borderBottom: '1px solid rgba(35,34,32,.06)', padding: '9px 12px', cursor: 'pointer', fontFamily: 'inherit' }}>
+                        <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#232220' }}>{m.subject || 'Note'}</span>
+                        <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', marginTop: 1 }}>
+                          {[m.prospect || 'Sans candidat', m.createdAt?.slice(0, 10), m.createdBy].filter(Boolean).join(' · ')}
+                        </span>
+                        <span style={{ display: 'block', fontSize: '12.5px', color: '#5C5950', marginTop: 4, lineHeight: 1.45, ...(openNote === m.id ? { whiteSpace: 'pre-wrap' } : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }) }}>{m.body}</span>
+                      </button>
+                    ))}
+              </div>
+            )}
+          </div>
+          <div style={{ height: 1, background: 'rgba(35,34,32,.1)' }} />
           <div>
             <label style={lbl}>Type</label>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -2802,15 +2923,20 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
           </div>
           <div>
             <label style={lbl}>Candidat (facultatif — la note sera reliée à sa fiche)</label>
-            <select style={{ ...inp, appearance: 'auto' }} value={prospect} onChange={(e) => setProspect(e.target.value)}>
-              <option value="">— Aucun candidat —</option>
-              {candidates.map((c, i) => <option key={i} value={c.name}>{c.name}</option>)}
-            </select>
+            <SearchPicker value={prospect} onChange={setProspect} style={inp}
+              placeholder="Taper un nom, un e-mail, une localisation…"
+              emptyLabel="Aucun candidat ne correspond"
+              options={candidates.map((c) => ({
+                value: c.name, label: c.name,
+                hint: [c.email, c.zone, c.closed ? 'dossier clôturé' : null].filter(Boolean).join(' · '),
+              }))} />
           </div>
           <div>
             <label style={lbl}>Localisation (facultatif)</label>
-            <input list="qn-locs" style={inp} value={loc} onChange={(e) => setLoc(e.target.value)} placeholder="ex. Centrale, Magasin Pilote, visio…" />
-            <datalist id="qn-locs">{locations.map((l, i) => <option key={i} value={locationText(l)} />)}</datalist>
+            <SearchPicker value={loc} onChange={setLoc} free style={inp}
+              placeholder="ex. Centrale, Magasin Pilote, visio…"
+              emptyLabel="Aucun emplacement — le texte saisi sera conservé"
+              options={locations.map((l) => ({ value: locationText(l), label: l.label || locationText(l), hint: l.address }))} />
           </div>
           <div>
             <label style={lbl}>Visibilité</label>

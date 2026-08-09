@@ -2135,6 +2135,7 @@ function followup_defaults(): array
         'businessDays' => false,            // jours ouvrés plutôt que calendaires
         'runHour' => 8,                     // heure du passage quotidien (Europe/Brussels)
         'excludedStatuses' => ['Converti'], // leadStatus jamais relancés/archivés
+        'documentId' => 0,                  // document joint à la relance (0 = aucun)
     ];
     $raw = setting('followup_defaults');
     if ($raw) {
@@ -2364,12 +2365,34 @@ function followup_portal_password(string $email, array $c): string
 }
 
 /** Envoie UNE relance (unicité garantie en base) + journal Messagerie + log. */
+/**
+ * Pièce jointe optionnelle d'une relance : un document de la bibliothèque,
+ * choisi dans « Relance & inactivité ». Garde-fou volontairement strict — un
+ * document personnalisé appartenant à UN autre candidat n'est jamais joint,
+ * même si l'id est configuré ; seuls les documents génériques (sans prospect)
+ * ou ceux du candidat relancé partent en pièce jointe.
+ */
+function followup_attachments(array $cfg, array $c): array
+{
+    $id = isset($cfg['documentId']) ? (int) $cfg['documentId'] : 0;
+    if ($id <= 0) return [];
+    try {
+        $st = db()->prepare('SELECT prospect FROM crm_documents WHERE id = ?');
+        $st->execute([$id]);
+        $row = $st->fetch();
+        if (!$row) return [];
+        $owner = trim((string) ($row['prospect'] ?? ''));
+        if ($owner !== '' && $owner !== trim((string) $c['name'])) return [];
+        return single_document_attachment($id);
+    } catch (Throwable $e) { return []; }
+}
+
 function followup_send_reminder(array $c, int $sidx, string $stageName, int $no, array $cfg, DateTime $entered): bool
 {
     try {
         db()->prepare("INSERT INTO crm_followup_logs (candidate, stage_idx, stage_label, event, reminder_no, trigger_by, entered_at, payload) VALUES (?,?,?,'relance',?,?,?,?)")
             ->execute([(string) $c['name'], $sidx, $stageName, $no, 'auto', $entered->format('Y-m-d H:i:s'),
-                json_encode(['subject' => $cfg['subject']], JSON_UNESCAPED_UNICODE)]);
+                json_encode(['subject' => $cfg['subject'], 'documentId' => (int) ($cfg['documentId'] ?? 0)], JSON_UNESCAPED_UNICODE)]);
     } catch (Throwable $e) { return false; }   // doublon (contrainte d'unicité) : rien à faire
     $first = trim(explode(' ', trim((string) $c['name']))[0] ?? '');
     $vars = [
@@ -2409,16 +2432,18 @@ function followup_send_reminder(array $c, int $sidx, string $stageName, int $no,
         $body .= "\n\n👉 Mon espace candidat : " . $vars['portail'];
     }
     $err = null;
-    $sent = smtp_configured() && smtp_send((string) $c['email'], $subject, $body, $err, [], mail_html_for($body));
+    $annexes = followup_attachments($cfg, $c);
+    $sent = smtp_configured() && smtp_send((string) $c['email'], $subject, $body, $err, $annexes, mail_html_for($body));
+    $tags = 'Relance,' . mb_substr($stageName, 0, 38) . ($annexes ? ',Pièce jointe' : '');
     try {
         db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
-            ->execute([(string) $c['name'], 'sortant', 'email', (string) $c['email'], $subject, $body, $sent ? 'envoye' : 'echec', $err, 'Relance,' . mb_substr($stageName, 0, 38), 'Automatisation']);
+            ->execute([(string) $c['name'], 'sortant', 'email', (string) $c['email'], $subject, $body, $sent ? 'envoye' : 'echec', $err, $tags, 'Automatisation']);
     } catch (Throwable $e) { /* journal best-effort */ }
     if (!empty($cfg['notifyConsultant'])) {
         $rec = setting('recruiter_email');
         if ($rec) { $e2 = null; smtp_send($rec, "[CRM] Relance $no/{$cfg['max']} — {$c['name']} ($stageName)", "Relance automatique envoyée à {$c['name']} ({$c['email']}) à l'étape « $stageName ».", $e2, [], null); }
     }
-    audit_log('candidate_reminded', 'candidate', (string) $c['name'], ['stage_idx' => $sidx, 'stage' => $stageName, 'no' => $no, 'sent' => $sent]);
+    audit_log('candidate_reminded', 'candidate', (string) $c['name'], ['stage_idx' => $sidx, 'stage' => $stageName, 'no' => $no, 'sent' => $sent, 'attachments' => count($annexes)]);
     return true;
 }
 

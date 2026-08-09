@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Stage } from './data'
-import { followupDryRun, followupStats, saveSettings, type AiSettings, type FollowupCfg, type FollowupRunResult, type FollowupStat } from './api'
+import { followupDryRun, followupStats, listDocuments, saveSettings, type AiSettings, type DocItem, type FollowupCfg, type FollowupRunResult, type FollowupStat } from './api'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -13,6 +13,23 @@ function Chip({ custom, onReset }: { custom: boolean; onReset: () => void }) {
   return custom
     ? <button onClick={onReset} title="Revenir à la valeur par défaut (héritée)" style={{ ...mini, color: ACCENT, borderColor: 'rgba(141,29,44,.35)', background: '#F9EEF0' }}>personnalisé ↺</button>
     : <span style={{ ...mini, cursor: 'default', color: '#8A847C', background: '#F1ECE4', border: 'none' }}>hérité</span>
+}
+
+/**
+ * Documents joignables à une relance : la bibliothèque, restreinte aux documents
+ * génériques (sans prospect). Un document personnalisé appartient à UN candidat
+ * et n'a rien à faire en pièce jointe d'une relance envoyée à un autre — le
+ * serveur applique la même règle, la liste n'est qu'un garde-fou d'affichage.
+ */
+function useAttachableDocs(): DocItem[] {
+  const [docs, setDocs] = useState<DocItem[]>([])
+  useEffect(() => { void listDocuments().then((all) => setDocs(all.filter((d) => !d.prospect))) }, [])
+  return docs
+}
+const docNameOf = (docs: DocItem[], id?: number | null): string => {
+  const n = Number(id ?? 0)
+  if (!n) return 'aucun'
+  return docs.find((x) => x.id === n)?.name ?? `document #${n}`
 }
 
 /**
@@ -36,6 +53,7 @@ export function FollowUpBlock({ fu, onChange, defaults, stageIdx, stageName }: {
   const eff = <K extends keyof FollowupCfg>(k: K): FollowupCfg[K] => (v[k] ?? defaults[k]) as FollowupCfg[K]
   const has = (k: keyof FollowupCfg) => v[k] !== undefined && v[k] !== null
 
+  const docs = useAttachableDocs()
   // Aperçu en direct : ce que le moteur ferait aujourd'hui pour CETTE étape.
   const [dry, setDry] = useState<FollowupRunResult | null>(null)
   useEffect(() => { if (eff('enabled')) void followupDryRun().then(setDry) }, [fu])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -98,6 +116,21 @@ export function FollowUpBlock({ fu, onChange, defaults, stageIdx, stageName }: {
             </div>
             <textarea rows={5} value={has('body') ? String(v.body) : ''} placeholder={String(defaults.body ?? '')} onChange={(e) => set('body', e.target.value || null)} style={{ ...inp, resize: 'vertical', lineHeight: 1.5 }} />
           </div>
+          <div style={{ marginBottom: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+              <label style={lbl}>Document joint à la relance</label><Chip custom={has('documentId')} onReset={() => set('documentId', null)} />
+            </div>
+            <select value={has('documentId') ? String(v.documentId) : ''} style={{ ...inp, appearance: 'auto', cursor: 'pointer' }}
+              onChange={(e) => set('documentId', e.target.value === '' ? null : Number(e.target.value))}>
+              <option value="">Hérité — {docNameOf(docs, defaults.documentId)}</option>
+              <option value="0">Aucun document</option>
+              {docs.map((d) => <option key={d.id} value={d.id}>{d.name}{d.typeLabel ? ` · ${d.typeLabel}` : ''}</option>)}
+            </select>
+            <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 4, lineHeight: 1.45 }}>
+              Bibliothèque « Paramètres → Documents ». Seuls les documents <b>génériques</b> (non rattachés à un candidat) sont proposés — une plaquette, un guide, un dossier type.
+              {docs.length === 0 && ' Aucun pour l\'instant : téléversez-en un dans le Lexique des documents.'}
+            </div>
+          </div>
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 12 }}>
             {check('notifyConsultant', 'Prévenir aussi le recruteur', 'Copie de chaque relance au recruteur (Paramètres → Contacts)')}
             {check('businessDays', 'Compter en jours ouvrés', 'Lun-ven au lieu de jours calendaires')}
@@ -122,6 +155,7 @@ export function FollowupOverview({ stages, settings, onSaved, onOpenStage }: {
   const [open, setOpen] = useState(false)
   const [stats, setStats] = useState<FollowupStat[]>([])
   const [dry, setDry] = useState<FollowupRunResult | null>(null)
+  const docs = useAttachableDocs()
   const d = settings.followupDefaults ?? {}
   useEffect(() => { if (open) { void followupStats().then(setStats); void followupDryRun().then(setDry) } }, [open])
 
@@ -182,6 +216,15 @@ export function FollowupOverview({ stages, settings, onSaved, onOpenStage }: {
           </div>
           <div style={{ marginBottom: 10 }}><label style={lbl}>Objet de relance par défaut</label><input value={def.subject ?? ''} onChange={(e) => setDef({ ...def, subject: e.target.value })} style={inp} /></div>
           <div style={{ marginBottom: 12 }}><label style={lbl}>Corps de relance par défaut</label><textarea rows={4} value={def.body ?? ''} onChange={(e) => setDef({ ...def, body: e.target.value })} style={{ ...inp, resize: 'vertical', lineHeight: 1.5 }} /></div>
+          <div style={{ marginBottom: 12 }}>
+            <label style={lbl}>Document joint par défaut</label>
+            <select value={String(def.documentId ?? 0)} style={{ ...inp, appearance: 'auto', cursor: 'pointer' }}
+              onChange={(e) => setDef({ ...def, documentId: Number(e.target.value) })}>
+              <option value="0">Aucun document</option>
+              {docs.map((d) => <option key={d.id} value={d.id}>{d.name}{d.typeLabel ? ` · ${d.typeLabel}` : ''}</option>)}
+            </select>
+            <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 4 }}>Joint à chaque relance des étapes qui n'ont pas leur propre choix. Documents génériques uniquement (sans candidat rattaché).</div>
+          </div>
           <button onClick={saveDefaults} disabled={busy} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, opacity: busy ? 0.7 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer les défauts'}</button>
         </div>
       )}

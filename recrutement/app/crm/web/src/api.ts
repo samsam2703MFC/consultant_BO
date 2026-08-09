@@ -800,6 +800,9 @@ export type FollowupCfg = {
   archiveDays?: number | null; archiveReason?: string | null; subject?: string | null; body?: string | null
   notifyConsultant?: boolean | null; businessDays?: boolean | null; runHour?: number | null
   excludedStatuses?: string[] | null
+  /** Document de la bibliothèque joint à chaque relance. 0 = aucun (force, sans
+   *  hériter du défaut global) ; absent/null = hérité. */
+  documentId?: number | null
 }
 export type FollowupEntry = { candidate: string; email: string; reminderNo?: number }
 export type FollowupRunResult = {
