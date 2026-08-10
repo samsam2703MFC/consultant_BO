@@ -5835,6 +5835,37 @@ try {
     if ($method === 'GET' && $path === '/reminders') {
         out(['reminders' => reminders_open()]);
     }
+    /* Rappel posé à la main après une étape : « le candidat rappelle le … » ou
+       « nous le rappelons le … ». Même file que les rappels automatiques, donc
+       même agenda, même « Actions requises », même bouton « 📞 Fait ». */
+    if ($method === 'POST' && $path === '/reminders') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $name = trim((string) ($b['candidate'] ?? ''));
+        $due = trim((string) ($b['dueAt'] ?? ''));
+        if ($name === '' || $due === '') out(['error' => 'bad_body'], 422);
+        // Une date sans heure vaut 9 h, pas minuit : un rappel à 00:00 serait
+        // affiché « en retard » dès sa création.
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $due)) $due .= ' 09:00:00';
+        $d = crm_datetime_or_null($due);
+        if ($d === null) out(['error' => 'bad_date'], 422);
+        ensure_reminders_schema();
+        ensure_crm_marketing_schema();
+        $reason = mb_substr(trim((string) ($b['reason'] ?? 'Rappel')), 0, 160) ?: 'Rappel';
+        // La priorité du candidat suit le rappel : le badge et l'e-mail proposé
+        // après l'appel restent cohérents avec sa fiche.
+        $prio = '';
+        try {
+            $st = db()->prepare('SELECT priority FROM crm_candidates WHERE name = ? LIMIT 1');
+            $st->execute([$name]);
+            $prio = (string) ($st->fetchColumn() ?: '');
+        } catch (Throwable $e) { /* colonne absente : rappel sans priorité */ }
+        $u = crm_current_user();
+        db()->prepare('INSERT INTO crm_reminders (candidate, due_at, reason, priority, created_by) VALUES (?,?,?,?,?)')
+            ->execute([$name, $d, $reason, $prio, mb_substr((string) ($u['name'] ?? ''), 0, 160)]);
+        audit_log('reminder_created', 'candidate', $name, ['reason' => $reason, 'dueAt' => $d]);
+        out(['ok' => true, 'reminders' => reminders_open()]);
+    }
     if ($method === 'POST' && preg_match('#^/reminders/(\d+)/done$#', $path, $m)) {
         ensure_reminders_schema();
         $u = crm_current_user();

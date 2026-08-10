@@ -503,6 +503,18 @@ export async function listReminders(): Promise<Reminder[]> {
     return Array.isArray(d?.reminders) ? d.reminders : []
   } catch { return [] }
 }
+/** Pose un rappel daté à la main (suite d'étape) et renvoie la file à jour. */
+export async function createReminder(candidate: string, dueAt: string, reason: string): Promise<Reminder[] | null> {
+  try {
+    const r = await apiFetch('/reminders', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ candidate, dueAt, reason }),
+    })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return Array.isArray(d?.reminders) ? d.reminders : []
+  } catch { return null }
+}
 /** Marque un rappel comme traité et renvoie la file restante. */
 export async function reminderDone(id: number): Promise<Reminder[] | null> {
   try {

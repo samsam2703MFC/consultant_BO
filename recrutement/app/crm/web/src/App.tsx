@@ -5,7 +5,7 @@ import {
   freshness, freshTip, nowDb,
 } from './data'
 import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone } from './Priority'
-import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, createReminder, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -318,6 +318,9 @@ export default function App() {
   const [pipeTodo, setPipeTodo] = useState(false)
   // E-mail de priorité en cours de relecture (rien n'est envoyé avant validation).
   const [prioMail, setPrioMail] = useState<{ mail: PriorityMail; candidate: string } | null>(null)
+  // Suite d'étape : date du prochain contact convenu avec le candidat.
+  const [nextContactDate, setNextContactDate] = useState('')
+  const [nextBusy, setNextBusy] = useState(false)
   /** Ouvre l'e-mail de la priorité, préparé par le serveur (rien n'est envoyé). */
   const openPriorityMail = (name: string, quiet = false) => {
     void priorityMail(name).then((m) => {
@@ -2321,6 +2324,37 @@ export default function App() {
                         <MailSm />Renvoyer l'e-mail de cette étape (aperçu avant envoi)
                       </button>
                     </>
+                  )}
+                  {/* Suite convenue à la fin de l'étape : qui rappelle qui, et
+                      quand. Le rappel rejoint la file de l'agenda — c'est la
+                      même mécanique que les rappels de priorité. */}
+                  {!viewingPast && !cd.closed && (
+                    <div style={{ marginBottom: 12, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '12px 14px' }}>
+                      <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 3 }}>Prochain contact</div>
+                      <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 10, lineHeight: 1.5 }}>Ce qui a été convenu au téléphone. La ligne apparaît dans l'agenda et dans « Actions requises ».</div>
+                      <input type="date" className="crm-in" value={nextContactDate} onChange={(e) => setNextContactDate(e.target.value)}
+                        style={{ ...drawerInput, fontSize: '13.5px', marginBottom: 9 }} aria-label="Date du prochain contact" />
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        {([
+                          ['Le candidat rappelle', 'Le candidat doit rappeler'],
+                          ['Nous le rappelons', 'Rappeler le candidat'],
+                        ] as const).map(([label, reason]) => (
+                          <button key={reason} disabled={!nextContactDate || nextBusy}
+                            onClick={() => {
+                              setNextBusy(true)
+                              void createReminder(cd.name, nextContactDate, reason).then((rest) => {
+                                setNextBusy(false)
+                                if (!rest) { showFlash(false, "Le rappel n'a pas pu être créé."); return }
+                                setReminders(rest); setNextContactDate('')
+                                showFlash(true, `${reason} — ajouté à l'agenda pour le ${new Date(nextContactDate + 'T09:00').toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long' })}.`)
+                              })
+                            }}
+                            style={{ flex: '1 1 160px', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '10px 14px', fontSize: '12.5px', fontWeight: 600, cursor: (!nextContactDate || nextBusy) ? 'default' : 'pointer', fontFamily: 'inherit', opacity: (!nextContactDate || nextBusy) ? 0.5 : 1 }}>
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   )}
                   {!viewingPast && canAdvance && <button className="crm-cta" onClick={advanceStage} style={{ width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>Valider l'étape & passer à la suivante<ArrowR /></button>}
                   {!viewingPast && canClose && <button className="crm-cta" onClick={() => set({ showClosure: true, closureNote: '', closureReason: 'Parcours abouti — boutique ouverte' })} style={{ width: '100%', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><CheckCircle white />Clôturer le parcours</button>}
