@@ -1905,34 +1905,75 @@ export default function App() {
                 </div>
               </div>
               <div style={{ padding: 24 }}>
-                {/* « À faire maintenant » : la fiche affiche beaucoup, mais ne
-                    concluait nulle part. Le bandeau reprend la même source que
-                    la file du jour — une seule vérité sur ce qui est dû. */}
+                {/* « Prochaine étape » : la fiche affiche beaucoup, mais ne
+                    concluait nulle part — et surtout, elle ne disait pas QUI
+                    doit agir. Le bandeau répond aux deux, toujours, même quand
+                    rien n'est prévu : c'est alors le trou qu'il faut voir.
+                    Même source que la file du jour et que l'agenda. */}
                 {!candClosed && (() => {
-                  const mine = reminders.filter((r) => r.candidate === cd.name)
-                    .sort((a, b) => new Date(a.dueAt.replace(' ', 'T')).getTime() - new Date(b.dueAt.replace(' ', 'T')).getTime())
-                  const end = new Date(); end.setHours(23, 59, 59, 999)
-                  const due = mine.find((r) => new Date(r.dueAt.replace(' ', 'T')).getTime() <= end.getTime())
-                  if (!due) return null
-                  const t = new Date(due.dueAt.replace(' ', 'T')).getTime()
-                  const days = Math.floor((Date.now() - t) / 86400000)
+                  const ts = (x: string) => new Date(x.replace(' ', 'T')).getTime()
+                  const mine = reminders.filter((r) => r.candidate === cd.name).sort((a, b) => ts(a.dueAt) - ts(b.dueAt))
+                  const rem = mine[0]
+                  const appt = candAppts.filter((a) => a.status !== 'annule' && ts(a.startsAt) >= Date.now())
+                    .sort((a, b) => ts(a.startsAt) - ts(b.startsAt))[0]
+                  // On montre l'échéance la plus proche des deux : c'est elle
+                  // qui commande la suite du dossier.
+                  const remT = rem ? ts(rem.dueAt) : Infinity
+                  const apptT = appt ? ts(appt.startsAt) : Infinity
+                  const useAppt = apptT < remT
+                  const when = useAppt ? apptT : remT
+                  const has = isFinite(when)
+                  const late = has && when < Date.now()
+                  const days = has ? Math.floor((Date.now() - when) / 86400000) : 0
+                  const first = cd.name.trim().split(/\s+/)[0] || cd.name
+                  // Qui agit ? Le motif du rappel le dit. Formulation sans
+                  // pronom : le sexe n'est pas toujours renseigné, et se
+                  // tromper de « il / elle » sur une fiche est pire que rien.
+                  const who = useAppt
+                    ? `Rendez-vous — ${appt!.title}`
+                    : !rem ? ''
+                      : /candidat doit rappeler/i.test(rem.reason) ? `${first} doit nous recontacter`
+                      : /rappeler le candidat|premier contact|relance/i.test(rem.reason) ? `Nous devons recontacter ${first}`
+                      : rem.reason
+                  const dayLabel = has
+                    ? new Date(when).toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long' })
+                      + (useAppt ? ' à ' + new Date(when).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) : '')
+                    : ''
+                  const tone = !has ? { bg: '#F9F8F5', bd: 'rgba(35,34,32,.12)', fg: '#8A847C' }
+                    : late ? { bg: '#F9EEF0', bd: 'rgba(141,29,44,.26)', fg: ACCENT }
+                    : { bg: '#EEF3FA', bd: 'rgba(46,94,140,.24)', fg: '#2E5E8C' }
+                  const act: React.CSSProperties = { flex: '0 0 auto', borderRadius: 999, padding: '9px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833' }
                   return (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 13, flexWrap: 'wrap', background: '#F9EEF0', border: '1px solid rgba(141,29,44,.26)', borderRadius: 13, padding: '13px 16px', marginBottom: 20 }}>
-                      <span style={{ fontSize: '20px', flex: '0 0 auto' }}>⏰</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 13, flexWrap: 'wrap', background: tone.bg, border: `1px solid ${tone.bd}`, borderRadius: 13, padding: '13px 16px', marginBottom: 20 }}>
+                      <span style={{ fontSize: '20px', flex: '0 0 auto' }}>{!has ? '○' : useAppt ? '📅' : late ? '⏰' : '📞'}</span>
                       <div style={{ flex: '1 1 240px', minWidth: 0 }}>
-                        <div style={{ fontSize: '10px', letterSpacing: '.14em', textTransform: 'uppercase', color: ACCENT, fontWeight: 700, marginBottom: 3 }}>À faire maintenant</div>
-                        <div style={{ fontSize: '14px', fontWeight: 600 }}>{due.reason}{days >= 1 ? ` — en retard de ${days} j` : " — aujourd'hui"}</div>
+                        <div style={{ fontSize: '10px', letterSpacing: '.14em', textTransform: 'uppercase', color: tone.fg, fontWeight: 700, marginBottom: 3 }}>
+                          {!has ? 'Prochaine étape' : late ? 'À faire maintenant' : 'Prochaine étape'}
+                        </div>
+                        <div style={{ fontSize: '14px', fontWeight: 600 }}>
+                          {has ? who : 'Rien de prévu — ce dossier ne reviendra pas de lui-même'}
+                        </div>
                         <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>
-                          {due.priority ? `Priorité ${due.priority}` : 'Non classé'}
-                          {due.mailPending ? ` · le modèle ${due.priority} ne lui a pas encore été envoyé` : ''}
+                          {has
+                            ? <>{late ? `en retard de ${Math.max(1, days)} j — prévu le ${dayLabel}` : dayLabel}
+                                {rem && !useAppt && rem.priority ? ` · priorité ${rem.priority}` : ''}
+                                {rem && !useAppt && rem.mailPending ? ` · modèle ${rem.priority} pas encore envoyé` : ''}</>
+                            : 'Planifiez un rappel ou un rendez-vous pour le garder dans la file du jour.'}
                         </div>
                       </div>
-                      <button onClick={() => onReminderDone(due.id)}
-                        style={{ flex: '0 0 auto', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>📞 Traiter</button>
-                      {due.mailPending && (
-                        <button onClick={() => openPriorityMail(cd.name, true)}
-                          style={{ flex: '0 0 auto', background: '#fff', color: '#8A6215', border: '1px solid rgba(158,113,35,.35)', borderRadius: 999, padding: '9px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>✉ Envoyer le modèle {due.priority}</button>
+                      {has && !useAppt && late && (
+                        <button onClick={() => onReminderDone(rem!.id)} style={{ ...act, background: ACCENT, color: '#fff', border: 'none' }}>📞 Traiter</button>
                       )}
+                      {has && !useAppt && rem!.mailPending && (
+                        <button onClick={() => openPriorityMail(cd.name, true)} style={{ ...act, color: '#8A6215', borderColor: 'rgba(158,113,35,.35)' }}>✉ Envoyer le modèle {rem!.priority}</button>
+                      )}
+                      {/* Poser la suite : on ouvre le panneau d'étape sur sa
+                          branche « on se recontacte », curseur dans la date. */}
+                      <button onClick={() => { forceStepRef.current = 'contact'; set({ stageModalOpen: true, viewStage: null }) }}
+                        style={{ ...act, ...(has ? {} : { background: ACCENT, color: '#fff', border: 'none' }) }}>
+                        {has ? '↻ Replanifier' : '＋ Planifier la suite'}
+                      </button>
+                      <button onClick={() => { setApptFocus(cd.name); set({ view: 'rendezvous', openIdx: null, openCand: null }) }} style={act}>📅 Rendez-vous</button>
                     </div>
                   )
                 })()}
