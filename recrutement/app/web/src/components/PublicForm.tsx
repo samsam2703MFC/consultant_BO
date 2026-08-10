@@ -11,6 +11,7 @@
  */
 import { useEffect, useState } from 'react'
 import { API_BASE } from '../lib/api'
+import { Field } from './FormFields'
 
 const ACCENT = '#8D1D2C'
 // L'espace candidat est servi sous un sous-chemin (/espace-candidat/). Un
@@ -121,11 +122,6 @@ export default function PublicForm({ token }: { token: string }) {
 
   const lbl: React.CSSProperties = { fontSize: 14, fontWeight: 600, marginBottom: 3 }
   const hint: React.CSSProperties = { fontSize: 11.5, color: '#8A847C', marginBottom: 10, lineHeight: 1.5 }
-  const chip = (on: boolean): React.CSSProperties => ({
-    border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.16)'), background: on ? '#F9EEF0' : '#fff',
-    color: on ? ACCENT : '#3A3833', borderRadius: 999, padding: '9px 15px', fontSize: 13,
-    fontWeight: on ? 600 : 400, cursor: 'pointer', fontFamily: 'inherit',
-  })
   const box: React.CSSProperties = {
     width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.16)', background: '#fff',
     borderRadius: 10, padding: '11px 13px', fontSize: 13.5, fontFamily: 'inherit', color: '#232220',
@@ -147,30 +143,10 @@ export default function PublicForm({ token }: { token: string }) {
           <div key={f.id} id={'q-' + f.id} style={{ marginBottom: 20, scrollMarginTop: 24 }}>
             <div style={lbl}>{f.label}{f.required && <span style={{ color: ACCENT }}> *</span>}</div>
             {f.help && <div style={hint}>{f.help}</div>}
-            {f.ftype === 'choice' && (
-              <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
-                {f.options.map((o) => <button key={o} onClick={() => set(f.id, o)} style={chip(v === o)}>{o}</button>)}
-              </div>
-            )}
-            {f.ftype === 'multi' && (
-              <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
-                {f.options.map((o) => <button key={o} onClick={() => toggleMulti(f.id, o)} style={chip(Array.isArray(v) && v.includes(o))}>{o}</button>)}
-              </div>
-            )}
-            {f.ftype === 'bool' && (
-              <div style={{ display: 'flex', gap: 9 }}>
-                {['Oui', 'Non'].map((o) => <button key={o} onClick={() => set(f.id, o)} style={chip(v === o)}>{o}</button>)}
-              </div>
-            )}
-            {f.ftype === 'textarea' && (
-              <textarea rows={4} value={String(v ?? '')} onChange={(e) => set(f.id, e.target.value)}
-                placeholder="Votre réponse…" style={{ ...box, lineHeight: 1.55, resize: 'vertical' }} />
-            )}
-            {!['choice', 'multi', 'bool', 'textarea'].includes(f.ftype) && (
-              <input type={f.ftype === 'number' ? 'number' : f.ftype === 'date' ? 'date' : 'text'}
-                value={String(v ?? '')} onChange={(e) => set(f.id, e.target.value)}
-                placeholder="Votre réponse…" style={box} />
-            )}
+            {/* Exactement les champs de l'espace candidat : « période »,
+                « trimestre » et « parcours professionnel » compris. */}
+            <Field f={f as never} value={v} style={box}
+              onChange={(nv) => set(f.id, nv)} onToggle={(o) => toggleMulti(f.id, o)} />
             {bad && <div style={{ fontSize: 12, color: ACCENT, marginTop: 7, fontWeight: 500 }}>⚠ Cette question est obligatoire.</div>}
           </div>
         )
