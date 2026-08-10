@@ -7,6 +7,10 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   base: './',
+  // Horodatage de la compilation, affiché en bas des Paramètres. Sans lui, un
+  // navigateur qui garde l'ancien fichier en cache est indiscernable d'un
+  // déploiement qui n'a pas eu lieu — et on cherche la panne au mauvais endroit.
+  define: { __BUILD_AT__: JSON.stringify(new Date().toISOString()) },
   build: {
     outDir: '../public',
     emptyOutDir: true,

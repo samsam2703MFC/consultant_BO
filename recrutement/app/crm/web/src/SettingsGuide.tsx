@@ -280,6 +280,21 @@ export default function SettingsGuide({ settings, stages, onGo }: {
           </div>
         )}
       </div>
+
+      {/* Version chargée par CE navigateur. Une nouveauté « absente » est le plus
+          souvent un fichier gardé en cache : cette ligne le rend vérifiable. */}
+      <div style={{ fontSize: '11.5px', color: '#B8B2A8', fontFamily: FONT, paddingLeft: 2 }}>
+        Application compilée le {buildStamp()} · si une nouveauté manque, rechargez avec Ctrl+Maj+R (⌘+Maj+R sur Mac).
+      </div>
     </div>
   )
+}
+
+/** Date de compilation en clair — jamais l'ISO brut, illisible à l'écran. */
+function buildStamp(): string {
+  try {
+    const d = new Date(__BUILD_AT__)
+    if (isNaN(d.getTime())) return 'date inconnue'
+    return d.toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  } catch { return 'date inconnue' }
 }
