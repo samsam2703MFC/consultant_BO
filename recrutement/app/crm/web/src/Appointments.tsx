@@ -72,6 +72,17 @@ export default function Appointments({ candidates, stages, reminders = [], prior
   const [tab, setTab] = useState<'list' | 'cal'>('list')
   const [calMode, setCalMode] = useState<'WEEK' | 'MONTH'>('MONTH')
   const [help, setHelp] = useState(false)
+  // Rappels groupés par jour : sans cela, une échéance lointaine se perd sous
+  // les dizaines de rappels du jour le plus proche.
+  const [openDays, setOpenDays] = useState<Record<string, boolean>>({})
+  const remGroups = useMemo(() => {
+    const m = new Map<string, Reminder[]>()
+    reminders.forEach((r) => {
+      const k = r.dueAt.slice(0, 10)
+      const list = m.get(k); if (list) list.push(r); else m.set(k, [r])
+    })
+    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b))
+  }, [reminders])
 
   const reload = async () => {
     setLoading(true)
@@ -87,14 +98,24 @@ export default function Appointments({ candidates, stages, reminders = [], prior
     ? `https://calendar.google.com/calendar/embed?src=${encodeURIComponent(calId)}&ctz=Europe%2FBrussels&mode=${calMode}&wkst=2&hl=fr&showTitle=0&showPrint=0&showTz=0`
     : ''
 
-  const { upcoming, past } = useMemo(() => {
-    const now = Date.now()
+  // Un rendez-vous du jour reste visible en tête jusqu'au soir : le comparer à
+  // l'instant présent le faisait basculer en « passé » dès son heure de début,
+  // alors qu'il est encore en cours — ou qu'on en sort à peine.
+  const { today, upcoming, past } = useMemo(() => {
+    const k = new Date().toLocaleDateString('sv-SE')   // AAAA-MM-JJ local
+    const td: Appointment[] = []
     const up: Appointment[] = []
     const pa: Appointment[] = []
-    for (const a of items) (toDate(a.startsAt).getTime() >= now ? up : pa).push(a)
-    up.sort((x, y) => toDate(x.startsAt).getTime() - toDate(y.startsAt).getTime())
+    for (const a of items) {
+      const d = a.startsAt.slice(0, 10)
+      if (d === k) td.push(a)
+      else if (d > k) up.push(a)
+      else pa.push(a)
+    }
+    const asc = (x: Appointment, y: Appointment) => toDate(x.startsAt).getTime() - toDate(y.startsAt).getTime()
+    td.sort(asc); up.sort(asc)
     pa.sort((x, y) => toDate(y.startsAt).getTime() - toDate(x.startsAt).getTime())
-    return { upcoming: up, past: pa }
+    return { today: td, upcoming: up, past: pa }
   }, [items])
 
   const openNew = () => setDraft(emptyDraft())
@@ -160,9 +181,24 @@ export default function Appointments({ candidates, stages, reminders = [], prior
             <span style={{ fontSize: '11px', fontWeight: 700, background: ACCENT, color: '#fff', borderRadius: 999, padding: '1px 8px' }}>{reminders.length}</span>
             <span style={{ fontSize: '11.5px', color: '#8A847C' }}>· internes à l'équipe, aucun envoi au candidat</span>
           </div>
-          {reminders.map((r) => {
-            const late = toDate(r.dueAt).getTime() < Date.now()
+          {remGroups.map(([day, rows], gi) => {
+            const open = openDays[day] ?? gi === 0     // le jour le plus proche est déplié
+            const dayLate = toDate(rows[0].dueAt).getTime() < Date.now()
             return (
+              <div key={day}>
+                <button onClick={() => setOpenDays((o) => ({ ...o, [day]: !open }))} aria-expanded={open}
+                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 9, padding: '9px 16px', border: 'none', borderTop: '1px solid rgba(35,34,32,.08)', background: dayLate ? '#FDF5F5' : '#F9F8F5', cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A847C" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"
+                    style={{ flex: '0 0 auto', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .2s ease' }}><path d="m9 18 6-6-6-6" /></svg>
+                  <span style={{ fontSize: '12.5px', fontWeight: 700, color: dayLate ? '#9B2C2C' : '#232220', textTransform: 'capitalize' }}>
+                    {toDate(rows[0].dueAt).toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long' })}
+                  </span>
+                  <span style={{ fontSize: '11px', fontWeight: 700, background: dayLate ? '#9B2C2C' : '#E4DFD6', color: dayLate ? '#fff' : '#5C5950', borderRadius: 999, padding: '1px 8px' }}>{rows.length}</span>
+                  {dayLate && <span style={{ fontSize: '11.5px', color: '#9B2C2C' }}>en retard</span>}
+                </button>
+                {open && rows.map((r) => {
+                  const late = toDate(r.dueAt).getTime() < Date.now()
+                  return (
               <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', borderTop: '1px solid rgba(35,34,32,.06)', background: late ? '#FDF5F5' : undefined }}>
                 <span style={{ flex: '0 0 auto', width: 92, fontSize: '11px', fontWeight: 700, color: late ? '#9B2C2C' : '#5C5950' }}>
                   {late ? 'En retard' : 'À venir'}
@@ -187,6 +223,9 @@ export default function Appointments({ candidates, stages, reminders = [], prior
                       title={r.mailPending ? "Marquer l'appel comme fait — l'e-mail de la priorité sera proposé ensuite" : 'Marquer ce rappel comme traité'}>📞 Fait</button>
                   )}
                 </span>
+              </div>
+                  )
+                })}
               </div>
             )
           })}
@@ -216,6 +255,7 @@ export default function Appointments({ candidates, stages, reminders = [], prior
         </div>
       ) : (
         <>
+          {today.length > 0 && <Section title={`Aujourd'hui (${today.length})`} rows={today} onEdit={openEdit} onDelete={onDelete} />}
           <Section title={`À venir (${upcoming.length})`} rows={upcoming} onEdit={openEdit} onDelete={onDelete} />
           {past.length > 0 && <Section title={`Passés (${past.length})`} rows={past} onEdit={openEdit} onDelete={onDelete} dim />}
         </>
