@@ -502,8 +502,19 @@ function PriorityTiersBlock() {
             </div>
             {t.mailSubject.trim() !== '' && (
               <div>
-                <label style={label}>E-mail — corps</label>
-                <textarea rows={4} style={{ ...input, resize: 'vertical', lineHeight: 1.5, padding: '9px 10px', fontSize: '13px' }} value={t.mailBody} onChange={(e) => patch(t.code, 'mailBody', e.target.value)} placeholder={"Bonjour {prenom},\n\nVous trouverez notre brochure en pièce jointe…"} />
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <label style={label}>E-mail — corps</label>
+                  {(t.defaultMailBody && (t.mailBody !== t.defaultMailBody || t.mailSubject !== t.defaultMailSubject)) && (
+                    <button style={{ ...btn, padding: '3px 10px', fontSize: '11.5px' }}
+                      title="Remettre l'objet et le corps proposés par L'Atelier By"
+                      onClick={() => { patch(t.code, 'mailSubject', t.defaultMailSubject); patch(t.code, 'mailBody', t.defaultMailBody) }}>
+                      ↺ Modèle proposé
+                    </button>
+                  )}
+                </div>
+                <textarea rows={16} style={{ ...input, resize: 'vertical', minHeight: 300, lineHeight: 1.6, padding: '12px 14px', fontSize: '13.5px' }}
+                  value={t.mailBody} onChange={(e) => patch(t.code, 'mailBody', e.target.value)}
+                  placeholder={"Bonjour {prenom},\n\nVous trouverez notre brochure en pièce jointe…"} />
               </div>
             )}
           </div>

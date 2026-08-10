@@ -439,6 +439,8 @@ export type PriorityTier = {
   code: string; label: string; range: string; action: string; delayLabel: string; amount: number
   /** Modèle commercial de la priorité : document joint + e-mail au candidat. */
   documentId: number; documentName: string; mailSubject: string; mailBody: string; hasMail: boolean
+  /** Textes d'origine, pour rétablir le modèle proposé depuis les réglages. */
+  defaultMailSubject: string; defaultMailBody: string
 }
 /** Champs d'un modèle de priorité que le métier peut ajuster. */
 export type PriorityTierEdit = {

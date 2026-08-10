@@ -3650,7 +3650,7 @@ function priority_delay_label(array $t): string
     return $n . ' jour' . ($n > 1 ? 's' : '') . (!empty($t['business']) ? ' ouvré' . ($n > 1 ? 's' : '') : '');
 }
 
-function priority_tiers(): array
+function priority_tiers(bool $withOverrides = true): array
 {
     // Socle : ce que le métier peut ajuster vit dans crm_settings.priority_tiers,
     // le reste (code, plage de score, nature du délai) reste structurel.
@@ -3658,7 +3658,9 @@ function priority_tiers(): array
         ['code' => 'A', 'label' => 'Chaud', 'minScore' => 70, 'range' => 'Score ≥ 70',
          'action' => "Appel du franchiseur sous 48 h + envoi du dossier de candidature.",
          'amount' => 48, 'unit' => 'hours', 'business' => true,
-         'documentId' => 0, 'mailSubject' => '', 'mailBody' => ''],
+         'documentId' => 0,
+         'mailSubject' => "Votre candidature L'Atelier By — le dossier à compléter",
+         'mailBody' => "Bonjour {prenom},\n\nMerci de l'intérêt que vous portez à L'Atelier By. Votre projet retient toute notre attention, et nous souhaitons avancer avec vous sans tarder.\n\nVous trouverez en pièce jointe le dossier de candidature. Prenez le temps de le compléter : il nous permettra de préparer notre échange et d'étudier concrètement une implantation sur {zone}.\n\nJe vous appelle dans les deux jours ouvrés pour en parler de vive voix.\n\nVous pouvez suivre votre candidature à tout moment sur votre espace : {portail}\n\nÀ très vite,\nL'équipe L'Atelier By"],
         ['code' => 'B', 'label' => 'Tiède', 'minScore' => 50, 'range' => 'Score 50 – 69',
          'action' => "Appel sous 5 jours : qualifier budget, apport et timing.",
          'amount' => 5, 'unit' => 'days', 'business' => true,
@@ -3666,13 +3668,17 @@ function priority_tiers(): array
         ['code' => 'C', 'label' => 'À nourrir', 'minScore' => 30, 'range' => 'Score 30 – 49',
          'action' => "Séquence e-mail + invitation à la réunion d'information.",
          'amount' => 15, 'unit' => 'days', 'business' => false,
-         'documentId' => 0, 'mailSubject' => '', 'mailBody' => ''],
+         'documentId' => 0,
+         'mailSubject' => "L'Atelier By — notre brochure, {prenom}",
+         'mailBody' => "Bonjour {prenom},\n\nMerci d'avoir pris contact avec L'Atelier By. Pour que vous puissiez découvrir le réseau à votre rythme, vous trouverez notre brochure en pièce jointe : le concept, l'accompagnement, l'investissement et les chiffres du réseau.\n\nNous organisons régulièrement des réunions d'information — un format court pour poser vos questions et rencontrer l'équipe, sans engagement de votre part. Dites-nous simplement si vous souhaitez y être convié.\n\nVotre espace candidat reste ouvert : {portail}\n\nBien à vous,\nL'équipe L'Atelier By"],
         ['code' => 'D', 'label' => 'Froid', 'minScore' => 0, 'range' => 'Score 0 – 29',
          'action' => "Newsletter, relance à 3 mois.",
          'amount' => 30, 'unit' => 'days', 'business' => false,
-         'documentId' => 0, 'mailSubject' => '', 'mailBody' => ''],
+         'documentId' => 0,
+         'mailSubject' => "L'Atelier By — pour garder le lien",
+         'mailBody' => "Bonjour {prenom},\n\nVous nous avez contactés au sujet d'une franchise L'Atelier By, et nous vous en remercions. Un projet de cette nature demande du temps : rien ne presse.\n\nVous trouverez notre brochure en pièce jointe, à consulter quand vous le souhaitez. Nous continuerons à vous adresser nos actualités — nouvelles ouvertures, emplacements disponibles, témoignages de franchisés.\n\nNous reprendrons contact avec vous dans quelques semaines. D'ici là, votre espace reste accessible : {portail}\n\nBien à vous,\nL'équipe L'Atelier By"],
     ];
-    $ov = ($raw = setting('priority_tiers')) ? json_decode($raw, true) : null;
+    $ov = $withOverrides && ($raw = setting('priority_tiers')) ? json_decode($raw, true) : null;
     if (is_array($ov)) {
         foreach ($base as $i => $t) {
             $o = $ov[$t['code']] ?? null;
@@ -5736,7 +5742,11 @@ try {
         try {
             foreach (db()->query('SELECT id, name FROM crm_documents')->fetchAll() as $d) $names[(int) $d['id']] = (string) $d['name'];
         } catch (Throwable $e) { /* bibliothèque absente : pas de nom */ }
-        out(['tiers' => array_map(static function (array $t) use ($names): array {
+        // Textes d'origine : permettent de rétablir le modèle proposé depuis
+        // l'écran de réglages, même après un enregistrement à blanc.
+        $defs = [];
+        foreach (priority_tiers(false) as $d) $defs[$d['code']] = $d;
+        out(['tiers' => array_map(static function (array $t) use ($names, $defs): array {
             $doc = (int) $t['documentId'];
             return [
                 'code' => $t['code'], 'label' => $t['label'], 'range' => $t['range'],
@@ -5744,6 +5754,8 @@ try {
                 'documentId' => $doc, 'documentName' => $doc > 0 ? ($names[$doc] ?? "document #$doc") : '',
                 'mailSubject' => $t['mailSubject'], 'mailBody' => $t['mailBody'],
                 'hasMail' => trim((string) $t['mailSubject']) !== '',
+                'defaultMailSubject' => (string) ($defs[$t['code']]['mailSubject'] ?? ''),
+                'defaultMailBody' => (string) ($defs[$t['code']]['mailBody'] ?? ''),
             ];
         }, priority_tiers())]);
     }

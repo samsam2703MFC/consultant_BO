@@ -178,7 +178,7 @@ export function PriorityMailModal({ mail, candidate, onClose, onSent }: {
         </div>
         {!mail.to && <div style={{ background: '#FBEEEF', border: '1px solid rgba(155,44,44,.25)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', color: '#9B2C2C', marginBottom: 14 }}>Ce candidat n'a pas d'e-mail : renseignez-le sur sa fiche avant d'envoyer.</div>}
         <div style={{ marginBottom: 12 }}><label style={lbl}>Objet</label><input style={inp} value={subject} onChange={(e) => setSubject(e.target.value)} /></div>
-        <div style={{ marginBottom: 12 }}><label style={lbl}>Message</label><textarea rows={9} style={{ ...inp, resize: 'vertical', lineHeight: 1.55 }} value={body} onChange={(e) => setBody(e.target.value)} /></div>
+        <div style={{ marginBottom: 12 }}><label style={lbl}>Message</label><textarea rows={16} style={{ ...inp, resize: 'vertical', minHeight: 320, lineHeight: 1.6, padding: '12px 14px' }} value={body} onChange={(e) => setBody(e.target.value)} /></div>
         {mail.documentId && mail.documentId > 0 ? (
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F1ECE4', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', color: '#5C5950', marginBottom: 14 }}>
             📎 <b style={{ fontWeight: 600, color: '#232220' }}>{mail.documentName || 'document'}</b> joint automatiquement
