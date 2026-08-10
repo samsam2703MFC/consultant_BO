@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { listTemplates, saveTemplate, deleteTemplate, type DocTemplate, type TemplateVar, type TplStageLink, type AiSettings } from './api'
+import { listTemplates, saveTemplate, deleteTemplate, uploadDocument, type DocTemplate, type TemplateVar, type TplStageLink, type AiSettings } from './api'
 import {
   PLACEHOLDER_RE, escapeHtml, mergeDoc, mergeDocStrict, applyLayout, withDocBreaks, resolveDocValues, expandDocCharts,
   DOC_REGISTRY, REGISTRY_BY_KEY, effectiveVars, sanitizeDocHtml, slugify, docFileName, unbundleHtml,
@@ -53,6 +53,10 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
   const [stageF, setStageF] = useState('')
   const [busyId, setBusyId] = useState<number | null>(null)
   const importRef = useRef<HTMLInputElement>(null)
+  // Import d'un PDF « tel quel » : ce n'est pas un modèle, il rejoint la
+  // bibliothèque des documents génériques.
+  const pdfRef = useRef<HTMLInputElement>(null)
+  const [pdfMsg, setPdfMsg] = useState('')
   const layout = withDocBreaks(settings.docLayout, settings.docBreakChapters, settings.docBreakSubchapters)
 
   const reload = () => { void listTemplates().then(setTemplates); onChanged?.() }
@@ -133,9 +137,30 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
         </select>
         <span style={{ flex: 1 }} />
         <input ref={importRef} type="file" accept=".html,.htm,text/html" onChange={onImport} style={{ display: 'none' }} />
-        <button onClick={() => importRef.current?.click()} style={btn()}>⬆ Importer un HTML…</button>
+        <button onClick={() => importRef.current?.click()} style={btn()} title="Créer un modèle à partir d'un fichier HTML">⬆ Importer un HTML…</button>
+        {/* Un PDF n'est pas un modèle : il n'a ni variable ni fusion. Il est
+            déposé tel quel dans la bibliothèque, sans candidat rattaché, ce qui
+            le rend joignable aux priorités et aux relances. */}
+        <input ref={pdfRef} type="file" accept=".pdf,application/pdf" style={{ display: 'none' }}
+          onChange={async (e) => {
+            const f = e.target.files?.[0]
+            if (pdfRef.current) pdfRef.current.value = ''
+            if (!f) return
+            setPdfMsg('Téléversement…')
+            const id = await uploadDocument(f, { name: f.name.replace(/\.pdf$/i, '') })
+            setPdfMsg(id != null
+              ? `« ${f.name} » importé comme document générique — disponible en pièce jointe des priorités et des relances.`
+              : 'Échec du téléversement (PDF de 25 Mo maximum).')
+          }} />
+        <button onClick={() => pdfRef.current?.click()} style={btn()} title="Déposer un PDF existant (brochure, plaquette…) dans la bibliothèque, sans en faire un modèle">📎 Importer un PDF…</button>
         <button onClick={() => setEditing({ name: '', code: '', format: 'pdf', active: true, body: '<h1>Titre du document</h1>\n<p>Bonjour {{prenom}},</p>\n', variables: [], stages: [] })} style={primary}>＋ Nouveau modèle</button>
       </div>
+      {pdfMsg && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '9px 12px', marginBottom: 14, fontSize: '12.5px', color: '#5C5950' }}>
+          <span style={{ flex: 1 }}>{pdfMsg}</span>
+          <button onClick={() => setPdfMsg('')} style={mini} aria-label="Masquer">✕</button>
+        </div>
+      )}
 
       <div style={{ border: '1px solid rgba(35,34,32,.08)', borderRadius: 12, overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 16px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
