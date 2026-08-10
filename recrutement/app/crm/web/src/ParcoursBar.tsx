@@ -22,6 +22,7 @@ import { useEffect, useRef, useState } from 'react'
 import { clamp, type Candidate, type Stage } from './data'
 
 const ACCENT = '#8D1D2C'
+const APRICOT = '#E38A3C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 const DONE = '#1A6629'
 const DONE_BG = '#E7F2EA'
@@ -96,7 +97,7 @@ export default function ParcoursBar({ stages, candidate, mode, viewIdx, onStep }
             <span key={i} style={{ display: 'contents' }}>
               {/* Le trait de bascule : à gauche un contact, à droite un candidat. */}
               {basc >= 0 && i === basc + 1 && (
-                <span aria-hidden style={{ width: 1, height: 13, background: 'rgba(35,34,32,.32)', flex: '0 0 auto', margin: '0 2px' }} />
+                <span aria-hidden style={{ width: 1, height: 13, background: 'rgba(227,138,60,.75)', flex: '0 0 auto', margin: '0 2px' }} />
               )}
               <span style={{
                 flex: '1 1 0', minWidth: 0, height: 6, borderRadius: 3,
@@ -156,10 +157,10 @@ export default function ParcoursBar({ stages, candidate, mode, viewIdx, onStep }
               {/* Bascule : le parcours change de nature ici. */}
               {basc >= 0 && i === basc + 1 && (
                 <span aria-hidden title="Le contact devient candidat"
-                  style={{ flex: '0 0 auto', alignSelf: 'stretch', width: 0, borderLeft: '1px dashed rgba(141,29,44,.45)', margin: '2px 7px 0' }} />
+                  style={{ flex: '0 0 auto', alignSelf: 'stretch', width: 0, borderLeft: '1px dashed rgba(227,138,60,.7)', margin: '2px 7px 0' }} />
               )}
               <button type="button" onClick={() => onStep?.(i)}
-                title={`${i + 1}. ${s.name}${attente ? ' — en attente du candidat' : ''}${i === cur ? ' (étape en cours)' : ''}`}
+                title={`${i + 1}. ${s.name}${attente ? ' — en attente du candidat' : ''}${i === basc ? ' — le contact devient candidat ici' : ''}${i === cur ? ' (étape en cours)' : ''}`}
                 style={{
                   flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5,
                   border: 'none', background: 'none', padding: '2px 1px 0', cursor: onStep ? 'pointer' : 'default', fontFamily: FONT,
@@ -170,7 +171,7 @@ export default function ParcoursBar({ stages, candidate, mode, viewIdx, onStep }
                   <span style={{
                     width: 22, height: 22, flex: '0 0 auto', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                     fontSize: '10.5px', fontWeight: 700, background: attente && et === 'todo' ? 'transparent' : bg, color: attente && et === 'todo' ? '#8A6215' : fg,
-                    border: consultee ? `2px solid ${ACCENT}` : (attente && et === 'todo' ? '1px dashed rgba(158,113,35,.7)' : '1px solid transparent'),
+                    border: consultee ? `2px solid ${ACCENT}` : i === basc ? `2px solid ${APRICOT}` : (attente && et === 'todo' ? '1px dashed rgba(158,113,35,.7)' : '1px solid transparent'),
                     boxShadow: consultee ? '0 0 0 3px rgba(141,29,44,.12)' : undefined,
                     boxSizing: 'border-box', transition: 'background .18s',
                   }}>{et === 'done' ? '✓' : i + 1}</span>
