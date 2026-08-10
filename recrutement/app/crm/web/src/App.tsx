@@ -315,7 +315,9 @@ export default function App() {
   const [pipePrio, setPipePrio] = useState<string[]>([])
   // « À traiter » : ne garder que les candidats sur lesquels il y a du travail
   // aujourd'hui — ceux dont un rappel de l'agenda est échu ou tombe ce jour.
-  const [pipeTodo, setPipeTodo] = useState(false)
+  // Trois positions : tous · ceux qui ont un rappel à traiter · ceux qui n'ont
+  // aucun point d'agenda (les oubliés du classement).
+  const [pipeTodo, setPipeTodo] = useState<'off' | 'todo' | 'none'>('off')
   // E-mail de priorité en cours de relecture (rien n'est envoyé avant validation).
   const [prioMail, setPrioMail] = useState<{ mail: PriorityMail; candidate: string } | null>(null)
   // Suite d'étape : date du prochain contact convenu avec le candidat.
@@ -1031,19 +1033,25 @@ export default function App() {
   }
   const pipeMaxEff = pipeMax > 0 ? Math.min(pipeMax, N) : N
   const pipeStageOn = pipeMin > 1 || pipeMaxEff < N
-  const pipeFiltersOn = pipeStageOn || pipeMods !== 'all' || pipePrio.length > 0 || pipeTodo
+  const pipeFiltersOn = pipeStageOn || pipeMods !== 'all' || pipePrio.length > 0 || pipeTodo !== 'off'
   // Candidats « à traiter » : ceux dont un rappel de l'agenda est échu ou tombe
   // aujourd'hui. Même source que la file de l'agenda et de l'Accueil.
   const todoNames = useMemo(() => {
     const end = new Date(); end.setHours(23, 59, 59, 999)
     return new Set(reminders.filter((r) => new Date(r.dueAt.replace(' ', 'T')).getTime() <= end.getTime()).map((r) => r.candidate))
   }, [reminders])
+  // Tout candidat ayant au moins un rappel ouvert, quelle que soit son échéance.
+  const remindedNames = useMemo(() => new Set(reminders.map((r) => r.candidate)), [reminders])
+  const noAgendaCount = useMemo(
+    () => s.candidates.filter((c) => !isAbandoned(c) && !remindedNames.has(c.name)).length,
+    [s.candidates, remindedNames])
   const pipelineCands = pipelineCandsAll.filter(({ c }) => {
     const sn = clamp(c.stageIdx, N) + 1
     if (sn < pipeMin || sn > pipeMaxEff) return false
     // Aucun badge de priorité pressé = toutes les priorités, non classés compris.
     if (pipePrio.length > 0 && !pipePrio.includes(c.priority ?? '')) return false
-    if (pipeTodo && !todoNames.has(c.name)) return false
+    if (pipeTodo === 'todo' && !todoNames.has(c.name)) return false
+    if (pipeTodo === 'none' && remindedNames.has(c.name)) return false
     if (pipeMods !== 'all') {
       const done = candModsDone(c)
       if (done === null) return false
@@ -1215,14 +1223,21 @@ export default function App() {
                 </span>
                 {/* « À traiter » : la liste se réduit aux candidats qui ont un
                     rappel échu ou du jour dans l'agenda — la charge réelle. */}
-                <button onClick={() => setPipeTodo((v) => !v)} aria-pressed={pipeTodo}
-                  title="Ne garder que les candidats dont un rappel de l'agenda est échu ou tombe aujourd'hui"
+                <button onClick={() => setPipeTodo((v) => (v === 'off' ? 'todo' : v === 'todo' ? 'none' : 'off'))} aria-pressed={pipeTodo !== 'off'}
+                  title={pipeTodo === 'todo'
+                    ? "Candidats dont un rappel est échu ou tombe aujourd'hui — cliquez pour voir ceux sans aucun point d'agenda"
+                    : pipeTodo === 'none'
+                      ? "Candidats sans aucun rappel planifié : ceux qui ne reviendront pas d'eux-mêmes — cliquez pour tout afficher"
+                      : "Filtrer sur la charge du jour, puis sur les candidats sans point d'agenda"}
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: 'inherit', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600,
-                    background: pipeTodo ? '#8D1D2C' : '#fff', color: pipeTodo ? '#fff' : '#5C5950',
-                    border: '1px solid ' + (pipeTodo ? '#8D1D2C' : 'rgba(35,34,32,.12)'),
+                    background: pipeTodo === 'todo' ? '#8D1D2C' : pipeTodo === 'none' ? '#8A6215' : '#fff',
+                    color: pipeTodo === 'off' ? '#5C5950' : '#fff',
+                    border: '1px solid ' + (pipeTodo === 'todo' ? '#8D1D2C' : pipeTodo === 'none' ? '#8A6215' : 'rgba(35,34,32,.12)'),
                   }}>
-                  ⏰ À traiter{todoNames.size > 0 ? ` (${todoNames.size})` : ''}
+                  {pipeTodo === 'none'
+                    ? `○ Sans point d'agenda${noAgendaCount > 0 ? ` (${noAgendaCount})` : ''}`
+                    : `⏰ À traiter${todoNames.size > 0 ? ` (${todoNames.size})` : ''}`}
                 </button>
                 {/* Priorité : badges cumulables — presser A et B pour ne garder
                     que les dossiers chauds et tièdes. */}
@@ -1262,7 +1277,7 @@ export default function App() {
                 {pipeFiltersOn && (
                   <>
                     <span style={{ fontSize: '12px', color: '#8A847C' }}>{pipelineCands.length} / {pipelineCandsAll.length} candidat{pipelineCandsAll.length > 1 ? 's' : ''}</span>
-                    <button onClick={() => { setPipeMin(1); setPipeMax(0); setPipeMods('all'); setPipePrio([]); setPipeTodo(false) }}
+                    <button onClick={() => { setPipeMin(1); setPipeMax(0); setPipeMods('all'); setPipePrio([]); setPipeTodo('off') }}
                       style={{ border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', fontWeight: 600, color: '#8A847C', textDecoration: 'underline', padding: 0 }}>
                       Réinitialiser
                     </button>
