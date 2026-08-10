@@ -1607,7 +1607,7 @@ export default function App() {
                         <div style={{ fontSize: '17px', fontWeight: 600, letterSpacing: '-.01em' }}>{pc.name}</div>
                       </div>
                       <div style={{ marginLeft: 'auto', display: 'flex', gap: 9, flex: '0 0 auto' }}>
-                        <button onClick={() => set({ openCand: parcoursCand })} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fiche complète</button>
+                        <button onClick={() => set({ openCand: parcoursCand, stageModalOpen: true, viewStage: null })} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fiche complète</button>
                         <button onClick={() => { setParcoursCand(null); setParcoursStep(null) }} aria-label="Replier le parcours" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
                       </div>
                     </div>
@@ -2301,6 +2301,10 @@ export default function App() {
                 })()}
                 {/* Chatbox : le fil avec l'espace candidat (bulle 💬). Réservé aux
                     candidats qui ont un e-mail — c'est la clé de leur portail. */}
+                {/* Fil d'activité en tête : ouvrir un dossier, c'est d'abord
+                    demander « où en est-on avec cette personne ». Il était
+                    replié sous « voir la fiche », donc invisible par défaut. */}
+                <CandidateTimeline messages={candMsgs} appointments={candAppts} notes={cd.notes} stages={s.stages} currentStage={csidx} onToggleStar={toggleNoteStar} />
                 {(cd.email ?? '').includes('@') && <ChatPanel email={cd.email!.trim().toLowerCase()} candName={cd.name} stageIdx={csidx} stageName={mStage?.name ?? ''} />}
                 {candInfoOpen && (
                   <div style={{ animation: 'crmUp .2s ease', marginBottom: 20 }}>
@@ -2412,7 +2416,6 @@ export default function App() {
                         qui sont désormais la source unique affichée ici. */}
                     <CandidateFormAnswers email={cd.email ?? ''} />
                     <PinnedNotes notes={cd.notes} onToggleStar={toggleNoteStar} />
-                    <CandidateTimeline messages={candMsgs} appointments={candAppts} notes={cd.notes} stages={s.stages} currentStage={csidx} onToggleStar={toggleNoteStar} />
                   </div>
                 )}
                 <button className="crm-card" onClick={() => set({ stageModalOpen: true, viewStage: null })} style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: 24, cursor: 'pointer', transition: 'border-color .2s,box-shadow .25s' }}>
@@ -2553,10 +2556,11 @@ export default function App() {
 
         {/* STAGE MODAL */}
         {cd && s.stageModalOpen && (
-          <div style={{ position: 'fixed', inset: 0, zIndex: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div style={{ position: 'fixed', inset: 0, zIndex: 120 }}>
             <div onClick={() => set({ stageModalOpen: false, viewStage: null, noteDraft: '', notePrivate: true })} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.46)', backdropFilter: 'blur(3px)' }} />
-            {/* Largeur : 560 px + 40 % (demande client). */}
-            <div ref={modalRef} tabIndex={-1} style={{ position: 'relative', width: 'min(784px,96vw)', maxHeight: '88vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, boxShadow: '0 24px 60px rgba(28,59,46,.26)', outline: 'none', animation: 'crmUp .25s ease' }}>
+            {/* Posée à DROITE, dans la même colonne que la fiche : les deux se
+                lisent d'un seul mouvement au lieu de se recouvrir en diagonale. */}
+            <div ref={modalRef} tabIndex={-1} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(784px,96vw)', overflowY: 'auto', background: '#FCFBF8', boxShadow: '-16px 0 40px rgba(28,59,46,.2)', outline: 'none', animation: 'crmSlide .25s ease' }}>
               <div style={{ position: 'sticky', top: 0, zIndex: 2, background: 'rgba(252,251,248,.96)', backdropFilter: 'blur(10px)', borderBottom: '1px solid rgba(35,34,32,.08)', padding: '20px 24px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 6 }}>{viewingPast ? 'Étape validée · consultation' : 'Étape en cours'} · {cd.name}</div>
