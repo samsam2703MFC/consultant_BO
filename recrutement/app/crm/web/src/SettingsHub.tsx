@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type AdCampaign, type Campaign } from './api'
+import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type AdCampaign, type Campaign, listPriorities, listDocuments, type PriorityTier, type PriorityTierEdit, type DocItem } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
@@ -122,6 +122,7 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
         <LocationsBlock settings={settings} onSaved={onSaved} />
         <NotificationsBlock settings={settings} />
         <ClosureReasonsBlock settings={settings} onSaved={onSaved} />
+        <PriorityTiersBlock />
         <CampaignsBlock />
         <PubliciteBlock settings={settings} onSaved={onSaved} />
       </>)}
@@ -424,6 +425,93 @@ function ClosureReasonsBlock({ settings, onSaved }: { settings: AiSettings; onSa
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.08)' }}>
         <Saved msg={msg} />
         <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer les motifs'}</button>
+      </div>
+    </Section>
+  )
+}
+
+/**
+ * Modèles par priorité — le geste commercial attaché à A, B, C et D : délai du
+ * rappel interne, document joint et e-mail proposé au candidat. Un objet vide
+ * = pas d'e-mail pour cette priorité (cas de A et B, qui se traitent au
+ * téléphone). L'envoi reste manuel : le consultant relit avant d'expédier.
+ */
+function PriorityTiersBlock() {
+  const [tiers, setTiers] = useState<PriorityTier[]>([])
+  const [docs, setDocs] = useState<DocItem[]>([])
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  useEffect(() => {
+    void listPriorities().then(setTiers)
+    void listDocuments().then((all) => setDocs(all.filter((d) => !d.prospect)))
+  }, [])
+  const patch = (code: string, k: keyof PriorityTier, v: string | number) =>
+    setTiers((l) => l.map((t) => (t.code === code ? { ...t, [k]: v } : t)))
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const payload: Record<string, PriorityTierEdit> = {}
+    tiers.forEach((t) => {
+      payload[t.code] = {
+        label: t.label, action: t.action, amount: Number(t.amount) || 0,
+        documentId: Number(t.documentId) || 0, mailSubject: t.mailSubject, mailBody: t.mailBody,
+      }
+    })
+    const r = await saveSettings({ priorityTiers: payload })
+    setSaving(false)
+    if (r) { setTiers(await listPriorities()); setMsg({ ok: true, text: 'Modèles enregistrés — repris dans les badges, les infobulles et les rappels.' }) }
+    else setMsg({ ok: false, text: "Échec de l'enregistrement." })
+  }
+  const TONE: Record<string, string> = { A: '#8D1D2C', B: '#8A6215', C: '#2E5E8C', D: '#5C5950' }
+  return (
+    <Section icon="🎯" title="Priorités A / B / C / D" subtitle="Le délai de rappel, le document et l'e-mail proposés pour chaque priorité."
+      status={<Dot on={tiers.some((t) => t.hasMail)} />}
+      help={<>Classer un candidat pose sa priorité et <b>planifie un rappel interne</b> selon le délai ci-dessous. Si la priorité porte un <b>e-mail</b>, un bouton « Envoyer le modèle » apparaît sur sa fiche : rien ne part sans votre relecture. Le <b>document</b> proposé vient de la bibliothèque (Paramètres → Documents) et doit être <b>générique</b>, c'est-à-dire rattaché à aucun candidat. Variables disponibles dans l'objet et le corps : {'{prenom} {nom} {etape} {zone} {date} {portail}'}.</>}>
+      {tiers.length === 0 && <p style={lcHint}>Chargement des priorités…</p>}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {tiers.map((t) => (
+          <div key={t.code} style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: '14px 16px', background: '#fff' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, borderRadius: 999, padding: '3px 11px', fontSize: '12px', fontWeight: 700, color: '#fff', background: TONE[t.code] ?? '#5C5950' }}>{t.code}</span>
+              <input style={{ ...input, flex: '0 1 190px', padding: '7px 10px', fontSize: '13px' }} value={t.label} onChange={(e) => patch(t.code, 'label', e.target.value)} placeholder="Libellé" />
+              <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{t.range}</span>
+            </div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+              <div style={{ flex: '0 1 190px' }}>
+                <label style={label}>Rappel après</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <input type="number" min={0} style={{ ...input, width: 78, padding: '7px 10px', fontSize: '13px' }} value={t.amount} onChange={(e) => patch(t.code, 'amount', Math.max(0, parseInt(e.target.value, 10) || 0))} />
+                  <span style={{ fontSize: '12.5px', color: '#8A847C' }}>{t.delayLabel.replace(/^\d+\s*/, '')}</span>
+                </div>
+              </div>
+              <div style={{ flex: 1, minWidth: 230 }}>
+                <label style={label}>Document joint</label>
+                <select style={{ ...input, appearance: 'auto', cursor: 'pointer', padding: '7px 10px', fontSize: '13px' }}
+                  value={String(t.documentId)} onChange={(e) => patch(t.code, 'documentId', Number(e.target.value))}>
+                  <option value="0">Aucun document</option>
+                  {docs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>
+              </div>
+            </div>
+            <div style={{ marginBottom: 10 }}>
+              <label style={label}>Action recommandée <span style={{ color: '#B8B2A8', fontWeight: 400 }}>— texte affiché dans l'infobulle (i)</span></label>
+              <input style={{ ...input, padding: '7px 10px', fontSize: '13px' }} value={t.action} onChange={(e) => patch(t.code, 'action', e.target.value)} />
+            </div>
+            <div style={{ marginBottom: 8 }}>
+              <label style={label}>E-mail — objet <span style={{ color: '#B8B2A8', fontWeight: 400 }}>— vide = pas d'e-mail pour cette priorité</span></label>
+              <input style={{ ...input, padding: '7px 10px', fontSize: '13px' }} value={t.mailSubject} onChange={(e) => patch(t.code, 'mailSubject', e.target.value)} placeholder="ex. Votre projet de franchise, {prenom}" />
+            </div>
+            {t.mailSubject.trim() !== '' && (
+              <div>
+                <label style={label}>E-mail — corps</label>
+                <textarea rows={4} style={{ ...input, resize: 'vertical', lineHeight: 1.5, padding: '9px 10px', fontSize: '13px' }} value={t.mailBody} onChange={(e) => patch(t.code, 'mailBody', e.target.value)} placeholder={"Bonjour {prenom},\n\nVous trouverez notre brochure en pièce jointe…"} />
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.08)' }}>
+        <Saved msg={msg} />
+        <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving || tiers.length === 0} onClick={save}>{saving ? '…' : 'Enregistrer les modèles'}</button>
       </div>
     </Section>
   )

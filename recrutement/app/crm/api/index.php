@@ -2374,6 +2374,11 @@ function followup_portal_password(string $email, array $c): string
  */
 function followup_attachments(array $cfg, array $c): array
 {
+    // La priorité l'emporte (décision client) : si le candidat est classé dans
+    // une priorité qui porte déjà un document, la relance d'étape n'attache pas
+    // le sien — sans quoi la même brochure partirait deux fois.
+    $tier = priority_tier((string) ($c['priority'] ?? ''));
+    if ($tier && (int) $tier['documentId'] > 0) return [];
     $id = isset($cfg['documentId']) ? (int) $cfg['documentId'] : 0;
     if ($id <= 0) return [];
     try {
@@ -3637,22 +3642,56 @@ function ensure_crm_marketing_schema(): void
  * dans l'infobulle (i), et le délai du rappel interne créé dans la foulée.
  * Source unique : le navigateur lit ces valeurs via GET /priorities, il n'en
  * code aucune en dur. */
+/** Libellé lisible d'un délai — dérivé, jamais saisi (il suivrait mal la valeur). */
+function priority_delay_label(array $t): string
+{
+    $n = max(0, (int) $t['amount']);
+    if (($t['unit'] ?? 'days') === 'hours') return $n . ' h';
+    return $n . ' jour' . ($n > 1 ? 's' : '') . (!empty($t['business']) ? ' ouvré' . ($n > 1 ? 's' : '') : '');
+}
+
 function priority_tiers(): array
 {
-    return [
+    // Socle : ce que le métier peut ajuster vit dans crm_settings.priority_tiers,
+    // le reste (code, plage de score, nature du délai) reste structurel.
+    $base = [
         ['code' => 'A', 'label' => 'Chaud', 'minScore' => 70, 'range' => 'Score ≥ 70',
          'action' => "Appel du franchiseur sous 48 h + envoi du dossier de candidature.",
-         'delayLabel' => '48 h', 'amount' => 48, 'unit' => 'hours', 'business' => true],
+         'amount' => 48, 'unit' => 'hours', 'business' => true,
+         'documentId' => 0, 'mailSubject' => '', 'mailBody' => ''],
         ['code' => 'B', 'label' => 'Tiède', 'minScore' => 50, 'range' => 'Score 50 – 69',
          'action' => "Appel sous 5 jours : qualifier budget, apport et timing.",
-         'delayLabel' => '5 jours ouvrés', 'amount' => 5, 'unit' => 'days', 'business' => true],
+         'amount' => 5, 'unit' => 'days', 'business' => true,
+         'documentId' => 0, 'mailSubject' => '', 'mailBody' => ''],
         ['code' => 'C', 'label' => 'À nourrir', 'minScore' => 30, 'range' => 'Score 30 – 49',
          'action' => "Séquence e-mail + invitation à la réunion d'information.",
-         'delayLabel' => '15 jours', 'amount' => 15, 'unit' => 'days', 'business' => false],
+         'amount' => 15, 'unit' => 'days', 'business' => false,
+         'documentId' => 0, 'mailSubject' => '', 'mailBody' => ''],
         ['code' => 'D', 'label' => 'Froid', 'minScore' => 0, 'range' => 'Score 0 – 29',
          'action' => "Newsletter, relance à 3 mois.",
-         'delayLabel' => '90 jours', 'amount' => 90, 'unit' => 'days', 'business' => false],
+         'amount' => 30, 'unit' => 'days', 'business' => false,
+         'documentId' => 0, 'mailSubject' => '', 'mailBody' => ''],
     ];
+    $ov = ($raw = setting('priority_tiers')) ? json_decode($raw, true) : null;
+    if (is_array($ov)) {
+        foreach ($base as $i => $t) {
+            $o = $ov[$t['code']] ?? null;
+            if (!is_array($o)) continue;
+            // Libellé et action : une valeur vide retombe sur le socle (on ne
+            // veut pas d'une priorité sans nom). Objet et corps, eux, peuvent
+            // être vidés — c'est ainsi qu'on désactive l'e-mail d'une priorité.
+            foreach (['label', 'action'] as $k) {
+                if (isset($o[$k]) && trim((string) $o[$k]) !== '') $base[$i][$k] = (string) $o[$k];
+            }
+            foreach (['mailSubject', 'mailBody'] as $k) {
+                if (array_key_exists($k, $o)) $base[$i][$k] = (string) $o[$k];
+            }
+            if (isset($o['amount'])) $base[$i]['amount'] = max(0, (int) $o['amount']);
+            if (isset($o['documentId'])) $base[$i]['documentId'] = max(0, (int) $o['documentId']);
+        }
+    }
+    foreach ($base as $i => $t) $base[$i]['delayLabel'] = priority_delay_label($t);
+    return $base;
 }
 function priority_tier(string $code): ?array
 {
@@ -5692,10 +5731,72 @@ try {
     /* --- priorités A/B/C/D + rappels internes (aucun envoi au candidat) --- */
     if ($method === 'GET' && $path === '/priorities') {
         // Le navigateur n'écrit aucun libellé ni délai en dur : il les lit ici.
-        out(['tiers' => array_map(static fn(array $t): array => [
-            'code' => $t['code'], 'label' => $t['label'], 'range' => $t['range'],
-            'action' => $t['action'], 'delayLabel' => $t['delayLabel'],
-        ], priority_tiers())]);
+        // Même source pour les badges et pour l'écran de réglages.
+        $names = [];
+        try {
+            foreach (db()->query('SELECT id, name FROM crm_documents')->fetchAll() as $d) $names[(int) $d['id']] = (string) $d['name'];
+        } catch (Throwable $e) { /* bibliothèque absente : pas de nom */ }
+        out(['tiers' => array_map(static function (array $t) use ($names): array {
+            $doc = (int) $t['documentId'];
+            return [
+                'code' => $t['code'], 'label' => $t['label'], 'range' => $t['range'],
+                'action' => $t['action'], 'delayLabel' => $t['delayLabel'], 'amount' => (int) $t['amount'],
+                'documentId' => $doc, 'documentName' => $doc > 0 ? ($names[$doc] ?? "document #$doc") : '',
+                'mailSubject' => $t['mailSubject'], 'mailBody' => $t['mailBody'],
+                'hasMail' => trim((string) $t['mailSubject']) !== '',
+            ];
+        }, priority_tiers())]);
+    }
+
+    /* E-mail de priorité, préparé mais PAS envoyé : le consultant relit puis
+       déclenche l'envoi lui-même (POST /messages avec attachDocumentId). */
+    if ($method === 'GET' && $path === '/priority-mail') {
+        ensure_crm_marketing_schema();
+        $name = trim((string) ($_GET['candidate'] ?? ''));
+        if ($name === '') out(['ok' => false, 'reason' => 'bad_request'], 422);
+        $st = db()->prepare('SELECT * FROM crm_candidates WHERE name = ? LIMIT 1');
+        $st->execute([$name]);
+        $c = $st->fetch();
+        if (!$c) out(['ok' => false, 'reason' => 'not_found'], 404);
+        $tier = priority_tier((string) ($c['priority'] ?? ''));
+        if (!$tier) out(['ok' => false, 'reason' => 'no_priority']);
+        if (trim((string) $tier['mailSubject']) === '') out(['ok' => false, 'reason' => 'no_template', 'code' => $tier['code']]);
+        $email = trim((string) ($c['email'] ?? ''));
+        $stage = '';
+        try {
+            $sq = db()->prepare('SELECT name FROM crm_stages WHERE position = ? LIMIT 1');
+            $sq->execute([(int) ($c['stage_idx'] ?? 0)]);
+            $stage = (string) ($sq->fetchColumn() ?: '');
+        } catch (Throwable $e) { /* étape inconnue : variable vide */ }
+        $vars = [
+            'prenom' => trim(explode(' ', trim((string) $c['name']))[0] ?? ''),
+            'nom' => (string) $c['name'], 'email' => $email,
+            'zone' => (string) ($c['zone'] ?? ''), 'etape' => $stage,
+            'date' => (new DateTime('now', new DateTimeZone('Europe/Brussels')))->format('d/m/Y'),
+            'portail' => crm_portal_url(), 'formulaire' => '',
+        ];
+        $docId = (int) $tier['documentId'];
+        $docName = '';
+        if ($docId > 0) {
+            $dq = db()->prepare('SELECT name FROM crm_documents WHERE id = ?');
+            $dq->execute([$docId]);
+            $docName = (string) ($dq->fetchColumn() ?: '');
+        }
+        // Déjà parti ? On regarde l'étiquette laissée par le précédent envoi.
+        $sentAt = '';
+        try {
+            $mq = db()->prepare("SELECT created_at FROM crm_messages
+                                  WHERE prospect = ? AND tags LIKE ? AND status = 'envoye'
+                                  ORDER BY id DESC LIMIT 1");
+            $mq->execute([$name, '%Priorité ' . $tier['code'] . '%']);
+            $sentAt = (string) ($mq->fetchColumn() ?: '');
+        } catch (Throwable $e) { /* journal indisponible */ }
+        out([
+            'ok' => true, 'code' => $tier['code'], 'label' => $tier['label'],
+            'to' => $email, 'subject' => followup_apply_vars((string) $tier['mailSubject'], $vars),
+            'body' => followup_apply_vars((string) $tier['mailBody'], $vars),
+            'documentId' => $docId, 'documentName' => $docName, 'sentAt' => $sentAt,
+        ]);
     }
     if ($method === 'GET' && $path === '/reminders') {
         out(['reminders' => reminders_open()]);
@@ -6094,6 +6195,22 @@ try {
         // Prompt du bouton « Corriger » des annotations : vide = retour au défaut.
         if (isset($b['followupDefaults']) && is_array($b['followupDefaults'])) {
             setting_put('followup_defaults', json_encode($b['followupDefaults'], JSON_UNESCAPED_UNICODE));
+        }
+        // Modèles par priorité : libellé, action, délai, document joint, e-mail.
+        if (isset($b['priorityTiers']) && is_array($b['priorityTiers'])) {
+            $clean = [];
+            foreach ($b['priorityTiers'] as $code => $t) {
+                if (!in_array($code, ['A', 'B', 'C', 'D'], true) || !is_array($t)) continue;
+                $clean[$code] = [
+                    'label' => mb_substr(trim((string) ($t['label'] ?? '')), 0, 40),
+                    'action' => mb_substr(trim((string) ($t['action'] ?? '')), 0, 400),
+                    'amount' => max(0, (int) ($t['amount'] ?? 0)),
+                    'documentId' => max(0, (int) ($t['documentId'] ?? 0)),
+                    'mailSubject' => mb_substr(trim((string) ($t['mailSubject'] ?? '')), 0, 200),
+                    'mailBody' => (string) ($t['mailBody'] ?? ''),
+                ];
+            }
+            setting_put('priority_tiers', json_encode($clean, JSON_UNESCAPED_UNICODE));
         }
         if (isset($b['notePolishPrompt'])) {
             setting_put('note_polish_prompt', trim((string) $b['notePolishPrompt']));

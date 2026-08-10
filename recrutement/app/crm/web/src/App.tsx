@@ -4,8 +4,8 @@ import {
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
   freshness, freshTip, nowDb,
 } from './data'
-import { PriorityPicker, PriorityBadge, priorityTone } from './Priority'
-import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, setCandidatePriority, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone } from './Priority'
+import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -316,6 +316,8 @@ export default function App() {
   // « À traiter » : ne garder que les candidats sur lesquels il y a du travail
   // aujourd'hui — ceux dont un rappel de l'agenda est échu ou tombe ce jour.
   const [pipeTodo, setPipeTodo] = useState(false)
+  // E-mail de priorité en cours de relecture (rien n'est envoyé avant validation).
+  const [prioMail, setPrioMail] = useState<{ mail: PriorityMail; candidate: string } | null>(null)
   const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string } | null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
@@ -1829,6 +1831,16 @@ export default function App() {
                                         else showFlash(false, "La priorité n'a pas pu être enregistrée.")
                                       })
                                     }} />
+                                  {/* Le modèle commercial de la priorité : préparé
+                                      ici, envoyé seulement après relecture. */}
+                                  {!!cd.priority && priorityTiers.find((t) => t.code === cd.priority)?.hasMail && (
+                                    <button onClick={() => { void priorityMail(cd.name).then((m) => { if (m?.ok) setPrioMail({ mail: m, candidate: cd.name }); else showFlash(false, "Aucun modèle d'e-mail pour cette priorité.") }) }}
+                                      style={{ marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                                      ✉ Envoyer le modèle {cd.priority}
+                                      {priorityTiers.find((t) => t.code === cd.priority)?.documentName
+                                        ? <span style={{ color: '#8A847C', fontWeight: 400 }}>· {priorityTiers.find((t) => t.code === cd.priority)?.documentName}</span> : null}
+                                    </button>
+                                  )}
                                 </div>
                               </>
                             )
@@ -2479,6 +2491,11 @@ export default function App() {
             })
           }}
         />
+      )}
+      {prioMail && (
+        <PriorityMailModal mail={prioMail.mail} candidate={prioMail.candidate}
+          onClose={() => setPrioMail(null)}
+          onSent={(msg) => { setPrioMail(null); showFlash(true, msg) }} />
       )}
       {flash && (
         <div onClick={() => setFlash(null)} style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 200, maxWidth: 'min(560px, 92vw)', background: flash.ok ? '#12321F' : '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 18px', fontSize: '13.5px', fontWeight: 500, lineHeight: 1.5, boxShadow: '0 12px 32px rgba(20,19,18,.28)', cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, animation: 'crmUp .2s ease' }}>

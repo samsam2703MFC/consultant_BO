@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PriorityTier } from './api'
+import { sendMessage, type PriorityTier, type PriorityMail } from './api'
 
 /**
  * Priorité commerciale A / B / C / D — sélecteur du formulaire d'ajout, badge,
@@ -133,6 +133,68 @@ export function PriorityPicker({ value, onChange, tiers }: {
         )
       })}
       <PriorityInfo code={value || tiers[0].code} tiers={tiers} />
+    </div>
+  )
+}
+
+/**
+ * Relecture avant envoi de l'e-mail de priorité. Rien ne part tant que le
+ * consultant n'a pas cliqué : objet et corps restent modifiables ici, et la
+ * pièce jointe est annoncée par son nom.
+ */
+export function PriorityMailModal({ mail, candidate, onClose, onSent }: {
+  mail: PriorityMail; candidate: string; onClose: () => void; onSent: (msg: string) => void
+}) {
+  const [subject, setSubject] = useState(mail.subject ?? '')
+  const [body, setBody] = useState(mail.body ?? '')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const inp: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13.5px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
+  const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 5 }
+  const send = async () => {
+    if (busy || !subject.trim()) return
+    setBusy(true); setErr('')
+    const r = await sendMessage({
+      prospect: candidate, direction: 'sortant', channel: 'email',
+      to: mail.to, subject: subject.trim(), body,
+      attachDocumentId: mail.documentId && mail.documentId > 0 ? mail.documentId : undefined,
+      tags: ['Priorité ' + (mail.code ?? ''), 'Modèle'],
+    })
+    setBusy(false)
+    if (r.ok && !r.error) onSent(`E-mail « ${subject.trim()} » envoyé à ${candidate}.`)
+    else setErr(r.error ? `Échec de l'envoi : ${r.error}` : "Échec de l'envoi.")
+  }
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />
+      <div style={{ position: 'relative', width: 'min(620px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, padding: '22px', boxShadow: '0 24px 60px rgba(28,25,22,.34)', fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+          <span style={{ fontSize: '19px', fontWeight: 400, letterSpacing: '-.01em', flex: 1 }}>Modèle {mail.code} — {mail.label}</span>
+          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
+        </div>
+        <div style={{ fontSize: '12.5px', color: '#8A847C', marginBottom: 16, lineHeight: 1.5 }}>
+          Relisez avant d'envoyer — rien n'est parti pour l'instant. Destinataire : <b style={{ color: '#232220' }}>{mail.to || '—'}</b>
+          {mail.sentAt ? <> · <span style={{ color: '#9B2C2C' }}>déjà envoyé le {mail.sentAt.slice(0, 10)}</span></> : null}
+        </div>
+        {!mail.to && <div style={{ background: '#FBEEEF', border: '1px solid rgba(155,44,44,.25)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', color: '#9B2C2C', marginBottom: 14 }}>Ce candidat n'a pas d'e-mail : renseignez-le sur sa fiche avant d'envoyer.</div>}
+        <div style={{ marginBottom: 12 }}><label style={lbl}>Objet</label><input style={inp} value={subject} onChange={(e) => setSubject(e.target.value)} /></div>
+        <div style={{ marginBottom: 12 }}><label style={lbl}>Message</label><textarea rows={9} style={{ ...inp, resize: 'vertical', lineHeight: 1.55 }} value={body} onChange={(e) => setBody(e.target.value)} /></div>
+        {mail.documentId && mail.documentId > 0 ? (
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F1ECE4', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', color: '#5C5950', marginBottom: 14 }}>
+            📎 <b style={{ fontWeight: 600, color: '#232220' }}>{mail.documentName || 'document'}</b> joint automatiquement
+          </div>
+        ) : (
+          <div style={{ fontSize: '12px', color: '#B8B2A8', marginBottom: 14 }}>Aucun document joint à cette priorité.</div>
+        )}
+        {err && <div style={{ background: '#FBEEEF', border: '1px solid rgba(155,44,44,.25)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', color: '#9B2C2C', marginBottom: 12 }}>{err}</div>}
+        <div style={{ display: 'flex', gap: 9, justifyContent: 'flex-end' }}>
+          <button onClick={onClose} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '10px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+          <button onClick={send} disabled={busy || !subject.trim() || !mail.to}
+            style={{ border: 'none', background: '#8D1D2C', color: '#fff', borderRadius: 999, padding: '10px 20px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: (busy || !subject.trim() || !mail.to) ? 0.55 : 1 }}>
+            {busy ? 'Envoi…' : 'Envoyer'}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

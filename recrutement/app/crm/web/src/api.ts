@@ -435,7 +435,29 @@ export async function createCandidate(data: {
 /* ---- Priorités A/B/C/D + rappels internes --------------------------------
  * Libellés, plages de score, actions recommandées et délais viennent du
  * serveur (GET /priorities) : rien n'est écrit en dur côté navigateur. */
-export type PriorityTier = { code: string; label: string; range: string; action: string; delayLabel: string }
+export type PriorityTier = {
+  code: string; label: string; range: string; action: string; delayLabel: string; amount: number
+  /** Modèle commercial de la priorité : document joint + e-mail au candidat. */
+  documentId: number; documentName: string; mailSubject: string; mailBody: string; hasMail: boolean
+}
+/** Champs d'un modèle de priorité que le métier peut ajuster. */
+export type PriorityTierEdit = {
+  label: string; action: string; amount: number
+  documentId: number; mailSubject: string; mailBody: string
+}
+/** E-mail de priorité préparé par le serveur — variables déjà remplacées. */
+export type PriorityMail = {
+  ok: boolean; reason?: string; code?: string; label?: string
+  to?: string; subject?: string; body?: string
+  documentId?: number; documentName?: string; sentAt?: string
+}
+export async function priorityMail(candidate: string): Promise<PriorityMail | null> {
+  try {
+    const r = await apiFetch('/priority-mail?candidate=' + encodeURIComponent(candidate))
+    const d = await r.json().catch(() => null)
+    return d ?? null
+  } catch { return null }
+}
 export type Reminder = { id: number; candidate: string; dueAt: string; reason: string; priority: string; createdBy: string; createdAt: string }
 
 export async function listPriorities(): Promise<PriorityTier[]> {
@@ -1053,6 +1075,8 @@ export type AdCampaign = { name: string; provider: string; amount: number; zones
 export type AiSettings = {
   aiConfigured: boolean; aiModel: string; notePolishPrompt?: string
   followupDefaults?: FollowupCfg
+  /** Surcharges des modèles par priorité (les valeurs effectives : GET /priorities). */
+  priorityTiers?: Record<string, PriorityTierEdit>
   gcalConfigured?: boolean; gcalCalendarId?: string | null; gcalCalendarId2?: string | null; gcalServiceEmail?: string; mapsApiKey?: string
   apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
@@ -1096,6 +1120,7 @@ export async function getSettings(): Promise<AiSettings> {
 export async function saveSettings(data: {
   anthropicApiKey?: string; aiModel?: string; notePolishPrompt?: string
   followupDefaults?: FollowupCfg
+  priorityTiers?: Record<string, PriorityTierEdit>
   leadMailEnabled?: boolean; leadMailTo?: string
   leadAckSubject?: string; leadAckBody?: string
   leadNotifySubject?: string; leadNotifyBody?: string
