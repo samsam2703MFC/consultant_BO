@@ -2418,7 +2418,7 @@ export default function App() {
                     <PinnedNotes notes={cd.notes} onToggleStar={toggleNoteStar} />
                   </div>
                 )}
-                <button className="crm-card" onClick={() => set({ stageModalOpen: true, viewStage: null })} style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: 24, cursor: 'pointer', transition: 'border-color .2s,box-shadow .25s' }}>
+                <button className="crm-card" onClick={() => set({ stageModalOpen: true, viewStage: null })} style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: 20, cursor: 'pointer', transition: 'border-color .2s,box-shadow .25s' }}>
                   <span style={{ ...chip(status(cd, s.stages)), flex: '0 0 auto' }}>{status(cd, s.stages).label}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: '13px', color: '#5C5950' }}>Étape {csidx + 1}/{N} · <b style={{ color: '#232220', fontWeight: 600 }}>{mStage!.name}</b></div>
@@ -4414,7 +4414,7 @@ function CandidateTimeline({ messages, appointments, notes, stages, currentStage
   const loose = items.filter((it) => it.stage < 0)
   if (loose.length) groups.push({ key: 'x', title: 'Hors étape', items: loose })
   return (
-    <section style={{ marginTop: 22 }}>
+    <section style={{ marginTop: 22, marginBottom: 20 }}>
       <SectionHead icon={<><circle cx="12" cy="12" r="9" /><path d="M12 8v4l3 2" /></>}>Fil d'activité</SectionHead>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {groups.map((g, gi) => (
