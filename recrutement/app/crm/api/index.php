@@ -5661,6 +5661,34 @@ try {
         out(create_manual_candidate(json_decode(file_get_contents('php://input') ?: 'null', true)));
     }
 
+    /* Reclasser un candidat DÉJÀ enregistré. Écriture ciblée plutôt que passage
+       par /state : le rappel doit être recalculé, et la fiche ouverte ne doit
+       pas risquer un 409 en enregistrant tout l'état pour un seul champ. */
+    if ($method === 'POST' && $path === '/candidates/priority') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $name = trim((string) ($b['candidate'] ?? ''));
+        if ($name === '') out(['error' => 'candidate_required'], 422);
+        $prio = in_array($b['priority'] ?? '', ['A', 'B', 'C', 'D'], true) ? (string) $b['priority'] : '';
+        ensure_crm_marketing_schema();
+        ensure_reminders_schema();
+        $st = db()->prepare('UPDATE crm_candidates SET priority = ? WHERE name = ?');
+        $st->execute([$prio, $name]);
+        if ($st->rowCount() === 0 && !db()->query('SELECT 1 FROM crm_candidates WHERE name = ' . db()->quote($name))->fetchColumn()) {
+            out(['error' => 'not_found'], 404);
+        }
+        $u = crm_current_user();
+        // Le rappel de premier contact suit la nouvelle priorité : l'ancien est
+        // annulé (jamais supprimé — il reste au journal), un neuf est daté.
+        db()->prepare("UPDATE crm_reminders SET status = 'annule', done_at = NOW(), done_by = ?
+                        WHERE candidate = ? AND status = 'ouvert' AND reason = 'Premier contact'")
+            ->execute([mb_substr((string) ($u['name'] ?? ''), 0, 160), $name]);
+        if ($prio !== '') reminder_create($name, $prio, 'Premier contact');
+        crm_bump_state_rev();
+        audit_log('candidate_priority', 'candidate', $name, ['priority' => $prio]);
+        out(['ok' => true, 'rev' => (int) (setting('state_rev') ?? 0), 'reminders' => reminders_open()]);
+    }
+
     /* --- priorités A/B/C/D + rappels internes (aucun envoi au candidat) --- */
     if ($method === 'GET' && $path === '/priorities') {
         // Le navigateur n'écrit aucun libellé ni délai en dur : il les lit ici.

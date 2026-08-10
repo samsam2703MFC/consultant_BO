@@ -446,6 +446,24 @@ export async function listPriorities(): Promise<PriorityTier[]> {
     return Array.isArray(d?.tiers) ? d.tiers : []
   } catch { return [] }
 }
+/**
+ * Reclasse un candidat déjà enregistré. Le serveur recalcule son rappel de
+ * premier contact et renvoie la file à jour. On adopte la révision d'état
+ * comme à la création, sans quoi NOTRE propre écriture ferait échouer le
+ * prochain enregistrement de la fiche en 409.
+ */
+export async function setCandidatePriority(candidate: string, priority: string): Promise<Reminder[] | null> {
+  try {
+    const r = await apiFetch('/candidates/priority', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ candidate, priority }),
+    })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    if (typeof d?.rev === 'number' && (stateRev == null || d.rev >= stateRev)) stateRev = d.rev
+    return Array.isArray(d?.reminders) ? d.reminders : []
+  } catch { return null }
+}
 export async function listReminders(): Promise<Reminder[]> {
   try {
     const r = await apiFetch('/reminders')
