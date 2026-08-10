@@ -3761,23 +3761,23 @@ function priority_tiers(bool $withOverrides = true): array
     $base = [
         ['code' => 'A', 'label' => 'Chaud', 'minScore' => 70, 'range' => 'Score ≥ 70',
          'action' => "Appel du franchiseur sous 48 h + envoi du dossier de candidature.",
-         'amount' => 48, 'unit' => 'hours', 'business' => true,
+         'amount' => 48, 'unit' => 'hours', 'business' => true, 'repeat' => false,
          'documentId' => 0, 'mailTrigger' => 'rappel',
          'mailSubject' => "Votre candidature L'Atelier By — le dossier à compléter",
          'mailBody' => "Bonjour {prenom},\n\nMerci de l'intérêt que vous portez à L'Atelier By. Votre projet retient toute notre attention, et nous souhaitons avancer avec vous sans tarder.\n\nVous trouverez en pièce jointe le dossier de candidature. Prenez le temps de le compléter : il nous permettra de préparer notre échange et d'étudier concrètement une implantation sur {zone}.\n\nJe vous appelle dans les deux jours ouvrés pour en parler de vive voix.\n\nVous pouvez suivre votre candidature à tout moment sur votre espace : {portail}\n\nÀ très vite,\nL'équipe L'Atelier By"],
         ['code' => 'B', 'label' => 'Tiède', 'minScore' => 50, 'range' => 'Score 50 – 69',
          'action' => "Appel sous 5 jours : qualifier budget, apport et timing.",
-         'amount' => 5, 'unit' => 'days', 'business' => true,
+         'amount' => 5, 'unit' => 'days', 'business' => true, 'repeat' => false,
          'documentId' => 0, 'mailTrigger' => 'rappel', 'mailSubject' => '', 'mailBody' => ''],
         ['code' => 'C', 'label' => 'À nourrir', 'minScore' => 30, 'range' => 'Score 30 – 49',
          'action' => "Séquence e-mail + invitation à la réunion d'information.",
-         'amount' => 15, 'unit' => 'days', 'business' => false,
+         'amount' => 15, 'unit' => 'days', 'business' => false, 'repeat' => true,
          'documentId' => 0, 'mailTrigger' => 'classement',
          'mailSubject' => "L'Atelier By — notre brochure, {prenom}",
          'mailBody' => "Bonjour {prenom},\n\nMerci d'avoir pris contact avec L'Atelier By. Pour que vous puissiez découvrir le réseau à votre rythme, vous trouverez notre brochure en pièce jointe : le concept, l'accompagnement, l'investissement et les chiffres du réseau.\n\nNous organisons régulièrement des réunions d'information — un format court pour poser vos questions et rencontrer l'équipe, sans engagement de votre part. Dites-nous simplement si vous souhaitez y être convié.\n\nVotre espace candidat reste ouvert : {portail}\n\nBien à vous,\nL'équipe L'Atelier By"],
         ['code' => 'D', 'label' => 'Froid', 'minScore' => 0, 'range' => 'Score 0 – 29',
          'action' => "Newsletter, relance à 3 mois.",
-         'amount' => 30, 'unit' => 'days', 'business' => false,
+         'amount' => 30, 'unit' => 'days', 'business' => false, 'repeat' => true,
          'documentId' => 0, 'mailTrigger' => 'classement',
          'mailSubject' => "L'Atelier By — pour garder le lien",
          'mailBody' => "Bonjour {prenom},\n\nVous nous avez contactés au sujet d'une franchise L'Atelier By, et nous vous en remercions. Un projet de cette nature demande du temps : rien ne presse.\n\nVous trouverez notre brochure en pièce jointe, à consulter quand vous le souhaitez. Nous continuerons à vous adresser nos actualités — nouvelles ouvertures, emplacements disponibles, témoignages de franchisés.\n\nNous reprendrons contact avec vous dans quelques semaines. D'ici là, votre espace reste accessible : {portail}\n\nBien à vous,\nL'équipe L'Atelier By"],
@@ -3797,6 +3797,7 @@ function priority_tiers(bool $withOverrides = true): array
                 if (array_key_exists($k, $o)) $base[$i][$k] = (string) $o[$k];
             }
             if (isset($o['mailTrigger']) && in_array($o['mailTrigger'], ['classement', 'rappel'], true)) $base[$i]['mailTrigger'] = (string) $o['mailTrigger'];
+            if (array_key_exists('repeat', $o)) $base[$i]['repeat'] = !empty($o['repeat']);
             if (isset($o['amount'])) $base[$i]['amount'] = max(0, (int) $o['amount']);
             if (isset($o['documentId'])) $base[$i]['documentId'] = max(0, (int) $o['documentId']);
         }
@@ -5898,6 +5899,8 @@ try {
             return [
                 'code' => $t['code'], 'label' => $t['label'], 'range' => $t['range'],
                 'action' => $t['action'], 'delayLabel' => $t['delayLabel'], 'amount' => (int) $t['amount'],
+                // Vrai = à la validation d'un rappel, le suivant est reposé.
+                'repeat' => !empty($t['repeat']),
                 'documentId' => $doc, 'documentName' => $doc > 0 ? ($names[$doc] ?? "document #$doc") : '',
                 'mailSubject' => $t['mailSubject'], 'mailBody' => $t['mailBody'],
                 // « classement » : l'e-mail est proposé dès que le candidat est classé.
@@ -6002,11 +6005,25 @@ try {
     if ($method === 'POST' && preg_match('#^/reminders/(\d+)/done$#', $path, $m)) {
         ensure_reminders_schema();
         $u = crm_current_user();
+        // Le rappel traité est lu AVANT d'être refermé : c'est lui qui porte le
+        // candidat et la priorité dont dépend le rappel suivant.
+        $st = db()->prepare('SELECT candidate, priority FROM crm_reminders WHERE id = ? LIMIT 1');
+        $st->execute([(int) $m[1]]);
+        $row = $st->fetch();
         db()->prepare("UPDATE crm_reminders SET status = 'fait', done_at = NOW(), done_by = ? WHERE id = ? AND status = 'ouvert'")
             ->execute([mb_substr((string) ($u['name'] ?? ''), 0, 160), (int) $m[1]]);
-        audit_log('reminder_done', 'reminder', (string) $m[1], []);
+        // Sans relance cyclique, un C ou un D sort définitivement de la file dès
+        // le premier appel traité — alors que sa doctrine est justement de
+        // revenir tous les 15 / 30 jours. La case « Relance automatique » de
+        // Paramètres → Priorités repose le rappel suivant, au délai du palier.
+        $next = null;
+        $tier = $row ? priority_tier((string) $row['priority']) : null;
+        if ($tier && !empty($tier['repeat'])) {
+            $next = reminder_create((string) $row['candidate'], (string) $row['priority'], 'Relance périodique');
+        }
+        audit_log('reminder_done', 'reminder', (string) $m[1], ['next' => $next]);
         reminders_gcal_sync();
-        out(['ok' => true, 'reminders' => reminders_open()]);
+        out(['ok' => true, 'rescheduled' => $next !== null, 'reminders' => reminders_open()]);
     }
 
     /* --- carrousel « En images » de la page franchise (fl_photos) --- */
@@ -6404,6 +6421,10 @@ try {
                     'label' => mb_substr(trim((string) ($t['label'] ?? '')), 0, 40),
                     'action' => mb_substr(trim((string) ($t['action'] ?? '')), 0, 400),
                     'amount' => max(0, (int) ($t['amount'] ?? 0)),
+                    // Relance cyclique : un rappel traité en repose aussitôt un
+                    // autre, au même délai. C'est ce qui garde un C ou un D dans
+                    // la file entre deux contacts.
+                    'repeat' => !empty($t['repeat']),
                     'documentId' => max(0, (int) ($t['documentId'] ?? 0)),
                     'mailTrigger' => in_array($t['mailTrigger'] ?? '', ['classement', 'rappel'], true) ? (string) $t['mailTrigger'] : 'rappel',
                     'mailSubject' => mb_substr(trim((string) ($t['mailSubject'] ?? '')), 0, 200),

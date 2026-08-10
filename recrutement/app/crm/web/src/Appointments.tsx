@@ -64,6 +64,8 @@ export default function Appointments({ candidates, stages, reminders = [], prior
   onOpenMail?: (candidate: string) => void
   onStopCandidate?: (candidate: string) => void
 }) {
+  /** Délai de la priorité, tel que réglé dans Paramètres (« 15 jours »…). */
+  const tierOf = (code: string) => priorityTiers.find((t) => t.code === code)
   const [items, setItems] = useState<Appointment[]>([])
   const [loading, setLoading] = useState(true)
   const [gcalConfigured, setGcalConfigured] = useState(false)
@@ -219,6 +221,15 @@ export default function Appointments({ candidates, stages, reminders = [], prior
                     else onOpenMail?.(r.candidate)
                   }} />
                   {r.mailPending && <span title="L'e-mail de cette priorité n'a pas encore été envoyé — il sera proposé après l'appel" style={{ fontSize: '10.5px', fontWeight: 700, color: '#8A6215', background: '#FBF6EC', border: '1px solid rgba(158,113,35,.32)', borderRadius: 999, padding: '3px 9px', whiteSpace: 'nowrap' }}>✉ à envoyer</span>}
+                  {/* Relance cyclique active sur cette priorité : le rappel
+                      suivant sera reposé tout seul à la validation. On le dit
+                      ici, sinon « Fait » semble sortir le candidat de la file. */}
+                  {tierOf(r.priority)?.repeat && (
+                    <span title={`Relance automatique : à la validation, le rappel suivant est reposé dans ${tierOf(r.priority)?.delayLabel || 'le délai de la priorité'} (Paramètres → Priorités).`}
+                      style={{ fontSize: '10.5px', fontWeight: 700, color: '#2E5E8C', background: '#EEF3FA', border: '1px solid rgba(46,94,140,.28)', borderRadius: 999, padding: '3px 9px', whiteSpace: 'nowrap' }}>
+                      ↻ {tierOf(r.priority)?.delayLabel}
+                    </span>
+                  )}
                   {onReminderDone && (
                     <button onClick={() => onReminderDone(r.id)} style={btn()}
                       title={r.mailPending ? "Marquer l'appel comme fait — l'e-mail de la priorité sera proposé ensuite" : 'Marquer ce rappel comme traité'}>📞 Fait</button>

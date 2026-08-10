@@ -437,6 +437,8 @@ export async function createCandidate(data: {
  * serveur (GET /priorities) : rien n'est écrit en dur côté navigateur. */
 export type PriorityTier = {
   code: string; label: string; range: string; action: string; delayLabel: string; amount: number
+  /** Relance cyclique : un rappel validé repose aussitôt le suivant, au même délai. */
+  repeat: boolean
   /** Modèle commercial de la priorité : document joint + e-mail au candidat. */
   documentId: number; documentName: string; mailSubject: string; mailBody: string; hasMail: boolean
   /** 'classement' = e-mail proposé dès le classement · 'rappel' = après l'appel. */
@@ -446,7 +448,7 @@ export type PriorityTier = {
 }
 /** Champs d'un modèle de priorité que le métier peut ajuster. */
 export type PriorityTierEdit = {
-  label: string; action: string; amount: number
+  label: string; action: string; amount: number; repeat: boolean
   documentId: number; mailSubject: string; mailBody: string; mailTrigger: string
 }
 /** E-mail de priorité préparé par le serveur — variables déjà remplacées. */

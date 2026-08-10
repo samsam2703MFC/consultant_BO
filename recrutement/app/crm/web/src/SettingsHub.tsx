@@ -445,14 +445,14 @@ function PriorityTiersBlock() {
     void listPriorities().then(setTiers)
     void listDocuments().then((all) => setDocs(all.filter((d) => !d.prospect)))
   }, [])
-  const patch = (code: string, k: keyof PriorityTier, v: string | number) =>
+  const patch = (code: string, k: keyof PriorityTier, v: string | number | boolean) =>
     setTiers((l) => l.map((t) => (t.code === code ? { ...t, [k]: v } : t)))
   const save = async () => {
     setSaving(true); setMsg(null)
     const payload: Record<string, PriorityTierEdit> = {}
     tiers.forEach((t) => {
       payload[t.code] = {
-        label: t.label, action: t.action, amount: Number(t.amount) || 0,
+        label: t.label, action: t.action, amount: Number(t.amount) || 0, repeat: !!t.repeat,
         documentId: Number(t.documentId) || 0, mailSubject: t.mailSubject, mailBody: t.mailBody,
         mailTrigger: t.mailTrigger || 'rappel',
       }
@@ -466,7 +466,7 @@ function PriorityTiersBlock() {
   return (
     <Section icon="🎯" title="Priorités A / B / C / D" subtitle="Le délai de rappel, le document et l'e-mail proposés pour chaque priorité."
       status={<Dot on={tiers.some((t) => t.hasMail)} />}
-      help={<>Classer un candidat pose sa priorité et <b>planifie un rappel interne</b> selon le délai ci-dessous. Si la priorité porte un <b>e-mail</b>, un bouton « Envoyer le modèle » apparaît sur sa fiche : rien ne part sans votre relecture. Le <b>document</b> proposé vient de la bibliothèque (Paramètres → Documents) et doit être <b>générique</b>, c'est-à-dire rattaché à aucun candidat. Variables disponibles dans l'objet et le corps : {'{prenom} {nom} {etape} {zone} {date} {portail}'}.</>}>
+      help={<>Classer un candidat pose sa priorité et <b>planifie un rappel interne</b> selon le délai ci-dessous. Avec la <b>relance automatique</b>, valider ce rappel (« 📞 Fait ») en repose aussitôt un autre au même délai : le candidat reste dans la boucle au lieu d'en sortir — c'est ce qu'on veut pour les <b>C et D</b>, qui reviennent tous les 15 / 30 jours. Pour A et B, l'étape suivante prend le relais, la case reste décochée. Si la priorité porte un <b>e-mail</b>, un bouton « Envoyer le modèle » apparaît sur sa fiche : rien ne part sans votre relecture. Le <b>document</b> proposé vient de la bibliothèque (Paramètres → Documents) et doit être <b>générique</b>, c'est-à-dire rattaché à aucun candidat. Variables disponibles dans l'objet et le corps : {'{prenom} {nom} {etape} {zone} {date} {portail}'}.</>}>
       {tiers.length === 0 && <p style={lcHint}>Chargement des priorités…</p>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {tiers.map((t) => (
@@ -483,6 +483,16 @@ function PriorityTiersBlock() {
                   <input type="number" min={0} style={{ ...input, width: 78, padding: '7px 10px', fontSize: '13px' }} value={t.amount} onChange={(e) => patch(t.code, 'amount', Math.max(0, parseInt(e.target.value, 10) || 0))} />
                   <span style={{ fontSize: '12.5px', color: '#8A847C' }}>{t.delayLabel.replace(/^\d+\s*/, '')}</span>
                 </div>
+                {/* Sans relance cyclique, un « 📞 Fait » referme le dernier
+                    rappel du candidat : il quitte la file pour de bon. C'est
+                    voulu pour A et B (l'étape suivante prend le relais), pas
+                    pour C et D dont la doctrine est de revenir régulièrement. */}
+                <label title="À la validation d'un rappel, le suivant est reposé automatiquement au même délai."
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 8, fontSize: '12.5px', fontWeight: 600, color: t.repeat ? '#232220' : '#8A847C', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={!!t.repeat} onChange={(e) => patch(t.code, 'repeat', e.target.checked)}
+                    style={{ margin: 0, accentColor: TONE[t.code] ?? '#5C5950', cursor: 'pointer' }} />
+                  ↻ Relance automatique
+                </label>
               </div>
               <div style={{ flex: 1, minWidth: 230 }}>
                 <label style={label}>Document joint</label>
