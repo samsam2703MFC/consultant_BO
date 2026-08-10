@@ -92,6 +92,30 @@ export const stopStage = (c: Candidate) => (c.closedStageIdx ?? c.stageIdx)
  * Aucun badge pour un dossier clôturé ou sans date d'encodage. */
 export type Freshness = { kind: 'new' } | { kind: 'age'; days: number; tier: 0 | 2 | 4 | 7 | 10 }
 
+/**
+ * Ancienneté lisible d'une date : « à l'instant », « il y a 12 min », « il y a
+ * 3 h », « il y a 5 j »… Le libellé stocké en base (updated_label) est figé au
+ * moment de l'écriture ; il affiche « à l'instant » pour toujours. Ce calcul
+ * repose sur un vrai horodatage et vieillit donc correctement.
+ */
+export function sinceLabel(s?: string): string {
+  const d = parseDbDate(s)
+  if (!d) return ''
+  const min = Math.floor((Date.now() - d.getTime()) / 60000)
+  if (min < 1) return "à l'instant"
+  if (min < 60) return `il y a ${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `il y a ${h} h`
+  const j = Math.floor(h / 24)
+  if (j < 31) return `il y a ${j} j`
+  const mo = Math.floor(j / 30)
+  return mo < 12 ? `il y a ${mo} mois` : `il y a ${Math.floor(mo / 12)} an${mo >= 24 ? 's' : ''}`
+}
+
+/** Dernier signe de vie exploitable d'un candidat, du plus fiable au plus vague. */
+export const lastTouch = (c: Candidate): string | undefined =>
+  c.lastActivityAt || c.stageChangedAt || c.createdAt
+
 const parseDbDate = (s?: string): Date | null => {
   if (!s) return null
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(s.trim())

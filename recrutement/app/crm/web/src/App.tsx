@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, AGE_BRACKETS, type Stage, type Candidate, type Note, type Zone, type DocState,
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
-  freshness, freshTip, nowDb,
+  freshness, freshTip, nowDb, sinceLabel, lastTouch,
 } from './data'
 import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone } from './Priority'
 import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, createReminder, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
@@ -1321,7 +1321,7 @@ export default function App() {
                               </span>
                             )}
                           </div>
-                          <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 1 }}>Mis à jour {c.updated}</div>
+                          <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 1 }}>Mis à jour {sinceLabel(lastTouch(c)) || c.updated}</div>
                         </div>
                       </div>
                       {/* Badge de fraîcheur — colonne de largeur FIXE (alignement vertical). */}
