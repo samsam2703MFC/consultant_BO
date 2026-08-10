@@ -2565,7 +2565,14 @@ export default function App() {
       {prioMail && (
         <PriorityMailModal mail={prioMail.mail} candidate={prioMail.candidate}
           onClose={() => setPrioMail(null)}
-          onSent={(msg) => { setPrioMail(null); showFlash(true, msg); void listReminders().then(setReminders) }} />
+          onSent={(msg) => {
+            const who = prioMail.candidate
+            setPrioMail(null); showFlash(true, msg)
+            void listReminders().then(setReminders)
+            // Le fil d'activité de la fiche ouverte doit montrer l'envoi tout de
+            // suite, sans avoir à refermer puis rouvrir le dossier.
+            if (cd?.name === who) void listMessages({ prospect: who }).then((r) => setCandMsgs(r.messages))
+          }} />
       )}
       {flash && (
         <div onClick={() => setFlash(null)} style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 200, maxWidth: 'min(560px, 92vw)', background: flash.ok ? '#12321F' : '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 18px', fontSize: '13.5px', fontWeight: 500, lineHeight: 1.5, boxShadow: '0 12px 32px rgba(20,19,18,.28)', cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, animation: 'crmUp .2s ease' }}>
@@ -3469,7 +3476,15 @@ function CandidateTimeline({ messages, appointments, notes, stages, currentStage
   }
   for (const m of messages) {
     const t = new Date((m.createdAt || '').replace(' ', 'T')).getTime(); const inb = m.direction === 'entrant'
-    items.push({ icon: inb ? '📥' : '📤', title: m.subject || '(sans objet)', sub: inb ? 'E-mail reçu' : 'E-mail envoyé', when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0, stage: stageOf(m.tags) })
+    // Un e-mail parti par un modèle de priorité porte son étiquette : on le dit,
+    // sans quoi il se confond avec un e-mail d'étape dans le fil.
+    const prio = (m.tags ?? []).find((x) => /^Priorité [ABCD]$/.test(x))
+    items.push({
+      icon: inb ? '📥' : prio ? '🎯' : '📤',
+      title: m.subject || '(sans objet)',
+      sub: inb ? 'E-mail reçu' : prio ? `E-mail envoyé · modèle ${prio}` : 'E-mail envoyé',
+      when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0, stage: stageOf(m.tags),
+    })
   }
   for (const a of appointments) {
     const t = new Date((a.startsAt || '').replace(' ', 'T')).getTime()
