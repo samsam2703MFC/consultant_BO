@@ -57,11 +57,12 @@ export const apptTypeChip = (t?: string | null): React.CSSProperties => ({
   color: t === 'visio' ? '#4B3F7A' : t === 'telephone' ? '#6b4420' : '#1A6629',
 })
 
-export default function Appointments({ candidates, stages, reminders = [], priorityTiers = [], onReminderDone, onOpenMail }: {
+export default function Appointments({ candidates, stages, reminders = [], priorityTiers = [], onReminderDone, onOpenMail, onStopCandidate }: {
   candidates: ProspectLite[]; stages: Stage[]
   reminders?: Reminder[]; priorityTiers?: PriorityTier[]
   onReminderDone?: (id: number) => void
   onOpenMail?: (candidate: string) => void
+  onStopCandidate?: (candidate: string) => void
 }) {
   const [items, setItems] = useState<Appointment[]>([])
   const [loading, setLoading] = useState(true)
@@ -221,6 +222,15 @@ export default function Appointments({ candidates, stages, reminders = [], prior
                   {onReminderDone && (
                     <button onClick={() => onReminderDone(r.id)} style={btn()}
                       title={r.mailPending ? "Marquer l'appel comme fait — l'e-mail de la priorité sera proposé ensuite" : 'Marquer ce rappel comme traité'}>📞 Fait</button>
+                  )}
+                  {/* Retirer la ligne = sortir le candidat de la course. On ne
+                      supprime pas le rappel en douce : on ouvre sa fiche sur le
+                      bouton d'arrêt, pour que le motif soit saisi. Les rappels
+                      d'un parcours arrêté disparaissent ensuite d'eux-mêmes. */}
+                  {onStopCandidate && (
+                    <button onClick={() => onStopCandidate(r.candidate)} aria-label={`Retirer ${r.candidate} du suivi`}
+                      title="Retirer cette ligne — ouvre la fiche du candidat sur « Arrêter le parcours »"
+                      style={{ ...btn(), color: '#9B2C2C', borderColor: 'rgba(155,44,44,.25)' }}>✕</button>
                   )}
                 </span>
               </div>

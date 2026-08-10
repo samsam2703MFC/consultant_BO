@@ -318,6 +318,13 @@ export default function App() {
   // Trois positions : tous · ceux qui ont un rappel à traiter · ceux qui n'ont
   // aucun point d'agenda (les oubliés du classement).
   const [pipeTodo, setPipeTodo] = useState<'off' | 'todo' | 'none'>('off')
+  // Périmètre du pipeline. « Suivi » (défaut) = la définition commerciale des
+  // candidats en suivi : les A et B y sont toujours, les C et D seulement quand
+  // leur rappel arrive à échéance — entre deux rappels, un C dort et n'a rien à
+  // faire dans la liste de travail. Les non classés restent visibles : les
+  // masquer les rendrait introuvables, donc jamais classables. « Tous » lève la
+  // règle pour retrouver n'importe quel dossier actif.
+  const [pipeScope, setPipeScope] = useState<'suivi' | 'tous'>('suivi')
   // E-mail de priorité en cours de relecture (rien n'est envoyé avant validation).
   const [prioMail, setPrioMail] = useState<{ mail: PriorityMail; candidate: string } | null>(null)
   // Suite d'étape : date du prochain contact convenu avec le candidat.
@@ -360,6 +367,30 @@ export default function App() {
   }
   /** Ouvre la messagerie filtrée sur la conversation du candidat. */
   const openCandidateMail = (name: string) => { setMsgFocus(name); set({ view: 'messagerie', openIdx: null, openCand: null }) }
+
+  /** Ouvre la fiche du candidat et met le bouton « Arrêter le parcours » sous la
+   *  main (mis en évidence + focus clavier). Appelé par le ✕ d'une ligne de
+   *  l'agenda : effacer un rappel, c'est décider que le candidat sort — la
+   *  décision et son motif se prennent sur la fiche, pas dans l'agenda. */
+  const stopBtnRef = useRef<HTMLButtonElement | null>(null)
+  const [stopHot, setStopHot] = useState(false)
+  const openCandidateStop = (name: string) => {
+    const idx = s.candidates.findIndex((c) => c.name === name)
+    if (idx < 0) { showFlash(false, `Fiche introuvable pour « ${name} ».`); return }
+    setStopHot(true)
+    set({ view: 'candidates', openCand: idx, openIdx: null, stageModalOpen: false, viewStage: null })
+  }
+  useEffect(() => {
+    if (!stopHot || s.openCand == null) return
+    // La fiche s'anime à l'ouverture : on attend le rendu avant de viser.
+    const t = window.setTimeout(() => {
+      stopBtnRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      stopBtnRef.current?.focus()
+    }, 140)
+    const off = window.setTimeout(() => setStopHot(false), 4000)
+    return () => { window.clearTimeout(t); window.clearTimeout(off) }
+  }, [stopHot, s.openCand])
+  useEffect(() => { if (s.openCand == null) setStopHot(false) }, [s.openCand])
 
   /** 🖨 Imprime le document de suivi : étape en cours + documents, fil des
    *  annotations (publiques & privées), fil des e-mails, annexes. Les PDF
@@ -1045,8 +1076,17 @@ export default function App() {
   const noAgendaCount = useMemo(
     () => s.candidates.filter((c) => !isAbandoned(c) && !remindedNames.has(c.name)).length,
     [s.candidates, remindedNames])
+  // Le périmètre « Suivi » ne s'applique qu'aux actifs : sous « Inactifs », on
+  // veut la liste complète des parcours arrêtés, priorité ou pas.
+  const inSuivi = (c: Candidate) => {
+    const p = c.priority ?? ''
+    if (p !== 'C' && p !== 'D') return true      // A, B et non classés : toujours
+    return todoNames.has(c.name)                 // C et D : seulement à échéance
+  }
+  const suiviCount = pipelineCandsAll.filter(({ c }) => inSuivi(c)).length
   const pipelineCands = pipelineCandsAll.filter(({ c }) => {
     const sn = clamp(c.stageIdx, N) + 1
+    if (pipeScope === 'suivi' && pipeActive === 'actif' && !inSuivi(c)) return false
     if (sn < pipeMin || sn > pipeMaxEff) return false
     // Aucun badge de priorité pressé = toutes les priorités, non classés compris.
     if (pipePrio.length > 0 && !pipePrio.includes(c.priority ?? '')) return false
@@ -1174,12 +1214,13 @@ export default function App() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
                     <h1 style={h1}>Candidats en suivi</h1>
                     <Help title="Comment fonctionne le pipeline ?">
+                      Par défaut la liste montre les <b>candidats en suivi</b> : les priorités <b>A et B</b> en permanence, les <b>non classés</b> (à classer), et les <b>C et D uniquement quand leur rappel arrive</b> — entre deux rappels, un C ou un D dort et n'encombre pas la liste. Le badge <b>« Tous »</b> lève cette règle.<br /><br />
                       Chaque candidat avance dans les <b>étapes du parcours</b> (configurées dans Paramètres). À chaque passage d'étape, le CRM peut <b>envoyer l'e-mail de l'étape</b> (avec ses annexes PDF) au candidat. Une étape <b>bloquante</b> exige que ses documents requis soient fournis avant d'avancer. Cliquez un candidat pour ouvrir sa fiche ; cliquez son <b>avatar</b> pour voir toutes ses infos + le fil d'activité.
                     </Help>
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
-                  <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em', color: pipeActive === 'inactif' ? '#9B2C2C' : undefined }}>{pipelineCands.length}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>{pipeActive === 'inactif' ? 'hors course' : 'en cours'}</div></div>
+                  <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em', color: pipeActive === 'inactif' ? '#9B2C2C' : undefined }}>{pipelineCands.length}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>{pipeActive === 'inactif' ? 'hors course' : pipeScope === 'suivi' ? 'en suivi' : 'en cours'}</div></div>
                   <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em', color: ACCENT }}>{countWaiting}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>en attente</div></div>
                   <button onClick={() => setAddOpen(true)} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>Candidat
@@ -1204,6 +1245,23 @@ export default function App() {
                   <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'currentColor', flex: '0 0 auto' }} />
                   {pipeActive === 'inactif' ? `Inactifs (${countInactive})` : 'Actifs'}
                 </button>
+                {/* Périmètre : « Suivi » = A et B en permanence, C et D quand
+                    leur rappel tombe. Sans objet sur les parcours arrêtés. */}
+                {pipeActive === 'actif' && (
+                  <button onClick={() => setPipeScope(pipeScope === 'suivi' ? 'tous' : 'suivi')}
+                    aria-pressed={pipeScope === 'suivi'}
+                    title={pipeScope === 'suivi'
+                      ? "En suivi : les priorités A et B, les non classés, et les C et D dont le rappel est échu ou tombe aujourd'hui. Cliquez pour voir tous les candidats actifs."
+                      : 'Tous les candidats actifs, rappel ou pas. Cliquez pour revenir au périmètre de suivi.'}
+                    style={{
+                      display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: 'inherit', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600,
+                      background: pipeScope === 'suivi' ? ACCENT : '#fff',
+                      color: pipeScope === 'suivi' ? '#fff' : '#5C5950',
+                      border: '1px solid ' + (pipeScope === 'suivi' ? ACCENT : 'rgba(35,34,32,.12)'),
+                    }}>
+                    {pipeScope === 'suivi' ? `◎ En suivi (${suiviCount})` : `Tous (${pipelineCandsAll.length})`}
+                  </button>
+                )}
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: pipeStageOn ? '#F9EEF0' : '#fff', border: '1px solid ' + (pipeStageOn ? 'rgba(141,29,44,.3)' : 'rgba(35,34,32,.12)'), borderRadius: 999, padding: '5px 11px', fontSize: '12px', fontWeight: 600, color: pipeStageOn ? ACCENT : '#5C5950' }}>
                   Étape
                   <select value={pipeMin} onChange={(e) => { const v = Number(e.target.value); setPipeMin(v); if (pipeMaxEff < v) setPipeMax(v) }}
@@ -1276,8 +1334,8 @@ export default function App() {
                 </button>
                 {pipeFiltersOn && (
                   <>
-                    <span style={{ fontSize: '12px', color: '#8A847C' }}>{pipelineCands.length} / {pipelineCandsAll.length} candidat{pipelineCandsAll.length > 1 ? 's' : ''}</span>
-                    <button onClick={() => { setPipeMin(1); setPipeMax(0); setPipeMods('all'); setPipePrio([]); setPipeTodo('off') }}
+                    <span style={{ fontSize: '12px', color: '#8A847C' }}>{pipelineCands.length} / {pipeScope === 'suivi' && pipeActive === 'actif' ? suiviCount : pipelineCandsAll.length} candidat{pipelineCandsAll.length > 1 ? 's' : ''}</span>
+                    <button onClick={() => { setPipeMin(1); setPipeMax(0); setPipeMods('all'); setPipePrio([]); setPipeTodo('off'); setPipeScope('suivi') }}
                       style={{ border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', fontWeight: 600, color: '#8A847C', textDecoration: 'underline', padding: 0 }}>
                       Réinitialiser
                     </button>
@@ -1301,7 +1359,11 @@ export default function App() {
                 </div>
                 {pipelineCands.length === 0 && (
                   <div style={{ padding: '32px 22px', textAlign: 'center', fontSize: '13px', color: '#B8B2A8' }}>
-                    {pipeActive === 'inactif' ? 'Aucun candidat hors course.' : 'Aucun candidat en suivi. Les parcours arrêtés sont sous le filtre « Inactifs » et dans les Archives.'}
+                    {pipeActive === 'inactif'
+                      ? 'Aucun candidat hors course.'
+                      : pipeScope === 'suivi'
+                        ? 'Rien à suivre pour le moment : aucun A ni B, et aucun C ou D dont le rappel soit arrivé. Basculez sur « Tous » pour voir l’ensemble des candidats actifs.'
+                        : 'Aucun candidat en suivi. Les parcours arrêtés sont sous le filtre « Inactifs » et dans les Archives.'}
                   </div>
                 )}
                 {pipelineCands.map(({ c, i }) => {
@@ -1505,6 +1567,7 @@ export default function App() {
               reminders={reminders} priorityTiers={priorityTiers}
               onReminderDone={onReminderDone}
               onOpenMail={openCandidateMail}
+              onStopCandidate={openCandidateStop}
             />
           )}
 
@@ -2374,7 +2437,10 @@ export default function App() {
                   {!viewingPast && canAdvance && <button className="crm-cta" onClick={advanceStage} style={{ width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>Valider l'étape & passer à la suivante<ArrowR /></button>}
                   {!viewingPast && canClose && <button className="crm-cta" onClick={() => set({ showClosure: true, closureNote: '', closureReason: 'Parcours abouti — boutique ouverte' })} style={{ width: '100%', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><CheckCircle white />Clôturer le parcours</button>}
                   {!viewingPast && !canAdvance && !canClose && advanceHint && <div style={{ width: '100%', boxSizing: 'border-box', background: '#F4EFE8', color: '#8A847C', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>{advanceHint}</div>}
-                  {!viewingPast && !cd.closed && !canClose && <button onClick={() => set({ showClosure: true, closureNote: '', closureReason: '' })} style={{ width: '100%', marginTop: 10, background: 'none', border: '1px solid rgba(155,44,44,.28)', color: '#9B2C2C', borderRadius: 999, padding: 11, fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>Arrêter le parcours candidat…</button>}
+                  {/* stopHot : on arrive du ✕ d'un rappel — le bouton est mis en
+                      évidence quelques secondes, sinon il se perd en bas de la
+                      colonne et le geste semble n'avoir rien fait. */}
+                  {!viewingPast && !cd.closed && !canClose && <button ref={stopBtnRef} onClick={() => set({ showClosure: true, closureNote: '', closureReason: '' })} style={{ width: '100%', marginTop: 10, background: stopHot ? '#FBEEEF' : 'none', border: '1px solid ' + (stopHot ? '#9B2C2C' : 'rgba(155,44,44,.28)'), boxShadow: stopHot ? '0 0 0 4px rgba(155,44,44,.16)' : undefined, color: '#9B2C2C', borderRadius: 999, padding: 11, fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'box-shadow .2s, background .2s' }}>Arrêter le parcours candidat…</button>}
                 </section>
               </div>
             </div>

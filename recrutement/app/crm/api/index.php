@@ -3929,7 +3929,12 @@ function reminders_open(): array
 {
     ensure_reminders_schema();
     try {
-        $rows = db()->query("SELECT * FROM crm_reminders WHERE status = 'ouvert' ORDER BY due_at ASC, priority ASC, id ASC")->fetchAll();
+        // Un parcours arrêté ne produit plus de travail : ses rappels sortent de
+        // la file, même si la ligne est restée « ouverte » en base.
+        $rows = db()->query("SELECT r.* FROM crm_reminders r
+              LEFT JOIN crm_candidates c ON c.name = r.candidate
+             WHERE r.status = 'ouvert' AND COALESCE(c.closed, 0) = 0
+             ORDER BY r.due_at ASC, r.priority ASC, r.id ASC")->fetchAll();
     } catch (Throwable $e) { return []; }
     // L'e-mail de la priorité a-t-il déjà été envoyé à ce candidat ? L'étiquette
     // « Priorité X » posée à l'envoi fait foi — c'est ce qui évite de reproposer
@@ -7036,5 +7041,26 @@ function write_state(array $st): int
         $pdo->rollBack();
         throw $e;
     }
+    // Un parcours qui vient d'être arrêté traîne ses rappels ouverts : on les
+    // referme et on resynchronise Google Agenda, sinon la ligne survivrait au
+    // candidat. Hors transaction : un échec ici ne doit pas perdre l'état.
+    reminders_close_for_closed();
     return $newRev;
+}
+
+/**
+ * Referme les rappels des candidats hors course. Appelé après chaque écriture
+ * d'état : c'est le seul point par lequel un arrêt de parcours passe, quel que
+ * soit l'écran d'où il vient.
+ */
+function reminders_close_for_closed(): void
+{
+    ensure_reminders_schema();
+    try {
+        $n = db()->exec("UPDATE crm_reminders r
+              JOIN crm_candidates c ON c.name = r.candidate
+               SET r.status = 'annule', r.done_at = NOW()
+             WHERE r.status = 'ouvert' AND c.closed = 1");
+        if ((int) $n > 0) reminders_gcal_sync();
+    } catch (Throwable $e) { /* table absente / droits : la file reste filtrée à la lecture */ }
 }
