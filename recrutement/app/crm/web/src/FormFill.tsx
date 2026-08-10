@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { fillFormAnswers, type CrmForm, type FormField } from './api'
+import { fillFormAnswers, type CrmForm, type FillResult, type FormField } from './api'
 
 /**
  * Saisie d'un questionnaire PAR LE CONSULTANT, à la place du candidat.
@@ -19,7 +19,7 @@ export default function FormFillModal({ form, candName, email, onClose, onSaved 
   candName: string
   email: string
   onClose: () => void
-  onSaved: () => void
+  onSaved: (r: FillResult) => void
 }) {
   const [values, setValues] = useState<Record<string, string | string[]>>(() => {
     const v: Record<string, string | string[]> = {}
@@ -49,10 +49,10 @@ export default function FormFillModal({ form, candName, email, onClose, onSaved 
     })
     if (missing) { setErr(`« ${missing.label} » est obligatoire.`); return }
     setBusy(true); setErr('')
-    const e = await fillFormAnswers(form.id, email, values)
+    const r = await fillFormAnswers(form.id, email, values)
     setBusy(false)
-    if (e) { setErr(e); return }
-    onSaved()
+    if (r.error) { setErr(r.error); return }
+    onSaved(r)
   }
 
   const inputStyle: React.CSSProperties = {

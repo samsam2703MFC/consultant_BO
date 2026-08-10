@@ -295,16 +295,22 @@ export async function listFormAnswers(email: string): Promise<FormAnswerSet[]> {
   } catch { return [] }
 }
 
+/** Résultat d'une saisie : l'erreur éventuelle, et le score du questionnaire
+ *  quand il est pondéré (`tier` vide = aucune question ne rapporte de points). */
+export type FillResult = { error: string | null; score: number; tier: string; applied: boolean }
+
 /** Saisie des réponses PAR LE CONSULTANT (entretien téléphonique) : mêmes
  *  règles que l'espace candidat, même table côté serveur — la réponse vaut
- *  « répondu » partout. Renvoie null si tout va bien, sinon le message. */
-export async function fillFormAnswers(formId: number, email: string, answers: Record<string, string | string[]>): Promise<string | null> {
+ *  « répondu » partout, et le questionnaire est pondéré comme s'il avait été
+ *  rempli en ligne (le classement suit les réponses, pas le canal). */
+export async function fillFormAnswers(formId: number, email: string, answers: Record<string, string | string[]>): Promise<FillResult> {
+  const ko = (m: string): FillResult => ({ error: m, score: 0, tier: '', applied: false })
   try {
     const r = await apiFetch(`/forms/${formId}/fill`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, answers }) })
-    if (r.ok) return null
     const d = await r.json().catch(() => null)
-    return (d && d.message) || 'Enregistrement impossible pour le moment.'
-  } catch { return 'Connexion impossible.' }
+    if (!r.ok) return ko((d && d.message) || 'Enregistrement impossible pour le moment.')
+    return { error: null, score: Number(d?.score ?? 0), tier: String(d?.tier ?? ''), applied: !!d?.applied }
+  } catch { return ko('Connexion impossible.') }
 }
 
 /** Couples (email, formulaire) déjà remplis — pastilles du Suivi candidats. */

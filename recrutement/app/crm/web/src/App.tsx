@@ -2908,13 +2908,22 @@ export default function App() {
         <FormFillModal
           form={formFill.form} candName={formFill.cand} email={formFill.email}
           onClose={() => setFormFill(null)}
-          onSaved={async () => {
+          onSaved={async (r) => {
             setFormFill(null)
             // La réponse vaut « répondu » partout : fiche, pastilles, blocages.
             const [ans, all] = await Promise.all([listFormAnswers(formFill.email), listAnsweredForms()])
             setCandFormAnswers(ans)
             setAnsweredForms(all)
-            showFlash(true, `Réponses enregistrées pour ${formFill.cand} — le micro-module est validé.`)
+            // Questionnaire pondéré : on annonce le score, et le classement
+            // seulement s'il a réellement été posé (candidat non encore classé).
+            const score = r.tier
+              ? ` · score ${r.score}${r.applied ? ` → priorité ${r.tier}` : ` (priorité déjà fixée, palier suggéré ${r.tier})`}`
+              : ''
+            showFlash(true, `Réponses enregistrées pour ${formFill.cand} — le micro-module est validé.${score}`)
+            // Le classement est posé côté serveur : on relit, mais jamais
+            // par-dessus une saisie en cours (le conflit de révision, lui,
+            // reste là pour le cas où une modale est ouverte).
+            if (r.applied && !editingRef.current) { const d = await getState(); if (d) applyServerState(d) }
           }}
         />
       )}

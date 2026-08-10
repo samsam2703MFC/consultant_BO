@@ -218,6 +218,82 @@ function form_field_points(array $r): array
     return $out;
 }
 
+/**
+ * Score d'un jeu de réponses, et classement qui en découle.
+ *
+ * Appelée par les DEUX chemins de premier contact — la page publique et la
+ * saisie par le consultant au téléphone. Un même questionnaire ne peut pas
+ * valoir un score ici et rien là : le classement dépendrait alors du canal
+ * emprunté, pas des réponses données.
+ *
+ * `$values` : { id du champ => réponse (options séparées par ' · ') }.
+ * `$name` vide : le nom est retrouvé depuis la fiche via l'e-mail.
+ * Renvoie ['score', 'tier', 'applied', 'detail'].
+ */
+function form_score_apply(array $def, array $values, string $email, string $name = '', string $source = 'Questionnaire'): array
+{
+    $score = 0;
+    $detail = [];
+    foreach ($def['fields'] as $f) {
+        $pts = is_array($f['points'] ?? null) ? $f['points'] : [];
+        if (!$pts || !form_field_scorable((string) $f['ftype'])) continue;
+        $raw = (string) ($values[(int) $f['id']] ?? '');
+        if ($raw === '') continue;
+        foreach (array_map('trim', explode(' · ', $raw)) as $answer) {
+            if ($answer === '' || !array_key_exists($answer, $pts)) continue;
+            $score += (int) $pts[$answer];
+            $detail[] = ['label' => (string) $f['label'], 'answer' => $answer, 'points' => (int) $pts[$answer]];
+        }
+    }
+    // Aucune question pondérée : il n'y a pas de score, donc rien à classer —
+    // et surtout pas un « 0 » qui rangerait le candidat en D.
+    if (!$detail) return ['score' => 0, 'tier' => '', 'applied' => false, 'detail' => []];
+
+    $code = '';
+    foreach (priority_tiers() as $tier) {
+        if ($score >= (int) $tier['minScore']) { $code = (string) $tier['code']; break; }
+    }
+    $current = '';
+    try {
+        ensure_crm_marketing_schema();
+        $q = db()->prepare('SELECT name, priority FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
+        $q->execute([$email]);
+        $row = $q->fetch() ?: [];
+        $current = (string) ($row['priority'] ?? '');
+        // Saisie par le consultant : seul l'e-mail est connu, le nom se lit
+        // sur la fiche — sans lui, ni relance ni trace rattachable.
+        if ($name === '') $name = (string) ($row['name'] ?? '');
+    } catch (Throwable $e) { /* colonne absente : pas de classement */ }
+
+    // Le score REMPLIT un vide, il ne corrige pas un jugement humain : il ne
+    // classe tout seul que si personne ne l'a fait (décision client).
+    $applied = false;
+    if ($code !== '' && $current === '' && $name !== '') {
+        try {
+            db()->prepare('UPDATE crm_candidates SET priority = ? WHERE email = ?')->execute([$code, $email]);
+            reminder_create($name, $code, 'Premier contact');
+            crm_bump_state_rev();
+            reminders_gcal_sync();
+            $applied = true;
+        } catch (Throwable $e) { /* classement impossible : la suggestion reste */ }
+    }
+    // Trace lisible sur la fiche : un classement dont on ne voit pas le calcul
+    // n'est ni discutable ni corrigeable.
+    $lines = array_map(fn ($d) => '• ' . $d['label'] . ' → ' . $d['answer'] . ' (' . ($d['points'] >= 0 ? '+' : '') . $d['points'] . ')', $detail);
+    try {
+        msg_create([
+            'prospect' => $name !== '' ? $name : null, 'direction' => 'entrant', 'channel' => 'note',
+            'subject' => 'Questionnaire « ' . $def['name'] . ' » — score ' . $score . ($code !== '' ? ' → palier ' . $code : ''),
+            'body' => implode("\n", $lines) . "\n\nTotal : " . $score
+                . ($applied ? "\nClassement appliqué automatiquement (candidat non classé)."
+                    : ($current !== '' ? "\nCandidat déjà classé " . $current . " — aucun changement, à arbitrer." : '')),
+            'tags' => ['Questionnaire', 'Score'],
+        ], $source);
+    } catch (Throwable $e) { /* journal indisponible : le score reste calculé */ }
+    audit_log('form_scored', 'candidate', $email, ['form' => (int) $def['id'], 'score' => $score, 'tier' => $code, 'applied' => $applied, 'source' => $source]);
+    return ['score' => $score, 'tier' => $code, 'applied' => $applied, 'detail' => $detail];
+}
+
 /** Types de champs dont une réponse peut valoir des points. */
 function form_field_scorable(string $ftype): bool
 {
@@ -4990,8 +5066,6 @@ try {
 
         $in = (isset($b['answers']) && is_array($b['answers'])) ? $b['answers'] : [];
         $values = [];
-        $score = 0;
-        $detail = [];
         foreach ($def['fields'] as $f) {
             $raw = $in[(string) $f['id']] ?? null;
             $list = is_array($raw) ? array_map(fn ($x) => trim((string) $x), $raw) : [trim((string) ($raw ?? ''))];
@@ -5004,14 +5078,6 @@ try {
                      'message' => 'La question « ' . $f['label'] . ' » est obligatoire.'], 422);
             }
             $values[(int) $f['id']] = mb_substr($v, 0, 4000);
-            $pts = is_array($f['points'] ?? null) ? $f['points'] : [];
-            if ($pts && form_field_scorable((string) $f['ftype'])) {
-                foreach ($list as $answer) {
-                    if (!array_key_exists($answer, $pts)) continue;
-                    $score += (int) $pts[$answer];
-                    $detail[] = ['label' => (string) $f['label'], 'answer' => $answer, 'points' => (int) $pts[$answer]];
-                }
-            }
         }
 
         $pdo = db();
@@ -5030,47 +5096,10 @@ try {
             out(['error' => 'save_failed'], 500);
         }
 
-        // Score → palier, selon les seuils réglés dans Paramètres → Priorités.
-        $code = '';
-        foreach (priority_tiers() as $tier) {
-            if ($score >= (int) $tier['minScore']) { $code = (string) $tier['code']; break; }
-        }
-        $name = (string) $tok['candidate'];
-        $current = '';
-        try {
-            ensure_crm_marketing_schema();
-            $q = db()->prepare('SELECT priority FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
-            $q->execute([$email]);
-            $current = (string) ($q->fetchColumn() ?: '');
-        } catch (Throwable $e) { /* colonne absente : pas de classement */ }
-
-        // Le score REMPLIT un vide, il ne corrige pas un jugement humain : il
-        // ne classe tout seul que si personne ne l'a fait (décision client).
-        $applied = false;
-        if ($code !== '' && $current === '' && $name !== '') {
-            try {
-                db()->prepare('UPDATE crm_candidates SET priority = ? WHERE email = ?')->execute([$code, $email]);
-                reminder_create($name, $code, 'Premier contact');
-                crm_bump_state_rev();
-                reminders_gcal_sync();
-                $applied = true;
-            } catch (Throwable $e) { /* classement impossible : la suggestion reste */ }
-        }
-        // Trace lisible sur la fiche : le calcul doit pouvoir être discuté,
-        // donc consultable — un classement opaque n'est pas corrigeable.
-        $lines = array_map(fn ($d) => '• ' . $d['label'] . ' → ' . $d['answer'] . ' (' . ($d['points'] >= 0 ? '+' : '') . $d['points'] . ')', $detail);
-        try {
-            msg_create([
-                'prospect' => $name !== '' ? $name : null, 'direction' => 'entrant', 'channel' => 'note',
-                'subject' => 'Questionnaire « ' . $def['name'] . ' » — score ' . $score . ($code !== '' ? ' → palier ' . $code : ''),
-                'body' => implode("\n", $lines) . "\n\nTotal : " . $score
-                    . ($applied ? "\nClassement appliqué automatiquement (candidat non classé)."
-                        : ($current !== '' ? "\nCandidat déjà classé " . $current . " — aucun changement, à arbitrer." : '')),
-                'tags' => ['Questionnaire', 'Score'],
-            ], 'Questionnaire public');
-        } catch (Throwable $e) { /* journal indisponible : le score reste enregistré */ }
-        audit_log('public_form_submitted', 'candidate', $email, ['form' => $fid, 'score' => $score, 'tier' => $code, 'applied' => $applied]);
-        out(['ok' => true, 'score' => $score, 'tier' => $code, 'applied' => $applied]);
+        // Score → palier : même calcul que la saisie par téléphone (une seule
+        // implémentation, sinon le classement dépendrait du canal).
+        $r = form_score_apply($def, $values, $email, (string) $tok['candidate'], 'Questionnaire public');
+        out(['ok' => true, 'score' => $r['score'], 'tier' => $r['tier'], 'applied' => $r['applied']]);
     }
 
     /* --- everything below requires an authenticated consultant --- */
@@ -5870,7 +5899,10 @@ try {
         }
         $u = crm_current_user();
         audit_log('form_filled_by_consultant', 'form', (string) $def['name'], ['email' => $email, 'saisiPar' => (string) ($u['name'] ?? '')]);
-        out(['ok' => true]);
+        // Un questionnaire pondéré vaut son score qu'il soit rempli par le
+        // candidat en ligne ou dicté au téléphone : même appel, même règle.
+        $r = form_score_apply($def, $values, $email, '', 'Saisie par ' . ((string) ($u['name'] ?? '') ?: 'le consultant'));
+        out(['ok' => true, 'score' => $r['score'], 'tier' => $r['tier'], 'applied' => $r['applied']]);
     }
 
     /* --- Vidéothèque de l'espace candidat --------------------------------- */
