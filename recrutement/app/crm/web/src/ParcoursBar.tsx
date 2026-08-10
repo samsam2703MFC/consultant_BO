@@ -219,7 +219,10 @@ export function ParcoursLegende({ stages }: { stages: Stage[] }) {
       {basc >= 0 && (
         <span style={item}>
           <span aria-hidden style={{ width: 0, height: 12, borderLeft: '1px dashed rgba(141,29,44,.6)' }} />
-          Bascule contact → candidat
+          {/* Le nom de l'étape, sinon cette légende centrée se lit comme si
+              elle désignait l'étape au-dessus d'elle — et on cherche le point
+              de bascule au mauvais endroit du parcours. */}
+          Bascule contact → candidat : à la validation de « {stages[basc]?.name ?? `l'étape ${basc + 1}`} »
         </span>
       )}
       {aAttente && (
