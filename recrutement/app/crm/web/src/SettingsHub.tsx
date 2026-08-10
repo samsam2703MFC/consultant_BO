@@ -1031,6 +1031,9 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
   const [from, setFrom] = useState(settings.smtpFrom ?? '')
   const [fromEdited, setFromEdited] = useState(!!settings.smtpFrom)
   const [fromName, setFromName] = useState(settings.smtpFromName || "L'Atelier By")
+  // Copie cachée de tous les envois : une archive de l'équipe qui existe sans
+  // que personne ait à y penser. Vider le champ la désactive.
+  const [bcc, setBcc] = useState(settings.mailBcc ?? '')
   const [imapEnabled, setImapEnabled] = useState(!!settings.imapEnabled)
   const [imapHost, setImapHost] = useState(settings.imapHost ?? '')
   const [imapPort, setImapPort] = useState(settings.imapPort ?? '993')
@@ -1085,6 +1088,14 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
           <div><label style={label}>Adresse expéditeur</label><input style={input} type="email" value={from} onChange={(e) => { setFromEdited(true); setFrom(e.target.value) }} placeholder="franchise@atelierby.be" /></div>
           <div><label style={label}>Nom affiché</label><input style={input} value={fromName} onChange={(e) => setFromName(e.target.value)} placeholder="L'Atelier By" /></div>
+          <div style={{ gridColumn: '1 / -1' }}>
+            <label style={label}>Copie cachée (Cci) de tous les envois</label>
+            <input style={input} value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="franchiseatelier@gmail.com" />
+            <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 4, lineHeight: 1.5 }}>
+              Reçoit une copie de <b>chaque</b> e-mail — étapes, relances, mots de passe, rendez-vous, candidatures.
+              En copie cachée : le destinataire ne la voit pas. Plusieurs adresses possibles, séparées par des virgules ; vider le champ la désactive.
+            </div>
+          </div>
         </div>
 
         <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 12 }}>

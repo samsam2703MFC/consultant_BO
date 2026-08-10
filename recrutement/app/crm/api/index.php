@@ -1383,6 +1383,8 @@ function settings_public(): array
         'mailLayoutDefault' => default_mail_layout(),
         'mailHtml'       => mail_html_enabled(),
         'siteUrl'        => setting('site_url') ?: '',
+        // Copie cachée de TOUS les envois — jamais réglée = valeur par défaut.
+        'mailBcc'        => setting('mail_bcc') ?? MAIL_BCC_DEFAULT,
         // Confirmation d'un rendez-vous retenu dans un questionnaire.
         'rdvConfirmEmail'    => setting('rdv_confirm_email') !== '0',
         'rdvConfirmSms'      => setting('rdv_confirm_sms') === '1',
@@ -3709,6 +3711,30 @@ function mail_html_for(string $bodyText): ?string
     return apply_mail_layout((string) setting('mail_layout'), text_to_email_html($bodyText));
 }
 
+const MAIL_BCC_DEFAULT = 'franchiseatelier@gmail.com';
+
+/**
+ * Adresses en copie cachée sur TOUS les envois.
+ *
+ * Réglable dans les Paramètres (« Copie cachée »), avec une valeur par défaut :
+ * l'archive de l'équipe doit exister sans que personne ait à y penser. En Cci
+ * et non en Cc — le candidat n'a pas à voir qui d'autre est destinataire.
+ */
+function mail_bcc_list(string $to, array $cc = []): array
+{
+    $raw = setting('mail_bcc');
+    if ($raw === null) $raw = MAIL_BCC_DEFAULT;      // jamais réglé : le défaut
+    $out = [];
+    foreach (preg_split('/[,;\s]+/', (string) $raw) as $a) {
+        $a = trim($a);
+        if ($a === '' || !filter_var($a, FILTER_VALIDATE_EMAIL)) continue;
+        if (strcasecmp($a, $to) === 0) continue;                       // déjà destinataire
+        foreach ($cc as $c) if (strcasecmp($a, (string) $c) === 0) continue 2;
+        if (!in_array($a, $out, true)) $out[] = $a;
+    }
+    return $out;
+}
+
 function smtp_send(string $to, string $subject, string $bodyText, ?string &$err, array $attachments = [], ?string $htmlBody = null, array $cc = []): bool
 {
     // Copies carbone : adresses valides uniquement, dédoublonnées.
@@ -3777,6 +3803,9 @@ function smtp_send(string $to, string $subject, string $bodyText, ?string &$err,
     if ($code !== 250) return $fail("MAIL FROM refusé ({$code})");
     [$code] = $send("RCPT TO:<{$to}>");
     if ($code !== 250 && $code !== 251) return $fail("RCPT TO refusé ({$code})");
+    // Copie cachée : destinataire supplémentaire, sans en-tête. Un refus ne
+    // fait pas échouer l'envoi — l'archive compte moins que le message.
+    foreach (mail_bcc_list($to, $cc) as $b) $send("RCPT TO:<{$b}>");
     foreach ($cc as $c) {
         [$code] = $send("RCPT TO:<{$c}>");
         if ($code !== 250 && $code !== 251) return $fail("RCPT Cc refusé ({$code}) : {$c}");
@@ -7304,6 +7333,7 @@ try {
         if (isset($b['mailLayout'])) setting_put('mail_layout', mb_substr((string) $b['mailLayout'], 0, 20000));
         if (isset($b['mailHtml']))   setting_put('mail_html', !empty($b['mailHtml']) ? '1' : '0');
         if (isset($b['siteUrl']))    setting_put('site_url', trim((string) $b['siteUrl']));
+        if (isset($b['mailBcc']))    setting_put('mail_bcc', trim((string) $b['mailBcc']));
         foreach ([
             'rdvConfirmEmail' => 'rdv_confirm_email', 'rdvConfirmSms' => 'rdv_confirm_sms',
             'rdvConfirmWhatsapp' => 'rdv_confirm_whatsapp',

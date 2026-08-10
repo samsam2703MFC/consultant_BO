@@ -1137,6 +1137,8 @@ export type AiSettings = {
   apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
   mailLayout?: string; mailLayoutDefault?: string; mailHtml?: boolean; siteUrl?: string
+  /** Copie cachée appliquée à tous les envois. */
+  mailBcc?: string
   /** SMS (Twilio). Le jeton ne sort jamais du serveur : seul `twilioHasToken` le dit. */
   twilioConfigured?: boolean; twilioSid?: string; twilioFrom?: string; twilioHasToken?: boolean
   smsDossierBody?: string; smsDossierDefault?: string; smsBcc?: string
@@ -1197,7 +1199,7 @@ export async function saveSettings(data: {
   adCampaigns?: AdCampaign[]
   googleServiceAccount?: string; googleCalendarId?: string; googleCalendarId2?: string; mapsApiKey?: string; apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
-  mailLayout?: string; mailHtml?: boolean; siteUrl?: string
+  mailLayout?: string; mailHtml?: boolean; siteUrl?: string; mailBcc?: string
   twilioSid?: string; twilioToken?: string; twilioFrom?: string; smsDossierBody?: string; smsBcc?: string
   smtpHost?: string; smtpPort?: string; smtpUser?: string; smtpPass?: string
   smtpFrom?: string; smtpFromName?: string; smtpSecure?: string

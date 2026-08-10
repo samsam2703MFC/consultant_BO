@@ -147,6 +147,30 @@ function mail_html_for(string $bodyText): ?string
     return apply_mail_layout((string) setting('mail_layout'), text_to_email_html($bodyText));
 }
 
+const MAIL_BCC_DEFAULT = 'franchiseatelier@gmail.com';
+
+/**
+ * Adresses en copie cachée sur TOUS les envois.
+ *
+ * Réglable dans les Paramètres (« Copie cachée »), avec une valeur par défaut :
+ * l'archive de l'équipe doit exister sans que personne ait à y penser. En Cci
+ * et non en Cc — le candidat n'a pas à voir qui d'autre est destinataire.
+ */
+function mail_bcc_list(string $to, array $cc = []): array
+{
+    $raw = setting('mail_bcc');
+    if ($raw === null) $raw = MAIL_BCC_DEFAULT;      // jamais réglé : le défaut
+    $out = [];
+    foreach (preg_split('/[,;\s]+/', (string) $raw) as $a) {
+        $a = trim($a);
+        if ($a === '' || !filter_var($a, FILTER_VALIDATE_EMAIL)) continue;
+        if (strcasecmp($a, $to) === 0) continue;                       // déjà destinataire
+        foreach ($cc as $c) if (strcasecmp($a, (string) $c) === 0) continue 2;
+        if (!in_array($a, $out, true)) $out[] = $a;
+    }
+    return $out;
+}
+
 function smtp_send(string $to, string $subject, string $bodyText, ?string &$err, array $attachments = [], ?string $htmlBody = null): bool
 {
     $host = trim((string) setting('smtp_host'));
@@ -213,6 +237,9 @@ function smtp_send(string $to, string $subject, string $bodyText, ?string &$err,
     if ($code !== 250) return $fail("MAIL FROM refusé ({$code})");
     [$code] = $send("RCPT TO:<{$to}>");
     if ($code !== 250 && $code !== 251) return $fail("RCPT TO refusé ({$code})");
+    // Copie cachée : destinataire supplémentaire, sans en-tête. Un refus ne
+    // fait pas échouer l'envoi — l'archive compte moins que le message.
+    foreach (mail_bcc_list($to) as $b) $send("RCPT TO:<{$b}>");
     [$code] = $send('DATA');
     if ($code !== 354) return $fail("DATA refusé ({$code})");
 
