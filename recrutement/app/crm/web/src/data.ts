@@ -15,6 +15,13 @@ export type Stage = {
   // Relance & inactivité : surcharges de CETTE étape — chaque clé absente/null
   // hérite des défauts globaux (Paramètres). Voir FollowupCfg côté api.ts.
   fu?: Record<string, unknown> | null
+  /** Étape dont la validation transforme le contact en candidat (une seule). */
+  isBascule?: boolean
+  /** Étape en attente du CANDIDAT (dossier à remettre, formulaire à remplir) :
+   *  l'équipe n'a rien à y faire qu'attendre — rendue en contour dans la barre. */
+  awaitsCandidate?: boolean
+  /** Étape qui déclenche la notification « dossier remis » (WhatsApp/SMS). */
+  triggersDossierNotify?: boolean
 }
 /** `type`/`subType` : notes générées par une action (ex. type 'appel',
  *  sous-type 'repondu' | 'sans_reponse') — rendues avec leur pictogramme
@@ -50,7 +57,28 @@ export type Candidate = {
   // + marqueur d'archivage automatique (réversible via « Réactiver »).
   lastActivityAt?: string
   autoArchived?: boolean
+  /** Contact tant que l'appel n'a pas eu lieu, candidat une fois l'étape de
+   *  bascule franchie. **Décidé par le serveur** (write_state) : le navigateur
+   *  le lit pour trier ses écrans, il ne l'écrit jamais lui-même. */
+  personStatus?: PersonStatus
+  convertedAt?: string
+  convertedBy?: string
 }
+
+/** Les deux moments du parcours — voir `personStatus`. */
+export type PersonStatus = 'contact' | 'candidat'
+
+/** Index de l'étape de bascule ; -1 si aucune n'est marquée (parcours non configuré). */
+export const basculeIdx = (stages: Stage[]): number => stages.findIndex((s) => s.isBascule)
+
+/** Une personne est-elle déjà candidate ? On se fie au statut serveur quand il
+ *  existe ; à défaut (fiche pas encore réenregistrée) on retombe sur l'étape. */
+export const isCandidat = (c: Candidate, stages: Stage[]): boolean => {
+  if (c.personStatus) return c.personStatus === 'candidat'
+  const b = basculeIdx(stages)
+  return b >= 0 && c.stageIdx > b
+}
+export const isContact = (c: Candidate, stages: Stage[]): boolean => !isCandidat(c, stages)
 
 /** Tranches d'âge proposées dans la fiche (badges à sélection unique). */
 export const AGE_BRACKETS = ['<25', '25-35', '35-45', '45-55', '55+']

@@ -2427,6 +2427,93 @@ function appt_notify_host(array $row, bool $force = false): void
  * les relances comptées sont celles postérieures à l'entrée dans l'étape,
  * un changement d'étape remet donc naturellement le cycle à zéro. */
 
+/**
+ * Parcours : contacts ↔ candidats, et drapeaux d'étape.
+ *
+ * Une personne n'est pas un candidat tant qu'elle n'a pas passé l'appel : avant,
+ * c'est un contact entrant. Le basculement se fait à la validation de l'étape
+ * portant `is_bascule` — un DRAPEAU, jamais un numéro d'étape en dur, pour qu'il
+ * survive au réordonnancement du parcours (voir /stages/remap).
+ *
+ * Les trois drapeaux d'étape vivent sur crm_stages et DOIVENT être relus/réécrits
+ * par read_state()/write_state() : cette table est vidée et reconstruite à chaque
+ * enregistrement, un drapeau oublié serait silencieusement perdu.
+ */
+function ensure_parcours_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        // ---- drapeaux d'étape ----
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE 'is_bascule'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_stages ADD COLUMN is_bascule TINYINT(1) NOT NULL DEFAULT 0');
+        // Étape dont on attend une action DU CANDIDAT (dossier à remettre,
+        // formulaire à compléter) — l'équipe n'a rien à y faire qu'attendre.
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE 'awaits_candidate'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_stages ADD COLUMN awaits_candidate TINYINT(1) NOT NULL DEFAULT 0');
+        // Étape qui déclenche la notification « dossier remis » (WhatsApp/SMS).
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE 'triggers_dossier_notify'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_stages ADD COLUMN triggers_dossier_notify TINYINT(1) NOT NULL DEFAULT 0');
+
+        // ---- statut de la personne ----
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_candidates LIKE 'person_status'")->fetch();
+        if (!$has) db()->exec("ALTER TABLE crm_candidates ADD COLUMN person_status VARCHAR(16) NOT NULL DEFAULT 'contact'");
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_candidates LIKE 'converted_at'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_candidates ADD COLUMN converted_at DATETIME NULL');
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_candidates LIKE 'converted_by'")->fetch();
+        if (!$has) db()->exec("ALTER TABLE crm_candidates ADD COLUMN converted_by VARCHAR(160) NOT NULL DEFAULT ''");
+
+        // ---- amorçage unique ----
+        // Sans drapeau posé, la bascule tombe après la 2e étape (l'appel), ce
+        // qui est la règle métier par défaut. Un seul amorçage : si l'équipe
+        // déplace ensuite le drapeau, on ne le repose pas par-dessus.
+        if (!setting('parcours_seeded')) {
+            $hasFlag = (int) db()->query('SELECT COUNT(*) FROM crm_stages WHERE is_bascule = 1')->fetchColumn();
+            if ($hasFlag === 0) {
+                db()->exec('UPDATE crm_stages SET is_bascule = 1 WHERE position = 1');
+            }
+            // Rattrapage du statut : tout le monde au-delà de l'étape de bascule
+            // est déjà un candidat. converted_at n'est qu'une approximation
+            // (dernier changement d'étape) — l'historique exact n'existait pas.
+            $bidx = crm_bascule_idx();
+            $st = db()->prepare(
+                "UPDATE crm_candidates
+                    SET person_status = 'candidat',
+                        converted_at = COALESCE(converted_at, stage_changed_at, created_at)
+                  WHERE stage_idx > ?"
+            );
+            $st->execute([$bidx]);
+            setting_put('parcours_seeded', '1');
+        }
+    } catch (Throwable $e) { /* colonnes déjà là / droits : sans gravité */ }
+}
+
+/**
+ * Clé d'identité d'une personne : l'e-mail quand il existe, sinon le nom —
+ * même règle que la préservation des orphelins dans write_state(), pour que
+ * les deux mécanismes désignent toujours la même fiche.
+ */
+function crm_person_key(?string $email, ?string $name): string
+{
+    $e = strtolower(trim((string) $email));
+    if ($e !== '') return 'e:' . $e;
+    return 'n:' . mb_strtolower(trim((string) $name));
+}
+
+/**
+ * Index (0-based) de l'étape de bascule contact → candidat.
+ * Défaut prudent : 1 (la 2e étape) si aucun drapeau n'est posé.
+ */
+function crm_bascule_idx(): int
+{
+    try {
+        $row = db()->query('SELECT position FROM crm_stages WHERE is_bascule = 1 ORDER BY position LIMIT 1')->fetchColumn();
+        if ($row !== false && $row !== null) return (int) $row;
+    } catch (Throwable $e) { /* table pas encore migrée */ }
+    return 1;
+}
+
 function ensure_followup_schema(): void
 {
     static $done = false;
@@ -4452,18 +4539,25 @@ function create_manual_candidate($b): array
     $priority = in_array($b['priority'] ?? '', ['A', 'B', 'C', 'D'], true) ? (string) $b['priority'] : '';
 
     $u = crm_current_user();
+    // Une fiche créée à la main démarre normalement à l'étape 1 : c'est un
+    // contact. Si on la crée d'emblée au-delà de la bascule (reprise d'un
+    // dossier déjà avancé), elle naît candidat — sinon le statut mentirait
+    // jusqu'au prochain enregistrement.
+    ensure_parcours_schema();
+    $newStageIdx = max(0, (int) ($b['stageIdx'] ?? 0));
+    $bornCandidat = $newStageIdx > crm_bascule_idx();
     $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_candidates')->fetchColumn();
     $st = db()->prepare('INSERT INTO crm_candidates
         (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,
          first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,created_at,
-         gender,age_bracket,priority)
-        VALUES (?,?,?,?,?,0,?,0,\'\',NULL,\'\',?,?,?,?,?,?,?,1,?,?,?,?,?,?)');
+         gender,age_bracket,priority,person_status,converted_at,converted_by)
+        VALUES (?,?,?,?,?,0,?,0,\'\',NULL,\'\',?,?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?)');
     $createdAt = crm_datetime_or_now($b['createdAt'] ?? null);
     $st->execute([
         $pos, $name,
         isset($b['email']) && trim((string) $b['email']) !== '' ? mb_substr(trim((string) $b['email']), 0, 190) : null,
         mb_substr(trim((string) ($b['zone'] ?? '')), 0, 160),
-        max(0, (int) ($b['stageIdx'] ?? 0)),
+        $newStageIdx,
         "à l'instant",
         $first, $last,
         mb_substr(trim((string) ($b['phone'] ?? '')), 0, 60),
@@ -4475,6 +4569,9 @@ function create_manual_candidate($b): array
         mb_substr((string) ($u['name'] ?? ''), 0, 160),
         $createdAt,
         $gender, $ageBracket, $priority,
+        $bornCandidat ? 'candidat' : 'contact',
+        $bornCandidat ? $createdAt : null,
+        $bornCandidat ? mb_substr((string) ($u['name'] ?? ''), 0, 160) : '',
     ]);
     $id = (int) db()->lastInsertId();
     $r = db()->query('SELECT * FROM crm_candidates WHERE id = ' . $id)->fetch();
@@ -4501,6 +4598,9 @@ function create_manual_candidate($b): array
         'createdBy' => (string) $r['created_by'], 'createdAt' => (string) $r['created_at'],
         'gender' => (string) ($r['gender'] ?? ''), 'ageBracket' => (string) ($r['age_bracket'] ?? ''),
         'priority' => (string) ($r['priority'] ?? ''),
+        'personStatus' => ((string) ($r['person_status'] ?? 'contact')) === 'candidat' ? 'candidat' : 'contact',
+        'convertedAt' => (string) ($r['converted_at'] ?? ''),
+        'convertedBy' => (string) ($r['converted_by'] ?? ''),
         'portal' => null,
     ]];
 }
@@ -7531,6 +7631,7 @@ function read_state(): array
 {
     ensure_crm_marketing_schema();
     ensure_followup_schema();
+    ensure_parcours_schema();
     // Questionnaires remplis depuis l'espace candidat : on les classe avant de
     // composer l'état, sinon le consultant lirait une priorité déjà périmée.
     try { ensure_forms_schema(); form_score_drain(); } catch (Throwable $e) { /* le score ne bloque pas la lecture */ }
@@ -7554,6 +7655,10 @@ function read_state(): array
             'durationDays'     => isset($s['duration_days']) && $s['duration_days'] !== null ? (int) $s['duration_days'] : null,
             'formButton'       => (int) ($s['form_button'] ?? 1) === 1,
             'directLink'       => (int) ($s['direct_link'] ?? 0) === 1,
+            // Drapeaux du parcours — voir ensure_parcours_schema().
+            'isBascule'        => (int) ($s['is_bascule'] ?? 0) === 1,
+            'awaitsCandidate'  => (int) ($s['awaits_candidate'] ?? 0) === 1,
+            'triggersDossierNotify' => (int) ($s['triggers_dossier_notify'] ?? 0) === 1,
             // Relance & inactivité : surcharges de l'étape (null/absent = hérité).
             'fu'               => !empty($s['fu_config']) ? (json_decode((string) $s['fu_config'], true) ?: null) : null,
             'docs' => $docsByStage[$s['id']] ?? [],
@@ -7639,6 +7744,12 @@ function read_state(): array
             // Relances : dernière activité connue (côté fiche) + archivage automatique.
             'lastActivityAt' => (string) ($c['last_activity_at'] ?? ''),
             'autoArchived'   => (int) ($c['auto_archived'] ?? 0) === 1,
+            // Contact tant que l'appel n'a pas eu lieu, candidat ensuite. Le
+            // serveur est seul juge de ce champ (voir write_state) : le
+            // navigateur le lit, il ne le décide pas.
+            'personStatus' => ((string) ($c['person_status'] ?? 'contact')) === 'candidat' ? 'candidat' : 'contact',
+            'convertedAt'  => (string) ($c['converted_at'] ?? ''),
+            'convertedBy'  => (string) ($c['converted_by'] ?? ''),
             'portal' => ($em !== '' && isset($portalByEmail[$em])) ? $portalByEmail[$em] : null,
         ];
     }
@@ -7657,6 +7768,8 @@ function write_state(array $st): int
         || !isset($st['candidates']) || !is_array($st['candidates'])) {
         out(['error' => 'incomplete_state', 'message' => 'État incomplet : « stages » et « candidates » sont requis.'], 422);
     }
+    ensure_parcours_schema();
+    $actor = crm_current_user();
 
     // Contrôle de concurrence : le navigateur renvoie la révision qu'il a chargée.
     // Si un autre consultant a enregistré depuis, on refuse (409) au lieu d'écraser
@@ -7717,13 +7830,26 @@ function write_state(array $st): int
             $orphans[] = ['row' => $row, 'notes' => $ns->fetchAll(), 'docs' => $ds->fetchAll()];
         }
 
+        // Photo d'AVANT la purge — deux usages, tous deux impossibles après le
+        // DELETE : conserver les drapeaux d'étape qu'un vieux navigateur
+        // n'enverrait pas, et repérer qui vient de franchir l'étape de bascule.
+        $flagsBefore = [];
+        foreach ($pdo->query('SELECT position,is_bascule,awaits_candidate,triggers_dossier_notify FROM crm_stages')->fetchAll() as $r) {
+            $flagsBefore[(int) $r['position']] = $r;
+        }
+        $bascIdx = crm_bascule_idx();
+        $statusBefore = [];   // clé d'identité (e-mail sinon nom) → ligne d'avant
+        foreach ($pdo->query('SELECT email,name,stage_idx,person_status,converted_at,converted_by FROM crm_candidates')->fetchAll() as $r) {
+            $statusBefore[crm_person_key($r['email'] ?? '', $r['name'] ?? '')] = $r;
+        }
+
         $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
         foreach (['crm_candidate_docs', 'crm_notes', 'crm_candidates', 'crm_stage_docs', 'crm_stages', 'crm_zones'] as $t) {
             $pdo->exec("DELETE FROM $t");
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
-        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,direct_link,fu_config) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,direct_link,fu_config,is_bascule,awaits_candidate,triggers_dossier_notify) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $insDoc = $pdo->prepare('INSERT INTO crm_stage_docs (stage_id,position,name,required) VALUES (?,?,?,?)');
         foreach (($st['stages'] ?? []) as $i => $s) {
             $dur = (int) ($s['apptDurationMin'] ?? 60);
@@ -7741,6 +7867,13 @@ function write_state(array $st): int
                 array_key_exists('formButton', $s) ? (!empty($s['formButton']) ? 1 : 0) : 1,
                 !empty($s['directLink']) ? 1 : 0,
                 (isset($s['fu']) && is_array($s['fu']) && $s['fu'] !== []) ? json_encode($s['fu'], JSON_UNESCAPED_UNICODE) : null,
+                // Drapeaux du parcours. Un navigateur d'avant cette version ne
+                // les envoie pas : on retombe alors sur l'état déjà en base
+                // ($flagsBefore) au lieu de 0, sinon un simple enregistrement
+                // depuis un onglet périmé effacerait la configuration.
+                !empty($s['isBascule']) ? 1 : (array_key_exists('isBascule', $s) ? 0 : (int) ($flagsBefore[$i]['is_bascule'] ?? 0)),
+                !empty($s['awaitsCandidate']) ? 1 : (array_key_exists('awaitsCandidate', $s) ? 0 : (int) ($flagsBefore[$i]['awaits_candidate'] ?? 0)),
+                !empty($s['triggersDossierNotify']) ? 1 : (array_key_exists('triggersDossierNotify', $s) ? 0 : (int) ($flagsBefore[$i]['triggers_dossier_notify'] ?? 0)),
             ]);
             $sid = (int) $pdo->lastInsertId();
             foreach (($s['docs'] ?? []) as $di => $d) {
@@ -7758,11 +7891,29 @@ function write_state(array $st): int
         // (DEFAULT CURRENT_TIMESTAMP) repartirait à « maintenant » à chaque
         // sauvegarde, faussant les filtres par période, le coût par lead et le
         // compteur « nouveaux candidats » de la PWA propriétaire.
-        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,closed_stage_idx,closed_by,created_at,stage_changed_at,gender,age_bracket,priority,last_activity_at,auto_archived) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,closed_stage_idx,closed_by,created_at,stage_changed_at,gender,age_bracket,priority,last_activity_at,auto_archived,person_status,converted_at,converted_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $insNote = $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label,stage_idx,starred,note_type,note_subtype) VALUES (?,?,?,?,?,?,?,?,?,?)');
         $insCDoc = $pdo->prepare('INSERT INTO crm_candidate_docs (candidate_id,stage_idx,doc_name,file_name,received) VALUES (?,?,?,?,?)');
+        $conversions = [];   // fiches ayant franchi la bascule pendant cet enregistrement
         foreach (($st['candidates'] ?? []) as $i => $c) {
             $email = trim((string) ($c['email'] ?? ''));
+            // ---- bascule contact → candidat, décidée ICI et nulle part ailleurs ----
+            // Le navigateur envoie tout l'état d'un bloc ; il n'existe pas
+            // d'action « avancer d'une étape » qu'on pourrait intercepter. On
+            // compare donc l'étape entrante à celle d'avant la purge. Franchir
+            // l'étape de bascule convertit ; revenir en arrière ne déconvertit
+            // pas (on ne redevient pas un contact une fois appelé).
+            $prev = $statusBefore[crm_person_key($email, (string) ($c['name'] ?? ''))] ?? null;
+            $wasCandidat = $prev !== null && ((string) ($prev['person_status'] ?? 'contact')) === 'candidat';
+            $nowIdx = (int) ($c['stageIdx'] ?? 0);
+            $isCandidat = $wasCandidat || $nowIdx > $bascIdx;
+            $convAt = (string) ($prev['converted_at'] ?? '');
+            $convBy = (string) ($prev['converted_by'] ?? '');
+            if ($isCandidat && !$wasCandidat) {
+                $convAt = date('Y-m-d H:i:s');
+                $convBy = mb_substr((string) ($actor['name'] ?? ($actor['email'] ?? '')), 0, 160);
+                $conversions[] = ['name' => (string) ($c['name'] ?? ''), 'email' => $email, 'stageIdx' => $nowIdx];
+            }
             $insCand->execute([
                 $i, (string) ($c['name'] ?? ''),
                 isset($c['email']) && $c['email'] !== '' ? mb_substr((string) $c['email'], 0, 190) : null,
@@ -7790,6 +7941,9 @@ function write_state(array $st): int
                 in_array($c['priority'] ?? '', ['A', 'B', 'C', 'D'], true) ? (string) $c['priority'] : '',
                 crm_datetime_or_null($c['lastActivityAt'] ?? null),
                 !empty($c['autoArchived']) ? 1 : 0,
+                $isCandidat ? 'candidat' : 'contact',
+                $convAt !== '' ? $convAt : null,
+                $convBy,
             ]);
             $cid = (int) $pdo->lastInsertId();
             foreach (($c['notes'] ?? []) as $ni => $n) {
@@ -7829,6 +7983,11 @@ function write_state(array $st): int
                 (string) ($r['priority'] ?? ''),
                 crm_datetime_or_null($r['last_activity_at'] ?? null),
                 (int) ($r['auto_archived'] ?? 0),
+                // La fiche arrivée entre-temps garde son statut tel quel : elle
+                // n'était pas dans le lot enregistré, rien n'y a été décidé.
+                ((string) ($r['person_status'] ?? 'contact')) === 'candidat' ? 'candidat' : 'contact',
+                crm_datetime_or_null($r['converted_at'] ?? null),
+                (string) ($r['converted_by'] ?? ''),
             ]);
             $cid = (int) $pdo->lastInsertId();
             foreach ($o['notes'] as $ni => $n) {
@@ -7851,6 +8010,12 @@ function write_state(array $st): int
     // referme et on resynchronise Google Agenda, sinon la ligne survivrait au
     // candidat. Hors transaction : un échec ici ne doit pas perdre l'état.
     reminders_close_for_closed();
+    // Bascules acquises : tracées une fois l'écriture confirmée, jamais avant —
+    // un rollback ne doit pas laisser d'événement mentant sur l'état réel.
+    foreach ($conversions as $cv) {
+        audit_log('candidate_converted', 'candidate', $cv['name'],
+            ['email' => $cv['email'], 'stageIdx' => $cv['stageIdx'], 'from' => 'contact', 'to' => 'candidat'], $actor);
+    }
     return $newRev;
 }
 

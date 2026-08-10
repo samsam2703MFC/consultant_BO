@@ -3,8 +3,10 @@ import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, AGE_BRACKETS, type Stage, type Candidate, type Note, type Zone, type DocState,
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
   freshness, freshTip, nowDb, sinceLabel, lastTouch,
+  isCandidat, isContact, basculeIdx,
 } from './data'
 import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone } from './Priority'
+import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
 import { directLoginLink, formPublicLink, getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, createReminder, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
@@ -41,7 +43,7 @@ const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; 
   implantation: { label: 'Implant.', color: '#8A6215', bg: '#F4EFE8' },
   rdv: { label: 'RDV', color: '#2E5FA6', bg: '#EFEDF6' },
 }
-type View = 'accueil' | 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings' | 'implantations'
+type View = 'accueil' | 'contacts' | 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings' | 'implantations'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants' | 'localisation'
@@ -248,11 +250,21 @@ export default function App() {
   const [priorityTiers, setPriorityTiers] = useState<PriorityTier[]>([])
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [addOpen, setAddOpen] = useState(false)
+  /** Bascule contact → candidat qui vient d'avoir lieu : annonce le changement
+   *  de contexte (fin de la qualification, début du parcours guidé). */
+  const [bascule, setBascule] = useState<{ name: string; stage: string } | null>(null)
   const [stageFiles, setStageFiles] = useState<StageFile[]>([])
   const [stageModules, setStageModules] = useState<StageModule[]>([])
   const reloadStageModules = () => { listStageModules().then(setStageModules) }
   const [unread, setUnread] = useState(0)
   const [candInfoOpen, setCandInfoOpen] = useState(false)
+  /** Étape CONSULTÉE dans la fiche (barre de parcours). null = l'étape en
+   *  cours. Consulter n'avance pas le candidat : c'est une lecture. */
+  const [ficheStep, setFicheStep] = useState<number | null>(null)
+  /** Candidat déplié en pleine page (parcours guidé). Le tiroir reste pour le
+   *  détail ; ici on travaille l'étape, au large, sans rien recouvrir. */
+  const [parcoursCand, setParcoursCand] = useState<number | null>(null)
+  const [parcoursStep, setParcoursStep] = useState<number | null>(null)
   // Chatbox : messages candidats non lus (badge 💬 du pipeline, clé = e-mail) —
   // rafraîchi une fois connecté, puis à l'ouverture ET à la fermeture d'une
   // fiche (l'ouverture acquitte). Avant la connexion : 401, on ne tente rien.
@@ -412,7 +424,7 @@ export default function App() {
     // Le bouton d'arrêt vit dans la modale d'étape, pas dans la fiche : il faut
     // ouvrir les deux. `dossier` court-circuite la question du wizard — la
     // décision est déjà prise, on ne va pas la redemander.
-    set({ view: 'candidates', openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null })
+    set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null })
   }
   useEffect(() => {
     if (!stopHot || s.openCand == null || !s.stageModalOpen) return
@@ -455,7 +467,7 @@ export default function App() {
     history.replaceState(null, '', location.pathname + location.search)
     const idx = s.candidates.findIndex((c) => (c.email || '').trim().toLowerCase() === email)
     if (idx < 0) { showFlash(false, `Lien : aucun candidat avec l'adresse ${email}.`); return }
-    set({ view: 'candidates', openCand: idx, openIdx: null })
+    set({ view: viewOf(idx), openCand: idx, openIdx: null })
     if (fm) { const c = s.candidates[idx]; void openAnswers(c.name, c.email ?? '', Number(fm[1])) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, s.candidates])
@@ -506,6 +518,12 @@ export default function App() {
   const N = s.stages.length
   const set = (patch: Partial<State> | ((st: State) => Partial<State>)) =>
     setS((st) => ({ ...st, ...(typeof patch === 'function' ? patch(st) : patch) }))
+
+  /** Écran d'appartenance d'une fiche : un contact ouvert depuis la recherche
+   *  ou la barre de commande doit poser sa liste sur « Contacts », pas sur le
+   *  pipeline où il ne figure pas. */
+  const viewOf = (idx: number): View =>
+    (idx >= 0 && s.candidates[idx] && isContact(s.candidates[idx], s.stages)) ? 'contacts' : 'candidates'
 
   // Applique un état relu du serveur SANS le réenregistrer aussitôt : le prochain
   // passage de l'effet d'autosave est neutralisé (voir skipSave). Toute relecture
@@ -569,7 +587,7 @@ export default function App() {
       // un RDV sans candidat retombe sur l'écran Rendez-vous.
       const idx = s.candidates.findIndex((c) => c.name === res.ref)
       if (idx < 0 && res.type === 'rdv') { set({ view: 'rendezvous', openIdx: null, openCand: null }); return }
-      set(idx >= 0 ? { view: 'candidates', openCand: idx, openIdx: null } : { view: 'candidates', openIdx: null, openCand: null })
+      set(idx >= 0 ? { view: viewOf(idx), openCand: idx, openIdx: null } : { view: 'candidates', openIdx: null, openCand: null })
     } else if (res.type === 'mail') set({ view: 'messagerie', openIdx: null, openCand: null })
     else if (res.type === 'emplacement') set({ view: 'emplacements', openIdx: null, openCand: null })
     else if (res.type === 'implantation') { setImplFocus(res.ref); set({ view: 'implantations', openIdx: null, openCand: null }) }
@@ -743,7 +761,7 @@ export default function App() {
   }, [auth, s.view])
   // Replier la fiche d'infos + charger les e-mails du candidat à l'ouverture.
   useEffect(() => {
-    setCandInfoOpen(false); setOpenStageEmail(null)
+    setCandInfoOpen(false); setOpenStageEmail(null); setFicheStep(null)
     const c = s.openCand != null ? s.candidates[s.openCand] : null
     if (c?.name) {
       listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))
@@ -1028,8 +1046,15 @@ export default function App() {
         if (!window.confirm(`« ${nextStage.name} » demande un rendez-vous et aucun n'est planifié pour ${c.name}.\n\nL'e-mail de l'étape partirait sans date, heure ni lieu de rendez-vous. Valider quand même ?`)) return
       }
     }
+    // Bascule : franchir l'étape marquée fait passer le contact en candidat.
+    // Le serveur la décide (write_state) ; ici on ne fait que l'annoncer, car
+    // c'est un changement de CONTEXTE, pas un simple changement de statut —
+    // l'interface passe de la qualification au parcours guidé.
+    const bIdx = basculeIdx(s.stages)
+    const franchitBascule = bIdx >= 0 && c.stageIdx <= bIdx && nextIdx > bIdx && isContact(c, s.stages)
     // Badge de fraîcheur : la validation d'étape remet le compteur d'inactivité à zéro.
     patchCand((x) => { x.stageIdx = Math.min(N - 1, x.stageIdx + 1); x.stageChangedAt = nowDb() }); set({ stageModalOpen: false, viewStage: null })
+    if (franchitBascule) setBascule({ name: c.name, stage: nextStage.name })
     // Chatbox : si la nouvelle étape a des questions configurées, Mr Pierre les
     // pose tout seul dans la bulle du candidat (silencieux s'il n'y en a pas).
     if ((c.email ?? '').includes('@')) void sendChatAction(c.email!.trim().toLowerCase(), { kind: 'stage_questions', stageIdx: nextIdx, stageLabel: nextStage.name })
@@ -1164,9 +1189,15 @@ export default function App() {
   // Le toggle Actifs/Inactifs bascule sur les parcours arrêtés (hors course),
   // affichés en rouge avec le statut « Inactif ». On garde l'index d'origine
   // pour ouvrir la bonne fiche.
+  // Le pipeline ne montre QUE les candidats : les contacts pas encore appelés
+  // ont leur propre écran (onglet Contacts), avec leurs propres colonnes.
   const pipelineCandsAll = s.candidates.map((c, i) => ({ c, i }))
     .filter(({ c }) => (pipeActive === 'inactif' ? isAbandoned(c) : !isAbandoned(c)))
-  const countInactive = s.candidates.filter(isAbandoned).length
+    .filter(({ c }) => isCandidat(c, s.stages))
+  const countInactive = s.candidates.filter((c) => isAbandoned(c) && isCandidat(c, s.stages)).length
+  // Contacts entrants : avant la bascule, jamais mélangés au process.
+  const contactCands = s.candidates.map((c, i) => ({ c, i }))
+    .filter(({ c }) => !isAbandoned(c) && isContact(c, s.stages))
   // Micro-modules demandés à l'étape courante du candidat : true = tous faits,
   // false = au moins un en attente, null = aucun module vérifiable (seul le
   // questionnaire a un signal d'achèvement fiable — mêmes règles que les
@@ -1297,7 +1328,10 @@ export default function App() {
             <nav style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
               <div ref={navRef} className="crm-navtoggle" style={{ display: 'inline-flex', gap: 3, background: '#F1ECE4', border: '1px solid rgba(35,34,32,.07)', borderRadius: 13, padding: 4, maxWidth: '100%', overflowX: 'auto' }}>
                 <Tab active={s.view === 'accueil'} onClick={() => set({ view: 'accueil', openIdx: null, openCand: null })} icon={<><path d="M3 9.5 12 3l9 6.5" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></>}>Accueil</Tab>
-                <Tab active={s.view === 'candidates'} count={newCandidates} onClick={() => set({ view: 'candidates', openIdx: null, openCand: null })} icon={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>}>Candidats</Tab>
+                {/* Avant l'appel / après l'appel : deux moments de travail
+                    différents, donc deux écrans — pas un filtre dans une liste. */}
+                <Tab active={s.view === 'contacts'} count={newCandidates} onClick={() => set({ view: 'contacts', openIdx: null, openCand: null })} icon={<><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" /></>}>Contacts</Tab>
+                <Tab active={s.view === 'candidates'} onClick={() => set({ view: 'candidates', openIdx: null, openCand: null })} icon={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>}>Candidats</Tab>
                 <Tab active={s.view === 'locations'} onClick={() => set({ view: 'locations', openIdx: null, openCand: null })} icon={<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></>}>Par localisation</Tab>
                 <Tab active={s.view === 'emplacements'} onClick={() => set({ view: 'emplacements', openIdx: null, openCand: null })} icon={<><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /></>}>Emplacements</Tab>
                 <Tab active={s.view === 'documents'} onClick={() => set({ view: 'documents', openIdx: null, openCand: null })} icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></>}>Documents</Tab>
@@ -1320,20 +1354,101 @@ export default function App() {
                 // Renvoi vers l'action recommandée : agenda pour A/B, messagerie pour C/D.
                 const idx = s.candidates.findIndex((c) => c.name === name)
                 if (kind === 'messagerie') { openCandidateMail(name); return }
-                set({ view: 'candidates', openCand: idx >= 0 ? idx : null, openIdx: null })
+                set({ view: idx >= 0 ? viewOf(idx) : 'candidates', openCand: idx >= 0 ? idx : null, openIdx: null })
               }}
               onQueueAction={(kind, name) => {
                 if (kind === 'mail') { openPriorityMail(name, true); return }
                 if (kind === 'stop') { openCandidateStop(name); return }
                 if (kind === 'rendezvous') { setApptFocus(name); set({ view: 'rendezvous', openIdx: null, openCand: null }); return }
                 const idx = s.candidates.findIndex((c) => c.name === name)
-                if (idx >= 0) set({ view: 'candidates', openCand: idx, openIdx: null })
+                if (idx >= 0) set({ view: viewOf(idx), openCand: idx, openIdx: null })
               }}
               onReminders={setReminders}
-              onOpenCandidate={(idx) => set({ view: 'candidates', openCand: idx, openIdx: null })}
+              onOpenCandidate={(idx) => set({ view: viewOf(idx), openCand: idx, openIdx: null })}
               goto={(v) => set({ view: v, openIdx: null, openCand: null })}
             />
           )}
+          {/* ---- CONTACTS : avant l'appel ----
+              Écran de qualification, pas de process. Le téléphone y est
+              l'information principale — on est là pour appeler, pas pour lire
+              un pipeline. Aucune barre de parcours : elle ne commence qu'une
+              fois le contact devenu candidat. */}
+          {s.view === 'contacts' && (
+            <div style={{ animation: 'crmUp .3s ease' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 24 }}>
+                <div>
+                  <p style={eyebrow}>Avant l'appel</p>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                    <h1 style={h1}>Contacts à appeler</h1>
+                    <Help title="Contact ou candidat ?">
+                      Une personne qui arrive (formulaire du site, saisie manuelle) est un <b>contact entrant</b>. Elle ne devient <b>candidate</b> qu'une fois l'<b>appel téléphonique</b> passé et l'étape validée — c'est le point de bascule du parcours.<br /><br />
+                      Tant qu'elle est ici, on la <b>qualifie</b> : on appelle, on note ce qu'on apprend. Le parcours guidé (documents, e-mails d'étape, rendez-vous) ne démarre qu'après.<br /><br />
+                      L'étape qui déclenche la bascule se règle dans <b>Paramètres → Étapes</b> : ce n'est pas un numéro figé.
+                    </Help>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
+                  <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em' }}>{contactCands.length}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>à appeler</div></div>
+                  <button onClick={() => setAddOpen(true)} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>Contact
+                  </button>
+                </div>
+              </div>
+              <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
+                <div className="crm-cand-head" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 22px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
+                  <span style={{ flex: 1, minWidth: 0 }}>Contact</span>
+                  {/* Colonnes de largeur FIXE : les pastilles restent alignées
+                      d'une ligne à l'autre (règle d'UI du projet). */}
+                  <span style={{ width: 26, flex: '0 0 auto' }} />
+                  <span style={{ width: 150, flex: '0 0 auto' }}>Téléphone</span>
+                  <span className="crm-hidecol" style={{ width: 112, flex: '0 0 auto' }}>Provenance</span>
+                  <span className="crm-hidecol" style={{ width: 118, flex: '0 0 auto' }}>Localisation</span>
+                  <span style={{ width: 132, flex: '0 0 auto' }}>Étape</span>
+                  <span style={{ width: 34, flex: '0 0 auto' }} />
+                </div>
+                {contactCands.length === 0 && (
+                  <div style={{ padding: '32px 22px', textAlign: 'center', fontSize: '13px', color: '#B8B2A8' }}>
+                    Aucun contact en attente d'appel. Les nouvelles demandes du formulaire arrivent ici.
+                  </div>
+                )}
+                {contactCands.map(({ c, i }) => {
+                  const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]
+                  const tel = (c.phone ?? '').trim()
+                  return (
+                    <div key={i} className="crm-row crm-cand-row" onClick={() => set({ openCand: i })} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s' }}>
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 13 }}>
+                        <span style={avatar(i)}>{initials(c.name)}</span>
+                        <div style={{ minWidth: 0 }}>
+                          <div title={c.name} style={{ fontSize: '14.5px', fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
+                          <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 1 }}>Reçu {sinceLabel(c.createdAt || '') || c.updated}</div>
+                        </div>
+                      </div>
+                      <div style={{ width: 26, flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FreshBadge c={c} /></div>
+                      {/* Le téléphone est l'action de cet écran : cliquable, il
+                          lance l'appel sans passer par la fiche. */}
+                      <div style={{ width: 150, flex: '0 0 auto', fontSize: '13px' }}>
+                        {tel
+                          ? <a href={`tel:${tel.replace(/[^\d+]/g, '')}`} onClick={(e) => e.stopPropagation()} style={{ color: ACCENT, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>{tel}</a>
+                          : <span title="Sans téléphone, ce contact ne peut pas être appelé — complétez sa fiche." style={{ color: '#B8B2A8' }}>— manquant</span>}
+                      </div>
+                      <div className="crm-hidecol" style={{ width: 112, flex: '0 0 auto', fontSize: '12.5px', color: c.source ? '#5C5950' : '#CFC8BC', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.source || '—'}</div>
+                      <div className="crm-hidecol" style={{ width: 118, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.zone && c.zone !== PENDING_ZONE ? undefined : '#B8B2A8' }}>{c.zone ? zoneShort(c.zone) : PENDING_ZONE}</span>
+                      </div>
+                      <div style={{ width: 132, flex: '0 0 auto' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#F1ECE4', borderRadius: 999, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, color: '#5C5950', maxWidth: '100%' }}>
+                          <span style={{ flex: '0 0 auto', opacity: .6 }}>{sidx + 1}</span>
+                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stg?.name ?? ''}</span>
+                        </span>
+                      </div>
+                      <div style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end' }}><Chevron /></div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           {s.view === 'candidates' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
               <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 24 }}>
@@ -1470,6 +1585,68 @@ export default function App() {
                   </>
                 )}
               </div>
+              {/* ---- PARCOURS EN PLEINE PAGE ----
+                  La barre a besoin de largeur : quatorze étapes ne tiennent pas
+                  dans un tiroir. Déplier le candidat ICI, au-dessus de sa liste,
+                  laisse les libellés lisibles et ne recouvre rien. Le tiroir
+                  reste la fiche complète, à un clic. */}
+              {(() => {
+                if (parcoursCand == null) return null
+                const pc = s.candidates[parcoursCand]
+                if (!pc || !isCandidat(pc, s.stages)) return null
+                const pcur = clamp(pc.stageIdx, N)
+                const pshown = parcoursStep == null ? pcur : clamp(parcoursStep, N)
+                const pstg = s.stages[pshown]
+                const enAttente = !!pstg?.awaitsCandidate
+                return (
+                  <div style={{ background: '#fff', border: '1px solid rgba(141,29,44,.22)', borderRadius: 16, padding: '20px 24px 22px', marginBottom: 14, boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.06)', animation: 'crmUp .22s ease' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18, flexWrap: 'wrap' }}>
+                      <span style={avatar(parcoursCand)}>{initials(pc.name)}</span>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>Parcours guidé</div>
+                        <div style={{ fontSize: '17px', fontWeight: 600, letterSpacing: '-.01em' }}>{pc.name}</div>
+                      </div>
+                      <div style={{ marginLeft: 'auto', display: 'flex', gap: 9, flex: '0 0 auto' }}>
+                        <button onClick={() => set({ openCand: parcoursCand })} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fiche complète</button>
+                        <button onClick={() => { setParcoursCand(null); setParcoursStep(null) }} aria-label="Replier le parcours" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
+                      </div>
+                    </div>
+                    <ParcoursBar stages={s.stages} candidate={pc} mode="full"
+                      viewIdx={parcoursStep} onStep={(i) => setParcoursStep(i === pcur ? null : i)} />
+                    <ParcoursLegende stages={s.stages} />
+                    {/* Contenu de l'étape regardée — une étape par écran. */}
+                    <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', marginTop: 18, paddingTop: 18 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+                        <span style={{ fontSize: '15px', fontWeight: 600 }}>{pshown + 1}. {pstg?.name ?? ''}</span>
+                        {pshown < pcur && <span style={{ fontSize: '11px', fontWeight: 700, background: '#E7F2EA', color: '#1A6629', borderRadius: 999, padding: '3px 10px' }}>Franchie</span>}
+                        {pshown === pcur && <span style={{ fontSize: '11px', fontWeight: 700, background: '#F9EEF0', color: ACCENT, borderRadius: 999, padding: '3px 10px' }}>Étape en cours</span>}
+                        {pshown > pcur && <span style={{ fontSize: '11px', fontWeight: 700, background: '#F1ECE4', color: '#8A847C', borderRadius: 999, padding: '3px 10px' }}>À venir</span>}
+                        {enAttente && <span style={{ fontSize: '11px', fontWeight: 700, background: '#FBF6EC', color: '#8A6215', border: '1px solid rgba(158,113,35,.32)', borderRadius: 999, padding: '3px 10px' }}>En attente du candidat</span>}
+                      </div>
+                      {pshown !== pcur
+                        ? (
+                          <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.6 }}>
+                            Vous consultez une étape {pshown < pcur ? 'déjà franchie' : 'à venir'} — {pc.name.split(' ')[0]} reste à l'étape {pcur + 1}.{' '}
+                            <button onClick={() => setParcoursStep(null)} style={{ border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: '12.5px', fontWeight: 600, color: ACCENT, textDecoration: 'underline', cursor: 'pointer' }}>Revenir à l'étape en cours</button>
+                          </div>
+                        )
+                        : (
+                          <>
+                            <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.6, marginBottom: 14 }}>
+                              {enAttente
+                                ? "Rien à faire de votre côté : c'est au candidat de jouer. Vous serez prévenu dès qu'il aura répondu."
+                                : 'Validez l’étape quand elle est terminée — documents, micro-modules et e-mail de la suivante s’enchaînent depuis le panneau.'}
+                            </div>
+                            <button className="crm-cta" onClick={() => { forceStepRef.current = null; set({ openCand: parcoursCand, stageModalOpen: true, viewStage: null }) }}
+                              style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                              Ouvrir l’étape {pcur + 1} →
+                            </button>
+                          </>
+                        )}
+                    </div>
+                  </div>
+                )
+              })()}
               <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
                 <div className="crm-cand-head" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 22px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
                   <span style={{ flex: 1, minWidth: 0 }}>Candidat</span>
@@ -1497,8 +1674,13 @@ export default function App() {
                 {pipelineCands.map(({ c, i }) => {
                   const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]; const st = status(c, s.stages)
                   const off = isAbandoned(c)   // hors course : ligne rouge, statut « Inactif »
+                  // Cliquer la ligne déplie le PARCOURS en pleine page — c'est le
+                  // geste courant. Le chevron, lui, ouvre la fiche complète pour
+                  // qui cherche le détail.
                   return (
-                    <div key={i} className={'crm-row crm-cand-row' + (off ? ' crm-row-off' : '')} onClick={() => set({ openCand: i })} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s' }}>
+                    <div key={i} className={'crm-row crm-cand-row' + (off ? ' crm-row-off' : '')}
+                      onClick={() => { setParcoursStep(null); setParcoursCand(parcoursCand === i ? null : i) }}
+                      style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s', background: parcoursCand === i ? '#FBF7F3' : undefined }}>
                       <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 13 }}>
                         <span style={avatar(i)}>{initials(c.name)}</span>
                         <div style={{ minWidth: 0 }}>
@@ -1545,9 +1727,12 @@ export default function App() {
                       <div className="crm-hidecol" style={{ width: 118, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.zone && c.zone !== PENDING_ZONE ? undefined : '#B8B2A8' }}>{c.zone ? zoneShort(c.zone) : PENDING_ZONE}</span>
                       </div>
+                      {/* La barre de parcours, version compressée : l'avancement
+                          de toute la liste se lit sans ouvrir une seule fiche.
+                          Colonne de largeur FIXE — les barres restent alignées. */}
                       <div className="crm-cand-stage" style={{ width: 178, flex: '0 0 auto' }}>
-                        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}><span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stg.name}</span><span style={{ fontSize: '11px', color: '#B8B2A8', flex: '0 0 auto' }}>{sidx + 1}/{N}</span></div>
-                        <div style={{ height: 5, borderRadius: 5, background: '#EFEAE1', overflow: 'hidden' }}><div style={{ width: ((sidx + 1) / N * 100) + '%', height: '100%', background: ACCENT, borderRadius: 5, transition: 'width .3s' }} /></div>
+                        <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginBottom: 6 }}>{stg.name}</div>
+                        <ParcoursBar stages={s.stages} candidate={c} mode="compact" />
                       </div>
                       {/* Micro-modules de l'étape du candidat : ✓ verte = validé,
                           pictogramme grisé = en attente. Largeur FIXE quelle que
@@ -1587,7 +1772,10 @@ export default function App() {
                           </button>
                         )}
                       </div>
-                      <div className="crm-hidecol" style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end' }}><Chevron /></div>
+                      <div className="crm-hidecol" style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end' }}>
+                        <button onClick={(e) => { e.stopPropagation(); set({ openCand: i }) }} title={`Ouvrir la fiche complète de ${c.name}`} aria-label={`Ouvrir la fiche complète de ${c.name}`}
+                          style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', display: 'flex', lineHeight: 0 }}><Chevron /></button>
+                      </div>
                     </div>
                   )
                 })}
@@ -1917,6 +2105,45 @@ export default function App() {
                 <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: '14.5px', fontWeight: 600 }}>Étape bloquante</div><div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Le candidat ne peut pas avancer tant que cette étape n'est pas validée.</div></div>
                 <button onClick={() => patchCur((c) => ({ blocking: !c.blocking }))} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: cur.blocking ? ACCENT : '#DDD8CF', position: 'relative', transition: 'background .2s' }}><span style={{ position: 'absolute', top: 3, left: cur.blocking ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
               </div>
+              {/* Rôle de l'étape dans le parcours. Ces trois réglages sont des
+                  DRAPEAUX portés par l'étape : déplacer une étape emmène son
+                  rôle avec elle, rien n'est indexé sur un numéro. */}
+              <div style={{ marginTop: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '6px 18px' }}>
+                {([
+                  { key: 'isBascule' as const, titre: 'Le contact devient candidat ici',
+                    aide: "Valider cette étape fait passer la personne de « Contacts à appeler » au parcours guidé. Une seule étape porte ce rôle — l'activer ailleurs la déplace." },
+                  { key: 'awaitsCandidate' as const, titre: 'En attente du candidat',
+                    aide: "L'équipe n'a rien à faire à cette étape qu'attendre le candidat (dossier à remettre, formulaire à remplir). Elle apparaît en contour dans la barre de parcours." },
+                  { key: 'triggersDossierNotify' as const, titre: 'Déclenche la notification « dossier remis »',
+                    aide: 'À la validation, le candidat reçoit le lien de son formulaire par WhatsApp (SMS en secours). Un seul envoi par dossier.' },
+                ]).map(({ key, titre, aide }, k) => {
+                  const on = !!cur[key]
+                  return (
+                    <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 0', borderTop: k === 0 ? undefined : '1px solid rgba(35,34,32,.07)' }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: '13.5px', fontWeight: 600 }}>{titre}</div>
+                        <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>{aide}</div>
+                      </div>
+                      <button
+                        onClick={() => {
+                          // La bascule est unique : l'activer sur une étape la
+                          // retire partout ailleurs, sinon le parcours aurait
+                          // deux points de bascule et plus aucun sens.
+                          if (key === 'isBascule' && !on && s.openIdx != null) {
+                            const at = s.openIdx
+                            set((st) => ({ stages: st.stages.map((sg, j) => ({ ...sg, isBascule: j === at })) }))
+                            return
+                          }
+                          patchCur((c) => ({ [key]: !c[key] }) as Partial<Stage>)
+                        }}
+                        aria-label="Basculer" aria-pressed={on}
+                        style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: on ? ACCENT : '#DDD8CF', position: 'relative', transition: 'background .2s' }}>
+                        <span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
             </section>
             <button className="crm-cta" onClick={() => set({ openIdx: null })} style={{ width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s' }}>Terminé</button>
             {N > 1 && <button className="crm-trash" onClick={deleteStage} style={{ width: '100%', marginTop: 10, background: s.openIdx != null && deleteArm === s.openIdx ? '#9B2C2C' : 'none', border: 'none', color: s.openIdx != null && deleteArm === s.openIdx ? '#fff' : '#8A847C', borderRadius: 999, padding: 10, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, transition: 'background .2s' }}><Trash />{s.openIdx != null && deleteArm === s.openIdx ? 'Cliquez à nouveau pour confirmer la suppression' : 'Supprimer cette étape'}</button>}
@@ -2224,8 +2451,24 @@ export default function App() {
                   <button className="crm-cta" onClick={() => void doPrintSuivi()} title="Imprimer le document de suivi (étapes, annotations, e-mails + annexes PDF)" aria-label="Imprimer le document de suivi"
                     style={{ marginLeft: 'auto', width: 32, height: 32, borderRadius: 9, border: 'none', background: ACCENT, color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'filter .2s', flex: '0 0 auto' }}><Printer sm /></button>
                 </div>
+                {/* La barre de parcours, dépliée : à la fois l'avancement et la
+                    navigation. Cliquer une étape la CONSULTE — le candidat ne
+                    bouge pas ; seule la validation le fait avancer. */}
+                <div style={{ marginBottom: 18 }}>
+                  <ParcoursBar stages={s.stages} candidate={cd} mode="full"
+                    viewIdx={ficheStep} onStep={(i) => setFicheStep(i === csidx ? null : i)} />
+                  <ParcoursLegende stages={s.stages} />
+                  {ficheStep !== null && ficheStep !== csidx && (
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, marginTop: 12, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 999, padding: '7px 14px', fontSize: '12px', color: '#5C5950' }}>
+                      Vous consultez une étape {ficheStep < csidx ? 'déjà franchie' : 'à venir'} — le candidat reste à l'étape {csidx + 1}.
+                      <button onClick={() => setFicheStep(null)} style={{ border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: '12px', fontWeight: 600, color: ACCENT, textDecoration: 'underline', cursor: 'pointer' }}>Revenir à l'étape en cours</button>
+                    </div>
+                  )}
+                </div>
+                {/* Une étape par écran : le détail de celle qu'on regarde. */}
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   {s.stages.map((stg, i) => {
+                    if (i !== (ficheStep ?? csidx)) return null
                     const done = i < csidx, current = i === csidx
                     // Le DERNIER e-mail de l'étape : la liste arrive du plus ancien au
                     // plus récent — après un renvoi, c'est la nouvelle version (avec les
@@ -2975,7 +3218,7 @@ export default function App() {
           }
           // Documents : le panneau d'étape porte la visionneuse et les actions
           // (⬇ 🖨 ✉ ✍). On y emmène, plutôt que d'en faire une copie ici.
-          if (idx >= 0) { forceStepRef.current = 'dossier'; set({ view: 'candidates', openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null }) }
+          if (idx >= 0) { forceStepRef.current = 'dossier'; set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null }) }
         }} />
 
       {/* Barre de commande — Ctrl/⌘ + K. Montée au plus haut niveau : elle doit
@@ -2985,11 +3228,11 @@ export default function App() {
         onRun={(c: Command) => {
           const idx = c.candidate ? s.candidates.findIndex((x) => x.name === c.candidate) : -1
           switch (c.kind) {
-            case 'fiche': if (idx >= 0) set({ view: 'candidates', openCand: idx, openIdx: null, stageModalOpen: false, viewStage: null }); break
+            case 'fiche': if (idx >= 0) set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: false, viewStage: null }); break
             // « Ouvrir l'étape » saute la question du wizard : la décision de
             // venir ici a déjà été prise dans la barre.
-            case 'etape': if (idx >= 0) { forceStepRef.current = 'dossier'; set({ view: 'candidates', openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null }) } break
-            case 'priorite': if (idx >= 0) { setCandInfoOpen(true); set({ view: 'candidates', openCand: idx, openIdx: null, stageModalOpen: false, viewStage: null }) } break
+            case 'etape': if (idx >= 0) { forceStepRef.current = 'dossier'; set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null }) } break
+            case 'priorite': if (idx >= 0) { setCandInfoOpen(true); set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: false, viewStage: null }) } break
             case 'mail': if (c.candidate) openPriorityMail(c.candidate, false); break
             case 'compose': if (c.candidate) setCompose(c.candidate); break
             case 'stop': if (c.candidate) openCandidateStop(c.candidate); break
@@ -3020,8 +3263,14 @@ export default function App() {
             setAddOpen(false)
             // Le rappel de premier contact vient d'être créé côté serveur.
             if (c.priority) void listReminders().then(setReminders)
-            set((st) => ({ candidates: [...st.candidates, c], view: 'candidates', openCand: st.candidates.length }))
-            showFlash(true, `Candidat « ${c.name} » ajouté${c.campaignId ? ' et relié à sa campagne' : ''}. Retrouvez-le dans le pipeline et l'Analyse.`)
+            // Une fiche neuve démarre avant l'appel : c'est un contact, et
+            // c'est l'écran Contacts qui doit s'ouvrir derrière elle. Le
+            // serveur a le dernier mot (reprise d'un dossier déjà avancé).
+            const nouveauCandidat = isCandidat(c, s.stages)
+            set((st) => ({ candidates: [...st.candidates, c], view: nouveauCandidat ? 'candidates' : 'contacts', openCand: st.candidates.length }))
+            showFlash(true, nouveauCandidat
+              ? `Candidat « ${c.name} » ajouté${c.campaignId ? ' et relié à sa campagne' : ''}. Retrouvez-le dans le pipeline et l'Analyse.`
+              : `Contact « ${c.name} » ajouté${c.campaignId ? ' et relié à sa campagne' : ''}. Il deviendra candidat une fois l'appel validé.`)
             // Le wizard se termine sur la relecture choisie à son dernier écran :
             // le modèle de la priorité si le candidat vient d'être classé,
             // l'e-mail de la 1re étape sinon. Rien ne part sans relecture.
@@ -3047,6 +3296,28 @@ export default function App() {
             // suite, sans avoir à refermer puis rouvrir le dossier.
             if (cd?.name === who) void listMessages({ prospect: who }).then((r) => setCandMsgs(r.messages))
           }} />
+      )}
+      {/* Bascule contact → candidat : on change de mode de travail, pas
+          seulement de statut. Un bandeau discret le dirait mal ; on s'arrête
+          une seconde pour l'annoncer, et on propose la suite. */}
+      {bascule && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div onClick={() => setBascule(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />
+          <div style={{ position: 'relative', width: 'min(460px, 94vw)', background: '#FCFBF8', borderRadius: 18, padding: '26px 26px 22px', boxShadow: '0 24px 60px rgba(28,25,22,.34)', animation: 'crmUp .22s ease', textAlign: 'center' }}>
+            <div style={{ width: 46, height: 46, borderRadius: '50%', background: '#E7F2EA', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+              <CheckCircle big />
+            </div>
+            <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 6 }}>Contact → Candidat</div>
+            <div style={{ fontSize: '20px', fontWeight: 600, letterSpacing: '-.01em', marginBottom: 8 }}>{bascule.name} devient candidat</div>
+            <p style={{ fontSize: '13px', color: '#5C5950', lineHeight: 1.6, margin: '0 0 18px' }}>
+              L'appel est validé. {bascule.name.split(' ')[0]} quitte la liste des contacts et entre dans le <b>parcours guidé</b> — documents, e-mails d'étape et rendez-vous s'enchaînent désormais étape par étape, à partir de « {bascule.stage} ».
+            </p>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button onClick={() => setBascule(null)} style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Rester ici</button>
+              <button className="crm-cta" onClick={() => { setBascule(null); set({ view: 'candidates' }) }} style={{ flex: 1, border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '13px 18px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Voir le parcours →</button>
+            </div>
+          </div>
+        </div>
       )}
       {flash && (
         <div onClick={() => setFlash(null)} style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 200, maxWidth: 'min(560px, 92vw)', background: flash.ok ? '#12321F' : '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 18px', fontSize: '13.5px', fontWeight: 500, lineHeight: 1.5, boxShadow: '0 12px 32px rgba(20,19,18,.28)', cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, animation: 'crmUp .2s ease' }}>
