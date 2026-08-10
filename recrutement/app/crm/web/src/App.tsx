@@ -5,6 +5,7 @@ import {
   freshness, freshTip, nowDb, sinceLabel, lastTouch,
 } from './data'
 import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone } from './Priority'
+import CommandBar, { type Command } from './CommandBar'
 import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, createReminder, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
@@ -262,6 +263,9 @@ export default function App() {
   // Candidat pour lequel l'agenda doit ouvrir un brouillon de rendez-vous —
   // posé par la file du jour, consommé par l'écran Rendez-vous.
   const [apptFocus, setApptFocus] = useState<string | null>(null)
+  // Barre de commande (Ctrl/⌘ + K) : atteindre une personne ou un écran, et
+  // agir dessus, sans passer par les menus ni les filtres.
+  const [cmdOpen, setCmdOpen] = useState(false)
   useEffect(() => { if (user) void followupNext().then(setFuNext) }, [user, s.openCand])
   const [candMsgs, setCandMsgs] = useState<Message[]>([])
   const [openStageEmail, setOpenStageEmail] = useState<number | null>(null)
@@ -525,7 +529,12 @@ export default function App() {
   // ---- Échap ferme l'overlay au premier plan (modale la plus haute d'abord) ----
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Ctrl/⌘ + K ouvre la barre de commande, où qu'on soit et quoi qu'on
+      // soit en train de faire — y compris depuis un champ de saisie.
+      if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); setCmdOpen((v) => !v); return }
       if (e.key !== 'Escape' || acctOpen) return
+      // La barre de commande gère Échap elle-même (retour au candidat retenu).
+      if (cmdOpen) return
       // L'aperçu de l'e-mail d'étape est la couche la plus haute (z-index 210) :
       // Échap doit le fermer en premier, pas la modale qui se trouve dessous.
       if (stagePreviewRef.current) { dismissStagePreview(); return }
@@ -538,7 +547,7 @@ export default function App() {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [acctOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx])
+  }, [acctOpen, cmdOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx])
 
   // ---- Recherche globale (candidats, e-mails, contrats, modèles) — débounce ----
   useEffect(() => {
@@ -2832,6 +2841,36 @@ export default function App() {
           onSaved={(msg) => { setQuickNote(false); showFlash(true, msg) }}
         />
       )}
+      {/* Barre de commande — Ctrl/⌘ + K. Montée au plus haut niveau : elle doit
+          s'ouvrir depuis n'importe quel écran, y compris par-dessus une modale. */}
+      <CommandBar open={cmdOpen} onClose={() => setCmdOpen(false)}
+        candidates={s.candidates} stages={s.stages} reminders={reminders} priorityTiers={priorityTiers}
+        onRun={(c: Command) => {
+          const idx = c.candidate ? s.candidates.findIndex((x) => x.name === c.candidate) : -1
+          switch (c.kind) {
+            case 'fiche': if (idx >= 0) set({ view: 'candidates', openCand: idx, openIdx: null, stageModalOpen: false, viewStage: null }); break
+            // « Ouvrir l'étape » saute la question du wizard : la décision de
+            // venir ici a déjà été prise dans la barre.
+            case 'etape': if (idx >= 0) { forceStepRef.current = 'dossier'; set({ view: 'candidates', openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null }) } break
+            case 'priorite': if (idx >= 0) { setCandInfoOpen(true); set({ view: 'candidates', openCand: idx, openIdx: null, stageModalOpen: false, viewStage: null }) } break
+            case 'mail': if (c.candidate) openPriorityMail(c.candidate, false); break
+            case 'stop': if (c.candidate) openCandidateStop(c.candidate); break
+            case 'rendezvous': if (c.candidate) { setApptFocus(c.candidate); set({ view: 'rendezvous', openIdx: null, openCand: null }) } break
+            case 'reminderDone': {
+              const end = new Date(); end.setHours(23, 59, 59, 999)
+              const r = reminders.find((x) => x.candidate === c.candidate && new Date(x.dueAt.replace(' ', 'T')).getTime() <= end.getTime())
+              if (r) onReminderDone(r.id)
+              break
+            }
+            case 'goto-accueil': set({ view: 'accueil', openIdx: null, openCand: null }); break
+            case 'goto-candidates': set({ view: 'candidates', openIdx: null, openCand: null }); break
+            case 'goto-rendezvous': set({ view: 'rendezvous', openIdx: null, openCand: null }); break
+            case 'goto-messagerie': set({ view: 'messagerie', openIdx: null, openCand: null }); break
+            case 'goto-locations': set({ view: 'locations', openIdx: null, openCand: null }); break
+            case 'goto-analyse': set({ view: 'analyse', openIdx: null, openCand: null }); break
+          }
+        }} />
+
       {addOpen && (
         <AddCandidateModal
           campaigns={campaigns}
