@@ -186,8 +186,14 @@ export function PriorityMailModal({ mail, candidate, onClose, onSent }: {
         </div>
         <div style={{ fontSize: '12.5px', color: '#8A847C', marginBottom: 16, lineHeight: 1.5 }}>
           Relisez avant d'envoyer — rien n'est parti pour l'instant. Destinataire : <b style={{ color: '#232220' }}>{mail.to || '—'}</b>
-          {mail.sentAt ? <> · <span style={{ color: '#9B2C2C' }}>déjà envoyé le {mail.sentAt.slice(0, 10)}</span></> : null}
         </div>
+        {mail.sentAt
+          ? <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#E7F2EA', border: '1px solid rgba(26,102,41,.28)', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', color: '#1A6629', fontWeight: 600, marginBottom: 14 }}>
+              ✓ Déjà envoyé le {mail.sentAt.slice(0, 10)} — envoyer à nouveau serait un renvoi.
+            </div>
+          : <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#FBF6EC', border: '1px solid rgba(158,113,35,.32)', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', color: '#8A6215', fontWeight: 600, marginBottom: 14 }}>
+              ✉ Pas encore envoyé à ce candidat.
+            </div>}
         {!mail.to && <div style={{ background: '#FBEEEF', border: '1px solid rgba(155,44,44,.25)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', color: '#9B2C2C', marginBottom: 14 }}>Ce candidat n'a pas d'e-mail : renseignez-le sur sa fiche avant d'envoyer.</div>}
         <div style={{ marginBottom: 12 }}><label style={lbl}>Objet</label><input style={inp} value={subject} onChange={(e) => setSubject(e.target.value)} /></div>
         <div style={{ marginBottom: 12 }}><label style={lbl}>Message</label><textarea rows={16} style={{ ...inp, resize: 'vertical', minHeight: 320, lineHeight: 1.6, padding: '12px 14px' }} value={body} onChange={(e) => setBody(e.target.value)} /></div>

@@ -1125,6 +1125,7 @@ function settings_public(): array
         'followupDefaults' => followup_defaults(),
         'gcalConfigured' => gcal_configured(),
         'gcalCalendarId' => setting('google_calendar_id'),
+        'gcalPushReminders' => setting('gcal_push_reminders') !== '0',
         'gcalCalendarId2' => setting('google_calendar_id_2') ?: '',
         'gcalServiceEmail' => (function () {
             $j = setting('google_service_account_json');
@@ -1511,6 +1512,109 @@ function gcal_push(array $appt, ?string $eventId, ?string $calId = null): ?array
     $data = json_decode((string) $resp, true);
     if (!is_array($data) || empty($data['id'])) return null;
     return ['id' => (string) $data['id'], 'link' => (string) ($data['htmlLink'] ?? '')];
+}
+
+/**
+ * Crée ou met à jour un événement d'identifiant choisi. Google refuse un POST
+ * sur un id existant (409) : on bascule alors en PATCH. C'est ce qui rend la
+ * synchronisation des rappels idempotente — la relancer ne duplique rien.
+ */
+function gcal_upsert(string $eventId, array $body, ?string $calId = null): bool
+{
+    $tok = gcal_token();
+    $calId = $calId ?? setting('google_calendar_id');
+    if (!$tok || !$calId) return false;
+    $base = 'https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode((string) $calId) . '/events';
+    $send = function (string $url, string $verb, array $payload) use ($tok): int {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CUSTOMREQUEST  => $verb,
+            CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $tok, 'Content-Type: application/json'],
+            CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
+            CURLOPT_TIMEOUT        => 20,
+        ]);
+        curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        return $code;
+    };
+    $code = $send($base, 'POST', $body + ['id' => $eventId]);
+    if ($code === 409 || $code === 400) {
+        // Déjà présent (ou supprimé puis recréé) : on écrase son contenu.
+        $code = $send($base . '/' . rawurlencode($eventId), 'PATCH', $body + ['status' => 'confirmed']);
+    }
+    return $code < 400;
+}
+
+/**
+ * Remonte les rappels internes dans Google Agenda, groupés par jour ET par
+ * priorité (choix client) : un jour à quarante-trois rappels ne doit pas
+ * produire quarante-trois événements, sans quoi les vrais rendez-vous
+ * deviennent introuvables.
+ *
+ * L'identifiant d'événement est déterministe (crmrap<AAAAMMJJ><priorité>), donc
+ * la synchronisation se rejoue sans doublon. Les groupes disparus — tous les
+ * rappels du jour traités — voient leur événement supprimé.
+ */
+function reminders_gcal_sync(): void
+{
+    if (!gcal_configured() || !setting('google_calendar_id')) return;
+    if (setting('gcal_push_reminders') === '0') return;      // désactivé explicitement
+    ensure_reminders_schema();
+    try {
+        $rows = db()->query("SELECT candidate, due_at, reason, priority, zone FROM crm_reminders WHERE status = 'ouvert' ORDER BY due_at, candidate")->fetchAll();
+    } catch (Throwable $e) { return; }
+
+    $tiers = [];
+    foreach (priority_tiers() as $t) $tiers[$t['code']] = $t;
+    // Couleurs Google (1-11) proches des pastilles du CRM.
+    $colors = ['A' => '11', 'B' => '5', 'C' => '9', 'D' => '8'];
+
+    $groups = [];
+    foreach ($rows as $r) {
+        $day = substr((string) $r['due_at'], 0, 10);
+        $p = in_array((string) $r['priority'], ['A', 'B', 'C', 'D'], true) ? (string) $r['priority'] : '';
+        $groups[$day . '|' . $p][] = $r;
+    }
+
+    $crm = trim((string) setting('site_url'));
+    $seen = [];
+    foreach ($groups as $key => $list) {
+        [$day, $p] = explode('|', $key, 2);
+        // Identifiant Google : minuscules a-v et chiffres uniquement.
+        $eid = 'crmrap' . str_replace('-', '', $day) . ($p === '' ? 'x' : strtolower($p));
+        $seen[] = $eid;
+        $n = count($list);
+        $label = $p === '' ? 'non classés' : mb_strtolower((string) ($tiers[$p]['label'] ?? $p)) . ' (' . $p . ')';
+        $lines = [];
+        foreach (array_slice($list, 0, 40) as $r) {
+            $lines[] = '· ' . $r['candidate']
+                . (trim((string) ($r['zone'] ?? '')) !== '' ? ' — ' . $r['zone'] : '')
+                . ' (' . $r['reason'] . ')';
+        }
+        if ($n > 40) $lines[] = '… et ' . ($n - 40) . ' autres.';
+        $body = [
+            'summary' => '⏰ ' . $n . ' rappel' . ($n > 1 ? 's' : '') . ' · ' . $label,
+            'description' => "Rappels internes L'Atelier By — aucun envoi au candidat.\n\n"
+                . implode("\n", $lines)
+                . ($crm !== '' ? "\n\nTraiter dans le CRM : " . rtrim($crm, '/') . '/crm/' : ''),
+            'start' => ['dateTime' => $day . 'T09:00:00', 'timeZone' => 'Europe/Brussels'],
+            'end'   => ['dateTime' => $day . 'T09:30:00', 'timeZone' => 'Europe/Brussels'],
+            'transparency' => 'transparent',    // n'occupe pas le créneau
+        ];
+        if (isset($colors[$p])) $body['colorId'] = $colors[$p];
+        gcal_upsert($eid, $body);
+    }
+
+    // Groupes disparus depuis le dernier passage : leur événement n'a plus lieu d'être.
+    $prev = json_decode((string) (setting('gcal_reminder_events') ?? ''), true);
+    if (is_array($prev)) {
+        foreach ($prev as $old) {
+            if (is_string($old) && !in_array($old, $seen, true)) gcal_delete($old);
+        }
+    }
+    setting_put('gcal_reminder_events', json_encode(array_values($seen)));
 }
 
 /** Delete an appointment's Google Calendar event (best-effort). */
@@ -3936,6 +4040,7 @@ function create_manual_candidate($b): array
     // Suivi : le classement crée le rappel interne de premier contact, daté
     // selon le délai de la priorité (48 h · 5 j ouvrés · 15 j · 90 j).
     $reminderId = $priority !== '' ? reminder_create((string) $r['name'], $priority, 'Premier contact') : null;
+    if ($reminderId !== null) reminders_gcal_sync();
     audit_log('candidate_created', 'candidate', (string) $r['name'], ['manual' => true, 'zone' => (string) $r['zone'], 'campaignId' => $r['campaign_id'] !== null ? (int) $r['campaign_id'] : null, 'priority' => $priority]);
     return ['ok' => true, 'rev' => (int) (setting('state_rev') ?? 0), 'reminderId' => $reminderId, 'candidate' => [
         'name' => $r['name'], 'zone' => $r['zone'], 'stageIdx' => (int) $r['stage_idx'],
@@ -5767,6 +5872,7 @@ try {
         if ($prio !== '') reminder_create($name, $prio, 'Premier contact');
         crm_bump_state_rev();
         audit_log('candidate_priority', 'candidate', $name, ['priority' => $prio]);
+        reminders_gcal_sync();
         out(['ok' => true, 'rev' => (int) (setting('state_rev') ?? 0), 'reminders' => reminders_open()]);
     }
 
@@ -5885,6 +5991,7 @@ try {
         db()->prepare('INSERT INTO crm_reminders (candidate, due_at, reason, priority, zone, created_by) VALUES (?,?,?,?,?,?)')
             ->execute([$name, $d, $reason, $prio, candidate_zone($name), mb_substr((string) ($u['name'] ?? ''), 0, 160)]);
         audit_log('reminder_created', 'candidate', $name, ['reason' => $reason, 'dueAt' => $d]);
+        reminders_gcal_sync();
         out(['ok' => true, 'reminders' => reminders_open()]);
     }
     if ($method === 'POST' && preg_match('#^/reminders/(\d+)/done$#', $path, $m)) {
@@ -5893,6 +6000,7 @@ try {
         db()->prepare("UPDATE crm_reminders SET status = 'fait', done_at = NOW(), done_by = ? WHERE id = ? AND status = 'ouvert'")
             ->execute([mb_substr((string) ($u['name'] ?? ''), 0, 160), (int) $m[1]]);
         audit_log('reminder_done', 'reminder', (string) $m[1], []);
+        reminders_gcal_sync();
         out(['ok' => true, 'reminders' => reminders_open()]);
     }
 
@@ -6354,6 +6462,10 @@ try {
         if (isset($b['mailLayout'])) setting_put('mail_layout', mb_substr((string) $b['mailLayout'], 0, 20000));
         if (isset($b['mailHtml']))   setting_put('mail_html', !empty($b['mailHtml']) ? '1' : '0');
         if (isset($b['siteUrl']))    setting_put('site_url', trim((string) $b['siteUrl']));
+        if (isset($b['gcalPushReminders'])) {
+            setting_put('gcal_push_reminders', !empty($b['gcalPushReminders']) ? '1' : '0');
+            reminders_gcal_sync();
+        }
         // Intervalle d'actualisation automatique de la boîte mail (3–3600 s).
         if (isset($b['mailPollSeconds'])) setting_put('mail_poll_seconds', (string) max(3, min(3600, (int) $b['mailPollSeconds'])));
         if (isset($b['apptColors']) && is_array($b['apptColors'])) {

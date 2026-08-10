@@ -1874,7 +1874,7 @@ export default function App() {
                                       ici, envoyé seulement après relecture. */}
                                   {!!cd.priority && priorityTiers.find((t) => t.code === cd.priority)?.hasMail && (
                                     <button onClick={() => openPriorityMail(cd.name)}
-                                      style={{ marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                                      style={{ marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(141,29,44,.32)', background: '#F9EEF0', color: ACCENT, borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                                       ✉ Envoyer le modèle {cd.priority}
                                       {priorityTiers.find((t) => t.code === cd.priority)?.documentName
                                         ? <span style={{ color: '#8A847C', fontWeight: 400 }}>· {priorityTiers.find((t) => t.code === cd.priority)?.documentName}</span> : null}
