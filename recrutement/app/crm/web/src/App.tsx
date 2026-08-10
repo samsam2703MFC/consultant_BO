@@ -6,6 +6,7 @@ import {
   isCandidat, isContact, basculeIdx,
 } from './data'
 import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone } from './Priority'
+import { PriorityScoreModal, PriorityCell } from './PriorityScore'
 import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
@@ -60,12 +61,15 @@ const SETTINGS_TABS: { key: SettingsTab; label: string; icon: React.ReactNode; a
   { key: 'consultants', label: 'Consultants', adminOnly: true, icon: <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></> },
 ]
 
-/** Les quatre haltes du panneau d'étape — une question par halte. */
+/** Les six haltes du panneau d'étape — une question par halte. Les titres sont
+ *  courts pour que le fil tienne sur une ligne ; le détail est en info-bulle. */
 const STAGE_TABS = [
-  { t: "L'étape", d: 'Nom, rôle, durée' },
-  { t: "Ce qu'on envoie", d: 'Canaux et messages' },
-  { t: "Ce qu'on attend", d: 'Documents, modules' },
-  { t: 'Rendez-vous', d: 'Agenda de l\'étape' },
+  { t: "L'étape", d: 'Nom, rôle dans le parcours, durée indicative' },
+  { t: 'Envois', d: 'Canaux de notification et modèle d’e-mail' },
+  { t: 'Attendus', d: 'Documents à fournir, annexes, micro-modules' },
+  { t: 'Rendez-vous', d: 'Rendez-vous requis à cette étape' },
+  { t: 'Relances', d: 'Relances automatiques et délais d’inactivité' },
+  { t: 'Chatbox', d: 'Questions posées par l’agent dans la chatbox' },
 ]
 /** Canaux prévenant le candidat à la validation d'une étape. */
 const STAGE_CANAUX = [
@@ -262,6 +266,8 @@ export default function App() {
   // Priorités A/B/C/D (libellés, actions, délais) servies par le serveur, et
   // file des rappels internes ouverts.
   const [priorityTiers, setPriorityTiers] = useState<PriorityTier[]>([])
+  /** Contact dont on regarde le dépouillement (pastille de priorité cliquée). */
+  const [prioScore, setPrioScore] = useState<{ name: string; email: string } | null>(null)
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [addOpen, setAddOpen] = useState(false)
   /** Bascule contact → candidat qui vient d'avoir lieu : annonce le changement
@@ -1453,6 +1459,7 @@ export default function App() {
                   <span style={{ width: 150, flex: '0 0 auto' }}>Téléphone</span>
                   <span className="crm-hidecol" style={{ width: 112, flex: '0 0 auto' }}>Provenance</span>
                   <span className="crm-hidecol" style={{ width: 118, flex: '0 0 auto' }}>Localisation</span>
+                  <span style={{ width: 62, flex: '0 0 auto' }}>Priorité</span>
                   <span style={{ width: 132, flex: '0 0 auto' }}>Étape</span>
                   <span style={{ width: 34, flex: '0 0 auto' }} />
                 </div>
@@ -1484,6 +1491,13 @@ export default function App() {
                       <div className="crm-hidecol" style={{ width: 112, flex: '0 0 auto', fontSize: '12.5px', color: c.source ? '#5C5950' : '#CFC8BC', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.source || '—'}</div>
                       <div className="crm-hidecol" style={{ width: 118, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.zone && c.zone !== PENDING_ZONE ? undefined : '#B8B2A8' }}>{c.zone ? zoneShort(c.zone) : PENDING_ZONE}</span>
+                      </div>
+                      {/* Priorité — colonne de largeur FIXE, et surtout CLIQUABLE :
+                          c'est ici qu'on lit le score pondéré du questionnaire et
+                          qu'on établit le classement, sans ouvrir la fiche. */}
+                      <div style={{ width: 62, flex: '0 0 auto', display: 'flex', alignItems: 'center' }}>
+                        <PriorityCell code={c.priority ?? ''} tiers={priorityTiers} name={c.name}
+                          onOpen={() => setPrioScore({ name: c.name, email: c.email ?? '' })} />
                       </div>
                       <div style={{ width: 132, flex: '0 0 auto' }}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#F1ECE4', borderRadius: 999, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, color: '#5C5950', maxWidth: '100%' }}>
@@ -2037,13 +2051,12 @@ export default function App() {
               {STAGE_TABS.map((t, i) => {
                 const actif = i === stageTab
                 return (
-                  <button key={t.t} onClick={() => setStageTab(i)} style={{
+                  <button key={t.t} onClick={() => setStageTab(i)} title={t.d} style={{
                     flex: '1 1 0', minWidth: 0, textAlign: 'left', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
                     background: 'transparent', padding: '0 0 9px',
                     borderBottom: '2px solid ' + (actif ? ACCENT : 'rgba(35,34,32,.1)'),
                   }}>
                     <div style={{ fontSize: '11.5px', fontWeight: 700, color: actif ? '#232220' : '#B8B2A8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{i + 1}. {t.t}</div>
-                    <div style={{ fontSize: '10.5px', color: '#B8B2A8', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.d}</div>
                   </button>
                 )
               })}
@@ -2232,8 +2245,6 @@ export default function App() {
             </section>
             <StageAnnexes stageIdx={s.openIdx!} files={stageFiles.filter((f) => f.stageIdx === s.openIdx)} onChange={reloadStageFiles} />
             <StageModules stageIdx={s.openIdx!} modules={stageModules.filter((m) => m.stageIdx === s.openIdx)} onChange={reloadStageModules} />
-            <FollowUpBlock fu={cur.fu} onChange={(fu) => patchCur({ fu })} defaults={settings?.followupDefaults ?? {}} stageIdx={s.openIdx!} stageName={cur.name} />
-            <ChatQuestionsConfig stageIdx={s.openIdx!} stageName={cur.name} />
             </>)}
             {stageTab === 3 && (<>
             <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
@@ -2275,6 +2286,12 @@ export default function App() {
               )}
             </section>
             </>)}
+            {/* Les relances ont leur propre halte : c'est un réglage à part
+                entière (délais, canaux, arrêt), pas une annexe des documents. */}
+            {stageTab === 4 && (
+              <FollowUpBlock fu={cur.fu} onChange={(fu) => patchCur({ fu })} defaults={settings?.followupDefaults ?? {}} stageIdx={s.openIdx!} stageName={cur.name} />
+            )}
+            {stageTab === 5 && <ChatQuestionsConfig stageIdx={s.openIdx!} stageName={cur.name} />}
             {/* Pied du wizard : on avance de halte en halte plutôt que de
                 deviner qu'il reste des réglages plus bas. La dernière halte
                 referme le panneau — tout est déjà enregistré au fil de la saisie. */}
@@ -3441,6 +3458,29 @@ export default function App() {
             })
           }}
         />
+      )}
+      {/* Dépouillement pondéré d'un contact + arbitrage de sa priorité.
+          Même chemin d'écriture que la fiche : setCandidatePriority replanifie
+          le rappel de premier contact, et le modèle « nourrissant » (C, D) se
+          propose dans la foulée. */}
+      {prioScore && (
+        <PriorityScoreModal
+          name={prioScore.name} email={prioScore.email}
+          current={s.candidates.find((c) => c.name === prioScore.name)?.priority ?? ''}
+          tiers={priorityTiers}
+          onClose={() => setPrioScore(null)}
+          onChoose={(code) => {
+            const who = prioScore.name
+            setPrioScore(null)
+            set((st) => ({ candidates: st.candidates.map((c) => (c.name === who ? { ...c, priority: code } : c)) }))
+            void setCandidatePriority(who, code).then((rest) => {
+              if (!rest) { showFlash(false, "La priorité n'a pas pu être enregistrée."); return }
+              setReminders(rest)
+              showFlash(true, code ? `${who} classé ${code} — rappel de premier contact planifié.` : 'Classement retiré — rappel annulé.')
+              const t = priorityTiers.find((x) => x.code === code)
+              if (t?.hasMail && t.mailTrigger === 'classement') openPriorityMail(who, true)
+            })
+          }} />
       )}
       {prioMail && (
         <PriorityMailModal mail={prioMail.mail} candidate={prioMail.candidate}

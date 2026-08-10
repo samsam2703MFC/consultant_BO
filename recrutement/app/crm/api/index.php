@@ -278,29 +278,56 @@ function form_field_points(array $r): array
  * `$name` vide : le nom est retrouvé depuis la fiche via l'e-mail.
  * Renvoie ['score', 'tier', 'applied', 'detail'].
  */
-function form_score_apply(array $def, array $values, string $email, string $name = '', string $source = 'Questionnaire'): array
+/**
+ * Dépouillement d'un jeu de réponses : le score et le détail ligne à ligne.
+ *
+ * Séparé de form_score_apply() parce qu'on veut le MÊME calcul sans effets de
+ * bord — l'écran de classement relit le score d'un contact déjà répondu, il ne
+ * doit ni le reclasser, ni créer un rappel, ni réécrire une note.
+ *
+ * `max` : le meilleur choix possible de la question. Sans lui, « +10 » ne dit
+ * pas si la réponse était la bonne ou la moins mauvaise.
+ */
+function form_score_lines(array $def, array $values): array
 {
     $score = 0;
+    $max = 0;
     $detail = [];
     foreach ($def['fields'] as $f) {
         $pts = is_array($f['points'] ?? null) ? $f['points'] : [];
         if (!$pts || !form_field_scorable((string) $f['ftype'])) continue;
+        $best = max(array_map('intval', array_values($pts)));
         $raw = (string) ($values[(int) $f['id']] ?? '');
         if ($raw === '') continue;
+        $max += $best;
         foreach (array_map('trim', explode(' · ', $raw)) as $answer) {
             if ($answer === '' || !array_key_exists($answer, $pts)) continue;
             $score += (int) $pts[$answer];
-            $detail[] = ['label' => (string) $f['label'], 'answer' => $answer, 'points' => (int) $pts[$answer]];
+            $detail[] = ['label' => (string) $f['label'], 'answer' => $answer, 'points' => (int) $pts[$answer], 'max' => $best];
         }
     }
+    return ['score' => $score, 'max' => $max, 'detail' => $detail];
+}
+
+/** Palier correspondant à un score (le premier seuil atteint, du haut vers le bas). */
+function form_score_tier(int $score): string
+{
+    foreach (priority_tiers() as $tier) {
+        if ($score >= (int) $tier['minScore']) return (string) $tier['code'];
+    }
+    return '';
+}
+
+function form_score_apply(array $def, array $values, string $email, string $name = '', string $source = 'Questionnaire'): array
+{
+    $lines = form_score_lines($def, $values);
+    $score = (int) $lines['score'];
+    $detail = $lines['detail'];
     // Aucune question pondérée : il n'y a pas de score, donc rien à classer —
     // et surtout pas un « 0 » qui rangerait le candidat en D.
     if (!$detail) return ['score' => 0, 'tier' => '', 'applied' => false, 'detail' => []];
 
-    $code = '';
-    foreach (priority_tiers() as $tier) {
-        if ($score >= (int) $tier['minScore']) { $code = (string) $tier['code']; break; }
-    }
+    $code = form_score_tier($score);
     $current = '';
     try {
         ensure_crm_marketing_schema();
@@ -6115,6 +6142,73 @@ try {
             $byForm[$fid]['answers'][] = ['label' => (string) $r['label'], 'value' => (string) ($r['value'] ?? ''), 'ftype' => (string) $r['ftype']];
         }
         out(['answers' => array_values($byForm)]);
+    }
+
+    /* --- Dépouillement pondéré d'un contact -----------------------------
+     * Ce que voit le consultant en cliquant sur la pastille de priorité :
+     * question par question, la réponse donnée, ce qu'elle rapporte et le
+     * maximum de la question — puis le total et le palier qui en découle.
+     * Lecture seule : on relit un score, on ne reclasse personne. */
+    if ($method === 'GET' && $path === '/forms/score') {
+        ensure_forms_schema();
+        ensure_crm_marketing_schema();
+        $email = strtolower(trim((string) ($_GET['email'] ?? '')));
+        $tiers = array_map(fn ($t) => [
+            'code' => (string) $t['code'], 'label' => (string) $t['label'],
+            'minScore' => (int) $t['minScore'], 'range' => (string) $t['range'], 'action' => (string) $t['action'],
+        ], priority_tiers());
+        if ($email === '') out(['forms' => [], 'tiers' => $tiers, 'priority' => '', 'total' => 0, 'suggested' => '', 'scored' => false]);
+
+        $priority = '';
+        try {
+            $q = db()->prepare('SELECT priority FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
+            $q->execute([$email]);
+            $priority = (string) ($q->fetchColumn() ?: '');
+        } catch (Throwable $e) { /* colonne absente : pas de classement connu */ }
+
+        // Réponses stockées, regroupées par formulaire — même table que
+        // /forms/answers, mais on garde l'id du champ pour retrouver ses points.
+        $rows = [];
+        try {
+            $st = db()->prepare(
+                'SELECT form_id, field_id, value, submitted_at FROM crm_form_answers WHERE email = ? ORDER BY form_id, field_id'
+            );
+            $st->execute([$email]);
+            $rows = $st->fetchAll();
+        } catch (Throwable $e) { /* aucune réponse : la liste reste vide */ }
+
+        $byForm = [];
+        foreach ($rows as $r) {
+            $fid = (int) $r['form_id'];
+            $byForm[$fid]['values'][(int) $r['field_id']] = (string) ($r['value'] ?? '');
+            $at = (string) $r['submitted_at'];
+            if (!isset($byForm[$fid]['at']) || $at > $byForm[$fid]['at']) $byForm[$fid]['at'] = $at;
+        }
+
+        $out = [];
+        $total = 0;
+        $max = 0;
+        $scored = false;
+        foreach (forms_all(true) as $def) {
+            $fid = (int) $def['id'];
+            if (!isset($byForm[$fid])) continue;
+            $l = form_score_lines($def, $byForm[$fid]['values']);
+            if (!$l['detail']) continue;      // formulaire répondu mais non pondéré
+            $scored = true;
+            $total += (int) $l['score'];
+            $max += (int) $l['max'];
+            $out[] = [
+                'formId' => $fid, 'formName' => (string) $def['name'],
+                'submittedAt' => (string) ($byForm[$fid]['at'] ?? ''),
+                'score' => (int) $l['score'], 'max' => (int) $l['max'],
+                'tier' => form_score_tier((int) $l['score']), 'lines' => $l['detail'],
+            ];
+        }
+        out([
+            'forms' => $out, 'tiers' => $tiers, 'priority' => $priority,
+            'total' => $total, 'max' => $max, 'scored' => $scored,
+            'suggested' => $scored ? form_score_tier($total) : '',
+        ]);
     }
 
     /* --- Formulaires déjà remplis, tous candidats confondus -------------

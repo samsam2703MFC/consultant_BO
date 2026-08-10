@@ -296,6 +296,23 @@ export async function listFormAnswers(email: string): Promise<FormAnswerSet[]> {
   } catch { return [] }
 }
 
+/* --- Dépouillement pondéré : ce qui justifie le classement d'un contact --- */
+export type ScoreLine = { label: string; answer: string; points: number; max: number }
+export type ScoredForm = { formId: number; formName: string; submittedAt: string; score: number; max: number; tier: string; lines: ScoreLine[] }
+export type ScoreTier = { code: string; label: string; minScore: number; range: string; action: string }
+export type ScoreReport = {
+  forms: ScoredForm[]; tiers: ScoreTier[]; priority: string
+  total: number; max: number; scored: boolean; suggested: string
+}
+/** Relit le score d'un contact SANS le reclasser (lecture seule côté serveur). */
+export async function formScoreReport(email: string): Promise<ScoreReport | null> {
+  try {
+    const r = await apiFetch('/forms/score?email=' + encodeURIComponent(email))
+    if (!r.ok) return null
+    return await r.json() as ScoreReport
+  } catch { return null }
+}
+
 /** Résultat d'une saisie : l'erreur éventuelle, et le score du questionnaire
  *  quand il est pondéré (`tier` vide = aucune question ne rapporte de points). */
 export type FillResult = { error: string | null; score: number; tier: string; applied: boolean }
