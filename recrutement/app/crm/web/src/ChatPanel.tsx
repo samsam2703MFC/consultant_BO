@@ -61,8 +61,10 @@ export default function ChatPanel({ email, candName, stageIdx, stageName }: { em
     void listChat(email).then((m) => {
       if (!alive) return
       setMsgs(m)
-      // Un fil qui vit s'ouvre tout seul ; un fil vide reste replié.
-      if (m.length > 0) { setOpen(true); scrollDown() }
+      // Le fil reste REPLIÉ à l'ouverture de la fiche, quel qu'en soit le
+      // contenu (demande client) : déplié, il repoussait la progression du
+      // parcours et les documents sous la ligne de flottaison. Le nombre de
+      // messages est annoncé sur l'en-tête — on déplie si on veut le lire.
     })
     return () => { alive = false }
   }, [email])
