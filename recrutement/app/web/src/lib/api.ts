@@ -4,6 +4,9 @@ import type { Bootstrap, Candidate } from './types'
 // document root or under a per-project subpath (e.g. /espace-candidat/ via an
 // Apache Alias). Override with VITE_API_BASE for a cross-origin API.
 const BASE = (import.meta.env.VITE_API_BASE as string) || './api'
+/** Même base pour les pages hors session (questionnaire public) : un chemin
+ *  absolu « /api » viserait la racine du domaine, pas /espace-candidat/api. */
+export const API_BASE = BASE
 
 // Session expirée en cours de route : TOUS les appels passent par req(), donc
 // un seul point d'accroche suffit pour ramener l'écran de connexion — plutôt

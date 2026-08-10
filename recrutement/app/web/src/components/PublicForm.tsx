@@ -10,9 +10,13 @@
  * pas à savoir quelle réponse « rapporte » le plus.
  */
 import { useEffect, useState } from 'react'
+import { API_BASE } from '../lib/api'
 
 const ACCENT = '#8D1D2C'
-const API = '/api'
+// L'espace candidat est servi sous un sous-chemin (/espace-candidat/). Un
+// « /api » absolu viserait la racine du domaine, où il n'y a pas d'API : on
+// reprend donc la base relative utilisée par tout le reste du portail.
+const API = API_BASE
 
 type Field = {
   id: number; label: string; ftype: string; options: string[]; required: boolean; help: string
@@ -29,9 +33,17 @@ export default function PublicForm({ token }: { token: string }) {
   const [logoKo, setLogoKo] = useState(false)
 
   useEffect(() => {
+    // Une réponse qui n'est pas du JSON signale presque toujours une adresse
+    // d'API erronée (page 404 du serveur). On le dit avec son code : un
+    // « connexion impossible » générique a coûté deux allers-retours à
+    // diagnostiquer, alors que le serveur répondait parfaitement.
     fetch(`${API}/public/form?t=${encodeURIComponent(token)}`)
-      .then((r) => r.json())
-      .then((d) => { if (d?.ok) setDef(d as Def); else setErr(d?.message || "Ce lien n'est plus valable.") })
+      .then(async (r) => {
+        const d = await r.json().catch(() => null)
+        if (d?.ok) { setDef(d as Def); return }
+        if (d?.message) { setErr(d.message); return }
+        setErr(d ? "Ce lien n'est plus valable." : `Le serveur n'a pas répondu comme prévu (erreur ${r.status}).`)
+      })
       .catch(() => setErr('Connexion impossible. Réessayez dans un instant.'))
   }, [token])
 
@@ -63,7 +75,7 @@ export default function PublicForm({ token }: { token: string }) {
       })
       const d = await r.json().catch(() => null)
       if (d?.ok) setSent(true)
-      else { setBusy(false); setErr(d?.message || "L'envoi a échoué. Réessayez.") }
+      else { setBusy(false); setErr(d?.message || `L'envoi a échoué (erreur ${r.status}). Réessayez.`) }
     } catch { setBusy(false); setErr('Connexion impossible. Réessayez dans un instant.') }
   }
 
