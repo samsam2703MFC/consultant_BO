@@ -1108,6 +1108,9 @@ export type AiSettings = {
   apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
   mailLayout?: string; mailLayoutDefault?: string; mailHtml?: boolean; siteUrl?: string
+  /** SMS (Twilio). Le jeton ne sort jamais du serveur : seul `twilioHasToken` le dit. */
+  twilioConfigured?: boolean; twilioSid?: string; twilioFrom?: string; twilioHasToken?: boolean
+  smsDossierBody?: string; smsDossierDefault?: string
   // e-mails automatiques du formulaire de la page franchise
   leadMailEnabled?: boolean; leadMailTo?: string | null
   leadAckSubject?: string; leadAckBody?: string
@@ -1162,6 +1165,7 @@ export async function saveSettings(data: {
   googleServiceAccount?: string; googleCalendarId?: string; googleCalendarId2?: string; mapsApiKey?: string; apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
   mailLayout?: string; mailHtml?: boolean; siteUrl?: string
+  twilioSid?: string; twilioToken?: string; twilioFrom?: string; smsDossierBody?: string
   smtpHost?: string; smtpPort?: string; smtpUser?: string; smtpPass?: string
   smtpFrom?: string; smtpFromName?: string; smtpSecure?: string
   recruiterEmail?: string; brandRepEmail?: string; brandRepName?: string
@@ -1446,4 +1450,23 @@ export async function uploadOpportunityPhoto(id: number, file: File): Promise<st
     const d = await r.json().catch(() => null)
     return (d && d.photo) || null
   } catch { return null }
+}
+
+
+/** SMS de test — un numéro, un bouton (Paramètres → SMS). */
+export async function testSms(to: string): Promise<{ ok: boolean; to?: string; error?: string }> {
+  try {
+    const r = await apiFetch('/settings/test-sms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to }) })
+    const d = await r.json().catch(() => null)
+    return { ok: !!d?.ok, to: d?.to, error: d?.message || d?.error || (r.ok ? '' : 'error') }
+  } catch { return { ok: false, error: 'network' } }
+}
+
+/** SMS d'accompagnement du dossier. `text` vide = modèle des Paramètres. */
+export async function sendSms(candidate: string, text?: string): Promise<{ ok: boolean; to?: string; error?: string }> {
+  try {
+    const r = await apiFetch('/sms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ candidate, ...(text ? { text } : {}) }) })
+    const d = await r.json().catch(() => null)
+    return { ok: !!d?.ok, to: d?.to, error: d?.message || d?.error || (r.ok ? '' : 'error') }
+  } catch { return { ok: false, error: 'network' } }
 }

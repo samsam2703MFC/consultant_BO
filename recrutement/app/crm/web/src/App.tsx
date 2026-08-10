@@ -2933,6 +2933,8 @@ export default function App() {
       )}
       {prioMail && (
         <PriorityMailModal mail={prioMail.mail} candidate={prioMail.candidate}
+          smsReady={!!settings?.twilioConfigured}
+          phone={s.candidates.find((c) => c.name === prioMail.candidate)?.phone ?? ''}
           onClose={() => setPrioMail(null)}
           onSent={(msg) => {
             const who = prioMail.candidate

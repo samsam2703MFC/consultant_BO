@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type AdCampaign, type Campaign, listPriorities, listDocuments, type PriorityTier, type PriorityTierEdit, type DocItem } from './api'
+import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type AdCampaign, type Campaign, listPriorities, listDocuments, type PriorityTier, type PriorityTierEdit, type DocItem, testSms } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
@@ -128,6 +128,7 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
       </>)}
       {tab === 'integrations' && (<>
         <EmailBlock settings={settings} onSaved={onSaved} />
+        <SmsBlock settings={settings} onSaved={onSaved} />
         <GoogleBlock settings={settings} onSaved={onSaved} />
         <AiBlock settings={settings} onSaved={onSaved} />
         <DocusignBlock settings={settings} onSaved={onSaved} />
@@ -928,6 +929,90 @@ function ContactsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
 }
 
 /* ---------------- E-mail (SMTP + IMAP) ---------------- */
+/**
+ * SMS (Twilio) — accompagne l'envoi du dossier.
+ *
+ * Le candidat qui reçoit un SMS « votre dossier part par e-mail » ne le
+ * cherche pas trois jours plus tard dans ses indésirables. Le jeton
+ * d'authentification n'est jamais renvoyé par le serveur : le champ reste vide
+ * et n'écrase l'existant que si l'on saisit quelque chose.
+ */
+function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const [sid, setSid] = useState(settings.twilioSid ?? '')
+  const [token, setToken] = useState('')
+  const [from, setFrom] = useState(settings.twilioFrom ?? '')
+  const [body, setBody] = useState(settings.smsDossierBody || settings.smsDossierDefault || '')
+  const [testTo, setTestTo] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [testing, setTesting] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const hasToken = !!settings.twilioHasToken
+
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const p: Record<string, string> = { twilioSid: sid.trim(), twilioFrom: from.trim(), smsDossierBody: body }
+    if (token.trim()) p.twilioToken = token.trim()
+    const r = await saveSettings(p as Parameters<typeof saveSettings>[0])
+    setSaving(false)
+    if (r) { onSaved(r); setToken(''); setMsg({ ok: true, text: 'Réglages SMS enregistrés.' }) }
+    else setMsg({ ok: false, text: "Échec de l'enregistrement." })
+  }
+  // Le test envoie un VRAI SMS : c'est la seule façon de savoir si le compte
+  // est opérationnel (numéro vérifié, crédit, expéditeur autorisé). En compte
+  // d'essai, Twilio n'écrit qu'aux numéros vérifiés — son refus est remonté tel quel.
+  const test = async () => {
+    if (!testTo.trim()) { setMsg({ ok: false, text: 'Indiquez un numéro de test.' }); return }
+    setTesting(true); setMsg(null)
+    const r = await testSms(testTo.trim())
+    setTesting(false)
+    setMsg(r.ok
+      ? { ok: true, text: `SMS de test envoyé au ${r.to}. Vérifiez le téléphone.` }
+      : { ok: false, text: `Échec : ${r.error === 'twilio_not_configured' ? 'enregistrez d’abord l’identifiant, le jeton et l’expéditeur.' : r.error}` })
+  }
+
+  return (
+    <Section icon="📱" title="SMS (Twilio)" subtitle="Un SMS accompagne l'envoi du dossier au candidat."
+      status={<Dot on={!!settings.twilioConfigured} />}
+      help={<>Les identifiants se trouvent dans la <b>console Twilio</b>, sur le tableau de bord du compte : <b>Account SID</b> (commence par <code>AC…</code>) et <b>Auth Token</b>. L'<b>expéditeur</b> est le numéro Twilio acheté (format <code>+32…</code>) ou un <b>Messaging Service</b> (<code>MG…</code>). Le jeton n'est jamais réaffiché : laissez le champ vide pour conserver celui qui est enregistré. Variables du modèle : {'{prenom} {nom}'}.</>}>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+        <div style={{ flex: '1 1 240px', minWidth: 200 }}>
+          <label style={label}>Account SID</label>
+          <input style={input} value={sid} onChange={(e) => setSid(e.target.value)} placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" autoComplete="off" />
+        </div>
+        <div style={{ flex: '1 1 240px', minWidth: 200 }}>
+          <label style={label}>Auth Token {hasToken && <span style={{ color: '#1A6629', fontWeight: 600 }}>— enregistré</span>}</label>
+          <input style={input} type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={hasToken ? 'Laisser vide pour conserver' : 'Jeton du compte Twilio'} autoComplete="new-password" />
+        </div>
+        <div style={{ flex: '1 1 200px', minWidth: 180 }}>
+          <label style={label}>Expéditeur</label>
+          <input style={input} value={from} onChange={(e) => setFrom(e.target.value)} placeholder="+32470000000 ou MG…" autoComplete="off" />
+        </div>
+      </div>
+      <div style={{ marginBottom: 12 }}>
+        <label style={label}>Message envoyé avec le dossier</label>
+        <textarea style={{ ...input, lineHeight: 1.55, resize: 'vertical' }} rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
+        <div style={lcHint}>{body.length} caractère{body.length > 1 ? 's' : ''} — au-delà de 160, l'opérateur facture plusieurs SMS.</div>
+      </div>
+      {/* Numéro de test + bouton : vérifier sans écrire à un candidat. */}
+      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: 10 }}>
+        <div style={{ flex: '1 1 220px', minWidth: 180 }}>
+          <label style={label}>Numéro de test</label>
+          <input style={input} value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="0470 12 34 56 ou +32 470 12 34 56" autoComplete="off" />
+        </div>
+        <button onClick={test} disabled={testing || !settings.twilioConfigured}
+          title={settings.twilioConfigured ? 'Envoyer un vrai SMS de test à ce numéro' : "Enregistrez d'abord les identifiants"}
+          style={{ ...btn, flex: '0 0 auto', opacity: testing || !settings.twilioConfigured ? .55 : 1 }}>
+          {testing ? 'Envoi…' : '📱 Envoyer un SMS de test'}
+        </button>
+      </div>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <button onClick={save} disabled={saving} style={{ ...primary, opacity: saving ? .6 : 1 }}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+        {msg && <span style={{ fontSize: '12.5px', fontWeight: 600, color: msg.ok ? '#1A6629' : '#9B2C2C' }}>{msg.ok ? '✓' : '⚠'} {msg.text}</span>}
+      </div>
+    </Section>
+  )
+}
+
 function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
   const [host, setHost] = useState(settings.smtpHost ?? '')
   const [port, setPort] = useState(settings.smtpPort ?? '587')

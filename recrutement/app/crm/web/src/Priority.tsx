@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { sendMessage, createReminder, type PriorityTier, type PriorityMail } from './api'
+import { sendMessage, createReminder, sendSms, type PriorityTier, type PriorityMail } from './api'
 
 /**
  * Priorité commerciale A / B / C / D — sélecteur du formulaire d'ajout, badge,
@@ -142,8 +142,12 @@ export function PriorityPicker({ value, onChange, tiers }: {
  * consultant n'a pas cliqué : objet et corps restent modifiables ici, et la
  * pièce jointe est annoncée par son nom.
  */
-export function PriorityMailModal({ mail, candidate, onClose, onSent }: {
+export function PriorityMailModal({ mail, candidate, onClose, onSent, smsReady, phone }: {
   mail: PriorityMail; candidate: string; onClose: () => void; onSent: (msg: string) => void
+  /** Twilio réglé (Paramètres → SMS) : la case n'apparaît qu'à cette condition. */
+  smsReady?: boolean
+  /** Numéro du candidat — sans lui, pas de SMS possible, on le dit. */
+  phone?: string
 }) {
   const [subject, setSubject] = useState(mail.subject ?? '')
   const [body, setBody] = useState(mail.body ?? '')
@@ -155,6 +159,10 @@ export function PriorityMailModal({ mail, candidate, onClose, onSent }: {
   const [nextAt, setNextAt] = useState(mail.nextAt ?? '')
   const inp: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13.5px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
   const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 5 }
+  // Cochée d'office quand tout est réuni : c'est le geste attendu, et le
+  // décocher reste un clic. Sans Twilio ou sans numéro, la case n'existe pas.
+  const canSms = !!smsReady && (phone ?? '').trim() !== ''
+  const [sms, setSms] = useState(true)
   const send = async () => {
     if (busy || !subject.trim()) return
     setBusy(true); setErr('')
@@ -173,8 +181,16 @@ export function PriorityMailModal({ mail, candidate, onClose, onSent }: {
         ? ` Prochain point le ${new Date(nextAt + 'T09:00').toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long' })}.`
         : " Le rappel de suivi n'a pas pu être créé."
     }
+    // Le SMS part APRÈS l'e-mail, jamais avant : annoncer un envoi qui a échoué
+    // serait pire que pas de SMS du tout. Son échec n'annule pas l'e-mail —
+    // il est seulement signalé.
+    let smsNote = ''
+    if (sms && smsReady && (phone ?? '').trim()) {
+      const sr = await sendSms(candidate)
+      smsNote = sr.ok ? ` SMS envoyé au ${sr.to}.` : ` SMS non envoyé (${sr.error}).`
+    }
     setBusy(false)
-    onSent(`E-mail envoyé à ${candidate}.${suite}`)
+    onSent(`E-mail envoyé à ${candidate}.${suite}${smsNote}`)
   }
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
@@ -214,6 +230,24 @@ export function PriorityMailModal({ mail, candidate, onClose, onSent }: {
               : 'Aucun rappel ne sera créé — le dossier ne reviendra pas de lui-même.'}
           </div>
         </div>
+        {/* SMS d'accompagnement : le candidat sait qu'un e-mail part et ne le
+            cherche pas dans ses indésirables. Absent si Twilio n'est pas réglé
+            ou si la fiche n'a pas de numéro — on dit alors pourquoi. */}
+        {smsReady && (
+          <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 13px', marginBottom: 12 }}>
+            {canSms ? (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>
+                <input type="checkbox" checked={sms} onChange={(e) => setSms(e.target.checked)} style={{ width: 15, height: 15, accentColor: '#8D1D2C' }} />
+                📱 Prévenir aussi par SMS au <b>{phone}</b>
+              </label>
+            ) : (
+              <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.5 }}>
+                📱 Pas de SMS : aucun numéro de téléphone sur la fiche de {candidate}.
+              </div>
+            )}
+            {canSms && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 6, lineHeight: 1.5 }}>Message réglé dans <b>Paramètres → SMS</b>. Il part après l'e-mail, jamais avant.</div>}
+          </div>
+        )}
         {err && <div style={{ background: '#FBEEEF', border: '1px solid rgba(155,44,44,.25)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', color: '#9B2C2C', marginBottom: 12 }}>{err}</div>}
         <div style={{ display: 'flex', gap: 9, justifyContent: 'flex-end' }}>
           <button onClick={onClose} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '10px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>

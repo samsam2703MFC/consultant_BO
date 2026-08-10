@@ -1197,6 +1197,14 @@ function settings_public(): array
         'portalContactEmail' => setting('portal_contact_email') ?: '',
         'portalWhatsapp'     => setting('portal_whatsapp') ?: '',
         'smtpConfigured' => smtp_configured(),
+        // SMS : on expose l'identifiant et l'expéditeur (utiles à l'écran), et
+        // seulement le FAIT qu'un jeton existe. Le jeton lui-même ne sort pas.
+        'twilioConfigured' => twilio_configured(),
+        'twilioSid'        => (string) (setting('twilio_sid') ?? ''),
+        'twilioFrom'       => (string) (setting('twilio_from') ?? ''),
+        'twilioHasToken'   => trim((string) setting('twilio_token')) !== '',
+        'smsDossierBody'   => (string) (setting('sms_dossier_body') ?? ''),
+        'smsDossierDefault' => SMS_DOSSIER_DEFAULT,
         'smtpHost'       => setting('smtp_host'),
         'smtpPort'       => setting('smtp_port'),
         'smtpUser'       => setting('smtp_user'),
@@ -3165,6 +3173,92 @@ function appt_save(?int $id, array $b, ?string $user): int
 function smtp_configured(): bool
 {
     return setting('smtp_host') !== null && setting('smtp_from') !== null;
+}
+
+/* ===================== SMS (Twilio) ==========================================
+ * Un SMS accompagne l'envoi du dossier : le candidat sait qu'un e-mail part,
+ * et ne le cherche pas trois jours plus tard dans ses indésirables.
+ * Les identifiants vivent dans crm_settings ; le jeton n'est JAMAIS renvoyé au
+ * navigateur (même règle que le mot de passe SMTP).
+ * ========================================================================== */
+
+/** Modèle proposé, surchargeable dans Paramètres → SMS. */
+const SMS_DOSSIER_DEFAULT = "Merci de votre intérêt : nous venons de vous envoyer votre dossier par e-mail. À bientôt !";
+
+function twilio_configured(): bool
+{
+    return trim((string) setting('twilio_sid')) !== ''
+        && trim((string) setting('twilio_token')) !== ''
+        && trim((string) setting('twilio_from')) !== '';
+}
+
+/**
+ * Numéro belge → E.164, le seul format accepté par Twilio.
+ * « 0470 12 34 56 » et « +32 470 12 34 56 » désignent la même personne : on
+ * accepte les deux plutôt que de rejeter la moitié des fiches existantes.
+ * Renvoie '' si le numéro ne peut pas être interprété — on n'invente pas un
+ * destinataire.
+ */
+function sms_e164(string $raw, string $defaultCc = '32'): string
+{
+    $t = preg_replace('/[^\d+]/', '', trim($raw)) ?? '';
+    if ($t === '') return '';
+    if (str_starts_with($t, '+')) return strlen($t) >= 9 ? $t : '';
+    if (str_starts_with($t, '00')) { $t = substr($t, 2); return strlen($t) >= 8 ? '+' . $t : ''; }
+    // 0470… : le 0 national tombe au profit de l'indicatif pays.
+    if (str_starts_with($t, '0')) $t = substr($t, 1);
+    if (strlen($t) < 8) return '';
+    return '+' . $defaultCc . $t;
+}
+
+/**
+ * Envoie un SMS. Renvoie ['ok' => bool, 'error' => string, 'sid' => string].
+ * Aucune exception ne remonte : l'échec d'un SMS ne doit jamais faire échouer
+ * l'envoi de l'e-mail qu'il accompagne.
+ */
+function twilio_send(string $to, string $text): array
+{
+    if (!twilio_configured()) return ['ok' => false, 'error' => 'not_configured'];
+    $num = sms_e164($to);
+    if ($num === '') return ['ok' => false, 'error' => 'bad_number'];
+    if (trim($text) === '') return ['ok' => false, 'error' => 'empty_text'];
+
+    $sid = trim((string) setting('twilio_sid'));
+    $url = 'https://api.twilio.com/2010-04-01/Accounts/' . rawurlencode($sid) . '/Messages.json';
+    $from = trim((string) setting('twilio_from'));
+    // Un identifiant de service de messagerie (MGxxxx) se passe en
+    // MessagingServiceSid, un numéro en From — Twilio refuse l'inverse.
+    $payload = ['To' => $num, 'Body' => $text];
+    if (str_starts_with($from, 'MG')) $payload['MessagingServiceSid'] = $from; else $payload['From'] = $from;
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => http_build_query($payload),
+        CURLOPT_USERPWD => $sid . ':' . trim((string) setting('twilio_token')),
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 15,
+    ]);
+    $res = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $cerr = curl_error($ch);
+    curl_close($ch);
+    if ($res === false) return ['ok' => false, 'error' => 'curl: ' . $cerr];
+    $d = json_decode((string) $res, true);
+    if ($code >= 200 && $code < 300) return ['ok' => true, 'sid' => (string) ($d['sid'] ?? ''), 'error' => ''];
+    // Twilio décrit précisément ses refus (numéro invalide, crédit épuisé,
+    // expéditeur non vérifié en compte d'essai) : on remonte son message tel
+    // quel, c'est ce qui permet au consultant de corriger.
+    return ['ok' => false, 'error' => trim((string) ($d['message'] ?? ('HTTP ' . $code)))];
+}
+
+/** Texte du SMS d'accompagnement du dossier, variables résolues. */
+function sms_dossier_text(string $candidate): string
+{
+    $tpl = trim((string) setting('sms_dossier_body'));
+    if ($tpl === '') $tpl = SMS_DOSSIER_DEFAULT;
+    $first = trim(explode(' ', trim($candidate))[0] ?? '');
+    return str_replace(['{prenom}', '{nom}'], [$first, trim($candidate)], $tpl);
 }
 
 /**
@@ -6509,6 +6603,16 @@ try {
         if (isset($b['smtpPass']) && trim((string) $b['smtpPass']) !== '') {
             setting_put('smtp_pass', (string) $b['smtpPass']);
         }
+        // SMS (Twilio) — même règle que SMTP : le jeton n'est écrasé que si un
+        // nouveau est envoyé, jamais par le champ vide d'un écran rechargé.
+        if (isset($b['twilioSid']))  setting_put('twilio_sid', trim((string) $b['twilioSid']));
+        if (isset($b['twilioFrom'])) setting_put('twilio_from', trim((string) $b['twilioFrom']));
+        if (isset($b['twilioToken']) && trim((string) $b['twilioToken']) !== '') {
+            setting_put('twilio_token', trim((string) $b['twilioToken']));
+        }
+        if (array_key_exists('smsDossierBody', $b)) {
+            setting_put('sms_dossier_body', mb_substr(trim((string) $b['smsDossierBody']), 0, 600));
+        }
         if (isset($b['smtpFrom']))     setting_put('smtp_from', trim((string) $b['smtpFrom']));
         if (isset($b['smtpFromName'])) setting_put('smtp_from_name', trim((string) $b['smtpFromName']));
         if (isset($b['smtpSecure']) && in_array($b['smtpSecure'], ['tls', 'ssl', 'none'], true)) {
@@ -6653,6 +6757,54 @@ try {
         out(docusign_send($b));
     }
     // Send a real test e-mail through the saved SMTP config (setup validation).
+    /* --- SMS de test : un numéro, un bouton. C'est le seul moyen de savoir si
+           le compte Twilio est réellement opérationnel (numéro vérifié, crédit,
+           expéditeur autorisé) sans écrire à un candidat. --- */
+    if ($method === 'POST' && $path === '/settings/test-sms') {
+        if (!twilio_configured()) out(['error' => 'twilio_not_configured'], 400);
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $to = is_array($b) ? trim((string) ($b['to'] ?? '')) : '';
+        if ($to === '') out(['error' => 'to_required'], 422);
+        $num = sms_e164($to);
+        if ($num === '') out(['error' => 'bad_number', 'message' => "Numéro non reconnu. Attendu : 0470 12 34 56 ou +32 470 12 34 56."], 422);
+        $r = twilio_send($num, "Test — CRM L'Atelier By. Si vous recevez ce message, l'envoi de SMS fonctionne.");
+        audit_log('sms_test', 'sms', $num, ['ok' => $r['ok']]);
+        out(['ok' => $r['ok'], 'to' => $num, 'error' => $r['error'] ?? ''], $r['ok'] ? 200 : 502);
+    }
+
+    /* --- SMS d'accompagnement du dossier. Appelé APRÈS l'envoi de l'e-mail :
+           un SMS qui annonce un e-mail jamais parti serait pire que pas de SMS.
+           Consigné dans le fil du candidat comme une note, pour qu'on sache ce
+           qui lui a été dit et quand. --- */
+    if ($method === 'POST' && $path === '/sms') {
+        if (!twilio_configured()) out(['error' => 'twilio_not_configured'], 400);
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $name = trim((string) ($b['candidate'] ?? ''));
+        if ($name === '') out(['error' => 'candidate_required'], 422);
+        $to = trim((string) ($b['to'] ?? ''));
+        if ($to === '') {
+            try {
+                $st = db()->prepare('SELECT phone FROM crm_candidates WHERE name = ? LIMIT 1');
+                $st->execute([$name]);
+                $to = (string) ($st->fetchColumn() ?: '');
+            } catch (Throwable $e) { /* colonne absente : le numéro doit venir du corps */ }
+        }
+        $num = sms_e164($to);
+        if ($num === '') out(['error' => 'no_phone', 'message' => "Aucun numéro de téléphone exploitable pour « $name »."], 422);
+        $text = trim((string) ($b['text'] ?? '')) !== '' ? trim((string) $b['text']) : sms_dossier_text($name);
+        $r = twilio_send($num, $text);
+        if ($r['ok']) {
+            $u = crm_current_user();
+            msg_create([
+                'prospect' => $name, 'direction' => 'sortant', 'channel' => 'note',
+                'subject' => 'SMS envoyé au ' . $num, 'body' => $text, 'tags' => ['SMS'],
+            ], (string) ($u['name'] ?? ''));
+        }
+        audit_log('sms_send', 'candidate', $name, ['ok' => $r['ok'], 'to' => $num]);
+        out(['ok' => $r['ok'], 'to' => $num, 'text' => $text, 'error' => $r['error'] ?? ''], $r['ok'] ? 200 : 502);
+    }
+
     if ($method === 'POST' && $path === '/settings/test-email') {
         if (!smtp_configured()) out(['error' => 'smtp_not_configured'], 400);
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
