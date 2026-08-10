@@ -103,7 +103,9 @@ button, input, select, textarea { font-family: inherit; }
   .crm-cand-row { flex-wrap: wrap !important; gap: 10px !important; padding: 14px 16px !important; }
   .crm-cand-row > div:first-child { flex: 1 1 100% !important; }
   .crm-cand-stage { order: 3; width: 100% !important; flex: 1 1 100% !important; }
-  .crm-cand-status { order: 2; width: auto !important; margin-left: auto; }
+  /* Priorité et statut sur la même ligne, à droite du nom. */
+  .crm-cand-prio { order: 2; width: auto !important; margin-left: auto; }
+  .crm-cand-status { order: 2; width: auto !important; }
   /* Emplacements : cartes empilées, actions sur leur propre ligne (cibles tactiles). */
   .crm-emp-row { flex-wrap: wrap !important; }
   .crm-emp-actions { flex: 1 1 100% !important; justify-content: flex-end !important; padding-top: 2px; }

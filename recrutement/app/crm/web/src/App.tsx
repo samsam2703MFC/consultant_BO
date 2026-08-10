@@ -4,7 +4,7 @@ import {
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
   freshness, freshTip, nowDb,
 } from './data'
-import { PriorityPicker } from './Priority'
+import { PriorityPicker, PriorityBadge } from './Priority'
 import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, setCandidatePriority, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
@@ -1207,6 +1207,8 @@ export default function App() {
                   <span style={{ width: 58, flex: '0 0 auto' }} />
                   <span className="crm-hidecol" style={{ width: 150, flex: '0 0 auto' }}>Localisation</span>
                   <span style={{ width: 218, flex: '0 0 auto' }}>Étape actuelle</span>
+                  {/* Colonne priorité — largeur FIXE : les badges restent alignés. */}
+                  <span style={{ width: 62, flex: '0 0 auto' }}>Prio.</span>
                   <span style={{ width: 126, flex: '0 0 auto' }}>Statut</span>
                   <span style={{ width: 34, flex: '0 0 auto' }} />
                   <span className="crm-hidecol" style={{ width: 34, flex: '0 0 auto' }} />
@@ -1290,6 +1292,12 @@ export default function App() {
                         {stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled).length > 2 && (
                           <span style={{ fontSize: 10.5, color: '#B8B2A8', fontWeight: 600 }}>+{stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled).length - 2}</span>
                         )}
+                      </div>
+                      {/* Priorité — sa propre colonne, jamais accolée au statut. */}
+                      <div className="crm-cand-prio" style={{ width: 62, flex: '0 0 auto' }}>
+                        {c.priority
+                          ? <PriorityBadge code={c.priority} tiers={priorityTiers} compact />
+                          : <span title="Non classé — ouvrez la fiche pour lui donner une priorité" style={{ fontSize: '12px', color: '#CFC8BC' }}>—</span>}
                       </div>
                       <div className="crm-cand-status" style={{ width: 126, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
                       <div style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'center' }}>
