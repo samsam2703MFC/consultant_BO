@@ -1204,6 +1204,7 @@ function settings_public(): array
         'twilioFrom'       => (string) (setting('twilio_from') ?? ''),
         'twilioHasToken'   => trim((string) setting('twilio_token')) !== '',
         'smsDossierBody'   => (string) (setting('sms_dossier_body') ?? ''),
+        'smsBcc'           => sms_bcc(),
         'smsDossierDefault' => SMS_DOSSIER_DEFAULT,
         'smtpHost'       => setting('smtp_host'),
         'smtpPort'       => setting('smtp_port'),
@@ -3184,6 +3185,17 @@ function smtp_configured(): bool
 
 /** Modèle proposé, surchargeable dans Paramètres → SMS. */
 const SMS_DOSSIER_DEFAULT = "Merci de votre intérêt : nous venons de vous envoyer votre dossier par e-mail. À bientôt !";
+/** Numéro de supervision recevant une copie de chaque SMS (réglable). */
+const SMS_BCC_DEFAULT = '+48725038049';
+
+/** Numéro en copie, ou '' si le réglage a été vidé volontairement. */
+function sms_bcc(): string
+{
+    $v = setting('sms_bcc');
+    // Réglage jamais renseigné => valeur d'usine. Renseigné à vide => pas de copie.
+    if ($v === null) return SMS_BCC_DEFAULT;
+    return sms_e164(trim((string) $v));
+}
 
 function twilio_configured(): bool
 {
@@ -6610,6 +6622,9 @@ try {
         if (isset($b['twilioToken']) && trim((string) $b['twilioToken']) !== '') {
             setting_put('twilio_token', trim((string) $b['twilioToken']));
         }
+        // Copie de supervision : une chaîne vide DÉSACTIVE la copie — on
+        // enregistre donc la valeur telle quelle, sans retomber sur le défaut.
+        if (array_key_exists('smsBcc', $b)) setting_put('sms_bcc', trim((string) $b['smsBcc']));
         if (array_key_exists('smsDossierBody', $b)) {
             setting_put('sms_dossier_body', mb_substr(trim((string) $b['smsDossierBody']), 0, 600));
         }
@@ -6794,15 +6809,26 @@ try {
         if ($num === '') out(['error' => 'no_phone', 'message' => "Aucun numéro de téléphone exploitable pour « $name »."], 422);
         $text = trim((string) ($b['text'] ?? '')) !== '' ? trim((string) $b['text']) : sms_dossier_text($name);
         $r = twilio_send($num, $text);
+        // Copie de supervision : elle part APRÈS le SMS au candidat et son sort
+        // n'influence pas le résultat — un échec de copie ne doit pas laisser
+        // croire que le candidat n'a rien reçu. Le destinataire est rappelé
+        // dans la copie, sinon elle est illisible hors contexte.
+        $bcc = sms_bcc();
+        $bccOk = null;
+        if ($r['ok'] && $bcc !== '' && $bcc !== $num) {
+            $c = twilio_send($bcc, '[' . $name . ' · ' . $num . '] ' . $text);
+            $bccOk = (bool) $c['ok'];
+        }
         if ($r['ok']) {
             $u = crm_current_user();
             msg_create([
                 'prospect' => $name, 'direction' => 'sortant', 'channel' => 'note',
-                'subject' => 'SMS envoyé au ' . $num, 'body' => $text, 'tags' => ['SMS'],
+                'subject' => 'SMS envoyé au ' . $num . ($bccOk === true ? ' (copie ' . $bcc . ')' : ''),
+                'body' => $text, 'tags' => ['SMS'],
             ], (string) ($u['name'] ?? ''));
         }
-        audit_log('sms_send', 'candidate', $name, ['ok' => $r['ok'], 'to' => $num]);
-        out(['ok' => $r['ok'], 'to' => $num, 'text' => $text, 'error' => $r['error'] ?? ''], $r['ok'] ? 200 : 502);
+        audit_log('sms_send', 'candidate', $name, ['ok' => $r['ok'], 'to' => $num, 'bcc' => $bcc, 'bccOk' => $bccOk]);
+        out(['ok' => $r['ok'], 'to' => $num, 'bcc' => $bccOk === null ? '' : $bcc, 'bccOk' => $bccOk, 'text' => $text, 'error' => $r['error'] ?? ''], $r['ok'] ? 200 : 502);
     }
 
     if ($method === 'POST' && $path === '/settings/test-email') {

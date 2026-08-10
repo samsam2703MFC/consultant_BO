@@ -3955,10 +3955,14 @@ function CandidateTimeline({ messages, appointments, notes, stages, currentStage
     // Un e-mail parti par un modèle de priorité porte son étiquette : on le dit,
     // sans quoi il se confond avec un e-mail d'étape dans le fil.
     const prio = (m.tags ?? []).find((x) => /^Priorité [ABCD]$/.test(x))
+    // Un SMS n'est pas un e-mail : il est consigné par la route /sms avec
+    // l'étiquette « SMS ». Le dire, sinon il se lit « E-mail envoyé » et
+    // personne ne sait plus par quel canal le candidat a été touché.
+    const isSms = (m.tags ?? []).includes('SMS')
     items.push({
-      icon: inb ? '📥' : prio ? '🎯' : '📤',
+      icon: isSms ? '📱' : inb ? '📥' : prio ? '🎯' : '📤',
       title: m.subject || '(sans objet)',
-      sub: inb ? 'E-mail reçu' : prio ? `E-mail envoyé · modèle ${prio}` : 'E-mail envoyé',
+      sub: isSms ? 'SMS envoyé' : inb ? 'E-mail reçu' : prio ? `E-mail envoyé · modèle ${prio}` : 'E-mail envoyé',
       when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0, stage: stageOf(m.tags),
     })
   }

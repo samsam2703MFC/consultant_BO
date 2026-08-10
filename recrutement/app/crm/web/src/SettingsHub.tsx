@@ -942,6 +942,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
   const [token, setToken] = useState('')
   const [from, setFrom] = useState(settings.twilioFrom ?? '')
   const [body, setBody] = useState(settings.smsDossierBody || settings.smsDossierDefault || '')
+  const [bcc, setBcc] = useState(settings.smsBcc ?? '')
   const [testTo, setTestTo] = useState('')
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
@@ -950,7 +951,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
 
   const save = async () => {
     setSaving(true); setMsg(null)
-    const p: Record<string, string> = { twilioSid: sid.trim(), twilioFrom: from.trim(), smsDossierBody: body }
+    const p: Record<string, string> = { twilioSid: sid.trim(), twilioFrom: from.trim(), smsDossierBody: body, smsBcc: bcc.trim() }
     if (token.trim()) p.twilioToken = token.trim()
     const r = await saveSettings(p as Parameters<typeof saveSettings>[0])
     setSaving(false)
@@ -992,6 +993,11 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
         <label style={label}>Message envoyé avec le dossier</label>
         <textarea style={{ ...input, lineHeight: 1.55, resize: 'vertical' }} rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
         <div style={lcHint}>{body.length} caractère{body.length > 1 ? 's' : ''} — au-delà de 160, l'opérateur facture plusieurs SMS.</div>
+      </div>
+      <div style={{ marginBottom: 12 }}>
+        <label style={label}>Copie de chaque SMS <span style={{ fontWeight: 400, color: '#B8B2A8' }}>— supervision</span></label>
+        <input style={input} value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="+32470000000" autoComplete="off" />
+        <div style={lcHint}>Chaque SMS envoyé à un candidat est répété à ce numéro, précédé du nom et du numéro du destinataire. <b>Videz le champ</b> pour ne plus recevoir de copie. Attention : la copie est facturée comme un second SMS.</div>
       </div>
       {/* Numéro de test + bouton : vérifier sans écrire à un candidat. */}
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: 10 }}>

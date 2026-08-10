@@ -187,7 +187,9 @@ export function PriorityMailModal({ mail, candidate, onClose, onSent, smsReady, 
     let smsNote = ''
     if (sms && smsReady && (phone ?? '').trim()) {
       const sr = await sendSms(candidate)
-      smsNote = sr.ok ? ` SMS envoyé au ${sr.to}.` : ` SMS non envoyé (${sr.error}).`
+      smsNote = sr.ok
+        ? ` SMS envoyé au ${sr.to}${sr.bccOk ? ` (copie ${sr.bcc})` : ''}.`
+        : ` SMS non envoyé (${sr.error}).`
     }
     setBusy(false)
     onSent(`E-mail envoyé à ${candidate}.${suite}${smsNote}`)
@@ -233,21 +235,22 @@ export function PriorityMailModal({ mail, candidate, onClose, onSent, smsReady, 
         {/* SMS d'accompagnement : le candidat sait qu'un e-mail part et ne le
             cherche pas dans ses indésirables. Absent si Twilio n'est pas réglé
             ou si la fiche n'a pas de numéro — on dit alors pourquoi. */}
-        {smsReady && (
-          <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 13px', marginBottom: 12 }}>
-            {canSms ? (
-              <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>
-                <input type="checkbox" checked={sms} onChange={(e) => setSms(e.target.checked)} style={{ width: 15, height: 15, accentColor: '#8D1D2C' }} />
-                📱 Prévenir aussi par SMS au <b>{phone}</b>
-              </label>
-            ) : (
-              <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.5 }}>
-                📱 Pas de SMS : aucun numéro de téléphone sur la fiche de {candidate}.
-              </div>
-            )}
-            {canSms && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 6, lineHeight: 1.5 }}>Message réglé dans <b>Paramètres → SMS</b>. Il part après l'e-mail, jamais avant.</div>}
+        {/* La case est TOUJOURS montrée : si elle disparaissait quand Twilio
+            n'est pas réglé, on croirait que le CRM n'envoie pas de SMS. Elle
+            est alors désactivée, avec la raison. */}
+        <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 13px', marginBottom: 12 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '13px', fontWeight: 500, cursor: canSms ? 'pointer' : 'default', opacity: canSms ? 1 : .6 }}>
+            <input type="checkbox" checked={canSms && sms} disabled={!canSms} onChange={(e) => setSms(e.target.checked)} style={{ width: 15, height: 15, accentColor: '#8D1D2C' }} />
+            📱 Prévenir aussi par SMS{canSms ? <> au <b>{phone}</b></> : null}
+          </label>
+          <div style={{ fontSize: '11.5px', color: canSms ? '#8A847C' : '#9B2C2C', marginTop: 6, lineHeight: 1.5 }}>
+            {canSms
+              ? <>Message et copie de supervision réglés dans <b>Paramètres → SMS</b>. Le SMS part après l'e-mail, jamais avant.</>
+              : !(phone ?? '').trim()
+                ? <>Aucun numéro de téléphone sur la fiche de {candidate} — renseignez-le pour activer le SMS.</>
+                : <>SMS non configuré — renseignez le compte Twilio dans <b>Paramètres → Intégrations → SMS</b>.</>}
           </div>
-        )}
+        </div>
         {err && <div style={{ background: '#FBEEEF', border: '1px solid rgba(155,44,44,.25)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', color: '#9B2C2C', marginBottom: 12 }}>{err}</div>}
         <div style={{ display: 'flex', gap: 9, justifyContent: 'flex-end' }}>
           <button onClick={onClose} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '10px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
