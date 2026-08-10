@@ -464,6 +464,8 @@ export async function priorityMail(candidate: string): Promise<PriorityMail | nu
 }
 export type Reminder = {
   id: number; candidate: string; dueAt: string; reason: string; priority: string
+  /** Localisation souhaitée du candidat, figée à la création du rappel. */
+  zone: string
   createdBy: string; createdAt: string
   /** Un e-mail de priorité est prévu et pas encore envoyé à ce candidat. */
   mailPending: boolean

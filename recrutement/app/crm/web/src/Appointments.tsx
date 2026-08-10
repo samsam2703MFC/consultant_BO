@@ -168,7 +168,9 @@ export default function Appointments({ candidates, stages, reminders = [], prior
                   {late ? 'En retard' : 'À venir'}
                 </span>
                 <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.candidate}</span>
+                  <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {r.candidate}{r.zone ? <span style={{ fontWeight: 400, color: '#8A847C' }}> · {r.zone}</span> : null}
+                  </span>
                   <span style={{ display: 'block', fontSize: '11.5px', color: late ? '#9B2C2C' : '#8A847C' }}>{r.reason} · {dueLabel(r.dueAt)}</span>
                 </span>
                 <span style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 7 }}>

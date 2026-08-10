@@ -155,7 +155,9 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
                 style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 11, borderRadius: 10, padding: '8px', cursor: idx >= 0 ? 'pointer' : 'default' }}>
                 <span style={{ flex: '0 0 auto', width: 30, height: 30, borderRadius: '50%', background: late ? '#FBEEEF' : '#F1ECE4', color: late ? RUBY : '#5C5950', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13 }}>⏰</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.candidate}</span>
+                  <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {r.candidate}{r.zone ? <span style={{ fontWeight: 400, color: '#8A847C' }}> · {r.zone}</span> : null}
+                  </span>
                   <span style={{ display: 'block', fontSize: '11.5px', color: late ? RUBY : '#8A847C' }}>{r.reason} · {late ? 'en retard depuis ' : ''}{dueLabel(r.dueAt)}</span>
                 </span>
                 <span style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6 }}>

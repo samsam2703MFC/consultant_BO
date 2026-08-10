@@ -3788,6 +3788,22 @@ function ensure_reminders_schema(): void
             INDEX idx_reminders_cand (candidate)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
+    // Localisation du candidat, figée sur le rappel : la ligne d'agenda dit
+    // « qui » ET « où », sans relire la fiche.
+    try {
+        $has = db()->query("SHOW COLUMNS FROM crm_reminders LIKE 'zone'")->fetch();
+        if (!$has) db()->exec("ALTER TABLE crm_reminders ADD COLUMN zone VARCHAR(160) NOT NULL DEFAULT ''");
+    } catch (Throwable $e) { /* colonne déjà là / droits : sans gravité */ }
+}
+
+/** Localisation souhaitée d'un candidat (vide si inconnue). */
+function candidate_zone(string $name): string
+{
+    try {
+        $st = db()->prepare('SELECT zone FROM crm_candidates WHERE name = ? LIMIT 1');
+        $st->execute([$name]);
+        return (string) ($st->fetchColumn() ?: '');
+    } catch (Throwable $e) { return ''; }
 }
 
 /** Crée le rappel de premier contact d'un candidat fraîchement encodé. */
@@ -3798,8 +3814,8 @@ function reminder_create(string $candidate, string $priority, string $reason): ?
     if ($due === null) return null;                            // priorité non renseignée : pas de rappel
     try {
         $u = crm_current_user();
-        db()->prepare('INSERT INTO crm_reminders (candidate, due_at, reason, priority, created_by) VALUES (?,?,?,?,?)')
-            ->execute([$candidate, $due->format('Y-m-d H:i:s'), $reason, $priority, mb_substr((string) ($u['name'] ?? ''), 0, 160)]);
+        db()->prepare('INSERT INTO crm_reminders (candidate, due_at, reason, priority, zone, created_by) VALUES (?,?,?,?,?,?)')
+            ->execute([$candidate, $due->format('Y-m-d H:i:s'), $reason, $priority, candidate_zone($candidate), mb_substr((string) ($u['name'] ?? ''), 0, 160)]);
         return (int) db()->lastInsertId();
     } catch (Throwable $e) { return null; }
 }
@@ -3829,6 +3845,7 @@ function reminders_open(): array
         return [
             'id' => (int) $r['id'], 'candidate' => (string) $r['candidate'], 'dueAt' => (string) $r['due_at'],
             'reason' => (string) $r['reason'], 'priority' => $code,
+            'zone' => (string) ($r['zone'] ?? ''),
             'createdBy' => (string) $r['created_by'], 'createdAt' => (string) $r['created_at'],
             // Vrai = un e-mail de priorité est prévu et n'est pas encore parti.
             'mailPending' => $hasMail && empty($sent[(string) $r['candidate'] . '|' . $code]),
@@ -5861,8 +5878,8 @@ try {
             $prio = (string) ($st->fetchColumn() ?: '');
         } catch (Throwable $e) { /* colonne absente : rappel sans priorité */ }
         $u = crm_current_user();
-        db()->prepare('INSERT INTO crm_reminders (candidate, due_at, reason, priority, created_by) VALUES (?,?,?,?,?)')
-            ->execute([$name, $d, $reason, $prio, mb_substr((string) ($u['name'] ?? ''), 0, 160)]);
+        db()->prepare('INSERT INTO crm_reminders (candidate, due_at, reason, priority, zone, created_by) VALUES (?,?,?,?,?,?)')
+            ->execute([$name, $d, $reason, $prio, candidate_zone($name), mb_substr((string) ($u['name'] ?? ''), 0, 160)]);
         audit_log('reminder_created', 'candidate', $name, ['reason' => $reason, 'dueAt' => $d]);
         out(['ok' => true, 'reminders' => reminders_open()]);
     }
