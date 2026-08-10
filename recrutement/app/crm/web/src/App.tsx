@@ -1912,7 +1912,11 @@ export default function App() {
                     Même source que la file du jour et que l'agenda. */}
                 {!candClosed && (() => {
                   const ts = (x: string) => new Date(x.replace(' ', 'T')).getTime()
-                  const mine = reminders.filter((r) => r.candidate === cd.name).sort((a, b) => ts(a.dueAt) - ts(b.dueAt))
+                  // Un candidat n'a qu'un rappel ouvert (règle serveur). Si un
+                  // doublon hérité subsistait, c'est la DERNIÈRE décision prise
+                  // qui fait foi — pas l'échéance la plus proche, qui pouvait
+                  // être un rappel périmé.
+                  const mine = reminders.filter((r) => r.candidate === cd.name).sort((a, b) => b.id - a.id)
                   const rem = mine[0]
                   const appt = candAppts.filter((a) => a.status !== 'annule' && ts(a.startsAt) >= Date.now())
                     .sort((a, b) => ts(a.startsAt) - ts(b.startsAt))[0]

@@ -4005,6 +4005,23 @@ function ensure_reminders_schema(): void
         $has = db()->query("SHOW COLUMNS FROM crm_reminders LIKE 'zone'")->fetch();
         if (!$has) db()->exec("ALTER TABLE crm_reminders ADD COLUMN zone VARCHAR(160) NOT NULL DEFAULT ''");
     } catch (Throwable $e) { /* colonne déjà là / droits : sans gravité */ }
+    // Réparation unique des doublons hérités : avant la règle « un seul rappel
+    // ouvert par candidat », chaque prochain contact convenu s'ajoutait aux
+    // précédents. On ne garde que la DERNIÈRE décision prise (id le plus
+    // grand) et l'on referme les autres. Marquée par un réglage : elle ne
+    // repasse pas à chaque requête.
+    try {
+        if (setting('reminders_dedup_v1') !== '1') {
+            db()->exec("UPDATE crm_reminders r
+                          JOIN (SELECT candidate, MAX(id) AS keep_id
+                                  FROM crm_reminders WHERE status = 'ouvert'
+                                 GROUP BY candidate HAVING COUNT(*) > 1) k
+                            ON k.candidate = r.candidate
+                           SET r.status = 'remplace', r.done_at = NOW()
+                         WHERE r.status = 'ouvert' AND r.id <> k.keep_id");
+            setting_put('reminders_dedup_v1', '1');
+        }
+    } catch (Throwable $e) { /* droits insuffisants : la règle s'appliquera aux nouveaux */ }
 }
 
 /** Localisation souhaitée d'un candidat (vide si inconnue). */
@@ -4018,6 +4035,29 @@ function candidate_zone(string $name): string
 }
 
 /** Crée le rappel de premier contact d'un candidat fraîchement encodé. */
+/**
+ * Un candidat n'a qu'UNE prochaine étape. Referme donc les autres rappels
+ * ouverts du candidat dès qu'un nouveau est posé.
+ *
+ * Sans cette règle, chaque « prochain contact » convenu au téléphone
+ * s'ajoutait aux précédents : deux rappels ouverts, et c'est le plus ANCIEN
+ * (échéance la plus proche) qui gagnait partout — bandeau de la fiche, file du
+ * jour, agenda. On lisait « nous devons la recontacter le 12 » alors que la
+ * décision réelle, prise après, était « elle nous rappelle le 25 ».
+ *
+ * Statut « remplace » et non « fait » : le rappel n'a pas été traité, il a été
+ * remplacé par une décision plus récente. Le journal garde les deux.
+ */
+function reminders_supersede(string $candidate, int $keepId): void
+{
+    if ($candidate === '') return;
+    try {
+        db()->prepare("UPDATE crm_reminders SET status = 'remplace', done_at = NOW()
+                        WHERE candidate = ? AND status = 'ouvert' AND id <> ?")
+            ->execute([$candidate, $keepId]);
+    } catch (Throwable $e) { /* table absente : rien à remplacer */ }
+}
+
 function reminder_create(string $candidate, string $priority, string $reason): ?int
 {
     ensure_reminders_schema();
@@ -4027,7 +4067,9 @@ function reminder_create(string $candidate, string $priority, string $reason): ?
         $u = crm_current_user();
         db()->prepare('INSERT INTO crm_reminders (candidate, due_at, reason, priority, zone, created_by) VALUES (?,?,?,?,?,?)')
             ->execute([$candidate, $due->format('Y-m-d H:i:s'), $reason, $priority, candidate_zone($candidate), mb_substr((string) ($u['name'] ?? ''), 0, 160)]);
-        return (int) db()->lastInsertId();
+        $id = (int) db()->lastInsertId();
+        reminders_supersede($candidate, $id);
+        return $id;
     } catch (Throwable $e) { return null; }
 }
 
@@ -6104,6 +6146,8 @@ try {
         $u = crm_current_user();
         db()->prepare('INSERT INTO crm_reminders (candidate, due_at, reason, priority, zone, created_by) VALUES (?,?,?,?,?,?)')
             ->execute([$name, $d, $reason, $prio, candidate_zone($name), mb_substr((string) ($u['name'] ?? ''), 0, 160)]);
+        // La décision qu'on vient de prendre remplace la précédente.
+        reminders_supersede($name, (int) db()->lastInsertId());
         audit_log('reminder_created', 'candidate', $name, ['reason' => $reason, 'dueAt' => $d]);
         reminders_gcal_sync();
         out(['ok' => true, 'reminders' => reminders_open()]);
