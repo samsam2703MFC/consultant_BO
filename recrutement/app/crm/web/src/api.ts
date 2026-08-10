@@ -454,6 +454,8 @@ export type PriorityMail = {
   ok: boolean; reason?: string; code?: string; label?: string
   to?: string; subject?: string; body?: string
   documentId?: number; documentName?: string; sentAt?: string
+  /** Date proposée pour le rappel de suivi, dérivée du délai de la priorité. */
+  nextAt?: string
 }
 export async function priorityMail(candidate: string): Promise<PriorityMail | null> {
   try {

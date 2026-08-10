@@ -2550,7 +2550,7 @@ export default function App() {
       {prioMail && (
         <PriorityMailModal mail={prioMail.mail} candidate={prioMail.candidate}
           onClose={() => setPrioMail(null)}
-          onSent={(msg) => { setPrioMail(null); showFlash(true, msg) }} />
+          onSent={(msg) => { setPrioMail(null); showFlash(true, msg); void listReminders().then(setReminders) }} />
       )}
       {flash && (
         <div onClick={() => setFlash(null)} style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 200, maxWidth: 'min(560px, 92vw)', background: flash.ok ? '#12321F' : '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 18px', fontSize: '13.5px', fontWeight: 500, lineHeight: 1.5, boxShadow: '0 12px 32px rgba(20,19,18,.28)', cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, animation: 'crmUp .2s ease' }}>

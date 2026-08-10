@@ -5847,6 +5847,10 @@ try {
             'to' => $email, 'subject' => followup_apply_vars((string) $tier['mailSubject'], $vars),
             'body' => followup_apply_vars((string) $tier['mailBody'], $vars),
             'documentId' => $docId, 'documentName' => $docName, 'sentAt' => $sentAt,
+            // Date proposée pour le point suivant : le délai de la priorité,
+            // ramené sur un créneau ouvré. L'envoi ne doit pas laisser le
+            // dossier sans prochaine échéance.
+            'nextAt' => (($n = priority_due_at($tier['code'])) ? $n->format('Y-m-d') : ''),
         ]);
     }
     if ($method === 'GET' && $path === '/reminders') {

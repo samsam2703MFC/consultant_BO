@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { sendMessage, type PriorityTier, type PriorityMail } from './api'
+import { sendMessage, createReminder, type PriorityTier, type PriorityMail } from './api'
 
 /**
  * Priorité commerciale A / B / C / D — sélecteur du formulaire d'ajout, badge,
@@ -149,6 +149,10 @@ export function PriorityMailModal({ mail, candidate, onClose, onSent }: {
   const [body, setBody] = useState(mail.body ?? '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  // Envoyer sans planifier la suite laisserait le dossier sans échéance : la
+  // date est pré-remplie au délai de la priorité, modifiable, et peut être
+  // vidée pour ne rien planifier.
+  const [nextAt, setNextAt] = useState(mail.nextAt ?? '')
   const inp: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13.5px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
   const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 5 }
   const send = async () => {
@@ -160,9 +164,17 @@ export function PriorityMailModal({ mail, candidate, onClose, onSent }: {
       attachDocumentId: mail.documentId && mail.documentId > 0 ? mail.documentId : undefined,
       tags: ['Priorité ' + (mail.code ?? ''), 'Modèle'],
     })
+    if (!r.ok || r.error) { setBusy(false); setErr(r.error ? `Échec de l'envoi : ${r.error}` : "Échec de l'envoi."); return }
+    // L'e-mail est parti : on pose le point de contrôle dans l'agenda.
+    let suite = ''
+    if (nextAt) {
+      const rest = await createReminder(candidate, nextAt, 'Relance après envoi')
+      suite = rest
+        ? ` Prochain point le ${new Date(nextAt + 'T09:00').toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long' })}.`
+        : " Le rappel de suivi n'a pas pu être créé."
+    }
     setBusy(false)
-    if (r.ok && !r.error) onSent(`E-mail « ${subject.trim()} » envoyé à ${candidate}.`)
-    else setErr(r.error ? `Échec de l'envoi : ${r.error}` : "Échec de l'envoi.")
+    onSent(`E-mail envoyé à ${candidate}.${suite}`)
   }
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
@@ -186,6 +198,16 @@ export function PriorityMailModal({ mail, candidate, onClose, onSent }: {
         ) : (
           <div style={{ fontSize: '12px', color: '#B8B2A8', marginBottom: 14 }}>Aucun document joint à cette priorité.</div>
         )}
+        <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '11px 13px', marginBottom: 14 }}>
+          <label style={{ ...lbl, marginBottom: 6 }}>Prochain point dans l'agenda</label>
+          <input type="date" value={nextAt} onChange={(e) => setNextAt(e.target.value)}
+            style={{ ...inp, background: '#fff', maxWidth: 220 }} aria-label="Date du prochain rappel" />
+          <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 6, lineHeight: 1.5 }}>
+            {nextAt
+              ? "Une ligne « Relance après envoi » sera ajoutée à l'agenda à cette date, pour vérifier la réaction du candidat."
+              : 'Aucun rappel ne sera créé — le dossier ne reviendra pas de lui-même.'}
+          </div>
+        </div>
         {err && <div style={{ background: '#FBEEEF', border: '1px solid rgba(155,44,44,.25)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', color: '#9B2C2C', marginBottom: 12 }}>{err}</div>}
         <div style={{ display: 'flex', gap: 9, justifyContent: 'flex-end' }}>
           <button onClick={onClose} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '10px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
