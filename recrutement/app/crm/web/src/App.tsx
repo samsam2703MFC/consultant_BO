@@ -4,7 +4,7 @@ import {
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
   freshness, freshTip, nowDb,
 } from './data'
-import { PriorityPicker, PriorityBadge } from './Priority'
+import { PriorityPicker, PriorityBadge, priorityTone } from './Priority'
 import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, setCandidatePriority, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
@@ -311,6 +311,8 @@ export default function App() {
   const [pipeMods, setPipeMods] = useState<'all' | 'yes' | 'no'>('all')
   // Pipeline : candidats actifs (défaut) ou hors course (parcours arrêté).
   const [pipeActive, setPipeActive] = useState<'actif' | 'inactif'>('actif')
+  // Filtre par priorité : badges cumulables (aucun sélectionné = toutes).
+  const [pipePrio, setPipePrio] = useState<string[]>([])
   const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string } | null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
@@ -1005,10 +1007,12 @@ export default function App() {
   }
   const pipeMaxEff = pipeMax > 0 ? Math.min(pipeMax, N) : N
   const pipeStageOn = pipeMin > 1 || pipeMaxEff < N
-  const pipeFiltersOn = pipeStageOn || pipeMods !== 'all'
+  const pipeFiltersOn = pipeStageOn || pipeMods !== 'all' || pipePrio.length > 0
   const pipelineCands = pipelineCandsAll.filter(({ c }) => {
     const sn = clamp(c.stageIdx, N) + 1
     if (sn < pipeMin || sn > pipeMaxEff) return false
+    // Aucun badge de priorité pressé = toutes les priorités, non classés compris.
+    if (pipePrio.length > 0 && !pipePrio.includes(c.priority ?? '')) return false
     if (pipeMods !== 'all') {
       const done = candModsDone(c)
       if (done === null) return false
@@ -1178,6 +1182,31 @@ export default function App() {
                       style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, marginLeft: 2, color: 'inherit', fontSize: '13px', lineHeight: 1, fontFamily: 'inherit' }}>×</button>
                   )}
                 </span>
+                {/* Priorité : badges cumulables — presser A et B pour ne garder
+                    que les dossiers chauds et tièdes. */}
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  {priorityTiers.map((t) => {
+                    const on = pipePrio.includes(t.code)
+                    const tone = priorityTone(t.code)
+                    return (
+                      <button key={t.code} title={`${t.range} — ${t.action}`} aria-pressed={on}
+                        onClick={() => setPipePrio((xs) => xs.includes(t.code) ? xs.filter((x) => x !== t.code) : [...xs, t.code])}
+                        style={{
+                          display: 'inline-flex', alignItems: 'center', gap: 5, borderRadius: 999, padding: '5px 11px',
+                          fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+                          background: on ? tone.fg : '#fff', color: on ? '#fff' : tone.fg,
+                          border: '1px solid ' + (on ? tone.fg : tone.br),
+                        }}>
+                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor', flex: '0 0 auto' }} />
+                        {t.code}
+                      </button>
+                    )
+                  })}
+                  {pipePrio.length > 0 && (
+                    <button onClick={() => setPipePrio([])} title="Toutes les priorités" aria-label="Réinitialiser le filtre de priorité"
+                      style={{ border: 'none', background: 'none', cursor: 'pointer', padding: '0 2px', color: '#8A847C', fontSize: '13px', fontFamily: 'inherit' }}>×</button>
+                  )}
+                </span>
                 <button onClick={() => setPipeMods(pipeMods === 'all' ? 'yes' : pipeMods === 'yes' ? 'no' : 'all')}
                   title="Micro-modules demandés (questionnaires…) : tous les candidats / faits / à faire"
                   style={{
@@ -1191,7 +1220,7 @@ export default function App() {
                 {pipeFiltersOn && (
                   <>
                     <span style={{ fontSize: '12px', color: '#8A847C' }}>{pipelineCands.length} / {pipelineCandsAll.length} candidat{pipelineCandsAll.length > 1 ? 's' : ''}</span>
-                    <button onClick={() => { setPipeMin(1); setPipeMax(0); setPipeMods('all') }}
+                    <button onClick={() => { setPipeMin(1); setPipeMax(0); setPipeMods('all'); setPipePrio([]) }}
                       style={{ border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', fontWeight: 600, color: '#8A847C', textDecoration: 'underline', padding: 0 }}>
                       Réinitialiser
                     </button>
@@ -1199,17 +1228,17 @@ export default function App() {
                 )}
               </div>
               <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
-                <div className="crm-cand-head" style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 22px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
+                <div className="crm-cand-head" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 22px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
                   <span style={{ flex: 1, minWidth: 0 }}>Candidat</span>
                   {/* Colonne badge de fraîcheur — largeur FIXE : les badges restent alignés. */}
                   <span style={{ width: 26, flex: '0 0 auto' }} />
                   {/* Colonne 💬 non-lus / ⏰ relance — largeur FIXE elle aussi. */}
                   <span style={{ width: 58, flex: '0 0 auto' }} />
-                  <span className="crm-hidecol" style={{ width: 150, flex: '0 0 auto' }}>Localisation</span>
-                  <span style={{ width: 218, flex: '0 0 auto' }}>Étape actuelle</span>
+                  <span className="crm-hidecol" style={{ width: 118, flex: '0 0 auto' }}>Localisation</span>
+                  <span style={{ width: 178, flex: '0 0 auto' }}>Étape actuelle</span>
                   {/* Colonne priorité — largeur FIXE : les badges restent alignés. */}
-                  <span style={{ width: 62, flex: '0 0 auto' }}>Prio.</span>
-                  <span style={{ width: 126, flex: '0 0 auto' }}>Statut</span>
+                  <span style={{ width: 48, flex: '0 0 auto' }}>Prio.</span>
+                  <span style={{ width: 108, flex: '0 0 auto' }}>Statut</span>
                   <span style={{ width: 34, flex: '0 0 auto' }} />
                   <span className="crm-hidecol" style={{ width: 34, flex: '0 0 auto' }} />
                 </div>
@@ -1222,11 +1251,11 @@ export default function App() {
                   const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]; const st = status(c, s.stages)
                   const off = isAbandoned(c)   // hors course : ligne rouge, statut « Inactif »
                   return (
-                    <div key={i} className={'crm-row crm-cand-row' + (off ? ' crm-row-off' : '')} onClick={() => set({ openCand: i })} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s' }}>
+                    <div key={i} className={'crm-row crm-cand-row' + (off ? ' crm-row-off' : '')} onClick={() => set({ openCand: i })} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s' }}>
                       <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 13 }}>
                         <span style={avatar(i)}>{initials(c.name)}</span>
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: '14.5px', fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: 7, color: off ? '#9B2C2C' : undefined }}>
+                          <div title={c.name} style={{ fontSize: '14.5px', fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: 7, color: off ? '#9B2C2C' : undefined }}>
                             {c.name}
                             {c.notes.length > 0 && (
                               <span title={`${c.notes.length} annotation${c.notes.length > 1 ? 's' : ''}${c.notes.some((n) => n.private) ? ' (dont des notes privées)' : ''}`}
@@ -1266,10 +1295,10 @@ export default function App() {
                           )
                         })()}
                       </div>
-                      <div className="crm-hidecol" style={{ width: 150, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <div className="crm-hidecol" style={{ width: 118, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.zone && c.zone !== PENDING_ZONE ? undefined : '#B8B2A8' }}>{c.zone ? zoneShort(c.zone) : PENDING_ZONE}</span>
                       </div>
-                      <div className="crm-cand-stage" style={{ width: 218, flex: '0 0 auto' }}>
+                      <div className="crm-cand-stage" style={{ width: 178, flex: '0 0 auto' }}>
                         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}><span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stg.name}</span><span style={{ fontSize: '11px', color: '#B8B2A8', flex: '0 0 auto' }}>{sidx + 1}/{N}</span></div>
                         <div style={{ height: 5, borderRadius: 5, background: '#EFEAE1', overflow: 'hidden' }}><div style={{ width: ((sidx + 1) / N * 100) + '%', height: '100%', background: ACCENT, borderRadius: 5, transition: 'width .3s' }} /></div>
                       </div>
@@ -1277,7 +1306,7 @@ export default function App() {
                           pictogramme grisé = en attente. Largeur FIXE quelle que
                           soit la ligne : les colonnes ne bougent jamais, avec ou
                           sans pastille (2 pastilles max, puis « +n »). */}
-                      <div className="crm-hidecol" style={{ width: 56, flex: '0 0 auto', display: 'flex', gap: 5, alignItems: 'center' }}>
+                      <div className="crm-hidecol" style={{ width: 50, flex: '0 0 auto', display: 'flex', gap: 5, alignItems: 'center' }}>
                         {stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled).slice(0, 2).map((sm) => {
                           const fid = Number((sm.config as { formId?: number } | null)?.formId ?? 0)
                           const done = sm.moduleKey === 'questionnaire' && fid > 0 && !!c.email && answeredForms.has(`${c.email.toLowerCase()}|${fid}`)
@@ -1294,12 +1323,12 @@ export default function App() {
                         )}
                       </div>
                       {/* Priorité — sa propre colonne, jamais accolée au statut. */}
-                      <div className="crm-cand-prio" style={{ width: 62, flex: '0 0 auto' }}>
+                      <div className="crm-cand-prio" style={{ width: 48, flex: '0 0 auto' }}>
                         {c.priority
                           ? <PriorityBadge code={c.priority} tiers={priorityTiers} compact />
                           : <span title="Non classé — ouvrez la fiche pour lui donner une priorité" style={{ fontSize: '12px', color: '#CFC8BC' }}>—</span>}
                       </div>
-                      <div className="crm-cand-status" style={{ width: 126, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
+                      <div className="crm-cand-status" style={{ width: 108, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
                       <div style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'center' }}>
                         {unreadMailCands.has(c.name) && (
                           <button
