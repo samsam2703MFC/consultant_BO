@@ -142,13 +142,18 @@ export default function Documents({ candidates, stages, user }: { candidates: Pr
             </div>
           )}
         </div>
+        {/* L'import d'un PDF existant ne demande aucun modèle : le bouton est
+            visible depuis les deux sous-onglets, pas seulement le Lexique. */}
         {sub === 'modeles' && (
-          <button onClick={() => setEditing({ name: '', typeId: null, body: '<h1>Titre</h1>\n<p>Bonjour {{nom_prospect}},</p>\n', variables: [] })} style={primary}>+ Nouveau modèle</button>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <button onClick={() => setUploading(true)} style={btn()} title="Importer un fichier existant (brochure, plaquette…) sans passer par un modèle">📎 Importer un PDF</button>
+            <button onClick={() => setEditing({ name: '', typeId: null, body: '<h1>Titre</h1>\n<p>Bonjour {{nom_prospect}},</p>\n', variables: [] })} style={primary}>+ Nouveau modèle</button>
+          </div>
         )}
         {sub === 'lexique' && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <button onClick={() => setShowSettings(true)} style={btn()} title="Configurer l'interprétation IA">⚙ IA {settings.aiConfigured ? '✓' : '—'}</button>
-            <button onClick={() => setUploading(true)} style={primary}>+ Téléverser</button>
+            <button onClick={() => setUploading(true)} style={primary}>📎 Importer un PDF</button>
           </div>
         )}
       </div>
@@ -273,7 +278,12 @@ function UploadModal({ types, candidates, stages, onClose, onDone }: { types: Do
       </div>
       <div style={{ display: 'grid', gap: 12 }}>
         <div><label style={label}>Fichier (PDF, image ou .txt — 25 Mo max)</label>
-          <input type="file" accept=".pdf,image/*,.txt" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !name) setName(f.name) }} style={{ fontSize: '13px' }} /></div>
+          <input type="file" accept=".pdf,image/*,.txt" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !name) setName(f.name) }} style={{ fontSize: '13px' }} />
+          <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 6, lineHeight: 1.5 }}>
+            Une brochure ou une plaquette s'importe telle quelle — aucun modèle à créer.
+            Laissez le <b>prospect vide</b> pour en faire un <b>document générique</b>, seul type proposé
+            comme pièce jointe des priorités et des relances.
+          </div></div>
         <Field label="Nom du document"><input style={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="ex. Bail — Nivelles" /></Field>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <Field label="Type (Lexique)">
@@ -284,7 +294,7 @@ function UploadModal({ types, candidates, stages, onClose, onDone }: { types: Do
           </Field>
           <Field label="Prospect">
             <select style={{ ...input, appearance: 'auto' }} value={prospect} onChange={(e) => setProspect(e.target.value)}>
-              <option value="">—</option>
+              <option value="">— Aucun (document générique) —</option>
               {candidates.map((c, i) => <option key={i} value={c.name}>{c.name}</option>)}
             </select>
           </Field>
