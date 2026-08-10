@@ -3620,6 +3620,8 @@ function ensure_crm_marketing_schema(): void
         // Profil : sexe + tranche d'âge (badges de la fiche candidat).
         'gender'      => "ADD COLUMN gender      VARCHAR(10) NOT NULL DEFAULT ''",
         'age_bracket' => "ADD COLUMN age_bracket VARCHAR(10) NOT NULL DEFAULT ''",
+        // Priorité commerciale A/B/C/D choisie à l'encodage (vide = non classé).
+        'priority'    => "ADD COLUMN priority    VARCHAR(1)  NOT NULL DEFAULT ''",
     ];
     foreach ($cols as $name => $ddl) {
         try {
@@ -3627,6 +3629,147 @@ function ensure_crm_marketing_schema(): void
             if (!$has) db()->exec("ALTER TABLE crm_candidates $ddl");
         } catch (Throwable $e) { /* colonne déjà là / droits : sans gravité */ }
     }
+}
+
+/* ---- Priorité commerciale A/B/C/D + rappel interne -------------------------
+ * Le consultant classe le candidat à l'encodage. Chaque priorité porte son
+ * libellé, sa plage de score (qui la définit), l'action recommandée affichée
+ * dans l'infobulle (i), et le délai du rappel interne créé dans la foulée.
+ * Source unique : le navigateur lit ces valeurs via GET /priorities, il n'en
+ * code aucune en dur. */
+function priority_tiers(): array
+{
+    return [
+        ['code' => 'A', 'label' => 'Chaud', 'minScore' => 70, 'range' => 'Score ≥ 70',
+         'action' => "Appel du franchiseur sous 48 h + envoi du dossier de candidature.",
+         'delayLabel' => '48 h', 'amount' => 48, 'unit' => 'hours', 'business' => true],
+        ['code' => 'B', 'label' => 'Tiède', 'minScore' => 50, 'range' => 'Score 50 – 69',
+         'action' => "Appel sous 5 jours : qualifier budget, apport et timing.",
+         'delayLabel' => '5 jours ouvrés', 'amount' => 5, 'unit' => 'days', 'business' => true],
+        ['code' => 'C', 'label' => 'À nourrir', 'minScore' => 30, 'range' => 'Score 30 – 49',
+         'action' => "Séquence e-mail + invitation à la réunion d'information.",
+         'delayLabel' => '15 jours', 'amount' => 15, 'unit' => 'days', 'business' => false],
+        ['code' => 'D', 'label' => 'Froid', 'minScore' => 0, 'range' => 'Score 0 – 29',
+         'action' => "Newsletter, relance à 3 mois.",
+         'delayLabel' => '90 jours', 'amount' => 90, 'unit' => 'days', 'business' => false],
+    ];
+}
+function priority_tier(string $code): ?array
+{
+    foreach (priority_tiers() as $t) if ($t['code'] === $code) return $t;
+    return null;
+}
+
+/** Jours fériés belges d'une année (fixes + mobiles calés sur Pâques). */
+function be_holidays(int $year): array
+{
+    // Algorithme grégorien anonyme : évite la dépendance à l'extension calendar.
+    $a = $year % 19; $b = intdiv($year, 100); $c = $year % 100;
+    $d = intdiv($b, 4); $e = $b % 4; $f = intdiv($b + 8, 25); $g = intdiv($b - $f + 1, 3);
+    $h = (19 * $a + $b - $d - $g + 15) % 30; $i = intdiv($c, 4); $k = $c % 4;
+    $l = (32 + 2 * $e + 2 * $i - $h - $k) % 7; $m = intdiv($a + 11 * $h + 22 * $l, 451);
+    $month = intdiv($h + $l - 7 * $m + 114, 31); $day = (($h + $l - 7 * $m + 114) % 31) + 1;
+    $easter = new DateTime(sprintf('%04d-%02d-%02d', $year, $month, $day), new DateTimeZone('Europe/Brussels'));
+    $off = function (int $n) use ($easter): string {
+        $d = clone $easter; $d->modify("+$n day"); return $d->format('Y-m-d');
+    };
+    return [
+        "$year-01-01", $off(1), "$year-05-01", $off(39), $off(50),
+        "$year-07-21", "$year-08-15", "$year-11-01", "$year-11-11", "$year-12-25",
+    ];
+}
+
+/** Le créneau ouvré suivant : lun-ven, 9 h-18 h, hors fériés belges. */
+function next_business_slot(DateTime $d): DateTime
+{
+    $out = clone $d;
+    for ($guard = 0; $guard < 400; $guard++) {
+        $dow = (int) $out->format('N');                       // 1 = lundi … 7 = dimanche
+        $isHoliday = in_array($out->format('Y-m-d'), be_holidays((int) $out->format('Y')), true);
+        if ($dow >= 6 || $isHoliday) {                        // week-end ou férié → lendemain 9 h
+            $out->modify('+1 day')->setTime(9, 0);
+            continue;
+        }
+        $h = (int) $out->format('G');
+        if ($h < 9)  { $out->setTime(9, 0); continue; }
+        if ($h >= 18) { $out->modify('+1 day')->setTime(9, 0); continue; }
+        return $out;
+    }
+    return $out;
+}
+
+/** Échéance d'un rappel à partir d'une priorité — délai ouvré ou calendaire. */
+function priority_due_at(string $code, ?DateTime $from = null): ?DateTime
+{
+    $t = priority_tier($code);
+    if (!$t) return null;
+    $d = $from ? clone $from : new DateTime('now', new DateTimeZone('Europe/Brussels'));
+    if ($t['unit'] === 'hours' && $t['business']) {
+        // 48 h ouvrées = 48 h d'horloge, puis on retombe dans la fenêtre ouvrée.
+        $d->modify('+' . (int) $t['amount'] . ' hour');
+    } elseif ($t['business']) {
+        $left = (int) $t['amount'];
+        while ($left > 0) {
+            $d->modify('+1 day');
+            $dow = (int) $d->format('N');
+            if ($dow < 6 && !in_array($d->format('Y-m-d'), be_holidays((int) $d->format('Y')), true)) $left--;
+        }
+    } else {
+        $d->modify('+' . (int) $t['amount'] . ' day');
+    }
+    return next_business_slot($d);
+}
+
+/** Rappels internes à l'équipe — aucun envoi au candidat. */
+function ensure_reminders_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        db()->exec('CREATE TABLE IF NOT EXISTS crm_reminders (
+            id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            candidate  VARCHAR(190) NOT NULL,
+            due_at     DATETIME NOT NULL,
+            reason     VARCHAR(160) NOT NULL DEFAULT \'\',
+            priority   VARCHAR(1)   NOT NULL DEFAULT \'\',
+            status     VARCHAR(12)  NOT NULL DEFAULT \'ouvert\',
+            created_by VARCHAR(160) NOT NULL DEFAULT \'\',
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            done_at    DATETIME NULL,
+            done_by    VARCHAR(160) NOT NULL DEFAULT \'\',
+            INDEX idx_reminders_open (status, due_at),
+            INDEX idx_reminders_cand (candidate)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
+}
+
+/** Crée le rappel de premier contact d'un candidat fraîchement encodé. */
+function reminder_create(string $candidate, string $priority, string $reason): ?int
+{
+    ensure_reminders_schema();
+    $due = priority_due_at($priority);
+    if ($due === null) return null;                            // priorité non renseignée : pas de rappel
+    try {
+        $u = crm_current_user();
+        db()->prepare('INSERT INTO crm_reminders (candidate, due_at, reason, priority, created_by) VALUES (?,?,?,?,?)')
+            ->execute([$candidate, $due->format('Y-m-d H:i:s'), $reason, $priority, mb_substr((string) ($u['name'] ?? ''), 0, 160)]);
+        return (int) db()->lastInsertId();
+    } catch (Throwable $e) { return null; }
+}
+
+/** Rappels ouverts, les plus en retard d'abord, puis par priorité A→D. */
+function reminders_open(): array
+{
+    ensure_reminders_schema();
+    try {
+        $rows = db()->query("SELECT * FROM crm_reminders WHERE status = 'ouvert' ORDER BY due_at ASC, priority ASC, id ASC")->fetchAll();
+    } catch (Throwable $e) { return []; }
+    return array_map(static fn(array $r): array => [
+        'id' => (int) $r['id'], 'candidate' => (string) $r['candidate'], 'dueAt' => (string) $r['due_at'],
+        'reason' => (string) $r['reason'], 'priority' => (string) $r['priority'],
+        'createdBy' => (string) $r['created_by'], 'createdAt' => (string) $r['created_at'],
+    ], $rows);
 }
 
 /** Vrai si la colonne de rattachement campagne (module marketing) est en place. */
@@ -3674,14 +3817,16 @@ function create_manual_candidate($b): array
     // Profil optionnel dès l'encodage : sexe + tranche d'âge (mêmes valeurs que la fiche).
     $gender = in_array($b['gender'] ?? '', ['homme', 'femme'], true) ? (string) $b['gender'] : '';
     $ageBracket = in_array($b['ageBracket'] ?? '', ['<25', '25-35', '35-45', '45-55', '55+'], true) ? (string) $b['ageBracket'] : '';
+    // Priorité A/B/C/D choisie dans le formulaire d'ajout (facultative).
+    $priority = in_array($b['priority'] ?? '', ['A', 'B', 'C', 'D'], true) ? (string) $b['priority'] : '';
 
     $u = crm_current_user();
     $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_candidates')->fetchColumn();
     $st = db()->prepare('INSERT INTO crm_candidates
         (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,
          first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,created_at,
-         gender,age_bracket)
-        VALUES (?,?,?,?,?,0,?,0,\'\',NULL,\'\',?,?,?,?,?,?,?,1,?,?,?,?,?)');
+         gender,age_bracket,priority)
+        VALUES (?,?,?,?,?,0,?,0,\'\',NULL,\'\',?,?,?,?,?,?,?,1,?,?,?,?,?,?)');
     $createdAt = crm_datetime_or_now($b['createdAt'] ?? null);
     $st->execute([
         $pos, $name,
@@ -3698,7 +3843,7 @@ function create_manual_candidate($b): array
         isset($b['notes']) && trim((string) $b['notes']) !== '' ? (string) $b['notes'] : null,
         mb_substr((string) ($u['name'] ?? ''), 0, 160),
         $createdAt,
-        $gender, $ageBracket,
+        $gender, $ageBracket, $priority,
     ]);
     $id = (int) db()->lastInsertId();
     $r = db()->query('SELECT * FROM crm_candidates WHERE id = ' . $id)->fetch();
@@ -3707,8 +3852,11 @@ function create_manual_candidate($b): array
     // enregistrement complet. Le créateur, lui, reçoit la nouvelle révision
     // dans la réponse pour continuer sans conflit.
     crm_bump_state_rev();
-    audit_log('candidate_created', 'candidate', (string) $r['name'], ['manual' => true, 'zone' => (string) $r['zone'], 'campaignId' => $r['campaign_id'] !== null ? (int) $r['campaign_id'] : null]);
-    return ['ok' => true, 'rev' => (int) (setting('state_rev') ?? 0), 'candidate' => [
+    // Suivi : le classement crée le rappel interne de premier contact, daté
+    // selon le délai de la priorité (48 h · 5 j ouvrés · 15 j · 90 j).
+    $reminderId = $priority !== '' ? reminder_create((string) $r['name'], $priority, 'Premier contact') : null;
+    audit_log('candidate_created', 'candidate', (string) $r['name'], ['manual' => true, 'zone' => (string) $r['zone'], 'campaignId' => $r['campaign_id'] !== null ? (int) $r['campaign_id'] : null, 'priority' => $priority]);
+    return ['ok' => true, 'rev' => (int) (setting('state_rev') ?? 0), 'reminderId' => $reminderId, 'candidate' => [
         'name' => $r['name'], 'zone' => $r['zone'], 'stageIdx' => (int) $r['stage_idx'],
         'email' => $r['email'] ?? '', 'waiting' => false, 'updated' => $r['updated_label'],
         'docState' => (object) [], 'notes' => [],
@@ -3720,6 +3868,7 @@ function create_manual_candidate($b): array
         'manual' => true, 'notesText' => (string) ($r['notes_text'] ?? ''),
         'createdBy' => (string) $r['created_by'], 'createdAt' => (string) $r['created_at'],
         'gender' => (string) ($r['gender'] ?? ''), 'ageBracket' => (string) ($r['age_bracket'] ?? ''),
+        'priority' => (string) ($r['priority'] ?? ''),
         'portal' => null,
     ]];
 }
@@ -5512,6 +5661,26 @@ try {
         out(create_manual_candidate(json_decode(file_get_contents('php://input') ?: 'null', true)));
     }
 
+    /* --- priorités A/B/C/D + rappels internes (aucun envoi au candidat) --- */
+    if ($method === 'GET' && $path === '/priorities') {
+        // Le navigateur n'écrit aucun libellé ni délai en dur : il les lit ici.
+        out(['tiers' => array_map(static fn(array $t): array => [
+            'code' => $t['code'], 'label' => $t['label'], 'range' => $t['range'],
+            'action' => $t['action'], 'delayLabel' => $t['delayLabel'],
+        ], priority_tiers())]);
+    }
+    if ($method === 'GET' && $path === '/reminders') {
+        out(['reminders' => reminders_open()]);
+    }
+    if ($method === 'POST' && preg_match('#^/reminders/(\d+)/done$#', $path, $m)) {
+        ensure_reminders_schema();
+        $u = crm_current_user();
+        db()->prepare("UPDATE crm_reminders SET status = 'fait', done_at = NOW(), done_by = ? WHERE id = ? AND status = 'ouvert'")
+            ->execute([mb_substr((string) ($u['name'] ?? ''), 0, 160), (int) $m[1]]);
+        audit_log('reminder_done', 'reminder', (string) $m[1], []);
+        out(['ok' => true, 'reminders' => reminders_open()]);
+    }
+
     /* --- carrousel « En images » de la page franchise (fl_photos) --- */
     if ($method === 'GET' && $path === '/site-photos') {
         out(['ready' => photos_ready(), 'photos' => photos_all()]);
@@ -6311,6 +6480,8 @@ function read_state(): array
             // Profil : sexe + tranche d'âge (badges de la fiche).
             'gender'     => (string) ($c['gender'] ?? ''),
             'ageBracket' => (string) ($c['age_bracket'] ?? ''),
+            // Priorité commerciale A/B/C/D (vide = non classé).
+            'priority'   => (string) ($c['priority'] ?? ''),
             // Relances : dernière activité connue (côté fiche) + archivage automatique.
             'lastActivityAt' => (string) ($c['last_activity_at'] ?? ''),
             'autoArchived'   => (int) ($c['auto_archived'] ?? 0) === 1,
@@ -6432,7 +6603,7 @@ function write_state(array $st): int
         // (DEFAULT CURRENT_TIMESTAMP) repartirait à « maintenant » à chaque
         // sauvegarde, faussant les filtres par période, le coût par lead et le
         // compteur « nouveaux candidats » de la PWA propriétaire.
-        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,closed_stage_idx,closed_by,created_at,stage_changed_at,gender,age_bracket,last_activity_at,auto_archived) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,closed_stage_idx,closed_by,created_at,stage_changed_at,gender,age_bracket,priority,last_activity_at,auto_archived) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $insNote = $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label,stage_idx,starred,note_type,note_subtype) VALUES (?,?,?,?,?,?,?,?,?,?)');
         $insCDoc = $pdo->prepare('INSERT INTO crm_candidate_docs (candidate_id,stage_idx,doc_name,file_name,received) VALUES (?,?,?,?,?)');
         foreach (($st['candidates'] ?? []) as $i => $c) {
@@ -6461,6 +6632,7 @@ function write_state(array $st): int
                 crm_datetime_or_null($c['stageChangedAt'] ?? null),
                 in_array($c['gender'] ?? '', ['homme', 'femme'], true) ? (string) $c['gender'] : '',
                 mb_substr((string) ($c['ageBracket'] ?? ''), 0, 10),
+                in_array($c['priority'] ?? '', ['A', 'B', 'C', 'D'], true) ? (string) $c['priority'] : '',
                 crm_datetime_or_null($c['lastActivityAt'] ?? null),
                 !empty($c['autoArchived']) ? 1 : 0,
             ]);
@@ -6499,6 +6671,7 @@ function write_state(array $st): int
                 crm_datetime_or_null($r['stage_changed_at'] ?? null),
                 (string) ($r['gender'] ?? ''),
                 (string) ($r['age_bracket'] ?? ''),
+                (string) ($r['priority'] ?? ''),
                 crm_datetime_or_null($r['last_activity_at'] ?? null),
                 (int) ($r['auto_archived'] ?? 0),
             ]);

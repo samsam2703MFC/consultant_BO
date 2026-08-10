@@ -413,7 +413,7 @@ export async function createCandidate(data: {
   firstName: string; lastName: string; email?: string; phone?: string; postalCode?: string
   leadStatus?: string; source?: string; campaignId?: number | null
   zone?: string; stageIdx?: number; notes?: string; createdAt?: string
-  gender?: string; ageBracket?: string
+  gender?: string; ageBracket?: string; priority?: string
 }): Promise<Candidate | null> {
   try {
     const r = await apiFetch('/candidates', {
@@ -429,6 +429,38 @@ export async function createCandidate(data: {
     if (typeof d.rev === 'number' && (stateRev == null || d.rev >= stateRev)) stateRev = d.rev
     if (!c.docState || Array.isArray(c.docState)) c.docState = {}
     return c as Candidate
+  } catch { return null }
+}
+
+/* ---- Priorités A/B/C/D + rappels internes --------------------------------
+ * Libellés, plages de score, actions recommandées et délais viennent du
+ * serveur (GET /priorities) : rien n'est écrit en dur côté navigateur. */
+export type PriorityTier = { code: string; label: string; range: string; action: string; delayLabel: string }
+export type Reminder = { id: number; candidate: string; dueAt: string; reason: string; priority: string; createdBy: string; createdAt: string }
+
+export async function listPriorities(): Promise<PriorityTier[]> {
+  try {
+    const r = await apiFetch('/priorities')
+    if (!r.ok) return []
+    const d = await r.json()
+    return Array.isArray(d?.tiers) ? d.tiers : []
+  } catch { return [] }
+}
+export async function listReminders(): Promise<Reminder[]> {
+  try {
+    const r = await apiFetch('/reminders')
+    if (!r.ok) return []
+    const d = await r.json()
+    return Array.isArray(d?.reminders) ? d.reminders : []
+  } catch { return [] }
+}
+/** Marque un rappel comme traité et renvoie la file restante. */
+export async function reminderDone(id: number): Promise<Reminder[] | null> {
+  try {
+    const r = await apiFetch(`/reminders/${id}/done`, { method: 'POST' })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return Array.isArray(d?.reminders) ? d.reminders : []
   } catch { return null }
 }
 

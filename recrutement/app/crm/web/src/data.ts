@@ -41,6 +41,8 @@ export type Candidate = {
   // Profil : sexe + tranche d'âge (badges de la fiche).
   gender?: 'homme' | 'femme' | ''
   ageBracket?: string
+  // Priorité commerciale A/B/C/D choisie à l'encodage ('' = non classé).
+  priority?: string
   // Relances : dernière activité côté fiche (notes, appels, documents reçus…)
   // + marqueur d'archivage automatique (réversible via « Réactiver »).
   lastActivityAt?: string

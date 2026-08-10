@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listAppointments, type Appointment, type Campaign } from './api'
+import { listAppointments, type Appointment, type Campaign, type PriorityTier, type Reminder } from './api'
+import { PriorityBadge, PriorityInfo, dueLabel, type PriorityActionKind } from './Priority'
 import { status, clamp, type Candidate, type Stage } from './data'
 import { HomeTileGrid, TileDetail, useTileRoute, useHomeStats } from './HomeTiles'
 
@@ -32,9 +33,13 @@ const fsel: React.CSSProperties = { fontFamily: "'Gotham',-apple-system,system-u
 
 type View = 'candidates' | 'rendezvous' | 'messagerie' | 'analyse'
 
-export default function Dashboard({ candidates, stages, unread, userName, campaigns = [], ready = true, onOpenCandidate, goto }: {
+export default function Dashboard({ candidates, stages, unread, userName, campaigns = [], ready = true, reminders = [], priorityTiers = [], onOpenCandidate, onReminderDone, onPriorityAction, goto }: {
   candidates: Candidate[]; stages: Stage[]; unread: number; userName: string; campaigns?: Campaign[]; ready?: boolean
-  onOpenCandidate: (idx: number) => void; goto: (v: View) => void
+  reminders?: Reminder[]; priorityTiers?: PriorityTier[]
+  onOpenCandidate: (idx: number) => void
+  onReminderDone?: (id: number) => void
+  onPriorityAction?: (kind: PriorityActionKind, candidate: string) => void
+  goto: (v: View) => void
 }) {
   const [appts, setAppts] = useState<Appointment[]>([])
   useEffect(() => { listAppointments().then((r) => setAppts(r.appointments)) }, [])
@@ -59,6 +64,13 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
     }), [candidates, stages])
 
   const waitingCount = openCandidates.filter((c) => c.waiting && stages[clamp(c.stageIdx, stages.length)]?.blocking).length
+
+  // Rappels internes échus (ou du jour) : ce qu'il faut traiter maintenant. Le
+  // serveur les renvoie déjà triés, les plus en retard d'abord.
+  const dueReminders = useMemo(() => {
+    const endOfDay = new Date(); endOfDay.setHours(23, 59, 59, 999)
+    return reminders.filter((r) => toDate(r.dueAt).getTime() <= endOfDay.getTime()).slice(0, 6)
+  }, [reminders])
 
   // --- Résumé du parcours candidat (filtrable : période / localisation / campagne) ---
   const [period, setPeriod] = useState('all')
@@ -130,9 +142,35 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
             ))}
         </Panel>
 
-        {/* Actions requises */}
-        <Panel title="🚨 Actions requises" count={actions.length}>
-          {actions.length === 0
+        {/* Actions requises — rappels internes d'abord (les plus en retard en
+            tête, cf. tri du serveur), puis les blocages du parcours. */}
+        <Panel title="🚨 Actions requises" count={actions.length + dueReminders.length}>
+          {dueReminders.map((r) => {
+            const idx = candidates.findIndex((c) => c.name === r.candidate)
+            const late = new Date(r.dueAt.replace(' ', 'T')).getTime() < now
+            return (
+              // Ligne en <div> et non en <button> : elle contient déjà les
+              // boutons (i) et « Fait », qu'on ne peut pas imbriquer.
+              <div key={'rem-' + r.id} onClick={idx >= 0 ? () => onOpenCandidate(idx) : undefined} className="crm-menuitem"
+                style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 11, borderRadius: 10, padding: '8px', cursor: idx >= 0 ? 'pointer' : 'default' }}>
+                <span style={{ flex: '0 0 auto', width: 30, height: 30, borderRadius: '50%', background: late ? '#FBEEEF' : '#F1ECE4', color: late ? RUBY : '#5C5950', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13 }}>⏰</span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.candidate}</span>
+                  <span style={{ display: 'block', fontSize: '11.5px', color: late ? RUBY : '#8A847C' }}>{r.reason} · {late ? 'en retard depuis ' : ''}{dueLabel(r.dueAt)}</span>
+                </span>
+                <span style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <PriorityBadge code={r.priority} tiers={priorityTiers} compact />
+                  <PriorityInfo code={r.priority} tiers={priorityTiers}
+                    onAction={onPriorityAction ? (k) => onPriorityAction(k, r.candidate) : undefined} />
+                  {onReminderDone && (
+                    <button onClick={(e) => { e.stopPropagation(); onReminderDone(r.id) }} title="Marquer ce rappel comme traité"
+                      style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '4px 11px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fait</button>
+                  )}
+                </span>
+              </div>
+            )
+          })}
+          {actions.length === 0 && dueReminders.length === 0
             ? <Empty>Rien à traiter — tout est à jour. 🎉</Empty>
             : actions.slice(0, 8).map(({ c, i }) => {
               const st = status(c, stages)

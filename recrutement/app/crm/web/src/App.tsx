@@ -4,7 +4,8 @@ import {
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
   freshness, freshTip, nowDb,
 } from './data'
-import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { PriorityPicker } from './Priority'
+import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -234,6 +235,10 @@ export default function App() {
   const [annexDocs, setAnnexDocs] = useState<DocItem[]>([])
   const [settings, setSettings] = useState<AiSettings | null>(null)
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
+  // Priorités A/B/C/D (libellés, actions, délais) servies par le serveur, et
+  // file des rappels internes ouverts.
+  const [priorityTiers, setPriorityTiers] = useState<PriorityTier[]>([])
+  const [reminders, setReminders] = useState<Reminder[]>([])
   const [addOpen, setAddOpen] = useState(false)
   const [stageFiles, setStageFiles] = useState<StageFile[]>([])
   const [stageModules, setStageModules] = useState<StageModule[]>([])
@@ -479,6 +484,8 @@ export default function App() {
     listOpportunities().then((o) => set({ opportunities: o }))
     getSettings().then(setSettings)
     listCampaigns().then(setCampaigns)
+    listPriorities().then(setPriorityTiers)
+    listReminders().then(setReminders)
     reloadStageFiles()
     reloadStageModules()
     listAnsweredForms().then(setAnsweredForms)
@@ -1104,6 +1111,14 @@ export default function App() {
             <Dashboard
               candidates={s.candidates} stages={s.stages} unread={unread} userName={user?.name ?? ''} campaigns={campaigns}
               ready={loaded.current}
+              reminders={reminders} priorityTiers={priorityTiers}
+              onReminderDone={(id) => { void reminderDone(id).then((rest) => { if (rest) setReminders(rest) }) }}
+              onPriorityAction={(kind, name) => {
+                // Renvoi vers l'action recommandée : agenda pour A/B, messagerie pour C/D.
+                const idx = s.candidates.findIndex((c) => c.name === name)
+                if (kind === 'messagerie') { openCandidateMail(name); return }
+                set({ view: 'candidates', openCand: idx >= 0 ? idx : null, openIdx: null })
+              }}
               onOpenCandidate={(idx) => set({ view: 'candidates', openCand: idx, openIdx: null })}
               goto={(v) => set({ view: v, openIdx: null, openCand: null })}
             />
@@ -2362,9 +2377,12 @@ export default function App() {
           campaigns={campaigns}
           zones={[...new Set(s.opportunities.filter((o) => !o.archived).map(oppName))].filter((z) => z && z !== PENDING_ZONE)}
           stages={s.stages}
+          priorityTiers={priorityTiers}
           onClose={() => setAddOpen(false)}
           onCreated={(c) => {
             setAddOpen(false)
+            // Le rappel de premier contact vient d'être créé côté serveur.
+            if (c.priority) void listReminders().then(setReminders)
             set((st) => ({ candidates: [...st.candidates, c], view: 'candidates', openCand: st.candidates.length }))
             showFlash(true, `Candidat « ${c.name} » ajouté${c.campaignId ? ' et relié à sa campagne' : ''}. Retrouvez-le dans le pipeline et l'Analyse.`)
             // Encodage manuel : l'e-mail de la 1re étape s'affiche aussitôt en
@@ -2985,8 +3003,8 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
 /** Formulaire de saisie manuelle d'un candidat — même UX/CSS que la fiche candidat.
  *  Le candidat démarre d'office à la 1re étape et suit tout le parcours ; la date
  *  de création est le jour de l'encodage (posée par le serveur). Pas de statut. */
-function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
-  campaigns: Campaign[]; zones: string[]; stages: Stage[]
+function AddCandidateModal({ campaigns, zones, stages, priorityTiers, onClose, onCreated }: {
+  campaigns: Campaign[]; zones: string[]; stages: Stage[]; priorityTiers: PriorityTier[]
   onClose: () => void; onCreated: (c: Candidate) => void
 }) {
   const [firstName, setFirstName] = useState('')
@@ -3000,6 +3018,7 @@ function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
   const [gender, setGender] = useState('')
   const [ageBracket, setAgeBracket] = useState('')
   const [notes, setNotes] = useState('')
+  const [priority, setPriority] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const firstStage = stages[0]?.name ?? 'Première étape'
@@ -3023,7 +3042,7 @@ function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
       postalCode: postalCode.trim(),
       source: source.trim(), campaignId: campaignId ? Number(campaignId) : null,
       zone: zone.trim(), stageIdx: 0, notes: notes.trim(),
-      gender, ageBracket,
+      gender, ageBracket, priority,
     })
     setBusy(false)
     if (c) onCreated(c); else setErr("Échec de l'enregistrement. Vérifiez votre connexion et réessayez.")
@@ -3074,6 +3093,17 @@ function AddCandidateModal({ campaigns, zones, stages, onClose, onCreated }: {
               </div>
             )
           })()}
+          {/* Priorité commerciale : le classement crée le rappel interne de
+              premier contact, daté selon le délai de la priorité. */}
+          <div>
+            <label style={lbl}>Priorité</label>
+            <PriorityPicker value={priority} onChange={setPriority} tiers={priorityTiers} />
+            <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 6, lineHeight: 1.5 }}>
+              {priority
+                ? <>Un rappel interne « Premier contact » sera créé — échéance {priorityTiers.find((t) => t.code === priority)?.delayLabel ?? ''}, sur un créneau ouvré. Il apparaîtra dans « Actions requises » de l'Accueil.</>
+                : <>Facultatif. Sans priorité, aucun rappel n'est créé. Le (i) détaille l'action recommandée.</>}
+            </div>
+          </div>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 150 }}>
               <label style={lbl}>Source / provenance</label>
