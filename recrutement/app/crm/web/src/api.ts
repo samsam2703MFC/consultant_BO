@@ -196,6 +196,22 @@ export async function saveState(state: CrmState): Promise<SaveStateResult> {
  *  temporaire, pour la variable {mdp} de l'e-mail d'accueil. Le serveur ne le
  *  conserve pas : c'est la seule occasion de le lire. */
 export type PortalAccess = { password: string; portalUrl: string; created: boolean }
+
+/**
+ * Lien de connexion directe vers l'espace candidat. Ne touche PAS au mot de
+ * passe existant — contrairement à issuePortalAccess, qui le réinitialise.
+ */
+export async function directLoginLink(email: string, who?: { name?: string; zone?: string }, days = 14): Promise<string> {
+  try {
+    const r = await apiFetch('/candidates/direct-link', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, days, name: who?.name ?? '', zone: who?.zone ?? '' }),
+    })
+    if (!r.ok) return ''
+    const d = await r.json().catch(() => null)
+    return String(d?.link ?? '')
+  } catch { return '' }
+}
 export async function issuePortalAccess(email: string, fallback?: { name?: string; zone?: string }): Promise<PortalAccess | null> {
   try {
     const r = await apiFetch('/candidates/portal-access', {

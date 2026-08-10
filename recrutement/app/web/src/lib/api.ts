@@ -114,6 +114,24 @@ export const api = {
       body: JSON.stringify({ email }),
     }),
 
+  /**
+   * Lien direct reçu par e-mail : le jeton vaut preuve de possession de la
+   * boîte, il ouvre la session sans mot de passe. `needsPassword` dit si le
+   * compte n'en a pas encore — on proposera alors d'en choisir un.
+   */
+  linkLogin: (token: string) =>
+    req<{ ok: boolean; candidate: Candidate; needsPassword: boolean }>('/password/link', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
+
+  /** Choix du mot de passe après une connexion par lien (comptes sans mot de passe). */
+  choosePassword: (password: string) =>
+    req<{ ok: boolean }>('/password/choose', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }),
+
   /** Code reçu + nouveau mot de passe → connecté dans la foulée. */
   resetPassword: (email: string, code: string, password: string) =>
     req<{ ok: boolean; candidate: Candidate }>('/password/reset', {

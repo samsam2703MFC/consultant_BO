@@ -261,6 +261,41 @@ function crm_temp_password(): string
     return $out;
 }
 
+/**
+ * Empreinte d'un jeton de lien direct — DOIT rester identique à cd_link_hash()
+ * de app/api/index.php : le CRM écrit le jeton, le portail le vérifie.
+ */
+function crm_link_hash(string $token): string
+{
+    return hash('sha256', 'link:' . trim($token));
+}
+
+/** Table des jetons du portail — créée ici si le portail n'a pas encore tourné. */
+function crm_ensure_portal_resets(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        db()->exec('CREATE TABLE IF NOT EXISTS cd_password_resets (
+               id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+               candidate_id INT UNSIGNED NOT NULL,
+               code_hash    CHAR(64)     NOT NULL,
+               expires_at   DATETIME     NOT NULL,
+               used_at      DATETIME     NULL,
+               attempts     TINYINT UNSIGNED NOT NULL DEFAULT 0,
+               request_ip   VARCHAR(45)  NULL,
+               created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               KEY idx_cand (candidate_id),
+               KEY idx_code (code_hash)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
+    try {
+        $has = db()->query("SHOW COLUMNS FROM cd_password_resets LIKE 'kind'")->fetch();
+        if (!$has) db()->exec("ALTER TABLE cd_password_resets ADD COLUMN kind VARCHAR(8) NOT NULL DEFAULT 'code'");
+    } catch (Throwable $e) { /* colonne déjà là : sans gravité */ }
+}
+
 /** URL publique de l'espace candidat (réglage partagé avec la page franchise). */
 function crm_portal_url(): string
 {
@@ -531,6 +566,10 @@ function crm_ensure_stage_appt_date(): void
         // Bouton « Remplir le questionnaire » auto dans l'e-mail d'étape (1 = oui).
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE 'form_button'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_stages ADD COLUMN form_button TINYINT(1) NOT NULL DEFAULT 1');
+        // Lien de connexion directe dans l'e-mail de l'étape. Défaut 0 : une
+        // fonctionnalité qui ouvre une session ne s'active pas toute seule.
+        $hasDl = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE 'direct_link'")->fetch();
+        if (!$hasDl) db()->exec('ALTER TABLE crm_stages ADD COLUMN direct_link TINYINT(1) NOT NULL DEFAULT 0');
         // Étape rattachée à une annotation (NULL = note générale du dossier).
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_notes LIKE 'stage_idx'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_notes ADD COLUMN stage_idx SMALLINT NULL');
@@ -5304,6 +5343,69 @@ try {
      * Chaque appel remet un mot de passe neuf : un e-mail d'accueil renvoyé
      * annule le précédent. Réservé aux consultants connectés (route située
      * après require_crm_auth). */
+    /* --- Lien de connexion directe vers l'espace candidat.
+     *
+     * Différence essentielle avec /candidates/portal-access : celui-ci
+     * RÉINITIALISE le mot de passe à chaque appel. Ici, on n'y touche pas — le
+     * candidat garde le sien, et celui qui n'en a pas encore s'en choisira un
+     * à l'arrivée. C'est ce qui permet de mettre le lien dans un e-mail d'étape
+     * sans casser l'accès de quelqu'un qui s'était déjà organisé.
+     *
+     * Le jeton n'est stocké que haché (cd_password_resets, kind='link'), avec
+     * la même mécanique d'expiration que les codes du portail. --- */
+    if ($method === 'POST' && $path === '/candidates/direct-link') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $email = strtolower(trim((string) ($b['email'] ?? '')));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) out(['error' => 'email_invalid'], 422);
+        $days = max(1, min(60, (int) ($b['days'] ?? 14)));
+        $c = null;
+        try {
+            $st = db()->prepare('SELECT first_name, last_name, name, zone FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
+            $st->execute([$email]);
+            $c = $st->fetch() ?: null;
+        } catch (Throwable $e) { /* fiche absente : on se rabat sur le corps */ }
+        $first = trim((string) ($c['first_name'] ?? '')) ?: trim((string) ($b['firstName'] ?? ''));
+        $last  = trim((string) ($c['last_name'] ?? ''))  ?: trim((string) ($b['lastName'] ?? ''));
+        if ($first === '' && $last === '') {
+            $whole = trim((string) ($c['name'] ?? '')) ?: trim((string) ($b['name'] ?? ''));
+            $sp = mb_strpos($whole, ' ');
+            $first = $sp === false ? $whole : mb_substr($whole, 0, $sp);
+            $last  = $sp === false ? '' : trim(mb_substr($whole, $sp + 1));
+        }
+        try {
+            crm_ensure_portal_resets();
+            $st = db()->prepare('SELECT id FROM cd_candidates WHERE email = ? LIMIT 1');
+            $st->execute([$email]);
+            $pid = (int) ($st->fetchColumn() ?: 0);
+            if ($pid <= 0) {
+                if ($first === '' && $last === '') out(['error' => 'name_required'], 422);
+                // Compte créé SANS mot de passe : le candidat le choisira à sa
+                // première visite. Un mot de passe aléatoire qu'il ne connaît
+                // pas ne servirait qu'à lui bloquer la porte plus tard.
+                db()->prepare(
+                    'INSERT INTO cd_candidates
+                       (first_name,last_name,email,password_hash,zone,level,current_step,completion,applied_on,interlocutor)
+                     VALUES (?,?,?,\'\',?,1,1,20,CURDATE(),?)'
+                )->execute([
+                    mb_substr($first, 0, 80), mb_substr($last, 0, 80), $email,
+                    mb_substr(trim((string) ($c['zone'] ?? '')) ?: 'En attente', 0, 120),
+                    mb_substr((string) (crm_current_user()['name'] ?? 'Pierre Boseret'), 0, 120),
+                ]);
+                $pid = (int) db()->lastInsertId();
+            }
+            $tok = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+            db()->prepare('INSERT INTO cd_password_resets (candidate_id, code_hash, expires_at, request_ip, kind)
+                           VALUES (?,?,(NOW() + INTERVAL ? DAY),?,\'link\')')
+                ->execute([$pid, crm_link_hash($tok), $days, $_SERVER['REMOTE_ADDR'] ?? null]);
+        } catch (Throwable $e) {
+            error_log('crm direct-link: ' . $e->getMessage());
+            out(['error' => 'link_failed'], 500);
+        }
+        audit_log('portal_direct_link', 'candidate', $email, ['days' => $days]);
+        out(['ok' => true, 'link' => rtrim(crm_portal_url(), '/') . '/#acces=' . $tok, 'days' => $days]);
+    }
+
     if ($method === 'POST' && $path === '/candidates/portal-access') {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
@@ -6992,6 +7094,7 @@ function read_state(): array
             'apptDate'         => $s['appt_date'] ?? null,
             'durationDays'     => isset($s['duration_days']) && $s['duration_days'] !== null ? (int) $s['duration_days'] : null,
             'formButton'       => (int) ($s['form_button'] ?? 1) === 1,
+            'directLink'       => (int) ($s['direct_link'] ?? 0) === 1,
             // Relance & inactivité : surcharges de l'étape (null/absent = hérité).
             'fu'               => !empty($s['fu_config']) ? (json_decode((string) $s['fu_config'], true) ?: null) : null,
             'docs' => $docsByStage[$s['id']] ?? [],
@@ -7161,7 +7264,7 @@ function write_state(array $st): int
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
-        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,fu_config) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,direct_link,fu_config) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $insDoc = $pdo->prepare('INSERT INTO crm_stage_docs (stage_id,position,name,required) VALUES (?,?,?,?)');
         foreach (($st['stages'] ?? []) as $i => $s) {
             $dur = (int) ($s['apptDurationMin'] ?? 60);
@@ -7177,6 +7280,7 @@ function write_state(array $st): int
                 isset($s['durationDays']) && (int) $s['durationDays'] > 0 ? min(365, (int) $s['durationDays']) : null,
                 // Absent (ancien navigateur) = oui, comportement historique.
                 array_key_exists('formButton', $s) ? (!empty($s['formButton']) ? 1 : 0) : 1,
+                !empty($s['directLink']) ? 1 : 0,
                 (isset($s['fu']) && is_array($s['fu']) && $s['fu'] !== []) ? json_encode($s['fu'], JSON_UNESCAPED_UNICODE) : null,
             ]);
             $sid = (int) $pdo->lastInsertId();

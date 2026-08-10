@@ -5,6 +5,7 @@ import type { Bootstrap } from './lib/types'
 import Header from './components/Header'
 import ChatWidget from './components/ChatWidget'
 import LoginScreen from './components/LoginScreen'
+import ChoosePassword from './components/ChoosePassword'
 import Footer from './components/Footer'
 import Dashboard from './views/Dashboard'
 import Parcours from './views/Parcours'
@@ -22,6 +23,9 @@ export default function App() {
   const [data, setData] = useState<Bootstrap | null>(null)
   const [error, setError] = useState(false)
   const [needLogin, setNeedLogin] = useState(false)
+  // Arrivée par lien direct sur un compte sans mot de passe : on lui propose
+  // d'en choisir un, sans l'y obliger (voir ChoosePassword).
+  const [choosePw, setChoosePw] = useState(false)
   const [view, setView] = useState<View>('dashboard')
   // Profil en surcouche : identité, réponses, documents — ouvert depuis le header.
   const [profilOpen, setProfilOpen] = useState(false)
@@ -43,6 +47,18 @@ export default function App() {
     // l'URL immédiatement pour ne pas laisser le mot de passe dans la barre
     // d'adresse ni l'historique).
     const h = window.location.hash
+    // Lien direct des e-mails (#acces=<jeton>) : un clic connecte, sans mot de
+    // passe ni code à recopier. Le jeton quitte l'URL aussitôt — il ne doit
+    // rester ni dans la barre d'adresse ni dans l'historique.
+    const ma = /[#&]acces=([^&]+)/.exec(h)
+    if (ma) {
+      const cleaned = '#' + h.slice(1).split('&').filter((p) => !/^acces=/.test(p)).join('&')
+      window.history.replaceState(null, '', window.location.pathname + window.location.search + (cleaned === '#' ? '' : cleaned))
+      api.linkLogin(decodeURIComponent(ma[1]))
+        .then((r) => { if (r.needsPassword) setChoosePw(true); return load() })
+        .catch(() => load())   // lien expiré : écran de connexion classique
+      return
+    }
     const mu = /[#&]u=([^&]+)/.exec(h)
     const mk = /[#&]k=([^&]+)/.exec(h)
     if (mu && mk) {
@@ -132,6 +148,9 @@ export default function App() {
 
   return (
     <div style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', background: '#FCFBF8', minHeight: '100vh', WebkitFontSmoothing: 'antialiased' }}>
+      {/* Premier accès par lien : le mot de passe se choisit par-dessus le
+          dossier, déjà chargé — on ne bloque pas l'entrée derrière un formulaire. */}
+      {choosePw && <ChoosePassword firstName={candidate.firstName} onDone={() => setChoosePw(false)} />}
       <Header view={effView} isN1={n1} initials={candidate.initials} completion={candidate.completion} sections={sections} onNav={nav} onProfil={() => setProfilOpen(true)} onLogout={logout} />
 
       {/* Page unique, dans l'ordre logique du candidat :

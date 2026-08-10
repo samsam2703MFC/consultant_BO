@@ -454,18 +454,77 @@ try {
                 ->execute([$cid2, cd_reset_hash($code), $_SERVER['REMOTE_ADDR'] ?? null]);
         } catch (Throwable $e) { json_out($done); }
         if (smtp_configured()) {
-            $subject = "Votre code d'accès — Espace candidat L'Atelier By";
+            // Le lien passe devant le code : un clic suffit, et le mot de passe
+            // se choisit une fois à l'intérieur. Le code reste en second recours
+            // pour les messageries qui neutralisent les liens.
+            $link = cd_make_login_link($cid2, 1);
+            $subject = "Votre accès — Espace candidat L'Atelier By";
             $mail = 'Bonjour ' . ((string) $c['first_name'] ?: '') . ",\n\n"
-                . "Vous avez demandé un nouveau mot de passe pour votre espace candidat.\n\n"
-                . 'Votre code : ' . $code . "\n\n"
-                . "Saisissez-le sur l'écran de connexion avec votre nouveau mot de passe.\n"
-                . "Ce code est valable 30 minutes et ne fonctionne qu'une fois.\n\n"
-                . "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.";
+                . "Voici votre accès à votre espace candidat L'Atelier By.\n\n"
+                . ($link !== '' ? "👉 Ouvrir mon espace : " . $link . "\n\n"
+                    . "Ce lien vous connecte directement. À l'arrivée, vous pourrez choisir votre mot de passe pour vos prochaines visites.\n"
+                    . "Il est valable 24 heures.\n\n"
+                    . "Le lien ne fonctionne pas ? Utilisez ce code sur l'écran de connexion : " . $code . " (valable 30 minutes, une seule fois).\n\n"
+                    : 'Votre code : ' . $code . "\n\n"
+                    . "Saisissez-le sur l'écran de connexion avec le mot de passe de votre choix.\n"
+                    . "Ce code est valable 30 minutes et ne fonctionne qu'une fois.\n\n")
+                . "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : rien ne change pour votre compte.";
             $err = null;
             smtp_send($email, $subject, $mail, $err, [], mail_html_for($mail));
         }
         json_out($done);
     }
+    /* Connexion par lien direct. Le jeton vaut preuve de possession de la
+     * boîte e-mail : il ouvre la session, comme un code saisi à la main.
+     * Réutilisable jusqu'à expiration — recliquer son e-mail est un geste
+     * normal, et « lien déjà utilisé » serait une impasse pour le candidat. */
+    if ($method === 'POST' && $path === '/password/link') {
+        cd_ensure_password_resets();
+        $b = body();
+        $tok = trim((string) ($b['token'] ?? ''));
+        usleep(200000);
+        $bad = ['error' => 'bad_link', 'message' => "Ce lien n'est plus valable. Demandez-en un nouveau depuis l'écran de connexion."];
+        if ($tok === '') json_out($bad, 400);
+        try {
+            $st = db()->prepare("SELECT r.id, r.candidate_id FROM cd_password_resets r
+                                  WHERE r.code_hash = ? AND r.kind = 'link' AND r.expires_at > NOW()
+                                  ORDER BY r.id DESC LIMIT 1");
+            $st->execute([cd_link_hash($tok)]);
+            $row = $st->fetch();
+        } catch (Throwable $e) { json_out($bad, 400); }
+        if (!$row) json_out($bad, 400);
+        $cid2 = (int) $row['candidate_id'];
+        // Le candidat existe-t-il encore, et a-t-il déjà un mot de passe ?
+        $st = db()->prepare('SELECT password_hash FROM cd_candidates WHERE id = ? LIMIT 1');
+        $st->execute([$cid2]);
+        $cc = $st->fetch();
+        if (!$cc) json_out($bad, 400);
+        session_regenerate_id(true);
+        $_SESSION['candidate_id'] = $cid2;
+        // On propose de CHOISIR un mot de passe à qui n'en a pas encore ; on ne
+        // propose pas d'en CHANGER un existant : un lien qui traîne dans une
+        // boîte transférée ne doit pas permettre de verrouiller le compte.
+        $fresh = trim((string) ($cc['password_hash'] ?? '')) === '';
+        json_out(['ok' => true, 'candidate' => candidate_payload($cid2), 'needsPassword' => $fresh]);
+    }
+
+    /* Choix du mot de passe après une connexion par lien — réservé aux comptes
+     * qui n'en ont pas. Changer un mot de passe existant passe par le code. */
+    if ($method === 'POST' && $path === '/password/choose') {
+        $b = body();
+        $pw = (string) ($b['password'] ?? '');
+        $cidNow = (int) ($_SESSION['candidate_id'] ?? 0);
+        if ($cidNow <= 0) json_out(['error' => 'not_authenticated'], 401);
+        if (strlen($pw) < 8) json_out(['error' => 'weak_password', 'message' => "Choisissez un mot de passe d'au moins 8 caractères."], 422);
+        $st = db()->prepare('SELECT password_hash FROM cd_candidates WHERE id = ? LIMIT 1');
+        $st->execute([$cidNow]);
+        $cur = (string) ($st->fetchColumn() ?: '');
+        if (trim($cur) !== '') json_out(['error' => 'already_set', 'message' => 'Un mot de passe existe déjà. Utilisez « mot de passe oublié » pour le changer.'], 409);
+        db()->prepare('UPDATE cd_candidates SET password_hash = ? WHERE id = ?')
+            ->execute([password_hash($pw, PASSWORD_BCRYPT), $cidNow]);
+        json_out(['ok' => true]);
+    }
+
     if ($method === 'POST' && $path === '/password/reset') {
         cd_ensure_password_resets();
         $b = body();
@@ -753,6 +812,69 @@ function cd_ensure_password_resets(): void
              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
         );
     } catch (Throwable $e) { /* droits manquants : la route répondra uniforme */ }
+    // Deux natures de jeton dans la même table, avec les mêmes garde-fous
+    // (expiration, usage, essais) :
+    //   'code'  — les 6 caractères saisis à la main. 30 min, usage unique.
+    //   'link'  — le jeton long d'un lien direct. Réutilisable jusqu'à son
+    //             expiration : un candidat qui reclique son e-mail ne doit pas
+    //             tomber sur « lien déjà utilisé ».
+    try {
+        $has = db()->query("SHOW COLUMNS FROM cd_password_resets LIKE 'kind'")->fetch();
+        if (!$has) db()->exec("ALTER TABLE cd_password_resets ADD COLUMN kind VARCHAR(8) NOT NULL DEFAULT 'code'");
+    } catch (Throwable $e) { /* colonne déjà là / droits : sans gravité */ }
+}
+
+/**
+ * Adresse publique de l'espace candidat. Même cascade que côté CRM : réglage
+ * dédié, puis site + /espace-candidat/, puis déduction depuis la requête — un
+ * chemin relatif ne veut rien dire dans un e-mail.
+ */
+function cd_portal_url(): string
+{
+    $v = setting('portal_url');
+    if ($v !== null && trim($v) !== '') return trim($v);
+    $v = setting('site_url');
+    if ($v !== null && trim($v) !== '') return rtrim(trim($v), '/') . '/espace-candidat/';
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $host = (string) ($_SERVER['HTTP_HOST'] ?? 'localhost');
+    return $https . '://' . $host . '/espace-candidat/';
+}
+
+/** Jeton d'un lien direct : 32 octets, donc non devinable par force brute. */
+function cd_link_token(): string
+{
+    return rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+}
+
+/**
+ * Empreinte d'un jeton de lien. Distincte de cd_reset_hash(), qui met en
+ * MAJUSCULES : anodin pour un code à six caractères saisi à la main, fatal
+ * pour un jeton base64url dont la casse porte de l'information.
+ */
+function cd_link_hash(string $token): string
+{
+    return hash('sha256', 'link:' . trim($token));
+}
+
+/**
+ * Crée un lien de connexion directe et renvoie son URL complète.
+ *
+ * Le jeton n'est stocké que HACHÉ : une fuite de la table ne donne accès à
+ * aucun compte. `$days` borne la validité — court pour un mot de passe oublié,
+ * plus long pour un e-mail d'étape qu'on peut ouvrir quelques jours plus tard.
+ * Renvoie '' si la table est indisponible : l'e-mail partira sans lien plutôt
+ * qu'avec un lien mort.
+ */
+function cd_make_login_link(int $candidateId, int $days = 14): string
+{
+    cd_ensure_password_resets();
+    $tok = cd_link_token();
+    try {
+        db()->prepare('INSERT INTO cd_password_resets (candidate_id, code_hash, expires_at, request_ip, kind)
+                       VALUES (?,?,(NOW() + INTERVAL ? DAY),?,\'link\')')
+            ->execute([$candidateId, cd_link_hash($tok), max(1, $days), $_SERVER['REMOTE_ADDR'] ?? null]);
+    } catch (Throwable $e) { return ''; }
+    return rtrim(cd_portal_url(), '/') . '/#acces=' . $tok;
 }
 
 function cd_reset_code(): string

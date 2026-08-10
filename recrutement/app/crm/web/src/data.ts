@@ -9,6 +9,9 @@ export type Stage = {
   // Bouton « Remplir le questionnaire » ajouté tout seul à l'e-mail d'étape
   // quand l'étape a un micro-module Questionnaire (true/absent = oui).
   formButton?: boolean
+  // Lien de connexion directe dans l'e-mail de l'étape : le candidat entre dans
+  // son espace en un clic, sans mot de passe, et en choisit un s'il n'en a pas.
+  directLink?: boolean
   // Relance & inactivité : surcharges de CETTE étape — chaque clé absente/null
   // hérite des défauts globaux (Paramètres). Voir FollowupCfg côté api.ts.
   fu?: Record<string, unknown> | null

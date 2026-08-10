@@ -7,7 +7,7 @@ import {
 import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone } from './Priority'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, createReminder, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { directLoginLink, getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, createReminder, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -122,6 +122,7 @@ const STAGE_VARS: { key: string; desc: string }[] = [
   { key: 'mdp', desc: 'Mot de passe de l’espace candidat (renouvelé à chaque envoi)' },
   { key: 'portail', desc: 'Adresse de l’espace candidat' },
   { key: 'formulaire', desc: 'Lien direct vers le questionnaire de l’étape (ajouté tout seul en bouton si absent du modèle)' },
+  { key: 'lien_direct', desc: 'Connexion en un clic à l’espace candidat — valable 14 jours, sans réinitialiser son mot de passe (à activer sur l’étape)' },
   { key: 'email_recruteur', desc: 'E-mail du recruteur (Paramètres)' },
   { key: 'email_marque', desc: 'E-mail du représentant de la marque (Paramètres)' },
   { key: 'representant', desc: 'Nom du représentant de la marque (Paramètres)' },
@@ -886,7 +887,7 @@ export default function App() {
    */
   const sendStageEmail = async (c: Candidate, stage: Stage, stageIdx: number, msg?: { noEmail?: string; noSmtp?: string }): Promise<boolean> => {
     const subjTpl = (stage.subject || '').trim()
-    const bodyTpl = (stage.body || '').trim()
+    let bodyTpl = (stage.body || '').trim()
     if (!subjTpl && !bodyTpl) return false                 // pas d'e-mail configuré pour cette étape
     if (!c.email) { showFlash(false, msg?.noEmail ?? `Étape validée. Renseignez l'e-mail de ${c.name} dans son dossier pour l'envoi automatique.`); return false }
     if (!settings?.smtpConfigured) { showFlash(false, msg?.noSmtp ?? `Étape validée. Connectez l'e-mail (⚙ dans Messagerie) pour l'envoi automatique.`); return false }
@@ -921,6 +922,21 @@ export default function App() {
       // Compte impossible à ouvrir mais modèle sans {mdp} : le lien du
       // questionnaire part sans identifiants (connexion classique).
     }
+    // Lien de connexion directe (case cochée sur l'étape) : un clic depuis
+    // l'e-mail ouvre l'espace candidat, sans mot de passe à retenir ni code à
+    // recopier. Il ne réinitialise rien — celui qui a déjà un mot de passe le
+    // garde, celui qui n'en a pas s'en choisit un à l'arrivée.
+    if (stage.directLink && c.email) {
+      const link = await directLoginLink(c.email, { name: c.name, zone: c.zone })
+      if (link) {
+        vars.lien_direct = link
+        // Modèle qui ne cite pas la variable : le lien rejoint le pied de
+        // l'e-mail, sinon la case cochée n'aurait aucun effet visible.
+        if (!used.has('lien_direct')) bodyTpl = bodyTpl.replace(/\s+$/, '') + '\n\n👉 Accéder à mon espace candidat en un clic : {lien_direct}'
+      } else {
+        showFlash(false, `Le lien direct pour ${c.name} n'a pas pu être créé — l'e-mail part sans lui.`)
+      }
+    }
     const subject = applyVars(subjTpl, vars)
     let body = applyVars(bodyTpl, vars)
     // Questionnaire de l'étape : si le modèle ne place pas {formulaire} lui-même,
@@ -929,7 +945,7 @@ export default function App() {
     if (vars.formulaire && !used.has('formulaire') && stage.formButton !== false) body += `\n\n👉 Remplir le questionnaire de l'étape : ${vars.formulaire}`
     // Accès en un clic pour le candidat : si le modèle ne mentionne ni {portail}
     // ni {mdp}, le lien vers son espace est ajouté en pied d'e-mail.
-    if (!used.has('portail') && !used.has('mdp') && vars.portail) body += `\n\n👉 Mon espace candidat : ${vars.portail}`
+    if (!used.has('portail') && !used.has('mdp') && !vars.lien_direct && vars.portail) body += `\n\n👉 Mon espace candidat : ${vars.portail}`
     // E-mail avec rendez-vous : bouton « Ajouter à mon calendrier » (Google Agenda).
     const apptForMail = nextAppointment(appts)
     if (apptForMail && (stage.needsAppointment || used.has('rdv_date') || used.has('rdv_heure'))) body += `\n\n👉 Ajouter à mon calendrier : ${gcalUrl(apptForMail)}`
@@ -1776,6 +1792,15 @@ export default function App() {
                   <span style={{ fontSize: '12px', color: '#5C5950', lineHeight: 1.5 }}>
                     <b>Bouton « Remplir le questionnaire » automatique</b> — si l'étape a un micro-module Questionnaire, le bouton (connexion incluse) est ajouté à l'e-mail.
                     Décochez pour l'omettre, ou placez <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px', fontFamily: 'ui-monospace,monospace' }}>{'{formulaire}'}</code> dans le corps pour choisir son emplacement vous-même.
+                  </span>
+                </label>
+                {/* Oui/non : lien de connexion directe dans l'e-mail de l'étape. */}
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '10px 12px', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={!!cur.directLink} onChange={(e) => patchCur({ directLink: e.target.checked })} style={{ marginTop: 2 }} />
+                  <span style={{ fontSize: '12px', color: '#5C5950', lineHeight: 1.5 }}>
+                    <b>Lien de connexion directe</b> — le candidat entre dans son espace <b>en un clic</b>, sans mot de passe à retenir ni code à recopier ; s'il n'en a pas encore, il choisit son mot de passe à l'arrivée.
+                    Le lien est <b>valable 14 jours</b>, propre à ce candidat, et <b>ne réinitialise pas</b> son mot de passe existant.
+                    Placez <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px', fontFamily: 'ui-monospace,monospace' }}>{'{lien_direct}'}</code> dans le corps pour choisir son emplacement, sinon il est ajouté en pied d'e-mail.
                   </span>
                 </label>
               </div>
