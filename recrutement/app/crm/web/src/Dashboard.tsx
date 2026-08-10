@@ -162,9 +162,11 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
                   <PriorityBadge code={r.priority} tiers={priorityTiers} compact />
                   <PriorityInfo code={r.priority} tiers={priorityTiers}
                     onAction={onPriorityAction ? (k) => onPriorityAction(k, r.candidate) : undefined} />
+                  {r.mailPending && <span title="L'e-mail de cette priorité n'a pas encore été envoyé — il sera proposé après l'appel" style={{ fontSize: '10.5px', fontWeight: 700, color: '#8A6215', background: '#FBF6EC', border: '1px solid rgba(158,113,35,.32)', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>✉ à envoyer</span>}
                   {onReminderDone && (
-                    <button onClick={(e) => { e.stopPropagation(); onReminderDone(r.id) }} title="Marquer ce rappel comme traité"
-                      style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '4px 11px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fait</button>
+                    <button onClick={(e) => { e.stopPropagation(); onReminderDone(r.id) }}
+                      title={r.mailPending ? "Marquer l'appel comme fait — l'e-mail de la priorité sera proposé ensuite" : 'Marquer ce rappel comme traité'}
+                      style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '4px 11px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>📞 Fait</button>
                   )}
                 </span>
               </div>

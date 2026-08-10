@@ -460,7 +460,12 @@ export async function priorityMail(candidate: string): Promise<PriorityMail | nu
     return d ?? null
   } catch { return null }
 }
-export type Reminder = { id: number; candidate: string; dueAt: string; reason: string; priority: string; createdBy: string; createdAt: string }
+export type Reminder = {
+  id: number; candidate: string; dueAt: string; reason: string; priority: string
+  createdBy: string; createdAt: string
+  /** Un e-mail de priorité est prévu et pas encore envoyé à ce candidat. */
+  mailPending: boolean
+}
 
 export async function listPriorities(): Promise<PriorityTier[]> {
   try {

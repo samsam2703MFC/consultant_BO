@@ -3810,11 +3810,29 @@ function reminders_open(): array
     try {
         $rows = db()->query("SELECT * FROM crm_reminders WHERE status = 'ouvert' ORDER BY due_at ASC, priority ASC, id ASC")->fetchAll();
     } catch (Throwable $e) { return []; }
-    return array_map(static fn(array $r): array => [
-        'id' => (int) $r['id'], 'candidate' => (string) $r['candidate'], 'dueAt' => (string) $r['due_at'],
-        'reason' => (string) $r['reason'], 'priority' => (string) $r['priority'],
-        'createdBy' => (string) $r['created_by'], 'createdAt' => (string) $r['created_at'],
-    ], $rows);
+    // L'e-mail de la priorité a-t-il déjà été envoyé à ce candidat ? L'étiquette
+    // « Priorité X » posée à l'envoi fait foi — c'est ce qui évite de reproposer
+    // une brochure déjà reçue après le contact téléphonique.
+    $sent = [];
+    try {
+        foreach (db()->query("SELECT prospect, tags FROM crm_messages WHERE status = 'envoye' AND tags LIKE '%Priorité %'")->fetchAll() as $m) {
+            if (preg_match('/Priorité ([ABCD])/u', (string) $m['tags'], $mm)) $sent[(string) $m['prospect'] . '|' . $mm[1]] = true;
+        }
+    } catch (Throwable $e) { /* journal indisponible : on proposera l'e-mail */ }
+    $tiers = [];
+    foreach (priority_tiers() as $t) $tiers[$t['code']] = $t;
+
+    return array_map(static function (array $r) use ($sent, $tiers): array {
+        $code = (string) $r['priority'];
+        $hasMail = isset($tiers[$code]) && trim((string) $tiers[$code]['mailSubject']) !== '';
+        return [
+            'id' => (int) $r['id'], 'candidate' => (string) $r['candidate'], 'dueAt' => (string) $r['due_at'],
+            'reason' => (string) $r['reason'], 'priority' => $code,
+            'createdBy' => (string) $r['created_by'], 'createdAt' => (string) $r['created_at'],
+            // Vrai = un e-mail de priorité est prévu et n'est pas encore parti.
+            'mailPending' => $hasMail && empty($sent[(string) $r['candidate'] . '|' . $code]),
+        ];
+    }, $rows);
 }
 
 /** Vrai si la colonne de rattachement campagne (module marketing) est en place. */

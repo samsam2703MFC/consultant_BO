@@ -318,6 +318,22 @@ export default function App() {
   const [pipeTodo, setPipeTodo] = useState(false)
   // E-mail de priorité en cours de relecture (rien n'est envoyé avant validation).
   const [prioMail, setPrioMail] = useState<{ mail: PriorityMail; candidate: string } | null>(null)
+  /** Ouvre l'e-mail de la priorité, préparé par le serveur (rien n'est envoyé). */
+  const openPriorityMail = (name: string, quiet = false) => {
+    void priorityMail(name).then((m) => {
+      if (m?.ok) setPrioMail({ mail: m, candidate: name })
+      else if (!quiet) showFlash(false, "Aucun modèle d'e-mail pour cette priorité.")
+    })
+  }
+  /** Rappel traité : après le contact téléphonique, l'e-mail de la priorité est
+   *  proposé dans la foulée — sauf s'il est déjà parti à ce candidat. */
+  const onReminderDone = (id: number) => {
+    const r = reminders.find((x) => x.id === id)
+    void reminderDone(id).then((rest) => {
+      if (rest) setReminders(rest)
+      if (r?.mailPending) openPriorityMail(r.candidate, true)
+    })
+  }
   const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string } | null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
@@ -1128,7 +1144,7 @@ export default function App() {
               candidates={s.candidates} stages={s.stages} unread={unread} userName={user?.name ?? ''} campaigns={campaigns}
               ready={loaded.current}
               reminders={reminders} priorityTiers={priorityTiers}
-              onReminderDone={(id) => { void reminderDone(id).then((rest) => { if (rest) setReminders(rest) }) }}
+              onReminderDone={onReminderDone}
               onPriorityAction={(kind, name) => {
                 // Renvoi vers l'action recommandée : agenda pour A/B, messagerie pour C/D.
                 const idx = s.candidates.findIndex((c) => c.name === name)
@@ -1469,7 +1485,7 @@ export default function App() {
             <Appointments
               candidates={s.candidates} stages={s.stages}
               reminders={reminders} priorityTiers={priorityTiers}
-              onReminderDone={(id) => { void reminderDone(id).then((rest) => { if (rest) setReminders(rest) }) }}
+              onReminderDone={onReminderDone}
               onOpenMail={openCandidateMail}
             />
           )}
@@ -1834,7 +1850,7 @@ export default function App() {
                                   {/* Le modèle commercial de la priorité : préparé
                                       ici, envoyé seulement après relecture. */}
                                   {!!cd.priority && priorityTiers.find((t) => t.code === cd.priority)?.hasMail && (
-                                    <button onClick={() => { void priorityMail(cd.name).then((m) => { if (m?.ok) setPrioMail({ mail: m, candidate: cd.name }); else showFlash(false, "Aucun modèle d'e-mail pour cette priorité.") }) }}
+                                    <button onClick={() => openPriorityMail(cd.name)}
                                       style={{ marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                                       ✉ Envoyer le modèle {cd.priority}
                                       {priorityTiers.find((t) => t.code === cd.priority)?.documentName
