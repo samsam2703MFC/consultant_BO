@@ -173,6 +173,10 @@ const CLOSURE_TEMPLATES: { name: string; subject: string; body: string }[] = [
     body: "Bonjour {prenom},\n\nComme convenu, nous mettons votre dossier en pause. Recontactez-nous dès que vous souhaiterez reprendre votre projet : nous serons ravis de poursuivre l'aventure avec vous.\n\nBien à vous,\nL'équipe L'Atelier By" },
 ]
 
+/** Écrans du wizard de la modale d'étape. 'ask' = la question d'entrée ;
+ *  'dossier' = tout l'écran d'un coup (consultation d'une étape validée). */
+type StageStep = 'ask' | 'valider' | 'rdv' | 'contact' | 'dossier'
+
 interface State {
   view: View
   openIdx: number | null
@@ -330,6 +334,13 @@ export default function App() {
   // Suite d'étape : date du prochain contact convenu avec le candidat.
   const [nextContactDate, setNextContactDate] = useState('')
   const [nextBusy, setNextBusy] = useState(false)
+  // Wizard de la modale d'étape. On ouvre toujours sur la question « on passe à
+  // l'étape suivante ? » : la réponse décide de ce qui s'affiche, au lieu de
+  // dérouler trois hauteurs d'écran pour atteindre le rendez-vous ou le rappel.
+  // Une étape déjà validée (ou un parcours clos) saute la question : il n'y a
+  // rien à décider, on ouvre directement le dossier.
+  const [stageStep, setStageStep] = useState<StageStep>('ask')
+  const nextDateRef = useRef<HTMLInputElement>(null)
   /** Ouvre l'e-mail de la priorité, préparé par le serveur (rien n'est envoyé). */
   const openPriorityMail = (name: string, quiet = false) => {
     void priorityMail(name).then((m) => {
@@ -368,20 +379,26 @@ export default function App() {
   /** Ouvre la messagerie filtrée sur la conversation du candidat. */
   const openCandidateMail = (name: string) => { setMsgFocus(name); set({ view: 'messagerie', openIdx: null, openCand: null }) }
 
-  /** Ouvre la fiche du candidat et met le bouton « Arrêter le parcours » sous la
-   *  main (mis en évidence + focus clavier). Appelé par le ✕ d'une ligne de
+  /** Ouvre le dossier du candidat et met le bouton « Arrêter le parcours » sous
+   *  la main (mis en évidence + focus clavier). Appelé par le ✕ d'une ligne de
    *  l'agenda : effacer un rappel, c'est décider que le candidat sort — la
-   *  décision et son motif se prennent sur la fiche, pas dans l'agenda. */
+   *  décision et son motif se prennent sur le dossier, pas dans l'agenda. */
   const stopBtnRef = useRef<HTMLButtonElement | null>(null)
   const [stopHot, setStopHot] = useState(false)
+  /** Écran imposé à la prochaine ouverture du panneau d'étape (sinon 'ask'). */
+  const forceStepRef = useRef<StageStep | null>(null)
   const openCandidateStop = (name: string) => {
     const idx = s.candidates.findIndex((c) => c.name === name)
     if (idx < 0) { showFlash(false, `Fiche introuvable pour « ${name} ».`); return }
     setStopHot(true)
-    set({ view: 'candidates', openCand: idx, openIdx: null, stageModalOpen: false, viewStage: null })
+    forceStepRef.current = 'dossier'
+    // Le bouton d'arrêt vit dans la modale d'étape, pas dans la fiche : il faut
+    // ouvrir les deux. `dossier` court-circuite la question du wizard — la
+    // décision est déjà prise, on ne va pas la redemander.
+    set({ view: 'candidates', openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null })
   }
   useEffect(() => {
-    if (!stopHot || s.openCand == null) return
+    if (!stopHot || s.openCand == null || !s.stageModalOpen) return
     // La fiche s'anime à l'ouverture : on attend le rendu avant de viser.
     const t = window.setTimeout(() => {
       stopBtnRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -426,16 +443,27 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, s.candidates])
 
-  // À l'ouverture du panneau d'étape (« Gérer les documents & annotations ») :
-  // focus automatique sur la zone d'annotation, centrée au milieu (demande client).
+  // Le panneau d'étape repart toujours sur sa question d'entrée : une modale
+  // rouverte ne doit pas garder la branche du candidat précédent.
   useEffect(() => {
-    if (!s.stageModalOpen) return
+    setStageStep(forceStepRef.current ?? 'ask'); forceStepRef.current = null
+    setNextContactDate('')
+  }, [s.stageModalOpen, s.viewStage, s.openCand])
+  // Branche choisie : on met le curseur là où le travail se fait. « On se
+  // recontacte » vise la date. Les branches « valider » et « rendez-vous »
+  // remontent en tête : y viser l'annotation ferait défiler la modale et
+  // masquerait justement les documents ou le rendez-vous qu'on vient d'appeler.
+  // Le dossier complet garde son focus historique sur l'annotation.
+  useEffect(() => {
+    if (!s.stageModalOpen || stageStep === 'ask') return
     const t = setTimeout(() => {
-      noteRef.current?.focus({ preventScroll: true })
-      noteRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    }, 300)
+      if (stageStep === 'valider' || stageStep === 'rdv') { modalRef.current?.scrollTo({ top: 0 }); return }
+      const el = stageStep === 'contact' ? nextDateRef.current : noteRef.current
+      el?.focus({ preventScroll: true })
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }, 220)
     return () => clearTimeout(t)
-  }, [s.stageModalOpen])
+  }, [s.stageModalOpen, stageStep])
   // Visionneuse de documents du panneau d'étape : repartir fermée à chaque ouverture.
   useEffect(() => { setOpenDocTpl(null); setDocVals({}) }, [s.stageModalOpen, s.viewStage, s.openCand])
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
@@ -1021,6 +1049,23 @@ export default function App() {
   const advanceHint = blockedByReq
     ? `Étape bloquante : ${[missingReq ? `${missingReq} document(s) requis` : '', missingReqMods ? `${missingReqMods} formulaire(s) requis` : ''].filter(Boolean).join(' et ')} manquant(s).`
     : ''
+  /**
+   * Quelles sections de la modale d'étape la branche choisie affiche. Une étape
+   * validée ou un parcours clos n'a pas de wizard : tout est montré, comme avant.
+   * Les sections sont masquées en CSS (`display:none`) et non démontées — la
+   * saisie en cours d'une annotation survit à un changement de branche.
+   */
+  const stageShow = (part: 'docs' | 'rdvEtape' | 'rdvSuivant' | 'contact' | 'notes' | 'valider'): boolean => {
+    const step: StageStep = (viewingPast || candClosed) ? 'dossier' : stageStep
+    switch (part) {
+      case 'docs':       return step === 'valider' || step === 'dossier'
+      case 'rdvEtape':   return step === 'rdv' || step === 'dossier'
+      case 'rdvSuivant': return step === 'valider' || step === 'rdv' || step === 'dossier'
+      case 'contact':    return step === 'contact' || step === 'dossier'
+      case 'notes':      return step !== 'ask'
+      case 'valider':    return step === 'valider' || step === 'dossier'
+    }
+  }
   // « En attente » ne compte que les candidats encore en course : un parcours
   // arrêté n'attend plus rien de personne.
   const countWaiting = s.candidates.filter((c) => !isAbandoned(c) && c.waiting && s.stages[clamp(c.stageIdx, N)].blocking).length
@@ -2104,8 +2149,110 @@ export default function App() {
                 </div>
                 <button onClick={() => set({ stageModalOpen: false, viewStage: null, noteDraft: '', notePrivate: true })} aria-label="Fermer" style={closeBtn}><Close /></button>
               </div>
-              <div style={{ padding: '22px 24px' }}>
-                <section style={{ marginBottom: 26 }}>
+              {/* Fil du wizard. Une étape déjà validée, ou un parcours clos, n'a
+                  rien à décider : ni question ni fil, on ouvre le dossier. */}
+              {!viewingPast && !candClosed && (
+                <div style={{ display: 'flex', alignItems: 'center', padding: '11px 24px', borderBottom: '1px solid rgba(35,34,32,.08)', background: '#F9F8F5' }}>
+                  {([
+                    ['Où en est-on ?', stageStep === 'ask' ? 'on' : 'done'],
+                    [stageStep === 'contact' ? 'Prochain contact' : stageStep === 'rdv' ? 'Rendez-vous' : 'Le nécessaire', stageStep === 'ask' ? 'off' : 'on'],
+                    [stageStep === 'valider' ? 'Valider & e-mail' : 'Suite', 'off'],
+                  ] as const).map(([lbl, st], i) => (
+                    <span key={lbl + i} style={{ display: 'contents' }}>
+                      {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.14)', margin: '0 9px' }} />}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap', color: st === 'on' ? '#232220' : st === 'done' ? '#5C5950' : '#B8B2A8' }}>
+                        <span style={{ width: 19, height: 19, flex: '0 0 auto', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 700, background: st === 'on' ? ACCENT : st === 'done' ? '#E7F2EA' : '#E4DFD6', color: st === 'on' ? '#fff' : st === 'done' ? '#1A6629' : '#8A847C' }}>{st === 'done' ? '✓' : i + 1}</span>
+                        {lbl}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {/* ÉCRAN 1 — la question d'entrée. Une seule décision à prendre en
+                  sortant de l'appel ; le reste de la modale en découle. */}
+              {!viewingPast && !candClosed && stageStep === 'ask' && (
+                <div style={{ padding: '22px 24px' }}>
+                  <div style={{ fontSize: '16.5px', fontWeight: 600, letterSpacing: '-.01em', marginBottom: 4 }}>On passe à l'étape suivante ?</div>
+                  <p style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 14px' }}>Une seule réponse à donner. Le reste de la modale s'adapte — rien n'est perdu, tout reste accessible.</p>
+                  {([
+                    { key: 'valider' as const, icon: '✓', bg: '#E7F2EA', title: canClose ? 'Oui — clôturer le parcours' : `Oui — valider l'étape ${msidx + 1}`,
+                      sub: 'Documents, micro-modules et e-mail de l\'étape suivante.',
+                      warn: missingReq > 0 ? `⚠ ${missingReq} document requis manquant${missingReq > 1 ? 's' : ''}` : '' },
+                    { key: 'rdv' as const, icon: '📅', bg: '#EEF3FA', title: 'Pas encore — on prend rendez-vous',
+                      sub: 'Date, heure et lieu. Le rendez-vous rejoint l\'agenda et l\'e-mail de l\'étape.', warn: '' },
+                    { key: 'contact' as const, icon: '📞', bg: '#F9EEF0', title: 'Pas encore — on se recontacte',
+                      sub: 'Qui rappelle qui, et quand. Une ligne dans l\'agenda, sans valider l\'étape.', warn: '' },
+                  ]).map((c) => (
+                    <button key={c.key} className="crm-card" onClick={() => setStageStep(c.key)}
+                      style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', gap: 11, alignItems: 'flex-start', background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 13, padding: '13px 14px', marginBottom: 9, cursor: 'pointer', fontFamily: 'inherit', transition: 'border-color .2s,box-shadow .25s' }}>
+                      <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', background: c.bg }}>{c.icon}</span>
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>{c.title}</span>
+                        <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, marginTop: 3 }}>{c.sub}</span>
+                        {c.warn && <span style={{ display: 'block', fontSize: '11.5px', color: ACCENT, marginTop: 3 }}>{c.warn}</span>}
+                      </span>
+                      <span style={{ color: '#B8B2A8', fontSize: '14px', alignSelf: 'center', flex: '0 0 auto' }}>›</span>
+                    </button>
+                  ))}
+                  <button onClick={() => set({ showClosure: true, closureNote: '', closureReason: '' })}
+                    style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', gap: 11, alignItems: 'flex-start', background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 13, padding: '13px 14px', marginBottom: 9, cursor: 'pointer', fontFamily: 'inherit', opacity: .72 }}>
+                    <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', background: '#F4EFE8' }}>⛔</span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>Le candidat sort de la course</span>
+                      <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, marginTop: 3 }}>Ouvre l'arrêt du parcours, avec son motif.</span>
+                    </span>
+                    <span style={{ color: '#B8B2A8', fontSize: '14px', alignSelf: 'center', flex: '0 0 auto' }}>›</span>
+                  </button>
+                  <button onClick={() => setStageStep('dossier')}
+                    style={{ border: 'none', background: 'none', padding: 0, marginTop: 4, fontFamily: 'inherit', fontSize: '11.5px', color: '#8A847C', textDecoration: 'underline', cursor: 'pointer' }}>
+                    Je veux juste consulter le dossier (documents, annotations, fil) →
+                  </button>
+                </div>
+              )}
+              {/* Colonne flex : l'ordre des sections suit la branche (`order`),
+                  sans dupliquer un seul bloc de JSX. « Prochain contact » et le
+                  rendez-vous remontent en tête de leur branche respective — le
+                  reste garde l'ordre du dossier. */}
+              <div style={{ padding: '22px 24px', display: stageStep === 'ask' && !viewingPast && !candClosed ? 'none' : 'flex', flexDirection: 'column' }}>
+                {/* Retour à la question : la décision se change sans refermer. */}
+                {!viewingPast && !candClosed && (
+                  <button onClick={() => setStageStep('ask')}
+                    style={{ order: -2, alignSelf: 'flex-start', border: 'none', background: 'none', padding: 0, marginBottom: 14, fontFamily: 'inherit', fontSize: '11.5px', fontWeight: 600, color: '#8A847C', cursor: 'pointer' }}>‹ Changer de réponse</button>
+                )}
+                {/* Suite convenue à la fin de l'étape : qui rappelle qui, et
+                    quand. Le rappel rejoint la file de l'agenda — c'est la même
+                    mécanique que les rappels de priorité. */}
+                {!viewingPast && !cd.closed && stageShow('contact') && (
+                  <section style={{ order: stageStep === 'contact' ? -1 : 5, marginBottom: 12 }}>
+                    <div style={{ background: '#F9F8F5', border: '1px solid ' + (stageStep === 'contact' ? ACCENT : 'rgba(35,34,32,.1)'), boxShadow: stageStep === 'contact' ? '0 0 0 4px rgba(141,29,44,.13)' : undefined, borderRadius: 12, padding: '12px 14px' }}>
+                      <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 3 }}>Prochain contact</div>
+                      <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 10, lineHeight: 1.5 }}>Ce qui a été convenu au téléphone. La ligne apparaît dans l'agenda et dans « Actions requises » — l'étape n'est pas validée.</div>
+                      <input ref={nextDateRef} type="date" className="crm-in" value={nextContactDate} onChange={(e) => setNextContactDate(e.target.value)}
+                        style={{ ...drawerInput, fontSize: '13.5px', marginBottom: 9 }} aria-label="Date du prochain contact" />
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        {([
+                          ['Le candidat rappelle', 'Le candidat doit rappeler'],
+                          ['Nous le rappelons', 'Rappeler le candidat'],
+                        ] as const).map(([label, reason]) => (
+                          <button key={reason} disabled={!nextContactDate || nextBusy}
+                            onClick={() => {
+                              setNextBusy(true)
+                              void createReminder(cd.name, nextContactDate, reason).then((rest) => {
+                                setNextBusy(false)
+                                if (!rest) { showFlash(false, "Le rappel n'a pas pu être créé."); return }
+                                setReminders(rest); setNextContactDate('')
+                                showFlash(true, `${reason} — ajouté à l'agenda pour le ${new Date(nextContactDate + 'T09:00').toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long' })}.`)
+                              })
+                            }}
+                            style={{ flex: '1 1 160px', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '10px 14px', fontSize: '12.5px', fontWeight: 600, cursor: (!nextContactDate || nextBusy) ? 'default' : 'pointer', fontFamily: 'inherit', opacity: (!nextContactDate || nextBusy) ? 0.5 : 1 }}>
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </section>
+                )}
+                <section style={{ marginBottom: 26, display: stageShow('docs') ? undefined : 'none' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
                     <SectionHead icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></>} noMargin>Documents</SectionHead>
                     <span style={{ fontSize: '11.5px', color: '#8A847C' }}>{missingReq === 0 ? 'Tous les documents requis sont réunis' : `${missingReq} document(s) requis manquant(s)`}</span>
@@ -2134,7 +2281,7 @@ export default function App() {
                   // Vert = validé (questionnaire répondu) ; grisé = en attente. Les
                   // types sans suivi restent grisés jusqu'à leur écran métier.
                   const mods = stageModules.filter((sm) => sm.stageIdx === msidx && sm.enabled)
-                  if (!mods.length) return null
+                  if (!mods.length || !stageShow('docs')) return null
                   return (
                     <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginBottom: 26 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}>
@@ -2212,6 +2359,7 @@ export default function App() {
                 {(() => {
                   // Documents de l'étape : modèles reliés (pivot multi-étapes, avec
                   // retombée sur l'ancien champ 1-étape), visionneuse A4 intégrée.
+                  if (!stageShow('docs')) return null
                   const tpls = templates.filter((t) => t.active !== false && tplStageLinks(t).some((l) => l.stageLabel === vStage!.name))
                   const open = tpls.find((t) => t.id === openDocTpl) ?? null
                   let viewHtml = ''
@@ -2308,7 +2456,7 @@ export default function App() {
                     </section>
                   )
                 })()}
-                <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22 }}>
+                <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, display: stageShow('notes') ? undefined : 'none' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 6 }}><Speech /><span style={sectionLabel}>Annotations de cette étape</span></div>
                   <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginBottom: 14 }}>Le fil complet, étape par étape, est dans la fiche du candidat (« voir la fiche »).</div>
                   {cd.notes.some((n) => n.stageIdx === msidx) && (
@@ -2372,8 +2520,11 @@ export default function App() {
                 {/* RDV de l'étape AFFICHÉE (en cours ou validée en consultation) :
                     planification/replanification — la carte n'existe plus dans la
                     fiche, tout se passe dans ce panneau. */}
-                {vStage!.needsAppointment && !candClosed && (
-                  <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginTop: 22 }}>
+                {/* La branche « on prend rendez-vous » propose toujours la carte,
+                    même si l'étape n'exige pas de rendez-vous : c'est ce qui a
+                    été demandé explicitement. */}
+                {(vStage!.needsAppointment || stageStep === 'rdv') && !candClosed && stageShow('rdvEtape') && (
+                  <section style={{ order: stageStep === 'rdv' ? -1 : 0, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginTop: 22 }}>
                     <SectionHead icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous de cette étape</SectionHead>
                     {viewingPast && <div style={{ fontSize: '12.5px', lineHeight: 1.55, color: '#8A847C', margin: '-4px 0 12px' }}>Replanifiez ici si besoin, puis renvoyez l'e-mail de l'étape ci-dessous : il repartira avec la nouvelle date et le nouveau lieu.</div>}
                     <StageAppointmentCard candidate={cd.name} stage={vStage!} locations={settings?.apptLocations ?? []} />
@@ -2382,13 +2533,13 @@ export default function App() {
                 {/* RDV de l'étape suivante : à planifier ICI, avant de valider —
                     l'e-mail composé à la validation reprend ces informations
                     ({rdv_date}, {rdv_heure}, {rdv_lieu}…). */}
-                {!viewingPast && canAdvance && s.stages[csidx + 1]?.needsAppointment && (
-                  <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginTop: 22 }}>
+                {!viewingPast && canAdvance && s.stages[csidx + 1]?.needsAppointment && stageShow('rdvSuivant') && (
+                  <section style={{ order: stageStep === 'rdv' ? -1 : 0, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginTop: 22 }}>
                     <SectionHead icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous de l'étape suivante</SectionHead>
                     <StageAppointmentCard candidate={cd.name} stage={s.stages[csidx + 1]} locations={settings?.apptLocations ?? []} />
                   </section>
                 )}
-                <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 20, marginTop: 22 }}>
+                <section style={{ order: 6, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 20, marginTop: 22 }}>
                   {/* Étape passée en consultation : la progression ne bouge pas — pas de
                       validation ni d'arrêt depuis ce panneau, juste lecture & annotation. */}
                   {viewingPast && (
@@ -2403,44 +2554,25 @@ export default function App() {
                       </button>
                     </>
                   )}
-                  {/* Suite convenue à la fin de l'étape : qui rappelle qui, et
-                      quand. Le rappel rejoint la file de l'agenda — c'est la
-                      même mécanique que les rappels de priorité. */}
-                  {!viewingPast && !cd.closed && (
-                    <div style={{ marginBottom: 12, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '12px 14px' }}>
-                      <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 3 }}>Prochain contact</div>
-                      <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 10, lineHeight: 1.5 }}>Ce qui a été convenu au téléphone. La ligne apparaît dans l'agenda et dans « Actions requises ».</div>
-                      <input type="date" className="crm-in" value={nextContactDate} onChange={(e) => setNextContactDate(e.target.value)}
-                        style={{ ...drawerInput, fontSize: '13.5px', marginBottom: 9 }} aria-label="Date du prochain contact" />
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        {([
-                          ['Le candidat rappelle', 'Le candidat doit rappeler'],
-                          ['Nous le rappelons', 'Rappeler le candidat'],
-                        ] as const).map(([label, reason]) => (
-                          <button key={reason} disabled={!nextContactDate || nextBusy}
-                            onClick={() => {
-                              setNextBusy(true)
-                              void createReminder(cd.name, nextContactDate, reason).then((rest) => {
-                                setNextBusy(false)
-                                if (!rest) { showFlash(false, "Le rappel n'a pas pu être créé."); return }
-                                setReminders(rest); setNextContactDate('')
-                                showFlash(true, `${reason} — ajouté à l'agenda pour le ${new Date(nextContactDate + 'T09:00').toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long' })}.`)
-                              })
-                            }}
-                            style={{ flex: '1 1 160px', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '10px 14px', fontSize: '12.5px', fontWeight: 600, cursor: (!nextContactDate || nextBusy) ? 'default' : 'pointer', fontFamily: 'inherit', opacity: (!nextContactDate || nextBusy) ? 0.5 : 1 }}>
-                            {label}
-                          </button>
-                        ))}
-                      </div>
+                  {/* Branches « on prend rendez-vous » et « on se recontacte » :
+                      la validation n'a pas lieu, on le dit noir sur blanc plutôt
+                      que de laisser le bouton d'avancement à portée de clic. */}
+                  {!viewingPast && !candClosed && (stageStep === 'rdv' || stageStep === 'contact') && (
+                    <div style={{ width: '100%', boxSizing: 'border-box', background: '#F4EFE8', color: '#8A847C', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>
+                      Étape {msidx + 1} non validée — le candidat reste où il est.
                     </div>
                   )}
-                  {!viewingPast && canAdvance && <button className="crm-cta" onClick={advanceStage} style={{ width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>Valider l'étape & passer à la suivante<ArrowR /></button>}
-                  {!viewingPast && canClose && <button className="crm-cta" onClick={() => set({ showClosure: true, closureNote: '', closureReason: 'Parcours abouti — boutique ouverte' })} style={{ width: '100%', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><CheckCircle white />Clôturer le parcours</button>}
-                  {!viewingPast && !canAdvance && !canClose && advanceHint && <div style={{ width: '100%', boxSizing: 'border-box', background: '#F4EFE8', color: '#8A847C', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>{advanceHint}</div>}
+                  {!viewingPast && canAdvance && stageShow('valider') && <button className="crm-cta" onClick={advanceStage} style={{ width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>Valider l'étape & passer à la suivante<ArrowR /></button>}
+                  {!viewingPast && canClose && stageShow('valider') && <button className="crm-cta" onClick={() => set({ showClosure: true, closureNote: '', closureReason: 'Parcours abouti — boutique ouverte' })} style={{ width: '100%', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><CheckCircle white />Clôturer le parcours</button>}
+                  {!viewingPast && !canAdvance && !canClose && advanceHint && stageShow('valider') && <div style={{ width: '100%', boxSizing: 'border-box', background: '#F4EFE8', color: '#8A847C', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>{advanceHint}</div>}
                   {/* stopHot : on arrive du ✕ d'un rappel — le bouton est mis en
                       évidence quelques secondes, sinon il se perd en bas de la
                       colonne et le geste semble n'avoir rien fait. */}
-                  {!viewingPast && !cd.closed && !canClose && <button ref={stopBtnRef} onClick={() => set({ showClosure: true, closureNote: '', closureReason: '' })} style={{ width: '100%', marginTop: 10, background: stopHot ? '#FBEEEF' : 'none', border: '1px solid ' + (stopHot ? '#9B2C2C' : 'rgba(155,44,44,.28)'), boxShadow: stopHot ? '0 0 0 4px rgba(155,44,44,.16)' : undefined, color: '#9B2C2C', borderRadius: 999, padding: 11, fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'box-shadow .2s, background .2s' }}>Arrêter le parcours candidat…</button>}
+                  {/* Dans les branches « rendez-vous » et « on se recontacte »,
+                      l'arrêt du parcours est déjà proposé sur l'écran de la
+                      question : un second bouton rouge ici ne ferait que brouiller
+                      la décision qui vient d'être prise. */}
+                  {!viewingPast && !cd.closed && !canClose && stageShow('valider') && <button ref={stopBtnRef} onClick={() => set({ showClosure: true, closureNote: '', closureReason: '' })} style={{ width: '100%', marginTop: 10, background: stopHot ? '#FBEEEF' : 'none', border: '1px solid ' + (stopHot ? '#9B2C2C' : 'rgba(155,44,44,.28)'), boxShadow: stopHot ? '0 0 0 4px rgba(155,44,44,.16)' : undefined, color: '#9B2C2C', borderRadius: 999, padding: 11, fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'box-shadow .2s, background .2s' }}>Arrêter le parcours candidat…</button>}
                 </section>
               </div>
             </div>
@@ -2676,7 +2808,9 @@ function StageAppointmentCard({ candidate, stage, locations }: { candidate: stri
     <div style={{ background: '#EEF2FA', border: '1px solid rgba(63,91,122,.2)', borderRadius: 14, padding: '15px 18px', marginBottom: 24 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 4 }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3F5B7A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
-        <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#2E4763' }}>Rendez-vous requis à cette étape</span>
+        {/* L'étape peut n'exiger aucun rendez-vous : la carte reste proposée
+            (branche « on prend rendez-vous ») mais ne le dit pas « requis ». */}
+        <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#2E4763' }}>{stage.needsAppointment ? 'Rendez-vous requis à cette étape' : 'Rendez-vous pour cette étape'}</span>
       </div>
       <div style={{ fontSize: '12.5px', color: '#5C6B7A', marginBottom: 12 }}>
         Durée&nbsp;: <b>{durLabel}</b>{stage.apptLocation ? <> · Lieu&nbsp;: <b>{stage.apptLocation}</b></> : ''}
