@@ -1926,9 +1926,14 @@ export default function App() {
                   {settings && <FollowupOverview stages={s.stages} settings={settings} onSaved={setSettings} onOpenStage={(i) => set({ openIdx: i })} />}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {s.stages.map((stg, i) => (
-                      <div key={i} className="crm-card" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 18, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px', boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
-                        {s.openIdx === i && <span style={{ position: 'absolute', left: 0, top: 14, bottom: 14, width: 3, borderRadius: '0 3px 3px 0', background: ACCENT }} />}
-                        <div style={{ width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '15px', flex: '0 0 auto', letterSpacing: '-.01em', background: s.openIdx === i ? ACCENT : '#232220', color: '#FCFBF8' }}>{i + 1}</div>
+                      /* L'étape de bascule contact → candidat se repère à sa
+                         teinte abricot : dans une liste de quatorze étapes, le
+                         point de passage doit se trouver sans rien lire. Aucun
+                         texte ajouté — le réglage reste dans l'engrenage. */
+                      <div key={i} className="crm-card" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 18, background: stg.isBascule ? '#FDFAF6' : '#fff', border: '1px solid ' + (stg.isBascule ? 'rgba(227,138,60,.34)' : 'rgba(35,34,32,.1)'), borderRadius: 16, padding: '18px 20px', boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
+                        {(s.openIdx === i || stg.isBascule) && <span style={{ position: 'absolute', left: 0, top: 14, bottom: 14, width: 3, borderRadius: '0 3px 3px 0', background: s.openIdx === i ? ACCENT : APRICOT }} />}
+                        <div title={stg.isBascule ? 'Le contact devient candidat en validant cette étape' : undefined}
+                          style={{ width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '15px', flex: '0 0 auto', letterSpacing: '-.01em', background: s.openIdx === i ? ACCENT : stg.isBascule ? APRICOT : '#232220', color: '#FCFBF8' }}>{i + 1}</div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>{stg.name}</div>
                           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
