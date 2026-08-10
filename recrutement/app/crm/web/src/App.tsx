@@ -313,6 +313,9 @@ export default function App() {
   const [pipeActive, setPipeActive] = useState<'actif' | 'inactif'>('actif')
   // Filtre par priorité : badges cumulables (aucun sélectionné = toutes).
   const [pipePrio, setPipePrio] = useState<string[]>([])
+  // « À traiter » : ne garder que les candidats sur lesquels il y a du travail
+  // aujourd'hui — ceux dont un rappel de l'agenda est échu ou tombe ce jour.
+  const [pipeTodo, setPipeTodo] = useState(false)
   const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string } | null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
@@ -1007,12 +1010,19 @@ export default function App() {
   }
   const pipeMaxEff = pipeMax > 0 ? Math.min(pipeMax, N) : N
   const pipeStageOn = pipeMin > 1 || pipeMaxEff < N
-  const pipeFiltersOn = pipeStageOn || pipeMods !== 'all' || pipePrio.length > 0
+  const pipeFiltersOn = pipeStageOn || pipeMods !== 'all' || pipePrio.length > 0 || pipeTodo
+  // Candidats « à traiter » : ceux dont un rappel de l'agenda est échu ou tombe
+  // aujourd'hui. Même source que la file de l'agenda et de l'Accueil.
+  const todoNames = useMemo(() => {
+    const end = new Date(); end.setHours(23, 59, 59, 999)
+    return new Set(reminders.filter((r) => new Date(r.dueAt.replace(' ', 'T')).getTime() <= end.getTime()).map((r) => r.candidate))
+  }, [reminders])
   const pipelineCands = pipelineCandsAll.filter(({ c }) => {
     const sn = clamp(c.stageIdx, N) + 1
     if (sn < pipeMin || sn > pipeMaxEff) return false
     // Aucun badge de priorité pressé = toutes les priorités, non classés compris.
     if (pipePrio.length > 0 && !pipePrio.includes(c.priority ?? '')) return false
+    if (pipeTodo && !todoNames.has(c.name)) return false
     if (pipeMods !== 'all') {
       const done = candModsDone(c)
       if (done === null) return false
@@ -1182,6 +1192,17 @@ export default function App() {
                       style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, marginLeft: 2, color: 'inherit', fontSize: '13px', lineHeight: 1, fontFamily: 'inherit' }}>×</button>
                   )}
                 </span>
+                {/* « À traiter » : la liste se réduit aux candidats qui ont un
+                    rappel échu ou du jour dans l'agenda — la charge réelle. */}
+                <button onClick={() => setPipeTodo((v) => !v)} aria-pressed={pipeTodo}
+                  title="Ne garder que les candidats dont un rappel de l'agenda est échu ou tombe aujourd'hui"
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: 'inherit', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600,
+                    background: pipeTodo ? '#8D1D2C' : '#fff', color: pipeTodo ? '#fff' : '#5C5950',
+                    border: '1px solid ' + (pipeTodo ? '#8D1D2C' : 'rgba(35,34,32,.12)'),
+                  }}>
+                  ⏰ À traiter{todoNames.size > 0 ? ` (${todoNames.size})` : ''}
+                </button>
                 {/* Priorité : badges cumulables — presser A et B pour ne garder
                     que les dossiers chauds et tièdes. */}
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
@@ -1220,7 +1241,7 @@ export default function App() {
                 {pipeFiltersOn && (
                   <>
                     <span style={{ fontSize: '12px', color: '#8A847C' }}>{pipelineCands.length} / {pipelineCandsAll.length} candidat{pipelineCandsAll.length > 1 ? 's' : ''}</span>
-                    <button onClick={() => { setPipeMin(1); setPipeMax(0); setPipeMods('all'); setPipePrio([]) }}
+                    <button onClick={() => { setPipeMin(1); setPipeMax(0); setPipeMods('all'); setPipePrio([]); setPipeTodo(false) }}
                       style={{ border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', fontWeight: 600, color: '#8A847C', textDecoration: 'underline', padding: 0 }}>
                       Réinitialiser
                     </button>
@@ -1418,6 +1439,12 @@ export default function App() {
                                     {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 12, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(m0.moduleKey).icon}</span>}
                                   </span>
                                 )}
+                              </span>
+                              {/* Priorité — colonne fixe elle aussi, avant le badge d'étape. */}
+                              <span style={{ width: 30, flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                                {c.priority
+                                  ? <PriorityBadge code={c.priority} tiers={priorityTiers} compact />
+                                  : <span title="Non classé" style={{ fontSize: '11px', color: '#CFC8BC' }}>—</span>}
                               </span>
                               <span title={stg.name} style={{ width: 46, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', fontSize: '11px', fontWeight: 700, color: '#5C5950', background: '#F1EFEA', border: '1px solid rgba(35,34,32,.08)', borderRadius: 999, padding: '3px 0' }}>{sidx + 1}/{N}</span>
                             </div>
