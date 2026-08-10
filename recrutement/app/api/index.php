@@ -208,6 +208,18 @@ function form_is_open_for(int $cid, int $formId): bool
 }
 
 /**
+ * Empreinte d'un jeton de questionnaire public.
+ *
+ * DOIT rester identique à `form_token_hash()` du CRM (app/crm/api/index.php) :
+ * le CRM émet le jeton, le portail le reconnaît. Le préfixe « form: » l'isole
+ * des autres jetons, et seule l'empreinte est stockée — jamais le jeton.
+ */
+function public_form_token_hash(string $t): string
+{
+    return hash('sha256', 'form:' . trim($t));
+}
+
+/**
  * Signale au CRM qu'un questionnaire vient d'être rempli, pour qu'il le note.
  *
  * Le calcul du score et le classement du candidat vivent dans le CRM, avec les
@@ -218,7 +230,7 @@ function form_is_open_for(int $cid, int $formId): bool
  * Best-effort : un questionnaire enregistré ne doit jamais échouer parce que la
  * file est indisponible — la réponse du candidat compte plus que son score.
  */
-function form_score_enqueue(int $formId, string $email): void
+function form_score_enqueue(int $formId, string $email, string $source = 'Espace candidat'): void
 {
     try {
         db()->exec(
@@ -234,9 +246,9 @@ function form_score_enqueue(int $formId, string $email): void
         // Une correction remplace la demande précédente : c'est le dernier jeu
         // de réponses qui doit être noté, pas le premier.
         db()->prepare(
-            'INSERT INTO crm_form_score_queue (form_id, email, source) VALUES (?,?,\'Espace candidat\')
-             ON DUPLICATE KEY UPDATE queued_at = NOW()'
-        )->execute([$formId, $email]);
+            'INSERT INTO crm_form_score_queue (form_id, email, source) VALUES (?,?,?)
+             ON DUPLICATE KEY UPDATE queued_at = NOW(), source = VALUES(source)'
+        )->execute([$formId, $email, mb_substr($source, 0, 80)]);
     } catch (Throwable $e) { /* file indisponible : les réponses restent enregistrées */ }
 }
 
@@ -591,6 +603,79 @@ try {
         session_regenerate_id(true);
         $_SESSION['candidate_id'] = $cid2;
         json_out(['ok' => true, 'candidate' => candidate_payload($cid2)]);
+    }
+
+    /* --- Questionnaire public : page à part, sans compte ni mot de passe. -----
+     * Servie par le portail (le lien envoyé au candidat pointe ici), ces deux
+     * routes doivent donc vivre ici — et avant toute exigence de session.
+     * Le jeton est nominatif : un formulaire, un candidat, et rien d'autre ; il
+     * n'ouvre jamais l'espace candidat.
+     */
+    if ($path === '/public/form' && in_array($method, ['GET', 'POST'], true)) {
+        $bad = ['error' => 'bad_token', 'message' => "Ce lien n'est plus valable."];
+        $tok = null;
+        $t = trim((string) ($method === 'GET' ? ($_GET['t'] ?? '') : (body()['t'] ?? '')));
+        if ($t !== '') {
+            try {
+                $st = db()->prepare('SELECT * FROM crm_form_tokens WHERE token_hash = ? AND expires_at > NOW() LIMIT 1');
+                $st->execute([public_form_token_hash($t)]);
+                $tok = $st->fetch() ?: null;
+            } catch (Throwable $e) { /* table absente : jeton refusé, pas d'erreur 500 */ }
+        }
+        if (!$tok) json_out($bad, 400);
+        $fid = (int) $tok['form_id'];
+        $email = strtolower(trim((string) $tok['email']));
+        $def = form_definition($fid);
+        if (!$def) json_out($bad, 400);
+
+        if ($method === 'GET') {
+            // `form_definition` ne renvoie jamais les pondérations : le candidat
+            // n'a pas à savoir quelle réponse « rapporte » le plus.
+            $first = trim((string) $tok['candidate']);
+            $first = $first !== '' ? (preg_split('/\s+/', $first)[0] ?? '') : '';
+            json_out([
+                'ok' => true, 'name' => $def['name'], 'intro' => $def['intro'], 'fields' => $def['fields'],
+                'firstName' => $first, 'done' => $tok['used_at'] !== null,
+            ]);
+        }
+
+        $b = body();
+        $in = (isset($b['answers']) && is_array($b['answers'])) ? $b['answers'] : [];
+        $values = [];
+        foreach ($def['fields'] as $f) {
+            $raw = $in[(string) $f['id']] ?? ($in[$f['id']] ?? null);
+            $list = is_array($raw) ? array_map(fn ($x) => trim((string) $x), $raw) : [trim((string) ($raw ?? ''))];
+            $list = array_values(array_filter($list, fn ($x) => $x !== ''));
+            $v = implode(' · ', $list);
+            // Champs obligatoires : imposés ici aussi, pas seulement à l'écran —
+            // un formulaire se contourne toujours depuis un navigateur.
+            if (!empty($f['required']) && $v === '') {
+                json_out(['error' => 'incomplete', 'field' => (int) $f['id'],
+                          'message' => 'La question « ' . $f['label'] . ' » est obligatoire.'], 422);
+            }
+            $values[(int) $f['id']] = mb_substr($v, 0, 4000);
+        }
+
+        ensure_form_answers_schema();
+        $pdo = db();
+        $pdo->beginTransaction();
+        try {
+            $ins = $pdo->prepare(
+                'INSERT INTO crm_form_answers (form_id, field_id, email, value, submitted_at) VALUES (?,?,?,?,NOW())
+                 ON DUPLICATE KEY UPDATE value = VALUES(value), submitted_at = VALUES(submitted_at)'
+            );
+            foreach ($values as $fieldId => $v) $ins->execute([$fid, $fieldId, $email, $v]);
+            $pdo->prepare('UPDATE crm_form_tokens SET used_at = NOW() WHERE id = ?')->execute([(int) $tok['id']]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            error_log('public form: ' . $e->getMessage());
+            json_out(['error' => 'save_failed'], 500);
+        }
+        // Le score reste calculé par le CRM, qui seul détient les seuils, les
+        // relances et le calendrier : on lui signale simplement le dépôt.
+        form_score_enqueue($fid, $email, 'Questionnaire public');
+        json_out(['ok' => true]);
     }
 } catch (Throwable $e) {
     error_log('portal api: ' . $e->getMessage());

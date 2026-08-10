@@ -26,6 +26,7 @@ export default function PublicForm({ token }: { token: string }) {
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
   const [missing, setMissing] = useState<number | null>(null)
+  const [logoKo, setLogoKo] = useState(false)
 
   useEffect(() => {
     fetch(`${API}/public/form?t=${encodeURIComponent(token)}`)
@@ -69,9 +70,19 @@ export default function PublicForm({ token }: { token: string }) {
   const shell = (inner: React.ReactNode) => (
     <div style={{ minHeight: '100vh', background: '#EDEAE4', fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', WebkitFontSmoothing: 'antialiased', padding: '28px 16px 40px' }}>
       <div style={{ maxWidth: 700, margin: '0 auto', background: '#FCFBF8', borderRadius: 16, overflow: 'hidden', boxShadow: '0 8px 30px rgba(28,25,22,.12)' }}>
-        <div style={{ background: '#232220', color: '#fff', padding: '22px 30px' }}>
-          <div style={{ fontSize: 15, letterSpacing: '.34em', fontWeight: 600 }}>L'ATELIER</div>
-          <div style={{ fontSize: 8, letterSpacing: '.22em', color: '#B8B2A8', marginTop: 3 }}>SUCRÉ · SALÉ · À EMPORTER</div>
+        <div style={{ background: '#232220', padding: '24px 30px' }}>
+          {/* Le vrai logo de la marque. Si le fichier manque (déploiement
+              partiel), on retombe sur le mot-clé composé : un bandeau vide
+              donnerait au candidat une page qui ne ressemble à personne. */}
+          {logoKo ? (
+            <div style={{ color: '#fff' }}>
+              <div style={{ fontSize: 15, letterSpacing: '.34em', fontWeight: 600 }}>L'ATELIER</div>
+              <div style={{ fontSize: 8, letterSpacing: '.22em', color: '#B8B2A8', marginTop: 3 }}>SUCRÉ · SALÉ · À EMPORTER</div>
+            </div>
+          ) : (
+            <img src="img/logo-white.png" alt="L'Atelier By" onError={() => setLogoKo(true)}
+              style={{ height: 34, width: 'auto', display: 'block' }} />
+          )}
         </div>
         <div style={{ padding: '26px 30px 30px' }}>{inner}</div>
       </div>
