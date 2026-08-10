@@ -20,6 +20,7 @@ import Messagerie from './Messagerie'
 import Archives from './Archives'
 import Analytics from './Analytics'
 import SettingsHub, { type SettingsHubTab } from './SettingsHub'
+import SettingsGuide from './SettingsGuide'
 import FormFillModal from './FormFill'
 import Consultants from './Consultants'
 import FrDateTimeInput, { FrDateInput } from './FrDateTimeInput'
@@ -1715,6 +1716,14 @@ export default function App() {
                 <h1 style={{ ...h1, marginBottom: 10 }}>Paramètres</h1>
                 <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '60ch' }}>Toutes les intégrations et réglages de L'Atelier By, regroupés par thème.</p>
               </div>
+              {/* Recherche d'un réglage + état de la configuration : les deux
+                  questions qui portent sur l'ensemble des onglets, donc au-dessus. */}
+              {settings && (
+                <SettingsGuide settings={settings} stages={s.stages} onGo={(t) => {
+                  setSettingsTab(t as SettingsTab)
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }} />
+              )}
               <nav style={{ marginBottom: 22 }}>
                 <div className="crm-navtoggle" style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 3, background: '#F1ECE4', border: '1px solid rgba(35,34,32,.07)', borderRadius: 13, padding: 4, maxWidth: '100%' }}>
                   {SETTINGS_TABS.filter((t) => !t.adminOnly || user?.role === 'admin').map((t) => (

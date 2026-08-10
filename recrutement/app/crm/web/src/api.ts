@@ -463,6 +463,8 @@ export async function createCandidate(data: {
  * serveur (GET /priorities) : rien n'est écrit en dur côté navigateur. */
 export type PriorityTier = {
   code: string; label: string; range: string; action: string; delayLabel: string; amount: number
+  /** Seuil numérique du palier (le score doit l'atteindre pour y prétendre). */
+  minScore: number
   /** Relance cyclique : un rappel validé repose aussitôt le suivant, au même délai. */
   repeat: boolean
   /** Modèle commercial de la priorité : document joint + e-mail au candidat. */

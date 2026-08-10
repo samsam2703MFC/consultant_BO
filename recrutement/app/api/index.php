@@ -207,6 +207,39 @@ function form_is_open_for(int $cid, int $formId): bool
     return false;
 }
 
+/**
+ * Signale au CRM qu'un questionnaire vient d'être rempli, pour qu'il le note.
+ *
+ * Le calcul du score et le classement du candidat vivent dans le CRM, avec les
+ * seuils, les relances et le calendrier. Les redupliquer ici ferait exister deux
+ * moteurs de classement qui finiraient par diverger : le portail se contente de
+ * poser un jeton dans la file, le CRM la vide à sa prochaine lecture d'état.
+ *
+ * Best-effort : un questionnaire enregistré ne doit jamais échouer parce que la
+ * file est indisponible — la réponse du candidat compte plus que son score.
+ */
+function form_score_enqueue(int $formId, string $email): void
+{
+    try {
+        db()->exec(
+            'CREATE TABLE IF NOT EXISTS crm_form_score_queue (
+               id        INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+               form_id   INT UNSIGNED NOT NULL,
+               email     VARCHAR(190) NOT NULL,
+               source    VARCHAR(80)  NOT NULL DEFAULT \'Espace candidat\',
+               queued_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               UNIQUE KEY uq_score_queue (form_id, email)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+        // Une correction remplace la demande précédente : c'est le dernier jeu
+        // de réponses qui doit être noté, pas le premier.
+        db()->prepare(
+            'INSERT INTO crm_form_score_queue (form_id, email, source) VALUES (?,?,\'Espace candidat\')
+             ON DUPLICATE KEY UPDATE queued_at = NOW()'
+        )->execute([$formId, $email]);
+    } catch (Throwable $e) { /* file indisponible : les réponses restent enregistrées */ }
+}
+
 /** Enregistre les réponses du candidat (remplace les précédentes). */
 function form_submit(int $cid, int $formId, array $b): array
 {
@@ -251,6 +284,7 @@ function form_submit(int $cid, int $formId, array $b): array
         $pdo->rollBack();
         json_out(['error' => 'save_failed'], 500);
     }
+    form_score_enqueue($formId, $email);
     form_notify_consultant($cid, $def, $email, $firstSubmit);
     return ['ok' => true, 'submittedAt' => form_submitted_at($formId, $email)];
 }

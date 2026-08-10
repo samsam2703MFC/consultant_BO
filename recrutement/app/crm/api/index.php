@@ -200,6 +200,54 @@ function ensure_forms_schema(): void
              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
         );
     } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
+    // Réponses déposées depuis l'espace candidat : le portail est une autre
+    // application, sur une autre racine — il ne peut pas appeler le moteur de
+    // classement du CRM. Il dépose donc une ligne ici, et le CRM la traite à sa
+    // prochaine lecture d'état. Un seul moteur de score, quel que soit le canal.
+    try {
+        db()->exec(
+            'CREATE TABLE IF NOT EXISTS crm_form_score_queue (
+               id        INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+               form_id   INT UNSIGNED NOT NULL,
+               email     VARCHAR(190) NOT NULL,
+               source    VARCHAR(80)  NOT NULL DEFAULT \'Espace candidat\',
+               queued_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               UNIQUE KEY uq_score_queue (form_id, email)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+    } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
+}
+
+/**
+ * Traite les questionnaires remplis depuis l'espace candidat.
+ *
+ * Appelée à chaque lecture d'état : le classement n'a d'importance qu'au moment
+ * où un consultant regarde, un léger différé est donc sans conséquence. Chaque
+ * ligne est retirée de la file quoi qu'il arrive — un formulaire non pondéré ou
+ * un candidat introuvable ne doit pas rester à tourner en boucle.
+ */
+function form_score_drain(int $max = 20): void
+{
+    try {
+        $rows = db()->query('SELECT * FROM crm_form_score_queue ORDER BY id LIMIT ' . max(1, $max))->fetchAll();
+    } catch (Throwable $e) { return; }
+    if (!$rows) return;
+    $forms = [];
+    foreach (forms_all(true) as $f) $forms[(int) $f['id']] = $f;
+    $del = db()->prepare('DELETE FROM crm_form_score_queue WHERE id = ?');
+    foreach ($rows as $r) {
+        try {
+            $def = $forms[(int) $r['form_id']] ?? null;
+            if ($def) {
+                $q = db()->prepare('SELECT field_id, value FROM crm_form_answers WHERE form_id = ? AND email = ?');
+                $q->execute([(int) $r['form_id'], (string) $r['email']]);
+                $values = [];
+                foreach ($q->fetchAll() as $a) $values[(int) $a['field_id']] = (string) $a['value'];
+                if ($values) form_score_apply($def, $values, (string) $r['email'], '', (string) $r['source']);
+            }
+        } catch (Throwable $e) { error_log('score queue: ' . $e->getMessage()); }
+        try { $del->execute([(int) $r['id']]); } catch (Throwable $e) { /* réessai au prochain passage */ }
+    }
 }
 
 /** Empreinte d'un jeton de questionnaire (jamais stocké en clair). */
@@ -6412,6 +6460,9 @@ try {
             $doc = (int) $t['documentId'];
             return [
                 'code' => $t['code'], 'label' => $t['label'], 'range' => $t['range'],
+                // Seuil numérique : l'écran des paramètres doit pouvoir dire si un
+                // questionnaire pondéré peut seulement atteindre ce palier.
+                'minScore' => (int) $t['minScore'],
                 'action' => $t['action'], 'delayLabel' => $t['delayLabel'], 'amount' => (int) $t['amount'],
                 // Vrai = à la validation d'un rappel, le suivant est reposé.
                 'repeat' => !empty($t['repeat']),
@@ -7339,6 +7390,9 @@ function read_state(): array
 {
     ensure_crm_marketing_schema();
     ensure_followup_schema();
+    // Questionnaires remplis depuis l'espace candidat : on les classe avant de
+    // composer l'état, sinon le consultant lirait une priorité déjà périmée.
+    try { ensure_forms_schema(); form_score_drain(); } catch (Throwable $e) { /* le score ne bloque pas la lecture */ }
     $pdo = db();
     // stages + their docs
     crm_ensure_stage_appt_date();
