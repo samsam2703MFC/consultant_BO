@@ -1399,7 +1399,14 @@ export default function App() {
 
           {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} />}
 
-          {s.view === 'rendezvous' && <Appointments candidates={s.candidates} stages={s.stages} />}
+          {s.view === 'rendezvous' && (
+            <Appointments
+              candidates={s.candidates} stages={s.stages}
+              reminders={reminders} priorityTiers={priorityTiers}
+              onReminderDone={(id) => { void reminderDone(id).then((rest) => { if (rest) setReminders(rest) }) }}
+              onOpenMail={openCandidateMail}
+            />
+          )}
 
           {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} initialProspect={msgFocus} onUnread={(n) => { setUnread(n); prevUnread.current = n }} />}
 

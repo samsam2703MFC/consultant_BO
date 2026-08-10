@@ -4,7 +4,9 @@ import {
   listAppointments, saveAppointment, deleteAppointment, getSettings, saveSettings, locationText,
   APPT_TYPES, apptTypeLabel,
   type Appointment, type ApptStatus, type ApptType, type AiSettings, type AppLocation,
+  type PriorityTier, type Reminder,
 } from './api'
+import { PriorityBadge, PriorityInfo, dueLabel } from './Priority'
 import type { Stage } from './data'
 
 const ACCENT = '#8D1D2C'
@@ -55,7 +57,12 @@ export const apptTypeChip = (t?: string | null): React.CSSProperties => ({
   color: t === 'visio' ? '#4B3F7A' : t === 'telephone' ? '#6b4420' : '#1A6629',
 })
 
-export default function Appointments({ candidates, stages }: { candidates: ProspectLite[]; stages: Stage[] }) {
+export default function Appointments({ candidates, stages, reminders = [], priorityTiers = [], onReminderDone, onOpenMail }: {
+  candidates: ProspectLite[]; stages: Stage[]
+  reminders?: Reminder[]; priorityTiers?: PriorityTier[]
+  onReminderDone?: (id: number) => void
+  onOpenMail?: (candidate: string) => void
+}) {
   const [items, setItems] = useState<Appointment[]>([])
   const [loading, setLoading] = useState(true)
   const [gcalConfigured, setGcalConfigured] = useState(false)
@@ -143,6 +150,44 @@ export default function Appointments({ candidates, stages }: { candidates: Prosp
           <Segmented value={calMode} onChange={setCalMode} options={[{ v: 'WEEK', label: 'Semaine' }, { v: 'MONTH', label: 'Mois' }]} />
         )}
       </div>
+
+      {/* Rappels internes — qui rappeler et quand. Rien n'est envoyé au
+          candidat : ces lignes disent seulement à l'équipe quoi faire. */}
+      {tab === 'list' && reminders.length > 0 && (
+        <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, marginBottom: 18, overflow: 'hidden' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '11px 16px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)' }}>
+            <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#232220' }}>⏰ Rappels à traiter</span>
+            <span style={{ fontSize: '11px', fontWeight: 700, background: ACCENT, color: '#fff', borderRadius: 999, padding: '1px 8px' }}>{reminders.length}</span>
+            <span style={{ fontSize: '11.5px', color: '#8A847C' }}>· internes à l'équipe, aucun envoi au candidat</span>
+          </div>
+          {reminders.map((r) => {
+            const late = toDate(r.dueAt).getTime() < Date.now()
+            return (
+              <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', borderTop: '1px solid rgba(35,34,32,.06)', background: late ? '#FDF5F5' : undefined }}>
+                <span style={{ flex: '0 0 auto', width: 92, fontSize: '11px', fontWeight: 700, color: late ? '#9B2C2C' : '#5C5950' }}>
+                  {late ? 'En retard' : 'À venir'}
+                </span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.candidate}</span>
+                  <span style={{ display: 'block', fontSize: '11.5px', color: late ? '#9B2C2C' : '#8A847C' }}>{r.reason} · {dueLabel(r.dueAt)}</span>
+                </span>
+                <span style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                  <PriorityBadge code={r.priority} tiers={priorityTiers} compact />
+                  <PriorityInfo code={r.priority} tiers={priorityTiers} onAction={(kind) => {
+                    // Depuis l'agenda, « planifier » ouvre directement le
+                    // brouillon de rendez-vous, déjà rattaché au candidat.
+                    if (kind === 'rendezvous') setDraft({ ...emptyDraft(), prospect: r.candidate })
+                    else onOpenMail?.(r.candidate)
+                  }} />
+                  {onReminderDone && (
+                    <button onClick={() => onReminderDone(r.id)} style={btn()} title="Marquer ce rappel comme traité">Fait</button>
+                  )}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      )}
 
       {tab === 'cal' ? (
         embedSrc ? (
