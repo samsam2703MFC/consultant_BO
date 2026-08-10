@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { listForms, saveForm, deleteForm, saveSettings, FORM_FIELD_TYPES, type AiSettings, type CrmForm, type FormField, type FormFieldType } from './api'
+import { listForms, saveForm, deleteForm, saveSettings, formPublicLink, FORM_FIELD_TYPES, type AiSettings, type CrmForm, type FormField, type FormFieldType } from './api'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -129,9 +129,13 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
   const [fields, setFields] = useState<FormField[]>(form.fields)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  // Lien de test : voir la page publique telle qu'elle arrive au candidat,
+  // sans avoir à envoyer un e-mail d'étape à quelqu'un.
+  const [testTo, setTestTo] = useState('')
+  const [testLink, setTestLink] = useState('')
 
   // Rouvrir une fiche repart de ce que le serveur a réellement enregistré.
-  useEffect(() => { setName(form.name); setIntro(form.intro); setFields(form.fields); setMsg(null) }, [form])
+  useEffect(() => { setName(form.name); setIntro(form.intro); setFields(form.fields); setMsg(null); setTestLink('') }, [form])
 
   const patch = (i: number, p: Partial<FormField>) => setFields((l) => l.map((f, fi) => (fi === i ? { ...f, ...p } : f)))
   const move = (i: number, d: number) => setFields((l) => {
@@ -260,12 +264,42 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
           <button style={{ ...btn, marginTop: 12 }} onClick={() => setFields((l) => [...l, NEW_FIELD()])}>+ Ajouter une question</button>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 18, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+              {/* Voir la page publique telle que le candidat la reçoit, sans
+                  écrire à personne : le lien est nominatif, donc émis pour
+                  l'adresse de test qu'on donne ici. */}
+              <button style={btn} onClick={async () => {
+                const to = window.prompt(
+                  "Adresse pour laquelle générer le lien de test.\n\nUtilisez la vôtre : les réponses envoyées seront rattachées à cette adresse.",
+                  testTo || '')
+                if (to === null) return
+                const mail = to.trim()
+                if (!mail) { setMsg({ ok: false, text: 'Indiquez une adresse e-mail.' }); return }
+                setTestTo(mail)
+                const url = await formPublicLink(form.id, mail, 'Test', 7)
+                if (url) { setTestLink(url); setMsg(null) }
+                else setMsg({ ok: false, text: "Le lien n'a pas pu être créé — enregistrez d'abord le formulaire." })
+              }}>🔗 Lien de test</button>
               <button style={{ ...btn, color: ACCENT, borderColor: 'rgba(141,29,44,.3)' }} onClick={onDelete}>Supprimer le formulaire</button>
               {msg && <span style={{ fontSize: '12.5px', fontWeight: 600, color: msg.ok ? '#1A6629' : ACCENT }}>{msg.text}</span>}
             </div>
             <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer'}</button>
           </div>
+          {testLink && (
+            <div style={{ marginTop: 12, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: '12px 14px' }}>
+              <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: 4 }}>Lien de test — valable 7 jours</div>
+              <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, marginBottom: 9 }}>
+                Ouvrez-le dans un autre navigateur (ou une fenêtre privée) : c'est exactement la page que reçoit le candidat.
+                Les réponses envoyées seront enregistrées pour l'adresse choisie — pensez à les supprimer ensuite si c'est un vrai candidat.
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <input readOnly value={testLink} onFocus={(e) => e.currentTarget.select()}
+                  style={{ ...input, flex: '1 1 280px', background: '#fff', fontFamily: 'ui-monospace,monospace', fontSize: '12px' }} />
+                <a href={testLink} target="_blank" rel="noreferrer" style={{ ...primary, textDecoration: 'none', display: 'inline-block' }}>Ouvrir</a>
+                <button style={btn} onClick={() => { void navigator.clipboard?.writeText(testLink); setMsg({ ok: true, text: 'Lien copié.' }) }}>Copier</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
