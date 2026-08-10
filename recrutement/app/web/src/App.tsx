@@ -6,6 +6,7 @@ import Header from './components/Header'
 import ChatWidget from './components/ChatWidget'
 import LoginScreen from './components/LoginScreen'
 import ChoosePassword from './components/ChoosePassword'
+import PublicForm from './components/PublicForm'
 import Footer from './components/Footer'
 import Dashboard from './views/Dashboard'
 import Parcours from './views/Parcours'
@@ -26,6 +27,8 @@ export default function App() {
   // Arrivée par lien direct sur un compte sans mot de passe : on lui propose
   // d'en choisir un, sans l'y obliger (voir ChoosePassword).
   const [choosePw, setChoosePw] = useState(false)
+  // Jeton d'un questionnaire public, lu une fois à l'ouverture de la page.
+  const [publicForm] = useState(() => /[#&]q=([^&]+)/.exec(window.location.hash)?.[1] ?? '')
   const [view, setView] = useState<View>('dashboard')
   // Profil en surcouche : identité, réponses, documents — ouvert depuis le header.
   const [profilOpen, setProfilOpen] = useState(false)
@@ -93,6 +96,9 @@ export default function App() {
     return () => obs.disconnect()
   }, [data])
 
+  // Questionnaire public (#q=<jeton>) : page à part, rendue AVANT tout le
+  // reste — pas de session à charger, rien à demander au candidat.
+  if (publicForm) return <PublicForm token={publicForm} />
   if (needLogin) return <LoginScreen onDone={load} />
 
   // Espace « one page » : toutes les sections vivent sur la même page, la

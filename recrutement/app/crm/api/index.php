@@ -174,6 +174,54 @@ function ensure_forms_schema(): void
            KEY idx_form_fields_form (form_id)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
     );
+    // Pondération : { « libellé de l'option » : points }. Seuls les champs à
+    // choix sont notés — pondérer du texte libre demanderait d'interpréter,
+    // donc d'arbitrer.
+    try {
+        $has = db()->query("SHOW COLUMNS FROM crm_form_fields LIKE 'points'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_form_fields ADD COLUMN points TEXT NULL');
+    } catch (Throwable $e) { /* colonne déjà là : sans gravité */ }
+    // Jetons nominatifs des pages publiques de questionnaire. Un jeton = un
+    // formulaire + un candidat ; il n'ouvre rien d'autre.
+    try {
+        db()->exec(
+            'CREATE TABLE IF NOT EXISTS crm_form_tokens (
+               id         INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+               form_id    INT UNSIGNED NOT NULL,
+               email      VARCHAR(190) NOT NULL,
+               candidate  VARCHAR(190) NOT NULL DEFAULT \'\',
+               token_hash CHAR(64)     NOT NULL,
+               expires_at DATETIME     NOT NULL,
+               used_at    DATETIME     NULL,
+               created_by VARCHAR(160) NOT NULL DEFAULT \'\',
+               created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               KEY idx_form_tok (token_hash),
+               KEY idx_form_tok_email (email)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+    } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
+}
+
+/** Empreinte d'un jeton de questionnaire (jamais stocké en clair). */
+function form_token_hash(string $t): string
+{
+    return hash('sha256', 'form:' . trim($t));
+}
+
+/** Points d'un champ : { option => points }. Tableau vide si non pondéré. */
+function form_field_points(array $r): array
+{
+    $p = ($r['points'] ?? null) !== null && $r['points'] !== '' ? json_decode((string) $r['points'], true) : null;
+    if (!is_array($p)) return [];
+    $out = [];
+    foreach ($p as $k => $v) $out[(string) $k] = (int) $v;
+    return $out;
+}
+
+/** Types de champs dont une réponse peut valoir des points. */
+function form_field_scorable(string $ftype): bool
+{
+    return in_array($ftype, ['choice', 'multi', 'bool'], true);
 }
 
 /** Une ligne de crm_form_fields → objet destiné au navigateur. */
@@ -188,6 +236,7 @@ function form_field_row(array $r): array
         'options'  => is_array($opt) ? array_values(array_map('strval', $opt)) : [],
         'required' => (int) $r['required'] === 1,
         'help'     => (string) $r['help'],
+        'points'   => form_field_points($r),
     ];
 }
 
@@ -221,7 +270,7 @@ function forms_all(bool $withArchived = false): array
 function form_replace_fields(int $formId, array $fields): void
 {
     db()->prepare('DELETE FROM crm_form_fields WHERE form_id = ?')->execute([$formId]);
-    $ins = db()->prepare('INSERT INTO crm_form_fields (form_id, position, label, ftype, options, required, help) VALUES (?,?,?,?,?,?,?)');
+    $ins = db()->prepare('INSERT INTO crm_form_fields (form_id, position, label, ftype, options, required, help, points) VALUES (?,?,?,?,?,?,?,?)');
     $pos = 0;
     foreach ($fields as $f) {
         if (!is_array($f)) continue;
@@ -235,11 +284,23 @@ function form_replace_fields(int $formId, array $fields): void
                 if ($o !== '' && !in_array($o, $opts, true)) $opts[] = $o;
             }
         }
+        // Pondération : on ne retient que les options RÉELLEMENT proposées —
+        // un poids orphelin (option renommée depuis) fausserait le total maximum
+        // sans jamais pouvoir être obtenu.
+        $pts = [];
+        if (form_field_scorable($type) && isset($f['points']) && is_array($f['points'])) {
+            $allowed = $type === 'bool' ? ['Oui', 'Non'] : $opts;
+            foreach ($f['points'] as $k => $v) {
+                $k = (string) $k;
+                if (in_array($k, $allowed, true)) $pts[$k] = max(-999, min(999, (int) $v));
+            }
+        }
         $ins->execute([
             $formId, $pos++, $label, $type,
             $opts ? json_encode($opts, JSON_UNESCAPED_UNICODE) : null,
             !empty($f['required']) ? 1 : 0,
             mb_substr(trim((string) ($f['help'] ?? '')), 0, 255),
+            $pts ? json_encode($pts, JSON_UNESCAPED_UNICODE) : null,
         ]);
     }
 }
@@ -4875,8 +4936,179 @@ try {
         out($r);
     }
 
+    /* =====================================================================
+     * Questionnaire public — page à part, sans compte ni mot de passe.
+     *
+     * Le jeton est NOMINATIF : un formulaire, un candidat. Il n'ouvre que ce
+     * questionnaire, jamais l'espace candidat — contrairement à l'ancien lien
+     * d'étape, qui transportait le vrai mot de passe dans l'URL.
+     *
+     * Ces deux routes vivent AVANT le contrôle d'authentification : c'est le
+     * jeton, et lui seul, qui autorise.
+     * ================================================================== */
+    if ($method === 'GET' && $path === '/public/form') {
+        ensure_forms_schema();
+        $t = trim((string) ($_GET['t'] ?? ''));
+        $bad = ['error' => 'bad_token', 'message' => "Ce lien n'est plus valable. Demandez-en un nouveau à votre interlocuteur."];
+        if ($t === '') out($bad, 400);
+        $st = db()->prepare('SELECT * FROM crm_form_tokens WHERE token_hash = ? AND expires_at > NOW() LIMIT 1');
+        $st->execute([form_token_hash($t)]);
+        $tok = $st->fetch();
+        if (!$tok) out($bad, 400);
+        $def = null;
+        foreach (forms_all(true) as $f) if ((int) $f['id'] === (int) $tok['form_id']) { $def = $f; break; }
+        if (!$def) out($bad, 400);
+        // Les points ne sortent JAMAIS vers le candidat : il n'a pas à savoir
+        // quelle réponse « rapporte » le plus.
+        $fields = array_map(static function (array $f): array {
+            unset($f['points']);
+            return $f;
+        }, $def['fields']);
+        $first = trim(explode(' ', trim((string) $tok['candidate']))[0] ?? '');
+        out([
+            'ok' => true, 'name' => $def['name'], 'intro' => $def['intro'], 'fields' => $fields,
+            'firstName' => $first, 'done' => $tok['used_at'] !== null,
+        ]);
+    }
+
+    if ($method === 'POST' && $path === '/public/form') {
+        ensure_forms_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $t = trim((string) ($b['t'] ?? ''));
+        $bad = ['error' => 'bad_token', 'message' => "Ce lien n'est plus valable."];
+        if ($t === '') out($bad, 400);
+        $st = db()->prepare('SELECT * FROM crm_form_tokens WHERE token_hash = ? AND expires_at > NOW() LIMIT 1');
+        $st->execute([form_token_hash($t)]);
+        $tok = $st->fetch();
+        if (!$tok) out($bad, 400);
+        $fid = (int) $tok['form_id'];
+        $email = strtolower(trim((string) $tok['email']));
+        $def = null;
+        foreach (forms_all(true) as $f) if ((int) $f['id'] === $fid) { $def = $f; break; }
+        if (!$def) out($bad, 400);
+
+        $in = (isset($b['answers']) && is_array($b['answers'])) ? $b['answers'] : [];
+        $values = [];
+        $score = 0;
+        $detail = [];
+        foreach ($def['fields'] as $f) {
+            $raw = $in[(string) $f['id']] ?? null;
+            $list = is_array($raw) ? array_map(fn ($x) => trim((string) $x), $raw) : [trim((string) ($raw ?? ''))];
+            $list = array_values(array_filter($list, fn ($x) => $x !== ''));
+            $v = implode(' · ', $list);
+            // Champs obligatoires : imposés côté serveur, pas seulement à
+            // l'écran — un navigateur peut toujours contourner le formulaire.
+            if (!empty($f['required']) && $v === '') {
+                out(['error' => 'incomplete', 'field' => (int) $f['id'],
+                     'message' => 'La question « ' . $f['label'] . ' » est obligatoire.'], 422);
+            }
+            $values[(int) $f['id']] = mb_substr($v, 0, 4000);
+            $pts = is_array($f['points'] ?? null) ? $f['points'] : [];
+            if ($pts && form_field_scorable((string) $f['ftype'])) {
+                foreach ($list as $answer) {
+                    if (!array_key_exists($answer, $pts)) continue;
+                    $score += (int) $pts[$answer];
+                    $detail[] = ['label' => (string) $f['label'], 'answer' => $answer, 'points' => (int) $pts[$answer]];
+                }
+            }
+        }
+
+        $pdo = db();
+        $pdo->beginTransaction();
+        try {
+            $ins = $pdo->prepare(
+                'INSERT INTO crm_form_answers (form_id, field_id, email, value, submitted_at) VALUES (?,?,?,?,NOW())
+                 ON DUPLICATE KEY UPDATE value = VALUES(value), submitted_at = VALUES(submitted_at)'
+            );
+            foreach ($values as $fieldId => $v) $ins->execute([$fid, $fieldId, $email, $v]);
+            $pdo->prepare('UPDATE crm_form_tokens SET used_at = NOW() WHERE id = ?')->execute([(int) $tok['id']]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            error_log('public form: ' . $e->getMessage());
+            out(['error' => 'save_failed'], 500);
+        }
+
+        // Score → palier, selon les seuils réglés dans Paramètres → Priorités.
+        $code = '';
+        foreach (priority_tiers() as $tier) {
+            if ($score >= (int) $tier['minScore']) { $code = (string) $tier['code']; break; }
+        }
+        $name = (string) $tok['candidate'];
+        $current = '';
+        try {
+            ensure_crm_marketing_schema();
+            $q = db()->prepare('SELECT priority FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
+            $q->execute([$email]);
+            $current = (string) ($q->fetchColumn() ?: '');
+        } catch (Throwable $e) { /* colonne absente : pas de classement */ }
+
+        // Le score REMPLIT un vide, il ne corrige pas un jugement humain : il
+        // ne classe tout seul que si personne ne l'a fait (décision client).
+        $applied = false;
+        if ($code !== '' && $current === '' && $name !== '') {
+            try {
+                db()->prepare('UPDATE crm_candidates SET priority = ? WHERE email = ?')->execute([$code, $email]);
+                reminder_create($name, $code, 'Premier contact');
+                crm_bump_state_rev();
+                reminders_gcal_sync();
+                $applied = true;
+            } catch (Throwable $e) { /* classement impossible : la suggestion reste */ }
+        }
+        // Trace lisible sur la fiche : le calcul doit pouvoir être discuté,
+        // donc consultable — un classement opaque n'est pas corrigeable.
+        $lines = array_map(fn ($d) => '• ' . $d['label'] . ' → ' . $d['answer'] . ' (' . ($d['points'] >= 0 ? '+' : '') . $d['points'] . ')', $detail);
+        try {
+            msg_create([
+                'prospect' => $name !== '' ? $name : null, 'direction' => 'entrant', 'channel' => 'note',
+                'subject' => 'Questionnaire « ' . $def['name'] . ' » — score ' . $score . ($code !== '' ? ' → palier ' . $code : ''),
+                'body' => implode("\n", $lines) . "\n\nTotal : " . $score
+                    . ($applied ? "\nClassement appliqué automatiquement (candidat non classé)."
+                        : ($current !== '' ? "\nCandidat déjà classé " . $current . " — aucun changement, à arbitrer." : '')),
+                'tags' => ['Questionnaire', 'Score'],
+            ], 'Questionnaire public');
+        } catch (Throwable $e) { /* journal indisponible : le score reste enregistré */ }
+        audit_log('public_form_submitted', 'candidate', $email, ['form' => $fid, 'score' => $score, 'tier' => $code, 'applied' => $applied]);
+        out(['ok' => true, 'score' => $score, 'tier' => $code, 'applied' => $applied]);
+    }
+
     /* --- everything below requires an authenticated consultant --- */
     require_crm_auth();
+
+    /* --- Lien nominatif vers la page publique d'un questionnaire. --- */
+    if ($method === 'POST' && preg_match('#^/forms/(\d+)/link$#', $path, $m)) {
+        ensure_forms_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $fid = (int) $m[1];
+        $email = strtolower(trim((string) ($b['email'] ?? '')));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) out(['error' => 'email_invalid'], 422);
+        $name = mb_substr(trim((string) ($b['candidate'] ?? '')), 0, 190);
+        if ($name === '') {
+            try {
+                $q = db()->prepare('SELECT name FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
+                $q->execute([$email]);
+                $name = (string) ($q->fetchColumn() ?: '');
+            } catch (Throwable $e) { /* fiche absente : lien sans nom */ }
+        }
+        $ok = false;
+        foreach (forms_all(true) as $f) if ((int) $f['id'] === $fid) { $ok = true; break; }
+        if (!$ok) out(['error' => 'not_found'], 404);
+        $days = max(1, min(120, (int) ($b['days'] ?? 30)));
+        $tok = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        $u = crm_current_user();
+        try {
+            db()->prepare('INSERT INTO crm_form_tokens (form_id, email, candidate, token_hash, expires_at, created_by)
+                           VALUES (?,?,?,?,(NOW() + INTERVAL ? DAY),?)')
+                ->execute([$fid, $email, $name, form_token_hash($tok), $days, mb_substr((string) ($u['name'] ?? ''), 0, 160)]);
+        } catch (Throwable $e) {
+            error_log('form link: ' . $e->getMessage());
+            out(['error' => 'link_failed'], 500);
+        }
+        audit_log('form_link_issued', 'candidate', $email, ['form' => $fid, 'days' => $days]);
+        out(['ok' => true, 'link' => rtrim(crm_portal_url(), '/') . '/#q=' . $tok, 'days' => $days]);
+    }
 
     /* --- Relances & inactivité --- */
     // Simulation : ce que le moteur ferait aujourd'hui, groupé par étape, sans rien exécuter.

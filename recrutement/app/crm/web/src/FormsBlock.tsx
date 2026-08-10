@@ -11,6 +11,10 @@ const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border
 
 const NEW_FIELD = (): FormField => ({ label: '', ftype: 'text', options: [], required: false, help: '' })
 const hasOptions = (t: FormFieldType) => t === 'choice' || t === 'multi'
+/** Types dont une réponse peut valoir des points (voir form_field_scorable côté API). */
+const scorable = (t: FormFieldType) => t === 'choice' || t === 'multi' || t === 'bool'
+/** Réponses pondérables d'un champ : ses options, ou Oui/Non pour un booléen. */
+const scoreOpts = (f: FormField) => (f.ftype === 'bool' ? ['Oui', 'Non'] : f.options.filter((o) => o.trim() !== ''))
 
 /**
  * Bibliothèque des formulaires du parcours.
@@ -208,10 +212,51 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
                       placeholder={'Oui\nNon\nJe ne sais pas'} />
                   </div>
                 )}
+                {/* Pondération : ce qui alimente le score, donc le palier A/B/C/D.
+                    Réservée aux réponses fermées — pondérer du texte libre
+                    demanderait d'interpréter, donc d'arbitrer. */}
+                {scorable(f.ftype) && scoreOpts(f).length > 0 && (
+                  <div style={{ marginTop: 10 }}>
+                    <label style={label}>Points par réponse <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(pour le score de priorité)</span></label>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {scoreOpts(f).map((o) => (
+                        <div key={o} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <span style={{ flex: 1, minWidth: 0, fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o}</span>
+                          <input type="number" value={String(f.points?.[o] ?? 0)}
+                            onChange={(e) => patch(i, { points: { ...(f.points ?? {}), [o]: parseInt(e.target.value, 10) || 0 } })}
+                            style={{ ...input, background: '#fff', width: 92, flex: '0 0 auto', textAlign: 'right' }} />
+                          <span style={{ fontSize: '12px', color: '#8A847C', flex: '0 0 auto', width: 26 }}>pts</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
 
+          {(() => {
+            // Un formulaire qui plafonne à 60 ne produira jamais de A : le total
+            // maximum est la seule façon de voir si les seuils sont atteignables.
+            const max = fields.reduce((acc, f) => {
+              if (!scorable(f.ftype) || !f.points) return acc
+              const vals = scoreOpts(f).map((o) => f.points?.[o] ?? 0)
+              if (vals.length === 0) return acc
+              // Choix multiple : toutes les réponses positives peuvent se cumuler.
+              return acc + (f.ftype === 'multi' ? vals.filter((v) => v > 0).reduce((a, b) => a + b, 0) : Math.max(...vals))
+            }, 0)
+            if (max === 0) return null
+            return (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 11, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: '12px 14px', marginTop: 12 }}>
+                <span style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.02em' }}>{max}</span>
+                <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.55 }}>
+                  <b style={{ color: '#232220', fontSize: '12.5px' }}>Total maximum de ce formulaire</b><br />
+                  Comparez-le aux seuils de <b>Paramètres → Priorités</b> (A ≥ 70, B 50-69, C 30-49, D 0-29) :
+                  un total plus bas que le seuil A ne produira jamais de candidat A.
+                </div>
+              </div>
+            )
+          })()}
           <button style={{ ...btn, marginTop: 12 }} onClick={() => setFields((l) => [...l, NEW_FIELD()])}>+ Ajouter une question</button>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 18, flexWrap: 'wrap' }}>

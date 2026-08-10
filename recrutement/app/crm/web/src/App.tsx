@@ -7,7 +7,7 @@ import {
 import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone } from './Priority'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, createReminder, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { directLoginLink, formPublicLink, getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, createReminder, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -897,7 +897,22 @@ export default function App() {
     // Formulaire (micro-module « Questionnaire ») rattaché à l'étape : lien
     // direct vers l'espace candidat, qui ouvre le questionnaire en un clic.
     const stageForm = stageModules.find((sm) => sm.stageIdx === stageIdx && sm.enabled && sm.moduleKey === 'questionnaire' && Number((sm.config as { formId?: number } | null)?.formId ?? 0) > 0)
-    vars.formulaire = stageForm ? `${location.origin}/espace-candidat/#form=${Number((stageForm.config as { formId?: number }).formId)}` : ''
+    vars.formulaire = ''
+    // Page publique du questionnaire : jeton nominatif, sans compte ni mot de
+    // passe. Elle remplace l'ancien deeplink, qui transportait le VRAI mot de
+    // passe du candidat dans l'URL et l'obligeait à entrer dans son espace —
+    // c'est au premier contact que ce détour faisait abandonner.
+    let publicForm = false
+    if (stageForm && c.email) {
+      const fid = Number((stageForm.config as { formId?: number }).formId)
+      const link = await formPublicLink(fid, c.email, c.name)
+      if (link) { vars.formulaire = link; publicForm = true }
+      // Lien impossible (table indisponible) : on retombe sur l'ancien chemin,
+      // connecté, plutôt que d'envoyer un e-mail sans questionnaire.
+      else vars.formulaire = `${location.origin}/espace-candidat/#form=${fid}`
+    } else if (stageForm) {
+      vars.formulaire = `${location.origin}/espace-candidat/#form=${Number((stageForm.config as { formId?: number }).formId)}`
+    }
     // {mdp} / {portail} : le modèle réclame les identifiants de l'espace
     // candidat. On ouvre le compte (ou on lui remet un mot de passe neuf) au
     // moment de composer le message — le serveur ne garde pas le mot de passe
@@ -908,7 +923,7 @@ export default function App() {
     // Identifiants requis : si le modèle les réclame ({mdp}/{portail}), OU si un
     // questionnaire est relié à l'étape — le deeplink du formulaire embarque
     // alors les identifiants (&u=…&k=…) et connecte le candidat tout seul.
-    if (used.has('mdp') || used.has('portail') || vars.formulaire) {
+    if (used.has('mdp') || used.has('portail') || (vars.formulaire && !publicForm)) {
       const acc = await issuePortalAccess(c.email, { name: c.name, zone: c.zone })
       if (!acc && (used.has('mdp') || used.has('portail'))) {
         showFlash(false, `Impossible d'ouvrir l'espace candidat de ${c.name} — e-mail non composé.`)
@@ -916,7 +931,7 @@ export default function App() {
       }
       if (acc) {
         if (used.has('mdp') || used.has('portail')) { vars.mdp = acc.password; vars.portail = acc.portalUrl }
-        if (vars.formulaire) vars.formulaire += `&u=${encodeURIComponent(c.email || '')}&k=${encodeURIComponent(acc.password)}`
+        if (vars.formulaire && !publicForm) vars.formulaire += `&u=${encodeURIComponent(c.email || '')}&k=${encodeURIComponent(acc.password)}`
         secret = acc.password
       }
       // Compte impossible à ouvrir mais modèle sans {mdp} : le lien du

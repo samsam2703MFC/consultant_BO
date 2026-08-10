@@ -245,7 +245,11 @@ export const FORM_FIELD_TYPES: { value: FormFieldType; label: string; hint: stri
 ]
 export const formFieldType = (t: string) => FORM_FIELD_TYPES.find((x) => x.value === t) ?? FORM_FIELD_TYPES[0]
 
-export type FormField = { id?: number; label: string; ftype: FormFieldType; options: string[]; required: boolean; help: string }
+export type FormField = {
+  id?: number; label: string; ftype: FormFieldType; options: string[]; required: boolean; help: string
+  /** Pondération { réponse : points } — champs à choix uniquement. */
+  points?: Record<string, number>
+}
 export type CrmForm = { id: number; position: number; name: string; intro: string; archived: boolean; fields: FormField[]; createdBy?: string; createdAt?: string }
 
 export async function listForms(includeArchived = false): Promise<CrmForm[]> {
@@ -1485,4 +1489,18 @@ export async function sendSms(candidate: string, text?: string): Promise<{ ok: b
     const d = await r.json().catch(() => null)
     return { ok: !!d?.ok, to: d?.to, bcc: d?.bcc, bccOk: !!d?.bccOk, error: d?.message || d?.error || (r.ok ? '' : 'error') }
   } catch { return { ok: false, error: 'network' } }
+}
+
+
+/** Lien nominatif vers la page publique d'un questionnaire (un candidat, un formulaire). */
+export async function formPublicLink(formId: number, email: string, candidate?: string, days = 30): Promise<string> {
+  try {
+    const r = await apiFetch(`/forms/${formId}/link`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, candidate: candidate ?? '', days }),
+    })
+    if (!r.ok) return ''
+    const d = await r.json().catch(() => null)
+    return String(d?.link ?? '')
+  } catch { return '' }
 }
