@@ -11,15 +11,25 @@
 import { useState } from 'react'
 import type { FormField } from '../lib/api'
 import { RUBY, INK, MUT, FNT } from '../lib/theme'
+import { t, type Lang, type Strings } from '../lib/i18n'
 
-/** Le champ de saisie correspondant au type de réponse choisi dans le CRM. */
-export function Field({ f, value, onChange, onToggle, style }: {
+/**
+ * Le champ de saisie correspondant au type de réponse choisi dans le CRM.
+ *
+ * `lang` ne change QUE l'affichage. Les valeurs émises restent en français —
+ * « Oui »/« Non » portent la pondération, les trimestres et les périodes sont
+ * relus tels quels par la fiche CRM. L'espace candidat reste en français et
+ * n'a donc rien à passer.
+ */
+export function Field({ f, value, onChange, onToggle, style, lang = 'fr' }: {
   f: FormField
   value: string | string[] | undefined
   onChange: (v: string) => void
   onToggle: (opt: string) => void
   style: React.CSSProperties
+  lang?: Lang
 }) {
+  const L = t(lang)
   const s = typeof value === 'string' ? value : ''
   const arr = Array.isArray(value) ? value : []
 
@@ -30,13 +40,14 @@ export function Field({ f, value, onChange, onToggle, style }: {
     return <input value={s} onChange={(e) => onChange(e.target.value)} inputMode="numeric" style={style} />
   }
   if (f.ftype === 'date') {
-    return <DateSelect value={s} onChange={onChange} style={style} />
+    return <DateSelect value={s} onChange={onChange} style={style} L={L} />
   }
   if (f.ftype === 'bool') {
     return (
       <div style={{ display: 'flex', gap: 8 }}>
-        {['Oui', 'Non'].map((o) => (
-          <button key={o} type="button" onClick={() => onChange(o)} style={pill(s === o)}>{o}</button>
+        {/* La valeur reste « Oui »/« Non » : les points y sont indexés. */}
+        {([['Oui', L.yes], ['Non', L.no]] as const).map(([val, label]) => (
+          <button key={val} type="button" onClick={() => onChange(val)} style={pill(s === val)}>{label}</button>
         ))}
       </div>
     )
@@ -51,20 +62,20 @@ export function Field({ f, value, onChange, onToggle, style }: {
     )
   }
   if (f.ftype === 'periode') {
-    return <PeriodeField value={s} onChange={onChange} style={style} />
+    return <PeriodeField value={s} onChange={onChange} style={style} L={L} />
   }
   if (f.ftype === 'trimestre') {
     // Liste verticale : un trimestre par ligne, plus lisible qu'un nuage de pastilles.
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 7, alignItems: 'stretch' }}>
-        {quarterOptions().map((o) => (
-          <button key={o} type="button" onClick={() => onChange(o)} style={{ ...pill(s === o), textAlign: 'left', borderRadius: 10, width: '100%' }}>{o}</button>
+        {quarterOptions(L).map(({ value: val, label }) => (
+          <button key={val} type="button" onClick={() => onChange(val)} style={{ ...pill(s === val), textAlign: 'left', borderRadius: 10, width: '100%' }}>{label}</button>
         ))}
       </div>
     )
   }
   if (f.ftype === 'experience') {
-    return <ExperienceField value={s} onChange={onChange} style={style} />
+    return <ExperienceField value={s} onChange={onChange} style={style} L={L} />
   }
   if (f.ftype === 'multi') {
     return (
@@ -100,20 +111,17 @@ const labelToMonth = (l: string) => {          // "01/2026" -> "2026-01"
   const [mo, y] = (l || '').split('/'); return mo && y ? `${y}-${mo}` : ''
 }
 
-const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-              'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
-
 /**
- * Choix d'un mois, en français.
+ * Choix d'un mois, écrit en toutes lettres.
  *
  * `<input type="month">` s'affiche dans la langue du NAVIGATEUR, pas dans
  * celle de la page : un candidat sous Windows en anglais lisait « August 2026 »
  * et un gabarit « ----- ---- » au lieu du format attendu. Deux listes rendent
- * l'affichage indépendant du poste du candidat. La valeur émise ne change
- * pas — « AAAA-MM » — donc rien en aval n'est touché.
+ * l'affichage indépendant du poste du candidat, et suivent la langue choisie.
+ * La valeur émise ne change pas — « AAAA-MM » — donc rien en aval n'est touché.
  */
-function MonthSelect({ value, onChange, style }: {
-  value: string; onChange: (v: string) => void; style: React.CSSProperties
+function MonthSelect({ value, onChange, style, L }: {
+  value: string; onChange: (v: string) => void; style: React.CSSProperties; L: Strings
 }) {
   const [y, m] = value ? value.split('-') : ['', '']
   const now = new Date().getFullYear()
@@ -123,14 +131,14 @@ function MonthSelect({ value, onChange, style }: {
   const sel: React.CSSProperties = { ...style, width: 'auto', padding: '8px 10px', cursor: 'pointer' }
   return (
     <span style={{ display: 'inline-flex', gap: 6 }}>
-      <select value={m} onChange={(e) => emit(y || String(now), e.target.value)} style={sel} aria-label="Mois">
-        <option value="">Mois</option>
-        {MOIS.map((label, i) => (
+      <select value={m} onChange={(e) => emit(y || String(now), e.target.value)} style={sel} aria-label={L.month}>
+        <option value="">{L.month}</option>
+        {L.months.map((label, i) => (
           <option key={label} value={String(i + 1).padStart(2, '0')}>{label}</option>
         ))}
       </select>
-      <select value={y} onChange={(e) => emit(e.target.value, m || '01')} style={sel} aria-label="Année">
-        <option value="">Année</option>
+      <select value={y} onChange={(e) => emit(e.target.value, m || '01')} style={sel} aria-label={L.year}>
+        <option value="">{L.year}</option>
         {years.map((yy) => <option key={yy} value={String(yy)}>{yy}</option>)}
       </select>
     </span>
@@ -139,8 +147,8 @@ function MonthSelect({ value, onChange, style }: {
 
 /** Choix d'une date complète, en français — même raison que MonthSelect.
  *  La valeur reste au format ISO « AAAA-MM-JJ » déjà enregistré. */
-function DateSelect({ value, onChange, style }: {
-  value: string; onChange: (v: string) => void; style: React.CSSProperties
+function DateSelect({ value, onChange, style, L }: {
+  value: string; onChange: (v: string) => void; style: React.CSSProperties; L: Strings
 }) {
   const [y, m, d] = value ? value.split('-') : ['', '', '']
   const now = new Date().getFullYear()
@@ -149,18 +157,18 @@ function DateSelect({ value, onChange, style }: {
   const sel: React.CSSProperties = { ...style, width: 'auto', padding: '8px 10px', cursor: 'pointer' }
   return (
     <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
-      <select value={d} onChange={(e) => emit(e.target.value, m || '01', y || String(now))} style={sel} aria-label="Jour">
-        <option value="">Jour</option>
+      <select value={d} onChange={(e) => emit(e.target.value, m || '01', y || String(now))} style={sel} aria-label={L.day}>
+        <option value="">{L.day}</option>
         {Array.from({ length: days }, (_, i) => String(i + 1).padStart(2, '0')).map((dd) => (
           <option key={dd} value={dd}>{Number(dd)}</option>
         ))}
       </select>
-      <select value={m} onChange={(e) => emit(d || '01', e.target.value, y || String(now))} style={sel} aria-label="Mois">
-        <option value="">Mois</option>
-        {MOIS.map((label, i) => <option key={label} value={String(i + 1).padStart(2, '0')}>{label}</option>)}
+      <select value={m} onChange={(e) => emit(d || '01', e.target.value, y || String(now))} style={sel} aria-label={L.month}>
+        <option value="">{L.month}</option>
+        {L.months.map((label, i) => <option key={label} value={String(i + 1).padStart(2, '0')}>{label}</option>)}
       </select>
-      <select value={y} onChange={(e) => emit(d || '01', m || '01', e.target.value)} style={sel} aria-label="Année">
-        <option value="">Année</option>
+      <select value={y} onChange={(e) => emit(d || '01', m || '01', e.target.value)} style={sel} aria-label={L.year}>
+        <option value="">{L.year}</option>
         {Array.from({ length: 106 }, (_, i) => now + 5 - i).map((yy) => (
           <option key={yy} value={String(yy)}>{yy}</option>
         ))}
@@ -170,7 +178,7 @@ function DateSelect({ value, onChange, style }: {
 }
 
 /** Période « de … à … » — deux mois. */
-function PeriodeField({ value, onChange, style }: { value: string; onChange: (v: string) => void; style: React.CSSProperties }) {
+function PeriodeField({ value, onChange, style, L }: { value: string; onChange: (v: string) => void; style: React.CSSProperties; L: Strings }) {
   const m = value.match(/^de (\S+) à (\S+)$/)
   const from = m ? labelToMonth(m[1]) : ''
   const to = m ? labelToMonth(m[2]) : ''
@@ -178,10 +186,10 @@ function PeriodeField({ value, onChange, style }: { value: string; onChange: (v:
   return (
     <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
       <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 7 }}>
-        De <MonthSelect value={from} onChange={(v) => emit(v, to)} style={style} />
+        {L.from} <MonthSelect value={from} onChange={(v) => emit(v, to)} style={style} L={L} />
       </label>
       <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 7 }}>
-        à <MonthSelect value={to} onChange={(v) => emit(from, v)} style={style} />
+        {L.to} <MonthSelect value={to} onChange={(v) => emit(from, v)} style={style} L={L} />
       </label>
     </div>
   )
@@ -190,14 +198,15 @@ function PeriodeField({ value, onChange, style }: { value: string; onChange: (v:
 /** Trimestres proposés : « Dès que possible » puis les 6 prochains, en toutes
  *  lettres (« 1er Trimestre 2026 ») — affichés en liste, l'un au-dessus de
  *  l'autre. */
-function quarterOptions(): string[] {
-  const names = ['1er', '2e', '3e', '4e']
-  const out = ['Dès que possible']
+function quarterOptions(L: Strings): { value: string; label: string }[] {
+  const fr = ['1er', '2e', '3e', '4e']
+  const out: { value: string; label: string }[] = [{ value: 'Dès que possible', label: L.asap }]
   const now = new Date()
   let q = Math.floor(now.getMonth() / 3) + 1
   let y = now.getFullYear()
   for (let i = 0; i < 6; i++) {
-    out.push(`${names[q - 1]} Trimestre ${y}`)
+    // Valeur toujours en français : c'est elle que lit la fiche CRM.
+    out.push({ value: `${fr[q - 1]} Trimestre ${y}`, label: L.quarter(q, y) })
     q++; if (q > 4) { q = 1; y++ }
   }
   return out
@@ -229,7 +238,7 @@ const lineToExp = (l: string): Exp => {
  *  vide) disparaissait aussitôt si on la dérivait de la valeur — le bouton
  *  « + Ajouter » semblait ne rien faire. */
 const MAX_EXPERIENCES = 3
-function ExperienceField({ value, onChange, style }: { value: string; onChange: (v: string) => void; style: React.CSSProperties }) {
+function ExperienceField({ value, onChange, style, L }: { value: string; onChange: (v: string) => void; style: React.CSSProperties; L: Strings }) {
   const [entries, setEntries] = useState<Exp[]>(() =>
     (value.trim() ? value.split('\n').map(lineToExp) : [{ from: '', to: '', poste: '', resp: '' }]).slice(0, MAX_EXPERIENCES))
   const emit = (list: Exp[]) => {
@@ -240,35 +249,35 @@ function ExperienceField({ value, onChange, style }: { value: string; onChange: 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ fontSize: 12.5, color: MUT, lineHeight: 1.5 }}>
-        Vos <b style={{ color: INK }}>3 dernières expériences professionnelles</b>, de la plus récente à la plus ancienne.
+        {L.expIntro[0]}<b style={{ color: INK }}>{L.expIntro[1]}</b>{L.expIntro[2]}
       </div>
       {entries.map((e, i) => (
         <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 12, padding: '12px 13px' }}>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 9 }}>
             <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 6 }}>
-              De <MonthSelect value={e.from} onChange={(v) => patch(i, { from: v })} style={style} />
+              {L.from} <MonthSelect value={e.from} onChange={(v) => patch(i, { from: v })} style={style} L={L} />
             </label>
             {/* « Poste actuel » n'a de sens que sur l'expérience la plus récente
                 (la première) : cochée, elle n'a pas de mois de fin. */}
             {!(i === 0 && e.to === '') && (
               <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 6 }}>
-                à <MonthSelect value={e.to} onChange={(v) => patch(i, { to: v })} style={style} />
+                {L.to} <MonthSelect value={e.to} onChange={(v) => patch(i, { to: v })} style={style} L={L} />
               </label>
             )}
             {i === 0 && (
               <label style={{ fontSize: 12.5, color: INK, display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
                 <input type="checkbox" checked={e.to === ''} onChange={(ev) => patch(i, { to: ev.target.checked ? '' : e.from })} style={{ width: 15, height: 15, accentColor: RUBY }} />
-                Poste actuel
+                {L.currentJob}
               </label>
             )}
           </div>
-          <input value={e.poste} onChange={(ev) => patch(i, { poste: ev.target.value })} placeholder="Poste occupé — ex. Responsable de magasin" style={{ ...style, marginBottom: 9 }} />
+          <input value={e.poste} onChange={(ev) => patch(i, { poste: ev.target.value })} placeholder={L.expRole} style={{ ...style, marginBottom: 9 }} />
           <input value={e.resp} onChange={(ev) => patch(i, { resp: ev.target.value })}
-            placeholder="Responsabilités — ex. équipe de 6 personnes, ouverture/fermeture, gestion des stocks" style={style} />
+            placeholder={L.expResp} style={style} />
           {entries.length > 1 && (
             <button type="button" onClick={() => emit(entries.filter((_, ei) => ei !== i))}
               style={{ marginTop: 9, background: 'transparent', border: 'none', color: RUBY, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>
-              Retirer cette expérience
+              {L.expRemove}
             </button>
           )}
         </div>
@@ -276,10 +285,10 @@ function ExperienceField({ value, onChange, style }: { value: string; onChange: 
       {entries.length < MAX_EXPERIENCES ? (
         <button type="button" onClick={() => emit([...entries, { from: '', to: '', poste: '', resp: '' }])}
           style={{ alignSelf: 'flex-start', background: '#fff', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', borderRadius: 999, padding: '8px 16px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-          + Ajouter une expérience ({entries.length}/{MAX_EXPERIENCES})
+          {L.expAdd(entries.length, MAX_EXPERIENCES)}
         </button>
       ) : (
-        <div style={{ fontSize: 12, color: FNT }}>Maximum {MAX_EXPERIENCES} expériences — indiquez les plus significatives.</div>
+        <div style={{ fontSize: 12, color: FNT }}>{L.expMax(MAX_EXPERIENCES)}</div>
       )}
     </div>
   )

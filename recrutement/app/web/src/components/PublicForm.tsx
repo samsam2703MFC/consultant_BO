@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react'
 import { API_BASE } from '../lib/api'
 import { Field } from './FormFields'
+import { detectLang, t, type Lang } from '../lib/i18n'
 
 const ACCENT = '#8D1D2C'
 // L'espace candidat est servi sous un sous-chemin (/espace-candidat/). Un
@@ -32,6 +33,9 @@ export default function PublicForm({ token }: { token: string }) {
   const [sent, setSent] = useState(false)
   const [missing, setMissing] = useState<number | null>(null)
   const [logoKo, setLogoKo] = useState(false)
+  // Langue du navigateur du candidat, qu'il peut forcer depuis le bandeau.
+  const [lang, setLang] = useState<Lang>(detectLang)
+  const L = t(lang)
 
   useEffect(() => {
     // Une réponse qui n'est pas du JSON signale presque toujours une adresse
@@ -42,10 +46,15 @@ export default function PublicForm({ token }: { token: string }) {
       .then(async (r) => {
         const d = await r.json().catch(() => null)
         if (d?.ok) { setDef(d as Def); return }
+        // Jeton refusé : le serveur répond en français, on affiche notre
+        // version traduite ; les autres messages restent tels quels.
+        if (d?.error === 'bad_token') { setErr(L.linkDead); return }
         if (d?.message) { setErr(d.message); return }
-        setErr(d ? "Ce lien n'est plus valable." : `Le serveur n'a pas répondu comme prévu (erreur ${r.status}).`)
+        setErr(d ? L.linkDead : L.unexpected(r.status))
       })
-      .catch(() => setErr('Connexion impossible. Réessayez dans un instant.'))
+      .catch(() => setErr(L.offline))
+    // La langue ne relance pas l'appel : seuls les textes de repli changent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
   const set = (id: number, v: string | string[]) => { setAnswers((a) => ({ ...a, [id]: v })); setMissing(null) }
@@ -76,14 +85,14 @@ export default function PublicForm({ token }: { token: string }) {
       })
       const d = await r.json().catch(() => null)
       if (d?.ok) setSent(true)
-      else { setBusy(false); setErr(d?.message || `L'envoi a échoué (erreur ${r.status}). Réessayez.`) }
-    } catch { setBusy(false); setErr('Connexion impossible. Réessayez dans un instant.') }
+      else { setBusy(false); setErr(d?.message || L.sendFailed(r.status)) }
+    } catch { setBusy(false); setErr(L.offline) }
   }
 
   const shell = (inner: React.ReactNode) => (
     <div style={{ minHeight: '100vh', background: '#EDEAE4', fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', WebkitFontSmoothing: 'antialiased', padding: '28px 16px 40px' }}>
       <div style={{ maxWidth: 700, margin: '0 auto', background: '#FCFBF8', borderRadius: 16, overflow: 'hidden', boxShadow: '0 8px 30px rgba(28,25,22,.12)' }}>
-        <div style={{ background: '#232220', padding: '24px 30px' }}>
+        <div style={{ background: '#232220', padding: '24px 30px', display: 'flex', alignItems: 'center', gap: 16 }}>
           {/* Le vrai logo de la marque. Si le fichier manque (déploiement
               partiel), on retombe sur le mot-clé composé : un bandeau vide
               donnerait au candidat une page qui ne ressemble à personne. */}
@@ -96,6 +105,21 @@ export default function PublicForm({ token }: { token: string }) {
             <img src="img/logo-white.png" alt="L'Atelier By" onError={() => setLogoKo(true)}
               style={{ height: 34, width: 'auto', display: 'block' }} />
           )}
+          {/* La langue du navigateur n'est pas toujours celle qu'on veut lire :
+              un poste partagé, un ordinateur du travail. Le choix reste offert. */}
+          <div style={{ marginLeft: 'auto', display: 'flex', gap: 2 }}>
+            {(['fr', 'nl'] as const).map((code) => (
+              <button key={code} type="button" onClick={() => setLang(code)}
+                aria-pressed={lang === code}
+                style={{
+                  border: 'none', background: lang === code ? 'rgba(255,255,255,.16)' : 'transparent',
+                  color: lang === code ? '#fff' : '#8A847C', borderRadius: 7, padding: '4px 9px',
+                  fontSize: 11.5, fontWeight: 600, letterSpacing: '.08em', cursor: 'pointer', fontFamily: 'inherit',
+                }}>
+                {code.toUpperCase()}
+              </button>
+            ))}
+          </div>
         </div>
         <div style={{ padding: '26px 30px 30px' }}>{inner}</div>
       </div>
@@ -104,18 +128,18 @@ export default function PublicForm({ token }: { token: string }) {
 
   if (err && !def) return shell(
     <>
-      <h1 style={{ fontSize: 21, fontWeight: 400, margin: '0 0 6px' }}>Lien indisponible</h1>
+      <h1 style={{ fontSize: 21, fontWeight: 400, margin: '0 0 6px' }}>{L.linkTitle}</h1>
       <p style={{ fontSize: 13.5, color: '#8A847C', lineHeight: 1.6, margin: 0 }}>{err}</p>
     </>
   )
-  if (!def) return shell(<p style={{ fontSize: 13.5, color: '#B8B2A8' }}>Chargement…</p>)
+  if (!def) return shell(<p style={{ fontSize: 13.5, color: '#B8B2A8' }}>{L.loading}</p>)
 
   if (sent) return shell(
     <>
       <div style={{ fontSize: 34, marginBottom: 8 }}>✓</div>
-      <h1 style={{ fontSize: 22, fontWeight: 400, margin: '0 0 6px' }}>Merci{def.firstName ? `, ${def.firstName}` : ''} !</h1>
+      <h1 style={{ fontSize: 22, fontWeight: 400, margin: '0 0 6px' }}>{L.thanks}{def.firstName ? `, ${def.firstName}` : ''} !</h1>
       <p style={{ fontSize: 13.5, color: '#8A847C', lineHeight: 1.6, margin: 0 }}>
-        Vos réponses nous sont bien parvenues. Nous revenons vers vous très vite pour la suite.
+        {L.thanksBody}
       </p>
     </>
   )
@@ -130,10 +154,10 @@ export default function PublicForm({ token }: { token: string }) {
   return shell(
     <>
       <h1 style={{ fontSize: 22, fontWeight: 400, letterSpacing: '-.01em', margin: '0 0 5px' }}>
-        Bonjour{def.firstName ? ` ${def.firstName}` : ''} 👋
+        {L.hello}{def.firstName ? ` ${def.firstName}` : ''} 👋
       </h1>
       <p style={{ fontSize: 13, color: '#8A847C', lineHeight: 1.6, margin: '0 0 22px' }}>
-        {def.intro || "Quelques questions pour préparer notre échange. Vos réponses nous permettent de vous proposer l'emplacement et l'accompagnement qui vous correspondent."}
+        {def.intro || L.introDefault}
       </p>
 
       {def.fields.map((f) => {
@@ -145,9 +169,9 @@ export default function PublicForm({ token }: { token: string }) {
             {f.help && <div style={hint}>{f.help}</div>}
             {/* Exactement les champs de l'espace candidat : « période »,
                 « trimestre » et « parcours professionnel » compris. */}
-            <Field f={f as never} value={v} style={box}
+            <Field f={f as never} value={v} style={box} lang={lang}
               onChange={(nv) => set(f.id, nv)} onToggle={(o) => toggleMulti(f.id, o)} />
-            {bad && <div style={{ fontSize: 12, color: ACCENT, marginTop: 7, fontWeight: 500 }}>⚠ Cette question est obligatoire.</div>}
+            {bad && <div style={{ fontSize: 12, color: ACCENT, marginTop: 7, fontWeight: 500 }}>{L.required}</div>}
           </div>
         )
       })}
@@ -155,11 +179,11 @@ export default function PublicForm({ token }: { token: string }) {
       {err && <div style={{ background: '#FBEEEF', border: '1px solid rgba(155,44,44,.24)', color: '#9B2C2C', borderRadius: 10, padding: '10px 12px', fontSize: 12.5, marginBottom: 12 }}>{err}</div>}
       <button onClick={submit} disabled={busy}
         style={{ width: '100%', border: 'none', background: busy ? '#C7C1B6' : ACCENT, color: '#fff', borderRadius: 999, padding: 14, fontSize: 14.5, fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit' }}>
-        {busy ? 'Envoi…' : 'Envoyer mes réponses'}
+        {busy ? L.sending : L.send}
       </button>
       <p style={{ fontSize: 11.5, color: '#B8B2A8', textAlign: 'center', margin: '12px 0 0', lineHeight: 1.6 }}>
-        Vos réponses ne sont visibles que par l'équipe L'Atelier By.<br />
-        Ce lien vous est personnel — ne le transférez pas.
+        {L.privacy}<br />
+        {L.personal}
       </p>
     </>
   )
