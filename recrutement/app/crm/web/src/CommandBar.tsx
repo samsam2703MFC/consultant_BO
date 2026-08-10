@@ -19,7 +19,7 @@ const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 export type CommandKind =
-  | 'fiche' | 'etape' | 'mail' | 'rendezvous' | 'reminderDone' | 'stop' | 'priorite'
+  | 'fiche' | 'etape' | 'mail' | 'compose' | 'rendezvous' | 'reminderDone' | 'stop' | 'priorite'
   | 'goto-accueil' | 'goto-candidates' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse'
 
 export type Command = { kind: CommandKind; candidate?: string; label: string; icon: string; hint?: string }
@@ -85,7 +85,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
       if (due) out.push({ group: g, cmd: { kind: 'reminderDone', candidate: cand.name, label: 'Marquer le rappel comme traité', icon: '📞', hint: due.reason }, sub: due.reason })
       out.push({ group: g, cmd: { kind: 'fiche', candidate: cand.name, label: 'Ouvrir le dossier', icon: '📂' } })
       out.push({ group: g, cmd: { kind: 'etape', candidate: cand.name, label: `Ouvrir l'étape ${clamp(cand.stageIdx, stages.length) + 1} — ${stages[clamp(cand.stageIdx, stages.length)]?.name ?? ''}`, icon: '📍' } })
-      if (tier?.hasMail) out.push({ group: g, cmd: { kind: 'mail', candidate: cand.name, label: `Écrire — modèle de priorité ${tier.code}`, icon: '✉', hint: tier.mailSubject } })
+      out.push({ group: g, cmd: { kind: 'compose', candidate: cand.name, label: 'Écrire…', icon: '✉', hint: tier?.hasMail ? `modèle ${tier.code} suggéré` : undefined }, sub: tier?.hasMail ? `modèle ${tier.code} suggéré` : undefined })
       out.push({ group: g, cmd: { kind: 'rendezvous', candidate: cand.name, label: 'Planifier un rendez-vous', icon: '📅' } })
       out.push({ group: g, cmd: { kind: 'priorite', candidate: cand.name, label: 'Changer la priorité…', icon: '🎯', hint: cand.priority ? `actuellement ${cand.priority}` : 'non classé' } })
       if (!isAbandoned(cand)) out.push({ group: g, cmd: { kind: 'stop', candidate: cand.name, label: 'Arrêter le parcours…', icon: '⛔' } })

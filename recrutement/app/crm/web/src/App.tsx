@@ -6,6 +6,7 @@ import {
 } from './data'
 import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone } from './Priority'
 import CommandBar, { type Command } from './CommandBar'
+import Compose, { type ComposeChoice } from './Compose'
 import { getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, createReminder, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
@@ -266,6 +267,9 @@ export default function App() {
   // Barre de commande (Ctrl/⌘ + K) : atteindre une personne ou un écran, et
   // agir dessus, sans passer par les menus ni les filtres.
   const [cmdOpen, setCmdOpen] = useState(false)
+  // Écriture au candidat : entrée unique (fiche, barre de commande, agenda).
+  // `null` = fermée ; une chaîne vide = ouverte sans destinataire choisi.
+  const [compose, setCompose] = useState<string | null>(null)
   useEffect(() => { if (user) void followupNext().then(setFuNext) }, [user, s.openCand])
   const [candMsgs, setCandMsgs] = useState<Message[]>([])
   const [openStageEmail, setOpenStageEmail] = useState<number | null>(null)
@@ -1890,6 +1894,12 @@ export default function App() {
                   </div>
                 </button>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
+                  {/* Entrée unique d'écriture : un seul bouton, quatre modèles
+                      derrière — au lieu d'un bouton par type d'e-mail. */}
+                  {!candClosed && (
+                    <button onClick={() => setCompose(cd.name)} title={`Écrire à ${cd.name}`}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 34, borderRadius: 999, border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, padding: '0 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>✉ Écrire</button>
+                  )}
                   <button className="crm-gear" onClick={() => window.print()} aria-label="Imprimer le parcours" style={{ width: 34, height: 34, borderRadius: 9, border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}><Printer /></button>
                   <button onClick={() => set({ openCand: null, stageModalOpen: false, viewStage: null })} aria-label="Fermer" style={closeBtn}><Close /></button>
                 </div>
@@ -2841,6 +2851,30 @@ export default function App() {
           onSaved={(msg) => { setQuickNote(false); showFlash(true, msg) }}
         />
       )}
+      {/* Écrire au candidat — la décision (à qui · quel message) se prend ici ;
+          la relecture reste confiée aux aperçus déjà éprouvés. */}
+      <Compose open={compose !== null} initial={compose || null}
+        candidates={s.candidates} stages={s.stages} reminders={reminders} priorityTiers={priorityTiers}
+        onClose={() => setCompose(null)} onFlash={showFlash}
+        onPick={(c: ComposeChoice) => {
+          setCompose(null)
+          const idx = s.candidates.findIndex((x) => x.name === c.candidate)
+          const cc = idx >= 0 ? s.candidates[idx] : null
+          if (c.kind === 'priority') { openPriorityMail(c.candidate, false); return }
+          if (c.kind === 'stage') {
+            if (!cc) return
+            const si = clamp(cc.stageIdx, N)
+            void sendStageEmail(cc, s.stages[si], si, {
+              noEmail: `Renseignez l'e-mail de ${cc.name} dans sa fiche pour lui écrire.`,
+              noSmtp: "Connectez l'e-mail (⚙ dans Messagerie) pour envoyer ce message.",
+            })
+            return
+          }
+          // Documents : le panneau d'étape porte la visionneuse et les actions
+          // (⬇ 🖨 ✉ ✍). On y emmène, plutôt que d'en faire une copie ici.
+          if (idx >= 0) { forceStepRef.current = 'dossier'; set({ view: 'candidates', openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null }) }
+        }} />
+
       {/* Barre de commande — Ctrl/⌘ + K. Montée au plus haut niveau : elle doit
           s'ouvrir depuis n'importe quel écran, y compris par-dessus une modale. */}
       <CommandBar open={cmdOpen} onClose={() => setCmdOpen(false)}
@@ -2854,6 +2888,7 @@ export default function App() {
             case 'etape': if (idx >= 0) { forceStepRef.current = 'dossier'; set({ view: 'candidates', openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null }) } break
             case 'priorite': if (idx >= 0) { setCandInfoOpen(true); set({ view: 'candidates', openCand: idx, openIdx: null, stageModalOpen: false, viewStage: null }) } break
             case 'mail': if (c.candidate) openPriorityMail(c.candidate, false); break
+            case 'compose': if (c.candidate) setCompose(c.candidate); break
             case 'stop': if (c.candidate) openCandidateStop(c.candidate); break
             case 'rendezvous': if (c.candidate) { setApptFocus(c.candidate); set({ view: 'rendezvous', openIdx: null, openCand: null }) } break
             case 'reminderDone': {
