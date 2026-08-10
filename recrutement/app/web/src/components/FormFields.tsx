@@ -30,7 +30,7 @@ export function Field({ f, value, onChange, onToggle, style }: {
     return <input value={s} onChange={(e) => onChange(e.target.value)} inputMode="numeric" style={style} />
   }
   if (f.ftype === 'date') {
-    return <input type="date" value={s} onChange={(e) => onChange(e.target.value)} style={style} />
+    return <DateSelect value={s} onChange={onChange} style={style} />
   }
   if (f.ftype === 'bool') {
     return (
@@ -100,6 +100,75 @@ const labelToMonth = (l: string) => {          // "01/2026" -> "2026-01"
   const [mo, y] = (l || '').split('/'); return mo && y ? `${y}-${mo}` : ''
 }
 
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+              'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+
+/**
+ * Choix d'un mois, en français.
+ *
+ * `<input type="month">` s'affiche dans la langue du NAVIGATEUR, pas dans
+ * celle de la page : un candidat sous Windows en anglais lisait « August 2026 »
+ * et un gabarit « ----- ---- » au lieu du format attendu. Deux listes rendent
+ * l'affichage indépendant du poste du candidat. La valeur émise ne change
+ * pas — « AAAA-MM » — donc rien en aval n'est touché.
+ */
+function MonthSelect({ value, onChange, style }: {
+  value: string; onChange: (v: string) => void; style: React.CSSProperties
+}) {
+  const [y, m] = value ? value.split('-') : ['', '']
+  const now = new Date().getFullYear()
+  // Assez large pour un parcours professionnel comme pour un projet à venir.
+  const years = Array.from({ length: 56 }, (_, i) => now + 5 - i)
+  const emit = (ny: string, nm: string) => onChange(ny && nm ? `${ny}-${nm}` : '')
+  const sel: React.CSSProperties = { ...style, width: 'auto', padding: '8px 10px', cursor: 'pointer' }
+  return (
+    <span style={{ display: 'inline-flex', gap: 6 }}>
+      <select value={m} onChange={(e) => emit(y || String(now), e.target.value)} style={sel} aria-label="Mois">
+        <option value="">Mois</option>
+        {MOIS.map((label, i) => (
+          <option key={label} value={String(i + 1).padStart(2, '0')}>{label}</option>
+        ))}
+      </select>
+      <select value={y} onChange={(e) => emit(e.target.value, m || '01')} style={sel} aria-label="Année">
+        <option value="">Année</option>
+        {years.map((yy) => <option key={yy} value={String(yy)}>{yy}</option>)}
+      </select>
+    </span>
+  )
+}
+
+/** Choix d'une date complète, en français — même raison que MonthSelect.
+ *  La valeur reste au format ISO « AAAA-MM-JJ » déjà enregistré. */
+function DateSelect({ value, onChange, style }: {
+  value: string; onChange: (v: string) => void; style: React.CSSProperties
+}) {
+  const [y, m, d] = value ? value.split('-') : ['', '', '']
+  const now = new Date().getFullYear()
+  const days = new Date(Number(y || now), Number(m || 1), 0).getDate()
+  const emit = (nd: string, nm: string, ny: string) => onChange(nd && nm && ny ? `${ny}-${nm}-${nd}` : '')
+  const sel: React.CSSProperties = { ...style, width: 'auto', padding: '8px 10px', cursor: 'pointer' }
+  return (
+    <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+      <select value={d} onChange={(e) => emit(e.target.value, m || '01', y || String(now))} style={sel} aria-label="Jour">
+        <option value="">Jour</option>
+        {Array.from({ length: days }, (_, i) => String(i + 1).padStart(2, '0')).map((dd) => (
+          <option key={dd} value={dd}>{Number(dd)}</option>
+        ))}
+      </select>
+      <select value={m} onChange={(e) => emit(d || '01', e.target.value, y || String(now))} style={sel} aria-label="Mois">
+        <option value="">Mois</option>
+        {MOIS.map((label, i) => <option key={label} value={String(i + 1).padStart(2, '0')}>{label}</option>)}
+      </select>
+      <select value={y} onChange={(e) => emit(d || '01', m || '01', e.target.value)} style={sel} aria-label="Année">
+        <option value="">Année</option>
+        {Array.from({ length: 106 }, (_, i) => now + 5 - i).map((yy) => (
+          <option key={yy} value={String(yy)}>{yy}</option>
+        ))}
+      </select>
+    </span>
+  )
+}
+
 /** Période « de … à … » — deux mois. */
 function PeriodeField({ value, onChange, style }: { value: string; onChange: (v: string) => void; style: React.CSSProperties }) {
   const m = value.match(/^de (\S+) à (\S+)$/)
@@ -109,10 +178,10 @@ function PeriodeField({ value, onChange, style }: { value: string; onChange: (v:
   return (
     <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
       <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 7 }}>
-        De <input type="month" value={from} onChange={(e) => emit(e.target.value, to)} style={{ ...style, width: 'auto' }} />
+        De <MonthSelect value={from} onChange={(v) => emit(v, to)} style={style} />
       </label>
       <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 7 }}>
-        à <input type="month" value={to} onChange={(e) => emit(from, e.target.value)} style={{ ...style, width: 'auto' }} />
+        à <MonthSelect value={to} onChange={(v) => emit(from, v)} style={style} />
       </label>
     </div>
   )
@@ -177,13 +246,13 @@ function ExperienceField({ value, onChange, style }: { value: string; onChange: 
         <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 12, padding: '12px 13px' }}>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 9 }}>
             <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 6 }}>
-              De <input type="month" value={e.from} onChange={(ev) => patch(i, { from: ev.target.value })} style={{ ...style, width: 'auto', padding: '8px 10px' }} />
+              De <MonthSelect value={e.from} onChange={(v) => patch(i, { from: v })} style={style} />
             </label>
             {/* « Poste actuel » n'a de sens que sur l'expérience la plus récente
                 (la première) : cochée, elle n'a pas de mois de fin. */}
             {!(i === 0 && e.to === '') && (
               <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 6 }}>
-                à <input type="month" value={e.to} onChange={(ev) => patch(i, { to: ev.target.value })} style={{ ...style, width: 'auto', padding: '8px 10px' }} />
+                à <MonthSelect value={e.to} onChange={(v) => patch(i, { to: v })} style={style} />
               </label>
             )}
             {i === 0 && (
