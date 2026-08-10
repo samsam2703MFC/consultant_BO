@@ -57,12 +57,15 @@ export const apptTypeChip = (t?: string | null): React.CSSProperties => ({
   color: t === 'visio' ? '#4B3F7A' : t === 'telephone' ? '#6b4420' : '#1A6629',
 })
 
-export default function Appointments({ candidates, stages, reminders = [], priorityTiers = [], onReminderDone, onOpenMail, onStopCandidate }: {
+export default function Appointments({ candidates, stages, reminders = [], priorityTiers = [], onReminderDone, onOpenMail, onStopCandidate, focusProspect, onFocusConsumed }: {
   candidates: ProspectLite[]; stages: Stage[]
   reminders?: Reminder[]; priorityTiers?: PriorityTier[]
   onReminderDone?: (id: number) => void
   onOpenMail?: (candidate: string) => void
   onStopCandidate?: (candidate: string) => void
+  /** Ouvre d'emblée un brouillon de rendez-vous pour ce candidat (file du jour). */
+  focusProspect?: string | null
+  onFocusConsumed?: () => void
 }) {
   /** Délai de la priorité, tel que réglé dans Paramètres (« 15 jours »…). */
   const tierOf = (code: string) => priorityTiers.find((t) => t.code === code)
@@ -122,6 +125,13 @@ export default function Appointments({ candidates, stages, reminders = [], prior
   }, [items])
 
   const openNew = () => setDraft(emptyDraft())
+  // Arrivée depuis la file du jour : le brouillon s'ouvre déjà rattaché au
+  // candidat, sinon il faudrait le retrouver dans la liste déroulante.
+  useEffect(() => {
+    if (!focusProspect) return
+    setDraft({ ...emptyDraft(), prospect: focusProspect })
+    onFocusConsumed?.()
+  }, [focusProspect])
   const openEdit = (a: Appointment) => setDraft({
     id: a.id, prospect: a.prospect ?? '', title: a.title,
     startsAt: toLocalInput(a.startsAt), endsAt: toLocalInput(a.endsAt),

@@ -3,6 +3,7 @@ import { listAppointments, type Appointment, type Campaign, type PriorityTier, t
 import { PriorityBadge, PriorityInfo, dueLabel, type PriorityActionKind } from './Priority'
 import { status, clamp, type Candidate, type Stage } from './data'
 import { HomeTileGrid, TileDetail, useTileRoute, useHomeStats } from './HomeTiles'
+import DayQueue, { type QueueAction } from './DayQueue'
 
 const ACCENT = '#8D1D2C'
 const RUBY = '#9B2C2C'
@@ -33,12 +34,15 @@ const fsel: React.CSSProperties = { fontFamily: "'Gotham',-apple-system,system-u
 
 type View = 'candidates' | 'rendezvous' | 'messagerie' | 'analyse'
 
-export default function Dashboard({ candidates, stages, unread, userName, campaigns = [], ready = true, reminders = [], priorityTiers = [], onOpenCandidate, onReminderDone, onPriorityAction, goto }: {
+export default function Dashboard({ candidates, stages, unread, userName, campaigns = [], ready = true, reminders = [], priorityTiers = [], onOpenCandidate, onReminderDone, onPriorityAction, onQueueAction, onReminders, goto }: {
   candidates: Candidate[]; stages: Stage[]; unread: number; userName: string; campaigns?: Campaign[]; ready?: boolean
   reminders?: Reminder[]; priorityTiers?: PriorityTier[]
   onOpenCandidate: (idx: number) => void
   onReminderDone?: (id: number) => void
   onPriorityAction?: (kind: PriorityActionKind, candidate: string) => void
+  /** Actions de la file du jour (e-mail, rendez-vous, arrêt, ouverture du dossier). */
+  onQueueAction?: (kind: QueueAction, candidate: string) => void
+  onReminders?: (rs: Reminder[]) => void
   goto: (v: View) => void
 }) {
   const [appts, setAppts] = useState<Appointment[]>([])
@@ -109,6 +113,19 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
         <Card big={today.length} label="RDV aujourd'hui" onClick={() => goto('rendezvous')} />
         <Card big={unread} label="e-mails non lus" tone={unread ? '#E38A3C' : undefined} onClick={() => goto('messagerie')} />
       </div>
+
+      {/* ===== La file du jour : le travail d'aujourd'hui, avant les chiffres.
+             Les indicateurs racontent le passé ; la file dit quoi faire. ===== */}
+      {onQueueAction && onReminders && (
+        <section style={{ marginBottom: 26 }}>
+          <div style={{ marginBottom: 13 }}>
+            <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }}>Ma journée</p>
+            <h2 style={{ fontSize: '19px', fontWeight: 400, letterSpacing: '-.01em', margin: '3px 0 0' }}>Rappels à traiter</h2>
+          </div>
+          <DayQueue reminders={reminders} candidates={candidates} stages={stages} priorityTiers={priorityTiers}
+            onDone={(id) => onReminderDone?.(id)} onAction={onQueueAction} onReminders={onReminders} />
+        </section>
+      )}
 
       {/* ===== 6 tuiles analytiques (2 par ligne) — cliquables ===== */}
       <section style={{ marginBottom: 24 }}>

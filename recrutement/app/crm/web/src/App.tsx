@@ -259,6 +259,9 @@ export default function App() {
   // « Ouvrir l'implantation » depuis la modale d'un emplacement : le dossier
   // à sélectionner en arrivant sur l'écran Implantations.
   const [implFocus, setImplFocus] = useState<string | null>(null)
+  // Candidat pour lequel l'agenda doit ouvrir un brouillon de rendez-vous —
+  // posé par la file du jour, consommé par l'écran Rendez-vous.
+  const [apptFocus, setApptFocus] = useState<string | null>(null)
   useEffect(() => { if (user) void followupNext().then(setFuNext) }, [user, s.openCand])
   const [candMsgs, setCandMsgs] = useState<Message[]>([])
   const [openStageEmail, setOpenStageEmail] = useState<number | null>(null)
@@ -1247,6 +1250,14 @@ export default function App() {
                 if (kind === 'messagerie') { openCandidateMail(name); return }
                 set({ view: 'candidates', openCand: idx >= 0 ? idx : null, openIdx: null })
               }}
+              onQueueAction={(kind, name) => {
+                if (kind === 'mail') { openPriorityMail(name, true); return }
+                if (kind === 'stop') { openCandidateStop(name); return }
+                if (kind === 'rendezvous') { setApptFocus(name); set({ view: 'rendezvous', openIdx: null, openCand: null }); return }
+                const idx = s.candidates.findIndex((c) => c.name === name)
+                if (idx >= 0) set({ view: 'candidates', openCand: idx, openIdx: null })
+              }}
+              onReminders={setReminders}
               onOpenCandidate={(idx) => set({ view: 'candidates', openCand: idx, openIdx: null })}
               goto={(v) => set({ view: v, openIdx: null, openCand: null })}
             />
@@ -1613,6 +1624,8 @@ export default function App() {
               onReminderDone={onReminderDone}
               onOpenMail={openCandidateMail}
               onStopCandidate={openCandidateStop}
+              focusProspect={apptFocus}
+              onFocusConsumed={() => setApptFocus(null)}
             />
           )}
 
@@ -1846,6 +1859,37 @@ export default function App() {
                 </div>
               </div>
               <div style={{ padding: 24 }}>
+                {/* « À faire maintenant » : la fiche affiche beaucoup, mais ne
+                    concluait nulle part. Le bandeau reprend la même source que
+                    la file du jour — une seule vérité sur ce qui est dû. */}
+                {!candClosed && (() => {
+                  const mine = reminders.filter((r) => r.candidate === cd.name)
+                    .sort((a, b) => new Date(a.dueAt.replace(' ', 'T')).getTime() - new Date(b.dueAt.replace(' ', 'T')).getTime())
+                  const end = new Date(); end.setHours(23, 59, 59, 999)
+                  const due = mine.find((r) => new Date(r.dueAt.replace(' ', 'T')).getTime() <= end.getTime())
+                  if (!due) return null
+                  const t = new Date(due.dueAt.replace(' ', 'T')).getTime()
+                  const days = Math.floor((Date.now() - t) / 86400000)
+                  return (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 13, flexWrap: 'wrap', background: '#F9EEF0', border: '1px solid rgba(141,29,44,.26)', borderRadius: 13, padding: '13px 16px', marginBottom: 20 }}>
+                      <span style={{ fontSize: '20px', flex: '0 0 auto' }}>⏰</span>
+                      <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+                        <div style={{ fontSize: '10px', letterSpacing: '.14em', textTransform: 'uppercase', color: ACCENT, fontWeight: 700, marginBottom: 3 }}>À faire maintenant</div>
+                        <div style={{ fontSize: '14px', fontWeight: 600 }}>{due.reason}{days >= 1 ? ` — en retard de ${days} j` : " — aujourd'hui"}</div>
+                        <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>
+                          {due.priority ? `Priorité ${due.priority}` : 'Non classé'}
+                          {due.mailPending ? ` · le modèle ${due.priority} ne lui a pas encore été envoyé` : ''}
+                        </div>
+                      </div>
+                      <button onClick={() => onReminderDone(due.id)}
+                        style={{ flex: '0 0 auto', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>📞 Traiter</button>
+                      {due.mailPending && (
+                        <button onClick={() => openPriorityMail(cd.name, true)}
+                          style={{ flex: '0 0 auto', background: '#fff', color: '#8A6215', border: '1px solid rgba(158,113,35,.35)', borderRadius: 999, padding: '9px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>✉ Envoyer le modèle {due.priority}</button>
+                      )}
+                    </div>
+                  )
+                })()}
                 {candClosed && (() => {
                   const ok = isSuccessClosure(cd.closureReason)
                   const t = ok
