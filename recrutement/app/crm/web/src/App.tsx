@@ -371,6 +371,10 @@ export default function App() {
   const [msgFocus, setMsgFocus] = useState<string | null>(null)
   // Arrêt du parcours : e-mail d'information au candidat (template prédéfini, éditable).
   const [stopMail, setStopMail] = useState(false)
+  // Arrêt du parcours en deux temps : le motif, puis le message au candidat.
+  // C'est le seul geste qu'on ne défait pas d'un clic — le scinder évite les
+  // arrêts posés dans la foulée, et les candidats laissés sans nouvelle.
+  const [closureStep, setClosureStep] = useState<'why' | 'mail'>('why')
   const [stopTpl, setStopTpl] = useState('')
   const [stopSubject, setStopSubject] = useState('')
   const [stopBody, setStopBody] = useState('')
@@ -452,6 +456,11 @@ export default function App() {
     setStageStep(forceStepRef.current ?? 'ask'); forceStepRef.current = null
     setNextContactDate('')
   }, [s.stageModalOpen, s.viewStage, s.openCand])
+  // L'arrêt du parcours repart de son premier écran, sans traîner le message
+  // préparé pour le candidat précédent.
+  useEffect(() => {
+    if (s.showClosure) { setClosureStep('why'); setStopMail(false); setStopTpl(''); setStopSubject(''); setStopBody('') }
+  }, [s.showClosure, s.openCand])
   // Branche choisie : on met le curseur là où le travail se fait. « On se
   // recontacte » vise la date. Les branches « valider » et « rendez-vous »
   // remontent en tête : y viser l'annotation ferait défiler la modale et
@@ -1017,6 +1026,24 @@ export default function App() {
     setStopTpl(name)
     const t = closureTemplates.find((x) => x.name === name)
     if (t && cd && mStage) { const vars = buildVars(cd, mStage, settings, nextAppointment(candAppts)); setStopSubject(applyVars(t.subject, vars)); setStopBody(applyVars(t.body, vars)) }
+  }
+  /**
+   * Devine le modèle d'e-mail d'après le motif d'arrêt, à l'entrée du second
+   * écran. Un rapprochement par mots communs suffit : les motifs et les
+   * modèles sont tous deux réglables, et une correspondance approximative vaut
+   * mieux qu'une liste déroulante laissée sur « — choisir — ».
+   */
+  const suggestStopTemplate = (reason: string) => {
+    if (stopTpl) return                                  // choix déjà fait : on n'écrase rien
+    const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    const words = norm(reason).split(/[^a-z]+/).filter((w) => w.length > 3)
+    let best: { name: string; score: number } | null = null
+    for (const t of closureTemplates) {
+      const n = norm(t.name)
+      const score = words.reduce((acc, w) => acc + (n.includes(w) ? 1 : 0), 0)
+      if (score > 0 && (!best || score > best.score)) best = { name: t.name, score }
+    }
+    if (best) { pickStopTemplate(best.name); setStopMail(true) }
   }
 
   // ================= derived =================
@@ -2630,8 +2657,24 @@ export default function App() {
             <div style={{ position: 'relative', width: 'min(460px,96vw)', background: '#FCFBF8', borderRadius: 16, boxShadow: '0 24px 60px rgba(28,59,46,.26)', overflow: 'hidden', animation: 'crmUp .25s ease' }}>
               <div style={{ padding: '24px 24px 0' }}>
                 <span style={{ width: 44, height: 44, borderRadius: 12, background: '#E7F2EA', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}><CheckCircle big /></span>
-                <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 6 }}>{canClose ? 'Clôturer le dossier' : 'Arrêter le parcours candidat'}</div>
+                {/* Fil du wizard : « pourquoi » puis « prévenir ». Sans e-mail
+                    connu, le second temps n'existe pas — on ne l'affiche pas. */}
+                {cd.email && (
+                  <div style={{ display: 'flex', alignItems: 'center', marginBottom: 14 }}>
+                    {([['Pourquoi', closureStep === 'why'], ['Prévenir le candidat', closureStep === 'mail']] as const).map(([lbl, on], i) => (
+                      <span key={lbl} style={{ display: 'contents' }}>
+                        {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.14)', margin: '0 9px' }} />}
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap', color: on ? '#232220' : i === 0 ? '#5C5950' : '#B8B2A8' }}>
+                          <span style={{ width: 19, height: 19, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 700, background: on ? '#9B2C2C' : i === 0 ? '#E7F2EA' : '#E4DFD6', color: on ? '#fff' : i === 0 ? '#1A6629' : '#8A847C' }}>{!on && i === 0 ? '✓' : i + 1}</span>
+                          {lbl}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 6 }}>{closureStep === 'mail' ? 'Prévenir le candidat' : canClose ? 'Clôturer le dossier' : 'Arrêter le parcours candidat'}</div>
                 <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#8A847C', marginBottom: 18 }}>Le parcours de <b style={{ color: '#232220', fontWeight: 600 }}>{cd.name}</b> sera {canClose ? 'clôturé' : 'arrêté'} à l'étape « {mStage!.name} ». Indiquez le motif et, si besoin, une note. L'arrêt est enregistré avec la date et votre nom.</div>
+                <div style={{ display: closureStep === 'why' ? undefined : 'none' }}>
                 <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Motif d'arrêt *</label>
                 <select className="crm-in" value={s.closureReason} onChange={(e) => set({ closureReason: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', marginBottom: 14, appearance: 'auto' }}>
                   <option value="">— Choisir un motif —</option>
@@ -2657,8 +2700,12 @@ export default function App() {
                   </button>
                 </div>
                 <textarea className="crm-in" rows={4} value={s.closureNote} onChange={(e) => set({ closureNote: e.target.value })} placeholder="Ex. : Boutique ouverte le 12/09 — dossier complet. Ou : financement refusé par la banque le 03/07." style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
+                </div>
                 {cd.email && (
-                  <div style={{ marginTop: 16, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14 }}>
+                  <div style={{ display: closureStep === 'mail' ? undefined : 'none' }}>
+                    <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.55, marginBottom: 12 }}>
+                      Motif retenu : <b style={{ color: '#232220' }}>{s.closureReason || '—'}</b>. Un candidat qu'on arrête sans le prévenir revient tôt ou tard demander où en est son dossier.
+                    </div>
                     <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '13px', color: '#232220', fontWeight: 500, cursor: 'pointer' }}>
                       <input type="checkbox" checked={stopMail} onChange={(e) => setStopMail(e.target.checked)} style={{ width: 15, height: 15, accentColor: ACCENT }} />
                       Envoyer un e-mail d'information au candidat
@@ -2678,8 +2725,12 @@ export default function App() {
                 )}
               </div>
               <div style={{ display: 'flex', gap: 10, padding: '18px 24px 22px' }}>
-                <button onClick={() => set({ showClosure: false })} style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer' }}>Annuler</button>
-                <button className="crm-cta" onClick={confirmClosure} disabled={!s.closureReason.trim()} style={{ flex: 1, background: s.closureReason.trim() ? (canClose ? '#1A6629' : '#9B2C2C') : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', transition: 'filter .2s' }}>{canClose ? 'Clôturer le dossier' : 'Confirmer l\'arrêt du parcours'}</button>
+                <button onClick={() => closureStep === 'mail' ? setClosureStep('why') : set({ showClosure: false })} style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer' }}>{closureStep === 'mail' ? '‹ Retour' : 'Annuler'}</button>
+                {/* Sans e-mail connu, il n'y a rien à préparer : on confirme
+                    directement depuis le premier écran. */}
+                {closureStep === 'why' && cd.email
+                  ? <button className="crm-cta" onClick={() => { suggestStopTemplate(s.closureReason); setClosureStep('mail') }} disabled={!s.closureReason.trim()} style={{ flex: 1, background: s.closureReason.trim() ? '#232220' : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default' }}>Continuer →</button>
+                  : <button className="crm-cta" onClick={confirmClosure} disabled={!s.closureReason.trim()} style={{ flex: 1, background: s.closureReason.trim() ? (canClose ? '#1A6629' : '#9B2C2C') : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', transition: 'filter .2s' }}>{canClose ? 'Clôturer le dossier' : stopMail ? "Arrêter & envoyer l'e-mail" : "Arrêter sans prévenir"}</button>}
               </div>
             </div>
           </div>
@@ -2788,14 +2839,16 @@ export default function App() {
           stages={s.stages}
           priorityTiers={priorityTiers}
           onClose={() => setAddOpen(false)}
-          onCreated={(c) => {
+          onCreated={(c, openMail) => {
             setAddOpen(false)
             // Le rappel de premier contact vient d'être créé côté serveur.
             if (c.priority) void listReminders().then(setReminders)
             set((st) => ({ candidates: [...st.candidates, c], view: 'candidates', openCand: st.candidates.length }))
             showFlash(true, `Candidat « ${c.name} » ajouté${c.campaignId ? ' et relié à sa campagne' : ''}. Retrouvez-le dans le pipeline et l'Analyse.`)
-            // Encodage manuel : l'e-mail de la 1re étape s'affiche aussitôt en
-            // aperçu complet, prêt à être envoyé au candidat depuis cette modale.
+            // Le wizard se termine sur la relecture choisie à son dernier écran :
+            // le modèle de la priorité si le candidat vient d'être classé,
+            // l'e-mail de la 1re étape sinon. Rien ne part sans relecture.
+            if (openMail) { openPriorityMail(c.name, false); return }
             const first = s.stages[0]
             if (first) void sendStageEmail(c, first, 0, {
               noEmail: `Candidat « ${c.name} » ajouté. Renseignez son e-mail pour lui envoyer l'e-mail de la 1re étape « ${first.name} ».`,
@@ -3426,10 +3479,21 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
 /** Formulaire de saisie manuelle d'un candidat — même UX/CSS que la fiche candidat.
  *  Le candidat démarre d'office à la 1re étape et suit tout le parcours ; la date
  *  de création est le jour de l'encodage (posée par le serveur). Pas de statut. */
+/**
+ * Nouveau candidat, en trois temps : qui · où · priorité & suite.
+ *
+ * Le formulaire d'origine se terminait dans le vide — le candidat existait,
+ * mais rien n'était décidé, et il fallait penser à rouvrir sa fiche pour le
+ * classer puis lui écrire. Le dernier écran porte la décision et annonce ses
+ * conséquences avant qu'on valide.
+ *
+ * Les écrans sont masqués, pas démontés : revenir en arrière ne perd rien.
+ */
 function AddCandidateModal({ campaigns, zones, stages, priorityTiers, onClose, onCreated }: {
   campaigns: Campaign[]; zones: string[]; stages: Stage[]; priorityTiers: PriorityTier[]
-  onClose: () => void; onCreated: (c: Candidate) => void
+  onClose: () => void; onCreated: (c: Candidate, openMail: boolean) => void
 }) {
+  const [step, setStep] = useState<0 | 1 | 2>(0)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
@@ -3454,10 +3518,10 @@ function AddCandidateModal({ campaigns, zones, stages, priorityTiers, onClose, o
     setCampaignId(v)
     if (v && !source) { const c = campaigns.find((k) => String(k.id) === v); if (c?.platform) setSource(c.platform) }
   }
-  const submit = async () => {
+  const submit = async (openMail = false) => {
     if (busy) return
-    if (!firstName.trim() && !lastName.trim()) { setErr('Renseignez au moins un prénom ou un nom.'); return }
-    if (!zone.trim()) { setErr('Sélectionnez la localisation souhaitée.'); return }
+    if (!firstName.trim() && !lastName.trim()) { setStep(0); setErr('Renseignez au moins un prénom ou un nom.'); return }
+    if (!zone.trim()) { setStep(1); setErr('Sélectionnez la localisation souhaitée.'); return }
     setBusy(true); setErr('')
     // Étape 0 imposée + date d'encodage côté serveur (createdAt non transmis).
     const c = await createCandidate({
@@ -3468,7 +3532,7 @@ function AddCandidateModal({ campaigns, zones, stages, priorityTiers, onClose, o
       gender, ageBracket, priority,
     })
     setBusy(false)
-    if (c) onCreated(c); else setErr("Échec de l'enregistrement. Vérifiez votre connexion et réessayez.")
+    if (c) onCreated(c, openMail && !!email.trim()); else setErr("Échec de l'enregistrement. Vérifiez votre connexion et réessayez.")
   }
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
@@ -3478,13 +3542,24 @@ function AddCandidateModal({ campaigns, zones, stages, priorityTiers, onClose, o
           <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', color: '#232220' }}>Nouveau candidat</div>
           <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
         </div>
-        <div style={{ fontSize: '12.5px', color: '#8A847C', margin: '0 0 18px', lineHeight: 1.5 }}>Le candidat démarre à la 1re étape « {firstStage} » et suit tout le parcours. Enregistré en base avec l'indicateur « manuel », la campagne reliée et les champs d'audit (créé par / le, le jour de l'encodage).</div>
+        <div style={{ display: 'flex', alignItems: 'center', margin: '14px 0 18px' }}>
+          {(['Qui', 'Où', 'Priorité & suite'] as const).map((t, i) => (
+            <span key={t} style={{ display: 'contents' }}>
+              {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.14)', margin: '0 9px' }} />}
+              <button onClick={() => i < step && setStep(i as 0 | 1 | 2)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap', cursor: i < step ? 'pointer' : 'default', color: i === step ? '#232220' : i < step ? '#5C5950' : '#B8B2A8' }}>
+                <span style={{ width: 19, height: 19, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 700, background: i === step ? ACCENT : i < step ? '#E7F2EA' : '#E4DFD6', color: i === step ? '#fff' : i < step ? '#1A6629' : '#8A847C' }}>{i < step ? '✓' : i + 1}</span>
+                {t}
+              </button>
+            </span>
+          ))}
+        </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: step === 0 ? 'flex' : 'none', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Prénom</label><input className="crm-in" autoFocus style={field} value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Marie" /></div>
             <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Nom</label><input className="crm-in" style={field} value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Dupont" /></div>
           </div>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: step === 0 ? 'flex' : 'none', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>E-mail</label><input className="crm-in" type="email" style={field} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="marie.dupont@email.be" /></div>
             <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Téléphone</label><input className="crm-in" style={field} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+32 4 …" /></div>
             <div style={{ flex: '0 1 130px', minWidth: 110 }}><label style={lbl}>Code postal</label><input className="crm-in" inputMode="numeric" maxLength={12} style={field} value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="1435" /></div>
@@ -3496,7 +3571,7 @@ function AddCandidateModal({ campaigns, zones, stages, priorityTiers, onClose, o
               borderRadius: 999, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto',
             })
             return (
-              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              <div style={{ display: step === 0 ? 'flex' : 'none', gap: 12, flexWrap: 'wrap' }}>
                 <div style={{ flex: '0 0 auto' }}>
                   <label style={lbl}>Sexe</label>
                   <div style={{ display: 'flex', gap: 6 }}>
@@ -3518,16 +3593,36 @@ function AddCandidateModal({ campaigns, zones, stages, priorityTiers, onClose, o
           })()}
           {/* Priorité commerciale : le classement crée le rappel interne de
               premier contact, daté selon le délai de la priorité. */}
-          <div>
-            <label style={lbl}>Priorité</label>
-            <PriorityPicker value={priority} onChange={setPriority} tiers={priorityTiers} />
-            <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 6, lineHeight: 1.5 }}>
-              {priority
-                ? <>Un rappel interne « Premier contact » sera créé — échéance {priorityTiers.find((t) => t.code === priority)?.delayLabel ?? ''}, sur un créneau ouvré. Il apparaîtra dans « Actions requises » de l'Accueil.</>
-                : <>Facultatif. Sans priorité, aucun rappel n'est créé. Le (i) détaille l'action recommandée.</>}
+          <div style={{ display: step === 2 ? undefined : 'none' }}>
+            <div style={{ fontSize: '15px', fontWeight: 600, marginBottom: 3 }}>Et maintenant ?</div>
+            <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, marginBottom: 12 }}>
+              {[firstName, lastName].filter(Boolean).join(' ') || 'Ce candidat'}{email ? ` · ${email}` : ''}{zone ? ` · ${zone}` : ''} — démarre à l'étape 1 « {firstStage} ».
             </div>
+            <label style={lbl}>Quelle priorité ?</label>
+            <PriorityPicker value={priority} onChange={setPriority} tiers={priorityTiers} />
+            {/* Les conséquences sont énoncées AVANT la validation : le rappel qui
+                sera daté, l'e-mail qui sera préparé. Rien ne part tout seul. */}
+            {(() => {
+              const t = priorityTiers.find((x) => x.code === priority)
+              const dot = (c: string): React.CSSProperties => ({ width: 8, height: 8, borderRadius: '50%', background: c, marginTop: 6, flex: '0 0 auto' })
+              const line: React.CSSProperties = { display: 'flex', gap: 11, padding: '5px 0', fontSize: '12.5px', color: '#5C5950', lineHeight: 1.55 }
+              return (
+                <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 15px', marginTop: 12 }}>
+                  <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: 5 }}>Ce qui va se passer</div>
+                  {!t && <div style={line}><span style={dot('#B8B2A8')} /><div>Aucune priorité : <b>aucun rappel</b> ne sera créé et le candidat n'apparaîtra pas dans la file du jour. Vous pourrez le classer plus tard depuis sa fiche.</div></div>}
+                  {t && <div style={line}><span style={dot(ACCENT)} /><div>Rappel <b>« Premier contact »</b> dans <b>{t.delayLabel}</b>, sur un créneau ouvré — dans l'agenda et dans la file du jour.</div></div>}
+                  {t && t.repeat && <div style={line}><span style={dot('#2E5E8C')} /><div>Relance <b>automatique</b> : chaque rappel traité en repose un autre au même délai.</div></div>}
+                  {t && t.hasMail && (
+                    <div style={line}><span style={dot('#8A6215')} /><div>
+                      E-mail <b>« {t.mailSubject} »</b>{t.documentName ? <> avec <b>{t.documentName}</b> en pièce jointe</> : null} — <b>préparé, pas envoyé</b>{email ? ' : vous le relisez à l\'écran suivant.' : '. Renseignez un e-mail pour pouvoir l\'envoyer.'}
+                    </div></div>
+                  )}
+                  <div style={line}><span style={dot('#B8B2A8')} /><div>Aucun message ne part sans votre relecture.</div></div>
+                </div>
+              )
+            })()}
           </div>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: step === 1 ? 'flex' : 'none', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 150 }}>
               <label style={lbl}>Source / provenance</label>
               <input className="crm-in" list="add-cand-sources" style={field} value={source} onChange={(e) => setSource(e.target.value)} placeholder="Facebook, Google, Référence…" />
@@ -3542,7 +3637,7 @@ function AddCandidateModal({ campaigns, zones, stages, priorityTiers, onClose, o
               {campaigns.length === 0 && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5 }}>Aucune campagne — créez-en dans Paramètres → Campagnes marketing.</div>}
             </div>
           </div>
-          <div>
+          <div style={{ display: step === 1 ? undefined : 'none' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 8, color: ACCENT }}><Pin /><span style={sectionLabel}>Localisation souhaitée *</span></div>
             <select className="crm-in" style={{ ...selField, fontWeight: 600 }} value={zone} onChange={(e) => setZone(e.target.value)}>
               <option value="">— Choisir une localisation —</option>
@@ -3550,12 +3645,32 @@ function AddCandidateModal({ campaigns, zones, stages, priorityTiers, onClose, o
             </select>
             {zones.length === 0 && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5, lineHeight: 1.45 }}>Aucune localisation active — ajoutez un emplacement dans l'onglet Emplacements.</div>}
           </div>
-          <div>
+          <div style={{ display: step === 1 ? undefined : 'none' }}>
             <label style={lbl}>Notes</label>
             <textarea className="crm-in" rows={3} style={{ ...field, resize: 'vertical', lineHeight: 1.5 }} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Contexte, premier échange, prochaine action…" />
           </div>
           {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>⚠ {err}</div>}
-          <button className="crm-cta" onClick={submit} disabled={busy || !zone.trim()} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '14px 0', fontSize: '14.5px', fontWeight: 600, cursor: busy || !zone.trim() ? 'default' : 'pointer', fontFamily: 'inherit', opacity: busy || !zone.trim() ? 0.6 : 1, transition: 'filter .2s' }}>{busy ? 'Enregistrement…' : 'Créer le candidat'}</button>
+          {(() => {
+            const ghost: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }
+            const cta = (on: boolean): React.CSSProperties => ({ flex: 1, border: 'none', background: on ? ACCENT : '#C7C1B6', color: '#fff', borderRadius: 999, padding: '13px 18px', fontSize: '14px', fontWeight: 600, cursor: on ? 'pointer' : 'default', fontFamily: 'inherit' })
+            const tier = priorityTiers.find((x) => x.code === priority)
+            const canMail = !!tier?.hasMail && !!email.trim()
+            return (
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                {step > 0 && <button onClick={() => setStep((step - 1) as 0 | 1)} style={ghost}>‹ Retour</button>}
+                {step === 0 && <button className="crm-cta" onClick={() => { setErr(''); if (!firstName.trim() && !lastName.trim()) { setErr('Renseignez au moins un prénom ou un nom.'); return } setStep(1) }} style={cta(true)}>Continuer →</button>}
+                {step === 1 && <button className="crm-cta" onClick={() => { setErr(''); if (!zone.trim()) { setErr('Sélectionnez la localisation souhaitée.'); return } setStep(2) }} style={cta(!!zone.trim())} disabled={!zone.trim()}>Continuer →</button>}
+                {step === 2 && (
+                  <>
+                    <button className="crm-cta" onClick={() => submit(canMail)} disabled={busy} style={cta(!busy)}>
+                      {busy ? 'Enregistrement…' : canMail ? "Créer & relire l'e-mail →" : 'Créer le candidat'}
+                    </button>
+                    {canMail && <button onClick={() => submit(false)} disabled={busy} style={ghost}>Créer sans e-mail</button>}
+                  </>
+                )}
+              </div>
+            )
+          })()}
         </div>
       </div>
     </div>
