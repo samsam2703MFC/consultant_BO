@@ -4202,6 +4202,74 @@ function priority_due_at(string $code, ?DateTime $from = null): ?DateTime
 }
 
 /** Rappels internes à l'équipe — aucun envoi au candidat. */
+/**
+ * Créneaux de rendez-vous proposés au candidat.
+ *
+ * La table existait, mais uniquement peuplée par le script d'installation :
+ * aucun écran ne permettait d'ouvrir un créneau, et ses colonnes ne portaient
+ * que du texte (« Mardi 8 juillet », « 10h00 »). Impossible d'en tirer une
+ * entrée d'agenda, qui demande une vraie date.
+ *
+ * On ajoute donc la date réelle, la durée et un interrupteur, sans toucher aux
+ * libellés : l'espace candidat les affiche déjà, et les créneaux existants
+ * doivent continuer de fonctionner.
+ */
+function ensure_slots_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    db()->exec(
+        'CREATE TABLE IF NOT EXISTS cd_agenda_slots (
+           id         INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+           day_label  VARCHAR(40) NOT NULL,
+           time_label VARCHAR(12) NOT NULL,
+           day_order  TINYINT UNSIGNED NOT NULL DEFAULT 0,
+           is_booked  TINYINT(1) NOT NULL DEFAULT 0
+         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+    );
+    foreach ([
+        'starts_at'    => 'ADD COLUMN starts_at DATETIME NULL',
+        'duration_min' => 'ADD COLUMN duration_min SMALLINT UNSIGNED NOT NULL DEFAULT 45',
+        'location'     => "ADD COLUMN location VARCHAR(190) NOT NULL DEFAULT ''",
+        'active'       => 'ADD COLUMN active TINYINT(1) NOT NULL DEFAULT 1',
+        'booked_by'    => "ADD COLUMN booked_by VARCHAR(190) NOT NULL DEFAULT ''",
+    ] as $col => $ddl) {
+        try {
+            $has = db()->query("SHOW COLUMNS FROM cd_agenda_slots LIKE " . db()->quote($col))->fetch();
+            if (!$has) db()->exec("ALTER TABLE cd_agenda_slots $ddl");
+        } catch (Throwable $e) { /* colonne déjà là : sans gravité */ }
+    }
+}
+
+/** Jours et mois en toutes lettres — les libellés vus par le candidat. */
+function slot_labels(string $startsAt): array
+{
+    $ts = strtotime($startsAt);
+    if ($ts === false) return ['', ''];
+    $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+    $mois  = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    $jour  = ucfirst($jours[(int) date('w', $ts)]) . ' ' . (int) date('j', $ts) . ' ' . $mois[(int) date('n', $ts)];
+    return [mb_substr($jour, 0, 40), date('H\hi', $ts)];
+}
+
+/** Un créneau, tel que le lisent le CRM et l'espace candidat. */
+function slot_row(array $r): array
+{
+    $starts = (string) ($r['starts_at'] ?? '');
+    return [
+        'id' => (int) $r['id'],
+        'startsAt' => $starts,
+        'dayLabel' => (string) $r['day_label'],
+        'timeLabel' => (string) $r['time_label'],
+        'durationMin' => (int) ($r['duration_min'] ?? 45),
+        'location' => (string) ($r['location'] ?? ''),
+        'booked' => (int) $r['is_booked'] === 1,
+        'bookedBy' => (string) ($r['booked_by'] ?? ''),
+        'active' => (int) ($r['active'] ?? 1) === 1,
+    ];
+}
+
 function ensure_reminders_schema(): void
 {
     static $done = false;
@@ -6445,6 +6513,79 @@ try {
     }
 
     /* --- priorités A/B/C/D + rappels internes (aucun envoi au candidat) --- */
+    /* --- Créneaux de rendez-vous proposés au candidat -------------------- */
+    if ($method === 'GET' && $path === '/agenda-slots') {
+        ensure_slots_schema();
+        try {
+            // Les créneaux passés n'intéressent plus personne, sauf s'ils sont
+            // pris : on garde ceux-là pour que la fiche reste lisible.
+            $rows = db()->query(
+                'SELECT * FROM cd_agenda_slots
+                  WHERE starts_at IS NULL OR starts_at > (NOW() - INTERVAL 1 DAY) OR is_booked = 1
+                  ORDER BY starts_at IS NULL, starts_at, day_order, time_label'
+            )->fetchAll();
+            out(['slots' => array_map('slot_row', $rows)]);
+        } catch (Throwable $e) { out(['slots' => []]); }
+    }
+    if ($method === 'POST' && $path === '/agenda-slots') {
+        ensure_slots_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        // Générateur : une plage de dates × des heures, en sautant les jours
+        // non cochés. Ouvrir un mois de créneaux à la main est une corvée que
+        // personne ne fera — et sans créneaux, le questionnaire ne propose rien.
+        $from = trim((string) ($b['from'] ?? ''));
+        $to   = trim((string) ($b['to'] ?? '')) ?: $from;
+        $hours = is_array($b['hours'] ?? null) ? $b['hours'] : [];
+        $days  = is_array($b['days'] ?? null) ? array_map('intval', $b['days']) : [1, 2, 3, 4, 5];
+        $dur   = max(15, min(240, (int) ($b['durationMin'] ?? 45)));
+        $loc   = mb_substr(trim((string) ($b['location'] ?? '')), 0, 190);
+        $t0 = strtotime($from); $t1 = strtotime($to);
+        if ($t0 === false || $t1 === false || !$hours) out(['error' => 'bad_range', 'message' => 'Indiquez une période et au moins une heure.'], 422);
+        if ($t1 < $t0) out(['error' => 'bad_range', 'message' => 'La date de fin précède la date de début.'], 422);
+        if (($t1 - $t0) > 370 * 86400) out(['error' => 'bad_range', 'message' => 'Période trop longue (un an au maximum).'], 422);
+
+        $ins = db()->prepare(
+            'INSERT INTO cd_agenda_slots (day_label, time_label, day_order, is_booked, starts_at, duration_min, location, active)
+             VALUES (?,?,?,0,?,?,?,1)'
+        );
+        $seen = db()->prepare('SELECT id FROM cd_agenda_slots WHERE starts_at = ? LIMIT 1');
+        $made = 0; $skipped = 0; $order = 0;
+        for ($d = $t0; $d <= $t1; $d += 86400) {
+            if (!in_array((int) date('N', $d), $days, true)) continue;
+            $order++;
+            foreach ($hours as $h) {
+                if (!preg_match('/^(\d{1,2}):(\d{2})$/', trim((string) $h), $hm)) continue;
+                $starts = date('Y-m-d', $d) . ' ' . str_pad($hm[1], 2, '0', STR_PAD_LEFT) . ':' . $hm[2] . ':00';
+                // Deux créneaux à la même minute seraient deux fois le même
+                // rendez-vous proposé : on ne recrée pas ce qui existe.
+                $seen->execute([$starts]);
+                if ($seen->fetch()) { $skipped++; continue; }
+                [$dayLabel, $timeLabel] = slot_labels($starts);
+                $ins->execute([$dayLabel, $timeLabel, min(255, $order), $starts, $dur, $loc]);
+                $made++;
+            }
+        }
+        audit_log('slots_created', 'agenda', $from . ' → ' . $to, ['crees' => $made, 'ignores' => $skipped]);
+        out(['ok' => true, 'created' => $made, 'skipped' => $skipped]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/agenda-slots/(\d+)$#', $path, $m)) {
+        ensure_slots_schema();
+        $id = (int) $m[1];
+        $st = db()->prepare('SELECT * FROM cd_agenda_slots WHERE id = ?');
+        $st->execute([$id]);
+        $slot = $st->fetch();
+        if (!$slot) out(['error' => 'not_found'], 404);
+        // Un créneau réservé ne se supprime pas en silence : le candidat a reçu
+        // une confirmation. Il faut d'abord annuler le rendez-vous.
+        if ((int) $slot['is_booked'] === 1) {
+            out(['error' => 'booked', 'message' => 'Ce créneau est réservé par ' . ((string) $slot['booked_by'] ?: 'un candidat') . '. Annulez le rendez-vous avant de le retirer.'], 409);
+        }
+        db()->prepare('DELETE FROM cd_agenda_slots WHERE id = ?')->execute([$id]);
+        audit_log('slot_deleted', 'agenda', (string) $slot['starts_at']);
+        out(['ok' => true]);
+    }
+
     if ($method === 'GET' && $path === '/priorities') {
         // Le navigateur n'écrit aucun libellé ni délai en dur : il les lit ici.
         // Même source pour les badges et pour l'écran de réglages.
