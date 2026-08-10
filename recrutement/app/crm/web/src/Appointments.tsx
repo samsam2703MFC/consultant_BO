@@ -377,11 +377,38 @@ function ApptRow({ a, onEdit, onDelete }: { a: Appointment; onEdit: (a: Appointm
   )
 }
 
+/** Puces numérotées reliées par un trait — même grammaire visuelle que le
+ *  wizard d'étape (App.tsx) : réutilisée ici pour la création d'un RDV. */
+const WIZ_LABELS = ['Qui, quand', 'Type & lieu', 'Accueil & notes'] as const
+function WizardSteps({ step }: { step: 1 | 2 | 3 }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', padding: '11px 0', margin: '-4px 0 18px', borderBottom: '1px solid rgba(35,34,32,.08)' }}>
+      {WIZ_LABELS.map((lbl, i) => {
+        const n = (i + 1) as 1 | 2 | 3
+        const st = n < step ? 'done' : n === step ? 'on' : 'off'
+        return (
+          <span key={lbl} style={{ display: 'contents' }}>
+            {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.14)', margin: '0 9px' }} />}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap', color: st === 'on' ? '#232220' : st === 'done' ? '#5C5950' : '#B8B2A8' }}>
+              <span style={{ width: 19, height: 19, flex: '0 0 auto', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 700, background: st === 'on' ? ACCENT : st === 'done' ? '#E7F2EA' : '#E4DFD6', color: st === 'on' ? '#fff' : st === 'done' ? '#1A6629' : '#8A847C' }}>{st === 'done' ? '✓' : n}</span>
+              {lbl}
+            </span>
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
 function ApptDrawer({ draft, candidates, stages, gcalConfigured, locations, onClose, onSaved }: {
   draft: Draft; candidates: ProspectLite[]; stages: Stage[]; gcalConfigured: boolean; locations: AppLocation[]; onClose: () => void; onSaved: () => void
 }) {
+  const isNew = draft.id == null
   const [d, setD] = useState<Draft>(draft)
   const [stageIdx, setStageIdx] = useState<number | ''>('')
+  // La création seule est guidée pas à pas (une décision à la fois) ; modifier
+  // un RDV existant garde tous les champs sous les yeux, pour corriger vite.
+  const [step, setStep] = useState<1 | 2 | 3>(1)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
   const patch = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }))
@@ -414,6 +441,22 @@ function ApptDrawer({ draft, candidates, stages, gcalConfigured, locations, onCl
     })
   }
 
+  const validStep1 = () => {
+    if (!d.title.trim()) { setErr('Le titre est requis.'); return false }
+    if (!d.startsAt) { setErr('La date et l\'heure de début sont requises.'); return false }
+    setErr(''); return true
+  }
+  const validStep2 = () => {
+    if (!d.apptType) { setErr('Le type de rendez-vous est obligatoire.'); return false }
+    if (d.apptType === 'visio' && !d.meetUrl.trim()) { setErr('Indiquez le lien de visioconférence.'); return false }
+    setErr(''); return true
+  }
+  const goNext = () => {
+    if (step === 1 && validStep1()) setStep(2)
+    else if (step === 2 && validStep2()) setStep(3)
+  }
+  const goBack = () => setStep((s) => (s === 3 ? 2 : 1))
+
   const save = async () => {
     if (!d.title.trim()) { setErr('Le titre est requis.'); return }
     if (!d.startsAt) { setErr('La date et l\'heure de début sont requises.'); return }
@@ -433,117 +476,160 @@ function ApptDrawer({ draft, candidates, stages, gcalConfigured, locations, onCl
     onSaved()
   }
 
+  // Groupes de champs, chacun écrit une seule fois : la création (par étapes)
+  // et la modification (tout sous les yeux) les recomposent différemment.
+  const fWhen = (
+    <>
+      <div>
+        <label style={label}>Titre *</label>
+        <input style={input} value={d.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Entretien découverte, visite d'emplacement…" />
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+        <div>
+          <label style={label}>Prospect</label>
+          <input style={input} list="crm-prospects" value={d.prospect} onChange={(e) => onProspect(e.target.value)} placeholder="Nom du prospect (facultatif)" />
+          <datalist id="crm-prospects">
+            {candidates.map((c) => <option key={c.name} value={c.name}>{c.zone}</option>)}
+          </datalist>
+        </div>
+        <div>
+          <label style={label}>Étape</label>
+          <select style={input} value={stageIdx} onChange={(e) => onStage(e.target.value)}>
+            <option value="">— Choisir une étape —</option>
+            {stages.map((stg, i) => <option key={i} value={i}>{i + 1}. {stg.name}</option>)}
+          </select>
+        </div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+        <div>
+          <label style={label}>Début *</label>
+          <FrDateTimeInput value={d.startsAt} onChange={(v) => patch({ startsAt: v })} />
+        </div>
+        <div>
+          <label style={label}>Fin</label>
+          <FrDateTimeInput value={d.endsAt} onChange={(v) => patch({ endsAt: v })} />
+        </div>
+      </div>
+    </>
+  )
+  const fTypeLieu = (
+    <>
+      {/* Type de rendez-vous — obligatoire (#7) */}
+      <div>
+        <label style={label}>Type de rendez-vous *</label>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {APPT_TYPES.map((t) => {
+            const on = d.apptType === t.value
+            return (
+              <button key={t.value} type="button" onClick={() => patch({ apptType: t.value })}
+                style={{ flex: '1 1 120px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.16)'), background: on ? '#F9EEF0' : '#fff', color: on ? ACCENT : '#5C5950', borderRadius: 10, padding: '11px 10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                <span>{t.icon}</span>{t.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+        <div>
+          <label style={label}>Lieu</label>
+          <input style={input} list="crm-appt-lieux" value={d.location} onChange={(e) => patch({ location: e.target.value })} placeholder="Adresse, visio…" />
+          <datalist id="crm-appt-lieux">{locations.map((l) => <option key={locationText(l)} value={locationText(l)} />)}</datalist>
+        </div>
+        <div>
+          <label style={label}>Statut</label>
+          <select style={input} value={d.status} onChange={(e) => patch({ status: e.target.value as ApptStatus })}>
+            {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+          </select>
+        </div>
+      </div>
+      {d.apptType === 'visio' && (
+        <div>
+          <label style={label}>Lien de visioconférence *</label>
+          <input style={input} value={d.meetUrl} onChange={(e) => patch({ meetUrl: e.target.value })} placeholder="https://meet.google.com/…" />
+        </div>
+      )}
+    </>
+  )
+  const fAccueilNotes = (
+    <>
+      {/* Personne d'accueil — reçoit l'e-mail automatique (#9) */}
+      <div style={{ borderTop: isNew ? undefined : '1px solid rgba(35,34,32,.08)', paddingTop: isNew ? 0 : 14 }}>
+        <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 10 }}>Personne d'accueil <span style={{ fontWeight: 400, color: '#8A847C' }}>— côté équipe, pas le candidat</span></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+          <div>
+            <label style={label}>Nom</label>
+            <input style={input} value={d.hostName} onChange={(e) => patch({ hostName: e.target.value })} placeholder="Qui accueille le candidat" />
+          </div>
+          <div>
+            <label style={label}>E-mail de l'accueil (interne)</label>
+            <input type="email" style={input} value={d.hostEmail} onChange={(e) => patch({ hostEmail: e.target.value })} placeholder="reçoit « Rendez-vous à assurer »" />
+          </div>
+          <div>
+            <label style={label}>Téléphone</label>
+            <input style={input} value={d.hostPhone} onChange={(e) => patch({ hostPhone: e.target.value })} placeholder="+32 4 …" />
+          </div>
+        </div>
+        <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 7, lineHeight: 1.45 }}>
+          Avec un e-mail renseigné, la personne d'accueil reçoit automatiquement le rendez-vous (infos candidat, date, heure, type, informations pratiques et lien calendrier).
+        </div>
+      </div>
+      <div>
+        <label style={label}>Notes</label>
+        <textarea style={{ ...input, minHeight: 78, resize: 'vertical' }} value={d.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder="Ordre du jour, informations utiles…" />
+      </div>
+    </>
+  )
+  const fGcalNotice = !gcalConfigured && (
+    <div style={{ fontSize: '12px', color: '#8A847C', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px' }}>
+      Google Agenda n'est pas connecté : le rendez-vous sera enregistré dans le CRM mais pas encore dans l'agenda.
+    </div>
+  )
+  const STEP_INTRO: Record<1 | 2 | 3, string> = {
+    1: "Le prospect et l'étape préremplissent le titre, le lieu et la durée.",
+    2: "Choisissez le type — le lien visio ne s'affiche que si besoin.",
+    3: "Qui accueille le candidat, et ce qu'il faut savoir avant d'y aller.",
+  }
+
   return (
     <Overlay onClose={onClose}>
       <div style={{ width: 'min(560px, 94vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '26px 26px 22px' }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
-          <h2 style={{ fontSize: '20px', fontWeight: 500, margin: 0 }}>{d.id == null ? 'Nouveau rendez-vous' : 'Modifier le rendez-vous'}</h2>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: isNew ? 6 : 18 }}>
+          <h2 style={{ fontSize: '20px', fontWeight: 500, margin: 0 }}>{isNew ? 'Nouveau rendez-vous' : 'Modifier le rendez-vous'}</h2>
           <button onClick={onClose} aria-label="Fermer" style={{ background: 'none', border: 'none', fontSize: 22, color: '#B8B2A8', cursor: 'pointer', lineHeight: 1 }}>×</button>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div>
-            <label style={label}>Titre *</label>
-            <input style={input} value={d.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Entretien découverte, visite d'emplacement…" />
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-            <div>
-              <label style={label}>Prospect</label>
-              <input style={input} list="crm-prospects" value={d.prospect} onChange={(e) => onProspect(e.target.value)} placeholder="Nom du prospect (facultatif)" />
-              <datalist id="crm-prospects">
-                {candidates.map((c) => <option key={c.name} value={c.name}>{c.zone}</option>)}
-              </datalist>
+        {isNew ? (
+          <>
+            <WizardSteps step={step} />
+            <p style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.5, margin: '-8px 0 14px' }}>{STEP_INTRO[step]}</p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {step === 1 && fWhen}
+              {step === 2 && fTypeLieu}
+              {step === 3 && <>{fAccueilNotes}{fGcalNotice}</>}
+              {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
             </div>
-            <div>
-              <label style={label}>Étape</label>
-              <select style={input} value={stageIdx} onChange={(e) => onStage(e.target.value)}>
-                <option value="">— Choisir une étape —</option>
-                {stages.map((stg, i) => <option key={i} value={i}>{i + 1}. {stg.name}</option>)}
-              </select>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20 }}>
+              <button style={btn()} onClick={step === 1 ? onClose : goBack}>{step === 1 ? 'Annuler' : '‹ Retour'}</button>
+              {step < 3
+                ? <button style={primary} onClick={goNext}>Continuer →</button>
+                : <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>}
             </div>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-            <div>
-              <label style={label}>Début *</label>
-              <FrDateTimeInput value={d.startsAt} onChange={(v) => patch({ startsAt: v })} />
+          </>
+        ) : (
+          <>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {fWhen}
+              {fTypeLieu}
+              {fAccueilNotes}
+              {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
+              {fGcalNotice}
             </div>
-            <div>
-              <label style={label}>Fin</label>
-              <FrDateTimeInput value={d.endsAt} onChange={(v) => patch({ endsAt: v })} />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+              <button style={btn()} onClick={onClose}>Annuler</button>
+              <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
             </div>
-          </div>
-          {/* Type de rendez-vous — obligatoire (#7) */}
-          <div>
-            <label style={label}>Type de rendez-vous *</label>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {APPT_TYPES.map((t) => {
-                const on = d.apptType === t.value
-                return (
-                  <button key={t.value} type="button" onClick={() => patch({ apptType: t.value })}
-                    style={{ flex: '1 1 120px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.16)'), background: on ? '#F9EEF0' : '#fff', color: on ? ACCENT : '#5C5950', borderRadius: 10, padding: '11px 10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
-                    <span>{t.icon}</span>{t.label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-            <div>
-              <label style={label}>Lieu</label>
-              <input style={input} list="crm-appt-lieux" value={d.location} onChange={(e) => patch({ location: e.target.value })} placeholder="Adresse, visio…" />
-              <datalist id="crm-appt-lieux">{locations.map((l) => <option key={locationText(l)} value={locationText(l)} />)}</datalist>
-            </div>
-            <div>
-              <label style={label}>Statut</label>
-              <select style={input} value={d.status} onChange={(e) => patch({ status: e.target.value as ApptStatus })}>
-                {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </select>
-            </div>
-          </div>
-          {d.apptType === 'visio' && (
-            <div>
-              <label style={label}>Lien de visioconférence *</label>
-              <input style={input} value={d.meetUrl} onChange={(e) => patch({ meetUrl: e.target.value })} placeholder="https://meet.google.com/…" />
-            </div>
-          )}
-          {/* Personne d'accueil — reçoit l'e-mail automatique (#9) */}
-          <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14 }}>
-            <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 10 }}>Personne d'accueil <span style={{ fontWeight: 400, color: '#8A847C' }}>— côté équipe, pas le candidat</span></div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-              <div>
-                <label style={label}>Nom</label>
-                <input style={input} value={d.hostName} onChange={(e) => patch({ hostName: e.target.value })} placeholder="Qui accueille le candidat" />
-              </div>
-              <div>
-                <label style={label}>E-mail de l'accueil (interne)</label>
-                <input type="email" style={input} value={d.hostEmail} onChange={(e) => patch({ hostEmail: e.target.value })} placeholder="reçoit « Rendez-vous à assurer »" />
-              </div>
-              <div>
-                <label style={label}>Téléphone</label>
-                <input style={input} value={d.hostPhone} onChange={(e) => patch({ hostPhone: e.target.value })} placeholder="+32 4 …" />
-              </div>
-            </div>
-            <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 7, lineHeight: 1.45 }}>
-              Avec un e-mail renseigné, la personne d'accueil reçoit automatiquement le rendez-vous (infos candidat, date, heure, type, informations pratiques et lien calendrier).
-            </div>
-          </div>
-          <div>
-            <label style={label}>Notes</label>
-            <textarea style={{ ...input, minHeight: 78, resize: 'vertical' }} value={d.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder="Ordre du jour, informations utiles…" />
-          </div>
-
-          {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
-          {!gcalConfigured && (
-            <div style={{ fontSize: '12px', color: '#8A847C', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px' }}>
-              Google Agenda n'est pas connecté : le rendez-vous sera enregistré dans le CRM mais pas encore dans l'agenda.
-            </div>
-          )}
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
-          <button style={btn()} onClick={onClose}>Annuler</button>
-          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
-        </div>
+          </>
+        )}
       </div>
     </Overlay>
   )

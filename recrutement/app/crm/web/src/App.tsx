@@ -3682,7 +3682,6 @@ function AddCandidateModal({ campaigns, zones, stages, priorityTiers, onClose, o
   const submit = async (openMail = false) => {
     if (busy) return
     if (!firstName.trim() && !lastName.trim()) { setStep(0); setErr('Renseignez au moins un prénom ou un nom.'); return }
-    if (!zone.trim()) { setStep(1); setErr('Sélectionnez la localisation souhaitée.'); return }
     setBusy(true); setErr('')
     // Étape 0 imposée + date d'encodage côté serveur (createdAt non transmis).
     const c = await createCandidate({
@@ -3799,12 +3798,17 @@ function AddCandidateModal({ campaigns, zones, stages, priorityTiers, onClose, o
             </div>
           </div>
           <div style={{ display: step === 1 ? undefined : 'none' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 8, color: ACCENT }}><Pin /><span style={sectionLabel}>Localisation souhaitée *</span></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 8, color: '#5C5950' }}><Pin /><span style={sectionLabel}>Localisation souhaitée</span></div>
             <select className="crm-in" style={{ ...selField, fontWeight: 600 }} value={zone} onChange={(e) => setZone(e.target.value)}>
               <option value="">— Choisir une localisation —</option>
               {zones.map((z) => <option key={z} value={z}>{z}</option>)}
             </select>
-            {zones.length === 0 && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5, lineHeight: 1.45 }}>Aucune localisation active — ajoutez un emplacement dans l'onglet Emplacements.</div>}
+            {/* Facultative : un candidat sans localisation reste « En attente »
+                dans le pipeline (même état que les arrivées du formulaire
+                landing) — classable dès qu'un emplacement existe. */}
+            {zones.length === 0
+              ? <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5, lineHeight: 1.45 }}>Aucun emplacement enregistré pour l'instant — ajoutez-en dans l'onglet Emplacements. Le candidat peut être créé sans, il restera « En attente ».</div>
+              : <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5, lineHeight: 1.45 }}>Facultatif — laissez vide pour classer plus tard depuis la fiche.</div>}
           </div>
           <div style={{ display: step === 1 ? undefined : 'none' }}>
             <label style={lbl}>Notes</label>
@@ -3820,7 +3824,7 @@ function AddCandidateModal({ campaigns, zones, stages, priorityTiers, onClose, o
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 {step > 0 && <button onClick={() => setStep((step - 1) as 0 | 1)} style={ghost}>‹ Retour</button>}
                 {step === 0 && <button className="crm-cta" onClick={() => { setErr(''); if (!firstName.trim() && !lastName.trim()) { setErr('Renseignez au moins un prénom ou un nom.'); return } setStep(1) }} style={cta(true)}>Continuer →</button>}
-                {step === 1 && <button className="crm-cta" onClick={() => { setErr(''); if (!zone.trim()) { setErr('Sélectionnez la localisation souhaitée.'); return } setStep(2) }} style={cta(!!zone.trim())} disabled={!zone.trim()}>Continuer →</button>}
+                {step === 1 && <button className="crm-cta" onClick={() => { setErr(''); setStep(2) }} style={cta(true)}>Continuer →</button>}
                 {step === 2 && (
                   <>
                     <button className="crm-cta" onClick={() => submit(canMail)} disabled={busy} style={cta(!busy)}>

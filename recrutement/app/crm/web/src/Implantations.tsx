@@ -128,6 +128,26 @@ const IC_USERS = 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4
 const IC_GEAR = 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'
 const IC_SEND = 'M12 19V5M5 12l7-7 7 7'
 
+/** Bulle d'aide — même composant que l'écran Candidats (App.tsx), redéfini
+ *  ici localement (convention du fichier : pas de module d'UI partagé). */
+function Help({ title, children }: { title?: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <span style={{ position: 'relative', display: 'inline-flex', verticalAlign: 'middle' }}>
+      <button onClick={() => setOpen((v) => !v)} title="Aide" aria-label="Aide" style={{ width: 19, height: 19, borderRadius: '50%', border: '1px solid ' + (open ? ACCENT : 'rgba(35,34,32,.28)'), background: open ? ACCENT : '#fff', color: open ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '11.5px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+      {open && (
+        <>
+          <span onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 79 }} />
+          <span style={{ position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: 80, width: 'min(340px, 82vw)', background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, boxShadow: '0 12px 32px rgba(28,26,24,.16)', padding: '13px 15px', fontSize: '12.5px', lineHeight: 1.6, color: '#5C5950', fontWeight: 400, textAlign: 'left' }}>
+            {title && <span style={{ display: 'block', fontWeight: 700, color: '#232220', marginBottom: 5 }}>{title}</span>}
+            {children}
+          </span>
+        </>
+      )}
+    </span>
+  )
+}
+
 export default function Implantations({ isAdmin, candidates = [], stages = [], focusId = null, onFocusConsumed }: { isAdmin: boolean; candidates?: Candidate[]; stages?: string[]; focusId?: string | null; onFocusConsumed?: () => void }) {
   const [list, setList] = useState<ImplListItem[]>([])
   // « Ouvrir l'implantation » depuis un emplacement : on arrive directement
@@ -316,7 +336,15 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 320px) 1fr', gap: 16, alignItems: 'start' }} className="crm-msg-grid">
         <div style={{ position: 'sticky', top: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px' }}>
-            <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8, color: '#232220' }}><span style={{ color: '#8A847C', display: 'inline-flex' }}><Ic d={IC_CHART} /></span>Le dossier en un œil</div>
+            <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8, color: '#232220' }}>
+              <span style={{ color: '#8A847C', display: 'inline-flex' }}><Ic d={IC_CHART} /></span>Le dossier en un œil
+              <Help title="Statut, Endettement, Apport, Plafond — en clair">
+                <b>Statut</b> — où en est l'implantation : prospect, signé, en travaux, ouvert.<br /><br />
+                <b>Budget reconstitué</b> — le coût total du projet (travaux, matériel, stock de départ…), calculé depuis les postes du dossier.<br /><br />
+                <b>Apport exigé</b> — la part du budget que le candidat doit financer sur fonds propres, sans emprunt.<br /><br />
+                <b>Endettement</b> — la part du budget couverte par de la dette (prêt bancaire, prêt subordonné…), en % du budget. Le <b>plafond</b> est la limite fixée par le réseau (réglée dans le Référentiel) : au-delà, le montage est jugé trop risqué.
+              </Help>
+            </div>
             {c && d && ([
               ['Statut', String(d.v.statut ?? '—'), ''],
               ['Surface', c.surface.toLocaleString('fr-BE') + ' m²', ''],

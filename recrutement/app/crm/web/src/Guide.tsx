@@ -75,6 +75,15 @@ const GUIDE: Group[] = [
     ],
   },
   {
+    icon: '🏗️', title: 'Implantations', view: 'implantations',
+    intro: "Le dossier financier et technique d'un point de vente : identification, adresse, surfaces, bail, plan de CA.",
+    items: [
+      { q: 'Comment est structuré un dossier d’implantation ?', a: "Cinq sections en accordéon (Identification, Adresse & zone de chalandise, Surfaces, Bail & occupation, Plan de CA), chacune avec un badge « rempli x/y ». La barre en tête d'écran donne la complétude globale du dossier.", where: 'Paramètres → Localisation', kw: 'implantation dossier sections accordeon complete' },
+      { q: 'Que veulent dire Budget, Apport, Endettement, Plafond ?', a: "Budget reconstitué = coût total du projet, calculé depuis les postes du dossier. Apport exigé = la part que le candidat finance sur fonds propres. Endettement = la part financée par emprunt, en % du budget — à comparer au Plafond fixé par le réseau (réglé dans le Référentiel). Le détail est aussi accessible via le bouton « i » à côté de « Le dossier en un œil ».", where: 'Implantations → Le dossier en un œil', kw: 'budget apport endettement plafond financement jargon' },
+      { q: 'Où se réglent les valeurs communes à toutes les implantations ?', a: "Dans le Référentiel réseau (verrouillé, accessible depuis le raccourci en bas de la synthèse) : il fixe les règles partagées, pour ne pas les ressaisir dossier par dossier.", where: 'Implantations → Référentiel réseau', kw: 'referentiel reseau verrouille commun' },
+    ],
+  },
+  {
     icon: '📊', title: 'Analyse', view: 'analyse',
     intro: "Les indicateurs de recrutement.",
     items: [
