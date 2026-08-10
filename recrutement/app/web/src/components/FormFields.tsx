@@ -21,13 +21,21 @@ import { t, type Lang, type Strings } from '../lib/i18n'
  * relus tels quels par la fiche CRM. L'espace candidat reste en français et
  * n'a donc rien à passer.
  */
-export function Field({ f, value, onChange, onToggle, style, lang = 'fr' }: {
+export type Slot = {
+  id: number; startsAt: string; dayLabel: string; timeLabel: string; durationMin: number; location: string
+}
+
+export function Field({ f, value, onChange, onToggle, style, lang = 'fr', slots = [], slotId = 0, onSlot }: {
   f: FormField
   value: string | string[] | undefined
   onChange: (v: string) => void
   onToggle: (opt: string) => void
   style: React.CSSProperties
   lang?: Lang
+  /** Créneaux encore libres — pour le type « rendez-vous ». */
+  slots?: Slot[]
+  slotId?: number
+  onSlot?: (id: number) => void
 }) {
   const L = t(lang)
   const s = typeof value === 'string' ? value : ''
@@ -73,6 +81,9 @@ export function Field({ f, value, onChange, onToggle, style, lang = 'fr' }: {
         ))}
       </div>
     )
+  }
+  if (f.ftype === 'rendezvous') {
+    return <SlotPicker slots={slots} chosen={slotId} onPick={(id) => onSlot?.(id)} L={L} />
   }
   if (f.ftype === 'experience') {
     return <ExperienceField value={s} onChange={onChange} style={style} L={L} />
@@ -290,6 +301,55 @@ function ExperienceField({ value, onChange, style, L }: { value: string; onChang
       ) : (
         <div style={{ fontSize: 12, color: FNT }}>{L.expMax(MAX_EXPERIENCES)}</div>
       )}
+    </div>
+  )
+}
+
+
+/**
+ * Choix d'un créneau de rendez-vous.
+ *
+ * Le candidat ne voit que des créneaux réellement ouverts et encore libres : un
+ * calendrier libre laisserait deux candidats retenir la même heure, et
+ * personne ne saurait lequel est attendu. Le créneau retenu ne voyage pas dans
+ * les réponses mais à part — c'est lui qui sera verrouillé au moment de
+ * l'envoi.
+ */
+function SlotPicker({ slots, chosen, onPick, L }: {
+  slots: Slot[]; chosen: number; onPick: (id: number) => void; L: Strings
+}) {
+  if (!slots.length) {
+    return (
+      <div style={{ fontSize: 12.5, color: MUT, lineHeight: 1.55, background: '#fff', border: '1px dashed rgba(35,34,32,.18)', borderRadius: 10, padding: '12px 14px' }}>
+        {L.noSlot}
+      </div>
+    )
+  }
+  // Groupés par jour : une colonne de vingt heures à la suite ne se lit pas.
+  const days: { label: string; items: Slot[] }[] = []
+  slots.forEach((s) => {
+    const last = days[days.length - 1]
+    if (last && last.label === s.dayLabel) last.items.push(s)
+    else days.push({ label: s.dayLabel, items: [s] })
+  })
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {days.map((d) => (
+        <div key={d.label}>
+          <div style={{ fontSize: 12, color: MUT, fontWeight: 600, marginBottom: 6 }}>{d.label}</div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {d.items.map((s) => (
+              <button key={s.id} type="button" onClick={() => onPick(s.id)}
+                style={{ ...pill(chosen === s.id), display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1, padding: '8px 15px' }}>
+                <span>{s.timeLabel}</span>
+                {s.location && (
+                  <span style={{ fontSize: 10.5, opacity: chosen === s.id ? 0.85 : 0.7, fontWeight: 400 }}>{s.location}</span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

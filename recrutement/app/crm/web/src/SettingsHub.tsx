@@ -4,6 +4,7 @@ import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
 import FormsBlock from './FormsBlock'
+import SlotsBlock from './SlotsBlock'
 import VideothequeBlock from './VideothequeBlock'
 import PortalDocsBlock from './PortalDocsBlock'
 import DocTemplatesTab from './DocSettings'
@@ -120,6 +121,7 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
       {tab === 'general' && (<>
         <ContactsBlock settings={settings} onSaved={onSaved} />
         <LocationsBlock settings={settings} onSaved={onSaved} />
+        <SlotsBlock settings={settings} onSaved={onSaved} />
         <NotificationsBlock settings={settings} />
         <ClosureReasonsBlock settings={settings} onSaved={onSaved} />
         <PriorityTiersBlock />

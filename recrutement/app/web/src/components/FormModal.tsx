@@ -20,6 +20,8 @@ export default function FormModal({ formId, onClose, onSaved }: {
   const [loadErr, setLoadErr] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  // Le créneau ne vit pas dans `values` : le serveur le verrouille séparément.
+  const [slotId, setSlotId] = useState(0)
   const [done, setDone] = useState(false)
 
   useEffect(() => {
@@ -59,17 +61,23 @@ export default function FormModal({ formId, onClose, onSaved }: {
     if (!def || busy) return
     // Contrôle local pour éviter un aller-retour ; le serveur revérifie.
     const missing = def.fields.find((f) => {
+      // Le rendez-vous se vérifie sur le créneau retenu, pas sur `values`.
+      if (f.ftype === 'rendezvous') return f.required && slotId <= 0
       const v = values[String(f.id)]
       return f.required && (Array.isArray(v) ? v.length === 0 : !String(v ?? '').trim())
     })
-    if (missing) { setErr(`« ${missing.label} » est obligatoire.`); return }
+    if (missing) {
+      setErr(missing.ftype === 'rendezvous' ? 'Choisissez un créneau de rendez-vous.' : `« ${missing.label} » est obligatoire.`)
+      return
+    }
     setBusy(true); setErr('')
     try {
-      await api.submitForm(def.id, values)
+      await api.submitForm(def.id, values, slotId || undefined)
       setDone(true)
       onSaved()
-    } catch {
-      setErr("Envoi impossible pour le moment. Réessayez dans un instant.")
+    } catch (e) {
+      const d = e instanceof ApiError ? (e.detail as { message?: string } | null) : null
+      setErr(d?.message || "Envoi impossible pour le moment. Réessayez dans un instant.")
     } finally {
       setBusy(false)
     }
@@ -140,7 +148,8 @@ export default function FormModal({ formId, onClose, onSaved }: {
                       {f.required && <span style={{ color: RUBY, marginLeft: 4 }}>*</span>}
                     </span>
                   </label>
-                  <Field f={f} value={values[String(f.id)]} onChange={(v) => set(f.id, v)} onToggle={(o) => toggleMulti(f.id, o)} style={inputStyle} />
+                  <Field f={f} value={values[String(f.id)]} onChange={(v) => set(f.id, v)} onToggle={(o) => toggleMulti(f.id, o)} style={inputStyle}
+                    slots={def.slots ?? []} slotId={slotId} onSlot={setSlotId} />
                   {f.help && <div style={{ fontSize: 12.5, color: MUT, marginTop: 7, lineHeight: 1.5 }}>{f.help}</div>}
                 </div>
               ))}

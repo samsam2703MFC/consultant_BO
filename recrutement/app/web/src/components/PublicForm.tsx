@@ -11,7 +11,7 @@
  */
 import { useEffect, useState } from 'react'
 import { API_BASE } from '../lib/api'
-import { Field } from './FormFields'
+import { Field, type Slot } from './FormFields'
 import { detectLang, t, type Lang } from '../lib/i18n'
 
 const ACCENT = '#8D1D2C'
@@ -23,7 +23,7 @@ const API = API_BASE
 type Field = {
   id: number; label: string; ftype: string; options: string[]; required: boolean; help: string
 }
-type Def = { name: string; intro: string; fields: Field[]; firstName: string; done: boolean }
+type Def = { name: string; intro: string; fields: Field[]; firstName: string; done: boolean; slots?: Slot[] }
 
 export default function PublicForm({ token }: { token: string }) {
   const [def, setDef] = useState<Def | null>(null)
@@ -33,6 +33,8 @@ export default function PublicForm({ token }: { token: string }) {
   const [sent, setSent] = useState(false)
   const [missing, setMissing] = useState<number | null>(null)
   const [logoKo, setLogoKo] = useState(false)
+  // Le créneau ne vit pas dans les réponses : le serveur le verrouille à part.
+  const [slotId, setSlotId] = useState(0)
   // Langue du navigateur du candidat, qu'il peut forcer depuis le bandeau.
   const [lang, setLang] = useState<Lang>(detectLang)
   const L = t(lang)
@@ -69,6 +71,7 @@ export default function PublicForm({ token }: { token: string }) {
     // un formulaire se contourne toujours depuis le navigateur.
     const gap = def.fields.find((f) => {
       if (!f.required) return false
+      if (f.ftype === 'rendezvous') return slotId <= 0
       const v = answers[f.id]
       return Array.isArray(v) ? v.length === 0 : !String(v ?? '').trim()
     })
@@ -81,7 +84,7 @@ export default function PublicForm({ token }: { token: string }) {
     try {
       const r = await fetch(`${API}/public/form`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ t: token, answers }),
+        body: JSON.stringify({ t: token, answers, ...(slotId ? { slot: slotId } : {}) }),
       })
       const d = await r.json().catch(() => null)
       if (d?.ok) setSent(true)
@@ -170,6 +173,7 @@ export default function PublicForm({ token }: { token: string }) {
             {/* Exactement les champs de l'espace candidat : « période »,
                 « trimestre » et « parcours professionnel » compris. */}
             <Field f={f as never} value={v} style={box} lang={lang}
+              slots={def.slots ?? []} slotId={slotId} onSlot={(id) => { setSlotId(id); setMissing(null) }}
               onChange={(nv) => set(f.id, nv)} onToggle={(o) => toggleMulti(f.id, o)} />
             {bad && <div style={{ fontSize: 12, color: ACCENT, marginTop: 7, fontWeight: 500 }}>{L.required}</div>}
           </div>

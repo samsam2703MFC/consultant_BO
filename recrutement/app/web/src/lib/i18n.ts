@@ -48,6 +48,7 @@ const DICT = {
     expAdd: (n: number, max: number) => `+ Ajouter une expérience (${n}/${max})`,
     expRemove: 'Retirer cette expérience',
     expMax: (max: number) => `Maximum ${max} expériences — indiquez les plus significatives.`,
+    noSlot: "Aucun créneau n'est disponible pour l'instant. Nous vous recontacterons pour convenir d'un rendez-vous.",
     months: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
   },
   nl: {
@@ -83,6 +84,7 @@ const DICT = {
     expAdd: (n: number, max: number) => `+ Een ervaring toevoegen (${n}/${max})`,
     expRemove: 'Deze ervaring verwijderen',
     expMax: (max: number) => `Maximaal ${max} ervaringen — vermeld de meest relevante.`,
+    noSlot: 'Er is momenteel geen tijdslot beschikbaar. We nemen contact met u op om een afspraak vast te leggen.',
     months: ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'],
   },
 }

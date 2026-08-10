@@ -44,13 +44,17 @@ export type ParcoursModule = {
 }
 
 /* Formulaire d'étape composé dans le CRM (Paramètres → Formulaires). */
-export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date' | 'periode' | 'trimestre' | 'experience'
+export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date' | 'periode' | 'trimestre' | 'experience' | 'rendezvous'
 export type FormField = {
   id: number; label: string; ftype: FormFieldType
   options: string[]; required: boolean; help: string
 }
+/** Créneau de rendez-vous encore libre, proposé au candidat. */
+export type Slot = {
+  id: number; startsAt: string; dayLabel: string; timeLabel: string; durationMin: number; location: string
+}
 export type FormDef = {
-  id: number; name: string; intro: string; fields: FormField[]
+  id: number; name: string; intro: string; fields: FormField[]; slots?: Slot[]
   answers: Record<string, string>; submittedAt: string | null
 }
 export type ParcoursStep = {
@@ -168,10 +172,11 @@ export const api = {
 
   form: (id: number) => req<FormDef>(`/forms/${id}`),
 
-  submitForm: (id: number, answers: Record<string, string | string[]>) =>
-    req<{ ok: boolean; submittedAt: string | null }>(`/forms/${id}`, {
+  /** `slot` : le créneau retenu, verrouillé par le serveur au moment de l'envoi. */
+  submitForm: (id: number, answers: Record<string, string | string[]>, slot?: number) =>
+    req<{ ok: boolean; submittedAt: string | null; rendezvous?: string | null }>(`/forms/${id}`, {
       method: 'POST',
-      body: JSON.stringify({ answers }),
+      body: JSON.stringify({ answers, ...(slot ? { slot } : {}) }),
     }),
 
   chooseLocation: (zone: string) =>

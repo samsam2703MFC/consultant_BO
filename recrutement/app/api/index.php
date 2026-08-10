@@ -207,6 +207,230 @@ function form_is_open_for(int $cid, int $formId): bool
     return false;
 }
 
+/* ---- Rendez-vous choisi dans un questionnaire ---------------------------- */
+
+/** Les créneaux encore libres, à venir — ce que le candidat peut choisir. */
+function rdv_free_slots(): array
+{
+    try {
+        $rows = db()->query(
+            "SELECT id, day_label, time_label, starts_at, duration_min, location
+               FROM cd_agenda_slots
+              WHERE is_booked = 0 AND active = 1 AND starts_at IS NOT NULL AND starts_at > NOW()
+              ORDER BY starts_at LIMIT 60"
+        )->fetchAll();
+    } catch (Throwable $e) { return []; }
+    return array_map(fn ($r) => [
+        'id' => (int) $r['id'],
+        'startsAt' => (string) $r['starts_at'],
+        'dayLabel' => (string) $r['day_label'],
+        'timeLabel' => (string) $r['time_label'],
+        'durationMin' => (int) $r['duration_min'],
+        'location' => (string) $r['location'],
+    ], $rows);
+}
+
+/** Un formulaire propose-t-il un rendez-vous ? */
+function rdv_field_id(array $def): int
+{
+    foreach ($def['fields'] as $f) if (($f['ftype'] ?? '') === 'rendezvous') return (int) $f['id'];
+    return 0;
+}
+
+/**
+ * Réserve le créneau choisi, et le porte partout où on l'attend.
+ *
+ * Verrou sur la ligne du créneau : deux candidats qui valident à la même
+ * seconde ne peuvent pas repartir avec le même rendez-vous — le second est
+ * refusé, et son questionnaire n'est pas enregistré à moitié.
+ *
+ * Renvoie le créneau réservé, ou null si le champ n'a pas été rempli.
+ */
+function rdv_book(int $slotId, string $email, string $name): ?array
+{
+    if ($slotId <= 0) return null;
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $st = $pdo->prepare('SELECT * FROM cd_agenda_slots WHERE id = ? FOR UPDATE');
+        $st->execute([$slotId]);
+        $slot = $st->fetch();
+        if (!$slot) { $pdo->rollBack(); json_out(['error' => 'slot_not_found', 'message' => "Ce créneau n'existe plus."], 404); }
+        if ((int) $slot['is_booked'] === 1) {
+            $pdo->rollBack();
+            json_out(['error' => 'slot_taken', 'message' => "Ce créneau vient d'être pris. Choisissez-en un autre."], 409);
+        }
+        $pdo->prepare('UPDATE cd_agenda_slots SET is_booked = 1, booked_by = ? WHERE id = ?')
+            ->execute([mb_substr($name !== '' ? $name : $email, 0, 190), $slotId]);
+        // Rattachement à l'espace candidat quand il en a un : son agenda doit
+        // montrer le même rendez-vous que la fiche du consultant.
+        try {
+            $q = $pdo->prepare('SELECT id FROM cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1');
+            $q->execute([$email]);
+            $cid = (int) ($q->fetchColumn() ?: 0);
+            if ($cid > 0) {
+                $pdo->prepare('DELETE FROM cd_appointments WHERE candidate_id = ?')->execute([$cid]);
+                $pdo->prepare('INSERT INTO cd_appointments (candidate_id, slot_id) VALUES (?,?)')->execute([$cid, $slotId]);
+            }
+        } catch (Throwable $e) { /* pas de compte portail : le créneau reste réservé */ }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+    return $slot;
+}
+
+/**
+ * Porte le rendez-vous dans l'agenda du CRM et dans le fil de la fiche.
+ *
+ * Le consultant travaille dans le CRM : un rendez-vous qui ne vivrait que dans
+ * l'espace candidat serait un rendez-vous que personne ne verrait venir.
+ */
+function rdv_record(array $slot, string $email, string $name, string $formName): void
+{
+    $starts = (string) $slot['starts_at'];
+    $dur = (int) ($slot['duration_min'] ?: 45);
+    $when = rdv_when($slot);
+    try {
+        db()->exec(
+            'CREATE TABLE IF NOT EXISTS crm_appointments (
+               id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+               prospect VARCHAR(190) NOT NULL DEFAULT \'\',
+               starts_at DATETIME NULL,
+               duration_min SMALLINT UNSIGNED NOT NULL DEFAULT 45,
+               location VARCHAR(190) NOT NULL DEFAULT \'\',
+               status VARCHAR(20) NOT NULL DEFAULT \'prevu\',
+               created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+        db()->prepare('INSERT INTO crm_appointments (prospect, starts_at, duration_min, location, status) VALUES (?,?,?,?,\'prevu\')')
+            ->execute([mb_substr($name !== '' ? $name : $email, 0, 190), $starts, $dur, (string) $slot['location']]);
+    } catch (Throwable $e) { error_log('rdv agenda: ' . $e->getMessage()); }
+
+    // Note dans le fil : datée, attribuée, et lisible sans ouvrir l'agenda.
+    try {
+        db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, subject, body, status, tags, created_by) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([
+                $name !== '' ? $name : null, 'entrant', 'note',
+                'Rendez-vous pris : ' . $when,
+                'Le candidat a choisi ce créneau en répondant au questionnaire « ' . $formName . ' ».'
+                    . ((string) $slot['location'] !== '' ? "\nLieu : " . $slot['location'] : ''),
+                'envoye', 'Rendez-vous', 'Questionnaire',
+            ]);
+    } catch (Throwable $e) { /* messagerie indisponible : le rendez-vous tient */ }
+
+    // Le CRM relit son état : sans ce coup de pouce, le consultant garderait à
+    // l'écran une fiche qui ignore le rendez-vous.
+    try { db()->exec("UPDATE crm_settings SET svalue = svalue + 1 WHERE skey = 'state_rev'"); } catch (Throwable $e) { /* sans gravité */ }
+}
+
+/**
+ * Le téléphone du candidat, lu sur sa fiche CRM.
+ *
+ * `cd_candidates` (l'espace candidat) n'en porte pas : sans cette lecture, le
+ * SMS de confirmation ne partirait jamais depuis l'espace candidat.
+ */
+function rdv_phone(string $email): string
+{
+    if ($email === '') return '';
+    try {
+        $q = db()->prepare('SELECT phone FROM crm_candidates WHERE email = ? AND phone <> \'\' ORDER BY id DESC LIMIT 1');
+        $q->execute([$email]);
+        return (string) ($q->fetchColumn() ?: '');
+    } catch (Throwable $e) { return ''; }
+}
+
+/** « mardi 8 juillet à 10h00 » — la phrase qu'on met dans un message. */
+function rdv_when(array $slot): string
+{
+    $ts = strtotime((string) $slot['starts_at']);
+    if ($ts === false) return trim((string) $slot['day_label'] . ' · ' . (string) $slot['time_label']);
+    $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+    $mois  = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    return $jours[(int) date('w', $ts)] . ' ' . (int) date('j', $ts) . ' ' . $mois[(int) date('n', $ts)]
+        . ' à ' . date('H\hi', $ts);
+}
+
+/** Le rendez-vous en pièce jointe : un clic et il est dans son agenda. */
+function rdv_ics(array $slot, string $name): string
+{
+    $ts = strtotime((string) $slot['starts_at']) ?: time();
+    $end = $ts + max(15, (int) ($slot['duration_min'] ?: 45)) * 60;
+    $esc = fn (string $v) => str_replace(["\\", ';', ',', "\n"], ['\\\\', '\;', '\,', '\n'], $v);
+    return implode("\r\n", [
+        'BEGIN:VCALENDAR', 'VERSION:2.0', "PRODID:-//L'Atelier By//RDV//FR", 'BEGIN:VEVENT',
+        'UID:rdv-' . (int) $slot['id'] . "@atelierby",
+        'DTSTAMP:' . gmdate('Ymd\THis\Z'),
+        'DTSTART:' . gmdate('Ymd\THis\Z', $ts),
+        'DTEND:' . gmdate('Ymd\THis\Z', $end),
+        'SUMMARY:' . $esc("Rendez-vous L'Atelier By"),
+        'LOCATION:' . $esc((string) $slot['location']),
+        'DESCRIPTION:' . $esc('Rendez-vous avec ' . ($name ?: 'vous') . "."),
+        'END:VEVENT', 'END:VCALENDAR',
+    ]) . "\r\n";
+}
+
+/**
+ * Confirme le rendez-vous au candidat, sur les canaux cochés dans les
+ * Paramètres. Chaque envoi est indépendant : un SMS refusé ne doit pas
+ * empêcher l'e-mail de partir, et aucun échec ne remet le rendez-vous en cause.
+ */
+function rdv_confirm(array $slot, string $email, string $name, string $phone): void
+{
+    $when = rdv_when($slot);
+    $first = trim(explode(' ', trim($name))[0] ?? '');
+    $vars = ['{prenom}' => $first ?: 'bonjour', '{nom}' => $name, '{date}' => $when, '{lieu}' => (string) $slot['location']];
+    $fill = fn (string $tpl) => strtr($tpl, $vars);
+
+    if (setting('rdv_confirm_email') !== '0' && $email !== '' && smtp_configured()) {
+        $subject = $fill(setting('rdv_confirm_subject') ?: "Votre rendez-vous L'Atelier By — {date}");
+        $body = $fill(setting('rdv_confirm_body') ?: "Bonjour {prenom},\n\nVotre rendez-vous est confirmé : {date}.\n{lieu}\n\nÀ très bientôt,\nL'équipe L'Atelier By");
+        $err = null;
+        try {
+            smtp_send($email, $subject, $body, $err, [
+                ['filename' => 'rendez-vous.ics', 'data' => rdv_ics($slot, $name), 'mime' => 'text/calendar; charset=utf-8'],
+            ], mail_html_for($body));
+        } catch (Throwable $e) { error_log('rdv mail: ' . $e->getMessage()); }
+    }
+
+    $text = $fill(setting('rdv_confirm_sms_body') ?: "Bonjour {prenom}, votre rendez-vous L'Atelier By est confirmé : {date}. À bientôt !");
+    if (setting('rdv_confirm_sms') === '1') rdv_twilio($phone, $text, false);
+    if (setting('rdv_confirm_whatsapp') === '1') rdv_twilio($phone, $text, true);
+}
+
+/**
+ * Envoi Twilio depuis le portail.
+ *
+ * Le CRM a le sien (twilio_send), mais les deux applications sont déployées sur
+ * des racines différentes : aucun fichier ne peut être partagé. On duplique
+ * donc l'appel HTTP — une quinzaine de lignes — mais PAS les réglages : les
+ * identifiants et les textes vivent dans crm_settings, à un seul endroit.
+ */
+function rdv_twilio(string $phone, string $text, bool $whatsapp): void
+{
+    $sid = (string) (setting('twilio_sid') ?? '');
+    $tok = (string) (setting('twilio_token') ?? '');
+    $from = (string) (setting($whatsapp ? 'twilio_whatsapp_from' : 'twilio_from') ?? '');
+    $to = preg_replace('/[^\d+]/', '', $phone);
+    if ($sid === '' || $tok === '' || $from === '' || $to === '' || $to[0] !== '+') return;
+    if ($whatsapp) { $from = 'whatsapp:' . ltrim($from, 'whatsapp:'); $to = 'whatsapp:' . $to; }
+    try {
+        $ch = curl_init("https://api.twilio.com/2010-04-01/Accounts/$sid/Messages.json");
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 12,
+            CURLOPT_USERPWD => $sid . ':' . $tok,
+            CURLOPT_POSTFIELDS => http_build_query(['From' => $from, 'To' => $to, 'Body' => $text]),
+        ]);
+        $res = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($code >= 300) error_log('rdv twilio ' . ($whatsapp ? 'whatsapp' : 'sms') . ' ' . $code . ' : ' . substr((string) $res, 0, 300));
+    } catch (Throwable $e) { error_log('rdv twilio: ' . $e->getMessage()); }
+}
+
 /**
  * Empreinte d'un jeton de questionnaire public.
  *
@@ -273,8 +497,26 @@ function form_submit(int $cid, int $formId, array $b): array
         if (($f['ftype'] ?? '') === 'experience' && $v !== '') {
             $v = implode("\n", array_slice(preg_split('/\r?\n/', $v) ?: [], 0, 3));
         }
-        if ($f['required'] && $v === '') json_out(['error' => 'incomplete', 'field' => $f['id'], 'label' => $f['label']], 422);
+        // Le rendez-vous voyage à part (« slot »), sa présence se vérifie plus bas.
+        if ($f['required'] && $v === '' && ($f['ftype'] ?? '') !== 'rendezvous') {
+            json_out(['error' => 'incomplete', 'field' => $f['id'], 'label' => $f['label']], 422);
+        }
         $values[(int) $f['id']] = mb_substr($v, 0, 4000);
+    }
+
+    $rdvField = rdv_field_id($def);
+    $slot = null;
+    $c = candidate_row($cid);
+    $candName = trim((string) ($c['first_name'] ?? '') . ' ' . (string) ($c['last_name'] ?? ''));
+    if ($rdvField > 0) {
+        $wanted = (int) ($b['slot'] ?? 0);
+        foreach ($def['fields'] as $f) {
+            if ((int) $f['id'] === $rdvField && $f['required'] && $wanted <= 0) {
+                json_out(['error' => 'incomplete', 'field' => $rdvField, 'label' => $f['label']], 422);
+            }
+        }
+        $slot = rdv_book($wanted, $email, $candName);
+        if ($slot) $values[$rdvField] = rdv_when($slot) . ((string) $slot['location'] !== '' ? ' · ' . $slot['location'] : '');
     }
 
     // Premier envoi ou correction ? Les deux préviennent le consultant — une
@@ -297,8 +539,12 @@ function form_submit(int $cid, int $formId, array $b): array
         json_out(['error' => 'save_failed'], 500);
     }
     form_score_enqueue($formId, $email);
+    if ($slot) {
+        rdv_record($slot, $email, $candName, (string) $def['name']);
+        rdv_confirm($slot, $email, $candName, rdv_phone($email));
+    }
     form_notify_consultant($cid, $def, $email, $firstSubmit);
-    return ['ok' => true, 'submittedAt' => form_submitted_at($formId, $email)];
+    return ['ok' => true, 'submittedAt' => form_submitted_at($formId, $email), 'rendezvous' => $slot ? rdv_when($slot) : null];
 }
 
 /**
@@ -636,6 +882,8 @@ try {
             json_out([
                 'ok' => true, 'name' => $def['name'], 'intro' => $def['intro'], 'fields' => $def['fields'],
                 'firstName' => $first, 'done' => $tok['used_at'] !== null,
+                // Créneaux à proposer : seulement si une question en demande un.
+                'slots' => rdv_field_id($def) ? rdv_free_slots() : [],
             ]);
         }
 
@@ -649,11 +897,31 @@ try {
             $v = implode(' · ', $list);
             // Champs obligatoires : imposés ici aussi, pas seulement à l'écran —
             // un formulaire se contourne toujours depuis un navigateur.
-            if (!empty($f['required']) && $v === '') {
+            // Le rendez-vous n'arrive pas dans « answers » mais dans « slot » :
+            // sa présence se vérifie plus bas, à la réservation.
+            if (!empty($f['required']) && $v === '' && ($f['ftype'] ?? '') !== 'rendezvous') {
                 json_out(['error' => 'incomplete', 'field' => (int) $f['id'],
                           'message' => 'La question « ' . $f['label'] . ' » est obligatoire.'], 422);
             }
             $values[(int) $f['id']] = mb_substr($v, 0, 4000);
+        }
+
+        // Rendez-vous : on réserve d'abord. Si le créneau vient d'être pris,
+        // l'envoi échoue en le disant, plutôt que d'enregistrer un
+        // questionnaire dont le rendez-vous n'existe pas.
+        $rdvField = rdv_field_id($def);
+        $slot = null;
+        $candName = trim((string) $tok['candidate']);
+        if ($rdvField > 0) {
+            $wanted = (int) ($b['slot'] ?? 0);
+            foreach ($def['fields'] as $f) {
+                if ((int) $f['id'] === $rdvField && !empty($f['required']) && $wanted <= 0) {
+                    json_out(['error' => 'incomplete', 'field' => $rdvField,
+                              'message' => 'Choisissez un créneau pour « ' . $f['label'] . ' ».'], 422);
+                }
+            }
+            $slot = rdv_book($wanted, $email, $candName);
+            if ($slot) $values[$rdvField] = rdv_when($slot) . ((string) $slot['location'] !== '' ? ' · ' . $slot['location'] : '');
         }
 
         ensure_form_answers_schema();
@@ -675,7 +943,11 @@ try {
         // Le score reste calculé par le CRM, qui seul détient les seuils, les
         // relances et le calendrier : on lui signale simplement le dépôt.
         form_score_enqueue($fid, $email, 'Questionnaire public');
-        json_out(['ok' => true]);
+        if ($slot) {
+            rdv_record($slot, $email, $candName, (string) $def['name']);
+            rdv_confirm($slot, $email, $candName, rdv_phone($email));
+        }
+        json_out(['ok' => true, 'rendezvous' => $slot ? rdv_when($slot) : null]);
     }
 } catch (Throwable $e) {
     error_log('portal api: ' . $e->getMessage());
@@ -693,7 +965,10 @@ try {
             if (!$def) json_out(['error' => 'form_not_found'], 404);
             if (!form_is_open_for($cid, $fid)) json_out(['error' => 'form_locked'], 403);
             $mail = strtolower(trim((string) (candidate_row($cid)['email'] ?? '')));
-            json_out($def + ['answers' => form_answers($fid, $mail), 'submittedAt' => form_submitted_at($fid, $mail)]);
+            json_out($def + [
+                'answers' => form_answers($fid, $mail), 'submittedAt' => form_submitted_at($fid, $mail),
+                'slots' => rdv_field_id($def) ? rdv_free_slots() : [],
+            ]);
         }
         if ($method === 'POST') {
             require_active($cid);

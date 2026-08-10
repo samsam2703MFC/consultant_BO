@@ -230,7 +230,7 @@ export async function issuePortalAccess(email: string, fallback?: { name?: strin
 // ---- Formulaires du parcours (crm_forms / crm_form_fields) ----
 // Un formulaire = une liste de questions, rattachable à une étape via le
 // micro-module « Questionnaire ». Enregistré en bloc, comme les étapes.
-export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date' | 'periode' | 'trimestre' | 'experience'
+export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date' | 'periode' | 'trimestre' | 'experience' | 'rendezvous'
 export const FORM_FIELD_TYPES: { value: FormFieldType; label: string; hint: string }[] = [
   { value: 'text', label: 'Texte court', hint: 'une ligne' },
   { value: 'textarea', label: 'Texte long', hint: 'plusieurs lignes' },
@@ -242,6 +242,7 @@ export const FORM_FIELD_TYPES: { value: FormFieldType; label: string; hint: stri
   { value: 'periode', label: 'Période (de … à …)', hint: 'deux mois, début et fin' },
   { value: 'trimestre', label: 'Trimestre', hint: 'disponibilité : T1 2026, T2 2026…' },
   { value: 'experience', label: 'Parcours professionnel', hint: 'expériences : période, poste, responsabilités — 3 max' },
+  { value: 'rendezvous', label: 'Rendez-vous', hint: 'le candidat choisit un de vos créneaux ouverts' },
 ]
 export const formFieldType = (t: string) => FORM_FIELD_TYPES.find((x) => x.value === t) ?? FORM_FIELD_TYPES[0]
 
@@ -1166,6 +1167,10 @@ export type AiSettings = {
   dsConfigured?: boolean; dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string
   dsConsentUrl?: string; dsRedirectUri?: string
   pushAvailable?: boolean; cronToken?: string
+  // Confirmation d'un rendez-vous retenu dans un questionnaire.
+  rdvConfirmEmail?: boolean; rdvConfirmSms?: boolean; rdvConfirmWhatsapp?: boolean
+  rdvConfirmSubject?: string; rdvConfirmBody?: string; rdvConfirmSmsBody?: string
+  twilioWhatsappFrom?: string
 }
 const DEFAULT_SETTINGS: AiSettings = { aiConfigured: false, aiModel: 'claude-opus-5', gcalConfigured: false, gcalCalendarId: null, smtpConfigured: false }
 export async function getSettings(): Promise<AiSettings> {
@@ -1198,6 +1203,9 @@ export async function saveSettings(data: {
   smtpFrom?: string; smtpFromName?: string; smtpSecure?: string
   recruiterEmail?: string; brandRepEmail?: string; brandRepName?: string
   imapEnabled?: boolean; imapHost?: string; imapPort?: string; imapUser?: string; imapPass?: string
+  rdvConfirmEmail?: boolean; rdvConfirmSms?: boolean; rdvConfirmWhatsapp?: boolean
+  rdvConfirmSubject?: string; rdvConfirmBody?: string; rdvConfirmSmsBody?: string
+  twilioWhatsappFrom?: string
   mailPollSeconds?: number
   costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
   closureReasons?: string[]
@@ -1511,4 +1519,42 @@ export async function formPublicLink(formId: number, email: string, candidate?: 
     const d = await r.json().catch(() => null)
     return String(d?.link ?? '')
   } catch { return '' }
+}
+
+/* ---- Créneaux de rendez-vous proposés au candidat -------------------------
+ * Ils n'étaient gérables nulle part : la table n'était peuplée que par le
+ * script d'installation. Ces trois appels ouvrent enfin la porte. */
+export type AgendaSlot = {
+  id: number; startsAt: string; dayLabel: string; timeLabel: string
+  durationMin: number; location: string; booked: boolean; bookedBy: string; active: boolean
+}
+export async function listSlots(): Promise<AgendaSlot[]> {
+  try {
+    const r = await apiFetch('/agenda-slots')
+    if (!r.ok) return []
+    const d = await r.json().catch(() => null)
+    return Array.isArray(d?.slots) ? d.slots : []
+  } catch { return [] }
+}
+/** Génère une plage de créneaux. Renvoie le compte, ou le message de refus. */
+export async function createSlots(data: {
+  from: string; to: string; hours: string[]; days: number[]; durationMin: number; location: string
+}): Promise<{ created: number; skipped: number } | string> {
+  try {
+    const r = await apiFetch('/agenda-slots', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+    })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return (d && d.message) || 'Création impossible.'
+    return { created: Number(d?.created ?? 0), skipped: Number(d?.skipped ?? 0) }
+  } catch { return 'Connexion impossible.' }
+}
+/** Renvoie null si tout va bien, sinon le message expliquant le refus. */
+export async function deleteSlot(id: number): Promise<string | null> {
+  try {
+    const r = await apiFetch(`/agenda-slots/${id}`, { method: 'DELETE' })
+    if (r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.message) || 'Suppression impossible.'
+  } catch { return 'Connexion impossible.' }
 }

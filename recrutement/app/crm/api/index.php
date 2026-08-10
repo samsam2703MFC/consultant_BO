@@ -143,7 +143,7 @@ function portal_doc_row(array $r): array
  * en changer une demandait un déploiement. Elles vivent maintenant en base,
  * regroupées en formulaires que l'on rattache à une étape (micro-module
  * « Questionnaire », config.formId). */
-const FORM_FIELD_TYPES = ['text', 'textarea', 'choice', 'multi', 'bool', 'number', 'date', 'periode', 'trimestre', 'experience'];
+const FORM_FIELD_TYPES = ['text', 'textarea', 'choice', 'multi', 'bool', 'number', 'date', 'periode', 'trimestre', 'experience', 'rendezvous'];
 
 function ensure_forms_schema(): void
 {
@@ -1383,6 +1383,14 @@ function settings_public(): array
         'mailLayoutDefault' => default_mail_layout(),
         'mailHtml'       => mail_html_enabled(),
         'siteUrl'        => setting('site_url') ?: '',
+        // Confirmation d'un rendez-vous retenu dans un questionnaire.
+        'rdvConfirmEmail'    => setting('rdv_confirm_email') !== '0',
+        'rdvConfirmSms'      => setting('rdv_confirm_sms') === '1',
+        'rdvConfirmWhatsapp' => setting('rdv_confirm_whatsapp') === '1',
+        'rdvConfirmSubject'  => setting('rdv_confirm_subject') ?: '',
+        'rdvConfirmBody'     => setting('rdv_confirm_body') ?: '',
+        'rdvConfirmSmsBody'  => setting('rdv_confirm_sms_body') ?: '',
+        'twilioWhatsappFrom' => setting('twilio_whatsapp_from') ?: '',
         'mapsApiKey'     => setting('maps_api_key') ?: '',
         'apptColors'     => (function () {
             $j = setting('appt_colors');
@@ -7296,6 +7304,18 @@ try {
         if (isset($b['mailLayout'])) setting_put('mail_layout', mb_substr((string) $b['mailLayout'], 0, 20000));
         if (isset($b['mailHtml']))   setting_put('mail_html', !empty($b['mailHtml']) ? '1' : '0');
         if (isset($b['siteUrl']))    setting_put('site_url', trim((string) $b['siteUrl']));
+        foreach ([
+            'rdvConfirmEmail' => 'rdv_confirm_email', 'rdvConfirmSms' => 'rdv_confirm_sms',
+            'rdvConfirmWhatsapp' => 'rdv_confirm_whatsapp',
+        ] as $in => $key) {
+            if (isset($b[$in])) setting_put($key, !empty($b[$in]) ? '1' : '0');
+        }
+        foreach ([
+            'rdvConfirmSubject' => 'rdv_confirm_subject', 'rdvConfirmBody' => 'rdv_confirm_body',
+            'rdvConfirmSmsBody' => 'rdv_confirm_sms_body', 'twilioWhatsappFrom' => 'twilio_whatsapp_from',
+        ] as $in => $key) {
+            if (isset($b[$in])) setting_put($key, trim((string) $b[$in]));
+        }
         if (isset($b['gcalPushReminders'])) {
             setting_put('gcal_push_reminders', !empty($b['gcalPushReminders']) ? '1' : '0');
             reminders_gcal_sync();
