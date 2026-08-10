@@ -257,6 +257,21 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
                 {/* Pondération : ce qui alimente le score, donc le palier A/B/C/D.
                     Réservée aux réponses fermées — pondérer du texte libre
                     demanderait d'interpréter, donc d'arbitrer. */}
+                {/* Type non pondérable : on le DIT ici. Ne rien afficher laissait
+                    croire que la pondération n'existait pas, alors qu'elle
+                    attendait simplement un type de réponse fermé. */}
+                {!scorable(f.ftype) && (
+                  <div style={{ marginTop: 10, fontSize: '12px', color: '#8A847C', lineHeight: 1.55 }}>
+                    Pas de points sur ce type de réponse. Pour pondérer cette question, choisissez
+                    <b> Choix unique</b>, <b>Choix multiple</b> ou <b>Oui / Non</b> — le texte libre
+                    devrait être interprété pour être noté.
+                  </div>
+                )}
+                {scorable(f.ftype) && scoreOpts(f).length === 0 && (
+                  <div style={{ marginTop: 10, fontSize: '12px', color: '#8A847C', lineHeight: 1.55 }}>
+                    Écrivez d'abord les réponses proposées ci-dessus : les points s'attribuent réponse par réponse.
+                  </div>
+                )}
                 {scorable(f.ftype) && scoreOpts(f).length > 0 && (
                   <div style={{ marginTop: 10 }}>
                     <label style={label}>Points par réponse <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(pour le score de priorité)</span></label>
@@ -287,7 +302,21 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
               // Choix multiple : toutes les réponses positives peuvent se cumuler.
               return acc + (f.ftype === 'multi' ? vals.filter((v) => v > 0).reduce((a, b) => a + b, 0) : Math.max(...vals))
             }, 0)
-            if (max === 0) return null
+            // Total nul : le panneau reste, mais explique quoi faire. Le masquer
+            // rendait la pondération invisible exactement là où elle manquait.
+            if (max === 0) {
+              return (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 11, background: '#F9F8F5', border: '1px dashed rgba(35,34,32,.18)', borderRadius: 12, padding: '12px 14px', marginTop: 12 }}>
+                  <span style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.02em', color: '#B8B2A8' }}>0</span>
+                  <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.55 }}>
+                    <b style={{ color: '#232220', fontSize: '12.5px' }}>Ce formulaire ne rapporte aucun point</b><br />
+                    Il n'entrera donc pas dans le classement automatique des candidats. Pour l'activer,
+                    passez une question en <b>Choix unique</b>, <b>Choix multiple</b> ou <b>Oui / Non</b>,
+                    puis donnez des points à ses réponses.
+                  </div>
+                </div>
+              )
+            }
             return (
               <div style={{ display: 'flex', alignItems: 'center', gap: 11, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: '12px 14px', marginTop: 12 }}>
                 <span style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.02em' }}>{max}</span>
