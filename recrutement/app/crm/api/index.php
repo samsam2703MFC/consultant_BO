@@ -755,6 +755,19 @@ function crm_ensure_stage_appt_date(): void
         // fonctionnalité qui ouvre une session ne s'active pas toute seule.
         $hasDl = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE 'direct_link'")->fetch();
         if (!$hasDl) db()->exec('ALTER TABLE crm_stages ADD COLUMN direct_link TINYINT(1) NOT NULL DEFAULT 0');
+        // Canaux prévenant le candidat à la validation. E-mail à 1 par défaut :
+        // c'est ce que faisaient toutes les étapes jusqu'ici, la migration ne
+        // doit rien changer au parcours en cours. SMS et WhatsApp à 0 — un
+        // envoi facturé ne s'active jamais tout seul.
+        foreach ([
+            'notify_email'    => 'ADD COLUMN notify_email TINYINT(1) NOT NULL DEFAULT 1',
+            'notify_sms'      => 'ADD COLUMN notify_sms TINYINT(1) NOT NULL DEFAULT 0',
+            'notify_whatsapp' => 'ADD COLUMN notify_whatsapp TINYINT(1) NOT NULL DEFAULT 0',
+            'sms_body'        => 'ADD COLUMN sms_body TEXT NULL',
+        ] as $col => $ddl) {
+            $h = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE " . db()->quote($col))->fetch();
+            if (!$h) db()->exec("ALTER TABLE crm_stages $ddl");
+        }
         // Étape rattachée à une annotation (NULL = note générale du dossier).
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_notes LIKE 'stage_idx'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_notes ADD COLUMN stage_idx SMALLINT NULL');
@@ -3549,7 +3562,12 @@ function sms_e164(string $raw, string $defaultCc = '32'): string
  * Aucune exception ne remonte : l'échec d'un SMS ne doit jamais faire échouer
  * l'envoi de l'e-mail qu'il accompagne.
  */
-function twilio_send(string $to, string $text): array
+/**
+ * @param bool $whatsapp Envoi WhatsApp plutôt que SMS : même compte Twilio,
+ *                       mais un expéditeur à part (validé chez Meta) et le
+ *                       préfixe « whatsapp: » des deux côtés.
+ */
+function twilio_send(string $to, string $text, bool $whatsapp = false): array
 {
     if (!twilio_configured()) return ['ok' => false, 'error' => 'not_configured'];
     $num = sms_e164($to);
@@ -3558,11 +3576,19 @@ function twilio_send(string $to, string $text): array
 
     $sid = trim((string) setting('twilio_sid'));
     $url = 'https://api.twilio.com/2010-04-01/Accounts/' . rawurlencode($sid) . '/Messages.json';
-    $from = trim((string) setting('twilio_from'));
+    $from = trim((string) setting($whatsapp ? 'twilio_whatsapp_from' : 'twilio_from'));
+    if ($whatsapp && $from === '') return ['ok' => false, 'error' => 'no_whatsapp_sender'];
     // Un identifiant de service de messagerie (MGxxxx) se passe en
     // MessagingServiceSid, un numéro en From — Twilio refuse l'inverse.
     $payload = ['To' => $num, 'Body' => $text];
-    if (str_starts_with($from, 'MG')) $payload['MessagingServiceSid'] = $from; else $payload['From'] = $from;
+    if ($whatsapp) {
+        // Twilio veut « whatsapp:+32… » des deux côtés ; on tolère que le
+        // réglage porte déjà le préfixe pour ne pas le doubler.
+        $fromNum = sms_e164(preg_replace('/^whatsapp:/i', '', $from));
+        if ($fromNum === '') return ['ok' => false, 'error' => 'bad_whatsapp_sender'];
+        $payload['From'] = 'whatsapp:' . $fromNum;
+        $payload['To'] = 'whatsapp:' . $num;
+    } elseif (str_starts_with($from, 'MG')) $payload['MessagingServiceSid'] = $from; else $payload['From'] = $from;
 
     $ch = curl_init($url);
     curl_setopt_array($ch, [
@@ -7568,7 +7594,10 @@ try {
         $num = sms_e164($to);
         if ($num === '') out(['error' => 'no_phone', 'message' => "Aucun numéro de téléphone exploitable pour « $name »."], 422);
         $text = trim((string) ($b['text'] ?? '')) !== '' ? trim((string) $b['text']) : sms_dossier_text($name);
-        $r = twilio_send($num, $text);
+        // Même route pour les deux tuyaux : seul l'expéditeur change côté Twilio.
+        $wa = strtolower(trim((string) ($b['channel'] ?? 'sms'))) === 'whatsapp';
+        $canal = $wa ? 'WhatsApp' : 'SMS';
+        $r = twilio_send($num, $text, $wa);
         // Copie de supervision : elle part APRÈS le SMS au candidat et son sort
         // n'influence pas le résultat — un échec de copie ne doit pas laisser
         // croire que le candidat n'a rien reçu. Le destinataire est rappelé
@@ -7576,18 +7605,18 @@ try {
         $bcc = sms_bcc();
         $bccOk = null;
         if ($r['ok'] && $bcc !== '' && $bcc !== $num) {
-            $c = twilio_send($bcc, '[' . $name . ' · ' . $num . '] ' . $text);
+            $c = twilio_send($bcc, '[' . $name . ' · ' . $num . '] ' . $text, $wa);
             $bccOk = (bool) $c['ok'];
         }
         if ($r['ok']) {
             $u = crm_current_user();
             msg_create([
                 'prospect' => $name, 'direction' => 'sortant', 'channel' => 'note',
-                'subject' => 'SMS envoyé au ' . $num . ($bccOk === true ? ' (copie ' . $bcc . ')' : ''),
-                'body' => $text, 'tags' => ['SMS'],
+                'subject' => $canal . ' envoyé au ' . $num . ($bccOk === true ? ' (copie ' . $bcc . ')' : ''),
+                'body' => $text, 'tags' => [$canal],
             ], (string) ($u['name'] ?? ''));
         }
-        audit_log('sms_send', 'candidate', $name, ['ok' => $r['ok'], 'to' => $num, 'bcc' => $bcc, 'bccOk' => $bccOk]);
+        audit_log('sms_send', 'candidate', $name, ['ok' => $r['ok'], 'to' => $num, 'channel' => $wa ? 'whatsapp' : 'sms', 'bcc' => $bcc, 'bccOk' => $bccOk]);
         out(['ok' => $r['ok'], 'to' => $num, 'bcc' => $bccOk === null ? '' : $bcc, 'bccOk' => $bccOk, 'text' => $text, 'error' => $r['error'] ?? ''], $r['ok'] ? 200 : 502);
     }
 
@@ -7714,6 +7743,11 @@ function read_state(): array
             'formButton'       => (int) ($s['form_button'] ?? 1) === 1,
             'directLink'       => (int) ($s['direct_link'] ?? 0) === 1,
             // Drapeaux du parcours — voir ensure_parcours_schema().
+            // Canaux de notification à la validation de l'étape.
+            'notifyEmail'      => (int) ($s['notify_email'] ?? 1) === 1,
+            'notifySms'        => (int) ($s['notify_sms'] ?? 0) === 1,
+            'notifyWhatsapp'   => (int) ($s['notify_whatsapp'] ?? 0) === 1,
+            'smsBody'          => (string) ($s['sms_body'] ?? ''),
             'isBascule'        => (int) ($s['is_bascule'] ?? 0) === 1,
             'awaitsCandidate'  => (int) ($s['awaits_candidate'] ?? 0) === 1,
             'triggersDossierNotify' => (int) ($s['triggers_dossier_notify'] ?? 0) === 1,
@@ -7892,7 +7926,7 @@ function write_state(array $st): int
         // DELETE : conserver les drapeaux d'étape qu'un vieux navigateur
         // n'enverrait pas, et repérer qui vient de franchir l'étape de bascule.
         $flagsBefore = [];
-        foreach ($pdo->query('SELECT position,is_bascule,awaits_candidate,triggers_dossier_notify FROM crm_stages')->fetchAll() as $r) {
+        foreach ($pdo->query('SELECT position,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body FROM crm_stages')->fetchAll() as $r) {
             $flagsBefore[(int) $r['position']] = $r;
         }
         $bascIdx = crm_bascule_idx();
@@ -7907,7 +7941,7 @@ function write_state(array $st): int
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
-        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,direct_link,fu_config,is_bascule,awaits_candidate,triggers_dossier_notify) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,direct_link,fu_config,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $insDoc = $pdo->prepare('INSERT INTO crm_stage_docs (stage_id,position,name,required) VALUES (?,?,?,?)');
         foreach (($st['stages'] ?? []) as $i => $s) {
             $dur = (int) ($s['apptDurationMin'] ?? 60);
@@ -7932,6 +7966,11 @@ function write_state(array $st): int
                 !empty($s['isBascule']) ? 1 : (array_key_exists('isBascule', $s) ? 0 : (int) ($flagsBefore[$i]['is_bascule'] ?? 0)),
                 !empty($s['awaitsCandidate']) ? 1 : (array_key_exists('awaitsCandidate', $s) ? 0 : (int) ($flagsBefore[$i]['awaits_candidate'] ?? 0)),
                 !empty($s['triggersDossierNotify']) ? 1 : (array_key_exists('triggersDossierNotify', $s) ? 0 : (int) ($flagsBefore[$i]['triggers_dossier_notify'] ?? 0)),
+                // Canaux : même prudence — une clé absente conserve l'existant.
+                !empty($s['notifyEmail']) ? 1 : (array_key_exists('notifyEmail', $s) ? 0 : (int) ($flagsBefore[$i]['notify_email'] ?? 1)),
+                !empty($s['notifySms']) ? 1 : (array_key_exists('notifySms', $s) ? 0 : (int) ($flagsBefore[$i]['notify_sms'] ?? 0)),
+                !empty($s['notifyWhatsapp']) ? 1 : (array_key_exists('notifyWhatsapp', $s) ? 0 : (int) ($flagsBefore[$i]['notify_whatsapp'] ?? 0)),
+                array_key_exists('smsBody', $s) ? mb_substr((string) $s['smsBody'], 0, 1000) : (string) ($flagsBefore[$i]['sms_body'] ?? ''),
             ]);
             $sid = (int) $pdo->lastInsertId();
             foreach (($s['docs'] ?? []) as $di => $d) {

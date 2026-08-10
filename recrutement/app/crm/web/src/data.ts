@@ -12,6 +12,11 @@ export type Stage = {
   // Lien de connexion directe dans l'e-mail de l'étape : le candidat entre dans
   // son espace en un clic, sans mot de passe, et en choisit un s'il n'en a pas.
   directLink?: boolean
+  // Canaux prévenant le candidat à la validation. Le texte court est PARTAGÉ
+  // entre SMS et WhatsApp : le même message n'a pas de raison de différer
+  // selon le tuyau emprunté.
+  notifyEmail?: boolean; notifySms?: boolean; notifyWhatsapp?: boolean
+  smsBody?: string
   // Relance & inactivité : surcharges de CETTE étape — chaque clé absente/null
   // hérite des défauts globaux (Paramètres). Voir FollowupCfg côté api.ts.
   fu?: Record<string, unknown> | null

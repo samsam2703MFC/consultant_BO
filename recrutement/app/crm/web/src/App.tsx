@@ -9,7 +9,7 @@ import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone } from '
 import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, createReminder, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { directLoginLink, formPublicLink, getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, sendChatAction, chatUnread, followupNext, listPriorities, listReminders, reminderDone, createReminder, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -58,6 +58,20 @@ const SETTINGS_TABS: { key: SettingsTab; label: string; icon: React.ReactNode; a
   { key: 'autres', label: 'Autres paramètres', icon: <><path d="M12 2 2 7l10 5 10-5-10-5Z" /><path d="m2 17 10 5 10-5" /><path d="m2 12 10 5 10-5" /></> },
   { key: 'localisation', label: 'Localisation', icon: <><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></> },
   { key: 'consultants', label: 'Consultants', adminOnly: true, icon: <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></> },
+]
+
+/** Les quatre haltes du panneau d'étape — une question par halte. */
+const STAGE_TABS = [
+  { t: "L'étape", d: 'Nom, rôle, durée' },
+  { t: "Ce qu'on envoie", d: 'Canaux et messages' },
+  { t: "Ce qu'on attend", d: 'Documents, modules' },
+  { t: 'Rendez-vous', d: 'Agenda de l\'étape' },
+]
+/** Canaux prévenant le candidat à la validation d'une étape. */
+const STAGE_CANAUX = [
+  { key: 'notifyEmail' as const, icone: '✉', nom: 'E-mail', aide: "Le modèle ci-dessous part à la validation, avec ses annexes." },
+  { key: 'notifySms' as const, icone: '💬', nom: 'SMS', aide: 'Texte court, au numéro de la fiche. Via Twilio.' },
+  { key: 'notifyWhatsapp' as const, icone: '🟢', nom: 'WhatsApp', aide: "Exige un expéditeur validé chez Twilio, sinon l'envoi est ignoré." },
 ]
 
 // ---- variables de fusion des e-mails d'étape ----
@@ -365,6 +379,9 @@ export default function App() {
   // Une étape déjà validée (ou un parcours clos) saute la question : il n'y a
   // rien à décider, on ouvre directement le dossier.
   const [stageStep, setStageStep] = useState<StageStep>('ask')
+  // Wizard du panneau d'étape : neuf blocs sur un seul rouleau, personne ne
+  // les lisait jusqu'en bas. On repart de la première halte à chaque ouverture.
+  const [stageTab, setStageTab] = useState(0)
   const nextDateRef = useRef<HTMLInputElement>(null)
   /** Ouvre l'e-mail de la priorité, préparé par le serveur (rien n'est envoyé). */
   const openPriorityMail = (name: string, quiet = false) => {
@@ -500,6 +517,7 @@ export default function App() {
   }, [s.stageModalOpen, stageStep])
   // Visionneuse de documents du panneau d'étape : repartir fermée à chaque ouverture.
   useEffect(() => { setOpenDocTpl(null); setDocVals({}) }, [s.stageModalOpen, s.viewStage, s.openCand])
+  useEffect(() => { setStageTab(0) }, [s.openIdx])
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const showFlash = (ok: boolean, msg: string) => {
@@ -1060,7 +1078,39 @@ export default function App() {
     if ((c.email ?? '').includes('@')) void sendChatAction(c.email!.trim().toLowerCase(), { kind: 'stage_questions', stageIdx: nextIdx, stageLabel: nextStage.name })
     // Documents « à l'entrée de l'étape » générés AVANT l'e-mail : ils partent en pièces jointes.
     await autoGenStageDocs(c, nextStage.name)
-    void sendStageEmail(c, nextStage, nextIdx)
+    // Chaque canal coché sur l'étape part de son côté : décocher l'e-mail ne
+    // doit pas empêcher le SMS, et l'inverse non plus.
+    if (nextStage.notifyEmail !== false) void sendStageEmail(c, nextStage, nextIdx)
+    void sendStageShortMessage(c, nextStage)
+  }
+
+  /**
+   * SMS et/ou WhatsApp de l'étape — un seul texte pour les deux canaux.
+   *
+   * Silencieux quand rien n'est coché ou que le texte est vide : une étape sans
+   * message court ne doit pas produire d'envoi à blanc. Les variables sont
+   * résolues comme celles de l'e-mail, pour que {prenom} veuille dire la même
+   * chose partout.
+   */
+  const sendStageShortMessage = async (c: Candidate, stage: Stage) => {
+    if (!stage.notifySms && !stage.notifyWhatsapp) return
+    const tpl = (stage.smsBody ?? '').trim()
+    if (!tpl) return
+    const text = tpl
+      .replace(/\{prenom\}/g, firstName(c.name))
+      .replace(/\{nom\}/g, c.name)
+      .replace(/\{etape\}/g, stage.name)
+      .replace(/\{zone\}/g, c.zone ?? '')
+    // Les deux canaux cochés = deux envois : Twilio ne fait pas de repli
+    // automatique de WhatsApp vers le SMS, et c'est bien ce que demande le
+    // réglage — « préviens-le des deux façons ».
+    const canaux: ('sms' | 'whatsapp')[] = []
+    if (stage.notifySms) canaux.push('sms')
+    if (stage.notifyWhatsapp) canaux.push('whatsapp')
+    for (const canal of canaux) {
+      const r = await sendSms(c.name, text, canal)
+      if (!r.ok) showFlash(false, `Étape validée, mais le ${canal === 'sms' ? 'SMS' : 'message WhatsApp'} n'est pas parti : ${r.error || 'envoi refusé'}.`)
+    }
   }
   const confirmClosure = async () => {
     const reason = s.closureReason.trim()
@@ -1981,73 +2031,28 @@ export default function App() {
         {/* STAGE CONFIG DRAWER */}
         {cur && (
           <Drawer onClose={() => set({ openIdx: null })} title={cur.name} eyebrowText={`Étape ${s.openIdx! + 1} · Paramètres`}>
+            {/* Fil du wizard : quatre haltes plutôt qu'un rouleau de neuf blocs.
+                Chaque halte est cliquable — on revient sur un réglage sans dérouler. */}
+            <div style={{ display: 'flex', gap: 4, marginBottom: 22 }}>
+              {STAGE_TABS.map((t, i) => {
+                const actif = i === stageTab
+                return (
+                  <button key={t.t} onClick={() => setStageTab(i)} style={{
+                    flex: '1 1 0', minWidth: 0, textAlign: 'left', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+                    background: 'transparent', padding: '0 0 9px',
+                    borderBottom: '2px solid ' + (actif ? ACCENT : 'rgba(35,34,32,.1)'),
+                  }}>
+                    <div style={{ fontSize: '11.5px', fontWeight: 700, color: actif ? '#232220' : '#B8B2A8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{i + 1}. {t.t}</div>
+                    <div style={{ fontSize: '10.5px', color: '#B8B2A8', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.d}</div>
+                  </button>
+                )
+              })}
+            </div>
+            {stageTab === 0 && (<>
             <section style={{ marginBottom: 24 }}>
               <label style={drawerLabel}>Nom de l'étape</label>
               <input className="crm-in" value={cur.name} onChange={(e) => patchCur({ name: e.target.value })} style={{ ...drawerInput, fontSize: '15px', fontWeight: 600 }} />
             </section>
-            <section style={{ marginBottom: 28 }}>
-              <SectionHead icon={<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>}>Modèle d'e-mail</SectionHead>
-              <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Objet</label>
-              <input className="crm-in" value={cur.subject} onChange={(e) => patchCur({ subject: e.target.value })} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, marginBottom: 14 }} />
-              <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Corps du message</label>
-              <textarea className="crm-in" rows={8} value={cur.body} onChange={(e) => patchCur({ body: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.6, color: '#5C5950', resize: 'vertical' }} />
-              <div style={{ marginTop: 10 }}>
-                <div style={{ fontSize: '11px', color: '#B8B2A8', marginBottom: 6 }}>Variables disponibles (remplacées à l'envoi) — cliquez pour insérer :</div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {STAGE_VARS.map((v) => (
-                    <button key={v.key} type="button" title={v.desc}
-                      onClick={() => patchCur((c) => ({ body: (c.body ?? '') + `{${v.key}}` }))}
-                      style={{ fontSize: '11px', background: '#F4EFE8', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontFamily: 'ui-monospace,Menlo,monospace' }}>{`{${v.key}}`}</button>
-                  ))}
-                </div>
-                <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 7, lineHeight: 1.5 }}>
-                  Les e-mails « recruteur » et « représentant de la marque » se règlent dans <b>Paramètres → Contacts</b>. L'e-mail du candidat se saisit dans sa fiche.
-                </div>
-                {/* Oui/non : bouton du questionnaire ajouté tout seul à l'e-mail. */}
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 12, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '10px 12px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={cur.formButton !== false} onChange={(e) => patchCur({ formButton: e.target.checked })} style={{ marginTop: 2 }} />
-                  <span style={{ fontSize: '12px', color: '#5C5950', lineHeight: 1.5 }}>
-                    <b>Bouton « Remplir le questionnaire » automatique</b> — si l'étape a un micro-module Questionnaire, le bouton (connexion incluse) est ajouté à l'e-mail.
-                    Décochez pour l'omettre, ou placez <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px', fontFamily: 'ui-monospace,monospace' }}>{'{formulaire}'}</code> dans le corps pour choisir son emplacement vous-même.
-                  </span>
-                </label>
-                {/* Oui/non : lien de connexion directe dans l'e-mail de l'étape. */}
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '10px 12px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={!!cur.directLink} onChange={(e) => patchCur({ directLink: e.target.checked })} style={{ marginTop: 2 }} />
-                  <span style={{ fontSize: '12px', color: '#5C5950', lineHeight: 1.5 }}>
-                    <b>Lien de connexion directe</b> — le candidat entre dans son espace <b>en un clic</b>, sans mot de passe à retenir ni code à recopier ; s'il n'en a pas encore, il choisit son mot de passe à l'arrivée.
-                    Le lien est <b>valable 14 jours</b>, propre à ce candidat, et <b>ne réinitialise pas</b> son mot de passe existant.
-                    Placez <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px', fontFamily: 'ui-monospace,monospace' }}>{'{lien_direct}'}</code> dans le corps pour choisir son emplacement, sinon il est ajouté en pied d'e-mail.
-                  </span>
-                </label>
-              </div>
-            </section>
-            <FollowUpBlock fu={cur.fu} onChange={(fu) => patchCur({ fu })} defaults={settings?.followupDefaults ?? {}} stageIdx={s.openIdx!} stageName={cur.name} />
-            <ChatQuestionsConfig stageIdx={s.openIdx!} stageName={cur.name} />
-            <section style={{ marginBottom: 28, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
-                <SectionHead icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></>} noMargin>Documents à fournir</SectionHead>
-                <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{docLabel(cur.docs.length)}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {cur.docs.map((d, di) => (
-                  <div key={di} style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 12px 11px 14px' }}>
-                    <span style={{ width: 32, height: 32, flex: '0 0 auto', borderRadius: 9, background: '#F4EFE8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FileSm stroke="#6b4420" big /></span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <input className="crm-in" value={d.name} onChange={(e) => patchDocs((docs) => { docs[di] = { ...docs[di], name: e.target.value }; return docs })} style={{ width: '100%', boxSizing: 'border-box', border: '1px solid transparent', background: 'none', borderRadius: 7, fontSize: '14px', fontWeight: 600, color: '#232220', outline: 'none', padding: '3px 6px', margin: '-3px -6px 3px', transition: 'border-color .2s,background .2s' }} />
-                      {d.required
-                        ? <button onClick={() => patchDocs((docs) => { docs[di] = { ...docs[di], required: false }; return docs })} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', cursor: 'pointer', background: '#F9EEF0', color: ACCENT, borderRadius: 999, padding: '4px 10px', fontSize: '11.5px', fontWeight: 600 }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: ACCENT }} />Obligatoire</button>
-                        : <button onClick={() => patchDocs((docs) => { docs[di] = { ...docs[di], required: true }; return docs })} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(35,34,32,.14)', cursor: 'pointer', background: '#fff', color: '#8A847C', borderRadius: 999, padding: '3px 10px', fontSize: '11.5px', fontWeight: 500 }}><span style={{ width: 6, height: 6, borderRadius: '50%', border: '1.5px solid #B8B2A8' }} />Facultatif</button>}
-                    </div>
-                    <button className="crm-trash" onClick={() => patchDocs((docs) => { docs.splice(di, 1); return docs })} aria-label="Supprimer" style={{ width: 32, height: 32, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#F9F8F5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .2s' }}><Trash /></button>
-                  </div>
-                ))}
-                {cur.docs.length === 0 && <div style={{ textAlign: 'center', padding: 14, fontSize: '13px', color: '#B8B2A8', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 12 }}>Aucun document requis à cette étape.</div>}
-                <button className="crm-add" onClick={() => patchDocs((docs) => { docs.push({ name: 'Nouveau document', required: true }); return docs })} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: 12, fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter un document</button>
-              </div>
-            </section>
-            <StageAnnexes stageIdx={s.openIdx!} files={stageFiles.filter((f) => f.stageIdx === s.openIdx)} onChange={reloadStageFiles} />
-            <StageModules stageIdx={s.openIdx!} modules={stageModules.filter((m) => m.stageIdx === s.openIdx)} onChange={reloadStageModules} />
             {/* Rétro-agenda : durée indicative de l'étape, reprise sur le parcours
                 du candidat (« Semaine 2-3 », total du voyage). Vide = non annoncée. */}
             <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
@@ -2065,44 +2070,6 @@ export default function App() {
                   style={{ ...drawerInput, width: 74, textAlign: 'center', flex: '0 0 auto' }} />
                 <span style={{ fontSize: '12.5px', color: '#8A847C', flex: '0 0 auto' }}>jours</span>
               </div>
-            </section>
-            <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: cur.needsAppointment ? 14 : 0 }}>
-                <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#EEF2FA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3F5B7A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
-                </span>
-                <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: '14.5px', fontWeight: 600 }}>Nécessite un rendez-vous</div><div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Cette étape déclenche la prise d'un rendez-vous avec le prospect (entretien, visite…).</div></div>
-                <button onClick={() => patchCur((c) => ({ needsAppointment: !c.needsAppointment }))} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: cur.needsAppointment ? ACCENT : '#DDD8CF', position: 'relative', transition: 'background .2s' }}><span style={{ position: 'absolute', top: 3, left: cur.needsAppointment ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
-              </div>
-              {cur.needsAppointment && (
-                <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 12 }}>
-                  <div>
-                    <label style={drawerLabel}>Durée (heures)</label>
-                    <input className="crm-in" type="number" min={0.25} step={0.25} value={Math.round((cur.apptDurationMin ?? 60) / 60 * 100) / 100} onChange={(e) => { const h = parseFloat(e.target.value); patchCur({ apptDurationMin: isFinite(h) && h > 0 ? Math.round(h * 60) : 60 }) }} style={drawerInput} />
-                  </div>
-                  <div>
-                    <label style={drawerLabel}>Lieu (localisation Google / adresse)</label>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <input className="crm-in" list="crm-lieux" value={cur.apptLocation ?? ''} onChange={(e) => patchCur({ apptLocation: e.target.value })} placeholder="ex. 12 rue du Commerce, 1300 Wavre" style={{ ...drawerInput, flex: 1 }} />
-                      <button type="button" title="Enregistrer ce lieu dans la liste réutilisable (Paramètres → Lieux)"
-                        onClick={async () => {
-                          const v = (cur.apptLocation ?? '').trim(); if (!v) return
-                          const existing = settings?.apptLocations ?? []
-                          if (existing.some((x) => locationText(x) === v)) return
-                          const r = await saveSettings({ apptLocations: [...existing, { label: '', address: v }] })
-                          if (r) { setSettings(r); showFlash(true, `Lieu « ${v} » ajouté aux lieux enregistrés.`) }
-                        }}
-                        style={{ flex: '0 0 auto', width: 44, borderRadius: 10, border: '1px solid rgba(35,34,32,.16)', background: '#F4EFE8', color: '#6b4420', fontSize: 20, fontWeight: 700, cursor: 'pointer' }}>+</button>
-                    </div>
-                    <datalist id="crm-lieux">{(settings?.apptLocations ?? []).map((l) => <option key={locationText(l)} value={locationText(l)} />)}</datalist>
-                  </div>
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <label style={drawerLabel}>Date proposée du rendez-vous (facultatif)</label>
-                    <FrDateInput value={cur.apptDate ?? ''} onChange={(v) => patchCur({ apptDate: v })} style={{ maxWidth: 220 }} />
-                    <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 4 }}>Pré-remplit la date lors de la prise de rendez-vous à cette étape (heure ajustable).</div>
-                  </div>
-                </div>
-              )}
             </section>
             <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 26 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px' }}>
@@ -2150,7 +2117,178 @@ export default function App() {
                 })}
               </div>
             </section>
-            <button className="crm-cta" onClick={() => set({ openIdx: null })} style={{ width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s' }}>Terminé</button>
+            </>)}
+            {stageTab === 1 && (<>
+            <section style={{ marginBottom: 26 }}>
+              <SectionHead icon={<><path d="M4 4h16v12H5.17L4 17.17z" /></>}>Comment prévenir le candidat</SectionHead>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {STAGE_CANAUX.map((c) => {
+                  const on = c.key === 'notifyEmail' ? cur.notifyEmail !== false : !!cur[c.key]
+                  // WhatsApp sans expéditeur validé chez Twilio : Twilio refuse
+                  // l'envoi. On barre la case plutôt que de laisser cocher un
+                  // canal qui échouera en silence à chaque validation d'étape.
+                  const bloque = c.key === 'notifyWhatsapp' && !(settings?.twilioWhatsappFrom ?? '').trim()
+                  return (
+                    <label key={c.key} title={bloque ? 'Renseignez l’expéditeur WhatsApp dans Paramètres → Rendez-vous' : undefined}
+                      style={{ display: 'flex', gap: 11, alignItems: 'flex-start', cursor: bloque ? 'not-allowed' : 'pointer', opacity: bloque ? .6 : 1, background: on ? '#F9F8F5' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.22)' : 'rgba(35,34,32,.12)'), borderRadius: 12, padding: '12px 14px' }}>
+                      <input type="checkbox" checked={on && !bloque} disabled={bloque} onChange={() => patchCur((x) => ({ [c.key]: c.key === 'notifyEmail' ? x.notifyEmail === false : !x[c.key] }) as Partial<Stage>)}
+                        style={{ width: 16, height: 16, accentColor: ACCENT, marginTop: 2, flex: '0 0 auto' }} />
+                      <span style={{ minWidth: 0 }}>
+                        <span style={{ fontSize: '13.5px', fontWeight: 600 }}>{c.icone} {c.nom}</span>
+                        <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, marginTop: 2 }}>
+                          {bloque ? "Aucun expéditeur WhatsApp validé : renseignez-le dans Paramètres → Rendez-vous pour activer ce canal." : c.aide}
+                        </span>
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
+              {!cur.notifySms && !cur.notifyWhatsapp && cur.notifyEmail === false && (
+                <div style={{ marginTop: 12, fontSize: '12.5px', color: '#8A6215', background: '#FBF6EC', border: '1px solid rgba(158,113,35,.28)', borderRadius: 10, padding: '12px 14px', lineHeight: 1.5 }}>
+                  Aucun canal coché : valider cette étape ne préviendra pas le candidat.
+                </div>
+              )}
+              {(cur.notifySms || cur.notifyWhatsapp) && (
+                <div style={{ marginTop: 16 }}>
+                  {/* Un seul texte pour les deux : le message ne change pas selon le tuyau. */}
+                  <label style={drawerLabel}>Texte court — SMS et WhatsApp</label>
+                  <textarea className="crm-in" rows={3} value={cur.smsBody ?? ''} onChange={(e) => patchCur({ smsBody: e.target.value })}
+                    placeholder="Bonjour {prenom}, votre dossier avance — nous revenons vers vous très vite."
+                    style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
+                  <div style={{ fontSize: '11px', color: (cur.smsBody ?? '').length > 160 ? '#8A6215' : '#B8B2A8', marginTop: 6 }}>
+                    {(cur.smsBody ?? '').length}/160 caractères — au-delà, l'opérateur découpe en plusieurs SMS facturés.
+                  </div>
+                </div>
+              )}
+            </section>
+            <section style={{ marginBottom: 28 }}>
+              <SectionHead icon={<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>}>Modèle d'e-mail</SectionHead>
+              {/* Le modèle reste modifiable même canal décoché : il sert encore
+                  au bouton « Renvoyer l'e-mail d'étape » de la fiche. On dit
+                  simplement qu'il ne part plus tout seul. */}
+              {cur.notifyEmail === false && (
+                <div style={{ fontSize: '12.5px', color: '#5C5950', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '10px 12px', marginBottom: 14, lineHeight: 1.5 }}>
+                  Canal e-mail décoché : ce modèle <b>ne part plus automatiquement</b> à la validation. Il reste disponible depuis la fiche du candidat (« Renvoyer l'e-mail d'étape »).
+                </div>
+              )}
+              <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Objet</label>
+              <input className="crm-in" value={cur.subject} onChange={(e) => patchCur({ subject: e.target.value })} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, marginBottom: 14 }} />
+              <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Corps du message</label>
+              <textarea className="crm-in" rows={8} value={cur.body} onChange={(e) => patchCur({ body: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.6, color: '#5C5950', resize: 'vertical' }} />
+              <div style={{ marginTop: 10 }}>
+                <div style={{ fontSize: '11px', color: '#B8B2A8', marginBottom: 6 }}>Variables disponibles (remplacées à l'envoi) — cliquez pour insérer :</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {STAGE_VARS.map((v) => (
+                    <button key={v.key} type="button" title={v.desc}
+                      onClick={() => patchCur((c) => ({ body: (c.body ?? '') + `{${v.key}}` }))}
+                      style={{ fontSize: '11px', background: '#F4EFE8', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontFamily: 'ui-monospace,Menlo,monospace' }}>{`{${v.key}}`}</button>
+                  ))}
+                </div>
+                <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 7, lineHeight: 1.5 }}>
+                  Les e-mails « recruteur » et « représentant de la marque » se règlent dans <b>Paramètres → Contacts</b>. L'e-mail du candidat se saisit dans sa fiche.
+                </div>
+                {/* Oui/non : bouton du questionnaire ajouté tout seul à l'e-mail. */}
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 12, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '10px 12px', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={cur.formButton !== false} onChange={(e) => patchCur({ formButton: e.target.checked })} style={{ marginTop: 2 }} />
+                  <span style={{ fontSize: '12px', color: '#5C5950', lineHeight: 1.5 }}>
+                    <b>Bouton « Remplir le questionnaire » automatique</b> — si l'étape a un micro-module Questionnaire, le bouton (connexion incluse) est ajouté à l'e-mail.
+                    Décochez pour l'omettre, ou placez <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px', fontFamily: 'ui-monospace,monospace' }}>{'{formulaire}'}</code> dans le corps pour choisir son emplacement vous-même.
+                  </span>
+                </label>
+                {/* Oui/non : lien de connexion directe dans l'e-mail de l'étape. */}
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '10px 12px', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={!!cur.directLink} onChange={(e) => patchCur({ directLink: e.target.checked })} style={{ marginTop: 2 }} />
+                  <span style={{ fontSize: '12px', color: '#5C5950', lineHeight: 1.5 }}>
+                    <b>Lien de connexion directe</b> — le candidat entre dans son espace <b>en un clic</b>, sans mot de passe à retenir ni code à recopier ; s'il n'en a pas encore, il choisit son mot de passe à l'arrivée.
+                    Le lien est <b>valable 14 jours</b>, propre à ce candidat, et <b>ne réinitialise pas</b> son mot de passe existant.
+                    Placez <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px', fontFamily: 'ui-monospace,monospace' }}>{'{lien_direct}'}</code> dans le corps pour choisir son emplacement, sinon il est ajouté en pied d'e-mail.
+                  </span>
+                </label>
+              </div>
+            </section>
+            </>)}
+            {stageTab === 2 && (<>
+            <section style={{ marginBottom: 28, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
+                <SectionHead icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></>} noMargin>Documents à fournir</SectionHead>
+                <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{docLabel(cur.docs.length)}</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {cur.docs.map((d, di) => (
+                  <div key={di} style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 12px 11px 14px' }}>
+                    <span style={{ width: 32, height: 32, flex: '0 0 auto', borderRadius: 9, background: '#F4EFE8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FileSm stroke="#6b4420" big /></span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <input className="crm-in" value={d.name} onChange={(e) => patchDocs((docs) => { docs[di] = { ...docs[di], name: e.target.value }; return docs })} style={{ width: '100%', boxSizing: 'border-box', border: '1px solid transparent', background: 'none', borderRadius: 7, fontSize: '14px', fontWeight: 600, color: '#232220', outline: 'none', padding: '3px 6px', margin: '-3px -6px 3px', transition: 'border-color .2s,background .2s' }} />
+                      {d.required
+                        ? <button onClick={() => patchDocs((docs) => { docs[di] = { ...docs[di], required: false }; return docs })} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', cursor: 'pointer', background: '#F9EEF0', color: ACCENT, borderRadius: 999, padding: '4px 10px', fontSize: '11.5px', fontWeight: 600 }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: ACCENT }} />Obligatoire</button>
+                        : <button onClick={() => patchDocs((docs) => { docs[di] = { ...docs[di], required: true }; return docs })} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(35,34,32,.14)', cursor: 'pointer', background: '#fff', color: '#8A847C', borderRadius: 999, padding: '3px 10px', fontSize: '11.5px', fontWeight: 500 }}><span style={{ width: 6, height: 6, borderRadius: '50%', border: '1.5px solid #B8B2A8' }} />Facultatif</button>}
+                    </div>
+                    <button className="crm-trash" onClick={() => patchDocs((docs) => { docs.splice(di, 1); return docs })} aria-label="Supprimer" style={{ width: 32, height: 32, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#F9F8F5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .2s' }}><Trash /></button>
+                  </div>
+                ))}
+                {cur.docs.length === 0 && <div style={{ textAlign: 'center', padding: 14, fontSize: '13px', color: '#B8B2A8', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 12 }}>Aucun document requis à cette étape.</div>}
+                <button className="crm-add" onClick={() => patchDocs((docs) => { docs.push({ name: 'Nouveau document', required: true }); return docs })} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: 12, fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter un document</button>
+              </div>
+            </section>
+            <StageAnnexes stageIdx={s.openIdx!} files={stageFiles.filter((f) => f.stageIdx === s.openIdx)} onChange={reloadStageFiles} />
+            <StageModules stageIdx={s.openIdx!} modules={stageModules.filter((m) => m.stageIdx === s.openIdx)} onChange={reloadStageModules} />
+            <FollowUpBlock fu={cur.fu} onChange={(fu) => patchCur({ fu })} defaults={settings?.followupDefaults ?? {}} stageIdx={s.openIdx!} stageName={cur.name} />
+            <ChatQuestionsConfig stageIdx={s.openIdx!} stageName={cur.name} />
+            </>)}
+            {stageTab === 3 && (<>
+            <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: cur.needsAppointment ? 14 : 0 }}>
+                <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#EEF2FA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3F5B7A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: '14.5px', fontWeight: 600 }}>Nécessite un rendez-vous</div><div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Cette étape déclenche la prise d'un rendez-vous avec le prospect (entretien, visite…).</div></div>
+                <button onClick={() => patchCur((c) => ({ needsAppointment: !c.needsAppointment }))} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: cur.needsAppointment ? ACCENT : '#DDD8CF', position: 'relative', transition: 'background .2s' }}><span style={{ position: 'absolute', top: 3, left: cur.needsAppointment ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
+              </div>
+              {cur.needsAppointment && (
+                <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 12 }}>
+                  <div>
+                    <label style={drawerLabel}>Durée (heures)</label>
+                    <input className="crm-in" type="number" min={0.25} step={0.25} value={Math.round((cur.apptDurationMin ?? 60) / 60 * 100) / 100} onChange={(e) => { const h = parseFloat(e.target.value); patchCur({ apptDurationMin: isFinite(h) && h > 0 ? Math.round(h * 60) : 60 }) }} style={drawerInput} />
+                  </div>
+                  <div>
+                    <label style={drawerLabel}>Lieu (localisation Google / adresse)</label>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input className="crm-in" list="crm-lieux" value={cur.apptLocation ?? ''} onChange={(e) => patchCur({ apptLocation: e.target.value })} placeholder="ex. 12 rue du Commerce, 1300 Wavre" style={{ ...drawerInput, flex: 1 }} />
+                      <button type="button" title="Enregistrer ce lieu dans la liste réutilisable (Paramètres → Lieux)"
+                        onClick={async () => {
+                          const v = (cur.apptLocation ?? '').trim(); if (!v) return
+                          const existing = settings?.apptLocations ?? []
+                          if (existing.some((x) => locationText(x) === v)) return
+                          const r = await saveSettings({ apptLocations: [...existing, { label: '', address: v }] })
+                          if (r) { setSettings(r); showFlash(true, `Lieu « ${v} » ajouté aux lieux enregistrés.`) }
+                        }}
+                        style={{ flex: '0 0 auto', width: 44, borderRadius: 10, border: '1px solid rgba(35,34,32,.16)', background: '#F4EFE8', color: '#6b4420', fontSize: 20, fontWeight: 700, cursor: 'pointer' }}>+</button>
+                    </div>
+                    <datalist id="crm-lieux">{(settings?.apptLocations ?? []).map((l) => <option key={locationText(l)} value={locationText(l)} />)}</datalist>
+                  </div>
+                  <div style={{ gridColumn: '1 / -1' }}>
+                    <label style={drawerLabel}>Date proposée du rendez-vous (facultatif)</label>
+                    <FrDateInput value={cur.apptDate ?? ''} onChange={(v) => patchCur({ apptDate: v })} style={{ maxWidth: 220 }} />
+                    <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 4 }}>Pré-remplit la date lors de la prise de rendez-vous à cette étape (heure ajustable).</div>
+                  </div>
+                </div>
+              )}
+            </section>
+            </>)}
+            {/* Pied du wizard : on avance de halte en halte plutôt que de
+                deviner qu'il reste des réglages plus bas. La dernière halte
+                referme le panneau — tout est déjà enregistré au fil de la saisie. */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {stageTab > 0 && (
+                <button className="crm-gear" onClick={() => setStageTab(stageTab - 1)}
+                  style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '14px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>‹ Retour</button>
+              )}
+              <button className="crm-cta"
+                onClick={() => { if (stageTab < STAGE_TABS.length - 1) setStageTab(stageTab + 1); else set({ openIdx: null }) }}
+                style={{ flex: 1, background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s' }}>
+                {stageTab < STAGE_TABS.length - 1 ? `Suivant · ${STAGE_TABS[stageTab + 1].t} ›` : 'Terminé'}
+              </button>
+            </div>
             {N > 1 && <button className="crm-trash" onClick={deleteStage} style={{ width: '100%', marginTop: 10, background: s.openIdx != null && deleteArm === s.openIdx ? '#9B2C2C' : 'none', border: 'none', color: s.openIdx != null && deleteArm === s.openIdx ? '#fff' : '#8A847C', borderRadius: 999, padding: 10, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, transition: 'background .2s' }}><Trash />{s.openIdx != null && deleteArm === s.openIdx ? 'Cliquez à nouveau pour confirmer la suppression' : 'Supprimer cette étape'}</button>}
             <p style={{ textAlign: 'center', fontSize: '11.5px', color: '#B8B2A8', margin: '12px 0 0' }}>Les modifications sont enregistrées automatiquement.</p>
           </Drawer>
