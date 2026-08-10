@@ -1843,8 +1843,13 @@ export default function App() {
                                     onChange={(v) => {
                                       patchCand((c) => { c.priority = v })
                                       void setCandidatePriority(cd.name, v).then((rest) => {
-                                        if (rest) { setReminders(rest); showFlash(true, v ? `Priorité ${v} — rappel de premier contact planifié.` : 'Priorité retirée — rappel annulé.') }
-                                        else showFlash(false, "La priorité n'a pas pu être enregistrée.")
+                                        if (!rest) { showFlash(false, "La priorité n'a pas pu être enregistrée."); return }
+                                        setReminders(rest)
+                                        showFlash(true, v ? `Priorité ${v} — rappel de premier contact planifié.` : 'Priorité retirée — rappel annulé.')
+                                        // Priorité « nourrissante » (C, D) : l'e-mail se propose tout de
+                                        // suite, sans attendre un appel qu'on ne passera pas.
+                                        const t = priorityTiers.find((x) => x.code === v)
+                                        if (t?.hasMail && t.mailTrigger === 'classement') openPriorityMail(cd.name, true)
                                       })
                                     }} />
                                   {/* Le modèle commercial de la priorité : préparé

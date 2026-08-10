@@ -454,6 +454,7 @@ function PriorityTiersBlock() {
       payload[t.code] = {
         label: t.label, action: t.action, amount: Number(t.amount) || 0,
         documentId: Number(t.documentId) || 0, mailSubject: t.mailSubject, mailBody: t.mailBody,
+        mailTrigger: t.mailTrigger || 'rappel',
       }
     })
     const r = await saveSettings({ priorityTiers: payload })
@@ -500,6 +501,21 @@ function PriorityTiersBlock() {
               <label style={label}>E-mail — objet <span style={{ color: '#B8B2A8', fontWeight: 400 }}>— vide = pas d'e-mail pour cette priorité</span></label>
               <input style={{ ...input, padding: '7px 10px', fontSize: '13px' }} value={t.mailSubject} onChange={(e) => patch(t.code, 'mailSubject', e.target.value)} placeholder="ex. Votre projet de franchise, {prenom}" />
             </div>
+            {t.mailSubject.trim() !== '' && (
+              <div style={{ marginBottom: 10 }}>
+                <label style={label}>Quand proposer l'e-mail</label>
+                <select style={{ ...input, appearance: 'auto', cursor: 'pointer', padding: '7px 10px', fontSize: '13px' }}
+                  value={t.mailTrigger || 'rappel'} onChange={(e) => patch(t.code, 'mailTrigger', e.target.value)}>
+                  <option value="classement">Dès le classement du candidat</option>
+                  <option value="rappel">Après le contact téléphonique</option>
+                </select>
+                <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 4, lineHeight: 1.45 }}>
+                  {(t.mailTrigger || 'rappel') === 'classement'
+                    ? "On nourrit le candidat sans l'appeler d'abord : l'e-mail s'ouvre dès que vous le classez, le rappel sert ensuite à voir sa réaction."
+                    : "On l'appelle d'abord : l'e-mail s'ouvre quand vous marquez le rappel « 📞 Fait »."}
+                </div>
+              </div>
+            )}
             {t.mailSubject.trim() !== '' && (
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
