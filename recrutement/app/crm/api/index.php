@@ -4940,6 +4940,14 @@ function msg_create(array $b, ?string $user): array
         if (isset($b['attachDocumentId']) && is_numeric($b['attachDocumentId'])) {
             $annexes = array_merge($annexes, single_document_attachment((int) $b['attachDocumentId']));
         }
+        // Plusieurs annexes : un rendez-vous s'accompagne souvent d'un dossier
+        // ET d'un plan d'accès. Dix au plus — au-delà, l'e-mail se fait rejeter
+        // pour son poids et le candidat ne reçoit rien du tout.
+        if (isset($b['attachDocumentIds']) && is_array($b['attachDocumentIds'])) {
+            foreach (array_slice($b['attachDocumentIds'], 0, 10) as $docId) {
+                if (is_numeric($docId)) $annexes = array_merge($annexes, single_document_attachment((int) $docId));
+            }
+        }
         if (isset($b['stageFileIdx']) && is_numeric($b['stageFileIdx'])) {
             $annexes = array_merge($annexes, stage_annex_files((int) $b['stageFileIdx']));
         }

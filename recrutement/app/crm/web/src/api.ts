@@ -1447,6 +1447,8 @@ export async function sendMessage(data: {
   annexesStage?: string
   /** Un document précis (crm_documents.id) à joindre — envoi ciblé depuis le panneau d'étape. */
   attachDocumentId?: number
+  /** Plusieurs annexes de la bibliothèque de documents (10 au plus). */
+  attachDocumentIds?: number[]
   /** Annexes PDF fixes de l'étape (par index) + de la prochaine étape (préparation). */
   stageFileIdx?: number; nextStageFileIdx?: number
   /** Secret présent dans le corps (mot de passe de l'espace candidat) : envoyé

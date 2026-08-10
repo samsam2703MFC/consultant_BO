@@ -2954,7 +2954,7 @@ export default function App() {
                   <section style={{ order: stageStep === 'rdv' ? -1 : 0, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginTop: 22 }}>
                     <SectionHead icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous de cette étape</SectionHead>
                     {viewingPast && <div style={{ fontSize: '12.5px', lineHeight: 1.55, color: '#8A847C', margin: '-4px 0 12px' }}>Replanifiez ici si besoin, puis renvoyez l'e-mail de l'étape ci-dessous : il repartira avec la nouvelle date et le nouveau lieu.</div>}
-                    <StageAppointmentCard candidate={cd.name} stage={vStage!} locations={settings?.apptLocations ?? []} />
+                    <StageAppointmentCard candidate={cd.name} candidateEmail={cd.email} stage={vStage!} locations={settings?.apptLocations ?? []} />
                   </section>
                 )}
                 {/* RDV de l'étape suivante : à planifier ICI, avant de valider —
@@ -2963,7 +2963,7 @@ export default function App() {
                 {!viewingPast && canAdvance && s.stages[csidx + 1]?.needsAppointment && stageShow('rdvSuivant') && (
                   <section style={{ order: stageStep === 'rdv' ? -1 : 0, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginTop: 22 }}>
                     <SectionHead icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous de l'étape suivante</SectionHead>
-                    <StageAppointmentCard candidate={cd.name} stage={s.stages[csidx + 1]} locations={settings?.apptLocations ?? []} />
+                    <StageAppointmentCard candidate={cd.name} candidateEmail={cd.email} stage={s.stages[csidx + 1]} locations={settings?.apptLocations ?? []} />
                   </section>
                 )}
                 <section style={{ order: 6, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 20, marginTop: 22 }}>
@@ -3343,7 +3343,7 @@ export default function App() {
 
 
 /* ===== rendez-vous requis par l'étape (alimente le Module 5 + Google Agenda) ===== */
-function StageAppointmentCard({ candidate, stage, locations }: { candidate: string; stage: Stage; locations: AppLocation[] }) {
+function StageAppointmentCard({ candidate, candidateEmail, stage, locations }: { candidate: string; candidateEmail?: string; stage: Stage; locations: AppLocation[] }) {
   const durMin = stage.apptDurationMin ?? 60
   const durLabel = durMin % 60 === 0 ? `${durMin / 60} h` : `${durMin} min`
   // Date proposée dans les paramètres de l'étape → pré-remplit le sélecteur (heure par défaut 09:00).
@@ -3370,7 +3370,7 @@ function StageAppointmentCard({ candidate, stage, locations }: { candidate: stri
       {done && <div style={{ fontSize: '12px', fontWeight: 500, marginTop: 9, color: done.ok ? '#1A6629' : '#9B2C2C' }}>{done.ok ? '✓ ' : '⚠ '}{done.msg}</div>}
       {confirming && (
         <AppointmentConfirmModal
-          candidate={candidate} stage={stage} when={when} durMin={durMin} locations={locations}
+          candidate={candidate} candidateEmail={candidateEmail} stage={stage} when={when} durMin={durMin} locations={locations}
           onClose={() => setConfirming(false)}
           onDone={(msg) => { setConfirming(false); setDone({ ok: true, msg }); setWhen('') }}
         />
@@ -3386,8 +3386,8 @@ function StageAppointmentCard({ candidate, stage, locations }: { candidate: stri
  * alimentent les variables des modèles ({rdv_date}, {rdv_heure}, {rdv_type}…)
  * et déclenchent l'e-mail automatique à la personne d'accueil (#9).
  */
-function AppointmentConfirmModal({ candidate, stage, when, durMin, locations, onClose, onDone }: {
-  candidate: string; stage: Stage; when: string; durMin: number; locations: AppLocation[]
+function AppointmentConfirmModal({ candidate, candidateEmail, stage, when, durMin, locations, onClose, onDone }: {
+  candidate: string; candidateEmail?: string; stage: Stage; when: string; durMin: number; locations: AppLocation[]
   onClose: () => void; onDone: (msg: string) => void
 }) {
   const [apptType, setApptType] = useState<ApptType | ''>('')
@@ -3400,6 +3400,12 @@ function AppointmentConfirmModal({ candidate, stage, when, durMin, locations, on
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  // Confirmation au candidat : jusqu'ici, prendre rendez-vous ne lui envoyait
+  // rien — il repartait sans trace écrite de la date.
+  const [tellCandidate, setTellCandidate] = useState(!!candidateEmail)
+  const [docs, setDocs] = useState<DocItem[]>([])
+  const [picked, setPicked] = useState<number[]>([])
+  useEffect(() => { listDocuments().then((d) => setDocs(d.filter((x) => x.sourceKind !== 'televerse' || x.fileUrl))) }, [])
 
   const addMinutes = (local: string, min: number): string => {
     const d = new Date(local); d.setMinutes(d.getMinutes() + min)
@@ -3421,11 +3427,27 @@ function AppointmentConfirmModal({ candidate, stage, when, durMin, locations, on
       apptType, meetUrl: meetUrl.trim() || null,
       hostName: hostName.trim() || null, hostEmail: hostEmail.trim() || null, hostPhone: hostPhone.trim() || null,
     })
+    let mailed = false
+    if (tellCandidate && candidateEmail) {
+      const lieu = apptType === 'visio' ? (meetUrl.trim() || 'en visioconférence') : (location.trim() || 'à préciser')
+      const res = await sendMessage({
+        prospect: candidate, direction: 'sortant', channel: 'email', to: candidateEmail,
+        subject: `Votre rendez-vous — ${pretty}`,
+        body: `Bonjour,\n\nVotre rendez-vous est confirmé : ${pretty}.\nLieu : ${lieu}\n\n`
+          + (picked.length ? `Vous trouverez ci-joint ${picked.length > 1 ? 'les documents utiles' : 'le document utile'} à cet échange.\n\n` : '')
+          + `À très bientôt,\nL'équipe L'Atelier By`,
+        tags: ['Rendez-vous', stage.name],
+        attachDocumentIds: picked,
+      })
+      mailed = !!res.ok
+    }
     setBusy(false)
     if (id == null) { setErr('Échec de la planification. Réessayez.'); return }
-    onDone(hostEmail.trim()
-      ? `Rendez-vous planifié — ${hostName.trim() || "la personne d'accueil"} a été prévenu(e) par e-mail.`
-      : 'Rendez-vous planifié — visible dans l\'onglet « Rendez-vous ».')
+    const bits = ['Rendez-vous planifié']
+    if (mailed) bits.push(picked.length ? `confirmation envoyée au candidat avec ${picked.length} annexe${picked.length > 1 ? 's' : ''}` : 'confirmation envoyée au candidat')
+    else if (tellCandidate && candidateEmail) bits.push("la confirmation au candidat n'est pas partie")
+    if (hostEmail.trim()) bits.push(`${hostName.trim() || "la personne d'accueil"} a été prévenu(e)`)
+    onDone(bits.join(' — ') + '.')
   }
 
   const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 5 }
@@ -3464,6 +3486,45 @@ function AppointmentConfirmModal({ candidate, stage, when, durMin, locations, on
             <label style={lbl}>Lieu</label>
             <input className="crm-in" list="stage-appt-lieux" style={fld} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Adresse du rendez-vous" />
             <datalist id="stage-appt-lieux">{locations.map((l) => <option key={locationText(l)} value={locationText(l)} />)}</datalist>
+          </div>
+          {/* Confirmation au candidat + annexes de la bibliothèque de documents. */}
+          <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14 }}>
+            <label style={{ display: 'flex', gap: 9, alignItems: 'flex-start', cursor: candidateEmail ? 'pointer' : 'default', opacity: candidateEmail ? 1 : 0.55 }}>
+              <input type="checkbox" checked={tellCandidate} disabled={!candidateEmail}
+                onChange={(e) => setTellCandidate(e.target.checked)}
+                style={{ width: 16, height: 16, accentColor: ACCENT, marginTop: 1, flex: '0 0 auto' }} />
+              <span style={{ fontSize: '13px', fontWeight: 600 }}>
+                Envoyer la confirmation au candidat
+                <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', fontWeight: 400, lineHeight: 1.5, marginTop: 2 }}>
+                  {candidateEmail
+                    ? <>Date, heure et lieu, à <b>{candidateEmail}</b>.</>
+                    : <>Aucune adresse e-mail sur sa fiche — rien ne peut partir.</>}
+                </span>
+              </span>
+            </label>
+            {tellCandidate && candidateEmail && (
+              <div style={{ marginTop: 12 }}>
+                <label style={lbl}>Annexes à joindre <span style={{ color: '#B8B2A8', fontWeight: 400 }}>({picked.length} sur 10 au plus)</span></label>
+                {docs.length === 0 ? (
+                  <div style={{ fontSize: '12px', color: '#8A847C' }}>Aucun document dans la bibliothèque (Paramètres → Documents).</div>
+                ) : (
+                  <div style={{ maxHeight: 168, overflowY: 'auto', border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }}>
+                    {docs.map((d) => {
+                      const on = picked.includes(d.id)
+                      return (
+                        <label key={d.id} style={{ display: 'flex', gap: 9, alignItems: 'center', padding: '8px 11px', cursor: 'pointer', borderBottom: '1px solid rgba(35,34,32,.05)', fontSize: '12.5px' }}>
+                          <input type="checkbox" checked={on}
+                            onChange={() => setPicked((l) => (on ? l.filter((x) => x !== d.id) : l.length >= 10 ? l : [...l, d.id]))}
+                            style={{ width: 15, height: 15, accentColor: ACCENT, flex: '0 0 auto' }} />
+                          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
+                          {d.typeLabel && <span style={{ flex: '0 0 auto', fontSize: '10.5px', color: '#8A847C' }}>{d.typeLabel}</span>}
+                        </label>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           {apptType === 'visio' && (
             <div>
