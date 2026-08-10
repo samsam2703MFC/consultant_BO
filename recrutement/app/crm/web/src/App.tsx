@@ -2985,9 +2985,21 @@ export default function App() {
                       la validation n'a pas lieu, on le dit noir sur blanc plutôt
                       que de laisser le bouton d'avancement à portée de clic. */}
                   {!viewingPast && !candClosed && (stageStep === 'rdv' || stageStep === 'contact') && (
-                    <div style={{ width: '100%', boxSizing: 'border-box', background: '#F4EFE8', color: '#8A847C', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>
-                      Étape {msidx + 1} non validée — le candidat reste où il est.
-                    </div>
+                    <>
+                      <div style={{ width: '100%', boxSizing: 'border-box', background: '#F4EFE8', color: '#8A847C', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>
+                        Étape {msidx + 1} non validée — le candidat reste où il est.
+                      </div>
+                      {/* La 3e étape du fil restait éteinte : une fois le
+                          rendez-vous pris, plus rien ne menait nulle part. Le
+                          consultant qui décide finalement d'avancer doit
+                          pouvoir le faire ici, sans revenir sur la question. */}
+                      {canAdvance && (
+                        <button className="crm-cta" onClick={() => { setStageStep('valider'); modalRef.current?.scrollTo({ top: 0, behavior: 'smooth' }) }}
+                          style={{ width: '100%', marginTop: 10, background: 'none', border: '1px solid rgba(141,29,44,.3)', color: ACCENT, borderRadius: 999, padding: 12, fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
+                          Finalement, valider l'étape {msidx + 1} maintenant<ArrowR />
+                        </button>
+                      )}
+                    </>
                   )}
                   {!viewingPast && canAdvance && stageShow('valider') && <button className="crm-cta" onClick={advanceStage} style={{ width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>Valider l'étape & passer à la suivante<ArrowR /></button>}
                   {!viewingPast && canClose && stageShow('valider') && <button className="crm-cta" onClick={() => set({ showClosure: true, closureNote: '', closureReason: 'Parcours abouti — boutique ouverte' })} style={{ width: '100%', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><CheckCircle white />Clôturer le parcours</button>}
@@ -3443,7 +3455,7 @@ function AppointmentConfirmModal({ candidate, candidateEmail, stage, when, durMi
     }
     setBusy(false)
     if (id == null) { setErr('Échec de la planification. Réessayez.'); return }
-    const bits = ['Rendez-vous planifié']
+    const bits = [`Rendez-vous planifié — ${pretty}`]
     if (mailed) bits.push(picked.length ? `confirmation envoyée au candidat avec ${picked.length} annexe${picked.length > 1 ? 's' : ''}` : 'confirmation envoyée au candidat')
     else if (tellCandidate && candidateEmail) bits.push("la confirmation au candidat n'est pas partie")
     if (hostEmail.trim()) bits.push(`${hostName.trim() || "la personne d'accueil"} a été prévenu(e)`)

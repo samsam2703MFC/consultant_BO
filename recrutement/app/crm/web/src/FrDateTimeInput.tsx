@@ -30,8 +30,8 @@ export function FrDateInput({ value, onChange, style }: {
     <span style={{ position: 'relative', display: 'flex', minWidth: 0, ...style }}>
       <input
         value={text} placeholder="jj/mm/aaaa" inputMode="numeric"
-        onChange={(e) => { setText(e.target.value); const iso = parse(e.target.value); if (iso) { setBad(false); onChange(iso) } else setBad(e.target.value.trim() !== '') }}
-        onBlur={() => { const iso = parse(text); if (iso) setText(toFr(iso)); else if (text.trim() === '') { setBad(false); onChange('') } }}
+        onChange={(e) => { setText(e.target.value); const iso = parse(e.target.value); setBad(false); if (iso) onChange(iso) }}
+        onBlur={() => { const iso = parse(text); if (iso) { setBad(false); setText(toFr(iso)) } else if (text.trim() === '') { setBad(false); onChange('') } else setBad(true) }}
         style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', border: '1px solid ' + (bad ? 'rgba(155,44,44,.55)' : 'rgba(35,34,32,.14)'), background: '#fff', borderRadius: '9px 0 0 9px', padding: '9px 11px', fontSize: '13px', fontFamily: 'inherit', color: '#232220', outline: 'none' }} />
       <button type="button" title="Ouvrir le calendrier" aria-label="Ouvrir le calendrier"
         onClick={() => { const el = nativeRef.current; if (!el) return; try { el.showPicker() } catch { el.focus() } }}
@@ -68,8 +68,8 @@ export default function FrDateTimeInput({ value, onChange, style }: {
     <span style={{ position: 'relative', display: 'flex', minWidth: 0, ...style }}>
       <input
         value={text} placeholder="jj/mm/aaaa hh:mm" inputMode="numeric"
-        onChange={(e) => { setText(e.target.value); const iso = parse(e.target.value); if (iso) { setBad(false); onChange(iso) } else setBad(e.target.value.trim() !== '') }}
-        onBlur={() => { const iso = parse(text); if (iso) setText(toFr(iso)); else if (text.trim() === '') { setBad(false); onChange('') } }}
+        onChange={(e) => { setText(e.target.value); const iso = parse(e.target.value); setBad(false); if (iso) onChange(iso) }}
+        onBlur={() => { const iso = parse(text); if (iso) { setBad(false); setText(toFr(iso)) } else if (text.trim() === '') { setBad(false); onChange('') } else setBad(true) }}
         style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', border: '1px solid ' + (bad ? 'rgba(155,44,44,.55)' : 'rgba(35,34,32,.14)'), background: '#fff', borderRadius: '9px 0 0 9px', padding: '9px 11px', fontSize: '13px', fontFamily: 'inherit', color: '#232220', outline: 'none' }} />
       <button type="button" title="Ouvrir le calendrier" aria-label="Ouvrir le calendrier"
         onClick={() => { const el = nativeRef.current; if (!el) return; try { el.showPicker() } catch { el.focus() } }}
