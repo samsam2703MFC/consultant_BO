@@ -1532,9 +1532,9 @@ export async function testSms(to: string): Promise<{ ok: boolean; to?: string; e
 }
 
 /** SMS ou WhatsApp d'accompagnement du dossier. `text` vide = modèle des Paramètres. */
-export async function sendSms(candidate: string, text?: string, channel: 'sms' | 'whatsapp' = 'sms'): Promise<{ ok: boolean; to?: string; bcc?: string; bccOk?: boolean; error?: string }> {
+export async function sendSms(candidate: string, text?: string, channel: 'sms' | 'whatsapp' = 'sms', tags?: string[]): Promise<{ ok: boolean; to?: string; bcc?: string; bccOk?: boolean; error?: string }> {
   try {
-    const r = await apiFetch('/sms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ candidate, channel, ...(text ? { text } : {}) }) })
+    const r = await apiFetch('/sms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ candidate, channel, ...(text ? { text } : {}), ...(tags?.length ? { tags } : {}) }) })
     const d = await r.json().catch(() => null)
     return { ok: !!d?.ok, to: d?.to, bcc: d?.bcc, bccOk: !!d?.bccOk, error: d?.message || d?.error || (r.ok ? '' : 'error') }
   } catch { return { ok: false, error: 'network' } }

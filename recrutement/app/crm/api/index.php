@@ -7750,6 +7750,13 @@ try {
         // Même route pour les deux tuyaux : seul l'expéditeur change côté Twilio.
         $wa = strtolower(trim((string) ($b['channel'] ?? 'sms'))) === 'whatsapp';
         $canal = $wa ? 'WhatsApp' : 'SMS';
+        // Étiquettes venues de l'appelant (« Étape », nom de l'étape) : sans
+        // elles, un SMS d'étape se rangerait hors du fil, dans les notes libres.
+        $tags = [$canal];
+        foreach (array_slice(is_array($b['tags'] ?? null) ? $b['tags'] : [], 0, 6) as $t) {
+            $t = trim((string) $t);
+            if ($t !== '' && !in_array($t, $tags, true)) $tags[] = mb_substr($t, 0, 40);
+        }
         $r = twilio_send($num, $text, $wa);
         // Copie de supervision : elle part APRÈS le SMS au candidat et son sort
         // n'influence pas le résultat — un échec de copie ne doit pas laisser
@@ -7766,7 +7773,7 @@ try {
             msg_create([
                 'prospect' => $name, 'direction' => 'sortant', 'channel' => 'note',
                 'subject' => $canal . ' envoyé au ' . $num . ($bccOk === true ? ' (copie ' . $bcc . ')' : ''),
-                'body' => $text, 'tags' => [$canal],
+                'body' => $text, 'tags' => $tags,
             ], (string) ($u['name'] ?? ''));
         }
         audit_log('sms_send', 'candidate', $name, ['ok' => $r['ok'], 'to' => $num, 'channel' => $wa ? 'whatsapp' : 'sms', 'bcc' => $bcc, 'bccOk' => $bccOk]);

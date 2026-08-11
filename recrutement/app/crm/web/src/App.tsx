@@ -8,6 +8,7 @@ import {
 import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone } from './Priority'
 import { PriorityScoreModal, PriorityCell } from './PriorityScore'
 import { ReconcileBlock } from './ReconcileBlock'
+import { StageResendModal } from './StageResend'
 import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
@@ -269,6 +270,8 @@ export default function App() {
   const [priorityTiers, setPriorityTiers] = useState<PriorityTier[]>([])
   /** Contact dont on regarde le dépouillement (pastille de priorité cliquée). */
   const [prioScore, setPrioScore] = useState<{ name: string; email: string } | null>(null)
+  /** Étape dont on renvoie le message depuis le fil (index), null = fermé. */
+  const [resendIdx, setResendIdx] = useState<number | null>(null)
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [addOpen, setAddOpen] = useState(false)
   /** Bascule contact → candidat qui vient d'avoir lieu : annonce le changement
@@ -929,7 +932,9 @@ export default function App() {
    * d'invite (`msg`) permettent d'adapter le libellé selon le contexte
    * (validation d'étape vs encodage manuel d'un nouveau candidat).
    */
-  const sendStageEmail = async (c: Candidate, stage: Stage, stageIdx: number, msg?: { noEmail?: string; noSmtp?: string }): Promise<boolean> => {
+  /** `msg.withForm === false` : on n'attache pas le questionnaire — relancer
+   *  quelqu'un qui a déjà répondu en lui redemandant de remplir agace. */
+  const sendStageEmail = async (c: Candidate, stage: Stage, stageIdx: number, msg?: { noEmail?: string; noSmtp?: string; withForm?: boolean }): Promise<boolean> => {
     const subjTpl = (stage.subject || '').trim()
     let bodyTpl = (stage.body || '').trim()
     if (!subjTpl && !bodyTpl) return false                 // pas d'e-mail configuré pour cette étape
@@ -940,7 +945,8 @@ export default function App() {
     const vars = buildVars(c, stage, settings, nextAppointment(appts))
     // Formulaire (micro-module « Questionnaire ») rattaché à l'étape : lien
     // direct vers l'espace candidat, qui ouvre le questionnaire en un clic.
-    const stageForm = stageModules.find((sm) => sm.stageIdx === stageIdx && sm.enabled && sm.moduleKey === 'questionnaire' && Number((sm.config as { formId?: number } | null)?.formId ?? 0) > 0)
+    const stageForm = msg?.withForm === false ? undefined
+      : stageModules.find((sm) => sm.stageIdx === stageIdx && sm.enabled && sm.moduleKey === 'questionnaire' && Number((sm.config as { formId?: number } | null)?.formId ?? 0) > 0)
     vars.formulaire = ''
     // Page publique du questionnaire : jeton nominatif, sans compte ni mot de
     // passe. Elle remplace l'ancien deeplink, qui transportait le VRAI mot de
@@ -1088,7 +1094,7 @@ export default function App() {
     // Chaque canal coché sur l'étape part de son côté : décocher l'e-mail ne
     // doit pas empêcher le SMS, et l'inverse non plus.
     if (nextStage.notifyEmail !== false) void sendStageEmail(c, nextStage, nextIdx)
-    void sendStageShortMessage(c, nextStage)
+    void sendStageShortMessage(c, nextStage, nextIdx, { prefix: 'Étape validée, mais ' })
   }
 
   /**
@@ -1099,25 +1105,41 @@ export default function App() {
    * résolues comme celles de l'e-mail, pour que {prenom} veuille dire la même
    * chose partout.
    */
-  const sendStageShortMessage = async (c: Candidate, stage: Stage) => {
-    if (!stage.notifySms && !stage.notifyWhatsapp) return
+  const sendStageShortMessage = async (c: Candidate, stage: Stage, stageIdx: number, opts?: { canaux?: ('sms' | 'whatsapp')[]; withForm?: boolean; prefix?: string }) => {
+    // Les deux canaux cochés = deux envois : Twilio ne fait pas de repli
+    // automatique de WhatsApp vers le SMS, et c'est bien ce que demande le
+    // réglage — « préviens-le des deux façons ».
+    const canaux = opts?.canaux ?? [
+      ...(stage.notifySms ? ['sms' as const] : []),
+      ...(stage.notifyWhatsapp ? ['whatsapp' as const] : []),
+    ]
+    if (!canaux.length) return
     const tpl = (stage.smsBody ?? '').trim()
     if (!tpl) return
-    const text = tpl
+    let text = tpl
       .replace(/\{prenom\}/g, firstName(c.name))
       .replace(/\{nom\}/g, c.name)
       .replace(/\{etape\}/g, stage.name)
       .replace(/\{zone\}/g, c.zone ?? '')
-    // Les deux canaux cochés = deux envois : Twilio ne fait pas de repli
-    // automatique de WhatsApp vers le SMS, et c'est bien ce que demande le
-    // réglage — « préviens-le des deux façons ».
-    const canaux: ('sms' | 'whatsapp')[] = []
-    if (stage.notifySms) canaux.push('sms')
-    if (stage.notifyWhatsapp) canaux.push('whatsapp')
-    for (const canal of canaux) {
-      const r = await sendSms(c.name, text, canal)
-      if (!r.ok) showFlash(false, `Étape validée, mais le ${canal === 'sms' ? 'SMS' : 'message WhatsApp'} n'est pas parti : ${r.error || 'envoi refusé'}.`)
+    // Questionnaire de l'étape : la page publique, sans compte ni mot de passe
+    // — c'est la seule forme de lien tenable dans un SMS.
+    if (opts?.withForm) {
+      const sm = stageModules.find((m) => m.stageIdx === stageIdx && m.enabled && m.moduleKey === 'questionnaire' && Number((m.config as { formId?: number } | null)?.formId ?? 0) > 0)
+      const fid = Number((sm?.config as { formId?: number } | undefined)?.formId ?? 0)
+      if (fid > 0 && c.email) {
+        const link = await formPublicLink(fid, c.email, c.name)
+        if (link) text += `\n${link}`
+      }
     }
+    // Étiqueté à l'étape : sans ça, l'envoi se rangerait hors du fil.
+    const tags = ['Étape', stage.name]
+    for (const canal of canaux) {
+      const r = await sendSms(c.name, text, canal, tags)
+      const quoi = canal === 'sms' ? 'SMS' : 'message WhatsApp'
+      if (r.ok) showFlash(true, `${quoi} envoyé à ${c.name}.`)
+      else showFlash(false, `${opts?.prefix ?? ''}le ${quoi} n'est pas parti : ${r.error || 'envoi refusé'}.`)
+    }
+    void listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))
   }
   const confirmClosure = async () => {
     const reason = s.closureReason.trim()
@@ -2655,19 +2677,15 @@ export default function App() {
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                             <div style={{ fontSize: '13.5px', fontWeight: current ? 600 : 500, color: current ? '#232220' : done ? '#5C5950' : '#B8B2A8' }}>{stg.name}</div>
                             {mail && <button onClick={() => setOpenStageEmail(mailOpen ? null : i)} title={`E-mail envoyé le ${mail.createdAt.slice(0, 10)} — cliquer pour voir`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid rgba(26,102,41,.22)', background: mailOpen ? '#E7F2EA' : '#fff', color: '#1A6629', borderRadius: 999, padding: '1px 8px', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}><MailSm />envoyé</button>}
-                            {/* Étape passée sans e-mail (ou pas encore envoyé) : l'envoi
-                                reste possible à tout moment, variables résolues au clic. */}
-                            {!mail && (
-                              <button title="Envoyer l'e-mail de cette étape au candidat"
-                                onClick={async () => {
-                                  const hasTpl = (stg.subject || '').trim() !== '' || (stg.body || '').trim() !== ''
-                                  if (!hasTpl) { showFlash(false, `Aucun modèle d'e-mail pour « ${stg.name} » — composez-le dans Paramètres → Étapes du parcours.`); return }
-                                  await sendStageEmail(cd, stg, i, { noEmail: `Renseignez l'e-mail de ${cd.name} dans sa fiche pour envoyer ce message.`, noSmtp: 'Connectez l\'e-mail (⚙ dans Messagerie) pour envoyer ce message.' })
-                                }}
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 999, padding: '1px 8px', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                                <MailSm />envoyer
-                              </button>
-                            )}
+                            {/* Renvoyer, à n'importe quelle étape et par n'importe
+                                quel canal : e-mail, SMS, WhatsApp, avec ou sans le
+                                questionnaire. Le choix se fait dans la modale, qui
+                                barre les canaux impossibles avec leur motif. */}
+                            <button title={`Renvoyer le message de « ${stg.name} » — e-mail, SMS ou WhatsApp`}
+                              onClick={() => setResendIdx(i)}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 999, padding: '1px 8px', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                              ↻ {mail ? 'renvoyer' : 'envoyer'}
+                            </button>
                             {/* Rééditer une étape déjà validée : le candidat revient à cette
                                 étape (compteur d'inactivité remis à zéro) et son panneau
                                 documents & annotations se rouvre aussitôt. */}
@@ -3486,6 +3504,43 @@ export default function App() {
             })
           }} />
       )}
+      {/* Renvoi du message d'une étape, depuis le fil du candidat. */}
+      {resendIdx != null && cd && s.stages[resendIdx] && (() => {
+        const stg = s.stages[resendIdx]
+        const tpl = (stg.smsBody ?? '').trim()
+        const hasMailTpl = (stg.subject || '').trim() !== '' || (stg.body || '').trim() !== ''
+        const tel = (cd.phone ?? '').trim()
+        const waSender = (settings?.twilioWhatsappFrom ?? '').trim()
+        const twilio = !!settings?.twilioConfigured
+        // Ce qui empêche un message court de partir ; '' = rien n'empêche.
+        const courtKo = !tel ? `Aucun numéro de téléphone sur la fiche de ${cd.name}.`
+          : !twilio ? 'Twilio n’est pas connecté (Paramètres → Intégrations).'
+            : !tpl ? `Aucun texte court sur « ${stg.name} » — rédigez-le dans Paramètres → Étapes.` : ''
+        const hasForm = stageModules.some((m) => m.stageIdx === resendIdx && m.enabled && m.moduleKey === 'questionnaire' && Number((m.config as { formId?: number } | null)?.formId ?? 0) > 0)
+        return (
+          <StageResendModal
+            candidate={cd.name} stageName={stg.name} hasForm={hasForm} hasShortText={!!tpl}
+            defaults={{ email: stg.notifyEmail !== false, sms: !!stg.notifySms, whatsapp: !!stg.notifyWhatsapp }}
+            caps={{
+              email: !cd.email ? { ok: false, raison: `Aucune adresse e-mail sur la fiche de ${cd.name}.` }
+                : !settings?.smtpConfigured ? { ok: false, raison: 'L’e-mail n’est pas connecté (⚙ dans Messagerie).' }
+                  : !hasMailTpl ? { ok: false, raison: `Aucun modèle d’e-mail sur « ${stg.name} » — composez-le dans Paramètres → Étapes.` }
+                    : { ok: true },
+              sms: courtKo ? { ok: false, raison: courtKo } : { ok: true },
+              whatsapp: courtKo ? { ok: false, raison: courtKo }
+                : !waSender ? { ok: false, raison: 'Aucun expéditeur WhatsApp validé (Paramètres → Rendez-vous).' }
+                  : { ok: true },
+            }}
+            onClose={() => setResendIdx(null)}
+            onSend={(canaux, avecForm) => {
+              const idx = resendIdx
+              setResendIdx(null)
+              if (canaux.includes('email')) void sendStageEmail(cd, stg, idx, { withForm: avecForm })
+              const courts = canaux.filter((k): k is 'sms' | 'whatsapp' => k !== 'email')
+              if (courts.length) void sendStageShortMessage(cd, stg, idx, { canaux: courts, withForm: avecForm })
+            }} />
+        )
+      })()}
       {prioMail && (
         <PriorityMailModal mail={prioMail.mail} candidate={prioMail.candidate}
           smsReady={!!settings?.twilioConfigured}
