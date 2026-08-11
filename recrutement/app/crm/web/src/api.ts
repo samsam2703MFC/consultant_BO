@@ -296,6 +296,18 @@ export async function listFormAnswers(email: string): Promise<FormAnswerSet[]> {
   } catch { return [] }
 }
 
+/* --- Contacts / candidats : vérifier la répartition ---------------------- */
+export type PersonEcart = { id: number; name: string; email: string; stageIdx: number; from: 'contact' | 'candidat'; to: 'contact' | 'candidat' }
+export type ReconcileReport = { basculeIdx: number; basculeName: string; checked: number; ecarts: PersonEcart[] }
+/** `apply` false = simple constat, rien n'est modifié côté serveur. */
+export async function reconcilePersons(apply = false): Promise<ReconcileReport | null> {
+  try {
+    const r = await apiFetch('/candidates/reconcile', apply ? { method: 'POST' } : undefined)
+    if (!r.ok) return null
+    return await r.json() as ReconcileReport
+  } catch { return null }
+}
+
 /* --- Dépouillement pondéré : ce qui justifie le classement d'un contact --- */
 export type ScoreLine = { label: string; answer: string; points: number; max: number }
 export type ScoredForm = { formId: number; formName: string; submittedAt: string; score: number; max: number; tier: string; lines: ScoreLine[] }

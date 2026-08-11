@@ -7,6 +7,7 @@ import {
 } from './data'
 import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone } from './Priority'
 import { PriorityScoreModal, PriorityCell } from './PriorityScore'
+import { ReconcileBlock } from './ReconcileBlock'
 import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
@@ -1987,6 +1988,9 @@ export default function App() {
               {settingsTab === 'etapes' ? (
                 <div>
                   <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '0 0 16px', maxWidth: '60ch' }}>Un modèle d'e-mail, les documents à fournir et le caractère bloquant — configurés une fois, appliqués à tous les candidats. Cliquez sur l'engrenage d'une étape.</p>
+                  {/* Correction appliquée côté serveur : on relit l'état, sinon
+                      les deux écrans continueraient d'afficher l'ancien partage. */}
+                  <ReconcileBlock onFixed={() => { void getState().then((d) => { if (d) applyServerState(d) }) }} />
                   {settings && <FollowupOverview stages={s.stages} settings={settings} onSaved={setSettings} onOpenStage={(i) => set({ openIdx: i })} />}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {s.stages.map((stg, i) => (

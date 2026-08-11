@@ -6751,6 +6751,65 @@ try {
     /* Reclasser un candidat DÉJÀ enregistré. Écriture ciblée plutôt que passage
        par /state : le rappel doit être recalculé, et la fiche ouverte ne doit
        pas risquer un 409 en enregistrant tout l'état pour un seul champ. */
+    /* --- Contacts / candidats : vérifier (et corriger) la répartition -----
+     *
+     * Le statut d'une personne a été posé au moment où elle a franchi l'étape
+     * de bascule. Déplacer ensuite le drapeau dans Paramètres → Étapes ne
+     * reclasse personne : les fiches d'avant restent du côté décidé par
+     * l'ANCIEN drapeau, et se retrouvent dans le mauvais écran.
+     *
+     * GET  : la liste des désaccords, sans rien toucher.
+     * POST : on aligne. Les dossiers arrêtés ne bougent pas — leur place dans
+     *        les Archives ne dépend pas de ce partage. */
+    if (($method === 'GET' || $method === 'POST') && $path === '/candidates/reconcile') {
+        ensure_crm_marketing_schema();
+        $bidx = crm_bascule_idx();
+        $stageName = '';
+        try {
+            $n = db()->prepare('SELECT name FROM crm_stages WHERE position = ? LIMIT 1');
+            $n->execute([$bidx]);
+            $stageName = (string) ($n->fetchColumn() ?: '');
+        } catch (Throwable $e) { /* nom indisponible : l'index suffit */ }
+
+        $rows = db()->query(
+            'SELECT id, name, email, stage_idx, person_status, closed FROM crm_candidates ORDER BY position, id'
+        )->fetchAll();
+        $ecarts = [];
+        $vus = 0;
+        foreach ($rows as $r) {
+            if ((int) $r['closed'] === 1) continue;
+            $vus++;
+            $attendu = (int) $r['stage_idx'] > $bidx ? 'candidat' : 'contact';
+            $actuel = ((string) ($r['person_status'] ?? 'contact')) === 'candidat' ? 'candidat' : 'contact';
+            if ($actuel === $attendu) continue;
+            $ecarts[] = [
+                'id' => (int) $r['id'], 'name' => (string) $r['name'], 'email' => (string) ($r['email'] ?? ''),
+                'stageIdx' => (int) $r['stage_idx'], 'from' => $actuel, 'to' => $attendu,
+            ];
+        }
+
+        if ($method === 'GET') {
+            out(['basculeIdx' => $bidx, 'basculeName' => $stageName, 'checked' => $vus, 'ecarts' => $ecarts]);
+        }
+
+        $actor = crm_current_user();
+        $qui = mb_substr((string) ($actor['name'] ?? ($actor['email'] ?? '')), 0, 160);
+        // Promotion : on date la conversion sans écraser une date déjà connue.
+        // Rétrogradation : la date de conversion n'a plus d'objet, elle part.
+        $up = db()->prepare(
+            "UPDATE crm_candidates
+                SET person_status = ?,
+                    converted_at = CASE WHEN ? = 'candidat' THEN COALESCE(converted_at, stage_changed_at, created_at, NOW()) ELSE NULL END,
+                    converted_by = CASE WHEN ? = 'candidat' THEN (CASE WHEN converted_by = '' THEN ? ELSE converted_by END) ELSE '' END
+              WHERE id = ?"
+        );
+        foreach ($ecarts as $e) $up->execute([$e['to'], $e['to'], $e['to'], $qui, $e['id']]);
+        if ($ecarts) crm_bump_state_rev();
+        audit_log('persons_reconciled', 'stage', $stageName !== '' ? $stageName : ('position ' . $bidx),
+            ['corrigees' => count($ecarts), 'verifiees' => $vus]);
+        out(['ok' => true, 'basculeIdx' => $bidx, 'basculeName' => $stageName, 'checked' => $vus, 'ecarts' => $ecarts]);
+    }
+
     if ($method === 'POST' && $path === '/candidates/priority') {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
