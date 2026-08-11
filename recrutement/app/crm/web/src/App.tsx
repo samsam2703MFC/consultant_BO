@@ -2125,8 +2125,9 @@ export default function App() {
                     aide: "Valider cette étape fait passer la personne de « Contacts à appeler » au parcours guidé. Une seule étape porte ce rôle — l'activer ailleurs la déplace." },
                   { key: 'awaitsCandidate' as const, titre: 'En attente du candidat',
                     aide: "L'équipe n'a rien à faire à cette étape qu'attendre le candidat (dossier à remettre, formulaire à remplir). Elle apparaît en contour dans la barre de parcours." },
-                  { key: 'triggersDossierNotify' as const, titre: 'Déclenche la notification « dossier remis »',
-                    aide: 'À la validation, le candidat reçoit le lien de son formulaire par WhatsApp (SMS en secours). Un seul envoi par dossier.' },
+                  // « Déclenche la notification dossier remis » a été retiré : le
+                  // réglage promettait un envoi WhatsApp/SMS que rien n'exécutait.
+                  // Les canaux de la halte « Envois » font ce travail, eux, pour de bon.
                 ]).map(({ key, titre, aide }, k) => {
                   const on = !!cur[key]
                   return (
@@ -2226,23 +2227,29 @@ export default function App() {
                 <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 7, lineHeight: 1.5 }}>
                   Les e-mails « recruteur » et « représentant de la marque » se règlent dans <b>Paramètres → Contacts</b>. L'e-mail du candidat se saisit dans sa fiche.
                 </div>
-                {/* Oui/non : bouton du questionnaire ajouté tout seul à l'e-mail. */}
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 12, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '10px 12px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={cur.formButton !== false} onChange={(e) => patchCur({ formButton: e.target.checked })} style={{ marginTop: 2 }} />
-                  <span style={{ fontSize: '12px', color: '#5C5950', lineHeight: 1.5 }}>
-                    <b>Bouton « Remplir le questionnaire » automatique</b> — si l'étape a un micro-module Questionnaire, le bouton (connexion incluse) est ajouté à l'e-mail.
-                    Décochez pour l'omettre, ou placez <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px', fontFamily: 'ui-monospace,monospace' }}>{'{formulaire}'}</code> dans le corps pour choisir son emplacement vous-même.
-                  </span>
-                </label>
-                {/* Oui/non : lien de connexion directe dans l'e-mail de l'étape. */}
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 10, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '10px 12px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={!!cur.directLink} onChange={(e) => patchCur({ directLink: e.target.checked })} style={{ marginTop: 2 }} />
-                  <span style={{ fontSize: '12px', color: '#5C5950', lineHeight: 1.5 }}>
-                    <b>Lien de connexion directe</b> — le candidat entre dans son espace <b>en un clic</b>, sans mot de passe à retenir ni code à recopier ; s'il n'en a pas encore, il choisit son mot de passe à l'arrivée.
-                    Le lien est <b>valable 14 jours</b>, propre à ce candidat, et <b>ne réinitialise pas</b> son mot de passe existant.
-                    Placez <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px', fontFamily: 'ui-monospace,monospace' }}>{'{lien_direct}'}</code> dans le corps pour choisir son emplacement, sinon il est ajouté en pied d'e-mail.
-                  </span>
-                </label>
+                {/* Deux liens, deux cases, une seule question : qu'est-ce que
+                    le message emporte ? Les explications longues (jeton, durée,
+                    emplacement de la variable) vivaient ici et noyaient le
+                    choix — elles sont passées en info-bulle. */}
+                <div style={{ marginTop: 14 }}>
+                  <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 8 }}>Liens joints au message</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <label title="Le lien mène à la page publique du questionnaire : ni compte ni mot de passe. Placez {formulaire} dans le corps pour choisir son emplacement, sinon il est ajouté en pied de message."
+                      style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '11px 13px', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={cur.formButton !== false} onChange={(e) => patchCur({ formButton: e.target.checked })} style={{ marginTop: 2, accentColor: ACCENT }} />
+                      <span style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }}>
+                        <b>Lien vers le questionnaire</b> — sans effet si l'étape n'en porte pas (halte 3).
+                      </span>
+                    </label>
+                    <label title="Valable 14 jours, propre à ce candidat, et sans réinitialiser son mot de passe existant. Placez {lien_direct} dans le corps pour choisir son emplacement, sinon il est ajouté en pied de message."
+                      style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '11px 13px', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={!!cur.directLink} onChange={(e) => patchCur({ directLink: e.target.checked })} style={{ marginTop: 2, accentColor: ACCENT }} />
+                      <span style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }}>
+                        <b>Lien vers l'espace candidat</b> — entrée en un clic, sans mot de passe à retenir.
+                      </span>
+                    </label>
+                  </div>
+                </div>
               </div>
             </section>
             </>)}
@@ -4792,13 +4799,16 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
   return (
     <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
       <p style={{ fontSize: '12px', color: '#8A847C', margin: '0 0 14px', lineHeight: 1.5 }}>
-        Cochez les modules que cette étape déclenche : ils apparaissent dans l'espace candidat <b>dès que l'étape est atteinte</b>, avec le titre et le sous-titre réglés ci-dessous.
+        Le questionnaire de cette étape : il apparaît dans l'espace candidat <b>dès que l'étape est atteinte</b>.
       </p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-        {/* « Documents » est retiré de l'offre : l'étape a déjà sa liste de
-            documents à fournir, juste au-dessus — le module ferait double emploi. */}
-        {STAGE_MODULE_KINDS.filter((k) => k.value !== 'autre' && k.value !== 'documents').map((k) => {
+        {/* Un seul type proposé : le questionnaire. « Documents » faisait
+            double emploi avec la liste juste au-dessus, et les autres ne
+            s'ouvraient même pas côté candidat — quatre cases décoratives dans
+            un écran déjà chargé. Un module hérité d'un ancien réglage reste
+            affiché tant qu'il est attaché, pour pouvoir le retirer. */}
+        {STAGE_MODULE_KINDS.filter((k) => k.value === 'questionnaire' || modules.some((m) => m.moduleKey === k.value)).map((k) => {
           const m = attached(k.value)
           const on = !!m
           const loading = busy === k.value
