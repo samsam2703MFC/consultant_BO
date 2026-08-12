@@ -5,7 +5,7 @@ import {
   freshness, freshTip, nowDb, sinceLabel, lastTouch,
   isCandidat, isContact, basculeIdx,
 } from './data'
-import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone } from './Priority'
+import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone, dueLabel } from './Priority'
 import { PriorityScoreModal, PriorityCell } from './PriorityScore'
 import { ReconcileBlock } from './ReconcileBlock'
 import { RequalifyModal, type RequalifyOutcome } from './Requalify'
@@ -380,7 +380,9 @@ export default function App() {
   const [pipeScope, setPipeScope] = useState<'suivi' | 'tous'>('suivi')
   // E-mail de priorité en cours de relecture (rien n'est envoyé avant validation).
   const [prioMail, setPrioMail] = useState<{ mail: PriorityMail; candidate: string } | null>(null)
-  // Suite d'étape : date du prochain contact convenu avec le candidat.
+  // Suite d'étape : date ET heure du prochain contact convenu avec le candidat
+  // (« YYYY-MM-DDTHH:mm »). L'heure compte autant que le jour : « il rappelle
+  // jeudi » ne dit pas s'il faut être joignable le matin ou en fin de journée.
   const [nextContactDate, setNextContactDate] = useState('')
   const [nextBusy, setNextBusy] = useState(false)
   // Wizard de la modale d'étape. On ouvre toujours sur la question « on passe à
@@ -2946,9 +2948,14 @@ export default function App() {
                   <section style={{ order: stageStep === 'contact' ? -1 : 5, marginBottom: 12 }}>
                     <div style={{ background: '#F9F8F5', border: '1px solid ' + (stageStep === 'contact' ? ACCENT : 'rgba(35,34,32,.1)'), boxShadow: stageStep === 'contact' ? '0 0 0 4px rgba(141,29,44,.13)' : undefined, borderRadius: 12, padding: '12px 14px' }}>
                       <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 3 }}>Prochain contact</div>
-                      <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 10, lineHeight: 1.5 }}>Ce qui a été convenu au téléphone. La ligne apparaît dans l'agenda et dans « Actions requises » — l'étape n'est pas validée.</div>
-                      <input ref={nextDateRef} type="date" className="crm-in" value={nextContactDate} onChange={(e) => setNextContactDate(e.target.value)}
-                        style={{ ...drawerInput, fontSize: '13.5px', marginBottom: 9 }} aria-label="Date du prochain contact" />
+                      <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 10, lineHeight: 1.5 }}>Ce qui a été convenu au téléphone — jour <b>et heure</b>. La ligne apparaît dans l'agenda et dans « Actions requises » — l'étape n'est pas validée.</div>
+                      {/* Le calendrier natif rend « T00:00 » quand on ne choisit
+                          qu'un jour : minuit n'est l'heure de personne, on la
+                          ramène à 9 h — l'heure reste modifiable à la frappe. */}
+                      <FrDateTimeInput inputRef={nextDateRef} ariaLabel="Date et heure du prochain contact"
+                        value={nextContactDate}
+                        onChange={(v) => setNextContactDate(v.endsWith('T00:00') ? v.slice(0, 11) + '09:00' : v)}
+                        style={{ marginBottom: 9 }} />
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                         {([
                           ['Le candidat rappelle', 'Le candidat doit rappeler'],
@@ -2961,7 +2968,7 @@ export default function App() {
                                 setNextBusy(false)
                                 if (!rest) { showFlash(false, "Le rappel n'a pas pu être créé."); return }
                                 setReminders(rest); setNextContactDate('')
-                                showFlash(true, `${reason} — ajouté à l'agenda pour le ${new Date(nextContactDate + 'T09:00').toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long' })}.`)
+                                showFlash(true, `${reason} — ajouté à l'agenda pour le ${dueLabel(nextContactDate)}.`)
                               })
                             }}
                             style={{ flex: '1 1 160px', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '10px 14px', fontSize: '12.5px', fontWeight: 600, cursor: (!nextContactDate || nextBusy) ? 'default' : 'pointer', fontFamily: 'inherit', opacity: (!nextContactDate || nextBusy) ? 0.5 : 1 }}>

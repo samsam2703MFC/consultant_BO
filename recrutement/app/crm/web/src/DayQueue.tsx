@@ -10,6 +10,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createReminder, type PriorityTier, type Reminder } from './api'
+import FrDateTimeInput from './FrDateTimeInput'
 import { PriorityBadge, dueLabel } from './Priority'
 import { clamp, type Candidate, type Stage } from './data'
 
@@ -68,7 +69,9 @@ export default function DayQueue({ reminders, candidates, stages, priorityTiers,
   const total = start.current ?? 0
   const doneCount = Math.max(0, total - due.length)
 
-  const [again, setAgain] = useState('')          // date de replanification
+  // Replanification : jour ET heure (« YYYY-MM-DDTHH:mm »). Au téléphone on
+  // convient d'un moment, pas d'une journée entière.
+  const [again, setAgain] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => { setAgain('') }, [cur?.id])
 
@@ -167,8 +170,11 @@ export default function DayQueue({ reminders, candidates, stages, priorityTiers,
               <button onClick={() => onAction('rendezvous', cur.candidate)} style={btn()}>📅 Rendez-vous</button>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(35,34,32,.16)', borderRadius: 999, padding: '4px 6px 4px 12px', background: '#fff' }}>
                 <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#3A3833' }}>↻ Replanifier</span>
-                <input id="crm-queue-again" type="date" value={again} onChange={(e) => setAgain(e.target.value)} aria-label="Replanifier ce rappel au"
-                  style={{ border: 'none', background: 'none', fontFamily: FONT, fontSize: '12.5px', color: '#3A3833', outline: 'none', padding: 0, width: 128 }} />
+                {/* Minuit n'est l'heure de personne : un jour choisi au
+                    calendrier se pose à 9 h, l'heure reste modifiable. */}
+                <FrDateTimeInput id="crm-queue-again" ariaLabel="Replanifier ce rappel au"
+                  value={again} onChange={(v) => setAgain(v.endsWith('T00:00') ? v.slice(0, 11) + '09:00' : v)}
+                  style={{ width: 186 }} />
                 <button onClick={doAgain} disabled={!again || busy}
                   style={{ ...btn('plain'), padding: '5px 11px', fontSize: '12px', opacity: !again || busy ? .45 : 1, cursor: !again || busy ? 'default' : 'pointer' }}>OK</button>
               </span>

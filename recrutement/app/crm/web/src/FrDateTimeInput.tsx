@@ -42,8 +42,11 @@ export function FrDateInput({ value, onChange, style }: {
   )
 }
 
-export default function FrDateTimeInput({ value, onChange, style }: {
+export default function FrDateTimeInput({ value, onChange, style, inputRef, id, ariaLabel }: {
   value: string; onChange: (iso: string) => void; style?: React.CSSProperties
+  /** Accès au champ visible : pour y poser le curseur à l'ouverture d'un écran. */
+  inputRef?: React.Ref<HTMLInputElement>
+  id?: string; ariaLabel?: string
 }) {
   const toFr = (iso: string): string => {
     const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso)
@@ -67,6 +70,7 @@ export default function FrDateTimeInput({ value, onChange, style }: {
   return (
     <span style={{ position: 'relative', display: 'flex', minWidth: 0, ...style }}>
       <input
+        ref={inputRef} id={id} aria-label={ariaLabel}
         value={text} placeholder="jj/mm/aaaa hh:mm" inputMode="numeric"
         onChange={(e) => { setText(e.target.value); const iso = parse(e.target.value); setBad(false); if (iso) onChange(iso) }}
         onBlur={() => { const iso = parse(text); if (iso) { setBad(false); setText(toFr(iso)) } else if (text.trim() === '') { setBad(false); onChange('') } else setBad(true) }}
