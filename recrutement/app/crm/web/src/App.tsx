@@ -2428,17 +2428,40 @@ export default function App() {
                   </div>
                 </button>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
-                  {/* Entrée unique d'écriture : un seul bouton, quatre modèles
-                      derrière — au lieu d'un bouton par type d'e-mail. */}
-                  {!candClosed && (
-                    <button onClick={() => setCompose(cd.name)} title={`Écrire à ${cd.name}`}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 34, borderRadius: 999, border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, padding: '0 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>✉ Écrire</button>
-                  )}
-                  <button className="crm-gear" onClick={() => window.print()} aria-label="Imprimer le parcours" style={{ width: 34, height: 34, borderRadius: 9, border: '1px solid rgba(35,34,32,.12)', background: '#fff', color: '#5C5950', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}><Printer /></button>
+                  {/* Les actions vivent toutes dans la barre juste dessous :
+                      l'en-tête ne garde que la fermeture. */}
                   <button onClick={() => set({ openCand: null, stageModalOpen: false, viewStage: null })} aria-label="Fermer" style={closeBtn}><Close /></button>
                 </div>
               </div>
               <div style={{ padding: 24 }}>
+                {/* Toutes les actions du dossier au même endroit. Elles étaient
+                    dispersées — écrire dans l'en-tête, replanifier et rendez-vous
+                    dans le bandeau, envoyer dans le fil, imprimer à deux
+                    endroits — et il fallait connaître la fiche pour savoir où
+                    cliquer. Une barre, des verbes, dans l'ordre où l'on s'en
+                    sert. Chacune agit sur l'ÉTAPE EN COURS. */}
+                {!candClosed && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18 }}>
+                    {([
+                      ['✉', 'Écrire', `Écrire à ${cd.name}`, () => setCompose(cd.name), true],
+                      ['↻', 'Renvoyer', `Renvoyer le message de l'étape « ${mStage?.name ?? ''} » — e-mail, SMS ou WhatsApp`, () => setResendIdx(csidx), false],
+                      ['📅', 'Rendez-vous', 'Planifier le rendez-vous de l’étape suivante', () => { forceStepRef.current = 'rdv'; set({ stageModalOpen: true, viewStage: null }) }, false],
+                      ['⏰', 'Replanifier', 'Poser (ou déplacer) le prochain point de contact', () => { forceStepRef.current = 'contact'; set({ stageModalOpen: true, viewStage: null }) }, false],
+                      ['↯', 'Requalifier', 'Le garder autrement, ou arrêter le parcours', () => setRequal(cd.name), false],
+                      ['🖨', 'Imprimer', 'Imprimer le dossier', () => window.print(), false],
+                    ] as const).map(([ic, texte, aide, action, fort]) => (
+                      <button key={texte} onClick={action} title={aide}
+                        style={{
+                          display: 'inline-flex', alignItems: 'center', gap: 7, height: 36, borderRadius: 999,
+                          border: fort ? '1px solid rgba(141,29,44,.3)' : '1px solid rgba(35,34,32,.14)',
+                          background: fort ? '#F9EEF0' : '#fff', color: fort ? ACCENT : '#3A3833',
+                          padding: '0 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+                        }}>
+                        <span aria-hidden style={{ fontSize: 13 }}>{ic}</span>{texte}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {/* « Prochaine étape » : la fiche affiche beaucoup, mais ne
                     concluait nulle part — et surtout, elle ne disait pas QUI
                     doit agir. Le bandeau répond aux deux, toujours, même quand
@@ -2505,16 +2528,16 @@ export default function App() {
                       {has && !useAppt && rem!.mailPending && (
                         <button onClick={() => openPriorityMail(cd.name, true)} style={{ ...act, color: '#8A6215', borderColor: 'rgba(158,113,35,.35)' }}>✉ Envoyer le modèle {rem!.priority}</button>
                       )}
-                      {/* Poser la suite : on ouvre le panneau d'étape sur sa
-                          branche « on se recontacte », curseur dans la date. */}
-                      <button onClick={() => { forceStepRef.current = 'contact'; set({ stageModalOpen: true, viewStage: null }) }}
-                        style={{ ...act, ...(has ? {} : { background: ACCENT, color: '#fff', border: 'none' }) }}>
-                        {has ? '↻ Replanifier' : '＋ Planifier la suite'}
-                      </button>
-                      {/* Le rendez-vous se prend dans le panneau d'étape, avec
-                          l'étape qu'il prépare sous les yeux — pas en quittant
-                          le dossier pour un agenda qui n'en sait rien. */}
-                      <button onClick={() => { forceStepRef.current = 'rdv'; set({ stageModalOpen: true, viewStage: null }) }} style={act}>📅 Rendez-vous</button>
+                      {/* « Replanifier » et « Rendez-vous » sont dans la barre
+                          d'actions ci-dessus : les répéter ici donnait quatre
+                          boutons pour deux gestes. Ne reste que ce qui est
+                          propre à CE rappel : le traiter, ou envoyer son
+                          modèle. Quand rien n'est prévu, le bandeau renvoie
+                          vers la barre plutôt que de rouvrir un bouton. */}
+                      {!has && (
+                        <button onClick={() => { forceStepRef.current = 'contact'; set({ stageModalOpen: true, viewStage: null }) }}
+                          style={{ ...act, background: ACCENT, color: '#fff', border: 'none' }}>＋ Planifier la suite</button>
+                      )}
                     </div>
                   )
                 })()}
