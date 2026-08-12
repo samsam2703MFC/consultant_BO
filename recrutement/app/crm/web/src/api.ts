@@ -658,11 +658,14 @@ export type AuditEntry = {
   id: number; userId: number | null; userName: string; userEmail: string; session: string
   action: string; entityType: string; entityRef: string; detail: string; ip: string; createdAt: string
 }
-export async function listAudit(opts?: { limit?: number; user?: number }): Promise<AuditEntry[]> {
+/** `candidate` : le journal d'UN dossier, ouvert à toute l'équipe. Sans lui,
+ *  c'est le journal complet — réservé aux administrateurs. */
+export async function listAudit(opts?: { limit?: number; user?: number; candidate?: string }): Promise<AuditEntry[]> {
   try {
     const q = new URLSearchParams()
     if (opts?.limit) q.set('limit', String(opts.limit))
     if (opts?.user) q.set('user', String(opts.user))
+    if (opts?.candidate) q.set('candidate', opts.candidate)
     const r = await apiFetch('/audit' + (q.toString() ? '?' + q.toString() : ''))
     if (!r.ok) return []
     const d = await r.json()

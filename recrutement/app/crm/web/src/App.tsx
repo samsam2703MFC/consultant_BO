@@ -9,6 +9,7 @@ import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone } from '
 import { PriorityScoreModal, PriorityCell } from './PriorityScore'
 import { ReconcileBlock } from './ReconcileBlock'
 import { RequalifyModal, type RequalifyOutcome } from './Requalify'
+import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
 import CommandBar, { type Command } from './CommandBar'
@@ -2670,6 +2671,16 @@ export default function App() {
                         faisaient double emploi avec les réponses aux questionnaires,
                         qui sont désormais la source unique affichée ici. */}
                     <CandidateFormAnswers email={cd.email ?? ''} />
+                    {/* Journal des ACTES du dossier — qui a fait quoi, et quand.
+                        Le fil au-dessus dit ce qu'on s'est écrit ; celui-ci dit
+                        ce qui a été fait. La réponse n'existait que dans l'écran
+                        d'administration, donc pour les seuls administrateurs. */}
+                    <section style={{ marginTop: 22 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
+                        <CheckCircle stroke={ACCENT} /><span style={sectionLabel}>Journal d'activité</span>
+                      </div>
+                      <ActivityLog candidate={cd.name} />
+                    </section>
                     <PinnedNotes notes={cd.notes} onToggleStar={toggleNoteStar} />
                   </div>
                 )}

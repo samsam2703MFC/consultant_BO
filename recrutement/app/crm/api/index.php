@@ -6639,12 +6639,30 @@ try {
         out(['user' => crm_user_row($row)]);
     }
     if ($method === 'GET' && $path === '/audit') {
-        require_crm_admin();
         ensure_audit_schema();
+        $cand = trim((string) ($_GET['candidate'] ?? ''));
+        // Le journal COMPLET reste réservé aux administrateurs : il traverse
+        // tous les dossiers et toutes les personnes. Celui d'UN candidat est
+        // ouvert à l'équipe — c'est l'historique du dossier qu'elle suit, et le
+        // lui cacher obligerait à demander à un admin ce qui s'est passé hier.
+        if ($cand === '') require_crm_admin();
         $limit = max(1, min(500, (int) ($_GET['limit'] ?? 200)));
-        $where = '';
+        $cond = [];
         $params = [];
-        if (isset($_GET['user']) && $_GET['user'] !== '') { $where = 'WHERE user_id = ?'; $params[] = (int) $_GET['user']; }
+        if (isset($_GET['user']) && $_GET['user'] !== '') { $cond[] = 'user_id = ?'; $params[] = (int) $_GET['user']; }
+        if ($cand !== '') {
+            // Les actions d'un candidat le désignent tantôt par son nom, tantôt
+            // par son e-mail (le questionnaire ne connaît que l'adresse).
+            $email = '';
+            try {
+                $q = db()->prepare('SELECT email FROM crm_candidates WHERE name = ? LIMIT 1');
+                $q->execute([$cand]);
+                $email = strtolower(trim((string) ($q->fetchColumn() ?: '')));
+            } catch (Throwable $e) { /* fiche introuvable : le nom suffira */ }
+            if ($email !== '') { $cond[] = '(entity_ref = ? OR LOWER(entity_ref) = ?)'; $params[] = $cand; $params[] = $email; }
+            else { $cond[] = 'entity_ref = ?'; $params[] = $cand; }
+        }
+        $where = $cond ? 'WHERE ' . implode(' AND ', $cond) : '';
         $st = db()->prepare("SELECT id, user_id, user_name, user_email, session_id, action, entity_type, entity_ref, detail, ip, created_at FROM crm_audit_log $where ORDER BY id DESC LIMIT $limit");
         $st->execute($params);
         $rows = array_map(fn ($r) => [
