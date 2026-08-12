@@ -206,6 +206,60 @@ function out($d, int $c = 200): void { http_response_code($c); echo json_encode(
  * Source : cd_opportunities, la table qui liste déjà les emplacements et leur statut.
  * Retourne [] si la colonne n'existe pas encore — la landing garde sa liste de secours.
  */
+/**
+ * Magasins ouverts du réseau, lus dans la table maison `shops`.
+ *
+ * Elle n'appartient pas à ce projet : ses colonnes peuvent porter d'autres
+ * noms que les nôtres. On cherche donc les candidats habituels pour chaque
+ * information, et on se tait si la table ou les coordonnées manquent — une
+ * carte incomplète vaut mieux qu'une carte fausse ou qu'une page en erreur.
+ */
+function landing_shops(PDO $pdo): array
+{
+    // La table peut vivre dans une autre base sur le même serveur.
+    $tables = ['shops', 'atelier_db.shops'];
+    foreach ($tables as $table) {
+        try {
+            $cols = [];
+            foreach ($pdo->query('SHOW COLUMNS FROM ' . $table) as $c) $cols[strtolower((string) $c['Field'])] = (string) $c['Field'];
+            if (!$cols) continue;
+            $trouve = function (array $noms) use ($cols) {
+                foreach ($noms as $n) if (isset($cols[$n])) return $cols[$n];
+                return null;
+            };
+            $lat = $trouve(['lat', 'latitude']);
+            $lng = $trouve(['lng', 'lon', 'longitude']);
+            if (!$lat || !$lng) return [];          // sans coordonnées, rien à placer
+            $nom = $trouve(['name', 'nom', 'shop', 'magasin', 'title', 'libelle']);
+            $ville = $trouve(['city', 'ville', 'commune', 'town']);
+            $adresse = $trouve(['address', 'adresse', 'street', 'rue']);
+            $actif = $trouve(['active', 'actif', 'is_active', 'published', 'visible']);
+
+            $sel = [$lat . ' AS la', $lng . ' AS lo'];
+            $sel[] = ($nom ? $nom : "''") . ' AS nom';
+            $sel[] = ($ville ? $ville : "''") . ' AS ville';
+            $sel[] = ($adresse ? $adresse : "''") . ' AS adresse';
+            $sql = 'SELECT ' . implode(', ', $sel) . ' FROM ' . $table
+                 . ' WHERE ' . $lat . ' IS NOT NULL AND ' . $lng . ' IS NOT NULL'
+                 . ($actif ? ' AND ' . $actif . ' = 1' : '');
+            $out = [];
+            foreach ($pdo->query($sql) as $r) {
+                $ville = trim((string) $r['ville']);
+                $nomMag = trim((string) $r['nom']);
+                $out[] = [
+                    'ville' => $ville !== '' ? $ville : $nomMag,
+                    'lieu' => ($ville !== '' && $nomMag !== '' && $nomMag !== $ville) ? $nomMag : '',
+                    'meta' => trim((string) $r['adresse']),
+                    'famille' => 'ouvert',
+                    'lat' => (float) $r['la'], 'lng' => (float) $r['lo'],
+                ];
+            }
+            return $out;
+        } catch (Throwable $e) { continue; }        // table absente ici : on essaie la suivante
+    }
+    return [];
+}
+
 function landing_zones(PDO $pdo): array
 {
     try {
@@ -287,6 +341,48 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method === 'GET' && $path === '/zones') {
     out(['zones' => landing_zones(db())]);
+}
+/**
+ * Carte du réseau : les magasins ouverts et les emplacements en recherche.
+ *
+ * Deux familles, une seule requête, et seulement ce que le CRM a choisi de
+ * publier (« Sur le site ») et su géolocaliser — un point sans coordonnées ne
+ * se place nulle part, l'omettre vaut mieux que le poser au hasard.
+ */
+if ($method === 'GET' && $path === '/map') {
+    try {
+        $rows = db()->query(
+            "SELECT city, spot, surface, completion, kind, lat, lng
+               FROM cd_opportunities
+              WHERE on_landing = 1 AND archived = 0
+                AND lat IS NOT NULL AND lng IS NOT NULL
+              ORDER BY city, position"
+        )->fetchAll();
+    } catch (Throwable $e) { out(['points' => [], 'ready' => false]); }
+    $points = [];
+    // Le réseau ouvert vit dans sa propre table (atelier_db.shops), tenue hors
+    // du CRM : c'est elle qui fait foi pour « nos magasins ». On la lit telle
+    // qu'elle est — noms de colonnes détectés, table absente tolérée — plutôt
+    // que d'exiger qu'elle ressemble à ce que le CRM attendrait.
+    foreach (landing_shops(db()) as $s) $points[] = $s;
+    foreach ($rows as $r) {
+        $kind = (string) ($r['kind'] ?? '');
+        // « Bail signé » et « travaux » sont des magasins à venir : ils ont leur
+        // place sur la carte du réseau, mais pas la même couleur qu'un magasin
+        // qui ouvre ses portes aujourd'hui.
+        // Les magasins OUVERTS ne viennent pas d'ici : ils vivent dans `shops`.
+        // Un emplacement du CRM est soit une ouverture engagée, soit une
+        // recherche en cours.
+        $famille = ($kind === 'signed' || $kind === 'works') ? 'bientot' : 'recherche';
+        $points[] = [
+            'ville' => trim((string) $r['city']),
+            'lieu' => trim((string) ($r['spot'] ?? '')),
+            'meta' => trim(trim((string) ($r['surface'] ?? '')) . ' · ' . trim((string) ($r['completion'] ?? '')), ' ·'),
+            'famille' => $famille,
+            'lat' => (float) $r['lat'], 'lng' => (float) $r['lng'],
+        ];
+    }
+    out(['points' => $points, 'ready' => true]);
 }
 if ($method === 'GET' && $path === '/photos') {
     // ready=false tant que la migration landing-photos.sql n'est pas importée :

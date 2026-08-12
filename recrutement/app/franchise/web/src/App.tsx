@@ -11,6 +11,9 @@ type Account = { email: string; status: 'created' | 'existing' | 'pending'; port
 // à partir des opportunités disponibles du portail.
 // La liste ci-dessous ne sert que si l'API est injoignable (aperçu statique).
 type Zone = { name: string; meta: string; lat?: number | null; lng?: number | null }
+/** Point de la carte du réseau : magasin ouvert, ouverture prochaine, ou
+ *  emplacement encore en recherche. Servi par GET /map. */
+type MapPoint = { ville: string; lieu: string; meta: string; famille: 'ouvert' | 'bientot' | 'recherche'; lat: number; lng: number }
 const FALLBACK_ZONES: Zone[] = [
   { name: 'Nivelles — Grand-Place', meta: '95 m² · T4 2026' },
   { name: "Louvain-la-Neuve — Place de l'Agora", meta: '78 m² · T1 2027' },
@@ -199,6 +202,7 @@ export default function App() {
   // automatique — on ne fait pas défiler quelqu'un qui regarde)
   const vidTrack = useRef<HTMLDivElement>(null)
   const [videos, setVideos] = useState<Video[]>(FALLBACK_VIDEOS)
+  const [points, setPoints] = useState<MapPoint[]>([])
   const [vidIdx, setVidIdx] = useState(0)
   const [playing, setPlaying] = useState<number | null>(null)
 
@@ -222,6 +226,11 @@ export default function App() {
   }
   useEffect(() => {
     let alive = true
+    // Carte du réseau : magasins ouverts + emplacements en recherche.
+    fetch(`${API}/map`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive && j && Array.isArray(j.points)) setPoints(j.points) })
+      .catch(() => { /* carte indisponible : on retombe sur les zones publiées */ })
     fetch(`${API}/videos`)
       .then((r) => (r.ok ? r.json() : null))
       // migration importée (ready) : le site reflète exactement le back office,
@@ -304,7 +313,12 @@ export default function App() {
   // clair (tuiles CARTO/OSM), un marqueur par emplacement géolocalisé
   const mapEl = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L_.Map | null>(null)
-  const located = zones.filter((z): z is Zone & { lat: number; lng: number } => z.lat != null && z.lng != null)
+  // Les points du réseau quand le serveur les fournit ; à défaut, les zones
+  // publiées — un serveur d'avant cette version n'a pas la route /map.
+  const located: MapPoint[] = points.length > 0
+    ? points
+    : zones.filter((z): z is Zone & { lat: number; lng: number } => z.lat != null && z.lng != null)
+      .map((z) => ({ ville: z.name, lieu: '', meta: z.meta, famille: 'recherche' as const, lat: z.lat, lng: z.lng }))
   useEffect(() => {
     const el = mapEl.current
     if (!el || located.length === 0) return
@@ -314,27 +328,38 @@ export default function App() {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
       maxZoom: 18,
     }).addTo(map)
-    const pin = L_.divIcon({
+    // Une couleur par famille : le réseau ouvert se distingue au premier coup
+    // d'œil de ce qui reste à ouvrir — c'est toute la question que se pose un
+    // candidat en regardant la carte.
+    const TEINTE: Record<MapPoint['famille'], string> = { ouvert: '#1A6629', bientot: '#E38A3C', recherche: RUBY }
+    const epingle = (c: string) => L_.divIcon({
       className: 'la-pin',
-      html: `<svg width="34" height="34" viewBox="0 0 24 24" fill="${RUBY}" stroke="#FCFBF8" stroke-width="1.2"><path d="M12 2a7.4 7.4 0 0 0-7.4 7.4C4.6 14.9 12 22 12 22s7.4-7.1 7.4-12.6A7.4 7.4 0 0 0 12 2z"/><circle cx="12" cy="9.4" r="2.7" fill="#FCFBF8" stroke="none"/></svg>`,
+      html: `<svg width="34" height="34" viewBox="0 0 24 24" fill="${c}" stroke="#FCFBF8" stroke-width="1.2"><path d="M12 2a7.4 7.4 0 0 0-7.4 7.4C4.6 14.9 12 22 12 22s7.4-7.1 7.4-12.6A7.4 7.4 0 0 0 12 2z"/><circle cx="12" cy="9.4" r="2.7" fill="#FCFBF8" stroke="none"/></svg>`,
       iconSize: [34, 34], iconAnchor: [17, 32], popupAnchor: [0, -30],
     })
     located.forEach((z) => {
+      const nom = z.lieu ? `${z.ville} — ${z.lieu}` : z.ville
       const el2 = document.createElement('div')
       el2.style.cssText = 'font-family:Gotham,system-ui,sans-serif;min-width:180px'
-      el2.innerHTML = `<div style="font-size:13.5px;font-weight:600;color:#232220">${z.name}</div>`
+      el2.innerHTML = `<div style="font-size:13.5px;font-weight:600;color:#232220">${nom}</div>`
         + (z.meta ? `<div style="font-size:11.5px;color:#8A847C;margin-top:2px">${z.meta}</div>` : '')
-      const btn = document.createElement('button')
-      btn.textContent = L('map.choose', 'Choisir cet emplacement')
-      btn.style.cssText = `margin-top:9px;background:${RUBY};color:#fff;border:none;border-radius:999px;padding:7px 13px;font-size:11.5px;font-weight:600;cursor:pointer;font-family:inherit`
-      btn.onclick = () => { setZoneChoice(z.name); document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }) }
-      el2.appendChild(btn)
-      L_.marker([z.lat, z.lng], { icon: pin }).addTo(map).bindPopup(el2, { closeButton: false })
+        + (z.famille === 'ouvert' ? `<div style="font-size:11.5px;color:#1A6629;font-weight:600;margin-top:4px">${L('map.open', 'Magasin ouvert')}</div>` : '')
+        + (z.famille === 'bientot' ? `<div style="font-size:11.5px;color:#E38A3C;font-weight:600;margin-top:4px">${L('map.soon', 'Ouverture prochaine')}</div>` : '')
+      // On ne postule pas pour un magasin qui tourne déjà : le bouton n'a de
+      // sens que sur un emplacement encore à prendre.
+      if (z.famille === 'recherche') {
+        const btn = document.createElement('button')
+        btn.textContent = L('map.choose', 'Choisir cet emplacement')
+        btn.style.cssText = `margin-top:9px;background:${RUBY};color:#fff;border:none;border-radius:999px;padding:7px 13px;font-size:11.5px;font-weight:600;cursor:pointer;font-family:inherit`
+        btn.onclick = () => { setZoneChoice(nom); document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }) }
+        el2.appendChild(btn)
+      }
+      L_.marker([z.lat, z.lng], { icon: epingle(TEINTE[z.famille]) }).addTo(map).bindPopup(el2, { closeButton: false })
     })
     if (located.length === 1) map.setView([located[0].lat, located[0].lng], 11)
     else map.fitBounds(L_.latLngBounds(located.map((z) => [z.lat, z.lng])), { padding: [36, 36] })
     return () => { map.remove(); mapRef.current = null }
-  }, [zones, lang])
+  }, [zones, points, lang])
 
   const nav = (id: string) => (e: React.MouseEvent) => {
     e.preventDefault(); setMenu(false)
@@ -771,7 +796,25 @@ export default function App() {
           <div className="la-2col" style={{ display: 'grid', gridTemplateColumns: '1.1fr .9fr', gap: 20, alignItems: 'stretch' }}>
             <div className="la-rev" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 12, position: 'relative', overflow: 'hidden', minHeight: 300, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {located.length > 0 ? (
-                <div ref={mapEl} className="la-map" style={{ position: 'absolute', inset: 12, borderRadius: 12, overflow: 'hidden', zIndex: 0 }} />
+                <>
+                  <div ref={mapEl} className="la-map" style={{ position: 'absolute', inset: 12, borderRadius: 12, overflow: 'hidden', zIndex: 0 }} />
+                  {/* Sans légende, trois couleurs d'épingle ne veulent rien
+                      dire. Elle ne montre que les familles réellement posées
+                      sur la carte — une entrée pour zéro point égare. */}
+                  {points.length > 0 && (
+                    <div style={{ position: 'absolute', left: 22, bottom: 22, zIndex: 400, background: 'rgba(252,251,248,.94)', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '9px 12px', display: 'flex', flexDirection: 'column', gap: 5, boxShadow: '0 2px 10px rgba(28,25,22,.10)' }}>
+                      {([
+                        ['ouvert', '#1A6629', L('map.open', 'Magasin ouvert')],
+                        ['bientot', '#E38A3C', L('map.soon', 'Ouverture prochaine')],
+                        ['recherche', RUBY, L('map.search', 'Emplacement recherché')],
+                      ] as const).filter(([f]) => points.some((p) => p.famille === f)).map(([f, c, texte]) => (
+                        <span key={f} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 11.5, color: '#3A3833', whiteSpace: 'nowrap' }}>
+                          <span style={{ width: 9, height: 9, borderRadius: '50%', background: c, flex: '0 0 auto' }} />{texte}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </>
               ) : (
                 <>
                   <div style={{ position: 'absolute', inset: 12, borderRadius: 12, background: 'repeating-linear-gradient(45deg,#F3ECE1,#F3ECE1 12px,#F7F2EA 12px,#F7F2EA 24px)', opacity: 0.7 }} />
