@@ -4067,17 +4067,33 @@ function msgs_mark_read(): int
  * été renseignée après coup : from_addr == email du candidat. Idempotent
  * (ne touche que prospect vide), appelé à l'affichage et à la relève.
  */
+/**
+ * Rattache les e-mails entrants à leur candidat, par adresse.
+ *
+ * Une requête, pas une par candidat : la boucle d'avant exécutait autant
+ * d'UPDATE qu'il y a de fiches — quatre cents fiches, quatre cents requêtes,
+ * à CHAQUE ouverture de la messagerie. Le coût grandissait avec le fichier, ce
+ * qui est exactement l'inverse de ce qu'on veut.
+ *
+ * Et rien du tout quand il n'y a rien à rattacher : le cas courant.
+ */
 function backfill_incoming_prospects(): void
 {
-    $upd = db()->prepare(
-        "UPDATE crm_messages SET prospect = ?
-         WHERE direction = 'entrant' AND (prospect IS NULL OR prospect = '')
-           AND from_addr IS NOT NULL AND LOWER(from_addr) = ?"
-    );
-    foreach (db()->query("SELECT name, email FROM crm_candidates WHERE email IS NOT NULL AND email <> ''") as $r) {
-        $email = strtolower(trim((string) $r['email']));
-        if ($email !== '') $upd->execute([(string) $r['name'], $email]);
-    }
+    try {
+        $reste = db()->query(
+            "SELECT 1 FROM crm_messages
+              WHERE direction = 'entrant' AND (prospect IS NULL OR prospect = '')
+                AND from_addr IS NOT NULL AND from_addr <> '' LIMIT 1"
+        )->fetchColumn();
+        if (!$reste) return;
+        db()->exec(
+            "UPDATE crm_messages m
+                JOIN crm_candidates c ON LOWER(c.email) = LOWER(m.from_addr)
+               SET m.prospect = c.name
+             WHERE m.direction = 'entrant' AND (m.prospect IS NULL OR m.prospect = '')
+               AND c.email IS NOT NULL AND c.email <> ''"
+        );
+    } catch (Throwable $e) { /* rattachement impossible : la liste reste lisible */ }
 }
 
 /**
@@ -5044,10 +5060,24 @@ function msgs_all(array $q): array
     if (!empty($q['prospect'])) { $where[] = 'prospect = ?'; $args[] = (string) $q['prospect']; }
     // Par défaut on cache les messages masqués ; ?hidden=1 pour ne montrer QUE les masqués.
     $where[] = (isset($q['hidden']) && $q['hidden'] === '1') ? 'hidden = 1' : 'hidden = 0';
-    $sql = 'SELECT * FROM crm_messages WHERE ' . implode(' AND ', $where) . ' ORDER BY created_at ASC, id ASC';
+    // Sans candidat précisé, c'est TOUTE la messagerie qui partait — corps des
+    // messages compris, du premier au dernier. Un mégaoctet et plus sur le
+    // réseau à chaque ouverture, pour un écran qui n'affiche que le haut de la
+    // pile. On borne aux plus RÉCENTS (donc tri descendant), puis on rétablit
+    // l'ordre chronologique attendu par l'écran. Le fil d'un candidat, lui,
+    // reste entier : un dossier tient largement.
+    $sql = 'SELECT * FROM crm_messages WHERE ' . implode(' AND ', $where);
+    if (empty($q['prospect'])) {
+        $limit = max(1, min(2000, (int) ($q['limit'] ?? 400)));
+        $sql .= ' ORDER BY created_at DESC, id DESC LIMIT ' . $limit;
+    } else {
+        $sql .= ' ORDER BY created_at ASC, id ASC';
+    }
     $st = db()->prepare($sql);
     $st->execute($args);
-    return array_map('msg_row', $st->fetchAll());
+    $rows = $st->fetchAll();
+    if (empty($q['prospect'])) $rows = array_reverse($rows);
+    return array_map('msg_row', $rows);
 }
 
 /** Compose/log a message; sends the e-mail when channel=email & direction=sortant. */
@@ -5929,6 +5959,15 @@ try {
     }
 
     if ($method === 'GET' && ($path === '/state' || $path === '/')) {
+        // Rafraîchissement à blanc : l'écran redemande tout l'état chaque fois
+        // que l'onglet reprend le focus, et le plus souvent rien n'a changé —
+        // plusieurs centaines de kilo-octets pour rien, à chaque aller-retour.
+        // Si le navigateur annonce la révision qu'il détient et qu'elle est la
+        // nôtre, on répond « rien de neuf » en quelques octets.
+        if (isset($_GET['rev']) && $_GET['rev'] !== '') {
+            $ici = (int) (setting('state_rev') ?? 0);
+            if ((int) $_GET['rev'] === $ici) out(['unchanged' => true, 'rev' => $ici]);
+        }
         out(read_state());
     }
     if ($method === 'GET' && $path === '/search') {

@@ -126,11 +126,17 @@ export function currentStateRev(): number | null { return stateRev }
 
 export type SaveStateResult = { ok: true } | { ok: false; stale: boolean }
 
-export async function getState(): Promise<CrmState | null> {
+/** `unchanged` : le serveur a la même révision que nous, il n'a rien renvoyé —
+ *  l'appelant garde l'état qu'il a déjà. */
+export const STATE_UNCHANGED = Symbol('state-unchanged')
+export async function getState(): Promise<CrmState | null | typeof STATE_UNCHANGED> {
   try {
-    const r = await apiFetch('/state')
+    // On annonce la révision détenue : un rafraîchissement de focus qui ne
+    // rapporte rien coûte alors quelques octets au lieu de tout l'état.
+    const r = await apiFetch('/state' + (stateRev != null ? `?rev=${stateRev}` : ''))
     if (!r.ok) return null
     const d = await r.json()
+    if (d && d.unchanged) return STATE_UNCHANGED
     if (!d || !Array.isArray(d.stages) || !Array.isArray(d.candidates)) return null
     // normalise docState: server may send {} as object
     d.candidates.forEach((c: Candidate) => { if (!c.docState || Array.isArray(c.docState)) c.docState = {} })

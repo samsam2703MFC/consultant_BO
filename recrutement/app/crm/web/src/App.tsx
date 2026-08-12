@@ -14,7 +14,7 @@ import { StageResendModal } from './StageResend'
 import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, followupNext, listPriorities, listReminders, reminderDone, createReminder, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, followupNext, listPriorities, listReminders, reminderDone, createReminder, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -645,7 +645,7 @@ export default function App() {
       // Si la lecture échoue (réseau, 5xx, JSON invalide), on NE débloque PAS la
       // sauvegarde auto : l'état local est encore celui par défaut (aucun candidat,
       // étapes en dur) et un PUT /state écraserait la configuration réelle.
-      if (!d) { setSaveErr(true); return }
+      if (!d || d === STATE_UNCHANGED) { if (!d) setSaveErr(true); return }
       applyServerState(d)
       loaded.current = true
     })
@@ -694,7 +694,7 @@ export default function App() {
     refreshUnreadMail()
     // Entrer dans le suivi recharge la liste depuis le serveur : les candidats
     // du formulaire landing y apparaissent aussitôt (bug « ne remontent pas »).
-    if (!editingRef.current) getState().then((d) => { if (d) applyServerState(d) })
+    if (!editingRef.current) getState().then(applyIfChanged)
   }, [s.view])
   // À l'ouverture de la modale d'arrêt : proposer l'e-mail si le candidat a une
   // adresse et le SMTP est connecté ; réinitialiser le template.
@@ -736,10 +736,14 @@ export default function App() {
   // Reprise après conflit : on relit le serveur (ce qui rafraîchit aussi la
   // révision) et on repart de son état. Les modifications non enregistrées de
   // cet onglet sont perdues — c'est le prix pour ne pas effacer celles de l'autre.
+  /** « Rien de neuf » n'est pas une erreur : on garde l'état en mémoire. */
+  const applyIfChanged = (d: Awaited<ReturnType<typeof getState>>) => {
+    if (d && d !== STATE_UNCHANGED) applyServerState(d)
+  }
   const reloadAfterConflict = async () => {
     const d = await getState()
     if (!d) { setFlash({ ok: false, msg: 'Rechargement impossible — vérifiez votre connexion.' }); return }
-    applyServerState(d)
+    if (d !== STATE_UNCHANGED) applyServerState(d)
     setStaleConflict(false); setSaveErr(false)
     setFlash({ ok: true, msg: 'État rechargé depuis le serveur.' })
   }
@@ -751,7 +755,7 @@ export default function App() {
   useEffect(() => {
     const onFocus = () => {
       if (authRef.current !== 'in' || editingRef.current) return
-      getState().then((d) => { if (d) applyServerState(d) })
+      getState().then(applyIfChanged)
       listOpportunities().then((o) => set({ opportunities: o }))
       // Les réglages (emplacements de rendez-vous, sections du portail…), les
       // campagnes et les annexes d'étape vivent hors de /state : sans ça, un
@@ -2023,7 +2027,7 @@ export default function App() {
                   <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '0 0 16px', maxWidth: '60ch' }}>Un modèle d'e-mail, les documents à fournir et le caractère bloquant — configurés une fois, appliqués à tous les candidats. Cliquez sur l'engrenage d'une étape.</p>
                   {/* Correction appliquée côté serveur : on relit l'état, sinon
                       les deux écrans continueraient d'afficher l'ancien partage. */}
-                  <ReconcileBlock onFixed={() => { void getState().then((d) => { if (d) applyServerState(d) }) }} />
+                  <ReconcileBlock onFixed={() => { void getState().then(applyIfChanged) }} />
                   {settings && <FollowupOverview stages={s.stages} settings={settings} onSaved={setSettings} onOpenStage={(i) => set({ openIdx: i })} />}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {s.stages.map((stg, i) => (
@@ -3450,7 +3454,7 @@ export default function App() {
             // Le classement est posé côté serveur : on relit, mais jamais
             // par-dessus une saisie en cours (le conflit de révision, lui,
             // reste là pour le cas où une modale est ouverte).
-            if (r.applied && !editingRef.current) { const d = await getState(); if (d) applyServerState(d) }
+            if (r.applied && !editingRef.current) applyIfChanged(await getState())
           }}
         />
       )}
