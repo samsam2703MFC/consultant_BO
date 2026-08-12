@@ -3552,6 +3552,16 @@ export default function App() {
         <PriorityMailModal mail={prioMail.mail} candidate={prioMail.candidate}
           smsReady={!!settings?.twilioConfigured}
           phone={s.candidates.find((c) => c.name === prioMail.candidate)?.phone ?? ''}
+          {...(() => {
+            // L'e-mail de priorité emporte les annexes de l'ÉTAPE où se trouve
+            // la personne — à l'encodage, la 1re. Sans ça, le tout premier
+            // message partait sans les annexes du parcours, et se rangeait
+            // hors du fil des étapes.
+            const c = s.candidates.find((x) => x.name === prioMail.candidate)
+            const idx = clamp(c?.stageIdx ?? 0, N)
+            const st = s.stages[idx]
+            return st ? { stageName: st.name, stageIdx: idx } : {}
+          })()}
           onClose={() => setPrioMail(null)}
           onSent={(msg) => {
             const who = prioMail.candidate
