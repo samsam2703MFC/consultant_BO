@@ -8218,36 +8218,8 @@ function write_state(array $st): int
             out(['error' => 'stale_state', 'rev' => $curRev,
                  'message' => 'Un autre consultant a enregistré entre-temps.'], 409);
         }
-        // L'écriture remplace toute la table des candidats par ce que le
-        // navigateur a en mémoire. Une fiche arrivée entre-temps (formulaire de
-        // la page franchise, ou « Nouveau candidat » d'un autre consultant) n'y
-        // figure pas : on la met de côté avec ses annotations pour la réinsérer
-        // après, sinon elle disparaît. Clé d'identité : l'e-mail quand il
-        // existe, sinon le nom — un candidat encodé sans e-mail doit survivre
-        // aussi (avant, il était silencieusement supprimé).
-        $knownEmails = []; $knownNames = [];
-        foreach (($st['candidates'] ?? []) as $c) {
-            $e = strtolower(trim((string) ($c['email'] ?? '')));
-            if ($e !== '') $knownEmails[$e] = true;
-            $n = mb_strtolower(trim((string) ($c['name'] ?? '')));
-            if ($n !== '') $knownNames[$n] = true;
-        }
-        $orphans = [];
-        foreach ($pdo->query('SELECT * FROM crm_candidates ORDER BY position')->fetchAll() as $row) {
-            $e = strtolower(trim((string) ($row['email'] ?? '')));
-            $n = mb_strtolower(trim((string) ($row['name'] ?? '')));
-            $represented = ($e !== '' && isset($knownEmails[$e])) || ($e === '' && $n !== '' && isset($knownNames[$n]));
-            if ($represented) continue;
-            $ns = $pdo->prepare('SELECT * FROM crm_notes WHERE candidate_id = ? ORDER BY position');
-            $ns->execute([$row['id']]);
-            $ds = $pdo->prepare('SELECT * FROM crm_candidate_docs WHERE candidate_id = ?');
-            $ds->execute([$row['id']]);
-            $orphans[] = ['row' => $row, 'notes' => $ns->fetchAll(), 'docs' => $ds->fetchAll()];
-        }
-
-        // Photo d'AVANT la purge — deux usages, tous deux impossibles après le
-        // DELETE : conserver les drapeaux d'étape qu'un vieux navigateur
-        // n'enverrait pas, et repérer qui vient de franchir l'étape de bascule.
+        // Photo d'avant l'écriture : conserver les drapeaux d'étape qu'un vieux
+        // navigateur n'enverrait pas, et repérer qui franchit la bascule.
         $flagsBefore = [];
         foreach ($pdo->query('SELECT position,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body FROM crm_stages')->fetchAll() as $r) {
             $flagsBefore[(int) $r['position']] = $r;
@@ -8258,8 +8230,14 @@ function write_state(array $st): int
             $statusBefore[crm_person_key($r['email'] ?? '', $r['name'] ?? '')] = $r;
         }
 
+        // Les fiches ne sont PLUS purgées : elles sont comparées puis mises à
+        // jour une par une, et seules celles qui changent sont écrites. La
+        // purge coûtait, à chaque enregistrement, la réécriture de toutes les
+        // fiches et de toutes leurs annotations — quelques centaines de lignes
+        // pour un seul mot corrigé. Les étapes et les zones, elles, tiennent en
+        // quelques lignes : les réécrire d'un bloc reste le plus simple.
         $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
-        foreach (['crm_candidate_docs', 'crm_notes', 'crm_candidates', 'crm_stage_docs', 'crm_stages', 'crm_zones'] as $t) {
+        foreach (['crm_stage_docs', 'crm_stages', 'crm_zones'] as $t) {
             $pdo->exec("DELETE FROM $t");
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
@@ -8318,7 +8296,37 @@ function write_state(array $st): int
         // (DEFAULT CURRENT_TIMESTAMP) repartirait à « maintenant » à chaque
         // sauvegarde, faussant les filtres par période, le coût par lead et le
         // compteur « nouveaux candidats » de la PWA propriétaire.
-        $insCand = $pdo->prepare('INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,closed_stage_idx,closed_by,created_at,stage_changed_at,gender,age_bracket,priority,last_activity_at,auto_archived,person_status,converted_at,converted_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        // Colonnes des fiches, dans l'ordre : sert à la fois à insérer, à
+        // mettre à jour, et à comparer l'entrant à l'existant.
+        $CC = ['position','name','email','zone','stage_idx','waiting','updated_label','closed','closure_note','closure_reason','closed_date','first_name','last_name','phone','postal_code','lead_status','source','campaign_id','is_manual','notes_text','created_by','closed_stage_idx','closed_by','created_at','stage_changed_at','gender','age_bracket','priority','last_activity_at','auto_archived','person_status','converted_at','converted_by'];
+        $insCand = $pdo->prepare('INSERT INTO crm_candidates (' . implode(',', $CC) . ') VALUES (' . implode(',', array_fill(0, count($CC), '?')) . ')');
+        $updCand = $pdo->prepare('UPDATE crm_candidates SET ' . implode(', ', array_map(fn ($c) => $c . ' = ?', $CC)) . ' WHERE id = ?');
+        // NULL et '' se ressemblent trop pour être comparés tels quels : on
+        // normalise avant de décider qu'une fiche a changé.
+        $norm = fn (array $vals) => implode('§', array_map(fn ($v) => $v === null ? '' : (string) $v, $vals));
+
+        // L'existant, indexé par identité (e-mail sinon nom), avec la signature
+        // de la fiche et celles de ses annotations et documents. Trois requêtes
+        // au total — pas trois par fiche.
+        $dejaLa = [];
+        foreach ($pdo->query('SELECT * FROM crm_candidates')->fetchAll() as $r) {
+            $dejaLa[crm_person_key((string) ($r['email'] ?? ''), (string) ($r['name'] ?? ''))] = [
+                'id' => (int) $r['id'],
+                'sig' => $norm(array_map(fn ($c) => $r[$c] ?? null, $CC)),
+            ];
+        }
+        $notesSig = []; $docsSig = [];
+        foreach ($pdo->query('SELECT candidate_id,position,body,is_private,author,date_label,stage_idx,starred,note_type,note_subtype FROM crm_notes ORDER BY candidate_id, position')->fetchAll() as $n) {
+            $cidN = (int) $n['candidate_id']; unset($n['candidate_id']);
+            $notesSig[$cidN] = ($notesSig[$cidN] ?? '') . $norm(array_values($n)) . '¤';
+        }
+        foreach ($pdo->query('SELECT candidate_id,stage_idx,doc_name,file_name,received FROM crm_candidate_docs ORDER BY candidate_id, stage_idx, doc_name')->fetchAll() as $d) {
+            $cidD = (int) $d['candidate_id']; unset($d['candidate_id']);
+            $docsSig[$cidD] = ($docsSig[$cidD] ?? '') . $norm(array_values($d)) . '¤';
+        }
+        $delNotes = $pdo->prepare('DELETE FROM crm_notes WHERE candidate_id = ?');
+        $delDocs = $pdo->prepare('DELETE FROM crm_candidate_docs WHERE candidate_id = ?');
+        $inchangees = 0;
         $insNote = $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label,stage_idx,starred,note_type,note_subtype) VALUES (?,?,?,?,?,?,?,?,?,?)');
         $insCDoc = $pdo->prepare('INSERT INTO crm_candidate_docs (candidate_id,stage_idx,doc_name,file_name,received) VALUES (?,?,?,?,?)');
         $conversions = [];   // fiches ayant franchi la bascule pendant cet enregistrement
@@ -8341,7 +8349,7 @@ function write_state(array $st): int
                 $convBy = mb_substr((string) ($actor['name'] ?? ($actor['email'] ?? '')), 0, 160);
                 $conversions[] = ['name' => (string) ($c['name'] ?? ''), 'email' => $email, 'stageIdx' => $nowIdx];
             }
-            $insCand->execute([
+            $vals = [
                 $i, (string) ($c['name'] ?? ''),
                 isset($c['email']) && $c['email'] !== '' ? mb_substr((string) $c['email'], 0, 190) : null,
                 (string) ($c['zone'] ?? ''), (int) ($c['stageIdx'] ?? 0),
@@ -8371,59 +8379,56 @@ function write_state(array $st): int
                 $isCandidat ? 'candidat' : 'contact',
                 $convAt !== '' ? $convAt : null,
                 $convBy,
-            ]);
-            $cid = (int) $pdo->lastInsertId();
+            ];
+
+            // Les annotations et documents entrants, mis en forme une fois :
+            // ils servent à la comparaison ET à l'écriture.
+            $notesIn = [];
             foreach (($c['notes'] ?? []) as $ni => $n) {
-                $insNote->execute([$cid, $ni, (string) ($n['text'] ?? ''), !empty($n['private']) ? 1 : 0, (string) ($n['author'] ?? ''), (string) ($n['date'] ?? ''), (isset($n['stageIdx']) && $n['stageIdx'] !== null && $n['stageIdx'] !== '') ? (int) $n['stageIdx'] : null, !empty($n['starred']) ? 1 : 0, isset($n['type']) && $n['type'] !== '' ? mb_substr((string) $n['type'], 0, 30) : null, isset($n['subType']) && $n['subType'] !== '' ? mb_substr((string) $n['subType'], 0, 30) : null]);
+                $notesIn[] = [$ni, (string) ($n['text'] ?? ''), !empty($n['private']) ? 1 : 0, (string) ($n['author'] ?? ''), (string) ($n['date'] ?? ''), (isset($n['stageIdx']) && $n['stageIdx'] !== null && $n['stageIdx'] !== '') ? (int) $n['stageIdx'] : null, !empty($n['starred']) ? 1 : 0, isset($n['type']) && $n['type'] !== '' ? mb_substr((string) $n['type'], 0, 30) : null, isset($n['subType']) && $n['subType'] !== '' ? mb_substr((string) $n['subType'], 0, 30) : null];
             }
+            $docsIn = [];
             foreach ((array) ($c['docState'] ?? []) as $key => $d) {
                 if (!is_array($d) || empty($d['received'])) continue;
                 $parts = explode('|', (string) $key, 2);
-                $stageIdx = (int) ($parts[0] ?? 0);
-                $docName = $parts[1] ?? '';
-                $insCDoc->execute([$cid, $stageIdx, $docName, (string) ($d['file'] ?? ''), 1]);
+                $docsIn[] = [(int) ($parts[0] ?? 0), $parts[1] ?? '', (string) ($d['file'] ?? ''), 1];
             }
+            // Même ordre que la lecture, sinon deux listes identiques
+            // paraîtraient différentes.
+            usort($docsIn, fn ($a, $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+            $sigNotes = ''; foreach ($notesIn as $n) $sigNotes .= $norm($n) . '¤';
+            $sigDocs = ''; foreach ($docsIn as $d) $sigDocs .= $norm($d) . '¤';
+
+            $vu = $dejaLa[crm_person_key($email, (string) ($c['name'] ?? ''))] ?? null;
+            if ($vu !== null) {
+                $cid = $vu['id'];
+                $memeFiche = $vu['sig'] === $norm($vals);
+                $memesNotes = ($notesSig[$cid] ?? '') === $sigNotes;
+                $memesDocs = ($docsSig[$cid] ?? '') === $sigDocs;
+                // Rien n'a bougé : on ne touche pas la ligne. C'est le cas de
+                // l'immense majorité des fiches à chaque enregistrement.
+                if ($memeFiche && $memesNotes && $memesDocs) { $inchangees++; continue; }
+                if (!$memeFiche) { $updCand->execute([...$vals, $cid]); }
+                if (!$memesNotes) {
+                    $delNotes->execute([$cid]);
+                    foreach ($notesIn as $n) $insNote->execute([$cid, ...$n]);
+                }
+                if (!$memesDocs) {
+                    $delDocs->execute([$cid]);
+                    foreach ($docsIn as $d) $insCDoc->execute([$cid, ...$d]);
+                }
+                continue;
+            }
+            $insCand->execute($vals);
+            $cid = (int) $pdo->lastInsertId();
+            foreach ($notesIn as $n) $insNote->execute([$cid, ...$n]);
+            foreach ($docsIn as $d) $insCDoc->execute([$cid, ...$d]);
         }
 
-        // Les demandes arrivées pendant que l'onglet était ouvert reprennent
-        // leur place, à la suite. Le CRM les affichera au prochain chargement.
-        $pos = count($st['candidates'] ?? []);
-        foreach ($orphans as $o) {
-            $r = $o['row'];
-            $insCand->execute([
-                $pos++, $r['name'], $r['email'], $r['zone'], (int) $r['stage_idx'],
-                (int) $r['waiting'], $r['updated_label'],
-                (int) $r['closed'], $r['closure_note'], $r['closure_reason'], $r['closed_date'],
-                (string) ($r['first_name'] ?? ''), (string) ($r['last_name'] ?? ''),
-                (string) ($r['phone'] ?? ''), (string) ($r['postal_code'] ?? ''), (string) ($r['lead_status'] ?? ''),
-                (string) ($r['source'] ?? ''),
-                isset($r['campaign_id']) && $r['campaign_id'] !== null ? (int) $r['campaign_id'] : null,
-                (int) ($r['is_manual'] ?? 0),
-                $r['notes_text'] ?? null,
-                (string) ($r['created_by'] ?? ''),
-                isset($r['closed_stage_idx']) && $r['closed_stage_idx'] !== null ? (int) $r['closed_stage_idx'] : null,
-                (string) ($r['closed_by'] ?? ''),
-                crm_datetime_or_now($r['created_at'] ?? null),  // la fiche garde sa date d'origine
-                crm_datetime_or_null($r['stage_changed_at'] ?? null),
-                (string) ($r['gender'] ?? ''),
-                (string) ($r['age_bracket'] ?? ''),
-                (string) ($r['priority'] ?? ''),
-                crm_datetime_or_null($r['last_activity_at'] ?? null),
-                (int) ($r['auto_archived'] ?? 0),
-                // La fiche arrivée entre-temps garde son statut tel quel : elle
-                // n'était pas dans le lot enregistré, rien n'y a été décidé.
-                ((string) ($r['person_status'] ?? 'contact')) === 'candidat' ? 'candidat' : 'contact',
-                crm_datetime_or_null($r['converted_at'] ?? null),
-                (string) ($r['converted_by'] ?? ''),
-            ]);
-            $cid = (int) $pdo->lastInsertId();
-            foreach ($o['notes'] as $ni => $n) {
-                $insNote->execute([$cid, $ni, $n['body'], (int) $n['is_private'], $n['author'], $n['date_label'], isset($n['stage_idx']) && $n['stage_idx'] !== null ? (int) $n['stage_idx'] : null, (int) ($n['starred'] ?? 0), $n['note_type'] ?? null, $n['note_subtype'] ?? null]);
-            }
-            foreach ($o['docs'] as $d) {
-                $insCDoc->execute([$cid, (int) $d['stage_idx'], $d['doc_name'], $d['file_name'], (int) $d['received']]);
-            }
-        }
+        // Les fiches arrivées pendant que l'onglet était ouvert (formulaire du
+        // site, saisie d'un autre consultant) ne sont plus effacées puis
+        // remises : elles n'ont simplement pas été touchées. Rien à restaurer,
+        // et leurs identifiants ne changent plus à chaque enregistrement.
         // Nouvelle révision, dans la même transaction que l'écriture : deux
         // enregistrements simultanés ne peuvent pas produire la même valeur.
         $newRev = $curRev + 1;
