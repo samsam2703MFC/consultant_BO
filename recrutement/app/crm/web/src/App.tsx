@@ -8,6 +8,7 @@ import {
 import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone } from './Priority'
 import { PriorityScoreModal, PriorityCell } from './PriorityScore'
 import { ReconcileBlock } from './ReconcileBlock'
+import { RequalifyModal, type RequalifyOutcome } from './Requalify'
 import { StageResendModal } from './StageResend'
 import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
 import CommandBar, { type Command } from './CommandBar'
@@ -270,6 +271,8 @@ export default function App() {
   const [prioScore, setPrioScore] = useState<{ name: string; email: string } | null>(null)
   /** Étape dont on renvoie le message depuis le fil (index), null = fermé. */
   const [resendIdx, setResendIdx] = useState<number | null>(null)
+  /** Contact en cours de requalification (nom), null = fermé. */
+  const [requal, setRequal] = useState<string | null>(null)
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [addOpen, setAddOpen] = useState(false)
   /** Bascule contact → candidat qui vient d'avoir lieu : annonce le changement
@@ -1480,6 +1483,7 @@ export default function App() {
                   <span style={{ width: 62, flex: '0 0 auto' }}>Priorité</span>
                   <span style={{ width: 132, flex: '0 0 auto' }}>Étape</span>
                   <span style={{ width: 34, flex: '0 0 auto' }} />
+                  <span style={{ width: 34, flex: '0 0 auto' }} />
                 </div>
                 {contactCands.length === 0 && (
                   <div style={{ padding: '32px 22px', textAlign: 'center', fontSize: '13px', color: '#B8B2A8' }}>
@@ -1522,6 +1526,15 @@ export default function App() {
                           <span style={{ flex: '0 0 auto', opacity: .6 }}>{sidx + 1}</span>
                           <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stg?.name ?? ''}</span>
                         </span>
+                      </div>
+                      {/* Requalifier : un contact qui ne suivra pas le parcours
+                          ne doit pas rester à traîner dans la file d'appel.
+                          Disponible à tout moment, sans ouvrir la fiche. */}
+                      <div style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'center' }}>
+                        <button onClick={(e) => { e.stopPropagation(); setRequal(c.name) }}
+                          title={`Requalifier ${c.name} — le garder autrement, ou arrêter`}
+                          aria-label={`Requalifier ${c.name}`}
+                          style={{ width: 28, height: 28, borderRadius: 8, border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#8A847C', cursor: 'pointer', fontSize: 13, lineHeight: 1, fontFamily: 'inherit' }}>↻</button>
                       </div>
                       <div style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end' }}><Chevron /></div>
                     </div>
@@ -3585,6 +3598,36 @@ export default function App() {
             }} />
         )
       })()}
+      {/* Requalification d'un contact — depuis la liste, sans ouvrir sa fiche. */}
+      {requal && (
+        <RequalifyModal
+          candidate={requal}
+          currentStatus={s.candidates.find((c) => c.name === requal)?.leadStatus ?? ''}
+          reasons={settings?.closureReasons?.length ? settings.closureReasons : CLOSURE_REASONS}
+          onClose={() => setRequal(null)}
+          onConfirm={(o: RequalifyOutcome) => {
+            const who = requal
+            setRequal(null)
+            const by = user?.name || user?.email || ''
+            if (o.kind === 'stop') {
+              set((st) => ({ candidates: st.candidates.map((c) => (c.name === who
+                ? { ...c, closed: true, closureReason: o.reason, closureNote: o.note, closedDate: today(), closedStageIdx: clamp(c.stageIdx, N), closedBy: by, waiting: false }
+                : c)) }))
+              showFlash(true, `Parcours de ${who} arrêté — ${o.reason}. Retrouvez-le dans les Archives.`)
+            } else {
+              set((st) => ({ candidates: st.candidates.map((c) => (c.name === who ? { ...c, leadStatus: o.status } : c)) }))
+              showFlash(true, `${who} requalifié — ${o.status}.`)
+            }
+            // La trace : un dossier qui change de nature sans note est un
+            // dossier qu'on ne saura plus expliquer dans trois mois.
+            void sendMessage({
+              prospect: who, direction: 'entrant', channel: 'note',
+              subject: o.kind === 'stop' ? `Parcours arrêté — ${o.reason}` : `Requalifié — ${o.status}`,
+              body: o.note || (o.kind === 'stop' ? 'Arrêt sans commentaire.' : 'Requalification sans commentaire.'),
+              tags: ['Requalification'],
+            }).then(() => { if (cd?.name === who) void listMessages({ prospect: who }).then((r) => setCandMsgs(r.messages)) })
+          }} />
+      )}
       {prioMail && (
         <PriorityMailModal mail={prioMail.mail} candidate={prioMail.candidate}
           smsReady={!!settings?.twilioConfigured}
