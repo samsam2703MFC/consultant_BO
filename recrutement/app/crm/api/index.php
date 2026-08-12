@@ -1030,13 +1030,37 @@ function team_photo(): array
 
 /* ---- carrousel « En vidéo » de la page franchise (fl_videos, 1 à 5) ---- */
 
+/**
+ * La table du carrousel se crée toute seule, comme le reste du schéma.
+ *
+ * Elle n'était créée par AUCUN code : elle attendait l'import manuel de
+ * app/db/landing-videos.sql. Tant que personne ne l'avait fait, le CRM
+ * renvoyait une liste vide sans rien dire et la page franchise n'affichait
+ * aucune vidéo — un réglage qui semblait cassé alors qu'il manquait sa table.
+ */
 function videos_ready(): bool
 {
     static $has = null;
-    if ($has === null) {
-        try { $has = (bool) db()->query("SHOW TABLES LIKE 'fl_videos'")->fetch(); }
-        catch (Throwable $e) { $has = false; }
-    }
+    if ($has !== null) return $has;
+    try {
+        db()->exec(
+            'CREATE TABLE IF NOT EXISTS fl_videos (
+               id       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+               position INT UNSIGNED NOT NULL DEFAULT 0,
+               url      VARCHAR(500) NULL,
+               title_fr VARCHAR(160) NOT NULL,
+               sub_fr   VARCHAR(200) NULL,
+               title_nl VARCHAR(160) NULL,
+               sub_nl   VARCHAR(200) NULL,
+               portrait TINYINT(1)   NOT NULL DEFAULT 0,
+               active   TINYINT(1)   NOT NULL DEFAULT 1
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+        // Table créée avant l'ajout de « portrait » : on la rattrape.
+        $hasCol = (bool) db()->query("SHOW COLUMNS FROM fl_videos LIKE 'portrait'")->fetch();
+        if (!$hasCol) db()->exec('ALTER TABLE fl_videos ADD COLUMN portrait TINYINT(1) NOT NULL DEFAULT 0');
+        $has = true;
+    } catch (Throwable $e) { $has = false; }
     return $has;
 }
 
