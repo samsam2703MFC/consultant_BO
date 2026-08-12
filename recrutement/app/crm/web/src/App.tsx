@@ -2310,9 +2310,60 @@ export default function App() {
             </>)}
             {/* Les relances ont leur propre halte : c'est un réglage à part
                 entière (délais, canaux, arrêt), pas une annexe des documents. */}
-            {stageTab === 4 && (
-              <FollowUpBlock fu={cur.fu} onChange={(fu) => patchCur({ fu })} defaults={settings?.followupDefaults ?? {}} stageIdx={s.openIdx!} stageName={cur.name} />
-            )}
+            {stageTab === 4 && (<>
+            {/* Rappel AVANT l'échéance — l'inverse des relances, qui ne partent
+                qu'APRÈS un silence. Prévenir « il vous reste 3 jours » évite
+                l'oubli ; relancer après coup constate le retard. */}
+            <section style={{ marginBottom: 26 }}>
+              <SectionHead icon={<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>}>Rappel avant l'échéance</SectionHead>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '14px 16px' }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Prévenir le candidat avant la fin de l'étape</div>
+                  <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>
+                    {cur.durationDays
+                      ? <>Compté sur la durée prévue de l'étape ({cur.durationDays} j, halte 1). 0 = aucun rappel.</>
+                      : <>Renseignez d'abord la <b>durée prévue</b> de l'étape (halte 1) : sans échéance, il n'y a rien à devancer.</>}
+                  </div>
+                </div>
+                <input className="crm-in" type="number" min={0} max={365} placeholder="0"
+                  value={cur.remindDays ?? ''} onChange={(e) => { const v = parseInt(e.target.value, 10); patchCur({ remindDays: isFinite(v) && v > 0 ? v : 0 }) }}
+                  style={{ ...drawerInput, width: 82, flex: '0 0 auto', textAlign: 'center' }} />
+                <span style={{ fontSize: '12.5px', color: '#8A847C', flex: '0 0 auto' }}>jours avant</span>
+              </div>
+
+              {(cur.remindDays ?? 0) > 0 && (<>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+                  {STAGE_CANAUX.map((c) => {
+                    const key = ({ notifyEmail: 'remindEmail', notifySms: 'remindSms', notifyWhatsapp: 'remindWhatsapp' } as const)[c.key]
+                    const on = key === 'remindEmail' ? cur.remindEmail !== false : !!cur[key]
+                    const bloque = key === 'remindWhatsapp' && !(settings?.twilioWhatsappFrom ?? '').trim()
+                    return (
+                      <label key={key} title={bloque ? 'Renseignez l’expéditeur WhatsApp dans Paramètres → Rendez-vous' : undefined}
+                        style={{ display: 'flex', gap: 11, alignItems: 'center', cursor: bloque ? 'not-allowed' : 'pointer', opacity: bloque ? .6 : 1, background: on && !bloque ? '#F9F8F5' : '#fff', border: '1px solid ' + (on && !bloque ? 'rgba(141,29,44,.22)' : 'rgba(35,34,32,.12)'), borderRadius: 12, padding: '11px 14px' }}>
+                        <input type="checkbox" checked={on && !bloque} disabled={bloque}
+                          onChange={() => patchCur((x) => ({ [key]: key === 'remindEmail' ? x.remindEmail === false : !x[key] }) as Partial<Stage>)}
+                          style={{ width: 16, height: 16, accentColor: ACCENT, flex: '0 0 auto' }} />
+                        <span style={{ fontSize: '13.5px', fontWeight: 600 }}>{c.icone} {c.nom}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+                {cur.remindEmail !== false && (<>
+                  <label style={{ ...drawerLabel, marginTop: 16 }}>Objet du rappel</label>
+                  <input className="crm-in" value={cur.remindSubject ?? ''} onChange={(e) => patchCur({ remindSubject: e.target.value })}
+                    placeholder={`Rappel — ${cur.name}`} style={{ ...drawerInput, fontWeight: 600, marginBottom: 12 }} />
+                </>)}
+                <label style={drawerLabel}>Message du rappel</label>
+                <textarea className="crm-in" rows={4} value={cur.remindBody ?? ''} onChange={(e) => patchCur({ remindBody: e.target.value })}
+                  placeholder={"Bonjour {prenom}, il vous reste quelques jours pour finaliser l'étape « {etape} »."}
+                  style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
+                <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6 }}>
+                  Variables : {'{prenom}'} · {'{nom}'} · {'{etape}'} · {'{zone}'}. Le même texte sert aux SMS et à WhatsApp.
+                </div>
+              </>)}
+            </section>
+            <FollowUpBlock fu={cur.fu} onChange={(fu) => patchCur({ fu })} defaults={settings?.followupDefaults ?? {}} stageIdx={s.openIdx!} stageName={cur.name} />
+            </>)}
             {/* Pied du wizard : on avance de halte en halte plutôt que de
                 deviner qu'il reste des réglages plus bas. La dernière halte
                 referme le panneau — tout est déjà enregistré au fil de la saisie. */}

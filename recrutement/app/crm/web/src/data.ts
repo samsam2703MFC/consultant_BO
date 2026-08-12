@@ -17,6 +17,14 @@ export type Stage = {
   // selon le tuyau emprunté.
   notifyEmail?: boolean; notifySms?: boolean; notifyWhatsapp?: boolean
   smsBody?: string
+  /** Rappel envoyé AVANT l'échéance de l'étape — 0 = aucun. À ne pas confondre
+   *  avec les relances, qui courent APRÈS un silence du candidat. */
+  remindDays?: number
+  remindEmail?: boolean
+  remindSms?: boolean
+  remindWhatsapp?: boolean
+  remindSubject?: string
+  remindBody?: string
   // Relance & inactivité : surcharges de CETTE étape — chaque clé absente/null
   // hérite des défauts globaux (Paramètres). Voir FollowupCfg côté api.ts.
   fu?: Record<string, unknown> | null

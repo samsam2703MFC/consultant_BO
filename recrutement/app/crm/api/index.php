@@ -791,6 +791,14 @@ function crm_ensure_stage_appt_date(): void
             'notify_sms'      => 'ADD COLUMN notify_sms TINYINT(1) NOT NULL DEFAULT 0',
             'notify_whatsapp' => 'ADD COLUMN notify_whatsapp TINYINT(1) NOT NULL DEFAULT 0',
             'sms_body'        => 'ADD COLUMN sms_body TEXT NULL',
+            // Rappel AVANT l'échéance de l'étape (à ne pas confondre avec les
+            // relances, qui courent APRÈS un silence). 0 jour = pas de rappel.
+            'remind_days'     => 'ADD COLUMN remind_days INT NOT NULL DEFAULT 0',
+            'remind_email'    => 'ADD COLUMN remind_email TINYINT(1) NOT NULL DEFAULT 1',
+            'remind_sms'      => 'ADD COLUMN remind_sms TINYINT(1) NOT NULL DEFAULT 0',
+            'remind_whatsapp' => 'ADD COLUMN remind_whatsapp TINYINT(1) NOT NULL DEFAULT 0',
+            'remind_subject'  => 'ADD COLUMN remind_subject VARCHAR(255) NOT NULL DEFAULT \'\'',
+            'remind_body'     => 'ADD COLUMN remind_body TEXT NULL',
         ] as $col => $ddl) {
             $h = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE " . db()->quote($col))->fetch();
             if (!$h) db()->exec("ALTER TABLE crm_stages $ddl");
@@ -2679,6 +2687,56 @@ function followup_apply_vars(string $tpl, array $vars): string
  * (candidat, étape, n° de relance, entrée d'étape) contre toute double relance.
  * $dry = simulation complète (rien n'est envoyé ni écrit), groupée par étape.
  */
+/**
+ * Rappel envoyé AVANT l'échéance d'une étape (« il vous reste 3 jours »).
+ *
+ * Distinct des relances : celles-ci partent APRÈS un silence et constatent le
+ * retard ; celui-ci le devance. Un seul envoi par passage dans l'étape —
+ * garanti par la clé unique du journal, pas par un contrôle applicatif qui
+ * laisserait passer deux exécutions simultanées du cron.
+ *
+ * Renvoie true si le rappel vient d'être posé (et donc envoyé).
+ */
+function stage_pre_remind(array $c, int $sidx, array $stage, DateTime $entered, DateTime $due): bool
+{
+    $name = (string) ($c['name'] ?? '');
+    if ($name === '') return false;
+    // Le journal fait office de verrou : si la ligne existe déjà, on sort.
+    try {
+        $ins = db()->prepare(
+            "INSERT IGNORE INTO crm_followup_logs (candidate, stage_idx, stage_label, event, reminder_no, trigger_by, entered_at, payload)
+             VALUES (?,?,?,'rappel_echeance',0,'auto',?,?)"
+        );
+        $ins->execute([$name, $sidx, (string) $stage['name'], $entered->format('Y-m-d H:i:s'),
+            json_encode(['due' => $due->format('Y-m-d')], JSON_UNESCAPED_UNICODE)]);
+        if ($ins->rowCount() === 0) return false;      // déjà envoyé pour ce passage
+    } catch (Throwable $e) { return false; }
+
+    $first = trim(explode(' ', trim($name))[0] ?? '');
+    $vars = ['{prenom}' => $first, '{nom}' => $name, '{etape}' => (string) $stage['name'], '{zone}' => (string) ($c['zone'] ?? '')];
+    $body = trim((string) ($stage['remind_body'] ?? ''));
+    if ($body === '') $body = "Bonjour {prenom},\n\nIl vous reste quelques jours pour finaliser l'étape « {etape} ».\n\nL'équipe L'Atelier By";
+    $body = strtr($body, $vars);
+    $subject = trim((string) ($stage['remind_subject'] ?? '')) ?: ('Rappel — ' . (string) $stage['name']);
+    $subject = strtr($subject, $vars);
+
+    $email = trim((string) ($c['email'] ?? ''));
+    if ((int) ($stage['remind_email'] ?? 1) === 1 && $email !== '' && smtp_configured()) {
+        msg_create([
+            'prospect' => $name, 'direction' => 'sortant', 'channel' => 'email', 'to' => $email,
+            'subject' => $subject, 'body' => $body, 'tags' => ['Rappel', 'Étape', (string) $stage['name']],
+        ], 'Rappel automatique');
+    }
+    // Message court : même texte, sans objet — un SMS n'en a pas.
+    $phone = trim((string) ($c['phone'] ?? ''));
+    if ($phone !== '' && twilio_configured()) {
+        if ((int) ($stage['remind_sms'] ?? 0) === 1) twilio_send($phone, $body, false);
+        if ((int) ($stage['remind_whatsapp'] ?? 0) === 1) twilio_send($phone, $body, true);
+    }
+    audit_log('stage_pre_remind', 'candidate', $name, ['stage' => (string) $stage['name'], 'due' => $due->format('Y-m-d')]);
+    return true;
+}
+
 function followup_run(bool $dry = false, bool $force = false): array
 {
     ensure_followup_schema();
@@ -2690,22 +2748,39 @@ function followup_run(bool $dry = false, bool $force = false): array
         if (setting('followup_last_run') === $now->format('Y-m-d')) return ['skipped' => 'already_ran'];
     }
     try {
-        $stages = db()->query('SELECT position, name, fu_config FROM crm_stages ORDER BY position')->fetchAll();
+        $stages = db()->query('SELECT position, name, fu_config, duration_days, remind_days, remind_email, remind_sms, remind_whatsapp, remind_subject, remind_body FROM crm_stages ORDER BY position')->fetchAll();
         $cands = db()->query('SELECT * FROM crm_candidates WHERE closed = 0')->fetchAll();
     } catch (Throwable $e) { return ['error' => 'unavailable']; }
     $byPos = [];
     foreach ($stages as $s) $byPos[(int) $s['position']] = $s;
-    $out = ['dry' => $dry, 'reminded' => [], 'archived' => [], 'byStage' => []];
+    $out = ['dry' => $dry, 'reminded' => [], 'archived' => [], 'preRemind' => [], 'byStage' => []];
     $changed = false;
     foreach ($cands as $c) {
         $sidx = (int) $c['stage_idx'];
         $stage = $byPos[$sidx] ?? null;
         if (!$stage) continue;
         $cfg = followup_cfg($stage['fu_config'] ?? null, $defaults);
-        if (empty($cfg['enabled'])) continue;
-        if (in_array((string) ($c['lead_status'] ?? ''), (array) $cfg['excludedStatuses'], true)) continue;
         $entered = null;
         try { $entered = new DateTime((string) ($c['stage_changed_at'] ?: $c['created_at']), $tz); } catch (Throwable $e) { continue; }
+        // Rappel AVANT l'échéance de l'étape. Indépendant des relances :
+        // couper les relances (qui constatent un retard) ne doit pas couper le
+        // rappel (qui l'évite). Un seul envoi par passage dans l'étape.
+        $rd = (int) ($stage['remind_days'] ?? 0);
+        $dur = ($stage['duration_days'] ?? null) !== null ? (int) $stage['duration_days'] : 0;
+        if ($rd > 0 && $dur > 0) {
+            $due = (clone $entered)->modify('+' . $dur . ' days');
+            $fire = (clone $due)->modify('-' . $rd . ' days');
+            if ($now >= $fire && $now < $due) {
+                if ($dry) {
+                    $out['preRemind'][] = ['candidate' => (string) $c['name'], 'stage' => (string) $stage['name'], 'due' => $due->format('Y-m-d')];
+                } elseif (stage_pre_remind($c, $sidx, $stage, $entered, $due)) {
+                    $out['preRemind'][] = ['candidate' => (string) $c['name'], 'stage' => (string) $stage['name'], 'due' => $due->format('Y-m-d')];
+                    $changed = true;
+                }
+            }
+        }
+        if (empty($cfg['enabled'])) continue;
+        if (in_array((string) ($c['lead_status'] ?? ''), (array) $cfg['excludedStatuses'], true)) continue;
         // Toute activité relance le cycle : les relances comptées sont celles
         // postérieures à la dernière activité (et à l'entrée dans l'étape).
         $activity = followup_activity($c, $tz);
@@ -7908,6 +7983,13 @@ function read_state(): array
             'notifySms'        => (int) ($s['notify_sms'] ?? 0) === 1,
             'notifyWhatsapp'   => (int) ($s['notify_whatsapp'] ?? 0) === 1,
             'smsBody'          => (string) ($s['sms_body'] ?? ''),
+            // Rappel AVANT l'échéance de l'étape (0 = aucun).
+            'remindDays'       => (int) ($s['remind_days'] ?? 0),
+            'remindEmail'      => (int) ($s['remind_email'] ?? 1) === 1,
+            'remindSms'        => (int) ($s['remind_sms'] ?? 0) === 1,
+            'remindWhatsapp'   => (int) ($s['remind_whatsapp'] ?? 0) === 1,
+            'remindSubject'    => (string) ($s['remind_subject'] ?? ''),
+            'remindBody'       => (string) ($s['remind_body'] ?? ''),
             'isBascule'        => (int) ($s['is_bascule'] ?? 0) === 1,
             'awaitsCandidate'  => (int) ($s['awaits_candidate'] ?? 0) === 1,
             'triggersDossierNotify' => (int) ($s['triggers_dossier_notify'] ?? 0) === 1,
@@ -8086,7 +8168,7 @@ function write_state(array $st): int
         // DELETE : conserver les drapeaux d'étape qu'un vieux navigateur
         // n'enverrait pas, et repérer qui vient de franchir l'étape de bascule.
         $flagsBefore = [];
-        foreach ($pdo->query('SELECT position,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body FROM crm_stages')->fetchAll() as $r) {
+        foreach ($pdo->query('SELECT position,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body FROM crm_stages')->fetchAll() as $r) {
             $flagsBefore[(int) $r['position']] = $r;
         }
         $bascIdx = crm_bascule_idx();
@@ -8101,7 +8183,7 @@ function write_state(array $st): int
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
-        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,direct_link,fu_config,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,direct_link,fu_config,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $insDoc = $pdo->prepare('INSERT INTO crm_stage_docs (stage_id,position,name,required) VALUES (?,?,?,?)');
         foreach (($st['stages'] ?? []) as $i => $s) {
             $dur = (int) ($s['apptDurationMin'] ?? 60);
@@ -8131,6 +8213,13 @@ function write_state(array $st): int
                 !empty($s['notifySms']) ? 1 : (array_key_exists('notifySms', $s) ? 0 : (int) ($flagsBefore[$i]['notify_sms'] ?? 0)),
                 !empty($s['notifyWhatsapp']) ? 1 : (array_key_exists('notifyWhatsapp', $s) ? 0 : (int) ($flagsBefore[$i]['notify_whatsapp'] ?? 0)),
                 array_key_exists('smsBody', $s) ? mb_substr((string) $s['smsBody'], 0, 1000) : (string) ($flagsBefore[$i]['sms_body'] ?? ''),
+                // Rappel avant échéance : même règle de préservation.
+                array_key_exists('remindDays', $s) ? max(0, min(365, (int) $s['remindDays'])) : (int) ($flagsBefore[$i]['remind_days'] ?? 0),
+                !empty($s['remindEmail']) ? 1 : (array_key_exists('remindEmail', $s) ? 0 : (int) ($flagsBefore[$i]['remind_email'] ?? 1)),
+                !empty($s['remindSms']) ? 1 : (array_key_exists('remindSms', $s) ? 0 : (int) ($flagsBefore[$i]['remind_sms'] ?? 0)),
+                !empty($s['remindWhatsapp']) ? 1 : (array_key_exists('remindWhatsapp', $s) ? 0 : (int) ($flagsBefore[$i]['remind_whatsapp'] ?? 0)),
+                array_key_exists('remindSubject', $s) ? mb_substr((string) $s['remindSubject'], 0, 255) : (string) ($flagsBefore[$i]['remind_subject'] ?? ''),
+                array_key_exists('remindBody', $s) ? mb_substr((string) $s['remindBody'], 0, 4000) : (string) ($flagsBefore[$i]['remind_body'] ?? ''),
             ]);
             $sid = (int) $pdo->lastInsertId();
             foreach (($s['docs'] ?? []) as $di => $d) {
