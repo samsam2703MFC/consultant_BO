@@ -157,13 +157,13 @@ export default function Appointments({ candidates, stages, reminders = [], prior
           </div>
           {help && (
             <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 12, padding: '13px 16px', margin: '10px 0 0', maxWidth: '64ch', fontSize: '12.5px', lineHeight: 1.6, color: '#4A4458' }}>
-              <p style={{ margin: '0 0 6px' }}>Créez un RDV via <b>« Nouveau rendez-vous »</b> (ou depuis l'étape d'un candidat). En choisissant l'<b>étape</b>, le titre et la durée se pré-remplissent.</p>
+              <p style={{ margin: '0 0 6px' }}>Un rendez-vous se prend depuis la <b>fiche du candidat</b>, dans le panneau de l'étape qu'il prépare — il porte ainsi son étape, son titre et sa durée. Cet écran sert à <b>consulter, déplacer et annuler</b>.</p>
               <p style={{ margin: '0 0 6px' }}>Chaque RDV est <b>synchronisé dans Google Agenda</b> (à la couleur du candidat), et le candidat reçoit une <b>invitation .ics par e-mail</b>, plus un <b>rappel automatique la veille</b>.</p>
               <p style={{ margin: 0 }}>Basculez <b>Liste / 🗓 Agenda</b> pour voir l'agenda intégré (Semaine/Mois). Les <b>lieux</b> réutilisables se gèrent dans Paramètres.</p>
             </div>
           )}
           <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: '8px 0 0', maxWidth: '60ch' }}>
-            Planifiez les entretiens et visites avec vos prospects. {gcalConfigured
+            Tous les entretiens et visites déjà planifiés. {gcalConfigured
               ? 'Chaque rendez-vous est synchronisé avec Google Agenda.'
               : 'Connectez Google Agenda pour synchroniser automatiquement les créneaux.'}
           </p>
@@ -174,7 +174,10 @@ export default function Appointments({ candidates, stages, reminders = [], prior
             {gcalConfigured ? 'Google Agenda connecté' : 'Google Agenda non connecté'}
           </span>
           <button style={btn()} onClick={async () => { setSettings(await getSettings()); setShowSettings(true) }}>⚙ Google Agenda</button>
-          <button style={primary} onClick={openNew}>+ Nouveau rendez-vous</button>
+          {/* Plus de création ici : un rendez-vous se prend depuis la fiche du
+              candidat, dans le panneau de l'étape qu'il prépare. Deux points de
+              saisie donnaient deux rendez-vous pour la même rencontre, et celui
+              pris ici ne savait rien de l'étape. Cet écran voit, déplace, annule. */}
         </div>
       </div>
 
@@ -282,7 +285,7 @@ export default function Appointments({ candidates, stages, reminders = [], prior
       ) : items.length === 0 ? (
         <div style={{ border: '1px dashed rgba(35,34,32,.18)', borderRadius: 14, padding: '40px 20px', textAlign: 'center', color: '#8A847C' }}>
           <div style={{ fontSize: '15px', fontWeight: 500, color: '#5C5950' }}>Aucun rendez-vous</div>
-          <div style={{ fontSize: '13.5px', marginTop: 6 }}>Cliquez sur « Nouveau rendez-vous » pour planifier un entretien ou une visite.</div>
+          <div style={{ fontSize: '13.5px', marginTop: 6 }}>Ouvrez la fiche d'un candidat et planifiez depuis le panneau de l'étape suivante.</div>
         </div>
       ) : (
         <>

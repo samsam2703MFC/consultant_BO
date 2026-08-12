@@ -2485,7 +2485,10 @@ export default function App() {
                         style={{ ...act, ...(has ? {} : { background: ACCENT, color: '#fff', border: 'none' }) }}>
                         {has ? '↻ Replanifier' : '＋ Planifier la suite'}
                       </button>
-                      <button onClick={() => { setApptFocus(cd.name); set({ view: 'rendezvous', openIdx: null, openCand: null }) }} style={act}>📅 Rendez-vous</button>
+                      {/* Le rendez-vous se prend dans le panneau d'étape, avec
+                          l'étape qu'il prépare sous les yeux — pas en quittant
+                          le dossier pour un agenda qui n'en sait rien. */}
+                      <button onClick={() => { forceStepRef.current = 'rdv'; set({ stageModalOpen: true, viewStage: null }) }} style={act}>📅 Rendez-vous</button>
                     </div>
                   )
                 })()}
@@ -3181,19 +3184,16 @@ export default function App() {
                 {/* La branche « on prend rendez-vous » propose toujours la carte,
                     même si l'étape n'exige pas de rendez-vous : c'est ce qui a
                     été demandé explicitement. */}
-                {(vStage!.needsAppointment || stageStep === 'rdv') && !candClosed && stageShow('rdvEtape') && (
-                  <section style={{ order: stageStep === 'rdv' ? -1 : 0, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginTop: 22 }}>
-                    <SectionHead icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous de cette étape</SectionHead>
-                    {viewingPast && <div style={{ fontSize: '12.5px', lineHeight: 1.55, color: '#8A847C', margin: '-4px 0 12px' }}>Replanifiez ici si besoin, puis renvoyez l'e-mail de l'étape ci-dessous : il repartira avec la nouvelle date et le nouveau lieu.</div>}
-                    <StageAppointmentCard candidate={cd.name} candidateEmail={cd.email} stage={vStage!} locations={settings?.apptLocations ?? []} />
-                  </section>
-                )}
+                {/* Un rendez-vous se prend pour la SUITE, jamais pour l'étape
+                    où l'on est déjà : on convient d'une rencontre à venir, pas
+                    d'une rencontre en cours. Déplacer ou annuler un rendez-vous
+                    déjà posé se fait depuis l'écran Rendez-vous. */}
                 {/* RDV de l'étape suivante : à planifier ICI, avant de valider —
                     l'e-mail composé à la validation reprend ces informations
                     ({rdv_date}, {rdv_heure}, {rdv_lieu}…). */}
-                {!viewingPast && canAdvance && s.stages[csidx + 1]?.needsAppointment && stageShow('rdvSuivant') && (
+                {!viewingPast && canAdvance && s.stages[csidx + 1] && stageShow('rdvSuivant') && (
                   <section style={{ order: stageStep === 'rdv' ? -1 : 0, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginTop: 22 }}>
-                    <SectionHead icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous de l'étape suivante</SectionHead>
+                    <SectionHead icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous — {s.stages[csidx + 1].name}</SectionHead>
                     <StageAppointmentCard candidate={cd.name} candidateEmail={cd.email} stage={s.stages[csidx + 1]} locations={settings?.apptLocations ?? []} />
                   </section>
                 )}
