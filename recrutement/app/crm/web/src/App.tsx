@@ -404,7 +404,15 @@ export default function App() {
   const onReminderDone = (id: number) => {
     const r = reminders.find((x) => x.id === id)
     void reminderDone(id).then((rest) => {
-      if (rest) setReminders(rest)
+      // Un refus serveur ne disait rien : la ligne restait, le clic semblait
+      // sans effet, et rien n'indiquait pourquoi. On le dit, sinon « le bouton
+      // ne marche pas » est la seule conclusion possible côté consultant.
+      if (!rest) {
+        showFlash(false, `Le rappel de ${r?.candidate ?? 'ce candidat'} n'a pas pu être marqué comme traité. Rechargez la page (Ctrl+Maj+R) : votre session a peut-être expiré.`)
+        return
+      }
+      setReminders(rest)
+      showFlash(true, `Rappel de ${r?.candidate ?? 'ce candidat'} traité.`)
       if (r?.mailPending) openPriorityMail(r.candidate, true)
     })
   }
