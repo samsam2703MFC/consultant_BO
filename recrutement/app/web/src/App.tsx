@@ -3,7 +3,6 @@ import { api, ApiError, setUnauthorizedHandler } from './lib/api'
 import { RUBY, MUT } from './lib/theme'
 import type { Bootstrap } from './lib/types'
 import Header from './components/Header'
-import ChatWidget from './components/ChatWidget'
 import LoginScreen from './components/LoginScreen'
 import ChoosePassword from './components/ChoosePassword'
 import PublicForm from './components/PublicForm'
@@ -191,7 +190,6 @@ export default function App() {
 
       {/* Chatbox : le candidat écrit quand ça l'arrange, tout arrive dans la
           fiche candidat du CRM (les candidats décrochent moins au téléphone). */}
-      <ChatWidget interlocutor={candidate.interlocutor} />
 
       {/* Surcouche « utilisateur » : identité, réponses aux formulaires et
           documents — ouverte depuis l'avatar ou le badge « Mon dossier ». */}
