@@ -447,23 +447,67 @@ function landing_implantations(PDO $pdo, int &$budget): array
     return $out;
 }
 
+/**
+ * Emplacements qu'un candidat peut choisir : la liste de la landing ET la
+ * liste déroulante du formulaire.
+ *
+ * Deux sources, comme la carte : les opportunités publiées depuis l'écran
+ * « Emplacements » (cd_opportunities) et les implantations en prospection
+ * (crm_loc, statut `prospect`). La liste ne lisait que la première — la carte
+ * montrait donc des punaises bordeaux qu'on ne retrouvait ni dans la liste ni
+ * dans le menu déroulant, et le visiteur ne pouvait pas les demander.
+ */
 function landing_zones(PDO $pdo): array
 {
+    $out = [];
+    $vusOpp = [];
+    $vusNom = [];
     try {
         $rows = $pdo->query(
             "SELECT * FROM cd_opportunities
               WHERE kind = 'avail' AND on_landing = 1 AND archived = 0 ORDER BY position"
         )->fetchAll();
-    } catch (Throwable $e) {
-        return [];
-    }
-    return array_map(fn($o) => [
-        'name' => trim($o['city'] . ' — ' . $o['spot']),
-        'meta' => trim($o['surface'] . ' · ' . $o['completion']),
-        // coordonnées pour la carte (null tant que la migration landing-map.sql n'est pas passée)
-        'lat' => isset($o['lat']) && $o['lat'] !== null ? (float) $o['lat'] : null,
-        'lng' => isset($o['lng']) && $o['lng'] !== null ? (float) $o['lng'] : null,
-    ], $rows);
+        foreach ($rows as $o) {
+            $nom = trim(trim((string) $o['city']) . ' — ' . trim((string) $o['spot']), ' —');
+            if ($nom === '') continue;
+            $vusOpp[(int) $o['id']] = true;
+            $vusNom[mb_strtolower($nom)] = true;
+            $out[] = [
+                'name' => $nom,
+                'meta' => trim(trim((string) ($o['surface'] ?? '')) . ' · ' . trim((string) ($o['completion'] ?? '')), ' ·'),
+                // coordonnées pour la carte (null tant qu'elles ne sont pas renseignées)
+                'lat' => isset($o['lat']) && $o['lat'] !== null ? (float) $o['lat'] : null,
+                'lng' => isset($o['lng']) && $o['lng'] !== null ? (float) $o['lng'] : null,
+            ];
+        }
+    } catch (Throwable $e) { /* table absente : on continue avec les implantations */ }
+
+    try {
+        $rows = $pdo->query(
+            "SELECT crm_loc_nom, crm_loc_ville, crm_loc_code_postal, crm_loc_adresse,
+                    crm_loc_latitude, crm_loc_longitude, crm_loc_opp_id
+               FROM crm_loc
+              WHERE LOWER(crm_loc_statut) = 'prospect'
+              ORDER BY crm_loc_ville, crm_loc_code"
+        )->fetchAll();
+        foreach ($rows as $r) {
+            // Déjà publiée depuis l'écran « Emplacements » : une seule entrée.
+            if ($r['crm_loc_opp_id'] !== null && isset($vusOpp[(int) $r['crm_loc_opp_id']])) continue;
+            $ville = trim((string) ($r['crm_loc_ville'] ?? ''));
+            $lieu = trim((string) ($r['crm_loc_nom'] ?? ''));
+            $cp = trim((string) ($r['crm_loc_code_postal'] ?? ''));
+            $nom = $ville !== '' && $lieu !== '' && $lieu !== $ville ? $ville . ' — ' . $lieu : ($ville !== '' ? $ville : $lieu);
+            if ($nom === '' || isset($vusNom[mb_strtolower($nom)])) continue;
+            $vusNom[mb_strtolower($nom)] = true;
+            $out[] = [
+                'name' => $nom,
+                'meta' => trim((string) ($r['crm_loc_adresse'] ?? '')) ?: $cp,
+                'lat' => $r['crm_loc_latitude'] !== null ? (float) $r['crm_loc_latitude'] : null,
+                'lng' => $r['crm_loc_longitude'] !== null ? (float) $r['crm_loc_longitude'] : null,
+            ];
+        }
+    } catch (Throwable $e) { /* table absente : la liste garde les opportunités */ }
+    return $out;
 }
 
 /**
