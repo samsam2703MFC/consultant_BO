@@ -164,11 +164,6 @@ export default function App() {
   useEffect(() => {
     const r = root.current
     if (!r) return
-    const io = new IntersectionObserver(
-      (ents) => ents.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target) } }),
-      { threshold: 0.16, rootMargin: '0px 0px -8% 0px' },
-    )
-    r.querySelectorAll('.la-rev').forEach((el) => io.observe(el))
 
     const spy = new IntersectionObserver(
       (ents) => ents.forEach((e) => { if (e.isIntersecting) setActive((e.target as HTMLElement).id) }),
@@ -185,8 +180,9 @@ export default function App() {
 
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setModal(false) }
     document.addEventListener('keydown', esc)
-    return () => { io.disconnect(); spy.disconnect(); hobs.disconnect(); document.removeEventListener('keydown', esc) }
+    return () => { spy.disconnect(); hobs.disconnect(); document.removeEventListener('keydown', esc) }
   }, [])
+
 
   // emplacements publiés par le CRM ; en cas d'échec on garde la liste de secours
   useEffect(() => {
@@ -285,6 +281,32 @@ export default function App() {
       .catch(() => { /* liste de secours */ })
     return () => { alive = false }
   }, [])
+  /**
+   * Révélation au défilement (.la-rev → .in).
+   *
+   * Balayée à chaque arrivée de contenu, et pas seulement au montage : les
+   * sections nourries par l'API (vidéos, photos, carte, contenus éditables)
+   * n'existent pas encore quand la page s'affiche. Observées une seule fois,
+   * leurs cartes restaient à `opacity: 0` pour toujours — la section « En
+   * vidéo » était bien dans la page, simplement invisible.
+   */
+  const revIO = useRef<IntersectionObserver | null>(null)
+  useEffect(() => {
+    const r = root.current
+    if (!r) return
+    if (!revIO.current) {
+      revIO.current = new IntersectionObserver(
+        (ents) => ents.forEach((x) => {
+          if (x.isIntersecting) { x.target.classList.add('in'); revIO.current?.unobserve(x.target) }
+        }),
+        { threshold: 0.16, rootMargin: '0px 0px -8% 0px' },
+      )
+    }
+    // Ré-observer un élément déjà suivi ne coûte rien : le navigateur ignore.
+    r.querySelectorAll('.la-rev:not(.in)').forEach((el) => revIO.current?.observe(el))
+  }, [videos, photos, points, zones, content])
+  useEffect(() => () => revIO.current?.disconnect(), [])
+
   const phStep = () => {
     const t = phTrack.current
     const first = t?.firstElementChild as HTMLElement | null

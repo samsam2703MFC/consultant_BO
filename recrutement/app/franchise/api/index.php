@@ -207,12 +207,92 @@ function out($d, int $c = 200): void { http_response_code($c); echo json_encode(
  * Retourne [] si la colonne n'existe pas encore — la landing garde sa liste de secours.
  */
 /**
+ * Cache de géocodage de la landing (adresse → coordonnées).
+ *
+ * Nominatim (OpenStreetMap) impose une requête par seconde et n'aime pas qu'on
+ * lui redemande sans cesse la même adresse. On garde donc chaque réponse, y
+ * compris les échecs (ok = 0) : une adresse introuvable ne doit pas relancer un
+ * appel réseau à chaque visite de la page.
+ */
+function fl_geo_ensure(PDO $pdo): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $fait = true;
+    try {
+        $pdo->exec('CREATE TABLE IF NOT EXISTS fl_geo_cache (
+            id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            query      VARCHAR(190) NOT NULL,
+            lat        DECIMAL(9,6) NULL,
+            lng        DECIMAL(9,6) NULL,
+            ok         TINYINT(1)   NOT NULL DEFAULT 0,
+            created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_fl_geo_query (query)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    } catch (Throwable $e) { /* sans cache, la carte se limitera au budget réseau */ }
+}
+
+/**
+ * Adresse → ['lat','lng'], le cache d'abord. $budget est décrémenté à chaque
+ * appel réseau réellement lancé : une page qui découvre trente magasins d'un
+ * coup n'attendra pas trente secondes, elle en résoudra quelques-uns et les
+ * suivants viendront aux visites d'après, une fois le cache rempli.
+ */
+function fl_geo_lookup(PDO $pdo, string $q, int &$budget): ?array
+{
+    static $dernier = 0.0;
+    $q = mb_substr(trim(preg_replace('/\s+/', ' ', $q)), 0, 190);
+    if ($q === '') return null;
+    fl_geo_ensure($pdo);
+    $aRetenter = false;
+    try {
+        $st = $pdo->prepare('SELECT lat, lng, ok, created_at FROM fl_geo_cache WHERE query = ?');
+        $st->execute([$q]);
+        if ($r = $st->fetch()) {
+            if ((int) $r['ok'] === 1 && $r['lat'] !== null) return ['lat' => (float) $r['lat'], 'lng' => (float) $r['lng']];
+            // Un échec n'est pas définitif : coupure réseau, service momentanément
+            // indisponible, adresse corrigée depuis. On retente au bout d'une
+            // semaine plutôt que de condamner l'adresse pour toujours.
+            if (strtotime((string) $r['created_at']) > time() - 7 * 86400) return null;
+            $aRetenter = true;
+        }
+    } catch (Throwable $e) { return null; }
+    if ($budget <= 0) return null;
+    $budget--;
+    // Politesse Nominatim : au plus une requête réseau par seconde.
+    $attente = 1.05 - (microtime(true) - $dernier);
+    if ($attente > 0) usleep((int) ($attente * 1000000));
+    $dernier = microtime(true);
+    $url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=be&q=' . rawurlencode($q);
+    $ctx = stream_context_create(['http' => ['timeout' => 6, 'header' => "User-Agent: AtelierBy-Landing/1.0 (recrutement@atelierby.be)\r\n"]]);
+    $lat = null; $lng = null; $ok = 0;
+    try {
+        $raw = @file_get_contents($url, false, $ctx);
+        $d = $raw ? json_decode($raw, true) : null;
+        if (is_array($d) && isset($d[0]['lat'], $d[0]['lon'])) { $lat = (float) $d[0]['lat']; $lng = (float) $d[0]['lon']; $ok = 1; }
+    } catch (Throwable $e) { /* réseau : on mémorise l'échec */ }
+    try {
+        if ($aRetenter) {
+            $pdo->prepare('UPDATE fl_geo_cache SET lat = ?, lng = ?, ok = ?, created_at = NOW() WHERE query = ?')
+                ->execute([$lat, $lng, $ok, $q]);
+        } else {
+            $pdo->prepare('INSERT IGNORE INTO fl_geo_cache (query, lat, lng, ok) VALUES (?,?,?,?)')->execute([$q, $lat, $lng, $ok]);
+        }
+    } catch (Throwable $e) { /* cache best-effort */ }
+    return $ok ? ['lat' => $lat, 'lng' => $lng] : null;
+}
+
+/**
  * Magasins ouverts du réseau, lus dans la table maison `shops`.
  *
  * Elle n'appartient pas à ce projet : ses colonnes peuvent porter d'autres
  * noms que les nôtres. On cherche donc les candidats habituels pour chaque
- * information, et on se tait si la table ou les coordonnées manquent — une
- * carte incomplète vaut mieux qu'une carte fausse ou qu'une page en erreur.
+ * information, et on se tait si la table manque — une carte incomplète vaut
+ * mieux qu'une carte fausse ou qu'une page en erreur.
+ *
+ * Cette table ne porte PAS de coordonnées : elle a une ligne d'adresse. On
+ * géocode donc l'adresse (résultat mis en cache définitivement), tout en
+ * acceptant des colonnes lat/lng si elles apparaissent un jour.
  */
 function landing_shops(PDO $pdo): array
 {
@@ -227,31 +307,57 @@ function landing_shops(PDO $pdo): array
                 foreach ($noms as $n) if (isset($cols[$n])) return $cols[$n];
                 return null;
             };
+            /** Repêchage par motif : `address_line`, `adresse_ligne_1`, `zip_code`… */
+            $contient = function (array $motifs) use ($cols) {
+                foreach ($cols as $bas => $vrai) {
+                    foreach ($motifs as $m) if (strpos($bas, $m) !== false) return $vrai;
+                }
+                return null;
+            };
             $lat = $trouve(['lat', 'latitude']);
             $lng = $trouve(['lng', 'lon', 'longitude']);
-            if (!$lat || !$lng) return [];          // sans coordonnées, rien à placer
             $nom = $trouve(['name', 'nom', 'shop', 'magasin', 'title', 'libelle']);
-            $ville = $trouve(['city', 'ville', 'commune', 'town']);
-            $adresse = $trouve(['address', 'adresse', 'street', 'rue']);
-            $actif = $trouve(['active', 'actif', 'is_active', 'published', 'visible']);
+            $ville = $trouve(['city', 'ville', 'commune', 'town']) ?? $contient(['city', 'ville', 'commune']);
+            $cp = $trouve(['zip', 'postal_code', 'postcode', 'cp', 'code_postal']) ?? $contient(['zip', 'postal', 'postcode']);
+            $adresse = $trouve(['address_line', 'address_line_1', 'addressline', 'adresse_ligne', 'address', 'adresse', 'street', 'rue'])
+                ?? $contient(['address', 'adresse', 'street', 'rue']);
+            $actif = $trouve(['active', 'actif', 'is_active', 'is_open', 'opened', 'published', 'visible', 'en_ligne']);
+            if (!$adresse && !$ville && !$lat) return [];   // rien qui permette de situer un magasin
 
-            $sel = [$lat . ' AS la', $lng . ' AS lo'];
+            $sel = [];
+            $sel[] = ($lat ? $lat : 'NULL') . ' AS la';
+            $sel[] = ($lng ? $lng : 'NULL') . ' AS lo';
             $sel[] = ($nom ? $nom : "''") . ' AS nom';
             $sel[] = ($ville ? $ville : "''") . ' AS ville';
+            $sel[] = ($cp ? $cp : "''") . ' AS cp';
             $sel[] = ($adresse ? $adresse : "''") . ' AS adresse';
             $sql = 'SELECT ' . implode(', ', $sel) . ' FROM ' . $table
-                 . ' WHERE ' . $lat . ' IS NOT NULL AND ' . $lng . ' IS NOT NULL'
-                 . ($actif ? ' AND ' . $actif . ' = 1' : '');
+                 . ($actif ? ' WHERE ' . $actif . ' = 1' : '');
+            $lignes = $pdo->query($sql)->fetchAll();
+
+            // Budget d'appels réseau pour CETTE visite. Le cache fait le reste.
+            $budget = 4;
             $out = [];
-            foreach ($pdo->query($sql) as $r) {
+            foreach ($lignes as $r) {
                 $ville = trim((string) $r['ville']);
                 $nomMag = trim((string) $r['nom']);
+                $adr = trim((string) $r['adresse']);
+                $cpv = trim((string) $r['cp']);
+                $la = $r['la']; $lo = $r['lo'];
+                if ($la === null || $lo === null) {
+                    // « rue, 1000 Ville, Belgique » — sans rue, la ville suffit à
+                    // poser le magasin au bon endroit sur une carte du pays.
+                    $q = trim(implode(', ', array_filter([$adr, trim($cpv . ' ' . $ville), 'Belgique'])), ' ,');
+                    $pt = $q === '' ? null : fl_geo_lookup($pdo, $q, $budget);
+                    if (!$pt) continue;                 // pas encore résolue : elle viendra
+                    $la = $pt['lat']; $lo = $pt['lng'];
+                }
                 $out[] = [
                     'ville' => $ville !== '' ? $ville : $nomMag,
                     'lieu' => ($ville !== '' && $nomMag !== '' && $nomMag !== $ville) ? $nomMag : '',
-                    'meta' => trim((string) $r['adresse']),
+                    'meta' => trim($adr),
                     'famille' => 'ouvert',
-                    'lat' => (float) $r['la'], 'lng' => (float) $r['lo'],
+                    'lat' => (float) $la, 'lng' => (float) $lo,
                 ];
             }
             return $out;
@@ -350,6 +456,9 @@ if ($method === 'GET' && $path === '/zones') {
  * se place nulle part, l'omettre vaut mieux que le poser au hasard.
  */
 if ($method === 'GET' && $path === '/map') {
+    // Les deux sources sont indépendantes : un CRM sans colonnes de coordonnées
+    // ne doit pas effacer les magasins ouverts de la carte, et l'inverse non
+    // plus. Chacune échoue pour son compte, en rendant une liste vide.
     try {
         $rows = db()->query(
             "SELECT city, spot, surface, completion, kind, lat, lng
@@ -358,7 +467,7 @@ if ($method === 'GET' && $path === '/map') {
                 AND lat IS NOT NULL AND lng IS NOT NULL
               ORDER BY city, position"
         )->fetchAll();
-    } catch (Throwable $e) { out(['points' => [], 'ready' => false]); }
+    } catch (Throwable $e) { $rows = []; }
     $points = [];
     // Le réseau ouvert vit dans sa propre table (atelier_db.shops), tenue hors
     // du CRM : c'est elle qui fait foi pour « nos magasins ». On la lit telle
