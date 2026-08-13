@@ -378,6 +378,11 @@ export default function App() {
   // masquer les rendrait introuvables, donc jamais classables. « Tous » lève la
   // règle pour retrouver n'importe quel dossier actif.
   const [pipeScope, setPipeScope] = useState<'suivi' | 'tous'>('suivi')
+  // Contacts à appeler : dans quel ordre décrocher son téléphone. Par priorité
+  // (les A d'abord) quand on rappelle les meilleurs dossiers, par localisation
+  // quand on traite une région d'un coup. Le filtre isole une localisation.
+  const [contactTri, setContactTri] = useState<'arrivee' | 'priorite' | 'localisation'>('arrivee')
+  const [contactZone, setContactZone] = useState('')
   // E-mail de priorité en cours de relecture (rien n'est envoyé avant validation).
   const [prioMail, setPrioMail] = useState<{ mail: PriorityMail; candidate: string } | null>(null)
   // Suite d'étape : date ET heure du prochain contact convenu avec le candidat
@@ -1288,8 +1293,36 @@ export default function App() {
     .filter(({ c }) => isCandidat(c, s.stages))
   const countInactive = s.candidates.filter((c) => isAbandoned(c) && isCandidat(c, s.stages)).length
   // Contacts entrants : avant la bascule, jamais mélangés au process.
-  const contactCands = s.candidates.map((c, i) => ({ c, i }))
+  const contactsBruts = s.candidates.map((c, i) => ({ c, i }))
     .filter(({ c }) => !isAbandoned(c) && isContact(c, s.stages))
+  // Localisations présentes dans la file d'appel — la liste du filtre ne propose
+  // que ce qu'on peut réellement sélectionner.
+  const contactZones = [...new Set(contactsBruts.map(({ c }) => (c.zone || '').trim()).filter((z) => z && z !== PENDING_ZONE))].sort((a, b) => a.localeCompare(b, 'fr'))
+  // Rang de la priorité : l'ordre des paliers réglés (A, B, C…), les contacts
+  // pas encore classés en dernier — ce sont eux qu'on appelle pour les classer,
+  // mais ils ne passent pas devant un A.
+  const prioRang = (code: string): number => {
+    const i = priorityTiers.findIndex((t) => t.code === code)
+    return i >= 0 ? i : 99
+  }
+  const contactsFiltres = contactsBruts.filter(({ c }) => !contactZone || (c.zone || '').trim() === contactZone)
+  // « Arrivée » ne trie pas : c'est l'ordre de la base, celui qu'on a toujours eu.
+  const contactCands = contactTri === 'arrivee' ? contactsFiltres : [...contactsFiltres].sort((a, b) => {
+    if (contactTri === 'priorite') {
+      const d = prioRang(a.c.priority ?? '') - prioRang(b.c.priority ?? '')
+      if (d) return d
+    } else {
+      // Sans localisation choisie, on passe à la fin : on ne peut pas regrouper
+      // un appel sur une région qu'on ne connaît pas.
+      const za = (a.c.zone || '').trim(), zb = (b.c.zone || '').trim()
+      const va = !za || za === PENDING_ZONE, vb = !zb || zb === PENDING_ZONE
+      if (va !== vb) return va ? 1 : -1
+      const d = za.localeCompare(zb, 'fr')
+      if (d) return d
+    }
+    // À égalité : le plus récemment reçu d'abord — il n'a pas encore été appelé.
+    return (b.c.createdAt || '').localeCompare(a.c.createdAt || '')
+  })
   // Micro-modules demandés à l'étape courante du candidat : true = tous faits,
   // false = au moins un en attente, null = aucun module vérifiable (seul le
   // questionnaire a un signal d'achèvement fiable — mêmes règles que les
@@ -1486,6 +1519,36 @@ export default function App() {
                   </button>
                 </div>
               </div>
+              {/* Dans quel ordre décrocher son téléphone. Par priorité quand on
+                  rappelle d'abord les meilleurs dossiers, par localisation quand
+                  on traite une région d'un coup — et le filtre pour n'avoir que
+                  celle-là sous les yeux. */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+                <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Trier par</span>
+                <div style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 999, padding: 3 }}>
+                  {([
+                    ['arrivee', 'Arrivée'],
+                    ['priorite', 'Priorité'],
+                    ['localisation', 'Localisation'],
+                  ] as const).map(([k, lib]) => (
+                    <button key={k} onClick={() => setContactTri(k)}
+                      style={{ border: 'none', borderRadius: 999, padding: '6px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: contactTri === k ? '#fff' : 'transparent', color: contactTri === k ? '#232220' : '#8A847C', boxShadow: contactTri === k ? '0 1px 2px rgba(35,34,32,.12)' : undefined }}>
+                      {lib}
+                    </button>
+                  ))}
+                </div>
+                {contactZones.length > 0 && (
+                  <select value={contactZone} onChange={(e) => setContactZone(e.target.value)} aria-label="Filtrer par localisation"
+                    style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 999, padding: '7px 12px', fontSize: '12.5px', fontFamily: 'inherit', color: contactZone ? '#232220' : '#8A847C', fontWeight: 600, cursor: 'pointer' }}>
+                    <option value="">Toutes les localisations</option>
+                    {contactZones.map((z) => <option key={z} value={z}>{zoneShort(z)}</option>)}
+                  </select>
+                )}
+                {contactZone && (
+                  <button onClick={() => setContactZone('')}
+                    style={{ border: 'none', background: 'none', color: '#8A847C', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Tout afficher</button>
+                )}
+              </div>
               <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
                 <div className="crm-cand-head" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 22px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
                   <span style={{ flex: 1, minWidth: 0 }}>Contact</span>
@@ -1502,7 +1565,9 @@ export default function App() {
                 </div>
                 {contactCands.length === 0 && (
                   <div style={{ padding: '32px 22px', textAlign: 'center', fontSize: '13px', color: '#B8B2A8' }}>
-                    Aucun contact en attente d'appel. Les nouvelles demandes du formulaire arrivent ici.
+                    {contactZone
+                      ? <>Aucun contact à appeler pour « {zoneShort(contactZone)} ». <button onClick={() => setContactZone('')} style={{ border: 'none', background: 'none', color: ACCENT, fontWeight: 600, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Voir toutes les localisations</button></>
+                      : "Aucun contact en attente d'appel. Les nouvelles demandes du formulaire arrivent ici."}
                   </div>
                 )}
                 {contactCands.map(({ c, i }) => {
