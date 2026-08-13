@@ -3819,6 +3819,26 @@ HTML;
 }
 
 /** Convertit un corps texte (avec sauts de ligne) en HTML e-mail : paragraphes, <br>, liens. */
+/**
+ * Libellé lisible d'un lien dans un e-mail.
+ *
+ * Un candidat ne doit pas recevoir « https://crm.atelierby.be/espace-candidat/
+ * #form=4&u=bensaid.florence%40yahoo.com&k=2JU8MH45SB » : c'est illisible, ça
+ * expose son adresse et sa clé d'accès, et ça ressemble à un lien piégé. Le
+ * lien reste le même — seul le texte affiché change.
+ */
+function mail_link_label(string $url): string
+{
+    $u = html_entity_decode($url, ENT_QUOTES, 'UTF-8');
+    if (strpos($u, 'form=') !== false) return 'Ici notre formulaire';
+    if (strpos($u, 'chat=') !== false) return 'Ouvrir la conversation';
+    if (strpos($u, 'calendar.google') !== false || strpos($u, '/calendar/') !== false) return 'Ajouter à mon calendrier';
+    if (strpos($u, 'espace-candidat') !== false || strpos($u, 'acces=') !== false || strpos($u, '#q=') !== false) return 'Mon espace candidat';
+    // Rien de connu : le nom de domaine suffit, la chaîne complète non.
+    $host = (string) (parse_url($u, PHP_URL_HOST) ?: $u);
+    return preg_replace('/^www\./', '', $host);
+}
+
 function text_to_email_html(string $text): string
 {
     $html = '';
@@ -3834,8 +3854,23 @@ function text_to_email_html(string $text): string
                 . '</td></tr></table>';
             continue;
         }
+        // Une ligne qui n'est QU'une URL devient le même bouton, avec un
+        // libellé déduit du lien.
+        if (preg_match('#^(https?://\S+)$#', $raw, $m)) {
+            $url = htmlspecialchars($m[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $lbl = htmlspecialchars(mail_link_label($m[1]), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $html .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr><td align="center">'
+                . '<a href="' . $url . '" style="display:inline-block;width:300px;max-width:92%;box-sizing:border-box;text-align:center;background:#8D1D2C;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:13px 18px;border-radius:999px;font-family:\'Gotham\',-apple-system,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">' . $lbl . '</a>'
+                . '</td></tr></table>';
+            continue;
+        }
         $b = htmlspecialchars($raw, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $b = preg_replace('#(https?://[^\s<]+)#', '<a href="$1" style="color:#8D1D2C;">$1</a>', $b);
+        // Lien au fil du texte : le lien reste entier dans href, mais le texte
+        // affiché devient lisible.
+        $b = preg_replace_callback('#(https?://[^\s<]+)#', static function (array $m): string {
+            return '<a href="' . $m[1] . '" style="color:#8D1D2C;font-weight:600;">'
+                . htmlspecialchars(mail_link_label($m[1]), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</a>';
+        }, $b);
         $html .= '<p style="margin:0 0 14px;">' . str_replace("\n", '<br>', $b) . '</p>';
     }
     return $html !== '' ? $html : '<p style="margin:0;">&nbsp;</p>';
