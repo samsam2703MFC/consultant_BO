@@ -8091,11 +8091,22 @@ try {
         if ($to === '') $to = (string) setting('smtp_from');
         $err = null;
         $reply = null;
+        // Le test porte un lien : c'est la seule façon de voir, dans le message
+        // REÇU, si l'habillage HTML arrive jusqu'au logiciel de messagerie.
+        // Sans HTML, une adresse doit rester écrite en entier pour être
+        // cliquable — le libellé « Ici notre formulaire » n'existe pas en texte.
+        $exemple = rtrim(crm_portal_url(), '/') . '/#q=exemple-de-lien';
+        $corpsTest = "Ceci est un e-mail de test envoyé depuis le CRM L'Atelier By.\n\n"
+            . "Si vous le recevez, la configuration SMTP fonctionne correctement.\n\n"
+            . "Vérification de l'affichage des liens — la ligne ci-dessous doit apparaître "
+            . "comme un bouton, et celle d'après comme « Ici notre formulaire » :\n\n"
+            . "👉 Remplir le questionnaire : " . $exemple . "\n\n"
+            . "Au fil du texte : " . $exemple . " doit se lire, pas s'épeler.";
         $ok = smtp_send(
             $to,
             'Test — Messagerie L\'Atelier By',
-            "Ceci est un e-mail de test envoyé depuis le CRM L'Atelier By.\n\nSi vous le recevez, la configuration SMTP fonctionne correctement.",
-            $err, [], null, [], $reply
+            $corpsTest,
+            $err, [], mail_html_for($corpsTest), [], $reply
         );
         // Le test laisse une trace dans la Messagerie, comme tout autre envoi :
         // « je l'ai reçu dans ma boîte mais je ne le vois pas dans l'appli »
@@ -8117,6 +8128,9 @@ try {
             'ok' => $ok, 'to' => $to, 'error' => $err, 'reply' => $reply,
             'from' => (string) setting('smtp_from'), 'host' => (string) setting('smtp_host'),
             'bcc' => mail_bcc_list($to),
+            // Sans habillage HTML, aucun libellé de lien n'est possible : le
+            // message part en texte brut, adresses écrites en entier.
+            'html' => mail_html_enabled(),
         ], $ok ? 200 : 502);
     }
     // Tester la connexion Google Agenda (création + suppression d'un événement témoin).

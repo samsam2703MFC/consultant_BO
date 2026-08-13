@@ -1271,12 +1271,14 @@ export type MailTest = {
   /** Expéditeur et serveur réellement utilisés — un test « envoyé » mais jamais
    *  reçu se joue presque toujours sur ces deux valeurs. */
   from?: string; host?: string; bcc?: string[]
+  /** Habillage HTML actif ? Sans lui, les liens partent en toutes lettres. */
+  html?: boolean
 }
 export async function testEmail(to?: string): Promise<MailTest> {
   try {
     const r = await apiFetch('/settings/test-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to }) })
     const d = await r.json().catch(() => null)
-    if (r.ok && d && d.ok) return { ok: true, to: d.to, reply: d.reply, from: d.from, host: d.host, bcc: d.bcc }
+    if (r.ok && d && d.ok) return { ok: true, to: d.to, reply: d.reply, from: d.from, host: d.host, bcc: d.bcc, html: d.html }
     return { ok: false, error: (d && d.error) || `HTTP ${r.status}` }
   } catch { return { ok: false, error: 'network' } }
 }

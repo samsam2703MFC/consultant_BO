@@ -782,6 +782,7 @@ function SmtpSettingsModal({ settings, onClose, onPersist }: { settings: AiSetti
       ? { ok: true, text: `Accepté par ${r.host || 'le serveur'} pour ${r.to || testTo}, expédié depuis ${r.from || '?'}.`
           + (r.reply ? ` Réponse : « ${r.reply} ».` : '')
           + (r.bcc && r.bcc.length ? ` Copie cachée : ${r.bcc.join(', ')}.` : '')
+          + (r.html === false ? ' ⚠ Habillage HTML désactivé : les liens partiront en toutes lettres — activez-le dans Paramètres → E-mail pour lire « Ici notre formulaire ».' : '')
           + ' Si rien n\'arrive : regardez les indésirables, puis demandez à votre hébergeur de tracer ce message.' }
       : { ok: false, text: `Échec de l'envoi : ${r.error || 'erreur inconnue'}` })
   }

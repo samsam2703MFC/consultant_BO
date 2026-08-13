@@ -1082,7 +1082,8 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
     setTesting(false); setPass('')
     setMsg(t.ok
       ? { ok: true, text: `Accepté par ${t.host || 'le serveur'} pour ${t.to || testTo}, expédié depuis ${t.from || '?'}.`
-          + (t.reply ? ` Réponse : « ${t.reply} ».` : '') }
+          + (t.reply ? ` Réponse : « ${t.reply} ».` : '')
+          + (t.html === false ? ' ⚠ Habillage HTML désactivé : les liens partiront en toutes lettres.' : '') }
       : { ok: false, text: `Échec de l'envoi : ${t.error || 'erreur'}` })
   }
 
