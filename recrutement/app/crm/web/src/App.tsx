@@ -6,6 +6,7 @@ import {
   isCandidat, isContact, basculeIdx,
 } from './data'
 import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone, dueLabel } from './Priority'
+import { StageWizard, type WizCanal, type WizCap } from './StageWizard'
 import { PriorityScoreModal, PriorityCell } from './PriorityScore'
 import { ReconcileBlock } from './ReconcileBlock'
 import { RequalifyModal, type RequalifyOutcome } from './Requalify'
@@ -1241,6 +1242,31 @@ export default function App() {
   })
   const candClosed = cd?.closed ?? false
   const atLast = cd ? csidx >= N - 1 && !candClosed : false
+  // Ce qui peut réellement partir depuis l'étape en cours : un canal impossible
+  // est barré avec son motif plutôt que d'échouer après le clic. Même règle que
+  // la modale de renvoi — c'est la même question posée au même endroit.
+  const wizCaps: Record<WizCanal, WizCap> = (() => {
+    const vide: WizCap = { ok: false, raison: '' }
+    if (!cd || !mStage) return { email: vide, sms: vide, whatsapp: vide }
+    const court = (mStage.smsBody ?? '').trim()
+    const tel = (cd.phone ?? '').trim()
+    const modeleMail = (mStage.subject || '').trim() !== '' || (mStage.body || '').trim() !== ''
+    const courtKo = !tel ? `Aucun numéro de téléphone sur la fiche de ${cd.name}.`
+      : !settings?.twilioConfigured ? 'Twilio n’est pas connecté (Paramètres → Intégrations).'
+        : !court ? `Aucun texte court sur « ${mStage.name} » — rédigez-le dans Paramètres → Étapes.` : ''
+    return {
+      email: !cd.email ? { ok: false, raison: `Aucune adresse e-mail sur la fiche de ${cd.name}.` }
+        : !settings?.smtpConfigured ? { ok: false, raison: 'L’e-mail n’est pas connecté (⚙ dans Messagerie).' }
+          : !modeleMail ? { ok: false, raison: `Aucun modèle d’e-mail sur « ${mStage.name} ».` }
+            : { ok: true },
+      sms: courtKo ? { ok: false, raison: courtKo } : { ok: true },
+      whatsapp: courtKo ? { ok: false, raison: courtKo }
+        : !(settings?.twilioWhatsappFrom ?? '').trim() ? { ok: false, raison: 'Aucun expéditeur WhatsApp validé (Paramètres → Rendez-vous).' }
+          : { ok: true },
+    }
+  })()
+  const wizHasForm = !!cd && stageModules.some((m) => m.stageIdx === csidx && m.enabled && m.moduleKey === 'questionnaire'
+    && Number((m.config as { formId?: number } | null)?.formId ?? 0) > 0)
   // Étape bloquante : ni document ni module requis ne doit manquer pour avancer.
   const blockedByReq = !!(cd && mStage && mStage.blocking && (missingReq + missingReqMods) > 0)
   const canAdvance = cd ? csidx < N - 1 && !blockedByReq && !candClosed : false
@@ -2513,33 +2539,32 @@ export default function App() {
                 </div>
               </div>
               <div style={{ padding: 24 }}>
-                {/* Toutes les actions du dossier au même endroit. Elles étaient
-                    dispersées — écrire dans l'en-tête, replanifier et rendez-vous
-                    dans le bandeau, envoyer dans le fil, imprimer à deux
-                    endroits — et il fallait connaître la fiche pour savoir où
-                    cliquer. Une barre, des verbes, dans l'ordre où l'on s'en
-                    sert. Chacune agit sur l'ÉTAPE EN COURS. */}
-                {!candClosed && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18 }}>
-                    {([
-                      ['✉', 'Écrire', `Écrire à ${cd.name}`, () => setCompose(cd.name), true],
-                      ['↻', 'Renvoyer', `Renvoyer le message de l'étape « ${mStage?.name ?? ''} » — e-mail, SMS ou WhatsApp`, () => setResendIdx(csidx), false],
-                      ['📅', 'Rendez-vous', 'Planifier le rendez-vous de l’étape suivante', () => { forceStepRef.current = 'rdv'; set({ stageModalOpen: true, viewStage: null }) }, false],
-                      ['⏰', 'Replanifier', 'Poser (ou déplacer) le prochain point de contact', () => { forceStepRef.current = 'contact'; set({ stageModalOpen: true, viewStage: null }) }, false],
-                      ['↯', 'Requalifier', 'Le garder autrement, ou arrêter le parcours', () => setRequal(cd.name), false],
-                      ['🖨', 'Imprimer', 'Imprimer le dossier', () => window.print(), false],
-                    ] as const).map(([ic, texte, aide, action, fort]) => (
-                      <button key={texte} onClick={action} title={aide}
-                        style={{
-                          display: 'inline-flex', alignItems: 'center', gap: 7, height: 36, borderRadius: 999,
-                          border: fort ? '1px solid rgba(141,29,44,.3)' : '1px solid rgba(35,34,32,.14)',
-                          background: fort ? '#F9EEF0' : '#fff', color: fort ? ACCENT : '#3A3833',
-                          padding: '0 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-                        }}>
-                        <span aria-hidden style={{ fontSize: 13 }}>{ic}</span>{texte}
-                      </button>
-                    ))}
-                  </div>
+                {/* Le ruban de décision — le même geste sur chaque dossier.
+                    Les actions étaient dispersées (écrire dans l'en-tête,
+                    replanifier et rendez-vous dans le bandeau, envoyer dans le
+                    fil) : six manières de poser la même question. Une seule
+                    ici, en trois temps, avec le fil à côté pour relire ce qui
+                    s'est dit avant de choisir. Toujours sur l'ÉTAPE EN COURS. */}
+                {!candClosed && mStage && (
+                  <StageWizard
+                    candidate={cd.name} stageName={mStage.name} stageNum={csidx + 1} stageTotal={N}
+                    caps={wizCaps}
+                    defauts={{ email: mStage.notifyEmail !== false, sms: !!mStage.notifySms, whatsapp: !!mStage.notifyWhatsapp }}
+                    hasForm={wizHasForm}
+                    apercu={applyVars(mStage.subject || '', buildVars(cd, mStage, settings, nextAppointment(candAppts)))}
+                    fil={timelineItems(candMsgs, candAppts, cd.notes, s.stages, csidx).slice(0, 5)
+                      .map((it) => ({ icon: it.icon || '📞', title: it.title, sub: it.sub }))}
+                    onStop={() => setRequal(cd.name)}
+                    onRelancer={(canaux, avecForm) => {
+                      if (canaux.includes('email')) void sendStageEmail(cd, mStage, csidx, { withForm: avecForm })
+                      const courts = canaux.filter((k): k is 'sms' | 'whatsapp' => k !== 'email')
+                      if (courts.length) void sendStageShortMessage(cd, mStage, csidx, { canaux: courts, withForm: avecForm })
+                    }}
+                    onRdv={() => { forceStepRef.current = 'rdv'; set({ stageModalOpen: true, viewStage: null }) }}
+                    onRappel={() => { forceStepRef.current = 'contact'; set({ stageModalOpen: true, viewStage: null }) }}
+                    onValider={() => { forceStepRef.current = 'valider'; set({ stageModalOpen: true, viewStage: null }) }}
+                    onEcrire={() => setCompose(cd.name)}
+                  />
                 )}
                 {/* « Prochaine étape » : la fiche affiche beaucoup, mais ne
                     concluait nulle part — et surtout, elle ne disait pas QUI
@@ -4815,9 +4840,14 @@ function PinnedNotes({ notes, onToggleStar }: { notes: Note[]; onToggleStar: (id
  *  sections repliables. Un e-mail est rattaché à l'étape dont il porte le nom
  *  en tag (les e-mails d'étape le portent) ; sinon il tombe dans « Hors étape ».
  *  Les rendez-vous suivent l'étape du candidat au moment où on l'ouvre. */
-function CandidateTimeline({ messages, appointments, notes, stages, currentStage, onToggleStar }: { messages: Message[]; appointments: Appointment[]; notes: Note[]; stages: Stage[]; currentStage: number; onToggleStar: (idx: number) => void }) {
+type TimelineItem = { icon: string; title: string; sub: string; when: string; sort: number; stage: number; note?: { idx: number; private: boolean }; call?: boolean }
+
+/** Le fil d'un dossier, à plat et trié du plus récent au plus ancien.
+ *  Extrait de CandidateTimeline pour que le ruban de décision montre
+ *  EXACTEMENT le même fil, en plus court — deux lectures d'une seule vérité. */
+function timelineItems(messages: Message[], appointments: Appointment[], notes: Note[], stages: Stage[], currentStage: number): TimelineItem[] {
   const fmt = (t: number) => new Date(t).toLocaleDateString('fr-BE', { day: '2-digit', month: 'short', year: '2-digit' }) + ' · ' + new Date(t).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
-  type Item = { icon: string; title: string; sub: string; when: string; sort: number; stage: number; note?: { idx: number; private: boolean }; call?: boolean }
+  type Item = TimelineItem
   const items: Item[] = []
   const stageOf = (tags?: string[]) => {
     if (!tags) return -1
@@ -4863,8 +4893,18 @@ function CandidateTimeline({ messages, appointments, notes, stages, currentStage
       when: '', sort: 9e15 - gi, stage, note: { idx: gi, private: n.private }, call: isCall ? n.subType === 'repondu' : undefined,
     })
   })
-  if (items.length === 0) return null
   items.sort((x, y) => y.sort - x.sort)
+  return items
+}
+
+/** Fil d'activité (e-mails, rendez-vous) regroupé par étape du parcours, en
+ *  sections repliables. Un e-mail est rattaché à l'étape dont il porte le nom
+ *  en tag (les e-mails d'étape le portent) ; sinon il tombe dans « Hors étape ».
+ *  Les rendez-vous suivent l'étape du candidat au moment où on l'ouvre. */
+function CandidateTimeline({ messages, appointments, notes, stages, currentStage, onToggleStar }: { messages: Message[]; appointments: Appointment[]; notes: Note[]; stages: Stage[]; currentStage: number; onToggleStar: (idx: number) => void }) {
+  type Item = TimelineItem
+  const items = timelineItems(messages, appointments, notes, stages, currentStage)
+  if (items.length === 0) return null
   // Groupes : une étape par bloc (celles qui ont de l'activité), plus « Hors étape ».
   const groups: { key: string; title: string; items: Item[] }[] = []
   stages.forEach((st, i) => {
