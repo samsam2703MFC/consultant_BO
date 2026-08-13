@@ -57,6 +57,16 @@ export default function DayQueue({ reminders, candidates, stages, priorityTiers,
       .sort((a, b) => (RANK[a.priority] ?? 4) - (RANK[b.priority] ?? 4) || toDate(a.dueAt).getTime() - toDate(b.dueAt).getTime())
   }, [reminders])
 
+  // Ce qui vient APRÈS aujourd'hui. Une file vide ne dit pas « rien à faire » :
+  // elle dit « rien aujourd'hui ». Sans la suite affichée, on referme l'écran
+  // sans savoir si le prochain appel est demain ou dans trois semaines.
+  const aVenir = useMemo(() => {
+    const finJour = new Date(); finJour.setHours(23, 59, 59, 999)
+    return reminders
+      .filter((r) => toDate(r.dueAt).getTime() > finJour.getTime())
+      .sort((a, b) => toDate(a.dueAt).getTime() - toDate(b.dueAt).getTime())
+  }, [reminders])
+
   // Reportés « à plus tard » dans cette session : ils repassent en fin de file
   // sans rien écrire en base — le rappel reste dû.
   const [skipped, setSkipped] = useState<number[]>([])
@@ -111,11 +121,56 @@ export default function DayQueue({ reminders, candidates, stages, priorityTiers,
     return () => window.removeEventListener('keydown', h)
   }, [cur, busy])
 
+  /** « sam. 15/08 · 09:30 » — pour la colonne étroite, où la date longue
+   *  mangerait le nom du candidat. */
+  const quandCourt = (iso: string) => {
+    const d = toDate(iso)
+    if (isNaN(d.getTime())) return iso
+    return d.toLocaleDateString('fr-BE', { weekday: 'short', day: '2-digit', month: '2-digit' })
+      + ' · ' + d.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
+  }
+
+  /** Les prochains rappels, hors aujourd'hui : qui, quand, et à quel titre. */
+  const listeAVenir = (max: number, etroit = false) => (
+    <>
+      {aVenir.slice(0, max).map((r, i) => (
+        <button key={r.id} onClick={() => onAction('fiche', r.candidate)} title={`Ouvrir le dossier de ${r.candidate}`}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', fontFamily: FONT,
+            padding: '8px 13px', border: 'none', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none',
+            background: 'none', fontSize: '12px', cursor: 'pointer',
+          }}>
+          <PriorityBadge code={r.priority} tiers={priorityTiers} compact />
+          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.candidate}</span>
+          {/* Colonne de largeur fixe : les dates restent alignées. */}
+          <span style={{ width: etroit ? 118 : 180, flex: '0 0 auto', textAlign: 'right', color: '#8A847C', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{etroit ? quandCourt(r.dueAt) : dueLabel(r.dueAt)}</span>
+        </button>
+      ))}
+      {aVenir.length > max && (
+        <div style={{ padding: '8px 13px', fontSize: '11.5px', color: '#B8B2A8' }}>+ {aVenir.length - max} autre{aVenir.length - max > 1 ? 's' : ''}…</div>
+      )}
+    </>
+  )
+
   if (due.length === 0) {
     return (
-      <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '26px 22px', textAlign: 'center' }}>
-        <div style={{ fontSize: '15px', fontWeight: 600, marginBottom: 4 }}>La file est vide 🎉</div>
-        <div style={{ fontSize: '12.5px', color: '#8A847C' }}>Aucun rappel échu ni prévu aujourd'hui.</div>
+      <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden' }}>
+        <div style={{ padding: '20px 22px 16px', textAlign: 'center' }}>
+          <div style={{ fontSize: '15px', fontWeight: 600, marginBottom: 4 }}>Rien à appeler aujourd'hui 🎉</div>
+          <div style={{ fontSize: '12.5px', color: '#8A847C' }}>
+            {aVenir.length === 0
+              ? 'Aucun rappel en attente — posez-en un depuis une fiche.'
+              : <>Prochain rappel : <b style={{ color: '#232220' }}>{aVenir[0].candidate}</b>, {dueLabel(aVenir[0].dueAt)}.</>}
+          </div>
+        </div>
+        {aVenir.length > 0 && (
+          <>
+            <div style={{ padding: '9px 13px', background: '#F9F8F5', borderTop: '1px solid rgba(35,34,32,.08)', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 700 }}>
+              À venir · {aVenir.length} rappel{aVenir.length > 1 ? 's' : ''}
+            </div>
+            {listeAVenir(8)}
+          </>
+        )}
       </div>
     )
   }
@@ -201,6 +256,16 @@ export default function DayQueue({ reminders, candidates, stages, priorityTiers,
           </div>
         ))}
         {due.length > 12 && <div style={{ padding: '8px 13px', fontSize: '11.5px', color: '#B8B2A8' }}>+ {due.length - 12} autres…</div>}
+        {/* Ce qui suit la journée : vider la file ne doit pas cacher que
+            quelqu'un est à rappeler demain matin. */}
+        {aVenir.length > 0 && (
+          <>
+            <div style={{ padding: '9px 13px', background: '#F9F8F5', borderTop: '1px solid rgba(35,34,32,.08)', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 700 }}>
+              À venir · {aVenir.length}
+            </div>
+            {listeAVenir(4, true)}
+          </>
+        )}
       </div>
     </div>
   )
