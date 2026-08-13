@@ -222,6 +222,13 @@ export function PriorityMailModal({ mail, candidate, onClose, onSent, smsReady, 
         ) : (
           <div style={{ fontSize: '12px', color: '#B8B2A8', marginBottom: 14 }}>Aucun document joint à cette priorité.</div>
         )}
+        {/* Le questionnaire ne s'attache pas au message : il y entre comme un
+            lien connecté. Le dire évite de le chercher en pièce jointe. */}
+        {mail.formId && mail.formId > 0 ? (
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F1ECE4', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', color: '#5C5950', margin: '0 0 14px 8px' }}>
+            📝 <b style={{ fontWeight: 600, color: '#232220' }}>{mail.formName || 'questionnaire'}</b> — lien dans le message
+          </div>
+        ) : null}
         <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '11px 13px', marginBottom: 14 }}>
           <label style={{ ...lbl, marginBottom: 6 }}>Prochain point dans l'agenda</label>
           <input type="date" value={nextAt} onChange={(e) => setNextAt(e.target.value)}

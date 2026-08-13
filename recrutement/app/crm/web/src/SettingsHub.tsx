@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type AdCampaign, type Campaign, listPriorities, listDocuments, type PriorityTier, type PriorityTierEdit, type DocItem, testSms } from './api'
+import { listForms, type CrmForm, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type AdCampaign, type Campaign, listPriorities, listDocuments, type PriorityTier, type PriorityTierEdit, type DocItem, testSms } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
@@ -442,11 +442,13 @@ function ClosureReasonsBlock({ settings, onSaved }: { settings: AiSettings; onSa
 function PriorityTiersBlock() {
   const [tiers, setTiers] = useState<PriorityTier[]>([])
   const [docs, setDocs] = useState<DocItem[]>([])
+  const [forms, setForms] = useState<CrmForm[]>([])
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   useEffect(() => {
     void listPriorities().then(setTiers)
     void listDocuments().then((all) => setDocs(all.filter((d) => !d.prospect)))
+    void listForms().then((all) => setForms(all.filter((f) => !f.archived)))
   }, [])
   const patch = (code: string, k: keyof PriorityTier, v: string | number | boolean) =>
     setTiers((l) => l.map((t) => (t.code === code ? { ...t, [k]: v } : t)))
@@ -456,7 +458,8 @@ function PriorityTiersBlock() {
     tiers.forEach((t) => {
       payload[t.code] = {
         label: t.label, action: t.action, amount: Number(t.amount) || 0, repeat: !!t.repeat,
-        documentId: Number(t.documentId) || 0, mailSubject: t.mailSubject, mailBody: t.mailBody,
+        documentId: Number(t.documentId) || 0, formId: Number(t.formId) || 0,
+        mailSubject: t.mailSubject, mailBody: t.mailBody,
         mailTrigger: t.mailTrigger || 'rappel',
       }
     })
@@ -469,7 +472,7 @@ function PriorityTiersBlock() {
   return (
     <Section icon="🎯" title="Priorités A / B / C / D" subtitle="Le délai de rappel, le document et l'e-mail proposés pour chaque priorité."
       status={<Dot on={tiers.some((t) => t.hasMail)} />}
-      help={<>Classer un candidat pose sa priorité et <b>planifie un rappel interne</b> selon le délai ci-dessous. Avec la <b>relance automatique</b>, valider ce rappel (« 📞 Fait ») en repose aussitôt un autre au même délai : le candidat reste dans la boucle au lieu d'en sortir — c'est ce qu'on veut pour les <b>C et D</b>, qui reviennent tous les 15 / 30 jours. Pour A et B, l'étape suivante prend le relais, la case reste décochée. Si la priorité porte un <b>e-mail</b>, un bouton « Envoyer le modèle » apparaît sur sa fiche : rien ne part sans votre relecture. Le <b>document</b> proposé vient de la bibliothèque (Paramètres → Documents) et doit être <b>générique</b>, c'est-à-dire rattaché à aucun candidat. Variables disponibles dans l'objet et le corps : {'{prenom} {nom} {etape} {zone} {date} {portail}'}.</>}>
+      help={<>Classer un candidat pose sa priorité et <b>planifie un rappel interne</b> selon le délai ci-dessous. Avec la <b>relance automatique</b>, valider ce rappel (« 📞 Fait ») en repose aussitôt un autre au même délai : le candidat reste dans la boucle au lieu d'en sortir — c'est ce qu'on veut pour les <b>C et D</b>, qui reviennent tous les 15 / 30 jours. Pour A et B, l'étape suivante prend le relais, la case reste décochée. Si la priorité porte un <b>e-mail</b>, un bouton « Envoyer le modèle » apparaît sur sa fiche : rien ne part sans votre relecture. Le <b>document</b> proposé vient de la bibliothèque (Paramètres → Documents) et doit être <b>générique</b>, c'est-à-dire rattaché à aucun candidat. Le <b>questionnaire</b> ne s'attache pas au message : il y entre comme un <b>lien connecté</b> (le candidat arrive directement sur ses questions, sans mot de passe à retaper) — placez {'{formulaire}'} où vous voulez dans le corps, sinon le bouton part en pied d'e-mail. Variables disponibles dans l'objet et le corps : {'{prenom} {nom} {etape} {zone} {date} {portail} {formulaire}'}.</>}>
       {tiers.length === 0 && <p style={lcHint}>Chargement des priorités…</p>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {tiers.map((t) => (
@@ -504,6 +507,18 @@ function PriorityTiersBlock() {
                   <option value="0">Aucun document</option>
                   {docs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
+              </div>
+              {/* Questionnaire de la réponse : un A qu'on rappelle sous 48 h
+                  peut repartir avec ses questions de qualification, sans
+                  attendre une étape du parcours. */}
+              <div style={{ flex: 1, minWidth: 230 }}>
+                <label style={label}>Questionnaire joint</label>
+                <select style={{ ...input, appearance: 'auto', cursor: 'pointer', padding: '7px 10px', fontSize: '13px' }}
+                  value={String(t.formId ?? 0)} onChange={(e) => patch(t.code, 'formId', Number(e.target.value))}>
+                  <option value="0">Aucun questionnaire</option>
+                  {forms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                </select>
+                {forms.length === 0 && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5 }}>Aucun questionnaire — créez-en dans Paramètres → Questionnaires.</div>}
               </div>
             </div>
             <div style={{ marginBottom: 10 }}>

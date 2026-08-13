@@ -505,6 +505,8 @@ export type PriorityTier = {
   repeat: boolean
   /** Modèle commercial de la priorité : document joint + e-mail au candidat. */
   documentId: number; documentName: string; mailSubject: string; mailBody: string; hasMail: boolean
+  /** Questionnaire joint à la réponse (0 = aucun) — lien connecté dans l'e-mail. */
+  formId: number; formName: string
   /** 'classement' = e-mail proposé dès le classement · 'rappel' = après l'appel. */
   mailTrigger: string
   /** Textes d'origine, pour rétablir le modèle proposé depuis les réglages. */
@@ -513,13 +515,14 @@ export type PriorityTier = {
 /** Champs d'un modèle de priorité que le métier peut ajuster. */
 export type PriorityTierEdit = {
   label: string; action: string; amount: number; repeat: boolean
-  documentId: number; mailSubject: string; mailBody: string; mailTrigger: string
+  documentId: number; formId: number; mailSubject: string; mailBody: string; mailTrigger: string
 }
 /** E-mail de priorité préparé par le serveur — variables déjà remplacées. */
 export type PriorityMail = {
   ok: boolean; reason?: string; code?: string; label?: string
   to?: string; subject?: string; body?: string
   documentId?: number; documentName?: string; sentAt?: string
+  formId?: number; formName?: string
   /** Date proposée pour le rappel de suivi, dérivée du délai de la priorité. */
   nextAt?: string
 }
