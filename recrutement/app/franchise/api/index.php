@@ -238,6 +238,36 @@ function fl_geo_ensure(PDO $pdo): void
  * coup n'attendra pas trente secondes, elle en résoudra quelques-uns et les
  * suivants viendront aux visites d'après, une fois le cache rempli.
  */
+/**
+ * GET tout simple, par cURL d'abord.
+ *
+ * Beaucoup d'hébergements mutualisés désactivent `allow_url_fopen` : sur ces
+ * serveurs, `file_get_contents('https://…')` échoue toujours, sans un mot, et
+ * le géocodage n'aurait jamais pu aboutir. cURL est presque toujours là ;
+ * `file_get_contents` reste le filet de sécurité. Rend null en cas d'échec.
+ */
+function fl_http_get(string $url, int $timeout = 6): ?string
+{
+    $ua = 'AtelierBy-Landing/1.0 (recrutement@atelierby.be)';
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_CONNECTTIMEOUT => $timeout, CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_USERAGENT => $ua,
+        ]);
+        $out = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if (is_string($out) && $code >= 200 && $code < 300) return $out;
+        return null;
+    }
+    if (!ini_get('allow_url_fopen')) return null;
+    $ctx = stream_context_create(['http' => ['timeout' => $timeout, 'header' => 'User-Agent: ' . $ua . "\r\n"]]);
+    $raw = @file_get_contents($url, false, $ctx);
+    return is_string($raw) && $raw !== '' ? $raw : null;
+}
+
 function fl_geo_lookup(PDO $pdo, string $q, int &$budget): ?array
 {
     static $dernier = 0.0;
@@ -264,11 +294,10 @@ function fl_geo_lookup(PDO $pdo, string $q, int &$budget): ?array
     if ($attente > 0) usleep((int) ($attente * 1000000));
     $dernier = microtime(true);
     $url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=be&q=' . rawurlencode($q);
-    $ctx = stream_context_create(['http' => ['timeout' => 6, 'header' => "User-Agent: AtelierBy-Landing/1.0 (recrutement@atelierby.be)\r\n"]]);
     $lat = null; $lng = null; $ok = 0;
     try {
-        $raw = @file_get_contents($url, false, $ctx);
-        $d = $raw ? json_decode($raw, true) : null;
+        $raw = fl_http_get($url);
+        $d = $raw !== null ? json_decode($raw, true) : null;
         if (is_array($d) && isset($d[0]['lat'], $d[0]['lon'])) { $lat = (float) $d[0]['lat']; $lng = (float) $d[0]['lon']; $ok = 1; }
     } catch (Throwable $e) { /* réseau : on mémorise l'échec */ }
     try {
@@ -507,6 +536,59 @@ if ($method === 'GET' && $path === '/zones') {
  * publier (« Sur le site ») et su géolocaliser — un point sans coordonnées ne
  * se place nulle part, l'omettre vaut mieux que le poser au hasard.
  */
+/**
+ * Auto-diagnostic de la carte (`/map?diag=1`).
+ *
+ * Une carte vide peut l'être pour cinq raisons — table absente, aucune ligne,
+ * statut hors périmètre, adresse jamais géocodée, appels réseau interdits par
+ * l'hébergeur. De l'extérieur elles se ressemblent toutes. Cette réponse les
+ * distingue en un coup d'œil : uniquement des compteurs, aucune adresse ni
+ * nom de client.
+ */
+function landing_map_diag(PDO $pdo): array
+{
+    $d = ['reseau' => [
+        'curl' => function_exists('curl_init'),
+        'allow_url_fopen' => (bool) ini_get('allow_url_fopen'),
+    ]];
+    // Un appel réel : c'est la seule preuve qui vaille.
+    $t = microtime(true);
+    $essai = fl_http_get('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=be&q=' . rawurlencode('1000 Bruxelles, Belgique'));
+    $d['reseau']['appel_test'] = $essai !== null ? 'ok' : 'échec';
+    $d['reseau']['ms'] = (int) ((microtime(true) - $t) * 1000);
+
+    foreach (['shops', 'atelier_db.shops'] as $t2) {
+        try {
+            $n = (int) $pdo->query('SELECT COUNT(*) FROM ' . $t2)->fetchColumn();
+            $cols = [];
+            foreach ($pdo->query('SHOW COLUMNS FROM ' . $t2) as $c) $cols[] = strtolower((string) $c['Field']);
+            $d['shops'] = ['table' => $t2, 'lignes' => $n, 'colonnes' => $cols];
+            break;
+        } catch (Throwable $e) { /* table absente ici */ }
+    }
+    if (!isset($d['shops'])) $d['shops'] = ['table' => null];
+
+    try {
+        $st = $pdo->query('SELECT crm_loc_statut s, COUNT(*) n,
+                                  SUM(crm_loc_code_postal IS NULL OR crm_loc_code_postal = "") sans_cp
+                             FROM crm_loc GROUP BY crm_loc_statut');
+        $d['crm_loc'] = [];
+        foreach ($st as $r) $d['crm_loc'][(string) $r['s']] = ['lignes' => (int) $r['n'], 'sans_code_postal' => (int) $r['sans_cp']];
+    } catch (Throwable $e) { $d['crm_loc'] = 'table absente'; }
+
+    try {
+        $d['cache_geo'] = [
+            'total' => (int) $pdo->query('SELECT COUNT(*) FROM fl_geo_cache')->fetchColumn(),
+            'resolus' => (int) $pdo->query('SELECT COUNT(*) FROM fl_geo_cache WHERE ok = 1')->fetchColumn(),
+        ];
+    } catch (Throwable $e) { $d['cache_geo'] = 'cache absent'; }
+
+    try {
+        $d['emplacements_publies'] = (int) $pdo->query('SELECT COUNT(*) FROM cd_opportunities WHERE on_landing = 1 AND archived = 0')->fetchColumn();
+    } catch (Throwable $e) { $d['emplacements_publies'] = 'colonne absente'; }
+    return $d;
+}
+
 if ($method === 'GET' && $path === '/map') {
     // Les deux sources sont indépendantes : un CRM sans colonnes de coordonnées
     // ne doit pas effacer les magasins ouverts de la carte, et l'inverse non
@@ -567,6 +649,7 @@ if ($method === 'GET' && $path === '/map') {
             'lat' => (float) $r['lat'], 'lng' => (float) $r['lng'],
         ];
     }
+    if (!empty($_GET['diag'])) out(['points' => count($points), 'diag' => landing_map_diag(db())]);
     out(['points' => $points, 'ready' => true]);
 }
 if ($method === 'GET' && $path === '/photos') {
