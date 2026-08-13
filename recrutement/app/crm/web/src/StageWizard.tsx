@@ -38,11 +38,22 @@ const CANAUX: { k: WizCanal; icone: string; nom: string }[] = [
   { k: 'whatsapp', icone: '🟢', nom: 'WhatsApp' },
 ]
 
+/**
+ * Un seul gabarit de pastille pour tout le ruban : même hauteur, même largeur,
+ * mêmes coins. Des boutons de tailles différentes se lisent comme des
+ * importances différentes — ici ce sont des choix de même rang, ils doivent
+ * s'aligner en colonnes d'une ligne à l'autre (règle d'UI du projet).
+ */
+const H_CHIP = 34
+const L_CHIP = 138
 const chipStyle = (on: boolean, bloque = false): React.CSSProperties => ({
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+  height: H_CHIP, width: L_CHIP, flex: '0 0 auto', boxSizing: 'border-box',
   border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.16)'),
   background: on ? ACCENT : '#fff', color: on ? '#fff' : bloque ? '#B8B2A8' : '#3A3833',
-  borderRadius: 999, padding: '6px 12px', fontSize: '12px', fontWeight: 600,
+  borderRadius: 9, padding: '0 10px', fontSize: '12px', fontWeight: 600,
   cursor: bloque ? 'not-allowed' : 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
+  overflow: 'hidden', textOverflow: 'ellipsis',
   opacity: bloque ? .55 : 1, textDecoration: bloque ? 'line-through' : 'none',
 })
 
@@ -112,8 +123,11 @@ export function StageWizard({
   )
 
   return (
-    <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: 22 }}>
-      <div style={{ flex: '1 1 560px', minWidth: 0 }}>
+    <div style={{ marginBottom: 22 }}>
+      <div>
+        {/* Les trois temps occupent toute la largeur : à l'étroit dans deux
+            tiers d'écran, les pastilles passaient à la ligne et la décision
+            se lisait sur trois hauteurs. */}
         <div style={{ display: 'flex', border: '1px solid ' + BD, borderRadius: 14, overflow: 'hidden', background: '#F9F8F5' }}>
           {pas(1, 'On continue ?', suite === true, suite === null, suite === true
             ? <button onClick={() => { setSuite(null); setAction(null) }} title="Revenir sur cette réponse"
@@ -182,31 +196,37 @@ export function StageWizard({
         )}
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
-          <button onClick={onStop} style={{ ...chipStyle(false), color: '#9B2C2C', borderColor: 'rgba(155,44,44,.3)', padding: '8px 14px' }}>
+          {/* Mêmes coins, même hauteur, même largeur que les pastilles du
+              ruban : deux boutons de tailles différentes se liraient comme
+              deux importances différentes. */}
+          <button onClick={onStop} style={{ ...chipStyle(false), width: 'auto', minWidth: L_CHIP, padding: '0 16px', color: '#9B2C2C', borderColor: 'rgba(155,44,44,.3)' }}>
             ⛔ Stop — arrêter ou requalifier
           </button>
           <button onClick={lancer} disabled={!pret}
             style={{
-              border: 'none', borderRadius: 999, padding: '10px 20px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit',
-              background: pret ? ACCENT : '#F1ECE4', color: pret ? '#fff' : '#B8B2A8', cursor: pret ? 'pointer' : 'default',
+              ...chipStyle(false), width: 'auto', minWidth: L_CHIP, padding: '0 20px', fontSize: '12.5px',
+              border: 'none', background: pret ? ACCENT : '#F1ECE4', color: pret ? '#fff' : '#B8B2A8',
+              cursor: pret ? 'pointer' : 'default',
             }}>{act?.cta ?? 'Confirmer'}</button>
         </div>
       </div>
 
-      {/* Le fil, à côté et non dessous : c'est ce qu'on relit avant de choisir. */}
-      <div style={{ flex: '1 1 300px', maxWidth: 360, minWidth: 260, borderLeft: '1px solid ' + BD, paddingLeft: 18 }}>
+      {/* Le fil sous le ruban, sur toute la largeur : le détail de chaque
+          échange tient enfin sur une ligne au lieu d'être coupé dans une
+          colonne de 300 px. */}
+      <div style={{ marginTop: 16, borderTop: '1px solid ' + BD, paddingTop: 13 }}>
         <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 9 }}>
           Fil du dossier · étape {stageNum}/{stageTotal}
         </div>
         {fil.length === 0
           ? <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Rien d'échangé pour l'instant.</div>
           : fil.map((f, i) => (
-            <div key={i} style={{ display: 'flex', gap: 10, padding: '8px 0', borderTop: i ? '1px solid rgba(35,34,32,.07)' : 'none' }}>
+            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '8px 0', borderTop: i ? '1px solid rgba(35,34,32,.07)' : 'none' }}>
               <span style={{ width: 24, height: 24, flex: '0 0 auto', borderRadius: 7, background: '#F9F8F5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>{f.icon}</span>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '12.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.title}</div>
-                <div style={{ fontSize: '11px', color: '#8A847C', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.sub}</div>
-              </div>
+              <div style={{ flex: 1, minWidth: 0, fontSize: '12.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.title}</div>
+              {/* Colonne de largeur FIXE : le détail reste aligné d'une ligne
+                  à l'autre, quelle que soit la longueur du titre. */}
+              <div style={{ width: 260, flex: '0 0 auto', fontSize: '11.5px', color: '#8A847C', textAlign: 'right', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.sub}</div>
             </div>
           ))}
       </div>
