@@ -8051,6 +8051,20 @@ try {
             "Ceci est un e-mail de test envoyé depuis le CRM L'Atelier By.\n\nSi vous le recevez, la configuration SMTP fonctionne correctement.",
             $err, [], null, [], $reply
         );
+        // Le test laisse une trace dans la Messagerie, comme tout autre envoi :
+        // « je l'ai reçu dans ma boîte mais je ne le vois pas dans l'appli »
+        // n'est une question que si l'application ne le consigne pas.
+        try {
+            db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+                ->execute([
+                    null, 'sortant', 'email', $to, (string) setting('smtp_from'),
+                    'Test — Messagerie L\'Atelier By',
+                    "E-mail de test.\n\nServeur : " . (string) setting('smtp_host')
+                        . "\nRéponse : " . (string) ($reply ?? '—'),
+                    $ok ? 'envoye' : 'echec', $err, 'Test',
+                    (string) (crm_current_user()['name'] ?? ''),
+                ]);
+        } catch (Throwable $e) { /* journal indisponible : le test reste valable */ }
         // L'expéditeur réel et le serveur utilisés : un test « envoyé » mais
         // jamais reçu se joue presque toujours sur ces deux valeurs.
         out([
