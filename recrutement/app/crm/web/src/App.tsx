@@ -3668,6 +3668,7 @@ export default function App() {
           campaigns={campaigns}
           stages={s.stages}
           priorityTiers={priorityTiers}
+          zones={[...new Set(s.opportunities.filter((o) => !o.archived).map(oppName))]}
           onClose={() => setAddOpen(false)}
           onCreated={(c, openMail) => {
             setAddOpen(false)
@@ -4510,8 +4511,10 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
  *
  * Les écrans sont masqués, pas démontés : revenir en arrière ne perd rien.
  */
-function AddCandidateModal({ campaigns, stages, priorityTiers, onClose, onCreated }: {
+function AddCandidateModal({ campaigns, stages, priorityTiers, zones, onClose, onCreated }: {
   campaigns: Campaign[]; stages: Stage[]; priorityTiers: PriorityTier[]
+  /** Emplacements actifs — mêmes intitulés que la fiche et que la landing. */
+  zones: string[]
   onClose: () => void; onCreated: (c: Candidate, openMail: boolean) => void
 }) {
   const [step, setStep] = useState<0 | 1 | 2>(0)
@@ -4520,6 +4523,7 @@ function AddCandidateModal({ campaigns, stages, priorityTiers, onClose, onCreate
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [postalCode, setPostalCode] = useState('')
+  const [zone, setZone] = useState('')
   const [source, setSource] = useState('')
   const [campaignId, setCampaignId] = useState<string>('')
   const [gender, setGender] = useState('')
@@ -4547,8 +4551,8 @@ function AddCandidateModal({ campaigns, stages, priorityTiers, onClose, onCreate
       firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim(), phone: phone.trim(),
       postalCode: postalCode.trim(),
       source: source.trim(), campaignId: campaignId ? Number(campaignId) : null,
-      // Sans localisation : elle se pose depuis la fiche, après l'appel.
-      zone: '', stageIdx: 0, notes: notes.trim(),
+      // Localisation facultative : « En attente » tant qu'elle n'est pas décidée.
+      zone: zone.trim(), stageIdx: 0, notes: notes.trim(),
       gender, ageBracket, priority,
     })
     setBusy(false)
@@ -4616,7 +4620,7 @@ function AddCandidateModal({ campaigns, stages, priorityTiers, onClose, onCreate
           <div style={{ display: step === 2 ? undefined : 'none' }}>
             <div style={{ fontSize: '15px', fontWeight: 600, marginBottom: 3 }}>Et maintenant ?</div>
             <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, marginBottom: 12 }}>
-              {[firstName, lastName].filter(Boolean).join(' ') || 'Ce candidat'}{email ? ` · ${email}` : ''} — démarre à l'étape 1 « {firstStage} ».
+              {[firstName, lastName].filter(Boolean).join(' ') || 'Ce candidat'}{email ? ` · ${email}` : ''} · {zone || 'localisation en attente'} — démarre à l'étape 1 « {firstStage} ».
             </div>
             <label style={lbl}>Quelle priorité ?</label>
             <PriorityPicker value={priority} onChange={setPriority} tiers={priorityTiers} />
@@ -4657,10 +4661,18 @@ function AddCandidateModal({ campaigns, stages, priorityTiers, onClose, onCreate
               {campaigns.length === 0 && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5 }}>Aucune campagne — créez-en dans Paramètres → Campagnes marketing.</div>}
             </div>
           </div>
-          {/* La localisation ne se choisit plus ici : elle se décide lors de
-              l'appel, pas à l'encodage, et n'a donc qu'un seul endroit où
-              vivre — la fiche. Deux points de saisie donnaient deux réponses
-              possibles pour la même question. Le contact arrive « En attente ». */}
+          {/* Localisation souhaitée. Facultative : elle se décide souvent à
+              l'appel, et la fiche reste l'endroit où la corriger. Mais quand
+              le contact l'a déjà dite — formulaire du site, salon, appel
+              entrant — la retaper plus tard n'a aucun intérêt. */}
+          <div style={{ display: step === 1 ? undefined : 'none' }}>
+            <label style={lbl}>Localisation souhaitée</label>
+            <select className="crm-in" style={selField} value={zone} onChange={(e) => setZone(e.target.value)}>
+              <option value="">— En attente (à décider à l'appel) —</option>
+              {zones.map((z) => <option key={z} value={z}>{z}</option>)}
+            </select>
+            {zones.length === 0 && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5 }}>Aucun emplacement actif — créez-en dans l'écran Emplacements.</div>}
+          </div>
           <div style={{ display: step === 1 ? undefined : 'none' }}>
             <label style={lbl}>Notes</label>
             <textarea className="crm-in" rows={3} style={{ ...field, resize: 'vertical', lineHeight: 1.5 }} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Contexte, premier échange, prochaine action…" />
