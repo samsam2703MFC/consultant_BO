@@ -9,16 +9,14 @@ type Account = { email: string; status: 'created' | 'existing' | 'pending'; port
 
 // Emplacements proposés dans le formulaire — publiés depuis le CRM (GET /zones),
 // à partir des opportunités disponibles du portail.
-// La liste ci-dessous ne sert que si l'API est injoignable (aperçu statique).
 type Zone = { name: string; meta: string; lat?: number | null; lng?: number | null }
 /** Point de la carte du réseau : magasin ouvert, ouverture prochaine, ou
  *  emplacement encore en recherche. Servi par GET /map. */
 type MapPoint = { ville: string; lieu: string; meta: string; famille: 'ouvert' | 'bientot' | 'recherche'; lat: number; lng: number }
-const FALLBACK_ZONES: Zone[] = [
-  { name: 'Nivelles — Grand-Place', meta: '95 m² · T4 2026' },
-  { name: "Louvain-la-Neuve — Place de l'Agora", meta: '78 m² · T1 2027' },
-  { name: 'Ottignies — Quartier de la gare', meta: '72 m² · T2 2027' },
-]
+// Aucun emplacement de démonstration : proposer « Nivelles — Grand-Place » à un
+// visiteur quand l'API est injoignable, c'est lui faire choisir un local qui
+// n'existe peut-être pas. Même règle que les photos et les vidéos.
+const FALLBACK_ZONES: Zone[] = []
 const OWN_SPOT = '__other__'
 
 const NAV = [
@@ -813,7 +811,7 @@ export default function App() {
           <div className="la-rev" style={{ maxWidth: '60ch', marginBottom: 30 }}>
             {eyebrow('08', 'zones.eyebrow', "Opportunités d'implantation")}
             <h2 style={h2Style}>{L('zones.title', 'Des zones disponibles, partout en Belgique')}</h2>
-            <p style={ledeStyle}>{L('zones.lede', 'Nous étudions les implantations dans toute la Wallonie, le Brabant et la Flandre. Voici quelques zones prioritaires — dites-nous la vôtre.')}</p>
+            <p style={ledeStyle}>{L('zones.lede', 'Nous étudions les implantations dans toute la Wallonie, le Brabant et la Flandre. Voici les emplacements ouverts aujourd’hui — dites-nous le vôtre.')}</p>
           </div>
           <div className="la-2col" style={{ display: 'grid', gridTemplateColumns: '1.1fr .9fr', gap: 20, alignItems: 'stretch' }}>
             <div className="la-rev" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 12, position: 'relative', overflow: 'hidden', minHeight: 300, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -859,15 +857,18 @@ export default function App() {
                       </button>
                     ))}
                   </div>
-                  <div style={{ height: 1, background: 'rgba(35,34,32,.08)', margin: '0 0 20px' }} />
                 </>
               )}
-              <div style={zoneHead}>{L('zones.avail', 'Zones prioritaires')}</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                {['Bruxelles', 'Namur', 'Liège', 'Charleroi', 'Mons', 'Nivelles', 'Louvain-la-Neuve', 'Tournai'].map((z) => (
-                  <span key={z} style={{ background: '#F7F2EA', border: '1px solid rgba(35,34,32,.1)', borderRadius: 999, padding: '9px 16px', fontSize: '14px' }}>{z}</span>
-                ))}
-              </div>
+              {/* Une seule liste de villes, celle du CRM. Il y en avait deux :
+                  les emplacements publiés, et huit « zones prioritaires »
+                  écrites en dur dans le code — invisibles au back office, donc
+                  jamais mises à jour, et qui finissaient par contredire la
+                  première. */}
+              {zones.length === 0 && (
+                <div style={{ fontSize: '14px', color: '#5C5950', lineHeight: 1.6 }}>
+                  {L('zones.none', 'Aucun emplacement publié pour le moment. Nous étudions les implantations partout en Belgique — dites-nous la vôtre.')}
+                </div>
+              )}
               <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '18px 0 0' }}>{L('zones.note', "Votre commune n'est pas dans la liste ? Elle est peut-être disponible. Parlons-en.")}</p>
             </div>
           </div>

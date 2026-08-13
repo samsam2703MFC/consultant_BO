@@ -111,7 +111,10 @@ const PROFIL: [string, string, string?][] = [
   ['Certificat de gestion', 'Getuigschrift bedrijfsbeheer', 'requis'],
 ]
 
-const PRIORITY_ZONES = ['Bruxelles', 'Namur', 'Liège', 'Charleroi', 'Mons', 'Nivelles', 'Louvain-la-Neuve', 'Tournai']
+/** Emplacements publiés depuis le CRM — la même source que la landing.
+ *  La brochure portait sa propre liste de huit villes écrite en dur : deux
+ *  vérités pour une seule question, dont une que personne ne pouvait corriger. */
+type BrZone = { name: string; meta: string }
 
 type Lang = 'fr' | 'nl'
 
@@ -123,6 +126,7 @@ export default function Brochure() {
   const [offer, setOffer] = useState<OfferItem[]>(DEFAULT_OFFER)
   const [numbers, setNumbers] = useState<NumbersContent>(DEFAULT_NUMBERS)
   const [team, setTeam] = useState<TeamGroup[]>(DEFAULT_TEAM)
+  const [zones, setZones] = useState<BrZone[]>([])
 
   useEffect(() => { document.title = "Brochure Franchise — L'Atelier By" }, [])
 
@@ -138,6 +142,9 @@ export default function Brochure() {
       if (Array.isArray(j.offer) && j.offer.length) setOffer(j.offer)
       if (j.numbers && Array.isArray(j.numbers.items) && j.numbers.items.length) setNumbers(j.numbers)
       if (Array.isArray(j.team) && j.team.length) setTeam(j.team)
+    }).catch(() => {})
+    fetch(`${API}/zones`).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (alive && j && Array.isArray(j.zones)) setZones(j.zones)
     }).catch(() => {})
     return () => { alive = false }
   }, [])
@@ -305,8 +312,10 @@ export default function Brochure() {
         {/* ============ 08 · ZONES ============ */}
         <section className="br-sec">
           <SecHead n="08" eyebrow={L("Opportunités d'implantation", 'zones.eyebrow')} title={L('Des zones disponibles, partout en Belgique', 'zones.title')} />
-          <p className="br-lede" style={{ marginBottom: 12 }}>{L('Nous étudions les implantations dans toute la Wallonie, le Brabant et la Flandre. Voici quelques zones prioritaires — dites-nous la vôtre.', 'zones.lede')}</p>
-          <div className="br-zones">{PRIORITY_ZONES.map((z) => <span key={z} className="br-zone">{z}</span>)}</div>
+          <p className="br-lede" style={{ marginBottom: 12 }}>{L('Nous étudions les implantations dans toute la Wallonie, le Brabant et la Flandre. Voici les emplacements ouverts aujourd’hui — dites-nous le vôtre.', 'zones.lede')}</p>
+          {zones.length > 0 && (
+            <div className="br-zones">{zones.map((z) => <span key={z.name} className="br-zone">{z.name}</span>)}</div>
+          )}
           <p className="br-note">{L("Votre commune n'est pas dans la liste ? Elle est peut-être disponible. Parlons-en.", 'zones.note')}</p>
         </section>
 
