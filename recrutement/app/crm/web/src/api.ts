@@ -523,6 +523,8 @@ export type PriorityMail = {
   to?: string; subject?: string; body?: string
   documentId?: number; documentName?: string; sentAt?: string
   formId?: number; formName?: string
+  /** Pourquoi le lien du questionnaire manque ('' = tout va bien). */
+  formIssue?: string
   /** Date proposée pour le rappel de suivi, dérivée du délai de la priorité. */
   nextAt?: string
 }

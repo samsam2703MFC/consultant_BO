@@ -225,9 +225,11 @@ export function PriorityMailModal({ mail, candidate, onClose, onSent, smsReady, 
         {/* Le questionnaire ne s'attache pas au message : il y entre comme un
             lien connecté. Le dire évite de le chercher en pièce jointe. */}
         {mail.formId && mail.formId > 0 ? (
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F1ECE4', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', color: '#5C5950', margin: '0 0 14px 8px' }}>
-            📝 <b style={{ fontWeight: 600, color: '#232220' }}>{mail.formName || 'questionnaire'}</b> — lien dans le message
-          </div>
+          mail.formIssue
+            ? <div style={{ background: '#FBEEEF', border: '1px solid rgba(155,44,44,.25)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', color: '#9B2C2C', marginBottom: 14, lineHeight: 1.5 }}>⚠ {mail.formIssue}</div>
+            : <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F1ECE4', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', color: '#5C5950', margin: '0 0 14px 8px' }}>
+              📝 <b style={{ fontWeight: 600, color: '#232220' }}>{mail.formName || 'questionnaire'}</b> — lien dans le message
+            </div>
         ) : null}
         <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '11px 13px', marginBottom: 14 }}>
           <label style={{ ...lbl, marginBottom: 6 }}>Prochain point dans l'agenda</label>

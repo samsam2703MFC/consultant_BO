@@ -3922,6 +3922,21 @@ function mail_bcc_list(string $to, array $cc = []): array
     return $out;
 }
 
+/**
+ * Réponse d'un serveur SMTP, ramenée à une ligne lisible.
+ *
+ * « authentification SMTP refusée » tout court est un cul-de-sac : c'est la
+ * réponse du serveur qui dit s'il faut un mot de passe d'application, si le
+ * compte est bloqué, ou si l'authentification est désactivée côté hébergeur.
+ */
+function smtp_reply_short(string $raw): string
+{
+    $t = trim(preg_replace('/\s+/', ' ', $raw));
+    // Les codes de début de ligne n'apprennent rien de plus que $code.
+    $t = preg_replace('/^\d{3}[- ]/', '', $t);
+    return mb_substr($t, 0, 200);
+}
+
 function smtp_send(string $to, string $subject, string $bodyText, ?string &$err, array $attachments = [], ?string $htmlBody = null, array $cc = []): bool
 {
     // Copies carbone : adresses valides uniquement, dédoublonnées.
@@ -3978,16 +3993,16 @@ function smtp_send(string $to, string $subject, string $bodyText, ?string &$err,
     }
 
     if ($user !== null && $pass !== null) {
-        [$code] = $send('AUTH LOGIN');
-        if ($code !== 334) return $fail("AUTH refusé ({$code})");
-        [$code] = $send(base64_encode($user));
-        if ($code !== 334) return $fail('utilisateur SMTP refusé');
-        [$code] = $send(base64_encode($pass));
-        if ($code !== 235) return $fail('authentification SMTP refusée');
+        [$code, $rep] = $send('AUTH LOGIN');
+        if ($code !== 334) return $fail("AUTH refusé ({$code}) — " . smtp_reply_short($rep));
+        [$code, $rep] = $send(base64_encode($user));
+        if ($code !== 334) return $fail('utilisateur SMTP refusé — ' . smtp_reply_short($rep));
+        [$code, $rep] = $send(base64_encode($pass));
+        if ($code !== 235) return $fail('authentification SMTP refusée — ' . smtp_reply_short($rep));
     }
 
-    [$code] = $send("MAIL FROM:<{$from}>");
-    if ($code !== 250) return $fail("MAIL FROM refusé ({$code})");
+    [$code, $rep] = $send("MAIL FROM:<{$from}>");
+    if ($code !== 250) return $fail("MAIL FROM refusé ({$code}) — " . smtp_reply_short($rep));
     [$code] = $send("RCPT TO:<{$to}>");
     if ($code !== 250 && $code !== 251) return $fail("RCPT TO refusé ({$code})");
     // Copie cachée : destinataire supplémentaire, sans en-tête. Un refus ne
@@ -7182,18 +7197,26 @@ try {
         // s'y connecter.
         $formId = (int) ($tier['formId'] ?? 0);
         $formName = '';
+        // Un lien absent sans un mot est indébuggable : on dit pourquoi.
+        $formIssue = '';
         if ($formId > 0) {
             try {
                 $fq = db()->prepare('SELECT name FROM crm_forms WHERE id = ?');
                 $fq->execute([$formId]);
                 $formName = (string) ($fq->fetchColumn() ?: '');
-            } catch (Throwable $e) { /* questionnaire supprimé : pas de lien */ }
-            if ($formName !== '' && $email !== '') {
+            } catch (Throwable $e) { /* table absente : traité ci-dessous */ }
+            if ($formName === '') {
+                $formIssue = "Le questionnaire réglé sur la priorité " . $tier['code'] . " n'existe plus — choisissez-en un autre dans Paramètres → Priorités.";
+            } elseif ($email === '') {
+                $formIssue = "Pas de lien : ce candidat n'a pas d'adresse e-mail sur sa fiche.";
+            } else {
                 $pw = followup_portal_password(strtolower($email), $c);
                 if ($pw !== '') {
                     $vars['formulaire'] = crm_portal_url() . '#form=' . $formId
                         . '&u=' . rawurlencode(strtolower($email))
                         . '&k=' . rawurlencode($pw);
+                } else {
+                    $formIssue = "L'accès à l'espace candidat n'a pas pu être ouvert : le lien du questionnaire ne peut pas être créé.";
                 }
             }
         }
@@ -7215,7 +7238,7 @@ try {
                 . ($vars['formulaire'] !== '' && strpos((string) $tier['mailBody'], '{formulaire}') === false
                     ? "\n\n👉 Remplir le questionnaire : " . $vars['formulaire'] : ''),
             'documentId' => $docId, 'documentName' => $docName, 'sentAt' => $sentAt,
-            'formId' => $formId, 'formName' => $formName,
+            'formId' => $formId, 'formName' => $formName, 'formIssue' => $formIssue,
             // Date proposée pour le point suivant : le délai de la priorité,
             // ramené sur un créneau ouvré. L'envoi ne doit pas laisser le
             // dossier sans prochaine échéance.
