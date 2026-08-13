@@ -1611,13 +1611,21 @@ export default function App() {
                 {contactCands.map(({ c, i }) => {
                   const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]
                   const tel = (c.phone ?? '').trim()
+                  // Le questionnaire est revenu : c'est LA ligne à appeler en
+                  // premier. Elle se voit sans lire toute la liste.
+                  const em = (c.email ?? '').toLowerCase()
+                  const aRepondu = em !== '' && [...answeredForms].some((k) => k.startsWith(em + '|'))
                   return (
-                    <div key={i} className="crm-row crm-cand-row" onClick={() => set({ openCand: i })} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s' }}>
+                    <div key={i} className="crm-row crm-cand-row" onClick={() => set({ openCand: i })}
+                      style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s',
+                        background: aRepondu ? '#F4F8F4' : undefined, boxShadow: aRepondu ? 'inset 3px 0 0 #1A6629' : undefined }}>
                       <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 13 }}>
                         <span style={avatar(i)}>{initials(c.name)}</span>
                         <div style={{ minWidth: 0 }}>
                           <div title={c.name} style={{ fontSize: '14.5px', fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
-                          <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 1 }}>Reçu {sinceLabel(c.createdAt || '') || c.updated}</div>
+                          <div style={{ fontSize: '12px', color: aRepondu ? '#1A6629' : '#8A847C', marginTop: 1, fontWeight: aRepondu ? 600 : undefined }}>
+                            {aRepondu ? '📝 Questionnaire reçu — à rappeler' : `Reçu ${sinceLabel(c.createdAt || '') || c.updated}`}
+                          </div>
                         </div>
                       </div>
                       <div style={{ width: 26, flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FreshBadge c={c} /></div>

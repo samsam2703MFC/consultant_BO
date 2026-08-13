@@ -346,11 +346,35 @@ function form_score_apply(array $def, array $values, string $email, string $name
     if ($code !== '' && $current === '' && $name !== '') {
         try {
             db()->prepare('UPDATE crm_candidates SET priority = ? WHERE email = ?')->execute([$code, $email]);
-            reminder_create($name, $code, 'Premier contact');
+            // Pas de rappel ici : la ligne d'agenda du questionnaire est posée
+            // juste après, pour tout le monde — en créer un second ferait
+            // doublon dans la file du jour.
             crm_bump_state_rev();
-            reminders_gcal_sync();
             $applied = true;
         } catch (Throwable $e) { /* classement impossible : la suggestion reste */ }
+    }
+    // Un questionnaire qui revient est un signal, pas une archive : il pose une
+    // ligne dans l'agenda pour que quelqu'un rappelle. Le classement automatique
+    // n'a lieu que si personne n'avait tranché — sans cette ligne, un candidat
+    // déjà classé répondait dans le vide. Le délai du palier s'applique quand il
+    // y en a un, sinon la ligne est pour aujourd'hui.
+    if ($name !== '') {
+        try {
+            ensure_reminders_schema();
+            $motif = 'Questionnaire « ' . mb_substr((string) $def['name'], 0, 80) . ' » reçu — à rappeler';
+            $prio = $code !== '' ? $code : $current;
+            $due = priority_due_at($prio) ?: new DateTime('now', new DateTimeZone('Europe/Brussels'));
+            $u2 = crm_current_user();
+            db()->prepare('INSERT INTO crm_reminders (candidate, due_at, reason, priority, zone, created_by) VALUES (?,?,?,?,?,?)')
+                ->execute([$name, $due->format('Y-m-d H:i:s'), mb_substr($motif, 0, 160), $prio,
+                           candidate_zone($name), mb_substr((string) ($u2['name'] ?? 'Questionnaire'), 0, 160)]);
+            reminders_supersede($name, (int) db()->lastInsertId());
+            // Le contact remonte en tête de liste : sa dernière activité, c'est
+            // sa réponse, pas notre dernier envoi.
+            db()->prepare('UPDATE crm_candidates SET last_activity_at = NOW() WHERE email = ?')->execute([$email]);
+            crm_bump_state_rev();
+            reminders_gcal_sync();
+        } catch (Throwable $e) { /* agenda indisponible : la réponse est enregistrée */ }
     }
     // Trace lisible sur la fiche : un classement dont on ne voit pas le calcul
     // n'est ni discutable ni corrigeable.
@@ -2937,6 +2961,37 @@ function followup_portal_password(string $email, array $c): string
     } catch (Throwable $e) { return ''; }
 }
 
+/**
+ * Lien du questionnaire pour un e-mail.
+ *
+ * L'ancien lien portait l'adresse du candidat et son mot de passe de portail
+ * (« #form=4&u=…&k=… »). Deux défauts : il s'affiche en clair dans le message,
+ * et surtout le mot de passe est RÉGÉNÉRÉ à chaque préparation d'e-mail —
+ * relire un modèle à l'écran suffisait donc à casser le lien déjà envoyé. Un
+ * candidat qui cliquait le lendemain tombait sur l'écran de connexion.
+ *
+ * On émet à la place un jeton nominatif à durée limitée (crm_form_tokens),
+ * comme les liens « questionnaire public » : il ouvre le formulaire, il ne
+ * touche à aucun mot de passe, et les liens déjà partis restent valables.
+ * Rend '' si le jeton n'a pas pu être créé — l'appelant n'ajoute alors rien.
+ */
+function form_mail_link(int $formId, string $email, string $candidate, int $days = 60): string
+{
+    $email = strtolower(trim($email));
+    if ($formId <= 0 || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return '';
+    try {
+        ensure_forms_schema();
+        $tok = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        db()->prepare('INSERT INTO crm_form_tokens (form_id, email, candidate, token_hash, expires_at, created_by)
+                       VALUES (?,?,?,?,(NOW() + INTERVAL ? DAY),?)')
+            ->execute([$formId, $email, mb_substr(trim($candidate), 0, 190), form_token_hash($tok), max(1, min(365, $days)), 'E-mail automatique']);
+        return rtrim(crm_portal_url(), '/') . '/#q=' . $tok;
+    } catch (Throwable $e) {
+        error_log('form_mail_link: ' . $e->getMessage());
+        return '';
+    }
+}
+
 /** Envoie UNE relance (unicité garantie en base) + journal Messagerie + log. */
 /**
  * Pièce jointe optionnelle d'une relance : un document de la bibliothèque,
@@ -2993,12 +3048,7 @@ function followup_send_reminder(array $c, int $sidx, string $stageName, int $no,
         $fb->execute([$sidx]);
         $fbv = $fb->fetchColumn();
         if ($formId > 0 && ($fbv === null || $fbv === false || (int) $fbv !== 0) && !empty($c['email'])) {
-            $pw = followup_portal_password(strtolower(trim((string) $c['email'])), $c);
-            if ($pw !== '') {
-                $vars['formulaire'] = crm_portal_url() . '#form=' . $formId
-                    . '&u=' . rawurlencode(strtolower(trim((string) $c['email'])))
-                    . '&k=' . rawurlencode($pw);
-            }
+            $vars['formulaire'] = form_mail_link($formId, (string) $c['email'], (string) ($c['name'] ?? ''));
         }
     } catch (Throwable $e) { /* module ou colonne absents : pas de bouton */ }
     $subject = followup_apply_vars((string) $cfg['subject'], $vars);
@@ -7217,13 +7267,9 @@ try {
             } elseif ($email === '') {
                 $formIssue = "Pas de lien : ce candidat n'a pas d'adresse e-mail sur sa fiche.";
             } else {
-                $pw = followup_portal_password(strtolower($email), $c);
-                if ($pw !== '') {
-                    $vars['formulaire'] = crm_portal_url() . '#form=' . $formId
-                        . '&u=' . rawurlencode(strtolower($email))
-                        . '&k=' . rawurlencode($pw);
-                } else {
-                    $formIssue = "L'accès à l'espace candidat n'a pas pu être ouvert : le lien du questionnaire ne peut pas être créé.";
+                $vars['formulaire'] = form_mail_link($formId, $email, (string) ($c['name'] ?? ''));
+                if ($vars['formulaire'] === '') {
+                    $formIssue = "Le lien du questionnaire n'a pas pu être créé — réessayez, et prévenez-nous si cela persiste.";
                 }
             }
         }
