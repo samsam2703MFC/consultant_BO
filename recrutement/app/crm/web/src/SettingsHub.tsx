@@ -1109,7 +1109,23 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
           <div><label style={label}>Nom affiché</label><input style={input} value={fromName} onChange={(e) => setFromName(e.target.value)} placeholder="L'Atelier By" /></div>
           <div style={{ gridColumn: '1 / -1' }}>
             <label style={label}>Copie cachée (Cci) de tous les envois</label>
-            <input style={input} value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="franchiseatelier@gmail.com" />
+            {/* L'adresse de l'équipe se met et s'enlève d'une case : la retaper
+                sans faute dans un champ libre à chaque changement d'avis n'est
+                pas un réglage, c'est un piège. Le champ reste la vérité — la
+                case ne fait qu'y ajouter ou retirer cette adresse. */}
+            {(() => {
+              const EQUIPE = 'franchise@atelierby.be'
+              const liste = bcc.split(/[,;\s]+/).map((a) => a.trim()).filter(Boolean)
+              const on = liste.some((a) => a.toLowerCase() === EQUIPE)
+              return (
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: '12.5px', fontWeight: 600, color: on ? '#232220' : '#8A847C', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={on} style={{ margin: 0, accentColor: ACCENT, cursor: 'pointer' }}
+                    onChange={() => setBcc((on ? liste.filter((a) => a.toLowerCase() !== EQUIPE) : [...liste, EQUIPE]).join(', '))} />
+                  Mettre <code style={{ fontFamily: 'ui-monospace,monospace' }}>{EQUIPE}</code> en copie cachée de tous les envois
+                </label>
+              )
+            })()}
+            <input style={input} value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="franchise@atelierby.be" />
             <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 4, lineHeight: 1.5 }}>
               Reçoit une copie de <b>chaque</b> e-mail — étapes, relances, mots de passe, rendez-vous, candidatures.
               En copie cachée : le destinataire ne la voit pas. Plusieurs adresses possibles, séparées par des virgules ; vider le champ la désactive.
