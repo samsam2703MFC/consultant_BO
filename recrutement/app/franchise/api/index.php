@@ -294,7 +294,7 @@ function fl_geo_lookup(PDO $pdo, string $q, int &$budget): ?array
  * géocode donc l'adresse (résultat mis en cache définitivement), tout en
  * acceptant des colonnes lat/lng si elles apparaissent un jour.
  */
-function landing_shops(PDO $pdo): array
+function landing_shops(PDO $pdo, int &$budget): array
 {
     // La table peut vivre dans une autre base sur le même serveur.
     $tables = ['shops', 'atelier_db.shops'];
@@ -334,9 +334,6 @@ function landing_shops(PDO $pdo): array
             $sql = 'SELECT ' . implode(', ', $sel) . ' FROM ' . $table
                  . ($actif ? ' WHERE ' . $actif . ' = 1' : '');
             $lignes = $pdo->query($sql)->fetchAll();
-
-            // Budget d'appels réseau pour CETTE visite. Le cache fait le reste.
-            $budget = 4;
             $out = [];
             foreach ($lignes as $r) {
                 $ville = trim((string) $r['ville']);
@@ -364,6 +361,61 @@ function landing_shops(PDO $pdo): array
         } catch (Throwable $e) { continue; }        // table absente ici : on essaie la suivante
     }
     return [];
+}
+
+/**
+ * Implantations du CRM (`crm_loc`) : les points de vente autres qu'ouverts.
+ *
+ * C'est cette table qui porte le statut du dossier, donc la couleur de la
+ * punaise. Elle est repérée par son code postal (`crm_loc_code_postal`) —
+ * une implantation en négociation n'a pas toujours d'adresse arrêtée, mais
+ * elle a toujours sa commune.
+ *
+ * `ferme` n'apparaît pas : un magasin fermé n'est pas le réseau qu'on montre.
+ */
+function landing_implantations(PDO $pdo, int &$budget): array
+{
+    // Statut du dossier → famille de la carte (couleur + libellé de la légende).
+    $FAMILLES = [
+        'ouvert' => 'ouvert',
+        'signe' => 'bientot', 'signé' => 'bientot', 'en_travaux' => 'bientot', 'travaux' => 'bientot',
+        'prospect' => 'recherche',
+    ];
+    try {
+        $rows = $pdo->query(
+            'SELECT crm_loc_statut, crm_loc_code_postal, crm_loc_ville, crm_loc_nom,
+                    crm_loc_adresse, crm_loc_latitude, crm_loc_longitude, crm_loc_opp_id
+               FROM crm_loc ORDER BY crm_loc_ville, crm_loc_code'
+        )->fetchAll();
+    } catch (Throwable $e) { return []; }   // table absente : la carte se passe d'elle
+    $out = [];
+    foreach ($rows as $r) {
+        $statut = strtolower(trim((string) ($r['crm_loc_statut'] ?? '')));
+        $famille = $FAMILLES[$statut] ?? null;
+        if ($famille === null) continue;
+        $cp = trim((string) ($r['crm_loc_code_postal'] ?? ''));
+        $ville = trim((string) ($r['crm_loc_ville'] ?? ''));
+        $nom = trim((string) ($r['crm_loc_nom'] ?? ''));
+        $la = $r['crm_loc_latitude']; $lo = $r['crm_loc_longitude'];
+        if ($la === null || $lo === null) {
+            $q = trim($cp . ' ' . $ville);
+            if ($q === '') continue;                    // ni code postal ni commune
+            $pt = fl_geo_lookup($pdo, $q . ', Belgique', $budget);
+            if (!$pt) continue;                         // pas encore résolue : elle viendra
+            $la = $pt['lat']; $lo = $pt['lng'];
+        }
+        $out[] = [
+            'ville' => $ville !== '' ? $ville : ($cp !== '' ? $cp : $nom),
+            'lieu' => ($nom !== '' && $nom !== $ville) ? $nom : '',
+            'meta' => trim((string) ($r['crm_loc_adresse'] ?? '')),
+            'famille' => $famille,
+            'lat' => (float) $la, 'lng' => (float) $lo,
+            // sert au dédoublonnage : un emplacement déjà publié côté CRM
+            'oppId' => $r['crm_loc_opp_id'] !== null ? (int) $r['crm_loc_opp_id'] : null,
+            'cle' => mb_strtolower($cp . '|' . $ville),
+        ];
+    }
+    return $out;
 }
 
 function landing_zones(PDO $pdo): array
@@ -461,20 +513,44 @@ if ($method === 'GET' && $path === '/map') {
     // plus. Chacune échoue pour son compte, en rendant une liste vide.
     try {
         $rows = db()->query(
-            "SELECT city, spot, surface, completion, kind, lat, lng
+            "SELECT id, city, spot, surface, completion, kind, lat, lng
                FROM cd_opportunities
               WHERE on_landing = 1 AND archived = 0
                 AND lat IS NOT NULL AND lng IS NOT NULL
               ORDER BY city, position"
         )->fetchAll();
     } catch (Throwable $e) { $rows = []; }
+
+    // Budget d'appels de géocodage pour CETTE visite, partagé par les sources :
+    // une page qui découvre trente adresses d'un coup n'attendra pas trente
+    // secondes, elle en résoudra quelques-unes et le cache fera le reste.
+    $budget = 4;
     $points = [];
     // Le réseau ouvert vit dans sa propre table (atelier_db.shops), tenue hors
     // du CRM : c'est elle qui fait foi pour « nos magasins ». On la lit telle
     // qu'elle est — noms de colonnes détectés, table absente tolérée — plutôt
     // que d'exiger qu'elle ressemble à ce que le CRM attendrait.
-    foreach (landing_shops(db()) as $s) $points[] = $s;
+    $magasins = landing_shops(db(), $budget);
+    foreach ($magasins as $s) $points[] = $s;
+    // Villes déjà tenues par `shops` : une implantation « ouvert » qui y
+    // correspond ferait doublon avec le magasin réellement en activité.
+    $villesOuvertes = [];
+    foreach ($magasins as $s) $villesOuvertes[mb_strtolower(trim((string) $s['ville']))] = true;
+
+    // Les autres punaises viennent des implantations du CRM : c'est leur statut
+    // (crm_loc_statut) qui donne la couleur — prospect, bail signé, travaux.
+    $vusOpp = [];
+    foreach (landing_implantations(db(), $budget) as $i) {
+        if ($i['famille'] === 'ouvert' && isset($villesOuvertes[mb_strtolower(trim((string) $i['ville']))])) continue;
+        if ($i['oppId'] !== null) $vusOpp[$i['oppId']] = true;
+        unset($i['oppId'], $i['cle']);
+        $points[] = $i;
+    }
+
     foreach ($rows as $r) {
+        // Emplacement publié depuis l'écran « Emplacements » et sans fiche
+        // d'implantation : sinon la même ville porterait deux punaises.
+        if (isset($vusOpp[(int) $r['id']])) continue;
         $kind = (string) ($r['kind'] ?? '');
         // « Bail signé » et « travaux » sont des magasins à venir : ils ont leur
         // place sur la carte du réseau, mais pas la même couleur qu'un magasin
