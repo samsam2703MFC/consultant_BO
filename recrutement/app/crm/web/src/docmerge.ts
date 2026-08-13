@@ -236,15 +236,33 @@ export const DEFAULT_MAIL_LAYOUT = `<!doctype html>
 /** Corps texte (avec sauts de ligne) → HTML e-mail : paragraphes, <br>, liens cliquables.
  *  Un bloc « 👉 Libellé : URL » seul sur sa ligne devient un bouton charte centré
  *  (même règle que text_to_email_html côté PHP — garder les deux synchronisés). */
+/**
+ * Libellé lisible d'un lien — MÊMES RÈGLES que mail_link_label() côté serveur.
+ * L'aperçu de la fiche et le message réellement reçu doivent montrer la même
+ * chose ; deux conversions divergentes, c'est un aperçu qui ment.
+ */
+const mailLinkLabel = (url: string): string => {
+  const u = url.replace(/&amp;/g, '&')
+  if (u.includes('form=') || u.includes('#q=')) return 'Ici notre formulaire'
+  if (u.includes('chat=')) return 'Ouvrir la conversation'
+  if (u.includes('calendar.google') || u.includes('/calendar/')) return 'Ajouter à mon calendrier'
+  if (u.includes('espace-candidat') || u.includes('acces=')) return 'Mon espace candidat'
+  try { return new URL(u).host.replace(/^www\./, '') } catch { return u }
+}
+const mailBouton = (url: string, label: string): string =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr><td align="center"><a href="${escapeHtml(url)}" style="display:inline-block;width:300px;max-width:92%;box-sizing:border-box;text-align:center;background:#8D1D2C;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:13px 18px;border-radius:999px;font-family:'Gotham',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${escapeHtml(label)}</a></td></tr></table>`
+
 export const textToEmailHtml = (text: string): string => {
   const html = text.trim().split(/\n{2,}/).map((raw) => {
     const t = raw.trim()
     if (t === '') return ''
     const m = /^👉\s*(.+?)\s*:\s*(https?:\/\/\S+)$/u.exec(t)
-    if (m) {
-      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr><td align="center"><a href="${escapeHtml(m[2])}" style="display:inline-block;width:300px;max-width:92%;box-sizing:border-box;text-align:center;background:#8D1D2C;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:13px 18px;border-radius:999px;font-family:'Gotham',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${escapeHtml(m[1])}</a></td></tr></table>`
-    }
-    const esc = escapeHtml(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#8D1D2C;">$1</a>')
+    if (m) return mailBouton(m[2], m[1])
+    // Une ligne qui n'est QU'une adresse devient le même bouton.
+    const seule = /^(https?:\/\/\S+)$/.exec(t)
+    if (seule) return mailBouton(seule[1], mailLinkLabel(seule[1]))
+    const esc = escapeHtml(t).replace(/(https?:\/\/[^\s<]+)/g,
+      (u) => `<a href="${u}" style="color:#8D1D2C;font-weight:600;">${escapeHtml(mailLinkLabel(u))}</a>`)
     return `<p style="margin:0 0 14px;">${esc.replace(/\n/g, '<br>')}</p>`
   }).join('')
   return html || '<p style="margin:0;">&nbsp;</p>'
