@@ -383,6 +383,8 @@ export default function App() {
   // quand on traite une région d'un coup. Le filtre isole une localisation.
   const [contactTri, setContactTri] = useState<'arrivee' | 'priorite' | 'localisation'>('arrivee')
   const [contactZone, setContactZone] = useState('')
+  // '' = toutes · '-' = les contacts pas encore classés · sinon le code du palier.
+  const [contactPrio, setContactPrio] = useState('')
   // E-mail de priorité en cours de relecture (rien n'est envoyé avant validation).
   const [prioMail, setPrioMail] = useState<{ mail: PriorityMail; candidate: string } | null>(null)
   // Suite d'étape : date ET heure du prochain contact convenu avec le candidat
@@ -1305,7 +1307,9 @@ export default function App() {
     const i = priorityTiers.findIndex((t) => t.code === code)
     return i >= 0 ? i : 99
   }
-  const contactsFiltres = contactsBruts.filter(({ c }) => !contactZone || (c.zone || '').trim() === contactZone)
+  const contactsFiltres = contactsBruts
+    .filter(({ c }) => !contactZone || (c.zone || '').trim() === contactZone)
+    .filter(({ c }) => !contactPrio || (contactPrio === '-' ? !(c.priority ?? '') : (c.priority ?? '') === contactPrio))
   // « Arrivée » ne trie pas : c'est l'ordre de la base, celui qu'on a toujours eu.
   const contactCands = contactTri === 'arrivee' ? contactsFiltres : [...contactsFiltres].sort((a, b) => {
     if (contactTri === 'priorite') {
@@ -1537,6 +1541,14 @@ export default function App() {
                     </button>
                   ))}
                 </div>
+                {priorityTiers.length > 0 && (
+                  <select value={contactPrio} onChange={(e) => setContactPrio(e.target.value)} aria-label="Filtrer par priorité"
+                    style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 999, padding: '7px 12px', fontSize: '12.5px', fontFamily: 'inherit', color: contactPrio ? '#232220' : '#8A847C', fontWeight: 600, cursor: 'pointer' }}>
+                    <option value="">Toutes les priorités</option>
+                    {priorityTiers.map((t) => <option key={t.code} value={t.code}>{t.code} — {t.label}</option>)}
+                    <option value="-">Pas encore classés</option>
+                  </select>
+                )}
                 {contactZones.length > 0 && (
                   <select value={contactZone} onChange={(e) => setContactZone(e.target.value)} aria-label="Filtrer par localisation"
                     style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 999, padding: '7px 12px', fontSize: '12.5px', fontFamily: 'inherit', color: contactZone ? '#232220' : '#8A847C', fontWeight: 600, cursor: 'pointer' }}>
@@ -1544,8 +1556,8 @@ export default function App() {
                     {contactZones.map((z) => <option key={z} value={z}>{zoneShort(z)}</option>)}
                   </select>
                 )}
-                {contactZone && (
-                  <button onClick={() => setContactZone('')}
+                {(contactZone || contactPrio) && (
+                  <button onClick={() => { setContactZone(''); setContactPrio('') }}
                     style={{ border: 'none', background: 'none', color: '#8A847C', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Tout afficher</button>
                 )}
               </div>
@@ -1565,8 +1577,8 @@ export default function App() {
                 </div>
                 {contactCands.length === 0 && (
                   <div style={{ padding: '32px 22px', textAlign: 'center', fontSize: '13px', color: '#B8B2A8' }}>
-                    {contactZone
-                      ? <>Aucun contact à appeler pour « {zoneShort(contactZone)} ». <button onClick={() => setContactZone('')} style={{ border: 'none', background: 'none', color: ACCENT, fontWeight: 600, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Voir toutes les localisations</button></>
+                    {contactZone || contactPrio
+                      ? <>Aucun contact à appeler {[contactPrio && (contactPrio === '-' ? 'pas encore classé' : `en priorité ${contactPrio}`), contactZone && `pour « ${zoneShort(contactZone)} »`].filter(Boolean).join(' ')}. <button onClick={() => { setContactZone(''); setContactPrio('') }} style={{ border: 'none', background: 'none', color: ACCENT, fontWeight: 600, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Tout afficher</button></>
                       : "Aucun contact en attente d'appel. Les nouvelles demandes du formulaire arrivent ici."}
                   </div>
                 )}
