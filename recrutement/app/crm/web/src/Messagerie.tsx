@@ -776,7 +776,13 @@ function SmtpSettingsModal({ settings, onClose, onPersist }: { settings: AiSetti
     setTesting(false)
     setPass('')                                       // saved now — clear the field
     setTestMsg(r.ok
-      ? { ok: true, text: `E-mail de test envoyé à ${r.to || testTo}. Vérifiez la boîte de réception.` }
+      // « Envoyé » ne veut pas dire « arrivé » : on rend la réponse du serveur
+      // (identifiant de file) et l'expéditeur réel, seules prises pour tracer
+      // un message accepté puis jamais reçu.
+      ? { ok: true, text: `Accepté par ${r.host || 'le serveur'} pour ${r.to || testTo}, expédié depuis ${r.from || '?'}.`
+          + (r.reply ? ` Réponse : « ${r.reply} ».` : '')
+          + (r.bcc && r.bcc.length ? ` Copie cachée : ${r.bcc.join(', ')}.` : '')
+          + ' Si rien n\'arrive : regardez les indésirables, puis demandez à votre hébergeur de tracer ce message.' }
       : { ok: false, text: `Échec de l'envoi : ${r.error || 'erreur inconnue'}` })
   }
 

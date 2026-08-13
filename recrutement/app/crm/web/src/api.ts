@@ -1264,11 +1264,19 @@ export async function saveSettings(data: {
 }
 
 /** Send a real test e-mail through the saved SMTP config. Returns ok + precise error. */
-export async function testEmail(to?: string): Promise<{ ok: boolean; to?: string; error?: string }> {
+export type MailTest = {
+  ok: boolean; to?: string; error?: string
+  /** Réponse finale du serveur : contient l'identifiant de file du message. */
+  reply?: string
+  /** Expéditeur et serveur réellement utilisés — un test « envoyé » mais jamais
+   *  reçu se joue presque toujours sur ces deux valeurs. */
+  from?: string; host?: string; bcc?: string[]
+}
+export async function testEmail(to?: string): Promise<MailTest> {
   try {
     const r = await apiFetch('/settings/test-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to }) })
     const d = await r.json().catch(() => null)
-    if (r.ok && d && d.ok) return { ok: true, to: d.to }
+    if (r.ok && d && d.ok) return { ok: true, to: d.to, reply: d.reply, from: d.from, host: d.host, bcc: d.bcc }
     return { ok: false, error: (d && d.error) || `HTTP ${r.status}` }
   } catch { return { ok: false, error: 'network' } }
 }

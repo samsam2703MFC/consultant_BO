@@ -3937,7 +3937,13 @@ function smtp_reply_short(string $raw): string
     return mb_substr($t, 0, 200);
 }
 
-function smtp_send(string $to, string $subject, string $bodyText, ?string &$err, array $attachments = [], ?string $htmlBody = null, array $cc = []): bool
+/**
+ * @param string|null $reply Réponse finale du serveur après DATA. Elle contient
+ *   presque toujours l'identifiant de file du message (« queued as … ») : c'est
+ *   la seule prise pour retrouver un e-mail accepté par le serveur mais jamais
+ *   arrivé. Sans elle, « envoyé » et « perdu » se ressemblent.
+ */
+function smtp_send(string $to, string $subject, string $bodyText, ?string &$err, array $attachments = [], ?string $htmlBody = null, array $cc = [], ?string &$reply = null): bool
 {
     // Copies carbone : adresses valides uniquement, dédoublonnées.
     $cc = array_values(array_unique(array_filter(array_map('trim', $cc), fn ($c) => filter_var($c, FILTER_VALIDATE_EMAIL) && strcasecmp($c, $to) !== 0)));
@@ -4067,8 +4073,9 @@ function smtp_send(string $to, string $subject, string $bodyText, ?string &$err,
         $mime = preg_replace('/^\./m', '..', $mime);      // dot-stuffing global (n'affecte que le texte)
         fwrite($fp, $headers . "\r\n" . $mime . ".\r\n");
     }
-    [$code] = $send('');
-    if ($code !== 250) return $fail("message refusé ({$code})");
+    [$code, $rep] = $send('');
+    if ($code !== 250) return $fail("message refusé ({$code}) — " . smtp_reply_short($rep));
+    $reply = smtp_reply_short($rep);
 
     $send('QUIT');
     @fclose($fp);
@@ -8037,13 +8044,20 @@ try {
         $to = is_array($b) ? trim((string) ($b['to'] ?? '')) : '';
         if ($to === '') $to = (string) setting('smtp_from');
         $err = null;
+        $reply = null;
         $ok = smtp_send(
             $to,
             'Test — Messagerie L\'Atelier By',
             "Ceci est un e-mail de test envoyé depuis le CRM L'Atelier By.\n\nSi vous le recevez, la configuration SMTP fonctionne correctement.",
-            $err
+            $err, [], null, [], $reply
         );
-        out(['ok' => $ok, 'to' => $to, 'error' => $err], $ok ? 200 : 502);
+        // L'expéditeur réel et le serveur utilisés : un test « envoyé » mais
+        // jamais reçu se joue presque toujours sur ces deux valeurs.
+        out([
+            'ok' => $ok, 'to' => $to, 'error' => $err, 'reply' => $reply,
+            'from' => (string) setting('smtp_from'), 'host' => (string) setting('smtp_host'),
+            'bcc' => mail_bcc_list($to),
+        ], $ok ? 200 : 502);
     }
     // Tester la connexion Google Agenda (création + suppression d'un événement témoin).
     if ($method === 'POST' && $path === '/settings/test-gcal') {

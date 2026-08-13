@@ -1080,7 +1080,10 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
     if (!r) { setTesting(false); setMsg({ ok: false, text: 'Impossible d\'enregistrer avant le test.' }); return }
     const t = await testEmail(testTo.trim() || undefined)
     setTesting(false); setPass('')
-    setMsg(t.ok ? { ok: true, text: `E-mail de test envoyé à ${t.to || testTo}.` } : { ok: false, text: `Échec de l'envoi : ${t.error || 'erreur'}` })
+    setMsg(t.ok
+      ? { ok: true, text: `Accepté par ${t.host || 'le serveur'} pour ${t.to || testTo}, expédié depuis ${t.from || '?'}.`
+          + (t.reply ? ` Réponse : « ${t.reply} ».` : '') }
+      : { ok: false, text: `Échec de l'envoi : ${t.error || 'erreur'}` })
   }
 
   return (
