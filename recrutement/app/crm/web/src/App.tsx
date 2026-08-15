@@ -7,6 +7,7 @@ import {
 } from './data'
 import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone, dueLabel } from './Priority'
 import { StageWizard, type WizCanal, type WizCap } from './StageWizard'
+import { DossierRail } from './DossierRail'
 import { PriorityScoreModal, PriorityCell } from './PriorityScore'
 import { ReconcileBlock } from './ReconcileBlock'
 import { RequalifyModal, type RequalifyOutcome } from './Requalify'
@@ -2547,6 +2548,17 @@ export default function App() {
                 </div>
               </div>
               <div style={{ padding: 24 }}>
+                {/* Le rail du dossier : où en est cette personne, du premier
+                    appel à l'ouverture. Le CRM le savait déjà, mais éparpillé
+                    en quatre endroits — statut, priorité, étape, clôture. Ici
+                    en une ligne, et chaque station reste cliquable. */}
+                <DossierRail c={cd} stages={s.stages} onAller={(st) => {
+                  if (st === 'arrivee') setCandInfoOpen(true)
+                  else if (st === 'qualifier') setPrioScore({ name: cd.name, email: cd.email ?? '' })
+                  else if (st === 'parcours') { forceStepRef.current = 'dossier'; set({ stageModalOpen: true, viewStage: null }) }
+                  else if (st === 'decision') setRequal(cd.name)
+                  else set({ view: 'implantations', openCand: null, stageModalOpen: false })
+                }} />
                 {/* Le ruban de décision — le même geste sur chaque dossier.
                     Les actions étaient dispersées (écrire dans l'en-tête,
                     replanifier et rendez-vous dans le bandeau, envoyer dans le
