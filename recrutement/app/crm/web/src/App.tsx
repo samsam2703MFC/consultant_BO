@@ -286,6 +286,8 @@ export default function App() {
   const reloadStageModules = () => { listStageModules().then(setStageModules) }
   const [unread, setUnread] = useState(0)
   const [candInfoOpen, setCandInfoOpen] = useState(false)
+  /** Déplier le bloc identité à la prochaine ouverture de fiche (sinon replié). */
+  const openInfoRef = useRef(false)
   /** Étape CONSULTÉE dans la fiche (barre de parcours). null = l'étape en
    *  cours. Consulter n'avance pas le candidat : c'est une lecture. */
   const [ficheStep, setFicheStep] = useState<number | null>(null)
@@ -812,7 +814,10 @@ export default function App() {
   }, [auth, s.view])
   // Replier la fiche d'infos + charger les e-mails du candidat à l'ouverture.
   useEffect(() => {
-    setCandInfoOpen(false); setOpenStageEmail(null); setFicheStep(null)
+    // …sauf si on vient justement d'y être envoyé (rail « Arrivée », deeplink) :
+    // sans ce relais, l'effet refermait le bloc dans le même rendu que l'ouverture.
+    setCandInfoOpen(openInfoRef.current); openInfoRef.current = false
+    setOpenStageEmail(null); setFicheStep(null)
     const c = s.openCand != null ? s.candidates[s.openCand] : null
     if (c?.name) {
       listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))
@@ -1829,10 +1834,24 @@ export default function App() {
                         <div style={{ fontSize: '17px', fontWeight: 600, letterSpacing: '-.01em' }}>{pc.name}</div>
                       </div>
                       <div style={{ marginLeft: 'auto', display: 'flex', gap: 9, flex: '0 0 auto' }}>
-                        <button onClick={() => set({ openCand: parcoursCand, stageModalOpen: true, viewStage: null })} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fiche complète</button>
+                        {/* La fiche s'ouvre SEULE. Empiler le panneau d'étape
+                            par-dessus obligeait à le fermer pour voir ce qu'on
+                            venait chercher — deux couches pour un seul clic. */}
+                        <button onClick={() => { forceStepRef.current = null; set({ openCand: parcoursCand, stageModalOpen: false, viewStage: null }) }} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fiche complète</button>
                         <button onClick={() => { setParcoursCand(null); setParcoursStep(null) }} aria-label="Replier le parcours" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
                       </div>
                     </div>
+                    {/* Le même rail que dans la fiche : « on en est où ? » se lit
+                        dès le premier clic, sans détour par la fiche complète.
+                        Le rail donne le dossier entier ; la barre en dessous
+                        détaille la seule station « Parcours ». */}
+                    <DossierRail c={pc} stages={s.stages} onAller={(st) => {
+                      if (st === 'arrivee') { openInfoRef.current = true; set({ openCand: parcoursCand, stageModalOpen: false, viewStage: null }) }
+                      else if (st === 'qualifier') setPrioScore({ name: pc.name, email: pc.email ?? '' })
+                      else if (st === 'parcours') { forceStepRef.current = 'dossier'; set({ openCand: parcoursCand, stageModalOpen: true, viewStage: null }) }
+                      else if (st === 'decision') setRequal(pc.name)
+                      else set({ view: 'implantations', openCand: null, stageModalOpen: false })
+                    }} />
                     <ParcoursBar stages={s.stages} candidate={pc} mode="full"
                       viewIdx={parcoursStep} onStep={(i) => setParcoursStep(i === pcur ? null : i)} />
                     <ParcoursLegende stages={s.stages} />
@@ -3663,7 +3682,7 @@ export default function App() {
             // « Ouvrir l'étape » saute la question du wizard : la décision de
             // venir ici a déjà été prise dans la barre.
             case 'etape': if (idx >= 0) { forceStepRef.current = 'dossier'; set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null }) } break
-            case 'priorite': if (idx >= 0) { setCandInfoOpen(true); set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: false, viewStage: null }) } break
+            case 'priorite': if (idx >= 0) { openInfoRef.current = true; set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: false, viewStage: null }) } break
             case 'mail': if (c.candidate) openPriorityMail(c.candidate, false); break
             case 'compose': if (c.candidate) setCompose(c.candidate); break
             case 'stop': if (c.candidate) openCandidateStop(c.candidate); break
