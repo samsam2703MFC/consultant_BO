@@ -4460,6 +4460,11 @@ function ensure_crm_marketing_schema(): void
         'age_bracket' => "ADD COLUMN age_bracket VARCHAR(10) NOT NULL DEFAULT ''",
         // Priorité commerciale A/B/C/D choisie à l'encodage (vide = non classé).
         'priority'    => "ADD COLUMN priority    VARCHAR(1)  NOT NULL DEFAULT ''",
+        // Emplacement visé — le VRAI lien, par identifiant. `zone` reste en place
+        // (libellé affiché, historique) mais ne peut pas servir de clé : trois
+        // orthographes d'une même ville y sont trois emplacements différents.
+        // Un candidat ne vise qu'un emplacement : une colonne suffit, pas de pivot.
+        'opp_id'      => 'ADD COLUMN opp_id      INT UNSIGNED NULL',
     ];
     foreach ($cols as $name => $ddl) {
         try {
@@ -4467,6 +4472,93 @@ function ensure_crm_marketing_schema(): void
             if (!$has) db()->exec("ALTER TABLE crm_candidates $ddl");
         } catch (Throwable $e) { /* colonne déjà là / droits : sans gravité */ }
     }
+    try { db()->exec('CREATE INDEX idx_cand_opp ON crm_candidates (opp_id)'); }
+    catch (Throwable $e) { /* index déjà présent */ }
+}
+
+/* ---- Rattachement candidat → emplacement ----------------------------------
+ * `crm_candidates.zone` est du texte libre : « Namur », « namur » et
+ * « Namur  — Centre » y désignent le même endroit sans que la base le sache.
+ * Tant que le lien n'est pas un identifiant, « qui travaille sur Namur ? »
+ * ne peut pas répondre juste — il manquera toujours quelqu'un.
+ *
+ * La reprise ne devine RIEN en silence : elle classe chaque fiche en
+ * « rattachée / ambiguë / sans correspondance » et n'écrit que les certaines.
+ * Les autres reviennent au métier, qui seul peut trancher. */
+
+/** Clé de comparaison : minuscules, sans accents, sans ponctuation, espaces réduits. */
+function zone_key(string $s): string
+{
+    $s = mb_strtolower(trim($s), 'UTF-8');
+    $from = ['à','á','â','ä','ã','å','ç','è','é','ê','ë','ì','í','î','ï','ñ','ò','ó','ô','ö','õ','ù','ú','û','ü','ý','ÿ'];
+    $to   = ['a','a','a','a','a','a','c','e','e','e','e','i','i','i','i','n','o','o','o','o','o','u','u','u','u','y','y'];
+    $s = str_replace($from, $to, $s);
+    $s = preg_replace('/[^a-z0-9]+/', ' ', $s) ?? $s;
+    return trim(preg_replace('/\s+/', ' ', $s) ?? $s);
+}
+
+/**
+ * Rattache les candidats à leur emplacement.
+ *
+ * @param bool $apply false = simulation (rien n'est écrit), true = on écrit.
+ * @return array{lies:list<array>,ambigus:list<array>,orphelins:list<array>,deja:int}
+ */
+function candidates_link_opps(bool $apply): array
+{
+    ensure_crm_marketing_schema();
+    opp_ensure_market_columns();
+
+    // Index des emplacements : par libellé complet, et par ville seule.
+    $opps = db()->query('SELECT id, city, spot, postal_code, archived FROM cd_opportunities')->fetchAll();
+    $parNom = [];   // « namur centre » => [id, …]
+    $parVille = []; // « namur »        => [id, …]
+    $parCp = [];    // « 5000 »         => [id, …]
+    $libelle = [];
+    foreach ($opps as $o) {
+        $id = (int) $o['id'];
+        $nom = trim((string) $o['spot']) !== '' ? $o['city'] . ' — ' . $o['spot'] : (string) $o['city'];
+        $libelle[$id] = $nom;
+        $parNom[zone_key($nom)][] = $id;
+        $parVille[zone_key((string) $o['city'])][] = $id;
+        $cp = trim((string) ($o['postal_code'] ?? ''));
+        if ($cp !== '') $parCp[$cp][] = $id;
+    }
+
+    $rows = db()->query('SELECT id, name, zone, opp_id FROM crm_candidates ORDER BY id')->fetchAll();
+    $lies = $ambigus = $orphelins = [];
+    $deja = 0;
+    $maj = db()->prepare('UPDATE crm_candidates SET opp_id = ? WHERE id = ?');
+
+    foreach ($rows as $r) {
+        if ($r['opp_id'] !== null) { $deja++; continue; }
+        $zone = trim((string) $r['zone']);
+        $fiche = ['id' => (int) $r['id'], 'nom' => (string) $r['name'], 'zone' => $zone];
+        if ($zone === '') { $orphelins[] = $fiche + ['raison' => 'aucune localisation saisie']; continue; }
+
+        $k = zone_key($zone);
+        // Trois règles, de la plus sûre à la plus large. On s'arrête à la première
+        // qui donne UNE seule réponse ; plusieurs réponses = ambigu, pas un choix
+        // à faire à la place du métier.
+        $cand = $parNom[$k] ?? [];
+        $regle = 'libellé exact';
+        if (count($cand) !== 1) {
+            preg_match('/\b(\d{4})\b/', $zone, $m);
+            $cand = ($m && isset($parCp[$m[1]])) ? $parCp[$m[1]] : [];
+            $regle = 'code postal';
+        }
+        if (count($cand) !== 1) { $cand = $parVille[$k] ?? []; $regle = 'ville seule'; }
+
+        if (count($cand) === 1) {
+            $oid = $cand[0];
+            $lies[] = $fiche + ['oppId' => $oid, 'emplacement' => $libelle[$oid], 'regle' => $regle];
+            if ($apply) $maj->execute([$oid, (int) $r['id']]);
+        } elseif (count($cand) > 1) {
+            $ambigus[] = $fiche + ['choix' => array_map(fn ($i) => ['oppId' => $i, 'emplacement' => $libelle[$i]], $cand)];
+        } else {
+            $orphelins[] = $fiche + ['raison' => 'aucun emplacement ne correspond'];
+        }
+    }
+    return ['lies' => $lies, 'ambigus' => $ambigus, 'orphelins' => $orphelins, 'deja' => $deja];
 }
 
 /* ---- Priorité commerciale A/B/C/D + rappel interne -------------------------
@@ -7074,6 +7166,18 @@ try {
         out(['ok' => true, 'basculeIdx' => $bidx, 'basculeName' => $stageName, 'checked' => $vus, 'ecarts' => $ecarts]);
     }
 
+    /* Reprise emplacement : GET = simulation (rien n'est écrit), POST = on écrit.
+     * Toujours consultable avant d'agir — c'est le métier qui décide, pas nous. */
+    if (($method === 'GET' || $method === 'POST') && $path === '/candidates/link-opps') {
+        $rap = candidates_link_opps($method === 'POST');
+        if ($method === 'POST') {
+            if ($rap['lies']) crm_bump_state_rev();
+            audit_log('candidates_linked_opps', 'candidate', '',
+                ['rattachees' => count($rap['lies']), 'ambigues' => count($rap['ambigus']), 'orphelines' => count($rap['orphelins'])]);
+        }
+        out(['ok' => true, 'applique' => $method === 'POST'] + $rap);
+    }
+
     if ($method === 'POST' && $path === '/candidates/priority') {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
@@ -8312,6 +8416,9 @@ function read_state(): array
         $em = strtolower(trim((string) ($c['email'] ?? '')));
         $candidates[] = [
             'name' => $c['name'], 'zone' => $c['zone'], 'stageIdx' => (int) $c['stage_idx'],
+            // Emplacement visé, par identifiant. `zone` reste le libellé affiché ;
+            // `oppId` est la seule clé fiable pour « qui travaille sur Namur ? ».
+            'oppId' => isset($c['opp_id']) && $c['opp_id'] !== null ? (int) $c['opp_id'] : null,
             'email' => $c['email'] ?? '',
             'waiting' => (bool) $c['waiting'], 'updated' => $c['updated_label'],
             'docState' => $docsByCand[$c['id']] ?? (object) [],
@@ -8409,7 +8516,7 @@ function write_state(array $st): int
         }
         $bascIdx = crm_bascule_idx();
         $statusBefore = [];   // clé d'identité (e-mail sinon nom) → ligne d'avant
-        foreach ($pdo->query('SELECT email,name,stage_idx,person_status,converted_at,converted_by FROM crm_candidates')->fetchAll() as $r) {
+        foreach ($pdo->query('SELECT email,name,stage_idx,person_status,converted_at,converted_by,opp_id FROM crm_candidates')->fetchAll() as $r) {
             $statusBefore[crm_person_key($r['email'] ?? '', $r['name'] ?? '')] = $r;
         }
 
@@ -8481,7 +8588,7 @@ function write_state(array $st): int
         // compteur « nouveaux candidats » de la PWA propriétaire.
         // Colonnes des fiches, dans l'ordre : sert à la fois à insérer, à
         // mettre à jour, et à comparer l'entrant à l'existant.
-        $CC = ['position','name','email','zone','stage_idx','waiting','updated_label','closed','closure_note','closure_reason','closed_date','first_name','last_name','phone','postal_code','lead_status','source','campaign_id','is_manual','notes_text','created_by','closed_stage_idx','closed_by','created_at','stage_changed_at','gender','age_bracket','priority','last_activity_at','auto_archived','person_status','converted_at','converted_by'];
+        $CC = ['position','name','email','zone','opp_id','stage_idx','waiting','updated_label','closed','closure_note','closure_reason','closed_date','first_name','last_name','phone','postal_code','lead_status','source','campaign_id','is_manual','notes_text','created_by','closed_stage_idx','closed_by','created_at','stage_changed_at','gender','age_bracket','priority','last_activity_at','auto_archived','person_status','converted_at','converted_by'];
         $insCand = $pdo->prepare('INSERT INTO crm_candidates (' . implode(',', $CC) . ') VALUES (' . implode(',', array_fill(0, count($CC), '?')) . ')');
         $updCand = $pdo->prepare('UPDATE crm_candidates SET ' . implode(', ', array_map(fn ($c) => $c . ' = ?', $CC)) . ' WHERE id = ?');
         // NULL et '' se ressemblent trop pour être comparés tels quels : on
@@ -8535,7 +8642,14 @@ function write_state(array $st): int
             $vals = [
                 $i, (string) ($c['name'] ?? ''),
                 isset($c['email']) && $c['email'] !== '' ? mb_substr((string) $c['email'], 0, 190) : null,
-                (string) ($c['zone'] ?? ''), (int) ($c['stageIdx'] ?? 0),
+                (string) ($c['zone'] ?? ''),
+                // Emplacement : un navigateur qui n'envoie pas la clé ne doit
+                // PAS effacer le rattachement — on garde alors celui d'avant.
+                // Envoyer oppId: null reste un effacement volontaire.
+                array_key_exists('oppId', $c)
+                    ? (($c['oppId'] === null || $c['oppId'] === '') ? null : (int) $c['oppId'])
+                    : (isset($prev['opp_id']) && $prev['opp_id'] !== null ? (int) $prev['opp_id'] : null),
+                (int) ($c['stageIdx'] ?? 0),
                 !empty($c['waiting']) ? 1 : 0, (string) ($c['updated'] ?? ''),
                 !empty($c['closed']) ? 1 : 0, (string) ($c['closureNote'] ?? ''),
                 isset($c['closureReason']) && $c['closureReason'] !== '' ? mb_substr((string) $c['closureReason'], 0, 120) : null,

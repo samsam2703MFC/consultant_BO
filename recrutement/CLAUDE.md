@@ -21,6 +21,23 @@
 - Colonne `crm_candidates.stage_changed_at` (DATETIME NULL, auto-migration dans
   `ensure_crm_marketing_schema`), aller-retour via `read_state`/`write_state`.
 
+## Emplacement d'un candidat (socle du wizard)
+
+- Un candidat ne vise **qu'un seul** emplacement (décision client) : une colonne
+  `crm_candidates.opp_id` → `cd_opportunities.id`, pas de table de liaison.
+- `crm_candidates.zone` reste le **libellé affiché** et l'historique ; il ne peut
+  pas servir de clé (« Namur », « namur » et « Namur — Centre » y sont trois
+  endroits différents). Toute question du type « qui travaille sur X ? » doit
+  passer par `opp_id`.
+- Reprise : `candidates_link_opps()` + route `/candidates/link-opps`
+  (GET = simulation, POST = écriture). Trois règles, de la plus sûre à la plus
+  large — libellé exact, code postal, ville seule — et on **n'écrit que les
+  certaines** : plusieurs correspondances = « ambigu », rendu au métier.
+  Idempotent (les fiches déjà rattachées sont ignorées).
+- Aller-retour : `oppId` dans `read_state`/`write_state`. **Clé absente =
+  rattachement conservé** (un navigateur qui ignore le champ ne doit rien
+  effacer) ; `null` explicite = effacement volontaire.
+
 ## Déploiement
 
 - Le déploiement en production se fait via le workflow GitHub Actions `deploy.yml`

@@ -50,6 +50,10 @@ export type PortalProfile = {
 export type Candidate = {
   // email : clé de liaison avec le lead de la landing et le compte portail.
   name: string; email?: string; zone: string; stageIdx: number; waiting: boolean; updated: string
+  /** Emplacement visé, par identifiant (`cd_opportunities.id`). `zone` n'est que
+   *  le libellé affiché : trois orthographes d'une ville y sont trois endroits.
+   *  Absent = le serveur conserve le rattachement existant ; null = on l'efface. */
+  oppId?: number | null
   docState: DocState; notes: Note[]
   closed?: boolean; closureNote?: string; closureReason?: string; closedDate?: string
   // Arrêt du parcours : étape exacte où le candidat s'est arrêté + utilisateur ayant clôturé (audit).
