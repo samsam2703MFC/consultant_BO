@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { listForms, type CrmForm, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type AdCampaign, type Campaign, listPriorities, listDocuments, type PriorityTier, type PriorityTierEdit, type DocItem, testSms } from './api'
+import { listForms, type CrmForm, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type AdCampaign, type Campaign, listPriorities, listDocuments, type PriorityTier, type PriorityTierEdit, type DocItem, testSms, linkCandidatesToOpps, type RapportLiens } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
@@ -121,6 +121,7 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
       {tab === 'general' && (<>
         <ContactsBlock settings={settings} onSaved={onSaved} />
         <LocationsBlock settings={settings} onSaved={onSaved} />
+        <LienEmplacementsBlock />
         <SlotsBlock settings={settings} onSaved={onSaved} />
         <NotificationsBlock settings={settings} />
         <ClosureReasonsBlock settings={settings} onSaved={onSaved} />
@@ -1389,6 +1390,113 @@ function LocationsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
         <Saved msg={msg} />
       </div>
     </Section>
+  )
+}
+
+/* ---------------- Rattachement des fiches à leur emplacement ----------------
+ * La localisation d'un candidat est saisie en texte : « Tubize », « Tubize — »
+ * et « tubize » y désignent le même endroit sans que la base le sache. Ce bloc
+ * remplace ce texte par un vrai lien, sans jamais deviner à la place du métier :
+ * il montre d'abord ce qu'il ferait, et n'écrit que les fiches certaines. */
+function LienEmplacementsBlock() {
+  const [rap, setRap] = useState<RapportLiens | null>(null)
+  const [enCours, setEnCours] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const simuler = async () => {
+    setEnCours(true); setMsg(null)
+    const r = await linkCandidatesToOpps(false)
+    setEnCours(false)
+    if (r) setRap(r); else setMsg({ ok: false, text: 'Impossible de lire les fiches.' })
+  }
+  const appliquer = async () => {
+    setEnCours(true); setMsg(null)
+    const r = await linkCandidatesToOpps(true)
+    if (!r) { setEnCours(false); setMsg({ ok: false, text: "Échec du rattachement." }); return }
+    // Le POST rapporte ce qu'il VIENT de faire ; l'afficher tel quel laisserait
+    // « 4 à rattacher » à l'écran alors qu'il n'en reste aucune. On relit donc
+    // l'état réel — c'est ce qui reste à faire qui intéresse, pas le bilan.
+    const apres = await linkCandidatesToOpps(false)
+    setEnCours(false)
+    setRap(apres ?? r)
+    setMsg({ ok: true, text: `${r.lies.length} fiche${r.lies.length > 1 ? 's' : ''} rattachée${r.lies.length > 1 ? 's' : ''}.` })
+  }
+
+  const aFaire = rap ? rap.lies.length : 0
+  const reste = rap ? rap.ambigus.length + rap.orphelins.length : 0
+
+  return (
+    <Section icon="📍" title="Rattacher les fiches à leur emplacement"
+      subtitle="Remplace la localisation écrite à la main par un vrai lien vers l'emplacement — la base peut alors répondre à « qui travaille sur Tubize ? »."
+      status={<Dot on={rap !== null && aFaire === 0 && rap.deja > 0} />}
+      help={<>La localisation d'une fiche est du <b>texte libre</b> : « Tubize », « Tubize — » et « tubize » sont trois endroits différents pour la base. Ce bouton établit le <b>vrai lien</b>. Trois règles, de la plus sûre à la plus large : <b>libellé exact</b>, <b>code postal</b>, puis <b>ville seule</b>. Dès qu'une fiche peut correspondre à <b>plusieurs</b> emplacements, elle est déclarée <b>ambiguë</b> et laissée telle quelle — c'est à vous de trancher, depuis la fiche. <b>Voir ce qui serait fait</b> n'écrit rien.</>}>
+      <div style={{ padding: '4px 20px 18px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
+          <button onClick={simuler} disabled={enCours}
+            style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: enCours ? 'default' : 'pointer', fontFamily: FONT }}>
+            {enCours ? '…' : 'Voir ce qui serait fait'}
+          </button>
+          {aFaire > 0 && (
+            <button onClick={appliquer} disabled={enCours}
+              style={{ border: 'none', background: '#8D1D2C', color: '#fff', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: enCours ? 'default' : 'pointer', fontFamily: FONT }}>
+              Rattacher les {aFaire} fiche{aFaire > 1 ? 's' : ''} certaine{aFaire > 1 ? 's' : ''}
+            </button>
+          )}
+        </div>
+
+        {rap && (
+          <>
+            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', fontSize: '12.5px' }}>
+              <span><b>{rap.lies.length}</b> à rattacher</span>
+              <span style={{ color: rap.ambigus.length ? '#8A6215' : '#8A847C' }}><b>{rap.ambigus.length}</b> ambiguë{rap.ambigus.length > 1 ? 's' : ''}</span>
+              <span style={{ color: rap.orphelins.length ? '#8D1D2C' : '#8A847C' }}><b>{rap.orphelins.length}</b> sans emplacement</span>
+              <span style={{ color: '#8A847C' }}><b>{rap.deja}</b> déjà rattachée{rap.deja > 1 ? 's' : ''}</span>
+            </div>
+
+            {/* Ce qui demande une décision passe AVANT ce qui est acquis : une
+                liste de succès qu'il faut faire défiler cache le vrai travail. */}
+            {rap.ambigus.length > 0 && (
+              <ListeLiens titre="À trancher — plusieurs emplacements possibles" ton="#8A6215"
+                lignes={rap.ambigus.map((a) => ({ id: a.id, gauche: a.nom, zone: a.zone, droite: a.choix.map((c) => c.emplacement).join('  ou  ') }))} />
+            )}
+            {rap.orphelins.length > 0 && (
+              <ListeLiens titre="Sans emplacement — à corriger sur la fiche" ton="#8D1D2C"
+                lignes={rap.orphelins.map((o) => ({ id: o.id, gauche: o.nom, zone: o.zone, droite: o.raison }))} />
+            )}
+            {rap.lies.length > 0 && (
+              <ListeLiens titre={rap.applique ? 'Rattachées' : 'Seront rattachées'} ton="#1A6629"
+                lignes={rap.lies.map((l) => ({ id: l.id, gauche: l.nom, zone: l.zone, droite: `${l.emplacement}  ·  ${l.regle}` }))} />
+            )}
+            {rap.lies.length === 0 && reste === 0 && (
+              <div style={{ fontSize: '12.5px', color: '#8A847C' }}>Tout est déjà rattaché — rien à faire.</div>
+            )}
+          </>
+        )}
+        <Saved msg={msg} />
+      </div>
+    </Section>
+  )
+}
+
+/** Liste repliée dans une hauteur fixe : 300 fiches ne doivent pas noyer la page. */
+function ListeLiens({ titre, ton, lignes }: {
+  titre: string; ton: string; lignes: { id: number; gauche: string; zone: string; droite: string }[]
+}) {
+  return (
+    <div>
+      <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: ton, fontWeight: 600, marginBottom: 7 }}>
+        {titre} · {lignes.length}
+      </div>
+      <div style={{ maxHeight: 210, overflowY: 'auto', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10 }}>
+        {lignes.map((l, i) => (
+          <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 12px', fontSize: '12.5px', borderTop: i === 0 ? 'none' : '1px solid rgba(35,34,32,.07)' }}>
+            <span style={{ flex: '0 0 190px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.gauche}</span>
+            <span style={{ flex: '0 0 180px', color: '#8A847C', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>« {l.zone} »</span>
+            <span style={{ flex: 1, minWidth: 0, color: ton, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.droite}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 

@@ -259,6 +259,30 @@ export type FormField = {
 }
 export type CrmForm = { id: number; position: number; name: string; intro: string; archived: boolean; fields: FormField[]; createdBy?: string; createdAt?: string }
 
+/* --- Rattachement des fiches à leur emplacement (socle du wizard) --- */
+export type LienOpp = { id: number; nom: string; zone: string; oppId: number; emplacement: string; regle: string }
+export type LienAmbigu = { id: number; nom: string; zone: string; choix: { oppId: number; emplacement: string }[] }
+export type LienOrphelin = { id: number; nom: string; zone: string; raison: string }
+export type RapportLiens = {
+  applique: boolean; lies: LienOpp[]; ambigus: LienAmbigu[]; orphelins: LienOrphelin[]; deja: number
+}
+
+/** `apply = false` simule sans rien écrire ; `true` applique les seules certaines. */
+export async function linkCandidatesToOpps(apply = false): Promise<RapportLiens | null> {
+  try {
+    const r = await apiFetch('/candidates/link-opps', apply ? { method: 'POST' } : undefined)
+    if (!r.ok) return null
+    const d = await r.json()
+    return {
+      applique: !!d?.applique,
+      lies: Array.isArray(d?.lies) ? d.lies : [],
+      ambigus: Array.isArray(d?.ambigus) ? d.ambigus : [],
+      orphelins: Array.isArray(d?.orphelins) ? d.orphelins : [],
+      deja: Number(d?.deja ?? 0),
+    }
+  } catch { return null }
+}
+
 export async function listForms(includeArchived = false): Promise<CrmForm[]> {
   try {
     const r = await apiFetch('/forms' + (includeArchived ? '?all=1' : ''))

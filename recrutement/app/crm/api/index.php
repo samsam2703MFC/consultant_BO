@@ -4497,6 +4497,55 @@ function zone_key(string $s): string
     return trim(preg_replace('/\s+/', ' ', $s) ?? $s);
 }
 
+/** Index des emplacements, prêt à comparer : par libellé, par ville, par code postal. */
+function opp_index(): array
+{
+    opp_ensure_market_columns();
+    $parNom = $parVille = $parCp = $libelle = [];
+    foreach (db()->query('SELECT id, city, spot, postal_code FROM cd_opportunities')->fetchAll() as $o) {
+        $id = (int) $o['id'];
+        $nom = trim((string) $o['spot']) !== '' ? $o['city'] . ' — ' . $o['spot'] : (string) $o['city'];
+        $libelle[$id] = $nom;
+        $parNom[zone_key($nom)][] = $id;
+        $parVille[zone_key((string) $o['city'])][] = $id;
+        $cp = trim((string) ($o['postal_code'] ?? ''));
+        if ($cp !== '') $parCp[$cp][] = $id;
+    }
+    return ['nom' => $parNom, 'ville' => $parVille, 'cp' => $parCp, 'libelle' => $libelle];
+}
+
+/**
+ * Les emplacements possibles pour une localisation écrite à la main.
+ *
+ * Trois règles, de la plus sûre à la plus large ; on s'arrête à la première qui
+ * donne UNE seule réponse. Plusieurs réponses = ambigu, et ce n'est pas à nous
+ * de trancher.
+ *
+ * @return array{0:list<int>,1:string} les identifiants trouvés et la règle utilisée
+ */
+function opp_match_zone(string $zone, array $idx): array
+{
+    $k = zone_key($zone);
+    if ($k === '') return [[], 'aucune'];
+    $cand = $idx['nom'][$k] ?? [];
+    if (count($cand) === 1) return [$cand, 'libellé exact'];
+    if (preg_match('/\b(\d{4})\b/', $zone, $m)) {
+        $parCp = $idx['cp'][$m[1]] ?? [];
+        if (count($parCp) === 1) return [$parCp, 'code postal'];
+        if ($parCp) $cand = $parCp;
+    }
+    $ville = $idx['ville'][$k] ?? [];
+    if (count($ville) === 1) return [$ville, 'ville seule'];
+    return [$cand ?: $ville, $cand ? 'libellé exact' : 'ville seule'];
+}
+
+/** L'emplacement d'une localisation, SEULEMENT s'il est certain (sinon null). */
+function opp_id_for_zone(string $zone, ?array $idx = null): ?int
+{
+    [$ids] = opp_match_zone($zone, $idx ?? opp_index());
+    return count($ids) === 1 ? $ids[0] : null;
+}
+
 /**
  * Rattache les candidats à leur emplacement.
  *
@@ -4506,23 +4555,8 @@ function zone_key(string $s): string
 function candidates_link_opps(bool $apply): array
 {
     ensure_crm_marketing_schema();
-    opp_ensure_market_columns();
-
-    // Index des emplacements : par libellé complet, et par ville seule.
-    $opps = db()->query('SELECT id, city, spot, postal_code, archived FROM cd_opportunities')->fetchAll();
-    $parNom = [];   // « namur centre » => [id, …]
-    $parVille = []; // « namur »        => [id, …]
-    $parCp = [];    // « 5000 »         => [id, …]
-    $libelle = [];
-    foreach ($opps as $o) {
-        $id = (int) $o['id'];
-        $nom = trim((string) $o['spot']) !== '' ? $o['city'] . ' — ' . $o['spot'] : (string) $o['city'];
-        $libelle[$id] = $nom;
-        $parNom[zone_key($nom)][] = $id;
-        $parVille[zone_key((string) $o['city'])][] = $id;
-        $cp = trim((string) ($o['postal_code'] ?? ''));
-        if ($cp !== '') $parCp[$cp][] = $id;
-    }
+    $idx = opp_index();
+    $libelle = $idx['libelle'];
 
     $rows = db()->query('SELECT id, name, zone, opp_id FROM crm_candidates ORDER BY id')->fetchAll();
     $lies = $ambigus = $orphelins = [];
@@ -4535,18 +4569,7 @@ function candidates_link_opps(bool $apply): array
         $fiche = ['id' => (int) $r['id'], 'nom' => (string) $r['name'], 'zone' => $zone];
         if ($zone === '') { $orphelins[] = $fiche + ['raison' => 'aucune localisation saisie']; continue; }
 
-        $k = zone_key($zone);
-        // Trois règles, de la plus sûre à la plus large. On s'arrête à la première
-        // qui donne UNE seule réponse ; plusieurs réponses = ambigu, pas un choix
-        // à faire à la place du métier.
-        $cand = $parNom[$k] ?? [];
-        $regle = 'libellé exact';
-        if (count($cand) !== 1) {
-            preg_match('/\b(\d{4})\b/', $zone, $m);
-            $cand = ($m && isset($parCp[$m[1]])) ? $parCp[$m[1]] : [];
-            $regle = 'code postal';
-        }
-        if (count($cand) !== 1) { $cand = $parVille[$k] ?? []; $regle = 'ville seule'; }
+        [$cand, $regle] = opp_match_zone($zone, $idx);
 
         if (count($cand) === 1) {
             $oid = $cand[0];
@@ -4953,15 +4976,23 @@ function create_manual_candidate($b): array
     $bornCandidat = $newStageIdx > crm_bascule_idx();
     $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_candidates')->fetchColumn();
     $st = db()->prepare('INSERT INTO crm_candidates
-        (position,name,email,zone,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,
+        (position,name,email,zone,opp_id,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,
          first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,created_at,
          gender,age_bracket,priority,person_status,converted_at,converted_by)
-        VALUES (?,?,?,?,?,0,?,0,\'\',NULL,\'\',?,?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?)');
+        VALUES (?,?,?,?,?,?,0,?,0,\'\',NULL,\'\',?,?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?)');
     $createdAt = crm_datetime_or_now($b['createdAt'] ?? null);
+    $zoneSaisie = mb_substr(trim((string) ($b['zone'] ?? '')), 0, 160);
     $st->execute([
         $pos, $name,
         isset($b['email']) && trim((string) $b['email']) !== '' ? mb_substr(trim((string) $b['email']), 0, 190) : null,
-        mb_substr(trim((string) ($b['zone'] ?? '')), 0, 160),
+        $zoneSaisie,
+        // Rattachement dès la création : sans lui, chaque nouvelle fiche
+        // repartirait sans emplacement et il faudrait relancer la reprise.
+        // Le formulaire choisit dans la liste des emplacements, donc le
+        // libellé correspond ; en cas de doute on laisse NULL plutôt que
+        // de deviner.
+        isset($b['oppId']) && $b['oppId'] !== null && $b['oppId'] !== ''
+            ? (int) $b['oppId'] : opp_id_for_zone($zoneSaisie),
         $newStageIdx,
         "à l'instant",
         $first, $last,
@@ -4992,6 +5023,7 @@ function create_manual_candidate($b): array
     audit_log('candidate_created', 'candidate', (string) $r['name'], ['manual' => true, 'zone' => (string) $r['zone'], 'campaignId' => $r['campaign_id'] !== null ? (int) $r['campaign_id'] : null, 'priority' => $priority]);
     return ['ok' => true, 'rev' => (int) (setting('state_rev') ?? 0), 'reminderId' => $reminderId, 'candidate' => [
         'name' => $r['name'], 'zone' => $r['zone'], 'stageIdx' => (int) $r['stage_idx'],
+        'oppId' => isset($r['opp_id']) && $r['opp_id'] !== null ? (int) $r['opp_id'] : null,
         'email' => $r['email'] ?? '', 'waiting' => false, 'updated' => $r['updated_label'],
         'docState' => (object) [], 'notes' => [],
         'closed' => false, 'closureNote' => '', 'closureReason' => '', 'closedDate' => '',
