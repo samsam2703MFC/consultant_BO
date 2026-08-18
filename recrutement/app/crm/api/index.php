@@ -4487,9 +4487,17 @@ function zone_key(string $s): string
 /** Index des emplacements, prêt à comparer : par libellé, par ville, par code postal. */
 function opp_index(): array
 {
-    opp_ensure_market_columns();
     $parNom = $parVille = $parCp = $libelle = [];
-    foreach (db()->query('SELECT id, city, spot, postal_code FROM cd_opportunities')->fetchAll() as $o) {
+    // Best-effort : le rattachement est un CONFORT, jamais une condition. Sans
+    // cette garde, une table d'emplacements absente ou illisible faisait
+    // échouer la création d'un candidat — qui n'en dépendait pas avant.
+    try {
+        opp_ensure_market_columns();
+        $opps = db()->query('SELECT id, city, spot, postal_code FROM cd_opportunities')->fetchAll();
+    } catch (Throwable $e) {
+        return ['nom' => [], 'ville' => [], 'cp' => [], 'libelle' => []];
+    }
+    foreach ($opps as $o) {
         $id = (int) $o['id'];
         $nom = trim((string) $o['spot']) !== '' ? $o['city'] . ' — ' . $o['spot'] : (string) $o['city'];
         $libelle[$id] = $nom;

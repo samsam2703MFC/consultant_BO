@@ -1484,12 +1484,20 @@ export default function App() {
               la modale, toujours la même, où l'on agit. */}
           {s.view === 'parcours' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
-              <div style={{ marginBottom: 22 }}>
-                <p style={eyebrow}>Candidats</p>
-                <h1 style={h1}>{lignes.length} parcours</h1>
-                <p style={{ fontSize: '13px', color: '#8A847C', margin: '6px 0 0', lineHeight: 1.6 }}>
-                  Une ligne = un parcours. Le point plein dit où on en est ; cliquez n'importe où sur la ligne.
-                </p>
+              {/* Le bouton d'encodage vit ICI : c'est le seul écran des
+                  personnes depuis que Contacts et Candidats ont fusionné. */}
+              <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 22 }}>
+                <div>
+                  <p style={eyebrow}>Candidats</p>
+                  <h1 style={h1}>{lignes.length} parcours</h1>
+                  <p style={{ fontSize: '13px', color: '#8A847C', margin: '6px 0 0', lineHeight: 1.6 }}>
+                    Une ligne = un parcours. Le point plein dit où on en est ; cliquez n'importe où sur la ligne.
+                  </p>
+                </div>
+                <button className="crm-cta" onClick={() => setAddOpen(true)}
+                  style={{ flex: '0 0 auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                  + Nouveau candidat
+                </button>
               </div>
               {lignes.length === 0 && (
                 <div style={{ fontSize: '13px', color: '#8A847C' }}>Aucun parcours en cours.</div>
