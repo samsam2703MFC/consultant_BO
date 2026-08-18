@@ -273,7 +273,6 @@ export default function App() {
   // file des rappels internes ouverts.
   const [priorityTiers, setPriorityTiers] = useState<PriorityTier[]>([])
   /** Contact dont on regarde le dépouillement (pastille de priorité cliquée). */
-  const [prioScore, setPrioScore] = useState<{ name: string; email: string } | null>(null)
   /** Étape dont on renvoie le message depuis le fil (index), null = fermé. */
   const [resendIdx, setResendIdx] = useState<number | null>(null)
   /** Contact en cours de requalification (nom), null = fermé. */
@@ -373,7 +372,6 @@ export default function App() {
   // Pipeline : candidats actifs (défaut) ou hors course (parcours arrêté).
   const [pipeActive, setPipeActive] = useState<'actif' | 'inactif'>('actif')
   // Filtre par priorité : badges cumulables (aucun sélectionné = toutes).
-  const [pipePrio, setPipePrio] = useState<string[]>([])
   // « À traiter » : ne garder que les candidats sur lesquels il y a du travail
   // aujourd'hui — ceux dont un rappel de l'agenda est échu ou tombe ce jour.
   // Trois positions : tous · ceux qui ont un rappel à traiter · ceux qui n'ont
@@ -389,12 +387,8 @@ export default function App() {
   // Contacts à appeler : dans quel ordre décrocher son téléphone. Par priorité
   // (les A d'abord) quand on rappelle les meilleurs dossiers, par localisation
   // quand on traite une région d'un coup. Le filtre isole une localisation.
-  const [contactTri, setContactTri] = useState<'arrivee' | 'priorite' | 'localisation'>('arrivee')
-  const [contactZone, setContactZone] = useState('')
   // '' = toutes · '-' = les contacts pas encore classés · sinon le code du palier.
-  const [contactPrio, setContactPrio] = useState('')
   // E-mail de priorité en cours de relecture (rien n'est envoyé avant validation).
-  const [prioMail, setPrioMail] = useState<{ mail: PriorityMail; candidate: string } | null>(null)
   // Suite d'étape : date ET heure du prochain contact convenu avec le candidat
   // (« YYYY-MM-DDTHH:mm »). L'heure compte autant que le jour : « il rappelle
   // jeudi » ne dit pas s'il faut être joignable le matin ou en fin de journée.
@@ -410,13 +404,6 @@ export default function App() {
   // les lisait jusqu'en bas. On repart de la première halte à chaque ouverture.
   const [stageTab, setStageTab] = useState(0)
   const nextDateRef = useRef<HTMLInputElement>(null)
-  /** Ouvre l'e-mail de la priorité, préparé par le serveur (rien n'est envoyé). */
-  const openPriorityMail = (name: string, quiet = false) => {
-    void priorityMail(name).then((m) => {
-      if (m?.ok) setPrioMail({ mail: m, candidate: name })
-      else if (!quiet) showFlash(false, "Aucun modèle d'e-mail pour cette priorité.")
-    })
-  }
   /** Rappel traité : après le contact téléphonique, l'e-mail de la priorité est
    *  proposé dans la foulée — sauf s'il est déjà parti à ce candidat. */
   const onReminderDone = (id: number) => {
@@ -431,7 +418,6 @@ export default function App() {
       }
       setReminders(rest)
       showFlash(true, `Rappel de ${r?.candidate ?? 'ce candidat'} traité.`)
-      if (r?.mailPending) openPriorityMail(r.candidate, true)
     })
   }
   const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string } | null>(null)
@@ -575,8 +561,10 @@ export default function App() {
   /** Écran d'appartenance d'une fiche : un contact ouvert depuis la recherche
    *  ou la barre de commande doit poser sa liste sur « Contacts », pas sur le
    *  pipeline où il ne figure pas. */
-  const viewOf = (idx: number): View =>
-    (idx >= 0 && s.candidates[idx] && isContact(s.candidates[idx], s.stages)) ? 'contacts' : 'candidates'
+  /* Un seul écran pour les personnes : leur ligne. « Avant l'appel » et
+     « après l'appel » étaient deux écrans pour un même dossier — on ouvrait
+     l'un en cherchant l'autre. */
+  const viewOf = (_idx: number): View => 'parcours'
 
   // Applique un état relu du serveur SANS le réenregistrer aussitôt : le prochain
   // passage de l'effet d'autosave est neutralisé (voir skipSave). Toute relecture
@@ -1343,42 +1331,7 @@ export default function App() {
     .filter(({ c }) => isCandidat(c, s.stages))
   const countInactive = s.candidates.filter((c) => isAbandoned(c) && isCandidat(c, s.stages)).length
   // Contacts entrants : avant la bascule, jamais mélangés au process.
-  const contactsBruts = s.candidates.map((c, i) => ({ c, i }))
-    .filter(({ c }) => !isAbandoned(c) && isContact(c, s.stages))
-  // Localisations présentes dans la file d'appel — la liste du filtre ne propose
-  // que ce qu'on peut réellement sélectionner.
-  const contactZones = [...new Set(contactsBruts.map(({ c }) => (c.zone || '').trim()).filter((z) => z && z !== PENDING_ZONE))].sort((a, b) => a.localeCompare(b, 'fr'))
-  // Rang de la priorité : l'ordre des paliers réglés (A, B, C…), les contacts
-  // pas encore classés en dernier — ce sont eux qu'on appelle pour les classer,
-  // mais ils ne passent pas devant un A.
-  const prioRang = (code: string): number => {
-    const i = priorityTiers.findIndex((t) => t.code === code)
-    return i >= 0 ? i : 99
-  }
-  const contactsFiltres = contactsBruts
-    .filter(({ c }) => !contactZone || (c.zone || '').trim() === contactZone)
-    .filter(({ c }) => !contactPrio || (contactPrio === '-' ? !(c.priority ?? '') : (c.priority ?? '') === contactPrio))
-  // « Arrivée » ne trie pas : c'est l'ordre de la base, celui qu'on a toujours eu.
-  const contactCands = contactTri === 'arrivee' ? contactsFiltres : [...contactsFiltres].sort((a, b) => {
-    if (contactTri === 'priorite') {
-      const d = prioRang(a.c.priority ?? '') - prioRang(b.c.priority ?? '')
-      if (d) return d
-    } else {
-      // Sans localisation choisie, on passe à la fin : on ne peut pas regrouper
-      // un appel sur une région qu'on ne connaît pas.
-      const za = (a.c.zone || '').trim(), zb = (b.c.zone || '').trim()
-      const va = !za || za === PENDING_ZONE, vb = !zb || zb === PENDING_ZONE
-      if (va !== vb) return va ? 1 : -1
-      const d = za.localeCompare(zb, 'fr')
-      if (d) return d
-    }
-    // À égalité : le plus récemment reçu d'abord — il n'a pas encore été appelé.
-    return (b.c.createdAt || '').localeCompare(a.c.createdAt || '')
-  })
-  // Micro-modules demandés à l'étape courante du candidat : true = tous faits,
-  // false = au moins un en attente, null = aucun module vérifiable (seul le
-  // questionnaire a un signal d'achèvement fiable — mêmes règles que les
-  // pastilles des lignes du Suivi).
+  /** Micro-modules de l'étape : tous faits ? (null = aucun module attendu) */
   const candModsDone = (c: Candidate): boolean | null => {
     const sidx = clamp(c.stageIdx, N)
     const fids = stageModules
@@ -1392,7 +1345,7 @@ export default function App() {
   }
   const pipeMaxEff = pipeMax > 0 ? Math.min(pipeMax, N) : N
   const pipeStageOn = pipeMin > 1 || pipeMaxEff < N
-  const pipeFiltersOn = pipeStageOn || pipeMods !== 'all' || pipePrio.length > 0 || pipeTodo !== 'off'
+  const pipeFiltersOn = pipeStageOn || pipeMods !== 'all' || pipeTodo !== 'off'
   // Candidats « à traiter » : ceux dont un rappel de l'agenda est échu ou tombe
   // aujourd'hui. Même source que la file de l'agenda et de l'Accueil.
   const todoNames = useMemo(() => {
@@ -1416,8 +1369,6 @@ export default function App() {
     const sn = clamp(c.stageIdx, N) + 1
     if (pipeScope === 'suivi' && pipeActive === 'actif' && !inSuivi(c)) return false
     if (sn < pipeMin || sn > pipeMaxEff) return false
-    // Aucun badge de priorité pressé = toutes les priorités, non classés compris.
-    if (pipePrio.length > 0 && !pipePrio.includes(c.priority ?? '')) return false
     if (pipeTodo === 'todo' && !todoNames.has(c.name)) return false
     if (pipeTodo === 'none' && remindedNames.has(c.name)) return false
     if (pipeMods !== 'all') {
@@ -1507,10 +1458,6 @@ export default function App() {
                 <Tab active={s.view === 'accueil'} onClick={() => set({ view: 'accueil', openIdx: null, openCand: null })} icon={<><path d="M3 9.5 12 3l9 6.5" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></>}>Accueil</Tab>
                 {/* Une ligne par candidat, et une seule modale pour agir. */}
                 <Tab active={s.view === 'parcours'} onClick={() => set({ view: 'parcours', openIdx: null, openCand: null })} icon={<><path d="M3 12h18" /><circle cx="6" cy="12" r="2.5" /><circle cx="12" cy="12" r="2.5" /><circle cx="18" cy="12" r="2.5" /></>}>Parcours</Tab>
-                {/* Avant l'appel / après l'appel : deux moments de travail
-                    différents, donc deux écrans — pas un filtre dans une liste. */}
-                <Tab active={s.view === 'contacts'} count={newCandidates} onClick={() => set({ view: 'contacts', openIdx: null, openCand: null })} icon={<><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" /></>}>Contacts</Tab>
-                <Tab active={s.view === 'candidates'} onClick={() => set({ view: 'candidates', openIdx: null, openCand: null })} icon={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></>}>Candidats</Tab>
                 <Tab active={s.view === 'locations'} onClick={() => set({ view: 'locations', openIdx: null, openCand: null })} icon={<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></>}>Par localisation</Tab>
                 <Tab active={s.view === 'emplacements'} onClick={() => set({ view: 'emplacements', openIdx: null, openCand: null })} icon={<><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /></>}>Emplacements</Tab>
                 <Tab active={s.view === 'documents'} onClick={() => set({ view: 'documents', openIdx: null, openCand: null })} icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></>}>Documents</Tab>
@@ -1529,14 +1476,7 @@ export default function App() {
               ready={loaded.current}
               reminders={reminders} priorityTiers={priorityTiers}
               onReminderDone={onReminderDone}
-              onPriorityAction={(kind, name) => {
-                // Renvoi vers l'action recommandée : agenda pour A/B, messagerie pour C/D.
-                const idx = s.candidates.findIndex((c) => c.name === name)
-                if (kind === 'messagerie') { openCandidateMail(name); return }
-                set({ view: idx >= 0 ? viewOf(idx) : 'candidates', openCand: idx >= 0 ? idx : null, openIdx: null })
-              }}
               onQueueAction={(kind, name) => {
-                if (kind === 'mail') { openPriorityMail(name, true); return }
                 if (kind === 'stop') { openCandidateStop(name); return }
                 if (kind === 'rendezvous') { setApptFocus(name); set({ view: 'rendezvous', openIdx: null, openCand: null }); return }
                 const idx = s.candidates.findIndex((c) => c.name === name)
@@ -1587,490 +1527,6 @@ export default function App() {
               l'information principale — on est là pour appeler, pas pour lire
               un pipeline. Aucune barre de parcours : elle ne commence qu'une
               fois le contact devenu candidat. */}
-          {s.view === 'contacts' && (
-            <div style={{ animation: 'crmUp .3s ease' }}>
-              <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 24 }}>
-                <div>
-                  <p style={eyebrow}>Avant l'appel</p>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                    <h1 style={h1}>Contacts à appeler</h1>
-                    <Help title="Contact ou candidat ?">
-                      Une personne qui arrive (formulaire du site, saisie manuelle) est un <b>contact entrant</b>. Elle ne devient <b>candidate</b> qu'une fois l'<b>appel téléphonique</b> passé et l'étape validée — c'est le point de bascule du parcours.<br /><br />
-                      Tant qu'elle est ici, on la <b>qualifie</b> : on appelle, on note ce qu'on apprend. Le parcours guidé (documents, e-mails d'étape, rendez-vous) ne démarre qu'après.<br /><br />
-                      L'étape qui déclenche la bascule se règle dans <b>Paramètres → Étapes</b> : ce n'est pas un numéro figé.
-                    </Help>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
-                  <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em' }}>{contactCands.length}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>à appeler</div></div>
-                  <button onClick={() => setAddOpen(true)} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>Contact
-                  </button>
-                </div>
-              </div>
-              {/* Dans quel ordre décrocher son téléphone. Par priorité quand on
-                  rappelle d'abord les meilleurs dossiers, par localisation quand
-                  on traite une région d'un coup — et le filtre pour n'avoir que
-                  celle-là sous les yeux. */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-                <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Trier par</span>
-                <div style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 999, padding: 3 }}>
-                  {([
-                    ['arrivee', 'Arrivée'],
-                    ['priorite', 'Priorité'],
-                    ['localisation', 'Localisation'],
-                  ] as const).map(([k, lib]) => (
-                    <button key={k} onClick={() => setContactTri(k)}
-                      style={{ border: 'none', borderRadius: 999, padding: '6px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: contactTri === k ? '#fff' : 'transparent', color: contactTri === k ? '#232220' : '#8A847C', boxShadow: contactTri === k ? '0 1px 2px rgba(35,34,32,.12)' : undefined }}>
-                      {lib}
-                    </button>
-                  ))}
-                </div>
-                {priorityTiers.length > 0 && (
-                  <select value={contactPrio} onChange={(e) => setContactPrio(e.target.value)} aria-label="Filtrer par priorité"
-                    style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 999, padding: '7px 12px', fontSize: '12.5px', fontFamily: 'inherit', color: contactPrio ? '#232220' : '#8A847C', fontWeight: 600, cursor: 'pointer' }}>
-                    <option value="">Toutes les priorités</option>
-                    {priorityTiers.map((t) => <option key={t.code} value={t.code}>{t.code} — {t.label}</option>)}
-                    <option value="-">Pas encore classés</option>
-                  </select>
-                )}
-                {contactZones.length > 0 && (
-                  <select value={contactZone} onChange={(e) => setContactZone(e.target.value)} aria-label="Filtrer par localisation"
-                    style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 999, padding: '7px 12px', fontSize: '12.5px', fontFamily: 'inherit', color: contactZone ? '#232220' : '#8A847C', fontWeight: 600, cursor: 'pointer' }}>
-                    <option value="">Toutes les localisations</option>
-                    {contactZones.map((z) => <option key={z} value={z}>{zoneShort(z)}</option>)}
-                  </select>
-                )}
-                {(contactZone || contactPrio) && (
-                  <button onClick={() => { setContactZone(''); setContactPrio('') }}
-                    style={{ border: 'none', background: 'none', color: '#8A847C', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Tout afficher</button>
-                )}
-              </div>
-              <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
-                <div className="crm-cand-head" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 22px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
-                  <span style={{ flex: 1, minWidth: 0 }}>Contact</span>
-                  {/* Colonnes de largeur FIXE : les pastilles restent alignées
-                      d'une ligne à l'autre (règle d'UI du projet). */}
-                  <span style={{ width: 26, flex: '0 0 auto' }} />
-                  <span style={{ width: 150, flex: '0 0 auto' }}>Téléphone</span>
-                  <span className="crm-hidecol" style={{ width: 112, flex: '0 0 auto' }}>Provenance</span>
-                  <span className="crm-hidecol" style={{ width: 118, flex: '0 0 auto' }}>Localisation</span>
-                  <span style={{ width: 62, flex: '0 0 auto' }}>Priorité</span>
-                  <span style={{ width: 132, flex: '0 0 auto' }}>Étape</span>
-                  <span style={{ width: 34, flex: '0 0 auto' }} />
-                  <span style={{ width: 34, flex: '0 0 auto' }} />
-                </div>
-                {contactCands.length === 0 && (
-                  <div style={{ padding: '32px 22px', textAlign: 'center', fontSize: '13px', color: '#B8B2A8' }}>
-                    {contactZone || contactPrio
-                      ? <>Aucun contact à appeler {[contactPrio && (contactPrio === '-' ? 'pas encore classé' : `en priorité ${contactPrio}`), contactZone && `pour « ${zoneShort(contactZone)} »`].filter(Boolean).join(' ')}. <button onClick={() => { setContactZone(''); setContactPrio('') }} style={{ border: 'none', background: 'none', color: ACCENT, fontWeight: 600, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Tout afficher</button></>
-                      : "Aucun contact en attente d'appel. Les nouvelles demandes du formulaire arrivent ici."}
-                  </div>
-                )}
-                {contactCands.map(({ c, i }) => {
-                  const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]
-                  const tel = (c.phone ?? '').trim()
-                  // Le questionnaire est revenu : c'est LA ligne à appeler en
-                  // premier. Elle se voit sans lire toute la liste.
-                  const em = (c.email ?? '').toLowerCase()
-                  const aRepondu = em !== '' && [...answeredForms].some((k) => k.startsWith(em + '|'))
-                  return (
-                    <div key={i} className="crm-row crm-cand-row" onClick={() => set({ openCand: i })}
-                      style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s',
-                        background: aRepondu ? '#F4F8F4' : undefined, boxShadow: aRepondu ? 'inset 3px 0 0 #1A6629' : undefined }}>
-                      <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 13 }}>
-                        <span style={avatar(i)}>{initials(c.name)}</span>
-                        <div style={{ minWidth: 0 }}>
-                          <div title={c.name} style={{ fontSize: '14.5px', fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
-                          <div style={{ fontSize: '12px', color: aRepondu ? '#1A6629' : '#8A847C', marginTop: 1, fontWeight: aRepondu ? 600 : undefined }}>
-                            {aRepondu ? '📝 Questionnaire reçu — à rappeler' : `Reçu ${sinceLabel(c.createdAt || '') || c.updated}`}
-                          </div>
-                        </div>
-                      </div>
-                      <div style={{ width: 26, flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FreshBadge c={c} /></div>
-                      {/* Le téléphone est l'action de cet écran : cliquable, il
-                          lance l'appel sans passer par la fiche. */}
-                      <div style={{ width: 150, flex: '0 0 auto', fontSize: '13px' }}>
-                        {tel
-                          ? <a href={`tel:${tel.replace(/[^\d+]/g, '')}`} onClick={(e) => e.stopPropagation()} style={{ color: ACCENT, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>{tel}</a>
-                          : <span title="Sans téléphone, ce contact ne peut pas être appelé — complétez sa fiche." style={{ color: '#B8B2A8' }}>— manquant</span>}
-                      </div>
-                      <div className="crm-hidecol" style={{ width: 112, flex: '0 0 auto', fontSize: '12.5px', color: c.source ? '#5C5950' : '#CFC8BC', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.source || '—'}</div>
-                      <div className="crm-hidecol" style={{ width: 118, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.zone && c.zone !== PENDING_ZONE ? undefined : '#B8B2A8' }}>{c.zone ? zoneShort(c.zone) : PENDING_ZONE}</span>
-                      </div>
-                      {/* Priorité — colonne de largeur FIXE, et surtout CLIQUABLE :
-                          c'est ici qu'on lit le score pondéré du questionnaire et
-                          qu'on établit le classement, sans ouvrir la fiche. */}
-                      <div style={{ width: 62, flex: '0 0 auto', display: 'flex', alignItems: 'center' }}>
-                        <PriorityCell code={c.priority ?? ''} tiers={priorityTiers} name={c.name}
-                          onOpen={() => setPrioScore({ name: c.name, email: c.email ?? '' })} />
-                      </div>
-                      <div style={{ width: 132, flex: '0 0 auto' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#F1ECE4', borderRadius: 999, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, color: '#5C5950', maxWidth: '100%' }}>
-                          <span style={{ flex: '0 0 auto', opacity: .6 }}>{sidx + 1}</span>
-                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stg?.name ?? ''}</span>
-                        </span>
-                      </div>
-                      {/* Requalifier : un contact qui ne suivra pas le parcours
-                          ne doit pas rester à traîner dans la file d'appel.
-                          Disponible à tout moment, sans ouvrir la fiche. */}
-                      <div style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'center' }}>
-                        <button onClick={(e) => { e.stopPropagation(); setRequal(c.name) }}
-                          title={`Requalifier ${c.name} — le garder autrement, ou arrêter`}
-                          aria-label={`Requalifier ${c.name}`}
-                          style={{ width: 28, height: 28, borderRadius: 8, border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#8A847C', cursor: 'pointer', fontSize: 13, lineHeight: 1, fontFamily: 'inherit' }}>↻</button>
-                      </div>
-                      <div style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end' }}><Chevron /></div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {s.view === 'candidates' && (
-            <div style={{ animation: 'crmUp .3s ease' }}>
-              <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 24 }}>
-                <div>
-                  <p style={eyebrow}>Pipeline de recrutement</p>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                    <h1 style={h1}>Candidats en suivi</h1>
-                    <Help title="Comment fonctionne le pipeline ?">
-                      Par défaut la liste montre les <b>candidats en suivi</b> : les priorités <b>A et B</b> en permanence, les <b>non classés</b> (à classer), et les <b>C et D uniquement quand leur rappel arrive</b> — entre deux rappels, un C ou un D dort et n'encombre pas la liste. Le badge <b>« Tous »</b> lève cette règle.<br /><br />
-                      Chaque candidat avance dans les <b>étapes du parcours</b> (configurées dans Paramètres). À chaque passage d'étape, le CRM peut <b>envoyer l'e-mail de l'étape</b> (avec ses annexes PDF) au candidat. Une étape <b>bloquante</b> exige que ses documents requis soient fournis avant d'avancer. Cliquez un candidat pour ouvrir sa fiche ; cliquez son <b>avatar</b> pour voir toutes ses infos + le fil d'activité.
-                    </Help>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
-                  <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em', color: pipeActive === 'inactif' ? '#9B2C2C' : undefined }}>{pipelineCands.length}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>{pipeActive === 'inactif' ? 'hors course' : pipeScope === 'suivi' ? 'en suivi' : 'en cours'}</div></div>
-                  <div style={{ textAlign: 'right' }}><div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em', color: ACCENT }}>{countWaiting}</div><div style={{ fontSize: '11.5px', color: '#8A847C' }}>en attente</div></div>
-                  <button onClick={() => setAddOpen(true)} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>Candidat
-                  </button>
-                </div>
-              </div>
-              {/* Badges filtrants : plage d'étapes (x → y) + micro-modules faits. */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap', marginBottom: 14 }}>
-                <span style={{ fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>Filtrer</span>
-                {/* Actifs (défaut) / Inactifs : les parcours arrêtés restent
-                    consultables dans le pipeline, en rouge, au lieu d'en être
-                    simplement retirés. */}
-                <button onClick={() => setPipeActive(pipeActive === 'actif' ? 'inactif' : 'actif')}
-                  title={pipeActive === 'actif' ? 'Voir les candidats hors course (parcours arrêtés)' : 'Revenir aux candidats actifs'}
-                  aria-pressed={pipeActive === 'inactif'}
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: 'inherit', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600,
-                    background: pipeActive === 'inactif' ? '#FBEEEF' : '#E7F2EA',
-                    border: '1px solid ' + (pipeActive === 'inactif' ? 'rgba(155,44,44,.32)' : 'rgba(26,102,41,.3)'),
-                    color: pipeActive === 'inactif' ? '#9B2C2C' : '#1A6629',
-                  }}>
-                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'currentColor', flex: '0 0 auto' }} />
-                  {pipeActive === 'inactif' ? `Inactifs (${countInactive})` : 'Actifs'}
-                </button>
-                {/* Périmètre : « Suivi » = A et B en permanence, C et D quand
-                    leur rappel tombe. Sans objet sur les parcours arrêtés. */}
-                {pipeActive === 'actif' && (
-                  <button onClick={() => setPipeScope(pipeScope === 'suivi' ? 'tous' : 'suivi')}
-                    aria-pressed={pipeScope === 'suivi'}
-                    title={pipeScope === 'suivi'
-                      ? "En suivi : les priorités A et B, les non classés, et les C et D dont le rappel est échu ou tombe aujourd'hui. Cliquez pour voir tous les candidats actifs."
-                      : 'Tous les candidats actifs, rappel ou pas. Cliquez pour revenir au périmètre de suivi.'}
-                    style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: 'inherit', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600,
-                      background: pipeScope === 'suivi' ? ACCENT : '#fff',
-                      color: pipeScope === 'suivi' ? '#fff' : '#5C5950',
-                      border: '1px solid ' + (pipeScope === 'suivi' ? ACCENT : 'rgba(35,34,32,.12)'),
-                    }}>
-                    {pipeScope === 'suivi' ? `◎ En suivi (${suiviCount})` : `Tous (${pipelineCandsAll.length})`}
-                  </button>
-                )}
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: pipeStageOn ? '#F9EEF0' : '#fff', border: '1px solid ' + (pipeStageOn ? 'rgba(141,29,44,.3)' : 'rgba(35,34,32,.12)'), borderRadius: 999, padding: '5px 11px', fontSize: '12px', fontWeight: 600, color: pipeStageOn ? ACCENT : '#5C5950' }}>
-                  Étape
-                  <select value={pipeMin} onChange={(e) => { const v = Number(e.target.value); setPipeMin(v); if (pipeMaxEff < v) setPipeMax(v) }}
-                    style={{ border: 'none', background: 'transparent', fontFamily: 'inherit', fontSize: '12px', fontWeight: 700, color: 'inherit', cursor: 'pointer', outline: 'none', padding: 0 }}>
-                    {s.stages.map((_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}
-                  </select>
-                  <span style={{ color: '#B8B2A8' }}>→</span>
-                  <select value={pipeMaxEff} onChange={(e) => { const v = Number(e.target.value); setPipeMax(v >= N ? 0 : v); if (v < pipeMin) setPipeMin(v) }}
-                    style={{ border: 'none', background: 'transparent', fontFamily: 'inherit', fontSize: '12px', fontWeight: 700, color: 'inherit', cursor: 'pointer', outline: 'none', padding: 0 }}>
-                    {s.stages.map((_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}
-                  </select>
-                  <span style={{ fontWeight: 500, color: pipeStageOn ? ACCENT : '#B8B2A8' }}>/ {N}</span>
-                  {pipeStageOn && (
-                    <button onClick={() => { setPipeMin(1); setPipeMax(0) }} title="Toutes les étapes" aria-label="Réinitialiser le filtre d'étapes"
-                      style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, marginLeft: 2, color: 'inherit', fontSize: '13px', lineHeight: 1, fontFamily: 'inherit' }}>×</button>
-                  )}
-                </span>
-                {/* « À traiter » : la liste se réduit aux candidats qui ont un
-                    rappel échu ou du jour dans l'agenda — la charge réelle. */}
-                <button onClick={() => setPipeTodo((v) => (v === 'off' ? 'todo' : v === 'todo' ? 'none' : 'off'))} aria-pressed={pipeTodo !== 'off'}
-                  title={pipeTodo === 'todo'
-                    ? "Candidats dont un rappel est échu ou tombe aujourd'hui — cliquez pour voir ceux sans aucun point d'agenda"
-                    : pipeTodo === 'none'
-                      ? "Candidats sans aucun rappel planifié : ceux qui ne reviendront pas d'eux-mêmes — cliquez pour tout afficher"
-                      : "Filtrer sur la charge du jour, puis sur les candidats sans point d'agenda"}
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: 'inherit', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600,
-                    background: pipeTodo === 'todo' ? '#8D1D2C' : pipeTodo === 'none' ? '#8A6215' : '#fff',
-                    color: pipeTodo === 'off' ? '#5C5950' : '#fff',
-                    border: '1px solid ' + (pipeTodo === 'todo' ? '#8D1D2C' : pipeTodo === 'none' ? '#8A6215' : 'rgba(35,34,32,.12)'),
-                  }}>
-                  {pipeTodo === 'none'
-                    ? `○ Sans point d'agenda${noAgendaCount > 0 ? ` (${noAgendaCount})` : ''}`
-                    : `⏰ À traiter${todoNames.size > 0 ? ` (${todoNames.size})` : ''}`}
-                </button>
-                {/* Priorité : badges cumulables — presser A et B pour ne garder
-                    que les dossiers chauds et tièdes. */}
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  {priorityTiers.map((t) => {
-                    const on = pipePrio.includes(t.code)
-                    const tone = priorityTone(t.code)
-                    return (
-                      <button key={t.code} title={`${t.range} — ${t.action}`} aria-pressed={on}
-                        onClick={() => setPipePrio((xs) => xs.includes(t.code) ? xs.filter((x) => x !== t.code) : [...xs, t.code])}
-                        style={{
-                          display: 'inline-flex', alignItems: 'center', gap: 5, borderRadius: 999, padding: '5px 11px',
-                          fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
-                          background: on ? tone.fg : '#fff', color: on ? '#fff' : tone.fg,
-                          border: '1px solid ' + (on ? tone.fg : tone.br),
-                        }}>
-                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor', flex: '0 0 auto' }} />
-                        {t.code}
-                      </button>
-                    )
-                  })}
-                  {pipePrio.length > 0 && (
-                    <button onClick={() => setPipePrio([])} title="Toutes les priorités" aria-label="Réinitialiser le filtre de priorité"
-                      style={{ border: 'none', background: 'none', cursor: 'pointer', padding: '0 2px', color: '#8A847C', fontSize: '13px', fontFamily: 'inherit' }}>×</button>
-                  )}
-                </span>
-                <button onClick={() => setPipeMods(pipeMods === 'all' ? 'yes' : pipeMods === 'yes' ? 'no' : 'all')}
-                  title="Micro-modules demandés (questionnaires…) : tous les candidats / faits / à faire"
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: 'inherit', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600,
-                    background: pipeMods === 'yes' ? '#E7F2EA' : pipeMods === 'no' ? '#F9EEF0' : '#fff',
-                    border: '1px solid ' + (pipeMods === 'yes' ? 'rgba(26,102,41,.3)' : pipeMods === 'no' ? 'rgba(141,29,44,.3)' : 'rgba(35,34,32,.12)'),
-                    color: pipeMods === 'yes' ? '#1A6629' : pipeMods === 'no' ? ACCENT : '#5C5950',
-                  }}>
-                  {pipeMods === 'all' ? 'Modules : tous' : pipeMods === 'yes' ? '✓ Modules faits' : '✗ Modules à faire'}
-                </button>
-                {pipeFiltersOn && (
-                  <>
-                    <span style={{ fontSize: '12px', color: '#8A847C' }}>{pipelineCands.length} / {pipeScope === 'suivi' && pipeActive === 'actif' ? suiviCount : pipelineCandsAll.length} candidat{pipelineCandsAll.length > 1 ? 's' : ''}</span>
-                    <button onClick={() => { setPipeMin(1); setPipeMax(0); setPipeMods('all'); setPipePrio([]); setPipeTodo('off'); setPipeScope('suivi') }}
-                      style={{ border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', fontWeight: 600, color: '#8A847C', textDecoration: 'underline', padding: 0 }}>
-                      Réinitialiser
-                    </button>
-                  </>
-                )}
-              </div>
-              {/* ---- PARCOURS EN PLEINE PAGE ----
-                  La barre a besoin de largeur : quatorze étapes ne tiennent pas
-                  dans un tiroir. Déplier le candidat ICI, au-dessus de sa liste,
-                  laisse les libellés lisibles et ne recouvre rien. Le tiroir
-                  reste la fiche complète, à un clic. */}
-              {(() => {
-                if (parcoursCand == null) return null
-                const pc = s.candidates[parcoursCand]
-                if (!pc || !isCandidat(pc, s.stages)) return null
-                const pcur = clamp(pc.stageIdx, N)
-                const pshown = parcoursStep == null ? pcur : clamp(parcoursStep, N)
-                const pstg = s.stages[pshown]
-                const enAttente = !!pstg?.awaitsCandidate
-                return (
-                  <div style={{ background: '#fff', border: '1px solid rgba(141,29,44,.22)', borderRadius: 16, padding: '20px 24px 22px', marginBottom: 14, boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.06)', animation: 'crmUp .22s ease' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18, flexWrap: 'wrap' }}>
-                      <span style={avatar(parcoursCand)}>{initials(pc.name)}</span>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>Parcours guidé</div>
-                        <div style={{ fontSize: '17px', fontWeight: 600, letterSpacing: '-.01em' }}>{pc.name}</div>
-                      </div>
-                      <div style={{ marginLeft: 'auto', display: 'flex', gap: 9, flex: '0 0 auto' }}>
-                        {/* La fiche s'ouvre SEULE. Empiler le panneau d'étape
-                            par-dessus obligeait à le fermer pour voir ce qu'on
-                            venait chercher — deux couches pour un seul clic. */}
-                        <button onClick={() => { forceStepRef.current = null; set({ openCand: parcoursCand, stageModalOpen: false, viewStage: null }) }} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fiche complète</button>
-                        <button onClick={() => { setParcoursCand(null); setParcoursStep(null) }} aria-label="Replier le parcours" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
-                      </div>
-                    </div>
-                    {/* Le même rail que dans la fiche : « on en est où ? » se lit
-                        dès le premier clic, sans détour par la fiche complète.
-                        Le rail donne le dossier entier ; la barre en dessous
-                        détaille la seule station « Parcours ». */}
-                    <DossierRail c={pc} stages={s.stages} onAller={(st) => {
-                      if (st === 'arrivee') { openInfoRef.current = true; set({ openCand: parcoursCand, stageModalOpen: false, viewStage: null }) }
-                      else if (st === 'qualifier') setPrioScore({ name: pc.name, email: pc.email ?? '' })
-                      else if (st === 'parcours') { forceStepRef.current = 'dossier'; set({ openCand: parcoursCand, stageModalOpen: true, viewStage: null }) }
-                      else if (st === 'decision') setRequal(pc.name)
-                      else set({ view: 'implantations', openCand: null, stageModalOpen: false })
-                    }} />
-                    <ParcoursBar stages={s.stages} candidate={pc} mode="full"
-                      viewIdx={parcoursStep} onStep={(i) => setParcoursStep(i === pcur ? null : i)} />
-                    <ParcoursLegende stages={s.stages} />
-                    {/* Contenu de l'étape regardée — une étape par écran. */}
-                    <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', marginTop: 18, paddingTop: 18 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-                        <span style={{ fontSize: '15px', fontWeight: 600 }}>{pshown + 1}. {pstg?.name ?? ''}</span>
-                        {pshown < pcur && <span style={{ fontSize: '11px', fontWeight: 700, background: '#E7F2EA', color: '#1A6629', borderRadius: 999, padding: '3px 10px' }}>Franchie</span>}
-                        {pshown === pcur && <span style={{ fontSize: '11px', fontWeight: 700, background: '#F9EEF0', color: ACCENT, borderRadius: 999, padding: '3px 10px' }}>Étape en cours</span>}
-                        {pshown > pcur && <span style={{ fontSize: '11px', fontWeight: 700, background: '#F1ECE4', color: '#8A847C', borderRadius: 999, padding: '3px 10px' }}>À venir</span>}
-                        {enAttente && <span style={{ fontSize: '11px', fontWeight: 700, background: '#FBF6EC', color: '#8A6215', border: '1px solid rgba(158,113,35,.32)', borderRadius: 999, padding: '3px 10px' }}>En attente du candidat</span>}
-                      </div>
-                      {pshown !== pcur
-                        ? (
-                          <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.6 }}>
-                            Vous consultez une étape {pshown < pcur ? 'déjà franchie' : 'à venir'} — {pc.name.split(' ')[0]} reste à l'étape {pcur + 1}.{' '}
-                            <button onClick={() => setParcoursStep(null)} style={{ border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: '12.5px', fontWeight: 600, color: ACCENT, textDecoration: 'underline', cursor: 'pointer' }}>Revenir à l'étape en cours</button>
-                          </div>
-                        )
-                        : (
-                          <>
-                            <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.6, marginBottom: 14 }}>
-                              {enAttente
-                                ? "Rien à faire de votre côté : c'est au candidat de jouer. Vous serez prévenu dès qu'il aura répondu."
-                                : 'Validez l’étape quand elle est terminée — documents, micro-modules et e-mail de la suivante s’enchaînent depuis le panneau.'}
-                            </div>
-                            <button className="crm-cta" onClick={() => { forceStepRef.current = null; set({ openCand: parcoursCand, stageModalOpen: true, viewStage: null }) }}
-                              style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                              Ouvrir l’étape {pcur + 1} →
-                            </button>
-                          </>
-                        )}
-                    </div>
-                  </div>
-                )
-              })()}
-              <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
-                <div className="crm-cand-head" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 22px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
-                  <span style={{ flex: 1, minWidth: 0 }}>Candidat</span>
-                  {/* Colonne badge de fraîcheur — largeur FIXE : les badges restent alignés. */}
-                  <span style={{ width: 26, flex: '0 0 auto' }} />
-                  {/* Colonne ⏰ relance — largeur FIXE elle aussi. */}
-                  <span style={{ width: 58, flex: '0 0 auto' }} />
-                  <span className="crm-hidecol" style={{ width: 118, flex: '0 0 auto' }}>Localisation</span>
-                  <span style={{ width: 178, flex: '0 0 auto' }}>Étape actuelle</span>
-                  {/* Colonne priorité — largeur FIXE : les badges restent alignés. */}
-                  <span style={{ width: 48, flex: '0 0 auto' }}>Prio.</span>
-                  <span style={{ width: 108, flex: '0 0 auto' }}>Statut</span>
-                  <span style={{ width: 34, flex: '0 0 auto' }} />
-                  <span className="crm-hidecol" style={{ width: 34, flex: '0 0 auto' }} />
-                </div>
-                {pipelineCands.length === 0 && (
-                  <div style={{ padding: '32px 22px', textAlign: 'center', fontSize: '13px', color: '#B8B2A8' }}>
-                    {pipeActive === 'inactif'
-                      ? 'Aucun candidat hors course.'
-                      : pipeScope === 'suivi'
-                        ? 'Rien à suivre pour le moment : aucun A ni B, et aucun C ou D dont le rappel soit arrivé. Basculez sur « Tous » pour voir l’ensemble des candidats actifs.'
-                        : 'Aucun candidat en suivi. Les parcours arrêtés sont sous le filtre « Inactifs » et dans les Archives.'}
-                  </div>
-                )}
-                {pipelineCands.map(({ c, i }) => {
-                  const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]; const st = status(c, s.stages)
-                  const off = isAbandoned(c)   // hors course : ligne rouge, statut « Inactif »
-                  // Cliquer la ligne déplie le PARCOURS en pleine page — c'est le
-                  // geste courant. Le chevron, lui, ouvre la fiche complète pour
-                  // qui cherche le détail.
-                  return (
-                    <div key={i} className={'crm-row crm-cand-row' + (off ? ' crm-row-off' : '')}
-                      onClick={() => { setParcoursStep(null); setParcoursCand(parcoursCand === i ? null : i) }}
-                      style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '15px 22px', borderBottom: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', transition: 'background .18s', background: parcoursCand === i ? '#FBF7F3' : undefined }}>
-                      <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 13 }}>
-                        <span style={avatar(i)}>{initials(c.name)}</span>
-                        <div style={{ minWidth: 0 }}>
-                          <div title={c.name} style={{ fontSize: '14.5px', fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: 7, color: off ? '#9B2C2C' : undefined }}>
-                            {c.name}
-                            {c.notes.length > 0 && (
-                              <span title={`${c.notes.length} annotation${c.notes.length > 1 ? 's' : ''}${c.notes.some((n) => n.private) ? ' (dont des notes privées)' : ''}`}
-                                style={{ flex: '0 0 auto', display: 'inline-flex', color: c.notes.some((n) => n.private) ? '#8A847C' : '#1A6629' }}>
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
-                              </span>
-                            )}
-                          </div>
-                          <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 1 }}>Mis à jour {sinceLabel(lastTouch(c)) || c.updated}</div>
-                        </div>
-                      </div>
-                      {/* Badge de fraîcheur — colonne de largeur FIXE (alignement vertical). */}
-                      <div style={{ width: 26, flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FreshBadge c={c} /></div>
-                      {/* ⏰ prochaine relance — colonne de largeur FIXE. */}
-                      <div style={{ width: 58, flex: '0 0 auto', display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'center', justifyContent: 'center' }}>
-                        {(() => {
-                          const nx = fuNext[c.name]
-                          const arch = nx?.event === 'archivage'
-                          const tip = nx
-                            ? (arch
-                              ? `Archivage automatique dans ${nx.days} jour${nx.days > 1 ? 's' : ''}`
-                              : `Relance n° ${nx.no} dans ${nx.days} jour${nx.days > 1 ? 's' : ''}`)
-                              + (nx.ouvres ? ' (ouvrés)' : '') + (nx.days === 0 ? " — part aujourd'hui" : '')
-                            : ''
-                          return (
-                            <>
-                              {nx && (
-                                <span title={tip} style={{ fontSize: '10px', fontWeight: 700, whiteSpace: 'nowrap', borderRadius: 999, padding: '2px 7px', background: arch ? '#FBEEEF' : '#FBF6EC', color: arch ? '#9B2C2C' : '#8A6215', border: `1px solid ${arch ? 'rgba(155,44,44,.28)' : 'rgba(158,113,35,.32)'}` }}>⏰ {nx.days === 0 ? 'auj.' : `J-${nx.days}`}</span>
-                              )}
-                            </>
-                          )
-                        })()}
-                      </div>
-                      <div className="crm-hidecol" style={{ width: 118, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5950', display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <Pin sm /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.zone && c.zone !== PENDING_ZONE ? undefined : '#B8B2A8' }}>{c.zone ? zoneShort(c.zone) : PENDING_ZONE}</span>
-                      </div>
-                      {/* La barre de parcours, version compressée : l'avancement
-                          de toute la liste se lit sans ouvrir une seule fiche.
-                          Colonne de largeur FIXE — les barres restent alignées. */}
-                      <div className="crm-cand-stage" style={{ width: 178, flex: '0 0 auto' }}>
-                        <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginBottom: 6 }}>{stg.name}</div>
-                        <ParcoursBar stages={s.stages} candidate={c} mode="compact" />
-                      </div>
-                      {/* Micro-modules de l'étape du candidat : ✓ verte = validé,
-                          pictogramme grisé = en attente. Largeur FIXE quelle que
-                          soit la ligne : les colonnes ne bougent jamais, avec ou
-                          sans pastille (2 pastilles max, puis « +n »). */}
-                      <div className="crm-hidecol" style={{ width: 50, flex: '0 0 auto', display: 'flex', gap: 5, alignItems: 'center' }}>
-                        {stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled).slice(0, 2).map((sm) => {
-                          const fid = Number((sm.config as { formId?: number } | null)?.formId ?? 0)
-                          const done = sm.moduleKey === 'questionnaire' && fid > 0 && !!c.email && answeredForms.has(`${c.email.toLowerCase()}|${fid}`)
-                          return (
-                            <span key={sm.id} title={`${sm.title} — ${done ? 'validé par le candidat · voir ses réponses' : 'en attente'}`}
-                              onClick={done ? (e) => { e.stopPropagation(); void openAnswers(c.name, c.email ?? '', fid) } : undefined}
-                              style={{ width: 24, height: 24, borderRadius: 7, background: done ? '#E7F2EA' : '#F1EFEA', border: '1px solid ' + (done ? 'rgba(26,102,41,.25)' : 'rgba(35,34,32,.1)'), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: done ? 'pointer' : 'default' }}>
-                              {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 12, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(sm.moduleKey).icon}</span>}
-                            </span>
-                          )
-                        })}
-                        {stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled).length > 2 && (
-                          <span style={{ fontSize: 10.5, color: '#B8B2A8', fontWeight: 600 }}>+{stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled).length - 2}</span>
-                        )}
-                      </div>
-                      {/* Priorité — sa propre colonne, jamais accolée au statut. */}
-                      <div className="crm-cand-prio" style={{ width: 48, flex: '0 0 auto' }}>
-                        {c.priority
-                          ? <PriorityBadge code={c.priority} tiers={priorityTiers} compact />
-                          : <span title="Non classé — ouvrez la fiche pour lui donner une priorité" style={{ fontSize: '12px', color: '#CFC8BC' }}>—</span>}
-                      </div>
-                      <div className="crm-cand-status" style={{ width: 108, flex: '0 0 auto' }}><span style={chip(st)}>{st.label}</span></div>
-                      <div style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'center' }}>
-                        {unreadMailCands.has(c.name) && (
-                          <button
-                            onClick={(e) => { e.stopPropagation(); openCandidateMail(c.name) }}
-                            className="crm-mailind" title={`E-mail non lu — ouvrir la conversation de ${c.name}`} aria-label={`E-mail non lu de ${c.name}`}
-                            style={{ width: 30, height: 30, borderRadius: 8, border: 'none', background: '#FBEBDA', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, flex: '0 0 auto' }}
-                          >
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={APRICOT} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
-                          </button>
-                        )}
-                      </div>
-                      <div className="crm-hidecol" style={{ width: 34, flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end' }}>
-                        <button onClick={(e) => { e.stopPropagation(); set({ openCand: i }) }} title={`Ouvrir la fiche complète de ${c.name}`} aria-label={`Ouvrir la fiche complète de ${c.name}`}
-                          style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', display: 'flex', lineHeight: 0 }}><Chevron /></button>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
           {s.view === 'locations' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
               <div style={{ marginBottom: 24 }}>
@@ -2141,12 +1597,6 @@ export default function App() {
                                     {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 12, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(m0.moduleKey).icon}</span>}
                                   </span>
                                 )}
-                              </span>
-                              {/* Priorité — colonne fixe elle aussi, avant le badge d'étape. */}
-                              <span style={{ width: 30, flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                                {c.priority
-                                  ? <PriorityBadge code={c.priority} tiers={priorityTiers} compact />
-                                  : <span title="Non classé" style={{ fontSize: '11px', color: '#CFC8BC' }}>—</span>}
                               </span>
                               <span title={stg.name} style={{ width: 46, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', fontSize: '11px', fontWeight: 700, color: '#5C5950', background: '#F1EFEA', border: '1px solid rgba(35,34,32,.08)', borderRadius: 999, padding: '3px 0' }}>{sidx + 1}/{N}</span>
                             </div>
@@ -2624,44 +2074,10 @@ export default function App() {
                 </div>
               </div>
               <div style={{ padding: 24 }}>
-                {/* Le rail du dossier : où en est cette personne, du premier
-                    appel à l'ouverture. Le CRM le savait déjà, mais éparpillé
-                    en quatre endroits — statut, priorité, étape, clôture. Ici
-                    en une ligne, et chaque station reste cliquable. */}
-                <DossierRail c={cd} stages={s.stages} onAller={(st) => {
-                  if (st === 'arrivee') setCandInfoOpen(true)
-                  else if (st === 'qualifier') setPrioScore({ name: cd.name, email: cd.email ?? '' })
-                  else if (st === 'parcours') { forceStepRef.current = 'dossier'; set({ stageModalOpen: true, viewStage: null }) }
-                  else if (st === 'decision') setRequal(cd.name)
-                  else set({ view: 'implantations', openCand: null, stageModalOpen: false })
-                }} />
-                {/* Le ruban de décision — le même geste sur chaque dossier.
-                    Les actions étaient dispersées (écrire dans l'en-tête,
-                    replanifier et rendez-vous dans le bandeau, envoyer dans le
-                    fil) : six manières de poser la même question. Une seule
-                    ici, en trois temps, avec le fil à côté pour relire ce qui
-                    s'est dit avant de choisir. Toujours sur l'ÉTAPE EN COURS. */}
-                {!candClosed && mStage && (
-                  <StageWizard
-                    candidate={cd.name} stageName={mStage.name} stageNum={csidx + 1} stageTotal={N}
-                    caps={wizCaps}
-                    defauts={{ email: mStage.notifyEmail !== false, sms: !!mStage.notifySms, whatsapp: !!mStage.notifyWhatsapp }}
-                    hasForm={wizHasForm}
-                    apercu={applyVars(mStage.subject || '', buildVars(cd, mStage, settings, nextAppointment(candAppts)))}
-                    fil={timelineItems(candMsgs, candAppts, cd.notes, s.stages, csidx).slice(0, 5)
-                      .map((it) => ({ icon: it.icon || '📞', title: it.title, sub: it.sub }))}
-                    onStop={() => setRequal(cd.name)}
-                    onRelancer={(canaux, avecForm) => {
-                      if (canaux.includes('email')) void sendStageEmail(cd, mStage, csidx, { withForm: avecForm })
-                      const courts = canaux.filter((k): k is 'sms' | 'whatsapp' => k !== 'email')
-                      if (courts.length) void sendStageShortMessage(cd, mStage, csidx, { canaux: courts, withForm: avecForm })
-                    }}
-                    onRdv={() => { forceStepRef.current = 'rdv'; set({ stageModalOpen: true, viewStage: null }) }}
-                    onRappel={() => { forceStepRef.current = 'contact'; set({ stageModalOpen: true, viewStage: null }) }}
-                    onValider={() => { forceStepRef.current = 'valider'; set({ stageModalOpen: true, viewStage: null }) }}
-                    onEcrire={() => setCompose(cd.name)}
-                  />
-                )}
+                {/* Le rail et le ruban ont vécu ici : deux barres à étapes
+                    empilées, deux grammaires pour une seule question. La modale
+                    du parcours (écran Parcours) les remplace toutes les deux —
+                    la fiche redevient ce qu'elle est, le détail d'un dossier. */}
                 {/* « Prochaine étape » : la fiche affiche beaucoup, mais ne
                     concluait nulle part — et surtout, elle ne disait pas QUI
                     doit agir. Le bandeau répond aux deux, toujours, même quand
@@ -2716,17 +2132,12 @@ export default function App() {
                         </div>
                         <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>
                           {has
-                            ? <>{late ? `en retard de ${Math.max(1, days)} j — prévu le ${dayLabel}` : dayLabel}
-                                {rem && !useAppt && rem.priority ? ` · priorité ${rem.priority}` : ''}
-                                {rem && !useAppt && rem.mailPending ? ` · modèle ${rem.priority} pas encore envoyé` : ''}</>
+                            ? <>{late ? `en retard de ${Math.max(1, days)} j — prévu le ${dayLabel}` : dayLabel}</>
                             : 'Planifiez un rappel ou un rendez-vous pour le garder dans la file du jour.'}
                         </div>
                       </div>
                       {has && !useAppt && late && (
                         <button onClick={() => onReminderDone(rem!.id)} style={{ ...act, background: ACCENT, color: '#fff', border: 'none' }}>📞 Traiter</button>
-                      )}
-                      {has && !useAppt && rem!.mailPending && (
-                        <button onClick={() => openPriorityMail(cd.name, true)} style={{ ...act, color: '#8A6215', borderColor: 'rgba(158,113,35,.35)' }}>✉ Envoyer le modèle {rem!.priority}</button>
                       )}
                       {/* « Replanifier » et « Rendez-vous » sont dans la barre
                           d'actions ci-dessus : les répéter ici donnait quatre
@@ -2857,35 +2268,6 @@ export default function App() {
                                       <button key={b} onClick={() => patchCand((c) => { c.ageBracket = c.ageBracket === b ? '' : b })} style={chipStyle(cd.ageBracket === b)}>{b}</button>
                                     ))}
                                   </div>
-                                </div>
-                                {/* Priorité : enregistrée immédiatement (et non au
-                                    prochain « Enregistrer »), car elle recalcule
-                                    le rappel de premier contact côté serveur. */}
-                                <div>
-                                  <label style={coordLbl}>Priorité</label>
-                                  <PriorityPicker value={cd.priority ?? ''} tiers={priorityTiers}
-                                    onChange={(v) => {
-                                      patchCand((c) => { c.priority = v })
-                                      void setCandidatePriority(cd.name, v).then((rest) => {
-                                        if (!rest) { showFlash(false, "La priorité n'a pas pu être enregistrée."); return }
-                                        setReminders(rest)
-                                        showFlash(true, v ? `Priorité ${v} — rappel de premier contact planifié.` : 'Priorité retirée — rappel annulé.')
-                                        // Priorité « nourrissante » (C, D) : l'e-mail se propose tout de
-                                        // suite, sans attendre un appel qu'on ne passera pas.
-                                        const t = priorityTiers.find((x) => x.code === v)
-                                        if (t?.hasMail && t.mailTrigger === 'classement') openPriorityMail(cd.name, true)
-                                      })
-                                    }} />
-                                  {/* Le modèle commercial de la priorité : préparé
-                                      ici, envoyé seulement après relecture. */}
-                                  {!!cd.priority && priorityTiers.find((t) => t.code === cd.priority)?.hasMail && (
-                                    <button onClick={() => openPriorityMail(cd.name)}
-                                      style={{ marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(141,29,44,.32)', background: '#F9EEF0', color: ACCENT, borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                                      ✉ Envoyer le modèle {cd.priority}
-                                      {priorityTiers.find((t) => t.code === cd.priority)?.documentName
-                                        ? <span style={{ color: '#8A847C', fontWeight: 400 }}>· {priorityTiers.find((t) => t.code === cd.priority)?.documentName}</span> : null}
-                                    </button>
-                                  )}
                                 </div>
                               </>
                             )
@@ -3713,7 +3095,6 @@ export default function App() {
           setCompose(null)
           const idx = s.candidates.findIndex((x) => x.name === c.candidate)
           const cc = idx >= 0 ? s.candidates[idx] : null
-          if (c.kind === 'priority') { openPriorityMail(c.candidate, false); return }
           if (c.kind === 'stage') {
             if (!cc) return
             const si = clamp(cc.stageIdx, N)
@@ -3740,7 +3121,6 @@ export default function App() {
             // venir ici a déjà été prise dans la barre.
             case 'etape': if (idx >= 0) { forceStepRef.current = 'dossier'; set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null }) } break
             case 'priorite': if (idx >= 0) { openInfoRef.current = true; set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: false, viewStage: null }) } break
-            case 'mail': if (c.candidate) openPriorityMail(c.candidate, false); break
             case 'compose': if (c.candidate) setCompose(c.candidate); break
             case 'stop': if (c.candidate) openCandidateStop(c.candidate); break
             case 'rendezvous': if (c.candidate) { setApptFocus(c.candidate); set({ view: 'rendezvous', openIdx: null, openCand: null }) } break
@@ -3825,25 +3205,6 @@ export default function App() {
           Même chemin d'écriture que la fiche : setCandidatePriority replanifie
           le rappel de premier contact, et le modèle « nourrissant » (C, D) se
           propose dans la foulée. */}
-      {prioScore && (
-        <PriorityScoreModal
-          name={prioScore.name} email={prioScore.email}
-          current={s.candidates.find((c) => c.name === prioScore.name)?.priority ?? ''}
-          tiers={priorityTiers}
-          onClose={() => setPrioScore(null)}
-          onChoose={(code) => {
-            const who = prioScore.name
-            setPrioScore(null)
-            set((st) => ({ candidates: st.candidates.map((c) => (c.name === who ? { ...c, priority: code } : c)) }))
-            void setCandidatePriority(who, code).then((rest) => {
-              if (!rest) { showFlash(false, "La priorité n'a pas pu être enregistrée."); return }
-              setReminders(rest)
-              showFlash(true, code ? `${who} classé ${code} — rappel de premier contact planifié.` : 'Classement retiré — rappel annulé.')
-              const t = priorityTiers.find((x) => x.code === code)
-              if (t?.hasMail && t.mailTrigger === 'classement') openPriorityMail(who, true)
-            })
-          }} />
-      )}
       {/* Renvoi du message d'une étape, depuis le fil du candidat. */}
       {resendIdx != null && cd && s.stages[resendIdx] && (() => {
         const stg = s.stages[resendIdx]
@@ -3909,30 +3270,6 @@ export default function App() {
               body: o.note || (o.kind === 'stop' ? 'Arrêt sans commentaire.' : 'Requalification sans commentaire.'),
               tags: ['Requalification'],
             }).then(() => { if (cd?.name === who) void listMessages({ prospect: who }).then((r) => setCandMsgs(r.messages)) })
-          }} />
-      )}
-      {prioMail && (
-        <PriorityMailModal mail={prioMail.mail} candidate={prioMail.candidate}
-          smsReady={!!settings?.twilioConfigured}
-          phone={s.candidates.find((c) => c.name === prioMail.candidate)?.phone ?? ''}
-          {...(() => {
-            // L'e-mail de priorité emporte les annexes de l'ÉTAPE où se trouve
-            // la personne — à l'encodage, la 1re. Sans ça, le tout premier
-            // message partait sans les annexes du parcours, et se rangeait
-            // hors du fil des étapes.
-            const c = s.candidates.find((x) => x.name === prioMail.candidate)
-            const idx = clamp(c?.stageIdx ?? 0, N)
-            const st = s.stages[idx]
-            return st ? { stageName: st.name, stageIdx: idx } : {}
-          })()}
-          onClose={() => setPrioMail(null)}
-          onSent={(msg) => {
-            const who = prioMail.candidate
-            setPrioMail(null); showFlash(true, msg)
-            void listReminders().then(setReminders)
-            // Le fil d'activité de la fiche ouverte doit montrer l'envoi tout de
-            // suite, sans avoir à refermer puis rouvrir le dossier.
-            if (cd?.name === who) void listMessages({ prospect: who }).then((r) => setCandMsgs(r.messages))
           }} />
       )}
       {/* Bascule contact → candidat : on change de mode de travail, pas
