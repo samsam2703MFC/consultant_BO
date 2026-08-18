@@ -3588,35 +3588,6 @@ function crm_chat_stage_questions(int $idx): array
     return array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $raw) ?: []), fn ($q) => $q !== ''));
 }
 
-/** Envoie les rappels des RDV commençant dans moins de 24h (une seule fois). */
-function appt_send_reminders(): int
-{
-    if (!smtp_configured()) return 0;
-    try {
-        $rows = db()->query("SELECT * FROM crm_appointments WHERE reminded_at IS NULL AND status IN ('prevu','confirme') AND starts_at > NOW() AND starts_at <= (NOW() + INTERVAL 24 HOUR)")->fetchAll();
-    } catch (Throwable $e) { return 0; }   // colonne absente avant migration : sans gravité
-    $sent = 0;
-    foreach ($rows as $row) {
-        $to = candidate_email($row['prospect'] ?? null);
-        if ($to) {
-            $when = '';
-            try { $d = new DateTime((string) $row['starts_at'], new DateTimeZone('Europe/Brussels')); $when = $d->format('d/m/Y à H\hi'); } catch (Throwable $e) {}
-            $subject = 'Rappel — ' . (string) $row['title'];
-            $gcal = appt_gcal_url($row);
-            $body = "Bonjour,\n\nPetit rappel : vous avez rendez-vous « {$row['title']} »" . ($when ? " le $when" : ' prochainement') . '.'
-                . (!empty($row['location']) ? "\nLieu : {$row['location']}" : '')
-                . "\n\nLe fichier joint (.ics) vous permet de le retrouver dans votre agenda."
-                . ($gcal !== '' ? "\n\n👉 Ajouter à mon calendrier : $gcal" : '')
-                . "\n\nÀ très vite,\nL'Atelier By";
-            $err = null;
-            $ics = appt_ics($row, (string) setting('smtp_from'));
-            if (smtp_send($to, $subject, $body, $err, [['filename' => 'rendez-vous.ics', 'mime' => 'text/calendar; method=REQUEST; charset=utf-8', 'data' => $ics]], mail_html_for($body))) $sent++;
-        }
-        db()->prepare('UPDATE crm_appointments SET reminded_at = NOW() WHERE id = ?')->execute([(int) $row['id']]);   // évite les renvois
-    }
-    return $sent;
-}
-
 function appt_save(?int $id, array $b, ?string $user): int
 {
     ensure_appt_meeting_schema();
@@ -5692,8 +5663,10 @@ try {
     // Ex. cron OVH toutes les 5 min : curl -s "https://.../api/cron/fetch?token=XXX"
     if ($method === 'GET' && $path === '/cron/fetch') {
         if (($_GET['token'] ?? '') === '' || ($_GET['token'] ?? '') !== setting('cron_token')) out(['error' => 'forbidden'], 403);
+        // Plus de rappel automatique de rendez-vous (décision client). Il
+        // partait 24 h avant, avec un texte écrit en dur que personne ne
+        // pouvait relire ni modifier — le même reproche que les relances.
         $reminders = 0;
-        try { $reminders = appt_send_reminders(); } catch (Throwable $e) { /* jamais bloquant */ }
         // Relances & archivage automatiques (au plus 1×/jour, jamais bloquant).
         $followup = null;
         try { $followup = followup_run(false); } catch (Throwable $e) { /* jamais bloquant */ }
