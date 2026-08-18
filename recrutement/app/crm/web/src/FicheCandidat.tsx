@@ -1,0 +1,302 @@
+/**
+ * La fiche candidat — le seul endroit où l'on regarde et où l'on agit.
+ *
+ * Trois principes, empruntés aux ATS qui tiennent la route (Lever, Greenhouse,
+ * Recruitee), contre les trois défauts de l'ancienne fiche :
+ *
+ *  1. Ce qui ne change pas reste FIXE. Le nom, les coordonnées et la ligne du
+ *     parcours ne défilent jamais — on ne cherche pas ce qu'on relit sans arrêt.
+ *  2. Le contenu lourd passe en ONGLETS, pas en empilement. L'ancienne fiche
+ *     mettait le fil, les documents et les questionnaires l'un sous l'autre :
+ *     il fallait descendre pour savoir s'il manquait une pièce. Chaque onglet
+ *     porte son compteur, ce qui répond à la question sans cliquer.
+ *  3. Une seule DÉCISION, toujours au même endroit. La barre du bas ne bouge
+ *     pas : on continue, ou on arrête. Elle remplace trois barres d'actions
+ *     dispersées dans l'ancienne fiche.
+ */
+import { useState } from 'react'
+import type { Candidate, Stage } from './data'
+import { clamp, isSuccessClosure } from './data'
+import { ParcoursLigne } from './ParcoursLigne'
+
+const ACCENT = '#8D1D2C'
+const VERT = '#1A6629'
+const AMBRE = '#8A6215'
+const BD = 'rgba(35,34,32,.09)'
+const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
+
+export type FilItem = { icon: string; title: string; sub: string; when: string }
+/** Une pièce attendue à l'étape en cours. */
+export type PieceDoc = { nom: string; requis: boolean; recu: boolean; quand?: string }
+/** Un questionnaire rempli par le candidat. */
+export type Questionnaire = { nom: string; quand: string; reponses: number }
+
+type Onglet = 'fil' | 'docs' | 'forms'
+
+export function FicheCandidat({
+  c, stages, fil, docs, forms, busy,
+  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDetail, onClose,
+}: {
+  c: Candidate
+  stages: Stage[]
+  fil: FilItem[]
+  docs: PieceDoc[]
+  forms: Questionnaire[]
+  busy?: boolean
+  onEncore: () => void
+  onStop: () => void
+  onAppel: (issue: 'repondu' | 'sans_reponse') => void
+  onEcrire: () => void
+  onRdv: (quand: string, lieu: string, type: 'telephone' | 'visio' | 'physique') => void
+  onNote: (texte: string) => void
+  onPlanifier: () => void
+  /** L'ancienne fiche détaillée, pour ce que les onglets ne couvrent pas encore. */
+  onDetail: () => void
+  onClose: () => void
+}) {
+  const [onglet, setOnglet] = useState<Onglet>('fil')
+  const [noteOuverte, setNoteOuverte] = useState(false)
+  const [note, setNote] = useState('')
+  const [rdvOuvert, setRdvOuvert] = useState(false)
+  const [quand, setQuand] = useState('')
+  const [lieu, setLieu] = useState('')
+  const [typeRdv, setTypeRdv] = useState<'telephone' | 'visio' | 'physique'>('physique')
+
+  const N = stages.length
+  const ici = clamp(c.stageIdx, N)
+  const etape = stages[ici]
+  const suivante = ici + 1 < N ? stages[ici + 1] : null
+  const clos = !!c.closed
+  const abouti = isSuccessClosure(c.closureReason)
+  const manquants = docs.filter((d) => d.requis && !d.recu).length
+
+  const initiales = c.name.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]?.toUpperCase() ?? '').join('')
+
+  const poserNote = () => {
+    const t = note.trim()
+    if (!t) { setNoteOuverte(false); return }
+    onNote(t); setNote(''); setNoteOuverte(false)
+  }
+  const poserRdv = () => {
+    if (!quand) { setRdvOuvert(false); return }
+    onRdv(quand, lieu.trim(), typeRdv); setQuand(''); setLieu(''); setRdvOuvert(false)
+  }
+
+  const lb: React.CSSProperties = { fontSize: '10px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, margin: '0 0 8px' }
+  const ic: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', background: '#fff', borderRadius: 9, height: 34, padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12.5px', fontWeight: 600, color: '#5C5950', cursor: 'pointer', fontFamily: FONT, flex: '0 0 auto' }
+  const chip: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', background: '#fff', borderRadius: 999, padding: '7px 13px', fontSize: '12px', fontWeight: 600, color: '#5C5950', cursor: 'pointer', fontFamily: FONT }
+  const champ: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', borderRadius: 9, padding: '9px 12px', fontSize: '13px', fontFamily: FONT, background: '#fff' }
+  const tab = (k: Onglet, titre: string, n?: React.ReactNode): React.ReactNode => (
+    <button onClick={() => setOnglet(k)}
+      style={{
+        padding: '13px 15px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT,
+        background: 'none', border: 'none', borderBottom: '2px solid ' + (onglet === k ? ACCENT : 'transparent'),
+        color: onglet === k ? '#232220' : '#8A847C', marginBottom: -1,
+      }}>
+      {titre}{n != null && <span style={{ fontSize: '11px', color: '#B8B2A8', marginLeft: 5 }}>{n}</span>}
+    </button>
+  )
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />
+      <div style={{ position: 'relative', width: 'min(1080px, 97vw)', height: 'min(760px, 94vh)', display: 'flex', flexDirection: 'column', background: '#FCFBF8', borderRadius: 16, overflow: 'hidden', boxShadow: '0 24px 60px rgba(28,25,22,.34)', animation: 'crmUp .22s ease', fontFamily: FONT, color: '#232220', WebkitFontSmoothing: 'antialiased' }}>
+
+        {/* ---- Barre de titre : qui, et les deux gestes de contact ---- */}
+        <div style={{ background: '#fff', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 14, flex: '0 0 auto' }}>
+          <button onClick={onClose} style={{ border: 'none', background: 'none', fontSize: '12.5px', fontWeight: 600, color: '#8A847C', cursor: 'pointer', fontFamily: FONT, padding: 0 }}>‹ Parcours</button>
+          <span style={{ width: 40, height: 40, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 700, flex: '0 0 auto' }}>{initiales}</span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: '18px', fontWeight: 700, letterSpacing: '-.01em' }}>{c.name}</div>
+            <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {(c.zone || 'Emplacement en attente')}{c.createdAt ? ` · dossier ouvert le ${jour(c.createdAt)}` : ''}
+            </div>
+          </div>
+          {c.phone ? <a href={`tel:${c.phone}`} style={{ ...ic, textDecoration: 'none' }}>📞 Appeler</a> : null}
+          <button onClick={onEcrire} style={ic}>✉️ Écrire</button>
+          <button onClick={onDetail} title="Ouvrir la fiche détaillée" style={ic}>⋯</button>
+          <button onClick={onClose} aria-label="Fermer" style={{ ...ic, padding: '0 11px' }}>✕</button>
+        </div>
+
+        {/* ---- La ligne, toujours visible : « où en est-on » ne se cherche pas ---- */}
+        <div style={{ background: '#FBFAF7', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 18, flex: '0 0 auto' }}>
+          <div style={{ flex: 1, minWidth: 0 }}><ParcoursLigne c={c} stages={stages} /></div>
+          <div style={{ flex: '0 0 auto', fontSize: '12.5px', maxWidth: 300, textAlign: 'right' }}>
+            {clos
+              ? <b style={{ color: abouti ? VERT : ACCENT }}>{abouti ? 'Parcours abouti' : (c.closureReason || 'Parcours arrêté')}</b>
+              : <><b style={{ fontWeight: 600 }}>{etape?.name ?? ''}</b>{immobile(c) ? <> · <span style={{ color: ACCENT, fontWeight: 600 }}>{immobile(c)}</span></> : null}</>}
+          </div>
+        </div>
+
+        {/* ---- Deux colonnes : le permanent à gauche, le travail à droite ---- */}
+        <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+          <div style={{ flex: '0 0 262px', borderRight: '1px solid ' + BD, background: '#FBFAF7', padding: '18px 20px', overflowY: 'auto' }}>
+            <p style={lb}>Coordonnées</p>
+            <Ligne icone="📞" texte={c.phone || '—'} />
+            <Ligne icone="✉️" texte={c.email || '—'} />
+            <Ligne icone="📍" texte={c.zone || 'En attente'} />
+            <div style={{ height: 1, background: BD, margin: '16px 0' }} />
+            <p style={lb}>Arrivée</p>
+            <Ligne icone="🌐" texte={[(c.source || '').trim() || 'Saisie manuelle', c.createdAt ? jour(c.createdAt) : ''].filter(Boolean).join(' · ')} />
+            <div style={{ height: 1, background: BD, margin: '16px 0' }} />
+            {/* La carte la plus importante : sans rien de prévu, un dossier
+                disparaît. On le dit, et on propose de le rattraper. */}
+            <p style={lb}>Prochaine étape</p>
+            <div style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 10, padding: '11px 13px', fontSize: '12.5px' }}>
+              <b style={{ fontWeight: 600 }}>Rien de prévu</b>
+              <div style={{ color: '#8A847C', marginTop: 3, lineHeight: 1.5 }}>Ce dossier ne reviendra pas de lui-même.</div>
+              <button onClick={onPlanifier}
+                style={{ width: '100%', marginTop: 9, border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '9px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                + Planifier un rappel
+              </button>
+            </div>
+          </div>
+
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', gap: 2, padding: '0 20px', borderBottom: '1px solid ' + BD, background: '#fff', flex: '0 0 auto' }}>
+              {tab('fil', 'Fil', fil.length || undefined)}
+              {tab('docs', 'Documents', docs.length ? `${docs.filter((d) => d.recu).length}/${docs.length}` : undefined)}
+              {tab('forms', 'Questionnaires', forms.length || undefined)}
+            </div>
+
+            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 20px' }}>
+              {onglet === 'fil' && (
+                <>
+                  <div style={{ display: 'flex', gap: 7, marginBottom: 14, flexWrap: 'wrap' }}>
+                    <button onClick={() => onAppel('repondu')} style={chip}>📞 Répondu</button>
+                    <button onClick={() => onAppel('sans_reponse')} style={chip}>📞 Sans réponse</button>
+                    <button onClick={onEcrire} style={chip}>✉️ Écrire</button>
+                    <button onClick={() => setRdvOuvert((v) => !v)} style={chip}>📅 Rendez-vous</button>
+                    <button onClick={() => setNoteOuverte((v) => !v)} style={chip}>✎ Note</button>
+                  </div>
+                  {rdvOuvert && (
+                    <div style={{ display: 'flex', gap: 7, marginBottom: 12, flexWrap: 'wrap' }}>
+                      <input autoFocus type="datetime-local" value={quand} onChange={(e) => setQuand(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') poserRdv(); if (e.key === 'Escape') setRdvOuvert(false) }}
+                        style={{ ...champ, flex: '0 0 210px' }} />
+                      <select value={typeRdv} onChange={(e) => setTypeRdv(e.target.value as typeof typeRdv)} style={{ ...champ, flex: '0 0 auto', cursor: 'pointer' }}>
+                        <option value="physique">📍 Sur place</option>
+                        <option value="telephone">📞 Téléphone</option>
+                        <option value="visio">💻 Visio</option>
+                      </select>
+                      <input value={lieu} onChange={(e) => setLieu(e.target.value)} placeholder="Lieu (facultatif)"
+                        onKeyDown={(e) => { if (e.key === 'Enter') poserRdv(); if (e.key === 'Escape') setRdvOuvert(false) }}
+                        style={{ ...champ, flex: 1, minWidth: 120 }} />
+                      <button onClick={poserRdv} style={{ ...chip, background: '#232220', borderColor: '#232220', color: '#fff' }}>Poser</button>
+                    </div>
+                  )}
+                  {noteOuverte && (
+                    <div style={{ display: 'flex', gap: 7, marginBottom: 12 }}>
+                      <input autoFocus value={note} onChange={(e) => setNote(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') poserNote(); if (e.key === 'Escape') { setNote(''); setNoteOuverte(false) } }}
+                        placeholder="Ce qu'il faut retenir…" style={{ ...champ, flex: 1, minWidth: 0 }} />
+                      <button onClick={poserNote} style={{ ...chip, background: '#232220', borderColor: '#232220', color: '#fff' }}>Ajouter</button>
+                    </div>
+                  )}
+                  {fil.length === 0
+                    ? <Vide texte="Rien d'échangé pour l'instant." />
+                    : fil.map((f, i) => (
+                      <div key={i} style={{ display: 'flex', gap: 13, padding: '10px 0', fontSize: '13px', borderTop: i === 0 ? 'none' : '1px solid rgba(35,34,32,.07)' }}>
+                        <span style={{ flex: '0 0 88px', color: '#8A847C', fontSize: '12px' }}>{f.when}</span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontWeight: 600 }}>{f.icon} {f.title}</div>
+                          {f.sub ? <div style={{ color: '#8A847C', fontSize: '12.5px', marginTop: 2 }}>{f.sub}</div> : null}
+                        </div>
+                      </div>
+                    ))}
+                </>
+              )}
+
+              {onglet === 'docs' && (
+                docs.length === 0
+                  ? <Vide texte={`Aucun document attendu à l'étape « ${etape?.name ?? ''} ».`} />
+                  : (
+                    <>
+                      {docs.map((d, i) => (
+                        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '12px 14px', marginBottom: 8, fontSize: '13px', background: '#fff' }}>
+                          <span>📄</span>
+                          <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{d.nom}{!d.requis && <span style={{ color: '#B8B2A8', fontWeight: 400 }}> · facultatif</span>}</span>
+                          <span style={{ borderRadius: 999, padding: '3px 10px', fontSize: '11px', fontWeight: 700, flex: '0 0 auto', background: d.recu ? '#E7F2EA' : '#FBF6EC', color: d.recu ? VERT : AMBRE }}>
+                            {d.recu ? (d.quand ? `reçu ${d.quand}` : 'reçu') : 'à recevoir'}
+                          </span>
+                        </div>
+                      ))}
+                      <div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 12, lineHeight: 1.6 }}>
+                        Documents attendus à l'étape {ici + 1} « {etape?.name ?? ''} ». Les étapes suivantes en demanderont d'autres.
+                        {' '}<button onClick={onDetail} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, fontSize: '12.5px', cursor: 'pointer', fontFamily: FONT, textDecoration: 'underline' }}>Gérer les pièces →</button>
+                      </div>
+                    </>
+                  )
+              )}
+
+              {onglet === 'forms' && (
+                forms.length === 0
+                  ? <Vide texte="Aucun questionnaire rempli par ce candidat." />
+                  : forms.map((f, i) => (
+                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '12px 14px', marginBottom: 8, fontSize: '13px', background: '#fff' }}>
+                      <span>📝</span>
+                      <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{f.nom}</span>
+                      <span style={{ color: '#8A847C', fontSize: '12px' }}>{f.reponses} réponse{f.reponses > 1 ? 's' : ''} · {f.quand}</span>
+                    </div>
+                  ))
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* ---- La décision, toujours au même endroit ---- */}
+        <div style={{ borderTop: '1px solid ' + BD, background: '#fff', padding: '13px 20px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: '0 0 auto' }}>
+          {clos
+            ? <span style={{ fontSize: '12.5px', color: '#8A847C' }}>Ce parcours est clôturé. Rouvrez-le depuis la fiche détaillée si besoin.</span>
+            : (
+              <>
+                <button onClick={onEncore} disabled={busy || !suivante}
+                  style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 700, background: suivante ? ACCENT : '#C7C1B6', color: '#fff', cursor: busy || !suivante ? 'default' : 'pointer', fontFamily: FONT }}>
+                  ✓ {suivante ? `Valider l'étape ${ici + 1} → ${suivante.name}` : `Dernière étape du parcours`}
+                </button>
+                <button onClick={onStop} disabled={busy}
+                  style={{ borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 700, background: '#fff', border: '1px solid rgba(141,29,44,.32)', color: ACCENT, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                  ⛔ Arrêter le parcours
+                </button>
+                <span style={{ marginLeft: 'auto', fontSize: '12px', color: manquants > 0 ? AMBRE : '#8A847C' }}>
+                  {manquants > 0
+                    ? `${manquants} document${manquants > 1 ? 's' : ''} encore attendu${manquants > 1 ? 's' : ''}.`
+                    : "L'e-mail de l'étape suivante vous sera proposé à la relecture."}
+                </span>
+              </>
+            )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Ligne({ icone, texte }: { icone: string; texte: string }) {
+  return (
+    <div style={{ fontSize: '13px', padding: '4px 0', display: 'flex', gap: 8 }}>
+      <span style={{ flex: '0 0 18px', color: '#B8B2A8' }}>{icone}</span>
+      <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{texte}</span>
+    </div>
+  )
+}
+
+function Vide({ texte }: { texte: string }) {
+  return <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.6 }}>{texte}</div>
+}
+
+/** « 15 jours sans mouvement » — vide si le dossier a bougé récemment. */
+function immobile(c: Candidate): string {
+  const brut = (c.stageChangedAt || c.lastActivityAt || c.createdAt || '').trim()
+  if (!brut) return ''
+  const t = new Date(brut.replace(' ', 'T')).getTime()
+  if (!Number.isFinite(t)) return ''
+  const j = Math.floor((Date.now() - t) / 86400000)
+  return j >= 2 ? `${j} jours sans mouvement` : ''
+}
+
+/** Date courte, à la française. */
+function jour(brut: string): string {
+  const t = new Date(brut.replace(' ', 'T')).getTime()
+  if (!Number.isFinite(t)) return ''
+  return new Date(t).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long' })
+}

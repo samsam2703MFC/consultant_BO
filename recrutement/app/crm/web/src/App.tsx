@@ -9,7 +9,7 @@ import { dueLabel } from './Priority'
 import { StageWizard, type WizCanal, type WizCap } from './StageWizard'
 import { DossierRail } from './DossierRail'
 import { ParcoursLigne } from './ParcoursLigne'
-import { ParcoursModal } from './ParcoursModal'
+import { FicheCandidat } from './FicheCandidat'
 import { ReconcileBlock } from './ReconcileBlock'
 import { RequalifyModal, type RequalifyOutcome } from './Requalify'
 import { ActivityLog } from './ActivityLog'
@@ -3124,49 +3124,59 @@ export default function App() {
           }
         }} />
 
-      {/* La modale du parcours — la seule, et toujours la même. Elle ne refait
-          rien : chaque action est rendue au CRM, qui sait déjà la faire. */}
-      {wizCand != null && s.candidates[wizCand] && (
-        <ParcoursModal
-          c={s.candidates[wizCand]}
-          stages={s.stages}
-          fil={timelineItems(candMsgs, candAppts, s.candidates[wizCand].notes, s.stages, clamp(s.candidates[wizCand].stageIdx, N))}
-          busy={callBusy}
-          onEncore={() => { void advanceStage(); setWizCand(null) }}
-          onStop={() => { setRequal(s.candidates[wizCand!].name); setWizCand(null) }}
-          onAppel={(issue) => logCall(issue)}
-          onEcrire={() => {
-            const c = s.candidates[wizCand!]
-            const st = s.stages[clamp(c.stageIdx, N)]
-            if (st) void sendStageEmail(c, st, clamp(c.stageIdx, N))
-            setWizCand(null)
-          }}
-          onRdv={(quand, lieu, typeRdv) => {
-            // Le rendez-vous se pose DANS la modale : sortir vers l'ancien
-            // panneau remettait une couche à l'écran pour un geste de deux
-            // champs. Il rejoint l'agenda et le fil du dossier.
-            const c = s.candidates[wizCand!]
-            const st = s.stages[clamp(c.stageIdx, N)]
-            const debut = quand.replace('T', ' ') + ':00'
-            void saveAppointment(null, {
-              prospect: c.name, title: st?.name ? `Rendez-vous · ${st.name}` : 'Rendez-vous',
-              startsAt: debut, location: lieu || null, apptType: typeRdv,
-            }).then((id) => {
-              if (id == null) { showFlash(false, `Le rendez-vous de ${c.name} n'a pas pu être enregistré.`); return }
-              listAppointments(c.name).then((r) => setCandAppts(r.appointments))
-              patchCand((x) => { x.lastActivityAt = nowDb() })
-              showFlash(true, `Rendez-vous posé pour ${c.name} le ${dueLabel(debut)}${lieu ? ` · ${lieu}` : ''}.`)
-            })
-          }}
-          onNote={(texte) => {
-            const author = user?.name || user?.email || 'Consultant'
-            const stageIdx = clamp(s.candidates[wizCand!].stageIdx, N)
-            patchCand((c) => { c.notes = [{ text: texte, private: false, author, date: "à l'instant", stageIdx } as Note, ...c.notes]; c.lastActivityAt = nowDb() })
-          }}
-          onFiche={() => { setWizCand(null); set({ view: viewOf(wizCand!), openCand: wizCand, openIdx: null }) }}
-          onClose={fermerParcours}
-        />
-      )}
+      {/* La fiche candidat — le seul endroit où l'on regarde ET où l'on agit.
+          Elle remplace la modale du parcours : deux objets qui répondaient à la
+          même question, c'était un de trop. */}
+      {wizCand != null && s.candidates[wizCand] && (() => {
+        const w = s.candidates[wizCand]
+        const wi = clamp(w.stageIdx, N)
+        const wst = s.stages[wi]
+        return (
+          <FicheCandidat
+            c={w}
+            stages={s.stages}
+            busy={callBusy}
+            fil={timelineItems(candMsgs, candAppts, w.notes, s.stages, wi)}
+            // Les pièces attendues à l'étape EN COURS : celles des autres
+            // étapes ne se travaillent pas maintenant.
+            docs={(wst?.docs ?? []).map((d) => {
+              const ds = w.docState[wi + '|' + d.name]
+              return { nom: d.name, requis: !!d.required, recu: !!(ds && ds.received) }
+            })}
+            forms={candFormAnswers.map((a) => ({
+              nom: a.formName,
+              quand: frDateTime(a.submittedAt),
+              reponses: a.answers.length,
+            }))}
+            onEncore={() => { void advanceStage(); setWizCand(null) }}
+            onStop={() => { setRequal(w.name); setWizCand(null) }}
+            onAppel={(issue) => logCall(issue)}
+            onEcrire={() => {
+              if (wst) void sendStageEmail(w, wst, wi)
+              setWizCand(null)
+            }}
+            onRdv={(quand, lieu, typeRdv) => {
+              const debut = quand.replace('T', ' ') + ':00'
+              void saveAppointment(null, {
+                prospect: w.name, title: wst?.name ? `Rendez-vous · ${wst.name}` : 'Rendez-vous',
+                startsAt: debut, location: lieu || null, apptType: typeRdv,
+              }).then((id) => {
+                if (id == null) { showFlash(false, `Le rendez-vous de ${w.name} n'a pas pu être enregistré.`); return }
+                listAppointments(w.name).then((r) => setCandAppts(r.appointments))
+                patchCand((x) => { x.lastActivityAt = nowDb() })
+                showFlash(true, `Rendez-vous posé pour ${w.name} le ${dueLabel(debut)}${lieu ? ` · ${lieu}` : ''}.`)
+              })
+            }}
+            onNote={(texte) => {
+              const author = user?.name || user?.email || 'Consultant'
+              patchCand((x) => { x.notes = [{ text: texte, private: false, author, date: "à l'instant", stageIdx: wi } as Note, ...x.notes]; x.lastActivityAt = nowDb() })
+            }}
+            onPlanifier={() => { forceStepRef.current = 'contact'; setWizCand(null); set({ stageModalOpen: true, viewStage: null }) }}
+            onDetail={() => { setWizCand(null); set({ view: viewOf(wizCand!), openCand: wizCand, openIdx: null }) }}
+            onClose={fermerParcours}
+          />
+        )
+      })()}
       {addOpen && (
         <AddCandidateModal
           campaigns={campaigns}
