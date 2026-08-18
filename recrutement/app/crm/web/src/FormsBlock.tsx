@@ -274,7 +274,7 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
                 )}
                 {scorable(f.ftype) && scoreOpts(f).length > 0 && (
                   <div style={{ marginTop: 10 }}>
-                    <label style={label}>Points par réponse <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(pour le score de priorité)</span></label>
+                    <label style={label}>Points par réponse</label>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {scoreOpts(f).map((o) => (
                         <div key={o} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -322,7 +322,6 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
                 <span style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.02em' }}>{max}</span>
                 <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.55 }}>
                   <b style={{ color: '#232220', fontSize: '12.5px' }}>Total maximum de ce formulaire</b><br />
-                  Comparez-le aux seuils de <b>Paramètres → Priorités</b> (A ≥ 70, B 50-69, C 30-49, D 0-29) :
                   un total plus bas que le seuil A ne produira jamais de candidat A.
                 </div>
               </div>

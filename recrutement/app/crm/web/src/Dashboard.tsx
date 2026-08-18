@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listAppointments, type Appointment, type Campaign, type PriorityTier, type Reminder } from './api'
-import { PriorityBadge, PriorityInfo, dueLabel, type PriorityActionKind } from './Priority'
+import { listAppointments, type Appointment, type Campaign, type Reminder } from './api'
+import { dueLabel } from './Priority'
 import { status, clamp, type Candidate, type Stage } from './data'
 import { HomeTileGrid, TileDetail, useTileRoute, useHomeStats } from './HomeTiles'
 import DayQueue, { type QueueAction } from './DayQueue'
@@ -34,12 +34,11 @@ const fsel: React.CSSProperties = { fontFamily: "'Gotham',-apple-system,system-u
 
 type View = 'candidates' | 'rendezvous' | 'messagerie' | 'analyse'
 
-export default function Dashboard({ candidates, stages, unread, userName, campaigns = [], ready = true, reminders = [], priorityTiers = [], onOpenCandidate, onReminderDone, onPriorityAction, onQueueAction, onReminders, goto }: {
+export default function Dashboard({ candidates, stages, unread, userName, campaigns = [], ready = true, reminders = [], onOpenCandidate, onReminderDone, onQueueAction, onReminders, goto }: {
   candidates: Candidate[]; stages: Stage[]; unread: number; userName: string; campaigns?: Campaign[]; ready?: boolean
-  reminders?: Reminder[]; priorityTiers?: PriorityTier[]
+  reminders?: Reminder[]
   onOpenCandidate: (idx: number) => void
   onReminderDone?: (id: number) => void
-  onPriorityAction?: (kind: PriorityActionKind, candidate: string) => void
   /** Actions de la file du jour (e-mail, rendez-vous, arrêt, ouverture du dossier). */
   onQueueAction?: (kind: QueueAction, candidate: string) => void
   onReminders?: (rs: Reminder[]) => void
@@ -122,7 +121,7 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
             <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }}>Ma journée</p>
             <h2 style={{ fontSize: '19px', fontWeight: 400, letterSpacing: '-.01em', margin: '3px 0 0' }}>Rappels à traiter</h2>
           </div>
-          <DayQueue reminders={reminders} candidates={candidates} stages={stages} priorityTiers={priorityTiers}
+          <DayQueue reminders={reminders} candidates={candidates} stages={stages}
             onDone={(id) => onReminderDone?.(id)} onAction={onQueueAction} onReminders={onReminders} />
         </section>
       )}
@@ -178,13 +177,9 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
                   <span style={{ display: 'block', fontSize: '11.5px', color: late ? RUBY : '#8A847C' }}>{r.reason} · {late ? 'en retard depuis ' : ''}{dueLabel(r.dueAt)}</span>
                 </span>
                 <span style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <PriorityBadge code={r.priority} tiers={priorityTiers} compact />
-                  <PriorityInfo code={r.priority} tiers={priorityTiers}
-                    onAction={onPriorityAction ? (k) => onPriorityAction(k, r.candidate) : undefined} />
-                  {r.mailPending && <span title="L'e-mail de cette priorité n'a pas encore été envoyé — il sera proposé après l'appel" style={{ fontSize: '10.5px', fontWeight: 700, color: '#8A6215', background: '#FBF6EC', border: '1px solid rgba(158,113,35,.32)', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>✉ à envoyer</span>}
                   {onReminderDone && (
                     <button onClick={(e) => { e.stopPropagation(); onReminderDone(r.id) }}
-                      title={r.mailPending ? "Marquer l'appel comme fait — l'e-mail de la priorité sera proposé ensuite" : 'Marquer ce rappel comme traité'}
+                      title="Marquer ce rappel comme traité"
                       style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '4px 11px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>📞 Fait</button>
                   )}
                 </span>

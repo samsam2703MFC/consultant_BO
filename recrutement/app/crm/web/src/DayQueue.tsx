@@ -9,9 +9,9 @@
  * Aucune donnée nouvelle : même source que l'agenda et que « Actions requises ».
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createReminder, type PriorityTier, type Reminder } from './api'
+import { createReminder, type Reminder } from './api'
 import FrDateTimeInput from './FrDateTimeInput'
-import { PriorityBadge, dueLabel } from './Priority'
+import { dueLabel } from './Priority'
 import { clamp, type Candidate, type Stage } from './data'
 
 const ACCENT = '#8D1D2C'
@@ -37,11 +37,10 @@ const kbd: React.CSSProperties = {
 
 export type QueueAction = 'mail' | 'rendezvous' | 'stop' | 'fiche'
 
-export default function DayQueue({ reminders, candidates, stages, priorityTiers, onDone, onAction, onReminders }: {
+export default function DayQueue({ reminders, candidates, stages, onDone, onAction, onReminders }: {
   reminders: Reminder[]
   candidates: Candidate[]
   stages: Stage[]
-  priorityTiers: PriorityTier[]
   /** Marque le rappel traité (même route que l'agenda : relance cyclique comprise). */
   onDone: (id: number) => void
   onAction: (kind: QueueAction, candidate: string) => void
@@ -54,7 +53,7 @@ export default function DayQueue({ reminders, candidates, stages, priorityTiers,
     const end = new Date(); end.setHours(23, 59, 59, 999)
     return reminders
       .filter((r) => toDate(r.dueAt).getTime() <= end.getTime())
-      .sort((a, b) => (RANK[a.priority] ?? 4) - (RANK[b.priority] ?? 4) || toDate(a.dueAt).getTime() - toDate(b.dueAt).getTime())
+      .sort((a, b) => toDate(a.dueAt).getTime() - toDate(b.dueAt).getTime())
   }, [reminders])
 
   // Ce qui vient APRÈS aujourd'hui. Une file vide ne dit pas « rien à faire » :
@@ -86,7 +85,6 @@ export default function DayQueue({ reminders, candidates, stages, priorityTiers,
   useEffect(() => { setAgain('') }, [cur?.id])
 
   const cand = cur ? candidates.find((c) => c.name === cur.candidate) : undefined
-  const tier = cur ? priorityTiers.find((t) => t.code === cur.priority) : undefined
   const late = cur ? toDate(cur.dueAt).getTime() < Date.now() : false
   const lateDays = cur ? Math.floor((Date.now() - toDate(cur.dueAt).getTime()) / 86400000) : 0
   // Dernière annotation du candidat : ce qu'on avait retenu du dernier échange.
@@ -140,7 +138,6 @@ export default function DayQueue({ reminders, candidates, stages, priorityTiers,
             padding: '8px 13px', border: 'none', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none',
             background: 'none', fontSize: '12px', cursor: 'pointer',
           }}>
-          <PriorityBadge code={r.priority} tiers={priorityTiers} compact />
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.candidate}</span>
           {/* Colonne de largeur fixe : les dates restent alignées. */}
           <span style={{ width: etroit ? 118 : 180, flex: '0 0 auto', textAlign: 'right', color: '#8A847C', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{etroit ? quandCourt(r.dueAt) : dueLabel(r.dueAt)}</span>
@@ -194,7 +191,6 @@ export default function DayQueue({ reminders, candidates, stages, priorityTiers,
                 style={{ border: 'none', background: 'none', padding: 0, fontFamily: FONT, fontSize: '20px', fontWeight: 600, letterSpacing: '-.01em', color: '#232220', cursor: 'pointer', textAlign: 'left' }}>
                 {cur.candidate}
               </button>
-              <PriorityBadge code={cur.priority} tiers={priorityTiers} compact />
               {late && <span style={{ ...chip, background: ACCENT, color: '#fff' }}>{lateDays >= 1 ? `En retard de ${lateDays} j` : 'Échu'}</span>}
               <span style={{ flex: 1 }} />
               <span style={{ fontSize: '11.5px', color: '#8A847C' }}>
@@ -202,7 +198,7 @@ export default function DayQueue({ reminders, candidates, stages, priorityTiers,
               </span>
             </div>
             <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 4 }}>
-              {cur.reason} · {dueLabel(cur.dueAt)}{tier?.action ? <> · <b style={{ color: '#5C5950' }}>{tier.action}</b></> : null}
+              {cur.reason} · {dueLabel(cur.dueAt)}
             </div>
 
             {lastNote && (
@@ -214,14 +210,10 @@ export default function DayQueue({ reminders, candidates, stages, priorityTiers,
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: lastNote ? 0 : 12 }}>
               {cand?.phone && <span style={chip}>📞 {cand.phone}</span>}
               {cand?.email ? <span style={chip}>✉ {cand.email}</span> : <span style={{ ...chip, background: '#FBEEEF', color: '#9B2C2C' }}>✉ Pas d'e-mail</span>}
-              {cur.mailPending
-                ? <span style={{ ...chip, background: '#FBF6EC', color: '#8A6215' }}>✉ Modèle {cur.priority} pas encore envoyé</span>
-                : tier?.mailSubject ? <span style={{ ...chip, background: '#E7F2EA', color: '#1A6629' }}>✓ Modèle {cur.priority} envoyé</span> : null}
             </div>
 
             <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap', marginTop: 14 }}>
               <button onClick={doDone} disabled={busy} style={btn('pri')}>📞 Appelé — traité<span style={kbd}>↵</span></button>
-              {cur.mailPending && <button onClick={() => onAction('mail', cur.candidate)} style={btn('amb')}>✉ Envoyer le modèle {cur.priority}</button>}
               <button onClick={() => onAction('rendezvous', cur.candidate)} style={btn()}>📅 Rendez-vous</button>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(35,34,32,.16)', borderRadius: 999, padding: '4px 6px 4px 12px', background: '#fff' }}>
                 <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#3A3833' }}>↻ Replanifier</span>
@@ -250,7 +242,6 @@ export default function DayQueue({ reminders, candidates, stages, priorityTiers,
         </div>
         {ordered.slice(0, 12).map((r, i) => (
           <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 13px', borderBottom: '1px solid rgba(35,34,32,.06)', fontSize: '12px', background: i === 0 ? '#F9EEF0' : undefined, fontWeight: i === 0 ? 600 : 400 }}>
-            <PriorityBadge code={r.priority} tiers={priorityTiers} compact />
             <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.candidate}</span>
             {skipped.includes(r.id) ? <span title="Reporté à la fin de la file" style={{ color: '#B8B2A8' }}>⏭</span> : i === 0 ? <span style={{ color: ACCENT }}>▸</span> : null}
           </div>

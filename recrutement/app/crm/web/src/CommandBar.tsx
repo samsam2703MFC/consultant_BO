@@ -10,27 +10,25 @@
  * nouvel utilisateur tout ce que le CRM sait faire d'un candidat.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { PriorityBadge } from './Priority'
 import { clamp, isAbandoned, type Candidate, type Stage } from './data'
-import type { PriorityTier, Reminder } from './api'
+import type { Reminder } from './api'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 export type CommandKind =
-  | 'fiche' | 'etape' | 'mail' | 'compose' | 'rendezvous' | 'reminderDone' | 'stop' | 'priorite'
+  | 'fiche' | 'etape' | 'mail' | 'compose' | 'rendezvous' | 'reminderDone' | 'stop'
   | 'goto-accueil' | 'goto-candidates' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse'
 
 export type Command = { kind: CommandKind; candidate?: string; label: string; icon: string; hint?: string }
 
-export default function CommandBar({ open, onClose, candidates, stages, reminders, priorityTiers, onRun }: {
+export default function CommandBar({ open, onClose, candidates, stages, reminders, onRun }: {
   open: boolean
   onClose: () => void
   candidates: Candidate[]
   stages: Stage[]
   reminders: Reminder[]
-  priorityTiers: PriorityTier[]
   onRun: (c: Command) => void
 }) {
   const [q, setQ] = useState('')
@@ -64,7 +62,6 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
   }, [q, candidates])
 
   const cand = picked ? candidates.find((c) => c.name === picked) : undefined
-  const tier = cand ? priorityTiers.find((t) => t.code === (cand.priority ?? '')) : undefined
   const due = cand ? dueFor(cand.name) : undefined
 
   const GOTO: Command[] = useMemo(() => [
@@ -85,9 +82,8 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
       if (due) out.push({ group: g, cmd: { kind: 'reminderDone', candidate: cand.name, label: 'Marquer le rappel comme traité', icon: '📞', hint: due.reason }, sub: due.reason })
       out.push({ group: g, cmd: { kind: 'fiche', candidate: cand.name, label: 'Ouvrir le dossier', icon: '📂' } })
       out.push({ group: g, cmd: { kind: 'etape', candidate: cand.name, label: `Ouvrir l'étape ${clamp(cand.stageIdx, stages.length) + 1} — ${stages[clamp(cand.stageIdx, stages.length)]?.name ?? ''}`, icon: '📍' } })
-      out.push({ group: g, cmd: { kind: 'compose', candidate: cand.name, label: 'Écrire…', icon: '✉', hint: tier?.hasMail ? `modèle ${tier.code} suggéré` : undefined }, sub: tier?.hasMail ? `modèle ${tier.code} suggéré` : undefined })
+      out.push({ group: g, cmd: { kind: 'compose', candidate: cand.name, label: 'Écrire…', icon: '✉' } })
       out.push({ group: g, cmd: { kind: 'rendezvous', candidate: cand.name, label: 'Planifier un rendez-vous', icon: '📅' } })
-      out.push({ group: g, cmd: { kind: 'priorite', candidate: cand.name, label: 'Changer la priorité…', icon: '🎯', hint: cand.priority ? `actuellement ${cand.priority}` : 'non classé' } })
       if (!isAbandoned(cand)) out.push({ group: g, cmd: { kind: 'stop', candidate: cand.name, label: 'Arrêter le parcours…', icon: '⛔' } })
       return out
     }
@@ -98,13 +94,12 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
       out.push({
         group: 'Candidats',
         cmd: { kind: 'fiche', candidate: c.name, label: c.name, icon: '' },
-        badge: <PriorityBadge code={c.priority ?? ''} tiers={priorityTiers} compact />,
         sub: [c.zone, `étape ${clamp(c.stageIdx, stages.length) + 1}/${stages.length}`, isAbandoned(c) ? 'hors course' : d ? 'rappel échu' : ''].filter(Boolean).join(' · '),
       })
     })
     GOTO.filter((g) => !n || norm(g.label).includes(n)).forEach((g) => out.push({ group: 'Aller à', cmd: g, sub: g.hint }))
     return out
-  }, [cand, hits, q, GOTO, stages, priorityTiers, tier, due])
+  }, [cand, hits, q, GOTO, stages, due])
 
   useEffect(() => { setSel(0) }, [q, picked])
   useEffect(() => {

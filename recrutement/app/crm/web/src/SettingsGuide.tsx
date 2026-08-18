@@ -11,7 +11,7 @@
  * « les liens vers l'espace candidat partiront cassés » se corrige.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { listForms, listPriorities, listTemplates, type AiSettings, type CrmForm, type PriorityTier } from './api'
+import { listForms, listTemplates, type AiSettings, type CrmForm } from './api'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -47,14 +47,13 @@ const INDEX: { label: string; tab: string; where: string; keys: string }[] = [
   { label: 'Étapes du parcours', tab: 'etapes', where: 'Étapes du parcours', keys: 'étape parcours modèle e-mail bloquant documents durée ordre' },
   { label: 'Relances automatiques', tab: 'etapes', where: 'Étapes du parcours', keys: 'relance suivi inactivité rappel automatique délai' },
   { label: "Lien direct vers l'espace candidat", tab: 'etapes', where: 'Étapes du parcours', keys: 'lien direct connexion sans mot de passe espace candidat étape' },
-  { label: 'Formulaires & pondération', tab: 'formulaires', where: 'Formulaires', keys: 'formulaire questionnaire question points pondération score priorité public lien test' },
+  { label: 'Formulaires & pondération', tab: 'formulaires', where: 'Formulaires', keys: 'formulaire questionnaire question points pondération score public lien test' },
   { label: "Sections de l'espace candidat", tab: 'formulaires', where: 'Formulaires › Espace candidat', keys: 'portail espace candidat sections vidéos badges carte agenda investisseurs' },
   { label: 'Contenus de la page franchise', tab: 'formulaires', where: 'Formulaires › Landing', keys: 'landing page franchise offre chiffres équipe photos vidéos site public' },
   { label: 'Vidéothèque du candidat', tab: 'videotheque', where: 'Vidéos & documents', keys: 'vidéo vidéothèque youtube documents candidat téléchargement' },
   { label: 'Modèles de documents', tab: 'documents', where: 'Documents', keys: 'document modèle contrat dip dossier variables pdf mise en page' },
   { label: 'Coordonnées & consultants référents', tab: 'general', where: 'Paramètres généraux', keys: 'contact recruteur e-mail référent marque destinataire candidatures leads' },
   { label: 'Lieux de rendez-vous', tab: 'general', where: 'Paramètres généraux', keys: 'lieu rendez-vous adresse entretien visio bureau couleur' },
-  { label: 'Priorités A / B / C / D', tab: 'general', where: 'Paramètres généraux', keys: 'priorité palier score seuil délai relance cyclique modèle e-mail document' },
   { label: "Motifs d'arrêt du parcours", tab: 'general', where: 'Paramètres généraux', keys: 'arrêt abandon motif raison clôture stop' },
   { label: 'Campagnes publicitaires', tab: 'general', where: 'Paramètres généraux', keys: 'campagne publicité budget facebook google source coût' },
   { label: 'Notifications', tab: 'general', where: 'Paramètres généraux', keys: 'notification alerte push navigateur' },
@@ -79,13 +78,11 @@ export default function SettingsGuide({ settings, stages, onGo }: {
 }) {
   const [q, setQ] = useState('')
   const [forms, setForms] = useState<CrmForm[] | null>(null)
-  const [tiers, setTiers] = useState<PriorityTier[] | null>(null)
   const [docs, setDocs] = useState<number | null>(null)
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
     listForms().then(setForms).catch(() => setForms([]))
-    listPriorities().then(setTiers).catch(() => setTiers([]))
     listTemplates().then((t) => setDocs(t.length)).catch(() => setDocs(0))
   }, [])
 
@@ -154,44 +151,8 @@ export default function SettingsGuide({ settings, stages, onGo }: {
         : "Non configuré : la case « envoyer un SMS » de l'envoi du dossier restera sans effet.",
       'integrations')
 
-    // 8. Pondération : le seul mécanisme qui classe un candidat tout seul.
-    if (forms && tiers) {
-      const weighted = forms.filter((f) => !f.archived && f.fields.some((fl) => Object.keys(fl.points ?? {}).length > 0))
-      const topA = tiers.find((t) => t.code === 'A')
-      const best = weighted.length ? Math.max(...weighted.map(maxScore)) : 0
-      const seuilA = topA ? Number(topA.minScore ?? 0) : 0
-      add(weighted.length === 0 ? 'info' : best < seuilA ? 'todo' : 'ok', false, 'Classement automatique',
-        weighted.length === 0
-          ? "Aucun questionnaire pondéré : les priorités A/B/C/D restent posées à la main."
-          : best < seuilA
-            ? `Le questionnaire le mieux doté plafonne à ${best} points, sous le seuil A (${seuilA}) : aucun candidat ne pourra jamais sortir en A.`
-            : `${weighted.length} questionnaire(s) pondéré(s), jusqu'à ${best} points — le palier A (${seuilA}) est atteignable.`,
-        'formulaires')
-
-      // 9. Modèles d'e-mail des priorités.
-      const withMail = tiers.filter((t) => t.hasMail).length
-      add(withMail ? 'ok' : 'info', false, "Modèles d'e-mail par priorité",
-        withMail ? `${withMail} palier(s) sur ${tiers.length} proposent un e-mail prêt à envoyer.`
-          : "Aucun palier n'a de modèle : chaque e-mail de classement sera à écrire depuis la page blanche.",
-        'general')
-    }
-
-    // 10. Motifs d'arrêt : sans eux, l'arrêt d'un parcours n'est pas analysable.
-    const reasons = settings.closureReasons?.length ?? 0
-    add(reasons ? 'ok' : 'info', false, "Motifs d'arrêt",
-      reasons ? `${reasons} motifs proposés à l'arrêt d'un parcours.`
-        : "Aucun motif : les arrêts seront saisis en texte libre et ne se compareront pas dans l'Analyse.",
-      'general')
-
-    // 11. Documents.
-    if (docs !== null) {
-      add(docs ? 'ok' : 'info', false, 'Modèles de documents',
-        docs ? `${docs} modèle(s) disponibles à joindre aux étapes.`
-          : 'Aucun modèle : les documents envoyés devront être préparés hors du CRM.',
-        'documents')
-    }
     return out
-  }, [settings, stages, forms, tiers, docs])
+  }, [settings, stages, forms, docs])
 
   const todo = checks.filter((c) => c.level === 'todo')
   const info = checks.filter((c) => c.level === 'info')

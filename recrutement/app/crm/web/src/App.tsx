@@ -5,12 +5,11 @@ import {
   freshness, freshTip, nowDb, sinceLabel, lastTouch,
   isCandidat, isContact, basculeIdx,
 } from './data'
-import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone, dueLabel } from './Priority'
+import { dueLabel } from './Priority'
 import { StageWizard, type WizCanal, type WizCap } from './StageWizard'
 import { DossierRail } from './DossierRail'
 import { ParcoursLigne } from './ParcoursLigne'
 import { ParcoursModal } from './ParcoursModal'
-import { PriorityScoreModal, PriorityCell } from './PriorityScore'
 import { ReconcileBlock } from './ReconcileBlock'
 import { RequalifyModal, type RequalifyOutcome } from './Requalify'
 import { ActivityLog } from './ActivityLog'
@@ -18,7 +17,7 @@ import { StageResendModal } from './StageResend'
 import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, followupNext, listPriorities, listReminders, reminderDone, createReminder, setCandidatePriority, priorityMail, type PriorityMail, type PriorityTier, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, followupNext, listReminders, reminderDone, createReminder, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -269,10 +268,7 @@ export default function App() {
   const [annexDocs, setAnnexDocs] = useState<DocItem[]>([])
   const [settings, setSettings] = useState<AiSettings | null>(null)
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
-  // Priorités A/B/C/D (libellés, actions, délais) servies par le serveur, et
   // file des rappels internes ouverts.
-  const [priorityTiers, setPriorityTiers] = useState<PriorityTier[]>([])
-  /** Contact dont on regarde le dépouillement (pastille de priorité cliquée). */
   /** Étape dont on renvoie le message depuis le fil (index), null = fermé. */
   const [resendIdx, setResendIdx] = useState<number | null>(null)
   /** Contact en cours de requalification (nom), null = fermé. */
@@ -371,7 +367,6 @@ export default function App() {
   const [pipeMods, setPipeMods] = useState<'all' | 'yes' | 'no'>('all')
   // Pipeline : candidats actifs (défaut) ou hors course (parcours arrêté).
   const [pipeActive, setPipeActive] = useState<'actif' | 'inactif'>('actif')
-  // Filtre par priorité : badges cumulables (aucun sélectionné = toutes).
   // « À traiter » : ne garder que les candidats sur lesquels il y a du travail
   // aujourd'hui — ceux dont un rappel de l'agenda est échu ou tombe ce jour.
   // Trois positions : tous · ceux qui ont un rappel à traiter · ceux qui n'ont
@@ -388,7 +383,6 @@ export default function App() {
   // (les A d'abord) quand on rappelle les meilleurs dossiers, par localisation
   // quand on traite une région d'un coup. Le filtre isole une localisation.
   // '' = toutes · '-' = les contacts pas encore classés · sinon le code du palier.
-  // E-mail de priorité en cours de relecture (rien n'est envoyé avant validation).
   // Suite d'étape : date ET heure du prochain contact convenu avec le candidat
   // (« YYYY-MM-DDTHH:mm »). L'heure compte autant que le jour : « il rappelle
   // jeudi » ne dit pas s'il faut être joignable le matin ou en fin de journée.
@@ -657,7 +651,6 @@ export default function App() {
     listOpportunities().then((o) => set({ opportunities: o }))
     getSettings().then(setSettings)
     listCampaigns().then(setCampaigns)
-    listPriorities().then(setPriorityTiers)
     listReminders().then(setReminders)
     reloadStageFiles()
     reloadStageModules()
@@ -1474,7 +1467,7 @@ export default function App() {
             <Dashboard
               candidates={s.candidates} stages={s.stages} unread={unread} userName={user?.name ?? ''} campaigns={campaigns}
               ready={loaded.current}
-              reminders={reminders} priorityTiers={priorityTiers}
+              reminders={reminders}
               onReminderDone={onReminderDone}
               onQueueAction={(kind, name) => {
                 if (kind === 'stop') { openCandidateStop(name); return }
@@ -1618,7 +1611,7 @@ export default function App() {
           {s.view === 'rendezvous' && (
             <Appointments
               candidates={s.candidates} stages={s.stages}
-              reminders={reminders} priorityTiers={priorityTiers}
+              reminders={reminders}
               onReminderDone={onReminderDone}
               onOpenMail={openCandidateMail}
               onStopCandidate={openCandidateStop}
@@ -3089,7 +3082,7 @@ export default function App() {
       {/* Écrire au candidat — la décision (à qui · quel message) se prend ici ;
           la relecture reste confiée aux aperçus déjà éprouvés. */}
       <Compose open={compose !== null} initial={compose || null}
-        candidates={s.candidates} stages={s.stages} reminders={reminders} priorityTiers={priorityTiers}
+        candidates={s.candidates} stages={s.stages} reminders={reminders}
         onClose={() => setCompose(null)} onFlash={showFlash}
         onPick={(c: ComposeChoice) => {
           setCompose(null)
@@ -3112,7 +3105,7 @@ export default function App() {
       {/* Barre de commande — Ctrl/⌘ + K. Montée au plus haut niveau : elle doit
           s'ouvrir depuis n'importe quel écran, y compris par-dessus une modale. */}
       <CommandBar open={cmdOpen} onClose={() => setCmdOpen(false)}
-        candidates={s.candidates} stages={s.stages} reminders={reminders} priorityTiers={priorityTiers}
+        candidates={s.candidates} stages={s.stages} reminders={reminders}
         onRun={(c: Command) => {
           const idx = c.candidate ? s.candidates.findIndex((x) => x.name === c.candidate) : -1
           switch (c.kind) {
@@ -3120,7 +3113,6 @@ export default function App() {
             // « Ouvrir l'étape » saute la question du wizard : la décision de
             // venir ici a déjà été prise dans la barre.
             case 'etape': if (idx >= 0) { forceStepRef.current = 'dossier'; set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null }) } break
-            case 'priorite': if (idx >= 0) { openInfoRef.current = true; set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: false, viewStage: null }) } break
             case 'compose': if (c.candidate) setCompose(c.candidate); break
             case 'stop': if (c.candidate) openCandidateStop(c.candidate); break
             case 'rendezvous': if (c.candidate) { setApptFocus(c.candidate); set({ view: 'rendezvous', openIdx: null, openCand: null }) } break
@@ -3170,13 +3162,12 @@ export default function App() {
         <AddCandidateModal
           campaigns={campaigns}
           stages={s.stages}
-          priorityTiers={priorityTiers}
+         
           zones={[...new Set(s.opportunities.filter((o) => !o.archived).map(oppName))]}
           onClose={() => setAddOpen(false)}
           onCreated={(c, envoyerMail) => {
             setAddOpen(false)
             // Le rappel de premier contact vient d'être créé côté serveur.
-            if (c.priority) void listReminders().then(setReminders)
             // Une fiche neuve démarre avant l'appel : c'est un contact, et
             // c'est l'écran Contacts qui doit s'ouvrir derrière elle. Le
             // serveur a le dernier mot (reprise d'un dossier déjà avancé).
@@ -3202,9 +3193,6 @@ export default function App() {
         />
       )}
       {/* Dépouillement pondéré d'un contact + arbitrage de sa priorité.
-          Même chemin d'écriture que la fiche : setCandidatePriority replanifie
-          le rappel de premier contact, et le modèle « nourrissant » (C, D) se
-          propose dans la foulée. */}
       {/* Renvoi du message d'une étape, depuis le fil du candidat. */}
       {resendIdx != null && cd && s.stages[resendIdx] && (() => {
         const stg = s.stages[resendIdx]
@@ -3985,7 +3973,7 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
  *  Le candidat démarre d'office à la 1re étape et suit tout le parcours ; la date
  *  de création est le jour de l'encodage (posée par le serveur). Pas de statut. */
 /**
- * Nouveau candidat, en trois temps : qui · où · priorité & suite.
+ * Nouveau candidat, en trois temps : qui · où · et après.
  *
  * Le formulaire d'origine se terminait dans le vide — le candidat existait,
  * mais rien n'était décidé, et il fallait penser à rouvrir sa fiche pour le
@@ -3994,8 +3982,8 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
  *
  * Les écrans sont masqués, pas démontés : revenir en arrière ne perd rien.
  */
-function AddCandidateModal({ campaigns, stages, priorityTiers, zones, onClose, onCreated }: {
-  campaigns: Campaign[]; stages: Stage[]; priorityTiers: PriorityTier[]
+function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated }: {
+  campaigns: Campaign[]; stages: Stage[]
   /** Emplacements actifs — mêmes intitulés que la fiche et que la landing. */
   zones: string[]
   /** `envoyerMail` : proposer l'e-mail de la 1re étape après création. */
@@ -4673,13 +4661,6 @@ function SectionHead({ icon, children, noMargin }: { icon: React.ReactNode; chil
 function FreshBadge({ c }: { c: Candidate }) {
   const f = freshness(c)
   if (!f) return null
-  // Le point vert dit « tout est en ordre » : il n'a pas à s'allumer sur une
-  // fiche que personne n'a encore classée. Tant qu'aucune priorité n'est
-  // posée, la pastille reste ouverte et le demande.
-  if (!c.priority) return (
-    <span className="crm-fresh" title={`À qualifier — donnez-lui une priorité A/B/C/D.${freshTip(c) ? ' · ' + freshTip(c) : ''}`}
-      style={{ background: '#fff', border: '1px dashed rgba(158,113,35,.55)', color: '#8A6215', fontWeight: 700 }}>?</span>
-  )
   if (f.kind === 'new') return <span className="crm-fresh crm-fresh--new" title={freshTip(c)} />
   return <span className={`crm-fresh crm-fresh--t${f.tier}`} title={freshTip(c)}>{f.tier === 10 ? '💀' : Math.min(f.days, 99)}</span>
 }

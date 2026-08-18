@@ -282,7 +282,7 @@ function UploadModal({ types, candidates, stages, onClose, onDone }: { types: Do
           <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 6, lineHeight: 1.5 }}>
             Une brochure ou une plaquette s'importe telle quelle — aucun modèle à créer.
             Laissez le <b>prospect vide</b> pour en faire un <b>document générique</b>, seul type proposé
-            comme pièce jointe des priorités et des relances.
+            comme pièce jointe des relances.
           </div></div>
         <Field label="Nom du document"><input style={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="ex. Bail — Nivelles" /></Field>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>

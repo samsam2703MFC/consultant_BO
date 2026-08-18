@@ -14,8 +14,7 @@
  * écran, obtient le sien ici.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, sendMessage, type DocItem, type PriorityTier, type Reminder } from './api'
-import { PriorityBadge } from './Priority'
+import { listDocuments, sendMessage, type DocItem, type Reminder } from './api'
 import { clamp, isAbandoned, type Candidate, type Stage } from './data'
 
 const ACCENT = '#8D1D2C'
@@ -34,12 +33,11 @@ const input: React.CSSProperties = {
 }
 const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 700, marginBottom: 5 }
 
-export default function Compose({ open, candidates, stages, reminders, priorityTiers, initial, onClose, onPick, onFlash }: {
+export default function Compose({ open, candidates, stages, reminders, initial, onClose, onPick, onFlash }: {
   open: boolean
   candidates: Candidate[]
   stages: Stage[]
   reminders: Reminder[]
-  priorityTiers: PriorityTier[]
   /** Candidat pré-choisi (ouverture depuis une fiche ou la barre de commande). */
   initial?: string | null
   onClose: () => void
@@ -66,7 +64,6 @@ export default function Compose({ open, candidates, stages, reminders, priorityT
   }, [open, initial])
 
   const cand = candidates.find((c) => c.name === who)
-  const tier = cand ? priorityTiers.find((t) => t.code === (cand.priority ?? '')) : undefined
   const sidx = cand ? clamp(cand.stageIdx, stages.length) : 0
   const stage = cand ? stages[sidx] : undefined
   // Le modèle de la priorité est-il encore à envoyer ? Le rappel ouvert porte
@@ -144,7 +141,6 @@ export default function Compose({ open, candidates, stages, reminders, priorityT
               {hits.map((c) => (
                 <button key={c.name} className="crm-card" onClick={() => { setWho(c.name); setStep(1) }}
                   style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 11, background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: '10px 13px', marginBottom: 7, cursor: 'pointer', fontFamily: FONT }}>
-                  <PriorityBadge code={c.priority ?? ''} tiers={priorityTiers} compact />
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
                     <span style={{ display: 'block', fontSize: '11.5px', color: c.email ? '#8A847C' : '#9B2C2C' }}>{c.email || "pas d'e-mail — à renseigner dans sa fiche"}</span>
@@ -163,14 +159,7 @@ export default function Compose({ open, candidates, stages, reminders, priorityT
                   {cand.name} n'a pas d'adresse e-mail : renseignez-la dans sa fiche avant d'écrire.
                 </div>
               )}
-              {tier?.hasMail
-                ? <Choice icon="🎯" bg="#F9EEF0" title={`Modèle de priorité ${tier.code} — « ${tier.mailSubject} »`}
-                    sub={<>{tier.documentName ? <>Joint : <b>{tier.documentName}</b> · </> : null}{pending ? 'pas encore envoyé à ce candidat' : 'déjà envoyé — un renvoi est possible'}</>}
-                    badge={pending ? <span style={{ flex: '0 0 auto', fontSize: '10.5px', fontWeight: 700, color: '#8A6215', background: '#FBF6EC', border: '1px solid rgba(158,113,35,.32)', borderRadius: 999, padding: '3px 9px', whiteSpace: 'nowrap' }}>Suggéré</span> : undefined}
-                    on={() => onPick({ kind: 'priority', candidate: cand.name })} />
-                : <Choice icon="🎯" title="Modèle de priorité" dim
-                    sub={cand.priority ? `La priorité ${cand.priority} n'a pas d'e-mail (Paramètres → Priorités).` : 'Candidat non classé — classez-le pour disposer de son modèle.'}
-                    on={() => {}} />}
+
               <Choice icon="📍" bg="#EEF3FA" title={`E-mail de l'étape ${sidx + 1} — ${stage?.name ?? ''}`}
                 sub="Variables résolues (rendez-vous, espace candidat) et annexes de l'étape."
                 on={() => onPick({ kind: 'stage', candidate: cand.name })} />
