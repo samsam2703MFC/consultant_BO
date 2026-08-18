@@ -3145,7 +3145,23 @@ export default function App() {
             if (st) void sendStageEmail(c, st, clamp(c.stageIdx, N))
             setWizCand(null)
           }}
-          onRdv={() => { forceStepRef.current = 'rdv'; setWizCand(null); set({ stageModalOpen: true, viewStage: null }) }}
+          onRdv={(quand, lieu, typeRdv) => {
+            // Le rendez-vous se pose DANS la modale : sortir vers l'ancien
+            // panneau remettait une couche à l'écran pour un geste de deux
+            // champs. Il rejoint l'agenda et le fil du dossier.
+            const c = s.candidates[wizCand!]
+            const st = s.stages[clamp(c.stageIdx, N)]
+            const debut = quand.replace('T', ' ') + ':00'
+            void saveAppointment(null, {
+              prospect: c.name, title: st?.name ? `Rendez-vous · ${st.name}` : 'Rendez-vous',
+              startsAt: debut, location: lieu || null, apptType: typeRdv,
+            }).then((id) => {
+              if (id == null) { showFlash(false, `Le rendez-vous de ${c.name} n'a pas pu être enregistré.`); return }
+              listAppointments(c.name).then((r) => setCandAppts(r.appointments))
+              patchCand((x) => { x.lastActivityAt = nowDb() })
+              showFlash(true, `Rendez-vous posé pour ${c.name} le ${dueLabel(debut)}${lieu ? ` · ${lieu}` : ''}.`)
+            })
+          }}
           onNote={(texte) => {
             const author = user?.name || user?.email || 'Consultant'
             const stageIdx = clamp(s.candidates[wizCand!].stageIdx, N)

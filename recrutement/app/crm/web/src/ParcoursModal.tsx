@@ -34,7 +34,8 @@ export function ParcoursModal({ c, stages, fil, onEncore, onStop, onAppel, onEcr
    *  dans le fil quelque chose de faux quand personne n'a décroché. */
   onAppel: (issue: 'repondu' | 'sans_reponse') => void
   onEcrire: () => void
-  onRdv: () => void
+  /** Poser un rendez-vous SANS quitter la modale : date/heure, et un lieu. */
+  onRdv: (quand: string, lieu: string, type: 'telephone' | 'visio' | 'physique') => void
   onNote: (texte: string) => void
   /** Le détail complet, pour les rares fois où les trois blocs ne suffisent pas. */
   onFiche: () => void
@@ -50,6 +51,14 @@ export function ParcoursModal({ c, stages, fil, onEncore, onStop, onAppel, onEcr
 
   const [noteOuverte, setNoteOuverte] = useState(false)
   const [note, setNote] = useState('')
+  const [rdvOuvert, setRdvOuvert] = useState(false)
+  const [quand, setQuand] = useState('')
+  const [lieu, setLieu] = useState('')
+  const [typeRdv, setTypeRdv] = useState<'telephone' | 'visio' | 'physique'>('physique')
+  const poserRdv = () => {
+    if (!quand) { setRdvOuvert(false); return }
+    onRdv(quand, lieu.trim(), typeRdv); setQuand(''); setLieu(''); setRdvOuvert(false)
+  }
   const poserNote = () => {
     const t = note.trim()
     if (!t) { setNoteOuverte(false); return }
@@ -121,9 +130,26 @@ export function ParcoursModal({ c, stages, fil, onEncore, onStop, onAppel, onEcr
             <button onClick={() => onAppel('repondu')} style={tag}>📞 Répondu</button>
             <button onClick={() => onAppel('sans_reponse')} style={tag}>📞 Sans réponse</button>
             <button onClick={onEcrire} style={tag}>✉️ Écrire</button>
-            <button onClick={onRdv} style={tag}>📅 Rendez-vous</button>
+            <button onClick={() => setRdvOuvert((v) => !v)} style={tag}>📅 Rendez-vous</button>
             <button onClick={() => setNoteOuverte((v) => !v)} style={tag}>✎ Note</button>
           </div>
+          {rdvOuvert && (
+            <div style={{ display: 'flex', gap: 7, marginTop: 9, flexWrap: 'wrap' }}>
+              <input autoFocus type="datetime-local" value={quand} onChange={(e) => setQuand(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') poserRdv(); if (e.key === 'Escape') setRdvOuvert(false) }}
+                style={{ flex: '0 0 220px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 9, padding: '9px 12px', fontSize: '13px', fontFamily: FONT, background: '#fff' }} />
+              <select value={typeRdv} onChange={(e) => setTypeRdv(e.target.value as 'telephone' | 'visio' | 'physique')}
+                style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', borderRadius: 9, padding: '9px 10px', fontSize: '13px', fontFamily: FONT, background: '#fff', cursor: 'pointer' }}>
+                <option value="physique">📍 Sur place</option>
+                <option value="telephone">📞 Téléphone</option>
+                <option value="visio">💻 Visio</option>
+              </select>
+              <input value={lieu} onChange={(e) => setLieu(e.target.value)} placeholder="Lieu (facultatif)"
+                onKeyDown={(e) => { if (e.key === 'Enter') poserRdv(); if (e.key === 'Escape') setRdvOuvert(false) }}
+                style={{ flex: 1, minWidth: 120, border: '1px solid rgba(35,34,32,.16)', borderRadius: 9, padding: '9px 12px', fontSize: '13px', fontFamily: FONT, background: '#fff' }} />
+              <button onClick={poserRdv} style={{ ...tag, background: '#232220', borderColor: '#232220', color: '#fff' }}>Poser</button>
+            </div>
+          )}
           {noteOuverte && (
             <div style={{ display: 'flex', gap: 7, marginTop: 9 }}>
               <input autoFocus value={note} onChange={(e) => setNote(e.target.value)}
