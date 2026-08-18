@@ -4676,7 +4676,6 @@ function AddCandidateModal({ campaigns, stages, priorityTiers, zones, onClose, o
   const [gender, setGender] = useState('')
   const [ageBracket, setAgeBracket] = useState('')
   const [notes, setNotes] = useState('')
-  const [priority, setPriority] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const firstStage = stages[0]?.name ?? 'Première étape'
@@ -4700,7 +4699,7 @@ function AddCandidateModal({ campaigns, stages, priorityTiers, zones, onClose, o
       source: source.trim(), campaignId: campaignId ? Number(campaignId) : null,
       // Localisation facultative : « En attente » tant qu'elle n'est pas décidée.
       zone: zone.trim(), stageIdx: 0, notes: notes.trim(),
-      gender, ageBracket, priority,
+      gender, ageBracket,
     })
     setBusy(false)
     if (c) onCreated(c, envoyerMail && !!email.trim()); else setErr("Échec de l'enregistrement. Vérifiez votre connexion et réessayez.")
@@ -4714,7 +4713,7 @@ function AddCandidateModal({ campaigns, stages, priorityTiers, zones, onClose, o
           <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', margin: '14px 0 18px' }}>
-          {(['Qui', 'Où', 'Priorité & suite'] as const).map((t, i) => (
+          {(['Qui', 'Où', 'Et après'] as const).map((t, i) => (
             <span key={t} style={{ display: 'contents' }}>
               {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.14)', margin: '0 9px' }} />}
               <button onClick={() => i < step && setStep(i as 0 | 1 | 2)}
@@ -4762,36 +4761,28 @@ function AddCandidateModal({ campaigns, stages, priorityTiers, zones, onClose, o
               </div>
             )
           })()}
-          {/* Priorité commerciale : le classement crée le rappel interne de
-              premier contact, daté selon le délai de la priorité. */}
+          {/* Dernier écran : ce qui va se passer, en clair. Plus de priorité —
+              elle datait un rappel automatique dont personne ne voulait, et
+              obligeait à classer quelqu'un qu'on n'a pas encore appelé. Les
+              rappels se posent à la main, quand on sait quoi en faire. */}
           <div style={{ display: step === 2 ? undefined : 'none' }}>
             <div style={{ fontSize: '15px', fontWeight: 600, marginBottom: 3 }}>Et maintenant ?</div>
             <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, marginBottom: 12 }}>
-              {[firstName, lastName].filter(Boolean).join(' ') || 'Ce candidat'}{email ? ` · ${email}` : ''} · {zone || 'localisation en attente'} — démarre à l'étape 1 « {firstStage} ».
+              {[firstName, lastName].filter(Boolean).join(' ') || 'Ce candidat'}{email ? ` · ${email}` : ''} · {zone || 'localisation en attente'}
             </div>
-            <label style={lbl}>Quelle priorité ?</label>
-            <PriorityPicker value={priority} onChange={setPriority} tiers={priorityTiers} />
-            {/* Les conséquences sont énoncées AVANT la validation : le rappel qui
-                sera daté, l'e-mail qui sera préparé. Rien ne part tout seul. */}
-            {(() => {
-              const t = priorityTiers.find((x) => x.code === priority)
-              const dot = (c: string): React.CSSProperties => ({ width: 8, height: 8, borderRadius: '50%', background: c, marginTop: 6, flex: '0 0 auto' })
-              const line: React.CSSProperties = { display: 'flex', gap: 11, padding: '5px 0', fontSize: '12.5px', color: '#5C5950', lineHeight: 1.55 }
-              return (
-                <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 15px', marginTop: 12 }}>
-                  <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: 5 }}>Ce qui va se passer</div>
-                  {!t && <div style={line}><span style={dot('#B8B2A8')} /><div>Aucune priorité : <b>aucun rappel</b> ne sera créé et le candidat n'apparaîtra pas dans la file du jour. Vous pourrez le classer plus tard depuis sa fiche.</div></div>}
-                  {t && <div style={line}><span style={dot(ACCENT)} /><div>Rappel <b>« Premier contact »</b> dans <b>{t.delayLabel}</b>, sur un créneau ouvré — dans l'agenda et dans la file du jour.</div></div>}
-                  {t && t.repeat && <div style={line}><span style={dot('#2E5E8C')} /><div>Relance <b>automatique</b> : chaque rappel traité en repose un autre au même délai.</div></div>}
-                  {t && t.hasMail && (
-                    <div style={line}><span style={dot('#8A6215')} /><div>
-                      E-mail <b>« {t.mailSubject} »</b>{t.documentName ? <> avec <b>{t.documentName}</b> en pièce jointe</> : null} — <b>préparé, pas envoyé</b>{email ? ' : vous le relisez à l\'écran suivant.' : '. Renseignez un e-mail pour pouvoir l\'envoyer.'}
-                    </div></div>
-                  )}
-                  <div style={line}><span style={dot('#B8B2A8')} /><div>Aucun message ne part sans votre relecture.</div></div>
-                </div>
-              )
-            })()}
+            <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 15px' }}>
+              <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: 5 }}>Ce qui va se passer</div>
+              <div style={{ display: 'flex', gap: 11, padding: '5px 0', fontSize: '12.5px', color: '#5C5950', lineHeight: 1.55 }}>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: ACCENT, marginTop: 6, flex: '0 0 auto' }} />
+                <div>Sa ligne démarre à l'étape 1 <b>« {firstStage} »</b> — visible dans <b>Parcours</b>.</div>
+              </div>
+              <div style={{ display: 'flex', gap: 11, padding: '5px 0', fontSize: '12.5px', color: '#5C5950', lineHeight: 1.55 }}>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#B8B2A8', marginTop: 6, flex: '0 0 auto' }} />
+                <div>{email
+                  ? <>L'e-mail de cette étape vous est <b>proposé à la relecture</b> — rien ne part sans vous.</>
+                  : <>Sans e-mail, aucun message ne peut partir. Vous pourrez l'ajouter depuis sa ligne.</>}</div>
+              </div>
+            </div>
           </div>
           <div style={{ display: step === 1 ? 'flex' : 'none', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 150 }}>
