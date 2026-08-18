@@ -19,7 +19,7 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 
 export type CommandKind =
   | 'fiche' | 'etape' | 'mail' | 'compose' | 'rendezvous' | 'reminderDone' | 'stop'
-  | 'goto-accueil' | 'goto-candidates' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse'
+  | 'goto-accueil' | 'goto-parcours' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse'
 
 export type Command = { kind: CommandKind; candidate?: string; label: string; icon: string; hint?: string }
 
@@ -66,7 +66,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
 
   const GOTO: Command[] = useMemo(() => [
     { kind: 'goto-accueil', label: 'La file du jour', icon: '🗓', hint: `${reminders.filter((r) => new Date(r.dueAt.replace(' ', 'T')).getTime() <= Date.now() + 86400000).length} rappels` },
-    { kind: 'goto-candidates', label: 'Candidats en suivi', icon: '👥' },
+    { kind: 'goto-parcours', label: 'Parcours des candidats', icon: '👥' },
     { kind: 'goto-rendezvous', label: 'Rendez-vous', icon: '📅' },
     { kind: 'goto-messagerie', label: 'Messagerie', icon: '✉' },
     { kind: 'goto-locations', label: 'Par localisation', icon: '📍' },

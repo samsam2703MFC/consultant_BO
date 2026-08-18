@@ -50,7 +50,9 @@ export function RequalifyModal({ candidate, currentStatus, reasons, onClose, onC
   }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 160, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, fontFamily: FONT }}>
+    /* Au-dessus de la fiche candidat (240) : « Arrêter le parcours » s'ouvre
+       depuis elle, qui reste ouverte derrière. */
+    <div style={{ position: 'fixed', inset: 0, zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, fontFamily: FONT }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.45)' }} />
       <div style={{ position: 'relative', width: 'min(560px, 100%)', maxHeight: '86vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, boxShadow: '0 18px 50px rgba(28,25,22,.28)', color: '#232220' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '22px 24px 0' }}>

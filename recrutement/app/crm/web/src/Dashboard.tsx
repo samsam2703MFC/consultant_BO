@@ -32,7 +32,7 @@ const PERIODS: { key: string; label: string; days: number | null }[] = [
 ]
 const fsel: React.CSSProperties = { fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", fontSize: '12.5px', color: '#3A3833', background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 9, padding: '7px 10px', cursor: 'pointer', maxWidth: 200 }
 
-type View = 'candidates' | 'rendezvous' | 'messagerie' | 'analyse'
+type View = 'parcours' | 'rendezvous' | 'messagerie' | 'analyse'
 
 export default function Dashboard({ candidates, stages, unread, userName, campaigns = [], ready = true, reminders = [], onOpenCandidate, onReminderDone, onQueueAction, onReminders, goto }: {
   candidates: Candidate[]; stages: Stage[]; unread: number; userName: string; campaigns?: Campaign[]; ready?: boolean
@@ -107,8 +107,8 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
       </div>
 
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 24 }}>
-        <Card big={openCandidates.length} label="candidats en cours" onClick={() => goto('candidates')} />
-        <Card big={waitingCount} label="en attente d'action" tone={waitingCount ? ACCENT : undefined} onClick={() => goto('candidates')} />
+        <Card big={openCandidates.length} label="candidats en cours" onClick={() => goto('parcours')} />
+        <Card big={waitingCount} label="en attente d'action" tone={waitingCount ? ACCENT : undefined} onClick={() => goto('parcours')} />
         <Card big={today.length} label="RDV aujourd'hui" onClick={() => goto('rendezvous')} />
         <Card big={unread} label="e-mails non lus" tone={unread ? '#E38A3C' : undefined} onClick={() => goto('messagerie')} />
       </div>

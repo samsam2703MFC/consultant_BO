@@ -49,7 +49,7 @@ const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; 
   implantation: { label: 'Implant.', color: '#8A6215', bg: '#F4EFE8' },
   rdv: { label: 'RDV', color: '#2E5FA6', bg: '#EFEDF6' },
 }
-type View = 'accueil' | 'parcours' | 'contacts' | 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings' | 'implantations'
+type View = 'accueil' | 'parcours' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings' | 'implantations'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants' | 'localisation'
@@ -412,7 +412,7 @@ export default function App() {
       showFlash(true, `Rappel de ${r?.candidate ?? 'ce candidat'} traité.`)
     })
   }
-  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string } | null>(null)
+  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string; origine?: 'encodage' }| null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
   // Indicateur e-mail par candidat : ensemble des candidats ayant au moins un
@@ -580,7 +580,12 @@ export default function App() {
     const p = stagePreviewRef.current
     if (!p) return
     setStagePreview(null)
-    showFlash(false, `Étape validée pour ${p.c.name}. Aucun e-mail n'a été envoyé.`)
+    // Deux origines, deux vérités : une validation d'étape reste acquise, un
+    // encodage n'a validé aucune étape. La phrase se contente donc de dire où
+    // en est le dossier — exacte dans les deux cas.
+    showFlash(false, p.origine === 'encodage'
+      ? `Aucun e-mail n'a été envoyé à ${p.c.name}. Son dossier est ouvert à l'étape « ${p.stage.name} ».`
+      : `Étape validée pour ${p.c.name}. Aucun e-mail n'a été envoyé.`)
   }
 
   // ---- Échap ferme l'overlay au premier plan (modale la plus haute d'abord) ----
@@ -620,7 +625,7 @@ export default function App() {
       // un RDV sans candidat retombe sur l'écran Rendez-vous.
       const idx = s.candidates.findIndex((c) => c.name === res.ref)
       if (idx < 0 && res.type === 'rdv') { set({ view: 'rendezvous', openIdx: null, openCand: null }); return }
-      set(idx >= 0 ? { view: viewOf(idx), openCand: idx, openIdx: null } : { view: 'candidates', openIdx: null, openCand: null })
+      set(idx >= 0 ? { view: viewOf(idx), openCand: idx, openIdx: null } : { view: 'parcours', openIdx: null, openCand: null })
     } else if (res.type === 'mail') set({ view: 'messagerie', openIdx: null, openCand: null })
     else if (res.type === 'emplacement') set({ view: 'emplacements', openIdx: null, openCand: null })
     else if (res.type === 'implantation') { setImplFocus(res.ref); set({ view: 'implantations', openIdx: null, openCand: null }) }
@@ -680,13 +685,13 @@ export default function App() {
   }, [auth, user, s.candidates])
   // Ouvrir la section vaut lecture.
   useEffect(() => {
-    if (!seenReady.current || s.view !== 'candidates') return
+    if (!seenReady.current || s.view !== 'parcours') return
     markSeen(s.candidates)
   }, [s.view, s.candidates])
   // Revenir sur le Suivi candidats réévalue l'indicateur e-mail non lu : après
   // avoir ouvert les e-mails dans la Messagerie, l'icône apricot disparaît.
   useEffect(() => {
-    if (s.view !== 'candidates') return
+    if (s.view !== 'parcours') return
     refreshUnreadMail()
     // Entrer dans le suivi recharge la liste depuis le serveur : les candidats
     // du formulaire landing y apparaissent aussitôt (bug « ne remontent pas »).
@@ -782,7 +787,7 @@ export default function App() {
         try { new Notification("L'Atelier By — nouvel e-mail", { body: `${n} e-mail(s) reçu(s) non lu(s).`, tag: 'crm-mail' }) } catch { /* ignore */ }
       }
       prevUnread.current = n; setUnread(n)
-      if (s.view === 'candidates') refreshUnreadMail()   // garde l'icône Mail des lignes à jour
+      if (s.view === 'parcours') refreshUnreadMail()   // garde l'icône Mail des lignes à jour
     }) }
     refresh()
     const iv = setInterval(refresh, 90000)
@@ -950,7 +955,7 @@ export default function App() {
    */
   /** `msg.withForm === false` : on n'attache pas le questionnaire — relancer
    *  quelqu'un qui a déjà répondu en lui redemandant de remplir agace. */
-  const sendStageEmail = async (c: Candidate, stage: Stage, stageIdx: number, msg?: { noEmail?: string; noSmtp?: string; withForm?: boolean }): Promise<boolean> => {
+  const sendStageEmail = async (c: Candidate, stage: Stage, stageIdx: number, msg?: { noEmail?: string; noSmtp?: string; withForm?: boolean; origine?: 'encodage' }): Promise<boolean> => {
     const subjTpl = (stage.subject || '').trim()
     let bodyTpl = (stage.body || '').trim()
     if (!subjTpl && !bodyTpl) return false                 // pas d'e-mail configuré pour cette étape
@@ -1030,7 +1035,7 @@ export default function App() {
     // E-mail avec rendez-vous : bouton « Ajouter à mon calendrier » (Google Agenda).
     const apptForMail = nextAppointment(appts)
     if (apptForMail && (stage.needsAppointment || used.has('rdv_date') || used.has('rdv_heure'))) body += `\n\n👉 Ajouter à mon calendrier : ${gcalUrl(apptForMail)}`
-    setStagePreview({ c, stage, stageIdx, subject, body, secret })   // aperçu avant envoi
+    setStagePreview({ c, stage, stageIdx, subject, body, secret, origine: msg?.origine })   // aperçu avant envoi
     return true
   }
   /** Envoi effectif de l'e-mail d'étape, après l'aperçu. */
@@ -1521,11 +1526,7 @@ export default function App() {
               ))}
             </div>
           )}
-          {/* ---- CONTACTS : avant l'appel ----
-              Écran de qualification, pas de process. Le téléphone y est
-              l'information principale — on est là pour appeler, pas pour lire
-              un pipeline. Aucune barre de parcours : elle ne commence qu'une
-              fois le contact devenu candidat. */}
+          {/* ---- PAR LOCALISATION ---- */}
           {s.view === 'locations' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
               <div style={{ marginBottom: 24 }}>
@@ -2985,7 +2986,9 @@ export default function App() {
 
       {/* TOAST */}
       {stagePreview && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 210, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+        /* Au-dessus de la fiche candidat (240) : l'aperçu s'ouvre depuis elle
+           — validation d'étape, encodage — et passait derrière, invisible. */
+        <div style={{ position: 'fixed', inset: 0, zIndex: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div onClick={dismissStagePreview} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
           <div style={{ position: 'relative', width: 'min(640px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '24px 24px 20px', boxShadow: '0 20px 60px rgba(20,19,18,.3)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
@@ -3005,7 +3008,7 @@ export default function App() {
                 ? <iframe title="aperçu-email" srcDoc={applyMailLayout(settings?.mailLayout, textToEmailHtml(stagePreview.body))} sandbox="" style={{ width: '100%', height: '46vh', border: 'none', background: '#fff', display: 'block' }} />
                 : <div style={{ padding: '14px', fontSize: '13.5px', lineHeight: 1.6, color: '#3A3833', whiteSpace: 'pre-wrap', maxHeight: '46vh', overflowY: 'auto' }}>{stagePreview.body}</div>}
             </div>
-            <div style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 2px 0' }}>Les annexes PDF de l'étape (et les PDF de préparation de l'étape suivante) sont jointes automatiquement. L'étape est déjà validée : fermer cette fenêtre ne l'annule pas, cela renonce seulement à l'e-mail.</div>
+            <div style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 2px 0' }}>Les annexes PDF de l'étape (et les PDF de préparation de l'étape suivante) sont jointes automatiquement. {stagePreview.origine === 'encodage' ? "Le dossier est créé : fermer cette fenêtre ne le supprime pas, cela renonce seulement à l'e-mail." : "L'étape est déjà validée : fermer cette fenêtre ne l'annule pas, cela renonce seulement à l'e-mail."}</div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
               {/* L'étape a déjà été validée : « Annuler » laissait croire au contraire. */}
               <button onClick={dismissStagePreview} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Passer sans e-mail</button>
@@ -3124,7 +3127,7 @@ export default function App() {
               break
             }
             case 'goto-accueil': set({ view: 'accueil', openIdx: null, openCand: null }); break
-            case 'goto-candidates': set({ view: 'candidates', openIdx: null, openCand: null }); break
+            case 'goto-parcours': set({ view: 'parcours', openIdx: null, openCand: null }); break
             case 'goto-rendezvous': set({ view: 'rendezvous', openIdx: null, openCand: null }); break
             case 'goto-messagerie': set({ view: 'messagerie', openIdx: null, openCand: null }); break
             case 'goto-locations': set({ view: 'locations', openIdx: null, openCand: null }); break
@@ -3156,13 +3159,13 @@ export default function App() {
               quand: frDateTime(a.submittedAt),
               reponses: a.answers.length,
             }))}
-            onEncore={() => { void advanceStage(); setWizCand(null) }}
-            onStop={() => { setRequal(w.name); setWizCand(null) }}
+            /* Valider ne referme plus la fiche : c'est une boucle — on valide,
+               la fiche montre l'étape suivante, on recommence. La fermer
+               laissait réapparaître l'ancien tiroir resté ouvert dessous. */
+            onEncore={() => { void advanceStage() }}
+            onStop={() => { setRequal(w.name) }}
             onAppel={(issue) => logCall(issue)}
-            onEcrire={() => {
-              if (wst) void sendStageEmail(w, wst, wi)
-              setWizCand(null)
-            }}
+            onEcrire={() => { if (wst) void sendStageEmail(w, wst, wi) }}
             onRdv={(quand, lieu, typeRdv) => {
               const debut = quand.replace('T', ' ') + ':00'
               void saveAppointment(null, {
@@ -3194,15 +3197,15 @@ export default function App() {
           onClose={() => setAddOpen(false)}
           onCreated={(c, envoyerMail) => {
             setAddOpen(false)
-            // Le rappel de premier contact vient d'être créé côté serveur.
-            // Une fiche neuve démarre avant l'appel : c'est un contact, et
-            // c'est l'écran Contacts qui doit s'ouvrir derrière elle. Le
-            // serveur a le dernier mot (reprise d'un dossier déjà avancé).
-            const nouveauCandidat = isCandidat(c, s.stages)
-            set((st) => ({ candidates: [...st.candidates, c], view: nouveauCandidat ? 'candidates' : 'contacts', openCand: st.candidates.length }))
-            showFlash(true, nouveauCandidat
-              ? `Candidat « ${c.name} » ajouté${c.campaignId ? ' et relié à sa campagne' : ''}. Retrouvez-le dans le pipeline et l'Analyse.`
-              : `Contact « ${c.name} » ajouté${c.campaignId ? ' et relié à sa campagne' : ''}. Il deviendra candidat une fois l'appel validé.`)
+            // Une fiche neuve rejoint le Parcours, l'unique écran des
+            // personnes : « Contacts » et « Candidats » n'existent plus, y
+            // envoyer la vue laissait un écran vide après l'encodage.
+            // Sa fiche s'ouvre aussitôt — la même que partout ailleurs, et non
+            // l'ancien tiroir : un encodage se termine sur le dossier, prêt à
+            // valider la première étape.
+            setWizCand(s.candidates.length)
+            set((st) => ({ candidates: [...st.candidates, c], view: 'parcours', openCand: st.candidates.length, stageModalOpen: false, viewStage: null }))
+            showFlash(true, `Candidat « ${c.name} » ajouté${c.campaignId ? ' et relié à sa campagne' : ''}. Sa ligne s'ouvre dans le Parcours.`)
             // Une fiche qui naît est à l'étape 1 : l'e-mail proposé est celui
             // de l'étape 1, et aucun autre. Le modèle de la priorité (« le
             // dossier à compléter ») partait ici en guise de premier contact
@@ -3211,10 +3214,18 @@ export default function App() {
             // « Créer sans e-mail » n'en envoie aucun : le bouton le disait
             // déjà, le code envoyait quand même celui de l'étape 1.
             if (!envoyerMail) return
-            const first = s.stages[0]
-            if (first) void sendStageEmail(c, first, 0, {
-              noEmail: `Candidat « ${c.name} » ajouté. Renseignez son e-mail pour lui envoyer l'e-mail de la 1re étape « ${first.name} ».`,
-              noSmtp: `Candidat « ${c.name} » ajouté. Connectez l'e-mail (⚙ Messagerie) pour envoyer l'e-mail de la 1re étape « ${first.name} ».`,
+            // L'e-mail proposé est celui de l'étape où la fiche se trouve
+            // VRAIMENT, telle que le serveur vient de la renvoyer — et non
+            // « la première du parcours » supposée. Les deux coïncident pour
+            // un encodage normal ; elles divergent dès qu'une fiche naît plus
+            // loin (reprise d'un dossier déjà avancé), et c'est alors l'étape
+            // réelle qui a raison.
+            const idx = clamp(c.stageIdx, s.stages.length)
+            const etapeArrivee = s.stages[idx]
+            if (etapeArrivee) void sendStageEmail(c, etapeArrivee, idx, {
+              origine: 'encodage',
+              noEmail: `Candidat « ${c.name} » ajouté. Renseignez son e-mail pour lui envoyer l'e-mail de l'étape ${idx + 1} « ${etapeArrivee.name} ».`,
+              noSmtp: `Candidat « ${c.name} » ajouté. Connectez l'e-mail (⚙ Messagerie) pour envoyer l'e-mail de l'étape ${idx + 1} « ${etapeArrivee.name} ».`,
             })
           }}
         />
@@ -3270,6 +3281,8 @@ export default function App() {
               set((st) => ({ candidates: st.candidates.map((c) => (c.name === who
                 ? { ...c, closed: true, closureReason: o.reason, closureNote: o.note, closedDate: today(), closedStageIdx: clamp(c.stageIdx, N), closedBy: by, waiting: false }
                 : c)) }))
+              // Dossier arrêté : sa fiche n'a plus lieu d'être ouverte.
+              fermerParcours()
               showFlash(true, `Parcours de ${who} arrêté — ${o.reason}. Retrouvez-le dans les Archives.`)
             } else {
               set((st) => ({ candidates: st.candidates.map((c) => (c.name === who ? { ...c, leadStatus: o.status } : c)) }))
@@ -3302,7 +3315,7 @@ export default function App() {
             </p>
             <div style={{ display: 'flex', gap: 10 }}>
               <button onClick={() => setBascule(null)} style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Rester ici</button>
-              <button className="crm-cta" onClick={() => { setBascule(null); set({ view: 'candidates' }) }} style={{ flex: 1, border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '13px 18px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Voir le parcours →</button>
+              <button className="crm-cta" onClick={() => { setBascule(null); set({ view: 'parcours' }) }} style={{ flex: 1, border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '13px 18px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Voir le parcours →</button>
             </div>
           </div>
         </div>
@@ -4028,6 +4041,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated }: {
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  /** L'étape où la fiche va naître — celle dont l'e-mail sera proposé. */
   const firstStage = stages[0]?.name ?? 'Première étape'
   // Champs alignés sur la fiche candidat : mêmes drawerInput + classe crm-in, mêmes intitulés.
   const field: React.CSSProperties = { ...drawerInput, fontSize: '14px' }
