@@ -8,6 +8,8 @@ import {
 import { PriorityPicker, PriorityBadge, PriorityMailModal, priorityTone, dueLabel } from './Priority'
 import { StageWizard, type WizCanal, type WizCap } from './StageWizard'
 import { DossierRail } from './DossierRail'
+import { ParcoursLigne } from './ParcoursLigne'
+import { ParcoursModal } from './ParcoursModal'
 import { PriorityScoreModal, PriorityCell } from './PriorityScore'
 import { ReconcileBlock } from './ReconcileBlock'
 import { RequalifyModal, type RequalifyOutcome } from './Requalify'
@@ -49,7 +51,7 @@ const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; 
   implantation: { label: 'Implant.', color: '#8A6215', bg: '#F4EFE8' },
   rdv: { label: 'RDV', color: '#2E5FA6', bg: '#EFEDF6' },
 }
-type View = 'accueil' | 'contacts' | 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings' | 'implantations'
+type View = 'accueil' | 'parcours' | 'contacts' | 'candidates' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings' | 'implantations'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants' | 'localisation'
@@ -276,6 +278,8 @@ export default function App() {
   const [resendIdx, setResendIdx] = useState<number | null>(null)
   /** Contact en cours de requalification (nom), null = fermé. */
   const [requal, setRequal] = useState<string | null>(null)
+  /** Le parcours ouvert dans la modale unique (index dans s.candidates). */
+  const [wizCand, setWizCand] = useState<number | null>(null)
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [addOpen, setAddOpen] = useState(false)
   /** Bascule contact → candidat qui vient d'avoir lieu : annonce le changement
@@ -922,6 +926,11 @@ export default function App() {
     const candidates = st.candidates.slice(); const c = { ...candidates[st.openCand], docState: { ...candidates[st.openCand].docState }, notes: candidates[st.openCand].notes.slice() }
     fn(c); candidates[st.openCand] = c; return { candidates }
   })
+  /** Ouvrir un parcours : la modale a besoin du candidat COURANT (fil, e-mails,
+   *  validation d'étape), toutes choses que le CRM rattache déjà à openCand. */
+  const ouvrirParcours = (idx: number) => { setWizCand(idx); set({ openCand: idx, stageModalOpen: false, viewStage: null }) }
+  const fermerParcours = () => { setWizCand(null); set({ openCand: null }) }
+
   const submitNote = () => {
     const t = s.noteDraft.trim(); if (!t) return
     const priv = s.notePrivate
@@ -1223,6 +1232,13 @@ export default function App() {
   }
 
   // ================= derived =================
+  /* Les lignes de l'écran Parcours : tout le monde sauf les dossiers clos, du
+     plus longtemps immobile au plus récent — ce qui n'a pas bougé depuis des
+     semaines mérite d'être vu en premier. */
+  const lignes = useMemo(() => s.candidates
+    .map((c, idx) => ({ c, idx }))
+    .filter(({ c }) => !c.closed && !c.autoArchived)
+    .sort((a, b) => bouge(a.c) - bouge(b.c)), [s.candidates])
   const cur = s.openIdx == null ? null : s.stages[s.openIdx]
   const ci = s.openCand
   const cd = ci == null ? null : s.candidates[ci]
@@ -1489,6 +1505,8 @@ export default function App() {
             <nav style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
               <div ref={navRef} className="crm-navtoggle" style={{ display: 'inline-flex', gap: 3, background: '#F1ECE4', border: '1px solid rgba(35,34,32,.07)', borderRadius: 13, padding: 4, maxWidth: '100%', overflowX: 'auto' }}>
                 <Tab active={s.view === 'accueil'} onClick={() => set({ view: 'accueil', openIdx: null, openCand: null })} icon={<><path d="M3 9.5 12 3l9 6.5" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></>}>Accueil</Tab>
+                {/* Une ligne par candidat, et une seule modale pour agir. */}
+                <Tab active={s.view === 'parcours'} onClick={() => set({ view: 'parcours', openIdx: null, openCand: null })} icon={<><path d="M3 12h18" /><circle cx="6" cy="12" r="2.5" /><circle cx="12" cy="12" r="2.5" /><circle cx="18" cy="12" r="2.5" /></>}>Parcours</Tab>
                 {/* Avant l'appel / après l'appel : deux moments de travail
                     différents, donc deux écrans — pas un filtre dans une liste. */}
                 <Tab active={s.view === 'contacts'} count={newCandidates} onClick={() => set({ view: 'contacts', openIdx: null, openCand: null })} icon={<><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" /></>}>Contacts</Tab>
@@ -1528,6 +1546,41 @@ export default function App() {
               onOpenCandidate={(idx) => set({ view: viewOf(idx), openCand: idx, openIdx: null })}
               goto={(v) => set({ view: v, openIdx: null, openCand: null })}
             />
+          )}
+          {/* ---- PARCOURS : une ligne par candidat ----
+              Le CRM ne pose qu'une question — où en est chacun, et qu'est-ce
+              qu'on en fait. Une ligne y répond d'un coup d'œil ; le clic ouvre
+              la modale, toujours la même, où l'on agit. */}
+          {s.view === 'parcours' && (
+            <div style={{ animation: 'crmUp .3s ease' }}>
+              <div style={{ marginBottom: 22 }}>
+                <p style={eyebrow}>Candidats</p>
+                <h1 style={h1}>{lignes.length} parcours</h1>
+                <p style={{ fontSize: '13px', color: '#8A847C', margin: '6px 0 0', lineHeight: 1.6 }}>
+                  Une ligne = un parcours. Le point plein dit où on en est ; cliquez n'importe où sur la ligne.
+                </p>
+              </div>
+              {lignes.length === 0 && (
+                <div style={{ fontSize: '13px', color: '#8A847C' }}>Aucun parcours en cours.</div>
+              )}
+              {lignes.map(({ c, idx }) => (
+                <button key={idx} onClick={() => ouvrirParcours(idx)}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 20, width: '100%', textAlign: 'left',
+                    background: '#fff', border: '1px solid rgba(35,34,32,.11)', borderRadius: 14,
+                    padding: '14px 18px', marginBottom: 9, cursor: 'pointer', fontFamily: 'inherit', color: 'inherit',
+                  }}>
+                  <span style={{ flex: '0 0 190px', minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: '14.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
+                    <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.zone || 'En attente'}</span>
+                  </span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <ParcoursLigne c={c} stages={s.stages} />
+                    <span style={{ display: 'block', fontSize: '11.5px', color: '#5C5950', marginTop: 7 }}>{ouLigne(c, s.stages)}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
           )}
           {/* ---- CONTACTS : avant l'appel ----
               Écran de qualification, pas de process. Le téléphone y est
@@ -2542,8 +2595,12 @@ export default function App() {
           </Drawer>
         )}
 
-        {/* CANDIDATE DRAWER */}
-        {cd && (
+        {/* CANDIDATE DRAWER
+            Masqué tant que la modale du parcours est ouverte : celle-ci a
+            besoin d'openCand pour ses données (fil, validation d'étape), mais
+            afficher le tiroir DERRIÈRE elle remettrait deux couches à l'écran
+            pour un seul clic — exactement ce qu'on est en train de supprimer. */}
+        {cd && wizCand == null && (
           <div style={{ position: 'fixed', inset: 0, zIndex: 100 }}>
             <div onClick={() => set({ openCand: null, stageModalOpen: false, viewStage: null })} style={overlay} />
             <div style={drawerPanel}>
@@ -3702,6 +3759,33 @@ export default function App() {
           }
         }} />
 
+      {/* La modale du parcours — la seule, et toujours la même. Elle ne refait
+          rien : chaque action est rendue au CRM, qui sait déjà la faire. */}
+      {wizCand != null && s.candidates[wizCand] && (
+        <ParcoursModal
+          c={s.candidates[wizCand]}
+          stages={s.stages}
+          fil={timelineItems(candMsgs, candAppts, s.candidates[wizCand].notes, s.stages, clamp(s.candidates[wizCand].stageIdx, N))}
+          busy={callBusy}
+          onEncore={() => { void advanceStage(); setWizCand(null) }}
+          onStop={() => { setRequal(s.candidates[wizCand!].name); setWizCand(null) }}
+          onAppel={(issue) => logCall(issue)}
+          onEcrire={() => {
+            const c = s.candidates[wizCand!]
+            const st = s.stages[clamp(c.stageIdx, N)]
+            if (st) void sendStageEmail(c, st, clamp(c.stageIdx, N))
+            setWizCand(null)
+          }}
+          onRdv={() => { forceStepRef.current = 'rdv'; setWizCand(null); set({ stageModalOpen: true, viewStage: null }) }}
+          onNote={(texte) => {
+            const author = user?.name || user?.email || 'Consultant'
+            const stageIdx = clamp(s.candidates[wizCand!].stageIdx, N)
+            patchCand((c) => { c.notes = [{ text: texte, private: false, author, date: "à l'instant", stageIdx } as Note, ...c.notes]; c.lastActivityAt = nowDb() })
+          }}
+          onFiche={() => { setWizCand(null); set({ view: viewOf(wizCand!), openCand: wizCand, openIdx: null }) }}
+          onClose={fermerParcours}
+        />
+      )}
       {addOpen && (
         <AddCandidateModal
           campaigns={campaigns}
@@ -4320,6 +4404,25 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
 /* ================= small pieces ================= */
 const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, margin: '0 0 10px' }
 const h1: React.CSSProperties = { fontWeight: 400, fontSize: '32px', lineHeight: 1.1, letterSpacing: '-.02em', margin: 0 }
+
+/** Date du dernier mouvement d'un dossier, en millisecondes (0 si inconnue). */
+function bouge(c: Candidate): number {
+  const brut = (c.stageChangedAt || c.lastActivityAt || c.createdAt || '').trim()
+  if (!brut) return 0
+  const t = new Date(brut.replace(' ', 'T')).getTime()
+  return Number.isFinite(t) ? t : 0
+}
+
+/** Où en est cette ligne, en une phrase — ce qui se lit sous les points. */
+function ouLigne(c: Candidate, stages: Stage[]): string {
+  if (c.closed) return isSuccessClosure(c.closureReason) ? 'Boutique ouverte — parcours terminé' : `Arrêté${c.closureReason ? ' — ' + c.closureReason : ''}`
+  const nom = stages[clamp(c.stageIdx, stages.length)]?.name ?? ''
+  const t = bouge(c)
+  if (!t) return nom
+  const j = Math.floor((Date.now() - t) / 86400000)
+  if (j <= 1) return `${nom} · depuis aujourd'hui`
+  return `${nom} · ${j} jours sans mouvement`
+}
 const sectionLabel: React.CSSProperties = { fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }
 const overlay: React.CSSProperties = { position: 'absolute', inset: 0, background: 'rgba(35,34,32,.34)', backdropFilter: 'blur(2px)' }
 const drawerPanel: React.CSSProperties = { position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(1020px,94vw)', background: '#FCFBF8', boxShadow: '-16px 0 40px rgba(28,59,46,.14)', overflowY: 'auto', animation: 'crmSlide .28s ease' }
