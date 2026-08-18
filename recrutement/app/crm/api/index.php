@@ -2785,7 +2785,22 @@ function stage_pre_remind(array $c, int $sidx, array $stage, DateTime $entered, 
     return true;
 }
 
+/**
+ * Relances automatiques — DÉSACTIVÉES (décision client).
+ *
+ * Le seul e-mail qu'un candidat reçoit est celui de son étape, et il ne part
+ * qu'après relecture. Une relance partait toute seule, avec son propre texte,
+ * sans que personne ne la voie : c'était un second système d'envoi pour un
+ * seul parcours. Le moteur ne fait plus rien — le corps est conservé pour
+ * l'historique des logs déjà écrits, mais il rend la main immédiatement.
+ */
 function followup_run(bool $dry = false, bool $force = false): array
+{
+    return ['skipped' => 'disabled', 'sent' => 0, 'archived' => 0, 'candidates' => []];
+}
+
+/** @deprecated Conservé pour référence — plus jamais appelé (voir followup_run). */
+function followup_run_ancien(bool $dry = false, bool $force = false): array
 {
     ensure_followup_schema();
     $tz = new DateTimeZone('Europe/Brussels');

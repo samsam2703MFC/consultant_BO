@@ -34,7 +34,6 @@ import SettingsGuide from './SettingsGuide'
 import FormFillModal from './FormFill'
 import Consultants from './Consultants'
 import FrDateTimeInput, { FrDateInput } from './FrDateTimeInput'
-import { FollowUpBlock, FollowupOverview } from './StageFollowUp'
 import Implantations from './Implantations'
 
 const ACCENT = '#8D1D2C'
@@ -1657,7 +1656,6 @@ export default function App() {
                   {/* Correction appliquée côté serveur : on relit l'état, sinon
                       les deux écrans continueraient d'afficher l'ancien partage. */}
                   <ReconcileBlock onFixed={() => { void getState().then(applyIfChanged) }} />
-                  {settings && <FollowupOverview stages={s.stages} settings={settings} onSaved={setSettings} onOpenStage={(i) => set({ openIdx: i })} />}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {s.stages.map((stg, i) => (
                       /* L'étape de bascule contact → candidat se repère à sa
@@ -2017,7 +2015,6 @@ export default function App() {
                 </div>
               </>)}
             </section>
-            <FollowUpBlock fu={cur.fu} onChange={(fu) => patchCur({ fu })} defaults={settings?.followupDefaults ?? {}} stageIdx={s.openIdx!} stageName={cur.name} />
             </>)}
             {/* Pied du wizard : on avance de halte en halte plutôt que de
                 deviner qu'il reste des réglages plus bas. La dernière halte
