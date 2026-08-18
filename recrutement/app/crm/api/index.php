@@ -1488,7 +1488,6 @@ function settings_public(): array
         'rdvConfirmSubject'  => setting('rdv_confirm_subject') ?: '',
         'rdvConfirmBody'     => setting('rdv_confirm_body') ?: '',
         'rdvConfirmSmsBody'  => setting('rdv_confirm_sms_body') ?: '',
-        'twilioWhatsappFrom' => setting('twilio_whatsapp_from') ?: '',
         'mapsApiKey'     => setting('maps_api_key') ?: '',
         'apptColors'     => (function () {
             $j = setting('appt_colors');
@@ -1529,10 +1528,9 @@ function settings_public(): array
         'smtpConfigured' => smtp_configured(),
         // SMS : on expose l'identifiant et l'expéditeur (utiles à l'écran), et
         // seulement le FAIT qu'un jeton existe. Le jeton lui-même ne sort pas.
-        'twilioConfigured' => twilio_configured(),
-        'twilioSid'        => (string) (setting('twilio_sid') ?? ''),
-        'twilioFrom'       => (string) (setting('twilio_from') ?? ''),
-        'twilioHasToken'   => trim((string) setting('twilio_token')) !== '',
+        'smsConfigured' => sms_configured(),
+        'smsFrom'          => (string) (setting('smsapi_from') ?? ''),
+        'smsHasToken'      => trim((string) setting('smsapi_token')) !== '',
         'smsDossierBody'   => (string) (setting('sms_dossier_body') ?? ''),
         'smsBcc'           => sms_bcc(),
         'smsDossierDefault' => SMS_DOSSIER_DEFAULT,
@@ -2777,9 +2775,9 @@ function stage_pre_remind(array $c, int $sidx, array $stage, DateTime $entered, 
     }
     // Message court : même texte, sans objet — un SMS n'en a pas.
     $phone = trim((string) ($c['phone'] ?? ''));
-    if ($phone !== '' && twilio_configured()) {
-        if ((int) ($stage['remind_sms'] ?? 0) === 1) twilio_send($phone, $body, false);
-        if ((int) ($stage['remind_whatsapp'] ?? 0) === 1) twilio_send($phone, $body, true);
+    if ($phone !== '' && sms_configured()) {
+        if ((int) ($stage['remind_sms'] ?? 0) === 1) sms_api_send($phone, $body, false);
+        if ((int) ($stage['remind_whatsapp'] ?? 0) === 1) sms_api_send($phone, $body, true);
     }
     audit_log('stage_pre_remind', 'candidate', $name, ['stage' => (string) $stage['name'], 'due' => $due->format('Y-m-d')]);
     return true;
@@ -3701,7 +3699,7 @@ function smtp_configured(): bool
     return setting('smtp_host') !== null && setting('smtp_from') !== null;
 }
 
-/* ===================== SMS (Twilio) ==========================================
+/* ===================== SMS (SMSAPI) =========================================
  * Un SMS accompagne l'envoi du dossier : le candidat sait qu'un e-mail part,
  * et ne le cherche pas trois jours plus tard dans ses indésirables.
  * Les identifiants vivent dans crm_settings ; le jeton n'est JAMAIS renvoyé au
@@ -3722,15 +3720,18 @@ function sms_bcc(): string
     return sms_e164(trim((string) $v));
 }
 
-function twilio_configured(): bool
+/* ---- SMS par SMSAPI (api.smsapi.com) ---------------------------------------
+ * Remplace Twilio (décision client). Deux réglages suffisent : un jeton OAuth
+ * et un nom d'expéditeur validé chez SMSAPI. WhatsApp n'existe pas sur cette
+ * API — les envois WhatsApp ont donc disparu, ils ne pouvaient plus partir. */
+function sms_configured(): bool
 {
-    return trim((string) setting('twilio_sid')) !== ''
-        && trim((string) setting('twilio_token')) !== ''
-        && trim((string) setting('twilio_from')) !== '';
+    return trim((string) setting('smsapi_token')) !== ''
+        && trim((string) setting('smsapi_from')) !== '';
 }
 
 /**
- * Numéro belge → E.164, le seul format accepté par Twilio.
+ * Numéro belge → E.164 ; SMSAPI le veut ensuite sans le « + ».
  * « 0470 12 34 56 » et « +32 470 12 34 56 » désignent la même personne : on
  * accepte les deux plutôt que de rejeter la moitié des fiches existantes.
  * Renvoie '' si le numéro ne peut pas être interprété — on n'invente pas un
@@ -3754,38 +3755,33 @@ function sms_e164(string $raw, string $defaultCc = '32'): string
  * l'envoi de l'e-mail qu'il accompagne.
  */
 /**
- * @param bool $whatsapp Envoi WhatsApp plutôt que SMS : même compte Twilio,
- *                       mais un expéditeur à part (validé chez Meta) et le
- *                       préfixe « whatsapp: » des deux côtés.
+ * @param bool $whatsapp Conservé pour les appelants existants : SMSAPI ne
+ *                       propose pas WhatsApp sur cette API. La demande est
+ *                       refusée explicitement plutôt que traitée en SMS —
+ *                       envoyer par un autre tuyau que celui demandé serait
+ *                       pire qu'un refus.
  */
-function twilio_send(string $to, string $text, bool $whatsapp = false): array
+function sms_api_send(string $to, string $text, bool $whatsapp = false): array
 {
-    if (!twilio_configured()) return ['ok' => false, 'error' => 'not_configured'];
+    if ($whatsapp) return ['ok' => false, 'error' => 'whatsapp_indisponible'];
+    if (!sms_configured()) return ['ok' => false, 'error' => 'not_configured'];
     $num = sms_e164($to);
     if ($num === '') return ['ok' => false, 'error' => 'bad_number'];
     if (trim($text) === '') return ['ok' => false, 'error' => 'empty_text'];
 
-    $sid = trim((string) setting('twilio_sid'));
-    $url = 'https://api.twilio.com/2010-04-01/Accounts/' . rawurlencode($sid) . '/Messages.json';
-    $from = trim((string) setting($whatsapp ? 'twilio_whatsapp_from' : 'twilio_from'));
-    if ($whatsapp && $from === '') return ['ok' => false, 'error' => 'no_whatsapp_sender'];
-    // Un identifiant de service de messagerie (MGxxxx) se passe en
-    // MessagingServiceSid, un numéro en From — Twilio refuse l'inverse.
-    $payload = ['To' => $num, 'Body' => $text];
-    if ($whatsapp) {
-        // Twilio veut « whatsapp:+32… » des deux côtés ; on tolère que le
-        // réglage porte déjà le préfixe pour ne pas le doubler.
-        $fromNum = sms_e164(preg_replace('/^whatsapp:/i', '', $from));
-        if ($fromNum === '') return ['ok' => false, 'error' => 'bad_whatsapp_sender'];
-        $payload['From'] = 'whatsapp:' . $fromNum;
-        $payload['To'] = 'whatsapp:' . $num;
-    } elseif (str_starts_with($from, 'MG')) $payload['MessagingServiceSid'] = $from; else $payload['From'] = $from;
-
-    $ch = curl_init($url);
+    // SMSAPI attend le numéro international SANS le « + ».
+    $payload = [
+        'to' => ltrim($num, '+'),
+        'from' => trim((string) setting('smsapi_from')),
+        'message' => $text,
+        'format' => 'json',
+        'encoding' => 'utf-8',
+    ];
+    $ch = curl_init('https://api.smsapi.com/sms.do');
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => http_build_query($payload),
-        CURLOPT_USERPWD => $sid . ':' . trim((string) setting('twilio_token')),
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . trim((string) setting('smsapi_token'))],
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT => 15,
     ]);
@@ -3795,11 +3791,16 @@ function twilio_send(string $to, string $text, bool $whatsapp = false): array
     curl_close($ch);
     if ($res === false) return ['ok' => false, 'error' => 'curl: ' . $cerr];
     $d = json_decode((string) $res, true);
-    if ($code >= 200 && $code < 300) return ['ok' => true, 'sid' => (string) ($d['sid'] ?? ''), 'error' => ''];
-    // Twilio décrit précisément ses refus (numéro invalide, crédit épuisé,
-    // expéditeur non vérifié en compte d'essai) : on remonte son message tel
-    // quel, c'est ce qui permet au consultant de corriger.
-    return ['ok' => false, 'error' => trim((string) ($d['message'] ?? ('HTTP ' . $code)))];
+    // SMSAPI répond 200 même pour un refus : c'est la présence de « error »
+    // qui fait foi, pas le code HTTP. Se fier au 200 ferait passer un crédit
+    // épuisé ou un expéditeur non validé pour un envoi réussi.
+    if (is_array($d) && isset($d['error'])) {
+        $msg = trim((string) ($d['message'] ?? ''));
+        return ['ok' => false, 'error' => $msg !== '' ? $msg . ' (code ' . $d['error'] . ')' : 'erreur SMSAPI ' . $d['error']];
+    }
+    if ($code < 200 || $code >= 300) return ['ok' => false, 'error' => 'HTTP ' . $code];
+    $id = (string) ($d['list'][0]['id'] ?? '');
+    return ['ok' => true, 'sid' => $id, 'error' => ''];
 }
 
 /** Texte du SMS d'accompagnement du dossier, variables résolues. */
@@ -7984,7 +7985,7 @@ try {
         }
         foreach ([
             'rdvConfirmSubject' => 'rdv_confirm_subject', 'rdvConfirmBody' => 'rdv_confirm_body',
-            'rdvConfirmSmsBody' => 'rdv_confirm_sms_body', 'twilioWhatsappFrom' => 'twilio_whatsapp_from',
+            'rdvConfirmSmsBody' => 'rdv_confirm_sms_body',
         ] as $in => $key) {
             if (isset($b[$in])) setting_put($key, trim((string) $b[$in]));
         }
@@ -8009,12 +8010,11 @@ try {
         if (isset($b['smtpPass']) && trim((string) $b['smtpPass']) !== '') {
             setting_put('smtp_pass', (string) $b['smtpPass']);
         }
-        // SMS (Twilio) — même règle que SMTP : le jeton n'est écrasé que si un
+        // SMS (SMSAPI) — même règle que SMTP : le jeton n'est écrasé que si un
         // nouveau est envoyé, jamais par le champ vide d'un écran rechargé.
-        if (isset($b['twilioSid']))  setting_put('twilio_sid', trim((string) $b['twilioSid']));
-        if (isset($b['twilioFrom'])) setting_put('twilio_from', trim((string) $b['twilioFrom']));
-        if (isset($b['twilioToken']) && trim((string) $b['twilioToken']) !== '') {
-            setting_put('twilio_token', trim((string) $b['twilioToken']));
+        if (isset($b['smsFrom'])) setting_put('smsapi_from', trim((string) $b['smsFrom']));
+        if (isset($b['smsToken']) && trim((string) $b['smsToken']) !== '') {
+            setting_put('smsapi_token', trim((string) $b['smsToken']));
         }
         // Copie de supervision : une chaîne vide DÉSACTIVE la copie — on
         // enregistre donc la valeur telle quelle, sans retomber sur le défaut.
@@ -8167,16 +8167,16 @@ try {
     }
     // Send a real test e-mail through the saved SMTP config (setup validation).
     /* --- SMS de test : un numéro, un bouton. C'est le seul moyen de savoir si
-           le compte Twilio est réellement opérationnel (numéro vérifié, crédit,
+           le compte SMSAPI est réellement opérationnel (expéditeur validé, crédit,
            expéditeur autorisé) sans écrire à un candidat. --- */
     if ($method === 'POST' && $path === '/settings/test-sms') {
-        if (!twilio_configured()) out(['error' => 'twilio_not_configured'], 400);
+        if (!sms_configured()) out(['error' => 'sms_not_configured'], 400);
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         $to = is_array($b) ? trim((string) ($b['to'] ?? '')) : '';
         if ($to === '') out(['error' => 'to_required'], 422);
         $num = sms_e164($to);
         if ($num === '') out(['error' => 'bad_number', 'message' => "Numéro non reconnu. Attendu : 0470 12 34 56 ou +32 470 12 34 56."], 422);
-        $r = twilio_send($num, "Test — CRM L'Atelier By. Si vous recevez ce message, l'envoi de SMS fonctionne.");
+        $r = sms_api_send($num, "Test — CRM L'Atelier By. Si vous recevez ce message, l'envoi de SMS fonctionne.");
         audit_log('sms_test', 'sms', $num, ['ok' => $r['ok']]);
         out(['ok' => $r['ok'], 'to' => $num, 'error' => $r['error'] ?? ''], $r['ok'] ? 200 : 502);
     }
@@ -8186,7 +8186,7 @@ try {
            Consigné dans le fil du candidat comme une note, pour qu'on sache ce
            qui lui a été dit et quand. --- */
     if ($method === 'POST' && $path === '/sms') {
-        if (!twilio_configured()) out(['error' => 'twilio_not_configured'], 400);
+        if (!sms_configured()) out(['error' => 'sms_not_configured'], 400);
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         $name = trim((string) ($b['candidate'] ?? ''));
@@ -8202,7 +8202,7 @@ try {
         $num = sms_e164($to);
         if ($num === '') out(['error' => 'no_phone', 'message' => "Aucun numéro de téléphone exploitable pour « $name »."], 422);
         $text = trim((string) ($b['text'] ?? '')) !== '' ? trim((string) $b['text']) : sms_dossier_text($name);
-        // Même route pour les deux tuyaux : seul l'expéditeur change côté Twilio.
+        // WhatsApp n'existe pas chez SMSAPI : la demande est refusée proprement.
         $wa = strtolower(trim((string) ($b['channel'] ?? 'sms'))) === 'whatsapp';
         $canal = $wa ? 'WhatsApp' : 'SMS';
         // Étiquettes venues de l'appelant (« Étape », nom de l'étape) : sans
@@ -8212,7 +8212,7 @@ try {
             $t = trim((string) $t);
             if ($t !== '' && !in_array($t, $tags, true)) $tags[] = mb_substr($t, 0, 40);
         }
-        $r = twilio_send($num, $text, $wa);
+        $r = sms_api_send($num, $text, $wa);
         // Copie de supervision : elle part APRÈS le SMS au candidat et son sort
         // n'influence pas le résultat — un échec de copie ne doit pas laisser
         // croire que le candidat n'a rien reçu. Le destinataire est rappelé
@@ -8220,7 +8220,7 @@ try {
         $bcc = sms_bcc();
         $bccOk = null;
         if ($r['ok'] && $bcc !== '' && $bcc !== $num) {
-            $c = twilio_send($bcc, '[' . $name . ' · ' . $num . '] ' . $text, $wa);
+            $c = sms_api_send($bcc, '[' . $name . ' · ' . $num . '] ' . $text, $wa);
             $bccOk = (bool) $c['ok'];
         }
         if ($r['ok']) {

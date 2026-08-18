@@ -1206,8 +1206,8 @@ export type AiSettings = {
   mailLayout?: string; mailLayoutDefault?: string; mailHtml?: boolean; siteUrl?: string
   /** Copie cachée appliquée à tous les envois. */
   mailBcc?: string
-  /** SMS (Twilio). Le jeton ne sort jamais du serveur : seul `twilioHasToken` le dit. */
-  twilioConfigured?: boolean; twilioSid?: string; twilioFrom?: string; twilioHasToken?: boolean
+  /** SMS (SMSAPI). Le jeton ne sort jamais du serveur : seul `smsHasToken` le dit. */
+  smsConfigured?: boolean; smsFrom?: string; smsHasToken?: boolean
   smsDossierBody?: string; smsDossierDefault?: string; smsBcc?: string
   // e-mails automatiques du formulaire de la page franchise
   leadMailEnabled?: boolean; leadMailTo?: string | null
@@ -1239,7 +1239,6 @@ export type AiSettings = {
   // Confirmation d'un rendez-vous retenu dans un questionnaire.
   rdvConfirmEmail?: boolean; rdvConfirmSms?: boolean; rdvConfirmWhatsapp?: boolean
   rdvConfirmSubject?: string; rdvConfirmBody?: string; rdvConfirmSmsBody?: string
-  twilioWhatsappFrom?: string
 }
 const DEFAULT_SETTINGS: AiSettings = { aiConfigured: false, aiModel: 'claude-opus-5', gcalConfigured: false, gcalCalendarId: null, smtpConfigured: false }
 export async function getSettings(): Promise<AiSettings> {
@@ -1267,14 +1266,13 @@ export async function saveSettings(data: {
   googleServiceAccount?: string; googleCalendarId?: string; googleCalendarId2?: string; mapsApiKey?: string; apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
   mailLayout?: string; mailHtml?: boolean; siteUrl?: string; mailBcc?: string
-  twilioSid?: string; twilioToken?: string; twilioFrom?: string; smsDossierBody?: string; smsBcc?: string
+  smsToken?: string; smsFrom?: string; smsDossierBody?: string; smsBcc?: string
   smtpHost?: string; smtpPort?: string; smtpUser?: string; smtpPass?: string
   smtpFrom?: string; smtpFromName?: string; smtpSecure?: string
   recruiterEmail?: string; brandRepEmail?: string; brandRepName?: string
   imapEnabled?: boolean; imapHost?: string; imapPort?: string; imapUser?: string; imapPass?: string
   rdvConfirmEmail?: boolean; rdvConfirmSms?: boolean; rdvConfirmWhatsapp?: boolean
   rdvConfirmSubject?: string; rdvConfirmBody?: string; rdvConfirmSmsBody?: string
-  twilioWhatsappFrom?: string
   mailPollSeconds?: number
   costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
   closureReasons?: string[]

@@ -814,7 +814,7 @@ function ContactsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
 
 /* ---------------- E-mail (SMTP + IMAP) ---------------- */
 /**
- * SMS (Twilio) — accompagne l'envoi du dossier.
+ * SMS (SMSAPI) — accompagne l'envoi du dossier.
  *
  * Le candidat qui reçoit un SMS « votre dossier part par e-mail » ne le
  * cherche pas trois jours plus tard dans ses indésirables. Le jeton
@@ -822,21 +822,20 @@ function ContactsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
  * et n'écrase l'existant que si l'on saisit quelque chose.
  */
 function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
-  const [sid, setSid] = useState(settings.twilioSid ?? '')
   const [token, setToken] = useState('')
-  const [from, setFrom] = useState(settings.twilioFrom ?? '')
+  const [from, setFrom] = useState(settings.smsFrom ?? '')
   const [body, setBody] = useState(settings.smsDossierBody || settings.smsDossierDefault || '')
   const [bcc, setBcc] = useState(settings.smsBcc ?? '')
   const [testTo, setTestTo] = useState('')
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  const hasToken = !!settings.twilioHasToken
+  const hasToken = !!settings.smsHasToken
 
   const save = async () => {
     setSaving(true); setMsg(null)
-    const p: Record<string, string> = { twilioSid: sid.trim(), twilioFrom: from.trim(), smsDossierBody: body, smsBcc: bcc.trim() }
-    if (token.trim()) p.twilioToken = token.trim()
+    const p: Record<string, string> = { smsFrom: from.trim(), smsDossierBody: body, smsBcc: bcc.trim() }
+    if (token.trim()) p.smsToken = token.trim()
     const r = await saveSettings(p as Parameters<typeof saveSettings>[0])
     setSaving(false)
     if (r) { onSaved(r); setToken(''); setMsg({ ok: true, text: 'Réglages SMS enregistrés.' }) }
@@ -844,7 +843,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
   }
   // Le test envoie un VRAI SMS : c'est la seule façon de savoir si le compte
   // est opérationnel (numéro vérifié, crédit, expéditeur autorisé). En compte
-  // d'essai, Twilio n'écrit qu'aux numéros vérifiés — son refus est remonté tel quel.
+  // SMSAPI refuse un expéditeur non validé ou un crédit épuisé — refus remonté tel quel.
   const test = async () => {
     if (!testTo.trim()) { setMsg({ ok: false, text: 'Indiquez un numéro de test.' }); return }
     setTesting(true); setMsg(null)
@@ -852,25 +851,21 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
     setTesting(false)
     setMsg(r.ok
       ? { ok: true, text: `SMS de test envoyé au ${r.to}. Vérifiez le téléphone.` }
-      : { ok: false, text: `Échec : ${r.error === 'twilio_not_configured' ? 'enregistrez d’abord l’identifiant, le jeton et l’expéditeur.' : r.error}` })
+      : { ok: false, text: `Échec : ${r.error === 'sms_not_configured' ? 'enregistrez d’abord le jeton et l’expéditeur.' : r.error}` })
   }
 
   return (
-    <Section icon="📱" title="SMS (Twilio)" subtitle="Un SMS accompagne l'envoi du dossier au candidat."
-      status={<Dot on={!!settings.twilioConfigured} />}
-      help={<>Les identifiants se trouvent dans la <b>console Twilio</b>, sur le tableau de bord du compte : <b>Account SID</b> (commence par <code>AC…</code>) et <b>Auth Token</b>. L'<b>expéditeur</b> est le numéro Twilio acheté (format <code>+32…</code>) ou un <b>Messaging Service</b> (<code>MG…</code>). Le jeton n'est jamais réaffiché : laissez le champ vide pour conserver celui qui est enregistré. Variables du modèle : {'{prenom} {nom}'}.</>}>
+    <Section icon="📱" title="SMS (SMSAPI)" subtitle="Un SMS accompagne l'envoi du dossier au candidat."
+      status={<Dot on={!!settings.smsConfigured} />}
+      help={<>Le <b>jeton</b> se crée dans SMSAPI, sous <b>Paramètres → Autorisation API → jetons OAuth</b>. L'<b>expéditeur</b> est un <b>nom</b> de 11 caractères maximum (ex. <code>AtelierBy</code>), qui doit être <b>validé chez SMSAPI</b> avant de servir — un nom non validé fait refuser l'envoi. Le jeton n'est jamais réaffiché : laissez le champ vide pour conserver celui qui est enregistré. Variables du modèle : {'{prenom} {nom}'}.</>}>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
         <div style={{ flex: '1 1 240px', minWidth: 200 }}>
-          <label style={label}>Account SID</label>
-          <input style={input} value={sid} onChange={(e) => setSid(e.target.value)} placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" autoComplete="off" />
-        </div>
-        <div style={{ flex: '1 1 240px', minWidth: 200 }}>
-          <label style={label}>Auth Token {hasToken && <span style={{ color: '#1A6629', fontWeight: 600 }}>— enregistré</span>}</label>
-          <input style={input} type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={hasToken ? 'Laisser vide pour conserver' : 'Jeton du compte Twilio'} autoComplete="new-password" />
+          <label style={label}>Jeton OAuth {hasToken && <span style={{ color: '#1A6629', fontWeight: 600 }}>— enregistré</span>}</label>
+          <input style={input} type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={hasToken ? 'Laisser vide pour conserver' : 'Jeton SMSAPI'} autoComplete="new-password" />
         </div>
         <div style={{ flex: '1 1 200px', minWidth: 180 }}>
           <label style={label}>Expéditeur</label>
-          <input style={input} value={from} onChange={(e) => setFrom(e.target.value)} placeholder="+32470000000 ou MG…" autoComplete="off" />
+          <input style={input} value={from} onChange={(e) => setFrom(e.target.value)} maxLength={11} placeholder="AtelierBy" autoComplete="off" />
         </div>
       </div>
       <div style={{ marginBottom: 12 }}>
@@ -889,9 +884,9 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
           <label style={label}>Numéro de test</label>
           <input style={input} value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="0470 12 34 56 ou +32 470 12 34 56" autoComplete="off" />
         </div>
-        <button onClick={test} disabled={testing || !settings.twilioConfigured}
-          title={settings.twilioConfigured ? 'Envoyer un vrai SMS de test à ce numéro' : "Enregistrez d'abord les identifiants"}
-          style={{ ...btn, flex: '0 0 auto', opacity: testing || !settings.twilioConfigured ? .55 : 1 }}>
+        <button onClick={test} disabled={testing || !settings.smsConfigured}
+          title={settings.smsConfigured ? 'Envoyer un vrai SMS de test à ce numéro' : "Enregistrez d'abord les identifiants"}
+          style={{ ...btn, flex: '0 0 auto', opacity: testing || !settings.smsConfigured ? .55 : 1 }}>
           {testing ? 'Envoi…' : '📱 Envoyer un SMS de test'}
         </button>
       </div>

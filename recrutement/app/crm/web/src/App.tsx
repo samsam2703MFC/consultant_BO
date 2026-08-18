@@ -78,8 +78,7 @@ const STAGE_TABS = [
 /** Canaux prévenant le candidat à la validation d'une étape. */
 const STAGE_CANAUX = [
   { key: 'notifyEmail' as const, icone: '✉', nom: 'E-mail', aide: "Le modèle ci-dessous part à la validation, avec ses annexes." },
-  { key: 'notifySms' as const, icone: '💬', nom: 'SMS', aide: 'Texte court, au numéro de la fiche. Via Twilio.' },
-  { key: 'notifyWhatsapp' as const, icone: '🟢', nom: 'WhatsApp', aide: "Exige un expéditeur validé chez Twilio, sinon l'envoi est ignoré." },
+  { key: 'notifySms' as const, icone: '💬', nom: 'SMS', aide: 'Texte court, au numéro de la fiche. Via SMSAPI.' },
 ]
 
 // ---- variables de fusion des e-mails d'étape ----
@@ -1122,7 +1121,7 @@ export default function App() {
    * chose partout.
    */
   const sendStageShortMessage = async (c: Candidate, stage: Stage, stageIdx: number, opts?: { canaux?: ('sms' | 'whatsapp')[]; withForm?: boolean; prefix?: string }) => {
-    // Les deux canaux cochés = deux envois : Twilio ne fait pas de repli
+    // Un seul tuyau court désormais : le SMS. SMSAPI ne fait pas de repli
     // automatique de WhatsApp vers le SMS, et c'est bien ce que demande le
     // réglage — « préviens-le des deux façons ».
     const canaux = opts?.canaux ?? [
@@ -1254,7 +1253,7 @@ export default function App() {
     const tel = (cd.phone ?? '').trim()
     const modeleMail = (mStage.subject || '').trim() !== '' || (mStage.body || '').trim() !== ''
     const courtKo = !tel ? `Aucun numéro de téléphone sur la fiche de ${cd.name}.`
-      : !settings?.twilioConfigured ? 'Twilio n’est pas connecté (Paramètres → Intégrations).'
+      : !settings?.smsConfigured ? 'Le SMS n’est pas connecté (Paramètres → Intégrations).'
         : !court ? `Aucun texte court sur « ${mStage.name} » — rédigez-le dans Paramètres → Étapes.` : ''
     return {
       email: !cd.email ? { ok: false, raison: `Aucune adresse e-mail sur la fiche de ${cd.name}.` }
@@ -1262,9 +1261,9 @@ export default function App() {
           : !modeleMail ? { ok: false, raison: `Aucun modèle d’e-mail sur « ${mStage.name} ».` }
             : { ok: true },
       sms: courtKo ? { ok: false, raison: courtKo } : { ok: true },
-      whatsapp: courtKo ? { ok: false, raison: courtKo }
-        : !(settings?.twilioWhatsappFrom ?? '').trim() ? { ok: false, raison: 'Aucun expéditeur WhatsApp validé (Paramètres → Rendez-vous).' }
-          : { ok: true },
+      // WhatsApp n'existe pas chez SMSAPI : le canal est refusé, avec sa
+      // raison, plutôt que proposé puis silencieusement sans effet.
+      whatsapp: { ok: false, raison: "WhatsApp n'est pas disponible chez SMSAPI." },
     }
   })()
   const wizHasForm = !!cd && stageModules.some((m) => m.stageIdx === csidx && m.enabled && m.moduleKey === 'questionnaire'
@@ -1806,10 +1805,7 @@ export default function App() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {STAGE_CANAUX.map((c) => {
                   const on = c.key === 'notifyEmail' ? cur.notifyEmail !== false : !!cur[c.key]
-                  // WhatsApp sans expéditeur validé chez Twilio : Twilio refuse
-                  // l'envoi. On barre la case plutôt que de laisser cocher un
-                  // canal qui échouera en silence à chaque validation d'étape.
-                  const bloque = c.key === 'notifyWhatsapp' && !(settings?.twilioWhatsappFrom ?? '').trim()
+                  const bloque = false
                   return (
                     <label key={c.key} title={bloque ? 'Renseignez l’expéditeur WhatsApp dans Paramètres → Rendez-vous' : undefined}
                       style={{ display: 'flex', gap: 11, alignItems: 'flex-start', cursor: bloque ? 'not-allowed' : 'pointer', opacity: bloque ? .6 : 1, background: on ? '#F9F8F5' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.22)' : 'rgba(35,34,32,.12)'), borderRadius: 12, padding: '12px 14px' }}>
@@ -1989,7 +1985,7 @@ export default function App() {
                   {STAGE_CANAUX.map((c) => {
                     const key = ({ notifyEmail: 'remindEmail', notifySms: 'remindSms', notifyWhatsapp: 'remindWhatsapp' } as const)[c.key]
                     const on = key === 'remindEmail' ? cur.remindEmail !== false : !!cur[key]
-                    const bloque = key === 'remindWhatsapp' && !(settings?.twilioWhatsappFrom ?? '').trim()
+                    const bloque = false
                     return (
                       <label key={key} title={bloque ? 'Renseignez l’expéditeur WhatsApp dans Paramètres → Rendez-vous' : undefined}
                         style={{ display: 'flex', gap: 11, alignItems: 'center', cursor: bloque ? 'not-allowed' : 'pointer', opacity: bloque ? .6 : 1, background: on && !bloque ? '#F9F8F5' : '#fff', border: '1px solid ' + (on && !bloque ? 'rgba(141,29,44,.22)' : 'rgba(35,34,32,.12)'), borderRadius: 12, padding: '11px 14px' }}>
@@ -3212,11 +3208,10 @@ export default function App() {
         const tpl = (stg.smsBody ?? '').trim()
         const hasMailTpl = (stg.subject || '').trim() !== '' || (stg.body || '').trim() !== ''
         const tel = (cd.phone ?? '').trim()
-        const waSender = (settings?.twilioWhatsappFrom ?? '').trim()
-        const twilio = !!settings?.twilioConfigured
+        const smsPret = !!settings?.smsConfigured
         // Ce qui empêche un message court de partir ; '' = rien n'empêche.
         const courtKo = !tel ? `Aucun numéro de téléphone sur la fiche de ${cd.name}.`
-          : !twilio ? 'Twilio n’est pas connecté (Paramètres → Intégrations).'
+          : !smsPret ? 'Le SMS n’est pas connecté (Paramètres → Intégrations).'
             : !tpl ? `Aucun texte court sur « ${stg.name} » — rédigez-le dans Paramètres → Étapes.` : ''
         const hasForm = stageModules.some((m) => m.stageIdx === resendIdx && m.enabled && m.moduleKey === 'questionnaire' && Number((m.config as { formId?: number } | null)?.formId ?? 0) > 0)
         return (
@@ -3230,8 +3225,7 @@ export default function App() {
                     : { ok: true },
               sms: courtKo ? { ok: false, raison: courtKo } : { ok: true },
               whatsapp: courtKo ? { ok: false, raison: courtKo }
-                : !waSender ? { ok: false, raison: 'Aucun expéditeur WhatsApp validé (Paramètres → Rendez-vous).' }
-                  : { ok: true },
+              : { ok: false, raison: "WhatsApp n'est pas disponible chez SMSAPI." },
             }}
             onClose={() => setResendIdx(null)}
             onSend={(canaux, avecForm) => {

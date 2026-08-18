@@ -170,8 +170,6 @@ export default function SlotsBlock({ settings, onSaved }: { settings: AiSettings
 function ConfirmChannels({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
   const [mail, setMail] = useState(settings.rdvConfirmEmail !== false)
   const [sms, setSms] = useState(!!settings.rdvConfirmSms)
-  const [wa, setWa] = useState(!!settings.rdvConfirmWhatsapp)
-  const [waFrom, setWaFrom] = useState(settings.twilioWhatsappFrom || '')
   const [subject, setSubject] = useState(settings.rdvConfirmSubject || "Votre rendez-vous L'Atelier By — {date}")
   const [body, setBody] = useState(settings.rdvConfirmBody || "Bonjour {prenom},\n\nVotre rendez-vous est confirmé : {date}.\n{lieu}\n\nÀ très bientôt,\nL'équipe L'Atelier By")
   const [smsBody, setSmsBody] = useState(settings.rdvConfirmSmsBody || "Bonjour {prenom}, votre rendez-vous L'Atelier By est confirmé : {date}. À bientôt !")
@@ -181,8 +179,7 @@ function ConfirmChannels({ settings, onSaved }: { settings: AiSettings; onSaved:
   const save = async () => {
     setSaving(true); setMsg(null)
     const r = await saveSettings({
-      rdvConfirmEmail: mail, rdvConfirmSms: sms, rdvConfirmWhatsapp: wa,
-      twilioWhatsappFrom: waFrom.trim(),
+      rdvConfirmEmail: mail, rdvConfirmSms: sms, rdvConfirmWhatsapp: false,
       rdvConfirmSubject: subject.trim(), rdvConfirmBody: body.trim(), rdvConfirmSmsBody: smsBody.trim(),
     })
     setSaving(false)
@@ -208,16 +205,8 @@ function ConfirmChannels({ settings, onSaved }: { settings: AiSettings; onSaved:
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {check(mail, setMail, 'E-mail', "Avec le rendez-vous en pièce jointe (.ics) : un clic et il est dans son agenda.")}
-        {check(sms, setSms, 'SMS', 'Par Twilio, au numéro de la fiche candidat.')}
-        {check(wa, setWa, 'WhatsApp', "Exige un expéditeur WhatsApp validé par Meta chez Twilio. Sans lui, l'envoi est simplement ignoré.")}
+        {check(sms, setSms, 'SMS', 'Par SMSAPI, au numéro de la fiche candidat.')}
       </div>
-
-      {wa && (
-        <div style={{ marginTop: 10, maxWidth: 320 }}>
-          <label style={label}>Numéro expéditeur WhatsApp</label>
-          <input style={input} value={waFrom} onChange={(e) => setWaFrom(e.target.value)} placeholder="+32..." />
-        </div>
-      )}
 
       {mail && (
         <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -232,9 +221,9 @@ function ConfirmChannels({ settings, onSaved }: { settings: AiSettings; onSaved:
         </div>
       )}
 
-      {(sms || wa) && (
+      {sms && (
         <div style={{ marginTop: 12 }}>
-          <label style={label}>Texte du SMS / WhatsApp</label>
+          <label style={label}>Texte du SMS</label>
           <input style={input} value={smsBody} onChange={(e) => setSmsBody(e.target.value)} />
         </div>
       )}

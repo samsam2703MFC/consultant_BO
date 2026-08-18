@@ -145,9 +145,9 @@ export default function SettingsGuide({ settings, stages, onGo }: {
       'integrations')
 
     // 7. SMS : optionnel, mais à moitié configuré il échouera à l'envoi.
-    const smsOn = settings.twilioConfigured && settings.twilioFrom
-    add(smsOn ? 'ok' : 'info', false, 'SMS (Twilio)',
-      smsOn ? `SMS actifs depuis le numéro ${settings.twilioFrom}.`
+    const smsOn = settings.smsConfigured && settings.smsFrom
+    add(smsOn ? 'ok' : 'info', false, 'SMS (SMSAPI)',
+      smsOn ? `SMS actifs sous l'expéditeur « ${settings.smsFrom} ».`
         : "Non configuré : la case « envoyer un SMS » de l'envoi du dossier restera sans effet.",
       'integrations')
 

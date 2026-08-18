@@ -402,33 +402,41 @@ function rdv_confirm(array $slot, string $email, string $name, string $phone): v
 /**
  * Envoi Twilio depuis le portail.
  *
- * Le CRM a le sien (twilio_send), mais les deux applications sont déployées sur
+ * Le CRM a le sien (sms_api_send), mais les deux applications sont déployées sur
  * des racines différentes : aucun fichier ne peut être partagé. On duplique
  * donc l'appel HTTP — une quinzaine de lignes — mais PAS les réglages : les
  * identifiants et les textes vivent dans crm_settings, à un seul endroit.
  */
 function rdv_twilio(string $phone, string $text, bool $whatsapp): void
 {
-    $sid = (string) (setting('twilio_sid') ?? '');
-    $tok = (string) (setting('twilio_token') ?? '');
-    $from = (string) (setting($whatsapp ? 'twilio_whatsapp_from' : 'twilio_from') ?? '');
+    // WhatsApp n'existe pas chez SMSAPI : on ne bascule PAS en SMS à la place.
+    // Envoyer par un autre tuyau que celui demandé serait pire qu'un silence.
+    if ($whatsapp) return;
+    $tok = trim((string) (setting('smsapi_token') ?? ''));
+    $from = trim((string) (setting('smsapi_from') ?? ''));
     $to = preg_replace('/[^\d+]/', '', $phone);
-    if ($sid === '' || $tok === '' || $from === '' || $to === '' || $to[0] !== '+') return;
-    if ($whatsapp) { $from = 'whatsapp:' . ltrim($from, 'whatsapp:'); $to = 'whatsapp:' . $to; }
+    if ($tok === '' || $from === '' || $to === '' || $to[0] !== '+') return;
     try {
-        $ch = curl_init("https://api.twilio.com/2010-04-01/Accounts/$sid/Messages.json");
+        $ch = curl_init('https://api.smsapi.com/sms.do');
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT => 12,
-            CURLOPT_USERPWD => $sid . ':' . $tok,
-            CURLOPT_POSTFIELDS => http_build_query(['From' => $from, 'To' => $to, 'Body' => $text]),
+            CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $tok],
+            CURLOPT_POSTFIELDS => http_build_query([
+                'to' => ltrim($to, '+'), 'from' => $from, 'message' => $text,
+                'format' => 'json', 'encoding' => 'utf-8',
+            ]),
         ]);
         $res = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
-        if ($code >= 300) error_log('rdv twilio ' . ($whatsapp ? 'whatsapp' : 'sms') . ' ' . $code . ' : ' . substr((string) $res, 0, 300));
-    } catch (Throwable $e) { error_log('rdv twilio: ' . $e->getMessage()); }
+        // SMSAPI répond 200 même pour un refus : c'est « error » qui fait foi.
+        $d = json_decode((string) $res, true);
+        if ($code >= 300 || (is_array($d) && isset($d['error']))) {
+            error_log('rdv sms ' . $code . ' : ' . substr((string) $res, 0, 300));
+        }
+    } catch (Throwable $e) { error_log('rdv sms: ' . $e->getMessage()); }
 }
 
 /**
