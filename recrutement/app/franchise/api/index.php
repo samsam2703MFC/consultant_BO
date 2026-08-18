@@ -75,8 +75,14 @@ function first_stage_email(PDO $pdo): ?array
 {
     try {
         $r = $pdo->query('SELECT email_subject, email_body FROM crm_stages ORDER BY position LIMIT 1')->fetch();
-        if ($r && trim((string) ($r['email_subject'] ?? '')) !== '') {
-            return ['subject' => (string) $r['email_subject'], 'body' => (string) ($r['email_body'] ?? '')];
+        $sujet = trim((string) ($r['email_subject'] ?? ''));
+        $corps = trim((string) ($r['email_body'] ?? ''));
+        // Le repli sur l'ancien accusé ne vaut que si l'étape 1 n'a AUCUN
+        // modèle. Ne regarder que le sujet faisait basculer en silence sur
+        // « Votre demande d'information » dès qu'il était vidé — le candidat
+        // recevait alors un autre message que celui réglé dans le parcours.
+        if ($r && ($sujet !== '' || $corps !== '')) {
+            return ['subject' => $sujet !== '' ? $sujet : LEAD_ACK_SUBJECT, 'body' => $corps];
         }
     } catch (Throwable $e) { /* crm_stages absente : repli sur l'accusé par défaut */ }
     return null;

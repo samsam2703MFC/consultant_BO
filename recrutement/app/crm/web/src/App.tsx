@@ -3709,7 +3709,7 @@ export default function App() {
           priorityTiers={priorityTiers}
           zones={[...new Set(s.opportunities.filter((o) => !o.archived).map(oppName))]}
           onClose={() => setAddOpen(false)}
-          onCreated={(c, openMail) => {
+          onCreated={(c, envoyerMail) => {
             setAddOpen(false)
             // Le rappel de premier contact vient d'être créé côté serveur.
             if (c.priority) void listReminders().then(setReminders)
@@ -3721,10 +3721,14 @@ export default function App() {
             showFlash(true, nouveauCandidat
               ? `Candidat « ${c.name} » ajouté${c.campaignId ? ' et relié à sa campagne' : ''}. Retrouvez-le dans le pipeline et l'Analyse.`
               : `Contact « ${c.name} » ajouté${c.campaignId ? ' et relié à sa campagne' : ''}. Il deviendra candidat une fois l'appel validé.`)
-            // Le wizard se termine sur la relecture choisie à son dernier écran :
-            // le modèle de la priorité si le candidat vient d'être classé,
-            // l'e-mail de la 1re étape sinon. Rien ne part sans relecture.
-            if (openMail) { openPriorityMail(c.name, false); return }
+            // Une fiche qui naît est à l'étape 1 : l'e-mail proposé est celui
+            // de l'étape 1, et aucun autre. Le modèle de la priorité (« le
+            // dossier à compléter ») partait ici en guise de premier contact
+            // alors qu'il suppose l'appel déjà passé — il reste proposé au bon
+            // moment, quand le rappel de premier contact est marqué traité.
+            // « Créer sans e-mail » n'en envoie aucun : le bouton le disait
+            // déjà, le code envoyait quand même celui de l'étape 1.
+            if (!envoyerMail) return
             const first = s.stages[0]
             if (first) void sendStageEmail(c, first, 0, {
               noEmail: `Candidat « ${c.name} » ajouté. Renseignez son e-mail pour lui envoyer l'e-mail de la 1re étape « ${first.name} ».`,
@@ -4554,7 +4558,8 @@ function AddCandidateModal({ campaigns, stages, priorityTiers, zones, onClose, o
   campaigns: Campaign[]; stages: Stage[]; priorityTiers: PriorityTier[]
   /** Emplacements actifs — mêmes intitulés que la fiche et que la landing. */
   zones: string[]
-  onClose: () => void; onCreated: (c: Candidate, openMail: boolean) => void
+  /** `envoyerMail` : proposer l'e-mail de la 1re étape après création. */
+  onClose: () => void; onCreated: (c: Candidate, envoyerMail: boolean) => void
 }) {
   const [step, setStep] = useState<0 | 1 | 2>(0)
   const [firstName, setFirstName] = useState('')
@@ -4581,7 +4586,7 @@ function AddCandidateModal({ campaigns, stages, priorityTiers, zones, onClose, o
     setCampaignId(v)
     if (v && !source) { const c = campaigns.find((k) => String(k.id) === v); if (c?.platform) setSource(c.platform) }
   }
-  const submit = async (openMail = false) => {
+  const submit = async (envoyerMail = false) => {
     if (busy) return
     if (!firstName.trim() && !lastName.trim()) { setStep(0); setErr('Renseignez au moins un prénom ou un nom.'); return }
     setBusy(true); setErr('')
@@ -4595,7 +4600,7 @@ function AddCandidateModal({ campaigns, stages, priorityTiers, zones, onClose, o
       gender, ageBracket, priority,
     })
     setBusy(false)
-    if (c) onCreated(c, openMail && !!email.trim()); else setErr("Échec de l'enregistrement. Vérifiez votre connexion et réessayez.")
+    if (c) onCreated(c, envoyerMail && !!email.trim()); else setErr("Échec de l'enregistrement. Vérifiez votre connexion et réessayez.")
   }
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
@@ -4720,8 +4725,13 @@ function AddCandidateModal({ campaigns, stages, priorityTiers, zones, onClose, o
           {(() => {
             const ghost: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }
             const cta = (on: boolean): React.CSSProperties => ({ flex: 1, border: 'none', background: on ? ACCENT : '#C7C1B6', color: '#fff', borderRadius: 999, padding: '13px 18px', fontSize: '14px', fontWeight: 600, cursor: on ? 'pointer' : 'default', fontFamily: 'inherit' })
-            const tier = priorityTiers.find((x) => x.code === priority)
-            const canMail = !!tier?.hasMail && !!email.trim()
+            // L'e-mail proposé à l'encodage est celui de la 1re ÉTAPE, jamais
+            // celui de la priorité : le modèle de priorité (« le dossier à
+            // compléter ») suppose un appel déjà passé, et partait ici en
+            // guise de premier contact. Il reste proposé au bon moment —
+            // quand le rappel de premier contact est marqué traité.
+            const st0 = stages[0]
+            const canMail = !!email.trim() && (!!(st0?.subject ?? '').trim() || !!(st0?.body ?? '').trim())
             return (
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 {step > 0 && <button onClick={() => setStep((step - 1) as 0 | 1)} style={ghost}>‹ Retour</button>}
@@ -4730,7 +4740,7 @@ function AddCandidateModal({ campaigns, stages, priorityTiers, zones, onClose, o
                 {step === 2 && (
                   <>
                     <button className="crm-cta" onClick={() => submit(canMail)} disabled={busy} style={cta(!busy)}>
-                      {busy ? 'Enregistrement…' : canMail ? "Créer & relire l'e-mail →" : 'Créer le candidat'}
+                      {busy ? 'Enregistrement…' : canMail ? `Créer & relire l'e-mail « ${firstStage} » →` : 'Créer le candidat'}
                     </button>
                     {canMail && <button onClick={() => submit(false)} disabled={busy} style={ghost}>Créer sans e-mail</button>}
                   </>
