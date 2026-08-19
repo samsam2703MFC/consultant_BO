@@ -8,6 +8,7 @@ import {
 import { dueLabel } from './Priority'
 import { StageWizard, type WizCanal, type WizCap } from './StageWizard'
 import { DossierRail } from './DossierRail'
+import Repertoire from './Repertoire'
 import { ParcoursLigne } from './ParcoursLigne'
 import { FicheCandidat } from './FicheCandidat'
 import { ReconcileBlock } from './ReconcileBlock'
@@ -49,7 +50,7 @@ const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; 
   implantation: { label: 'Implant.', color: '#8A6215', bg: '#F4EFE8' },
   rdv: { label: 'RDV', color: '#2E5FA6', bg: '#EFEDF6' },
 }
-type View = 'accueil' | 'parcours' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings' | 'implantations'
+type View = 'accueil' | 'parcours' | 'repertoire' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings' | 'implantations'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants' | 'localisation'
@@ -1534,6 +1535,10 @@ export default function App() {
                       <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name || '—'}</div>
                       {user?.email && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.email}</div>}
                     </div>
+                    <button role="menuitem" onClick={() => { setAcctOpen(false); set({ view: 'repertoire', openIdx: null, openCand: null }) }} className="crm-menuitem" style={acctItem(s.view === 'repertoire')}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={s.view === 'repertoire' ? ACCENT : '#5C5950'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4z" /><path d="M4 4v18M8 9h8M8 13h6" /></svg>
+                      Répertoire
+                    </button>
                     <button role="menuitem" onClick={() => { setAcctOpen(false); set({ view: 'archives', openIdx: null, openCand: null }) }} className="crm-menuitem" style={acctItem(s.view === 'archives')}>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={s.view === 'archives' ? ACCENT : '#5C5950'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" /></svg>
                       <span>Archives</span>
@@ -1609,10 +1614,19 @@ export default function App() {
                     Une ligne = un parcours. Le point plein dit où on en est ; cliquez n'importe où sur la ligne.
                   </p>
                 </div>
-                <button className="crm-cta" onClick={() => setAddOpen(true)}
-                  style={{ flex: '0 0 auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                  + Nouveau candidat
-                </button>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: '0 0 auto' }}>
+                  {/* Le Parcours ne montre que les dossiers vivants : le chemin
+                      vers la liste complète part d'ici, sinon personne ne la
+                      trouve dans le menu du compte. */}
+                  <button onClick={() => set({ view: 'repertoire', openIdx: null, openCand: null })}
+                    style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                    Tous les candidats →
+                  </button>
+                  <button className="crm-cta" onClick={() => setAddOpen(true)}
+                    style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                    + Nouveau candidat
+                  </button>
+                </div>
               </div>
               {lignes.length === 0 && (
                 <div style={{ fontSize: '13px', color: '#8A847C' }}>Aucun parcours en cours.</div>
@@ -1777,6 +1791,10 @@ export default function App() {
 
           {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} initialProspect={msgFocus} onUnread={(n) => { setUnread(n); prevUnread.current = n }} />}
 
+          {s.view === 'repertoire' && (
+            <Repertoire candidates={s.candidates} stages={s.stages} settings={settings} user={user?.name ?? ''}
+              onOpen={(idx) => ouvrirParcours(idx)} onFlash={(ok, t) => showFlash(ok, t)} />
+          )}
           {s.view === 'archives' && <Archives candidates={s.candidates} stages={s.stages} />}
 
           {s.view === 'implantations' && <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} focusId={implFocus} onFocusConsumed={() => setImplFocus(null)} />}

@@ -7923,6 +7923,63 @@ try {
     /* --- Messagerie (Module 6) --- */
     // Les pièces jointes que porterait l'e-mail d'étape, telles que l'envoi les
     // calculerait. Métadonnées seulement : c'est un aperçu, pas un envoi.
+    /* --- Newsletter : un même message HTML à plusieurs candidats. --- */
+    if ($method === 'POST' && $path === '/newsletter') {
+        $b = body();
+        $subject = trim((string) ($b['subject'] ?? ''));
+        $bodyTxt = (string) ($b['body'] ?? '');
+        $to      = is_array($b['to'] ?? null) ? $b['to'] : [];
+        if ($subject === '' || trim($bodyTxt) === '') out(['error' => 'empty', 'message' => "Objet et message sont requis."], 422);
+        if (!smtp_configured()) out(['error' => 'no_smtp', 'message' => "Connectez l'e-mail (Paramètres → E-mail) avant d'envoyer."], 400);
+        // Dédoublonnage : la même adresse peut apparaître sur deux fiches, et
+        // recevoir deux fois la même lettre est le meilleur moyen d'être classé
+        // en indésirable.
+        $vus = [];
+        foreach ($to as $adr) {
+            $a = strtolower(trim((string) $adr));
+            if ($a === '' || !filter_var($a, FILTER_VALIDATE_EMAIL)) continue;
+            $vus[$a] = true;
+        }
+        $adrs = array_keys($vus);
+        if (!$adrs) out(['error' => 'no_recipient', 'message' => 'Aucune adresse valide dans la sélection.'], 422);
+        // Plafond volontaire : au-delà, c'est un outil d'emailing qu'il faut,
+        // pas un CRM — et un envoi qui traîne finit par expirer à mi-course.
+        if (count($adrs) > 300) out(['error' => 'too_many', 'message' => 'Sélection trop large (' . count($adrs) . '). Envoyez par lots de 300 au maximum.'], 422);
+
+        // Nom du destinataire pour {prenom}/{nom}, depuis sa fiche.
+        $noms = [];
+        try {
+            $in = implode(',', array_fill(0, count($adrs), '?'));
+            $st = db()->prepare("SELECT email, name FROM crm_candidates WHERE email IN ($in)");
+            $st->execute($adrs);
+            foreach ($st->fetchAll() as $r) $noms[strtolower((string) $r['email'])] = (string) $r['name'];
+        } catch (Throwable $e) { /* sans nom, les variables restent vides */ }
+
+        $envoyes = 0; $echecs = [];
+        foreach ($adrs as $a) {
+            $nom = $noms[$a] ?? '';
+            $prenom = $nom !== '' ? (preg_split('/\s+/', trim($nom))[0] ?? '') : '';
+            $vars = ['{prenom}' => $prenom, '{nom}' => $nom, '{email}' => $a];
+            $suj = strtr($subject, $vars);
+            $corps = strtr($bodyTxt, $vars);
+            $err = null;
+            $ok = smtp_send($a, $suj, $corps, $err, [], mail_html_for($corps));
+            if ($ok) $envoyes++; else $echecs[] = ['email' => $a, 'error' => $err ?: 'échec SMTP'];
+            // Chaque envoi laisse sa trace dans le fil du candidat : une lettre
+            // partie sans trace, c'est un candidat qu'on recontacte à l'aveugle.
+            try {
+                db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+                    ->execute([
+                        $nom !== '' ? $nom : null, 'sortant', 'email', $a, setting('smtp_from'),
+                        $suj, $corps, $ok ? 'envoye' : 'echec', $ok ? null : ($err ?: 'échec SMTP'),
+                        'Newsletter', (string) (crm_current_user()['name'] ?? ''),
+                    ]);
+            } catch (Throwable $e) { /* la trace ne doit pas interrompre l'envoi */ }
+        }
+        audit_log('newsletter_sent', 'newsletter', $subject, ['destinataires' => count($adrs), 'envoyes' => $envoyes, 'echecs' => count($echecs)]);
+        out(['ok' => true, 'sent' => $envoyes, 'failed' => count($echecs), 'errors' => array_slice($echecs, 0, 20)]);
+    }
+
     if ($method === 'GET' && $path === '/messages/attachments') {
         $prospect  = isset($_GET['prospect']) && trim((string) $_GET['prospect']) !== '' ? (string) $_GET['prospect'] : null;
         $stageLbl  = isset($_GET['stage']) && trim((string) $_GET['stage']) !== '' ? (string) $_GET['stage'] : null;

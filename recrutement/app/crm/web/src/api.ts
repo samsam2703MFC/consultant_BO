@@ -1475,6 +1475,19 @@ export async function sendToDocuSign(data: { documentId?: number; stageFileId?: 
 }
 
 export type StageFile = { id: number; stageIdx: number; name: string; fileUrl: string; mime: string | null; createdAt: string }
+/** Envoi groupé d'une lettre d'information aux candidats sélectionnés. */
+export type NewsletterResult = { ok: boolean; sent: number; failed: number; error?: string; errors?: { email: string; error: string }[] }
+export async function sendNewsletter(p: { subject: string; body: string; to: string[] }): Promise<NewsletterResult> {
+  try {
+    const r = await apiFetch('/newsletter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return { ok: false, sent: 0, failed: 0, error: d?.message || d?.error || 'envoi refusé' }
+    return { ok: true, sent: Number(d?.sent ?? 0), failed: Number(d?.failed ?? 0), errors: d?.errors ?? [] }
+  } catch {
+    return { ok: false, sent: 0, failed: 0, error: 'connexion impossible' }
+  }
+}
+
 /** Pièces jointes que porterait l'e-mail d'étape — métadonnées seulement. */
 export type MailAttachment = { name: string; size: number; origine: 'candidat' | 'etape' | 'suivante' }
 export async function stageAttachments(q: { prospect?: string; stage?: string; stageIdx?: number; nextIdx?: number }): Promise<{ attachments: MailAttachment[]; total: number; limit: number }> {
