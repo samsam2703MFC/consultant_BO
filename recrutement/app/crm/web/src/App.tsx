@@ -94,6 +94,23 @@ const varsUsed = (text: string): Set<string> => {
   for (const m of (text || '').matchAll(VAR_RE)) out.add(m[1] ?? m[2])
   return out
 }
+/**
+ * Les trous d'un modèle, avant de l'envoyer.
+ *
+ * `{rdv_date}` sans rendez-vous planifié ne laisse pas un blanc discret : il
+ * laisse une phrase fausse — « votre rendez-vous du  à  » — et c'est le
+ * candidat qui la lit. Une variable inconnue (une faute de frappe, ou une
+ * variable non activée sur l'étape) part pire encore : telle quelle, accolades
+ * comprises. On les compte AVANT l'envoi, pas dans la boîte du candidat.
+ */
+const trousDuModele = (texte: string, vars: Record<string, string>): { vides: string[]; brutes: string[] } => {
+  const vides: string[] = []; const brutes: string[] = []
+  for (const k of varsUsed(texte)) {
+    if (!(k in vars)) brutes.push(k)
+    else if ((vars[k] ?? '').trim() === '') vides.push(k)
+  }
+  return { vides: vides.sort(), brutes: brutes.sort() }
+}
 const buildVars = (c: Candidate, stage: Stage, settings: AiSettings | null, appt?: Appointment | null): Record<string, string> => {
   const at = appt ? new Date(appt.startsAt.replace(' ', 'T')) : null
   // Responsable du site : celui du lieu du prochain rendez-vous (Paramètres →
@@ -412,7 +429,7 @@ export default function App() {
       showFlash(true, `Rappel de ${r?.candidate ?? 'ce candidat'} traité.`)
     })
   }
-  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string; origine?: 'encodage' }| null>(null)
+  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string; origine?: 'encodage'; manques?: { vides: string[]; brutes: string[]; rdvPasse: string } }| null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
   // Indicateur e-mail par candidat : ensemble des candidats ayant au moins un
@@ -1035,7 +1052,18 @@ export default function App() {
     // E-mail avec rendez-vous : bouton « Ajouter à mon calendrier » (Google Agenda).
     const apptForMail = nextAppointment(appts)
     if (apptForMail && (stage.needsAppointment || used.has('rdv_date') || used.has('rdv_heure'))) body += `\n\n👉 Ajouter à mon calendrier : ${gcalUrl(apptForMail)}`
-    setStagePreview({ c, stage, stageIdx, subject, body, secret, origine: msg?.origine })   // aperçu avant envoi
+    // Ce que le modèle réclame et que le dossier n'a pas. Calculé ici, une
+    // fois toutes les variables résolues (y compris {mdp}, {portail} et
+    // {formulaire}, remplies plus haut), donc valable pour TOUS les chemins
+    // d'envoi : validation d'étape, encodage, renvoi depuis le fil.
+    const { vides, brutes } = trousDuModele(subjTpl + '\n' + bodyTpl, vars)
+    // Un rendez-vous passé n'est pas une donnée manquante — c'est une donnée
+    // fausse, et elle est plus dangereuse : l'e-mail convoque le candidat à
+    // une date révolue. On la signale au lieu de la laisser filer.
+    const citeRdv = [...used].some((k) => k.startsWith('rdv_'))
+    const rdvPasse = apptForMail && citeRdv && new Date(apptForMail.startsAt.replace(' ', 'T')).getTime() < Date.now()
+      ? dueLabel(apptForMail.startsAt) : ''
+    setStagePreview({ c, stage, stageIdx, subject, body, secret, origine: msg?.origine, manques: { vides, brutes, rdvPasse } })   // aperçu avant envoi
     return true
   }
   /** Envoi effectif de l'e-mail d'étape, après l'aperçu. */
@@ -1136,21 +1164,38 @@ export default function App() {
     if (!canaux.length) return
     const tpl = (stage.smsBody ?? '').trim()
     if (!tpl) return
-    let text = tpl
-      .replace(/\{prenom\}/g, firstName(c.name))
-      .replace(/\{nom\}/g, c.name)
-      .replace(/\{etape\}/g, stage.name)
-      .replace(/\{zone\}/g, c.zone ?? '')
+    // Mêmes variables que l'e-mail, résolues de la même façon. Le SMS n'en
+    // connaissait que quatre : un modèle citant {rdv_date} partait avec les
+    // accolades dans le texte, chez le candidat, et personne ne le voyait —
+    // un SMS n'a pas d'aperçu.
+    const apptsSms = (await listAppointments(c.name)).appointments
+    const varsSms = buildVars(c, stage, settings, nextAppointment(apptsSms))
     // Questionnaire de l'étape : la page publique, sans compte ni mot de passe
-    // — c'est la seule forme de lien tenable dans un SMS.
+    // — c'est la seule forme de lien tenable dans un SMS. Résolu AVANT le
+    // contrôle, sinon {formulaire} passerait pour une variable inconnue.
+    let lienForm = ''
     if (opts?.withForm) {
       const sm = stageModules.find((m) => m.stageIdx === stageIdx && m.enabled && m.moduleKey === 'questionnaire' && Number((m.config as { formId?: number } | null)?.formId ?? 0) > 0)
       const fid = Number((sm?.config as { formId?: number } | undefined)?.formId ?? 0)
-      if (fid > 0 && c.email) {
-        const link = await formPublicLink(fid, c.email, c.name)
-        if (link) text += `\n${link}`
-      }
+      if (fid > 0 && c.email) lienForm = (await formPublicLink(fid, c.email, c.name)) ?? ''
     }
+    if (lienForm) varsSms.formulaire = lienForm
+    // Un SMS troué ne se rattrape pas : pas d'aperçu, pas de relecture, il
+    // part. On refuse plutôt que d'envoyer « rendez-vous le  à  » — le
+    // consultant complète et renvoie.
+    const { vides, brutes } = trousDuModele(tpl, varsSms)
+    if (vides.length || brutes.length) {
+      const quoi = [
+        ...vides.map((k) => `{${k}} sans valeur`),
+        ...brutes.map((k) => `{${k}} inconnue`),
+      ].join(' · ')
+      showFlash(false, `Message court non envoyé à ${c.name} — il partirait avec des trous : ${quoi}.`)
+      return
+    }
+    let text = applyVars(tpl, varsSms)
+    // Modèle qui ne place pas {formulaire} lui-même : le lien rejoint la fin
+    // du message, comme dans l'e-mail.
+    if (lienForm && !varsUsed(tpl).has('formulaire')) text += `\n${lienForm}`
     // Étiqueté à l'étape : sans ça, l'envoi se rangerait hors du fil.
     const tags = ['Étape', stage.name]
     for (const canal of canaux) {
@@ -1845,6 +1890,15 @@ export default function App() {
                   <div style={{ fontSize: '11px', color: (cur.smsBody ?? '').length > 160 ? '#8A6215' : '#B8B2A8', marginTop: 6 }}>
                     {(cur.smsBody ?? '').length}/160 caractères — au-delà, l'opérateur découpe en plusieurs SMS facturés.
                   </div>
+                  {(() => {
+                    const fautes = [...varsUsed(cur.smsBody ?? '')].filter((k) => !STAGE_VARS.some((v) => v.key === k)).sort()
+                    if (!fautes.length) return null
+                    return (
+                      <div style={{ fontSize: '12px', color: ACCENT, lineHeight: 1.55, background: '#FBF1F2', border: '1px solid rgba(141,29,44,.22)', borderRadius: 10, padding: '9px 12px', marginTop: 8 }}>
+                        ⚠ {fautes.map((k) => `{${k}}`).join(' ')} : variable{fautes.length > 1 ? 's' : ''} inconnue{fautes.length > 1 ? 's' : ''}. Le message court ne partira pas tant qu'elle{fautes.length > 1 ? 's' : ''} y figure{fautes.length > 1 ? 'nt' : ''}.
+                      </div>
+                    )
+                  })()}
                 </div>
               )}
             </section>
@@ -1862,6 +1916,18 @@ export default function App() {
               <input className="crm-in" value={cur.subject} onChange={(e) => patchCur({ subject: e.target.value })} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, marginBottom: 14 }} />
               <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Corps du message</label>
               <textarea className="crm-in" rows={8} value={cur.body} onChange={(e) => patchCur({ body: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.6, color: '#5C5950', resize: 'vertical' }} />
+              {/* Faute de frappe attrapée à l'écriture : {prenon} ne se voit
+                  qu'à la lecture du message reçu, où il est trop tard. */}
+              {(() => {
+                const fautes = [...varsUsed((cur.subject ?? '') + '\n' + (cur.body ?? ''))]
+                  .filter((k) => !STAGE_VARS.some((v) => v.key === k)).sort()
+                if (!fautes.length) return null
+                return (
+                  <div style={{ fontSize: '12px', color: ACCENT, lineHeight: 1.55, background: '#FBF1F2', border: '1px solid rgba(141,29,44,.22)', borderRadius: 10, padding: '9px 12px', marginTop: 10 }}>
+                    ⚠ {fautes.map((k) => `{${k}}`).join(' ')} {fautes.length > 1 ? 'ne font' : 'ne fait'} pas partie des variables reconnues — {fautes.length > 1 ? 'elles partiront' : 'elle partira'} telle{fautes.length > 1 ? 's' : ''} quelle{fautes.length > 1 ? 's' : ''} dans l'e-mail, accolades comprises.
+                  </div>
+                )
+              })()}
               <div style={{ marginTop: 10 }}>
                 <div style={{ fontSize: '11px', color: '#B8B2A8', marginBottom: 6 }}>Variables disponibles (remplacées à l'envoi) — cliquez pour insérer :</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -3002,6 +3068,41 @@ export default function App() {
               )}
             </div>
             <div style={{ fontSize: '13px', color: '#8A847C', marginBottom: 14 }}>À&nbsp;: <b style={{ color: '#232220' }}>{stagePreview.c.name}</b> &lt;{stagePreview.c.email}&gt;</div>
+            {/* Données manquantes : ce que le modèle réclame et que le dossier
+                n'a pas. Le candidat lirait « votre rendez-vous du  à  » — on le
+                dit ici, où c'est encore réparable. */}
+            {(() => {
+              const m = stagePreview.manques
+              if (!m || (!m.vides.length && !m.brutes.length && !m.rdvPasse)) return null
+              const nom = (k: string) => STAGE_VARS.find((v) => v.key === k)?.desc ?? k
+              const rdv = m.vides.filter((k) => k.startsWith('rdv_'))
+              const autres = m.vides.filter((k) => !k.startsWith('rdv_'))
+              return (
+                <div style={{ background: '#FBF1F2', border: '1px solid rgba(141,29,44,.22)', borderRadius: 12, padding: '13px 15px', marginBottom: 14 }}>
+                  <div style={{ fontSize: '12.5px', fontWeight: 700, color: ACCENT, marginBottom: 7 }}>⚠ Cet e-mail part avec des trous</div>
+                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: '12.5px', lineHeight: 1.65, color: '#3A3833' }}>
+                    {rdv.length > 0 && (
+                      <li><b>Aucun rendez-vous planifié</b> pour {firstName(stagePreview.c.name)} : {rdv.map(nom).join(', ').toLowerCase()} {rdv.length > 1 ? 'partiront vides' : 'partira vide'}. Fermez cette fenêtre, posez le rendez-vous dans sa fiche, puis renvoyez l'e-mail (↻).</li>
+                    )}
+                    {autres.length > 0 && (
+                      <li><b>Sans valeur</b> : {autres.map((k) => `${nom(k)} {${k}}`).join(' · ')}. À compléter dans la fiche du candidat ou dans Paramètres.</li>
+                    )}
+                    {/* Deux causes très différentes derrière une variable non
+                        remplacée : une faute de frappe, ou une option non
+                        cochée sur l'étape. Le remède n'est pas le même. */}
+                    {m.brutes.filter((k) => STAGE_VARS.some((v) => v.key === k)).length > 0 && (
+                      <li><b>Non activées sur cette étape</b> : {m.brutes.filter((k) => STAGE_VARS.some((v) => v.key === k)).map((k) => `{${k}}`).join(' ')} — elles partiront telles quelles. Activez l'option correspondante sur l'étape (lien de connexion directe, questionnaire…) ou retirez-les du modèle.</li>
+                    )}
+                    {m.brutes.filter((k) => !STAGE_VARS.some((v) => v.key === k)).length > 0 && (
+                      <li><b>Variables inconnues</b> : {m.brutes.filter((k) => !STAGE_VARS.some((v) => v.key === k)).map((k) => `{${k}}`).join(' ')} — sans doute une faute de frappe ; elles partiront accolades comprises. Corrigez le modèle dans Paramètres → Étapes du parcours.</li>
+                    )}
+                    {m.rdvPasse && (
+                      <li><b>Le rendez-vous cité est passé</b> ({m.rdvPasse}) : l'e-mail convoquerait le candidat à une date révolue.</li>
+                    )}
+                  </ul>
+                </div>
+              )
+            })()}
             <div style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, overflow: 'hidden' }}>
               <div style={{ padding: '11px 14px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.1)', fontSize: '14px', fontWeight: 600, color: '#232220' }}>{stagePreview.subject || <span style={{ color: '#B8B2A8' }}>(sans objet)</span>}</div>
               {settings?.mailHtml !== false && stagePreviewMode === 'render'
@@ -3012,7 +3113,12 @@ export default function App() {
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
               {/* L'étape a déjà été validée : « Annuler » laissait croire au contraire. */}
               <button onClick={dismissStagePreview} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Passer sans e-mail</button>
-              <button onClick={confirmSendStageEmail} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}><Paperclip />Envoyer l'e-mail</button>
+              {/* Le bouton dit la vérité : envoyer un modèle troué est un choix,
+                  pas un défaut. On ne bloque pas — on nomme. */}
+              <button onClick={confirmSendStageEmail} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}><Paperclip />{(() => {
+                const m = stagePreview.manques
+                return m && (m.vides.length || m.brutes.length || m.rdvPasse) ? "Envoyer quand même" : "Envoyer l'e-mail"
+              })()}</button>
             </div>
           </div>
         </div>

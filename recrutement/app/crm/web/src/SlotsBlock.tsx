@@ -187,6 +187,21 @@ function ConfirmChannels({ settings, onSaved }: { settings: AiSettings; onSaved:
     else setMsg({ ok: false, text: "Échec de l'enregistrement." })
   }
 
+  // Ce modèle n'a que quatre variables : le serveur remplace {prenom}, {nom},
+  // {date} et {lieu}, rien d'autre. Une variable de plus — même une vraie
+  // variable du parcours, comme {rdv_heure} — part telle quelle chez le
+  // candidat, accolades comprises. On le dit pendant la frappe.
+  const CONNUES = ['prenom', 'nom', 'date', 'lieu']
+  const inconnues = (...textes: string[]) => {
+    const out = new Set<string>()
+    for (const t of textes) for (const m of (t || '').matchAll(/\{\{?\s*([\w.-]+)\s*\}?\}/g)) {
+      if (!CONNUES.includes(m[1])) out.add(m[1])
+    }
+    return [...out]
+  }
+  const alerteMail = inconnues(subject, body)
+  const alerteSms = inconnues(smsBody)
+
   const check = (on: boolean, set: (v: boolean) => void, text: string, hint?: string) => (
     <label style={{ display: 'flex', gap: 9, alignItems: 'flex-start', cursor: 'pointer', fontSize: '13px', color: '#232220' }}>
       <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT, marginTop: 1, flex: '0 0 auto' }} />
@@ -218,6 +233,11 @@ function ConfirmChannels({ settings, onSaved }: { settings: AiSettings; onSaved:
             <label style={label}>Message</label>
             <textarea style={{ ...input, minHeight: 110, resize: 'vertical', lineHeight: 1.55 }} value={body} onChange={(e) => setBody(e.target.value)} />
           </div>
+          {alerteMail.length > 0 && (
+            <div style={{ fontSize: '12px', color: ACCENT, lineHeight: 1.55, background: '#FBF1F2', border: '1px solid rgba(141,29,44,.22)', borderRadius: 10, padding: '9px 12px' }}>
+              ⚠ {alerteMail.map((k) => `{${k}}`).join(' ')} {alerteMail.length > 1 ? 'ne sont pas remplacées' : "n'est pas remplacée"} dans cette confirmation — {alerteMail.length > 1 ? 'elles partiront' : 'elle partira'} telle{alerteMail.length > 1 ? 's' : ''} quelle{alerteMail.length > 1 ? 's' : ''} chez le candidat. Seules {'{prenom}'} {'{nom}'} {'{date}'} {'{lieu}'} le sont ici.
+            </div>
+          )}
         </div>
       )}
 
@@ -225,6 +245,11 @@ function ConfirmChannels({ settings, onSaved }: { settings: AiSettings; onSaved:
         <div style={{ marginTop: 12 }}>
           <label style={label}>Texte du SMS</label>
           <input style={input} value={smsBody} onChange={(e) => setSmsBody(e.target.value)} />
+          {alerteSms.length > 0 && (
+            <div style={{ fontSize: '12px', color: ACCENT, lineHeight: 1.55, background: '#FBF1F2', border: '1px solid rgba(141,29,44,.22)', borderRadius: 10, padding: '9px 12px', marginTop: 8 }}>
+              ⚠ {alerteSms.map((k) => `{${k}}`).join(' ')} {alerteSms.length > 1 ? 'partiront' : 'partira'} telle{alerteSms.length > 1 ? 's' : ''} quelle{alerteSms.length > 1 ? 's' : ''} dans le SMS. Seules {'{prenom}'} {'{nom}'} {'{date}'} {'{lieu}'} sont remplacées ici.
+            </div>
+          )}
         </div>
       )}
 
