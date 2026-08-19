@@ -64,6 +64,10 @@ function lead_fill(string $tpl, array $v): string
         '{telephone}' => $v['phone'] !== '' ? $v['phone'] : '—',
         '{emplacement}' => $v['zone'], '{message}' => $v['message'] !== '' ? $v['message'] : '—',
         '{portail}' => $portal, '{login}' => $v['email'],
+        // Même vocabulaire que les modèles d'étape du CRM : {mdp} y désigne le
+        // mot de passe de l'espace candidat. Sans lui, un modèle écrit dans le
+        // CRM et envoyé par la page franchise laissait passer « {mdp} » tel quel.
+        '{mdp}' => (string) ($v['accountPassword'] ?? ''),
         '{acces_portail}' => $acces,
     ]);
 }
@@ -142,11 +146,14 @@ function lead_mails(PDO $pdo, array $v): array
         ]);
     }
 
-    // Accusé unique = e-mail de la 1re étape « Dossier reçu » (fin du doublon avec
-    // « demande d'information »), enrichi de l'accès à l'espace candidat.
+    // Accusé unique = e-mail de la 1re étape « Dossier reçu » (fin du doublon
+    // avec « demande d'information »). Le bloc d'accès à l'espace candidat n'y
+    // est plus accroché d'office : le modèle de l'étape décide seul de ce qu'il
+    // contient, en posant {acces_portail} ou {portail} s'il le veut. C'était le
+    // dernier endroit où l'accès partait sans qu'aucun réglage ne le demande.
     $stage0 = first_stage_email($pdo);
     $ackSubject = $stage0 ? $stage0['subject'] : lead_tpl('lead_ack_subject', LEAD_ACK_SUBJECT);
-    $ackBody    = $stage0 ? (rtrim($stage0['body']) . "\n\n{acces_portail}") : lead_tpl('lead_ack_body', LEAD_ACK_BODY);
+    $ackBody    = $stage0 ? $stage0['body'] : lead_tpl('lead_ack_body', LEAD_ACK_BODY);
     $subject = lead_fill($ackSubject, $v);
     $body    = lead_fill($ackBody, $v);
     // Version journalisée : le mot de passe temporaire est masqué.

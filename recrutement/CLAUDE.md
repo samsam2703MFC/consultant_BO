@@ -51,6 +51,24 @@
 - E-mail « micro-module validé » au consultant : lien ajouté automatiquement
   (variable `{lien}` disponible dans le modèle `form_notify_body`) —
   `form_notify_consultant` dans `app/api/index.php`.
-- E-mails d'étape au candidat : si le modèle n'utilise ni `{portail}` ni `{mdp}`,
-  le lien vers l'espace candidat est ajouté en pied d'e-mail (sans régénérer le
-  mot de passe).
+- E-mails d'étape au candidat : **aucun lien n'est ajouté d'office**. Voir la
+  section « Liens dans les e-mails d'étape » ci-dessous.
+
+## Liens dans les e-mails d'étape (règle client)
+
+- **Rien n'est codé en dur.** Deux cases sur l'étape (Paramètres → Étapes du
+  parcours → « Liens joints au message ») sont les SEULS ajouts automatiques :
+  « Lien vers le questionnaire » (`formButton`) et « Lien vers l'espace
+  candidat » = connexion en un clic (`directLink`). Tout le reste doit être
+  écrit dans le modèle : `{portail}`, `{formulaire}`, `{lien_direct}`, `{mdp}`.
+- Le pied « 👉 Mon espace candidat » partait avant sur CHAQUE e-mail d'étape,
+  sans réglage — y compris le tout premier. Retiré aux trois endroits qui le
+  produisaient : `sendStageEmail` (`app/crm/web/src/App.tsx`),
+  `followup_send_reminder` (`app/crm/api/index.php`) et l'accusé de la page
+  franchise, qui accrochait `{acces_portail}` au corps de l'étape 1
+  (`app/franchise/api/index.php`).
+- `{mdp}` est la seule variable bloquante : sans compte ouvert, l'e-mail n'est
+  pas composé. `{portail}` ne bloque pas — c'est une adresse fixe.
+- L'aperçu liste les liens réellement présents dans le corps (bloc « Liens de ce
+  message ») et signale un questionnaire relié à l'étape dont le lien ne
+  voyage pas.

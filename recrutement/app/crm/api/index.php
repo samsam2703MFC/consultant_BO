@@ -3069,9 +3069,8 @@ function followup_send_reminder(array $c, int $sidx, string $stageName, int $no,
     if ($vars['formulaire'] !== '' && strpos((string) $cfg['body'], '{formulaire}') === false) {
         $body .= "\n\n👉 Remplir le questionnaire de l'étape : " . $vars['formulaire'];
     }
-    if (strpos($body, '{portail}') === false && strpos($body, $vars['portail']) === false) {
-        $body .= "\n\n👉 Mon espace candidat : " . $vars['portail'];
-    }
+    // Rien d'ajouté d'office : le lien vers l'espace candidat n'entre dans le
+    // message que si le modèle l'y place ({portail}), comme côté CRM.
     $err = null;
     $annexes = followup_attachments($cfg, $c);
     $sent = smtp_configured() && smtp_send((string) $c['email'], $subject, $body, $err, $annexes, mail_html_for($body));

@@ -1020,7 +1020,11 @@ export default function App() {
     // alors les identifiants (&u=…&k=…) et connecte le candidat tout seul.
     if (used.has('mdp') || used.has('portail') || (vars.formulaire && !publicForm)) {
       const acc = await issuePortalAccess(c.email, { name: c.name, zone: c.zone })
-      if (!acc && (used.has('mdp') || used.has('portail'))) {
+      // Seul {mdp} est bloquant : un mot de passe ne s'invente pas. {portail}
+      // n'est qu'une adresse, la même pour tout le monde — elle a déjà sa
+      // valeur, et refuser l'e-mail pour ça revenait à interdire d'écrire
+      // « votre espace : {portail} » dans un modèle.
+      if (!acc && used.has('mdp')) {
         showFlash(false, `Impossible d'ouvrir l'espace candidat de ${c.name} — e-mail non composé.`)
         return false
       }
@@ -1053,9 +1057,12 @@ export default function App() {
     // le bouton « Remplir le questionnaire » est ajouté automatiquement — sauf si
     // l'étape l'a désactivé (case dans Paramètres → Étapes du parcours).
     if (vars.formulaire && !used.has('formulaire') && stage.formButton !== false) body += `\n\n👉 Remplir le questionnaire de l'étape : ${vars.formulaire}`
-    // Accès en un clic pour le candidat : si le modèle ne mentionne ni {portail}
-    // ni {mdp}, le lien vers son espace est ajouté en pied d'e-mail.
-    if (!used.has('portail') && !used.has('mdp') && !vars.lien_direct && vars.portail) body += `\n\n👉 Mon espace candidat : ${vars.portail}`
+    // Plus rien n'est ajouté d'office : le lien vers l'espace candidat partait
+    // en pied de CHAQUE e-mail d'étape sans qu'aucun réglage ne le commande —
+    // y compris le tout premier, où on ne veut pas encore envoyer le candidat
+    // dans son espace. Pour l'y mettre, deux chemins explicites : écrire
+    // {portail} (ou {mdp}) dans le modèle, ou cocher « Lien de connexion
+    // directe » sur l'étape.
     // E-mail avec rendez-vous : bouton « Ajouter à mon calendrier » (Google Agenda).
     const apptForMail = nextAppointment(appts)
     if (apptForMail && (stage.needsAppointment || used.has('rdv_date') || used.has('rdv_heure'))) body += `\n\n👉 Ajouter à mon calendrier : ${gcalUrl(apptForMail)}`
@@ -1083,9 +1090,17 @@ export default function App() {
     // Le lien existe mais ne voyage pas : le dire, sinon la liste laisserait
     // croire que le candidat le recevra.
     if (vars.formulaire) liens.push({ label: `Questionnaire de l'étape — ${nomForm}${questionnaireAbsent ? ' · PAS dans le message' : ''}`, url: vars.formulaire })
-    if (vars.lien_direct) liens.push({ label: 'Connexion en un clic', url: vars.lien_direct })
-    if (vars.portail) liens.push({ label: 'Espace candidat', url: vars.portail })
-    if (apptForMail && (stage.needsAppointment || used.has('rdv_date') || used.has('rdv_heure'))) liens.push({ label: 'Ajouter à mon calendrier', url: gcalUrl(apptForMail) })
+    // Les autres ne sont listés que s'ils sont VRAIMENT dans le message :
+    // {portail} a une valeur pour tout le monde, la lister sans vérifier
+    // laisserait croire que le candidat la reçoit.
+    if (vars.lien_direct && body.includes(vars.lien_direct)) liens.push({ label: 'Connexion en un clic', url: vars.lien_direct })
+    // {portail} est le PRÉFIXE de tous les autres liens (questionnaire,
+    // connexion directe) : un simple includes() le voyait dans chacun d'eux et
+    // annonçait un lien que le message ne porte pas. On exige qu'il finisse là.
+    const portailSeul = vars.portail
+      && new RegExp(vars.portail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w#?&/=%-])').test(body)
+    if (portailSeul) liens.push({ label: 'Espace candidat', url: vars.portail })
+    if (apptForMail && body.includes(gcalUrl(apptForMail))) liens.push({ label: 'Ajouter à mon calendrier', url: gcalUrl(apptForMail) })
     setStagePreview({ c, stage, stageIdx, subject, body, secret, origine: msg?.origine, manques: { vides, brutes, rdvPasse, questionnaireAbsent }, liens })   // aperçu avant envoi
     return true
   }
@@ -1969,6 +1984,11 @@ export default function App() {
                     choix — elles sont passées en info-bulle. */}
                 <div style={{ marginTop: 14 }}>
                   <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 8 }}>Liens joints au message</div>
+                  {/* Ces deux cases sont la SEULE façon d'ajouter un lien
+                      automatiquement. Rien d'autre ne s'invite dans l'e-mail. */}
+                  <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.55, marginBottom: 9 }}>
+                    Ces deux cases sont les seuls liens ajoutés automatiquement. Tout le reste doit être écrit dans le modèle ({'{portail}'}, {'{formulaire}'}, {'{lien_direct}'}…).
+                  </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <label title="Le lien mène à la page publique du questionnaire : ni compte ni mot de passe. Placez {formulaire} dans le corps pour choisir son emplacement, sinon il est ajouté en pied de message."
                       style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '11px 13px', cursor: 'pointer' }}>
