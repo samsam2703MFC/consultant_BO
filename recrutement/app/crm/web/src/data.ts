@@ -12,6 +12,14 @@ export type Stage = {
   // Lien de connexion directe dans l'e-mail de l'étape : le candidat entre dans
   // son espace en un clic, sans mot de passe, et en choisit un s'il n'en a pas.
   directLink?: boolean
+  // Pièces jointes de l'e-mail d'étape : trois sources, trois interrupteurs
+  // (absent = oui, c'est ce que faisaient toutes les étapes avant le réglage).
+  // 1. les documents générés POUR CE CANDIDAT et rangés sur l'étape ;
+  // 2. les annexes fixes téléversées sur l'étape, les mêmes pour tous ;
+  // 3. les annexes fixes de l'étape SUIVANTE, préfixées « Préparation — ».
+  attachCandidateDocs?: boolean
+  attachStageFiles?: boolean
+  attachNextPrep?: boolean
   // Canaux prévenant le candidat à la validation. Le texte court est PARTAGÉ
   // entre SMS et WhatsApp : le même message n'a pas de raison de différer
   // selon le tuyau emprunté.

@@ -17,7 +17,7 @@ import { StageResendModal } from './StageResend'
 import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, followupNext, listReminders, reminderDone, createReminder, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, followupNext, listReminders, reminderDone, createReminder, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -431,6 +431,8 @@ export default function App() {
   }
   const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string; origine?: 'encodage'; manques?: { vides: string[]; brutes: string[]; rdvPasse: string; questionnaireAbsent?: boolean }; liens?: { label: string; url: string; origine: string }[] }| null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
+  /** Pièces jointes réelles de l'aperçu en cours (calculées par le serveur). */
+  const [previewAnnexes, setPreviewAnnexes] = useState<{ items: MailAttachment[]; total: number; limit: number } | null>(null)
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
   // Indicateur e-mail par candidat : ensemble des candidats ayant au moins un
   // e-mail reçu NON LU. La ligne du Suivi candidats affiche l'icône Mail apricot
@@ -1104,6 +1106,13 @@ export default function App() {
         : 'écrit dans le modèle'
       liens.push({ label: mailLinkLabel(u), url: u, origine })
     }
+    // Les pièces jointes, calculées par le serveur avec LA MÊME règle que
+    // l'envoi : c'est la seule façon que l'aperçu ne mente pas sur ce qu'il
+    // annonce en pied de fenêtre depuis toujours.
+    setPreviewAnnexes(null)
+    const nextIdx = Math.min(N - 1, stageIdx + 1)
+    void stageAttachments({ prospect: c.name, stage: stage.name, stageIdx, nextIdx: nextIdx > stageIdx ? nextIdx : undefined })
+      .then((r) => setPreviewAnnexes({ items: r.attachments, total: r.total, limit: r.limit }))
     setStagePreview({ c, stage, stageIdx, subject, body, secret, origine: msg?.origine, manques: { vides, brutes, rdvPasse, questionnaireAbsent }, liens })   // aperçu avant envoi
     return true
   }
@@ -2007,6 +2016,30 @@ export default function App() {
                         <b>Lien vers l'espace candidat</b> — entrée en un clic, sans mot de passe à retenir.
                       </span>
                     </label>
+                  </div>
+                </div>
+                {/* Pièces jointes : trois sources se cumulaient sans que rien
+                    ne les commande ni ne les montre. Même règle que les liens
+                    — ce qui part est coché ici, et nulle part ailleurs. */}
+                <div style={{ marginTop: 14 }}>
+                  <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 8 }}>Pièces jointes</div>
+                  <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.55, marginBottom: 9 }}>
+                    Trois sources se cumulent. L'aperçu de l'e-mail liste celles qui partiront vraiment, avec leur poids.
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {([
+                      ['attachCandidateDocs', 'Documents du candidat', "ceux générés pour lui et rangés sur cette étape — DIP, contrat, convention…"],
+                      ['attachStageFiles', "Annexes de l'étape", 'les fichiers téléversés sur cette étape, les mêmes pour tout le monde.'],
+                      ['attachNextPrep', "Préparation de l'étape suivante", "les annexes de l'étape d'après, pour qu'il arrive préparé."],
+                    ] as const).map(([cle, titre, aide]) => (
+                      <label key={cle} title={aide}
+                        style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '11px 13px', cursor: 'pointer' }}>
+                        <input type="checkbox" checked={cur[cle] !== false} onChange={(e) => patchCur({ [cle]: e.target.checked })} style={{ marginTop: 2, accentColor: ACCENT }} />
+                        <span style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }}>
+                          <b>{titre}</b> — {aide}
+                        </span>
+                      </label>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -3187,6 +3220,42 @@ export default function App() {
                 <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 8, lineHeight: 1.5 }}>Cliquez pour l'ouvrir — c'est exactement l'adresse que le candidat recevra. « Écrit dans le modèle » = une adresse tapée dans le corps du message : elle devient un bouton, et aucune case de l'étape ne la commande.</div>
               </div>
             )}
+            {/* Ce que l'e-mail emporte vraiment. Le pied l'annonçait en une
+                phrase depuis toujours, sans jamais rien montrer : on ne savait
+                ni combien, ni lesquelles, ni si le candidat avait le bon
+                document. */}
+            {(() => {
+              const a = previewAnnexes
+              const ko = (n: number) => n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko'
+              const source = (o: MailAttachment['origine']) => o === 'candidat' ? 'document du candidat' : o === 'etape' ? "annexe de l'étape" : 'étape suivante'
+              return (
+                <div style={{ marginTop: 12, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 14px' }}>
+                  <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 8 }}>
+                    Pièces jointes{a ? ` (${a.items.length})${a.items.length ? ' · ' + ko(a.total) : ''}` : ''}
+                  </div>
+                  {!a && <div style={{ fontSize: '12px', color: '#B8B2A8' }}>Calcul en cours…</div>}
+                  {a && a.items.length === 0 && (
+                    <div style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }}>Aucune. Réglez ce qui doit partir dans <b>Paramètres → Étapes du parcours → Pièces jointes</b>.</div>
+                  )}
+                  {a && a.items.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                      {a.items.map((f, i) => (
+                        <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', wordBreak: 'break-word' }}>📄 {f.name}</span>
+                          <span style={{ fontSize: '11px', color: '#8A847C' }}>{ko(f.size)}</span>
+                          <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#5C5950', background: '#F1ECE4', borderRadius: 999, padding: '2px 8px' }}>{source(f.origine)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {a && a.total > a.limit && (
+                    <div style={{ fontSize: '12px', color: ACCENT, fontWeight: 600, lineHeight: 1.5, marginTop: 8 }}>
+                      ⚠ {ko(a.total)} au total, au-delà de la limite de {ko(a.limit)} : les pièces en trop seront écartées à l'envoi, sans avertissement du serveur de messagerie.
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
             <div style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 2px 0' }}>Les annexes PDF de l'étape (et les PDF de préparation de l'étape suivante) sont jointes automatiquement. {stagePreview.origine === 'encodage' ? "Le dossier est créé : fermer cette fenêtre ne le supprime pas, cela renonce seulement à l'e-mail." : "L'étape est déjà validée : fermer cette fenêtre ne l'annule pas, cela renonce seulement à l'e-mail."}</div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
               {/* L'étape a déjà été validée : « Annuler » laissait croire au contraire. */}

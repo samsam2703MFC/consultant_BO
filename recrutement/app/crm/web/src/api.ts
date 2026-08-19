@@ -1475,6 +1475,27 @@ export async function sendToDocuSign(data: { documentId?: number; stageFileId?: 
 }
 
 export type StageFile = { id: number; stageIdx: number; name: string; fileUrl: string; mime: string | null; createdAt: string }
+/** Pièces jointes que porterait l'e-mail d'étape — métadonnées seulement. */
+export type MailAttachment = { name: string; size: number; origine: 'candidat' | 'etape' | 'suivante' }
+export async function stageAttachments(q: { prospect?: string; stage?: string; stageIdx?: number; nextIdx?: number }): Promise<{ attachments: MailAttachment[]; total: number; limit: number }> {
+  const p = new URLSearchParams()
+  if (q.prospect) p.set('prospect', q.prospect)
+  if (q.stage) p.set('stage', q.stage)
+  if (q.stageIdx !== undefined) p.set('stageIdx', String(q.stageIdx))
+  if (q.nextIdx !== undefined) p.set('nextIdx', String(q.nextIdx))
+  const vide = { attachments: [] as MailAttachment[], total: 0, limit: 18 * 1024 * 1024 }
+  try {
+    const r = await apiFetch(`/messages/attachments?${p.toString()}`)
+    if (!r.ok) return vide
+    const d = await r.json()
+    return { attachments: Array.isArray(d?.attachments) ? d.attachments : [], total: Number(d?.total ?? 0), limit: Number(d?.limit ?? 18 * 1024 * 1024) }
+  } catch {
+    // Best-effort : un aperçu de pièces jointes ne doit jamais empêcher de
+    // composer l'e-mail.
+    return vide
+  }
+}
+
 export async function listStageFiles(): Promise<StageFile[]> {
   try { const r = await apiFetch('/stage-files'); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.files) ? d.files : [] } catch { return [] }
 }
