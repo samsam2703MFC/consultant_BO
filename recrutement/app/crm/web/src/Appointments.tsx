@@ -24,7 +24,6 @@ const statusStyle = (s: string): React.CSSProperties => {
   const o = STATUSES.find((x) => x.value === s)
   return { display: 'inline-flex', borderRadius: 999, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: o?.bg ?? '#EFEAE1', color: o?.fg ?? '#5C5950', whiteSpace: 'nowrap' }
 }
-const statusLabel = (s: string) => STATUSES.find((x) => x.value === s)?.label ?? s
 
 const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
@@ -106,24 +105,51 @@ export default function Appointments({ candidates, stages, reminders = [], onRem
   // Un rendez-vous du jour reste visible en tête jusqu'au soir : le comparer à
   // l'instant présent le faisait basculer en « passé » dès son heure de début,
   // alors qu'il est encore en cours — ou qu'on en sort à peine.
-  const { today, upcoming, past } = useMemo(() => {
-    const k = new Date().toLocaleDateString('sv-SE')   // AAAA-MM-JJ local
-    const td: Appointment[] = []
-    const up: Appointment[] = []
-    const pa: Appointment[] = []
+  // Filtres : sans eux, retrouver « le RDV de Chloé » demandait de parcourir
+  // l'écran à l'œil dès qu'il y avait plus d'une quinzaine de lignes.
+  const [q, setQ] = useState('')
+  const [fType, setFType] = useState<'tous' | ApptType>('tous')
+  const [voirAnnules, setVoirAnnules] = useState(false)
+  const [voirPasses, setVoirPasses] = useState(false)
+
+  const {  today, tomorrow, week, later, past, annules } = useMemo(() => {
+    const now = new Date()
+    const jour = (n: number) => { const d = new Date(now); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE') }
+    const k = jour(0), kd = jour(1), fin = jour(7)
+    const t = q.trim().toLowerCase()
+    const garde = (a: Appointment) => {
+      if (fType !== 'tous' && (a.apptType ?? 'physique') !== fType) return false
+      if (!t) return true
+      return [a.title, a.prospect ?? '', a.location ?? '', a.hostName ?? ''].join(' ').toLowerCase().includes(t)
+    }
+    const td: Appointment[] = []; const tm: Appointment[] = []; const wk: Appointment[] = []
+    const lt: Appointment[] = []; const pa: Appointment[] = []; const an: Appointment[] = []
     for (const a of items) {
+      if (!garde(a)) continue
+      // Un rendez-vous annulé n'est PAS un rendez-vous à venir : il était
+      // compté dans « À venir » et préparait une journée qui n'aurait pas lieu.
+      if (a.status === 'annule') { an.push(a); continue }
       const d = a.startsAt.slice(0, 10)
       if (d === k) td.push(a)
-      else if (d > k) up.push(a)
+      else if (d === kd) tm.push(a)
+      else if (d > k && d <= fin) wk.push(a)
+      else if (d > fin) lt.push(a)
       else pa.push(a)
     }
     const asc = (x: Appointment, y: Appointment) => toDate(x.startsAt).getTime() - toDate(y.startsAt).getTime()
-    td.sort(asc); up.sort(asc)
-    pa.sort((x, y) => toDate(y.startsAt).getTime() - toDate(x.startsAt).getTime())
-    return { today: td, upcoming: up, past: pa }
-  }, [items])
+    const desc = (x: Appointment, y: Appointment) => toDate(y.startsAt).getTime() - toDate(x.startsAt).getTime()
+    td.sort(asc); tm.sort(asc); wk.sort(asc); lt.sort(asc); pa.sort(desc); an.sort(desc)
+    return { today: td, tomorrow: tm, week: wk, later: lt, past: pa, annules: an }
+  }, [items, q, fType])
 
-  const openNew = () => setDraft(emptyDraft())
+  /** Changer le statut depuis la liste : c'est le geste le plus fréquent après
+   *  un rendez-vous, et il imposait d'ouvrir l'éditeur pour trouver un menu. */
+  const setStatut = async (a: Appointment, status: ApptStatus) => {
+    setItems((xs) => xs.map((x) => (x.id === a.id ? { ...x, status } : x)))   // réponse immédiate
+    const ok = await saveAppointment(a.id, { ...a, status })
+    if (ok == null) { await reload() }                                        // échec : on remet la vérité du serveur
+  }
+
   // Arrivée depuis la file du jour : le brouillon s'ouvre déjà rattaché au
   // candidat, sinon il faudrait le retrouver dans la liste déroulante.
   useEffect(() => {
@@ -157,12 +183,13 @@ export default function Appointments({ candidates, stages, reminders = [], onRem
           {help && (
             <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 12, padding: '13px 16px', margin: '10px 0 0', maxWidth: '64ch', fontSize: '12.5px', lineHeight: 1.6, color: '#4A4458' }}>
               <p style={{ margin: '0 0 6px' }}>Un rendez-vous se prend depuis la <b>fiche du candidat</b>, dans le panneau de l'étape qu'il prépare — il porte ainsi son étape, son titre et sa durée. Cet écran sert à <b>consulter, déplacer et annuler</b>.</p>
-              <p style={{ margin: '0 0 6px' }}>Chaque RDV est <b>synchronisé dans Google Agenda</b> (à la couleur du candidat), et le candidat reçoit une <b>invitation .ics par e-mail</b>, plus un <b>rappel automatique la veille</b>.</p>
+              <p style={{ margin: '0 0 6px' }}>Le candidat reçoit une <b>invitation .ics par e-mail</b> quand il retient un créneau. {gcalConfigured ? <>Les rendez-vous sont <b>synchronisés dans Google Agenda</b>.</> : <>Google Agenda n'est pas connecté : rien n'y est synchronisé pour l'instant.</>}</p>
+              <p style={{ margin: '0 0 6px' }}><b>Aucun rappel automatique n'est envoyé</b> — ni la veille, ni ailleurs. Ce qu'on veut ne pas oublier se note en rappel interne (bloc ci-dessous), qui ne part jamais au candidat.</p>
               <p style={{ margin: 0 }}>Basculez <b>Liste / 🗓 Agenda</b> pour voir l'agenda intégré (Semaine/Mois). Les <b>lieux</b> réutilisables se gèrent dans Paramètres.</p>
             </div>
           )}
           <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: '8px 0 0', maxWidth: '60ch' }}>
-            Tous les entretiens et visites déjà planifiés. {gcalConfigured
+            Tous les entretiens et visites planifiés. {gcalConfigured
               ? 'Chaque rendez-vous est synchronisé avec Google Agenda.'
               : 'Connectez Google Agenda pour synchroniser automatiquement les créneaux.'}
           </p>
@@ -192,9 +219,11 @@ export default function Appointments({ candidates, stages, reminders = [], onRem
       {tab === 'list' && reminders.length > 0 && (
         <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, marginBottom: 18, overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '11px 16px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)' }}>
-            <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#232220' }}>⏰ Rappels à traiter</span>
+            <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#232220' }}>⏰ Rappels internes</span>
             <span style={{ fontSize: '11px', fontWeight: 700, background: ACCENT, color: '#fff', borderRadius: 999, padding: '1px 8px' }}>{reminders.length}</span>
-            <span style={{ fontSize: '11.5px', color: '#8A847C' }}>· internes à l'équipe, aucun envoi au candidat</span>
+            {/* Deux natures cohabitaient sans le dire : ce qu'on a promis au
+                candidat (un rendez-vous) et ce qu'on se note à soi-même. */}
+            <span style={{ fontSize: '11.5px', color: '#8A847C' }}>· ce ne sont pas des rendez-vous : rien n'est envoyé au candidat, il n'est au courant de rien</span>
           </div>
           {remGroups.map(([day, rows], gi) => {
             const open = openDays[day] ?? gi === 0     // le jour le plus proche est déplié
@@ -248,6 +277,15 @@ export default function Appointments({ candidates, stages, reminders = [], onRem
         </div>
       )}
 
+      {/* Recherche et filtres : la liste devient vite trop longue pour l'œil. */}
+      {tab === 'list' && items.length > 0 && (
+        <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Candidat, titre, lieu, personne d'accueil…"
+            style={{ ...input, flex: '1 1 260px', maxWidth: 380, background: '#fff' }} />
+          <Segmented value={fType} onChange={setFType} options={[{ v: 'tous' as const, label: 'Tous' }, ...APPT_TYPES.map((t) => ({ v: t.value, label: `${t.icon} ${t.label}` }))]} />
+        </div>
+      )}
+
       {tab === 'cal' ? (
         embedSrc ? (
           <div>
@@ -271,9 +309,30 @@ export default function Appointments({ candidates, stages, reminders = [], onRem
         </div>
       ) : (
         <>
-          {today.length > 0 && <Section title={`Aujourd'hui (${today.length})`} rows={today} onEdit={openEdit} onDelete={onDelete} />}
-          <Section title={`À venir (${upcoming.length})`} rows={upcoming} onEdit={openEdit} onDelete={onDelete} />
-          {past.length > 0 && <Section title={`Passés (${past.length})`} rows={past} onEdit={openEdit} onDelete={onDelete} dim />}
+          {/* Aujourd'hui, demain, la semaine, plus tard : « À venir » mettait
+              demain et dans trois mois sur le même plan. */}
+          {today.length > 0 && <Section title={`Aujourd'hui (${today.length})`} rows={today} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} />}
+          {tomorrow.length > 0 && <Section title={`Demain (${tomorrow.length})`} rows={tomorrow} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} />}
+          {week.length > 0 && <Section title={`Cette semaine (${week.length})`} rows={week} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} />}
+          {later.length > 0 && <Section title={`Plus tard (${later.length})`} rows={later} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} />}
+          {today.length + tomorrow.length + week.length + later.length === 0 && (
+            <div style={{ fontSize: '13.5px', color: '#8A847C', padding: '10px 2px 22px' }}>
+              Aucun rendez-vous à venir{q || fType !== 'tous' ? ' pour ce filtre' : ''}.
+            </div>
+          )}
+          {/* Annulés et passés : repliés. Ils encombraient la page sans limite
+              — un an d'historique déroulait des centaines de lignes. */}
+          {annules.length > 0 && (
+            <Repli titre={`Annulés (${annules.length})`} ouvert={voirAnnules} onToggle={() => setVoirAnnules((v) => !v)}>
+              <Section title="" rows={annules} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} dim />
+            </Repli>
+          )}
+          {past.length > 0 && (
+            <Repli titre={`Passés (${past.length})`} ouvert={voirPasses} onToggle={() => setVoirPasses((v) => !v)}>
+              <Section title="" rows={voirPasses ? past.slice(0, 40) : []} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} dim />
+              {past.length > 40 && <div style={{ fontSize: '12px', color: '#B8B2A8', padding: '0 2px 10px' }}>40 plus récents affichés sur {past.length}.</div>}
+            </Repli>
+          )}
         </>
       )}
 
@@ -295,8 +354,22 @@ export default function Appointments({ candidates, stages, reminders = [], onRem
   )
 }
 
-function Section({ title, rows, onEdit, onDelete, dim }: {
-  title: string; rows: Appointment[]; onEdit: (a: Appointment) => void; onDelete: (a: Appointment) => void; dim?: boolean
+/** Bloc replié — pour ce qu'on veut pouvoir consulter sans l'avoir sous les yeux. */
+function Repli({ titre, ouvert, onToggle, children }: { titre: string; ouvert: boolean; onToggle: () => void; children: React.ReactNode }) {
+  return (
+    <div style={{ marginBottom: 18 }}>
+      <button onClick={onToggle} aria-expanded={ouvert}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+        <span style={{ transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .2s', display: 'inline-block' }}>▸</span>{titre}
+      </button>
+      {ouvert && <div style={{ marginTop: 12 }}>{children}</div>}
+    </div>
+  )
+}
+
+function Section({ title, rows, onEdit, onDelete, onStatut, dim }: {
+  title: string; rows: Appointment[]; onEdit: (a: Appointment) => void; onDelete: (a: Appointment) => void
+  onStatut: (a: Appointment, s: ApptStatus) => void; dim?: boolean
 }) {
   // Group by calendar day.
   const groups = useMemo(() => {
@@ -311,13 +384,13 @@ function Section({ title, rows, onEdit, onDelete, dim }: {
 
   return (
     <div style={{ marginBottom: 26, opacity: dim ? 0.72 : 1 }}>
-      <div style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: '0 0 12px' }}>{title}</div>
+      {title && <div style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: '0 0 12px' }}>{title}</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {groups.map(([day, list]) => (
           <div key={day}>
             <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#5C5950', textTransform: 'capitalize', marginBottom: 8 }}>{fmtDay(toDate(day + ' 00:00:00'))}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {list.map((a) => <ApptRow key={a.id} a={a} onEdit={onEdit} onDelete={onDelete} />)}
+              {list.map((a) => <ApptRow key={a.id} a={a} onEdit={onEdit} onDelete={onDelete} onStatut={onStatut} />)}
             </div>
           </div>
         ))}
@@ -326,20 +399,28 @@ function Section({ title, rows, onEdit, onDelete, dim }: {
   )
 }
 
-function ApptRow({ a, onEdit, onDelete }: { a: Appointment; onEdit: (a: Appointment) => void; onDelete: (a: Appointment) => void }) {
+function ApptRow({ a, onEdit, onDelete, onStatut }: {
+  a: Appointment; onEdit: (a: Appointment) => void; onDelete: (a: Appointment) => void; onStatut: (a: Appointment, s: ApptStatus) => void
+}) {
   const start = toDate(a.startsAt)
   const end = a.endsAt ? toDate(a.endsAt) : null
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '13px 16px' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: a.status === 'annule' ? '#FBF6F6' : '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '13px 16px' }}>
       <div style={{ flex: '0 0 auto', textAlign: 'center', minWidth: 66, paddingRight: 14, borderRight: '1px solid rgba(35,34,32,.09)' }}>
-        <div style={{ fontSize: '16px', fontWeight: 600, color: ACCENT }}>{fmtTime(start)}</div>
+        <div style={{ fontSize: '16px', fontWeight: 600, color: a.status === 'annule' ? '#B8B2A8' : ACCENT, textDecoration: a.status === 'annule' ? 'line-through' : undefined }}>{fmtTime(start)}</div>
         {end && <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginTop: 2 }}>→ {fmtTime(end)}</div>}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '14.5px', fontWeight: 600, color: '#232220' }}>{a.title}</span>
+          <span style={{ fontSize: '14.5px', fontWeight: 600, color: a.status === 'annule' ? '#8A847C' : '#232220', textDecoration: a.status === 'annule' ? 'line-through' : undefined }}>{a.title}</span>
           <span style={apptTypeChip(a.apptType)}>{APPT_TYPES.find((t) => t.value === a.apptType)?.icon} {apptTypeLabel(a.apptType)}</span>
-          <span style={statusStyle(a.status)}>{statusLabel(a.status)}</span>
+          {/* Le statut se change ICI : après un rendez-vous, le marquer
+              « Terminé » ou « Annulé » est le geste courant — il imposait
+              d'ouvrir l'éditeur et d'y chercher un menu. */}
+          <select value={a.status} onChange={(e) => onStatut(a, e.target.value as ApptStatus)} aria-label="Statut du rendez-vous"
+            title="Changer le statut" style={{ ...statusStyle(a.status), border: '1px solid rgba(35,34,32,.14)', cursor: 'pointer', fontFamily: FONT, padding: '3px 8px', appearance: 'auto' }}>
+            {STATUSES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
           {a.synced && (
             a.gcalLink
               ? <a href={a.gcalLink} target="_blank" rel="noreferrer" title="Ouvrir dans Google Agenda" style={{ fontSize: '11px', fontWeight: 600, color: '#1A6629', textDecoration: 'none' }}>🗓 Agenda</a>
