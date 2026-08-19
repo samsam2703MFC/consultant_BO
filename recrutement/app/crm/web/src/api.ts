@@ -1477,7 +1477,7 @@ export async function sendToDocuSign(data: { documentId?: number; stageFileId?: 
 export type StageFile = { id: number; stageIdx: number; name: string; fileUrl: string; mime: string | null; createdAt: string }
 /** Envoi groupé d'une lettre d'information aux candidats sélectionnés. */
 export type NewsletterResult = { ok: boolean; sent: number; failed: number; error?: string; errors?: { email: string; error: string }[] }
-export async function sendNewsletter(p: { subject: string; body: string; to: string[] }): Promise<NewsletterResult> {
+export async function sendNewsletter(p: { subject: string; body: string; to: string[]; documentIds?: number[]; formId?: number | null }): Promise<NewsletterResult> {
   try {
     const r = await apiFetch('/newsletter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) })
     const d = await r.json().catch(() => null)

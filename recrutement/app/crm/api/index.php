@@ -7955,15 +7955,41 @@ try {
             foreach ($st->fetchAll() as $r) $noms[strtolower((string) $r['email'])] = (string) $r['name'];
         } catch (Throwable $e) { /* sans nom, les variables restent vides */ }
 
+        // Pièces jointes : les mêmes pour tout le monde, donc lues UNE fois.
+        // Les relire par destinataire ferait 300 lectures disque du même PDF.
+        $annexes = [];
+        if (isset($b['documentIds']) && is_array($b['documentIds'])) {
+            foreach (array_slice($b['documentIds'], 0, 5) as $did) {
+                if (is_numeric($did)) $annexes = array_merge($annexes, single_document_attachment((int) $did));
+            }
+        }
+        $poids = 0;
+        foreach ($annexes as $x) $poids += strlen((string) $x['data']);
+        if ($poids > 18 * 1024 * 1024) out(['error' => 'too_heavy', 'message' => 'Pièces jointes trop lourdes (' . round($poids / 1048576, 1) . ' Mo) — la limite est de 18 Mo.'], 422);
+
+        // Questionnaire : le lien est NOMINATIF, donc fabriqué destinataire par
+        // destinataire. Un lien unique partagé à toute la liste enregistrerait
+        // toutes les réponses sur la même personne.
+        $formId = isset($b['formId']) && is_numeric($b['formId']) ? (int) $b['formId'] : 0;
+
         $envoyes = 0; $echecs = [];
         foreach ($adrs as $a) {
             $nom = $noms[$a] ?? '';
             $prenom = $nom !== '' ? (preg_split('/\s+/', trim($nom))[0] ?? '') : '';
-            $vars = ['{prenom}' => $prenom, '{nom}' => $nom, '{email}' => $a];
+            $lienForm = '';
+            if ($formId > 0) {
+                try { $lienForm = form_mail_link($formId, $a, $nom); } catch (Throwable $e) { $lienForm = ''; }
+            }
+            $vars = ['{prenom}' => $prenom, '{nom}' => $nom, '{email}' => $a, '{formulaire}' => $lienForm];
             $suj = strtr($subject, $vars);
             $corps = strtr($bodyTxt, $vars);
+            // Modèle qui ne place pas {formulaire} : le lien rejoint le pied,
+            // comme dans les e-mails d'étape.
+            if ($lienForm !== '' && strpos($bodyTxt, '{formulaire}') === false) {
+                $corps .= "\n\n👉 Remplir le questionnaire : " . $lienForm;
+            }
             $err = null;
-            $ok = smtp_send($a, $suj, $corps, $err, [], mail_html_for($corps));
+            $ok = smtp_send($a, $suj, $corps, $err, $annexes, mail_html_for($corps));
             if ($ok) $envoyes++; else $echecs[] = ['email' => $a, 'error' => $err ?: 'échec SMTP'];
             // Chaque envoi laisse sa trace dans le fil du candidat : une lettre
             // partie sans trace, c'est un candidat qu'on recontacte à l'aveugle.
@@ -7976,7 +8002,7 @@ try {
                     ]);
             } catch (Throwable $e) { /* la trace ne doit pas interrompre l'envoi */ }
         }
-        audit_log('newsletter_sent', 'newsletter', $subject, ['destinataires' => count($adrs), 'envoyes' => $envoyes, 'echecs' => count($echecs)]);
+        audit_log('newsletter_sent', 'newsletter', $subject, ['destinataires' => count($adrs), 'envoyes' => $envoyes, 'echecs' => count($echecs), 'annexes' => count($annexes), 'formId' => $formId]);
         out(['ok' => true, 'sent' => $envoyes, 'failed' => count($echecs), 'errors' => array_slice($echecs, 0, 20)]);
     }
 
