@@ -17,7 +17,7 @@ import { StageResendModal } from './StageResend'
 import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, followupNext, listReminders, reminderDone, createReminder, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, archiveOpportunity, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, followupNext, listReminders, reminderDone, createReminder, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -1676,12 +1676,12 @@ export default function App() {
                     const k = KMAP[o.kind] ?? { label: o.kind, bg: '#F1ECE4', fg: '#8A847C' }
                     // Correspondance tolérante (zoneKey) : « Tubize — » enregistré
                     // hier rejoint bien la colonne « Tubize ».
-                    return { name, type: k.label, bg: k.bg, fg: k.fg, meta: [o.surface, o.completion].filter(Boolean).join(' · '), list: withIdx.filter((x) => zoneKey(x.c.zone) === zoneKey(name)) }
+                    return { id: o.id, name, type: k.label, bg: k.bg, fg: k.fg, meta: [o.surface, o.completion].filter(Boolean).join(' · '), list: withIdx.filter((x) => zoneKey(x.c.zone) === zoneKey(name)) }
                   })
                   const keys = new Set(cards.map((c) => zoneKey(c.name)))
                   const orphans = withIdx.filter((x) => !keys.has(zoneKey(x.c.zone)))
                   const all = orphans.length
-                    ? [...cards, { name: 'Non positionnés', type: 'Sans emplacement', bg: '#F1ECE4', fg: '#8A847C', meta: '', list: orphans }]
+                    ? [...cards, { id: 0, name: 'Non positionnés', type: 'Sans emplacement', bg: '#F1ECE4', fg: '#8A847C', meta: '', list: orphans }]
                     : cards
                   if (!all.length) return <div style={{ fontSize: '13.5px', color: '#B8B2A8', gridColumn: '1 / -1', padding: '8px 2px' }}>Aucun emplacement. Ajoutez-en dans l'onglet « Emplacements ».</div>
                   return all.map((z) => (
@@ -1691,7 +1691,24 @@ export default function App() {
                           <div style={{ fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>{z.name}</div>
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6 }}><span style={{ fontSize: '11px', fontWeight: 600, color: z.fg, background: z.bg, borderRadius: 6, padding: '2px 8px' }}>{z.type}</span>{z.meta && <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{z.meta}</span>}</div>
                         </div>
-                        <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, background: '#232220', color: '#FCFBF8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600 }}>{z.list.length}</span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
+                          {/* Archiver depuis ICI : l'emplacement se ferme là où
+                              on constate qu'il n'a plus de candidat, pas dans un
+                              autre onglet qu'il faut penser à aller chercher. */}
+                          {z.id > 0 && (
+                            <button title="Archiver cet emplacement — il disparaît de cet écran et des listes de choix, sans rien supprimer."
+                              onClick={async (e) => {
+                                e.stopPropagation()
+                                if (!window.confirm(`Archiver l'emplacement « ${z.name} » ?\n\nIl disparaît de cet écran et des listes de choix. Les ${z.list.length} candidat(s) qui y sont rattachés ne sont pas modifiés. Réversible depuis l'onglet Emplacements.`)) return
+                                const ok = await archiveOpportunity(z.id, true)
+                                if (!ok) { showFlash(false, `L'emplacement « ${z.name} » n'a pas pu être archivé.`); return }
+                                listOpportunities().then((o) => set({ opportunities: o }))
+                                showFlash(true, `Emplacement « ${z.name} » archivé. Vous pouvez le rouvrir dans l'onglet Emplacements.`)
+                              }}
+                              style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 8, padding: '5px 10px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>Archiver</button>
+                          )}
+                          <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, background: '#232220', color: '#FCFBF8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600 }}>{z.list.length}</span>
+                        </span>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
                         {z.list.map(({ c, i }) => {
@@ -1703,12 +1720,19 @@ export default function App() {
                           const m0 = mods[0]
                           const fid = m0 ? Number((m0.config as { formId?: number } | null)?.formId ?? 0) : 0
                           const done = !!m0 && m0.moduleKey === 'questionnaire' && fid > 0 && !!c.email && answeredForms.has(`${c.email!.toLowerCase()}|${fid}`)
+                          // Un candidat sorti reste listé sur son emplacement —
+                          // c'est utile pour juger une zone — mais il ne doit
+                          // pas se lire comme un dossier vivant : fond rouge
+                          // pâle, nom barré, et le motif à la place de l'étape.
+                          const sorti = !!c.closed
                           return (
-                            <div key={i} onClick={() => set({ openCand: i })} className="crm-row" style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', transition: 'background .18s' }}>
-                              <span style={avatar(i, 30)}>{initials(c.name)}</span>
+                            <div key={i} onClick={() => set({ openCand: i })} className="crm-row" style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', transition: 'background .18s', background: sorti ? '#FBF1F2' : undefined, boxShadow: sorti ? 'inset 3px 0 0 ' + ACCENT : undefined }}>
+                              <span style={{ ...avatar(i, 30), opacity: sorti ? 0.5 : 1 }}>{initials(c.name)}</span>
                               <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
-                                <div style={{ fontSize: '11.5px', color: '#8A847C', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stg.name}</div>
+                                <div style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: sorti ? ACCENT : undefined, textDecoration: sorti ? 'line-through' : undefined }}>{c.name}</div>
+                                <div style={{ fontSize: '11.5px', color: sorti ? ACCENT : '#8A847C', fontWeight: sorti ? 600 : undefined, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  {sorti ? `Sorti${c.closureReason ? ' — ' + c.closureReason : ''}${c.closedDate ? ' · ' + c.closedDate : ''}` : stg.name}
+                                </div>
                               </div>
                               {/* Colonnes de largeur FIXE : badge de fraîcheur, icône module
                                   puis badge d'étape restent alignés verticalement sur toutes les tuiles. */}
