@@ -802,6 +802,14 @@ function crm_ensure_stage_appt_date(): void
         // Bouton « Remplir le questionnaire » auto dans l'e-mail d'étape (1 = oui).
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE 'form_button'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_stages ADD COLUMN form_button TINYINT(1) NOT NULL DEFAULT 1');
+        // Pièces jointes de l'e-mail d'étape : trois sources, trois
+        // interrupteurs. Défaut 1 partout — c'est ce que faisaient toutes les
+        // étapes jusqu'ici, la migration ne doit rien changer aux parcours en
+        // cours ; c'est ensuite au client de décocher ce qu'il ne veut plus.
+        foreach (['attach_candidate_docs', 'attach_stage_files', 'attach_next_prep'] as $col) {
+            $hasA = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE '$col'")->fetch();
+            if (!$hasA) db()->exec("ALTER TABLE crm_stages ADD COLUMN $col TINYINT(1) NOT NULL DEFAULT 1");
+        }
         // Lien de connexion directe dans l'e-mail de l'étape. Défaut 0 : une
         // fonctionnalité qui ouvre une session ne s'active pas toute seule.
         $hasDl = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE 'direct_link'")->fetch();
@@ -4307,6 +4315,65 @@ function single_document_attachment(int $id): array
 }
 
 /** Annexes PDF fixes attachées à une étape (par index), prêtes à joindre. */
+/**
+ * Les trois interrupteurs de pièces jointes d'une étape.
+ *
+ * Position inconnue ou colonnes absentes : tout à `true`, c'est-à-dire le
+ * comportement d'avant le réglage. Une garde qui échoue ne doit pas se
+ * traduire par un e-mail amputé de ses annexes.
+ */
+function stage_attach_flags(?int $pos): array
+{
+    $tout = ['docs' => true, 'files' => true, 'prep' => true];
+    if ($pos === null) return $tout;
+    try {
+        $st = db()->prepare('SELECT attach_candidate_docs, attach_stage_files, attach_next_prep FROM crm_stages WHERE position = ? LIMIT 1');
+        $st->execute([$pos]);
+        $r = $st->fetch();
+        if (!$r) return $tout;
+        return [
+            'docs'  => (int) ($r['attach_candidate_docs'] ?? 1) === 1,
+            'files' => (int) ($r['attach_stage_files'] ?? 1) === 1,
+            'prep'  => (int) ($r['attach_next_prep'] ?? 1) === 1,
+        ];
+    } catch (Throwable $e) { return $tout; }
+}
+
+/** Position d'une étape depuis son libellé (null si introuvable). */
+function stage_pos_by_name(string $name): ?int
+{
+    if (trim($name) === '') return null;
+    try {
+        $st = db()->prepare('SELECT position FROM crm_stages WHERE name = ? LIMIT 1');
+        $st->execute([$name]);
+        $p = $st->fetchColumn();
+        return $p === false ? null : (int) $p;
+    } catch (Throwable $e) { return null; }
+}
+
+/**
+ * Les pièces jointes d'un e-mail d'étape, calculées par LA MÊME règle que
+ * l'envoi — c'est ce qui permet à l'aperçu de ne pas mentir. Renvoie les
+ * métadonnées seulement (nom, taille, origine), jamais le binaire.
+ */
+function stage_attachments_list(?string $prospect, ?string $stageLabel, ?int $stageIdx, ?int $nextIdx): array
+{
+    $pos = $stageIdx ?? ($stageLabel !== null ? stage_pos_by_name($stageLabel) : null);
+    $f = stage_attach_flags($pos);
+    $out = [];
+    $add = function (array $items, string $origine) use (&$out) {
+        foreach ($items as $a) {
+            $out[] = ['name' => (string) $a['filename'], 'size' => strlen((string) $a['data']), 'origine' => $origine];
+        }
+    };
+    if ($f['docs'] && $prospect !== null && $stageLabel !== null && $stageLabel !== '') {
+        $add(stage_document_attachments($prospect, $stageLabel), 'candidat');
+    }
+    if ($f['files'] && $stageIdx !== null) $add(stage_annex_files($stageIdx), 'etape');
+    if ($f['prep'] && $nextIdx !== null && $nextIdx !== $stageIdx) $add(stage_annex_files($nextIdx, 'Préparation'), 'suivante');
+    return $out;
+}
+
 function stage_annex_files(int $stageIdx, string $prefix = ''): array
 {
     $out = [];
@@ -5376,7 +5443,14 @@ function msg_create(array $b, ?string $user): array
         $from = setting('smtp_from');
         // E-mail de clôture d'étape : documents du candidat + annexes fixes de
         // l'étape clôturée + annexes de préparation de la prochaine étape.
-        $annexes = ($prospect !== null && !empty($b['annexesStage']))
+        // Les trois sources sont commandées par trois cases sur l'étape. La
+        // garde est ICI et pas seulement dans le CRM : un onglet périmé, ou un
+        // autre appelant, ne doit pas rétablir des pièces qu'on a coupées.
+        $posRef = isset($b['stageFileIdx']) && is_numeric($b['stageFileIdx'])
+            ? (int) $b['stageFileIdx']
+            : (!empty($b['annexesStage']) ? stage_pos_by_name((string) $b['annexesStage']) : null);
+        $att = stage_attach_flags($posRef);
+        $annexes = ($att['docs'] && $prospect !== null && !empty($b['annexesStage']))
             ? stage_document_attachments($prospect, (string) $b['annexesStage'])
             : [];
         // Envoi ciblé d'UN document généré (panneau d'étape → « Envoyer par e-mail »).
@@ -5391,10 +5465,10 @@ function msg_create(array $b, ?string $user): array
                 if (is_numeric($docId)) $annexes = array_merge($annexes, single_document_attachment((int) $docId));
             }
         }
-        if (isset($b['stageFileIdx']) && is_numeric($b['stageFileIdx'])) {
+        if ($att['files'] && isset($b['stageFileIdx']) && is_numeric($b['stageFileIdx'])) {
             $annexes = array_merge($annexes, stage_annex_files((int) $b['stageFileIdx']));
         }
-        if (isset($b['nextStageFileIdx']) && is_numeric($b['nextStageFileIdx'])) {
+        if ($att['prep'] && isset($b['nextStageFileIdx']) && is_numeric($b['nextStageFileIdx'])) {
             $annexes = array_merge($annexes, stage_annex_files((int) $b['nextStageFileIdx'], 'Préparation'));
         }
         $sent = smtp_send($to, $subject !== '' ? $subject : '(sans objet)', $body, $error, $annexes, mail_html_for($body), $cc);
@@ -7847,6 +7921,24 @@ try {
     }
 
     /* --- Messagerie (Module 6) --- */
+    // Les pièces jointes que porterait l'e-mail d'étape, telles que l'envoi les
+    // calculerait. Métadonnées seulement : c'est un aperçu, pas un envoi.
+    if ($method === 'GET' && $path === '/messages/attachments') {
+        $prospect  = isset($_GET['prospect']) && trim((string) $_GET['prospect']) !== '' ? (string) $_GET['prospect'] : null;
+        $stageLbl  = isset($_GET['stage']) && trim((string) $_GET['stage']) !== '' ? (string) $_GET['stage'] : null;
+        $stageIdx  = isset($_GET['stageIdx']) && is_numeric($_GET['stageIdx']) ? (int) $_GET['stageIdx'] : null;
+        $nextIdx   = isset($_GET['nextIdx']) && is_numeric($_GET['nextIdx']) ? (int) $_GET['nextIdx'] : null;
+        try {
+            $list = stage_attachments_list($prospect, $stageLbl, $stageIdx, $nextIdx);
+        } catch (Throwable $e) {
+            // Best-effort : un aperçu de pièces jointes ne doit jamais empêcher
+            // de composer l'e-mail.
+            out(['attachments' => [], 'total' => 0, 'limit' => 18 * 1024 * 1024, 'partial' => true]);
+        }
+        $total = 0;
+        foreach ($list as $a) $total += (int) $a['size'];
+        out(['attachments' => $list, 'total' => $total, 'limit' => 18 * 1024 * 1024]);
+    }
     if ($method === 'GET' && $path === '/messages') {
         out(['messages' => msgs_all($_GET), 'smtpConfigured' => smtp_configured(), 'imapConfigured' => imap_configured()]);
     }
@@ -8407,6 +8499,10 @@ function read_state(): array
             'durationDays'     => isset($s['duration_days']) && $s['duration_days'] !== null ? (int) $s['duration_days'] : null,
             'formButton'       => (int) ($s['form_button'] ?? 1) === 1,
             'directLink'       => (int) ($s['direct_link'] ?? 0) === 1,
+            // Pièces jointes — voir ensure_parcours_schema().
+            'attachCandidateDocs' => (int) ($s['attach_candidate_docs'] ?? 1) === 1,
+            'attachStageFiles'    => (int) ($s['attach_stage_files'] ?? 1) === 1,
+            'attachNextPrep'      => (int) ($s['attach_next_prep'] ?? 1) === 1,
             // Drapeaux du parcours — voir ensure_parcours_schema().
             // Canaux de notification à la validation de l'étape.
             'notifyEmail'      => (int) ($s['notify_email'] ?? 1) === 1,
@@ -8573,7 +8669,7 @@ function write_state(array $st): int
         // Photo d'avant l'écriture : conserver les drapeaux d'étape qu'un vieux
         // navigateur n'enverrait pas, et repérer qui franchit la bascule.
         $flagsBefore = [];
-        foreach ($pdo->query('SELECT position,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body FROM crm_stages')->fetchAll() as $r) {
+        foreach ($pdo->query('SELECT position,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body,attach_candidate_docs,attach_stage_files,attach_next_prep FROM crm_stages')->fetchAll() as $r) {
             $flagsBefore[(int) $r['position']] = $r;
         }
         $bascIdx = crm_bascule_idx();
@@ -8594,7 +8690,7 @@ function write_state(array $st): int
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
-        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,direct_link,fu_config,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,direct_link,attach_candidate_docs,attach_stage_files,attach_next_prep,fu_config,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $insDoc = $pdo->prepare('INSERT INTO crm_stage_docs (stage_id,position,name,required) VALUES (?,?,?,?)');
         foreach (($st['stages'] ?? []) as $i => $s) {
             $dur = (int) ($s['apptDurationMin'] ?? 60);
@@ -8611,6 +8707,11 @@ function write_state(array $st): int
                 // Absent (ancien navigateur) = oui, comportement historique.
                 array_key_exists('formButton', $s) ? (!empty($s['formButton']) ? 1 : 0) : 1,
                 !empty($s['directLink']) ? 1 : 0,
+                // Clé absente = on garde l'existant : un onglet périmé ne doit
+                // pas rétablir des pièces jointes que le client vient de couper.
+                !empty($s['attachCandidateDocs']) ? 1 : (array_key_exists('attachCandidateDocs', $s) ? 0 : (int) ($flagsBefore[$i]['attach_candidate_docs'] ?? 1)),
+                !empty($s['attachStageFiles']) ? 1 : (array_key_exists('attachStageFiles', $s) ? 0 : (int) ($flagsBefore[$i]['attach_stage_files'] ?? 1)),
+                !empty($s['attachNextPrep']) ? 1 : (array_key_exists('attachNextPrep', $s) ? 0 : (int) ($flagsBefore[$i]['attach_next_prep'] ?? 1)),
                 (isset($s['fu']) && is_array($s['fu']) && $s['fu'] !== []) ? json_encode($s['fu'], JSON_UNESCAPED_UNICODE) : null,
                 // Drapeaux du parcours. Un navigateur d'avant cette version ne
                 // les envoie pas : on retombe alors sur l'état déjà en base
