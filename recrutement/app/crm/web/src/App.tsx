@@ -7,7 +7,6 @@ import {
 } from './data'
 import { dueLabel } from './Priority'
 import { StageWizard, type WizCanal, type WizCap } from './StageWizard'
-import { DossierRail } from './DossierRail'
 import Repertoire from './Repertoire'
 import { ParcoursLigne } from './ParcoursLigne'
 import { FicheCandidat } from './FicheCandidat'
@@ -265,7 +264,6 @@ export default function App() {
     opportunities: [],
   })
   // opportunités : hors de l'état persisté du CRM, elles viennent du portail
-  const [opps, setOpps] = useState<Opportunity[]>([])
   const modalRef = useRef<HTMLDivElement>(null)
   const [auth, setAuth] = useState<'checking' | 'in' | 'out'>('checking')
   const [user, setUser] = useState<CrmUser | null>(null)
@@ -308,8 +306,6 @@ export default function App() {
   const [ficheStep, setFicheStep] = useState<number | null>(null)
   /** Candidat déplié en pleine page (parcours guidé). Le tiroir reste pour le
    *  détail ; ici on travaille l'étape, au large, sans rien recouvrir. */
-  const [parcoursCand, setParcoursCand] = useState<number | null>(null)
-  const [parcoursStep, setParcoursStep] = useState<number | null>(null)
   // Chatbox : messages candidats non lus (badge 💬 du pipeline, clé = e-mail) —
   // rafraîchi une fois connecté, puis à l'ouverture ET à la fermeture d'une
   // fiche (l'ouverture acquitte). Avant la connexion : 401, on ne tente rien.
@@ -375,26 +371,12 @@ export default function App() {
   // le candidat n'a pas répondu en ligne, on remplit le formulaire à sa place
   // depuis la modale de validation d'étape.
   const [formFill, setFormFill] = useState<{ form: CrmForm; email: string; cand: string } | null>(null)
-  // Badges filtrants du pipeline : plage d'étapes (min → max, pour ne pas
-  // lister les 14) et micro-modules demandés faits ou non (tous / oui / non).
-  // pipeMax = 0 signifie « jusqu'à la dernière étape ».
-  const [pipeMin, setPipeMin] = useState(1)
-  const [pipeMax, setPipeMax] = useState(0)
-  const [pipeMods, setPipeMods] = useState<'all' | 'yes' | 'no'>('all')
-  // Pipeline : candidats actifs (défaut) ou hors course (parcours arrêté).
-  const [pipeActive, setPipeActive] = useState<'actif' | 'inactif'>('actif')
-  // « À traiter » : ne garder que les candidats sur lesquels il y a du travail
-  // aujourd'hui — ceux dont un rappel de l'agenda est échu ou tombe ce jour.
-  // Trois positions : tous · ceux qui ont un rappel à traiter · ceux qui n'ont
-  // aucun point d'agenda (les oubliés du classement).
-  const [pipeTodo, setPipeTodo] = useState<'off' | 'todo' | 'none'>('off')
   // Périmètre du pipeline. « Suivi » (défaut) = la définition commerciale des
   // candidats en suivi : les A et B y sont toujours, les C et D seulement quand
   // leur rappel arrive à échéance — entre deux rappels, un C dort et n'a rien à
   // faire dans la liste de travail. Les non classés restent visibles : les
   // masquer les rendrait introuvables, donc jamais classables. « Tous » lève la
   // règle pour retrouver n'importe quel dossier actif.
-  const [pipeScope, setPipeScope] = useState<'suivi' | 'tous'>('suivi')
   // Contacts à appeler : dans quel ordre décrocher son téléphone. Par priorité
   // (les A d'abord) quand on rappelle les meilleurs dossiers, par localisation
   // quand on traite une région d'un coup. Le filtre isole une localisation.
@@ -1427,17 +1409,6 @@ export default function App() {
     ...activeOppNames,
     ...(cdZoneCanonical && !activeOppNames.some((n) => zoneKey(n) === zoneKey(cdZoneCanonical)) ? [cdZoneCanonical] : []),
   ])]
-  // « Candidats en suivi » : le pipeline montre les candidats actifs par défaut.
-  // Le toggle Actifs/Inactifs bascule sur les parcours arrêtés (hors course),
-  // affichés en rouge avec le statut « Inactif ». On garde l'index d'origine
-  // pour ouvrir la bonne fiche.
-  // Le pipeline ne montre QUE les candidats : les contacts pas encore appelés
-  // ont leur propre écran (onglet Contacts), avec leurs propres colonnes.
-  const pipelineCandsAll = s.candidates.map((c, i) => ({ c, i }))
-    .filter(({ c }) => (pipeActive === 'inactif' ? isAbandoned(c) : !isAbandoned(c)))
-    .filter(({ c }) => isCandidat(c, s.stages))
-  const countInactive = s.candidates.filter((c) => isAbandoned(c) && isCandidat(c, s.stages)).length
-  // Contacts entrants : avant la bascule, jamais mélangés au process.
   /** Micro-modules de l'étape : tous faits ? (null = aucun module attendu) */
   const candModsDone = (c: Candidate): boolean | null => {
     const sidx = clamp(c.stageIdx, N)
@@ -1450,9 +1421,6 @@ export default function App() {
     if (!em) return false
     return fids.every((fid) => answeredForms.has(`${em}|${fid}`))
   }
-  const pipeMaxEff = pipeMax > 0 ? Math.min(pipeMax, N) : N
-  const pipeStageOn = pipeMin > 1 || pipeMaxEff < N
-  const pipeFiltersOn = pipeStageOn || pipeMods !== 'all' || pipeTodo !== 'off'
   // Candidats « à traiter » : ceux dont un rappel de l'agenda est échu ou tombe
   // aujourd'hui. Même source que la file de l'agenda et de l'Accueil.
   const todoNames = useMemo(() => {
@@ -1461,30 +1429,6 @@ export default function App() {
   }, [reminders])
   // Tout candidat ayant au moins un rappel ouvert, quelle que soit son échéance.
   const remindedNames = useMemo(() => new Set(reminders.map((r) => r.candidate)), [reminders])
-  const noAgendaCount = useMemo(
-    () => s.candidates.filter((c) => !isAbandoned(c) && !remindedNames.has(c.name)).length,
-    [s.candidates, remindedNames])
-  // Le périmètre « Suivi » ne s'applique qu'aux actifs : sous « Inactifs », on
-  // veut la liste complète des parcours arrêtés, priorité ou pas.
-  const inSuivi = (c: Candidate) => {
-    const p = c.priority ?? ''
-    if (p !== 'C' && p !== 'D') return true      // A, B et non classés : toujours
-    return todoNames.has(c.name)                 // C et D : seulement à échéance
-  }
-  const suiviCount = pipelineCandsAll.filter(({ c }) => inSuivi(c)).length
-  const pipelineCands = pipelineCandsAll.filter(({ c }) => {
-    const sn = clamp(c.stageIdx, N) + 1
-    if (pipeScope === 'suivi' && pipeActive === 'actif' && !inSuivi(c)) return false
-    if (sn < pipeMin || sn > pipeMaxEff) return false
-    if (pipeTodo === 'todo' && !todoNames.has(c.name)) return false
-    if (pipeTodo === 'none' && remindedNames.has(c.name)) return false
-    if (pipeMods !== 'all') {
-      const done = candModsDone(c)
-      if (done === null) return false
-      if (pipeMods === 'yes' ? !done : done) return false
-    }
-    return true
-  })
 
   if (auth === 'checking') return <div style={{ minHeight: '100vh', background: '#FCFBF8' }} />
   if (auth === 'out') return <LoginGate onDone={(u) => { setUser(u); setAuth('in') }} />
