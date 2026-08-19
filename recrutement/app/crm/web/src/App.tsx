@@ -931,6 +931,21 @@ export default function App() {
   })
   /** Ouvrir un parcours : la modale a besoin du candidat COURANT (fil, e-mails,
    *  validation d'étape), toutes choses que le CRM rattache déjà à openCand. */
+  /**
+   * Le questionnaire de l'étape où le candidat se trouve : répondu, en attente,
+   * ou aucun. C'est le seul signe qui manquait dans la liste — on apprenait
+   * qu'un candidat avait répondu en ouvrant sa fiche, ou pas du tout.
+   */
+  const etatQuestionnaire = (c: Candidate): 'repondu' | 'attente' | null => {
+    const wi = clamp(c.stageIdx, s.stages.length)
+    const sm = stageModules.find((m) => m.stageIdx === wi && m.enabled && m.moduleKey === 'questionnaire'
+      && Number((m.config as { formId?: number } | null)?.formId ?? 0) > 0)
+    if (!sm) return null
+    const fid = Number((sm.config as { formId?: number }).formId)
+    if (!c.email) return 'attente'
+    return answeredForms.has(`${c.email.toLowerCase()}|${fid}`) ? 'repondu' : 'attente'
+  }
+
   const ouvrirParcours = (idx: number) => { setWizCand(idx); set({ openCand: idx, stageModalOpen: false, viewStage: null }) }
   const fermerParcours = () => { setWizCand(null); set({ openCand: null }) }
 
@@ -1612,6 +1627,20 @@ export default function App() {
                   <span style={{ flex: '0 0 190px', minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: '14.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
                     <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.zone || 'En attente'}</span>
+                  </span>
+                  {/* Colonne dédiée, largeur fixe : une pastille accolée à un
+                      nom de longueur variable ne s'aligne plus d'une ligne à
+                      l'autre et devient illisible. */}
+                  <span style={{ flex: '0 0 26px', width: 26, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                    {(() => {
+                      const q = etatQuestionnaire(c)
+                      if (!q) return null
+                      const ok = q === 'repondu'
+                      return (
+                        <span title={ok ? 'Questionnaire de l\'étape : répondu' : "Questionnaire de l'étape : en attente de sa réponse"}
+                          style={{ width: 11, height: 11, borderRadius: '50%', background: ok ? '#1A6629' : 'transparent', border: ok ? 'none' : '2px solid #D8D2C8' }} />
+                      )
+                    })()}
                   </span>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <ParcoursLigne c={c} stages={s.stages} />

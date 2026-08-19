@@ -590,12 +590,18 @@ function chat_notify_consultant(array $c, string $email, string $preview): void
     } catch (Throwable $e) { /* la notification ne bloque jamais le fil */ }
 }
 
-function form_notify_consultant(int $cid, array $def, string $email, bool $first = true): void
+/**
+ * Prévient le consultant qu'un questionnaire vient d'être rempli.
+ *
+ * Prend le nom et la zone en clair plutôt qu'un identifiant de portail : le
+ * questionnaire se remplit aussi depuis la page PUBLIQUE, où le candidat n'a
+ * pas de compte — et c'est devenu le chemin normal. La notification n'y
+ * partait pas du tout : personne n'était prévenu.
+ */
+function form_notify(string $name, string $zone, array $def, string $email, bool $first = true): void
 {
     try {
-        $c = candidate_row($cid);
-        $name = trim((string) ($c['first_name'] ?? '') . ' ' . (string) ($c['last_name'] ?? ''));
-        $zone = trim((string) ($c['zone'] ?? '')) ?: 'localisation non renseignée';
+        $zone = trim($zone) !== '' ? trim($zone) : 'localisation non renseignée';
         // Modèle surchargeable depuis la base (crm_settings) sans redéploiement.
         $subjTpl = setting('form_notify_subject') ?: 'Micro-module validé — {nom}';
         $bodyTpl = setting('form_notify_body')
@@ -626,6 +632,30 @@ function form_notify_consultant(int $cid, array $def, string $email, bool $first
                 ]);
         } catch (Throwable $e) { /* messagerie indisponible : l'e-mail reste tenté */ }
     } catch (Throwable $e) { /* la notification ne bloque jamais la réponse */ }
+}
+
+/** Même notification, depuis l'espace candidat : le nom et la zone viennent
+ *  de sa fiche portail. */
+function form_notify_consultant(int $cid, array $def, string $email, bool $first = true): void
+{
+    try {
+        $c = candidate_row($cid);
+        form_notify(
+            trim((string) ($c['first_name'] ?? '') . ' ' . (string) ($c['last_name'] ?? '')),
+            (string) ($c['zone'] ?? ''),
+            $def, $email, $first
+        );
+    } catch (Throwable $e) { /* la notification ne bloque jamais la réponse */ }
+}
+
+/** La zone d'un candidat, cherchée dans le CRM par son e-mail (best-effort). */
+function crm_zone_for(string $email): string
+{
+    try {
+        $st = db()->prepare('SELECT zone FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
+        $st->execute([$email]);
+        return (string) ($st->fetchColumn() ?: '');
+    } catch (Throwable $e) { return ''; }
 }
 
 /** Visibilité des sections + contact affiché sur le tableau de bord. */
@@ -951,6 +981,9 @@ try {
         // Le score reste calculé par le CRM, qui seul détient les seuils, les
         // relances et le calendrier : on lui signale simplement le dépôt.
         form_score_enqueue($fid, $email, 'Questionnaire public');
+        // Le consultant est prévenu — le chemin public ne le faisait pas, alors
+        // que c'est par lui que passent désormais la plupart des réponses.
+        form_notify($candName, crm_zone_for($email), $def, $email, $tok['used_at'] === null);
         if ($slot) {
             rdv_record($slot, $email, $candName, (string) $def['name']);
             rdv_confirm($slot, $email, $candName, rdv_phone($email));
