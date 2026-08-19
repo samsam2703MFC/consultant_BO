@@ -3866,13 +3866,48 @@ HTML;
 function mail_link_label(string $url): string
 {
     $u = html_entity_decode($url, ENT_QUOTES, 'UTF-8');
-    if (strpos($u, 'form=') !== false) return 'Ici notre formulaire';
+    // « #q= » est la page PUBLIQUE d'un questionnaire. Elle était rangée avec
+    // l'espace candidat : le lien du questionnaire arrivait donc chez le
+    // candidat sous le bouton « Mon espace candidat », alors que l'aperçu du
+    // CRM annonçait « Ici notre formulaire ». Deux boutons, deux noms, un seul
+    // lien — c'est l'aperçu qui avait raison.
+    if (strpos($u, 'form=') !== false || strpos($u, '#q=') !== false) return 'Ici notre formulaire';
     if (strpos($u, 'chat=') !== false) return 'Ouvrir la conversation';
     if (strpos($u, 'calendar.google') !== false || strpos($u, '/calendar/') !== false) return 'Ajouter à mon calendrier';
-    if (strpos($u, 'espace-candidat') !== false || strpos($u, 'acces=') !== false || strpos($u, '#q=') !== false) return 'Mon espace candidat';
+    if (strpos($u, 'espace-candidat') !== false || strpos($u, 'acces=') !== false) return 'Mon espace candidat';
     // Rien de connu : le nom de domaine suffit, la chaîne complète non.
     $host = (string) (parse_url($u, PHP_URL_HOST) ?: $u);
     return preg_replace('/^www\./', '', $host);
+}
+
+/**
+ * Couleur d'un lien — MÊMES RÈGLES que mailLinkColor() côté CRM.
+ *
+ * Deux familles, deux couleurs, parce qu'elles se ressemblaient trop : le
+ * questionnaire de l'étape et l'accès à l'espace candidat produisaient un
+ * bouton bordeaux identique, et on ne pouvait pas dire lequel on regardait.
+ * Le questionnaire passe en apricot ; l'espace candidat garde le ruby.
+ *
+ * Le texte suit : blanc sur ruby, brun foncé sur apricot — du blanc sur
+ * apricot tombe à 2,6:1 de contraste, illisible pour beaucoup de monde.
+ *
+ * @return array{0:string,1:string} [fond, couleur du texte]
+ */
+function mail_link_colors(string $url): array
+{
+    $u = html_entity_decode($url, ENT_QUOTES, 'UTF-8');
+    // Même ordre que mail_link_label() : l'adresse d'un questionnaire contient
+    // AUSSI « espace-candidat », c'est le questionnaire qui l'emporte.
+    if (strpos($u, 'form=') !== false || strpos($u, '#q=') !== false) return ['#E38A3C', '#232220'];
+    return ['#8D1D2C', '#ffffff'];
+}
+
+function mail_bouton(string $url, string $label): string
+{
+    [$bg, $fg] = mail_link_colors(html_entity_decode($url, ENT_QUOTES, 'UTF-8'));
+    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr><td align="center">'
+        . '<a href="' . $url . '" style="display:inline-block;width:300px;max-width:92%;box-sizing:border-box;text-align:center;background:' . $bg . ';color:' . $fg . ';text-decoration:none;font-weight:600;font-size:14px;padding:13px 18px;border-radius:999px;font-family:\'Gotham\',-apple-system,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">' . $label . '</a>'
+        . '</td></tr></table>';
 }
 
 function text_to_email_html(string $text): string
@@ -3885,9 +3920,7 @@ function text_to_email_html(string $text): string
         if (preg_match('#^👉\s*(.+?)\s*:\s*(https?://\S+)$#u', $raw, $m)) {
             $lbl = htmlspecialchars($m[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $url = htmlspecialchars($m[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            $html .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr><td align="center">'
-                . '<a href="' . $url . '" style="display:inline-block;width:300px;max-width:92%;box-sizing:border-box;text-align:center;background:#8D1D2C;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:13px 18px;border-radius:999px;font-family:\'Gotham\',-apple-system,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">' . $lbl . '</a>'
-                . '</td></tr></table>';
+            $html .= mail_bouton($url, $lbl);
             continue;
         }
         // Une ligne qui n'est QU'une URL devient le même bouton, avec un
@@ -3895,16 +3928,18 @@ function text_to_email_html(string $text): string
         if (preg_match('#^(https?://\S+)$#', $raw, $m)) {
             $url = htmlspecialchars($m[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $lbl = htmlspecialchars(mail_link_label($m[1]), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            $html .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr><td align="center">'
-                . '<a href="' . $url . '" style="display:inline-block;width:300px;max-width:92%;box-sizing:border-box;text-align:center;background:#8D1D2C;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:13px 18px;border-radius:999px;font-family:\'Gotham\',-apple-system,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">' . $lbl . '</a>'
-                . '</td></tr></table>';
+            $html .= mail_bouton($url, $lbl);
             continue;
         }
         $b = htmlspecialchars($raw, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         // Lien au fil du texte : le lien reste entier dans href, mais le texte
         // affiché devient lisible.
         $b = preg_replace_callback('#(https?://[^\s<]+)#', static function (array $m): string {
-            return '<a href="' . $m[1] . '" style="color:#8D1D2C;font-weight:600;">'
+            // Au fil du texte, le fond est blanc : c'est la couleur du TEXTE qui
+            // porte le code, et l'apricot y serait trop pâle — on prend sa
+            // version foncée, même famille, contraste tenu.
+            $famille = mail_link_colors($m[1])[0] === '#E38A3C' ? '#A75F16' : '#8D1D2C';
+            return '<a href="' . $m[1] . '" style="color:' . $famille . ';font-weight:600;">'
                 . htmlspecialchars(mail_link_label($m[1]), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</a>';
         }, $b);
         $html .= '<p style="margin:0 0 14px;">' . str_replace("\n", '<br>', $b) . '</p>';

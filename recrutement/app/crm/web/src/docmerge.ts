@@ -249,8 +249,29 @@ export const mailLinkLabel = (url: string): string => {
   if (u.includes('espace-candidat') || u.includes('acces=')) return 'Mon espace candidat'
   try { return new URL(u).host.replace(/^www\./, '') } catch { return u }
 }
-const mailBouton = (url: string, label: string): string =>
-  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr><td align="center"><a href="${escapeHtml(url)}" style="display:inline-block;width:300px;max-width:92%;box-sizing:border-box;text-align:center;background:#8D1D2C;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:13px 18px;border-radius:999px;font-family:'Gotham',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${escapeHtml(label)}</a></td></tr></table>`
+/**
+ * Couleur d'un lien — MÊMES RÈGLES que mail_link_colors() côté serveur.
+ *
+ * Deux familles, deux couleurs, parce qu'elles se ressemblaient trop : le
+ * questionnaire de l'étape et l'accès à l'espace candidat produisaient un
+ * bouton bordeaux identique, et on ne pouvait pas dire lequel on regardait.
+ * Le questionnaire passe en apricot ; l'espace candidat garde le ruby.
+ *
+ * Le texte suit : blanc sur ruby, brun foncé sur apricot — du blanc sur
+ * apricot tombe à 2,6:1 de contraste, illisible pour beaucoup de monde.
+ */
+export const mailLinkColors = (url: string): { bg: string; fg: string; texte: string } => {
+  const u = url.replace(/&amp;/g, '&')
+  // Même ordre que mailLinkLabel() : l'adresse d'un questionnaire contient
+  // AUSSI « espace-candidat », c'est le questionnaire qui l'emporte.
+  return u.includes('form=') || u.includes('#q=')
+    ? { bg: '#E38A3C', fg: '#232220', texte: '#A75F16' }
+    : { bg: '#8D1D2C', fg: '#ffffff', texte: '#8D1D2C' }
+}
+const mailBouton = (url: string, label: string): string => {
+  const c = mailLinkColors(url)
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr><td align="center"><a href="${escapeHtml(url)}" style="display:inline-block;width:300px;max-width:92%;box-sizing:border-box;text-align:center;background:${c.bg};color:${c.fg};text-decoration:none;font-weight:600;font-size:14px;padding:13px 18px;border-radius:999px;font-family:'Gotham',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${escapeHtml(label)}</a></td></tr></table>`
+}
 
 export const textToEmailHtml = (text: string): string => {
   const html = text.trim().split(/\n{2,}/).map((raw) => {
@@ -261,8 +282,11 @@ export const textToEmailHtml = (text: string): string => {
     // Une ligne qui n'est QU'une adresse devient le même bouton.
     const seule = /^(https?:\/\/\S+)$/.exec(t)
     if (seule) return mailBouton(seule[1], mailLinkLabel(seule[1]))
+    // Au fil du texte, le fond est blanc : c'est la couleur du TEXTE qui porte
+    // le code, et l'apricot y serait trop pâle — sa version foncée tient le
+    // contraste sans changer de famille.
     const esc = escapeHtml(t).replace(/(https?:\/\/[^\s<]+)/g,
-      (u) => `<a href="${u}" style="color:#8D1D2C;font-weight:600;">${escapeHtml(mailLinkLabel(u))}</a>`)
+      (u) => `<a href="${u}" style="color:${mailLinkColors(u).texte};font-weight:600;">${escapeHtml(mailLinkLabel(u))}</a>`)
     return `<p style="margin:0 0 14px;">${esc.replace(/\n/g, '<br>')}</p>`
   }).join('')
   return html || '<p style="margin:0;">&nbsp;</p>'

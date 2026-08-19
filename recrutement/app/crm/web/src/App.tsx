@@ -18,7 +18,7 @@ import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
 import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, followupNext, listReminders, reminderDone, createReminder, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
-import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
+import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 import Documents, { FitPreview, printAsPdf } from './Documents'
@@ -3169,6 +3169,10 @@ export default function App() {
                   {stagePreview.liens.map((l, i) => (
                     <div key={i}>
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                        {/* La même couleur que le bouton dans l'e-mail : la
+                            liste et le message se lisent ensemble, sans avoir
+                            à les comparer de mémoire. */}
+                        <span title="Couleur du bouton dans l'e-mail" style={{ width: 9, height: 9, borderRadius: '50%', background: mailLinkColors(l.url).bg, flex: '0 0 auto', alignSelf: 'center' }} />
                         <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220' }}>{l.label}</span>
                         {/* D'où sort ce bouton : une case de l'étape, ou une
                             adresse écrite dans le modèle. C'est la question
