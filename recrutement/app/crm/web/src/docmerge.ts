@@ -241,7 +241,7 @@ export const DEFAULT_MAIL_LAYOUT = `<!doctype html>
  * L'aperçu de la fiche et le message réellement reçu doivent montrer la même
  * chose ; deux conversions divergentes, c'est un aperçu qui ment.
  */
-const mailLinkLabel = (url: string): string => {
+export const mailLinkLabel = (url: string): string => {
   const u = url.replace(/&amp;/g, '&')
   if (u.includes('form=') || u.includes('#q=')) return 'Ici notre formulaire'
   if (u.includes('chat=')) return 'Ouvrir la conversation'

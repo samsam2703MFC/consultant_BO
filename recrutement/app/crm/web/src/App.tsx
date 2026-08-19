@@ -18,7 +18,7 @@ import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
 import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, followupNext, listReminders, reminderDone, createReminder, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet } from './api'
-import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
+import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 import Documents, { FitPreview, printAsPdf } from './Documents'
@@ -429,7 +429,7 @@ export default function App() {
       showFlash(true, `Rappel de ${r?.candidate ?? 'ce candidat'} traité.`)
     })
   }
-  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string; origine?: 'encodage'; manques?: { vides: string[]; brutes: string[]; rdvPasse: string; questionnaireAbsent?: boolean }; liens?: { label: string; url: string }[] }| null>(null)
+  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string; origine?: 'encodage'; manques?: { vides: string[]; brutes: string[]; rdvPasse: string; questionnaireAbsent?: boolean }; liens?: { label: string; url: string; origine: string }[] }| null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
   // Indicateur e-mail par candidat : ensemble des candidats ayant au moins un
@@ -1086,21 +1086,24 @@ export default function App() {
     // le modèle écrit son propre texte cliquable sans poser {formulaire} et que
     // le bouton automatique est décoché sur l'étape.
     const questionnaireAbsent = !!vars.formulaire && !body.includes(vars.formulaire)
-    const liens: { label: string; url: string }[] = []
-    // Le lien existe mais ne voyage pas : le dire, sinon la liste laisserait
-    // croire que le candidat le recevra.
-    if (vars.formulaire) liens.push({ label: `Questionnaire de l'étape — ${nomForm}${questionnaireAbsent ? ' · PAS dans le message' : ''}`, url: vars.formulaire })
-    // Les autres ne sont listés que s'ils sont VRAIMENT dans le message :
-    // {portail} a une valeur pour tout le monde, la lister sans vérifier
-    // laisserait croire que le candidat la reçoit.
-    if (vars.lien_direct && body.includes(vars.lien_direct)) liens.push({ label: 'Connexion en un clic', url: vars.lien_direct })
-    // {portail} est le PRÉFIXE de tous les autres liens (questionnaire,
-    // connexion directe) : un simple includes() le voyait dans chacun d'eux et
-    // annonçait un lien que le message ne porte pas. On exige qu'il finisse là.
-    const portailSeul = vars.portail
-      && new RegExp(vars.portail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w#?&/=%-])').test(body)
-    if (portailSeul) liens.push({ label: 'Espace candidat', url: vars.portail })
-    if (apptForMail && body.includes(gcalUrl(apptForMail))) liens.push({ label: 'Ajouter à mon calendrier', url: gcalUrl(apptForMail) })
+    // On ne devine plus quels liens le message porte : on RELIT le corps final
+    // et on liste chaque adresse qu'il contient, avec sa provenance. Sans ça,
+    // une adresse écrite en dur dans le modèle devenait un gros bouton de
+    // marque (« Mon espace candidat », « Ici notre formulaire ») sans que rien
+    // ne dise d'où il sortait — et on l'attribuait aux cases de l'étape, qui
+    // n'y étaient pour rien.
+    const liens: { label: string; url: string; origine: string }[] = []
+    if (vars.formulaire && questionnaireAbsent) {
+      liens.push({ label: `Questionnaire de l'étape — ${nomForm}`, url: vars.formulaire, origine: 'PAS dans le message' })
+    }
+    const urlsDuCorps = [...new Set(body.match(/https?:\/\/[^\s<>)"']+/g) ?? [])]
+    for (const u of urlsDuCorps) {
+      const origine = u === vars.formulaire ? `questionnaire « ${nomForm} » · case de l'étape`
+        : u === vars.lien_direct ? "connexion en un clic · case de l'étape"
+        : apptForMail && u === gcalUrl(apptForMail) ? 'ajouté avec le rendez-vous'
+        : 'écrit dans le modèle'
+      liens.push({ label: mailLinkLabel(u), url: u, origine })
+    }
     setStagePreview({ c, stage, stageIdx, subject, body, secret, origine: msg?.origine, manques: { vides, brutes, rdvPasse, questionnaireAbsent }, liens })   // aperçu avant envoi
     return true
   }
@@ -3165,12 +3168,19 @@ export default function App() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {stagePreview.liens.map((l, i) => (
                     <div key={i}>
-                      <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220' }}>{l.label}</div>
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220' }}>{l.label}</span>
+                        {/* D'où sort ce bouton : une case de l'étape, ou une
+                            adresse écrite dans le modèle. C'est la question
+                            qu'on se pose en voyant un lien qu'on n'a pas
+                            demandé. */}
+                        <span style={{ fontSize: '10.5px', fontWeight: 600, color: l.origine === 'écrit dans le modèle' ? '#8A6215' : l.origine === 'PAS dans le message' ? ACCENT : '#5C5950', background: l.origine === 'écrit dans le modèle' ? '#FBF3E3' : l.origine === 'PAS dans le message' ? '#FBF1F2' : '#F1ECE4', borderRadius: 999, padding: '2px 8px' }}>{l.origine}</span>
+                      </div>
                       <a href={l.url} target="_blank" rel="noreferrer" style={{ fontSize: '11.5px', color: ACCENT, wordBreak: 'break-all', lineHeight: 1.45, fontFamily: 'ui-monospace,Menlo,monospace' }}>{l.url}</a>
                     </div>
                   ))}
                 </div>
-                <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 8, lineHeight: 1.5 }}>Cliquez pour l'ouvrir — c'est exactement l'adresse que le candidat recevra.</div>
+                <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 8, lineHeight: 1.5 }}>Cliquez pour l'ouvrir — c'est exactement l'adresse que le candidat recevra. « Écrit dans le modèle » = une adresse tapée dans le corps du message : elle devient un bouton, et aucune case de l'étape ne la commande.</div>
               </div>
             )}
             <div style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 2px 0' }}>Les annexes PDF de l'étape (et les PDF de préparation de l'étape suivante) sont jointes automatiquement. {stagePreview.origine === 'encodage' ? "Le dossier est créé : fermer cette fenêtre ne le supprime pas, cela renonce seulement à l'e-mail." : "L'étape est déjà validée : fermer cette fenêtre ne l'annule pas, cela renonce seulement à l'e-mail."}</div>
