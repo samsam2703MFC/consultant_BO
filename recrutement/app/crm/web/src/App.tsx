@@ -429,7 +429,7 @@ export default function App() {
       showFlash(true, `Rappel de ${r?.candidate ?? 'ce candidat'} traité.`)
     })
   }
-  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string; origine?: 'encodage'; manques?: { vides: string[]; brutes: string[]; rdvPasse: string } }| null>(null)
+  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string; origine?: 'encodage'; manques?: { vides: string[]; brutes: string[]; rdvPasse: string; questionnaireAbsent?: boolean }; liens?: { label: string; url: string }[] }| null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
   // Indicateur e-mail par candidat : ensemble des candidats ayant au moins un
@@ -991,6 +991,13 @@ export default function App() {
     // passe du candidat dans l'URL et l'obligeait à entrer dans son espace —
     // c'est au premier contact que ce détour faisait abandonner.
     let publicForm = false
+    // Nom du questionnaire relié : sans lui, l'aperçu ne montrerait qu'une URL
+    // opaque et on ne saurait pas SI c'est le bon module qui part.
+    let nomForm = ''
+    if (stageForm) {
+      const fid0 = Number((stageForm.config as { formId?: number }).formId)
+      nomForm = (await listForms(true)).find((f) => f.id === fid0)?.name ?? `Formulaire #${fid0}`
+    }
     if (stageForm && c.email) {
       const fid = Number((stageForm.config as { formId?: number }).formId)
       const link = await formPublicLink(fid, c.email, c.name)
@@ -1063,7 +1070,23 @@ export default function App() {
     const citeRdv = [...used].some((k) => k.startsWith('rdv_'))
     const rdvPasse = apptForMail && citeRdv && new Date(apptForMail.startsAt.replace(' ', 'T')).getTime() < Date.now()
       ? dueLabel(apptForMail.startsAt) : ''
-    setStagePreview({ c, stage, stageIdx, subject, body, secret, origine: msg?.origine, manques: { vides, brutes, rdvPasse } })   // aperçu avant envoi
+    // Les liens que ce message emporte, en clair. Le rendu HTML les cache
+    // derrière un bouton ou un texte cliquable, et ils tombent souvent sous la
+    // ligne de flottaison de l'aperçu : on ne pouvait pas vérifier QUEL
+    // questionnaire partait sans l'avoir d'abord envoyé.
+    // Un questionnaire relié à l'étape dont le lien ne figure nulle part dans
+    // le message : le candidat n'a aucun moyen d'y arriver. C'est le cas quand
+    // le modèle écrit son propre texte cliquable sans poser {formulaire} et que
+    // le bouton automatique est décoché sur l'étape.
+    const questionnaireAbsent = !!vars.formulaire && !body.includes(vars.formulaire)
+    const liens: { label: string; url: string }[] = []
+    // Le lien existe mais ne voyage pas : le dire, sinon la liste laisserait
+    // croire que le candidat le recevra.
+    if (vars.formulaire) liens.push({ label: `Questionnaire de l'étape — ${nomForm}${questionnaireAbsent ? ' · PAS dans le message' : ''}`, url: vars.formulaire })
+    if (vars.lien_direct) liens.push({ label: 'Connexion en un clic', url: vars.lien_direct })
+    if (vars.portail) liens.push({ label: 'Espace candidat', url: vars.portail })
+    if (apptForMail && (stage.needsAppointment || used.has('rdv_date') || used.has('rdv_heure'))) liens.push({ label: 'Ajouter à mon calendrier', url: gcalUrl(apptForMail) })
+    setStagePreview({ c, stage, stageIdx, subject, body, secret, origine: msg?.origine, manques: { vides, brutes, rdvPasse, questionnaireAbsent }, liens })   // aperçu avant envoi
     return true
   }
   /** Envoi effectif de l'e-mail d'étape, après l'aperçu. */
@@ -3073,7 +3096,7 @@ export default function App() {
                 dit ici, où c'est encore réparable. */}
             {(() => {
               const m = stagePreview.manques
-              if (!m || (!m.vides.length && !m.brutes.length && !m.rdvPasse)) return null
+              if (!m || (!m.vides.length && !m.brutes.length && !m.rdvPasse && !m.questionnaireAbsent)) return null
               const nom = (k: string) => STAGE_VARS.find((v) => v.key === k)?.desc ?? k
               const rdv = m.vides.filter((k) => k.startsWith('rdv_'))
               const autres = m.vides.filter((k) => !k.startsWith('rdv_'))
@@ -3099,6 +3122,9 @@ export default function App() {
                     {m.rdvPasse && (
                       <li><b>Le rendez-vous cité est passé</b> ({m.rdvPasse}) : l'e-mail convoquerait le candidat à une date révolue.</li>
                     )}
+                    {m.questionnaireAbsent && (
+                      <li><b>Le lien du questionnaire n'est pas dans le message</b> — le candidat n'a aucun moyen d'y accéder. Placez {'{formulaire}'} dans le modèle, ou recochez « Bouton vers le questionnaire » sur l'étape (Paramètres → Étapes du parcours).</li>
+                    )}
                   </ul>
                 </div>
               )
@@ -3109,6 +3135,24 @@ export default function App() {
                 ? <iframe title="aperçu-email" srcDoc={applyMailLayout(settings?.mailLayout, textToEmailHtml(stagePreview.body))} sandbox="" style={{ width: '100%', height: '46vh', border: 'none', background: '#fff', display: 'block' }} />
                 : <div style={{ padding: '14px', fontSize: '13.5px', lineHeight: 1.6, color: '#3A3833', whiteSpace: 'pre-wrap', maxHeight: '46vh', overflowY: 'auto' }}>{stagePreview.body}</div>}
             </div>
+            {/* Les liens que le message emporte, en clair et hors de l'aperçu :
+                le rendu HTML les cache derrière un bouton, et ils tombent
+                souvent sous la ligne de flottaison. C'est ici qu'on vérifie
+                QUEL questionnaire part, avant de l'envoyer. */}
+            {stagePreview.liens && stagePreview.liens.length > 0 && (
+              <div style={{ marginTop: 12, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 14px' }}>
+                <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 8 }}>Liens de ce message</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {stagePreview.liens.map((l, i) => (
+                    <div key={i}>
+                      <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220' }}>{l.label}</div>
+                      <a href={l.url} target="_blank" rel="noreferrer" style={{ fontSize: '11.5px', color: ACCENT, wordBreak: 'break-all', lineHeight: 1.45, fontFamily: 'ui-monospace,Menlo,monospace' }}>{l.url}</a>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 8, lineHeight: 1.5 }}>Cliquez pour l'ouvrir — c'est exactement l'adresse que le candidat recevra.</div>
+              </div>
+            )}
             <div style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 2px 0' }}>Les annexes PDF de l'étape (et les PDF de préparation de l'étape suivante) sont jointes automatiquement. {stagePreview.origine === 'encodage' ? "Le dossier est créé : fermer cette fenêtre ne le supprime pas, cela renonce seulement à l'e-mail." : "L'étape est déjà validée : fermer cette fenêtre ne l'annule pas, cela renonce seulement à l'e-mail."}</div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
               {/* L'étape a déjà été validée : « Annuler » laissait croire au contraire. */}
@@ -3117,7 +3161,7 @@ export default function App() {
                   pas un défaut. On ne bloque pas — on nomme. */}
               <button onClick={confirmSendStageEmail} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}><Paperclip />{(() => {
                 const m = stagePreview.manques
-                return m && (m.vides.length || m.brutes.length || m.rdvPasse) ? "Envoyer quand même" : "Envoyer l'e-mail"
+                return m && (m.vides.length || m.brutes.length || m.rdvPasse || m.questionnaireAbsent) ? "Envoyer quand même" : "Envoyer l'e-mail"
               })()}</button>
             </div>
           </div>
