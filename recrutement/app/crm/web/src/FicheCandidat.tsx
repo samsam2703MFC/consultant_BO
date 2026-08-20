@@ -28,14 +28,14 @@ const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 export type FilItem = { icon: string; title: string; sub: string; when: string }
 /** Une pièce attendue à l'étape en cours. */
 export type PieceDoc = { nom: string; requis: boolean; recu: boolean; quand?: string }
-/** Un questionnaire rempli par le candidat. */
-export type Questionnaire = { nom: string; quand: string; reponses: number }
+/** Un questionnaire rempli par le candidat, avec le détail de ses réponses. */
+export type Questionnaire = { nom: string; quand: string; reponses: number; detail?: { label: string; value: string }[] }
 
 type Onglet = 'fil' | 'docs' | 'forms'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, busy,
-  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDetail, onClose,
+  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onClose,
 }: {
   c: Candidate
   stages: Stage[]
@@ -50,14 +50,16 @@ export function FicheCandidat({
   onRdv: (quand: string, lieu: string, type: 'telephone' | 'visio' | 'physique') => void
   onNote: (texte: string) => void
   onPlanifier: () => void
-  /** L'ancienne fiche détaillée, pour ce que les onglets ne couvrent pas encore. */
-  onDetail: () => void
+  /** Marquer une pièce reçue (avec le nom du fichier joint) ou la retirer.
+   *  C'était la seule raison d'aller dans l'ancienne fiche détaillée. */
+  onDoc: (nom: string, recu: boolean, fichier?: string) => void
   onClose: () => void
 }) {
   const [onglet, setOnglet] = useState<Onglet>('fil')
   const [noteOuverte, setNoteOuverte] = useState(false)
   const [note, setNote] = useState('')
   const [rdvOuvert, setRdvOuvert] = useState(false)
+  const [formOuvert, setFormOuvert] = useState<number | null>(null)
   const [quand, setQuand] = useState('')
   const [lieu, setLieu] = useState('')
   const [typeRdv, setTypeRdv] = useState<'telephone' | 'visio' | 'physique'>('physique')
@@ -114,7 +116,6 @@ export function FicheCandidat({
           </div>
           {c.phone ? <a href={`tel:${c.phone}`} style={{ ...ic, textDecoration: 'none' }}>📞 Appeler</a> : null}
           <button onClick={onEcrire} style={ic}>✉️ Écrire</button>
-          <button onClick={onDetail} title="Ouvrir la fiche détaillée" style={ic}>⋯</button>
           <button onClick={onClose} aria-label="Fermer" style={{ ...ic, padding: '0 11px' }}>✕</button>
         </div>
 
@@ -215,15 +216,35 @@ export function FicheCandidat({
                       {docs.map((d, i) => (
                         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '12px 14px', marginBottom: 8, fontSize: '13px', background: '#fff' }}>
                           <span>📄</span>
-                          <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{d.nom}{!d.requis && <span style={{ color: '#B8B2A8', fontWeight: 400 }}> · facultatif</span>}</span>
-                          <span style={{ borderRadius: 999, padding: '3px 10px', fontSize: '11px', fontWeight: 700, flex: '0 0 auto', background: d.recu ? '#E7F2EA' : '#FBF6EC', color: d.recu ? VERT : AMBRE }}>
-                            {d.recu ? (d.quand ? `reçu ${d.quand}` : 'reçu') : 'à recevoir'}
+                          <span style={{ flex: 1, minWidth: 0 }}>
+                            <span style={{ fontWeight: 600 }}>{d.nom}</span>
+                            {!d.requis && <span style={{ color: '#B8B2A8', fontWeight: 400 }}> · facultatif</span>}
+                            {d.recu && d.quand && <span style={{ display: 'block', fontSize: '11.5px', color: VERT, marginTop: 2 }}>Reçu · {d.quand}</span>}
                           </span>
+                          <span style={{ borderRadius: 999, padding: '3px 10px', fontSize: '11px', fontWeight: 700, flex: '0 0 auto', background: d.recu ? '#E7F2EA' : '#FBF6EC', color: d.recu ? VERT : AMBRE }}>
+                            {d.recu ? 'reçu' : 'à recevoir'}
+                          </span>
+                          {/* Recevoir une pièce se fait ICI. C'était la seule
+                              raison d'ouvrir l'ancienne fiche détaillée, donc
+                              d'empiler une deuxième surface d'action. */}
+                          {d.recu
+                            ? <button onClick={() => onDoc(d.nom, false)} title="Marquer comme non reçu"
+                                style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#8A847C', borderRadius: 8, padding: '6px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Retirer</button>
+                            : (
+                              <span style={{ flex: '0 0 auto', display: 'inline-flex', gap: 6 }}>
+                                <label title="Joindre le fichier reçu"
+                                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                                  📎 Joindre
+                                  <input type="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) onDoc(d.nom, true, f.name) }} style={{ display: 'none' }} />
+                                </label>
+                                <button onClick={() => onDoc(d.nom, true)} title="Reçu par un autre canal (courrier, remise en main propre…)"
+                                  style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>✓ Reçu</button>
+                              </span>
+                            )}
                         </div>
                       ))}
                       <div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 12, lineHeight: 1.6 }}>
                         Documents attendus à l'étape {ici + 1} « {etape?.name ?? ''} ». Les étapes suivantes en demanderont d'autres.
-                        {' '}<button onClick={onDetail} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, fontSize: '12.5px', cursor: 'pointer', fontFamily: FONT, textDecoration: 'underline' }}>Gérer les pièces →</button>
                       </div>
                     </>
                   )
@@ -232,13 +253,34 @@ export function FicheCandidat({
               {onglet === 'forms' && (
                 forms.length === 0
                   ? <Vide texte="Aucun questionnaire rempli par ce candidat." />
-                  : forms.map((f, i) => (
-                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '12px 14px', marginBottom: 8, fontSize: '13px', background: '#fff' }}>
-                      <span>📝</span>
-                      <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{f.nom}</span>
-                      <span style={{ color: '#8A847C', fontSize: '12px' }}>{f.reponses} réponse{f.reponses > 1 ? 's' : ''} · {f.quand}</span>
-                    </div>
-                  ))
+                  : forms.map((f, i) => {
+                    const ouvert = formOuvert === i
+                    return (
+                      <div key={i} style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, marginBottom: 8, fontSize: '13px', background: '#fff', overflow: 'hidden' }}>
+                        {/* Les réponses se lisent ICI : elles n'étaient visibles
+                            que dans l'ancienne modale d'étape. */}
+                        <button onClick={() => setFormOuvert(ouvert ? null : i)} aria-expanded={ouvert}
+                          style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', border: 'none', background: 'none', cursor: f.detail?.length ? 'pointer' : 'default', fontFamily: FONT, textAlign: 'left' }}>
+                          <span>📝</span>
+                          <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{f.nom}</span>
+                          <span style={{ color: '#8A847C', fontSize: '12px' }}>{f.reponses} réponse{f.reponses > 1 ? 's' : ''} · {f.quand}</span>
+                          {!!f.detail?.length && <span style={{ color: '#B8B2A8', transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>}
+                        </button>
+                        {ouvert && !!f.detail?.length && (
+                          <div style={{ borderTop: '1px dashed rgba(35,34,32,.14)', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10, background: '#FCFBF8' }}>
+                            {f.detail.map((r, ri) => (
+                              <div key={ri}>
+                                <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 2 }}>{r.label}</div>
+                                <div style={{ fontSize: '13px', color: '#232220', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+                                  {r.value.trim() !== '' ? r.value : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })
               )}
             </div>
           </div>

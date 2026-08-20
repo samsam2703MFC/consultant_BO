@@ -3426,6 +3426,9 @@ export default function App() {
               nom: a.formName,
               quand: frDateTime(a.submittedAt),
               reponses: a.answers.length,
+              // Le détail voyage avec : les réponses se lisaient uniquement
+              // dans l'ancienne modale d'étape, qu'on est en train de retirer.
+              detail: a.answers.map((r) => ({ label: r.label, value: r.value })),
             }))}
             /* Valider ne referme plus la fiche : c'est une boucle — on valide,
                la fiche montre l'étape suivante, on recommence. La fermer
@@ -3451,7 +3454,21 @@ export default function App() {
               patchCand((x) => { x.notes = [{ text: texte, private: false, author, date: "à l'instant", stageIdx: wi } as Note, ...x.notes]; x.lastActivityAt = nowDb() })
             }}
             onPlanifier={() => { forceStepRef.current = 'contact'; setWizCand(null); set({ stageModalOpen: true, viewStage: null }) }}
-            onDetail={() => { setWizCand(null); set({ view: viewOf(wizCand!), openCand: wizCand, openIdx: null }) }}
+            /* Recevoir une pièce sans quitter la fiche — même écriture que
+               l'ancienne fiche détaillée, au même endroit que la décision. */
+            onDoc={(nom, recu, fichier) => {
+              const cle = wi + '|' + nom
+              patchCand((x) => {
+                const o = { ...x.docState }
+                if (recu) o[cle] = { received: true, file: fichier ?? '' }
+                else delete o[cle]
+                x.docState = o
+                x.lastActivityAt = nowDb()
+              })
+              showFlash(true, recu
+                ? `« ${nom} » marqué reçu pour ${w.name}${fichier ? ` · ${fichier}` : ''}.`
+                : `« ${nom} » repasse en attente pour ${w.name}.`)
+            }}
             onClose={fermerParcours}
           />
         )
