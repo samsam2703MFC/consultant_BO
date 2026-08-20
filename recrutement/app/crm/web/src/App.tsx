@@ -3448,6 +3448,16 @@ export default function App() {
               setFormFill({ form: f, email: w.email, cand: w.name })
             }}
             onRenvoyer={() => { if (wst) void sendStageEmail(w, wst, wi, { noEmail: `Renseignez l'e-mail de ${w.name} pour lui renvoyer ce message.` }) }}
+            /* Les modèles reliés à cette étape — générer un DIP ou une
+               convention est quotidien, ça n'a pas à vivre dans un autre écran. */
+            modeles={wst ? templates
+              .filter((t) => t.active !== false && tplStageLinks(t).some((l) => l.stageLabel === wst.name))
+              .map((t) => ({ id: t.id, nom: t.name, auto: tplStageLinks(t).some((l) => l.stageLabel === wst.name && l.trigger === 'entree_etape') }))
+              : []}
+            onGenerer={(id, signer) => {
+              const t = templates.find((x) => x.id === id)
+              if (t && wst) void genStageDoc(w, wst.name, t, signer)
+            }}
             /* Valider ne referme plus la fiche : c'est une boucle — on valide,
                la fiche montre l'étape suivante, on recommence. La fermer
                laissait réapparaître l'ancien tiroir resté ouvert dessous. */

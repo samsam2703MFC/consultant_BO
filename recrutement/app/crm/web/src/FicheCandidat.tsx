@@ -43,17 +43,22 @@ export type Questionnaire = {
   formId?: number
 }
 
+/** Un modèle de document relié à l'étape, générable pour ce candidat. */
+export type ModeleDoc = { id: number; nom: string; auto: boolean }
+
 type Onglet = 'fil' | 'docs' | 'forms'
 
 export function FicheCandidat({
-  c, stages, fil, docs, forms, busy,
-  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onClose,
+  c, stages, fil, docs, forms, modeles = [], busy,
+  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onClose,
 }: {
   c: Candidate
   stages: Stage[]
   fil: FilItem[]
   docs: PieceDoc[]
   forms: Questionnaire[]
+  /** Modèles de document reliés à l'étape en cours. */
+  modeles?: ModeleDoc[]
   busy?: boolean
   onEncore: () => void
   onStop: () => void
@@ -69,6 +74,8 @@ export function FicheCandidat({
   onRemplir: (formId: number) => void
   /** Renvoyer l'e-mail de l'étape en cours (avec son aperçu). */
   onRenvoyer: () => void
+  /** Générer un document de l'étape pour ce candidat (et l'envoyer à signer). */
+  onGenerer?: (modeleId: number, signer: boolean) => void
   onClose: () => void
 }) {
   const [onglet, setOnglet] = useState<Onglet>('fil')
@@ -229,7 +236,7 @@ export function FicheCandidat({
 
               {onglet === 'docs' && (
                 docs.length === 0
-                  ? <Vide texte={`Aucun document attendu à l'étape « ${etape?.name ?? ''} ».`} />
+                  ? <><Vide texte={`Aucun document attendu à l'étape « ${etape?.name ?? ''} ».`} /><BlocModeles modeles={modeles} onGenerer={onGenerer} busy={busy} /></>
                   : (
                     <>
                       {docs.map((d, i) => (
@@ -265,6 +272,7 @@ export function FicheCandidat({
                       <div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 12, lineHeight: 1.6 }}>
                         Documents attendus à l'étape {ici + 1} « {etape?.name ?? ''} ». Les étapes suivantes en demanderont d'autres.
                       </div>
+                      <BlocModeles modeles={modeles} onGenerer={onGenerer} busy={busy} />
                     </>
                   )
               )}
@@ -352,6 +360,38 @@ function Ligne({ icone, texte }: { icone: string; texte: string }) {
     <div style={{ fontSize: '13px', padding: '4px 0', display: 'flex', gap: 8 }}>
       <span style={{ flex: '0 0 18px', color: '#B8B2A8' }}>{icone}</span>
       <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{texte}</span>
+    </div>
+  )
+}
+
+/**
+ * Les documents à produire pour ce candidat à cette étape. Générer un DIP ou
+ * une convention imposait d'ouvrir l'ancienne modale d'étape : c'est une
+ * action quotidienne, elle appartient à la fiche.
+ *
+ * Le réglage du modèle (variables, mise en page, aperçu A4) reste dans
+ * Paramètres → Documents — on le règle une fois, on l'utilise cent fois.
+ */
+function BlocModeles({ modeles, onGenerer, busy }: { modeles: ModeleDoc[]; onGenerer?: (id: number, signer: boolean) => void; busy?: boolean }) {
+  if (!modeles.length || !onGenerer) return null
+  return (
+    <div style={{ marginTop: 18, borderTop: '1px solid ' + BD, paddingTop: 14 }}>
+      <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 9 }}>À générer pour ce candidat</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {modeles.map((m) => (
+          <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '11px 14px', background: '#fff', flexWrap: 'wrap' }}>
+            <span>📄</span>
+            <span style={{ flex: 1, minWidth: 120 }}>
+              <span style={{ fontWeight: 600, fontSize: '13px' }}>{m.nom}</span>
+              {m.auto && <span style={{ display: 'block', fontSize: '11.5px', color: VERT, marginTop: 2 }}>Généré et joint automatiquement à la validation de l'étape.</span>}
+            </span>
+            <button disabled={busy} onClick={() => onGenerer(m.id, false)}
+              style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>Générer</button>
+            <button disabled={busy} onClick={() => onGenerer(m.id, true)} title="Générer puis envoyer au candidat pour signature"
+              style={{ flex: '0 0 auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>✍ À signer</button>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
