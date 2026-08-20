@@ -289,6 +289,8 @@ export default function App() {
   const [requal, setRequal] = useState<string | null>(null)
   /** Le parcours ouvert dans la modale unique (index dans s.candidates). */
   const [wizCand, setWizCand] = useState<number | null>(null)
+  /** Étape passée consultée dans la fiche (null = l'étape en cours). */
+  const [ficheVue, setFicheVue] = useState<number | null>(null)
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [addOpen, setAddOpen] = useState(false)
   /** Bascule contact → candidat qui vient d'avoir lieu : annonce le changement
@@ -929,8 +931,8 @@ export default function App() {
     return answeredForms.has(`${c.email.toLowerCase()}|${fid}`) ? 'repondu' : 'attente'
   }
 
-  const ouvrirParcours = (idx: number) => { setWizCand(idx); set({ openCand: idx, stageModalOpen: false, viewStage: null }) }
-  const fermerParcours = () => { setWizCand(null); set({ openCand: null }) }
+  const ouvrirParcours = (idx: number) => { setWizCand(idx); setFicheVue(null); set({ openCand: idx, stageModalOpen: false, viewStage: null }) }
+  const fermerParcours = () => { setWizCand(null); setFicheVue(null); set({ openCand: null }) }
 
   const submitNote = () => {
     const t = s.noteDraft.trim(); if (!t) return
@@ -3408,7 +3410,12 @@ export default function App() {
           même question, c'était un de trop. */}
       {wizCand != null && s.candidates[wizCand] && (() => {
         const w = s.candidates[wizCand]
-        const wi = clamp(w.stageIdx, N)
+        const wIci = clamp(w.stageIdx, N)
+        // L'étape que la fiche MONTRE : celle en cours, ou une étape passée
+        // qu'on consulte en cliquant sa pastille sur le rail. Tout ce que les
+        // onglets affichent en découle — sinon la consultation mentirait, en
+        // montrant les pièces de l'étape en cours sous le nom d'une autre.
+        const wi = ficheVue != null && ficheVue < wIci ? ficheVue : wIci
         const wst = s.stages[wi]
         return (
           <FicheCandidat
@@ -3458,6 +3465,8 @@ export default function App() {
               const t = templates.find((x) => x.id === id)
               if (t && wst) void genStageDoc(w, wst.name, t, signer)
             }}
+            vue={ficheVue}
+            onVue={setFicheVue}
             onRouvrir={async () => {
               // Le serveur sait où le candidat s'était arrêté ; on ne le
               // devine pas ici. Un échec est dit, pas avalé.

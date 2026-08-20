@@ -50,7 +50,7 @@ type Onglet = 'fil' | 'docs' | 'forms'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
-  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, onClose,
+  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, vue = null, onVue, onClose,
 }: {
   c: Candidate
   stages: Stage[]
@@ -78,6 +78,9 @@ export function FicheCandidat({
   onGenerer?: (modeleId: number, signer: boolean) => void
   /** Rouvrir un parcours arrêté — la dernière raison d'aller voir ailleurs. */
   onRouvrir?: () => void
+  /** Étape passée consultée (null = celle en cours) et son sélecteur. */
+  vue?: number | null
+  onVue?: (i: number | null) => void
   onClose: () => void
 }) {
   const [onglet, setOnglet] = useState<Onglet>('fil')
@@ -91,7 +94,11 @@ export function FicheCandidat({
 
   const N = stages.length
   const ici = clamp(c.stageIdx, N)
-  const etape = stages[ici]
+  // L'étape MONTRÉE par les onglets : celle en cours, ou une étape passée
+  // qu'on est venu consulter en cliquant sa pastille sur le rail.
+  const vueIdx = vue != null && vue !== ici ? vue : ici
+  const consultation = vueIdx !== ici
+  const etape = stages[vueIdx]
   const suivante = ici + 1 < N ? stages[ici + 1] : null
   const clos = !!c.closed
   const abouti = isSuccessClosure(c.closureReason)
@@ -146,7 +153,9 @@ export function FicheCandidat({
 
         {/* ---- La ligne, toujours visible : « où en est-on » ne se cherche pas ---- */}
         <div style={{ background: '#FBFAF7', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 18, flex: '0 0 auto' }}>
-          <div style={{ flex: 1, minWidth: 0 }}><ParcoursLigne c={c} stages={stages} /></div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <ParcoursLigne c={c} stages={stages} onEtape={onVue ? (i) => onVue(i === ici ? null : i) : undefined} actif={vue} />
+          </div>
           <div style={{ flex: '0 0 auto', fontSize: '12.5px', maxWidth: 300, textAlign: 'right' }}>
             {clos
               ? <b style={{ color: abouti ? VERT : ACCENT }}>{abouti ? 'Parcours abouti' : (c.closureReason || 'Parcours arrêté')}</b>
@@ -186,6 +195,21 @@ export function FicheCandidat({
             </div>
 
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 20px' }}>
+              {/* On consulte une étape passée : le dire, sinon on croit agir
+                  sur l'étape en cours. */}
+              {consultation && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#EFEDF6', border: '1px solid rgba(75,63,122,.2)', borderRadius: 10, padding: '10px 13px', marginBottom: 12 }}>
+                  <span style={{ fontSize: '12.5px', color: '#4B3F7A', fontWeight: 600 }}>
+                    Consultation de l'étape {vueIdx + 1} · {etape?.name} — déjà franchie.
+                  </span>
+                  {onVue && (
+                    <button onClick={() => onVue(null)}
+                      style={{ marginLeft: 'auto', border: '1px solid rgba(75,63,122,.3)', background: '#fff', color: '#4B3F7A', borderRadius: 999, padding: '5px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                      Revenir à l'étape en cours
+                    </button>
+                  )}
+                </div>
+              )}
               {onglet === 'fil' && (
                 <>
                   <div style={{ display: 'flex', gap: 7, marginBottom: 14, flexWrap: 'wrap' }}>

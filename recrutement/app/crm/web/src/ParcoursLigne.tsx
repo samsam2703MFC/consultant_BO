@@ -13,11 +13,15 @@ const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 const GRIS = '#D8D2C6'
 
-export function ParcoursLigne({ c, stages, libelles = false }: {
+export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif }: {
   c: Candidate
   stages: Stage[]
   /** Afficher le nom de chaque étape sous son point (modale uniquement). */
   libelles?: boolean
+  /** Rendre les étapes DÉJÀ FRANCHIES cliquables, pour les consulter. */
+  onEtape?: (i: number) => void
+  /** L'étape actuellement consultée, si ce n'est pas celle en cours. */
+  actif?: number | null
 }) {
   const N = stages.length
   const ici = clamp(c.stageIdx, N)
@@ -35,6 +39,10 @@ export function ParcoursLigne({ c, stages, libelles = false }: {
       {stages.map((st, i) => {
         const e = etat(i)
         const avant = i > 0 ? etat(i - 1) : null
+        // On ne consulte que ce qui est derrière : une étape à venir n'a rien
+        // à montrer, et la rendre cliquable laisserait croire le contraire.
+        const consultable = !!onEtape && i <= ici
+        const consulte = actif != null && actif === i
         return (
           // Colonnes de largeur ÉGALE, trait en position absolue : c'est la
           // seule façon de garder les libellés sous leur point. Laisser la
@@ -47,7 +55,13 @@ export function ParcoursLigne({ c, stages, libelles = false }: {
                 background: avant === 'reste' ? GRIS : VERT,
               }} />
             )}
-            <span style={{
+            <span
+              onClick={consultable ? (ev) => { ev.stopPropagation(); onEtape!(i) } : undefined}
+              role={consultable ? 'button' : undefined}
+              tabIndex={consultable ? 0 : undefined}
+              onKeyDown={consultable ? (ev) => { if (ev.key === 'Enter') { ev.stopPropagation(); onEtape!(i) } } : undefined}
+              title={consultable ? `Voir l'étape ${i + 1} · ${st.name}` : undefined}
+              style={{
               position: 'relative', zIndex: 1,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               width: taille, height: taille, borderRadius: '50%', margin: '0 auto',
@@ -55,7 +69,8 @@ export function ParcoursLigne({ c, stages, libelles = false }: {
               background: e === 'fait' ? VERT : e === 'ici' ? ACCENT : '#fff',
               border: '2px solid ' + (e === 'fait' ? VERT : e === 'ici' ? ACCENT : GRIS),
               color: e === 'reste' ? '#8A847C' : '#fff',
-              boxShadow: e === 'ici' ? '0 0 0 4px rgba(141,29,44,.14)' : undefined,
+              cursor: consultable ? 'pointer' : undefined,
+              boxShadow: consulte ? '0 0 0 4px rgba(35,34,32,.22)' : e === 'ici' ? '0 0 0 4px rgba(141,29,44,.14)' : undefined,
             }}>{e === 'fait' ? '✓' : i + 1}</span>
             {libelles && (
               <div style={{
