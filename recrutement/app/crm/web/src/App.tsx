@@ -3458,6 +3458,13 @@ export default function App() {
               const t = templates.find((x) => x.id === id)
               if (t && wst) void genStageDoc(w, wst.name, t, signer)
             }}
+            onRouvrir={async () => {
+              // Le serveur sait où le candidat s'était arrêté ; on ne le
+              // devine pas ici. Un échec est dit, pas avalé.
+              const n = await followupReactivate([w.name])
+              if (n > 0) { showFlash(true, `Parcours de ${w.name} rouvert — il reprend là où il s'était arrêté.`); setTimeout(() => window.location.reload(), 900) }
+              else showFlash(false, `Le parcours de ${w.name} n'a pas pu être rouvert. Vérifiez la connexion et réessayez.`)
+            }}
             /* Valider ne referme plus la fiche : c'est une boucle — on valide,
                la fiche montre l'étape suivante, on recommence. La fermer
                laissait réapparaître l'ancien tiroir resté ouvert dessous. */

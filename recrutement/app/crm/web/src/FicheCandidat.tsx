@@ -50,7 +50,7 @@ type Onglet = 'fil' | 'docs' | 'forms'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
-  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onClose,
+  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, onClose,
 }: {
   c: Candidate
   stages: Stage[]
@@ -76,6 +76,8 @@ export function FicheCandidat({
   onRenvoyer: () => void
   /** Générer un document de l'étape pour ce candidat (et l'envoyer à signer). */
   onGenerer?: (modeleId: number, signer: boolean) => void
+  /** Rouvrir un parcours arrêté — la dernière raison d'aller voir ailleurs. */
+  onRouvrir?: () => void
   onClose: () => void
 }) {
   const [onglet, setOnglet] = useState<Onglet>('fil')
@@ -331,7 +333,21 @@ export function FicheCandidat({
         {/* ---- La décision, toujours au même endroit ---- */}
         <div style={{ borderTop: '1px solid ' + BD, background: '#fff', padding: '13px 20px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: '0 0 auto' }}>
           {clos
-            ? <span style={{ fontSize: '12.5px', color: '#8A847C' }}>Ce parcours est clôturé. Rouvrez-le depuis la fiche détaillée si besoin.</span>
+            ? (
+              <>
+                <span style={{ fontSize: '12.5px', color: '#8A847C' }}>
+                  Parcours arrêté{c.closedDate ? ` le ${c.closedDate}` : ''}{c.closureReason ? ` — ${c.closureReason}` : ''}.
+                </span>
+                {/* Rouvrir se faisait dans l'ancienne fiche détaillée : c'était
+                    la dernière raison d'en sortir. */}
+                {onRouvrir && (
+                  <button onClick={onRouvrir} disabled={busy}
+                    style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 10, padding: '10px 16px', fontSize: '13px', fontWeight: 700, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                    ↺ Rouvrir le parcours
+                  </button>
+                )}
+              </>
+            )
             : (
               <>
                 <button onClick={onEncore} disabled={busy || !suivante}
