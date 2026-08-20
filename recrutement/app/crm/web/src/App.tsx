@@ -3497,7 +3497,13 @@ export default function App() {
               const author = user?.name || user?.email || 'Consultant'
               patchCand((x) => { x.notes = [{ text: texte, private: false, author, date: "à l'instant", stageIdx: wi } as Note, ...x.notes]; x.lastActivityAt = nowDb() })
             }}
-            onPlanifier={() => { forceStepRef.current = 'contact'; setWizCand(null); set({ stageModalOpen: true, viewStage: null }) }}
+            onPlanifier={async (quand, motif) => {
+              // Le rappel se pose SANS quitter la fiche : c'était la dernière
+              // action qui la refermait pour ouvrir l'ancienne modale.
+              const rest = await createReminder(w.name, quand.replace('T', ' ') + ':00', motif)
+              if (rest) { setReminders(rest); showFlash(true, `Rappel posé pour ${w.name} — ${motif}.`) }
+              else showFlash(false, `Le rappel de ${w.name} n'a pas pu être enregistré. Vérifiez la connexion et réessayez.`)
+            }}
             /* Recevoir une pièce sans quitter la fiche — même écriture que
                l'ancienne fiche détaillée, au même endroit que la décision. */
             onDoc={(nom, recu, fichier) => {

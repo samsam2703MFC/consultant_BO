@@ -66,7 +66,8 @@ export function FicheCandidat({
   onEcrire: () => void
   onRdv: (quand: string, lieu: string, type: 'telephone' | 'visio' | 'physique') => void
   onNote: (texte: string) => void
-  onPlanifier: () => void
+  /** Poser un rappel interne : quand, et pourquoi. */
+  onPlanifier: (quand: string, motif: string) => void
   /** Marquer une pièce reçue (avec le nom du fichier joint) ou la retirer.
    *  C'était la seule raison d'aller dans l'ancienne fiche détaillée. */
   onDoc: (nom: string, recu: boolean, fichier?: string) => void
@@ -88,6 +89,9 @@ export function FicheCandidat({
   const [note, setNote] = useState('')
   const [rdvOuvert, setRdvOuvert] = useState(false)
   const [formOuvert, setFormOuvert] = useState<number | null>(null)
+  const [rappelOuvert, setRappelOuvert] = useState(false)
+  const [rappelQuand, setRappelQuand] = useState('')
+  const [rappelMotif, setRappelMotif] = useState('')
   const [quand, setQuand] = useState('')
   const [lieu, setLieu] = useState('')
   const [typeRdv, setTypeRdv] = useState<'telephone' | 'visio' | 'physique'>('physique')
@@ -180,10 +184,28 @@ export function FicheCandidat({
             <div style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 10, padding: '11px 13px', fontSize: '12.5px' }}>
               <b style={{ fontWeight: 600 }}>Rien de prévu</b>
               <div style={{ color: '#8A847C', marginTop: 3, lineHeight: 1.5 }}>Ce dossier ne reviendra pas de lui-même.</div>
-              <button onClick={onPlanifier}
-                style={{ width: '100%', marginTop: 9, border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '9px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
-                + Planifier un rappel
-              </button>
+              {/* Poser un rappel fermait la fiche pour ouvrir l'ancienne
+                  modale. Deux champs suffisent : quand, et pourquoi. */}
+              {!rappelOuvert ? (
+                <button onClick={() => setRappelOuvert(true)}
+                  style={{ width: '100%', marginTop: 9, border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '9px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                  + Planifier un rappel
+                </button>
+              ) : (
+                <div style={{ marginTop: 9, display: 'flex', flexDirection: 'column', gap: 7 }}>
+                  <input type="datetime-local" value={rappelQuand} onChange={(e) => setRappelQuand(e.target.value)}
+                    style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '7px 9px' }} />
+                  <input value={rappelMotif} onChange={(e) => setRappelMotif(e.target.value)} placeholder="Motif (rappeler, relancer…)"
+                    style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '7px 9px' }} />
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button onClick={() => { setRappelOuvert(false); setRappelQuand(''); setRappelMotif('') }}
+                      style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
+                    <button disabled={!rappelQuand || busy}
+                      onClick={() => { onPlanifier(rappelQuand, rappelMotif.trim() || 'À rappeler'); setRappelOuvert(false); setRappelQuand(''); setRappelMotif('') }}
+                      style={{ flex: 1, border: 'none', background: rappelQuand ? ACCENT : '#C7C1B6', color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: rappelQuand && !busy ? 'pointer' : 'default', fontFamily: FONT }}>Poser le rappel</button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
