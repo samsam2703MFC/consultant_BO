@@ -28,14 +28,26 @@ const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 export type FilItem = { icon: string; title: string; sub: string; when: string }
 /** Une pièce attendue à l'étape en cours. */
 export type PieceDoc = { nom: string; requis: boolean; recu: boolean; quand?: string }
-/** Un questionnaire rempli par le candidat, avec le détail de ses réponses. */
-export type Questionnaire = { nom: string; quand: string; reponses: number; detail?: { label: string; value: string }[] }
+/**
+ * Un questionnaire de l'étape. Soit le candidat y a répondu — on montre alors
+ * ses réponses —, soit il est encore attendu, et on peut le remplir avec lui
+ * au téléphone. Les deux cas vivaient dans deux écrans différents.
+ */
+export type Questionnaire = {
+  nom: string
+  quand?: string
+  reponses?: number
+  detail?: { label: string; value: string }[]
+  /** Attendu à l'étape mais pas encore rempli. */
+  attendu?: boolean
+  formId?: number
+}
 
 type Onglet = 'fil' | 'docs' | 'forms'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, busy,
-  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onClose,
+  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onClose,
 }: {
   c: Candidate
   stages: Stage[]
@@ -53,6 +65,10 @@ export function FicheCandidat({
   /** Marquer une pièce reçue (avec le nom du fichier joint) ou la retirer.
    *  C'était la seule raison d'aller dans l'ancienne fiche détaillée. */
   onDoc: (nom: string, recu: boolean, fichier?: string) => void
+  /** Le candidat est au téléphone : on saisit ses réponses à sa place. */
+  onRemplir: (formId: number) => void
+  /** Renvoyer l'e-mail de l'étape en cours (avec son aperçu). */
+  onRenvoyer: () => void
   onClose: () => void
 }) {
   const [onglet, setOnglet] = useState<Onglet>('fil')
@@ -167,6 +183,9 @@ export function FicheCandidat({
                     <button onClick={() => onAppel('repondu')} style={chip}>📞 Répondu</button>
                     <button onClick={() => onAppel('sans_reponse')} style={chip}>📞 Sans réponse</button>
                     <button onClick={onEcrire} style={chip}>✉️ Écrire</button>
+                    {/* Renvoyer l'e-mail de l'étape : il fallait ouvrir
+                        l'ancienne modale pour le retrouver. */}
+                    <button onClick={onRenvoyer} title="Renvoyer l'e-mail de cette étape (aperçu avant envoi)" style={chip}>↻ Renvoyer l'e-mail</button>
                     <button onClick={() => setRdvOuvert((v) => !v)} style={chip}>📅 Rendez-vous</button>
                     <button onClick={() => setNoteOuverte((v) => !v)} style={chip}>✎ Note</button>
                   </div>
@@ -252,19 +271,34 @@ export function FicheCandidat({
 
               {onglet === 'forms' && (
                 forms.length === 0
-                  ? <Vide texte="Aucun questionnaire rempli par ce candidat." />
+                  ? <Vide texte="Aucun questionnaire à cette étape." />
                   : forms.map((f, i) => {
                     const ouvert = formOuvert === i
                     return (
-                      <div key={i} style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, marginBottom: 8, fontSize: '13px', background: '#fff', overflow: 'hidden' }}>
-                        {/* Les réponses se lisent ICI : elles n'étaient visibles
-                            que dans l'ancienne modale d'étape. */}
-                        <button onClick={() => setFormOuvert(ouvert ? null : i)} aria-expanded={ouvert}
-                          style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', border: 'none', background: 'none', cursor: f.detail?.length ? 'pointer' : 'default', fontFamily: FONT, textAlign: 'left' }}>
+                      <div key={i} style={{ border: '1px solid ' + (f.attendu ? 'rgba(138,98,21,.28)' : 'rgba(35,34,32,.12)'), borderRadius: 10, marginBottom: 8, fontSize: '13px', background: f.attendu ? '#FEFBF4' : '#fff', overflow: 'hidden' }}>
+                        {/* Les réponses se lisent ICI, et un questionnaire encore
+                            attendu se remplit ICI : les deux n'existaient que
+                            dans l'ancienne modale d'étape. */}
+                        <button onClick={() => !f.attendu && setFormOuvert(ouvert ? null : i)} aria-expanded={ouvert}
+                          style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', border: 'none', background: 'none', cursor: !f.attendu && f.detail?.length ? 'pointer' : 'default', fontFamily: FONT, textAlign: 'left' }}>
                           <span>📝</span>
                           <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{f.nom}</span>
-                          <span style={{ color: '#8A847C', fontSize: '12px' }}>{f.reponses} réponse{f.reponses > 1 ? 's' : ''} · {f.quand}</span>
-                          {!!f.detail?.length && <span style={{ color: '#B8B2A8', transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>}
+                          {f.attendu ? (
+                            <>
+                              <span style={{ borderRadius: 999, padding: '3px 10px', fontSize: '11px', fontWeight: 700, background: '#FBF6EC', color: AMBRE, flex: '0 0 auto' }}>en attente</span>
+                              {f.formId != null && (
+                                <span onClick={(e) => { e.stopPropagation(); onRemplir(f.formId!) }} role="button" tabIndex={0}
+                                  onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onRemplir(f.formId!) } }}
+                                  title="Le candidat est au téléphone ? Posez-lui les questions et saisissez ses réponses."
+                                  style={{ flex: '0 0 auto', border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 999, padding: '6px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>📞 Remplir avec le candidat</span>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <span style={{ color: '#8A847C', fontSize: '12px' }}>{f.reponses} réponse{(f.reponses ?? 0) > 1 ? 's' : ''} · {f.quand}</span>
+                              {!!f.detail?.length && <span style={{ color: '#B8B2A8', transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>}
+                            </>
+                          )}
                         </button>
                         {ouvert && !!f.detail?.length && (
                           <div style={{ borderTop: '1px dashed rgba(35,34,32,.14)', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10, background: '#FCFBF8' }}>

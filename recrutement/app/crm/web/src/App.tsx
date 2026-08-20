@@ -3422,14 +3422,32 @@ export default function App() {
               const ds = w.docState[wi + '|' + d.name]
               return { nom: d.name, requis: !!d.required, recu: !!(ds && ds.received) }
             })}
-            forms={candFormAnswers.map((a) => ({
-              nom: a.formName,
-              quand: frDateTime(a.submittedAt),
-              reponses: a.answers.length,
-              // Le détail voyage avec : les réponses se lisaient uniquement
-              // dans l'ancienne modale d'étape, qu'on est en train de retirer.
-              detail: a.answers.map((r) => ({ label: r.label, value: r.value })),
-            }))}
+            /* Les questionnaires de l'étape : ceux auxquels il a répondu (avec
+               leurs réponses) ET ceux encore attendus, qu'on peut remplir avec
+               lui au téléphone. Les deux vivaient dans deux écrans séparés. */
+            forms={(() => {
+              const repondus = candFormAnswers.map((a) => ({
+                nom: a.formName,
+                quand: frDateTime(a.submittedAt),
+                reponses: a.answers.length,
+                detail: a.answers.map((r) => ({ label: r.label, value: r.value })),
+                formId: a.formId,
+              }))
+              const dejaLa = new Set(repondus.map((r) => r.formId))
+              const attendus = stageModules
+                .filter((sm) => sm.stageIdx === wi && sm.enabled && sm.moduleKey === 'questionnaire')
+                .map((sm) => ({ sm, fid: Number((sm.config as { formId?: number } | null)?.formId ?? 0) }))
+                .filter(({ fid }) => fid > 0 && !dejaLa.has(fid))
+                .map(({ sm, fid }) => ({ nom: sm.title || `Questionnaire #${fid}`, attendu: true, formId: fid }))
+              return [...attendus, ...repondus]
+            })()}
+            onRemplir={async (fid) => {
+              if (!w.email) { showFlash(false, `Renseignez l'e-mail de ${w.name} dans sa fiche pour saisir ses réponses.`); return }
+              const f = (await listForms(true)).find((x) => x.id === fid)
+              if (!f) { showFlash(false, 'Questionnaire introuvable — vérifiez Paramètres → Formulaires.'); return }
+              setFormFill({ form: f, email: w.email, cand: w.name })
+            }}
+            onRenvoyer={() => { if (wst) void sendStageEmail(w, wst, wi, { noEmail: `Renseignez l'e-mail de ${w.name} pour lui renvoyer ce message.` }) }}
             /* Valider ne referme plus la fiche : c'est une boucle — on valide,
                la fiche montre l'étape suivante, on recommence. La fermer
                laissait réapparaître l'ancien tiroir resté ouvert dessous. */
