@@ -7586,18 +7586,16 @@ try {
         $row = $st->fetch();
         db()->prepare("UPDATE crm_reminders SET status = 'fait', done_at = NOW(), done_by = ? WHERE id = ? AND status = 'ouvert'")
             ->execute([mb_substr((string) ($u['name'] ?? ''), 0, 160), (int) $m[1]]);
-        // Sans relance cyclique, un C ou un D sort définitivement de la file dès
-        // le premier appel traité — alors que sa doctrine est justement de
-        // revenir tous les 15 / 30 jours. La case « Relance automatique » de
-        // Paramètres → Priorités repose le rappel suivant, au délai du palier.
-        $next = null;
-        $tier = $row ? priority_tier((string) $row['priority']) : null;
-        if ($tier && !empty($tier['repeat'])) {
-            $next = reminder_create((string) $row['candidate'], (string) $row['priority'], 'Relance périodique');
-        }
-        audit_log('reminder_done', 'reminder', (string) $m[1], ['next' => $next]);
+        // « Fait » veut dire fait. Les priorités C et D reposaient aussitôt un
+        // rappel identique (« Relance périodique ») : la ligne disparaissait et
+        // réapparaissait dans la même seconde, et le consultant en concluait —
+        // à raison — que le bouton ne marchait pas. Le classement A/B/C/D a été
+        // retiré du produit ; sa relance cyclique le suivait de peu.
+        //
+        // Ce qu'on veut revoir se replanifie à la main, comme tout le reste.
+        audit_log('reminder_done', 'reminder', (string) $m[1], ['candidat' => (string) ($row['candidate'] ?? '')]);
         reminders_gcal_sync();
-        out(['ok' => true, 'rescheduled' => $next !== null, 'reminders' => reminders_open()]);
+        out(['ok' => true, 'rescheduled' => false, 'reminders' => reminders_open()]);
     }
 
     /* --- carrousel « En images » de la page franchise (fl_photos) --- */
