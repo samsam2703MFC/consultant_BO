@@ -50,7 +50,7 @@ type Onglet = 'fil' | 'docs' | 'forms'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
-  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, vue = null, onVue, onClose,
+  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelFait, vue = null, onVue, onClose,
 }: {
   c: Candidate
   stages: Stage[]
@@ -68,6 +68,10 @@ export function FicheCandidat({
   onNote: (texte: string) => void
   /** Poser un rappel interne : quand, et pourquoi. */
   onPlanifier: (quand: string, motif: string) => void
+  /** Le rappel ouvert le plus proche, s'il y en a un. */
+  rappel?: { quand: string; motif: string; retard: boolean } | null
+  /** Le refermer — il n'y a plus de bloc « Rappels » dans les Rendez-vous. */
+  onRappelFait?: () => void
   /** Marquer une pièce reçue (avec le nom du fichier joint) ou la retirer.
    *  C'était la seule raison d'aller dans l'ancienne fiche détaillée. */
   onDoc: (nom: string, recu: boolean, fichier?: string) => void
@@ -89,6 +93,7 @@ export function FicheCandidat({
   const [note, setNote] = useState('')
   const [rdvOuvert, setRdvOuvert] = useState(false)
   const [formOuvert, setFormOuvert] = useState<number | null>(null)
+  const rappelEnRetard = !!rappel?.retard
   const [rappelOuvert, setRappelOuvert] = useState(false)
   const [rappelQuand, setRappelQuand] = useState('')
   const [rappelMotif, setRappelMotif] = useState('')
@@ -181,7 +186,22 @@ export function FicheCandidat({
             {/* La carte la plus importante : sans rien de prévu, un dossier
                 disparaît. On le dit, et on propose de le rattraper. */}
             <p style={lb}>Prochaine étape</p>
-            <div style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 10, padding: '11px 13px', fontSize: '12.5px' }}>
+            <div style={{ border: '1px solid ' + (rappel ? (rappelEnRetard ? 'rgba(155,44,44,.3)' : 'rgba(26,102,41,.28)') : 'rgba(35,34,32,.14)'), background: rappel ? (rappelEnRetard ? '#FDF5F5' : '#F4FAF5') : '#fff', borderRadius: 10, padding: '11px 13px', fontSize: '12.5px' }}>
+              {/* Un rappel EXISTANT s'affichait « Rien de prévu » : la carte ne
+                  lisait que l'absence, jamais la présence. */}
+              {rappel ? (
+                <>
+                  <b style={{ fontWeight: 600, color: rappelEnRetard ? '#9B2C2C' : '#1A6629' }}>{rappel.quand}</b>
+                  <div style={{ color: '#5C5950', marginTop: 3, lineHeight: 1.5 }}>{rappel.motif}</div>
+                  {onRappelFait && (
+                    <button onClick={onRappelFait} disabled={busy}
+                      style={{ width: '100%', marginTop: 9, border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 9, padding: '8px 12px', fontSize: '12.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                      📞 Fait
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
               <b style={{ fontWeight: 600 }}>Rien de prévu</b>
               <div style={{ color: '#8A847C', marginTop: 3, lineHeight: 1.5 }}>Ce dossier ne reviendra pas de lui-même.</div>
               {/* Poser un rappel fermait la fiche pour ouvrir l'ancienne
@@ -205,6 +225,8 @@ export function FicheCandidat({
                       style={{ flex: 1, border: 'none', background: rappelQuand ? ACCENT : '#C7C1B6', color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: rappelQuand && !busy ? 'pointer' : 'default', fontFamily: FONT }}>Poser le rappel</button>
                   </div>
                 </div>
+              )}
+                </>
               )}
             </div>
           </div>

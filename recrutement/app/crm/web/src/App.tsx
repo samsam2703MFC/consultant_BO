@@ -1314,10 +1314,36 @@ export default function App() {
   /* Les lignes de l'écran Parcours : tout le monde sauf les dossiers clos, du
      plus longtemps immobile au plus récent — ce qui n'a pas bougé depuis des
      semaines mérite d'être vu en premier. */
-  const lignes = useMemo(() => s.candidates
-    .map((c, idx) => ({ c, idx }))
-    .filter(({ c }) => !c.closed && !c.autoArchived)
-    .sort((a, b) => bouge(a.c) - bouge(b.c)), [s.candidates])
+  /** Le prochain rappel ouvert de chaque candidat — celui qui tombe le plus tôt. */
+  const prochainRappel = useMemo(() => {
+    const m = new Map<string, Reminder>()
+    for (const r of reminders) {
+      const v = m.get(r.candidate)
+      if (!v || r.dueAt < v.dueAt) m.set(r.candidate, r)
+    }
+    return m
+  }, [reminders])
+  /** Tri de la liste : par immobilité (défaut) ou par date de rappel. */
+  const [triCle, setTriCle] = useState<'mouvement' | 'rappel'>('mouvement')
+  const [triAsc, setTriAsc] = useState(true)
+  const lignes = useMemo(() => {
+    const base = s.candidates
+      .map((c, idx) => ({ c, idx }))
+      .filter(({ c }) => !c.closed && !c.autoArchived)
+    const cle = ({ c }: { c: Candidate }) => triCle === 'mouvement'
+      ? bouge(c)
+      // Sans rappel, la valeur est l'infini : ces dossiers tombent en fin de
+      // liste dans les deux sens, plutôt que de squatter la tête en
+      // décroissant — ce qu'on trie ici, c'est ce qui est PRÉVU.
+      : (prochainRappel.get(c.name) ? new Date(prochainRappel.get(c.name)!.dueAt.replace(' ', 'T')).getTime() : Number.POSITIVE_INFINITY)
+    return base.sort((x, y) => {
+      const a = cle(x), b = cle(y)
+      if (a === b) return 0
+      if (!isFinite(a)) return 1
+      if (!isFinite(b)) return -1
+      return triAsc ? a - b : b - a
+    })
+  }, [s.candidates, triCle, triAsc, prochainRappel])
   const cur = s.openIdx == null ? null : s.stages[s.openIdx]
   const ci = s.openCand
   const cd = ci == null ? null : s.candidates[ci]
@@ -1559,6 +1585,21 @@ export default function App() {
                   <p style={{ fontSize: '13px', color: '#8A847C', margin: '6px 0 0', lineHeight: 1.6 }}>
                     Une ligne = un parcours. Le point plein dit où on en est ; cliquez n'importe où sur la ligne.
                   </p>
+                  {/* Le tri : par immobilité (ce qui dort) ou par rappel (ce
+                      qui est prévu). Les rappels vivaient dans l'écran
+                      Rendez-vous, loin des dossiers qu'ils concernent. */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 12, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Trier par</span>
+                    {([['mouvement', 'Immobilité'], ['rappel', 'Prochain rappel']] as const).map(([k, lbl]) => (
+                      <button key={k} onClick={() => setTriCle(k)}
+                        style={{ border: '1px solid ' + (triCle === k ? ACCENT : 'rgba(35,34,32,.16)'), background: triCle === k ? ACCENT : '#fff', color: triCle === k ? '#fff' : '#5C5950', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{lbl}</button>
+                    ))}
+                    <button onClick={() => setTriAsc((v) => !v)}
+                      title={triAsc ? 'Croissant — du plus proche au plus lointain' : 'Décroissant — du plus lointain au plus proche'}
+                      style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '5px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                      {triAsc ? '↑ Croissant' : '↓ Décroissant'}
+                    </button>
+                  </div>
                 </div>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: '0 0 auto' }}>
                   {/* Le Parcours ne montre que les dossiers vivants : le chemin
@@ -1605,6 +1646,26 @@ export default function App() {
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <ParcoursLigne c={c} stages={s.stages} />
                     <span style={{ display: 'block', fontSize: '11.5px', color: '#5C5950', marginTop: 7 }}>{ouLigne(c, s.stages)}</span>
+                  </span>
+                  {/* Colonne dédiée, largeur fixe : la date de rappel doit
+                      s'aligner d'une ligne à l'autre pour se comparer d'un
+                      coup d'œil. */}
+                  <span style={{ flex: '0 0 132px', width: 132, textAlign: 'right' }}>
+                    {(() => {
+                      const r = prochainRappel.get(c.name)
+                      if (!r) return <span style={{ fontSize: '11.5px', color: '#C7C1B6' }}>aucun rappel</span>
+                      const t = new Date(r.dueAt.replace(' ', 'T'))
+                      const retard = t.getTime() < Date.now()
+                      return (
+                        <span title={`${r.reason} · ${dueLabel(r.dueAt)}`}>
+                          <span style={{ display: 'block', fontSize: '10px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }}>Rappel</span>
+                          <span style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: retard ? '#9B2C2C' : '#232220', marginTop: 2 }}>
+                            {t.toLocaleDateString('fr-BE', { day: '2-digit', month: 'short' })}
+                          </span>
+                          <span style={{ display: 'block', fontSize: '10.5px', color: retard ? '#9B2C2C' : '#8A847C' }}>{retard ? 'en retard' : t.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}</span>
+                        </span>
+                      )
+                    })()}
                   </span>
                 </button>
               ))}
@@ -1726,10 +1787,6 @@ export default function App() {
           {s.view === 'rendezvous' && (
             <Appointments
               candidates={s.candidates} stages={s.stages}
-              reminders={reminders}
-              onReminderDone={onReminderDone}
-              onOpenMail={openCandidateMail}
-              onStopCandidate={openCandidateStop}
               focusProspect={apptFocus}
               onFocusConsumed={() => setApptFocus(null)}
             />
@@ -3464,6 +3521,15 @@ export default function App() {
             onGenerer={(id, signer) => {
               const t = templates.find((x) => x.id === id)
               if (t && wst) void genStageDoc(w, wst.name, t, signer)
+            }}
+            rappel={(() => {
+              const r = prochainRappel.get(w.name)
+              if (!r) return null
+              return { quand: dueLabel(r.dueAt), motif: r.reason, retard: new Date(r.dueAt.replace(' ', 'T')).getTime() < Date.now() }
+            })()}
+            onRappelFait={() => {
+              const r = prochainRappel.get(w.name)
+              if (r) onReminderDone(r.id)
             }}
             vue={ficheVue}
             onVue={setFicheVue}

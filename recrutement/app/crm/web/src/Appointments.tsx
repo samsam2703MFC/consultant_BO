@@ -4,9 +4,7 @@ import {
   listAppointments, saveAppointment, deleteAppointment, getSettings, saveSettings, locationText,
   APPT_TYPES, apptTypeLabel,
   type Appointment, type ApptStatus, type ApptType, type AiSettings, type AppLocation,
-  type Reminder,
 } from './api'
-import { dueLabel } from './Priority'
 import type { Stage } from './data'
 
 const ACCENT = '#8D1D2C'
@@ -56,12 +54,8 @@ export const apptTypeChip = (t?: string | null): React.CSSProperties => ({
   color: t === 'visio' ? '#4B3F7A' : t === 'telephone' ? '#6b4420' : '#1A6629',
 })
 
-export default function Appointments({ candidates, stages, reminders = [], onReminderDone, onOpenMail, onStopCandidate, focusProspect, onFocusConsumed }: {
+export default function Appointments({ candidates, stages, focusProspect, onFocusConsumed }: {
   candidates: ProspectLite[]; stages: Stage[]
-  reminders?: Reminder[]
-  onReminderDone?: (id: number) => void
-  onOpenMail?: (candidate: string) => void
-  onStopCandidate?: (candidate: string) => void
   /** Ouvre d'emblée un brouillon de rendez-vous pour ce candidat (file du jour). */
   focusProspect?: string | null
   onFocusConsumed?: () => void
@@ -76,18 +70,6 @@ export default function Appointments({ candidates, stages, reminders = [], onRem
   const [tab, setTab] = useState<'list' | 'cal'>('list')
   const [calMode, setCalMode] = useState<'WEEK' | 'MONTH'>('MONTH')
   const [help, setHelp] = useState(false)
-  // Rappels groupés par jour : sans cela, une échéance lointaine se perd sous
-  // les dizaines de rappels du jour le plus proche.
-  const [openDays, setOpenDays] = useState<Record<string, boolean>>({})
-  const remGroups = useMemo(() => {
-    const m = new Map<string, Reminder[]>()
-    reminders.forEach((r) => {
-      const k = r.dueAt.slice(0, 10)
-      const list = m.get(k); if (list) list.push(r); else m.set(k, [r])
-    })
-    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b))
-  }, [reminders])
-
   const reload = async () => {
     setLoading(true)
     const { appointments, gcalConfigured } = await listAppointments()
@@ -214,68 +196,11 @@ export default function Appointments({ candidates, stages, reminders = [], onRem
         )}
       </div>
 
-      {/* Rappels internes — qui rappeler et quand. Rien n'est envoyé au
-          candidat : ces lignes disent seulement à l'équipe quoi faire. */}
-      {tab === 'list' && reminders.length > 0 && (
-        <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, marginBottom: 18, overflow: 'hidden' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '11px 16px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)' }}>
-            <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#232220' }}>⏰ Rappels internes</span>
-            <span style={{ fontSize: '11px', fontWeight: 700, background: ACCENT, color: '#fff', borderRadius: 999, padding: '1px 8px' }}>{reminders.length}</span>
-            {/* Deux natures cohabitaient sans le dire : ce qu'on a promis au
-                candidat (un rendez-vous) et ce qu'on se note à soi-même. */}
-            <span style={{ fontSize: '11.5px', color: '#8A847C' }}>· ce ne sont pas des rendez-vous : rien n'est envoyé au candidat, il n'est au courant de rien</span>
-          </div>
-          {remGroups.map(([day, rows], gi) => {
-            const open = openDays[day] ?? gi === 0     // le jour le plus proche est déplié
-            const dayLate = toDate(rows[0].dueAt).getTime() < Date.now()
-            return (
-              <div key={day}>
-                <button onClick={() => setOpenDays((o) => ({ ...o, [day]: !open }))} aria-expanded={open}
-                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 9, padding: '9px 16px', border: 'none', borderTop: '1px solid rgba(35,34,32,.08)', background: dayLate ? '#FDF5F5' : '#F9F8F5', cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A847C" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"
-                    style={{ flex: '0 0 auto', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .2s ease' }}><path d="m9 18 6-6-6-6" /></svg>
-                  <span style={{ fontSize: '12.5px', fontWeight: 700, color: dayLate ? '#9B2C2C' : '#232220', textTransform: 'capitalize' }}>
-                    {toDate(rows[0].dueAt).toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long' })}
-                  </span>
-                  <span style={{ fontSize: '11px', fontWeight: 700, background: dayLate ? '#9B2C2C' : '#E4DFD6', color: dayLate ? '#fff' : '#5C5950', borderRadius: 999, padding: '1px 8px' }}>{rows.length}</span>
-                  {dayLate && <span style={{ fontSize: '11.5px', color: '#9B2C2C' }}>en retard</span>}
-                </button>
-                {open && rows.map((r) => {
-                  const late = toDate(r.dueAt).getTime() < Date.now()
-                  return (
-              <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', borderTop: '1px solid rgba(35,34,32,.06)', background: late ? '#FDF5F5' : undefined }}>
-                <span style={{ flex: '0 0 auto', width: 92, fontSize: '11px', fontWeight: 700, color: late ? '#9B2C2C' : '#5C5950' }}>
-                  {late ? 'En retard' : 'À venir'}
-                </span>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {r.candidate}{r.zone ? <span style={{ fontWeight: 400, color: '#8A847C' }}> · {r.zone}</span> : null}
-                  </span>
-                  <span style={{ display: 'block', fontSize: '11.5px', color: late ? '#9B2C2C' : '#8A847C' }}>{r.reason} · {dueLabel(r.dueAt)}</span>
-                </span>
-                <span style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                  {onReminderDone && (
-                    <button onClick={() => onReminderDone(r.id)} style={btn()}
-                      title="Marquer ce rappel comme traité">📞 Fait</button>
-                  )}
-                  {/* Retirer la ligne = sortir le candidat de la course. On ne
-                      supprime pas le rappel en douce : on ouvre sa fiche sur le
-                      bouton d'arrêt, pour que le motif soit saisi. Les rappels
-                      d'un parcours arrêté disparaissent ensuite d'eux-mêmes. */}
-                  {onStopCandidate && (
-                    <button onClick={() => onStopCandidate(r.candidate)} aria-label={`Retirer ${r.candidate} du suivi`}
-                      title="Retirer cette ligne — ouvre la fiche du candidat sur « Arrêter le parcours »"
-                      style={{ ...btn(), color: '#9B2C2C', borderColor: 'rgba(155,44,44,.25)' }}>✕</button>
-                  )}
-                </span>
-              </div>
-                  )
-                })}
-              </div>
-            )
-          })}
-        </div>
-      )}
+      {/* Les rappels ne vivent plus ici. Une date de rappel se lit sur la
+          ligne du candidat, dans le Parcours, avec un tri dédié : c'est le
+          dossier qui la porte, pas l'agenda. Un rendez-vous engage le
+          candidat ; un rappel n'engage que nous. Les mélanger dans le même
+          écran était la première cause d'incompréhension. */}
 
       {/* Recherche et filtres : la liste devient vite trop longue pour l'œil. */}
       {tab === 'list' && items.length > 0 && (
@@ -285,7 +210,6 @@ export default function Appointments({ candidates, stages, reminders = [], onRem
           <Segmented value={fType} onChange={setFType} options={[{ v: 'tous' as const, label: 'Tous' }, ...APPT_TYPES.map((t) => ({ v: t.value, label: `${t.icon} ${t.label}` }))]} />
         </div>
       )}
-
       {tab === 'cal' ? (
         embedSrc ? (
           <div>
