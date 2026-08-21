@@ -4400,17 +4400,63 @@ function stage_attachments_list(?string $prospect, ?string $stageLabel, ?int $st
  * y faire depuis l'application. On garde le disque quand il marche (c'est plus
  * léger), et on tombe en base quand il refuse.
  */
+/**
+ * La colonne de repli est-elle utilisable sur cette table ?
+ *
+ * On tente l'ajout une fois, puis on VÉRIFIE. Avaler l'échec en silence était
+ * une faute : sur un hébergement sans privilège ALTER, la colonne n'existe
+ * pas, l'insertion la référence quand même, et l'utilisateur reçoit une
+ * erreur 500 opaque là où il attendait son PDF.
+ */
+function upload_data_col(string $table): bool
+{
+    static $cache = [];
+    if (isset($cache[$table])) return $cache[$table];
+    $ok = false;
+    try {
+        $ok = (bool) db()->query("SHOW COLUMNS FROM `$table` LIKE 'data'")->fetch();
+        if (!$ok) {
+            try { db()->exec("ALTER TABLE `$table` ADD COLUMN data LONGBLOB NULL"); } catch (Throwable $e) { /* pas le droit */ }
+            $ok = (bool) db()->query("SHOW COLUMNS FROM `$table` LIKE 'data'")->fetch();
+        }
+    } catch (Throwable $e) { $ok = false; }
+    return $cache[$table] = $ok;
+}
+
 function ensure_upload_fallback_schema(): void
 {
-    static $fait = false;
-    if ($fait) return;
-    $fait = true;
-    foreach (['crm_stage_files', 'crm_template_files'] as $t) {
-        try {
-            $has = (bool) db()->query("SHOW COLUMNS FROM $t LIKE 'data'")->fetch();
-            if (!$has) db()->exec("ALTER TABLE $t ADD COLUMN data LONGBLOB NULL");
-        } catch (Throwable $e) { /* table absente : elle naîtra avec la colonne */ }
+    upload_data_col('crm_stage_files');
+    upload_data_col('crm_template_files');
+}
+
+/** Ce que le serveur permet vraiment — pour diagnostiquer un upload qui refuse. */
+function upload_diag(): array
+{
+    $d = [];
+    foreach (['stage-files', 'template-files'] as $sous) {
+        $dir = __DIR__ . '/../uploads/' . $sous;
+        $d['dossiers'][$sous] = [
+            'chemin' => $dir,
+            'existe' => is_dir($dir),
+            'inscriptible' => is_dir($dir) && is_writable($dir),
+        ];
     }
+    $d['repli_base'] = [
+        'crm_stage_files' => upload_data_col('crm_stage_files'),
+        'crm_template_files' => upload_data_col('crm_template_files'),
+    ];
+    $d['php'] = [
+        'upload_max_filesize' => ini_get('upload_max_filesize'),
+        'post_max_size' => ini_get('post_max_size'),
+        'file_uploads' => ini_get('file_uploads') ? 'on' : 'off',
+    ];
+    try { $d['mysql']['max_allowed_packet'] = (int) db()->query("SELECT @@max_allowed_packet")->fetchColumn(); }
+    catch (Throwable $e) { $d['mysql']['max_allowed_packet'] = null; }
+    $ok = ($d['dossiers']['stage-files']['inscriptible'] ?? false) || ($d['repli_base']['crm_stage_files'] ?? false);
+    $d['verdict'] = $ok
+        ? "Un téléversement d'annexe d'étape peut aboutir."
+        : "Aucun chemin disponible : ni disque inscriptible, ni colonne de repli en base (privilège ALTER manquant ?).";
+    return $d;
 }
 
 /**
@@ -4515,17 +4561,33 @@ function stage_file_upload(array $b): int
     $allowed = ['pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
     if (!isset($allowed[$ext])) out(['error' => 'bad_type', 'detail' => 'Type non accepté (' . ($ext ?: 'inconnu') . '). Formats : PDF, JPG, PNG, WEBP, DOCX.'], 422);
     if ((int) $f['size'] > 25 * 1024 * 1024) out(['error' => 'too_large', 'detail' => 'Fichier supérieur à 25 Mo.'], 413);
-    ensure_upload_fallback_schema();
     $range = ranger_fichier_upload($f, 'stage-files', $ext);
+    $enBase = $range['path'] === '' && $range['data'] !== null;
     if ($range['path'] === '' && $range['data'] === null) {
-        out(['error' => 'save_failed', 'detail' => "Enregistrement du fichier impossible sur le serveur."], 500);
+        out(['error' => 'save_failed', 'detail' => "Le fichier n'a pas pu être lu à la réception."], 500);
+    }
+    // Le disque a refusé ET la base ne peut pas prendre le relais : on le dit
+    // en nommant les deux causes, au lieu d'un 500 muet.
+    if ($enBase && !upload_data_col('crm_stage_files')) {
+        out(['error' => 'no_storage', 'detail' => "Le dossier d'upload n'est pas inscriptible ET la colonne de secours en base n'a pas pu être créée (privilège ALTER manquant). Ouvrez /crm/api/uploads/diag pour le détail."], 500);
     }
     $label = mb_substr(trim((string) ($b['name'] ?? ($f['name'] ?? 'Annexe'))), 0, 200) ?: 'Annexe';
     // Le nom garde son extension quand le contenu vit en base : c'est elle qui
     // nomme la pièce jointe et qui dit au candidat ce qu'il ouvre.
-    if ($range['path'] === '' && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $label)) $label .= '.' . $ext;
-    db()->prepare('INSERT INTO crm_stage_files (stage_idx, name, file_path, mime, data) VALUES (?,?,?,?,?)')
-        ->execute([(int) ($b['stageIdx'] ?? 0), $label, $range['path'], $allowed[$ext], $range['data']]);
+    if ($enBase && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $label)) $label .= '.' . $ext;
+    try {
+        if ($enBase) {
+            db()->prepare('INSERT INTO crm_stage_files (stage_idx, name, file_path, mime, data) VALUES (?,?,?,?,?)')
+                ->execute([(int) ($b['stageIdx'] ?? 0), $label, '', $allowed[$ext], $range['data']]);
+        } else {
+            db()->prepare('INSERT INTO crm_stage_files (stage_idx, name, file_path, mime) VALUES (?,?,?,?)')
+                ->execute([(int) ($b['stageIdx'] ?? 0), $label, $range['path'], $allowed[$ext]]);
+        }
+    } catch (Throwable $e) {
+        // Cause la plus fréquente ici : le paquet MySQL est plus petit que le
+        // fichier. On la nomme, elle se règle en une ligne de configuration.
+        out(['error' => 'db_failed', 'detail' => "Enregistrement en base refusé : " . $e->getMessage()], 500);
+    }
     return (int) db()->lastInsertId();
 }
 
@@ -5429,17 +5491,29 @@ function template_file_upload(array $b): int
     $allowed = ['pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
     if (!isset($allowed[$ext])) out(['error' => 'bad_type', 'detail' => 'Type non accepté (' . ($ext ?: 'inconnu') . '). Formats : PDF, JPG, PNG, WEBP, DOCX.'], 422);
     if ((int) $f['size'] > 25 * 1024 * 1024) out(['error' => 'too_large', 'detail' => 'Fichier supérieur à 25 Mo.'], 413);
-    ensure_upload_fallback_schema();
     $range = ranger_fichier_upload($f, 'template-files', $ext);
+    $enBase = $range['path'] === '' && $range['data'] !== null;
     if ($range['path'] === '' && $range['data'] === null) {
-        out(['error' => 'save_failed', 'detail' => "Enregistrement du fichier impossible sur le serveur."], 500);
+        out(['error' => 'save_failed', 'detail' => "Le fichier n'a pas pu être lu à la réception."], 500);
+    }
+    if ($enBase && !upload_data_col('crm_template_files')) {
+        out(['error' => 'no_storage', 'detail' => "Le dossier d'upload n'est pas inscriptible ET la colonne de secours en base n'a pas pu être créée (privilège ALTER manquant). Ouvrez /crm/api/uploads/diag pour le détail."], 500);
     }
     $web = $range['path'];
     $label = mb_substr(trim((string) ($b['name'] ?? ($f['name'] ?? 'Annexe'))), 0, 200) ?: 'Annexe';
     $pos = (int) (db()->query('SELECT COALESCE(MAX(position),-1)+1 FROM crm_template_files WHERE template_id = ' . $templateId)->fetchColumn() ?: 0);
-    if ($range['path'] === '' && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $label)) $label .= '.' . $ext;
-    db()->prepare('INSERT INTO crm_template_files (template_id, name, file_path, mime, position, data) VALUES (?,?,?,?,?,?)')
-        ->execute([$templateId, $label, $web, $allowed[$ext], $pos, $range['data']]);
+    if ($enBase && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $label)) $label .= '.' . $ext;
+    try {
+        if ($enBase) {
+            db()->prepare('INSERT INTO crm_template_files (template_id, name, file_path, mime, position, data) VALUES (?,?,?,?,?,?)')
+                ->execute([$templateId, $label, '', $allowed[$ext], $pos, $range['data']]);
+        } else {
+            db()->prepare('INSERT INTO crm_template_files (template_id, name, file_path, mime, position) VALUES (?,?,?,?,?)')
+                ->execute([$templateId, $label, $web, $allowed[$ext], $pos]);
+        }
+    } catch (Throwable $e) {
+        out(['error' => 'db_failed', 'detail' => "Enregistrement en base refusé : " . $e->getMessage()], 500);
+    }
     return (int) db()->lastInsertId();
 }
 
@@ -8067,6 +8141,12 @@ try {
         out(['ok' => true, 'sent' => $envoyes, 'failed' => count($echecs), 'errors' => array_slice($echecs, 0, 20)]);
     }
 
+    // Pourquoi un téléversement refuse : droits du dossier, colonne de secours,
+    // limites PHP et MySQL. Une URL à ouvrir plutôt qu'un aller-retour de
+    // captures d'écran.
+    if ($method === 'GET' && $path === '/uploads/diag') {
+        out(upload_diag());
+    }
     // Un fichier rangé en base n'a pas d'URL sur le disque : c'est cette route
     // qui le sert. Le lien reste cliquable dans les Paramètres comme ailleurs.
     if ($method === 'GET' && preg_match('#^/(stage|template)-files/(\d+)/raw$#', $path, $m)) {
