@@ -968,6 +968,30 @@ export default function App() {
     candidates: st.candidates.map((c) => (c.name === nom ? { ...c, lastActivityAt: nowDb() } : c)),
   }))
 
+  /**
+   * Une relance solde le rappel qu'elle honore.
+   *
+   * Une ligne pouvait dire « traité aujourd'hui » et « rappel en retard » dans
+   * la même phrase : on venait d'écrire au candidat, et l'écran réclamait
+   * toujours le contact qu'on venait d'avoir.
+   *
+   * Seuls les rappels ÉCHUS sont soldés. Un rappel posé pour le mois prochain
+   * n'est pas honoré par l'e-mail d'aujourd'hui — le solder ferait disparaître
+   * un engagement qu'on n'a pas tenu.
+   *
+   * @returns le nombre de rappels refermés.
+   */
+  const soldeRappelEchu = async (nom: string): Promise<number> => {
+    const fin = new Date(); fin.setHours(23, 59, 59, 999)
+    const dus = reminders.filter((r) => r.candidate === nom
+      && new Date(r.dueAt.replace(' ', 'T')).getTime() <= fin.getTime())
+    if (!dus.length) return 0
+    let reste: Reminder[] | null = null
+    for (const r of dus) reste = await reminderDone(r.id)
+    if (reste) setReminders(reste)
+    return dus.length
+  }
+
   /** Ouvrir un parcours : la modale a besoin du candidat COURANT (fil, e-mails,
    *  validation d'étape), toutes choses que le CRM rattache déjà à openCand. */
   /**
@@ -1018,7 +1042,11 @@ export default function App() {
     // Un appel sans réponse est un mouvement lui aussi : le candidat n'a rien
     // fait, mais nous si — et c'est notre travail que le compteur mesure.
     patchCand((c) => { c.notes = [{ text, private: false, author, date, stageIdx, type: 'appel', subType: sub } as Note, ...c.notes]; c.lastActivityAt = nowDb() })
-    showFlash(true, sub === 'repondu' ? `Appel consigné : ${cd.name} a répondu.` : `Appel consigné : pas de réponse de ${cd.name}.`)
+    const nom = cd.name
+    void soldeRappelEchu(nom).then((soldes) => {
+      const suffixe = soldes > 0 ? ' Rappel soldé.' : ''
+      showFlash(true, (sub === 'repondu' ? `Appel consigné : ${nom} a répondu.` : `Appel consigné : pas de réponse de ${nom}.`) + suffixe)
+    })
     window.setTimeout(() => setCallBusy(false), 700)
   }
   /**
@@ -1183,7 +1211,10 @@ export default function App() {
     // Un e-mail parti, c'est du mouvement sur le dossier — c'est même le
     // mouvement le plus fréquent. Il ne comptait pas.
     if (res.ok) marquerActivite(c.name)
-    if (res.ok && res.status === 'envoye') showFlash(true, `E-mail « ${subject} » envoyé à ${c.name} (documents de l'étape joints le cas échéant).`)
+    // Un e-mail parti honore le rappel échu qui réclamait ce contact.
+    const soldes = res.ok ? await soldeRappelEchu(c.name) : 0
+    const suffixe = soldes > 0 ? ` Rappel soldé.` : ''
+    if (res.ok && res.status === 'envoye') showFlash(true, `E-mail « ${subject} » envoyé à ${c.name}.${suffixe}`)
     else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status}. À vérifier dans Messagerie.`)
     else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)
     listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))   // rafraîchir l'indicateur ✉
@@ -1312,7 +1343,13 @@ export default function App() {
     for (const canal of canaux) {
       const r = await sendSms(c.name, text, canal, tags)
       const quoi = canal === 'sms' ? 'SMS' : 'message WhatsApp'
-      if (r.ok) { marquerActivite(c.name); showFlash(true, `${quoi} envoyé à ${c.name}.`) }
+      if (r.ok) {
+        marquerActivite(c.name)
+        // Un SMS est un contact lui aussi : il solde le rappel échu, comme
+        // l'e-mail et l'appel.
+        const soldes = await soldeRappelEchu(c.name)
+        showFlash(true, `${quoi} envoyé à ${c.name}.${soldes > 0 ? ' Rappel soldé.' : ''}`)
+      }
       else showFlash(false, `${opts?.prefix ?? ''}le ${quoi} n'est pas parti : ${r.error || 'envoi refusé'}.`)
     }
     void listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))
