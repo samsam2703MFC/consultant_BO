@@ -1,4 +1,4 @@
-import type { Stage, Candidate, Zone } from './data'
+import type { Stage, Candidate, Zone, Phase } from './data'
 
 const BASE = (import.meta.env.VITE_API_BASE as string) || './api'
 export type CrmState = { stages: Stage[]; candidates: Candidate[]; zones: Zone[] }
@@ -1231,6 +1231,8 @@ export type AiSettings = {
   costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
   // Motifs d'arrêt du parcours candidat — paramétrables par l'administrateur.
   closureReasons?: string[]
+  // Phases du parcours : tranches d'étapes nommées et colorées (Paramètres → Étapes).
+  phases?: Phase[]
   // Templates d'e-mails prédéfinis à l'arrêt du parcours (facultatif ; défauts front sinon).
   closureTemplates?: { name: string; subject: string; body: string }[]
   dsConfigured?: boolean; dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string
@@ -1276,6 +1278,7 @@ export async function saveSettings(data: {
   mailPollSeconds?: number
   costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
   closureReasons?: string[]
+  phases?: Phase[]
   dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string; dsPrivateKey?: string
 }): Promise<AiSettings | null> {
   try {

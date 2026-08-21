@@ -277,3 +277,86 @@ export function status(c: Candidate, stages: Stage[]): Status {
   return { label: 'En cours', bg: '#E7F2EA', fg: '#1A6629', dot: '#1A6629' }
 }
 export const chip = (st: Status): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', gap: 6, background: st.bg, color: st.fg, borderRadius: 999, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap' })
+
+/* ------------------------------------------------------------------ *
+ * Phases du parcours — des tranches d'étapes nommées et colorées.
+ *
+ * Quatorze étapes alignées se lisent mal : on ne sait pas d'un coup d'œil si
+ * le dossier est encore en discussion ou déjà en formation. Une phase groupe
+ * des étapes CONTIGUËS sous un nom et une couleur.
+ *
+ * Une phase se définit par son DÉBUT seulement, jamais par un intervalle : sa
+ * fin est le début de la suivante. Ce choix rend les trous et les
+ * chevauchements structurellement impossibles — et dans une application où
+ * l'on ajoute, déplace et supprime des étapes en permanence, c'est ce qui
+ * évite les bandes fantômes après réorganisation.
+ * ------------------------------------------------------------------ */
+export type Phase = {
+  name: string
+  /** Couleur de la bande, en hexadécimal (#rrggbb). */
+  color: string
+  /** Index (0-based) de la première étape de la phase. */
+  start: number
+}
+
+/** Découpage proposé par défaut — modifiable dans Paramètres → Étapes. */
+export const DEFAULT_PHASES: Phase[] = [
+  { name: 'Précontrat', color: '#8D1D2C', start: 0 },
+  { name: 'Contrat', color: '#E38A3C', start: 5 },
+  { name: 'Formation', color: '#1A6629', start: 9 },
+]
+
+/** Une couleur utilisable, ou le gris neutre si la saisie ne dit rien. */
+export const phaseColor = (v: unknown): string => {
+  const c = String(v ?? '').trim()
+  if (/^#[0-9a-f]{6}$/i.test(c)) return c.toLowerCase()
+  // #abc → #aabbcc : les sélecteurs de couleur des navigateurs rendent parfois
+  // la forme courte, la refuser afficherait du gris sans raison.
+  if (/^#[0-9a-f]{3}$/i.test(c)) return ('#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]).toLowerCase()
+  return '#8a847c'
+}
+
+/** Noir ou blanc sur la bande, selon ce qui se lit. */
+export const phaseInk = (bg: string): string => {
+  const c = phaseColor(bg)
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255)
+  // Luminance relative (WCAG) : le vert pèse plus que le bleu à l'œil.
+  const lin = (v: number) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) > 0.42 ? '#232220' : '#fff'
+}
+
+/**
+ * Remet la liste d'aplomb : bornée aux étapes qui existent, triée, sans
+ * doublon de départ, et la première phase ramenée à l'étape 1 — sans quoi les
+ * premières étapes n'appartiendraient à aucune phase. Liste vide = pas de
+ * phases, la fonctionnalité est simplement éteinte.
+ */
+export function normalizePhases(list: Phase[] | null | undefined, N: number): Phase[] {
+  if (!Array.isArray(list) || N <= 0) return []
+  const out: Phase[] = []
+  const debuts = new Set<number>()
+  for (const p of [...list].sort((a, b) => (a?.start ?? 0) - (b?.start ?? 0))) {
+    const nom = String(p?.name ?? '').trim().slice(0, 60)
+    if (!nom) continue
+    const start = Math.max(0, Math.min(N - 1, Math.round(Number(p?.start) || 0)))
+    if (debuts.has(start)) continue          // deux phases ne peuvent pas commencer au même endroit
+    debuts.add(start)
+    out.push({ name: nom, color: phaseColor(p?.color), start })
+  }
+  if (out.length) out[0] = { ...out[0], start: 0 }
+  return out
+}
+
+/** Rang de la phase qui contient l'étape i, ou -1 si aucune. */
+export function phaseIdxOf(phases: Phase[], i: number): number {
+  let k = -1
+  for (let p = 0; p < phases.length; p++) if (phases[p].start <= i) k = p
+  return k
+}
+
+/** La phase qui contient l'étape i, avec son rang et son étendue. */
+export function phaseAt(phases: Phase[], i: number, N: number): { phase: Phase; rang: number; debut: number; fin: number } | null {
+  const k = phaseIdxOf(phases, i)
+  if (k < 0) return null
+  return { phase: phases[k], rang: k, debut: phases[k].start, fin: (k + 1 < phases.length ? phases[k + 1].start : N) - 1 }
+}

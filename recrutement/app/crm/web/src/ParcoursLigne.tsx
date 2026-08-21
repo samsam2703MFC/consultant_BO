@@ -6,14 +6,14 @@
  * sert dans la liste (compacte, sans libellés) et dans la modale (avec les
  * noms d'étape) — une seule vérité, deux tailles.
  */
-import type { Candidate, Stage } from './data'
-import { clamp, isSuccessClosure } from './data'
+import type { Candidate, Stage, Phase } from './data'
+import { clamp, isSuccessClosure, phaseInk } from './data'
 
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 const GRIS = '#D8D2C6'
 
-export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif }: {
+export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, phases = [], phasesNommees = false }: {
   c: Candidate
   stages: Stage[]
   /** Afficher le nom de chaque étape sous son point (modale uniquement). */
@@ -22,6 +22,10 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif }: {
   onEtape?: (i: number) => void
   /** L'étape actuellement consultée, si ce n'est pas celle en cours. */
   actif?: number | null
+  /** Phases du parcours (Paramètres → Étapes). Vide = pas de bande. */
+  phases?: Phase[]
+  /** Écrire le nom de la phase DANS sa bande (fiche : il y a la place). */
+  phasesNommees?: boolean
 }) {
   const N = stages.length
   const ici = clamp(c.stageIdx, N)
@@ -34,7 +38,17 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif }: {
 
   const taille = libelles ? 21 : 18
 
-  return (
+  // La bande de phases coiffe la ligne. Les couleurs restent AU-DESSUS des
+  // points et n'y touchent pas : les pastilles disent l'avancement (vert
+  // franchi, ruby ici, gris à venir) et ce langage-là ne se négocie pas. Une
+  // phase colorée qui repeindrait les points ferait perdre les deux lectures.
+  const bandes = phases.map((ph, k) => ({
+    ph,
+    debut: ph.start,
+    fin: (k + 1 < phases.length ? phases[k + 1].start : N) - 1,
+  })).filter((b) => b.fin >= b.debut && b.debut < N)
+
+  const ligne = (
     <div style={{ display: 'flex', alignItems: 'flex-start' }}>
       {stages.map((st, i) => {
         const e = etat(i)
@@ -82,6 +96,45 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif }: {
           </div>
         )
       })}
+    </div>
+  )
+
+  if (!bandes.length) return ligne
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'stretch', gap: 3, marginBottom: phasesNommees ? 9 : 6 }}>
+        {bandes.map((b, k) => {
+          // Une bande occupe exactement les colonnes de ses étapes : même
+          // unité de largeur que les points, donc elle reste alignée sur eux
+          // quelle que soit la largeur de l'écran.
+          const n = Math.min(b.fin, N - 1) - b.debut + 1
+          const dedans = !abouti && ici >= b.debut && ici <= b.fin
+          return (
+            <div key={k} title={`${b.ph.name} · étapes ${b.debut + 1} à ${Math.min(b.fin, N - 1) + 1}`}
+              style={{
+                position: 'relative', flex: n, minWidth: 0, borderRadius: 999, height: phasesNommees ? 17 : 6,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                overflow: 'hidden', whiteSpace: 'nowrap',
+              }}>
+              {/* La couleur est peinte sur un calque À PART, et l'atténuation
+                  ne porte que sur lui. Estomper le bloc entier emportait le
+                  nom de la phase avec le fond : « CONTRAT » devenait un
+                  fantôme blanc sur abricot pâle. */}
+              <span style={{
+                position: 'absolute', inset: 0, borderRadius: 999, background: b.ph.color,
+                // La phase où l'on se trouve est pleine, les autres s'effacent :
+                // sur une liste de vingt lignes, c'est ce contraste qui donne
+                // la position d'un coup d'œil, pas la couleur elle-même.
+                opacity: dedans ? 1 : 0.26,
+              }} />
+              {phasesNommees && (
+                <span style={{ position: 'relative', fontSize: '9.5px', fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: dedans ? phaseInk(b.ph.color) : '#6B665E', padding: '0 6px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.ph.name}</span>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      {ligne}
     </div>
   )
 }

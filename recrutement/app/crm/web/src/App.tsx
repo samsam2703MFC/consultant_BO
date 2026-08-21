@@ -4,6 +4,7 @@ import {
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
   freshness, freshTip, nowDb, sinceLabel, lastTouch,
   isCandidat, isContact, basculeIdx,
+  normalizePhases, DEFAULT_PHASES,
 } from './data'
 import { dueLabel } from './Priority'
 import { StageWizard, type WizCanal, type WizCap } from './StageWizard'
@@ -11,6 +12,7 @@ import Repertoire from './Repertoire'
 import { ParcoursLigne } from './ParcoursLigne'
 import { FicheCandidat } from './FicheCandidat'
 import { ReconcileBlock } from './ReconcileBlock'
+import { PhasesBlock } from './PhasesBlock'
 import { RequalifyModal, type RequalifyOutcome } from './Requalify'
 import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
@@ -1495,6 +1497,16 @@ export default function App() {
       return triAsc ? a - b : b - a
     })
   }, [s.candidates, triCle, triAsc, prochainRappel, portee, lieuFiltre])
+  /**
+   * Phases effectives. Tant que les réglages ne sont pas chargés on prend le
+   * découpage proposé : sinon la bande apparaîtrait une seconde après la
+   * liste, ce qui donne l'impression que l'écran se répare tout seul.
+   * Une liste vide ENREGISTRÉE reste vide — c'est ainsi qu'on les éteint.
+   */
+  const phases = useMemo(
+    () => normalizePhases(settings ? (settings.phases ?? []) : DEFAULT_PHASES, s.stages.length),
+    [settings, s.stages.length],
+  )
   const cur = s.openIdx == null ? null : s.stages[s.openIdx]
   const ci = s.openCand
   const cd = ci == null ? null : s.candidates[ci]
@@ -1882,7 +1894,7 @@ export default function App() {
                     })()}
                   </span>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <ParcoursLigne c={c} stages={s.stages} />
+                    <ParcoursLigne c={c} stages={s.stages} phases={phases} />
                     <span style={{ display: 'block', fontSize: '11.5px', color: '#5C5950', marginTop: 7 }}>{ouLigne(c, s.stages)}</span>
                   </span>
                   {/* Colonne dédiée, largeur fixe : la date de rappel doit
@@ -2071,6 +2083,7 @@ export default function App() {
                   {/* Correction appliquée côté serveur : on relit l'état, sinon
                       les deux écrans continueraient d'afficher l'ancien partage. */}
                   <ReconcileBlock onFixed={() => { void getState().then(applyIfChanged) }} />
+                  <PhasesBlock stages={s.stages} settings={settings} onSaved={setSettings} />
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {s.stages.map((stg, i) => (
                       /* L'étape de bascule contact → candidat se repère à sa
@@ -3837,6 +3850,7 @@ export default function App() {
           <FicheCandidat
             c={w}
             stages={s.stages}
+            phases={phases}
             busy={callBusy}
             fil={timelineItems(candMsgs, candAppts, w.notes, s.stages, wi)}
             // Les pièces attendues à l'étape EN COURS : celles des autres

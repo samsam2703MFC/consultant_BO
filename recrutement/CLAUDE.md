@@ -50,6 +50,27 @@
 - Conséquence voulue : poser un rappel sur un dormant le ramène aussitôt dans
   « En cours ». C'est le geste qui réveille un dossier, pas un statut à saisir.
 
+## Phases du parcours (bandes colorées)
+
+- Quatorze étapes alignées se lisent mal. Une **phase** groupe des étapes
+  contiguës sous un nom et une couleur ; la bande coiffe la ligne du candidat
+  (liste + fiche), **au-dessus** des pastilles — jamais à leur place : le vert
+  franchi / ruby en cours / gris à venir reste le seul langage de l'avancement.
+- Une phase ne se règle que par son **début** (`start`, index d'étape) ; sa fin
+  est le début de la suivante. Les intervalles saisis à la main finissent
+  toujours par se chevaucher ou laisser un trou quand on réorganise les
+  étapes — avec un seul point de réglage c'est structurellement impossible.
+- La première phase est ramenée à l'étape 1, deux phases ne peuvent pas
+  démarrer au même endroit. Invariant appliqué **des deux côtés** :
+  `normalizePhases` (`data.ts`) et `crm_clean_phases` (`app/crm/api/index.php`).
+- Stockage : `crm_settings.stage_phases` (JSON), champ `phases` de
+  `/settings`. **Clé absente = découpage proposé** (Précontrat 1-5 · Contrat
+  6-9 · Formation 10+) ; **liste vide = phases éteintes**, c'est un choix
+  valable et il ne faut pas le confondre avec l'absence.
+- Réglage : Paramètres → Étapes du parcours → « Phases du parcours »
+  (`PhasesBlock.tsx`), avec aperçu en direct, sélecteur de couleur libre et
+  palette maison.
+
 ## Relances
 
 - **Aucune relance automatique** (`followup_run` retourne `disabled`). Une

@@ -15,7 +15,7 @@
  *     dispersées dans l'ancienne fiche.
  */
 import { useState } from 'react'
-import type { Candidate, Stage } from './data'
+import type { Candidate, Stage, Phase } from './data'
 import { clamp, isSuccessClosure } from './data'
 import { ParcoursLigne } from './ParcoursLigne'
 
@@ -50,7 +50,7 @@ type Onglet = 'fil' | 'docs' | 'forms'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
-  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, onClose,
+  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], onClose,
 }: {
   c: Candidate
   stages: Stage[]
@@ -89,6 +89,8 @@ export function FicheCandidat({
   onRouvrir?: () => void
   /** Étape passée consultée (null = celle en cours) et son sélecteur. */
   vue?: number | null
+  /** Phases du parcours, pour la bande colorée au-dessus de la ligne. */
+  phases?: Phase[]
   onVue?: (i: number | null) => void
   onClose: () => void
 }) {
@@ -177,7 +179,7 @@ export function FicheCandidat({
         {/* ---- La ligne, toujours visible : « où en est-on » ne se cherche pas ---- */}
         <div style={{ background: '#FBFAF7', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 18, flex: '0 0 auto' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <ParcoursLigne c={c} stages={stages} onEtape={onVue ? (i) => onVue(i === ici ? null : i) : undefined} actif={vue} />
+            <ParcoursLigne c={c} stages={stages} phases={phases} phasesNommees onEtape={onVue ? (i) => onVue(i === ici ? null : i) : undefined} actif={vue} />
           </div>
           <div style={{ flex: '0 0 auto', fontSize: '12.5px', maxWidth: 300, textAlign: 'right' }}>
             {clos

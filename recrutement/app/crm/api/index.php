@@ -1430,6 +1430,47 @@ function crm_bump_state_rev(): void
 }
 
 /** Motifs d'arrêt du parcours par défaut (repris côté front si l'admin n'en a pas défini). */
+/** Découpage proposé tant que le métier n'en a pas défini un. */
+function crm_default_phases(): array
+{
+    return [
+        ['name' => 'Précontrat', 'color' => '#8d1d2c', 'start' => 0],
+        ['name' => 'Contrat',    'color' => '#e38a3c', 'start' => 5],
+        ['name' => 'Formation',  'color' => '#1a6629', 'start' => 9],
+    ];
+}
+
+/**
+ * Remet une liste de phases d'aplomb : noms non vides, couleurs hexadécimales,
+ * départs entiers, tri par départ, pas deux phases au même départ, et la
+ * première ramenée à l'étape 1 — sinon les premières étapes n'appartiendraient
+ * à aucune phase. Le même invariant est appliqué côté navigateur
+ * (normalizePhases) : il doit tenir même si l'écriture vient d'ailleurs.
+ */
+function crm_clean_phases(array $in): array
+{
+    $rows = [];
+    foreach (array_slice($in, 0, 20) as $p) {
+        if (!is_array($p)) continue;
+        $name = mb_substr(trim((string) ($p['name'] ?? '')), 0, 60);
+        if ($name === '') continue;
+        $color = strtolower(trim((string) ($p['color'] ?? '')));
+        if (preg_match('/^#[0-9a-f]{3}$/', $color)) $color = '#' . $color[1] . $color[1] . $color[2] . $color[2] . $color[3] . $color[3];
+        if (!preg_match('/^#[0-9a-f]{6}$/', $color)) $color = '#8a847c';
+        $rows[] = ['name' => $name, 'color' => $color, 'start' => max(0, (int) ($p['start'] ?? 0))];
+    }
+    usort($rows, fn ($a, $b) => $a['start'] <=> $b['start']);
+    $out = [];
+    $vus = [];
+    foreach ($rows as $r) {
+        if (in_array($r['start'], $vus, true)) continue;
+        $vus[] = $r['start'];
+        $out[] = $r;
+    }
+    if ($out) $out[0]['start'] = 0;
+    return $out;
+}
+
 function crm_default_closure_reasons(): array
 {
     return [
@@ -1572,6 +1613,18 @@ function settings_public(): array
             $out = [];
             if (is_array($d)) foreach ($d as $r) { $r = trim((string) $r); if ($r !== '') $out[] = $r; }
             return $out ?: crm_default_closure_reasons();
+        })(),
+        // Phases du parcours : des tranches d'étapes nommées et colorées.
+        // Une phase ne porte que son DÉBUT ; sa fin est le début de la
+        // suivante, donc ni trou ni chevauchement possible quand les étapes
+        // sont réorganisées. Liste absente = découpage proposé par défaut ;
+        // liste vide explicite = phases éteintes, ce qui est un choix valable.
+        'phases' => (function () {
+            $v = setting('stage_phases');
+            if ($v === null || $v === '') return crm_default_phases();
+            $d = json_decode((string) $v, true);
+            if (!is_array($d)) return crm_default_phases();
+            return crm_clean_phases($d);
         })(),
         'dsConfigured'   => docusign_configured(),
         'dsIntegrationKey' => setting('docusign_integration_key') ?: '',
@@ -8498,6 +8551,12 @@ try {
                 if ($r !== '' && !in_array($r, $reasons, true)) $reasons[] = $r;
             }
             setting_put('closure_reasons', json_encode($reasons, JSON_UNESCAPED_UNICODE));
+        }
+        // Phases du parcours (Paramètres → Étapes). On accepte la liste vide :
+        // c'est ainsi qu'on éteint les phases, et un tableau vide ne doit pas
+        // être confondu avec « pas de clé » (qui, lui, ne touche à rien).
+        if (array_key_exists('phases', $b)) {
+            setting_put('stage_phases', json_encode(crm_clean_phases(is_array($b['phases']) ? $b['phases'] : []), JSON_UNESCAPED_UNICODE));
         }
         // Signature électronique DocuSign (la clé privée n'est jamais réaffichée).
         if (isset($b['dsIntegrationKey'])) setting_put('docusign_integration_key', trim((string) $b['dsIntegrationKey']));
