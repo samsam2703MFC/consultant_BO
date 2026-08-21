@@ -179,7 +179,7 @@ export function FicheCandidat({
         {/* ---- La ligne, toujours visible : « où en est-on » ne se cherche pas ---- */}
         <div style={{ background: '#FBFAF7', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 18, flex: '0 0 auto' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <ParcoursLigne c={c} stages={stages} phases={phases} phasesNommees onEtape={onVue ? (i) => onVue(i === ici ? null : i) : undefined} actif={vue} />
+            <ParcoursLigne c={c} stages={stages} phases={phases} nomsPhases="toutes" onEtape={onVue ? (i) => onVue(i === ici ? null : i) : undefined} actif={vue} />
           </div>
           <div style={{ flex: '0 0 auto', fontSize: '12.5px', maxWidth: 300, textAlign: 'right' }}>
             {clos

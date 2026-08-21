@@ -13,7 +13,7 @@ const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 const GRIS = '#D8D2C6'
 
-export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, phases = [], phasesNommees = false }: {
+export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, phases = [], nomsPhases = 'aucun' }: {
   c: Candidate
   stages: Stage[]
   /** Afficher le nom de chaque étape sous son point (modale uniquement). */
@@ -24,8 +24,15 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
   actif?: number | null
   /** Phases du parcours (Paramètres → Étapes). Vide = pas de bande. */
   phases?: Phase[]
-  /** Écrire le nom de la phase DANS sa bande (fiche : il y a la place). */
-  phasesNommees?: boolean
+  /**
+   * Noms de phase écrits dans les bandes :
+   *  - 'aucun'    : bandes muettes, la couleur seule (défaut) ;
+   *  - 'courante' : seule la phase du dossier est nommée — dans une liste de
+   *                 vingt lignes, nommer les trois phases sur chaque ligne
+   *                 ferait soixante étiquettes pour une seule information ;
+   *  - 'toutes'   : la fiche, où il y a la place et une seule ligne.
+   */
+  nomsPhases?: 'aucun' | 'courante' | 'toutes'
 }) {
   const N = stages.length
   const ici = clamp(c.stageIdx, N)
@@ -100,19 +107,26 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
   )
 
   if (!bandes.length) return ligne
+  // Une seule hauteur pour toute la rangée : si les bandes nommées étaient
+  // plus hautes que les muettes, elles ne s'aligneraient plus entre elles.
+  const nomme = nomsPhases !== 'aucun'
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'stretch', gap: 3, marginBottom: phasesNommees ? 9 : 6 }}>
+      <div style={{ display: 'flex', alignItems: 'stretch', gap: 3, marginBottom: nomme ? 9 : 6 }}>
         {bandes.map((b, k) => {
           // Une bande occupe exactement les colonnes de ses étapes : même
           // unité de largeur que les points, donc elle reste alignée sur eux
           // quelle que soit la largeur de l'écran.
           const n = Math.min(b.fin, N - 1) - b.debut + 1
-          const dedans = !abouti && ici >= b.debut && ici <= b.fin
+          // Un parcours abouti n'est « dans » aucune phase au sens strict :
+          // on nomme alors la dernière, sinon la ligne d'un dossier terminé
+          // serait la seule sans nom de phase.
+          const dedans = abouti ? k === bandes.length - 1 : ici >= b.debut && ici <= b.fin
+          const ecrire = nomsPhases === 'toutes' || (nomsPhases === 'courante' && dedans)
           return (
             <div key={k} title={`${b.ph.name} · étapes ${b.debut + 1} à ${Math.min(b.fin, N - 1) + 1}`}
               style={{
-                position: 'relative', flex: n, minWidth: 0, borderRadius: 999, height: phasesNommees ? 17 : 6,
+                position: 'relative', flex: n, minWidth: 0, borderRadius: 999, height: nomme ? 17 : 6,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 overflow: 'hidden', whiteSpace: 'nowrap',
               }}>
@@ -127,7 +141,7 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
                 // la position d'un coup d'œil, pas la couleur elle-même.
                 opacity: dedans ? 1 : 0.26,
               }} />
-              {phasesNommees && (
+              {ecrire && (
                 <span style={{ position: 'relative', fontSize: '9.5px', fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: dedans ? phaseInk(b.ph.color) : '#6B665E', padding: '0 6px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.ph.name}</span>
               )}
             </div>

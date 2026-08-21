@@ -1894,7 +1894,7 @@ export default function App() {
                     })()}
                   </span>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <ParcoursLigne c={c} stages={s.stages} phases={phases} />
+                    <ParcoursLigne c={c} stages={s.stages} phases={phases} nomsPhases="courante" />
                     <span style={{ display: 'block', fontSize: '11.5px', color: '#5C5950', marginTop: 7 }}>{ouLigne(c, s.stages)}</span>
                   </span>
                   {/* Colonne dédiée, largeur fixe : la date de rappel doit
