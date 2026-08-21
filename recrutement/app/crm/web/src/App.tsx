@@ -150,6 +150,41 @@ const buildVars = (c: Candidate, stage: Stage, settings: AiSettings | null, appt
     rdv_telephone: appt?.hostPhone || '',
   }
 }
+/**
+ * Comment réparer un trou, variable par variable.
+ *
+ * Signaler qu'un e-mail part troué ne suffisait pas : il fallait quitter
+ * l'aperçu, retrouver le bon écran, saisir la donnée, revenir. Personne ne le
+ * fait — on envoie quand même. Chaque variable dit donc ici où sa valeur
+ * s'écrit, pour qu'on la saisisse SANS quitter l'aperçu, et qu'elle soit
+ * enregistrée là où elle vit vraiment.
+ */
+type Remede =
+  | { ou: 'rdv' }
+  | { ou: 'candidat'; champ: 'email' | 'phone' | 'zone'; label: string; type?: string }
+  | { ou: 'reglage'; cle: 'recruiterEmail' | 'brandRepEmail' | 'brandRepName'; label: string; type?: string }
+  | { ou: 'lieu' }
+  | { ou: 'etape' }
+const REMEDES: Record<string, Remede> = {
+  // Un rendez-vous : toutes ses variables se remplissent d'un coup, en le posant.
+  rdv_date: { ou: 'rdv' }, rdv_heure: { ou: 'rdv' }, rdv_type: { ou: 'rdv' },
+  rdv_lieu: { ou: 'rdv' }, rdv_lien: { ou: 'rdv' }, rdv_accueil: { ou: 'rdv' }, rdv_telephone: { ou: 'rdv' },
+  // La fiche du candidat.
+  email: { ou: 'candidat', champ: 'email', label: 'E-mail du candidat', type: 'email' },
+  zone: { ou: 'candidat', champ: 'zone', label: 'Emplacement souhaité' },
+  // Les Paramètres → Contacts.
+  email_recruteur: { ou: 'reglage', cle: 'recruiterEmail', label: 'E-mail du recruteur', type: 'email' },
+  recruteur: { ou: 'reglage', cle: 'recruiterEmail', label: 'E-mail du recruteur', type: 'email' },
+  email_marque: { ou: 'reglage', cle: 'brandRepEmail', label: 'E-mail du représentant de la marque', type: 'email' },
+  representant: { ou: 'reglage', cle: 'brandRepName', label: 'Nom du représentant de la marque' },
+  representant_marque: { ou: 'reglage', cle: 'brandRepName', label: 'Nom du représentant de la marque' },
+  // Le responsable d'un site dépend du LIEU du rendez-vous : il se règle dans
+  // Paramètres → Lieux, pas ici, sinon on écrirait la même valeur pour tous.
+  responsable_site: { ou: 'lieu' }, tel_responsable_site: { ou: 'lieu' }, email_responsable_site: { ou: 'lieu' },
+  // Options de l'étape : une case à cocher, pas une donnée.
+  formulaire: { ou: 'etape' }, lien_direct: { ou: 'etape' }, mdp: { ou: 'etape' }, portail: { ou: 'etape' },
+}
+
 /** Variables reconnues, pour l'aide affichée dans l'éditeur d'étape. */
 const STAGE_VARS: { key: string; desc: string }[] = [
   { key: 'prenom', desc: 'Prénom du candidat' },
@@ -418,6 +453,9 @@ export default function App() {
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   /** Pièces jointes réelles de l'aperçu en cours (calculées par le serveur). */
   const [previewAnnexes, setPreviewAnnexes] = useState<{ items: MailAttachment[]; total: number; limit: number } | null>(null)
+  /** Saisie en cours dans le bloc « Compléter » de l'aperçu. */
+  const [complet, setComplet] = useState<Record<string, string>>({})
+  const [completBusy, setCompletBusy] = useState(false)
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
   // Indicateur e-mail par candidat : ensemble des candidats ayant au moins un
   // e-mail reçu NON LU. La ligne du Suivi candidats affiche l'icône Mail apricot
@@ -1110,6 +1148,7 @@ export default function App() {
     // l'envoi : c'est la seule façon que l'aperçu ne mente pas sur ce qu'il
     // annonce en pied de fenêtre depuis toujours.
     setPreviewAnnexes(null)
+    setComplet({})
     const nextIdx = Math.min(N - 1, stageIdx + 1)
     void stageAttachments({ prospect: c.name, stage: stage.name, stageIdx, nextIdx: nextIdx > stageIdx ? nextIdx : undefined })
       .then((r) => setPreviewAnnexes({ items: r.attachments, total: r.total, limit: r.limit }))
@@ -3265,6 +3304,107 @@ export default function App() {
                 ? <iframe title="aperçu-email" srcDoc={applyMailLayout(settings?.mailLayout, textToEmailHtml(stagePreview.body))} sandbox="" style={{ width: '100%', height: '46vh', border: 'none', background: '#fff', display: 'block' }} />
                 : <div style={{ padding: '14px', fontSize: '13.5px', lineHeight: 1.6, color: '#3A3833', whiteSpace: 'pre-wrap', maxHeight: '46vh', overflowY: 'auto' }}>{stagePreview.body}</div>}
             </div>
+            {/* On ne se contente plus de signaler : on répare ici. Chaque trou
+                remplissable ouvre son champ, la valeur part dans la table où
+                elle vit vraiment (rendez-vous, fiche, réglages), et l'e-mail
+                est recomposé. Quitter l'aperçu pour aller saisir ailleurs, ça
+                ne se fait pas — on envoie troué à la place. */}
+            {(() => {
+              const m = stagePreview.manques
+              if (!m?.vides.length) return null
+              const p = stagePreview
+              const rdvManquant = m.vides.some((k) => REMEDES[k]?.ou === 'rdv')
+              const champs = m.vides
+                .map((k) => ({ k, r: REMEDES[k] }))
+                .filter((x): x is { k: string; r: Extract<Remede, { ou: 'candidat' | 'reglage' }> } => x.r?.ou === 'candidat' || x.r?.ou === 'reglage')
+              const parLieu = m.vides.filter((k) => REMEDES[k]?.ou === 'lieu')
+              if (!rdvManquant && !champs.length && !parLieu.length) return null
+              const v = (k: string) => complet[k] ?? ''
+              const maj = (k: string, val: string) => setComplet((o) => ({ ...o, [k]: val }))
+              const pretRdv = !rdvManquant || (!!v('_quand') && !!v('_type'))
+              const pretChamps = champs.every((c) => v(c.k).trim() !== '')
+              return (
+                <div style={{ background: '#F4FAF5', border: '1px solid rgba(26,102,41,.24)', borderRadius: 12, padding: '13px 15px', marginBottom: 14 }}>
+                  <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#1A6629', marginBottom: 9 }}>✎ Compléter maintenant</div>
+                  {rdvManquant && (
+                    <div style={{ marginBottom: 11 }}>
+                      <div style={{ fontSize: '11.5px', color: '#5C5950', marginBottom: 6 }}>Le rendez-vous que l'e-mail annonce — il sera enregistré dans l'agenda du candidat.</div>
+                      <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                        <input type="datetime-local" value={v('_quand')} onChange={(e) => maj('_quand', e.target.value)}
+                          style={{ flex: '1 1 190px', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '8px 10px' }} />
+                        <select value={v('_type')} onChange={(e) => maj('_type', e.target.value)}
+                          style={{ flex: '0 0 auto', fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '8px 10px', appearance: 'auto', cursor: 'pointer' }}>
+                          <option value="">Type…</option>
+                          {APPT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.icon} {t.label}</option>)}
+                        </select>
+                        <input value={v('_lieu')} onChange={(e) => maj('_lieu', e.target.value)} placeholder="Lieu (ou lien visio)"
+                          style={{ flex: '1 1 170px', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '8px 10px' }} />
+                      </div>
+                    </div>
+                  )}
+                  {champs.map(({ k, r }) => (
+                    <div key={k} style={{ marginBottom: 9 }}>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#5C5950', marginBottom: 4 }}>
+                        {r.label} <span style={{ color: '#B8B2A8', fontFamily: 'ui-monospace,monospace' }}>{`{${k}}`}</span>
+                        <span style={{ color: '#8A847C' }}> — {r.ou === 'candidat' ? 'enregistré sur la fiche du candidat' : 'enregistré dans Paramètres → Contacts'}</span>
+                      </label>
+                      <input type={r.type ?? 'text'} value={v(k)} onChange={(e) => maj(k, e.target.value)}
+                        style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '8px 10px' }} />
+                    </div>
+                  ))}
+                  {parLieu.length > 0 && (
+                    <div style={{ fontSize: '11.5px', color: '#8A6215', lineHeight: 1.5, marginBottom: 9 }}>
+                      {parLieu.map((k) => `{${k}}`).join(' ')} dépendent du <b>lieu</b> du rendez-vous : ils se renseignent une fois pour toutes dans <b>Paramètres → Lieux de rendez-vous</b>, pas ici — sinon la même valeur partirait pour tous les sites.
+                    </div>
+                  )}
+                  {(rdvManquant || champs.length > 0) && (
+                    <button disabled={completBusy || !pretRdv || !pretChamps}
+                      onClick={async () => {
+                        setCompletBusy(true)
+                        try {
+                          if (rdvManquant) {
+                            const debut = v('_quand').replace('T', ' ') + ':00'
+                            const id = await saveAppointment(null, {
+                              prospect: p.c.name, title: `Rendez-vous · ${p.stage.name}`,
+                              startsAt: debut, location: v('_lieu') || null,
+                              apptType: v('_type') as ApptType,
+                            })
+                            if (id == null) { showFlash(false, `Le rendez-vous de ${p.c.name} n'a pas pu être enregistré — rien n'a été modifié.`); setCompletBusy(false); return }
+                            listAppointments(p.c.name).then((r) => setCandAppts(r.appointments))
+                          }
+                          const surFiche = champs.filter((c) => c.r.ou === 'candidat')
+                          if (surFiche.length) {
+                            // `set` déclenche l'enregistrement du state complet
+                            // — la fiche du candidat part en base avec.
+                            set((st) => ({ candidates: st.candidates.map((x) => x.name === p.c.name
+                              ? surFiche.reduce((acc, c) => ({ ...acc, [(c.r as Extract<Remede, { ou: 'candidat' }>).champ]: v(c.k) }), { ...x })
+                              : x) }))
+                          }
+                          const enReglages = champs.filter((c) => c.r.ou === 'reglage')
+                          if (enReglages.length) {
+                            const patch: Record<string, string> = {}
+                            for (const c of enReglages) patch[(c.r as Extract<Remede, { ou: 'reglage' }>).cle] = v(c.k)
+                            const maj = await saveSettings(patch)
+                            if (maj) setSettings(maj)
+                            else { showFlash(false, "Les réglages n'ont pas pu être enregistrés — rien n'a été modifié."); setCompletBusy(false); return }
+                          }
+                          setCompletBusy(false)
+                          setStagePreview(null)
+                          showFlash(true, 'Données enregistrées — l\'e-mail est recomposé avec.')
+                          // Recomposer : c'est le seul moyen d'être sûr que
+                          // l'e-mail porte VRAIMENT les valeurs qu'on vient
+                          // d'écrire, plutôt que de les recoller à la main ici.
+                          const cFrais = s.candidates.find((x) => x.name === p.c.name) ?? p.c
+                          setTimeout(() => { void sendStageEmail({ ...cFrais, ...(surFiche.length ? surFiche.reduce((acc, c) => ({ ...acc, [(c.r as Extract<Remede, { ou: 'candidat' }>).champ]: v(c.k) }), {}) : {}) } as Candidate, p.stage, p.stageIdx, { origine: p.origine }) }, 350)
+                        } catch { setCompletBusy(false); showFlash(false, 'Enregistrement impossible — réessayez.') }
+                      }}
+                      style={{ border: 'none', background: (!pretRdv || !pretChamps || completBusy) ? '#C7C1B6' : '#1A6629', color: '#fff', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 700, cursor: (!pretRdv || !pretChamps || completBusy) ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+                      {completBusy ? 'Enregistrement…' : 'Enregistrer et compléter l\'e-mail'}
+                    </button>
+                  )}
+                </div>
+              )
+            })()}
             {/* Les liens que le message emporte, en clair et hors de l'aperçu :
                 le rendu HTML les cache derrière un bouton, et ils tombent
                 souvent sous la ligne de flottaison. C'est ici qu'on vérifie
@@ -3334,12 +3474,32 @@ export default function App() {
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
               {/* L'étape a déjà été validée : « Annuler » laissait croire au contraire. */}
               <button onClick={dismissStagePreview} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Passer sans e-mail</button>
-              {/* Le bouton dit la vérité : envoyer un modèle troué est un choix,
-                  pas un défaut. On ne bloque pas — on nomme. */}
-              <button onClick={confirmSendStageEmail} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}><Paperclip />{(() => {
+              {/* Un trou RÉPARABLE ICI bloque l'envoi : le bloc « Compléter »
+                  est juste au-dessus, il n'y a aucune raison d'envoyer troué.
+                  Les autres — faute de frappe dans le modèle, option non
+                  cochée sur l'étape — ne se réparent pas depuis cette fenêtre :
+                  on nomme, et on laisse décider. */}
+              {(() => {
                 const m = stagePreview.manques
-                return m && (m.vides.length || m.brutes.length || m.rdvPasse || m.questionnaireAbsent) ? "Envoyer quand même" : "Envoyer l'e-mail"
-              })()}</button>
+                const reparable = (m?.vides ?? []).some((k) => {
+                  const r = REMEDES[k]
+                  return r?.ou === 'rdv' || r?.ou === 'candidat' || r?.ou === 'reglage'
+                })
+                const troue = !!m && (m.vides.length > 0 || m.brutes.length > 0 || !!m.rdvPasse || !!m.questionnaireAbsent)
+                if (reparable) {
+                  return (
+                    <button disabled title="Complétez les données manquantes ci-dessus — elles seront enregistrées, puis l'e-mail sera recomposé."
+                      style={{ border: 'none', background: '#C7C1B6', color: '#fff', borderRadius: 999, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'default', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                      <Paperclip />Complétez d'abord
+                    </button>
+                  )
+                }
+                return (
+                  <button onClick={confirmSendStageEmail} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <Paperclip />{troue ? 'Envoyer quand même' : "Envoyer l'e-mail"}
+                  </button>
+                )
+              })()}
             </div>
           </div>
         </div>
