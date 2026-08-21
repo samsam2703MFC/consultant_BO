@@ -1195,6 +1195,11 @@ export default function App() {
     // annonce en pied de fenêtre depuis toujours.
     setPreviewAnnexes(null)
     setComplet({})
+    // Les documents reliés à l'étape et cochés « joint à l'e-mail » sont
+    // produits ICI, avant de compter les pièces jointes. Ils ne l'étaient qu'à
+    // la validation d'étape : un simple renvoi partait donc sans la brochure,
+    // et l'aperçu n'avait rien à annoncer.
+    await autoGenStageDocs(c, stage.name)
     const nextIdx = Math.min(N - 1, stageIdx + 1)
     void stageAttachments({ prospect: c.name, stage: stage.name, stageIdx, nextIdx: nextIdx > stageIdx ? nextIdx : undefined })
       .then((r) => setPreviewAnnexes({ items: r.attachments, total: r.total, limit: r.limit }))
@@ -1245,9 +1250,16 @@ export default function App() {
    *  génèrent tout seuls à la validation (et partent avec l'e-mail d'étape).
    *  Un modèle dont une variable obligatoire manque reste à générer à la main. */
   const autoGenStageDocs = async (c: Candidate, stageName: string) => {
-    for (const t of templates) {
-      if (t.active === false) continue
-      if (!tplStageLinks(t).some((l) => l.stageLabel === stageName && l.trigger === 'entree_etape')) continue
+    const aFaire = templates.filter((t) => t.active !== false
+      && tplStageLinks(t).some((l) => l.stageLabel === stageName && l.trigger === 'entree_etape'))
+    if (!aFaire.length) return
+    // Idempotent : sans cette garde, chaque renvoi d'e-mail recréerait le même
+    // document, et le candidat recevrait la brochure en trois exemplaires.
+    const deja = new Set((await listDocuments({ prospect: c.name }))
+      .filter((d) => d.stageLabel === stageName && d.templateId != null)
+      .map((d) => d.templateId as number))
+    for (const t of aFaire) {
+      if (deja.has(t.id)) continue
       const allVars = effectiveVars(t.body, t.variables)
       const values = resolveDocValues(allVars, { name: c.name, zone: c.zone, email: c.email, portal: c.portal }, stageName, user?.name ?? '')
       if (missingRequired(allVars, values).length) continue
