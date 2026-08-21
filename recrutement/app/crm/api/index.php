@@ -2638,6 +2638,21 @@ function ensure_followup_schema(): void
         if (!$has) db()->exec('ALTER TABLE crm_candidates ADD COLUMN last_activity_at DATETIME NULL');
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_candidates LIKE 'auto_archived'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_candidates ADD COLUMN auto_archived TINYINT(1) NOT NULL DEFAULT 0');
+        // Rattrapage, une seule fois : jusqu'ici, envoyer un e-mail à un
+        // candidat ne touchait pas sa date d'activité. Des mois d'échanges
+        // réels n'ont donc laissé aucune trace dans le compteur, et les fiches
+        // affichent « n jours sans mouvement » sous des messages récents.
+        // On répare depuis les messages, qui eux ont toujours été datés.
+        if (!setting('activite_rattrapee_v1')) {
+            try {
+                db()->exec("UPDATE crm_candidates c
+                    JOIN (SELECT prospect, MAX(created_at) AS dernier FROM crm_messages WHERE prospect IS NOT NULL AND prospect <> '' GROUP BY prospect) m
+                      ON m.prospect = c.name
+                    SET c.last_activity_at = m.dernier
+                    WHERE c.last_activity_at IS NULL OR c.last_activity_at < m.dernier");
+                setting_put('activite_rattrapee_v1', '1');
+            } catch (Throwable $e) { /* best-effort : un rattrapage raté ne bloque rien */ }
+        }
         db()->exec("CREATE TABLE IF NOT EXISTS crm_followup_logs (
             id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             candidate   VARCHAR(160) NOT NULL,

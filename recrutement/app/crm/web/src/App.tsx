@@ -4407,11 +4407,24 @@ const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.22em',
 const h1: React.CSSProperties = { fontWeight: 400, fontSize: '32px', lineHeight: 1.1, letterSpacing: '-.02em', margin: 0 }
 
 /** Date du dernier mouvement d'un dossier, en millisecondes (0 si inconnue). */
+/**
+ * Quand ce dossier a-t-il bougé pour la dernière fois ?
+ *
+ * La PLUS RÉCENTE des trois dates, pas la première renseignée. L'ancienne
+ * version prenait `stageChangedAt || lastActivityAt || createdAt` : dès qu'une
+ * étape avait été validée un jour, la date d'étape gagnait pour toujours et
+ * plus rien ne pouvait rafraîchir le compteur. On relançait un candidat, on
+ * lui envoyait trois e-mails, et la fiche affichait toujours « 11 jours sans
+ * mouvement » — parce que la seule date lue datait de la dernière validation.
+ */
 function bouge(c: Candidate): number {
-  const brut = (c.stageChangedAt || c.lastActivityAt || c.createdAt || '').trim()
-  if (!brut) return 0
-  const t = new Date(brut.replace(' ', 'T')).getTime()
-  return Number.isFinite(t) ? t : 0
+  const quand = (v?: string | null) => {
+    const brut = (v ?? '').trim()
+    if (!brut) return 0
+    const t = new Date(brut.replace(' ', 'T')).getTime()
+    return Number.isFinite(t) ? t : 0
+  }
+  return Math.max(quand(c.stageChangedAt), quand(c.lastActivityAt), quand(c.createdAt))
 }
 
 /** Un dossier sans rappel et immobile depuis ce délai est tenu pour dormant. */
