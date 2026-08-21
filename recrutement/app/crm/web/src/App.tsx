@@ -952,6 +952,22 @@ export default function App() {
     const candidates = st.candidates.slice(); const c = { ...candidates[st.openCand], docState: { ...candidates[st.openCand].docState }, notes: candidates[st.openCand].notes.slice() }
     fn(c); candidates[st.openCand] = c; return { candidates }
   })
+  /**
+   * Le dossier vient d'être touché — on le note, par son NOM.
+   *
+   * Relancer un candidat ne remettait pas son compteur à zéro : la fiche
+   * affichait « 11 jours sans mouvement » sous un e-mail parti la minute
+   * d'avant. Pire depuis les dormants : un dossier qu'on relance chaque
+   * semaine serait tombé côté « Dormants » au bout de 30 jours, parce que nos
+   * envois ne comptaient pas comme du mouvement.
+   *
+   * Par le nom et non par `openCand` : un envoi part parfois d'un écran où le
+   * candidat concerné n'est pas celui qui est ouvert.
+   */
+  const marquerActivite = (nom: string) => set((st) => ({
+    candidates: st.candidates.map((c) => (c.name === nom ? { ...c, lastActivityAt: nowDb() } : c)),
+  }))
+
   /** Ouvrir un parcours : la modale a besoin du candidat COURANT (fil, e-mails,
    *  validation d'étape), toutes choses que le CRM rattache déjà à openCand. */
   /**
@@ -999,7 +1015,9 @@ export default function App() {
     const now = new Date()
     const date = now.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + now.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
     const text = `📞 Appel au candidat — ${sub === 'repondu' ? 'Réponse obtenue' : 'Pas de réponse'} — étape : ${stageName}`
-    patchCand((c) => { c.notes = [{ text, private: false, author, date, stageIdx, type: 'appel', subType: sub } as Note, ...c.notes]; if (sub === 'repondu') c.lastActivityAt = nowDb() })
+    // Un appel sans réponse est un mouvement lui aussi : le candidat n'a rien
+    // fait, mais nous si — et c'est notre travail que le compteur mesure.
+    patchCand((c) => { c.notes = [{ text, private: false, author, date, stageIdx, type: 'appel', subType: sub } as Note, ...c.notes]; c.lastActivityAt = nowDb() })
     showFlash(true, sub === 'repondu' ? `Appel consigné : ${cd.name} a répondu.` : `Appel consigné : pas de réponse de ${cd.name}.`)
     window.setTimeout(() => setCallBusy(false), 700)
   }
@@ -1162,6 +1180,9 @@ export default function App() {
     const { c, stage, stageIdx, subject, body, secret } = p
     const nextIdx = Math.min(N - 1, stageIdx + 1)
     const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body, secret, tags: ['Étape', stage.name], annexesStage: stage.name, stageFileIdx: stageIdx, nextStageFileIdx: nextIdx > stageIdx ? nextIdx : undefined })
+    // Un e-mail parti, c'est du mouvement sur le dossier — c'est même le
+    // mouvement le plus fréquent. Il ne comptait pas.
+    if (res.ok) marquerActivite(c.name)
     if (res.ok && res.status === 'envoye') showFlash(true, `E-mail « ${subject} » envoyé à ${c.name} (documents de l'étape joints le cas échéant).`)
     else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status}. À vérifier dans Messagerie.`)
     else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)
@@ -1185,8 +1206,9 @@ export default function App() {
       if (!c.email) { setGenBusy(false); showFlash(false, `Document généré. Renseignez l'e-mail de ${c.name} pour l'envoyer à signer.`); return }
       const r = await sendToDocuSign({ documentId: id, signerEmail: c.email, signerName: c.name, prospect: c.name, subject: 'À signer : ' + name })
       setGenBusy(false)
+      if (r.ok) marquerActivite(c.name)
       showFlash(r.ok, r.ok ? `« ${tpl.name} » généré et envoyé à signer à ${c.name}.` : `Document généré. Envoi DocuSign échoué : ${r.error || ''}.`)
-    } else { setGenBusy(false); showFlash(true, `« ${tpl.name} » généré pour ${c.name} (onglet Documents).`) }
+    } else { setGenBusy(false); marquerActivite(c.name); showFlash(true, `« ${tpl.name} » généré pour ${c.name} (onglet Documents).`) }
   }
   /** Déclencheur « à l'entrée de l'étape » : les modèles reliés à l'étape se
    *  génèrent tout seuls à la validation (et partent avec l'e-mail d'étape).
@@ -1290,7 +1312,7 @@ export default function App() {
     for (const canal of canaux) {
       const r = await sendSms(c.name, text, canal, tags)
       const quoi = canal === 'sms' ? 'SMS' : 'message WhatsApp'
-      if (r.ok) showFlash(true, `${quoi} envoyé à ${c.name}.`)
+      if (r.ok) { marquerActivite(c.name); showFlash(true, `${quoi} envoyé à ${c.name}.`) }
       else showFlash(false, `${opts?.prefix ?? ''}le ${quoi} n'est pas parti : ${r.error || 'envoi refusé'}.`)
     }
     void listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))
