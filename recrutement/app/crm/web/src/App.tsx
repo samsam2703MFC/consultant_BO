@@ -1440,8 +1440,8 @@ export default function App() {
     }
     return m
   }, [reminders])
-  /** Tri de la liste : par immobilité (défaut) ou par date de rappel. */
-  const [triCle, setTriCle] = useState<'mouvement' | 'rappel'>('mouvement')
+  /** Tri de la liste : par immobilité (défaut), par date de rappel, ou par lieu. */
+  const [triCle, setTriCle] = useState<'mouvement' | 'rappel' | 'lieu'>('mouvement')
   const [triAsc, setTriAsc] = useState(true)
   /** Périmètre de la liste : ce qu'on travaille, ce qui dort, ou tout. */
   const [portee, setPortee] = useState<'vivants' | 'dormants' | 'tous'>('vivants')
@@ -1454,6 +1454,23 @@ export default function App() {
         const vivant = estVivant(c, prochainRappel.has(c.name))
         return portee === 'vivants' ? vivant : !vivant
       })
+    // Trier par lieu, c'est rassembler : on veut voir d'un bloc les dossiers
+    // qui visent le même endroit, pas les lire dans l'ordre du hasard.
+    // La comparaison passe par zoneKey (« Tubize » et « Tubize — » sont le
+    // même endroit) puis par localeCompare fr, qui range les accents
+    // correctement. À lieu égal on retombe sur l'immobilité : dans un même
+    // bloc, ce qui dort le plus remonte.
+    if (triCle === 'lieu') {
+      return base.sort((x, y) => {
+        const a = zoneKey(x.c.zone), b = zoneKey(y.c.zone)
+        // Les dossiers sans lieu ferment la marche dans les deux sens : un
+        // emplacement inconnu n'est pas un emplacement qui commence par « ».
+        if (!a !== !b) return a ? -1 : 1
+        const d = a.localeCompare(b, 'fr')
+        if (d !== 0) return triAsc ? d : -d
+        return bouge(x.c) - bouge(y.c)
+      })
+    }
     const cle = ({ c }: { c: Candidate }) => triCle === 'mouvement'
       ? bouge(c)
       // Sans rappel, la valeur est l'infini : ces dossiers tombent en fin de
@@ -1741,14 +1758,23 @@ export default function App() {
                       Rendez-vous, loin des dossiers qu'ils concernent. */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 10, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Trier par</span>
-                    {([['mouvement', 'Immobilité'], ['rappel', 'Prochain rappel']] as const).map(([k, lbl]) => (
-                      <button key={k} onClick={() => setTriCle(k)}
+                    {([
+                      ['mouvement', 'Immobilité', "Du dossier qui a bougé le plus anciennement au plus récent."],
+                      ['rappel', 'Prochain rappel', "Par date de rappel ; les dossiers sans rappel ferment la liste."],
+                      ['lieu', '📍 Localisation', "Regroupe les dossiers qui visent le même endroit ; sans lieu en fin de liste."],
+                    ] as const).map(([k, lbl, aide]) => (
+                      <button key={k} onClick={() => setTriCle(k)} title={aide}
                         style={{ border: '1px solid ' + (triCle === k ? ACCENT : 'rgba(35,34,32,.16)'), background: triCle === k ? ACCENT : '#fff', color: triCle === k ? '#fff' : '#5C5950', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{lbl}</button>
                     ))}
+                    {/* Le sens se dit dans les mots du tri en cours : « croissant »
+                        ne veut pas dire la même chose pour une date et pour un nom
+                        de commune. */}
                     <button onClick={() => setTriAsc((v) => !v)}
-                      title={triAsc ? 'Croissant — du plus proche au plus lointain' : 'Décroissant — du plus lointain au plus proche'}
+                      title={triCle === 'lieu'
+                        ? (triAsc ? 'A → Z — dans l\'ordre alphabétique des lieux' : 'Z → A — dans l\'ordre alphabétique inverse')
+                        : (triAsc ? 'Croissant — du plus proche au plus lointain' : 'Décroissant — du plus lointain au plus proche')}
                       style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '5px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                      {triAsc ? '↑ Croissant' : '↓ Décroissant'}
+                      {triCle === 'lieu' ? (triAsc ? '↑ A → Z' : '↓ Z → A') : (triAsc ? '↑ Croissant' : '↓ Décroissant')}
                     </button>
                   </div>
                 </div>
