@@ -61,9 +61,37 @@ export function PhasesBlock({ stages, settings, onSaved }: {
   // L'aperçu se calcule sur la liste NORMALISÉE, pas sur la saisie brute :
   // c'est ce que le serveur enregistrera, donc c'est ce qu'il faut montrer.
   const apercu = normalizePhases(rows, N)
-  const doublon = rows.length !== apercu.length && rows.every((r) => r.name.trim() !== '')
+
+  /**
+   * Ce que la normalisation ferait DISPARAÎTRE. Sans ce garde-fou, une phase
+   * posée au même départ qu'une autre était silencieusement supprimée à
+   * l'enregistrement — et l'écran affichait quand même « ✓ Phases
+   * enregistrées ». Perdre une saisie sous un message de succès est le pire
+   * des deux mondes : mieux vaut refuser et dire laquelle pose problème.
+   */
+  const perdues = (() => {
+    const sansNom = rows.filter((r) => !r.name.trim()).length
+    const vus = new Set<number>()
+    const collision: string[] = []
+    for (const r of rows) {
+      if (!r.name.trim()) continue
+      const d = Math.max(0, Math.min(N - 1, Math.round(Number(r.start) || 0)))
+      if (vus.has(d)) collision.push(r.name.trim()); else vus.add(d)
+    }
+    return { sansNom, collision }
+  })()
+  const bloque = perdues.sansNom > 0 || perdues.collision.length > 0
 
   const save = async () => {
+    if (bloque) {
+      setMsg({
+        ok: false,
+        text: perdues.collision.length
+          ? `« ${perdues.collision[0]} » débute à la même étape qu'une autre phase — donnez-lui un autre départ, sinon elle serait perdue.`
+          : 'Une phase sans nom ne peut pas être enregistrée — nommez-la ou retirez-la.',
+      })
+      return
+    }
     setSaving(true); setMsg(null)
     const r = await saveSettings({ phases: normalizePhases(rows, N) })
     setSaving(false)
@@ -146,9 +174,11 @@ export function PhasesBlock({ stages, settings, onSaved }: {
         ))}
       </div>
 
-      {doublon && (
-        <p style={{ fontSize: '12.5px', color: '#8D1D2C', margin: '12px 0 0' }}>
-          Deux phases débutent à la même étape — seule la première sera conservée. Changez le départ de l'autre.
+      {bloque && (
+        <p style={{ fontSize: '12.5px', color: '#8D1D2C', margin: '12px 0 0', fontWeight: 600 }}>
+          {perdues.collision.length
+            ? `⚠ « ${perdues.collision[0]} » débute à la même étape qu'une autre phase. Deux phases ne peuvent pas partir du même endroit — changez son départ.`
+            : '⚠ Une phase est sans nom. Nommez-la ou retirez-la.'}
         </p>
       )}
 
@@ -160,7 +190,8 @@ export function PhasesBlock({ stages, settings, onSaved }: {
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.08)' }}>
         <span style={{ fontSize: '12.5px', color: msg ? (msg.ok ? '#1A6629' : '#8D1D2C') : 'transparent' }}>{msg ? (msg.ok ? '✓ ' : '⚠ ') + msg.text : '.'}</span>
-        <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer les phases'}</button>
+        <button style={{ ...primary, opacity: saving || bloque ? 0.45 : 1, cursor: bloque ? 'not-allowed' : 'pointer' }} disabled={saving} onClick={save}
+          title={bloque ? "Corrigez le point signalé : une phase serait perdue à l'enregistrement." : undefined}>{saving ? '…' : 'Enregistrer les phases'}</button>
       </div>
     </div>
   )
