@@ -979,17 +979,25 @@ export default function App() {
    * n'est pas honoré par l'e-mail d'aujourd'hui — le solder ferait disparaître
    * un engagement qu'on n'a pas tenu.
    *
-   * @returns le nombre de rappels refermés.
+   * @returns une phrase à accoler au message de confirmation (vide si rien à solder).
    */
-  const soldeRappelEchu = async (nom: string): Promise<number> => {
-    const fin = new Date(); fin.setHours(23, 59, 59, 999)
-    const dus = reminders.filter((r) => r.candidate === nom
-      && new Date(r.dueAt.replace(' ', 'T')).getTime() <= fin.getTime())
-    if (!dus.length) return 0
+  const soldeRappels = async (nom: string): Promise<string> => {
+    // Tous les rappels ouverts, échus ou non. J'avais d'abord épargné ceux à
+    // venir, en me disant qu'un rappel posé pour la semaine prochaine n'était
+    // pas honoré par l'e-mail d'aujourd'hui. C'était une nuance de ma part :
+    // la consigne était « le rappel se ferme quand on relance ». Un dossier
+    // qu'on vient de relancer n'a pas à réclamer d'être recontacté.
+    const ouverts = reminders.filter((r) => r.candidate === nom)
+    if (!ouverts.length) return ''
     let reste: Reminder[] | null = null
-    for (const r of dus) reste = await reminderDone(r.id)
+    for (const r of ouverts) reste = await reminderDone(r.id)
     if (reste) setReminders(reste)
-    return dus.length
+    // Nommer la date soldée : on efface un engagement, ça se voit.
+    const quand = ouverts
+      .map((r) => new Date(r.dueAt.replace(' ', 'T')))
+      .sort((a, b) => a.getTime() - b.getTime())[0]
+    const jour = quand.toLocaleDateString('fr-BE', { day: '2-digit', month: 'long' })
+    return ouverts.length > 1 ? ` ${ouverts.length} rappels soldés.` : ` Rappel du ${jour} soldé.`
   }
 
   /** Ouvrir un parcours : la modale a besoin du candidat COURANT (fil, e-mails,
@@ -1043,8 +1051,7 @@ export default function App() {
     // fait, mais nous si — et c'est notre travail que le compteur mesure.
     patchCand((c) => { c.notes = [{ text, private: false, author, date, stageIdx, type: 'appel', subType: sub } as Note, ...c.notes]; c.lastActivityAt = nowDb() })
     const nom = cd.name
-    void soldeRappelEchu(nom).then((soldes) => {
-      const suffixe = soldes > 0 ? ' Rappel soldé.' : ''
+    void soldeRappels(nom).then((suffixe) => {
       showFlash(true, (sub === 'repondu' ? `Appel consigné : ${nom} a répondu.` : `Appel consigné : pas de réponse de ${nom}.`) + suffixe)
     })
     window.setTimeout(() => setCallBusy(false), 700)
@@ -1216,9 +1223,9 @@ export default function App() {
     // Un e-mail parti, c'est du mouvement sur le dossier — c'est même le
     // mouvement le plus fréquent. Il ne comptait pas.
     if (res.ok) marquerActivite(c.name)
-    // Un e-mail parti honore le rappel échu qui réclamait ce contact.
-    const soldes = res.ok ? await soldeRappelEchu(c.name) : 0
-    const suffixe = soldes > 0 ? ` Rappel soldé.` : ''
+    // Un e-mail parti solde le rappel qui réclamait ce contact — échu ou
+    // pas : c'est la consigne, « le rappel se ferme quand on relance ».
+    const suffixe = res.ok ? await soldeRappels(c.name) : ''
     if (res.ok && res.status === 'envoye') showFlash(true, `E-mail « ${subject} » envoyé à ${c.name}.${suffixe}`)
     else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status}. À vérifier dans Messagerie.`)
     else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)
@@ -1359,8 +1366,8 @@ export default function App() {
         marquerActivite(c.name)
         // Un SMS est un contact lui aussi : il solde le rappel échu, comme
         // l'e-mail et l'appel.
-        const soldes = await soldeRappelEchu(c.name)
-        showFlash(true, `${quoi} envoyé à ${c.name}.${soldes > 0 ? ' Rappel soldé.' : ''}`)
+        const suffixe = await soldeRappels(c.name)
+        showFlash(true, `${quoi} envoyé à ${c.name}.${suffixe}`)
       }
       else showFlash(false, `${opts?.prefix ?? ''}le ${quoi} n'est pas parti : ${r.error || 'envoi refusé'}.`)
     }
