@@ -288,6 +288,8 @@ const oppName = (o: { city: string; spot: string }) => ((o.spot || '').trim() ? 
 // Comparaison tolérante des zones : espaces, casse et tiret final ignorés —
 // répare aussi les fiches déjà enregistrées avec l'ancien « Ville — ».
 const zoneKey = (z: string) => (z || '').trim().replace(/\s*[—–-]\s*$/, '').toLowerCase()
+/** Clé réservée au filtre « lieu » : les dossiers sans emplacement choisi. */
+const SANS_LIEU = '\u0000sans-lieu'
 
 export default function App() {
   const [s, setS] = useState<State>({
@@ -1445,6 +1447,13 @@ export default function App() {
   const [triAsc, setTriAsc] = useState(true)
   /** Périmètre de la liste : ce qu'on travaille, ce qui dort, ou tout. */
   const [portee, setPortee] = useState<'vivants' | 'dormants' | 'tous'>('vivants')
+  /**
+   * Filtre par lieu. On stocke la CLÉ (zoneKey), jamais le libellé : « Tubize »
+   * et « Tubize — » sont le même endroit et doivent tomber dans le même filtre.
+   * '' = tous les lieux ; SANS_LIEU = les dossiers dont l'emplacement n'est pas
+   * encore choisi, qui méritent d'être isolables (c'est une file de travail).
+   */
+  const [lieuFiltre, setLieuFiltre] = useState('')
   const lignes = useMemo(() => {
     const base = s.candidates
       .map((c, idx) => ({ c, idx }))
@@ -1454,6 +1463,7 @@ export default function App() {
         const vivant = estVivant(c, prochainRappel.has(c.name))
         return portee === 'vivants' ? vivant : !vivant
       })
+      .filter(({ c }) => !lieuFiltre || (lieuFiltre === SANS_LIEU ? !zoneKey(c.zone) : zoneKey(c.zone) === lieuFiltre))
     // Trier par lieu, c'est rassembler : on veut voir d'un bloc les dossiers
     // qui visent le même endroit, pas les lire dans l'ordre du hasard.
     // La comparaison passe par zoneKey (« Tubize » et « Tubize — » sont le
@@ -1484,7 +1494,7 @@ export default function App() {
       if (!isFinite(b)) return -1
       return triAsc ? a - b : b - a
     })
-  }, [s.candidates, triCle, triAsc, prochainRappel, portee])
+  }, [s.candidates, triCle, triAsc, prochainRappel, portee, lieuFiltre])
   const cur = s.openIdx == null ? null : s.stages[s.openIdx]
   const ci = s.openCand
   const cd = ci == null ? null : s.candidates[ci]
@@ -1730,8 +1740,12 @@ export default function App() {
                       donnent jamais suite. Les garder dans la même liste que
                       les dossiers qu'on travaille vidait la liste de son sens. */}
                   {(() => {
-                    const vivants = s.candidates.filter((c) => !c.closed && !c.autoArchived && estVivant(c, prochainRappel.has(c.name))).length
-                    const dormants = s.candidates.filter((c) => !c.closed && !c.autoArchived && !estVivant(c, prochainRappel.has(c.name))).length
+                    // Les compteurs obéissent au filtre de lieu : afficher
+                    // « En cours 40 » au-dessus d'une liste de 3 dossiers
+                    // tubiziens ferait douter du filtre, pas du compteur.
+                    const dansLeLieu = (c: Candidate) => !lieuFiltre || (lieuFiltre === SANS_LIEU ? !zoneKey(c.zone) : zoneKey(c.zone) === lieuFiltre)
+                    const vivants = s.candidates.filter((c) => !c.closed && !c.autoArchived && dansLeLieu(c) && estVivant(c, prochainRappel.has(c.name))).length
+                    const dormants = s.candidates.filter((c) => !c.closed && !c.autoArchived && dansLeLieu(c) && !estVivant(c, prochainRappel.has(c.name))).length
                     return (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 12, flexWrap: 'wrap' }}>
                         {([
@@ -1745,6 +1759,53 @@ export default function App() {
                             <span style={{ fontSize: '11px', fontWeight: 700, background: portee === k ? 'rgba(255,255,255,.22)' : '#F1ECE4', color: portee === k ? '#fff' : '#8A847C', borderRadius: 999, padding: '1px 7px' }}>{n}</span>
                           </button>
                         ))}
+                      </div>
+                    )
+                  })()}
+                  {/* Filtrer par lieu : trier rassemble, filtrer isole. Sur une
+                      liste longue, « qui travaille sur Tubize ? » ne doit pas
+                      obliger à faire défiler jusqu'au bon bloc. Une liste
+                      déroulante et non des pastilles : le nombre d'emplacements
+                      grandit, la rangée de pastilles, elle, ne grandit pas bien. */}
+                  {(() => {
+                    const ouverts = s.candidates
+                      .filter((c) => !c.closed && !c.autoArchived)
+                      .filter((c) => portee === 'tous' ? true : (portee === 'vivants') === estVivant(c, prochainRappel.has(c.name)))
+                    // Un compte par CLÉ, pas par libellé, et on affiche le nom
+                    // canonique de l'emplacement quand il en existe un : sinon
+                    // « Tubize » et « Tubize — » feraient deux lignes.
+                    const par = new Map<string, { label: string; n: number }>()
+                    let sans = 0
+                    for (const c of ouverts) {
+                      const k = zoneKey(c.zone)
+                      if (!k) { sans++; continue }
+                      const prev = par.get(k)
+                      const canon = activeOppNames.find((n) => zoneKey(n) === k)
+                      par.set(k, { label: canon ?? prev?.label ?? (c.zone || '').trim().replace(/\s*[—–-]\s*$/, ''), n: (prev?.n ?? 0) + 1 })
+                    }
+                    const liste = [...par.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label, 'fr'))
+                    // Un lieu choisi qui n'a plus personne dans ce périmètre reste
+                    // dans la liste : sinon le filtre se viderait en silence et on
+                    // croirait à un bug plutôt qu'à un « zéro » légitime.
+                    const orphelin = lieuFiltre && lieuFiltre !== SANS_LIEU && !par.has(lieuFiltre)
+                    const actif = lieuFiltre !== ''
+                    return (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Lieu</span>
+                        <select value={lieuFiltre} onChange={(e) => setLieuFiltre(e.target.value)}
+                          title="N'afficher que les dossiers qui visent cet emplacement."
+                          style={{ border: '1px solid ' + (actif ? ACCENT : 'rgba(35,34,32,.16)'), background: actif ? ACCENT : '#fff', color: actif ? '#fff' : '#5C5950', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', maxWidth: 260 }}>
+                          <option value="">Tous les lieux ({ouverts.length})</option>
+                          {liste.map(([k, v]) => <option key={k} value={k}>{v.label} ({v.n})</option>)}
+                          {orphelin && <option value={lieuFiltre}>Ce lieu (0)</option>}
+                          {(sans > 0 || lieuFiltre === SANS_LIEU) && <option value={SANS_LIEU}>Sans lieu ({sans})</option>}
+                        </select>
+                        {actif && (
+                          <button onClick={() => setLieuFiltre('')} title="Retirer le filtre de lieu"
+                            style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '5px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                            ✕ Tous les lieux
+                          </button>
+                        )}
                       </div>
                     )
                   })()}
