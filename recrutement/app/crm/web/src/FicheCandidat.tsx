@@ -50,7 +50,7 @@ type Onglet = 'fil' | 'docs' | 'forms'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
-  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelFait, vue = null, onVue, onClose,
+  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, onClose,
 }: {
   c: Candidate
   stages: Stage[]
@@ -70,8 +70,12 @@ export function FicheCandidat({
   onPlanifier: (quand: string, motif: string) => void
   /** Le rappel ouvert le plus proche, s'il y en a un. */
   rappel?: { quand: string; motif: string; retard: boolean } | null
-  /** Le refermer — il n'y a plus de bloc « Rappels » dans les Rendez-vous. */
-  onRappelFait?: () => void
+  /**
+   * Traiter l'appel : ce qui s'est passé, et quand on relance. Refermer le
+   * rappel sans dire l'un ni l'autre laissait le dossier sortir de la file du
+   * jour sans trace et sans prochain geste.
+   */
+  onRappelTraite?: (issue: 'repondu' | 'attente' | 'sans_reponse', quand: string | null) => void
   /** Marquer une pièce reçue (avec le nom du fichier joint) ou la retirer.
    *  C'était la seule raison d'aller dans l'ancienne fiche détaillée. */
   onDoc: (nom: string, recu: boolean, fichier?: string) => void
@@ -94,6 +98,16 @@ export function FicheCandidat({
   const [rdvOuvert, setRdvOuvert] = useState(false)
   const [formOuvert, setFormOuvert] = useState<number | null>(null)
   const rappelEnRetard = !!rappel?.retard
+  const [traiteOuvert, setTraiteOuvert] = useState(false)
+  const [issue, setIssue] = useState<'repondu' | 'attente' | 'sans_reponse' | null>(null)
+  const [quandSuite, setQuandSuite] = useState('')
+  /** Une date à J+n, au format attendu par <input type="datetime-local">. */
+  const dansNJours = (n: number) => {
+    if (n <= 0) return ''
+    const d = new Date(); d.setDate(d.getDate() + n); d.setHours(9, 0, 0, 0)
+    const p = (x: number) => String(x).padStart(2, '0')
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+  }
   const [rappelOuvert, setRappelOuvert] = useState(false)
   const [rappelQuand, setRappelQuand] = useState('')
   const [rappelMotif, setRappelMotif] = useState('')
@@ -193,11 +207,44 @@ export function FicheCandidat({
                 <>
                   <b style={{ fontWeight: 600, color: rappelEnRetard ? '#9B2C2C' : '#1A6629' }}>{rappel.quand}</b>
                   <div style={{ color: '#5C5950', marginTop: 3, lineHeight: 1.5 }}>{rappel.motif}</div>
-                  {onRappelFait && (
-                    <button onClick={onRappelFait} disabled={busy}
-                      style={{ width: '100%', marginTop: 9, border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 9, padding: '8px 12px', fontSize: '12.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
-                      📞 Fait
+                  {/* Refermer un rappel ne disait RIEN de ce qui s'est passé, et
+                      ne posait pas la suite : le dossier quittait la file du
+                      jour sans trace ni prochain geste. On demande donc l'issue
+                      de l'appel, et on propose aussitôt le rappel suivant. */}
+                  {onRappelTraite && !traiteOuvert && (
+                    <button onClick={() => setTraiteOuvert(true)} disabled={busy}
+                      style={{ width: '100%', marginTop: 9, border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '9px 12px', fontSize: '12.5px', fontWeight: 700, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                      📞 Traiter l'appel
                     </button>
+                  )}
+                  {onRappelTraite && traiteOuvert && (
+                    <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ fontSize: '11.5px', color: '#5C5950' }}>Que s'est-il passé ?</div>
+                      {([
+                        ['repondu', '📞 A répondu', 0],
+                        ['attente', "⏳ En attente de sa réponse", 7],
+                        ['sans_reponse', '📵 Pas de réponse', 2],
+                      ] as const).map(([k, lbl, j]) => (
+                        <button key={k} onClick={() => { setIssue(k); setQuandSuite(dansNJours(j)) }}
+                          style={{ textAlign: 'left', border: '1px solid ' + (issue === k ? ACCENT : 'rgba(35,34,32,.16)'), background: issue === k ? '#F9EEF0' : '#fff', color: issue === k ? ACCENT : '#5C5950', borderRadius: 9, padding: '8px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>{lbl}</button>
+                      ))}
+                      {issue && (
+                        <>
+                          <div style={{ fontSize: '11.5px', color: '#5C5950', marginTop: 2 }}>
+                            {issue === 'repondu' ? 'Prochain rappel (facultatif)' : 'On le relance quand ?'}
+                          </div>
+                          <input type="datetime-local" value={quandSuite} onChange={(e) => setQuandSuite(e.target.value)}
+                            style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '7px 9px' }} />
+                        </>
+                      )}
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button onClick={() => { setTraiteOuvert(false); setIssue(null); setQuandSuite('') }}
+                          style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
+                        <button disabled={!issue || busy}
+                          onClick={() => { onRappelTraite(issue!, quandSuite || null); setTraiteOuvert(false); setIssue(null); setQuandSuite('') }}
+                          style={{ flex: 1, border: 'none', background: issue ? '#1A6629' : '#C7C1B6', color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 700, cursor: issue && !busy ? 'pointer' : 'default', fontFamily: FONT }}>Enregistrer</button>
+                      </div>
+                    </div>
                   )}
                 </>
               ) : (

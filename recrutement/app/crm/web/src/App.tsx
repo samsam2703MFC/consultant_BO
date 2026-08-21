@@ -496,7 +496,7 @@ export default function App() {
     // Le bouton d'arrêt vit dans la modale d'étape, pas dans la fiche : il faut
     // ouvrir les deux. `dossier` court-circuite la question du wizard — la
     // décision est déjà prise, on ne va pas la redemander.
-    set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null })
+    ouvrirParcours(idx)
   }
   useEffect(() => {
     if (!stopHot || s.openCand == null || !s.stageModalOpen) return
@@ -539,7 +539,7 @@ export default function App() {
     history.replaceState(null, '', location.pathname + location.search)
     const idx = s.candidates.findIndex((c) => (c.email || '').trim().toLowerCase() === email)
     if (idx < 0) { showFlash(false, `Lien : aucun candidat avec l'adresse ${email}.`); return }
-    set({ view: viewOf(idx), openCand: idx, openIdx: null })
+    ouvrirParcours(idx)
     if (fm) { const c = s.candidates[idx]; void openAnswers(c.name, c.email ?? '', Number(fm[1])) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, s.candidates])
@@ -667,7 +667,7 @@ export default function App() {
       // un RDV sans candidat retombe sur l'écran Rendez-vous.
       const idx = s.candidates.findIndex((c) => c.name === res.ref)
       if (idx < 0 && res.type === 'rdv') { set({ view: 'rendezvous', openIdx: null, openCand: null }); return }
-      set(idx >= 0 ? { view: viewOf(idx), openCand: idx, openIdx: null } : { view: 'parcours', openIdx: null, openCand: null })
+      if (idx >= 0) ouvrirParcours(idx); else set({ view: 'parcours', openIdx: null, openCand: null })
     } else if (res.type === 'mail') set({ view: 'messagerie', openIdx: null, openCand: null })
     else if (res.type === 'emplacement') set({ view: 'emplacements', openIdx: null, openCand: null })
     else if (res.type === 'implantation') { setImplFocus(res.ref); set({ view: 'implantations', openIdx: null, openCand: null }) }
@@ -1602,10 +1602,10 @@ export default function App() {
                 if (kind === 'stop') { openCandidateStop(name); return }
                 if (kind === 'rendezvous') { setApptFocus(name); set({ view: 'rendezvous', openIdx: null, openCand: null }); return }
                 const idx = s.candidates.findIndex((c) => c.name === name)
-                if (idx >= 0) set({ view: viewOf(idx), openCand: idx, openIdx: null })
+                if (idx >= 0) ouvrirParcours(idx)
               }}
               onReminders={setReminders}
-              onOpenCandidate={(idx) => set({ view: viewOf(idx), openCand: idx, openIdx: null })}
+              onOpenCandidate={(idx) => ouvrirParcours(idx)}
               goto={(v) => set({ view: v, openIdx: null, openCand: null })}
             />
           )}
@@ -3590,7 +3590,7 @@ export default function App() {
           }
           // Documents : le panneau d'étape porte la visionneuse et les actions
           // (⬇ 🖨 ✉ ✍). On y emmène, plutôt que d'en faire une copie ici.
-          if (idx >= 0) { forceStepRef.current = 'dossier'; set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null }) }
+          if (idx >= 0) ouvrirParcours(idx)
         }} />
 
       {/* Barre de commande — Ctrl/⌘ + K. Montée au plus haut niveau : elle doit
@@ -3600,10 +3600,10 @@ export default function App() {
         onRun={(c: Command) => {
           const idx = c.candidate ? s.candidates.findIndex((x) => x.name === c.candidate) : -1
           switch (c.kind) {
-            case 'fiche': if (idx >= 0) set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: false, viewStage: null }); break
+            case 'fiche': if (idx >= 0) ouvrirParcours(idx); break
             // « Ouvrir l'étape » saute la question du wizard : la décision de
             // venir ici a déjà été prise dans la barre.
-            case 'etape': if (idx >= 0) { forceStepRef.current = 'dossier'; set({ view: viewOf(idx), openCand: idx, openIdx: null, stageModalOpen: true, viewStage: null }) } break
+            case 'etape': if (idx >= 0) ouvrirParcours(idx); break
             case 'compose': if (c.candidate) setCompose(c.candidate); break
             case 'stop': if (c.candidate) openCandidateStop(c.candidate); break
             case 'rendezvous': if (c.candidate) { setApptFocus(c.candidate); set({ view: 'rendezvous', openIdx: null, openCand: null }) } break
@@ -3687,9 +3687,30 @@ export default function App() {
               if (!r) return null
               return { quand: dueLabel(r.dueAt), motif: r.reason, retard: new Date(r.dueAt.replace(' ', 'T')).getTime() < Date.now() }
             })()}
-            onRappelFait={() => {
+            /* Traiter l'appel : on consigne CE QUI S'EST PASSÉ dans le fil,
+               on referme le rappel, et on pose le suivant. Les trois gestes
+               allaient de pair et n'en formaient aucun. */
+            onRappelTraite={async (issue, quand) => {
               const r = prochainRappel.get(w.name)
+              const texte = issue === 'repondu' ? 'Appel — le candidat a répondu.'
+                : issue === 'attente' ? "Appel passé — en attente de sa réponse."
+                : 'Appel — pas de réponse.'
+              await sendMessage({
+                prospect: w.name, direction: 'entrant', channel: 'note',
+                subject: texte, body: texte, tags: ['Appel'],
+              })
+              listMessages({ prospect: w.name }).then((x) => setCandMsgs(x.messages))
               if (r) onReminderDone(r.id)
+              if (quand) {
+                const motif = issue === 'attente' ? 'Relancer — sans réponse de sa part'
+                  : issue === 'sans_reponse' ? 'Rappeler — injoignable'
+                  : 'Prochain point'
+                const rest = await createReminder(w.name, quand.replace('T', ' ') + ':00', motif)
+                if (rest) setReminders(rest)
+                else showFlash(false, `L'appel est consigné, mais le rappel suivant de ${w.name} n'a pas pu être enregistré.`)
+              }
+              patchCand((x) => { x.lastActivityAt = nowDb() })
+              showFlash(true, quand ? `Appel consigné — ${w.name} revient dans la file au prochain rappel.` : `Appel consigné pour ${w.name}.`)
             }}
             vue={ficheVue}
             onVue={setFicheVue}
