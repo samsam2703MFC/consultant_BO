@@ -5206,7 +5206,22 @@ function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: 
     if (res.id == null) { setErr(res.error || 'Échec de l\'envoi (PDF/JPG/PNG/DOCX, max 25 Mo).'); return }
     setDocLabel(''); onChange()
   }
-  const remove = async (id: number) => { if (await deleteStageFile(id)) onChange() }
+  /**
+   * Retirer une annexe.
+   *
+   * Deux manques ici : rien ne demandait confirmation d'un geste
+   * irréversible, et un refus du serveur ne disait RIEN — le fichier restait
+   * à l'écran, le clic semblait sans effet, et « le bouton ne marche pas »
+   * était la seule conclusion possible.
+   */
+  const remove = async (id: number, nom: string) => {
+    if (!window.confirm(`Retirer « ${nom} » des annexes de cette étape ?\n\nElle ne partira plus avec l'e-mail. Le fichier est définitivement supprimé.`)) return
+    setBusy(true); setErr('')
+    const ok = await deleteStageFile(id)
+    setBusy(false)
+    if (!ok) { setErr(`« ${nom} » n'a pas pu être supprimé. Rechargez la page (Ctrl+Maj+R) : votre session a peut-être expiré.`); return }
+    onChange()
+  }
   return (
     <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
@@ -5219,7 +5234,7 @@ function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: 
           <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 11, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 11, padding: '9px 10px 9px 13px' }}>
             <span style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, background: '#F4EFE8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FileSm stroke="#6b4420" big /></span>
             <a href={f.fileUrl} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: '13.5px', fontWeight: 600, color: '#232220', textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</a>
-            <button className="crm-trash" onClick={() => remove(f.id)} aria-label="Supprimer" style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#F9F8F5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash /></button>
+            <button className="crm-trash" disabled={busy} onClick={() => remove(f.id, f.name)} aria-label={`Supprimer ${f.name}`} title="Retirer cette annexe" style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#F9F8F5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash /></button>
           </div>
         ))}
         {files.length === 0 && <div style={{ textAlign: 'center', padding: 12, fontSize: '12.5px', color: '#B8B2A8', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 12 }}>Aucune annexe pour cette étape.</div>}
