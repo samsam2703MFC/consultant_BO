@@ -1249,7 +1249,9 @@ function templates_all(): array
     $filesByTpl = [];
     foreach (db()->query('SELECT id, template_id, name, file_path, mime, created_at FROM crm_template_files ORDER BY position, id') as $f) {
         $filesByTpl[(int) $f['template_id']][] = [
-            'id' => (int) $f['id'], 'name' => (string) $f['name'], 'fileUrl' => (string) $f['file_path'], 'mime' => $f['mime'], 'createdAt' => $f['created_at'],
+            'id' => (int) $f['id'], 'name' => (string) $f['name'],
+            'fileUrl' => ((string) $f['file_path'] !== '' ? (string) $f['file_path'] : '/crm/api/template-files/' . (int) $f['id'] . '/raw'),
+            'mime' => $f['mime'], 'createdAt' => $f['created_at'],
         ];
     }
     $stagesByTpl = [];
@@ -4389,18 +4391,71 @@ function stage_attachments_list(?string $prospect, ?string $stageLabel, ?int $st
     return $out;
 }
 
+/**
+ * Colonne de repli : le contenu du fichier, en base.
+ *
+ * Le disque n'est pas toujours accessible en écriture — un déploiement rsync
+ * laisse souvent le dossier d'upload à un autre propriétaire que PHP, et
+ * l'utilisateur voit « dossier non accessible en écriture » sans rien pouvoir
+ * y faire depuis l'application. On garde le disque quand il marche (c'est plus
+ * léger), et on tombe en base quand il refuse.
+ */
+function ensure_upload_fallback_schema(): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $fait = true;
+    foreach (['crm_stage_files', 'crm_template_files'] as $t) {
+        try {
+            $has = (bool) db()->query("SHOW COLUMNS FROM $t LIKE 'data'")->fetch();
+            if (!$has) db()->exec("ALTER TABLE $t ADD COLUMN data LONGBLOB NULL");
+        } catch (Throwable $e) { /* table absente : elle naîtra avec la colonne */ }
+    }
+}
+
+/**
+ * Range un fichier téléversé : sur le disque si possible, en base sinon.
+ *
+ * @return array{path:string,data:?string} `path` vide = le contenu est en base.
+ */
+function ranger_fichier_upload(array $f, string $sousDossier, string $ext): array
+{
+    $dir = __DIR__ . '/../uploads/' . $sousDossier;
+    if (!is_dir($dir)) @mkdir($dir, 0775, true);
+    if (is_dir($dir) && is_writable($dir)) {
+        $nom = bin2hex(random_bytes(6)) . '.' . $ext;
+        if (@move_uploaded_file($f['tmp_name'], "$dir/$nom")) {
+            return ['path' => '/crm/uploads/' . $sousDossier . '/' . $nom, 'data' => null];
+        }
+    }
+    // Disque indisponible : on garde le fichier en base plutôt que de refuser.
+    $data = (string) @file_get_contents($f['tmp_name']);
+    if ($data === '') return ['path' => '', 'data' => null];
+    return ['path' => '', 'data' => $data];
+}
+
+/** Le contenu d'une annexe : depuis la base si elle y est, sinon depuis le disque. */
+function contenu_annexe(array $r, string $sousDossier): string
+{
+    if (isset($r['data']) && $r['data'] !== null && $r['data'] !== '') return (string) $r['data'];
+    $fp = (string) ($r['file_path'] ?? '');
+    if ($fp === '') return '';
+    $path = __DIR__ . '/../uploads/' . $sousDossier . '/' . basename($fp);
+    return is_file($path) ? (string) @file_get_contents($path) : '';
+}
+
 function stage_annex_files(int $stageIdx, string $prefix = ''): array
 {
+    ensure_upload_fallback_schema();
     $out = [];
-    $st = db()->prepare('SELECT name, file_path, mime FROM crm_stage_files WHERE stage_idx = ? ORDER BY id');
+    $st = db()->prepare('SELECT name, file_path, mime, data FROM crm_stage_files WHERE stage_idx = ? ORDER BY id');
     $st->execute([$stageIdx]);
     foreach ($st->fetchAll() as $f) {
-        $path = __DIR__ . '/../uploads/stage-files/' . basename((string) $f['file_path']);
-        if (!is_file($path)) continue;
-        $data = (string) @file_get_contents($path);
+        $data = contenu_annexe($f, 'stage-files');
         if ($data === '') continue;
         $name = trim((string) ($f['name'] ?? '')) ?: 'annexe';
-        $ext = pathinfo((string) $f['file_path'], PATHINFO_EXTENSION);
+        // Le nom d'origine porte l'extension quand le fichier vit en base.
+        $ext = pathinfo((string) ($f['file_path'] ?: $name), PATHINFO_EXTENSION);
         if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
         $out[] = ['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data];
     }
@@ -4410,10 +4465,13 @@ function stage_annex_files(int $stageIdx, string $prefix = ''): array
 /** Liste des annexes d'étape (métadonnées, sans le binaire). */
 function stage_files_all(): array
 {
+    ensure_upload_fallback_schema();
     $rows = db()->query('SELECT id, stage_idx, name, file_path, mime, created_at FROM crm_stage_files ORDER BY stage_idx, id')->fetchAll();
     return array_map(fn ($r) => [
         'id' => (int) $r['id'], 'stageIdx' => (int) $r['stage_idx'], 'name' => $r['name'],
-        'fileUrl' => $r['file_path'], 'mime' => $r['mime'], 'createdAt' => $r['created_at'],
+        // Rangé en base : pas d'URL sur le disque, c'est la route qui sert.
+        'fileUrl' => ((string) $r['file_path'] !== '' ? $r['file_path'] : '/crm/api/stage-files/' . (int) $r['id'] . '/raw'),
+        'mime' => $r['mime'], 'createdAt' => $r['created_at'],
     ], $rows);
 }
 
@@ -4457,21 +4515,17 @@ function stage_file_upload(array $b): int
     $allowed = ['pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
     if (!isset($allowed[$ext])) out(['error' => 'bad_type', 'detail' => 'Type non accepté (' . ($ext ?: 'inconnu') . '). Formats : PDF, JPG, PNG, WEBP, DOCX.'], 422);
     if ((int) $f['size'] > 25 * 1024 * 1024) out(['error' => 'too_large', 'detail' => 'Fichier supérieur à 25 Mo.'], 413);
-    $dir = __DIR__ . '/../uploads/stage-files';
-    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
-        out(['error' => 'mkdir_failed', 'detail' => "Impossible de créer le dossier de destination sur le serveur (droits d'écriture)."], 500);
-    }
-    if (!is_writable($dir)) {
-        out(['error' => 'not_writable', 'detail' => "Dossier de destination non accessible en écriture sur le serveur (droits/propriétaire)."], 500);
-    }
-    $name = bin2hex(random_bytes(6)) . '.' . $ext;
-    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) {
+    ensure_upload_fallback_schema();
+    $range = ranger_fichier_upload($f, 'stage-files', $ext);
+    if ($range['path'] === '' && $range['data'] === null) {
         out(['error' => 'save_failed', 'detail' => "Enregistrement du fichier impossible sur le serveur."], 500);
     }
-    $web = '/crm/uploads/stage-files/' . $name;
     $label = mb_substr(trim((string) ($b['name'] ?? ($f['name'] ?? 'Annexe'))), 0, 200) ?: 'Annexe';
-    db()->prepare('INSERT INTO crm_stage_files (stage_idx, name, file_path, mime) VALUES (?,?,?,?)')
-        ->execute([(int) ($b['stageIdx'] ?? 0), $label, $web, $allowed[$ext]]);
+    // Le nom garde son extension quand le contenu vit en base : c'est elle qui
+    // nomme la pièce jointe et qui dit au candidat ce qu'il ouvre.
+    if ($range['path'] === '' && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $label)) $label .= '.' . $ext;
+    db()->prepare('INSERT INTO crm_stage_files (stage_idx, name, file_path, mime, data) VALUES (?,?,?,?,?)')
+        ->execute([(int) ($b['stageIdx'] ?? 0), $label, $range['path'], $allowed[$ext], $range['data']]);
     return (int) db()->lastInsertId();
 }
 
@@ -5335,16 +5389,15 @@ function template_files_for(int $templateId): array
 function template_annex_files(int $templateId, string $prefix = ''): array
 {
     ensure_template_files_table();
+    ensure_upload_fallback_schema();
     $out = [];
-    $st = db()->prepare('SELECT name, file_path, mime FROM crm_template_files WHERE template_id = ? ORDER BY position, id');
+    $st = db()->prepare('SELECT name, file_path, mime, data FROM crm_template_files WHERE template_id = ? ORDER BY position, id');
     $st->execute([$templateId]);
     foreach ($st->fetchAll() as $f) {
-        $path = __DIR__ . '/../uploads/template-files/' . basename((string) $f['file_path']);
-        if (!is_file($path)) continue;
-        $data = (string) @file_get_contents($path);
+        $data = contenu_annexe($f, 'template-files');
         if ($data === '') continue;
         $name = trim((string) ($f['name'] ?? '')) ?: 'annexe';
-        $ext = pathinfo((string) $f['file_path'], PATHINFO_EXTENSION);
+        $ext = pathinfo((string) ($f['file_path'] ?: $name), PATHINFO_EXTENSION);
         if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
         $out[] = ['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data];
     }
@@ -5376,22 +5429,17 @@ function template_file_upload(array $b): int
     $allowed = ['pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
     if (!isset($allowed[$ext])) out(['error' => 'bad_type', 'detail' => 'Type non accepté (' . ($ext ?: 'inconnu') . '). Formats : PDF, JPG, PNG, WEBP, DOCX.'], 422);
     if ((int) $f['size'] > 25 * 1024 * 1024) out(['error' => 'too_large', 'detail' => 'Fichier supérieur à 25 Mo.'], 413);
-    $dir = __DIR__ . '/../uploads/template-files';
-    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
-        out(['error' => 'mkdir_failed', 'detail' => "Impossible de créer le dossier de destination sur le serveur (droits d'écriture)."], 500);
-    }
-    if (!is_writable($dir)) {
-        out(['error' => 'not_writable', 'detail' => "Dossier de destination non accessible en écriture sur le serveur (droits/propriétaire)."], 500);
-    }
-    $name = bin2hex(random_bytes(6)) . '.' . $ext;
-    if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) {
+    ensure_upload_fallback_schema();
+    $range = ranger_fichier_upload($f, 'template-files', $ext);
+    if ($range['path'] === '' && $range['data'] === null) {
         out(['error' => 'save_failed', 'detail' => "Enregistrement du fichier impossible sur le serveur."], 500);
     }
-    $web = '/crm/uploads/template-files/' . $name;
+    $web = $range['path'];
     $label = mb_substr(trim((string) ($b['name'] ?? ($f['name'] ?? 'Annexe'))), 0, 200) ?: 'Annexe';
     $pos = (int) (db()->query('SELECT COALESCE(MAX(position),-1)+1 FROM crm_template_files WHERE template_id = ' . $templateId)->fetchColumn() ?: 0);
-    db()->prepare('INSERT INTO crm_template_files (template_id, name, file_path, mime, position) VALUES (?,?,?,?,?)')
-        ->execute([$templateId, $label, $web, $allowed[$ext], $pos]);
+    if ($range['path'] === '' && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $label)) $label .= '.' . $ext;
+    db()->prepare('INSERT INTO crm_template_files (template_id, name, file_path, mime, position, data) VALUES (?,?,?,?,?,?)')
+        ->execute([$templateId, $label, $web, $allowed[$ext], $pos, $range['data']]);
     return (int) db()->lastInsertId();
 }
 
@@ -8019,6 +8067,24 @@ try {
         out(['ok' => true, 'sent' => $envoyes, 'failed' => count($echecs), 'errors' => array_slice($echecs, 0, 20)]);
     }
 
+    // Un fichier rangé en base n'a pas d'URL sur le disque : c'est cette route
+    // qui le sert. Le lien reste cliquable dans les Paramètres comme ailleurs.
+    if ($method === 'GET' && preg_match('#^/(stage|template)-files/(\d+)/raw$#', $path, $m)) {
+        ensure_upload_fallback_schema();
+        $table = $m[1] === 'stage' ? 'crm_stage_files' : 'crm_template_files';
+        $dossier = $m[1] === 'stage' ? 'stage-files' : 'template-files';
+        $st = db()->prepare("SELECT name, file_path, mime, data FROM $table WHERE id = ? LIMIT 1");
+        $st->execute([(int) $m[2]]);
+        $r = $st->fetch();
+        if (!$r) out(['error' => 'not_found'], 404);
+        $data = contenu_annexe($r, $dossier);
+        if ($data === '') out(['error' => 'not_found'], 404);
+        header('Content-Type: ' . ((string) ($r['mime'] ?: 'application/octet-stream')));
+        header('Content-Length: ' . strlen($data));
+        header('Content-Disposition: inline; filename="' . str_replace('"', '', (string) $r['name']) . '"');
+        echo $data;
+        exit;
+    }
     if ($method === 'GET' && $path === '/messages/attachments') {
         $prospect  = isset($_GET['prospect']) && trim((string) $_GET['prospect']) !== '' ? (string) $_GET['prospect'] : null;
         $stageLbl  = isset($_GET['stage']) && trim((string) $_GET['stage']) !== '' ? (string) $_GET['stage'] : null;
