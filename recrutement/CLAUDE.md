@@ -38,6 +38,27 @@
   rattachement conservé** (un navigateur qui ignore le champ ne doit rien
   effacer) ; `null` explicite = effacement volontaire.
 
+## Vivant ou dormant (écran Parcours)
+
+- Sur dix contacts, huit ne donnent jamais suite (curiosité, lead mort). Le
+  Parcours les séparait pas : trois filtres — **En cours · Dormants · Tous**.
+- La règle est **déduite**, jamais saisie (`estVivant` dans `App.tsx`). Un
+  dossier est vivant si **l'un** des trois est vrai :
+  1. un rappel ouvert est posé,
+  2. il a dépassé la première étape,
+  3. il a bougé depuis moins de `JOURS_DORMANT` (30) jours.
+- Conséquence voulue : poser un rappel sur un dormant le ramène aussitôt dans
+  « En cours ». C'est le geste qui réveille un dossier, pas un statut à saisir.
+
+## Relances
+
+- **Aucune relance automatique** (`followup_run` retourne `disabled`). Une
+  relance = un rappel posé à la main, ou par « 📞 Traiter l'appel » qui en
+  pose un selon l'issue : a répondu (libre) · en attente (J+7) · pas de
+  réponse (J+2).
+- Visible à trois endroits : colonne « Rappel » du Parcours (triable), file du
+  jour de l'Accueil, carte « Prochaine étape » de la fiche.
+
 ## Déploiement
 
 - Le déploiement en production se fait via le workflow GitHub Actions `deploy.yml`

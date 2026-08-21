@@ -1365,10 +1365,17 @@ export default function App() {
   /** Tri de la liste : par immobilité (défaut) ou par date de rappel. */
   const [triCle, setTriCle] = useState<'mouvement' | 'rappel'>('mouvement')
   const [triAsc, setTriAsc] = useState(true)
+  /** Périmètre de la liste : ce qu'on travaille, ce qui dort, ou tout. */
+  const [portee, setPortee] = useState<'vivants' | 'dormants' | 'tous'>('vivants')
   const lignes = useMemo(() => {
     const base = s.candidates
       .map((c, idx) => ({ c, idx }))
       .filter(({ c }) => !c.closed && !c.autoArchived)
+      .filter(({ c }) => {
+        if (portee === 'tous') return true
+        const vivant = estVivant(c, prochainRappel.has(c.name))
+        return portee === 'vivants' ? vivant : !vivant
+      })
     const cle = ({ c }: { c: Candidate }) => triCle === 'mouvement'
       ? bouge(c)
       // Sans rappel, la valeur est l'infini : ces dossiers tombent en fin de
@@ -1382,7 +1389,7 @@ export default function App() {
       if (!isFinite(b)) return -1
       return triAsc ? a - b : b - a
     })
-  }, [s.candidates, triCle, triAsc, prochainRappel])
+  }, [s.candidates, triCle, triAsc, prochainRappel, portee])
   const cur = s.openIdx == null ? null : s.stages[s.openIdx]
   const ci = s.openCand
   const cd = ci == null ? null : s.candidates[ci]
@@ -1620,14 +1627,41 @@ export default function App() {
               <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 22 }}>
                 <div>
                   <p style={eyebrow}>Candidats</p>
-                  <h1 style={h1}>{lignes.length} parcours</h1>
+                  <h1 style={h1}>{lignes.length} {portee === 'dormants' ? (lignes.length > 1 ? 'dossiers dormants' : 'dossier dormant') : portee === 'tous' ? 'parcours' : (lignes.length > 1 ? 'parcours en cours' : 'parcours en cours')}</h1>
                   <p style={{ fontSize: '13px', color: '#8A847C', margin: '6px 0 0', lineHeight: 1.6 }}>
                     Une ligne = un parcours. Le point plein dit où on en est ; cliquez n'importe où sur la ligne.
                   </p>
+                  {/* Le périmètre AVANT le tri : sur dix contacts, huit ne
+                      donnent jamais suite. Les garder dans la même liste que
+                      les dossiers qu'on travaille vidait la liste de son sens. */}
+                  {(() => {
+                    const vivants = s.candidates.filter((c) => !c.closed && !c.autoArchived && estVivant(c, prochainRappel.has(c.name))).length
+                    const dormants = s.candidates.filter((c) => !c.closed && !c.autoArchived && !estVivant(c, prochainRappel.has(c.name))).length
+                    return (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 12, flexWrap: 'wrap' }}>
+                        {([
+                          ['vivants', 'En cours', vivants, "Un rappel posé, un mouvement récent, ou une étape franchie."],
+                          ['dormants', 'Dormants', dormants, `Aucun rappel, aucun mouvement depuis ${JOURS_DORMANT} jours, jamais sortis de la 1re étape.`],
+                          ['tous', 'Tous', vivants + dormants, 'Tous les dossiers ouverts.'],
+                        ] as const).map(([k, lbl, n, aide]) => (
+                          <button key={k} onClick={() => setPortee(k)} title={aide}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (portee === k ? ACCENT : 'rgba(35,34,32,.16)'), background: portee === k ? ACCENT : '#fff', color: portee === k ? '#fff' : '#5C5950', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                            {lbl}
+                            <span style={{ fontSize: '11px', fontWeight: 700, background: portee === k ? 'rgba(255,255,255,.22)' : '#F1ECE4', color: portee === k ? '#fff' : '#8A847C', borderRadius: 999, padding: '1px 7px' }}>{n}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )
+                  })()}
+                  {portee === 'dormants' && (
+                    <p style={{ fontSize: '12px', color: '#8A847C', margin: '9px 0 0', lineHeight: 1.55, maxWidth: '62ch' }}>
+                      Ces dossiers n'ont aucun rappel, n'ont pas bougé depuis {JOURS_DORMANT} jours et ne sont jamais sortis de la première étape. Poser un rappel sur l'un d'eux le ramène aussitôt dans « En cours ».
+                    </p>
+                  )}
                   {/* Le tri : par immobilité (ce qui dort) ou par rappel (ce
                       qui est prévu). Les rappels vivaient dans l'écran
                       Rendez-vous, loin des dossiers qu'ils concernent. */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 12, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 10, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Trier par</span>
                     {([['mouvement', 'Immobilité'], ['rappel', 'Prochain rappel']] as const).map(([k, lbl]) => (
                       <button key={k} onClick={() => setTriCle(k)}
@@ -4356,6 +4390,28 @@ function bouge(c: Candidate): number {
   if (!brut) return 0
   const t = new Date(brut.replace(' ', 'T')).getTime()
   return Number.isFinite(t) ? t : 0
+}
+
+/** Un dossier sans rappel et immobile depuis ce délai est tenu pour dormant. */
+const JOURS_DORMANT = 30
+
+/**
+ * Vivant ou dormant ?
+ *
+ * Sur dix contacts, huit ne donnent jamais suite — curiosité, lead mort,
+ * quelqu'un qui « regardait ». Ils dormaient au milieu des dossiers qu'on
+ * travaille vraiment, et la liste du matin ne voulait plus rien dire.
+ *
+ * Trois signes suffisent à trancher, sans rien demander à personne : un
+ * rappel posé (quelqu'un a prévu d'y revenir), un mouvement récent, ou une
+ * étape franchie. Aucun des trois, et le dossier dort.
+ */
+function estVivant(c: Candidate, aUnRappel: boolean): boolean {
+  if (aUnRappel) return true
+  if (clamp(c.stageIdx, 99) > 0) return true          // il a dépassé la première étape
+  const t = bouge(c)
+  if (!t) return false
+  return (Date.now() - t) / 86400000 < JOURS_DORMANT
 }
 
 /** Où en est cette ligne, en une phrase — ce qui se lit sous les points. */
