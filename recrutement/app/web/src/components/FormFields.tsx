@@ -51,7 +51,7 @@ export function Field({ f, value, onChange, onToggle, style, lang = 'fr', slots 
     return <DateSelect value={s} onChange={onChange} style={style} L={L} />
   }
   if (f.ftype === 'datetime') {
-    return <DateHeureSelect value={s} onChange={onChange} style={style} L={L} />
+    return <DateHeureSelect value={s} onChange={onChange} L={L} />
   }
   if (f.ftype === 'bool') {
     return (
@@ -192,50 +192,129 @@ function DateSelect({ value, onChange, style, L }: {
 }
 
 /**
- * Jour + heure. Les listes déroulantes du jour, et non le champ natif
- * « datetime-local » : DateSelect existe pour une raison — sur les téléphones
- * du candidat, le calendrier natif change d'apparence à chaque marque et se
- * traduit dans la langue du système, pas dans celle du formulaire. On garde
- * donc le même trio jour/mois/année et on lui ajoute l'heure.
+ * Jour + heure, sous forme de calendrier.
  *
- * Valeur émise : « YYYY-MM-DD HH:MM ». Tant que l'heure manque, on n'émet
- * rien — une date sans heure sur une question « date et heure » serait une
- * demi-réponse qui passerait pour complète.
+ * Un calendrier dessiné ici plutôt que le champ natif « datetime-local » :
+ * celui du navigateur change d'apparence à chaque marque de téléphone et se
+ * traduit dans la langue du système, pas dans celle du formulaire. Le
+ * candidat néerlandophone doit lire « maart », pas « March ».
+ *
+ * Deux temps : on choisit un jour, les heures apparaissent ensuite. Afficher
+ * les deux d'emblée remplirait l'écran d'un mur d'heures avant même qu'on
+ * sache quel jour on regarde.
+ *
+ * Valeur émise : « YYYY-MM-DD HH:MM », et rien tant que l'heure manque — une
+ * date seule sur une question « date et heure » serait une demi-réponse qui
+ * passerait pour complète.
  */
-function DateHeureSelect({ value, onChange, style, L }: {
-  value: string; onChange: (v: string) => void; style: React.CSSProperties; L: Strings
+function DateHeureSelect({ value, onChange, L }: {
+  value: string; onChange: (v: string) => void; L: Strings
 }) {
-  // Les deux moitiés vivent EN LOCAL, et non déduites de `value`. La valeur
-  // remontée reste vide tant que l'heure manque — donc si l'on relisait le
-  // jour depuis `value`, le jour choisi en premier serait aussitôt effacé et
-  // les listes reviendraient à zéro sous le doigt du candidat. C'est
-  // exactement ce que faisait ma première version.
+  // Les deux moitiés vivent EN LOCAL : la valeur remontée reste vide tant que
+  // l'heure manque, donc les relire depuis `value` effacerait le jour qu'on
+  // vient de choisir.
   const [jour, setJour] = useState(() => value.trim().split(' ')[0] ?? '')
   const [heure, setHeure] = useState(() => value.trim().split(' ')[1] ?? '')
-  // Une réponse déjà enregistrée peut arriver après le premier rendu.
   useEffect(() => {
     const v = value.trim()
     if (!v) return
     const [j, h] = v.split(' ')
     setJour(j ?? ''); setHeure(h ?? '')
   }, [value])
+
+  const today = new Date(); today.setHours(0, 0, 0, 0)
+  // Le mois affiché s'ouvre sur la réponse déjà donnée, sinon sur le mois
+  // courant : on rouvre le formulaire là où on l'avait laissé.
+  const [curseur, setCurseur] = useState(() => {
+    const d = jour ? new Date(jour + 'T00:00:00') : today
+    return new Date(d.getFullYear(), d.getMonth(), 1)
+  })
+
   const emit = (j: string, h: string) => {
     setJour(j); setHeure(h)
     onChange(j && h ? `${j} ${h}` : '')
   }
-  const sel: React.CSSProperties = { ...style, width: 'auto', padding: '8px 10px', cursor: 'pointer' }
-  // Par quarts d'heure de 07:00 à 20:00 : la liste reste parcourable au pouce,
-  // là où 96 entrées d'un quart d'heure sur 24 h ne le seraient pas.
+
+  const an = curseur.getFullYear()
+  const mois = curseur.getMonth()
+  const premier = new Date(an, mois, 1)
+  // Semaine à l'européenne : lundi en tête. getDay() met dimanche à 0.
+  const decalage = (premier.getDay() + 6) % 7
+  const nbJours = new Date(an, mois + 1, 0).getDate()
+  const cases: (number | null)[] = [
+    ...Array.from({ length: decalage }, () => null),
+    ...Array.from({ length: nbJours }, (_, i) => i + 1),
+  ]
+  const iso = (d: number) => `${an}-${String(mois + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+  // On ne remonte pas avant le mois courant : « quand seriez-vous libre ? »
+  // ne se répond pas dans le passé, et un mois vide n'aide personne.
+  const peutReculer = an > today.getFullYear() || (an === today.getFullYear() && mois > today.getMonth())
+
   const heures: string[] = []
   for (let h = 7; h <= 20; h++) for (const m of ['00', '15', '30', '45']) heures.push(String(h).padStart(2, '0') + ':' + m)
+
+  const nav: React.CSSProperties = {
+    border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: INK, borderRadius: 999,
+    width: 30, height: 30, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', lineHeight: 1,
+  }
   return (
-    <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-      <DateSelect value={jour} onChange={(j) => emit(j, heure)} style={style} L={L} />
-      <select value={heure} onChange={(e) => emit(jour, e.target.value)} style={sel} aria-label={L.hour}>
-        <option value="">{L.hour}</option>
-        {heures.map((h) => <option key={h} value={h}>{h}</option>)}
-      </select>
-    </span>
+    <div style={{ border: '1px solid rgba(35,34,32,.16)', borderRadius: 14, padding: 12, background: '#fff', maxWidth: 340 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+        <button type="button" aria-label={L.prevMonth} disabled={!peutReculer}
+          onClick={() => setCurseur(new Date(an, mois - 1, 1))}
+          style={{ ...nav, opacity: peutReculer ? 1 : 0.3, cursor: peutReculer ? 'pointer' : 'not-allowed' }}>‹</button>
+        <span style={{ fontSize: 13.5, fontWeight: 600, color: INK }}>{L.months[mois]} {an}</span>
+        <button type="button" aria-label={L.nextMonth} onClick={() => setCurseur(new Date(an, mois + 1, 1))} style={nav}>›</button>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 3, marginBottom: 4 }}>
+        {L.weekdays.map((w) => (
+          <span key={w} style={{ textAlign: 'center', fontSize: 10.5, fontWeight: 600, color: MUT }}>{w}</span>
+        ))}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 3 }}>
+        {cases.map((d, i) => {
+          if (d == null) return <span key={'v' + i} />
+          const j = iso(d)
+          // Un jour passé reste visible mais éteint : le calendrier garde sa
+          // forme, et l'on comprend pourquoi il ne répond pas.
+          const passe = new Date(an, mois, d) < today
+          const choisi = j === jour
+          return (
+            <button key={j} type="button" disabled={passe}
+              onClick={() => emit(j, heure)}
+              aria-pressed={choisi}
+              style={{
+                aspectRatio: '1', border: '1px solid ' + (choisi ? RUBY : 'transparent'),
+                background: choisi ? RUBY : 'transparent', color: choisi ? '#fff' : passe ? '#C9C4BB' : INK,
+                borderRadius: 999, fontSize: 12.5, fontWeight: choisi ? 700 : 500,
+                cursor: passe ? 'not-allowed' : 'pointer', fontFamily: 'inherit', padding: 0,
+              }}>{d}</button>
+          )
+        })}
+      </div>
+      <div style={{ borderTop: '1px solid rgba(35,34,32,.1)', marginTop: 11, paddingTop: 10 }}>
+        {!jour ? (
+          <p style={{ margin: 0, fontSize: 12, color: MUT }}>{L.pickDay}</p>
+        ) : (
+          <>
+            <p style={{ margin: '0 0 8px', fontSize: 12, color: MUT }}>{L.hour}</p>
+            {/* Liste haute mais bornée : on fait défiler les heures sans
+                pousser le reste du formulaire hors de l'écran. */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5, maxHeight: 132, overflowY: 'auto' }}>
+              {heures.map((h) => (
+                <button key={h} type="button" onClick={() => emit(jour, h)}
+                  style={{
+                    border: '1px solid ' + (h === heure ? RUBY : 'rgba(35,34,32,.16)'),
+                    background: h === heure ? RUBY : '#fff', color: h === heure ? '#fff' : '#5C5950',
+                    borderRadius: 8, padding: '6px 0', fontSize: 12, fontWeight: h === heure ? 700 : 500,
+                    cursor: 'pointer', fontFamily: 'inherit',
+                  }}>{h}</button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
   )
 }
 
