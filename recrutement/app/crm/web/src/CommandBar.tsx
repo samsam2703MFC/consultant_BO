@@ -65,7 +65,9 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
   const due = cand ? dueFor(cand.name) : undefined
 
   const GOTO: Command[] = useMemo(() => [
-    { kind: 'goto-accueil', label: 'La file du jour', icon: '🗓', hint: `${reminders.filter((r) => new Date(r.dueAt.replace(' ', 'T')).getTime() <= Date.now() + 86400000).length} rappels` },
+    // La file du jour a été retirée de l'accueil : l'entrée mène simplement à
+    // l'accueil, elle ne promet plus une file qui n'existe plus.
+    { kind: 'goto-accueil', label: 'Accueil', icon: '🏠', hint: 'Indicateurs et actions requises' },
     { kind: 'goto-parcours', label: 'Parcours des candidats', icon: '👥' },
     { kind: 'goto-rendezvous', label: 'Rendez-vous', icon: '📅' },
     { kind: 'goto-messagerie', label: 'Messagerie', icon: '✉' },

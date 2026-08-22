@@ -1722,13 +1722,6 @@ export default function App() {
               ready={loaded.current}
               reminders={reminders}
               onReminderDone={onReminderDone}
-              onQueueAction={(kind, name) => {
-                if (kind === 'stop') { openCandidateStop(name); return }
-                if (kind === 'rendezvous') { setApptFocus(name); set({ view: 'rendezvous', openIdx: null, openCand: null }); return }
-                const idx = s.candidates.findIndex((c) => c.name === name)
-                if (idx >= 0) ouvrirParcours(idx)
-              }}
-              onReminders={setReminders}
               onOpenCandidate={(idx) => ouvrirParcours(idx)}
               goto={(v) => set({ view: v, openIdx: null, openCand: null })}
             />
