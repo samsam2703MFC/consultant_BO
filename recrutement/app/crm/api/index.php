@@ -251,6 +251,317 @@ function form_score_drain(int $max = 20): void
 }
 
 /** Empreinte d'un jeton de questionnaire (jamais stocké en clair). */
+/* ==================================================================
+ * JOURNÉES D'IMMERSION EN BOUTIQUE
+ *
+ * Une JOURNÉE (crm_immersion_days) = un candidat, une date, un point de
+ * vente. Elle porte N ÉVALUATIONS (crm_immersion_evals), une par
+ * accompagnant : plusieurs personnes peuvent encadrer la même journée et
+ * chacune note ce qu'elle a vu. C'est aussi ce qui rend le calibrage
+ * possible — deux regards sur la même journée se comparent.
+ *
+ * L'accompagnant est souvent un franchisé SANS compte CRM. Il reçoit donc
+ * un lien nominatif à jeton, comme les questionnaires candidats, et
+ * remplit sa fiche sans se connecter. Le jeton n'ouvre QUE son évaluation.
+ *
+ * Ce document ne sort jamais vers le candidat : aucune route publique
+ * candidat ne le lit, il n'entre dans aucune pièce jointe d'étape.
+ * ================================================================== */
+
+function ensure_immersion_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        db()->exec(
+            'CREATE TABLE IF NOT EXISTS crm_immersion_days (
+               id         INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+               candidate  VARCHAR(190) NOT NULL,
+               day_date   DATE         NOT NULL,
+               opp_id     INT UNSIGNED NULL,
+               spot_label VARCHAR(190) NOT NULL DEFAULT \'\',
+               created_by VARCHAR(160) NOT NULL DEFAULT \'\',
+               created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               KEY idx_imm_day_cand (candidate),
+               KEY idx_imm_day_date (day_date)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+    } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
+    try {
+        db()->exec(
+            'CREATE TABLE IF NOT EXISTS crm_immersion_evals (
+               id            INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+               day_id        INT UNSIGNED NOT NULL,
+               host_name     VARCHAR(190) NOT NULL,
+               host_role     VARCHAR(120) NOT NULL DEFAULT \'\',
+               host_email    VARCHAR(190) NOT NULL,
+               token_hash    CHAR(64)     NOT NULL,
+               expires_at    DATETIME     NOT NULL,
+               sent_at       DATETIME     NULL,
+               arrivee       VARCHAR(5)   NOT NULL DEFAULT \'\',
+               depart        VARCHAR(5)   NOT NULL DEFAULT \'\',
+               q1            TINYINT UNSIGNED NULL,
+               q2            TINYINT UNSIGNED NULL,
+               q3            TINYINT UNSIGNED NULL,
+               q4            TINYINT UNSIGNED NULL,
+               q5            TINYINT UNSIGNED NULL,
+               score         TINYINT UNSIGNED NULL,
+               decision      VARCHAR(6)   NOT NULL DEFAULT \'\',
+               justification TEXT         NULL,
+               verbatim      TEXT         NULL,
+               a_creuser     TEXT         NULL,
+               piece_jointe  VARCHAR(255) NOT NULL DEFAULT \'\',
+               submitted_at  DATETIME     NULL,
+               created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               KEY idx_imm_ev_day (day_id),
+               KEY idx_imm_ev_tok (token_hash)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+    } catch (Throwable $e) { /* idem */ }
+}
+
+/** Le jeton d'une évaluation. Sel distinct de celui des questionnaires :
+ *  un jeton de formulaire ne doit jamais ouvrir une fiche d'évaluation. */
+function immersion_token_hash(string $t): string
+{
+    return hash('sha256', 'immersion:' . trim($t));
+}
+
+/** Les quatre paliers de lecture du score (document métier « Fiche 3/3 »). */
+function immersion_lecture(?int $score): array
+{
+    if ($score === null) return ['cle' => '', 'texte' => ''];
+    if ($score >= 40) return ['cle' => 'solide', 'texte' => "Profil solide. Enchaîner rapidement sur le rendez-vous avec le conjoint."];
+    if ($score >= 30) return ['cle' => 'apoint', 'texte' => "GO possible, mais avec un point identifié à creuser. La justification écrite devient déterminante."];
+    if ($score >= 20) return ['cle' => 'doute',  'texte' => "Doute sérieux. Un GO à ce niveau doit être argumenté par écrit et validé par le responsable recrutement."];
+    return ['cle' => 'nogo', 'texte' => "NO GO. On ne prolonge pas un dossier pour ne pas décevoir quelqu'un."];
+}
+
+/**
+ * Décision consolidée d'une journée à plusieurs accompagnants.
+ *
+ * Le point délicat : deux accompagnants peuvent ne pas être d'accord.
+ * Clôturer un candidat parce qu'un évaluateur sur trois a dit NO GO serait
+ * brutal ; le passer en GO en ignorant un NO GO serait malhonnête. Quand
+ * les avis divergent, RIEN ne se déclenche et l'arbitrage revient au
+ * responsable recrutement — c'est une décision humaine, pas un calcul.
+ */
+function immersion_day_decision(array $evals): string
+{
+    $rendues = array_values(array_filter($evals, fn ($e) => $e['submitted_at'] !== null));
+    if (!$rendues || count($rendues) !== count($evals)) return 'partiel';
+    $go = 0; $no = 0;
+    foreach ($rendues as $e) { if ($e['decision'] === 'GO') $go++; elseif ($e['decision'] === 'NOGO') $no++; }
+    if ($go && !$no) return 'GO';
+    if ($no && !$go) return 'NOGO';
+    return 'divergent';
+}
+
+/** Une évaluation telle que la lit le CRM (jamais le jeton, jamais le hash). */
+function immersion_eval_public(array $r): array
+{
+    $score = $r['score'] === null ? null : (int) $r['score'];
+    return [
+        'id' => (int) $r['id'],
+        'dayId' => (int) $r['day_id'],
+        'hostName' => (string) $r['host_name'],
+        'hostRole' => (string) $r['host_role'],
+        'hostEmail' => (string) $r['host_email'],
+        'sentAt' => $r['sent_at'],
+        'arrivee' => (string) $r['arrivee'],
+        'depart' => (string) $r['depart'],
+        'notes' => array_map(fn ($k) => $r[$k] === null ? null : (int) $r[$k], ['q1', 'q2', 'q3', 'q4', 'q5']),
+        'score' => $score,
+        'lecture' => immersion_lecture($score),
+        'decision' => (string) $r['decision'],
+        'justification' => (string) ($r['justification'] ?? ''),
+        'verbatim' => (string) ($r['verbatim'] ?? ''),
+        'aCreuser' => (string) ($r['a_creuser'] ?? ''),
+        'pieceJointe' => (string) $r['piece_jointe'],
+        'submittedAt' => $r['submitted_at'],
+    ];
+}
+
+/** Les journées d'un candidat (ou toutes), évaluations comprises. */
+function immersion_days(?string $candidate = null): array
+{
+    ensure_immersion_schema();
+    if ($candidate !== null) {
+        $st = db()->prepare('SELECT * FROM crm_immersion_days WHERE candidate = ? ORDER BY day_date DESC, id DESC');
+        $st->execute([$candidate]);
+    } else {
+        $st = db()->query('SELECT * FROM crm_immersion_days ORDER BY day_date DESC, id DESC');
+    }
+    $days = $st->fetchAll() ?: [];
+    if (!$days) return [];
+    $ids = array_map(fn ($d) => (int) $d['id'], $days);
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    $ev = db()->prepare("SELECT * FROM crm_immersion_evals WHERE day_id IN ($in) ORDER BY id");
+    $ev->execute($ids);
+    $parDay = [];
+    foreach ($ev->fetchAll() ?: [] as $r) $parDay[(int) $r['day_id']][] = $r;
+    $out = [];
+    foreach ($days as $d) {
+        $rows = $parDay[(int) $d['id']] ?? [];
+        $rendus = array_values(array_filter($rows, fn ($r) => $r['submitted_at'] !== null));
+        $moy = $rendus ? array_sum(array_map(fn ($r) => (int) $r['score'], $rendus)) / count($rendus) : null;
+        $out[] = [
+            'id' => (int) $d['id'],
+            'candidate' => (string) $d['candidate'],
+            'date' => (string) $d['day_date'],
+            'oppId' => $d['opp_id'] === null ? null : (int) $d['opp_id'],
+            'spot' => (string) $d['spot_label'],
+            'createdBy' => (string) $d['created_by'],
+            'createdAt' => (string) $d['created_at'],
+            'evals' => array_map('immersion_eval_public', $rows),
+            'decision' => immersion_day_decision($rows),
+            'scoreMoyen' => $moy === null ? null : round($moy, 1),
+        ];
+    }
+    return $out;
+}
+
+/** L'adresse du responsable recrutement — la même que partout ailleurs. */
+function immersion_responsable(): string
+{
+    $v = trim((string) (setting('recruiter_email') ?: ''));
+    return $v !== '' ? $v : 'franchise@atelierby.be';
+}
+
+/** Pose un rappel interne s'il n'y en a pas déjà un d'ouvert pour ce motif. */
+function immersion_rappel(string $candidate, string $motif, int $jours): void
+{
+    try {
+        ensure_reminders_schema();
+        $st = db()->prepare("SELECT id FROM crm_reminders WHERE candidate = ? AND reason = ? AND status = 'ouvert' LIMIT 1");
+        $st->execute([$candidate, $motif]);
+        if ($st->fetch()) return;                 // déjà posé : on n'en empile pas deux
+        db()->prepare('INSERT INTO crm_reminders (candidate, due_at, reason, priority, zone, created_by)
+                       VALUES (?, (NOW() + INTERVAL ? DAY), ?, ?, ?, ?)')
+            ->execute([$candidate, max(1, $jours), $motif, '', '', 'Immersion']);
+    } catch (Throwable $e) { error_log('immersion_rappel: ' . $e->getMessage()); }
+}
+
+/**
+ * Ce qui se passe quand une évaluation vient d'être rendue.
+ *
+ * Deux temps distincts. Le premier est individuel et systématique : le
+ * responsable recrutement reçoit le score et la décision de CET
+ * accompagnant. Le second n'a lieu que lorsque TOUTE la journée est
+ * évaluée — tant qu'un accompagnant n'a pas rendu, on ne décide rien.
+ *
+ * Aucun message ne part vers le candidat, à aucun moment.
+ */
+function immersion_apres_evaluation(int $dayId): void
+{
+    ensure_immersion_schema();
+    $ds = db()->prepare('SELECT * FROM crm_immersion_days WHERE id = ? LIMIT 1');
+    $ds->execute([$dayId]);
+    $day = $ds->fetch();
+    if (!$day) return;
+    $es = db()->prepare('SELECT * FROM crm_immersion_evals WHERE day_id = ? ORDER BY id');
+    $es->execute([$dayId]);
+    $evals = $es->fetchAll() ?: [];
+    $cand = (string) $day['candidate'];
+    $jour = (string) $day['day_date'];
+
+    // 1. Le compte rendu au responsable, évaluation par évaluation.
+    $dernier = null;
+    foreach ($evals as $e) if ($e['submitted_at'] !== null) $dernier = $e;
+    if ($dernier) {
+        $sc = (int) $dernier['score'];
+        $lec = immersion_lecture($sc);
+        $dec = $dernier['decision'] === 'GO' ? 'GO' : 'NO GO';
+        $corps = "Immersion du $jour — $cand\n"
+            . 'Point de vente : ' . ($day['spot_label'] ?: '—') . "\n"
+            . 'Accompagnant : ' . $dernier['host_name'] . ($dernier['host_role'] ? ' (' . $dernier['host_role'] . ')' : '') . "\n"
+            . "Présence : {$dernier['arrivee']} → {$dernier['depart']}\n\n"
+            . "Score : $sc/50 — {$lec['texte']}\n"
+            . "Décision : $dec\n\n"
+            . "Justification :\n" . trim((string) $dernier['justification']) . "\n";
+        if (trim((string) $dernier['verbatim']) !== '') $corps .= "\nVerbatim du candidat :\n" . trim((string) $dernier['verbatim']) . "\n";
+        if (trim((string) $dernier['a_creuser']) !== '') $corps .= "\nÀ creuser au prochain rendez-vous :\n" . trim((string) $dernier['a_creuser']) . "\n";
+        $err = null;
+        if (smtp_configured()) smtp_send(immersion_responsable(), "[Immersion] $cand — $sc/50 — $dec", $corps, $err, [], mail_html_for($corps));
+    }
+
+    // 2. La consolidation, seulement quand tout le monde a rendu.
+    $verdict = immersion_day_decision($evals);
+    if ($verdict === 'partiel') return;
+
+    if ($verdict === 'GO') {
+        // Un STATUT, pas une étape : ajouter une quinzième étape au parcours
+        // aurait décalé tout le reste (décision client).
+        try {
+            db()->prepare('UPDATE crm_candidates SET lead_status = ? WHERE name = ?')
+                ->execute(['RDV conjoint à planifier', $cand]);
+        } catch (Throwable $e) { error_log('immersion GO statut: ' . $e->getMessage()); }
+        immersion_rappel($cand, 'Immersion GO — planifier le RDV conjoint', 3);
+        return;
+    }
+
+    if ($verdict === 'NOGO') {
+        try {
+            db()->prepare("UPDATE crm_candidates
+                              SET closed = 1, closure_reason = ?, closed_date = CURDATE(), lead_status = ?
+                            WHERE name = ?")
+                ->execute(['Clôturé — motif immersion', 'Clôturé — motif immersion', $cand]);
+        } catch (Throwable $e) { error_log('immersion NOGO clôture: ' . $e->getMessage()); }
+        return;
+    }
+
+    // Avis divergents : on ne décide RIEN. Clôturer un candidat parce qu'un
+    // évaluateur sur trois a dit NO GO serait brutal ; le passer en GO en
+    // ignorant ce NO GO serait malhonnête. L'arbitrage est humain.
+    immersion_rappel($cand, 'Immersion — avis divergents, arbitrage à rendre', 1);
+    $err = null;
+    if (smtp_configured()) {
+        $lignes = [];
+        foreach ($evals as $e) $lignes[] = '· ' . $e['host_name'] . ' : ' . ($e['decision'] === 'GO' ? 'GO' : 'NO GO') . ' (' . (int) $e['score'] . '/50)';
+        smtp_send(
+            immersion_responsable(),
+            "[Immersion] $cand — avis divergents, arbitrage nécessaire",
+            "Les accompagnants de la journée du $jour ne sont pas d'accord :\n\n" . implode("\n", $lignes)
+            . "\n\nRien n'a été décidé automatiquement : ni statut, ni clôture. À vous de trancher.",
+            $err
+        );
+    }
+}
+
+/**
+ * Émet le lien nominatif d'un accompagnant et le lui envoie.
+ * Renvoyable : on régénère un jeton et on renvoie le message.
+ */
+function immersion_envoyer_lien(int $evalId): bool
+{
+    ensure_immersion_schema();
+    $st = db()->prepare('SELECT e.*, d.candidate, d.day_date, d.spot_label
+                           FROM crm_immersion_evals e
+                           JOIN crm_immersion_days d ON d.id = e.day_id
+                          WHERE e.id = ? LIMIT 1');
+    $st->execute([$evalId]);
+    $r = $st->fetch();
+    if (!$r) return false;
+    if (!filter_var((string) $r['host_email'], FILTER_VALIDATE_EMAIL)) return false;
+    $tok = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+    db()->prepare('UPDATE crm_immersion_evals SET token_hash = ?, expires_at = (NOW() + INTERVAL 30 DAY), sent_at = NOW() WHERE id = ?')
+        ->execute([immersion_token_hash($tok), $evalId]);
+    $lien = rtrim(mail_base_url(), '/') . '/crm/#immersion=' . $tok;
+    $jour = date('d/m/Y', strtotime((string) $r['day_date']));
+    $corps = "Bonjour {$r['host_name']},\n\n"
+        . "Vous accompagnez {$r['candidate']} en immersion le $jour"
+        . ($r['spot_label'] ? " à {$r['spot_label']}" : '') . ".\n\n"
+        . "Merci de remplir votre évaluation le jour même, à partir de ce lien personnel :\n$lien\n\n"
+        . "Cinq questions notées de 1 à 10, une décision GO / NO GO et une justification de trois lignes. "
+        . "Notez ce que vous avez vu, pas ce que le candidat promet.\n\n"
+        . "Ce document reste interne : il ne part jamais au candidat.\n\n"
+        . "L'Atelier By — recrutement franchisés";
+    $err = null;
+    if (!smtp_configured()) return false;
+    return smtp_send((string) $r['host_email'], "Évaluation d'immersion — {$r['candidate']}, le $jour", $corps, $err, [], mail_html_for($corps));
+}
+
 function form_token_hash(string $t): string
 {
     return hash('sha256', 'form:' . trim($t));
@@ -5992,6 +6303,79 @@ try {
      * Ces deux routes vivent AVANT le contrôle d'authentification : c'est le
      * jeton, et lui seul, qui autorise.
      * ================================================================== */
+    /* ---- Évaluation d'immersion par jeton : l'accompagnant est souvent un
+           franchisé sans compte CRM. Comme les deux routes ci-dessous, celles-ci
+           vivent AVANT le contrôle d'authentification — c'est le jeton, et lui
+           seul, qui autorise, et il n'ouvre QUE cette évaluation-là. ---- */
+    if (($method === 'GET' || $method === 'POST') && $path === '/public/immersion') {
+        ensure_immersion_schema();
+        $bad = ['error' => 'bad_token', 'message' => "Ce lien n'est plus valable. Demandez-en un nouveau au responsable recrutement."];
+        $body = $method === 'POST' ? json_decode(file_get_contents('php://input') ?: 'null', true) : null;
+        if ($method === 'POST' && !is_array($body)) out(['error' => 'bad_body'], 422);
+        $t = trim((string) ($method === 'POST' ? ($body['t'] ?? '') : ($_GET['t'] ?? '')));
+        if ($t === '') out($bad, 400);
+        $st = db()->prepare('SELECT * FROM crm_immersion_evals WHERE token_hash = ? AND expires_at > NOW() LIMIT 1');
+        $st->execute([immersion_token_hash($t)]);
+        $ev = $st->fetch();
+        if (!$ev) out($bad, 400);
+        $ds = db()->prepare('SELECT * FROM crm_immersion_days WHERE id = ? LIMIT 1');
+        $ds->execute([(int) $ev['day_id']]);
+        $day = $ds->fetch();
+        if (!$day) out($bad, 400);
+
+        if ($method === 'GET') {
+            out([
+                'ok' => true,
+                'candidate' => (string) $day['candidate'],
+                'date' => (string) $day['day_date'],
+                'spot' => (string) $day['spot_label'],
+                'hostName' => (string) $ev['host_name'],
+                'hostRole' => (string) $ev['host_role'],
+                'done' => $ev['submitted_at'] !== null,
+                'eval' => $ev['submitted_at'] !== null ? immersion_eval_public($ev) : null,
+            ]);
+        }
+
+        // Une évaluation ne se rend qu'une fois : sans cela, un lien qui
+        // traîne dans une boîte mail permettrait de réécrire une décision
+        // déjà transmise au responsable recrutement.
+        if ($ev['submitted_at'] !== null) out(['error' => 'deja_rendu', 'message' => 'Cette évaluation a déjà été enregistrée.'], 409);
+
+        $notes = [];
+        foreach (['q1', 'q2', 'q3', 'q4', 'q5'] as $k) {
+            $v = (int) ($body[$k] ?? 0);
+            if ($v < 1 || $v > 10) out(['error' => 'note_manquante', 'message' => 'Les cinq questions doivent être notées de 1 à 10.'], 422);
+            $notes[$k] = $v;
+        }
+        $decision = strtoupper(trim((string) ($body['decision'] ?? '')));
+        if ($decision !== 'GO' && $decision !== 'NOGO') out(['error' => 'decision_manquante', 'message' => 'La décision GO ou NO GO est obligatoire.'], 422);
+        // Trois lignes minimum, y compris pour un NO GO : le motif reste
+        // consultable dans l'historique du candidat, il doit donc exister.
+        $just = trim((string) ($body['justification'] ?? ''));
+        if (mb_strlen($just) < 60) out(['error' => 'justification_courte', 'message' => 'La justification est obligatoire — trois lignes au minimum.'], 422);
+        $heure = static fn ($v) => preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', trim((string) $v)) ? trim((string) $v) : '';
+        $arr = $heure($body['arrivee'] ?? '');
+        $dep = $heure($body['depart'] ?? '');
+        if ($arr === '' || $dep === '') out(['error' => 'heures_manquantes', 'message' => "Les heures d'arrivée et de départ réelles sont obligatoires."], 422);
+
+        // Le score est RECALCULÉ ici et jamais lu depuis le navigateur : c'est
+        // la seule façon qu'il corresponde toujours aux cinq notes affichées.
+        $score = array_sum($notes);
+        db()->prepare('UPDATE crm_immersion_evals
+                          SET arrivee = ?, depart = ?, q1 = ?, q2 = ?, q3 = ?, q4 = ?, q5 = ?, score = ?,
+                              decision = ?, justification = ?, verbatim = ?, a_creuser = ?, submitted_at = NOW()
+                        WHERE id = ?')
+            ->execute([
+                $arr, $dep, $notes['q1'], $notes['q2'], $notes['q3'], $notes['q4'], $notes['q5'], $score,
+                $decision, $just,
+                mb_substr(trim((string) ($body['verbatim'] ?? '')), 0, 2000),
+                mb_substr(trim((string) ($body['aCreuser'] ?? '')), 0, 2000),
+                (int) $ev['id'],
+            ]);
+        immersion_apres_evaluation((int) $day['id']);
+        out(['ok' => true, 'score' => $score, 'lecture' => immersion_lecture($score)]);
+    }
+
     if ($method === 'GET' && $path === '/public/form') {
         ensure_forms_schema();
         $t = trim((string) ($_GET['t'] ?? ''));
@@ -7729,6 +8113,77 @@ try {
             'nextAt' => (($n = priority_due_at($tier['code'])) ? $n->format('Y-m-d') : ''),
         ]);
     }
+    /* ---- Journées d'immersion (côté CRM, authentifié) ---- */
+    if ($method === 'GET' && $path === '/immersions') {
+        $cand = trim((string) ($_GET['candidate'] ?? ''));
+        out(['days' => immersion_days($cand !== '' ? $cand : null)]);
+    }
+
+    if ($method === 'POST' && $path === '/immersions') {
+        ensure_immersion_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $cand = trim((string) ($b['candidate'] ?? ''));
+        $date = trim((string) ($b['date'] ?? ''));
+        if ($cand === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) out(['error' => 'bad_input', 'message' => 'Candidat et date sont obligatoires.'], 422);
+        // Au moins un accompagnant, sinon la journée ne produira jamais
+        // d'évaluation et restera une ligne morte dans la fiche.
+        $hosts = is_array($b['hosts'] ?? null) ? $b['hosts'] : [];
+        $propres = [];
+        foreach (array_slice($hosts, 0, 10) as $h) {
+            if (!is_array($h)) continue;
+            $nom = mb_substr(trim((string) ($h['name'] ?? '')), 0, 190);
+            $mail = strtolower(trim((string) ($h['email'] ?? '')));
+            if ($nom === '' || !filter_var($mail, FILTER_VALIDATE_EMAIL)) continue;
+            $propres[] = ['name' => $nom, 'role' => mb_substr(trim((string) ($h['role'] ?? '')), 0, 120), 'email' => $mail];
+        }
+        if (!$propres) out(['error' => 'hosts_manquants', 'message' => "Indiquez au moins un accompagnant, avec son nom et une adresse e-mail valide."], 422);
+
+        $oppId = isset($b['oppId']) && $b['oppId'] !== null ? (int) $b['oppId'] : null;
+        $spot = mb_substr(trim((string) ($b['spot'] ?? '')), 0, 190);
+        db()->prepare('INSERT INTO crm_immersion_days (candidate, day_date, opp_id, spot_label, created_by) VALUES (?,?,?,?,?)')
+            ->execute([$cand, $date, $oppId ?: null, $spot, (string) ((crm_current_user()['name'] ?? '') ?: 'CRM')]);
+        $dayId = (int) db()->lastInsertId();
+        $envoyes = 0; $rates = [];
+        foreach ($propres as $h) {
+            // Jeton provisoire à l'insertion : immersion_envoyer_lien le
+            // remplace en émettant le vrai. Une ligne ne reste jamais sans
+            // jeton, même si l'envoi du message échoue.
+            $tmp = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+            db()->prepare('INSERT INTO crm_immersion_evals (day_id, host_name, host_role, host_email, token_hash, expires_at)
+                           VALUES (?,?,?,?,?, (NOW() + INTERVAL 30 DAY))')
+                ->execute([$dayId, $h['name'], $h['role'], $h['email'], immersion_token_hash($tmp)]);
+            if (immersion_envoyer_lien((int) db()->lastInsertId())) $envoyes++; else $rates[] = $h['email'];
+        }
+        audit_log('immersion_day_created', 'candidate', $cand, ['date' => $date, 'hosts' => count($propres)]);
+        $days = immersion_days($cand);
+        out(['ok' => true, 'days' => $days, 'sent' => $envoyes, 'failed' => $rates]);
+    }
+
+    if ($method === 'POST' && preg_match('#^/immersions/(\d+)/relance$#', $path, $m)) {
+        ensure_immersion_schema();
+        $ok = immersion_envoyer_lien((int) $m[1]);
+        out($ok ? ['ok' => true] : ['ok' => false, 'error' => 'envoi_impossible', 'message' => "Le lien n'a pas pu être renvoyé — vérifiez l'adresse et la configuration SMTP."], $ok ? 200 : 400);
+    }
+
+    if ($method === 'DELETE' && preg_match('#^/immersions/(\d+)$#', $path, $m)) {
+        ensure_immersion_schema();
+        $id = (int) $m[1];
+        $st = db()->prepare('SELECT candidate FROM crm_immersion_days WHERE id = ? LIMIT 1');
+        $st->execute([$id]);
+        $cand = (string) ($st->fetchColumn() ?: '');
+        // Les évaluations déjà rendues ne s'effacent pas avec la journée :
+        // une décision transmise au responsable ne doit pas disparaître d'un
+        // clic. On refuse, et on le dit.
+        $q = db()->prepare('SELECT COUNT(*) FROM crm_immersion_evals WHERE day_id = ? AND submitted_at IS NOT NULL');
+        $q->execute([$id]);
+        if ((int) $q->fetchColumn() > 0) out(['error' => 'deja_evaluee', 'message' => 'Cette journée porte déjà une évaluation rendue — elle ne peut plus être supprimée.'], 409);
+        db()->prepare('DELETE FROM crm_immersion_evals WHERE day_id = ?')->execute([$id]);
+        db()->prepare('DELETE FROM crm_immersion_days WHERE id = ?')->execute([$id]);
+        audit_log('immersion_day_deleted', 'candidate', $cand, ['id' => $id]);
+        out(['ok' => true, 'days' => immersion_days($cand)]);
+    }
+
     if ($method === 'GET' && $path === '/reminders') {
         out(['reminders' => reminders_open()]);
     }
