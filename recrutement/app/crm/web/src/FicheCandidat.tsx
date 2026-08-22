@@ -180,6 +180,14 @@ export function FicheCandidat({
         <div style={{ background: '#FBFAF7', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 18, flex: '0 0 auto' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <ParcoursLigne c={c} stages={stages} phases={phases} nomsPhases="toutes" onEtape={onVue ? (i) => onVue(i === ici ? null : i) : undefined} actif={vue} />
+            {/* Les étapes franchies étaient cliquables depuis toujours, mais
+                rien ne le disait : l'info-bulle ne se découvre qu'en passant
+                dessus, donc jamais. On l'écrit. */}
+            {onVue && ici > 0 && !consultation && (
+              <p style={{ margin: '7px 0 0', fontSize: '11px', color: '#8A847C' }}>
+                Cliquez une étape franchie pour la consulter et lui renvoyer son e-mail.
+              </p>
+            )}
           </div>
           <div style={{ flex: '0 0 auto', fontSize: '12.5px', maxWidth: 300, textAlign: 'right' }}>
             {clos
@@ -311,7 +319,17 @@ export function FicheCandidat({
                     <button onClick={onEcrire} style={chip}>✉️ Écrire</button>
                     {/* Renvoyer l'e-mail de l'étape : il fallait ouvrir
                         l'ancienne modale pour le retrouver. */}
-                    <button onClick={onRenvoyer} title="Renvoyer l'e-mail de cette étape (aperçu avant envoi)" style={chip}>↻ Renvoyer l'e-mail</button>
+                    {/* En consultation, « Renvoyer l'e-mail » sans plus de
+                        précision laissait croire qu'on renvoyait celui de
+                        l'étape en cours. Il renvoyait bien celui de l'étape
+                        consultée — c'est le libellé qui mentait. */}
+                    <button onClick={onRenvoyer}
+                      title={consultation
+                        ? `Renvoyer l'e-mail de l'étape ${vueIdx + 1} · ${etape?.name ?? ''} (aperçu avant envoi)`
+                        : "Renvoyer l'e-mail de cette étape (aperçu avant envoi)"}
+                      style={consultation ? { ...chip, borderColor: 'rgba(75,63,122,.35)', color: '#4B3F7A', fontWeight: 600 } : chip}>
+                      ↻ Renvoyer l'e-mail{consultation ? ` de l'étape ${vueIdx + 1}` : ''}
+                    </button>
                     <button onClick={() => setRdvOuvert((v) => !v)} style={chip}>📅 Rendez-vous</button>
                     <button onClick={() => setNoteOuverte((v) => !v)} style={chip}>✎ Note</button>
                   </div>
