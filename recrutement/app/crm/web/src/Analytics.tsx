@@ -3,6 +3,7 @@ import { type Candidate, type Stage, isSuccessClosure, isConverted, stopStage, A
 import { saveSettings, chatStats, type AiSettings, type Campaign, type ChatStats } from './api'
 import GeoSection from './GeoAnalysis'
 import ImmersionSection from './ImmersionStats'
+import CoutOuverture from './CoutOuverture'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -360,6 +361,10 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
         )}
         <p style={{ fontSize: '11.5px', color: '#8A847C', margin: '14px 0 0', lineHeight: 1.5 }}>Le coût par lead rapporte la dépense de la campagne au nombre de candidats qui y sont rattachés. La conversion compte les candidats aboutis (boutique ouverte) ou marqués « Converti ».</p>
       </div>
+
+      {/* Ce qu'une ouverture a réellement coûté : le direct, le tunnel
+          complet, et l'écart entre les deux. */}
+      <CoutOuverture candidates={candidates} settings={settings} campaigns={campaigns} />
 
       {/* Immersion : lecture du score et calibrage des accompagnants. La
           section se retire d'elle-même tant qu'aucune journée n'existe. */}
