@@ -143,7 +143,7 @@ function portal_doc_row(array $r): array
  * en changer une demandait un déploiement. Elles vivent maintenant en base,
  * regroupées en formulaires que l'on rattache à une étape (micro-module
  * « Questionnaire », config.formId). */
-const FORM_FIELD_TYPES = ['text', 'textarea', 'choice', 'multi', 'bool', 'number', 'date', 'periode', 'trimestre', 'experience', 'rendezvous'];
+const FORM_FIELD_TYPES = ['text', 'textarea', 'choice', 'multi', 'bool', 'number', 'date', 'datetime', 'periode', 'trimestre', 'experience', 'rendezvous'];
 
 function ensure_forms_schema(): void
 {

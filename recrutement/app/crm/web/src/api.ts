@@ -236,7 +236,7 @@ export async function issuePortalAccess(email: string, fallback?: { name?: strin
 // ---- Formulaires du parcours (crm_forms / crm_form_fields) ----
 // Un formulaire = une liste de questions, rattachable à une étape via le
 // micro-module « Questionnaire ». Enregistré en bloc, comme les étapes.
-export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date' | 'periode' | 'trimestre' | 'experience' | 'rendezvous'
+export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date' | 'datetime' | 'periode' | 'trimestre' | 'experience' | 'rendezvous'
 export const FORM_FIELD_TYPES: { value: FormFieldType; label: string; hint: string }[] = [
   { value: 'text', label: 'Texte court', hint: 'une ligne' },
   { value: 'textarea', label: 'Texte long', hint: 'plusieurs lignes' },
@@ -245,6 +245,7 @@ export const FORM_FIELD_TYPES: { value: FormFieldType; label: string; hint: stri
   { value: 'bool', label: 'Oui / Non', hint: '' },
   { value: 'number', label: 'Nombre', hint: 'montant, durée…' },
   { value: 'date', label: 'Date', hint: '' },
+  { value: 'datetime', label: 'Date et heure', hint: 'un jour ET une heure — ex. journée d\'immersion' },
   { value: 'periode', label: 'Période (de … à …)', hint: 'deux mois, début et fin' },
   { value: 'trimestre', label: 'Trimestre', hint: 'disponibilité : T1 2026, T2 2026…' },
   { value: 'experience', label: 'Parcours professionnel', hint: 'expériences : période, poste, responsabilités — 3 max' },

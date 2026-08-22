@@ -8,7 +8,7 @@
  * ramenait à une simple ligne de texte. Un type de réponse s'ajoute désormais
  * ici, et il apparaît partout.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormField } from '../lib/api'
 import { RUBY, INK, MUT, FNT } from '../lib/theme'
 import { t, type Lang, type Strings } from '../lib/i18n'
@@ -49,6 +49,9 @@ export function Field({ f, value, onChange, onToggle, style, lang = 'fr', slots 
   }
   if (f.ftype === 'date') {
     return <DateSelect value={s} onChange={onChange} style={style} L={L} />
+  }
+  if (f.ftype === 'datetime') {
+    return <DateHeureSelect value={s} onChange={onChange} style={style} L={L} />
   }
   if (f.ftype === 'bool') {
     return (
@@ -183,6 +186,54 @@ function DateSelect({ value, onChange, style, L }: {
         {Array.from({ length: 106 }, (_, i) => now + 5 - i).map((yy) => (
           <option key={yy} value={String(yy)}>{yy}</option>
         ))}
+      </select>
+    </span>
+  )
+}
+
+/**
+ * Jour + heure. Les listes déroulantes du jour, et non le champ natif
+ * « datetime-local » : DateSelect existe pour une raison — sur les téléphones
+ * du candidat, le calendrier natif change d'apparence à chaque marque et se
+ * traduit dans la langue du système, pas dans celle du formulaire. On garde
+ * donc le même trio jour/mois/année et on lui ajoute l'heure.
+ *
+ * Valeur émise : « YYYY-MM-DD HH:MM ». Tant que l'heure manque, on n'émet
+ * rien — une date sans heure sur une question « date et heure » serait une
+ * demi-réponse qui passerait pour complète.
+ */
+function DateHeureSelect({ value, onChange, style, L }: {
+  value: string; onChange: (v: string) => void; style: React.CSSProperties; L: Strings
+}) {
+  // Les deux moitiés vivent EN LOCAL, et non déduites de `value`. La valeur
+  // remontée reste vide tant que l'heure manque — donc si l'on relisait le
+  // jour depuis `value`, le jour choisi en premier serait aussitôt effacé et
+  // les listes reviendraient à zéro sous le doigt du candidat. C'est
+  // exactement ce que faisait ma première version.
+  const [jour, setJour] = useState(() => value.trim().split(' ')[0] ?? '')
+  const [heure, setHeure] = useState(() => value.trim().split(' ')[1] ?? '')
+  // Une réponse déjà enregistrée peut arriver après le premier rendu.
+  useEffect(() => {
+    const v = value.trim()
+    if (!v) return
+    const [j, h] = v.split(' ')
+    setJour(j ?? ''); setHeure(h ?? '')
+  }, [value])
+  const emit = (j: string, h: string) => {
+    setJour(j); setHeure(h)
+    onChange(j && h ? `${j} ${h}` : '')
+  }
+  const sel: React.CSSProperties = { ...style, width: 'auto', padding: '8px 10px', cursor: 'pointer' }
+  // Par quarts d'heure de 07:00 à 20:00 : la liste reste parcourable au pouce,
+  // là où 96 entrées d'un quart d'heure sur 24 h ne le seraient pas.
+  const heures: string[] = []
+  for (let h = 7; h <= 20; h++) for (const m of ['00', '15', '30', '45']) heures.push(String(h).padStart(2, '0') + ':' + m)
+  return (
+    <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+      <DateSelect value={jour} onChange={(j) => emit(j, heure)} style={style} L={L} />
+      <select value={heure} onChange={(e) => emit(jour, e.target.value)} style={sel} aria-label={L.hour}>
+        <option value="">{L.hour}</option>
+        {heures.map((h) => <option key={h} value={h}>{h}</option>)}
       </select>
     </span>
   )

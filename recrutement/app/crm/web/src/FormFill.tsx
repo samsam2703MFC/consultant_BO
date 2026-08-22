@@ -135,6 +135,14 @@ function Field({ f, value, onChange, onToggle, style }: {
   if (f.ftype === 'date') {
     return <input type="date" value={s} onChange={(e) => onChange(e.target.value)} style={style} />
   }
+  if (f.ftype === 'datetime') {
+    // Stocké « YYYY-MM-DD HH:MM », la forme du reste de l'application ; le
+    // champ natif, lui, veut un T. La réponse reste lisible telle quelle dans
+    // la fiche et dans l'export, ce qu'un ISO complet n'aurait pas été.
+    const iso = s.trim().replace(' ', 'T').slice(0, 16)
+    return <input type="datetime-local" value={iso}
+      onChange={(e) => onChange(e.target.value ? e.target.value.replace('T', ' ') : '')} style={style} />
+  }
   if (f.ftype === 'bool') {
     return (
       <div style={{ display: 'flex', gap: 8 }}>
