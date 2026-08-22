@@ -46,11 +46,11 @@ export type Questionnaire = {
 /** Un modèle de document relié à l'étape, générable pour ce candidat. */
 export type ModeleDoc = { id: number; nom: string; auto: boolean }
 
-type Onglet = 'fil' | 'docs' | 'forms'
+type Onglet = 'fil' | 'docs' | 'forms' | 'imm'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
-  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], onClose,
+  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, onClose,
 }: {
   c: Candidate
   stages: Stage[]
@@ -91,6 +91,11 @@ export function FicheCandidat({
   vue?: number | null
   /** Phases du parcours, pour la bande colorée au-dessus de la ligne. */
   phases?: Phase[]
+  /** Contenu de l'onglet « Immersion » — rendu par le parent, qui détient les
+   *  données et les actions. Absent = l'onglet n'existe pas. */
+  immersion?: React.ReactNode
+  /** Nombre de journées, pour le compteur de l'onglet. */
+  immersionCount?: number
   onVue?: (i: number | null) => void
   onClose: () => void
 }) {
@@ -293,6 +298,9 @@ export function FicheCandidat({
               {tab('fil', 'Fil', fil.length || undefined)}
               {tab('docs', 'Documents', docs.length ? `${docs.filter((d) => d.recu).length}/${docs.length}` : undefined)}
               {tab('forms', 'Questionnaires', forms.length || undefined)}
+              {/* L'immersion n'apparaît que si le parent sait la rendre : la
+                  fiche reste utilisable telle quelle sans ce bloc. */}
+              {immersion ? tab('imm', 'Immersion', immersionCount || undefined) : null}
             </div>
 
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 20px' }}>
@@ -414,6 +422,7 @@ export function FicheCandidat({
                   )
               )}
 
+              {onglet === 'imm' && immersion}
               {onglet === 'forms' && (
                 forms.length === 0
                   ? <Vide texte="Aucun questionnaire à cette étape." />

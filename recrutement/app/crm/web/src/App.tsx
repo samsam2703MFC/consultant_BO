@@ -13,6 +13,7 @@ import { ParcoursLigne } from './ParcoursLigne'
 import { FicheCandidat } from './FicheCandidat'
 import { ReconcileBlock } from './ReconcileBlock'
 import { PhasesBlock } from './PhasesBlock'
+import { ImmersionTab } from './Immersion'
 import { RequalifyModal, type RequalifyOutcome } from './Requalify'
 import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
@@ -34,6 +35,7 @@ import Analytics from './Analytics'
 import SettingsHub, { type SettingsHubTab } from './SettingsHub'
 import SettingsGuide from './SettingsGuide'
 import FormFillModal from './FormFill'
+import { listImmersions, type ImmersionDay } from './api'
 import Consultants from './Consultants'
 import FrDateTimeInput, { FrDateInput } from './FrDateTimeInput'
 import Implantations from './Implantations'
@@ -396,6 +398,8 @@ export default function App() {
   const [candAppts, setCandAppts] = useState<Appointment[]>([])
   const [candFuLogs, setCandFuLogs] = useState<FollowupLog[]>([])
   const [candFormAnswers, setCandFormAnswers] = useState<FormAnswerSet[]>([])
+  /** Journées d'immersion du candidat ouvert — document interne, jamais exposé au candidat. */
+  const [candImmersions, setCandImmersions] = useState<ImmersionDay[]>([])
   // Module déplié dans la modale « Étape en cours » (menu déroulant des réponses).
   const [stageModalModuleOpen, setStageModalModuleOpen] = useState<number | null>(null)
   // Visionneuse des réponses d'un formulaire (clic sur une pastille verte).
@@ -859,7 +863,8 @@ export default function App() {
       followupLogs(c.name).then(setCandFuLogs)
       // Réponses aux questionnaires : colorent l'état des micro-modules de l'étape.
       if (c.email) listFormAnswers(c.email).then(setCandFormAnswers); else setCandFormAnswers([])
-    } else { setCandMsgs([]); setCandAppts([]); setCandFormAnswers([]) }
+      listImmersions(c.name).then(setCandImmersions)
+    } else { setCandMsgs([]); setCandAppts([]); setCandFormAnswers([]); setCandImmersions([]) }
   }, [s.openCand])
 
   useEffect(() => {
@@ -3844,6 +3849,16 @@ export default function App() {
             c={w}
             stages={s.stages}
             phases={phases}
+            immersionCount={candImmersions.length}
+            immersion={(
+              <ImmersionTab
+                candidate={w.name}
+                days={candImmersions}
+                emplacements={s.opportunities.filter((o) => !o.archived).map((o) => ({ id: o.id, label: oppName(o) }))}
+                onDays={setCandImmersions}
+                onFlash={showFlash}
+              />
+            )}
             busy={callBusy}
             fil={timelineItems(candMsgs, candAppts, w.notes, s.stages, wi)}
             // Les pièces attendues à l'étape EN COURS : celles des autres

@@ -1675,3 +1675,82 @@ export async function deleteSlot(id: number): Promise<string | null> {
     return (d && d.message) || 'Suppression impossible.'
   } catch { return 'Connexion impossible.' }
 }
+
+/* ---- Journées d'immersion en boutique -------------------------------
+ * Une journée = un candidat, une date, un point de vente. Elle porte N
+ * évaluations, une par accompagnant. Le document reste INTERNE : il n'est
+ * jamais exposé au candidat, ni par le portail ni par un e-mail d'étape.
+ * ------------------------------------------------------------------ */
+export type ImmersionEval = {
+  id: number; dayId: number
+  hostName: string; hostRole: string; hostEmail: string
+  /** Date d'envoi du lien nominatif à l'accompagnant. */
+  sentAt: string | null
+  arrivee: string; depart: string
+  /** Les cinq notes, dans l'ordre des questions ; null tant que non rendu. */
+  notes: (number | null)[]
+  score: number | null
+  lecture: { cle: string; texte: string }
+  decision: '' | 'GO' | 'NOGO'
+  justification: string; verbatim: string; aCreuser: string
+  pieceJointe: string
+  submittedAt: string | null
+}
+export type ImmersionDay = {
+  id: number; candidate: string; date: string
+  oppId: number | null; spot: string
+  createdBy: string; createdAt: string
+  evals: ImmersionEval[]
+  /** 'partiel' tant qu'un accompagnant n'a pas rendu ; sinon GO / NOGO / divergent. */
+  decision: 'partiel' | 'GO' | 'NOGO' | 'divergent'
+  scoreMoyen: number | null
+}
+
+export async function listImmersions(candidate?: string): Promise<ImmersionDay[]> {
+  try {
+    const q = candidate ? '?candidate=' + encodeURIComponent(candidate) : ''
+    const r = await apiFetch('/immersions' + q)
+    if (!r.ok) return []
+    const d = await r.json()
+    return Array.isArray(d?.days) ? d.days : []
+  } catch { return [] }
+}
+
+/**
+ * Organise une journée et envoie son lien à chaque accompagnant.
+ * `sent` compte les envois réussis, `failed` liste les adresses injoignables :
+ * une journée créée dont les liens ne sont pas partis doit se voir.
+ */
+export async function createImmersionDay(data: {
+  candidate: string; date: string; oppId?: number | null; spot?: string
+  hosts: { name: string; role?: string; email: string }[]
+}): Promise<{ days: ImmersionDay[]; sent: number; failed: string[] } | string> {
+  try {
+    const r = await apiFetch('/immersions', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+    })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return (d && d.message) || "La journée n'a pas pu être créée."
+    return { days: Array.isArray(d?.days) ? d.days : [], sent: Number(d?.sent ?? 0), failed: Array.isArray(d?.failed) ? d.failed : [] }
+  } catch { return 'Connexion impossible.' }
+}
+
+/** Régénère le jeton d'un accompagnant et lui renvoie son lien. */
+export async function resendImmersionLink(evalId: number): Promise<string | null> {
+  try {
+    const r = await apiFetch(`/immersions/${evalId}/relance`, { method: 'POST' })
+    if (r.ok) return null
+    const d = await r.json().catch(() => null)
+    return (d && d.message) || "Le lien n'a pas pu être renvoyé."
+  } catch { return 'Connexion impossible.' }
+}
+
+/** Supprime une journée — refusé si une évaluation a déjà été rendue. */
+export async function deleteImmersionDay(id: number): Promise<{ days: ImmersionDay[] } | string> {
+  try {
+    const r = await apiFetch(`/immersions/${id}`, { method: 'DELETE' })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return (d && d.message) || 'Suppression impossible.'
+    return { days: Array.isArray(d?.days) ? d.days : [] }
+  } catch { return 'Connexion impossible.' }
+}
