@@ -1339,6 +1339,34 @@ export type Appointment = {
   // Type + modalités d'accueil (#7/#8)
   apptType: ApptType; meetUrl: string | null
   hostName: string | null; hostEmail: string | null; hostPhone: string | null
+  /** Personnes conviées EN PLUS du candidat : conjoint, franchisé, collègue. */
+  guests?: { name: string; email: string; invitedAt: string }[]
+}
+
+/**
+ * Invite quelqu'un à un rendez-vous. Le serveur envoie l'e-mail AVANT
+ * d'enregistrer : un invité inscrit mais jamais prévenu serait pire que pas
+ * d'invité du tout. Renvoie la liste à jour, ou le message d'échec.
+ */
+export async function inviteToAppointment(id: number, g: { name: string; email: string }): Promise<Appointment['guests'] | string> {
+  try {
+    const r = await apiFetch(`/appointments/${id}/invite`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(g),
+    })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return (d && d.message) || "L'invitation n'a pas pu être envoyée."
+    return Array.isArray(d?.guests) ? d.guests : []
+  } catch { return 'Connexion impossible.' }
+}
+
+/** Retire un invité. Personne n'est prévenu : décommander se fait de vive voix. */
+export async function uninviteFromAppointment(id: number, email: string): Promise<Appointment['guests'] | string> {
+  try {
+    const r = await apiFetch(`/appointments/${id}/invite?email=${encodeURIComponent(email)}`, { method: 'DELETE' })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return (d && d.message) || 'Retrait impossible.'
+    return Array.isArray(d?.guests) ? d.guests : []
+  } catch { return 'Connexion impossible.' }
 }
 
 export async function listAppointments(prospect?: string): Promise<{ appointments: Appointment[]; gcalConfigured: boolean }> {

@@ -2734,6 +2734,11 @@ function ensure_appt_meeting_schema(): void
         'host_email' => 'ADD COLUMN host_email VARCHAR(190) NULL',
         'host_phone' => 'ADD COLUMN host_phone VARCHAR(60)  NULL',
         'host_notified_at' => 'ADD COLUMN host_notified_at DATETIME NULL',
+        // Invités : les personnes conviées EN PLUS du candidat — le conjoint,
+        // un franchisé, un collègue. Une colonne JSON et non une table : la
+        // liste est courte, elle n'a de sens que rattachée au rendez-vous, et
+        // rien ne se cherche « par invité ».
+        'guests'     => 'ADD COLUMN guests TEXT NULL',
     ];
     foreach ($cols as $name => $ddl) {
         try {
@@ -2775,7 +2780,28 @@ function appt_row(array $r): array
         'hostName'  => $r['host_name'] ?? null,
         'hostEmail' => $r['host_email'] ?? null,
         'hostPhone' => $r['host_phone'] ?? null,
+        'guests'    => appt_guests_read($r['guests'] ?? null),
     ];
+}
+
+/** Les invités d'un rendez-vous, toujours sous forme de liste. */
+function appt_guests_read($json): array
+{
+    if (!is_string($json) || trim($json) === '') return [];
+    $d = json_decode($json, true);
+    if (!is_array($d)) return [];
+    $out = [];
+    foreach ($d as $g) {
+        if (!is_array($g)) continue;
+        $mail = strtolower(trim((string) ($g['email'] ?? '')));
+        if (!filter_var($mail, FILTER_VALIDATE_EMAIL)) continue;
+        $out[] = [
+            'name' => mb_substr(trim((string) ($g['name'] ?? '')), 0, 160),
+            'email' => $mail,
+            'invitedAt' => (string) ($g['invitedAt'] ?? ''),
+        ];
+    }
+    return $out;
 }
 
 /** All appointments, optionally filtered by prospect, newest first. */
@@ -8646,6 +8672,74 @@ try {
         audit_log('appointment_updated', 'appointment', (string) ($b['prospect'] ?? ''), ['id' => (int) $m[1]]);
         out(['ok' => true]);
     }
+    /* ---- Inviter quelqu'un à un rendez-vous ----
+       Le conjoint, un franchisé, un collègue : des gens qui doivent être là
+       sans être le candidat. L'invitation part TOUT DE SUITE — un invité
+       enregistré mais pas prévenu serait pire que pas d'invité du tout. ---- */
+    if ($method === 'POST' && preg_match('#^/appointments/(\d+)/invite$#', $path, $m)) {
+        ensure_appt_meeting_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $nom = mb_substr(trim((string) ($b['name'] ?? '')), 0, 160);
+        $mail = strtolower(trim((string) ($b['email'] ?? '')));
+        if (!filter_var($mail, FILTER_VALIDATE_EMAIL)) out(['error' => 'email_invalide', 'message' => "Indiquez une adresse e-mail valide."], 422);
+        $st = db()->prepare('SELECT * FROM crm_appointments WHERE id = ? LIMIT 1');
+        $st->execute([(int) $m[1]]);
+        $row = $st->fetch();
+        if (!$row) out(['error' => 'not_found'], 404);
+
+        $invites = appt_guests_read($row['guests'] ?? null);
+        foreach ($invites as $g) {
+            if ($g['email'] === $mail) out(['error' => 'deja_invite', 'message' => "{$g['email']} est déjà invité à ce rendez-vous."], 409);
+        }
+
+        // On envoie AVANT d'enregistrer : si le message ne part pas, la liste
+        // ne doit pas prétendre que quelqu'un est convié.
+        $quand = '';
+        try {
+            $d = new DateTime((string) $row['starts_at'], new DateTimeZone('Europe/Brussels'));
+            $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+            $mois = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+            $quand = $jours[(int) $d->format('w')] . ' ' . $d->format('j') . ' ' . $mois[(int) $d->format('n')] . ' ' . $d->format('Y') . ' à ' . $d->format('H\hi');
+        } catch (Throwable $e) { $quand = (string) $row['starts_at']; }
+
+        $corps = ($nom !== '' ? "Bonjour $nom,\n\n" : "Bonjour,\n\n")
+            . "Vous êtes convié(e) à un rendez-vous :\n\n"
+            . "· Quand : $quand\n"
+            . '· Type : ' . appt_type_label($row['appt_type'] ?? null) . "\n"
+            . ($row['prospect'] ? "· Avec : {$row['prospect']}\n" : '')
+            . ($row['location'] ? "· Où : {$row['location']}\n" : '')
+            . ($row['meet_url'] ? "· Lien : {$row['meet_url']}\n" : '')
+            . "\nSi ce créneau ne vous convient pas, répondez à ce message.\n\n"
+            . "L'Atelier By — recrutement franchisés";
+        $err = null;
+        if (!smtp_configured()) out(['error' => 'smtp', 'message' => "L'invitation n'a pas pu partir : la messagerie n'est pas configurée."], 400);
+        if (!smtp_send($mail, 'Invitation — ' . (string) $row['title'] . ' · ' . $quand, $corps, $err, [], mail_html_for($corps))) {
+            out(['error' => 'envoi', 'message' => "L'invitation n'a pas pu être envoyée à $mail."], 400);
+        }
+
+        $invites[] = ['name' => $nom, 'email' => $mail, 'invitedAt' => date('Y-m-d H:i:s')];
+        db()->prepare('UPDATE crm_appointments SET guests = ? WHERE id = ?')
+            ->execute([json_encode($invites, JSON_UNESCAPED_UNICODE), (int) $m[1]]);
+        audit_log('appointment_guest_invited', 'appointment', (string) $m[1], ['email' => $mail]);
+        out(['ok' => true, 'guests' => $invites]);
+    }
+
+    if ($method === 'DELETE' && preg_match('#^/appointments/(\d+)/invite$#', $path, $m)) {
+        ensure_appt_meeting_schema();
+        $mail = strtolower(trim((string) ($_GET['email'] ?? '')));
+        $st = db()->prepare('SELECT guests FROM crm_appointments WHERE id = ? LIMIT 1');
+        $st->execute([(int) $m[1]]);
+        $row = $st->fetch();
+        if (!$row) out(['error' => 'not_found'], 404);
+        // On retire de la liste sans prévenir personne : décommander est un
+        // geste qui se fait de vive voix, pas par un message automatique.
+        $reste = array_values(array_filter(appt_guests_read($row['guests'] ?? null), fn ($g) => $g['email'] !== $mail));
+        db()->prepare('UPDATE crm_appointments SET guests = ? WHERE id = ?')
+            ->execute([json_encode($reste, JSON_UNESCAPED_UNICODE), (int) $m[1]]);
+        out(['ok' => true, 'guests' => $reste]);
+    }
+
     if ($method === 'DELETE' && preg_match('#^/appointments/(\d+)$#', $path, $m)) {
         $r = db()->query('SELECT * FROM crm_appointments WHERE id = ' . (int) $m[1])->fetch() ?: [];
         if (!empty($r['gcal_event_id'])) gcal_delete((string) $r['gcal_event_id']);

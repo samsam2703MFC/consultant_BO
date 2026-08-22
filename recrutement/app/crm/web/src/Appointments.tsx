@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import FrDateTimeInput from './FrDateTimeInput'
 import {
   listAppointments, saveAppointment, deleteAppointment, getSettings, saveSettings, locationText,
-  APPT_TYPES, apptTypeLabel,
+  APPT_TYPES, apptTypeLabel, inviteToAppointment, uninviteFromAppointment,
   type Appointment, type ApptStatus, type ApptType, type AiSettings, type AppLocation,
 } from './api'
 import type { Stage } from './data'
@@ -328,8 +328,20 @@ function ApptRow({ a, onEdit, onDelete, onStatut }: {
 }) {
   const start = toDate(a.startsAt)
   const end = a.endsAt ? toDate(a.endsAt) : null
+  // Les invités vivent en local une fois la ligne montée : le serveur renvoie
+  // la liste à jour à chaque geste, inutile de recharger tout l'agenda.
+  const [invites, setInvites] = useState(a.guests ?? [])
+  const [ouvert, setOuvert] = useState(false)
+  const [nom, setNom] = useState('')
+  const [mail, setMail] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  // Le retour vit DANS le panneau : un bandeau flottant en bas d'écran se
+  // lit mal quand on vient d'agir sur une ligne au milieu d'une longue liste.
+  const [info, setInfo] = useState('')
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: a.status === 'annule' ? '#FBF6F6' : '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '13px 16px' }}>
+    <div style={{ background: a.status === 'annule' ? '#FBF6F6' : '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '13px 16px' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
       <div style={{ flex: '0 0 auto', textAlign: 'center', minWidth: 66, paddingRight: 14, borderRight: '1px solid rgba(35,34,32,.09)' }}>
         <div style={{ fontSize: '16px', fontWeight: 600, color: a.status === 'annule' ? '#B8B2A8' : ACCENT, textDecoration: a.status === 'annule' ? 'line-through' : undefined }}>{fmtTime(start)}</div>
         {end && <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginTop: 2 }}>→ {fmtTime(end)}</div>}
@@ -357,12 +369,66 @@ function ApptRow({ a, onEdit, onDelete, onStatut }: {
           {a.location}
           {a.hostName && <span> · accueil : <b style={{ fontWeight: 600, color: '#5C5950' }}>{a.hostName}</b>{a.hostPhone ? ` (${a.hostPhone})` : ''}</span>}
           {a.apptType === 'visio' && a.meetUrl && <> · <a href={a.meetUrl} target="_blank" rel="noreferrer" style={{ color: '#4B3F7A', fontWeight: 600, textDecoration: 'none' }}>lien visio</a></>}
+          {invites.length > 0 && <span> · <b style={{ fontWeight: 600, color: '#4B3F7A' }}>👤 {invites.length} invité{invites.length > 1 ? 's' : ''}</b></span>}
         </div>
       </div>
       <div style={{ flex: '0 0 auto', display: 'flex', gap: 7 }}>
+        {/* Inviter quelqu'un d'autre : le conjoint, un franchisé, un collègue.
+            Une icône et non un mot — la rangée d'actions est déjà chargée. */}
+        <button style={{ ...btn(), ...(ouvert || invites.length ? { color: '#4B3F7A', borderColor: 'rgba(75,63,122,.35)' } : {}) }}
+          onClick={() => { setOuvert((v) => !v); setErr('') }}
+          title={invites.length ? `${invites.length} invité(s) — ajouter ou retirer` : 'Inviter quelqu\'un à ce rendez-vous'}
+          aria-label="Inviter quelqu'un">👤+</button>
         <button style={btn()} onClick={() => onEdit(a)}>Éditer</button>
         <button style={{ ...btn(), color: '#9B2C2C', borderColor: 'rgba(155,44,44,.25)' }} onClick={() => onDelete(a)} aria-label="Supprimer">✕</button>
       </div>
+    </div>
+
+    {ouvert && (
+      <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px dashed rgba(35,34,32,.14)' }}>
+        {invites.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 11 }}>
+            {invites.map((g) => (
+              <div key={g.email} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '12.5px' }}>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  {g.name ? <b style={{ fontWeight: 600 }}>{g.name}</b> : null}
+                  <span style={{ color: '#8A847C' }}>{g.name ? ' · ' : ''}{g.email}</span>
+                  {g.invitedAt ? <span style={{ color: '#B8B2A8' }}> · invité le {g.invitedAt.slice(0, 10)}</span> : null}
+                </span>
+                <button style={{ ...btn(), color: '#9B2C2C', borderColor: 'rgba(155,44,44,.2)' }}
+                  onClick={async () => {
+                    const r = await uninviteFromAppointment(a.id, g.email)
+                    if (typeof r === 'string') { setErr(r); return }
+                    setInvites(r ?? [])
+                    setInfo(`${g.email} retiré. Prévenez-le de vive voix — aucun message n'est parti.`)
+                  }}>Retirer</button>
+              </div>
+            ))}
+          </div>
+        )}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <input value={nom} onChange={(e) => { setErr(''); setNom(e.target.value) }} placeholder="Nom (facultatif)"
+            style={{ flex: '1 1 150px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 9, padding: '8px 11px', fontSize: '12.5px', fontFamily: FONT }} />
+          <input value={mail} onChange={(e) => { setErr(''); setMail(e.target.value) }} placeholder="adresse@exemple.be" type="email"
+            style={{ flex: '1 1 200px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 9, padding: '8px 11px', fontSize: '12.5px', fontFamily: FONT }} />
+          <button style={{ ...btn(), background: '#4B3F7A', borderColor: '#4B3F7A', color: '#fff', opacity: busy ? 0.6 : 1 }} disabled={busy}
+            onClick={async () => {
+              setErr(''); setInfo(''); setBusy(true)
+              const r = await inviteToAppointment(a.id, { name: nom.trim(), email: mail.trim() })
+              setBusy(false)
+              if (typeof r === 'string') { setErr(r); return }
+              const envoye = mail.trim()
+              setInvites(r ?? []); setNom(''); setMail('')
+              setInfo(`Invitation envoyée à ${envoye}.`)
+            }}>{busy ? '…' : "✉ Inviter"}</button>
+        </div>
+        <p style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, margin: '9px 0 0' }}>
+          L'invité reçoit la date, l'heure, le type et le lieu. <b>Le candidat n'est pas prévenu de cette invitation.</b>
+        </p>
+        {err && <p style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 600, margin: '8px 0 0' }}>⚠ {err}</p>}
+        {info && !err && <p style={{ fontSize: '12.5px', color: '#1A6629', fontWeight: 600, margin: '8px 0 0' }}>✓ {info}</p>}
+      </div>
+    )}
     </div>
   )
 }
