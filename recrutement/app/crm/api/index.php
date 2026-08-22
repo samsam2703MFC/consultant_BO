@@ -2849,7 +2849,13 @@ function appt_gcal_url(array $row): string
     } catch (Throwable $e) { return ''; }
 }
 
-function appt_ics(array $row, string $organizer): string
+/**
+ * @param string $attendee Adresse de l'invité, quand le fichier accompagne une
+ *   invitation. C'est la ligne ATTENDEE qui fait apparaître « Accepter /
+ *   Refuser » dans Outlook et Gmail — sans elle, le fichier s'ouvre mais ne
+ *   propose rien. Vide pour les envois au candidat, qui n'a rien à arbitrer.
+ */
+function appt_ics(array $row, string $organizer, string $attendee = ''): string
 {
     $tzUtc = new DateTimeZone('UTC');
     $tzBe  = new DateTimeZone('Europe/Brussels');
@@ -2891,6 +2897,9 @@ function appt_ics(array $row, string $organizer): string
     $desc = $desc !== '' ? ($head . "\n\n" . $desc) : $head;
     if ($desc !== '') $lines[] = 'DESCRIPTION:' . $esc($desc);
     $lines[] = 'ORGANIZER:mailto:' . $organizer;
+    if ($attendee !== '') {
+        $lines[] = 'ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:' . $attendee;
+    }
     $lines[] = 'STATUS:' . ($cancelled ? 'CANCELLED' : 'CONFIRMED');
     $lines[] = 'END:VEVENT';
     $lines[] = 'END:VCALENDAR';
@@ -8714,7 +8723,13 @@ try {
             . "L'Atelier By — recrutement franchisés";
         $err = null;
         if (!smtp_configured()) out(['error' => 'smtp', 'message' => "L'invitation n'a pas pu partir : la messagerie n'est pas configurée."], 400);
-        if (!smtp_send($mail, 'Invitation — ' . (string) $row['title'] . ' · ' . $quand, $corps, $err, [], mail_html_for($corps))) {
+        // Le .ics permet d'ajouter le rendez-vous à son agenda d'un clic. Son
+        // absence ne doit pas empêcher l'invitation : si la génération échoue
+        // (date illisible), on envoie le message sans la pièce jointe plutôt
+        // que rien du tout.
+        $ics = appt_ics($row, trim((string) (setting('smtp_from') ?: 'franchise@atelierby.be')), $mail);
+        $pj = $ics !== '' ? [['filename' => 'rendez-vous.ics', 'mime' => 'text/calendar; method=REQUEST; charset=utf-8', 'data' => $ics]] : [];
+        if (!smtp_send($mail, 'Invitation — ' . (string) $row['title'] . ' · ' . $quand, $corps, $err, $pj, mail_html_for($corps))) {
             out(['error' => 'envoi', 'message' => "L'invitation n'a pas pu être envoyée à $mail."], 400);
         }
 
