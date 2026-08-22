@@ -1754,3 +1754,42 @@ export async function deleteImmersionDay(id: number): Promise<{ days: ImmersionD
     return { days: Array.isArray(d?.days) ? d.days : [] }
   } catch { return 'Connexion impossible.' }
 }
+
+/* ---- Évaluation d'immersion par jeton ---------------------------------
+ * Ces deux appels n'utilisent PAS apiFetch : l'accompagnant n'a pas de
+ * session, et un 401 ne doit surtout pas le renvoyer vers l'écran de
+ * connexion d'un CRM auquel il n'a pas accès. C'est le jeton qui autorise.
+ * ------------------------------------------------------------------- */
+export type ImmersionInvite = {
+  candidate: string; date: string; spot: string
+  hostName: string; hostRole: string
+  done: boolean
+}
+
+export async function getImmersionInvite(token: string): Promise<ImmersionInvite | string> {
+  try {
+    const r = await fetch(`${BASE}/public/immersion?t=${encodeURIComponent(token)}`)
+    const d = await r.json().catch(() => null)
+    if (!r.ok || !d?.ok) return (d && d.message) || "Ce lien n'est plus valable."
+    return {
+      candidate: String(d.candidate ?? ''), date: String(d.date ?? ''), spot: String(d.spot ?? ''),
+      hostName: String(d.hostName ?? ''), hostRole: String(d.hostRole ?? ''), done: !!d.done,
+    }
+  } catch { return 'Connexion impossible. Réessayez dans un instant.' }
+}
+
+/** Renvoie le score en cas de succès, sinon le message expliquant le refus. */
+export async function submitImmersion(data: {
+  t: string; q1: number; q2: number; q3: number; q4: number; q5: number
+  decision: 'GO' | 'NOGO'; arrivee: string; depart: string
+  justification: string; verbatim?: string; aCreuser?: string
+}): Promise<{ score: number; lecture: { cle: string; texte: string } } | string> {
+  try {
+    const r = await fetch(`${BASE}/public/immersion`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+    })
+    const d = await r.json().catch(() => null)
+    if (!r.ok || !d?.ok) return (d && d.message) || "L'évaluation n'a pas pu être enregistrée."
+    return { score: Number(d.score ?? 0), lecture: d.lecture ?? { cle: '', texte: '' } }
+  } catch { return 'Connexion impossible. Réessayez dans un instant.' }
+}

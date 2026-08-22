@@ -14,6 +14,7 @@ import { FicheCandidat } from './FicheCandidat'
 import { ReconcileBlock } from './ReconcileBlock'
 import { PhasesBlock } from './PhasesBlock'
 import { ImmersionTab } from './Immersion'
+import { ImmersionForm } from './ImmersionForm'
 import { RequalifyModal, type RequalifyOutcome } from './Requalify'
 import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
@@ -397,6 +398,8 @@ export default function App() {
   const [searchResults, setSearchResults] = useState<SearchResult[]>([])
   const [candAppts, setCandAppts] = useState<Appointment[]>([])
   const [candFuLogs, setCandFuLogs] = useState<FollowupLog[]>([])
+  /** Jeton d'évaluation d'immersion présent dans l'URL, lu une seule fois. */
+  const [jetonImmersion] = useState(() => /[#&]immersion=([^&]+)/.exec(window.location.hash)?.[1] ?? '')
   const [candFormAnswers, setCandFormAnswers] = useState<FormAnswerSet[]>([])
   /** Journées d'immersion du candidat ouvert — document interne, jamais exposé au candidat. */
   const [candImmersions, setCandImmersions] = useState<ImmersionDay[]>([])
@@ -1625,6 +1628,15 @@ export default function App() {
   }, [reminders])
   // Tout candidat ayant au moins un rappel ouvert, quelle que soit son échéance.
   const remindedNames = useMemo(() => new Set(reminders.map((r) => r.candidate)), [reminders])
+
+  /**
+   * Fiche d'évaluation d'immersion (#immersion=<jeton>) — rendue AVANT
+   * l'écran de connexion et avant même le test de session : l'accompagnant
+   * est souvent un franchisé sans compte CRM. Lui demander de se connecter
+   * le jour de l'immersion serait le meilleur moyen de ne jamais recevoir sa
+   * fiche. C'est le jeton qui autorise, et il n'ouvre que cette évaluation.
+   */
+  if (jetonImmersion) return <ImmersionForm token={jetonImmersion} />
 
   if (auth === 'checking') return <div style={{ minHeight: '100vh', background: '#FCFBF8' }} />
   if (auth === 'out') return <LoginGate onDone={(u) => { setUser(u); setAuth('in') }} />
