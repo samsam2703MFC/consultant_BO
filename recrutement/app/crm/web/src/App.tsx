@@ -4,7 +4,7 @@ import {
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
   freshness, freshTip, nowDb, sinceLabel, lastTouch,
   isCandidat, isContact, basculeIdx,
-  normalizePhases, DEFAULT_PHASES,
+  normalizePhases, DEFAULT_PHASES, lireCreneau,
 } from './data'
 import { dueLabel } from './Priority'
 import { StageWizard, type WizCanal, type WizCap } from './StageWizard'
@@ -15,6 +15,7 @@ import { ReconcileBlock } from './ReconcileBlock'
 import { PhasesBlock } from './PhasesBlock'
 import { ImmersionTab } from './Immersion'
 import { ImmersionForm } from './ImmersionForm'
+import { MettreAgenda, libelleCreneau } from './MettreAgenda'
 import { RequalifyModal, type RequalifyOutcome } from './Requalify'
 import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
@@ -1515,6 +1516,57 @@ export default function App() {
     () => normalizePhases(settings ? (settings.phases ?? []) : DEFAULT_PHASES, s.stages.length),
     [settings, s.stages.length],
   )
+  /**
+   * L'action « mettre à l'agenda » d'une réponse de questionnaire.
+   *
+   * Rendue à DEUX endroits — la modale des réponses et l'onglet
+   * Questionnaires de la fiche — parce que les réponses se lisent aux deux.
+   * Une seule fonction : deux copies auraient fini par diverger, et c'est
+   * toujours celle qu'on ne teste pas qui se met à mentir.
+   */
+  const actionAgenda = (candidat: string, r: { label: string; value: string; ftype?: string }) => {
+    const creneau = lireCreneau(r.value, r.ftype)
+    if (!creneau) return null
+    // Déjà posé ? On compare à la minute : c'est ce qui empêche le doublon
+    // quand deux consultants ouvrent la même fiche.
+    const debut = creneau.heure ? `${creneau.date} ${creneau.heure}` : null
+    const pose = debut ? candAppts.find((x) => x.prospect === candidat && String(x.startsAt).slice(0, 16) === debut) : undefined
+    return (
+      <MettreAgenda
+        creneau={creneau}
+        telephone={s.candidates.find((c) => c.name === candidat)?.phone || ''}
+        dejaPose={pose ? { quand: String(pose.startsAt) } : null}
+        onVoir={() => { setAnswersView(null); setApptFocus(candidat); set({ view: 'rendezvous', openIdx: null, openCand: null }) }}
+        onPoser={async (v) => {
+          const p2 = (n: number) => String(n).padStart(2, '0')
+          // La durée s'exprime par la fin : l'agenda ne stocke pas de minutes,
+          // il stocke deux bornes.
+          const fin = new Date(`${v.date}T${v.heure}:00`)
+          fin.setMinutes(fin.getMinutes() + v.duree)
+          const finStr = `${fin.getFullYear()}-${p2(fin.getMonth() + 1)}-${p2(fin.getDate())} ${p2(fin.getHours())}:${p2(fin.getMinutes())}:00`
+          const id = await saveAppointment(null, {
+            prospect: candidat, title: `Rendez-vous · ${r.label}`,
+            startsAt: `${v.date} ${v.heure}:00`, endsAt: finStr,
+            location: v.lieu || null, apptType: v.type,
+          })
+          if (id == null) return false
+          // Le rappel de la veille à 9 h : un rendez-vous qu'on découvre le
+          // matin même n'est pas un rendez-vous préparé.
+          const veille = new Date(`${v.date}T09:00:00`)
+          veille.setDate(veille.getDate() - 1)
+          const quandRappel = `${veille.getFullYear()}-${p2(veille.getMonth() + 1)}-${p2(veille.getDate())} 09:00:00`
+          const libelle = libelleCreneau({ date: v.date, heure: v.heure, sur: 'certain' })
+          const rest = await createReminder(candidat, quandRappel, `Rendez-vous demain — ${libelle}`)
+          if (rest) setReminders(rest)
+          listAppointments(candidat).then((x) => setCandAppts(x.appointments))
+          marquerActivite(candidat)
+          showFlash(true, `Rendez-vous posé pour ${candidat} — ${libelle}. Rappel la veille.`)
+          return true
+        }}
+      />
+    )
+  }
+
   const cur = s.openIdx == null ? null : s.stages[s.openIdx]
   const ci = s.openCand
   const cd = ci == null ? null : s.candidates[ci]
@@ -3738,14 +3790,20 @@ export default function App() {
             <div style={{ fontSize: '18px', fontWeight: 400, letterSpacing: '-.01em' }}>{answersView.set.formName}</div>
             <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 3, marginBottom: 16 }}>Reçues le {frDateTime(answersView.set.submittedAt)}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-              {answersView.set.answers.map((a, i) => (
-                <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '10px 13px' }}>
-                  <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 3 }}>{a.label}</div>
-                  <div style={{ fontSize: '13.5px', color: '#232220', lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
-                    {a.value.trim() !== '' ? a.value : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
+              {answersView.set.answers.map((a, i) => {
+                const action = actionAgenda(answersView.cand, a)
+                return (
+                  <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '10px 13px', ...(action ? { borderColor: 'rgba(141,29,44,.28)', background: '#FDFBFA' } : {}) }}>
+                    <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 3 }}>{a.label}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                      <div style={{ fontSize: '13.5px', color: '#232220', lineHeight: 1.55, whiteSpace: 'pre-wrap', flex: 1, minWidth: 150 }}>
+                        {a.value.trim() !== '' ? a.value : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
+                      </div>
+                      {action}
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         </div>
@@ -3862,6 +3920,7 @@ export default function App() {
             stages={s.stages}
             phases={phases}
             immersionCount={candImmersions.length}
+            agendaAction={(r) => actionAgenda(w.name, r)}
             immersion={(
               <ImmersionTab
                 candidate={w.name}
@@ -3887,7 +3946,7 @@ export default function App() {
                 nom: a.formName,
                 quand: frDateTime(a.submittedAt),
                 reponses: a.answers.length,
-                detail: a.answers.map((r) => ({ label: r.label, value: r.value })),
+                detail: a.answers.map((r) => ({ label: r.label, value: r.value, ftype: r.ftype })),
                 formId: a.formId,
               }))
               const dejaLa = new Set(repondus.map((r) => r.formId))

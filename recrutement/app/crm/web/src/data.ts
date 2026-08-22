@@ -360,3 +360,98 @@ export function phaseAt(phases: Phase[], i: number, N: number): { phase: Phase; 
   if (k < 0) return null
   return { phase: phases[k], rang: k, debut: phases[k].start, fin: (k + 1 < phases.length ? phases[k + 1].start : N) - 1 }
 }
+
+/* ------------------------------------------------------------------ *
+ * Lire une date et une heure dans une réponse de questionnaire.
+ *
+ * Sert à proposer « Mettre à l'agenda » sur les réponses qui portent un
+ * créneau. Le principe : on ne propose le geste que quand on sait lire —
+ * proposer un encodage sur une lecture douteuse ferait pire que rien.
+ *
+ * Trois degrés :
+ *  – 'certain'  : le type de question garantit la forme (Date et heure,
+ *                 Rendez-vous), ou le texte porte une date ET une heure
+ *                 sans ambiguïté ;
+ *  – 'probable' : une date lue dans du texte libre, ou sans heure. On
+ *                 propose, mais l'écran le dit et n'invente pas l'heure ;
+ *  – null       : rien de lisible. Pas de bouton, pas de faux-semblant.
+ * ------------------------------------------------------------------ */
+export type CreneauLu = { date: string; heure: string; sur: 'certain' | 'probable' }
+
+const MOIS_FR: Record<string, number> = {
+  janvier: 1, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6,
+  juillet: 7, aout: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12,
+}
+/** Sans accents ni casse : « août » et « Aout » désignent le même mois. */
+const platt = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const p2 = (n: number) => String(n).padStart(2, '0')
+
+/**
+ * L'année quand elle n'est pas écrite (« lundi 24 août à 11h00 »). On prend
+ * celle qui place la date dans les douze mois à venir : une réponse de
+ * questionnaire parle d'un rendez-vous futur, jamais de l'an dernier.
+ */
+function anneeProbable(mois: number, jour: number, aujourdhui = new Date()): number {
+  const an = aujourdhui.getFullYear()
+  const cetteAnnee = new Date(an, mois - 1, jour)
+  const veille = new Date(aujourdhui); veille.setHours(0, 0, 0, 0); veille.setDate(veille.getDate() - 1)
+  return cetteAnnee >= veille ? an : an + 1
+}
+
+export function lireCreneau(valeur: string, ftype?: string): CreneauLu | null {
+  const v = (valeur ?? '').trim()
+  if (!v) return null
+  // Seul le TYPE de question garantit la forme. Une date lue dans du texte
+  // libre reste « probable », même quand la lecture paraît nette : c'est le
+  // contexte qui manque, pas les chiffres — « le 24/08 » peut être une date
+  // de disponibilité comme la date d'un courrier reçu.
+  const typeSur = ftype === 'datetime' || ftype === 'rendezvous'
+  const degre = (heure: string): 'certain' | 'probable' => (typeSur && heure ? 'certain' : 'probable')
+
+  // 1. « 2026-08-24 11:00 » / « 2026-08-24T11:00 » — la forme que nous
+  //    écrivons nous-mêmes (question « Date et heure »).
+  let m = v.match(/(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2})[:h](\d{2})/)
+  if (m) { const h = `${p2(+m[4])}:${m[5]}`; return { date: `${m[1]}-${m[2]}-${m[3]}`, heure: h, sur: degre(h) } }
+  m = v.match(/(\d{4})-(\d{2})-(\d{2})/)
+  if (m) return { date: `${m[1]}-${m[2]}-${m[3]}`, heure: '', sur: 'probable' }
+
+  // 2. « 24/08/2026 à 11h00 », et « le 24/08 vers 11h » — l'année peut
+  //    manquer, l'heure aussi.
+  m = v.match(/(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2,4}))?/)
+  if (m) {
+    const jour = +m[1]
+    const mois = +m[2]
+    if (mois >= 1 && mois <= 12 && jour >= 1 && jour <= 31) {
+      const an = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : anneeProbable(mois, jour)
+      const h = heureDans(v)
+      return { date: `${an}-${p2(mois)}-${p2(jour)}`, heure: h, sur: degre(h) }
+    }
+  }
+
+  // 3. « lundi 24 août à 11h00 », « 24 août 2026 » — le mois en toutes
+  //    lettres, l'année éventuellement absente.
+  const plat = platt(v)
+  m = plat.match(/(\d{1,2})\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\s*(\d{4})?/)
+  if (m) {
+    const jour = +m[1]
+    const mois = MOIS_FR[m[2]]
+    const an = m[3] ? +m[3] : anneeProbable(mois, jour)
+    const h = heureDans(plat)
+    return { date: `${an}-${p2(mois)}-${p2(jour)}`, heure: h, sur: degre(h) }
+  }
+
+  return null
+}
+
+/**
+ * L'heure d'un texte : « 11h00 », « 11h », « 11:00 ». Rien si elle n'y est
+ * pas — on ne devine pas une heure, une réunion à minuit n'a jamais été
+ * proposée par personne.
+ */
+function heureDans(texte: string): string {
+  const m = texte.match(/(?:^|[^\d/.-])(\d{1,2})\s*[h:]\s*(\d{2})?(?![\d])/)
+  if (!m) return ''
+  const h = +m[1]
+  if (h > 23) return ''
+  return `${p2(h)}:${m[2] ?? '00'}`
+}

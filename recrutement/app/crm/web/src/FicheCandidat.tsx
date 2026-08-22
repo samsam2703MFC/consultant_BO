@@ -37,7 +37,7 @@ export type Questionnaire = {
   nom: string
   quand?: string
   reponses?: number
-  detail?: { label: string; value: string }[]
+  detail?: { label: string; value: string; ftype?: string }[]
   /** Attendu à l'étape mais pas encore rempli. */
   attendu?: boolean
   formId?: number
@@ -50,7 +50,7 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
-  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, onClose,
+  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
 }: {
   c: Candidate
   stages: Stage[]
@@ -96,6 +96,8 @@ export function FicheCandidat({
   immersion?: React.ReactNode
   /** Nombre de journées, pour le compteur de l'onglet. */
   immersionCount?: number
+  /** Rendu de l'action « mettre à l'agenda » d'une réponse, fourni par le parent. */
+  agendaAction?: (r: { label: string; value: string; ftype?: string }) => React.ReactNode
   onVue?: (i: number | null) => void
   onClose: () => void
 }) {
@@ -459,8 +461,14 @@ export function FicheCandidat({
                             {f.detail.map((r, ri) => (
                               <div key={ri}>
                                 <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 2 }}>{r.label}</div>
-                                <div style={{ fontSize: '13px', color: '#232220', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-                                  {r.value.trim() !== '' ? r.value : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
+                                {/* L'action « mettre à l'agenda » vient du parent : la
+                                    fiche affiche une réponse, elle n'a pas à savoir
+                                    ce qu'est un rendez-vous. */}
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                                  <div style={{ fontSize: '13px', color: '#232220', lineHeight: 1.5, whiteSpace: 'pre-wrap', flex: 1, minWidth: 140 }}>
+                                    {r.value.trim() !== '' ? r.value : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
+                                  </div>
+                                  {agendaAction?.(r)}
                                 </div>
                               </div>
                             ))}
