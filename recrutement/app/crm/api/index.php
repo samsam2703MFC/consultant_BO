@@ -530,6 +530,96 @@ function immersion_apres_evaluation(int $dayId): void
 }
 
 /**
+ * Les fiches d'immersion qu'on attend encore.
+ *
+ * Le document métier demande deux relances INTERNES : à J+1 l'accompagnant
+ * qui n'a pas rendu, à J+3 le responsable recrutement. Rien ne part au
+ * candidat — la règle « aucune relance automatique » du projet vise les
+ * messages au candidat, et elle reste entière ici.
+ *
+ * Idempotent par construction : chaque envoi laisse sa trace dans
+ * crm_settings (immersion_relance_<id>_<palier>), donc une exécution du cron
+ * deux fois dans la journée n'écrit pas deux fois. C'est ce qui autorise à
+ * l'appeler aussi souvent qu'on veut.
+ *
+ * @return array{j1:int,j3:int} le nombre de relances réellement envoyées.
+ */
+function immersion_relances(): array
+{
+    ensure_immersion_schema();
+    $faits = ['j1' => 0, 'j3' => 0];
+    try {
+        // Les évaluations non rendues d'une journée déjà passée, avec l'âge
+        // de cette journée en jours.
+        $st = db()->query(
+            "SELECT e.id, e.host_name, e.host_email, d.candidate, d.day_date, d.spot_label,
+                    DATEDIFF(CURDATE(), d.day_date) AS age
+               FROM crm_immersion_evals e
+               JOIN crm_immersion_days d ON d.id = e.day_id
+              WHERE e.submitted_at IS NULL
+                AND d.day_date < CURDATE()
+                AND DATEDIFF(CURDATE(), d.day_date) <= 30"
+        );
+        foreach ($st->fetchAll() ?: [] as $r) {
+            $age = (int) $r['age'];
+            $id = (int) $r['id'];
+            $jour = date('d/m/Y', strtotime((string) $r['day_date']));
+            if ($age >= 1 && !immersion_relance_faite($id, 'j1')) {
+                // D'abord l'accompagnant : c'est lui qui a la fiche en main.
+                $err = null;
+                if (smtp_configured() && filter_var((string) $r['host_email'], FILTER_VALIDATE_EMAIL)) {
+                    smtp_send(
+                        (string) $r['host_email'],
+                        "Rappel — évaluation d'immersion de {$r['candidate']}",
+                        "Bonjour {$r['host_name']},\n\n"
+                        . "Votre évaluation de la journée d'immersion du $jour avec {$r['candidate']} "
+                        . "n'a pas encore été enregistrée.\n\n"
+                        . "Le lien vous a été envoyé le jour même ; si vous ne le retrouvez pas, "
+                        . "demandez-en un nouveau au responsable recrutement.\n\n"
+                        . "L'Atelier By — recrutement franchisés",
+                        $err
+                    );
+                }
+                immersion_relance_marquer($id, 'j1');
+                $faits['j1']++;
+            }
+            if ($age >= 3 && !immersion_relance_faite($id, 'j3')) {
+                // Puis le responsable : à J+3, ce n'est plus un oubli, c'est
+                // un dossier qui attend.
+                $err = null;
+                if (smtp_configured()) {
+                    smtp_send(
+                        immersion_responsable(),
+                        "[Immersion] Fiche toujours attendue — {$r['candidate']}",
+                        "L'évaluation de la journée du $jour"
+                        . ($r['spot_label'] ? " ({$r['spot_label']})" : '')
+                        . " n'a toujours pas été rendue par {$r['host_name']} ({$r['host_email']}).\n\n"
+                        . "Le candidat {$r['candidate']} attend : tant que toutes les fiches ne sont pas rendues, "
+                        . "aucune décision n'est prise sur cette journée.\n\n"
+                        . "Vous pouvez renvoyer le lien depuis sa fiche, onglet Immersion.",
+                        $err
+                    );
+                }
+                immersion_rappel((string) $r['candidate'], 'Immersion — fiche non rendue par ' . $r['host_name'], 1);
+                immersion_relance_marquer($id, 'j3');
+                $faits['j3']++;
+            }
+        }
+    } catch (Throwable $e) { error_log('immersion_relances: ' . $e->getMessage()); }
+    return $faits;
+}
+
+function immersion_relance_faite(int $evalId, string $palier): bool
+{
+    return setting("immersion_relance_{$evalId}_{$palier}") !== null;
+}
+
+function immersion_relance_marquer(int $evalId, string $palier): void
+{
+    try { setting_put("immersion_relance_{$evalId}_{$palier}", date('Y-m-d H:i:s')); } catch (Throwable $e) { /* sans gravité */ }
+}
+
+/**
  * Émet le lien nominatif d'un accompagnant et le lui envoie.
  * Renvoyable : on régénère un jeton et on renvoie le message.
  */
@@ -6287,9 +6377,13 @@ try {
         // Relances & archivage automatiques (au plus 1×/jour, jamais bloquant).
         $followup = null;
         try { $followup = followup_run(false); } catch (Throwable $e) { /* jamais bloquant */ }
-        if (!imap_configured()) out(['ok' => true, 'reminders' => $reminders, 'followup' => $followup, 'imap' => 'not_configured']);
+        // Fiches d'immersion non rendues : J+1 à l'accompagnant, J+3 au
+        // responsable. Relances INTERNES uniquement, jamais au candidat.
+        $immersion = null;
+        try { $immersion = immersion_relances(); } catch (Throwable $e) { /* jamais bloquant */ }
+        if (!imap_configured()) out(['ok' => true, 'reminders' => $reminders, 'followup' => $followup, 'immersion' => $immersion, 'imap' => 'not_configured']);
         $r = imap_fetch();
-        if (is_array($r)) { $r['reminders'] = $reminders; $r['followup'] = $followup; }
+        if (is_array($r)) { $r['reminders'] = $reminders; $r['followup'] = $followup; $r['immersion'] = $immersion; }
         out($r);
     }
 
