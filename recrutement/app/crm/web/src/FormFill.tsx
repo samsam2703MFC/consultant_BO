@@ -136,12 +136,7 @@ function Field({ f, value, onChange, onToggle, style }: {
     return <input type="date" value={s} onChange={(e) => onChange(e.target.value)} style={style} />
   }
   if (f.ftype === 'datetime') {
-    // Stocké « YYYY-MM-DD HH:MM », la forme du reste de l'application ; le
-    // champ natif, lui, veut un T. La réponse reste lisible telle quelle dans
-    // la fiche et dans l'export, ce qu'un ISO complet n'aurait pas été.
-    const iso = s.trim().replace(' ', 'T').slice(0, 16)
-    return <input type="datetime-local" value={iso}
-      onChange={(e) => onChange(e.target.value ? e.target.value.replace('T', ' ') : '')} style={style} />
+    return <DateHeureCalendrier value={s} onChange={onChange} />
   }
   if (f.ftype === 'bool') {
     return (
@@ -189,6 +184,121 @@ function Field({ f, value, onChange, onToggle, style }: {
     )
   }
   return <input value={s} onChange={(e) => onChange(e.target.value)} style={style} />
+}
+
+const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+const JOURS_FR = ['Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa', 'Di']
+
+/**
+ * Jour + heure, sous forme de calendrier — le même que celui de l'espace
+ * candidat (FormFields.tsx du portail).
+ *
+ * Le consultant remplit ce formulaire au téléphone, en lisant les questions
+ * au candidat : il doit voir la même chose que lui, sinon il décrit un écran
+ * qui n'existe pas. C'est ce qui justifie de dupliquer le composant plutôt
+ * que de garder ici le champ natif du navigateur — les deux applications ne
+ * partagent aucun code, mais elles doivent partager ce que l'on voit.
+ *
+ * Valeur émise : « YYYY-MM-DD HH:MM », et rien tant que l'heure manque.
+ */
+function DateHeureCalendrier({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  // Les deux moitiés vivent EN LOCAL : la valeur remontée reste vide tant que
+  // l'heure manque, donc les relire depuis `value` effacerait le jour qu'on
+  // vient de choisir.
+  const [jour, setJour] = useState(() => value.trim().split(' ')[0] ?? '')
+  const [heure, setHeure] = useState(() => value.trim().split(' ')[1] ?? '')
+  useEffect(() => {
+    const v = value.trim()
+    if (!v) return
+    const [j, h] = v.split(' ')
+    setJour(j ?? ''); setHeure(h ?? '')
+  }, [value])
+
+  const today = new Date(); today.setHours(0, 0, 0, 0)
+  const [curseur, setCurseur] = useState(() => {
+    const d = jour ? new Date(jour + 'T00:00:00') : today
+    return new Date(d.getFullYear(), d.getMonth(), 1)
+  })
+  const emit = (j: string, h: string) => {
+    setJour(j); setHeure(h)
+    onChange(j && h ? `${j} ${h}` : '')
+  }
+
+  const an = curseur.getFullYear()
+  const mois = curseur.getMonth()
+  // Semaine à l'européenne : lundi en tête. getDay() met dimanche à 0.
+  const decalage = (new Date(an, mois, 1).getDay() + 6) % 7
+  const nbJours = new Date(an, mois + 1, 0).getDate()
+  const cases: (number | null)[] = [
+    ...Array.from({ length: decalage }, () => null),
+    ...Array.from({ length: nbJours }, (_, i) => i + 1),
+  ]
+  const iso = (d: number) => `${an}-${String(mois + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+  const peutReculer = an > today.getFullYear() || (an === today.getFullYear() && mois > today.getMonth())
+
+  const heures: string[] = []
+  for (let h = 7; h <= 20; h++) for (const m of ['00', '15', '30', '45']) heures.push(String(h).padStart(2, '0') + ':' + m)
+
+  const nav: React.CSSProperties = {
+    border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: INK, borderRadius: 999,
+    width: 28, height: 28, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', lineHeight: 1, padding: 0,
+  }
+  return (
+    <div style={{ border: '1px solid rgba(35,34,32,.16)', borderRadius: 14, padding: 12, background: '#fff', maxWidth: 320 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 }}>
+        <button type="button" aria-label="Mois précédent" disabled={!peutReculer}
+          onClick={() => setCurseur(new Date(an, mois - 1, 1))}
+          style={{ ...nav, opacity: peutReculer ? 1 : 0.3, cursor: peutReculer ? 'pointer' : 'not-allowed' }}>‹</button>
+        <span style={{ fontSize: '13px', fontWeight: 600, color: INK }}>{MOIS_FR[mois]} {an}</span>
+        <button type="button" aria-label="Mois suivant" onClick={() => setCurseur(new Date(an, mois + 1, 1))} style={nav}>›</button>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 3, marginBottom: 4 }}>
+        {JOURS_FR.map((w) => <span key={w} style={{ textAlign: 'center', fontSize: '10px', fontWeight: 600, color: MUT }}>{w}</span>)}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 3 }}>
+        {cases.map((d, i) => {
+          if (d == null) return <span key={'v' + i} />
+          const j = iso(d)
+          // Un jour passé reste visible mais éteint : le calendrier garde sa
+          // forme, et l'on comprend pourquoi il ne répond pas.
+          const passe = new Date(an, mois, d) < today
+          const choisi = j === jour
+          return (
+            <button key={j} type="button" disabled={passe} aria-pressed={choisi}
+              onClick={() => emit(j, heure)}
+              style={{
+                aspectRatio: '1', border: '1px solid ' + (choisi ? ACCENT : 'transparent'),
+                background: choisi ? ACCENT : 'transparent', color: choisi ? '#fff' : passe ? '#C9C4BB' : INK,
+                borderRadius: 999, fontSize: '12px', fontWeight: choisi ? 700 : 500,
+                cursor: passe ? 'not-allowed' : 'pointer', fontFamily: 'inherit', padding: 0,
+              }}>{d}</button>
+          )
+        })}
+      </div>
+      <div style={{ borderTop: '1px solid rgba(35,34,32,.1)', marginTop: 10, paddingTop: 9 }}>
+        {!jour ? (
+          <p style={{ margin: 0, fontSize: '11.5px', color: MUT }}>Choisissez d'abord un jour</p>
+        ) : (
+          <>
+            <p style={{ margin: '0 0 7px', fontSize: '11.5px', color: MUT }}>Heure</p>
+            {/* Liste haute mais bornée : les heures défilent chez elles, sans
+                pousser le bas de la modale hors de l'écran. */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5, maxHeight: 126, overflowY: 'auto' }}>
+              {heures.map((h) => (
+                <button key={h} type="button" onClick={() => emit(jour, h)}
+                  style={{
+                    border: '1px solid ' + (h === heure ? ACCENT : 'rgba(35,34,32,.16)'),
+                    background: h === heure ? ACCENT : '#fff', color: h === heure ? '#fff' : '#5C5950',
+                    borderRadius: 8, padding: '6px 0', fontSize: '11.5px', fontWeight: h === heure ? 700 : 500,
+                    cursor: 'pointer', fontFamily: 'inherit',
+                  }}>{h}</button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
 }
 
 const pill = (on: boolean): React.CSSProperties => ({
