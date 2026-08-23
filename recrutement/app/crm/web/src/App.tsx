@@ -458,6 +458,9 @@ export default function App() {
         return
       }
       setReminders(rest)
+      // Traiter un rappel change souvent le reste du panneau (un blocage levé,
+      // une étape validée dans la foulée). On relit tout de suite.
+      rafraichirActions()
       showFlash(true, `Rappel de ${r?.candidate ?? 'ce candidat'} traité.`)
     })
   }
@@ -807,6 +810,26 @@ export default function App() {
   // form show up) — but not while a drawer/modal is open mid-edit
   const editingRef = useRef(false)
   editingRef.current = s.openIdx != null || s.openCand != null || s.stageModalOpen || s.showClosure
+
+  /**
+   * Rafraîchit ce qui alimente « Actions requises » de l'Accueil, sans
+   * attendre le cycle de 60 secondes.
+   *
+   * Le panneau a deux moitiés qui ne vivaient pas au même rythme : les
+   * rappels sont en mémoire et disparaissaient aussitôt traités, mais les
+   * blocages du parcours viennent de /state et restaient affichés jusqu'à la
+   * minute suivante. On voyait donc le compteur mentir après avoir agi.
+   *
+   * Seul /state est rechargé : les campagnes, réglages et annexes n'ont rien
+   * à voir avec ce panneau et coûteraient cinq requêtes pour rien.
+   */
+  const rafraichirActions = () => {
+    if (authRef.current !== 'in' || editingRef.current) return
+    void getState().then(applyIfChanged)
+  }
+  // Arriver sur l'Accueil relit l'état : on y revient justement pour voir
+  // l'effet de ce qu'on vient de faire ailleurs.
+  useEffect(() => { if (s.view === 'accueil') rafraichirActions() }, [s.view])
   useEffect(() => {
     const onFocus = () => {
       if (authRef.current !== 'in' || editingRef.current) return

@@ -169,10 +169,22 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
                   <span style={{ display: 'block', fontSize: '11.5px', color: late ? RUBY : '#8A847C' }}>{r.reason} · {late ? 'en retard depuis ' : ''}{dueLabel(r.dueAt)}</span>
                 </span>
                 <span style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  {/* Un rappel se solde par une ACTION, pas par une croix.
+                      « Fait » seul laissait cocher sans avoir appelé
+                      personne : le dossier sortait de la liste sans trace et
+                      sans prochain geste. « Traiter » ouvre la fiche, là où
+                      l'appel se consigne avec son issue et où une relance
+                      repose un rappel. Le tic reste possible, en retrait,
+                      pour le cas où il n'y a réellement rien à faire. */}
+                  {idx >= 0 && (
+                    <button onClick={(e) => { e.stopPropagation(); onOpenCandidate(idx) }}
+                      title="Ouvrir la fiche pour traiter ce rappel : appel, e-mail, rendez-vous."
+                      style={{ border: '1px solid ' + ACCENT, background: ACCENT, color: '#fff', borderRadius: 999, padding: '5px 12px', fontSize: '11px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>📞 Traiter</button>
+                  )}
                   {onReminderDone && (
                     <button onClick={(e) => { e.stopPropagation(); onReminderDone(r.id) }}
-                      title="Marquer ce rappel comme traité"
-                      style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '4px 11px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>📞 Fait</button>
+                      title="Rien à faire : refermer ce rappel sans action."
+                      style={{ border: 'none', background: 'none', color: '#8A847C', padding: '4px 6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', textDecoration: 'underline' }}>rien à faire</button>
                   )}
                 </span>
               </div>
