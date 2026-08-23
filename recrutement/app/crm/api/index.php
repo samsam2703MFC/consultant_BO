@@ -1831,6 +1831,212 @@ function crm_bump_state_rev(): void
 }
 
 /** Motifs d'arrêt du parcours par défaut (repris côté front si l'admin n'en a pas défini). */
+/* ==================================================================
+ * LEADS SANS RÉPONSE
+ *
+ * Sur dix contacts, huit ne donnent jamais suite. Ils restaient à la
+ * première étape indéfiniment et polluaient toutes les listes.
+ *
+ * La règle, volontairement unique et sans variante : premier e-mail à J0,
+ * UNE relance du même message à J+7, clôture « Pas de réponse » à J+14.
+ * Elle ne vise que les leads restés à la première étape.
+ *
+ * Note pour la suite : le projet avait retiré toute relance automatique à
+ * la demande du métier. Celle-ci la rétablit dans un périmètre beaucoup
+ * plus étroit — un seul envoi, un seul texte, une seule étape — et le
+ * réglage permet de l'éteindre.
+ * ================================================================== */
+
+/** Colonnes de trace : quand la relance est partie, quand la clôture a eu lieu. */
+function ensure_lead_silence_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    foreach ([
+        'silence_relance_at' => 'ADD COLUMN silence_relance_at DATETIME NULL',
+        'silence_closed_at'  => 'ADD COLUMN silence_closed_at  DATETIME NULL',
+    ] as $col => $ddl) {
+        try {
+            $has = db()->query("SHOW COLUMNS FROM crm_candidates LIKE " . db()->quote($col))->fetch();
+            if (!$has) db()->exec("ALTER TABLE crm_candidates $ddl");
+        } catch (Throwable $e) { /* déjà là / droits : sans gravité */ }
+    }
+}
+
+/** Les quatre réglages, avec leurs défauts. */
+function lead_silence_cfg(): array
+{
+    $n = static function (string $k, int $def): int {
+        $v = setting($k);
+        return $v === null || trim((string) $v) === '' ? $def : max(1, min(365, (int) $v));
+    };
+    return [
+        // Éteint par défaut : une mécanique qui clôture des dossiers ne
+        // s'allume pas toute seule à la première mise à jour.
+        'actif' => setting('lead_silence_on') === '1',
+        'relance' => $n('lead_silence_relance', 7),
+        'cloture' => $n('lead_silence_cloture', 14),
+        'motif' => trim((string) (setting('lead_silence_motif') ?: 'Pas de réponse')),
+        'prevenir' => setting('lead_silence_notify') !== '0',
+    ];
+}
+
+/**
+ * Un lead a-t-il donné signe de vie depuis son premier e-mail ?
+ *
+ * C'est la question qui compte : un automatisme qui clôture un candidat en
+ * train de répondre ferait plus de dégâts que d'économies de temps. On
+ * regarde donc large, et le moindre signe suffit.
+ */
+function lead_a_repondu(array $c, string $t0): bool
+{
+    $nom = (string) $c['name'];
+    $mail = strtolower(trim((string) ($c['email'] ?? '')));
+    try {
+        // 1. Un message entrant, quel qu'en soit le contenu.
+        $st = db()->prepare("SELECT 1 FROM crm_messages WHERE prospect = ? AND direction = 'entrant' LIMIT 1");
+        $st->execute([$nom]);
+        if ($st->fetch()) return true;
+        // 2. Un questionnaire rempli, même partiellement : il a ouvert le lien.
+        if ($mail !== '') {
+            $st = db()->prepare('SELECT 1 FROM crm_form_answers WHERE email = ? LIMIT 1');
+            $st->execute([$mail]);
+            if ($st->fetch()) return true;
+        }
+        // 3. Un rendez-vous posé — quelqu'un l'a eu au bout du fil.
+        $st = db()->prepare('SELECT 1 FROM crm_appointments WHERE prospect = ? LIMIT 1');
+        $st->execute([$nom]);
+        if ($st->fetch()) return true;
+        // 4. Un rappel ouvert : le consultant a prévu d'y revenir. La
+        //    mécanique s'efface devant sa décision.
+        $st = db()->prepare("SELECT 1 FROM crm_reminders WHERE candidate = ? AND status = 'ouvert' LIMIT 1");
+        $st->execute([$nom]);
+        if ($st->fetch()) return true;
+        // 5. Filet : n'importe quelle activité postérieure au premier e-mail
+        //    (note, appel consigné…). Une minute de marge écarte l'écriture
+        //    faite dans la même seconde que l'envoi.
+        $act = trim((string) ($c['last_activity_at'] ?? ''));
+        if ($act !== '' && strtotime($act) > strtotime($t0) + 60) return true;
+    } catch (Throwable $e) { /* en cas de doute on considère qu'il a répondu */ return true; }
+    return false;
+}
+
+/**
+ * Le balayage. Idempotent : la relance laisse sa date sur la fiche, donc
+ * appeler le cron dix fois par jour n'envoie pas dix messages.
+ *
+ * @return array{relances:int,clotures:int,candidats:array}
+ */
+function lead_silence_run(bool $dry = false): array
+{
+    $cfg = lead_silence_cfg();
+    $out = ['relances' => 0, 'clotures' => 0, 'candidats' => []];
+    if (!$cfg['actif']) return ['skipped' => 'disabled'] + $out;
+    ensure_lead_silence_schema();
+    try {
+        // Uniquement les leads de la PREMIÈRE étape, ouverts, avec un e-mail.
+        $cands = db()->query("SELECT * FROM crm_candidates
+                               WHERE closed = 0 AND stage_idx = 0 AND email <> ''")->fetchAll() ?: [];
+    } catch (Throwable $e) { return ['error' => 'unavailable'] + $out; }
+
+    foreach ($cands as $c) {
+        $nom = (string) $c['name'];
+        // Le compte à rebours part de l'ENVOI du premier e-mail, pas de
+        // l'encodage : un lead encodé un vendredi et contacté le lundi a
+        // droit à ses sept jours pleins.
+        try {
+            $st = db()->prepare("SELECT MIN(created_at) FROM crm_messages
+                                  WHERE prospect = ? AND direction = 'sortant' AND channel = 'email'");
+            $st->execute([$nom]);
+            $t0 = (string) ($st->fetchColumn() ?: '');
+        } catch (Throwable $e) { continue; }
+        if ($t0 === '') continue;                      // jamais contacté : rien à relancer
+        if (lead_a_repondu($c, $t0)) continue;
+
+        $jours = (int) floor((time() - strtotime($t0)) / 86400);
+
+        // Clôture — on regarde d'abord le palier le plus avancé.
+        if ($jours >= $cfg['cloture'] && empty($c['silence_closed_at'])) {
+            if (!$dry) {
+                try {
+                    db()->prepare("UPDATE crm_candidates
+                                      SET closed = 1, closure_reason = ?, closed_date = CURDATE(),
+                                          closed_stage_idx = 0, closed_by = 'Automatique — sans réponse',
+                                          silence_closed_at = NOW()
+                                    WHERE id = ?")
+                        ->execute([$cfg['motif'], (int) $c['id']]);
+                    // Une note interne, pas un e-mail : le candidat n'a pas à
+                    // être informé qu'on a cessé de l'attendre.
+                    msg_create([
+                        'prospect' => $nom, 'direction' => 'sortant', 'channel' => 'note',
+                        'subject' => 'Dossier clôturé automatiquement — ' . $cfg['motif'],
+                        'body' => "Aucun signe de vie {$jours} jours après le premier e-mail, malgré une relance. "
+                            . "Le dossier part dans les Archives ; il se rouvre d'un clic.",
+                    ], 'Automatique — sans réponse');
+                    audit_log('lead_silence_closed', 'candidate', $nom, ['jours' => $jours]);
+                } catch (Throwable $e) { error_log('lead_silence clôture: ' . $e->getMessage()); continue; }
+            }
+            $out['clotures']++;
+            $out['candidats'][] = ['nom' => $nom, 'action' => 'cloture', 'jours' => $jours];
+            continue;
+        }
+
+        // Relance — une seule, jamais deux.
+        if ($jours >= $cfg['relance'] && empty($c['silence_relance_at'])) {
+            if (!$dry) {
+                if (!lead_silence_relancer($c)) continue;   // l'envoi a échoué : on retentera demain
+                try {
+                    db()->prepare('UPDATE crm_candidates SET silence_relance_at = NOW() WHERE id = ?')
+                        ->execute([(int) $c['id']]);
+                    audit_log('lead_silence_relance', 'candidate', $nom, ['jours' => $jours]);
+                } catch (Throwable $e) { error_log('lead_silence marque: ' . $e->getMessage()); }
+            }
+            $out['relances']++;
+            $out['candidats'][] = ['nom' => $nom, 'action' => 'relance', 'jours' => $jours];
+        }
+    }
+    return $out;
+}
+
+/** Renvoie le message de la première étape, tel quel. */
+function lead_silence_relancer(array $c): bool
+{
+    if (!smtp_configured()) return false;
+    try {
+        $etape = db()->query('SELECT name, email_subject, email_body FROM crm_stages ORDER BY position LIMIT 1')->fetch();
+    } catch (Throwable $e) { return false; }
+    if (!$etape) return false;
+    $nom = (string) $c['name'];
+    $first = trim(explode(' ', trim($nom))[0] ?? '');
+    // Le MÊME e-mail, avec les mêmes variables résolues que la première fois.
+    // Pas de second texte à écrire ni à maintenir — c'était la condition pour
+    // que la mécanique reste simple. Les variables qui exigent un compte
+    // ({mdp}, {lien_direct}) ne sont pas résolues ici : une relance ne doit
+    // pas ouvrir un accès que le premier envoi n'avait pas ouvert.
+    $vars = ['{prenom}' => $first, '{nom}' => $nom, '{etape}' => (string) $etape['name'], '{zone}' => (string) ($c['zone'] ?? '')];
+    $sujet = strtr((string) $etape['email_subject'], $vars);
+    $corps = strtr((string) $etape['email_body'], $vars);
+    if (trim($corps) === '') return false;
+    // Une tentative précédente qui a échoué est effacée avant d'en refaire
+    // une. Sans ça, un serveur d'envoi muet pendant trois semaines laissait
+    // vingt lignes « échec » identiques dans la Messagerie — le bruit finit
+    // par cacher le signal. Il en reste toujours UNE, la plus récente.
+    try {
+        db()->prepare("DELETE FROM crm_messages
+                        WHERE prospect = ? AND direction = 'sortant' AND status = 'echec'
+                          AND tags LIKE '%Sans réponse%'")->execute([$nom]);
+    } catch (Throwable $e) { /* sans gravité */ }
+    // msg_create envoie ET journalise dans la Messagerie, comme les rappels
+    // d'étape : la relance se relit au même endroit que le reste.
+    $r = msg_create([
+        'prospect' => $nom, 'direction' => 'sortant', 'channel' => 'email',
+        'to' => (string) $c['email'], 'subject' => $sujet, 'body' => $corps,
+        'tags' => ['Relance', 'Sans réponse'],
+    ], 'Relance automatique');
+    return ($r['status'] ?? '') === 'envoye';
+}
+
 /** Découpage proposé tant que le métier n'en a pas défini un. */
 function crm_default_phases(): array
 {
@@ -2026,6 +2232,11 @@ function settings_public(): array
             $d = json_decode((string) $v, true);
             if (!is_array($d)) return crm_default_phases();
             return crm_clean_phases($d);
+        })(),
+        // Leads sans réponse : une relance puis une clôture, ou rien.
+        'leadSilence' => (function () {
+            $c = lead_silence_cfg();
+            return ['on' => $c['actif'], 'relance' => $c['relance'], 'cloture' => $c['cloture'], 'motif' => $c['motif'], 'notify' => $c['prevenir']];
         })(),
         'dsConfigured'   => docusign_configured(),
         'dsIntegrationKey' => setting('docusign_integration_key') ?: '',
@@ -6416,9 +6627,12 @@ try {
         // responsable. Relances INTERNES uniquement, jamais au candidat.
         $immersion = null;
         try { $immersion = immersion_relances(); } catch (Throwable $e) { /* jamais bloquant */ }
-        if (!imap_configured()) out(['ok' => true, 'reminders' => $reminders, 'followup' => $followup, 'immersion' => $immersion, 'imap' => 'not_configured']);
+        // Leads sans réponse : une relance à J+7, clôture à J+14.
+        $leads = null;
+        try { $leads = lead_silence_run(false); } catch (Throwable $e) { /* jamais bloquant */ }
+        if (!imap_configured()) out(['ok' => true, 'reminders' => $reminders, 'followup' => $followup, 'immersion' => $immersion, 'leads' => $leads, 'imap' => 'not_configured']);
         $r = imap_fetch();
-        if (is_array($r)) { $r['reminders'] = $reminders; $r['followup'] = $followup; $r['immersion'] = $immersion; }
+        if (is_array($r)) { $r['reminders'] = $reminders; $r['followup'] = $followup; $r['immersion'] = $immersion; $r['leads'] = $leads; }
         out($r);
     }
 
@@ -8313,6 +8527,13 @@ try {
         out(['ok' => true, 'days' => immersion_days($cand)]);
     }
 
+    if ($method === 'GET' && $path === '/leads-silence/apercu') {
+        // À blanc : ce que le prochain passage ferait, sans rien envoyer ni
+        // clôturer. Un réglage qui décide de fermer des dossiers doit pouvoir
+        // se regarder avant d'être allumé.
+        out(lead_silence_run(true));
+    }
+
     if ($method === 'GET' && $path === '/reminders') {
         out(['reminders' => reminders_open()]);
     }
@@ -9215,6 +9436,20 @@ try {
         // être confondu avec « pas de clé » (qui, lui, ne touche à rien).
         if (array_key_exists('phases', $b)) {
             setting_put('stage_phases', json_encode(crm_clean_phases(is_array($b['phases']) ? $b['phases'] : []), JSON_UNESCAPED_UNICODE));
+        }
+        // Leads sans réponse. Les deux délais sont bornés et cohérents : une
+        // clôture qui tomberait avant la relance ferait partir le dossier
+        // sans qu'on l'ait jamais relancé.
+        if (isset($b['leadSilence']) && is_array($b['leadSilence'])) {
+            $l = $b['leadSilence'];
+            if (array_key_exists('on', $l)) setting_put('lead_silence_on', !empty($l['on']) ? '1' : '0');
+            if (isset($l['relance'])) setting_put('lead_silence_relance', (string) max(1, min(365, (int) $l['relance'])));
+            if (isset($l['cloture'])) {
+                $rel = (int) (setting('lead_silence_relance') ?: 7);
+                setting_put('lead_silence_cloture', (string) max($rel + 1, min(365, (int) $l['cloture'])));
+            }
+            if (isset($l['motif'])) setting_put('lead_silence_motif', mb_substr(trim((string) $l['motif']), 0, 120) ?: 'Pas de réponse');
+            if (array_key_exists('notify', $l)) setting_put('lead_silence_notify', !empty($l['notify']) ? '1' : '0');
         }
         // Signature électronique DocuSign (la clé privée n'est jamais réaffichée).
         if (isset($b['dsIntegrationKey'])) setting_put('docusign_integration_key', trim((string) $b['dsIntegrationKey']));

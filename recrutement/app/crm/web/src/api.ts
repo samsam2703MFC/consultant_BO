@@ -1234,6 +1234,8 @@ export type AiSettings = {
   closureReasons?: string[]
   // Phases du parcours : tranches d'étapes nommées et colorées (Paramètres → Étapes).
   phases?: Phase[]
+  /** Leads sans réponse : une relance, puis une clôture. */
+  leadSilence?: { on: boolean; relance: number; cloture: number; motif: string; notify: boolean }
   // Templates d'e-mails prédéfinis à l'arrêt du parcours (facultatif ; défauts front sinon).
   closureTemplates?: { name: string; subject: string; body: string }[]
   dsConfigured?: boolean; dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string
@@ -1280,6 +1282,7 @@ export async function saveSettings(data: {
   costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
   closureReasons?: string[]
   phases?: Phase[]
+  leadSilence?: { on?: boolean; relance?: number; cloture?: number; motif?: string; notify?: boolean }
   dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string; dsPrivateKey?: string
 }): Promise<AiSettings | null> {
   try {
@@ -1820,4 +1823,18 @@ export async function submitImmersion(data: {
     if (!r.ok || !d?.ok) return (d && d.message) || "L'évaluation n'a pas pu être enregistrée."
     return { score: Number(d.score ?? 0), lecture: d.lecture ?? { cle: '', texte: '' } }
   } catch { return 'Connexion impossible. Réessayez dans un instant.' }
+}
+
+/**
+ * Ce que le prochain passage ferait, sans rien envoyer ni clôturer.
+ * Un réglage qui décide de fermer des dossiers doit pouvoir se regarder
+ * avant d'être allumé.
+ */
+export async function apercuLeadsSansReponse(): Promise<{ relances: number; clotures: number; candidats: { nom: string; action: string; jours: number }[] } | null> {
+  try {
+    const r = await apiFetch('/leads-silence/apercu')
+    if (!r.ok) return null
+    const d = await r.json()
+    return { relances: Number(d?.relances ?? 0), clotures: Number(d?.clotures ?? 0), candidats: Array.isArray(d?.candidats) ? d.candidats : [] }
+  } catch { return null }
 }

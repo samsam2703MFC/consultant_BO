@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { listForms, type CrmForm, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type AdCampaign, type Campaign, listDocuments, type DocItem, testSms, linkCandidatesToOpps, type RapportLiens } from './api'
+import { listForms, type CrmForm, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type AdCampaign, type Campaign, listDocuments, type DocItem, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
@@ -124,6 +124,7 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
         <LienEmplacementsBlock />
         <SlotsBlock settings={settings} onSaved={onSaved} />
         <NotificationsBlock settings={settings} />
+        <LeadSilenceBlock settings={settings} onSaved={onSaved} />
         <ClosureReasonsBlock settings={settings} onSaved={onSaved} />
         <CampaignsBlock />
         <PubliciteBlock settings={settings} onSaved={onSaved} />
@@ -177,6 +178,7 @@ const LC_TEAM: LandingTeamGroup[] = [
   ] },
 ]
 const lcHead: React.CSSProperties = { fontSize: '12.5px', fontWeight: 700, color: '#232220', margin: '18px 0 4px', paddingTop: 14, borderTop: '1px solid rgba(35,34,32,.08)' }
+const lcLabel: React.CSSProperties = { display: 'block', fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 5 }
 const lcHint: React.CSSProperties = { fontSize: '11.5px', color: '#8A847C', margin: '0 0 10px', lineHeight: 1.5 }
 const lcRow: React.CSSProperties = { border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: 10, background: '#fff', display: 'flex', flexDirection: 'column', gap: 6 }
 const lcMini: React.CSSProperties = { border: 'none', background: '#F1ECE4', borderRadius: 7, padding: '3px 9px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px' }
@@ -395,6 +397,117 @@ function PortalBlock({ settings, onSaved, stageNames }: { settings: AiSettings; 
 
 /* ---------------- Campagnes marketing (crm_campaigns) : entité complète ---------------- */
 type CampRow = Campaign & { _new?: boolean }
+
+/**
+ * Leads sans réponse — une relance, puis une clôture.
+ *
+ * Le projet avait retiré toute relance automatique à la demande du métier.
+ * Celle-ci la rétablit dans un périmètre beaucoup plus étroit : un seul
+ * envoi, le MÊME texte que le premier e-mail, et seulement pour les leads
+ * restés à la première étape. Elle s'éteint d'un interrupteur.
+ */
+function LeadSilenceBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const init = settings.leadSilence
+  const [on, setOn] = useState(!!init?.on)
+  const [relance, setRelance] = useState(String(init?.relance ?? 7))
+  const [cloture, setCloture] = useState(String(init?.cloture ?? 14))
+  const [motif, setMotif] = useState(init?.motif ?? 'Pas de réponse')
+  const [notify, setNotify] = useState(init?.notify !== false)
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [apercu, setApercu] = useState<{ relances: number; clotures: number; candidats: { nom: string; action: string; jours: number }[] } | null>(null)
+  const [chargeApercu, setChargeApercu] = useState(false)
+
+  const nR = Math.max(1, parseInt(relance, 10) || 7)
+  const nC = Math.max(nR + 1, parseInt(cloture, 10) || 14)
+  const motifs = settings.closureReasons?.length ? settings.closureReasons : CLOSURE_REASONS
+
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const r = await saveSettings({ leadSilence: { on, relance: nR, cloture: nC, motif, notify } })
+    setSaving(false)
+    if (!r) { setMsg({ ok: false, text: "Échec de l'enregistrement." }); return }
+    onSaved(r)
+    setCloture(String(r.leadSilence?.cloture ?? nC))
+    setMsg({ ok: true, text: on ? `Actif — relance à J+${nR}, clôture à J+${nC}.` : 'Éteint — aucun lead ne sera relancé ni clôturé.' })
+  }
+
+  return (
+    <Section icon="⏳" title="Leads sans réponse"
+      subtitle="Une relance, puis une clôture — pour les leads restés à la première étape."
+      status={<Dot on={on} />}
+      help={<>Un lead qui n'a <b>jamais</b> donné signe de vie reçoit une relance (le <b>même</b> e-mail que le
+        premier), puis son dossier se clôture. Les délais courent depuis <b>l'envoi du premier e-mail</b>, pas depuis
+        l'encodage. Tout signe de vie arrête la mécanique : réponse, questionnaire rempli, rendez-vous, rappel posé,
+        étape franchie. Un dossier clôturé n'est pas supprimé — il part dans les Archives et se rouvre d'un clic.</>}>
+
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '13.5px', color: '#232220', cursor: 'pointer', marginBottom: 14 }}>
+        <input type="checkbox" checked={on} onChange={(e) => { setMsg(null); setOn(e.target.checked) }} style={{ width: 16, height: 16, accentColor: ACCENT }} />
+        <b>Activer</b> — sans cette case, rien ne part et rien ne se clôture.
+      </label>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, opacity: on ? 1 : 0.5 }}>
+        <div>
+          <label style={lcLabel}>Relancer après</label>
+          <input inputMode="numeric" value={relance} disabled={!on}
+            onChange={(e) => { setMsg(null); setRelance(e.target.value.replace(/\D/g, '')) }} style={input} />
+        </div>
+        <div>
+          <label style={lcLabel}>Clôturer après</label>
+          <input inputMode="numeric" value={cloture} disabled={!on}
+            onChange={(e) => { setMsg(null); setCloture(e.target.value.replace(/\D/g, '')) }} style={input} />
+        </div>
+        <div>
+          <label style={lcLabel}>Motif de clôture</label>
+          <select value={motif} disabled={!on} onChange={(e) => { setMsg(null); setMotif(e.target.value) }} style={{ ...input, cursor: on ? 'pointer' : 'default' }}>
+            {[...new Set([motif, 'Pas de réponse', ...motifs])].filter(Boolean).map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </div>
+      </div>
+      <p style={lcHint}>
+        En jours, depuis le premier e-mail. La clôture est forcément après la relance — sinon un dossier partirait
+        sans avoir jamais été relancé.
+      </p>
+
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '13px', color: '#5C5950', cursor: 'pointer', marginTop: 12, opacity: on ? 1 : 0.5 }}>
+        <input type="checkbox" checked={notify} disabled={!on} onChange={(e) => setNotify(e.target.checked)} style={{ width: 15, height: 15, accentColor: ACCENT }} />
+        Prévenir le responsable recrutement des clôtures automatiques
+      </label>
+
+      <div style={{ marginTop: 16, paddingTop: 13, borderTop: '1px solid rgba(35,34,32,.08)' }}>
+        <button style={btn} disabled={chargeApercu}
+          onClick={async () => { setChargeApercu(true); setApercu(await apercuLeadsSansReponse()); setChargeApercu(false) }}>
+          {chargeApercu ? '…' : "Voir qui serait touché"}
+        </button>
+        {apercu && (
+          <div style={{ marginTop: 11, fontSize: '12.5px', color: '#5C5950', lineHeight: 1.6 }}>
+            {apercu.candidats.length === 0
+              ? <span style={{ color: '#8A847C' }}>Personne pour l'instant — aucun lead n'atteint les délais.</span>
+              : (
+                <>
+                  <b>{apercu.relances} relance{apercu.relances > 1 ? 's' : ''}</b> et <b>{apercu.clotures} clôture{apercu.clotures > 1 ? 's' : ''}</b> au prochain passage :
+                  <ul style={{ margin: '7px 0 0', paddingLeft: 18 }}>
+                    {apercu.candidats.slice(0, 12).map((c) => (
+                      <li key={c.nom + c.action}>
+                        {c.nom} — <b style={{ color: c.action === 'cloture' ? '#9B2C2C' : '#8A6215' }}>{c.action === 'cloture' ? 'clôture' : 'relance'}</b> ({c.jours} jours)
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+          </div>
+        )}
+        <p style={lcHint}>Simulation seule : ce bouton n'envoie rien et ne clôture rien.</p>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.08)' }}>
+        <Saved msg={msg} />
+        <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer'}</button>
+      </div>
+    </Section>
+  )
+}
+
 /* ---------------- Motifs d'arrêt du parcours candidat (liste paramétrable) ---------------- */
 function ClosureReasonsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
   const [rows, setRows] = useState<string[]>(settings.closureReasons?.length ? settings.closureReasons : CLOSURE_REASONS)
