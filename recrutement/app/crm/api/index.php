@@ -2191,7 +2191,6 @@ function settings_public(): array
         'smsHasToken'      => trim((string) setting('smsapi_token')) !== '',
         // Plateforme SMSAPI : « com » (international) ou « pl » (Pologne).
         'smsRegion'        => strtolower(trim((string) (setting('smsapi_region') ?: 'com'))),
-        'smsFlash'         => setting('smsapi_flash') === '1',
         'smsDossierBody'   => (string) (setting('sms_dossier_body') ?? ''),
         'smsBcc'           => sms_bcc(),
         'smsDossierDefault' => SMS_DOSSIER_DEFAULT,
@@ -4429,32 +4428,6 @@ function sms_bcc(): string
  * La région se règle (Paramètres → SMS) parce que .com et .pl sont deux
  * plateformes séparées : un compte créé sur l'une n'existe pas sur l'autre.
  */
-/**
- * Le texte sans ses accents ni ses caractères spéciaux.
- *
- * Utilisé pour les SMS flash uniquement, que SMSAPI refuse dès qu'un
- * caractère sort de l'alphabet GSM 7 bits (erreur 17). Accessoirement,
- * c'est aussi ce qui ramène un SMS de 70 à 160 caractères par partie.
- */
-function sms_sans_accents(string $t): string
-{
-    $map = [
-        'à' => 'a', 'â' => 'a', 'ä' => 'a', 'á' => 'a', 'ã' => 'a', 'å' => 'a',
-        'ç' => 'c', 'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e',
-        'î' => 'i', 'ï' => 'i', 'í' => 'i', 'ì' => 'i',
-        'ô' => 'o', 'ö' => 'o', 'ó' => 'o', 'õ' => 'o', 'ò' => 'o',
-        'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ú' => 'u',
-        'ÿ' => 'y', 'ñ' => 'n', 'œ' => 'oe', 'æ' => 'ae',
-        'À' => 'A', 'Â' => 'A', 'Ä' => 'A', 'Á' => 'A',
-        'Ç' => 'C', 'È' => 'E', 'É' => 'E', 'Ê' => 'E', 'Ë' => 'E',
-        'Î' => 'I', 'Ï' => 'I', 'Ô' => 'O', 'Ö' => 'O',
-        'Ù' => 'U', 'Û' => 'U', 'Ü' => 'U', 'Ñ' => 'N', 'Œ' => 'OE', 'Æ' => 'AE',
-        '’' => "'", '‘' => "'", '“' => '"', '”' => '"', '–' => '-', '—' => '-',
-        '…' => '...', '€' => 'EUR', ' ' => ' ',
-    ];
-    return strtr($t, $map);
-}
-
 function sms_api_hosts(): array
 {
     $r = strtolower(trim((string) (setting('smsapi_region') ?: 'com')));
@@ -4518,15 +4491,6 @@ function sms_api_send(string $to, string $text, bool $whatsapp = false): array
         // français ressortent en caractères de remplacement chez le candidat.
         'encoding' => 'utf-8',
     ];
-    // Flash : le message s'affiche par-dessus l'écran du téléphone et n'entre
-    // PAS dans la boîte de réception. SMSAPI refuse un flash contenant des
-    // caractères spéciaux (erreur 17) — or « é », « à », « ç » en sont. On
-    // remplace donc les accents pour ce mode, plutôt que de laisser l'envoi
-    // échouer sur un texte que le métier a écrit en français correct.
-    if (setting('smsapi_flash') === '1') {
-        $payload['flash'] = 1;
-        $payload['message'] = sms_sans_accents($payload['message']);
-    }
     // Deux plateformes SMSAPI coexistent, .com (international) et .pl
     // (Pologne), et un jeton n'est valable que sur la sienne. Un jeton .pl
     // envoyé à .com répond « authorization failed » : la configuration paraît
@@ -4573,13 +4537,6 @@ function sms_api_send(string $to, string $text, bool $whatsapp = false): array
             $err .= ". Le pays du destinataire est bloqué sur votre compte SMSAPI :"
                 . " ouvrez le panneau SMSAPI → Paramètres → « Limitation des pays d'envoi »"
                 . " et autorisez la Belgique (+32). Rien à changer dans le CRM.";
-        }
-        // 17 : flash refusé pour cause de caractères spéciaux. Ne devrait
-        // plus arriver (on translittère avant l'envoi), mais si SMSAPI le
-        // renvoie quand même, autant que le message soit parlant.
-        if ((int) $d['error'] === 17) {
-            $err .= ". Un SMS flash n'accepte pas les caractères spéciaux :"
-                . " retirez les accents du message, ou désactivez le mode flash.";
         }
         if ((int) $d['error'] === 101) {
             $err .= ". Vérifiez que le jeton est un jeton OAuth (et non le mot de passe API),"
@@ -9389,7 +9346,6 @@ try {
         // nouveau est envoyé, jamais par le champ vide d'un écran rechargé.
         if (isset($b['smsFrom'])) setting_put('smsapi_from', trim((string) $b['smsFrom']));
         if (isset($b['smsRegion'])) setting_put('smsapi_region', strtolower(trim((string) $b['smsRegion'])) === 'pl' ? 'pl' : 'com');
-        if (array_key_exists('smsFlash', $b)) setting_put('smsapi_flash', !empty($b['smsFlash']) ? '1' : '0');
         if (isset($b['smsToken']) && trim((string) $b['smsToken']) !== '') {
             setting_put('smsapi_token', trim((string) $b['smsToken']));
         }

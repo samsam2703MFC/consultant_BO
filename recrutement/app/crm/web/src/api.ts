@@ -1211,8 +1211,6 @@ export type AiSettings = {
   smsConfigured?: boolean; smsFrom?: string; smsHasToken?: boolean
   /** Plateforme SMSAPI : 'com' (international) ou 'pl' (Pologne). */
   smsRegion?: string
-  /** SMS flash : affiché par-dessus l'écran, non conservé dans la boîte de réception. */
-  smsFlash?: boolean
   smsDossierBody?: string; smsDossierDefault?: string; smsBcc?: string
   // e-mails automatiques du formulaire de la page franchise
   leadMailEnabled?: boolean; leadMailTo?: string | null
@@ -1275,7 +1273,7 @@ export async function saveSettings(data: {
   googleServiceAccount?: string; googleCalendarId?: string; googleCalendarId2?: string; mapsApiKey?: string; apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
   mailLayout?: string; mailHtml?: boolean; siteUrl?: string; mailBcc?: string
-  smsToken?: string; smsFrom?: string; smsDossierBody?: string; smsBcc?: string; smsRegion?: string; smsFlash?: boolean
+  smsToken?: string; smsFrom?: string; smsDossierBody?: string; smsBcc?: string; smsRegion?: string
   smtpHost?: string; smtpPort?: string; smtpUser?: string; smtpPass?: string
   smtpFrom?: string; smtpFromName?: string; smtpSecure?: string
   recruiterEmail?: string; brandRepEmail?: string; brandRepName?: string
