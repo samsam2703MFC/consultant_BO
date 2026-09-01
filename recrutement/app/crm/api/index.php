@@ -546,8 +546,12 @@ function immersion_apres_evaluation(int $dayId): void
  */
 function immersion_relances(): array
 {
-    ensure_immersion_schema();
     $faits = ['j1' => 0, 'j3' => 0];
+    // Comme les leads : les paliers sont en jours, une passe quotidienne
+    // suffit. Sans ce garde-fou, un cron aux cinq minutes relit toutes les
+    // évaluations en attente 288 fois par jour pour ne rien faire.
+    if (setting('immersion_last_run') === date('Y-m-d')) return ['skipped' => 'already_ran'] + $faits;
+    ensure_immersion_schema();
     try {
         // Les évaluations non rendues d'une journée déjà passée, avec l'âge
         // de cette journée en jours.
@@ -606,6 +610,7 @@ function immersion_relances(): array
             }
         }
     } catch (Throwable $e) { error_log('immersion_relances: ' . $e->getMessage()); }
+    try { setting_put('immersion_last_run', date('Y-m-d')); } catch (Throwable $e) { /* sans gravité */ }
     return $faits;
 }
 
@@ -1933,6 +1938,14 @@ function lead_silence_run(bool $dry = false): array
     $cfg = lead_silence_cfg();
     $out = ['relances' => 0, 'clotures' => 0, 'candidats' => []];
     if (!$cfg['actif']) return ['skipped' => 'disabled'] + $out;
+    // Les deux paliers se comptent en JOURS : rejouer le balayage toutes les
+    // cinq minutes ne trouverait rien de neuf et coûterait trois requêtes par
+    // lead à chaque fois. Une passe par jour suffit — et le cron peut donc
+    // tourner aussi souvent qu'on veut pour le reste (la boîte mail).
+    // La simulation, elle, doit toujours répondre.
+    if (!$dry && setting('lead_silence_last_run') === date('Y-m-d')) {
+        return ['skipped' => 'already_ran'] + $out;
+    }
     ensure_lead_silence_schema();
     try {
         // Uniquement les leads de la PREMIÈRE étape, ouverts, avec un e-mail.
@@ -1996,6 +2009,7 @@ function lead_silence_run(bool $dry = false): array
             $out['candidats'][] = ['nom' => $nom, 'action' => 'relance', 'jours' => $jours];
         }
     }
+    if (!$dry) { try { setting_put('lead_silence_last_run', date('Y-m-d')); } catch (Throwable $e) { /* sans gravité */ } }
     return $out;
 }
 
