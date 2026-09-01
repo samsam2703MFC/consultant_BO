@@ -4530,6 +4530,14 @@ function sms_api_send(string $to, string $text, bool $whatsapp = false): array
         // le jeton est mauvais ou s'il a été présenté à la mauvaise
         // plateforme. Avec l'hôte, la question se tranche d'un coup d'œil.
         $err .= ' — appel à ' . preg_replace('#^https?://#', '', $hote);
+        // 112 : le compte SMSAPI interdit ce pays. Rien à corriger dans le
+        // CRM — c'est un réglage du panneau SMSAPI, et sans cette précision
+        // on cherche l'erreur ici pendant une heure.
+        if ((int) $d['error'] === 112) {
+            $err .= ". Le pays du destinataire est bloqué sur votre compte SMSAPI :"
+                . " ouvrez le panneau SMSAPI → Paramètres → « Limitation des pays d'envoi »"
+                . " et autorisez la Belgique (+32). Rien à changer dans le CRM.";
+        }
         if ((int) $d['error'] === 101) {
             $err .= ". Vérifiez que le jeton est un jeton OAuth (et non le mot de passe API),"
                 . " qu'il porte la permission « sms », et que la plateforme choisie est celle où le compte a été créé.";

@@ -958,8 +958,20 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
   // Le test envoie un VRAI SMS : c'est la seule façon de savoir si le compte
   // est opérationnel (numéro vérifié, crédit, expéditeur autorisé). En compte
   // SMSAPI refuse un expéditeur non validé ou un crédit épuisé — refus remonté tel quel.
+  // Ce qui est saisi mais pas encore enregistré. Le test interroge le
+  // SERVEUR : il utilise les valeurs stockées, pas celles à l'écran. Sans ce
+  // garde-fou, on change la plateforme, on teste, on relit le même échec et
+  // on cherche la panne ailleurs — alors qu'il manquait juste un clic.
+  const enAttente = region !== (settings.smsRegion === 'pl' ? 'pl' : 'com')
+    || from.trim() !== (settings.smsFrom ?? '').trim()
+    || token.trim() !== ''
+
   const test = async () => {
     if (!testTo.trim()) { setMsg({ ok: false, text: 'Indiquez un numéro de test.' }); return }
+    if (enAttente) {
+      setMsg({ ok: false, text: "Enregistrez d'abord : le test utilise les réglages du serveur, pas ceux affichés ici." })
+      return
+    }
     setTesting(true); setMsg(null)
     const r = await testSms(testTo.trim())
     setTesting(false)
@@ -1020,7 +1032,9 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
           <input style={input} value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="0470 12 34 56 ou +32 470 12 34 56" autoComplete="off" />
         </div>
         <button onClick={test} disabled={testing || !settings.smsConfigured}
-          title={settings.smsConfigured ? 'Envoyer un vrai SMS de test à ce numéro' : "Enregistrez d'abord les identifiants"}
+          title={enAttente
+            ? "Des modifications ne sont pas enregistrées — le test utiliserait les anciens réglages."
+            : settings.smsConfigured ? 'Envoyer un vrai SMS de test à ce numéro' : "Enregistrez d'abord les identifiants"}
           style={{ ...btn, flex: '0 0 auto', opacity: testing || !settings.smsConfigured ? .55 : 1 }}>
           {testing ? 'Envoi…' : '📱 Envoyer un SMS de test'}
         </button>
