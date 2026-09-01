@@ -938,6 +938,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
   const [token, setToken] = useState('')
   const [from, setFrom] = useState(settings.smsFrom ?? '')
   const [region, setRegion] = useState(settings.smsRegion === 'pl' ? 'pl' : 'com')
+  const [flash, setFlash] = useState(!!settings.smsFlash)
   const [body, setBody] = useState(settings.smsDossierBody || settings.smsDossierDefault || '')
   const [bcc, setBcc] = useState(settings.smsBcc ?? '')
   const [testTo, setTestTo] = useState('')
@@ -949,8 +950,10 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
   const save = async () => {
     setSaving(true); setMsg(null)
     const p: Record<string, string> = { smsFrom: from.trim(), smsDossierBody: body, smsBcc: bcc.trim(), smsRegion: region }
+    const q = { ...p, smsFlash: flash } as unknown as Parameters<typeof saveSettings>[0]
     if (token.trim()) p.smsToken = token.trim()
-    const r = await saveSettings(p as Parameters<typeof saveSettings>[0])
+    if (token.trim()) (q as { smsToken?: string }).smsToken = token.trim()
+    const r = await saveSettings(q)
     setSaving(false)
     if (r) { onSaved(r); setToken(''); setMsg({ ok: true, text: 'Réglages SMS enregistrés.' }) }
     else setMsg({ ok: false, text: "Échec de l'enregistrement." })
@@ -964,6 +967,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
   // on cherche la panne ailleurs — alors qu'il manquait juste un clic.
   const enAttente = region !== (settings.smsRegion === 'pl' ? 'pl' : 'com')
     || from.trim() !== (settings.smsFrom ?? '').trim()
+    || flash !== !!settings.smsFlash
     || token.trim() !== ''
 
   const test = async () => {
@@ -1014,6 +1018,18 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
       <div style={{ ...lcHint, marginTop: -6, marginBottom: 12 }}>
         Selon l'adresse où votre compte a été créé. Un jeton de <b>smsapi.pl</b> ne fonctionne pas sur
         <b> smsapi.com</b> et inversement : l'envoi échoue alors sur « authorization failed ».
+      </div>
+      {/* Flash : utile pour une alerte, mauvais pour tout ce qu'on doit
+          relire. D'où le réglage explicite et l'avertissement, plutôt qu'une
+          case anodine perdue dans la liste. */}
+      <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: '13px', color: '#232220', cursor: 'pointer', marginBottom: 6 }}>
+        <input type="checkbox" checked={flash} onChange={(e) => setFlash(e.target.checked)} style={{ width: 15, height: 15, accentColor: ACCENT, marginTop: 2 }} />
+        <span><b>Mode flash</b> — le SMS s'affiche par-dessus l'écran du téléphone</span>
+      </label>
+      <div style={{ ...lcHint, marginBottom: 14 }}>
+        {flash
+          ? <><b style={{ color: '#8A6215' }}>⚠ Le message n'est PAS conservé</b> dans la boîte de réception du candidat : dès qu'il ferme la fenêtre, il n'en reste rien. À éviter pour un mot de passe, un lien ou une date — à réserver aux alertes. Les accents sont automatiquement retirés (SMSAPI refuse un flash avec caractères spéciaux), le message part donc en « Reception » et non « Réception ».</>
+          : <>Le SMS arrive normalement dans la boîte de réception, et le candidat peut le relire.</>}
       </div>
       <div style={{ marginBottom: 12 }}>
         <label style={label}>Message envoyé avec le dossier</label>
