@@ -976,6 +976,12 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
         <div style={{ flex: '1 1 240px', minWidth: 200 }}>
           <label style={label}>Jeton OAuth {hasToken && <span style={{ color: '#1A6629', fontWeight: 600 }}>— enregistré</span>}</label>
           <input style={input} type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={hasToken ? 'Laisser vide pour conserver' : 'Jeton SMSAPI'} autoComplete="new-password" />
+          {/* La confusion la plus fréquente, et elle donne le même message
+              qu'un jeton absent : « Authorization failed (101) ». */}
+          <div style={lcHint}>
+            Un jeton <b>OAuth</b>, pas le mot de passe API — ils ne sont pas interchangeables.
+            Il doit porter la permission <b>sms</b>.
+          </div>
         </div>
         <div style={{ flex: '1 1 200px', minWidth: 180 }}>
           <label style={label}>Expéditeur</label>

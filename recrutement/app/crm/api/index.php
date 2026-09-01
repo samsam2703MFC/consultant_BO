@@ -4525,7 +4525,16 @@ function sms_api_send(string $to, string $text, bool $whatsapp = false): array
     // épuisé ou un expéditeur non validé pour un envoi réussi.
     if (is_array($d) && isset($d['error'])) {
         $msg = trim((string) ($d['message'] ?? ''));
-        return ['ok' => false, 'error' => $msg !== '' ? $msg . ' (code ' . $d['error'] . ')' : 'erreur SMSAPI ' . $d['error']];
+        $err = $msg !== '' ? $msg . ' (code ' . $d['error'] . ')' : 'erreur SMSAPI ' . $d['error'];
+        // Nommer l'adresse appelée : « Authorization failed » ne dit pas si
+        // le jeton est mauvais ou s'il a été présenté à la mauvaise
+        // plateforme. Avec l'hôte, la question se tranche d'un coup d'œil.
+        $err .= ' — appel à ' . preg_replace('#^https?://#', '', $hote);
+        if ((int) $d['error'] === 101) {
+            $err .= ". Vérifiez que le jeton est un jeton OAuth (et non le mot de passe API),"
+                . " qu'il porte la permission « sms », et que la plateforme choisie est celle où le compte a été créé.";
+        }
+        return ['ok' => false, 'error' => $err];
     }
     if ($code < 200 || $code >= 300) return ['ok' => false, 'error' => 'HTTP ' . $code];
     $id = (string) ($d['list'][0]['id'] ?? '');
