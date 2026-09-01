@@ -73,12 +73,64 @@
 
 ## Relances
 
-- **Aucune relance automatique** (`followup_run` retourne `disabled`). Une
-  relance = un rappel posé à la main, ou par « 📞 Traiter l'appel » qui en
-  pose un selon l'issue : a répondu (libre) · en attente (J+7) · pas de
-  réponse (J+2).
-- Visible à trois endroits : colonne « Rappel » du Parcours (triable), file du
-  jour de l'Accueil, carte « Prochaine étape » de la fiche.
+- L'ancien moteur par étape reste **éteint** (`followup_run` retourne
+  `disabled`). Une relance de parcours = un rappel posé à la main, ou par
+  « 📞 Traiter l'appel » qui en pose un selon l'issue : a répondu (libre) ·
+  en attente (J+7) · pas de réponse (J+2).
+- **Une seule exception, demandée ensuite** : « Leads sans réponse »
+  (`lead_silence_run`). Un lead resté à la PREMIÈRE étape qui n'a jamais
+  donné signe de vie reçoit UNE relance du même e-mail à J+7, puis son
+  dossier se clôture à J+14 (motif paramétrable). **Éteint par défaut** —
+  Paramètres → Paramètres généraux → « ⏳ Leads sans réponse », avec un
+  bouton de simulation qui nomme les dossiers concernés sans rien envoyer.
+- Tout signe de vie l'arrête : message entrant, questionnaire rempli,
+  rendez-vous, rappel ouvert, étape franchie, activité postérieure au
+  premier e-mail. En cas d'erreur de lecture on considère qu'il a répondu :
+  **on ne clôture jamais dans le doute.**
+- Visible à deux endroits : colonne « Rappel » du Parcours (triable) et
+  carte « Prochaine étape » de la fiche. Le bloc « Ma journée » de l'Accueil
+  a été retiré (il doublait le Parcours et la fiche) ; les rappels échus
+  restent dans « Actions requises », où « 📞 Traiter » ouvre la fiche —
+  un rappel se solde par une action, pas par une croix.
+
+## SMS (SMSAPI)
+
+- **Deux plateformes séparées, `.com` (international) et `.pl` (Pologne).**
+  Un jeton n'existe que sur la sienne ; présenté à l'autre il répond
+  « Authorization failed (101) » — la configuration paraît bonne et rien ne
+  part jamais. Réglable dans Paramètres → SMS ; le message d'erreur nomme
+  désormais l'adresse appelée.
+- Le jeton doit être un jeton **OAuth** (pas le mot de passe API) et porter
+  la permission `sms`. Les deux erreurs donnent le même code 101.
+- **Code 112 = pays bloqué sur le compte SMSAPI**, pas un défaut du CRM :
+  panneau SMSAPI → « Limitation des pays d'envoi » → autoriser la Belgique.
+  Un compte polonais y est souvent restreint à la Pologne par défaut.
+- `encoding=utf-8` est **obligatoire** dans la requête : sans lui SMSAPI
+  encode en windows-1250 et les accents ressortent en caractères de
+  remplacement. Un accent fait aussi passer la limite de 160 à 70
+  caractères par SMS.
+- Le bouton de test interroge le SERVEUR : il refuse de partir tant qu'une
+  saisie n'est pas enregistrée, sinon on teste les anciens réglages sans le
+  savoir.
+- **Mode flash écarté** (client) : le message ne reste pas dans la boîte de
+  réception, or ce CRM envoie surtout des choses à relire. Code dans
+  l'historique (`cedda8d`) si un jour une alerte ponctuelle le justifie.
+
+## Immersion en boutique
+
+- Une **journée** (`crm_immersion_days`) porte N **évaluations**
+  (`crm_immersion_evals`), une par accompagnant : plusieurs personnes
+  encadrent la même journée et chacune note ce qu'elle a vu.
+- L'accompagnant est souvent un franchisé **sans compte CRM** : il reçoit un
+  lien à jeton (`#immersion=…`) rendu AVANT l'écran de connexion, à usage
+  unique. Sel distinct de celui des questionnaires.
+- Le score est recalculé **côté serveur**, jamais lu du navigateur. Il ne
+  décide pas : un GO à 22/50 passe, il exige seulement une justification.
+- Consolidation : tous GO → statut « RDV conjoint à planifier » + rappel
+  J+3 · tous NO GO → clôture motif immersion · **avis divergents → rien**,
+  l'arbitrage est humain · un accompagnant qui n'a pas rendu → rien non plus.
+- Relances internes J+1 (accompagnant) et J+3 (responsable), idempotentes.
+  **Aucun envoi au candidat, à aucun moment.**
 
 ## Déploiement
 
