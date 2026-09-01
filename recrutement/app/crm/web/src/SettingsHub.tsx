@@ -937,6 +937,7 @@ function ContactsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
 function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
   const [token, setToken] = useState('')
   const [from, setFrom] = useState(settings.smsFrom ?? '')
+  const [region, setRegion] = useState(settings.smsRegion === 'pl' ? 'pl' : 'com')
   const [body, setBody] = useState(settings.smsDossierBody || settings.smsDossierDefault || '')
   const [bcc, setBcc] = useState(settings.smsBcc ?? '')
   const [testTo, setTestTo] = useState('')
@@ -947,7 +948,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
 
   const save = async () => {
     setSaving(true); setMsg(null)
-    const p: Record<string, string> = { smsFrom: from.trim(), smsDossierBody: body, smsBcc: bcc.trim() }
+    const p: Record<string, string> = { smsFrom: from.trim(), smsDossierBody: body, smsBcc: bcc.trim(), smsRegion: region }
     if (token.trim()) p.smsToken = token.trim()
     const r = await saveSettings(p as Parameters<typeof saveSettings>[0])
     setSaving(false)
@@ -980,6 +981,21 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
           <label style={label}>Expéditeur</label>
           <input style={input} value={from} onChange={(e) => setFrom(e.target.value)} maxLength={11} placeholder="AtelierBy" autoComplete="off" />
         </div>
+        <div style={{ flex: '1 1 200px', minWidth: 180 }}>
+          <label style={label}>Plateforme</label>
+          <select style={{ ...input, cursor: 'pointer' }} value={region} onChange={(e) => setRegion(e.target.value)}>
+            <option value="com">smsapi.com — international</option>
+            <option value="pl">smsapi.pl — Pologne</option>
+          </select>
+        </div>
+      </div>
+      {/* .com et .pl sont deux plateformes séparées : un jeton créé sur l'une
+          n'existe pas sur l'autre. Envoyé à la mauvaise adresse, il répond
+          « authorization failed » — la configuration paraît bonne et rien ne
+          part jamais. C'est la première chose à vérifier si le test échoue. */}
+      <div style={{ ...lcHint, marginTop: -6, marginBottom: 12 }}>
+        Selon l'adresse où votre compte a été créé. Un jeton de <b>smsapi.pl</b> ne fonctionne pas sur
+        <b> smsapi.com</b> et inversement : l'envoi échoue alors sur « authorization failed ».
       </div>
       <div style={{ marginBottom: 12 }}>
         <label style={label}>Message envoyé avec le dossier</label>

@@ -2189,6 +2189,8 @@ function settings_public(): array
         'smsConfigured' => sms_configured(),
         'smsFrom'          => (string) (setting('smsapi_from') ?? ''),
         'smsHasToken'      => trim((string) setting('smsapi_token')) !== '',
+        // Plateforme SMSAPI : « com » (international) ou « pl » (Pologne).
+        'smsRegion'        => strtolower(trim((string) (setting('smsapi_region') ?: 'com'))),
         'smsDossierBody'   => (string) (setting('sms_dossier_body') ?? ''),
         'smsBcc'           => sms_bcc(),
         'smsDossierDefault' => SMS_DOSSIER_DEFAULT,
@@ -4419,6 +4421,21 @@ function sms_bcc(): string
  * Remplace Twilio (décision client). Deux réglages suffisent : un jeton OAuth
  * et un nom d'expéditeur validé chez SMSAPI. WhatsApp n'existe pas sur cette
  * API — les envois WhatsApp ont donc disparu, ils ne pouvaient plus partir. */
+/**
+ * Les adresses SMSAPI à essayer, dans l'ordre : la principale puis celle de
+ * secours (api2), comme le recommande la documentation SMSAPI.
+ *
+ * La région se règle (Paramètres → SMS) parce que .com et .pl sont deux
+ * plateformes séparées : un compte créé sur l'une n'existe pas sur l'autre.
+ */
+function sms_api_hosts(): array
+{
+    $r = strtolower(trim((string) (setting('smsapi_region') ?: 'com')));
+    return $r === 'pl'
+        ? ['https://api.smsapi.pl', 'https://api2.smsapi.pl']
+        : ['https://api.smsapi.com', 'https://api2.smsapi.com'];
+}
+
 function sms_configured(): bool
 {
     return trim((string) setting('smsapi_token')) !== ''
@@ -4470,20 +4487,37 @@ function sms_api_send(string $to, string $text, bool $whatsapp = false): array
         'from' => trim((string) setting('smsapi_from')),
         'message' => $text,
         'format' => 'json',
+        // Sans ce paramètre, SMSAPI encode en windows-1250 : les accents
+        // français ressortent en caractères de remplacement chez le candidat.
         'encoding' => 'utf-8',
     ];
-    $ch = curl_init('https://api.smsapi.com/sms.do');
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => http_build_query($payload),
-        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . trim((string) setting('smsapi_token'))],
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 15,
-    ]);
-    $res = curl_exec($ch);
-    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $cerr = curl_error($ch);
-    curl_close($ch);
+    // Deux plateformes SMSAPI coexistent, .com (international) et .pl
+    // (Pologne), et un jeton n'est valable que sur la sienne. Un jeton .pl
+    // envoyé à .com répond « authorization failed » : la configuration paraît
+    // bonne et rien ne part jamais. D'où le réglage plutôt qu'une adresse en
+    // dur.
+    $hotes = sms_api_hosts();
+    $res = false; $code = 0; $cerr = '';
+    foreach ($hotes as $i => $hote) {
+        $ch = curl_init($hote . '/sms.do');
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => http_build_query($payload),
+            CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . trim((string) setting('smsapi_token'))],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 15,
+        ]);
+        $res = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $cerr = curl_error($ch);
+        curl_close($ch);
+        // Le repli sur l'adresse de secours est celui que documente SMSAPI :
+        // on ne réessaie QUE sur une panne de transport ou un 5xx. Un refus
+        // métier (crédit épuisé, expéditeur non validé) répond 200 et serait
+        // refusé pareil sur l'autre adresse — le rejouer ferait deux SMS.
+        $panne = $res === false || $code >= 500;
+        if (!$panne || $i === count($hotes) - 1) break;
+    }
     if ($res === false) return ['ok' => false, 'error' => 'curl: ' . $cerr];
     $d = json_decode((string) $res, true);
     // SMSAPI répond 200 même pour un refus : c'est la présence de « error »
@@ -9294,6 +9328,7 @@ try {
         // SMS (SMSAPI) — même règle que SMTP : le jeton n'est écrasé que si un
         // nouveau est envoyé, jamais par le champ vide d'un écran rechargé.
         if (isset($b['smsFrom'])) setting_put('smsapi_from', trim((string) $b['smsFrom']));
+        if (isset($b['smsRegion'])) setting_put('smsapi_region', strtolower(trim((string) $b['smsRegion'])) === 'pl' ? 'pl' : 'com');
         if (isset($b['smsToken']) && trim((string) $b['smsToken']) !== '') {
             setting_put('smsapi_token', trim((string) $b['smsToken']));
         }
