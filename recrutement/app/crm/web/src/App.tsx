@@ -2135,7 +2135,7 @@ export default function App() {
           )}
           {s.view === 'archives' && <Archives candidates={s.candidates} stages={s.stages} />}
 
-          {s.view === 'implantations' && <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} focusId={implFocus} onFocusConsumed={() => setImplFocus(null)} />}
+          {s.view === 'implantations' && <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} focusId={implFocus} onFocusConsumed={() => setImplFocus(null)} userName={user?.name || ''} />}
 
           {s.view === 'analyse' && settings && <Analytics candidates={s.candidates} stages={s.stages} settings={settings} onSettings={setSettings} campaigns={campaigns} />}
 
@@ -2211,7 +2211,7 @@ export default function App() {
                   </div>
                 </div>
               ) : settingsTab === 'localisation' ? (
-                <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} />
+                <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} userName={user?.name || ''} />
               ) : settingsTab === 'consultants' ? (
                 user?.role === 'admin' && settings
                   ? <Consultants settings={settings} user={user} />

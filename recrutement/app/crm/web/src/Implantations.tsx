@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   listImplantations, getImplantation, saveImplantation, saveImplReseau, listConsultantNames,
   addImplLigne, updateImplLigne, deleteImplLigne, publishImplScenario, saveImplPoste,
-  type ImplListItem, type Implantation, type ImplFour, type ImplReseau, type ImplRefPoste,
+  type ImplListItem, type Implantation, type ImplFour, type ImplReseau,
 } from './api'
 import type { Candidate } from './data'
+import { OPT, SECTIONS, fmtE, posteBrut, mens, type Champ } from './implref'
+import DossierImpl from './DossierImpl'
 
 /* Back-office des implantations — maquette v4 validée (livraison-implantations.zip).
  * Une seule vue « dossier » (le spécifique) ; le référentiel réseau (fixe pour
@@ -21,103 +23,6 @@ const inpS: React.CSSProperties = { width: '100%', boxSizing: 'border-box', font
 const th: React.CSSProperties = { fontSize: '9.5px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, textAlign: 'left', padding: '0 8px 7px 0', borderBottom: '1px solid #EFEAE2' }
 const td: React.CSSProperties = { padding: '8px 8px 8px 0', borderBottom: '1px solid #F5F1EA', fontSize: '12.5px', verticalAlign: 'middle' }
 
-type Champ = [string, string, 'text' | 'num' | 'money' | 'pct' | 'bool' | 'date' | 'select' | 'calc' | 'json' | 'consultant', string, string, string[]?]
-type Section = { id: string; titre: string; table: string; intro: string; champs: Champ[] }
-
-const OPT: Record<string, string> = {
-  prospect: 'Prospect', signe: 'Signé', en_travaux: 'En travaux', ouvert: 'Ouvert', ferme: 'Fermé',
-  centre_ville: 'Centre-ville', peripherie: 'Périphérie', retail_park: 'Retail park', gare: 'Gare', galerie: 'Galerie',
-  casco: 'Casco', renover: 'À rénover', reprise: 'Reprise', commercial_9ans: 'Commercial 9 ans',
-  commercial_3_6_9: 'Commercial 3-6-9', precaire: 'Précaire', gestion: 'Contrat de gestion',
-  BE: 'Belgique', FR: 'France', LU: 'Luxembourg', NL: 'Pays-Bas',
-  A_parcours_paye: 'A — parcours payé', B_heures_libres: 'B — heures libres',
-  reseau_moyen: 'Moyenne réseau', boutique_comparable: 'Boutique comparable', etude_locale: 'Étude locale', manuel: 'Manuel',
-}
-
-const SECTIONS: Section[] = [
-  {
-    id: 'identification', titre: 'Identification', table: 'crm_loc',
-    intro: "Clé de l'implantation et rattachement au dossier candidat.",
-    champs: [
-      ['code', 'Code interne', 'text', '', 'Clé métier unique, format LAB-VILLE-NN.'],
-      ['nom', 'Nom du point de vente', 'text', '', "Repris en tête du dossier d'investissement."],
-      ['statut', 'Statut', 'select', '', '', ['prospect', 'signe', 'en_travaux', 'ouvert', 'ferme']],
-      ['responsable', 'Responsable réseau', 'consultant', '', 'Interlocuteur franchiseur qui suit le dossier.'],
-    ],
-  },
-  {
-    id: 'adresse', titre: 'Adresse & zone de chalandise', table: 'crm_loc',
-    intro: "Localisation physique et qualification de la zone.",
-    champs: [
-      ['adresse', 'Adresse', 'text', '', ''],
-      ['code_postal', 'Code postal', 'text', '', ''],
-      ['ville', 'Ville', 'text', '', ''],
-      ['pays', 'Pays', 'select', '', '', ['BE', 'FR', 'LU', 'NL']],
-      ['zone_type', 'Type d’emplacement', 'select', '', 'Détermine le benchmark de CA par défaut.', ['centre_ville', 'peripherie', 'retail_park', 'gare', 'galerie']],
-      ['zone_habitants', 'Zone de chalandise', 'num', 'habitants', 'Population à dix minutes en voiture.'],
-      ['flux_pietons', 'Flux piéton', 'num', '/ jour', ''],
-      ['parking', 'Parking à moins de 100 m', 'bool', '', ''],
-      ['concurrents_500m', 'Concurrents directs', 'num', '< 500 m', ''],
-    ],
-  },
-  {
-    id: 'surfaces', titre: 'Surfaces — le compteur', table: 'crm_loc',
-    intro: "LA source des m², des modules et de l'état du local — saisis ici et nulle part ailleurs. Le simulateur reconstruit le budget depuis ces valeurs.",
-    champs: [
-      ['surface_totale_m2', 'Surface totale', 'num', 'm²', 'Fourchette du concept : 120 à 200 m² hors modules.'],
-      ['surface_vente_m2', 'Salle de vente', 'num', 'm²', 'Plafonnée à 25 m² par le concept.'],
-      ['surface_labo_m2', 'Laboratoire', 'calc', 'm²', 'Calculé : totale − vente − réserve.'],
-      ['surface_reserve_m2', 'Réserve & vestiaires', 'num', 'm²', ''],
-      ['terrasse_m2', 'Terrasse', 'num', 'm²', 'Zéro si aucune.'],
-      ['module_cafe', 'Module AtelierCafé', 'bool', '', 'Ajoute 50 m² et active son poste budgétaire.'],
-      ['module_producteur', 'Module Producteur Franchisé', 'bool', '', 'Ajoute 50 m² de laboratoire.'],
-      ['etat_local', 'État du local', 'select', '', 'Préremplit le diagnostic des travaux.', ['casco', 'renover', 'reprise']],
-      ['hauteur_plafond_m', 'Hauteur sous plafond', 'num', 'm', ''],
-      ['vitrine_ml', 'Linéaire de vitrine', 'num', 'm', ''],
-      ['puissance_elec_kva', 'Puissance électrique', 'num', 'kVA', 'Four + froid négatif : au moins 60 kVA.'],
-      ['evacuation_ok', 'Évacuation aux normes', 'bool', '', ''],
-      ['extraction_ok', 'Extraction aux normes', 'bool', '', ''],
-    ],
-  },
-  {
-    id: 'bail', titre: 'Bail & occupation', table: 'crm_loc',
-    intro: "Le loyer entre dans le compte d'exploitation ; la garantie locative est relue par le financement — jamais ressaisie.",
-    champs: [
-      ['loyer_mensuel', 'Loyer mensuel', 'money', '€', 'Hors charges, hors TVA.'],
-      ['charges_mensuelles', 'Charges locatives', 'money', '€', ''],
-      ['garantie_locative', 'Garantie locative', 'money', '€', 'Produit bancaire, hors investissement.'],
-      ['bail_type', 'Type de bail', 'select', '', '', ['commercial_9ans', 'commercial_3_6_9', 'precaire', 'gestion']],
-      ['bail_debut', 'Début du bail', 'date', '', ''],
-      ['bail_duree_mois', 'Durée du bail', 'num', 'mois', ''],
-      ['indexation_pct', 'Indexation annuelle', 'pct', '%', ''],
-      ['droit_au_bail', 'Droit au bail', 'money', '€', 'Zéro si local libre.'],
-      ['pas_de_porte', 'Pas-de-porte', 'money', '€', 'Zéro si local libre.'],
-    ],
-  },
-  {
-    id: 'ca', titre: 'Plan de CA (benchmark)', table: 'crm_loc',
-    intro: "LA source du chiffre d'affaires. Compte d'exploitation, ligne de crédit et endettement le lisent — jamais ressaisi.",
-    champs: [
-      ['benchmark_source', 'Source du benchmark', 'select', '', '', ['reseau_moyen', 'boutique_comparable', 'etude_locale', 'manuel']],
-      ['benchmark_ref', 'Boutique de référence', 'text', '', 'Si source = boutique comparable.'],
-      ['ca_m2_vente', 'CA par m² de vente', 'money', '€ / m² / an', ''],
-      ['ticket_moyen', 'Ticket moyen', 'money', '€', ''],
-      ['clients_jour', 'Clients par jour', 'num', '/ jour', ''],
-      ['jours_ouverture_an', 'Jours d’ouverture', 'num', '/ an', 'Typiquement 310.'],
-      ['ca_annuel_plan', 'CA annuel plan', 'money', '€', 'Assiette de tout le compte d’exploitation.'],
-      ['ca_mensuel_plan', 'CA mensuel plan', 'calc', '€', 'Calculé : CA annuel ÷ 12.'],
-      ['ca_rampe_mois', 'Montée en charge', 'num', 'mois', ''],
-    ],
-  },
-  // « Calendrier & formation » et « Fournisseurs de la zone » retirés de
-  // l'écran (décision client) — leurs colonnes crm_loc_* restent en base.
-]
-
-const fmtE = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' €'
-/** Brut d'un poste = somme de ses lignes de catalogue (sinon le montant stocké). */
-const posteBrut = (p: ImplRefPoste) => (p.lignes.length ? p.lignes.reduce((s, l) => s + l.qty * l.prixNet, 0) : p.brut)
-const mens = (P: number, tauxPct: number, nMois: number) => { if (P <= 0 || nMois <= 0) return 0; const t = tauxPct / 100 / 12; return t === 0 ? P / nMois : P * t / (1 - Math.pow(1 + t, -nMois)) }
-
 
 /* Icônes au trait du design system (stroke, couleur courante) — pas d'emoji. */
 const Ic = ({ d, size = 15 }: { d: string; size?: number }) => (
@@ -127,6 +32,7 @@ const IC_CHART = 'M3 3v18h18M7 14v3M12 9v8M17 5v12'
 const IC_USERS = 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'
 const IC_GEAR = 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'
 const IC_SEND = 'M12 19V5M5 12l7-7 7 7'
+const IC_DOC = 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h6'
 
 /** Bulle d'aide — même composant que l'écran Candidats (App.tsx), redéfini
  *  ici localement (convention du fichier : pas de module d'UI partagé). */
@@ -148,7 +54,7 @@ function Help({ title, children }: { title?: string; children: React.ReactNode }
   )
 }
 
-export default function Implantations({ isAdmin, candidates = [], stages = [], focusId = null, onFocusConsumed }: { isAdmin: boolean; candidates?: Candidate[]; stages?: string[]; focusId?: string | null; onFocusConsumed?: () => void }) {
+export default function Implantations({ isAdmin, candidates = [], stages = [], focusId = null, onFocusConsumed, userName = '' }: { isAdmin: boolean; candidates?: Candidate[]; stages?: string[]; focusId?: string | null; onFocusConsumed?: () => void; userName?: string }) {
   const [list, setList] = useState<ImplListItem[]>([])
   // « Ouvrir l'implantation » depuis un emplacement : on arrive directement
   // sur le bon dossier (le focus est consommé pour les visites suivantes).
@@ -160,6 +66,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
   const [msg, setMsg] = useState('')
   const [tab, setTab] = useState<'impl' | 'invest' | 'exploit' | 'reseau' | 'catalogue'>('impl')
   const [pubBusy, setPubBusy] = useState(false)
+  const [dossier, setDossier] = useState(false)   // aperçu A4 + enregistrement PDF
 
   const [consultants, setConsultants] = useState<string[]>([])
   useEffect(() => { void listImplantations().then((l) => { setList(l); if (l.length && !id) setId(l[0].id) }); void listConsultantNames().then(setConsultants) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -311,11 +218,17 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             <h1 style={{ fontSize: '24px', fontWeight: 400, letterSpacing: '-.02em', margin: 0 }}>{tab === 'reseau' ? 'Référentiel réseau' : 'Catalogue des postes'}</h1>
           )}
         </div>
-        {(tab === 'impl' || tab === 'invest') && (
+        {(tab === 'impl' || tab === 'invest' || tab === 'exploit') && (
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, flex: '0 0 auto' }}>
             {msg && <span style={{ fontSize: '12px', fontWeight: 600, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
-            <span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 999, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>
-            <button onClick={save} disabled={busy || !d} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 22px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+            {/* Le dossier complet : les cinq volets de l'écran mis en pages A4,
+                avec un bouton d'enregistrement PDF. Rien n'y est ressaisi. */}
+            <button onClick={() => setDossier(true)} disabled={!d || !c} title="Le dossier complet en A4 — aperçu et enregistrement PDF"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#fff', border: '1px solid rgba(35,34,32,.18)', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
+              <Ic d={IC_DOC} size={14} />Dossier complet
+            </button>
+            {(tab === 'impl' || tab === 'invest') && <span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 999, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>}
+            {(tab === 'impl' || tab === 'invest') && <button onClick={save} disabled={busy || !d} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 22px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>}
           </div>
         )}
       </div>
@@ -598,6 +511,8 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
         )
       })()}
       {tab === 'exploit' && (!d || !c) && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement de l'implantation…</div>}
+
+      {dossier && d && c && <DossierImpl d={d} c={c} candidats={candidates} stages={stages} editePar={userName} onClose={() => setDossier(false)} />}
     </div>
   )
 }

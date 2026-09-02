@@ -229,3 +229,36 @@ button, input, select, textarea { font-family: inherit; }
 /* Panneau d'étape : visionneuse de document (actions à gauche, A4 à droite). */
 .crm-stagedoc-grid { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 14px; align-items: start; }
 @media (max-width: 900px) { .crm-stagedoc-grid { grid-template-columns: 1fr; } }
+
+/* ————— Dossier d'implantation (bouton « Enregistrer en PDF ») —————
+   Aperçu à l'écran dans une surcouche sombre, A4 sous la boîte d'impression.
+   Le PDF est produit par le navigateur (destination « Enregistrer au format
+   PDF ») : le texte reste du texte — sélectionnable, cherchable, net —
+   là où une conversion en image donnerait une page floue et lourde. */
+.dos-wrap { position: fixed; inset: 0; z-index: 200; background: #55534E; overflow: auto; -webkit-overflow-scrolling: touch; }
+.dos-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  background: #232220; padding: 11px 20px; border-bottom: 1px solid rgba(255,255,255,.12); }
+.dos-hint { text-align: center; font-size: 11px; color: rgba(255,255,255,.62); padding: 10px 20px 0; }
+.dos-doc { padding: 16px 12px 40px; }
+/* La géométrie de l'aperçu est CELLE de l'impression : 210×297 mm moins les
+   16 mm de marge de @page, soit une zone utile de 178×265 mm des deux côtés.
+   Sans cette égalité, une page qui tient à l'écran déborde sur le papier. */
+/* Le catalogue est la seule page dont la longueur dépend des données : elle
+   grandit et se répartit sur autant de feuilles qu'il faut, footer compris. */
+.dos-page--flow { height: auto !important; min-height: 297mm; }
+.dos-page { width: 210mm; height: 297mm; box-sizing: border-box; background: #fff; margin: 0 auto 16px;
+  padding: 16mm; box-shadow: 0 10px 30px rgba(0,0,0,.32); display: flex; flex-direction: column; }
+@media (max-width: 900px) { .dos-page { width: 100%; height: auto; padding: 18px 16px; } }
+
+@media print {
+  /* La surcouche EST la page imprimée : l'application et les autres zones
+     d'impression (.crm-print des écrans candidat) sortent du document. */
+  body.dos-open > #root, body.dos-open .dos-bar, body.dos-open .dos-hint { display: none !important; }
+  body.dos-open .dos-wrap { position: static; overflow: visible; background: #fff; }
+  body.dos-open .dos-doc { padding: 0; }
+  body.dos-open .dos-page { width: auto; height: 265mm; margin: 0; padding: 0; box-shadow: none;
+    break-after: page; page-break-after: always; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.dos-open .dos-page--flow { min-height: 265mm; }
+  body.dos-open .dos-page:last-child { break-after: auto; page-break-after: auto; }
+  body.dos-open { background: #fff !important; }
+}

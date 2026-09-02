@@ -132,6 +132,31 @@
 - Relances internes J+1 (accompagnant) et J+3 (responsable), idempotentes.
   **Aucun envoi au candidat, à aucun moment.**
 
+## Dossier d'implantation (bouton « Enregistrer en PDF »)
+
+- Un bouton **« Dossier complet »** sur l'écran Implantations ouvre le document
+  en A4 (`DossierImpl.tsx`, surcouche en portail) : six pages — couverture et
+  « le dossier en un œil », Implantation, Investissement, Exploitation,
+  Référentiel, Catalogue des postes.
+- **Rien ne s'y saisit.** Les sections, les libellés d'options et les formules
+  vivent dans `implref.ts`, importé par l'écran ET par le document : un champ
+  ajouté à l'écran apparaît d'office dans le dossier, et le papier ne peut pas
+  contredire le CRM. Les six chiffres de la couverture viennent de l'objet `c`
+  calculé par l'écran.
+- Une valeur absente s'écrit **« non renseigné »** en gris, jamais un zéro : un
+  dossier incomplet doit se voir, surtout chez un banquier.
+- Le PDF est produit par la **boîte d'impression du navigateur** (destination
+  « Enregistrer au format PDF ») : le texte reste du texte — sélectionnable,
+  cherchable, net — là où une conversion en image donnerait une page floue et
+  lourde. Aucune librairie PDF.
+- **Géométrie identique à l'écran et au papier** : 210 × 297 mm moins les 16 mm
+  de marge de `@page`, soit 178 × 265 mm des deux côtés (`styles.css`). Sans
+  cette égalité, une page qui tient à l'aperçu déborde à l'impression. Seul le
+  catalogue (`.dos-page--flow`) grandit : sa longueur dépend des données.
+- `body.dos-open` éteint à l'impression `#root` (donc l'application ET les blocs
+  `.crm-print` des autres écrans) — sinon un dossier candidat ouvert ailleurs
+  s'imprimerait avec.
+
 ## Déploiement
 
 - Le déploiement en production se fait via le workflow GitHub Actions `deploy.yml`
