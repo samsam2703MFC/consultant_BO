@@ -63,6 +63,19 @@ try {
     }
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
 
+echo "\n— Questionnaire n°4 : ses champs et les dernières réponses —\n";
+try {
+    foreach ($pdo->query('SELECT id, label, ftype, required FROM crm_form_fields WHERE form_id = 4 ORDER BY position, id') as $f) {
+        printf("  champ #%-4s %-12s %s\n", $f['id'], $f['ftype'], mb_substr((string) $f['label'], 0, 60));
+    }
+    echo "\n";
+    foreach ($pdo->query("SELECT email, field_id, value, submitted_at FROM crm_form_answers
+                          WHERE form_id = 4 ORDER BY submitted_at DESC, field_id LIMIT 12") as $r) {
+        printf("  %s · champ %-4s · %s · « %s »\n", $r['submitted_at'], $r['field_id'],
+            mb_substr((string) $r['email'], 0, 28), mb_substr((string) $r['value'], 0, 70));
+    }
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+
 echo "\n— Dernières notifications « Micro-module » (corps réel) —\n";
 try {
     foreach ($pdo->query("SELECT created_at, subject, body FROM crm_messages
