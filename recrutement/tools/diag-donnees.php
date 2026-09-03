@@ -1,0 +1,74 @@
+<?php
+/**
+ * Diagnostic des données du CRM — LECTURE SEULE.
+ *
+ * Envoyé au serveur par le workflow « Diagnostic des données » (stdin, aucun
+ * fichier déposé). Il ne contient que des SELECT : la seule question posée est
+ * « que contient réellement la base ? » quand l'écran affiche zéro candidat.
+ */
+
+$cfg = @include '/var/www/crm/public/api/config.local.php';
+if (!is_array($cfg) || empty($cfg['db'])) {
+    echo "  config.local.php illisible — impossible de joindre la base.\n";
+    exit;
+}
+$d = $cfg['db'];
+try {
+    $pdo = new PDO(
+        "mysql:host={$d['host']};port={$d['port']};dbname={$d['name']};charset=utf8mb4",
+        $d['user'], $d['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+    );
+} catch (Throwable $e) {
+    echo '  connexion MySQL KO : ' . $e->getMessage() . "\n";
+    exit;
+}
+
+echo "— Ce que contient la base —\n";
+$compteurs = [
+    'candidats — total'     => 'SELECT COUNT(*) FROM crm_candidates',
+    'candidats — actifs'    => 'SELECT COUNT(*) FROM crm_candidates WHERE closed = 0',
+    'candidats — clos'      => 'SELECT COUNT(*) FROM crm_candidates WHERE closed = 1',
+    'clos automatiquement'  => 'SELECT COUNT(*) FROM crm_candidates WHERE auto_archived = 1',
+    'clos « sans réponse »' => 'SELECT COUNT(*) FROM crm_candidates WHERE silence_closed_at IS NOT NULL',
+    'étapes du parcours'    => 'SELECT COUNT(*) FROM crm_stages',
+    'notes'                 => 'SELECT COUNT(*) FROM crm_notes',
+    'messages'              => 'SELECT COUNT(*) FROM crm_messages',
+    'emplacements actifs'   => 'SELECT COUNT(*) FROM cd_opportunities WHERE archived = 0',
+    'implantations'         => 'SELECT COUNT(*) FROM crm_loc',
+    'comptes consultants'   => 'SELECT COUNT(*) FROM crm_users',
+];
+foreach ($compteurs as $libelle => $sql) {
+    try { printf("  %-24s : %s\n", $libelle, $pdo->query($sql)->fetchColumn()); }
+    catch (Throwable $e) { printf("  %-24s : ERREUR %s\n", $libelle, $e->getMessage()); }
+}
+
+echo "\n— Les 12 dernières fiches (par id) —\n";
+try {
+    $rows = $pdo->query('SELECT id, name, closed, closure_reason, closed_date, closed_by
+                         FROM crm_candidates ORDER BY id DESC LIMIT 12')->fetchAll();
+    if (!$rows) echo "  (aucune ligne dans crm_candidates)\n";
+    foreach ($rows as $r) {
+        printf("  #%-5s %-26s %s\n", $r['id'], mb_substr((string) $r['name'], 0, 26),
+            $r['closed']
+                ? "CLOS · {$r['closure_reason']} · {$r['closed_date']} · {$r['closed_by']}"
+                : 'actif');
+    }
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+
+echo "\n— Réglages liés à la clôture automatique —\n";
+try {
+    $s = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
+    foreach (['lead_silence', 'lead_silence_last_run', 'immersion_last_run', 'state_rev'] as $k) {
+        $s->execute([$k]);
+        printf("  %-24s : %s\n", $k, (string) ($s->fetchColumn() ?: '(absent)'));
+    }
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+
+echo "\n— Dernières écritures tracées (journal d'activité) —\n";
+try {
+    foreach ($pdo->query("SELECT created_at, user_name, action, entity_ref
+                          FROM crm_audit_log ORDER BY id DESC LIMIT 15") as $r) {
+        printf("  %s · %-20s · %-26s · %s\n", $r['created_at'], mb_substr((string) $r['user_name'], 0, 20),
+            $r['action'], mb_substr((string) $r['entity_ref'], 0, 30));
+    }
+} catch (Throwable $e) { echo '  (journal indisponible : ' . $e->getMessage() . ")\n"; }

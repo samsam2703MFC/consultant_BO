@@ -1,0 +1,41 @@
+name: Diagnostic des données (lecture seule)
+
+# Répond à une seule question : que contient réellement la base du CRM ?
+# Le script envoyé au serveur (tools/diag-donnees.php) ne fait que des SELECT,
+# et il part par stdin — aucun fichier n'est déposé sur le serveur.
+# À lancer à la main : Actions → « Diagnostic des données » → Run workflow.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Interroger la base (SELECT seulement)
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          SSH="ssh -i $HOME/.ssh/id_deploy -p ${SSH_PORT:-22} $SSH_USER@$SSH_HOST"
+
+          echo "— Espace disque —"
+          $SSH 'df -h / /var 2>/dev/null | head -5' || true
+          echo
+          $SSH 'php -f /dev/stdin' < tools/diag-donnees.php
+          echo
+          echo "— Dernières erreurs PHP —"
+          $SSH 'tail -n 200 /var/log/apache2/ip-catchall-ssl-error.log 2>/dev/null | grep -iE "php|fatal" | tail -12' \
+            || echo "  (journal illisible)"
