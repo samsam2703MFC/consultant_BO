@@ -1512,6 +1512,33 @@ export async function sendToDocuSign(data: { documentId?: number; stageFileId?: 
 }
 
 export type StageFile = { id: number; stageIdx: number; name: string; fileUrl: string; mime: string | null; createdAt: string }
+/** Modèles de message réutilisables — un modèle appartient à UN canal. */
+export type MsgTemplate = { id: number; canal: 'email' | 'sms'; name: string; subject: string; body: string; createdBy: string; updatedAt: string }
+export async function listMsgTemplates(): Promise<MsgTemplate[]> {
+  try { const r = await apiFetch('/msg-templates'); const d = r.ok ? await r.json() : null; return Array.isArray(d?.templates) ? d.templates : [] } catch { return [] }
+}
+export async function saveMsgTemplate(p: { canal: 'email' | 'sms'; name: string; subject?: string; body: string }): Promise<MsgTemplate | null> {
+  try {
+    const r = await apiFetch('/msg-templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) })
+    const d = await r.json().catch(() => null)
+    return r.ok && d?.template ? (d.template as MsgTemplate) : null
+  } catch { return null }
+}
+export async function deleteMsgTemplate(id: number): Promise<boolean> {
+  try { const r = await apiFetch('/msg-templates/' + id, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
+/** Diffusion SMS : on envoie des NOMS, le numéro se lit sur la fiche. */
+export type SmsBroadcastResult = { ok: boolean; sent: number; failed: number; error?: string; errors?: { name: string; error: string }[]; noPhone?: string[] }
+export async function sendSmsBroadcast(p: { text: string; to: string[] }): Promise<SmsBroadcastResult> {
+  try {
+    const r = await apiFetch('/sms-broadcast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return { ok: false, sent: 0, failed: 0, error: d?.message || d?.error || 'envoi refusé' }
+    return { ok: true, sent: Number(d?.sent ?? 0), failed: Number(d?.failed ?? 0), errors: d?.errors ?? [], noPhone: d?.noPhone ?? [] }
+  } catch { return { ok: false, sent: 0, failed: 0, error: 'connexion impossible' } }
+}
+
 /** Envoi groupé d'une lettre d'information aux candidats sélectionnés. */
 export type NewsletterResult = { ok: boolean; sent: number; failed: number; error?: string; errors?: { email: string; error: string }[] }
 export async function sendNewsletter(p: { subject: string; body: string; to: string[]; documentIds?: number[]; formId?: number | null }): Promise<NewsletterResult> {

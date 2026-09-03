@@ -42,6 +42,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') { http_response_code(20
 
 function out($d, int $c = 200): void { http_response_code($c); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
 
+/**
+ * Corps JSON de la requête, toujours un tableau.
+ *
+ * Cette fonction était APPELÉE par /newsletter sans avoir jamais été écrite :
+ * l'envoi groupé tombait donc en erreur fatale dès le premier essai. Un
+ * corps absent ou mal formé rend un tableau vide plutôt qu'une exception —
+ * les routes valident déjà champ par champ et savent quoi répondre.
+ */
+function body(): array
+{
+    $raw = file_get_contents('php://input');
+    $d = json_decode($raw !== false ? $raw : 'null', true);
+    return is_array($d) ? $d : [];
+}
+
 /** Fetch a consultant account by e-mail (any state), or null. */
 function crm_find_user(string $email): ?array
 {
@@ -1853,6 +1868,45 @@ function crm_bump_state_rev(): void
  * ================================================================== */
 
 /** Colonnes de trace : quand la relance est partie, quand la clôture a eu lieu. */
+/**
+ * Modèles de message réutilisables (crm_msg_templates).
+ *
+ * Le but : informer TOUS les candidats d'un emplacement sans retaper le texte
+ * à chaque fois. Un modèle appartient à UN canal — un texte d'e-mail ne fait
+ * pas un bon SMS (160 caractères, pas de mise en forme), et proposer l'un pour
+ * l'autre ne peut produire que des envois ratés.
+ * Les modèles sont communs à l'équipe : une annonce d'ouverture doit sortir
+ * dans les mêmes termes quel que soit le consultant qui l'envoie.
+ */
+function ensure_msg_templates_schema(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        db()->exec("CREATE TABLE IF NOT EXISTS crm_msg_templates (
+            id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            canal      VARCHAR(10)  NOT NULL DEFAULT 'email',
+            name       VARCHAR(160) NOT NULL,
+            subject    VARCHAR(255) NOT NULL DEFAULT '',
+            body       TEXT NOT NULL,
+            created_by VARCHAR(160) NOT NULL DEFAULT '',
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_msgtpl_canal (canal)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    } catch (Throwable $e) { /* la liste restera vide, l'envoi reste possible */ }
+}
+
+/** Une ligne de modèle telle que la lit le navigateur. */
+function msg_template_row(array $r): array
+{
+    return [
+        'id' => (int) $r['id'], 'canal' => (string) $r['canal'], 'name' => (string) $r['name'],
+        'subject' => (string) $r['subject'], 'body' => (string) $r['body'],
+        'createdBy' => (string) $r['created_by'], 'updatedAt' => (string) $r['updated_at'],
+    ];
+}
+
 function ensure_lead_silence_schema(): void
 {
     static $done = false;
@@ -9087,6 +9141,111 @@ try {
     // Les pièces jointes que porterait l'e-mail d'étape, telles que l'envoi les
     // calculerait. Métadonnées seulement : c'est un aperçu, pas un envoi.
     /* --- Newsletter : un même message HTML à plusieurs candidats. --- */
+    /* ---- Modèles de message (e-mail et SMS) ---- */
+    if ($method === 'GET' && $path === '/msg-templates') {
+        ensure_msg_templates_schema();
+        try {
+            $rows = db()->query('SELECT * FROM crm_msg_templates ORDER BY canal, name')->fetchAll();
+            out(['templates' => array_map('msg_template_row', $rows)]);
+        } catch (Throwable $e) { out(['templates' => []]); }
+    }
+
+    if ($method === 'POST' && $path === '/msg-templates') {
+        ensure_msg_templates_schema();
+        $b = body();
+        $canal = strtolower(trim((string) ($b['canal'] ?? 'email'))) === 'sms' ? 'sms' : 'email';
+        $name  = trim((string) ($b['name'] ?? ''));
+        $bodyT = (string) ($b['body'] ?? '');
+        if ($name === '' || trim($bodyT) === '') out(['error' => 'empty', 'message' => 'Un nom et un texte sont requis.'], 422);
+        $subject = $canal === 'email' ? mb_substr(trim((string) ($b['subject'] ?? '')), 0, 255) : '';
+        $u = (string) (crm_current_user()['name'] ?? '');
+        try {
+            // Même nom sur le même canal = on remplace. Enregistrer deux fois
+            // « Annonce d'ouverture » doit corriger le modèle, pas en créer un
+            // second que personne ne saura distinguer dans la liste.
+            $st = db()->prepare('SELECT id FROM crm_msg_templates WHERE canal = ? AND name = ? LIMIT 1');
+            $st->execute([$canal, $name]);
+            $id = (int) ($st->fetchColumn() ?: 0);
+            if ($id > 0) {
+                db()->prepare('UPDATE crm_msg_templates SET subject = ?, body = ?, created_by = ? WHERE id = ?')
+                    ->execute([$subject, $bodyT, $u, $id]);
+            } else {
+                db()->prepare('INSERT INTO crm_msg_templates (canal, name, subject, body, created_by) VALUES (?,?,?,?,?)')
+                    ->execute([$canal, mb_substr($name, 0, 160), $subject, $bodyT, $u]);
+                $id = (int) db()->lastInsertId();
+            }
+            audit_log('msg_template_saved', 'template', $name, ['canal' => $canal, 'id' => $id]);
+            $st = db()->prepare('SELECT * FROM crm_msg_templates WHERE id = ?');
+            $st->execute([$id]);
+            $row = $st->fetch();
+            out(['ok' => true, 'template' => $row ? msg_template_row($row) : null]);
+        } catch (Throwable $e) { out(['error' => 'save_failed', 'message' => "Le modèle n'a pas pu être enregistré."], 500); }
+    }
+
+    if ($method === 'DELETE' && preg_match('#^/msg-templates/(\d+)$#', $path, $m)) {
+        ensure_msg_templates_schema();
+        try {
+            db()->prepare('DELETE FROM crm_msg_templates WHERE id = ?')->execute([(int) $m[1]]);
+            audit_log('msg_template_deleted', 'template', $m[1], []);
+            out(['ok' => true]);
+        } catch (Throwable $e) { out(['error' => 'delete_failed'], 500); }
+    }
+
+    /* ---- Diffusion SMS : informer tous les candidats d'un emplacement ----
+     * L'appelant envoie des NOMS de candidats, pas des numéros : le numéro se
+     * lit sur la fiche, comme pour l'envoi unitaire. Un consultant qui colle
+     * une liste de numéros écrirait à des gens dont le CRM ne garde aucune
+     * trace — or chaque envoi doit se retrouver dans le fil du candidat. */
+    if ($method === 'POST' && $path === '/sms-broadcast') {
+        if (!sms_configured()) out(['error' => 'sms_not_configured', 'message' => "Configurez le SMS (Paramètres → SMS) avant d'envoyer."], 400);
+        $b = body();
+        $texte = trim((string) ($b['text'] ?? ''));
+        $noms  = is_array($b['to'] ?? null) ? $b['to'] : [];
+        if ($texte === '') out(['error' => 'empty', 'message' => 'Le texte du SMS est requis.'], 422);
+        $noms = array_values(array_unique(array_filter(array_map(fn($n) => trim((string) $n), $noms))));
+        if (!$noms) out(['error' => 'no_recipient', 'message' => 'Aucun destinataire dans la sélection.'], 422);
+        // Même plafond que la lettre : au-delà, c'est un outil de diffusion
+        // qu'il faut, et un envoi qui traîne finit par expirer à mi-course.
+        if (count($noms) > 300) out(['error' => 'too_many', 'message' => 'Sélection trop large (' . count($noms) . '). Envoyez par lots de 300 au maximum.'], 422);
+
+        $fiches = [];
+        try {
+            $in = implode(',', array_fill(0, count($noms), '?'));
+            $st = db()->prepare("SELECT name, phone, zone FROM crm_candidates WHERE name IN ($in)");
+            $st->execute($noms);
+            foreach ($st->fetchAll() as $r) $fiches[(string) $r['name']] = $r;
+        } catch (Throwable $e) { out(['error' => 'read_failed', 'message' => 'Fiches illisibles.'], 500); }
+
+        $u = (string) (crm_current_user()['name'] ?? '');
+        $envoyes = 0; $echecs = []; $sansNum = [];
+        foreach ($noms as $nom) {
+            $f = $fiches[$nom] ?? null;
+            $num = $f ? sms_e164((string) ($f['phone'] ?? '')) : '';
+            // Sans numéro exploitable, le candidat est NOMMÉ dans le retour :
+            // une diffusion qui laisse des gens de côté en silence est pire
+            // qu'une diffusion qui échoue franchement.
+            if ($num === '') { $sansNum[] = $nom; continue; }
+            $prenom = (preg_split('/\s+/', trim($nom))[0] ?? '');
+            $t = strtr($texte, ['{prenom}' => $prenom, '{nom}' => $nom, '{lieu}' => (string) ($f['zone'] ?? '')]);
+            $r = sms_api_send($num, $t, false);
+            if ($r['ok']) {
+                $envoyes++;
+                msg_create([
+                    'prospect' => $nom, 'direction' => 'sortant', 'channel' => 'note',
+                    'subject' => 'SMS envoyé au ' . $num, 'body' => $t, 'tags' => ['SMS', 'Diffusion'],
+                ], $u);
+            } else {
+                $echecs[] = ['name' => $nom, 'error' => (string) ($r['error'] ?? 'échec SMSAPI')];
+            }
+        }
+        audit_log('sms_broadcast', 'sms', mb_substr($texte, 0, 60), [
+            'destinataires' => count($noms), 'envoyes' => $envoyes,
+            'echecs' => count($echecs), 'sans_numero' => count($sansNum),
+        ]);
+        out(['ok' => true, 'sent' => $envoyes, 'failed' => count($echecs),
+             'errors' => array_slice($echecs, 0, 20), 'noPhone' => array_slice($sansNum, 0, 50)]);
+    }
+
     if ($method === 'POST' && $path === '/newsletter') {
         $b = body();
         $subject = trim((string) ($b['subject'] ?? ''));
@@ -9113,9 +9272,9 @@ try {
         $noms = [];
         try {
             $in = implode(',', array_fill(0, count($adrs), '?'));
-            $st = db()->prepare("SELECT email, name FROM crm_candidates WHERE email IN ($in)");
+            $st = db()->prepare("SELECT email, name, zone FROM crm_candidates WHERE email IN ($in)");
             $st->execute($adrs);
-            foreach ($st->fetchAll() as $r) $noms[strtolower((string) $r['email'])] = (string) $r['name'];
+            foreach ($st->fetchAll() as $r) $noms[strtolower((string) $r['email'])] = ['nom' => (string) $r['name'], 'lieu' => (string) ($r['zone'] ?? '')];
         } catch (Throwable $e) { /* sans nom, les variables restent vides */ }
 
         // Pièces jointes : les mêmes pour tout le monde, donc lues UNE fois.
@@ -9137,13 +9296,14 @@ try {
 
         $envoyes = 0; $echecs = [];
         foreach ($adrs as $a) {
-            $nom = $noms[$a] ?? '';
+            $nom  = (string) ($noms[$a]['nom'] ?? '');
+            $lieu = (string) ($noms[$a]['lieu'] ?? '');
             $prenom = $nom !== '' ? (preg_split('/\s+/', trim($nom))[0] ?? '') : '';
             $lienForm = '';
             if ($formId > 0) {
                 try { $lienForm = form_mail_link($formId, $a, $nom); } catch (Throwable $e) { $lienForm = ''; }
             }
-            $vars = ['{prenom}' => $prenom, '{nom}' => $nom, '{email}' => $a, '{formulaire}' => $lienForm];
+            $vars = ['{prenom}' => $prenom, '{nom}' => $nom, '{email}' => $a, '{lieu}' => $lieu, '{formulaire}' => $lienForm];
             $suj = strtr($subject, $vars);
             $corps = strtr($bodyTxt, $vars);
             // Modèle qui ne place pas {formulaire} : le lien rejoint le pied,

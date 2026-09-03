@@ -157,6 +157,32 @@
   `.crm-print` des autres écrans) — sinon un dossier candidat ouvert ailleurs
   s'imprimerait avec.
 
+## Informer tout un emplacement (e-mail et SMS groupés)
+
+- Point d'entrée : **« Par localisation » → « ✉ Écrire aux N candidats »** sur la
+  tuile, et **Répertoire** avec un vrai sélecteur *Lieu* (clé `zoneKey`, jamais
+  le libellé — « Namur » et « namur » sont le même endroit).
+- **Un seul composeur, deux canaux** (`EcrireGroupe.tsx`), utilisé par les deux
+  écrans : écrire la même annonce dans deux modales différentes, c'est se
+  garantir que les deux versions divergeront.
+- **Personne n'est écarté en silence** : les candidats sans e-mail (ou sans
+  mobile) sont comptés ET nommés dans le bandeau. Une diffusion qui oublie
+  discrètement un tiers de la liste est pire qu'une qui échoue franchement.
+- **Le SMS annonce son coût avant l'envoi.** `coutSms()` détecte le hors-ASCII :
+  un seul accent fait passer la limite de 160 à 70 caractères (GSM-7 → UCS-2) et
+  double souvent la facture. L'euro est l'exception, il vit dans la table
+  d'extension GSM.
+- **Modèles** : table `crm_msg_templates`, routes `/msg-templates`
+  (GET/POST/DELETE). Un modèle appartient à **un** canal — un texte d'e-mail ne
+  fait pas un bon SMS. Le même nom sur le même canal **remplace** le modèle au
+  lieu d'en créer un second indiscernable. Modèles communs à l'équipe.
+- Diffusion SMS : `POST /sms-broadcast` reçoit des **noms** de candidats, jamais
+  des numéros — le numéro se lit sur la fiche, et chaque envoi retourne dans le
+  fil du candidat. Même plafond que la lettre : 300 par lot.
+- `body()` (corps JSON de la requête) **n'existait pas** alors que `/newsletter`
+  l'appelait : l'envoi groupé répondait 500 depuis sa mise en service. Défini
+  une fois pour toutes près de `out()`.
+
 ## Déploiement
 
 - Le déploiement en production se fait via le workflow GitHub Actions `deploy.yml`

@@ -1,7 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { sendNewsletter, listDocuments, listForms, type AiSettings, type DocItem, type CrmForm } from './api'
-import { applyMailLayout, textToEmailHtml } from './docmerge'
+import { useMemo, useState } from 'react'
+import type { AiSettings } from './api'
+import EcrireGroupe from './EcrireGroupe'
 import type { Candidate, Stage } from './data'
+
+/** Même clé que le filtre du Parcours : « Namur », « namur » et « Namur — »
+ *  désignent le même endroit, et doivent donc se regrouper. */
+const zoneKey = (z: string) => (z || '').trim().replace(/\s*[—–-]\s*$/, '').toLowerCase()
 
 const ACCENT = '#8D1D2C'
 
@@ -23,43 +27,17 @@ export default function Repertoire({ candidates, stages, settings, user, onOpen,
 }) {
   const [q, setQ] = useState('')
   const [statut, setStatut] = useState<'tous' | 'encours' | 'sortis'>('tous')
+  /** Filtre par lieu : on stocke la CLÉ, jamais le libellé (règle du projet). */
+  const [lieu, setLieu] = useState('')
   const [notesOuvertes, setNotesOuvertes] = useState<Set<number>>(new Set())
   const [choisis, setChoisis] = useState<Set<string>>(new Set())
   const [lettre, setLettre] = useState(false)
-  const [sujet, setSujet] = useState('')
-  const [corps, setCorps] = useState('')
-  const [envoi, setEnvoi] = useState(false)
-  const [apercu, setApercu] = useState(false)
-  // Pièces jointes et questionnaire : chargés à l'ouverture de la modale
-  // seulement — inutile d'interroger le serveur pour consulter le répertoire.
-  const [docs, setDocs] = useState<DocItem[]>([])
-  const [forms, setForms] = useState<CrmForm[]>([])
-  const [docsChoisis, setDocsChoisis] = useState<number[]>([])
-  const [formId, setFormId] = useState<number | ''>('')
-  const corpsRef = useRef<HTMLTextAreaElement | null>(null)
-  useEffect(() => {
-    if (!lettre) return
-    listDocuments().then((d) => setDocs(d.slice(0, 200)))
-    listForms().then(setForms)
-  }, [lettre])
-
-  /** Insère une variable À L'ENDROIT DU CURSEUR — l'ajouter en fin de texte
-   *  obligeait à la déplacer à la main à chaque fois. */
-  const inserer = (jeton: string) => {
-    const el = corpsRef.current
-    if (!el) { setCorps((c) => c + jeton); return }
-    const a = el.selectionStart ?? corps.length
-    const b = el.selectionEnd ?? a
-    const neuf = corps.slice(0, a) + jeton + corps.slice(b)
-    setCorps(neuf)
-    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + jeton.length, a + jeton.length) })
-  }
-
   const lignes = useMemo(() => {
     const t = q.trim().toLowerCase()
     return candidates
       .map((c, idx) => ({ c, idx }))
       .filter(({ c }) => statut === 'tous' || (statut === 'sortis' ? !!c.closed : !c.closed))
+      .filter(({ c }) => !lieu || zoneKey(c.zone) === lieu)
       .filter(({ c }) => {
         if (!t) return true
         // La recherche porte AUSSI sur les notes : c'est souvent la seule trace
@@ -68,7 +46,20 @@ export default function Repertoire({ candidates, stages, settings, user, onOpen,
         return [c.name, c.email ?? '', c.phone ?? '', c.zone ?? '', notes].join(' ').toLowerCase().includes(t)
       })
       .sort((a, b) => a.c.name.localeCompare(b.c.name, 'fr'))
-  }, [candidates, q, statut])
+  }, [candidates, q, statut, lieu])
+
+  /** Lieux réellement présents sur les fiches, dédoublonnés par clé. */
+  const lieux = useMemo(() => {
+    const m = new Map<string, { label: string; n: number }>()
+    for (const c of candidates) {
+      const k = zoneKey(c.zone)
+      if (!k) continue
+      const v = m.get(k)
+      if (v) v.n++
+      else m.set(k, { label: (c.zone || '').trim(), n: 1 })
+    }
+    return [...m.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label, 'fr'))
+  }, [candidates])
 
   const avecMail = lignes.filter(({ c }) => (c.email ?? '').trim() !== '')
   const tousChoisis = avecMail.length > 0 && avecMail.every(({ c }) => choisis.has(c.email!.toLowerCase()))
@@ -82,21 +73,6 @@ export default function Repertoire({ candidates, stages, settings, user, onOpen,
     const n = new Set(choisis)
     if (n.has(mail)) n.delete(mail); else n.add(mail)
     setChoisis(n)
-  }
-
-  const envoyer = async () => {
-    if (envoi) return
-    const to = [...choisis]
-    if (!to.length) { onFlash(false, 'Choisissez au moins un destinataire.'); return }
-    if (!window.confirm(`Envoyer « ${sujet.trim() || '(sans objet)'} » à ${to.length} candidat(s) ?\n\nChaque envoi laisse une trace dans le fil du candidat.`)) return
-    setEnvoi(true)
-    const r = await sendNewsletter({ subject: sujet.trim(), body: corps, to, documentIds: docsChoisis, formId: formId === '' ? null : Number(formId) })
-    setEnvoi(false)
-    if (!r.ok) { onFlash(false, `Envoi refusé : ${r.error}.`); return }
-    onFlash(r.failed === 0, r.failed === 0
-      ? `Lettre envoyée à ${r.sent} candidat(s).`
-      : `${r.sent} envoi(s) réussi(s), ${r.failed} échec(s) — détail dans la Messagerie.`)
-    if (r.failed === 0) { setLettre(false); setChoisis(new Set()); setSujet(''); setCorps(''); setDocsChoisis([]); setFormId('') }
   }
 
   const champ: React.CSSProperties = {
@@ -121,7 +97,7 @@ export default function Repertoire({ candidates, stages, settings, user, onOpen,
         </div>
         <button className="crm-cta" disabled={choisis.size === 0} onClick={() => setLettre(true)}
           style={{ flex: '0 0 auto', border: 'none', background: choisis.size ? ACCENT : '#D8D2C8', color: '#fff', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: choisis.size ? 'pointer' : 'default', fontFamily: 'inherit' }}>
-          ✉ Écrire à {choisis.size || 'la sélection'}
+          ✉ Écrire à {choisis.size || 'la sélection'}{lieu && choisis.size > 0 ? ` · ${lieux.find(([k]) => k === lieu)?.[1].label ?? ''}` : ''}
         </button>
       </div>
 
@@ -131,6 +107,15 @@ export default function Repertoire({ candidates, stages, settings, user, onOpen,
         {([['tous', 'Tous'], ['encours', 'En cours'], ['sortis', 'Sortis']] as const).map(([k, lbl]) => (
           <button key={k} onClick={() => setStatut(k)} style={onglet(statut === k)}>{lbl}</button>
         ))}
+        {/* Un vrai sélecteur plutôt que la recherche libre : « Namur » tapé à
+            la main ramenait aussi les notes qui contiennent le mot. */}
+        {lieux.length > 0 && (
+          <select value={lieu} onChange={(e) => { setLieu(e.target.value); setChoisis(new Set()) }} title="Filtrer par emplacement visé"
+            style={{ ...champ, width: 'auto', minWidth: 190, padding: '9px 12px', fontSize: '12.5px', fontWeight: 600, appearance: 'auto', cursor: 'pointer' }}>
+            <option value="">Tous les lieux ({candidates.length})</option>
+            {lieux.map(([k, v]) => <option key={k} value={k}>{v.label} ({v.n})</option>)}
+          </select>
+        )}
         {avecMail.length > 0 && (
           <button onClick={basculerTout} style={onglet(false)}>{tousChoisis ? 'Tout décocher' : `Tout cocher (${avecMail.length})`}</button>
         )}
@@ -193,105 +178,13 @@ export default function Repertoire({ candidates, stages, settings, user, onOpen,
       </div>
 
       {lettre && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div onClick={() => !envoi && setLettre(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
-          <div style={{ position: 'relative', width: 'min(680px, 96vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '22px 24px 20px', boxShadow: '0 20px 60px rgba(20,19,18,.3)', fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220' }}>
-            <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 5 }}>Lettre d'information</div>
-            <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 4 }}>À {choisis.size} candidat{choisis.size > 1 ? 's' : ''}</div>
-            <div style={{ fontSize: '12px', color: '#8A847C', marginBottom: 16, lineHeight: 1.55 }}>
-              Variables : <b>{'{prenom}'}</b>, <b>{'{nom}'}</b>, <b>{'{email}'}</b>. Chaque envoi est personnalisé et tracé dans le fil du candidat. Une adresse présente sur deux fiches ne reçoit qu'un exemplaire.
-            </div>
-            <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Objet</label>
-            <input value={sujet} onChange={(e) => setSujet(e.target.value)} style={{ ...champ, fontWeight: 600, marginBottom: 14 }} placeholder="Des nouvelles de L'Atelier By" />
-            <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Message</label>
-            <textarea ref={corpsRef} value={corps} onChange={(e) => setCorps(e.target.value)} rows={10}
-              style={{ ...champ, lineHeight: 1.6, resize: 'vertical' }}
-              placeholder={"Bonjour {prenom},\n\n…\n\nL'équipe L'Atelier By"} />
-            <div style={{ fontSize: '11px', color: '#B8B2A8', margin: '7px 2px 0', lineHeight: 1.5 }}>
-              Le message part dans l'habillage HTML de la marque. Une ligne qui n'est qu'une adresse devient un bouton.
-            </div>
-            {/* Variables : cliquables, insérées au curseur. */}
-            <div style={{ marginTop: 10 }}>
-              <div style={{ fontSize: '11px', color: '#B8B2A8', marginBottom: 6 }}>Variables — cliquez pour insérer au curseur :</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {[
-                  ['prenom', 'Prénom du candidat'],
-                  ['nom', 'Nom complet'],
-                  ['email', 'Son adresse e-mail'],
-                  ['formulaire', 'Lien vers le questionnaire choisi ci-dessous — propre à chaque destinataire'],
-                ].map(([k, aide]) => (
-                  <button key={k} type="button" title={aide} onClick={() => inserer(`{${k}}`)}
-                    style={{ fontSize: '11px', background: '#F4EFE8', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontFamily: 'ui-monospace,Menlo,monospace' }}>{`{${k}}`}</button>
-                ))}
-              </div>
-            </div>
-
-            {/* Questionnaire : un lien NOMINATIF par destinataire — un lien
-                unique partagé à toute la liste enregistrerait toutes les
-                réponses sur la même personne. */}
-            <div style={{ marginTop: 14 }}>
-              <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Joindre un questionnaire</label>
-              <select value={formId} onChange={(e) => setFormId(e.target.value === '' ? '' : Number(e.target.value))} style={{ ...champ, appearance: 'auto', cursor: 'pointer' }}>
-                <option value="">— aucun —</option>
-                {forms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-              </select>
-              {formId !== '' && (
-                <div style={{ fontSize: '11.5px', color: '#5C5950', marginTop: 6, lineHeight: 1.5 }}>
-                  Chaque candidat reçoit <b>son propre lien</b>, valable 60 jours. Placez <code style={{ fontFamily: 'ui-monospace,monospace' }}>{'{formulaire}'}</code> dans le message pour choisir où il apparaît — sinon il est ajouté en bouton, en pied.
-                </div>
-              )}
-            </div>
-
-            {/* Documents : les mêmes pour tout le monde. */}
-            <div style={{ marginTop: 14 }}>
-              <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>
-                Joindre un document {docsChoisis.length > 0 && <span style={{ color: ACCENT, fontWeight: 600 }}>· {docsChoisis.length} sur 5</span>}
-              </label>
-              {docs.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8' }}>Aucun document disponible (onglet Documents).</div>}
-              {docs.length > 0 && (
-                <div style={{ maxHeight: 150, overflowY: 'auto', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {docs.map((d) => {
-                    const on = docsChoisis.includes(d.id)
-                    const plein = !on && docsChoisis.length >= 5
-                    return (
-                      <label key={d.id} title={plein ? 'Cinq pièces jointes au maximum' : ''} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: plein ? 'default' : 'pointer', opacity: plein ? 0.45 : 1 }}>
-                        <input type="checkbox" checked={on} disabled={plein}
-                          onChange={() => setDocsChoisis((xs) => on ? xs.filter((x) => x !== d.id) : [...xs, d.id])}
-                          style={{ marginTop: 2, accentColor: ACCENT }} />
-                        <span style={{ fontSize: '12.5px', color: '#3A3833', lineHeight: 1.45 }}>
-                          {d.name}
-                          {d.prospect && <span style={{ color: '#8A847C' }}> · {d.prospect}</span>}
-                        </span>
-                      </label>
-                    )
-                  })}
-                </div>
-              )}
-              {docsChoisis.some((id) => docs.find((d) => d.id === id)?.prospect) && (
-                <div style={{ fontSize: '11.5px', color: ACCENT, marginTop: 6, lineHeight: 1.5, fontWeight: 600 }}>
-                  ⚠ Un des documents choisis a été généré pour un candidat précis : il partira tel quel à TOUTE la liste.
-                </div>
-              )}
-            </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
-              <button onClick={() => setApercu((a) => !a)} style={onglet(apercu)}>{apercu ? "Masquer l'aperçu" : "Voir l'aperçu"}</button>
-            </div>
-            {apercu && (
-              <div style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, overflow: 'hidden', marginTop: 12 }}>
-                <div style={{ padding: '11px 14px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.1)', fontSize: '14px', fontWeight: 600 }}>{sujet.trim() || <span style={{ color: '#B8B2A8' }}>(sans objet)</span>}</div>
-                <iframe title="aperçu-lettre" srcDoc={applyMailLayout(settings?.mailLayout, textToEmailHtml(corps.replace(/\{prenom\}/g, 'Marie').replace(/\{nom\}/g, 'Marie Dupont')))} sandbox="" style={{ width: '100%', height: '38vh', border: 'none', background: '#fff', display: 'block' }} />
-              </div>
-            )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
-              <button disabled={envoi} onClick={() => setLettre(false)} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
-              <button disabled={envoi || !sujet.trim() || !corps.trim()} onClick={envoyer}
-                style={{ border: 'none', background: envoi || !sujet.trim() || !corps.trim() ? '#D8D2C8' : ACCENT, color: '#fff', borderRadius: 999, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: envoi ? 'default' : 'pointer', fontFamily: 'inherit' }}>
-                {envoi ? 'Envoi en cours…' : `Envoyer à ${choisis.size}`}
-              </button>
-            </div>
-            <div style={{ fontSize: '10.5px', color: '#B8B2A8', textAlign: 'right', marginTop: 8 }}>Envoyé par {user || 'vous'}</div>
-          </div>
-        </div>
+        <EcrireGroupe
+          destinataires={candidates.filter((c) => (c.email ?? '').trim() !== '' && choisis.has(c.email!.trim().toLowerCase()))}
+          titre={lieu ? (lieux.find(([k]) => k === lieu)?.[1].label ?? 'la sélection') : 'la sélection'}
+          settings={settings} user={user}
+          onClose={() => { setLettre(false); setChoisis(new Set()) }}
+          onFlash={onFlash}
+        />
       )}
     </div>
   )

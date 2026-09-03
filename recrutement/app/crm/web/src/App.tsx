@@ -41,6 +41,7 @@ import { listImmersions, type ImmersionDay } from './api'
 import Consultants from './Consultants'
 import FrDateTimeInput, { FrDateInput } from './FrDateTimeInput'
 import Implantations from './Implantations'
+import EcrireGroupe from './EcrireGroupe'
 
 const ACCENT = '#8D1D2C'
 const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
@@ -359,6 +360,9 @@ export default function App() {
   // « Ouvrir l'implantation » depuis la modale d'un emplacement : le dossier
   // à sélectionner en arrivant sur l'écran Implantations.
   const [implFocus, setImplFocus] = useState<string | null>(null)
+  /* Informer tout un emplacement : la tuile porte le bouton, le composeur
+     est le même que celui du Répertoire (un seul texte, deux canaux). */
+  const [groupe, setGroupe] = useState<{ titre: string; fiches: Candidate[] } | null>(null)
   // Candidat pour lequel l'agenda doit ouvrir un brouillon de rendez-vous —
   // posé par la file du jour, consommé par l'écran Rendez-vous.
   const [apptFocus, setApptFocus] = useState<string | null>(null)
@@ -2108,6 +2112,16 @@ export default function App() {
                         })}
                         {z.list.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 10px' }}>Aucun candidat positionné.</div>}
                       </div>
+                      {/* Informer tout l'emplacement d'un coup : c'est le geste
+                          qu'on vient faire ici (une ouverture, une séance
+                          d'information), et il n'existait nulle part. */}
+                      {z.list.length > 0 && (
+                        <button onClick={() => setGroupe({ titre: z.name, fiches: z.list.map((x) => x.c) })}
+                          title={`Écrire aux ${z.list.length} candidats de ${z.name} — e-mail ou SMS`}
+                          style={{ marginTop: 14, width: '100%', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                          ✉ Écrire aux {z.list.length} candidat{z.list.length > 1 ? 's' : ''}
+                        </button>
+                      )}
                     </div>
                   ))
                 })()}
@@ -3531,6 +3545,11 @@ export default function App() {
           </div>
         )}
       </div>
+
+      {groupe && (
+        <EcrireGroupe destinataires={groupe.fiches} titre={groupe.titre} settings={settings} user={user?.name ?? ''}
+          onClose={() => setGroupe(null)} onFlash={showFlash} />
+      )}
 
       {/* PRINT DOSSIER */}
       <div className="crm-print" style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220' }}>
