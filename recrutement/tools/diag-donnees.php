@@ -23,7 +23,15 @@ try {
     exit;
 }
 
-echo "— Ce que contient la base —\n";
+echo "— Tables sensibles —\n";
+foreach (['crm_candidates', 'crm_candidate_docs', 'crm_notes', 'crm_stages'] as $t) {
+    try {
+        $ok = (bool) $pdo->query("SHOW TABLES LIKE " . $pdo->quote($t))->fetch();
+        printf("  %-24s : %s\n", $t, $ok ? 'présente' : 'MANQUANTE');
+    } catch (Throwable $e) { printf("  %-24s : ERREUR %s\n", $t, $e->getMessage()); }
+}
+
+echo "\n— Ce que contient la base —\n";
 $compteurs = [
     'candidats — total'     => 'SELECT COUNT(*) FROM crm_candidates',
     'candidats — actifs'    => 'SELECT COUNT(*) FROM crm_candidates WHERE closed = 0',
