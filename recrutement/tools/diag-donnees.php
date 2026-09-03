@@ -63,6 +63,16 @@ try {
     }
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
 
+echo "\n— Dernières notifications « Micro-module » (corps réel) —\n";
+try {
+    foreach ($pdo->query("SELECT created_at, subject, body FROM crm_messages
+                          WHERE tags LIKE '%Micro-module%' ORDER BY id DESC LIMIT 3") as $r) {
+        echo "  ── {$r['created_at']} · {$r['subject']}\n";
+        foreach (preg_split('/\r?\n/', (string) $r['body']) as $l) echo "     $l\n";
+        echo "\n";
+    }
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+
 echo "\n— Réglages liés à la clôture automatique —\n";
 try {
     $s = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
