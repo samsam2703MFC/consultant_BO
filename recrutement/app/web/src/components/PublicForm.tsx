@@ -70,8 +70,11 @@ export default function PublicForm({ token }: { token: string }) {
     // Les champs obligatoires sont bloqués ici ET revérifiés par le serveur :
     // un formulaire se contourne toujours depuis le navigateur.
     const gap = def.fields.find((f) => {
-      if (!f.required) return false
+      // Le créneau d'abord, et sans condition : c'est LA réponse attendue par
+      // un questionnaire de rendez-vous. Deux dépôts vides le 3 septembre
+      // venaient de ce champ laissé facultatif.
       if (f.ftype === 'rendezvous') return slotId <= 0
+      if (!f.required) return false
       const v = answers[f.id]
       return Array.isArray(v) ? v.length === 0 : !String(v ?? '').trim()
     })

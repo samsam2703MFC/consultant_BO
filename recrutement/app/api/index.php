@@ -524,8 +524,11 @@ function form_submit(int $cid, int $formId, array $b): array
             }
         }
         $slot = rdv_book($wanted, $email, $candName);
-        if ($slot) $values[$rdvField] = rdv_when($slot) . ((string) $slot['location'] !== '' ? ' · ' . $slot['location'] : '');
+        rdv_exiger($rdvField, $wanted, $slot, $def);
+        $values[$rdvField] = rdv_when($slot) . ((string) $slot['location'] !== '' ? ' · ' . $slot['location'] : '');
     }
+
+    form_exiger_non_vide($values);
 
     // Premier envoi ou correction ? Les deux préviennent le consultant — une
     // correction silencieuse lui ferait lire des réponses périmées. L'objet
@@ -598,6 +601,44 @@ function chat_notify_consultant(array $c, string $email, string $preview): void
  * pas de compte — et c'est devenu le chemin normal. La notification n'y
  * partait pas du tout : personne n'était prévenu.
  */
+/**
+ * Un rendez-vous demandé DOIT être réservé — sinon on refuse le dépôt.
+ *
+ * Le créneau ne voyage pas dans « answers » mais dans « slot » : la première
+ * boucle écrivait donc une valeur VIDE pour ce champ, et l'absence de créneau
+ * ne déclenchait aucune erreur tant que le champ n'était pas coché
+ * « obligatoire ». Résultat observé le 3 septembre : deux candidats ont validé
+ * « Quand pouvons-nous vous contacter ? » sans rien choisir, la réponse
+ * enregistrée était vide, et le consultant n'avait aucune heure à récupérer.
+ *
+ * Un questionnaire qui pose la question ne peut pas être validé sans réponse :
+ * la case « obligatoire » n'a plus voix au chapitre ici. Et le créneau pris
+ * entre-temps par quelqu'un d'autre se dit, plutôt que de s'enregistrer vide.
+ */
+/** Un questionnaire renvoyé entièrement vide n'est jamais voulu : on refuse.
+ *  Filet indépendant des cases « obligatoire », qu'un champ ajouté demain
+ *  pourrait tout aussi bien ne pas porter. */
+function form_exiger_non_vide(array $values): void
+{
+    foreach ($values as $v) if (trim((string) $v) !== '') return;
+    json_out(['error' => 'incomplete', 'message' => 'Répondez au moins à une question avant de valider.'], 422);
+}
+
+function rdv_exiger(int $rdvField, int $wanted, ?array $slot, array $def): void
+{
+    if ($rdvField <= 0) return;
+    $label = 'Rendez-vous';
+    foreach (($def['fields'] ?? []) as $f) if ((int) $f['id'] === $rdvField) $label = (string) $f['label'];
+    if ($wanted <= 0) {
+        json_out(['error' => 'incomplete', 'field' => $rdvField, 'label' => $label,
+                  'message' => 'Choisissez un créneau avant de valider.'], 422);
+    }
+    if (!$slot) {
+        json_out(['error' => 'slot_taken', 'field' => $rdvField, 'label' => $label,
+                  'message' => "Ce créneau vient d'être pris. Choisissez-en un autre."], 409);
+    }
+}
+
 function form_notify(string $name, string $zone, array $def, string $email, bool $first = true, array $values = []): void
 {
     try {
@@ -985,8 +1026,11 @@ try {
                 }
             }
             $slot = rdv_book($wanted, $email, $candName);
-            if ($slot) $values[$rdvField] = rdv_when($slot) . ((string) $slot['location'] !== '' ? ' · ' . $slot['location'] : '');
+            rdv_exiger($rdvField, $wanted, $slot, $def);
+            $values[$rdvField] = rdv_when($slot) . ((string) $slot['location'] !== '' ? ' · ' . $slot['location'] : '');
         }
+
+        form_exiger_non_vide($values);
 
         ensure_form_answers_schema();
         $pdo = db();

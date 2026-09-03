@@ -62,7 +62,10 @@ export default function FormModal({ formId, onClose, onSaved }: {
     // Contrôle local pour éviter un aller-retour ; le serveur revérifie.
     const missing = def.fields.find((f) => {
       // Le rendez-vous se vérifie sur le créneau retenu, pas sur `values`.
-      if (f.ftype === 'rendezvous') return f.required && slotId <= 0
+      // Un créneau demandé DOIT être choisi, que le champ porte ou non la
+      // case « obligatoire » : valider sans heure ne veut rien dire, et le
+      // serveur refuse désormais aussi (rdv_exiger).
+      if (f.ftype === 'rendezvous') return slotId <= 0
       const v = values[String(f.id)]
       return f.required && (Array.isArray(v) ? v.length === 0 : !String(v ?? '').trim())
     })
