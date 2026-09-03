@@ -3275,6 +3275,37 @@ function ensure_parcours_schema(): void
     if ($done) return;
     $done = true;
     try {
+        /* ---- documents reçus par étape ----
+         * Cette table faisait partie du schéma initial mais n'était créée nulle
+         * part dans le code : disparue du serveur, sa seule absence a rendu
+         * /state impossible à composer et le CRM affichait zéro candidat sur
+         * soixante-seize bien présents. Elle se répare donc d'elle-même comme
+         * toutes les autres. La clé étrangère est tentée puis abandonnée si le
+         * moteur la refuse : mieux vaut la table sans cascade que pas de table. */
+        try {
+        $has = (bool) db()->query("SHOW TABLES LIKE 'crm_candidate_docs'")->fetch();
+        if (!$has) {
+            $cols = 'id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                     candidate_id INT UNSIGNED NOT NULL,
+                     stage_idx    INT UNSIGNED NOT NULL,
+                     doc_name     VARCHAR(160) NOT NULL,
+                     file_name    VARCHAR(200) NOT NULL,
+                     received     TINYINT(1) NOT NULL DEFAULT 1,
+                     uploaded_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP';
+            try {
+                db()->exec("CREATE TABLE IF NOT EXISTS crm_candidate_docs ($cols,
+                    FOREIGN KEY (candidate_id) REFERENCES crm_candidates(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            } catch (Throwable $e) {
+                db()->exec("CREATE TABLE IF NOT EXISTS crm_candidate_docs ($cols,
+                    INDEX idx_cdoc_cand (candidate_id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            }
+        }
+        // Isolé : cette réparation ne doit jamais empêcher les migrations qui
+        // suivent (le try du dessous couvre toute la fonction d'un seul bloc).
+        } catch (Throwable $e) { /* la lecture reste tolérante en aval */ }
+
         // ---- drapeaux d'étape ----
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE 'is_bascule'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_stages ADD COLUMN is_bascule TINYINT(1) NOT NULL DEFAULT 0');
@@ -9794,9 +9825,15 @@ function read_state(): array
         $notesByCand[$n['candidate_id']][] = ['text' => $n['body'], 'private' => (bool) $n['is_private'], 'author' => $n['author'], 'date' => $n['date_label'], 'stageIdx' => isset($n['stage_idx']) && $n['stage_idx'] !== null ? (int) $n['stage_idx'] : null, 'starred' => (bool) ($n['starred'] ?? 0), 'type' => $n['note_type'] ?? null, 'subType' => $n['note_subtype'] ?? null];
     }
     $docsByCand = [];
-    foreach ($pdo->query('SELECT * FROM crm_candidate_docs')->fetchAll() as $d) {
-        $docsByCand[$d['candidate_id']][$d['stage_idx'] . '|' . $d['doc_name']] = ['received' => (bool) $d['received'], 'file' => $d['file_name']];
-    }
+    // Lecture tolérante : l'état des documents reçus est un confort, pas la
+    // colonne vertébrale du CRM. S'il devient illisible, on rend quand même
+    // les fiches — un consultant préfère ses candidats sans les coches à un
+    // écran vide (c'est exactement ce qui est arrivé le 3 septembre 2026).
+    try {
+        foreach ($pdo->query('SELECT * FROM crm_candidate_docs')->fetchAll() as $d) {
+            $docsByCand[$d['candidate_id']][$d['stage_idx'] . '|' . $d['doc_name']] = ['received' => (bool) $d['received'], 'file' => $d['file_name']];
+        }
+    } catch (Throwable $e) { /* sans état de dépôt */ }
     // Profil rempli dans le portail candidat (cd_candidates + cd_applications),
     // rattaché par e-mail. Lecture seule et tolérante (tables portail absentes -> ignoré).
     $portalByEmail = [];
