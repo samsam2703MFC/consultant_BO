@@ -60,6 +60,16 @@ export default function Appointments({ candidates, stages, focusProspect, onFocu
   focusProspect?: string | null
   onFocusConsumed?: () => void
 }) {
+  /* Pour QUEL emplacement ce rendez-vous a-t-il lieu ? Le lieu affiché est
+     celui de la rencontre (souvent le magasin pilote, le même pour tout le
+     monde) ; l'emplacement visé par le candidat, lui, est ce qui distingue
+     un dossier d'un autre. On le lit sur la fiche, jamais sur le rendez-vous. */
+  const zoneOf = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const c of candidates) if (c.zone) m.set(c.name, c.zone)
+    return (nom: string) => m.get(nom) ?? ''
+  }, [candidates])
+
   /** Délai de la priorité, tel que réglé dans Paramètres (« 15 jours »…). */
   const [items, setItems] = useState<Appointment[]>([])
   const [loading, setLoading] = useState(true)
@@ -235,10 +245,10 @@ export default function Appointments({ candidates, stages, focusProspect, onFocu
         <>
           {/* Aujourd'hui, demain, la semaine, plus tard : « À venir » mettait
               demain et dans trois mois sur le même plan. */}
-          {today.length > 0 && <Section title={`Aujourd'hui (${today.length})`} rows={today} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} />}
-          {tomorrow.length > 0 && <Section title={`Demain (${tomorrow.length})`} rows={tomorrow} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} />}
-          {week.length > 0 && <Section title={`Cette semaine (${week.length})`} rows={week} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} />}
-          {later.length > 0 && <Section title={`Plus tard (${later.length})`} rows={later} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} />}
+          {today.length > 0 && <Section title={`Aujourd'hui (${today.length})`} rows={today} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} zoneOf={zoneOf} />}
+          {tomorrow.length > 0 && <Section title={`Demain (${tomorrow.length})`} rows={tomorrow} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} zoneOf={zoneOf} />}
+          {week.length > 0 && <Section title={`Cette semaine (${week.length})`} rows={week} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} zoneOf={zoneOf} />}
+          {later.length > 0 && <Section title={`Plus tard (${later.length})`} rows={later} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} zoneOf={zoneOf} />}
           {today.length + tomorrow.length + week.length + later.length === 0 && (
             <div style={{ fontSize: '13.5px', color: '#8A847C', padding: '10px 2px 22px' }}>
               Aucun rendez-vous à venir{q || fType !== 'tous' ? ' pour ce filtre' : ''}.
@@ -248,12 +258,12 @@ export default function Appointments({ candidates, stages, focusProspect, onFocu
               — un an d'historique déroulait des centaines de lignes. */}
           {annules.length > 0 && (
             <Repli titre={`Annulés (${annules.length})`} ouvert={voirAnnules} onToggle={() => setVoirAnnules((v) => !v)}>
-              <Section title="" rows={annules} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} dim />
+              <Section title="" rows={annules} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} zoneOf={zoneOf} dim />
             </Repli>
           )}
           {past.length > 0 && (
             <Repli titre={`Passés (${past.length})`} ouvert={voirPasses} onToggle={() => setVoirPasses((v) => !v)}>
-              <Section title="" rows={voirPasses ? past.slice(0, 40) : []} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} dim />
+              <Section title="" rows={voirPasses ? past.slice(0, 40) : []} onEdit={openEdit} onDelete={onDelete} onStatut={setStatut} zoneOf={zoneOf} dim />
               {past.length > 40 && <div style={{ fontSize: '12px', color: '#B8B2A8', padding: '0 2px 10px' }}>40 plus récents affichés sur {past.length}.</div>}
             </Repli>
           )}
@@ -291,9 +301,9 @@ function Repli({ titre, ouvert, onToggle, children }: { titre: string; ouvert: b
   )
 }
 
-function Section({ title, rows, onEdit, onDelete, onStatut, dim }: {
+function Section({ title, rows, onEdit, onDelete, onStatut, zoneOf, dim }: {
   title: string; rows: Appointment[]; onEdit: (a: Appointment) => void; onDelete: (a: Appointment) => void
-  onStatut: (a: Appointment, s: ApptStatus) => void; dim?: boolean
+  onStatut: (a: Appointment, s: ApptStatus) => void; zoneOf: (nom: string) => string; dim?: boolean
 }) {
   // Group by calendar day.
   const groups = useMemo(() => {
@@ -314,7 +324,7 @@ function Section({ title, rows, onEdit, onDelete, onStatut, dim }: {
           <div key={day}>
             <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#5C5950', textTransform: 'capitalize', marginBottom: 8 }}>{fmtDay(toDate(day + ' 00:00:00'))}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {list.map((a) => <ApptRow key={a.id} a={a} onEdit={onEdit} onDelete={onDelete} onStatut={onStatut} />)}
+              {list.map((a) => <ApptRow key={a.id} a={a} onEdit={onEdit} onDelete={onDelete} onStatut={onStatut} zone={zoneOf(a.prospect ?? '')} />)}
             </div>
           </div>
         ))}
@@ -323,8 +333,11 @@ function Section({ title, rows, onEdit, onDelete, onStatut, dim }: {
   )
 }
 
-function ApptRow({ a, onEdit, onDelete, onStatut }: {
-  a: Appointment; onEdit: (a: Appointment) => void; onDelete: (a: Appointment) => void; onStatut: (a: Appointment, s: ApptStatus) => void
+function ApptRow({ a, onEdit, onDelete, onStatut, zone }: {
+  a: Appointment; onEdit: (a: Appointment) => void; onDelete: (a: Appointment) => void
+  onStatut: (a: Appointment, s: ApptStatus) => void
+  /** Emplacement visé par le candidat — vide s'il n'en a pas encore choisi. */
+  zone: string
 }) {
   const start = toDate(a.startsAt)
   const end = a.endsAt ? toDate(a.endsAt) : null
@@ -371,6 +384,14 @@ function ApptRow({ a, onEdit, onDelete, onStatut }: {
           {a.apptType === 'visio' && a.meetUrl && <> · <a href={a.meetUrl} target="_blank" rel="noreferrer" style={{ color: '#4B3F7A', fontWeight: 600, textDecoration: 'none' }}>lien visio</a></>}
           {invites.length > 0 && <span> · <b style={{ fontWeight: 600, color: '#4B3F7A' }}>👤 {invites.length} invité{invites.length > 1 ? 's' : ''}</b></span>}
         </div>
+      </div>
+      {/* Colonne FIXE (règle client) : l'emplacement reste aligné d'une ligne à
+          l'autre, quelle que soit la longueur du titre ou du lieu de rencontre. */}
+      <div style={{ flex: '0 0 auto', width: 152, textAlign: 'right', paddingRight: 4 }}>
+        {zone
+          ? <span title={`Emplacement visé par le candidat : ${zone}`}
+              style={{ display: 'inline-block', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'middle', background: '#F4EFE7', color: '#5C5950', border: '1px solid rgba(35,34,32,.08)', borderRadius: 999, padding: '3px 10px', fontSize: '11.5px', fontWeight: 600 }}>{zone}</span>
+          : <span title="Aucun emplacement choisi sur la fiche du candidat" style={{ fontSize: '11.5px', color: '#D2CCC2' }}>—</span>}
       </div>
       <div style={{ flex: '0 0 auto', display: 'flex', gap: 7 }}>
         {/* Inviter quelqu'un d'autre : le conjoint, un franchisé, un collègue.
