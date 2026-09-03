@@ -551,7 +551,7 @@ function form_submit(int $cid, int $formId, array $b): array
         rdv_record($slot, $email, $candName, (string) $def['name']);
         rdv_confirm($slot, $email, $candName, rdv_phone($email));
     }
-    form_notify_consultant($cid, $def, $email, $firstSubmit);
+    form_notify_consultant($cid, $def, $email, $firstSubmit, $values);
     return ['ok' => true, 'submittedAt' => form_submitted_at($formId, $email), 'rendezvous' => $slot ? rdv_when($slot) : null];
 }
 
@@ -598,7 +598,7 @@ function chat_notify_consultant(array $c, string $email, string $preview): void
  * pas de compte — et c'est devenu le chemin normal. La notification n'y
  * partait pas du tout : personne n'était prévenu.
  */
-function form_notify(string $name, string $zone, array $def, string $email, bool $first = true): void
+function form_notify(string $name, string $zone, array $def, string $email, bool $first = true, array $values = []): void
 {
     try {
         $zone = trim($zone) !== '' ? trim($zone) : 'localisation non renseignée';
@@ -613,6 +613,32 @@ function form_notify(string $name, string $zone, array $def, string $email, bool
         $vars = ['{nom}' => $name, '{zone}' => $zone, '{formulaire}' => (string) $def['name'], '{email}' => $email, '{lien}' => $link];
         $subject = strtr($subjTpl, $vars) . ($first ? '' : ' (réponses mises à jour)');
         $body = strtr($bodyTpl, $vars) . ($first ? '' : "\n\nIl s'agit d'une mise à jour de réponses déjà envoyées.");
+
+        /* LES RÉPONSES, dans l'e-mail. Elles n'y étaient pas : le consultant
+         * apprenait qu'un questionnaire était rempli sans pouvoir en lire un
+         * mot, et devait ouvrir le CRM pour la moindre vérification — un
+         * aller-retour pour, la plupart du temps, trois lignes. */
+        $lignes = [];
+        $creneau = '';
+        foreach (($def['fields'] ?? []) as $f) {
+            $v = trim((string) ($values[(int) $f['id']] ?? ''));
+            if ($v === '') continue;
+            $lib = trim((string) ($f['label'] ?? ''));
+            // Une date ou un créneau proposé : on le remonte en tête, c'est
+            // sur lui que porte l'action (poser le rendez-vous).
+            if (in_array((string) ($f['ftype'] ?? ''), ['rendezvous', 'datetime', 'date'], true) && $creneau === '') $creneau = $v;
+            // « Quand êtes-vous disponible ? : 19h » se lit mal : une étiquette
+            // qui pose déjà une question n'a pas besoin des deux-points.
+            $sep = $lib === '' ? '' : (preg_match('/[?:]$/u', $lib) ? ' ' : ' : ');
+            $lignes[] = '• ' . $lib . $sep . str_replace("\n", ' / ', mb_substr($v, 0, 400));
+        }
+        if ($lignes) {
+            $body .= "\n\nSes réponses :\n" . implode("\n", $lignes);
+        }
+        if ($creneau !== '') {
+            $body .= "\n\n📅 Il propose : " . $creneau
+                . "\nLe lien ci-dessous ouvre ses réponses ; le bouton « Mettre à l'agenda » y crée le rendez-vous.";
+        }
         // Modèle sans {lien} : le bouton d'accès direct est ajouté en pied d'e-mail.
         if ($link !== '' && strpos($bodyTpl, '{lien}') === false) {
             $body .= "\n\n👉 Ouvrir la fiche & voir les réponses : " . $link;
@@ -636,14 +662,14 @@ function form_notify(string $name, string $zone, array $def, string $email, bool
 
 /** Même notification, depuis l'espace candidat : le nom et la zone viennent
  *  de sa fiche portail. */
-function form_notify_consultant(int $cid, array $def, string $email, bool $first = true): void
+function form_notify_consultant(int $cid, array $def, string $email, bool $first = true, array $values = []): void
 {
     try {
         $c = candidate_row($cid);
         form_notify(
             trim((string) ($c['first_name'] ?? '') . ' ' . (string) ($c['last_name'] ?? '')),
             (string) ($c['zone'] ?? ''),
-            $def, $email, $first
+            $def, $email, $first, $values
         );
     } catch (Throwable $e) { /* la notification ne bloque jamais la réponse */ }
 }
@@ -983,7 +1009,7 @@ try {
         form_score_enqueue($fid, $email, 'Questionnaire public');
         // Le consultant est prévenu — le chemin public ne le faisait pas, alors
         // que c'est par lui que passent désormais la plupart des réponses.
-        form_notify($candName, crm_zone_for($email), $def, $email, $tok['used_at'] === null);
+        form_notify($candName, crm_zone_for($email), $def, $email, $tok['used_at'] === null, $values);
         if ($slot) {
             rdv_record($slot, $email, $candName, (string) $def['name']);
             rdv_confirm($slot, $email, $candName, rdv_phone($email));

@@ -59,6 +59,11 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
   const [formId, setFormId] = useState<number | ''>('')
   const [modeles, setModeles] = useState<MsgTemplate[]>([])
   const [modeleId, setModeleId] = useState<number | ''>('')
+  /* Les dossiers arrêtés sont écartés PAR DÉFAUT (décision client) : informer
+     d'une ouverture quelqu'un dont on a clos le parcours se lit comme une
+     maladresse. La case les rend visibles et les ramène en un clic — écarter
+     en silence serait le vrai défaut. */
+  const [inclureClos, setInclureClos] = useState(false)
   const corpsRef = useRef<HTMLTextAreaElement | null>(null)
   const smsRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -68,12 +73,16 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
     listMsgTemplates().then(setModeles)
   }, [])
 
+  const clos = useMemo(() => destinataires.filter((c) => !!c.closed), [destinataires])
+  /** Les fiches réellement visées, une fois les dossiers arrêtés écartés. */
+  const vises = useMemo(() => (inclureClos ? destinataires : destinataires.filter((c) => !c.closed)), [destinataires, inclureClos])
+
   // Qui est joignable, et par quoi. Les deux nombres sont affichés côte à côte :
   // le consultant choisit son canal en connaissance de cause.
-  const avecMail = useMemo(() => destinataires.filter((c) => (c.email ?? '').trim() !== ''), [destinataires])
-  const avecTel = useMemo(() => destinataires.filter((c) => (c.phone ?? '').trim() !== ''), [destinataires])
-  const sansMail = destinataires.length - avecMail.length
-  const sansTel = destinataires.length - avecTel.length
+  const avecMail = useMemo(() => vises.filter((c) => (c.email ?? '').trim() !== ''), [vises])
+  const avecTel = useMemo(() => vises.filter((c) => (c.phone ?? '').trim() !== ''), [vises])
+  const sansMail = vises.length - avecMail.length
+  const sansTel = vises.length - avecTel.length
   const cible = canal === 'email' ? avecMail : avecTel
 
   const modelesDuCanal = modeles.filter((m) => m.canal === canal)
@@ -174,7 +183,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
 
         <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 5 }}>Informer un groupe</div>
         <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 4 }}>
-          À {destinataires.length} candidat{destinataires.length > 1 ? 's' : ''} · {titre}
+          À {vises.length} candidat{vises.length > 1 ? 's' : ''} · {titre}
         </div>
         <div style={{ fontSize: '12px', color: '#8A847C', marginBottom: 14, lineHeight: 1.6 }}>
           <b>{avecMail.length}</b> ont une adresse e-mail · <b>{avecTel.length}</b> ont un mobile.
@@ -190,9 +199,18 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
         {(canal === 'email' ? sansMail : sansTel) > 0 && (
           <div style={{ fontSize: '11.5px', color: '#8A6215', background: '#FBF6EC', border: '1px solid #EAD9B8', borderRadius: 10, padding: '8px 12px', marginTop: 8, lineHeight: 1.5 }}>
             {canal === 'email'
-              ? <><b>{sansMail}</b> candidat{sansMail > 1 ? 's n’ont' : ' n’a'} pas d’adresse e-mail : {destinataires.filter((c) => !(c.email ?? '').trim()).map((c) => c.name).slice(0, 6).join(', ')}{sansMail > 6 ? `, +${sansMail - 6}` : ''}.</>
-              : <><b>{sansTel}</b> candidat{sansTel > 1 ? 's n’ont' : ' n’a'} pas de mobile : {destinataires.filter((c) => !(c.phone ?? '').trim()).map((c) => c.name).slice(0, 6).join(', ')}{sansTel > 6 ? `, +${sansTel - 6}` : ''}.</>}
+              ? <><b>{sansMail}</b> candidat{sansMail > 1 ? 's n’ont' : ' n’a'} pas d’adresse e-mail : {vises.filter((c) => !(c.email ?? '').trim()).map((c) => c.name).slice(0, 6).join(', ')}{sansMail > 6 ? `, +${sansMail - 6}` : ''}.</>
+              : <><b>{sansTel}</b> candidat{sansTel > 1 ? 's n’ont' : ' n’a'} pas de mobile : {vises.filter((c) => !(c.phone ?? '').trim()).map((c) => c.name).slice(0, 6).join(', ')}{sansTel > 6 ? `, +${sansTel - 6}` : ''}.</>}
           </div>
+        )}
+
+        {clos.length > 0 && (
+          <label title={clos.map((c) => c.name).slice(0, 12).join(', ')}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: '12px', color: '#5C5950', cursor: 'pointer' }}>
+            <input type="checkbox" checked={inclureClos} onChange={(e) => setInclureClos(e.target.checked)} style={{ accentColor: ACCENT }} />
+            Inclure les <b>{clos.length}</b> dossier{clos.length > 1 ? 's' : ''} arrêté{clos.length > 1 ? 's' : ''}
+            <span style={{ color: '#B8B2A8' }}>— écarté{clos.length > 1 ? 's' : ''} par défaut</span>
+          </label>
         )}
 
         <label style={lbl}>Partir d’un modèle</label>

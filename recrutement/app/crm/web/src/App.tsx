@@ -2115,13 +2115,20 @@ export default function App() {
                       {/* Informer tout l'emplacement d'un coup : c'est le geste
                           qu'on vient faire ici (une ouverture, une séance
                           d'information), et il n'existait nulle part. */}
-                      {z.list.length > 0 && (
-                        <button onClick={() => setGroupe({ titre: z.name, fiches: z.list.map((x) => x.c) })}
-                          title={`Écrire aux ${z.list.length} candidats de ${z.name} — e-mail ou SMS`}
-                          style={{ marginTop: 14, width: '100%', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                          ✉ Écrire aux {z.list.length} candidat{z.list.length > 1 ? 's' : ''}
-                        </button>
-                      )}
+                      {(() => {
+                        // Le bouton annonce le nombre qu'il va RÉELLEMENT
+                        // toucher : les dossiers arrêtés sont écartés par
+                        // défaut dans le composeur (une case les ramène).
+                        const actifs = z.list.filter((x) => !x.c.closed)
+                        if (actifs.length === 0) return null
+                        return (
+                          <button onClick={() => setGroupe({ titre: z.name, fiches: z.list.map((x) => x.c) })}
+                            title={`Écrire aux ${actifs.length} candidats en cours de ${z.name} — e-mail ou SMS. Les dossiers arrêtés sont écartés par défaut.`}
+                            style={{ marginTop: 14, width: '100%', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                            ✉ Écrire aux {actifs.length} candidat{actifs.length > 1 ? 's' : ''}
+                          </button>
+                        )
+                      })()}
                     </div>
                   ))
                 })()}
