@@ -63,6 +63,22 @@ try {
     }
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
 
+echo "\n— Emplacements ↔ fiches d'implantation —\n";
+try {
+    foreach ($pdo->query("SELECT o.id, o.city, o.spot, o.archived, o.created_at, l.crm_loc_code
+                          FROM cd_opportunities o LEFT JOIN crm_loc l ON l.crm_loc_opp_id = o.id
+                          ORDER BY o.id DESC LIMIT 12") as $r) {
+        printf("  opp #%-4s %-22s %-28s %s  → %s\n", $r['id'], mb_substr((string) $r['city'], 0, 22),
+            mb_substr((string) $r['spot'], 0, 28), $r['archived'] ? 'archivé' : 'actif  ',
+            $r['crm_loc_code'] ?: 'AUCUNE FICHE');
+    }
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+try {
+    foreach ($pdo->query("SELECT crm_loc_code, crm_loc_opp_id, crm_loc_ville FROM crm_loc WHERE crm_loc_opp_id IS NULL OR crm_loc_opp_id NOT IN (SELECT id FROM cd_opportunities)") as $r) {
+        printf("  fiche orpheline : %s (opp %s, %s)\n", $r['crm_loc_code'], $r['crm_loc_opp_id'] ?? 'null', $r['crm_loc_ville']);
+    }
+} catch (Throwable $e) { /* sans importance */ }
+
 echo "\n— Questionnaire n°4 : ses champs et les dernières réponses —\n";
 try {
     foreach ($pdo->query('SELECT id, label, ftype, required FROM crm_form_fields WHERE form_id = 4 ORDER BY position, id') as $f) {
