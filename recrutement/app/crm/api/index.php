@@ -8807,7 +8807,14 @@ try {
     if ($method === 'POST' && $path === '/opportunities') {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
-        out(['ok' => true, 'id' => opp_save(null, $b)]);
+        $id = opp_save(null, $b);
+        // La fiche d'implantation (crm_loc) naît AVEC l'emplacement. Elle
+        // n'était semée qu'à l'ouverture de l'écran Implantations : un
+        // emplacement tout neuf n'affichait donc pas ses « chiffres du
+        // dossier » tant que personne n'y était passé. Best-effort et
+        // idempotent — un échec ici ne doit pas faire échouer la création.
+        try { ensure_crm_loc_schema(); crm_loc_seed_from_opportunities(); } catch (Throwable $e) { /* semé plus tard */ }
+        out(['ok' => true, 'id' => $id]);
     }
     if ($method === 'PUT' && preg_match('#^/opportunities/(\d+)$#', $path, $m)) {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);

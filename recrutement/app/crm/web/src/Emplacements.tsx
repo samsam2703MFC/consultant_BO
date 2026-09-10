@@ -37,7 +37,6 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
   // Dossiers d'implantation reliés (crm_loc_opp_id) : la modale lit leurs
   // chiffres au lieu de les ressaisir — zéro donnée redondante.
   const [impls, setImpls] = useState<ImplListItem[]>([])
-  useEffect(() => { void listImplantations().then(setImpls) }, [])
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<Partial<Opportunity> | null>(null)
   const [photoFile, setPhotoFile] = useState<File | null>(null)
@@ -48,8 +47,11 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
   const [mapsKey, setMapsKey] = useState<string>('')
   const fileRef = useRef<HTMLInputElement>(null)
 
-  const load = () => listOpportunities().then(setItems)
-  useEffect(() => { load() }, [])
+  // Les deux listes se rechargent ENSEMBLE : après une création, la fiche
+  // d'implantation vient de naître côté serveur et doit apparaître tout de
+  // suite dans le tiroir — pas au prochain passage sur l'écran.
+  const load = () => Promise.all([listOpportunities().then(setItems), listImplantations().then(setImpls)])
+  useEffect(() => { void load() }, [])
   // Clé Google Maps (Paramètres) → active la recherche d'adresse géolocalisée.
   useEffect(() => { getSettings().then((s) => setMapsKey(s.mapsApiKey || '')) }, [])
 
@@ -184,7 +186,7 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
                       <Field label="Échéance / fin travaux"><input style={input} value={editing.completion ?? ''} onChange={(e) => set({ completion: e.target.value })} placeholder="ex. T4 2026" /></Field>
                       <Field label="CA prévu (an 2)"><input style={input} value={editing.revenue ?? ''} onChange={(e) => set({ revenue: e.target.value })} placeholder="ex. 640 k€" /></Field>
                       <Field label="Investissement"><input style={input} value={editing.investment ?? ''} onChange={(e) => set({ investment: e.target.value })} placeholder="ex. 220 k€" /></Field>
-                      {editing.id != null && <p style={{ gridColumn: '1 / -1', fontSize: '11px', color: '#B8B2A8', margin: 0, lineHeight: 1.5 }}>Pas encore de dossier d'implantation relié : ouvrez l'écran Implantations une fois pour le créer — ces quatre champs seront alors gérés là-bas.</p>}
+                      {editing.id != null && <p style={{ gridColumn: '1 / -1', fontSize: '11px', color: '#B8B2A8', margin: 0, lineHeight: 1.5 }}>Pas encore de dossier d'implantation relié : enregistrez, il sera créé — ces quatre champs seront alors gérés dans l'écran Implantations.</p>}
                     </>
                   )
                 }
