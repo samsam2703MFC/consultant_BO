@@ -65,7 +65,7 @@ try {
 
 echo "\n— Emplacements ↔ fiches d'implantation —\n";
 try {
-    foreach ($pdo->query("SELECT o.id, o.city, o.spot, o.archived, o.created_at, l.crm_loc_code
+    foreach ($pdo->query("SELECT o.id, o.city, o.spot, o.archived, l.crm_loc_code
                           FROM cd_opportunities o LEFT JOIN crm_loc l ON l.crm_loc_opp_id = o.id
                           ORDER BY o.id DESC LIMIT 12") as $r) {
         printf("  opp #%-4s %-22s %-28s %s  → %s\n", $r['id'], mb_substr((string) $r['city'], 0, 22),
