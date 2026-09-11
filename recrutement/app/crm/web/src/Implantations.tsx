@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   listImplantations, getImplantation, saveImplantation, saveImplReseau, listConsultantNames,
   addImplLigne, updateImplLigne, deleteImplLigne, publishImplScenario, saveImplPoste,
-  type ImplListItem, type Implantation, type ImplFour, type ImplReseau,
+  saveImplOverrides, type ImplListItem, type Implantation, type ImplFour, type ImplReseau, type ImplOverride,
 } from './api'
 import type { Candidate } from './data'
-import { OPT, SECTIONS, fmtE, posteBrut, mens, type Champ } from './implref'
+import { OPT, SECTIONS, fmtE, posteBrut, calculerDossier, SOURCE_LABEL, type Champ } from './implref'
 import DossierImpl from './DossierImpl'
 
 /* Back-office des implantations — maquette v4 validée (livraison-implantations.zip).
@@ -76,32 +76,21 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
   // Pas de surcharge locale : toutes les implantations suivent le référentiel réseau.
   const eff = (k: string) => num(d?.reseau.ref[k])
 
-  /* Mêmes formules que la documentation §6 (et le simulateur à terme). */
-  const c = useMemo(() => {
-    if (!d) return null
-    const v = d.v
-    const surfModules = (v.module_cafe ? 50 : 0) + (v.module_producteur ? 50 : 0)
-    const surface = num(v.surface_totale_m2) + surfModules
-    const labo = Math.max(0, num(v.surface_totale_m2) - num(v.surface_vente_m2) - num(v.surface_reserve_m2))
-    const caM = num(v.ca_annuel_plan) / 12
-    let credit = 0, leasing = 0
-    for (const p of d.reseau.postes) {
-      if (p.module === 'cafe' && !v.module_cafe) continue
-      if (p.module === 'producteur' && !v.module_producteur) continue
-      if (p.financement === 'leasing') leasing += posteBrut(p); else credit += posteBrut(p)
-    }
-    const provision = (credit + leasing) * eff('provision_pct') / 100
-    credit += provision
-    const budget = credit + leasing
-    const apport = credit * eff('apport_credit_pct') / 100 + leasing * eff('apport_leasing_pct') / 100
-    const pret = Math.max(0, apport - num(v.apport_candidat))
-    const mCred = mens(credit * (1 - eff('apport_credit_pct') / 100), eff('credit_taux'), eff('credit_duree_mois'))
-    const mLeas = mens(leasing * (1 - eff('apport_leasing_pct') / 100), eff('leasing_taux'), eff('leasing_duree_mois'))
-    const mPret = mens(pret, eff('pret_marque_taux'), eff('pret_marque_duree_mois'))
-    const endet = caM > 0 ? ((mCred + mPret) / caM) * 100 : 0
-    return { surface, labo, caM, budget, credit, leasing, apport, pret, charge: mCred + mLeas + mPret, endet }
-  }, [d])   // eslint-disable-line react-hooks/exhaustive-deps
+  /* LE calcul du dossier vit dans implref.ts (calculerDossier) : l'écran et le
+     dossier PDF lisent la même fonction, donc les mêmes chiffres. Les surcharges
+     de projet (devis, factures) y sont déjà appliquées — tout est « affiné ». */
+  const c = useMemo(() => (d ? calculerDossier(d) : null), [d])
 
+  /** Pose, remplace ou retire (null) une surcharge de projet. */
+  const setOvr = (key: string, o: ImplOverride | null) => {
+    setD((x) => {
+      if (!x) return x
+      const overrides = { ...(x.overrides ?? {}) }
+      if (o) overrides[key] = o; else delete overrides[key]
+      return { ...x, overrides }
+    })
+    setDirty(true)
+  }
   const patch = (fn: (x: Implantation) => void) => { setD((x) => { if (!x) return x; const y = { ...x, v: { ...x.v }, fours: [...x.fours] }; fn(y); return y }); setDirty(true) }
 
   /* Complétude par section (prop 3) : champs saisissables remplis / total —
@@ -135,9 +124,12 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
     if (!d || busy) return
     setBusy(true); setMsg('')
     const ok = await saveImplantation(d.v.id, { v: d.v, fours: d.fours })
+    // Les surcharges partent dans le même geste : un « Enregistrer » qui ne
+    // sauverait que la moitié de l'écran serait un piège.
+    const ovrOk = ok ? (await saveImplOverrides(d.v.id, d.overrides ?? {})) !== null : false
     setBusy(false)
-    setMsg(ok ? '✓ Enregistré' : "Échec de l'enregistrement — vérifiez la connexion.")
-    if (ok) { setDirty(false); void listImplantations().then(setList) }
+    setMsg(ok && ovrOk ? '✓ Enregistré' : ok ? 'Fiche enregistrée, mais pas les montants affinés — réessayez.' : "Échec de l'enregistrement — vérifiez la connexion.")
+    if (ok && ovrOk) { setDirty(false); void listImplantations().then(setList) }
   }
 
   const plafond = eff('plafond_endettement')
@@ -227,8 +219,8 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
               style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#fff', border: '1px solid rgba(35,34,32,.18)', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
               <Ic d={IC_DOC} size={14} />Dossier complet
             </button>
-            {(tab === 'impl' || tab === 'invest') && <span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 999, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>}
-            {(tab === 'impl' || tab === 'invest') && <button onClick={save} disabled={busy || !d} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 22px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>}
+            {(tab === 'impl' || tab === 'invest' || tab === 'exploit') && <span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 999, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>}
+            {(tab === 'impl' || tab === 'invest' || tab === 'exploit') && <button onClick={save} disabled={busy || !d} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 22px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>}
           </div>
         )}
       </div>
@@ -262,7 +254,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
               ['Statut', String(d.v.statut ?? '—'), ''],
               ['Surface', c.surface.toLocaleString('fr-BE') + ' m²', ''],
               ['CA plan', fmtE(c.caM) + ' / mois', ''],
-              ['Budget reconstitué', fmtE(c.budget), ''],
+              [c.nbAffines ? 'Budget affiné' : 'Budget reconstitué', fmtE(c.budget) + (c.nbAffines ? ` (réf. ${fmtE(c.budgetRef)})` : ''), ''],
               ['Apport exigé', fmtE(c.apport), ''],
               ['Endettement', c.endet.toFixed(1).replace('.', ',') + ' % / plafond ' + plafond + ' %', c.endet > plafond ? '#9B2C2C' : '#1A6629'],
             ] as const).map(([l, v, col]) => (
@@ -362,7 +354,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
       {tab === 'invest' && d && c && (
         <>
         <div style={card}>
-          <div style={introS}>Estimation recalculée en direct depuis le compteur de surfaces et le plan de CA du dossier (formules de la documentation §6). Seul l'apport du candidat se saisit ; « Publier le scénario » fige ces montants — c'est ce que lisent l'espace candidat et le simulateur.</div>
+          <div style={introS}>Estimation recalculée en direct depuis le compteur de surfaces et le plan de CA du dossier (formules de la documentation §6). L'apport du candidat se saisit ici, les devis et factures ligne à ligne ci-dessous ; « Publier le scénario » fige les montants affinés — c'est ce que lisent l'espace candidat et le simulateur.</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '14px 22px' }}>
             {([['investissement_total', 'Investissement total', fmtE(c.budget)],
               ['credit_montant', 'Crédit bancaire', fmtE(c.credit)],
@@ -408,39 +400,67 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
               Modifier dans le Catalogue des postes →
             </button>
           </h3>
-          <div style={introS}>Chaque montant est la somme des lignes du poste (quantité × prix net). Les postes de module grisés ne comptent pas : leur module n'est pas activé dans le compteur de surfaces de ce dossier.</div>
+          <div style={introS}>Le référentiel donne l'estimation (somme des lignes du catalogue). Dès qu'un devis ou une facture arrive, saisissez-le dans « Réel du projet » et dites d'où il vient : le budget, l'apport exigé et l'endettement se recalculent sur l'affiné. Case vide = référentiel.</div>
           {(() => {
             const finLbl: Record<string, string> = { credit: 'Crédit', leasing: 'Leasing', garantie: 'Garantie locative', ligne_credit: 'Ligne de crédit', pret_marque: 'Prêt de la marque' }
-            const rows = d.reseau.postes.map((p) => ({
-              p,
-              excluded: (p.module === 'cafe' && !d.v.module_cafe) || (p.module === 'producteur' && !d.v.module_producteur),
-              brut: posteBrut(p),
-            }))
-            const base = rows.filter((r) => !r.excluded && r.p.code !== 'provision').reduce((s, r) => s + r.brut, 0)
-            const provision = base * eff('provision_pct') / 100
+            const ecart = (x: number) => x === 0 ? <span style={{ color: '#B8B2A8' }}>0 €</span> : <span style={{ color: x < 0 ? '#1A6629' : '#9B2C2C', fontWeight: 700 }}>{x < 0 ? '− ' : '+ '}{fmtE(Math.abs(x))}</span>
             return (
               <div>
-                {rows.map(({ p, excluded, brut }) => {
+                {/* En-tête de colonnes — largeurs FIXES, alignées ligne à ligne. */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 2px 6px', borderBottom: '1px solid #EFEAE2' }}>
+                  <span style={{ flex: 1, ...th, padding: 0, border: 'none' }}>Poste</span>
+                  <span style={{ width: 118, flex: '0 0 auto', ...th, padding: 0, border: 'none', textAlign: 'center' }}>Financement</span>
+                  <span style={{ width: 96, flex: '0 0 auto', ...th, padding: 0, border: 'none', textAlign: 'right' }}>Référentiel</span>
+                  <span style={{ width: 112, flex: '0 0 auto', ...th, padding: 0, border: 'none', textAlign: 'right' }}>Réel du projet</span>
+                  <span style={{ width: 96, flex: '0 0 auto', ...th, padding: 0, border: 'none' }}>Source</span>
+                  <span style={{ width: 88, flex: '0 0 auto', ...th, padding: 0, border: 'none', textAlign: 'right' }}>Écart</span>
+                </div>
+                {c.postes.map(({ p, exclu, ref, retenu, ovr }) => {
                   const isProv = p.code === 'provision'
-                  const montant = isProv ? provision : brut
+                  const key = 'poste:' + p.code
                   return (
-                    <div key={p.code} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 2px', borderBottom: '1px solid #F5F1EA', opacity: excluded ? 0.45 : 1 }}>
+                    <div key={p.code} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 2px', borderBottom: '1px solid #F5F1EA', opacity: exclu ? 0.45 : 1 }}>
                       <span style={{ flex: 1, minWidth: 0 }}>
-                        <b style={{ fontSize: '12.5px', color: '#232220', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.libelle}</b>
-                        <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>{isProv ? `provision_pct du référentiel (${eff('provision_pct')} %)` : `${p.lignes.length} ligne${p.lignes.length > 1 ? 's' : ''} au catalogue`}{excluded ? ' — module non activé' : ''}</span>
+                        <b style={{ fontSize: '12.5px', color: '#232220', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.libelle}{p.module ? <span style={{ marginLeft: 8, fontSize: '10px', fontWeight: 600, background: '#F1ECE4', color: '#8A847C', borderRadius: 999, padding: '2px 9px' }}>module</span> : null}</b>
+                        <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>{isProv ? `provision_pct du référentiel (${eff('provision_pct')} %) — se recalcule sur l'affiné` : `${p.lignes.length} ligne${p.lignes.length > 1 ? 's' : ''} au catalogue`}{exclu ? ' — module non activé' : ''}</span>
                       </span>
-                      {/* Badges et montants en colonnes FIXES : alignés ligne à ligne. */}
-                      <span style={{ width: 74, flex: '0 0 auto', textAlign: 'center' }}>{p.module ? <span style={{ fontSize: '10px', fontWeight: 600, background: '#F1ECE4', color: '#8A847C', borderRadius: 999, padding: '2px 9px' }}>module</span> : ''}</span>
                       <span style={{ width: 118, flex: '0 0 auto', textAlign: 'center' }}>
                         <span style={{ fontSize: '10.5px', fontWeight: 600, background: p.financement === 'leasing' ? '#EAF0F9' : '#F9EEF0', color: p.financement === 'leasing' ? '#2E5FA6' : ACCENT, borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>{finLbl[p.financement] ?? p.financement}</span>
                       </span>
-                      <span style={{ width: 104, flex: '0 0 auto', fontSize: '12.5px', fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums', textDecoration: excluded ? 'line-through' : 'none' }}>{fmtE(montant)}</span>
+                      <span style={{ width: 96, flex: '0 0 auto', fontSize: '12.5px', fontWeight: ovr ? 400 : 700, color: ovr ? '#B8B2A8' : '#232220', textAlign: 'right', fontVariantNumeric: 'tabular-nums', textDecoration: exclu ? 'line-through' : 'none' }}>{fmtE(ref)}</span>
+                      <span style={{ width: 112, flex: '0 0 auto' }}>
+                        {isProv || exclu
+                          ? <span style={{ display: 'block', textAlign: 'right', fontSize: '12.5px', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: isProv ? '#232220' : '#B8B2A8' }}>{isProv ? fmtE(retenu) : '—'}</span>
+                          : <input type="number" step="any" className="crm-in" placeholder="référentiel" value={ovr ? ovr.valeur : ''}
+                              onChange={(e) => { const t = e.target.value; setOvr(key, t === '' ? null : { valeur: Number(t), unit: 'eur', source: ovr?.source ?? 'devis' }) }}
+                              style={{ ...inpS, padding: '6px 9px', fontSize: '12.5px', textAlign: 'right', background: ovr ? '#F9F8F5' : '#fff', fontWeight: ovr ? 700 : 400 }} />}
+                      </span>
+                      <span style={{ width: 96, flex: '0 0 auto' }}>
+                        {ovr && !isProv
+                          ? <select className="crm-in" value={ovr.source} onChange={(e) => setOvr(key, { ...ovr, source: e.target.value as ImplOverride['source'] })}
+                              style={{ ...inpS, padding: '5px 6px', fontSize: '11px', appearance: 'auto', cursor: 'pointer' }}>
+                              {(['devis', 'facture', 'estimation'] as const).map((k) => <option key={k} value={k}>{SOURCE_LABEL[k]}</option>)}
+                            </select>
+                          : <span style={{ fontSize: '10.5px', fontWeight: 600, background: '#F1ECE4', color: '#8A847C', borderRadius: 999, padding: '3px 10px' }}>référentiel</span>}
+                      </span>
+                      <span style={{ width: 88, flex: '0 0 auto', fontSize: '12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{exclu ? '' : ovr || isProv ? ecart(Math.round(retenu - ref)) : <span style={{ color: '#D2CCC2' }}>—</span>}</span>
                     </div>
                   )
                 })}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 2px 2px' }}>
-                  <b style={{ flex: 1, fontSize: '13px' }}>Budget reconstitué (crédit + leasing, provision incluse)</b>
-                  <span style={{ width: 104, flex: '0 0 auto', fontSize: '14px', fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: ACCENT }}>{fmtE(c.budget)}</span>
+                {/* Les deux totaux, côte à côte : ce que le réseau estime, ce que le projet coûte. */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginTop: 14 }}>
+                  <div style={{ background: '#F9F8F5', borderRadius: 11, padding: '11px 14px' }}>
+                    <div style={{ fontSize: '9.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 700 }}>Budget référentiel</div>
+                    <div style={{ fontSize: '18px', fontWeight: 700, color: '#8A847C', marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>{fmtE(c.budgetRef)}</div>
+                    <div style={{ fontSize: '11px', color: '#B8B2A8' }}>tel que le réseau l'estime, provision incluse</div>
+                  </div>
+                  <div style={{ background: '#F9EEF0', borderRadius: 11, padding: '11px 14px' }}>
+                    <div style={{ fontSize: '9.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: ACCENT, fontWeight: 700 }}>Budget affiné — celui qui compte</div>
+                    <div style={{ fontSize: '18px', fontWeight: 700, color: ACCENT, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>{fmtE(c.budget)}</div>
+                    <div style={{ fontSize: '11px', color: '#8A847C' }}>
+                      {c.nbAffines === 0 ? 'aucune surcharge : identique au référentiel' : <>{ecart(Math.round(c.budget - c.budgetRef))} · {c.postes.filter((x) => x.ovr && !x.exclu).length} poste{c.postes.filter((x) => x.ovr && !x.exclu).length > 1 ? 's' : ''} affiné{c.postes.filter((x) => x.ovr && !x.exclu).length > 1 ? 's' : ''}</>}
+                    </div>
+                  </div>
                 </div>
               </div>
             )
@@ -454,57 +474,68 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
           les % du référentiel réseau appliqués au CA annuel plan, le loyer réel
           du bail, puis la charge financière du scénario d'investissement. */}
       {tab === 'exploit' && d && c && (() => {
-        const caA = num(d.v.ca_annuel_plan)
-        const loyerA = (num(d.v.loyer_mensuel) + num(d.v.charges_mensuelles)) * 12
-        const chargesPct: [string, string][] = [
-          ['food_cost_pct', 'Food cost (matières)'],
-          ['personnel_pct', 'Personnel'],
-          ['emballage_pct', 'Emballages'],
-          ['energie_pct', 'Énergie'],
-          ['royalties_pct', 'Royalties'],
-          ['marketing_pct', 'Redevance marketing'],
-          ['maintenance_pct', 'Maintenance & nettoyage'],
-          ['assurances_pct', 'Assurances & licences'],
-          ['autres_pct', 'Autres frais généraux'],
-        ]
-        const totCharges = chargesPct.reduce((s, [k]) => s + caA * eff(k) / 100, 0) + loyerA
-        const ebitda = caA - totCharges
-        const finA = c.charge * 12
-        const resultat = ebitda - finA
+        const caA = c.caA
         const pctOf = (v: number) => (caA > 0 ? (v / caA * 100).toFixed(1).replace('.', ',') + ' %' : '—')
-        const row = (lib: string, sub: string, pctTxt: string, an: number, opts?: { bold?: boolean; color?: string; neg?: boolean }) => (
-          <div key={lib} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: opts?.bold ? '11px 2px' : '8px 2px', borderBottom: '1px solid #F5F1EA' }}>
+        const row = (lib: string, sub: string, pctTxt: string, an: number, opts?: { bold?: boolean; color?: string; neg?: boolean; ctrl?: React.ReactNode }) => (
+          <div key={lib} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: opts?.bold ? '11px 2px' : '7px 2px', borderBottom: '1px solid #F5F1EA' }}>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ fontSize: opts?.bold ? '13px' : '12.5px', fontWeight: opts?.bold ? 700 : 600, color: opts?.color ?? '#232220', display: 'block' }}>{lib}</span>
               {sub && <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>{sub}</span>}
             </span>
-            {/* Colonnes FIXES : % du CA, € / an, € / mois — alignées ligne à ligne. */}
-            <span style={{ width: 74, flex: '0 0 auto', fontSize: '11.5px', color: '#8A847C', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{pctTxt}</span>
-            <span style={{ width: 112, flex: '0 0 auto', fontSize: opts?.bold ? '13.5px' : '12.5px', fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: opts?.color ?? '#232220' }}>{(opts?.neg ? '− ' : '') + fmtE(Math.abs(an))}</span>
-            <span style={{ width: 96, flex: '0 0 auto', fontSize: '11.5px', color: '#8A847C', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmtE(Math.abs(an) / 12)} / m</span>
+            {/* Colonnes FIXES : réel du projet, % du CA, € / an, € / mois — alignées ligne à ligne. */}
+            <span style={{ width: 168, flex: '0 0 auto' }}>{opts?.ctrl ?? null}</span>
+            <span style={{ width: 66, flex: '0 0 auto', fontSize: '11.5px', color: '#8A847C', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{pctTxt}</span>
+            <span style={{ width: 112, flex: '0 0 auto', fontSize: opts?.bold ? '13.5px' : '12.5px', fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: opts?.color ?? '#232220' }}>{(opts?.neg || an < 0 ? '− ' : '') + fmtE(Math.abs(an))}</span>
+            <span style={{ width: 96, flex: '0 0 auto', fontSize: '11.5px', color: '#8A847C', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{(opts?.neg || an < 0 ? '− ' : '') + fmtE(Math.abs(an) / 12)} / m</span>
           </div>
         )
+        /* Le contrôle « réel » d'une ligne : un montant en € / an ou un %, et le retour au référentiel. */
+        const ctrl = (x: typeof c.exploit[number]) => {
+          const key = 'exploit:' + x.k
+          const o = x.ovr
+          return (
+            <span style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
+              <input type="number" step="any" className="crm-in" placeholder="réel" value={o ? o.valeur : ''}
+                onChange={(e) => { const t = e.target.value; setOvr(key, t === '' ? null : { valeur: Number(t), unit: o?.unit ?? 'eur', source: o?.source ?? 'devis' }) }}
+                style={{ ...inpS, padding: '5px 8px', fontSize: '12px', textAlign: 'right', width: 92, background: o ? '#F9F8F5' : '#fff', fontWeight: o ? 700 : 400 }} />
+              <select className="crm-in" value={o?.unit ?? 'eur'} disabled={!o} onChange={(e) => o && setOvr(key, { ...o, unit: e.target.value as ImplOverride['unit'] })}
+                title={o ? 'Unité du réel' : 'Saisissez un réel d’abord'}
+                style={{ ...inpS, padding: '5px 4px', fontSize: '11px', width: 66, appearance: 'auto', cursor: o ? 'pointer' : 'default', opacity: o ? 1 : 0.5 }}>
+                <option value="eur">€ / an</option><option value="pct">% CA</option>
+              </select>
+            </span>
+          )
+        }
         return (
           <div style={card}>
             <h3 style={{ fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10, margin: 0, flexWrap: 'wrap' }}>
-              Compte d'exploitation prévisionnel <span style={mono}>référentiel réseau × plan de CA</span>
+              Compte d'exploitation prévisionnel <span style={mono}>référentiel réseau × plan de CA, affiné par le projet</span>
               <button onClick={() => setTab('reseau')} style={{ marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(35,34,32,.18)', background: 'none', color: '#5C5950', borderRadius: 999, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                 Régler les % dans le Référentiel →
               </button>
             </h3>
-            <div style={introS}>Les pourcentages viennent du référentiel réseau (fixes pour toutes les implantations) et s'appliquent au CA annuel plan du dossier ; le loyer est celui du bail, la charge financière celle du scénario d'investissement. Tout est dérivé — rien ne se saisit ici.</div>
+            <div style={introS}>Chaque ligne part du % du référentiel réseau appliqué au CA annuel plan. Un contrat signé, un effectif prévu ou un devis d'énergie se saisit dans « réel » — en € par an ou en % du CA — et remplace le % réseau pour ce dossier. Le loyer est déjà celui du bail ; la charge financière vient du plan de financement affiné.</div>
             {caA <= 0 ? (
               <div style={{ fontSize: '13px', color: '#8A6215', background: '#FBF6EC', border: '1px solid #EAD9B8', borderRadius: 11, padding: '12px 15px' }}>
                 Renseignez le <b>CA annuel plan</b> (section « Plan de CA » du dossier) pour projeter le compte d'exploitation.
               </div>
             ) : (
               <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 2px 6px', borderBottom: '1px solid #EFEAE2' }}>
+                  <span style={{ flex: 1, ...th, padding: 0, border: 'none' }}>Ligne</span>
+                  <span style={{ width: 168, flex: '0 0 auto', ...th, padding: 0, border: 'none' }}>Réel du projet</span>
+                  <span style={{ width: 66, flex: '0 0 auto', ...th, padding: 0, border: 'none', textAlign: 'right' }}>% du CA</span>
+                  <span style={{ width: 112, flex: '0 0 auto', ...th, padding: 0, border: 'none', textAlign: 'right' }}>€ / an</span>
+                  <span style={{ width: 96, flex: '0 0 auto', ...th, padding: 0, border: 'none', textAlign: 'right' }}>€ / mois</span>
+                </div>
                 {row('Chiffre d’affaires (plan)', 'CA annuel plan du dossier', '100 %', caA, { bold: true })}
-                {chargesPct.map(([k, lib]) => row(lib, `crm_loc_ref_${k} — ${eff(k)} % du CA`, eff(k) + ' %', -(caA * eff(k) / 100), { neg: true }))}
-                {row('Loyer & charges locatives', 'bail du dossier (réel, pas un %)', pctOf(loyerA), -loyerA, { neg: true })}
-                {row('Résultat d’exploitation (EBITDA)', 'CA − charges d’exploitation', pctOf(ebitda), ebitda, { bold: true, color: ebitda >= 0 ? '#1A6629' : '#9B2C2C' })}
-                {row('Charge financière', 'crédit + leasing + prêt marque (scénario d’investissement)', pctOf(finA), -finA, { neg: true })}
-                {row('Résultat avant impôt', 'EBITDA − charge financière', pctOf(resultat), resultat, { bold: true, color: resultat >= 0 ? '#1A6629' : '#9B2C2C' })}
+                {c.exploit.map((x) => row(x.lib,
+                  x.ovr ? `réel du projet (${SOURCE_LABEL[x.ovr.source]}) — référentiel : ${x.refPct} % soit ${fmtE(x.refAn)}` : `crm_loc_ref_${x.k} — ${x.refPct} % du CA`,
+                  pctOf(x.retenuAn), -x.retenuAn, { neg: true, ctrl: ctrl(x) }))}
+                {row('Loyer & charges locatives', 'bail du dossier (réel, pas un %)', pctOf(c.loyerA), -c.loyerA, { neg: true })}
+                {row('Résultat d’exploitation (EBITDA)', 'CA − charges d’exploitation', pctOf(c.ebitda), c.ebitda, { bold: true, color: c.ebitda >= 0 ? '#1A6629' : '#9B2C2C' })}
+                {row('Charge financière', 'crédit + leasing + prêt marque (plan de financement affiné)', pctOf(c.finA), -c.finA, { neg: true })}
+                {row('Résultat avant impôt', 'EBITDA − charge financière', pctOf(c.resultat), c.resultat, { bold: true, color: c.resultat >= 0 ? '#1A6629' : '#9B2C2C' })}
               </div>
             )}
           </div>

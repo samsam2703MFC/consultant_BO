@@ -1,4 +1,4 @@
-import type { ImplRefPoste } from './api'
+import type { ImplRefPoste, Implantation, ImplOverride } from './api'
 
 /* Le référentiel de saisie du dossier d'implantation — sections, libellés
  * d'options et formules — vit ici plutôt que dans l'écran : le dossier
@@ -101,3 +101,112 @@ export const fmtE = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFract
 /** Brut d'un poste = somme de ses lignes de catalogue (sinon le montant stocké). */
 export const posteBrut = (p: ImplRefPoste) => (p.lignes.length ? p.lignes.reduce((s, l) => s + l.qty * l.prixNet, 0) : p.brut)
 export const mens = (P: number, tauxPct: number, nMois: number) => { if (P <= 0 || nMois <= 0) return 0; const t = tauxPct / 100 / 12; return t === 0 ? P / nMois : P * t / (1 - Math.pow(1 + t, -nMois)) }
+
+
+/* ---------------------------------------------------------------------------
+ * LE calcul du dossier — écrit une fois, lu par l'écran Implantations et par le
+ * dossier PDF. Deux implémentations finiraient par diverger, et c'est le papier
+ * qui partirait chez le banquier avec le mauvais chiffre.
+ *
+ * Règle client (sept. 2026) : le référentiel est la base ; une surcharge de
+ * projet (devis, facture) le remplace ligne à ligne, et TOUT se recalcule sur
+ * l'affiné — budget, apport exigé, endettement, compte d'exploitation.
+ * --------------------------------------------------------------------------- */
+
+export const EXPLOIT_LIGNES: [string, string][] = [
+  ['food_cost_pct', 'Food cost (matières)'],
+  ['personnel_pct', 'Personnel'],
+  ['emballage_pct', 'Emballages'],
+  ['energie_pct', 'Énergie'],
+  ['royalties_pct', 'Royalties'],
+  ['marketing_pct', 'Redevance marketing'],
+  ['maintenance_pct', 'Maintenance & nettoyage'],
+  ['assurances_pct', 'Assurances & licences'],
+  ['autres_pct', 'Autres frais généraux'],
+]
+
+export const SOURCE_LABEL: Record<ImplOverride['source'], string> = { devis: 'devis', facture: 'facture', estimation: 'estimation' }
+
+export type PosteCalc = {
+  p: ImplRefPoste
+  exclu: boolean            // module non activé dans le compteur
+  ref: number               // montant référentiel (Σ lignes du catalogue, ou provision calculée)
+  retenu: number            // ce qui compte : la surcharge si elle existe, sinon ref
+  ovr: ImplOverride | null
+}
+export type ExploitCalc = {
+  k: string; lib: string
+  refPct: number            // % réseau
+  refAn: number             // ce que donne le % réseau, en € / an
+  retenuAn: number          // ce qui compte, en € / an
+  ovr: ImplOverride | null
+}
+export type DossierCalc = {
+  surface: number; labo: number; caA: number; caM: number
+  postes: PosteCalc[]
+  provisionRef: number; provision: number
+  budgetRef: number; budget: number
+  credit: number; leasing: number; apport: number; pret: number; charge: number; endet: number
+  exploit: ExploitCalc[]
+  loyerA: number; totCharges: number; ebitda: number; finA: number; resultat: number
+  nbAffines: number         // combien de lignes (postes + exploitation) portent une surcharge
+}
+
+const num = (x: unknown) => { const n = Number(x); return isFinite(n) ? n : 0 }
+
+export function calculerDossier(d: Implantation): DossierCalc {
+  const v = d.v
+  const eff = (k: string) => num(d.reseau.ref[k])
+  const ovr = d.overrides ?? {}
+  const surface = num(v.surface_totale_m2) + (v.module_cafe ? 50 : 0) + (v.module_producteur ? 50 : 0)
+  const labo = Math.max(0, num(v.surface_totale_m2) - num(v.surface_vente_m2) - num(v.surface_reserve_m2))
+  const caA = num(v.ca_annuel_plan)
+  const caM = caA / 12
+
+  // --- Investissement ---
+  let nbAffines = 0
+  const postes: PosteCalc[] = d.reseau.postes.map((p) => {
+    const exclu = (p.module === 'cafe' && !v.module_cafe) || (p.module === 'producteur' && !v.module_producteur)
+    const o = ovr['poste:' + p.code] ?? null
+    const ref = posteBrut(p)
+    const retenu = o ? o.valeur : ref
+    if (o && !exclu && p.code !== 'provision') nbAffines++
+    return { p, exclu, ref, retenu, ovr: o }
+  })
+  let creditRef = 0, leasingRef = 0, credit = 0, leasing = 0
+  for (const x of postes) {
+    if (x.exclu || x.p.code === 'provision') continue
+    if (x.p.financement === 'leasing') { leasingRef += x.ref; leasing += x.retenu } else { creditRef += x.ref; credit += x.retenu }
+  }
+  const provisionRef = (creditRef + leasingRef) * eff('provision_pct') / 100
+  const provision = (credit + leasing) * eff('provision_pct') / 100
+  // La provision se lit dans la liste comme les autres postes, avec sa valeur calculée.
+  for (const x of postes) if (x.p.code === 'provision') { x.ref = provisionRef; x.retenu = provision; x.ovr = null }
+  const budgetRef = creditRef + leasingRef + provisionRef
+  credit += provision
+  const budget = credit + leasing
+  const apport = credit * eff('apport_credit_pct') / 100 + leasing * eff('apport_leasing_pct') / 100
+  const pret = Math.max(0, apport - num(v.apport_candidat))
+  const mCred = mens(credit * (1 - eff('apport_credit_pct') / 100), eff('credit_taux'), eff('credit_duree_mois'))
+  const mLeas = mens(leasing * (1 - eff('apport_leasing_pct') / 100), eff('leasing_taux'), eff('leasing_duree_mois'))
+  const mPret = mens(pret, eff('pret_marque_taux'), eff('pret_marque_duree_mois'))
+  const charge = mCred + mLeas + mPret
+  const endet = caM > 0 ? ((mCred + mPret) / caM) * 100 : 0
+
+  // --- Exploitation ---
+  const exploit: ExploitCalc[] = EXPLOIT_LIGNES.map(([k, lib]) => {
+    const refPct = eff(k)
+    const refAn = caA * refPct / 100
+    const o = ovr['exploit:' + k] ?? null
+    const retenuAn = o ? (o.unit === 'pct' ? caA * o.valeur / 100 : o.valeur) : refAn
+    if (o) nbAffines++
+    return { k, lib, refPct, refAn, retenuAn, ovr: o }
+  })
+  const loyerA = (num(v.loyer_mensuel) + num(v.charges_mensuelles)) * 12
+  const totCharges = exploit.reduce((s, x) => s + x.retenuAn, 0) + loyerA
+  const ebitda = caA - totCharges
+  const finA = charge * 12
+  const resultat = ebitda - finA
+
+  return { surface, labo, caA, caM, postes, provisionRef, provision, budgetRef, budget, credit, leasing, apport, pret, charge, endet, exploit, loyerA, totCharges, ebitda, finA, resultat, nbAffines }
+}

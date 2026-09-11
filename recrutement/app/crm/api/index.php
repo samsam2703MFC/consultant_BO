@@ -4067,9 +4067,37 @@ function ensure_crm_loc_schema(): void
         crm_loc_reff_corps VARCHAR(60) PRIMARY KEY, crm_loc_reff_libelle VARCHAR(160) NOT NULL,
         crm_loc_reff_entreprise VARCHAR(160) NULL, crm_loc_reff_reference VARCHAR(190) NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    /* Surcharges PAR PROJET (décision client, sept. 2026) : le référentiel
+     * reste la base, mais un devis ou une facture peut le remplacer poste par
+     * poste, et une ligne d'exploitation peut être fixée en € ou en %. Le
+     * référentiel réseau lui-même n'est jamais modifié par un projet. */
+    db()->exec('CREATE TABLE IF NOT EXISTS crm_loc_overrides (
+        crm_loc_ovr_loc_id CHAR(36) NOT NULL, crm_loc_ovr_key VARCHAR(80) NOT NULL,
+        crm_loc_ovr_valeur DECIMAL(14,2) NOT NULL, crm_loc_ovr_unit VARCHAR(4) NOT NULL DEFAULT \'eur\',
+        crm_loc_ovr_source VARCHAR(12) NOT NULL DEFAULT \'devis\', crm_loc_ovr_note VARCHAR(190) NULL,
+        crm_loc_ovr_updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (crm_loc_ovr_loc_id, crm_loc_ovr_key)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     /* colonne de liaison ajoutée après coup si la table existait déjà */
     try { $has = db()->query("SHOW COLUMNS FROM crm_loc LIKE 'crm_loc_opp_id'")->fetch(); if (!$has) db()->exec('ALTER TABLE crm_loc ADD COLUMN crm_loc_opp_id INT NULL'); } catch (Throwable $e) {}
     crm_loc_seed_ref();
+}
+
+/** Les surcharges d'un dossier, indexées par clé (« poste:<code> », « exploit:<k> »). */
+function crm_loc_overrides(string $locId): array
+{
+    $out = [];
+    try {
+        $st = db()->prepare('SELECT * FROM crm_loc_overrides WHERE crm_loc_ovr_loc_id = ?');
+        $st->execute([$locId]);
+        foreach ($st->fetchAll() as $r) {
+            $out[(string) $r['crm_loc_ovr_key']] = [
+                'valeur' => (float) $r['crm_loc_ovr_valeur'], 'unit' => (string) $r['crm_loc_ovr_unit'],
+                'source' => (string) $r['crm_loc_ovr_source'], 'note' => (string) ($r['crm_loc_ovr_note'] ?? ''),
+            ];
+        }
+    } catch (Throwable $e) { /* table absente : aucune surcharge */ }
+    return $out;
 }
 
 /** Défauts réseau + catalogues, semés une seule fois (modifiables ensuite en base / ⚙️). */
@@ -4280,12 +4308,17 @@ function crm_loc_simuler(array $r): array
         $t = $tauxPct / 100 / 12;
         return $t == 0.0 ? $P / $nMois : $P * $t / (1 - pow(1 + $t, -$nMois));
     };
+    // Le scénario publié est celui de l'AFFINÉ : un devis saisi remplace
+    // l'estimation du référentiel (décision client — recalcul sur l'affiné).
+    $ovr = crm_loc_overrides((string) ($r['crm_loc_id'] ?? ''));
     $credit = 0.0; $leasing = 0.0;
     foreach ($reseau['postes'] as $p) {
         if ($p['module'] === 'cafe' && empty($r['crm_loc_module_cafe'])) continue;
         if ($p['module'] === 'producteur' && empty($r['crm_loc_module_producteur'])) continue;
+        if ($p['code'] === 'provision') continue;   // recalculée ci-dessous, jamais additionnée telle quelle
         $brut = $p['brut'];
         if (!empty($p['lignes'])) { $brut = 0.0; foreach ($p['lignes'] as $l) $brut += $l['qty'] * $l['prixNet']; }
+        if (isset($ovr['poste:' . $p['code']])) $brut = (float) $ovr['poste:' . $p['code']]['valeur'];
         if ($p['financement'] === 'leasing') $leasing += $brut; else $credit += $brut;
     }
     $credit += ($credit + $leasing) * $ref['provision_pct'] / 100;
@@ -7192,7 +7225,38 @@ try {
             'email' => (string) ($f['crm_loc_fou_email'] ?? ''), 'devisRecu' => (bool) $f['crm_loc_fou_devis_recu'],
         ], $fo->fetchAll());
         $o['reseau'] = crm_loc_ref_out();
+        $o['overrides'] = crm_loc_overrides($m[1]);
         out($o);
+    }
+    /* Surcharges du projet : le corps REMPLACE l'ensemble (clé absente ou
+       null = retour au référentiel). Un seul appel, pas de diff à maintenir. */
+    if ($method === 'PUT' && preg_match('#^/implantations/([0-9a-f-]{36})/overrides$#', $path, $m)) {
+        ensure_crm_loc_schema();
+        $b = body();
+        $in = is_array($b['overrides'] ?? null) ? $b['overrides'] : [];
+        $st = db()->prepare('SELECT crm_loc_code FROM crm_loc WHERE crm_loc_id = ?');
+        $st->execute([$m[1]]);
+        $code = $st->fetchColumn();
+        if ($code === false) out(['error' => 'not_found'], 404);
+        $pdo = db();
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare('DELETE FROM crm_loc_overrides WHERE crm_loc_ovr_loc_id = ?')->execute([$m[1]]);
+            $ins = $pdo->prepare('INSERT INTO crm_loc_overrides (crm_loc_ovr_loc_id, crm_loc_ovr_key, crm_loc_ovr_valeur, crm_loc_ovr_unit, crm_loc_ovr_source, crm_loc_ovr_note) VALUES (?,?,?,?,?,?)');
+            $n = 0;
+            foreach ($in as $k => $o) {
+                if (!is_array($o) || !is_numeric($o['valeur'] ?? null)) continue;
+                $k = mb_substr(trim((string) $k), 0, 80);
+                if (!preg_match('/^(poste|exploit):[A-Za-z0-9_]+$/', $k)) continue;
+                $unit = ($o['unit'] ?? 'eur') === 'pct' ? 'pct' : 'eur';
+                $src = in_array($o['source'] ?? '', ['devis', 'facture', 'estimation'], true) ? $o['source'] : 'devis';
+                $ins->execute([$m[1], $k, round((float) $o['valeur'], 2), $unit, $src, mb_substr(trim((string) ($o['note'] ?? '')), 0, 190) ?: null]);
+                $n++;
+            }
+            $pdo->commit();
+        } catch (Throwable $e) { $pdo->rollBack(); out(['error' => 'save_failed'], 500); }
+        audit_log('implantation_overrides_saved', 'implantation', (string) $code, ['n' => $n]);
+        out(['ok' => true, 'overrides' => crm_loc_overrides($m[1])]);
     }
     if ($method === 'PUT' && preg_match('#^/implantations/([0-9a-f-]{36})$#', $path, $m)) {
         ensure_crm_loc_schema();

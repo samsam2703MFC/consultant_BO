@@ -157,6 +157,27 @@
   `.crm-print` des autres écrans) — sinon un dossier candidat ouvert ailleurs
   s'imprimerait avec.
 
+## Affiner un dossier d'implantation avec les vraies données du projet
+
+- Le référentiel réseau reste **la base** ; il n'est jamais modifié par un
+  projet. Mais un devis ou une facture peut le remplacer **ligne à ligne** :
+  table `crm_loc_overrides` (implantation, clé, valeur, unité, source, note),
+  clés `poste:<code>` (en €) et `exploit:<k>` (en € / an ou en % du CA).
+- **Tout se recalcule sur l'affiné** (décision client, sept. 2026) : budget,
+  provision, apport exigé, endettement, compte d'exploitation, et le scénario
+  **publié** vers l'espace candidat (`crm_loc_simuler` applique les surcharges).
+  Case vide = référentiel ; le référentiel reste affiché à côté, en gris.
+- **Un seul calcul** : `calculerDossier()` dans `implref.ts`, lu par l'écran
+  Implantations et par le dossier PDF. Deux implémentations finiraient par
+  diverger, et c'est le papier qui partirait chez le banquier avec le mauvais
+  chiffre. L'écran ne recalcule rien lui-même.
+- Enregistrement : les surcharges partent **avec** la fiche, sur le même bouton
+  « Enregistrer » (`PUT /implantations/{id}/overrides` remplace l'ensemble ;
+  clé absente = retour au référentiel). Un « Enregistrer » qui ne sauverait que
+  la moitié de l'écran serait un piège.
+- Les clés sont filtrées côté serveur (`^(poste|exploit):[A-Za-z0-9_]+$`) :
+  une clé inconnue est ignorée, jamais stockée.
+
 ## Informer tout un emplacement (e-mail et SMS groupés)
 
 - Point d'entrée : **« Par localisation » → « ✉ Écrire aux N candidats »** sur la

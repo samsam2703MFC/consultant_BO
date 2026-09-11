@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Implantation } from './api'
 import type { Candidate } from './data'
-import { OPT, SECTIONS, fmtE, posteBrut, type Champ } from './implref'
+import { OPT, SECTIONS, fmtE, SOURCE_LABEL, type Champ, type DossierCalc } from './implref'
 
 /* Dossier d'implantation — le document complet d'un emplacement, en A4.
  *
@@ -79,10 +79,9 @@ function Page({ n, titre, nom, flow, children }: { n: number; titre: string; nom
   )
 }
 
-type Calc = { surface: number; labo: number; caM: number; budget: number; credit: number; leasing: number; apport: number; pret: number; charge: number; endet: number }
 
 export default function DossierImpl({ d, c, candidats, stages, editePar, onClose }: {
-  d: Implantation; c: Calc; candidats: Candidate[]; stages: string[]; editePar: string; onClose: () => void
+  d: Implantation; c: DossierCalc; candidats: Candidate[]; stages: string[]; editePar: string; onClose: () => void
 }) {
   const [imprime, setImprime] = useState(false)
   // Le fond de l'application ne doit pas défiler derrière l'aperçu, et
@@ -99,7 +98,6 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
   const plafond = eff('plafond_endettement')
   const nom = String(v.nom || v.ville || v.code || 'Implantation')
   const statut = String(v.statut ?? '')
-  const caA = num(v.ca_annuel_plan)
 
   /* Même rattachement qu'à l'écran (par ville) : le papier et la fiche ne
      peuvent pas désigner des candidats différents. */
@@ -126,29 +124,12 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
     return s
   }
 
-  /* Postes du budget — la même exclusion de module qu'à l'écran. */
-  const rows = d.reseau.postes.map((p) => ({
-    p,
-    exclu: (p.module === 'cafe' && !v.module_cafe) || (p.module === 'producteur' && !v.module_producteur),
-    brut: posteBrut(p),
-  }))
-  const base = rows.filter((r) => !r.exclu && r.p.code !== 'provision').reduce((s, r) => s + r.brut, 0)
-  const provision = base * eff('provision_pct') / 100
-  const corpsLbl: Record<string, string> = Object.fromEntries(d.reseau.fournisseurs.map((f) => [f.corps, f.libelle]))
   const finLbl: Record<string, string> = { credit: 'Crédit', leasing: 'Leasing', garantie: 'Garantie locative', ligne_credit: 'Ligne de crédit', pret_marque: 'Prêt de la marque' }
-
-  /* Compte d'exploitation — mêmes lignes et mêmes % que l'onglet Exploitation. */
-  const chargesPct: [string, string][] = [
-    ['food_cost_pct', 'Food cost (matières)'], ['personnel_pct', 'Personnel'], ['emballage_pct', 'Emballages'],
-    ['energie_pct', 'Énergie'], ['royalties_pct', 'Royalties'], ['marketing_pct', 'Redevance marketing'],
-    ['maintenance_pct', 'Maintenance & nettoyage'], ['assurances_pct', 'Assurances & licences'], ['autres_pct', 'Autres frais généraux'],
-  ]
-  const loyerA = (num(v.loyer_mensuel) + num(v.charges_mensuelles)) * 12
-  const totCharges = chargesPct.reduce((s, [k]) => s + caA * eff(k) / 100, 0) + loyerA
-  const ebitda = caA - totCharges
-  const finA = c.charge * 12
-  const resultat = ebitda - finA
+  const corpsLbl: Record<string, string> = Object.fromEntries(d.reseau.fournisseurs.map((f) => [f.corps, f.libelle]))
+  // Tout le chiffrage vient de `c` (calculerDossier) — le même objet que l'écran.
+  const caA = c.caA
   const partCA = (x: number) => (caA > 0 ? pct1(Math.abs(x) / caA * 100) : '—')
+  const nbPostesAff = c.postes.filter((x) => x.ovr && !x.exclu).length
 
   const groupesRef: [string, [string, string, string][]][] = [
     ['Conditions de financement', [['credit_taux', 'Taux du crédit', '% / an'], ['credit_duree_mois', 'Durée du crédit', 'mois'], ['leasing_taux', 'Taux du leasing', '% / an'], ['leasing_duree_mois', 'Durée du leasing', 'mois'], ['apport_credit_pct', 'Quotité d’apport — crédit', '%'], ['apport_leasing_pct', 'Quotité d’apport — leasing', '%'], ['pret_marque_pct', 'Prêt de la marque', '% invest.'], ['pret_marque_taux', 'Taux du prêt de la marque', '% / an'], ['pret_marque_duree_mois', 'Durée du prêt de la marque', 'mois'], ['ligne_credit_pct', 'Ligne de crédit opérationnelle', '% du CA'], ['provision_pct', 'Provision pour imprévus', '% budget'], ['plafond_endettement', 'Plafond d’endettement', '%']]],
@@ -272,26 +253,42 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
             dans le compteur de surfaces sont barrés : ils ne comptent pas dans ce dossier.
           </p>
           <H3>Détail des postes</H3>
-          {rows.map(({ p, exclu, brut }) => {
-            const montant = p.code === 'provision' ? provision : brut
+          <div style={{ display: 'flex', gap: 10, fontSize: '8.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: FAINT, fontWeight: 700, paddingBottom: 4, borderBottom: `1px solid ${RULE}` }}>
+            <span style={{ flex: 1 }}>Poste</span>
+            <span style={{ flex: '0 0 auto', width: 80, textAlign: 'center' }}>Financement</span>
+            <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right' }}>Référentiel</span>
+            <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right' }}>Retenu</span>
+            <span style={{ flex: '0 0 auto', width: 62, textAlign: 'right' }}>Source</span>
+          </div>
+          {c.postes.map(({ p, exclu, ref, retenu, ovr }) => {
+            const isProv = p.code === 'provision'
             return (
               <div key={p.code} style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '2px 0', borderBottom: '1px solid #F7F4EE', opacity: exclu ? 0.5 : 1 }}>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ fontSize: '11px', fontWeight: 600 }}>{p.libelle}</span>
                   <span style={{ display: 'block', fontSize: '9px', color: FAINT, lineHeight: 1.25 }}>
-                    {p.code === 'provision' ? `provision pour imprévus — ${nf(eff('provision_pct'), 1)} % du budget` : `${p.lignes.length} ligne${p.lignes.length > 1 ? 's' : ''} au catalogue`}
+                    {isProv ? `provision pour imprévus — ${nf(eff('provision_pct'), 1)} % du budget` : `${p.lignes.length} ligne${p.lignes.length > 1 ? 's' : ''} au catalogue`}
                     {exclu ? ' — module non activé' : ''}
                   </span>
                 </span>
-                <span style={{ flex: '0 0 auto', width: 104, textAlign: 'center', fontSize: '9px', color: MUTED }}>{finLbl[p.financement] ?? p.financement}</span>
-                <span style={{ flex: '0 0 auto', width: 96, textAlign: 'right', fontSize: '11px', fontWeight: 700, fontVariantNumeric: 'tabular-nums', textDecoration: exclu ? 'line-through' : 'none' }}>{fmtE(montant)}</span>
+                <span style={{ flex: '0 0 auto', width: 80, textAlign: 'center', fontSize: '9px', color: MUTED }}>{finLbl[p.financement] ?? p.financement}</span>
+                <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right', fontSize: '10.5px', color: ovr ? FAINT : INK, fontWeight: ovr ? 400 : 700, fontVariantNumeric: 'tabular-nums', textDecoration: exclu ? 'line-through' : 'none' }}>{fmtE(ref)}</span>
+                <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right', fontSize: '11px', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: ovr ? ACCENT : INK, textDecoration: exclu ? 'line-through' : 'none' }}>{exclu ? '—' : fmtE(retenu)}</span>
+                <span style={{ flex: '0 0 auto', width: 62, textAlign: 'right', fontSize: '9px', color: ovr ? ACCENT : FAINT }}>{exclu ? '' : ovr ? SOURCE_LABEL[ovr.source] : isProv ? 'calculée' : 'référentiel'}</span>
               </div>
             )
           })}
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '9px 0 0' }}>
-            <b style={{ flex: 1, fontSize: '12px' }}>Budget reconstitué (crédit + leasing, provision incluse)</b>
-            <span style={{ flex: '0 0 auto', width: 96, textAlign: 'right', fontSize: '13.5px', fontWeight: 700, color: ACCENT, fontVariantNumeric: 'tabular-nums' }}>{fmtE(c.budget)}</span>
+            <b style={{ flex: 1, fontSize: '12px' }}>Budget retenu (crédit + leasing, provision incluse)</b>
+            <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right', fontSize: '10.5px', color: FAINT, fontVariantNumeric: 'tabular-nums' }}>{fmtE(c.budgetRef)}</span>
+            <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right', fontSize: '13.5px', fontWeight: 700, color: ACCENT, fontVariantNumeric: 'tabular-nums' }}>{fmtE(c.budget)}</span>
+            <span style={{ flex: '0 0 auto', width: 62 }} />
           </div>
+          {nbPostesAff > 0 && (
+            <div style={{ fontSize: '9.5px', color: MUTED, marginTop: 4 }}>
+              {nbPostesAff} poste{nbPostesAff > 1 ? 's' : ''} sur devis ou facture : le budget retenu s'écarte du référentiel de <b style={{ color: c.budget - c.budgetRef < 0 ? '#1A6629' : ACCENT }}>{c.budget - c.budgetRef < 0 ? '−' : '+'} {fmtE(Math.abs(c.budget - c.budgetRef))}</b>. Apport exigé et endettement sont calculés sur le retenu.
+            </div>
+          )}
 
           <div style={{ marginTop: 20, breakInside: 'avoid' }}>
             <H3>Plan de financement</H3>
@@ -301,12 +298,11 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
             <Ligne lib="Apport du candidat" sub="fonds propres annoncés" val={v.apport_candidat == null || String(v.apport_candidat) === '' ? <Vide /> : fmtE(num(v.apport_candidat))} />
             <Ligne lib="Prêt de la marque" sub="complément consenti par le réseau si l'apport ne couvre pas l'exigence" val={fmtE(c.pret)} />
             <Ligne lib="Charge mensuelle" sub="crédit + leasing + prêt de la marque" val={fmtE(c.charge)} fort />
-            <Ligne lib="Taux d’endettement (leasing exclu)" sub={`plafond réseau : ${nf(plafond, 0)} %`} val={pct1(c.endet)} fort couleur={c.endet > plafond ? ACCENT : '#1A6629'} />
-            {c.endet > plafond && (
-              <div style={{ marginTop: 9, borderLeft: `3px solid ${ACCENT}`, background: '#FBF3F4', padding: '9px 13px', fontSize: '10px', lineHeight: 1.6, color: '#7A2530' }}>
-                L'endettement dépasse le plafond du réseau : le montage demande un apport supérieur, un budget revu, ou une dérogation écrite.
-              </div>
-            )}
+            {/* Le dépassement se dit DANS la ligne, pas dans un encart : la page
+                doit tenir sur une feuille même quand tout y est. */}
+            <Ligne lib="Taux d’endettement (leasing exclu)"
+              sub={c.endet > plafond ? `DÉPASSE le plafond réseau de ${nf(plafond, 0)} % — apport supérieur, budget revu ou dérogation écrite` : `plafond réseau : ${nf(plafond, 0)} %`}
+              val={pct1(c.endet)} fort couleur={c.endet > plafond ? ACCENT : '#1A6629'} />
           </div>
         </Page>
 
@@ -315,7 +311,7 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
           <H2>Compte d'exploitation prévisionnel</H2>
           <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 4px', maxWidth: '92ch' }}>
             Les pourcentages viennent du référentiel réseau (page 5) et s'appliquent au CA annuel plan du dossier ;
-            le loyer est celui du bail, la charge financière celle du plan de financement. Tout est dérivé — rien ne se saisit ici.
+            le loyer est celui du bail, la charge financière celle du plan de financement. Une ligne « réel du projet » remplace le % réseau quand un contrat ou un devis existe.
           </p>
           {caA <= 0 ? (
             <div style={{ marginTop: 12, borderLeft: `3px solid ${APRICOT}`, background: '#FBF8F3', padding: '11px 15px', fontSize: '10.5px', lineHeight: 1.65, color: '#5C5950' }}>
@@ -331,11 +327,13 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
               </div>
               {([
                 ['Chiffre d’affaires (plan)', 'CA annuel plan du dossier', '100 %', caA, { fort: true }],
-                ...chargesPct.map(([k, lib]) => [lib, `${nf(eff(k), 1)} % du CA — référentiel réseau`, nf(eff(k), 1) + ' %', -(caA * eff(k) / 100), { neg: true }] as const),
-                ['Loyer & charges locatives', 'bail du dossier (réel, pas un pourcentage)', partCA(loyerA), -loyerA, { neg: true }],
-                ['Résultat d’exploitation (EBITDA)', 'CA − charges d’exploitation', partCA(ebitda), ebitda, { fort: true, couleur: ebitda >= 0 ? '#1A6629' : ACCENT }],
-                ['Charge financière', 'crédit + leasing + prêt de la marque', partCA(finA), -finA, { neg: true }],
-                ['Résultat avant impôt', 'EBITDA − charge financière', partCA(resultat), resultat, { fort: true, couleur: resultat >= 0 ? '#1A6629' : ACCENT }],
+                ...c.exploit.map((x) => [x.lib,
+                  x.ovr ? `réel du projet (${SOURCE_LABEL[x.ovr.source]}) — référentiel : ${nf(x.refPct, 1)} % soit ${fmtE(x.refAn)}` : `${nf(x.refPct, 1)} % du CA — référentiel réseau`,
+                  partCA(x.retenuAn), -x.retenuAn, { neg: true }] as const),
+                ['Loyer & charges locatives', 'bail du dossier (réel, pas un pourcentage)', partCA(c.loyerA), -c.loyerA, { neg: true }],
+                ['Résultat d’exploitation (EBITDA)', 'CA − charges d’exploitation', partCA(c.ebitda), c.ebitda, { fort: true, couleur: c.ebitda >= 0 ? '#1A6629' : ACCENT }],
+                ['Charge financière', 'crédit + leasing + prêt de la marque', partCA(c.finA), -c.finA, { neg: true }],
+                ['Résultat avant impôt', 'EBITDA − charge financière', partCA(c.resultat), c.resultat, { fort: true, couleur: c.resultat >= 0 ? '#1A6629' : ACCENT }],
               ] as [string, string, string, number, { fort?: boolean; neg?: boolean; couleur?: string }][]).map(([lib, sub, pc, an, o]) => (
                 <div key={lib} style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: o.fort ? '7px 0' : '4.5px 0', borderBottom: `1px solid ${o.fort ? RULE : '#F7F4EE'}` }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
@@ -343,8 +341,8 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
                     <span style={{ display: 'block', fontSize: '9px', color: FAINT }}>{sub}</span>
                   </span>
                   <span style={{ flex: '0 0 auto', width: 62, textAlign: 'right', fontSize: '10px', color: MUTED, fontVariantNumeric: 'tabular-nums' }}>{pc}</span>
-                  <span style={{ flex: '0 0 auto', width: 104, textAlign: 'right', fontSize: o.fort ? '12px' : '11px', fontWeight: 700, color: o.couleur ?? INK, fontVariantNumeric: 'tabular-nums' }}>{o.neg ? <>&minus;&nbsp;{fmtE(Math.abs(an))}</> : fmtE(Math.abs(an))}</span>
-                  <span style={{ flex: '0 0 auto', width: 88, textAlign: 'right', fontSize: '10px', color: MUTED, fontVariantNumeric: 'tabular-nums' }}>{o.neg ? <>&minus;&nbsp;{fmtE(Math.abs(an) / 12)}</> : fmtE(Math.abs(an) / 12)}</span>
+                  <span style={{ flex: '0 0 auto', width: 104, textAlign: 'right', fontSize: o.fort ? '12px' : '11px', fontWeight: 700, color: o.couleur ?? INK, fontVariantNumeric: 'tabular-nums' }}>{o.neg || an < 0 ? <>&minus;&nbsp;{fmtE(Math.abs(an))}</> : fmtE(Math.abs(an))}</span>
+                  <span style={{ flex: '0 0 auto', width: 88, textAlign: 'right', fontSize: '10px', color: MUTED, fontVariantNumeric: 'tabular-nums' }}>{o.neg || an < 0 ? <>&minus;&nbsp;{fmtE(Math.abs(an) / 12)}</> : fmtE(Math.abs(an) / 12)}</span>
                 </div>
               ))}
             </div>
@@ -385,7 +383,7 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
           <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 4px', maxWidth: '92ch' }}>
             Le détail ligne à ligne de chaque poste du budget de la page 3 : c'est ici que se lit d'où vient chaque euro.
           </p>
-          {rows.filter((r) => r.p.code !== 'provision').map(({ p, exclu, brut }) => (
+          {c.postes.filter((r) => r.p.code !== 'provision').map(({ p, exclu, ref: brut }) => (
             <div key={p.code} style={{ marginTop: 13, breakInside: 'avoid', opacity: exclu ? 0.5 : 1 }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, borderBottom: `1px solid ${RULE}`, paddingBottom: 4 }}>
                 <b style={{ flex: 1, minWidth: 0, fontSize: '11.5px' }}>{p.libelle}{exclu ? <span style={{ fontWeight: 500, color: FAINT }}> — module non activé</span> : ''}</b>
