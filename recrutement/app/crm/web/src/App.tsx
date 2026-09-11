@@ -2058,11 +2058,9 @@ export default function App() {
                     // Rattachement par identifiant d'abord (opp_id), puis libellé, puis ville.
                     return { id: o.id, name, type: k.label, bg: k.bg, fg: k.fg, assigned: !!o.assignedCandidateId, meta: [o.surface, o.completion].filter(Boolean).join(' · '), list: withIdx.filter((x) => memeLieu(x.c, o)) }
                   })
-                  const places = new Set(cards.flatMap((c) => c.list.map((x) => x.c.name)))
-                  const orphans = withIdx.filter((x) => !places.has(x.c.name))
-                  const all = orphans.length
-                    ? [...cards, { id: 0, name: 'Non positionnés', type: 'Sans emplacement', bg: '#F1ECE4', fg: '#8A847C', assigned: false, meta: '', list: orphans }]
-                    : cards
+                  // Les fiches sans emplacement ne s'affichent PAS ici (demande client) :
+                  // cet écran répond à « qui vise quel lieu ? », pas à « qui reste à placer ? ».
+                  const all = cards
                   if (!all.length) return <div style={{ fontSize: '13.5px', color: '#B8B2A8', gridColumn: '1 / -1', padding: '8px 2px' }}>Aucun emplacement. Ajoutez-en dans l'onglet « Emplacements ».</div>
                   return all.map((z) => (
                     <div key={z.name} className="crm-card" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: 20, boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
