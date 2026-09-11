@@ -51,7 +51,11 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm'
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
   onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
+  retenir = null,
 }: {
+  /** « ★ Retenir pour <lieu> » : proposé quand la fiche vise un emplacement encore
+   *  ouvert ; `deja` = ce candidat est déjà le retenu (on affiche le fait, pas le bouton). */
+  retenir?: { lieu: string; deja: boolean; onRetenir: () => void } | null
   c: Candidate
   stages: Stage[]
   fil: FilItem[]
@@ -510,6 +514,17 @@ export function FicheCandidat({
                   style={{ borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 700, background: '#fff', border: '1px solid rgba(141,29,44,.32)', color: ACCENT, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                   ⛔ Arrêter le parcours
                 </button>
+                {/* Le candidat final de l'emplacement : un seul geste ferme le lieu
+                    aux autres et les prévient. Quand c'est fait, on le dit. */}
+                {retenir && !retenir.deja && (
+                  <button onClick={retenir.onRetenir} disabled={busy} title={`Retenir ${c.name} pour ${retenir.lieu} : l'emplacement est fermé aux autres candidats, qui sont prévenus.`}
+                    style={{ borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 700, background: '#fff', border: '1px solid rgba(26,102,41,.35)', color: '#1A6629', cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                    ★ Retenir pour {retenir.lieu}
+                  </button>
+                )}
+                {retenir && retenir.deja && (
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '6px 12px' }}>★ Retenu(e) pour {retenir.lieu}</span>
+                )}
                 <span style={{ marginLeft: 'auto', fontSize: '12px', color: manquants > 0 ? AMBRE : '#8A847C' }}>
                   {manquants > 0
                     ? `${manquants} document${manquants > 1 ? 's' : ''} encore attendu${manquants > 1 ? 's' : ''}.`

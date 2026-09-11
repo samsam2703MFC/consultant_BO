@@ -129,6 +129,7 @@ export const CLOSURE_REASONS = [
   'Injoignable / sans réponse',
   'Projet reporté',
   'Zone indisponible',
+  'Emplacement attribué à un autre candidat',
   'Autre',
 ]
 /** Clôture « aboutie » (succès) vs abandon : la boutique a ouvert. */

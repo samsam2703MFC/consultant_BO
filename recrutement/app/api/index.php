@@ -1817,11 +1817,21 @@ function locations(): array
     }, $rows);
 }
 
-function opportunities(): array
+function opportunities(int $cid = 0): array
 {
-    $rows = db()->query('SELECT * FROM cd_opportunities WHERE archived = 0 ORDER BY position')->fetchAll();
-    return array_map(function ($r) {
+    /* Un emplacement attribué est archivé (plus proposé à personne) — sauf pour
+       le candidat retenu, qui doit continuer à voir SA boutique. */
+    $assignedCol = false;
+    try { $assignedCol = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'assigned_candidate_id'")->fetch(); } catch (Throwable $e) {}
+    if ($assignedCol && $cid > 0) {
+        $st = db()->prepare('SELECT * FROM cd_opportunities WHERE archived = 0 OR assigned_candidate_id = ? ORDER BY position');
+        $st->execute([$cid]); $rows = $st->fetchAll();
+    } else {
+        $rows = db()->query('SELECT * FROM cd_opportunities WHERE archived = 0 ORDER BY position')->fetchAll();
+    }
+    return array_map(function ($r) use ($cid) {
         return [
+            'retained'   => $cid > 0 && isset($r['assigned_candidate_id']) && (int) $r['assigned_candidate_id'] === $cid,
             'city'       => $r['city'],
             'spot'       => $r['spot'],
             'zip'        => (string) ($r['postal_code'] ?? ''),
@@ -1899,7 +1909,7 @@ function bootstrap(int $cid): array
         // Emplacements : même source que l'onglet Localisation du CRM
         // (cd_opportunities) et que la page franchise publique — pas de
         // niveau requis, le candidat y choisit son emplacement dès le début.
-        'opportunities' => section_on('map') ? opportunities() : [],
+        'opportunities' => section_on('map') ? opportunities($cid) : [],
         'investors'     => (section_on('investors') && $n2) ? investors() : [],
         'agenda'        => section_on('agenda') ? agenda($cid) : ['days' => [], 'booked' => null],
         // Prochain rendez-vous fixé par le consultant (CRM) : affiché dans le

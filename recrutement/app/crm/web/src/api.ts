@@ -10,6 +10,8 @@ export type Opportunity = {
   id: number; position: number; city: string; spot: string; postalCode?: string; surface: string
   revenue: string; investment: string; completion: string; status: string
   kind: OppKind; photo: string | null; archived: number
+  /** Candidat retenu : l'emplacement lui est attribué (et archivé pour les autres). */
+  assignedCandidateId?: number | null; assignedName?: string; assignedAt?: string
   // Études de marché (PDF) attachées à l'emplacement.
   marketPre?: string | null; marketFull?: string | null
   // onLanding : proposé dans la liste « Emplacement souhaité » de la page franchise.
@@ -804,6 +806,18 @@ export async function saveOpportunity(id: number | null, data: Partial<Opportuni
   } catch { return null }
 }
 
+/** Retenir un candidat pour un emplacement (attribution + fermeture aux autres). */
+export async function retenirCandidat(oppId: number, candidate: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const r = await apiFetch(`/opportunities/${oppId}/retenir`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ candidate }) })
+    const d = await r.json().catch(() => null)
+    return r.ok && d?.ok ? { ok: true } : { ok: false, error: d?.message || d?.error || `HTTP ${r.status}` }
+  } catch { return { ok: false, error: 'connexion impossible' } }
+}
+/** Libérer un emplacement attribué : il redevient proposable. */
+export async function libererOpportunity(oppId: number): Promise<boolean> {
+  try { const r = await apiFetch(`/opportunities/${oppId}/liberer`, { method: 'POST' }); return r.ok } catch { return false }
+}
 export async function archiveOpportunity(id: number, archived: boolean): Promise<boolean> {
   try {
     const r = await apiFetch(`/opportunities/${id}/archive`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ archived }) })

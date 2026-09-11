@@ -1177,6 +1177,10 @@ function opp_row(array $r): array
         'marketPre'  => $r['market_pre_file'] ?? null,
         'marketFull' => $r['market_full_file'] ?? null,
         'archived'   => (int) $r['archived'],
+        // Candidat retenu pour cet emplacement (nom relu de sa fiche par opps_all).
+        'assignedCandidateId' => isset($r['assigned_candidate_id']) && $r['assigned_candidate_id'] !== null ? (int) $r['assigned_candidate_id'] : null,
+        'assignedName' => (string) ($r['assigned_name'] ?? ''),
+        'assignedAt' => (string) ($r['assigned_at'] ?? ''),
         // proposé dans la liste « Emplacement souhaité » de la page franchise ;
         // ready = false tant que la migration landing-zones.sql n'est pas passée
         'onLanding'  => (bool) ($r['on_landing'] ?? 0),
@@ -1203,6 +1207,11 @@ function opp_ensure_market_columns(): void
         // Code postal de l'emplacement (formulaire Emplacements + carte du portail).
         $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'postal_code'")->fetch();
         if (!$has) db()->exec("ALTER TABLE cd_opportunities ADD COLUMN postal_code VARCHAR(12) NOT NULL DEFAULT ''");
+        // Candidat retenu : l'emplacement lui est attribué (et archivé : plus
+        // proposé à personne). Séparé de `archived` pour distinguer « fermé
+        // parce que pris » de « fermé parce que plus disponible ».
+        $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'assigned_candidate_id'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE cd_opportunities ADD COLUMN assigned_candidate_id INT NULL, ADD COLUMN assigned_at DATETIME NULL');
     } catch (Throwable $e) { /* privilèges/absence : dégradation propre */ }
 }
 
@@ -1274,8 +1283,43 @@ function crm_ensure_stage_appt_date(): void
 function opps_all(): array
 {
     opp_ensure_market_columns();
-    $rows = db()->query('SELECT * FROM cd_opportunities ORDER BY archived, position, id')->fetchAll();
+    $rows = db()->query('SELECT o.*, c.name AS assigned_name FROM cd_opportunities o LEFT JOIN crm_candidates c ON c.id = o.assigned_candidate_id ORDER BY o.archived, o.position, o.id')->fetchAll();
     return array_map('opp_row', $rows);
+}
+
+/** Retenir un candidat pour un emplacement : l'emplacement est attribué ET
+ *  archivé (plus proposé à personne), le candidat y est rattaché (opp_id).
+ *  Les autres candidats ne sont pas touchés ici : leur clôture et leur
+ *  information passent par les gestes existants (clôture avec motif, lettre
+ *  groupée), pour que tout reste tracé aux mêmes endroits. */
+function opp_retenir(int $oppId, string $candidateName): array
+{
+    opp_ensure_market_columns();
+    $o = db()->prepare('SELECT * FROM cd_opportunities WHERE id = ?'); $o->execute([$oppId]); $opp = $o->fetch();
+    if (!$opp) out(['error' => 'not_found'], 404);
+    $c = db()->prepare('SELECT id, name, closed FROM crm_candidates WHERE name = ? ORDER BY id DESC LIMIT 1'); $c->execute([$candidateName]); $cand = $c->fetch();
+    if (!$cand) out(['error' => 'candidate_not_found'], 404);
+    if ((int) $cand['closed'] === 1) out(['error' => 'candidate_closed', 'message' => 'Ce dossier est arrêté — rouvrez-le avant de le retenir.'], 422);
+    if ($opp['assigned_candidate_id'] !== null && (int) $opp['assigned_candidate_id'] !== (int) $cand['id']) {
+        out(['error' => 'already_assigned', 'message' => 'Cet emplacement est déjà attribué — libérez-le d’abord.'], 409);
+    }
+    db()->prepare('UPDATE cd_opportunities SET archived = 1, assigned_candidate_id = ?, assigned_at = NOW() WHERE id = ?')->execute([(int) $cand['id'], $oppId]);
+    try { db()->prepare('UPDATE crm_candidates SET opp_id = ? WHERE id = ?')->execute([$oppId, (int) $cand['id']]); } catch (Throwable $e) { /* colonne absente : le libellé zone suffit */ }
+    audit_log('opportunity_assigned', 'opportunity', trim($opp['city'] . ' — ' . $opp['spot']), ['candidate' => $cand['name'], 'opp_id' => $oppId]);
+    return ['ok' => true, 'candidateId' => (int) $cand['id']];
+}
+
+/** Libérer un emplacement attribué : il redevient proposable. Le candidat garde
+ *  son rattachement (c'est son historique) ; c'est le consultant qui décide de
+ *  la suite de son parcours. */
+function opp_liberer(int $oppId): array
+{
+    opp_ensure_market_columns();
+    $o = db()->prepare('SELECT * FROM cd_opportunities WHERE id = ?'); $o->execute([$oppId]); $opp = $o->fetch();
+    if (!$opp) out(['error' => 'not_found'], 404);
+    db()->prepare('UPDATE cd_opportunities SET archived = 0, assigned_candidate_id = NULL, assigned_at = NULL WHERE id = ?')->execute([$oppId]);
+    audit_log('opportunity_released', 'opportunity', trim($opp['city'] . ' — ' . $opp['spot']), ['was' => $opp['assigned_candidate_id']]);
+    return ['ok' => true];
 }
 
 /** Store an uploaded market-study PDF (slot = pre|full) and save its web path. */
@@ -8961,6 +9005,15 @@ try {
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         opp_save((int) $m[1], $b);
         out(['ok' => true]);
+    }
+    if ($method === 'POST' && preg_match('#^/opportunities/(\d+)/retenir$#', $path, $m)) {
+        $b = body();
+        $name = trim((string) ($b['candidate'] ?? ''));
+        if ($name === '') out(['error' => 'bad_body'], 422);
+        out(opp_retenir((int) $m[1], $name));
+    }
+    if ($method === 'POST' && preg_match('#^/opportunities/(\d+)/liberer$#', $path, $m)) {
+        out(opp_liberer((int) $m[1]));
     }
     if ($method === 'POST' && preg_match('#^/opportunities/(\d+)/archive$#', $path, $m)) {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);

@@ -86,6 +86,8 @@ export interface Opportunity {
   status: string
   kind: 'avail' | 'signed' | 'works' | 'prospect'
   photo?: string | null
+  /** Cet emplacement est attribué à CE candidat : c'est sa boutique, plus un souhait. */
+  retained?: boolean
 }
 
 export interface Investor {

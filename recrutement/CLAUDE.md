@@ -232,6 +232,37 @@
   rendues, et la barre affiche l'avancement : imprimer trop tôt donnerait un
   dossier sans ses pièces, sans que rien ne le dise.
 
+## Retenir le candidat final d'un emplacement
+
+- Un emplacement se joue entre plusieurs candidats ; le jour où l'un est
+  retenu, **un seul geste** fait tout : bouton « ★ Retenir pour <lieu> » sur
+  la fiche (barre du bas, à côté de « Arrêter le parcours »), modale
+  `RetenirCandidat.tsx`. Rien ne part avant le clic final.
+- **L'emplacement est attribué ET archivé** (`cd_opportunities.assigned_candidate_id`,
+  `assigned_at`, `archived = 1`) : plus proposé à personne — ni à l'espace
+  candidat, ni à la page franchise. Il reste visible dans « Par localisation »
+  et « Emplacements » avec le badge « ★ Attribué à … » ; **« Libérer »** le
+  rouvre sans toucher au dossier du candidat. Routes
+  `POST /opportunities/{id}/retenir` (refuse un dossier arrêté ou un
+  emplacement déjà attribué à un autre) et `/liberer`.
+- **Les autres candidats du lieu** sont listés : par défaut dossier arrêté avec
+  le motif « Emplacement attribué à un autre candidat » (ajouté à
+  `CLOSURE_REASONS`, et toujours proposé même si la liste personnalisée ne
+  le contient pas) et prévenus par e-mail ; un clic les passe en « garder
+  ouvert » (ils visent peut-être un autre lieu). Les dossiers déjà arrêtés
+  sont écartés, les sans-e-mail sont **nommés**, pas oubliés.
+- L'arrêt des dossiers passe par le même geste client que « Arrêter le
+  parcours » (état + `write_state`), la lettre par `/newsletter` : tout reste
+  tracé aux mêmes endroits. Le serveur pose `opp_id` sur le retenu, et le
+  client le pose AUSSI dans son état — sinon la sauvegarde suivante renverrait
+  `oppId: null` et effacerait le rattachement.
+- **Même lieu** = `memeLieu()` dans `App.tsx` : par `opp_id` d'abord, puis
+  libellé complet, puis ville seule (les fiches anciennes ne portent que la
+  ville). Les tuiles « Par localisation » l'utilisent aussi.
+- Espace candidat : `opportunities($cid)` renvoie l'emplacement attribué
+  **au seul candidat retenu** (`retained: true`) — il voit « Votre boutique »
+  sans « Changer d'emplacement » ; les autres ne le voient plus.
+
 ## Déploiement
 
 - Le déploiement en production se fait via le workflow GitHub Actions `deploy.yml`

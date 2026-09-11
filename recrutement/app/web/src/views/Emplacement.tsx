@@ -26,10 +26,12 @@ export default function Emplacement({ candidate, opportunities, locations, onCho
   // Adresse réelle géocodable : ville + rue/emplacement, séparés par une virgule.
   const addrOf = (o: Opportunity) => [o.spot, [o.zip, o.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')
   // Seuls les emplacements disponibles se choisissent.
-  const choices = opportunities.filter((o) => o.kind === 'avail')
+  const choices = opportunities.filter((o) => o.kind === 'avail' && !o.retained)
   const zone = (candidate.zone || '').trim()
-  const hasChosen = zone !== '' && zone.toLowerCase() !== 'en attente'
-  const chosenOpp = hasChosen ? opportunities.find((o) => label(o) === zone || o.city === zone) ?? null : null
+  const hasChosen = (zone !== '' && zone.toLowerCase() !== 'en attente') || opportunities.some((o) => o.retained)
+  // L'emplacement attribué au candidat prime sur le libellé : c'est le serveur qui le dit.
+  const retained = opportunities.find((o) => o.retained) ?? null
+  const chosenOpp = retained ?? (hasChosen ? opportunities.find((o) => label(o) === zone || o.city === zone) ?? null : null)
   // Adresse survolée dans le carrousel : la carte suit le doigt du candidat.
   const [preview, setPreview] = useState<string | null>(null)
   const chosenAddr = chosenOpp ? addrOf(chosenOpp) : (hasChosen ? zone : null)
@@ -79,20 +81,24 @@ export default function Emplacement({ candidate, opportunities, locations, onCho
                 <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke={FNT} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round"><path d="M2 20h20" /><path d="M4 20V8l8-5 8 5v12" /><path d="M9 20v-6h6v6" /></svg>
               </div>}
           <div style={{ flex: '1 1 280px', padding: '22px 26px 24px', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontSize: 11, letterSpacing: '.16em', textTransform: 'uppercase', color: RUBY, fontWeight: 600, marginBottom: 6 }}>Emplacement souhaité</div>
-            <div style={{ fontSize: 22, fontWeight: 400, letterSpacing: '-.01em', color: INK }}>{zone}</div>
+            <div style={{ fontSize: 11, letterSpacing: '.16em', textTransform: 'uppercase', color: RUBY, fontWeight: 600, marginBottom: 6 }}>{retained ? 'Votre boutique' : 'Emplacement souhaité'}</div>
+            <div style={{ fontSize: 22, fontWeight: 400, letterSpacing: '-.01em', color: INK }}>{retained ? label(retained) : zone}</div>
             {chosenOpp && (
               <div style={{ fontSize: 13, color: MUT, marginTop: 6, lineHeight: 1.55 }}>
                 {[chosenOpp.surf, chosenOpp.status].filter(Boolean).join(' · ')}
               </div>
             )}
             <div style={{ fontSize: 12.5, color: '#1A6629', fontWeight: 600, marginTop: 10 }}>
-              ✓ Transmis à votre interlocuteur — vous en parlerez ensemble.
+              {retained ? '★ Cet emplacement vous est attribué — votre parcours continue ici, vers l’ouverture.' : '✓ Transmis à votre interlocuteur — vous en parlerez ensemble.'}
             </div>
-            <button onClick={() => setChanging(true)}
-              style={{ marginTop: 'auto', alignSelf: 'flex-start', paddingTop: 14, background: 'transparent', border: 'none', color: MUT, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
-              Changer d'emplacement
-            </button>
+            {/* Une boutique attribuée ne se « change » plus d'un clic : c'est un
+                contrat, pas un souhait. */}
+            {!retained && (
+              <button onClick={() => setChanging(true)}
+                style={{ marginTop: 'auto', alignSelf: 'flex-start', paddingTop: 14, background: 'transparent', border: 'none', color: MUT, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                Changer d'emplacement
+              </button>
+            )}
           </div>
         </div>
       ) : choices.length === 0 ? (

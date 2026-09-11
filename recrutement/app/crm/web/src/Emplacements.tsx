@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  listOpportunities, saveOpportunity, archiveOpportunity, deleteOpportunity,
+  listOpportunities, saveOpportunity, archiveOpportunity, libererOpportunity, deleteOpportunity,
   uploadOpportunityPhoto, uploadOpportunityMarketFile, clearOpportunityMarketFile,
   getSettings, listImplantations, type Opportunity, type OppKind, type ImplListItem,
 } from './api'
@@ -81,6 +81,10 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
     }
   }
   const toggleArchive = async (o: Opportunity) => { await archiveOpportunity(o.id, !o.archived); await load() }
+  const liberer = async (o: Opportunity) => {
+    if (!confirm(`Libérer « ${o.city} — ${o.spot} » ?\n\nIl redevient proposable à tous les candidats. Le dossier de ${o.assignedName || 'la personne retenue'} n'est pas modifié.`)) return
+    await libererOpportunity(o.id); await load()
+  }
   /** Propose (ou retire) l'emplacement dans la liste du formulaire de la page franchise. */
   const toggleLanding = async (o: Opportunity) => { await saveOpportunity(o.id, { ...o, onLanding: !o.onLanding }); await load() }
   const remove = async (o: Opportunity) => {
@@ -89,7 +93,8 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
     }
   }
 
-  const visible = items.filter((o) => (showArchived ? true : !o.archived))
+  // Un emplacement attribué est archivé pour les propositions, mais reste visible ici : c'est un succès, pas un placard.
+  const visible = items.filter((o) => (showArchived ? true : !o.archived || !!o.assignedCandidateId))
   const previewUrl = photoFile ? URL.createObjectURL(photoFile) : (editing?.photo || null)
 
   return (
@@ -116,13 +121,15 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
         )}
         {visible.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun emplacement. Cliquez sur « Ajouter un emplacement ».</div>}
         {visible.map((o, i) => (
-          <div key={o.id} className="crm-emp-row" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none', opacity: o.archived ? 0.55 : 1 }}>
+          <div key={o.id} className="crm-emp-row" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none', opacity: o.archived && !o.assignedCandidateId ? 0.55 : 1 }}>
             <span className="crm-emp-photo" style={{ width: 52, height: 52, flex: '0 0 auto', borderRadius: 10, background: o.photo ? `center/cover no-repeat url("${o.photo}")` : '#F1ECE4', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#B8B2A8', fontSize: '10px' }}>{o.photo ? '' : 'photo'}</span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: '14.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.city} — {o.spot}</div>
-              <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{[o.surface, o.completion].filter(Boolean).join(' · ') || '—'}{o.archived ? ' · archivé' : ''}</div>
+              <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{[o.surface, o.completion].filter(Boolean).join(' · ') || '—'}{o.archived && !o.assignedCandidateId ? ' · archivé' : ''}</div>
             </div>
-            <span style={kindStyle(o.kind)}>{kindLabel(o.kind)}</span>
+            {o.assignedCandidateId
+              ? <span title={`Attribué le ${(o.assignedAt || '').slice(0, 10)} — fermé aux autres candidats`} style={{ fontSize: '11px', fontWeight: 700, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '4px 11px', whiteSpace: 'nowrap', flex: '0 0 auto' }}>★ Attribué à {o.assignedName || '—'}</span>
+              : <span style={kindStyle(o.kind)}>{kindLabel(o.kind)}</span>}
             {o.kind === 'avail' && !o.archived && (
               <label
                 title="Proposé dans la liste « Emplacement souhaité » du formulaire de la page franchise"
@@ -134,7 +141,9 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
             )}
             <div className="crm-emp-actions" style={{ display: 'flex', gap: 6, flex: '0 0 auto' }}>
               <button onClick={() => openEdit(o)} style={btn()}>Éditer</button>
-              <button onClick={() => toggleArchive(o)} style={btn()}>{o.archived ? 'Désarchiver' : 'Archiver'}</button>
+              {o.assignedCandidateId
+                ? <button onClick={() => void liberer(o)} title="Rouvrir l'emplacement aux candidats" style={btn()}>Libérer</button>
+                : <button onClick={() => toggleArchive(o)} style={btn()}>{o.archived ? 'Désarchiver' : 'Archiver'}</button>}
               <button onClick={() => remove(o)} title="Supprimer" style={{ ...btn(), color: ACCENT }}>✕</button>
             </div>
           </div>

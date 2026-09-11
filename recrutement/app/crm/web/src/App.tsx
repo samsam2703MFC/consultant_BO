@@ -22,7 +22,7 @@ import { StageResendModal } from './StageResend'
 import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, archiveOpportunity, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, followupNext, listReminders, reminderDone, createReminder, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, archiveOpportunity, libererOpportunity, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, followupNext, listReminders, reminderDone, createReminder, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
 import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -42,6 +42,7 @@ import Consultants from './Consultants'
 import FrDateTimeInput, { FrDateInput } from './FrDateTimeInput'
 import Implantations from './Implantations'
 import EcrireGroupe from './EcrireGroupe'
+import RetenirCandidat from './RetenirCandidat'
 
 const ACCENT = '#8D1D2C'
 const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
@@ -331,6 +332,22 @@ export default function App() {
   const [resendIdx, setResendIdx] = useState<number | null>(null)
   /** Contact en cours de requalification (nom), null = fermé. */
   const [requal, setRequal] = useState<string | null>(null)
+  // « Retenir » : le candidat final d'un emplacement (modale RetenirCandidat).
+  const [retenir, setRetenir] = useState<{ cand: Candidate; opp: Opportunity } | null>(null)
+  /** Même lieu ? Par identifiant d'abord ; sinon par le libellé complet
+   *  (« Namur — Rue de Fer 10 »), sinon par la ville seule (« Namur ») — les
+   *  fiches anciennes ne portent souvent que la ville. */
+  const memeLieu = (c: Candidate, o: Opportunity) => {
+    if (c.oppId) return c.oppId === o.id
+    const k = zoneKey(c.zone)
+    return k !== '' && (k === zoneKey(oppName(o)) || k === zoneKey(o.city))
+  }
+  /** L'emplacement d'une fiche : identifiant, puis libellé complet, puis ville. */
+  const oppDe = (c: Candidate): Opportunity | null =>
+    (c.oppId ? s.opportunities.find((o) => o.id === c.oppId) : undefined)
+    ?? s.opportunities.find((o) => zoneKey(c.zone) !== '' && zoneKey(oppName(o)) === zoneKey(c.zone))
+    ?? s.opportunities.find((o) => zoneKey(c.zone) !== '' && zoneKey(o.city) === zoneKey(c.zone))
+    ?? null
   /** Le parcours ouvert dans la modale unique (index dans s.candidates). */
   const [wizCand, setWizCand] = useState<number | null>(null)
   /** Étape passée consultée dans la fiche (null = l'étape en cours). */
@@ -2031,17 +2048,20 @@ export default function App() {
                     works: { label: 'Travaux en cours', bg: '#F9EEF0', fg: ACCENT },
                   }
                   const withIdx = s.candidates.map((c, i) => ({ c, i }))
-                  const cards = s.opportunities.filter((o) => !o.archived).map((o) => {
+                  // Un emplacement attribué est archivé pour les propositions, mais il
+                  // reste ICI : c'est là qu'on suit le candidat retenu.
+                  const cards = s.opportunities.filter((o) => !o.archived || o.assignedCandidateId).map((o) => {
                     const name = oppName(o)
-                    const k = KMAP[o.kind] ?? { label: o.kind, bg: '#F1ECE4', fg: '#8A847C' }
+                    const k = o.assignedCandidateId ? { label: `★ retenu(e) : ${o.assignedName || '—'}`, bg: '#E7F2EA', fg: '#1A6629' } : (KMAP[o.kind] ?? { label: o.kind, bg: '#F1ECE4', fg: '#8A847C' })
                     // Correspondance tolérante (zoneKey) : « Tubize — » enregistré
                     // hier rejoint bien la colonne « Tubize ».
-                    return { id: o.id, name, type: k.label, bg: k.bg, fg: k.fg, meta: [o.surface, o.completion].filter(Boolean).join(' · '), list: withIdx.filter((x) => zoneKey(x.c.zone) === zoneKey(name)) }
+                    // Rattachement par identifiant d'abord (opp_id), puis libellé, puis ville.
+                    return { id: o.id, name, type: k.label, bg: k.bg, fg: k.fg, assigned: !!o.assignedCandidateId, meta: [o.surface, o.completion].filter(Boolean).join(' · '), list: withIdx.filter((x) => memeLieu(x.c, o)) }
                   })
-                  const keys = new Set(cards.map((c) => zoneKey(c.name)))
-                  const orphans = withIdx.filter((x) => !keys.has(zoneKey(x.c.zone)))
+                  const places = new Set(cards.flatMap((c) => c.list.map((x) => x.c.name)))
+                  const orphans = withIdx.filter((x) => !places.has(x.c.name))
                   const all = orphans.length
-                    ? [...cards, { id: 0, name: 'Non positionnés', type: 'Sans emplacement', bg: '#F1ECE4', fg: '#8A847C', meta: '', list: orphans }]
+                    ? [...cards, { id: 0, name: 'Non positionnés', type: 'Sans emplacement', bg: '#F1ECE4', fg: '#8A847C', assigned: false, meta: '', list: orphans }]
                     : cards
                   if (!all.length) return <div style={{ fontSize: '13.5px', color: '#B8B2A8', gridColumn: '1 / -1', padding: '8px 2px' }}>Aucun emplacement. Ajoutez-en dans l'onglet « Emplacements ».</div>
                   return all.map((z) => (
@@ -2049,13 +2069,25 @@ export default function App() {
                       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>{z.name}</div>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6 }}><span style={{ fontSize: '11px', fontWeight: 600, color: z.fg, background: z.bg, borderRadius: 6, padding: '2px 8px' }}>{z.type}</span>{z.meta && <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{z.meta}</span>}</div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, minWidth: 0 }}><span title={z.type} style={{ fontSize: '11px', fontWeight: 600, color: z.fg, background: z.bg, borderRadius: 6, padding: '2px 8px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{z.type}</span>{z.meta && !z.assigned && <span style={{ fontSize: '11.5px', color: '#B8B2A8', whiteSpace: 'nowrap' }}>{z.meta}</span>}</div>
                         </div>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
                           {/* Archiver depuis ICI : l'emplacement se ferme là où
                               on constate qu'il n'a plus de candidat, pas dans un
                               autre onglet qu'il faut penser à aller chercher. */}
-                          {z.id > 0 && (
+                          {z.id > 0 && z.assigned && (
+                            <button title="Libérer cet emplacement — il redevient proposable aux candidats. Le dossier du candidat retenu n'est pas modifié."
+                              onClick={async (e) => {
+                                e.stopPropagation()
+                                if (!window.confirm(`Libérer l'emplacement « ${z.name} » ?\n\nIl redevient proposable à tous les candidats. Le dossier du candidat retenu n'est pas modifié : à vous de décider de sa suite.`)) return
+                                const ok = await libererOpportunity(z.id)
+                                if (!ok) { showFlash(false, `L'emplacement « ${z.name} » n'a pas pu être libéré.`); return }
+                                listOpportunities().then((o) => set({ opportunities: o }))
+                                showFlash(true, `Emplacement « ${z.name} » libéré — de nouveau proposé aux candidats.`)
+                              }}
+                              style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 8, padding: '5px 10px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>Libérer</button>
+                          )}
+                          {z.id > 0 && !z.assigned && (
                             <button title="Archiver cet emplacement — il disparaît de cet écran et des listes de choix, sans rien supprimer."
                               onClick={async (e) => {
                                 e.stopPropagation()
@@ -3553,6 +3585,30 @@ export default function App() {
         )}
       </div>
 
+      {retenir && (
+        <RetenirCandidat
+          candidat={retenir.cand}
+          opp={retenir.opp}
+          autres={s.candidates.filter((c) => c.name !== retenir.cand.name && memeLieu(c, retenir.opp))}
+          reasons={settings?.closureReasons?.length ? settings.closureReasons : CLOSURE_REASONS}
+          user={user?.name || user?.email || ''}
+          onClose={() => setRetenir(null)}
+          onCloturer={(names, reason) => {
+            const by = user?.name || user?.email || ''
+            const set_ = new Set(names)
+            set((st) => ({ candidates: st.candidates.map((c) => (set_.has(c.name)
+              ? { ...c, closed: true, closureReason: reason, closureNote: `Emplacement « ${oppName(retenir.opp)} » attribué à ${retenir.cand.name}.`, closedDate: today(), closedStageIdx: clamp(c.stageIdx, N), closedBy: by, waiting: false }
+              : c)) }))
+          }}
+          onDone={() => {
+            // Le rattachement vit aussi dans l'état du navigateur : write_state
+            // enverrait `oppId: null` et effacerait ce que le serveur vient d'écrire.
+            set((st) => ({ candidates: st.candidates.map((c) => (c.name === retenir.cand.name ? { ...c, oppId: retenir.opp.id } : c)) }))
+            listOpportunities().then((o) => set({ opportunities: o }))
+          }}
+          onFlash={showFlash}
+        />
+      )}
       {groupe && (
         <EcrireGroupe destinataires={groupe.fiches} titre={groupe.titre} settings={settings} user={user?.name ?? ''}
           onClose={() => setGroupe(null)} onFlash={showFlash} />
@@ -3966,6 +4022,14 @@ export default function App() {
         return (
           <FicheCandidat
             c={w}
+            retenir={(() => {
+              const o = oppDe(w)
+              if (!o || w.closed) return null
+              const deja = !!o.assignedCandidateId && o.assignedName === w.name
+              // Attribué à quelqu'un d'autre : rien à proposer ici (Libérer se fait dans Emplacements).
+              if (o.assignedCandidateId && !deja) return null
+              return { lieu: oppName(o), deja, onRetenir: () => setRetenir({ cand: w, opp: o }) }
+            })()}
             stages={s.stages}
             phases={phases}
             immersionCount={candImmersions.length}
