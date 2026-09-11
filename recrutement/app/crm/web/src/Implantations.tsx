@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   listImplantations, getImplantation, saveImplantation, saveImplReseau, listConsultantNames,
   addImplLigne, updateImplLigne, deleteImplLigne, publishImplScenario, saveImplPoste,
-  saveImplOverrides, type ImplListItem, type Implantation, type ImplFour, type ImplReseau, type ImplOverride,
+  saveImplOverrides, uploadImplFile, deleteImplFile, type ImplListItem, type Implantation, type ImplFour, type ImplReseau, type ImplOverride, type ImplFile,
 } from './api'
 import type { Candidate } from './data'
 import { OPT, SECTIONS, fmtE, posteBrut, calculerDossier, SOURCE_LABEL, type Champ } from './implref'
@@ -92,6 +92,36 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
     setDirty(true)
   }
   const patch = (fn: (x: Implantation) => void) => { setD((x) => { if (!x) return x; const y = { ...x, v: { ...x.v }, fours: [...x.fours] }; fn(y); return y }); setDirty(true) }
+
+  /* Pièces jointes (devis PDF…) : elles partent au serveur DÈS le choix du
+     fichier, sans passer par « Enregistrer » — un PDF de 8 Mo qui attendrait
+     dans le navigateur se perdrait au premier rechargement. La liste renvoyée
+     par le serveur remplace la locale : pas de double vérité. */
+  const [upKey, setUpKey] = useState<string | null>(null)
+  const joindre = async (key: string, file: File | null) => {
+    if (!d || !file) return
+    setUpKey(key); setMsg('')
+    const r = await uploadImplFile(d.v.id, key, file)
+    setUpKey(null)
+    if (r.ok && r.files) setD((x) => (x ? { ...x, files: r.files! } : x))
+    else setMsg('Pièce non jointe : ' + (r.error ?? 'erreur'))
+  }
+  const retirer = async (f: ImplFile) => {
+    if (!d || !confirm(`Retirer « ${f.name} » du dossier ?`)) return
+    const files = await deleteImplFile(d.v.id, f.id)
+    if (files) setD((x) => (x ? { ...x, files } : x)); else setMsg('Pièce non retirée — réessayez.')
+  }
+  /* Fournisseurs déjà connus : ceux du référentiel réseau, ceux nommés sur ce
+     dossier, et ceux tapés sur d'autres postes — la liste apprend au fil des devis. */
+  const fournisseursConnus = useMemo(() => {
+    if (!d) return [] as string[]
+    const set = new Set<string>()
+    d.reseau.fournisseurs.forEach((f) => { if (f.entreprise) set.add(f.entreprise.trim()) })
+    d.fours.forEach((f) => { if (f.entreprise) set.add(f.entreprise.trim()) })
+    Object.values(d.overrides ?? {}).forEach((o) => { if (o.fournisseur) set.add(o.fournisseur.trim()) })
+    set.delete('')
+    return [...set].sort((a, b) => a.localeCompare(b, 'fr'))
+  }, [d])
 
   /* Complétude par section (prop 3) : champs saisissables remplis / total —
    * les champs calculés et les cases oui/non ne comptent pas. */
@@ -418,8 +448,10 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                 {c.postes.map(({ p, exclu, ref, retenu, ovr }) => {
                   const isProv = p.code === 'provision'
                   const key = 'poste:' + p.code
+                  const pieces = (d.files ?? []).filter((f) => f.key === key)
                   return (
-                    <div key={p.code} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 2px', borderBottom: '1px solid #F5F1EA', opacity: exclu ? 0.45 : 1 }}>
+                    <div key={p.code}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 2px', borderBottom: '1px solid #F5F1EA', opacity: exclu ? 0.45 : 1 }}>
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <b style={{ fontSize: '12.5px', color: '#232220', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.libelle}{p.module ? <span style={{ marginLeft: 8, fontSize: '10px', fontWeight: 600, background: '#F1ECE4', color: '#8A847C', borderRadius: 999, padding: '2px 9px' }}>module</span> : null}</b>
                         <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>{isProv ? `provision_pct du référentiel (${eff('provision_pct')} %) — se recalcule sur l'affiné` : `${p.lignes.length} ligne${p.lignes.length > 1 ? 's' : ''} au catalogue`}{exclu ? ' — module non activé' : ''}</span>
@@ -445,8 +477,35 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                       </span>
                       <span style={{ width: 88, flex: '0 0 auto', fontSize: '12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{exclu ? '' : ovr || isProv ? ecart(Math.round(retenu - ref)) : <span style={{ color: '#D2CCC2' }}>—</span>}</span>
                     </div>
+                    {/* Le devis derrière le chiffre : son numéro, son fournisseur, son PDF.
+                        N'apparaît qu'une fois un réel saisi (ou une pièce déjà jointe) :
+                        un poste au référentiel n'a pas de devis à documenter. */}
+                    {!exclu && !isProv && (ovr || pieces.length > 0) && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 2px 9px 18px', borderBottom: '1px solid #F5F1EA', background: '#FCFBF9', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '10px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 700, flex: '0 0 auto' }}>{SOURCE_LABEL[ovr?.source ?? 'devis']}</span>
+                        <input className="crm-in" placeholder="n° de devis" value={ovr?.devisNo ?? ''} disabled={!ovr}
+                          onChange={(e) => ovr && setOvr(key, { ...ovr, devisNo: e.target.value })}
+                          style={{ ...inpS, width: 150, padding: '5px 9px', fontSize: '12px', fontWeight: 600 }} />
+                        <input className="crm-in" placeholder="fournisseur" list="impl-fournisseurs" value={ovr?.fournisseur ?? ''} disabled={!ovr}
+                          onChange={(e) => ovr && setOvr(key, { ...ovr, fournisseur: e.target.value })}
+                          style={{ ...inpS, width: 230, padding: '5px 9px', fontSize: '12px', fontWeight: 600 }} />
+                        {pieces.map((f) => (
+                          <span key={f.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 999, padding: '4px 6px 4px 11px', maxWidth: 260 }}>
+                            <a href={f.url} target="_blank" rel="noreferrer" title={`${f.name} · ${Math.round(f.size / 1024)} Ko`} style={{ color: '#232220', textDecoration: 'none', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>📎 {f.name}</a>
+                            <button onClick={() => void retirer(f)} title="Retirer cette pièce" style={{ border: 'none', background: '#F1ECE4', color: '#8A847C', borderRadius: 999, width: 18, height: 18, cursor: 'pointer', fontSize: '11px', lineHeight: 1, padding: 0 }}>✕</button>
+                          </span>
+                        ))}
+                        <label style={{ fontSize: '11.5px', fontWeight: 600, color: ACCENT, cursor: upKey ? 'wait' : 'pointer', border: `1px dashed ${ACCENT}`, borderRadius: 999, padding: '4px 12px', background: '#fff', opacity: upKey ? 0.6 : 1 }}>
+                          {upKey === key ? 'Envoi…' : pieces.length ? '+ autre PDF' : 'Joindre le devis (PDF)'}
+                          <input type="file" accept="application/pdf,.pdf" disabled={!!upKey} style={{ display: 'none' }}
+                            onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ''; void joindre(key, f) }} />
+                        </label>
+                      </div>
+                    )}
+                    </div>
                   )
                 })}
+                <datalist id="impl-fournisseurs">{fournisseursConnus.map((n) => <option key={n} value={n} />)}</datalist>
                 {/* Les deux totaux, côte à côte : ce que le réseau estime, ce que le projet coûte. */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginTop: 14 }}>
                   <div style={{ background: '#F9F8F5', borderRadius: 11, padding: '11px 14px' }}>
@@ -462,6 +521,30 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                     </div>
                   </div>
                 </div>
+                {/* Les pièces qui ne se rattachent à aucun poste (bail, plan, offre de
+                    la banque) : elles s'impriment aussi en annexe du dossier. */}
+                {(() => {
+                  const libres = (d.files ?? []).filter((f) => !f.key)
+                  const total = (d.files ?? []).length
+                  return (
+                    <div style={{ marginTop: 14, borderTop: '1px solid #EFEAE2', paddingTop: 12, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '12px', color: '#5C5950', flex: '0 0 auto' }}>
+                        <b>📎 Annexes</b> — {total === 0 ? 'aucune pièce jointe' : `${total} pièce${total > 1 ? 's' : ''} jointe${total > 1 ? 's' : ''}`}, imprimée{total > 1 ? 's' : ''} à la suite du dossier complet.
+                      </span>
+                      {libres.map((f) => (
+                        <span key={f.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 999, padding: '4px 6px 4px 11px', maxWidth: 260 }}>
+                          <a href={f.url} target="_blank" rel="noreferrer" title={`${f.name} · ${Math.round(f.size / 1024)} Ko`} style={{ color: '#232220', textDecoration: 'none', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>📎 {f.name}</a>
+                          <button onClick={() => void retirer(f)} title="Retirer cette pièce" style={{ border: 'none', background: '#F1ECE4', color: '#8A847C', borderRadius: 999, width: 18, height: 18, cursor: 'pointer', fontSize: '11px', lineHeight: 1, padding: 0 }}>✕</button>
+                        </span>
+                      ))}
+                      <label style={{ fontSize: '11.5px', fontWeight: 600, color: '#5C5950', cursor: upKey ? 'wait' : 'pointer', border: '1px dashed rgba(35,34,32,.3)', borderRadius: 999, padding: '4px 12px', background: '#fff', marginLeft: 'auto', opacity: upKey ? 0.6 : 1 }}>
+                        {upKey === '' ? 'Envoi…' : '+ Joindre une autre pièce (PDF)'}
+                        <input type="file" accept="application/pdf,.pdf" disabled={!!upKey} style={{ display: 'none' }}
+                          onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ''; void joindre('', f) }} />
+                      </label>
+                    </div>
+                  )
+                })()}
               </div>
             )
           })()}

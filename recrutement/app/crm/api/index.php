@@ -4078,9 +4078,40 @@ function ensure_crm_loc_schema(): void
         crm_loc_ovr_updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         PRIMARY KEY (crm_loc_ovr_loc_id, crm_loc_ovr_key)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    /* Le devis lui-même : son numéro et son fournisseur (ajoutés après coup). */
+    foreach (['crm_loc_ovr_devis_no' => 'VARCHAR(80) NULL', 'crm_loc_ovr_fournisseur' => 'VARCHAR(160) NULL'] as $col => $def) {
+        try { $has = db()->query("SHOW COLUMNS FROM crm_loc_overrides LIKE '$col'")->fetch(); if (!$has) db()->exec("ALTER TABLE crm_loc_overrides ADD COLUMN $col $def"); } catch (Throwable $e) {}
+    }
+    /* Pièces jointes du dossier (devis PDF, factures…), rattachées à une clé
+     * (« poste:gros_oeuvre ») ou générales. Indépendantes des surcharges : un
+     * PDF se joint avant que le montant soit saisi, et survit à son retrait —
+     * c'est une pièce du dossier, pas un attribut d'un chiffre. */
+    db()->exec('CREATE TABLE IF NOT EXISTS crm_loc_files (
+        crm_loc_file_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        crm_loc_file_loc_id CHAR(36) NOT NULL, crm_loc_file_key VARCHAR(80) NOT NULL DEFAULT \'\',
+        crm_loc_file_name VARCHAR(190) NOT NULL, crm_loc_file_path VARCHAR(255) NOT NULL,
+        crm_loc_file_size INT UNSIGNED NOT NULL DEFAULT 0,
+        crm_loc_file_created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_locfile_loc (crm_loc_file_loc_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     /* colonne de liaison ajoutée après coup si la table existait déjà */
     try { $has = db()->query("SHOW COLUMNS FROM crm_loc LIKE 'crm_loc_opp_id'")->fetch(); if (!$has) db()->exec('ALTER TABLE crm_loc ADD COLUMN crm_loc_opp_id INT NULL'); } catch (Throwable $e) {}
     crm_loc_seed_ref();
+}
+
+/** Les pièces jointes d'un dossier, dans l'ordre d'ajout. */
+function crm_loc_files(string $locId): array
+{
+    $out = [];
+    try {
+        $st = db()->prepare('SELECT * FROM crm_loc_files WHERE crm_loc_file_loc_id = ? ORDER BY crm_loc_file_id');
+        $st->execute([$locId]);
+        foreach ($st->fetchAll() as $r) {
+            $out[] = ['id' => (int) $r['crm_loc_file_id'], 'key' => (string) $r['crm_loc_file_key'], 'name' => (string) $r['crm_loc_file_name'],
+                      'url' => (string) $r['crm_loc_file_path'], 'size' => (int) $r['crm_loc_file_size'], 'createdAt' => (string) $r['crm_loc_file_created_at']];
+        }
+    } catch (Throwable $e) { /* table absente : aucune pièce */ }
+    return $out;
 }
 
 /** Les surcharges d'un dossier, indexées par clé (« poste:<code> », « exploit:<k> »). */
@@ -4094,6 +4125,7 @@ function crm_loc_overrides(string $locId): array
             $out[(string) $r['crm_loc_ovr_key']] = [
                 'valeur' => (float) $r['crm_loc_ovr_valeur'], 'unit' => (string) $r['crm_loc_ovr_unit'],
                 'source' => (string) $r['crm_loc_ovr_source'], 'note' => (string) ($r['crm_loc_ovr_note'] ?? ''),
+                'devisNo' => (string) ($r['crm_loc_ovr_devis_no'] ?? ''), 'fournisseur' => (string) ($r['crm_loc_ovr_fournisseur'] ?? ''),
             ];
         }
     } catch (Throwable $e) { /* table absente : aucune surcharge */ }
@@ -7226,8 +7258,51 @@ try {
         ], $fo->fetchAll());
         $o['reseau'] = crm_loc_ref_out();
         $o['overrides'] = crm_loc_overrides($m[1]);
+        $o['files'] = crm_loc_files($m[1]);
         out($o);
     }
+    /* Pièce jointe du dossier (PDF seulement) : un devis, une facture. Le
+       fichier vit sous /crm/uploads/implantations/<dossier>/ — hors du dépôt,
+       comme les études de marché des emplacements. */
+    if ($method === 'POST' && preg_match('#^/implantations/([0-9a-f-]{36})/files$#', $path, $m)) {
+        ensure_crm_loc_schema();
+        $st = db()->prepare('SELECT crm_loc_code FROM crm_loc WHERE crm_loc_id = ?');
+        $st->execute([$m[1]]);
+        $code = $st->fetchColumn();
+        if ($code === false) out(['error' => 'not_found'], 404);
+        if (empty($_FILES['file']) || ($_FILES['file']['error'] ?? 1) !== UPLOAD_ERR_OK) out(['error' => 'no_file', 'message' => 'Aucun fichier reçu.'], 422);
+        $f = $_FILES['file'];
+        $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+        // Le type se vérifie sur le CONTENU, pas seulement sur l'extension :
+        // un « .pdf » renommé ne doit pas finir imprimé dans un dossier bancaire.
+        $head = (string) @file_get_contents((string) $f['tmp_name'], false, null, 0, 5);
+        if ($ext !== 'pdf' || strncmp($head, '%PDF-', 5) !== 0) out(['error' => 'bad_type', 'message' => 'PDF uniquement.'], 422);
+        if ((int) $f['size'] > 15 * 1024 * 1024) out(['error' => 'too_large', 'message' => 'Fichier trop volumineux (15 Mo max).'], 422);
+        $key = mb_substr(trim((string) ($_POST['key'] ?? '')), 0, 80);
+        if ($key !== '' && !preg_match('/^(poste|exploit):[A-Za-z0-9_]+$/', $key)) $key = '';
+        $dir = __DIR__ . '/../uploads/implantations/' . $m[1];
+        if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) out(['error' => 'mkdir_failed'], 500);
+        $name = bin2hex(random_bytes(6)) . '.pdf';
+        if (!move_uploaded_file((string) $f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
+        $web = '/crm/uploads/implantations/' . $m[1] . '/' . $name;
+        db()->prepare('INSERT INTO crm_loc_files (crm_loc_file_loc_id, crm_loc_file_key, crm_loc_file_name, crm_loc_file_path, crm_loc_file_size) VALUES (?,?,?,?,?)')
+            ->execute([$m[1], $key, mb_substr((string) $f['name'], 0, 190), $web, (int) $f['size']]);
+        audit_log('implantation_file_added', 'implantation', (string) $code, ['key' => $key, 'name' => (string) $f['name'], 'size' => (int) $f['size']]);
+        out(['ok' => true, 'files' => crm_loc_files($m[1])]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/implantations/([0-9a-f-]{36})/files/(\d+)$#', $path, $m)) {
+        ensure_crm_loc_schema();
+        $st = db()->prepare('SELECT * FROM crm_loc_files WHERE crm_loc_file_id = ? AND crm_loc_file_loc_id = ?');
+        $st->execute([(int) $m[2], $m[1]]);
+        $r = $st->fetch();
+        if (!$r) out(['error' => 'not_found'], 404);
+        $abs = __DIR__ . '/../uploads/implantations/' . $m[1] . '/' . basename((string) $r['crm_loc_file_path']);
+        if (is_file($abs)) @unlink($abs);
+        db()->prepare('DELETE FROM crm_loc_files WHERE crm_loc_file_id = ?')->execute([(int) $m[2]]);
+        audit_log('implantation_file_removed', 'implantation', $m[1], ['name' => (string) $r['crm_loc_file_name']]);
+        out(['ok' => true, 'files' => crm_loc_files($m[1])]);
+    }
+
     /* Surcharges du projet : le corps REMPLACE l'ensemble (clé absente ou
        null = retour au référentiel). Un seul appel, pas de diff à maintenir. */
     if ($method === 'PUT' && preg_match('#^/implantations/([0-9a-f-]{36})/overrides$#', $path, $m)) {
@@ -7242,7 +7317,7 @@ try {
         $pdo->beginTransaction();
         try {
             $pdo->prepare('DELETE FROM crm_loc_overrides WHERE crm_loc_ovr_loc_id = ?')->execute([$m[1]]);
-            $ins = $pdo->prepare('INSERT INTO crm_loc_overrides (crm_loc_ovr_loc_id, crm_loc_ovr_key, crm_loc_ovr_valeur, crm_loc_ovr_unit, crm_loc_ovr_source, crm_loc_ovr_note) VALUES (?,?,?,?,?,?)');
+            $ins = $pdo->prepare('INSERT INTO crm_loc_overrides (crm_loc_ovr_loc_id, crm_loc_ovr_key, crm_loc_ovr_valeur, crm_loc_ovr_unit, crm_loc_ovr_source, crm_loc_ovr_note, crm_loc_ovr_devis_no, crm_loc_ovr_fournisseur) VALUES (?,?,?,?,?,?,?,?)');
             $n = 0;
             foreach ($in as $k => $o) {
                 if (!is_array($o) || !is_numeric($o['valeur'] ?? null)) continue;
@@ -7250,7 +7325,8 @@ try {
                 if (!preg_match('/^(poste|exploit):[A-Za-z0-9_]+$/', $k)) continue;
                 $unit = ($o['unit'] ?? 'eur') === 'pct' ? 'pct' : 'eur';
                 $src = in_array($o['source'] ?? '', ['devis', 'facture', 'estimation'], true) ? $o['source'] : 'devis';
-                $ins->execute([$m[1], $k, round((float) $o['valeur'], 2), $unit, $src, mb_substr(trim((string) ($o['note'] ?? '')), 0, 190) ?: null]);
+                $ins->execute([$m[1], $k, round((float) $o['valeur'], 2), $unit, $src, mb_substr(trim((string) ($o['note'] ?? '')), 0, 190) ?: null,
+                    mb_substr(trim((string) ($o['devisNo'] ?? '')), 0, 80) ?: null, mb_substr(trim((string) ($o['fournisseur'] ?? '')), 0, 160) ?: null]);
                 $n++;
             }
             $pdo->commit();

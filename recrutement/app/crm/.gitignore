@@ -7,3 +7,6 @@ web/dist/
 # identifiants locaux DB + clé Anthropic (jamais commités)
 api/config.local.php
 api/.env
+
+# pièces déposées par les utilisateurs (devis PDF des dossiers) — jamais dans le dépôt
+/uploads/

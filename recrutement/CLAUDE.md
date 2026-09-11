@@ -204,6 +204,34 @@
   l'appelait : l'envoi groupé répondait 500 depuis sa mise en service. Défini
   une fois pour toutes près de `out()`.
 
+## Pièces jointes du dossier d'implantation (devis PDF, annexes imprimées)
+
+- Sur l'onglet Investissement, un poste au réel affiche une sous-ligne **n° de
+  devis · fournisseur · PDF**. Le fournisseur est un champ libre avec
+  `<datalist>` : la liste propose ceux du référentiel réseau, ceux nommés sur
+  le dossier et ceux déjà tapés sur d'autres postes — elle apprend au fil des
+  devis, sans table à administrer.
+- N° de devis et fournisseur vivent **sur la surcharge**
+  (`crm_loc_overrides.crm_loc_ovr_devis_no / _fournisseur`) : ils partent avec
+  « Enregistrer ». Le PDF, lui, vit dans **`crm_loc_files`** et part au serveur
+  **dès le choix du fichier** — un fichier de 8 Mo qui attendrait dans le
+  navigateur se perdrait au premier rechargement. Une pièce se joint aussi sans
+  poste (bail, plan) via « Joindre une autre pièce ».
+- Fichiers sous `/crm/uploads/implantations/<dossier>/` (hors dépôt, comme les
+  études de marché), routes `POST /implantations/{id}/files` et
+  `DELETE …/files/{fid}`. **PDF seulement, vérifié sur le contenu** (`%PDF-`) et
+  pas seulement sur l'extension ; 15 Mo max.
+- **« Enregistrer en PDF » sort le dossier ET ses annexes en un seul fichier** :
+  page 7 = sommaire des annexes (poste, fournisseur, référence, pages), puis
+  chaque page de chaque PDF. Ces pages-là sont **rasterisées** par pdf.js
+  (`annexes.ts`, ~150 dpi, chargé à la demande) — le navigateur ne sait pas
+  imprimer un PDF embarqué et une fusion côté serveur exigerait une librairie
+  PDF entière. Prix assumé : le texte des devis n'est plus sélectionnable dans
+  le PDF final ; le dossier lui-même (pages 1-7) reste du vrai texte.
+- Le bouton reste grisé tant que toutes les pages d'annexes ne sont pas
+  rendues, et la barre affiche l'avancement : imprimer trop tôt donnerait un
+  dossier sans ses pièces, sans que rien ne le dise.
+
 ## Déploiement
 
 - Le déploiement en production se fait via le workflow GitHub Actions `deploy.yml`

@@ -248,7 +248,7 @@ button, input, select, textarea { font-family: inherit; }
 .dos-page--flow { height: auto !important; min-height: 297mm; }
 .dos-page { width: 210mm; height: 297mm; box-sizing: border-box; background: #fff; margin: 0 auto 16px;
   padding: 16mm; box-shadow: 0 10px 30px rgba(0,0,0,.32); display: flex; flex-direction: column; }
-@media (max-width: 900px) { .dos-page { width: 100%; height: auto; padding: 18px 16px; } }
+@media (max-width: 900px) { .dos-page { width: 100%; height: auto; padding: 18px 16px; } .dos-page--annexe { height: 140vw; } }
 
 @media print {
   /* La surcouche EST la page imprimée : l'application et les autres zones
@@ -259,6 +259,8 @@ button, input, select, textarea { font-family: inherit; }
   body.dos-open .dos-page { width: auto; height: 265mm; margin: 0; padding: 0; box-shadow: none;
     break-after: page; page-break-after: always; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body.dos-open .dos-page--flow { min-height: 265mm; }
+  /* Une page d'annexe est une image : elle ne doit jamais se couper en deux. */
+  body.dos-open .dos-page--annexe { break-inside: avoid; page-break-inside: avoid; overflow: hidden; }
   body.dos-open .dos-page:last-child { break-after: auto; page-break-after: auto; }
   body.dos-open { background: #fff !important; }
 }

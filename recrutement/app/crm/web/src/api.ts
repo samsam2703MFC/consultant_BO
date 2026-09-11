@@ -1050,13 +1050,16 @@ export type ImplFour = { corps: string; entreprise: string; contact: string; tel
 /** Une surcharge de projet : un devis/une facture qui remplace le référentiel
  *  sur UN poste (« poste:<code> », en €) ou UNE ligne d'exploitation
  *  (« exploit:<k> », en € par an ou en % du CA). */
-export type ImplOverride = { valeur: number; unit: 'eur' | 'pct'; source: 'devis' | 'facture' | 'estimation'; note?: string }
+export type ImplOverride = { valeur: number; unit: 'eur' | 'pct'; source: 'devis' | 'facture' | 'estimation'; note?: string; devisNo?: string; fournisseur?: string }
+/** Une pièce jointe du dossier (PDF), rattachée à une clé de surcharge ou générale (key = ''). */
+export type ImplFile = { id: number; key: string; name: string; url: string; size: number; createdAt: string }
 export type Implantation = {
   v: Record<string, unknown> & { id: string; updatedAt: string; updatedBy: string }
   sim: Record<string, number | string | null>
   fours: ImplFour[]
   reseau: ImplReseau
   overrides: Record<string, ImplOverride>
+  files: ImplFile[]
 }
 
 export async function listConsultantNames(): Promise<string[]> {
@@ -1073,11 +1076,24 @@ export async function getImplantation(id: string): Promise<Implantation | null> 
     d.sim = d.sim && !Array.isArray(d.sim) ? d.sim : {}
     d.fours = Array.isArray(d.fours) ? d.fours : []
     d.overrides = d.overrides && !Array.isArray(d.overrides) ? d.overrides : {}
+    d.files = Array.isArray(d.files) ? d.files : []
     return d as Implantation
   } catch { return null }
 }
 export async function saveImplantation(id: string, body: { v?: Record<string, unknown>; fours?: ImplFour[] }): Promise<boolean> {
   try { const r = await apiFetch('/implantations/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok } catch { return false }
+}
+/** Joint un PDF au dossier (devis, facture), rattaché à une clé de surcharge. */
+export async function uploadImplFile(id: string, key: string, file: File): Promise<{ ok: boolean; files?: ImplFile[]; error?: string }> {
+  try {
+    const fd = new FormData(); fd.append('file', file); fd.append('key', key)
+    const r = await apiFetch('/implantations/' + id + '/files', { method: 'POST', body: fd })
+    const d = await r.json().catch(() => null)
+    return r.ok && d?.ok ? { ok: true, files: d.files } : { ok: false, error: d?.message || d?.error || `HTTP ${r.status}` }
+  } catch { return { ok: false, error: 'connexion impossible' } }
+}
+export async function deleteImplFile(id: string, fileId: number): Promise<ImplFile[] | null> {
+  try { const r = await apiFetch('/implantations/' + id + '/files/' + fileId, { method: 'DELETE' }); const d = await r.json().catch(() => null); return r.ok && d?.files ? d.files : null } catch { return null }
 }
 /** Remplace l'ensemble des surcharges du dossier (clé absente = retour au référentiel). */
 export async function saveImplOverrides(id: string, overrides: Record<string, ImplOverride>): Promise<Record<string, ImplOverride> | null> {
