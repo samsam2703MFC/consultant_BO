@@ -597,7 +597,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                 Régler les % dans le Référentiel →
               </button>
             </h3>
-            <div style={introS}>Chaque ligne part du % du référentiel réseau appliqué au CA annuel plan. Un contrat signé, un effectif prévu ou un devis d'énergie se saisit dans « réel » — en € par an ou en % du CA — et remplace le % réseau pour ce dossier. Le loyer est déjà celui du bail ; la charge financière vient du plan de financement affiné.</div>
+            <div style={introS}>Chaque ligne part du % du référentiel réseau appliqué au CA annuel plan. Un contrat signé, un effectif prévu ou un devis d'énergie se saisit dans « réel » — en € par an ou en % du CA — et remplace le % réseau pour ce dossier. Le loyer et les charges se saisissent sur leur ligne, par mois (c'est le bail, pas un %) ; la charge financière vient du plan de financement affiné.</div>
             {caA <= 0 ? (
               <div style={{ fontSize: '13px', color: '#8A6215', background: '#FBF6EC', border: '1px solid #EAD9B8', borderRadius: 11, padding: '12px 15px' }}>
                 Renseignez le <b>CA annuel plan</b> (section « Plan de CA » du dossier) pour projeter le compte d'exploitation.
@@ -615,7 +615,19 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                 {c.exploit.map((x) => row(x.lib,
                   x.ovr ? `réel du projet (${SOURCE_LABEL[x.ovr.source]}) — référentiel : ${x.refPct} % soit ${fmtE(x.refAn)}` : `crm_loc_ref_${x.k} — ${x.refPct} % du CA`,
                   pctOf(x.retenuAn), -x.retenuAn, { neg: true, ctrl: ctrl(x) }))}
-                {row('Loyer & charges locatives', 'bail du dossier (réel, pas un %)', pctOf(c.loyerA), -c.loyerA, { neg: true })}
+                {/* Le loyer n'est pas un % : c'est le bail. Les deux montants se
+                    saisissent ICI, par mois, et ce sont les MÊMES champs que la
+                    section « Bail et occupation » de l'onglet Implantation. */}
+                {row('Loyer & charges locatives', 'bail du dossier — loyer + charges par mois, hors TVA (mêmes champs que l’onglet Implantation)', pctOf(c.loyerA), -c.loyerA, { neg: true, ctrl: (
+                  <span style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
+                    {([['loyer_mensuel', 'loyer / m'], ['charges_mensuelles', 'charges / m']] as const).map(([col, ph]) => (
+                      <input key={col} type="number" step="any" className="crm-in" placeholder={ph} title={ph === 'loyer / m' ? 'Loyer mensuel hors charges, hors TVA' : 'Charges locatives mensuelles'}
+                        value={d.v[col] == null || d.v[col] === '' ? '' : String(d.v[col])}
+                        onChange={(e) => { const t = e.target.value; patch((x) => { x.v[col] = t === '' ? null : Number(t) }) }}
+                        style={{ ...inpS, padding: '5px 8px', fontSize: '12px', textAlign: 'right', width: 80, background: d.v[col] == null || d.v[col] === '' ? '#fff' : '#F9F8F5', fontWeight: 700 }} />
+                    ))}
+                  </span>
+                ) })}
                 {row('Résultat d’exploitation (EBITDA)', 'CA − charges d’exploitation', pctOf(c.ebitda), c.ebitda, { bold: true, color: c.ebitda >= 0 ? '#1A6629' : '#9B2C2C' })}
                 {row('Charge financière', 'crédit + leasing + prêt marque (plan de financement affiné)', pctOf(c.finA), -c.finA, { neg: true })}
                 {row('Résultat avant impôt', 'EBITDA − charge financière', pctOf(c.resultat), c.resultat, { bold: true, color: c.resultat >= 0 ? '#1A6629' : '#9B2C2C' })}
