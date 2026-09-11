@@ -619,12 +619,17 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                     saisissent ICI, par mois, et ce sont les MÊMES champs que la
                     section « Bail et occupation » de l'onglet Implantation. */}
                 {row('Loyer & charges locatives', 'bail du dossier — loyer + charges par mois, hors TVA (mêmes champs que l’onglet Implantation)', pctOf(c.loyerA), -c.loyerA, { neg: true, ctrl: (
-                  <span style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
-                    {([['loyer_mensuel', 'loyer / m'], ['charges_mensuelles', 'charges / m']] as const).map(([col, ph]) => (
-                      <input key={col} type="number" step="any" className="crm-in" placeholder={ph} title={ph === 'loyer / m' ? 'Loyer mensuel hors charges, hors TVA' : 'Charges locatives mensuelles'}
-                        value={d.v[col] == null || d.v[col] === '' ? '' : String(d.v[col])}
-                        onChange={(e) => { const t = e.target.value; patch((x) => { x.v[col] = t === '' ? null : Number(t) }) }}
-                        style={{ ...inpS, padding: '5px 8px', fontSize: '12px', textAlign: 'right', width: 80, background: d.v[col] == null || d.v[col] === '' ? '#fff' : '#F9F8F5', fontWeight: 700 }} />
+                  <span style={{ display: 'flex', gap: 5, alignItems: 'flex-end' }}>
+                    {/* Deux cases côte à côte sans nom, c'est « c'est quoi ça ? » garanti :
+                        chacune porte son libellé, même quand elle contient un chiffre. */}
+                    {([['loyer_mensuel', 'Loyer / mois', 'Loyer mensuel hors charges, hors TVA'], ['charges_mensuelles', 'Charges / mois', 'Charges locatives mensuelles (0 si le bail n’en prévoit pas)']] as const).map(([col, lbl, tip]) => (
+                      <label key={col} title={tip} style={{ display: 'flex', flexDirection: 'column', gap: 2, width: 80 }}>
+                        <span style={{ fontSize: '9px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 700, whiteSpace: 'nowrap' }}>{lbl}</span>
+                        <input type="number" step="any" className="crm-in" placeholder="—"
+                          value={d.v[col] == null || d.v[col] === '' ? '' : String(Number(d.v[col]))}
+                          onChange={(e) => { const t = e.target.value; patch((x) => { x.v[col] = t === '' ? null : Number(t) }) }}
+                          style={{ ...inpS, padding: '5px 8px', fontSize: '12px', textAlign: 'right', width: 80, background: d.v[col] == null || d.v[col] === '' ? '#fff' : '#F9F8F5', fontWeight: 700 }} />
+                      </label>
                     ))}
                   </span>
                 ) })}
