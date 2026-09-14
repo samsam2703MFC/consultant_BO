@@ -205,12 +205,11 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
           <div style={{ fontSize: '12px', color: MUTED, lineHeight: 1.75 }}>
             {[String(v.adresse ?? '').trim(), [String(v.code_postal ?? '').trim(), String(v.ville ?? '').trim()].filter(Boolean).join(' '), OPT[String(v.pays ?? '')] ?? ''].filter(Boolean).join(', ') || <Vide />}
             {v.zone_type ? <> — {OPT[String(v.zone_type)] ?? String(v.zone_type)}</> : null}
+            {/* Aucun nom de candidat sur le papier (demande client) : ce dossier
+                part chez un banquier ou un bailleur, pas dans l'équipe. Seul le
+                nombre de candidatures en cours reste, sans identité. */}
             <div>
-              {lies.length === 0
-                ? <>Aucun candidat rattaché à ce jour.</>
-                : <>Candidat{lies.length > 1 ? 's' : ''} rattaché{lies.length > 1 ? 's' : ''} : {lies.map((cd, i) => (
-                    <span key={cd.name}>{i > 0 ? ' · ' : ''}<b style={{ color: INK }}>{cd.name}</b>{stages[cd.stageIdx] ? ` — étape ${cd.stageIdx + 1}/${stages.length} · ${stages[cd.stageIdx]}` : ''}{cd.closed ? ' (parcours arrêté)' : ''}</span>
-                  ))}</>}
+              {(() => { const n = lies.filter((cd) => !cd.closed).length; return n === 0 ? 'Aucune candidature en cours à ce jour.' : `${n} candidature${n > 1 ? 's' : ''} en cours sur cet emplacement.` })()}
             </div>
           </div>
 
