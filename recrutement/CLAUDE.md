@@ -178,6 +178,33 @@
 - Les clés sont filtrées côté serveur (`^(poste|exploit):[A-Za-z0-9_]+$`) :
   une clé inconnue est ignorée, jamais stockée.
 
+## Compte de résultat réseau (structure P&L paramétrable)
+
+- Les neuf % fixes de « Structure de coûts » sont remplacés par une **structure
+  libre** réglée dans Implantations → Référentiel (`PnlEditor.tsx`) :
+  rubriques → postes (libellé, description, gestion en texte libre, PCMN,
+  % du CA) et **sous-totaux par formule** « a − b » (a = CA ou un sous-total
+  précédent, b = une rubrique précédente ou toutes). EBITDA et résultat avant
+  impôt restent fixes en bas : ils ne sont pas des items.
+- Stockage : **JSON dans `crm_settings.impl_pnl`** — une structure se lit et
+  s'enregistre d'un bloc (`PUT /implantations-pnl`, nettoyée par
+  `crm_loc_pnl_clean` : clés `[a-z0-9_]` uniques, formules qui ne visent que ce
+  qui précède). Sans réglage, `crm_loc_pnl_default()` = le budget de référence
+  du client (sept. 2026). Les anciennes colonnes `crm_loc_ref_*_pct` restent
+  en base mais ne sont plus lues.
+- **La clé d'un poste ne change jamais** après création : c'est elle qui
+  rattache les réels des dossiers (`exploit:<key>`). Renommer un poste ne perd
+  aucun devis ; retirer un poste rend ses réels invisibles (dit à la
+  confirmation). Les clés historiques (`food_cost_pct`, `energie_pct`…) sont
+  reprises dans le défaut pour que les surcharges existantes suivent.
+- Le poste `special: 'loyer'` se lit du **bail du dossier** (loyer + charges
+  par mois) ; son % réseau n'est qu'une estimation tant que le bail n'est pas
+  renseigné — et l'écran comme le PDF le disent.
+- `calculerDossier()` produit `pnl` (rubriques avec totaux, sous-totaux) et
+  garde `exploit` à plat ; l'onglet Exploitation, le PDF (pages 4 et 5) et le
+  simulateur lisent la même structure. Le « CA de lecture » de l'éditeur ne
+  sert qu'à lire les € en face des % ; chaque dossier applique les % à son plan.
+
 ## Informer tout un emplacement (e-mail et SMS groupés)
 
 - Point d'entrée : **« Par localisation » → « ✉ Écrire aux N candidats »** sur la

@@ -1059,7 +1059,17 @@ export type ImplRefLigne = { id: number; produit: string; modele: string; fourni
 export type ImplRefPoste = { code: string; libelle: string; description: string; financement: string; apportPct: number; confrontable: boolean; module: string | null; brut: number; echelle: number; lignes: ImplRefLigne[] }
 export type ImplRefPrix = { ouvrage: string; libelle: string; prixMin: number; prixNet: number; surface: string }
 export type ImplRefFour = { corps: string; libelle: string; entreprise: string | null; reference: string | null }
-export type ImplReseau = { ref: Record<string, number | string>; postes: ImplRefPoste[]; prixM2: ImplRefPrix[]; fournisseurs: ImplRefFour[] }
+/* Compte de résultat réseau : la structure de l'exploitation. Un poste = un %
+ * du CA (sauf `special: 'loyer'`, lu du bail du dossier) ; un sous-total = une
+ * formule « a − b » où a est le CA ou un sous-total précédent, b une rubrique
+ * précédente ou `all` (toutes les rubriques). L'ordre des items est l'ordre
+ * d'affichage. La clé d'un poste sert aux surcharges (« exploit:<key> »). */
+export type PnlPoste = { key: string; libelle: string; description: string; gestion: string; pcmn: string; pct: number; special?: 'loyer' | null }
+export type PnlRubrique = { kind: 'rubrique'; key: string; libelle: string; postes: PnlPoste[] }
+export type PnlSousTotal = { kind: 'soustotal'; key: string; libelle: string; a: string; b: string }
+export type PnlItem = PnlRubrique | PnlSousTotal
+export type ImplPnl = { items: PnlItem[] }
+export type ImplReseau = { ref: Record<string, number | string>; postes: ImplRefPoste[]; prixM2: ImplRefPrix[]; fournisseurs: ImplRefFour[]; pnl: ImplPnl }
 export type ImplFour = { corps: string; entreprise: string; contact: string; tel: string; email: string; devisRecu: boolean }
 /** Une surcharge de projet : un devis/une facture qui remplace le référentiel
  *  sur UN poste (« poste:<code> », en €) ou UNE ligne d'exploitation
@@ -1115,6 +1125,13 @@ export async function saveImplOverrides(id: string, overrides: Record<string, Im
     const r = await apiFetch('/implantations/' + id + '/overrides', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ overrides }) })
     const d = await r.json().catch(() => null)
     return r.ok && d?.overrides ? (d.overrides as Record<string, ImplOverride>) : null
+  } catch { return null }
+}
+/** Remplace la structure du compte de résultat réseau (rubriques, postes, sous-totaux). */
+export async function saveImplPnl(pnl: ImplPnl): Promise<ImplReseau | null> {
+  try {
+    const r = await apiFetch('/implantations-pnl', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pnl }) })
+    return r.ok ? await r.json() : null
   } catch { return null }
 }
 export async function saveImplReseau(ref: Record<string, number | string>): Promise<ImplReseau | null> {

@@ -1,4 +1,4 @@
-import type { ImplRefPoste, Implantation, ImplOverride } from './api'
+import type { ImplRefPoste, Implantation, ImplOverride, ImplPnl, PnlPoste } from './api'
 
 /* Le référentiel de saisie du dossier d'implantation — sections, libellés
  * d'options et formules — vit ici plutôt que dans l'écran : le dossier
@@ -113,17 +113,9 @@ export const mens = (P: number, tauxPct: number, nMois: number) => { if (P <= 0 
  * l'affiné — budget, apport exigé, endettement, compte d'exploitation.
  * --------------------------------------------------------------------------- */
 
-export const EXPLOIT_LIGNES: [string, string][] = [
-  ['food_cost_pct', 'Food cost (matières)'],
-  ['personnel_pct', 'Personnel'],
-  ['emballage_pct', 'Emballages'],
-  ['energie_pct', 'Énergie'],
-  ['royalties_pct', 'Royalties'],
-  ['marketing_pct', 'Redevance marketing'],
-  ['maintenance_pct', 'Maintenance & nettoyage'],
-  ['assurances_pct', 'Assurances & licences'],
-  ['autres_pct', 'Autres frais généraux'],
-]
+/** Libellés des lignes d'exploitation, lus de la structure réseau (pour nommer une surcharge « exploit:<key> »). */
+export const exploitLibelles = (pnl: ImplPnl | undefined): [string, string][] =>
+  (pnl?.items ?? []).flatMap((it) => (it.kind === 'rubrique' ? it.postes.map((p) => [p.key, p.libelle] as [string, string]) : []))
 
 export const SOURCE_LABEL: Record<ImplOverride['source'], string> = { devis: 'devis', facture: 'facture', estimation: 'estimation' }
 
@@ -140,14 +132,23 @@ export type ExploitCalc = {
   refAn: number             // ce que donne le % réseau, en € / an
   retenuAn: number          // ce qui compte, en € / an
   ovr: ImplOverride | null
+  poste: PnlPoste           // la définition réseau (description, gestion, PCMN, special)
+  duBail: boolean           // ligne loyer lue du bail du dossier (pas un %)
 }
+/** Une ligne du compte de résultat, dans l'ordre d'affichage : rubrique (avec ses
+ *  postes et son total), ou sous-total calculé par formule. */
+export type PnlCalcItem =
+  | { kind: 'rubrique'; key: string; libelle: string; lignes: ExploitCalc[]; refAn: number; retenuAn: number }
+  | { kind: 'soustotal'; key: string; libelle: string; formule: string; refAn: number; retenuAn: number }
 export type DossierCalc = {
   surface: number; labo: number; caA: number; caM: number
   postes: PosteCalc[]
   provisionRef: number; provision: number
   budgetRef: number; budget: number
   credit: number; leasing: number; apport: number; pret: number; charge: number; endet: number
-  exploit: ExploitCalc[]
+  exploit: ExploitCalc[]    // toutes les lignes, à plat (loyer compris)
+  pnl: PnlCalcItem[]        // la structure : rubriques + sous-totaux, dans l'ordre
+  totChargesRef: number; ebitdaRef: number   // ce que donnerait le référentiel seul
   loyerA: number; totCharges: number; ebitda: number; finA: number; resultat: number
   nbAffines: number         // combien de lignes (postes + exploitation) portent une surcharge
 }
@@ -193,20 +194,54 @@ export function calculerDossier(d: Implantation): DossierCalc {
   const charge = mCred + mLeas + mPret
   const endet = caM > 0 ? ((mCred + mPret) / caM) * 100 : 0
 
-  // --- Exploitation ---
-  const exploit: ExploitCalc[] = EXPLOIT_LIGNES.map(([k, lib]) => {
-    const refPct = eff(k)
-    const refAn = caA * refPct / 100
-    const o = ovr['exploit:' + k] ?? null
-    const retenuAn = o ? (o.unit === 'pct' ? caA * o.valeur / 100 : o.valeur) : refAn
-    if (o) nbAffines++
-    return { k, lib, refPct, refAn, retenuAn, ovr: o }
-  })
-  const loyerA = (num(v.loyer_mensuel) + num(v.charges_mensuelles)) * 12
-  const totCharges = exploit.reduce((s, x) => s + x.retenuAn, 0) + loyerA
+  // --- Exploitation : la structure réseau (rubriques, postes, sous-totaux) ---
+  // Le loyer n'est pas un % : c'est le bail. Sans bail renseigné, le % réseau
+  // du poste « loyer » sert d'estimation — et le dossier le dit.
+  const bail = (num(v.loyer_mensuel) + num(v.charges_mensuelles)) * 12
+  const bailRenseigne = v.loyer_mensuel != null && String(v.loyer_mensuel) !== '' && num(v.loyer_mensuel) > 0
+  const items = d.reseau.pnl?.items ?? []
+  const exploit: ExploitCalc[] = []
+  const pnl: PnlCalcItem[] = []
+  const rubTot: Record<string, { ref: number; retenu: number }> = {}
+  const subTot: Record<string, { ref: number; retenu: number }> = {}
+  let totChargesRef = 0, totCharges = 0, loyerA = 0
+  for (const it of items) {
+    if (it.kind === 'rubrique') {
+      const lignes: ExploitCalc[] = it.postes.map((p) => {
+        const refPct = num(p.pct)
+        const pctAn = caA * refPct / 100
+        if (p.special === 'loyer') {
+          const an = bailRenseigne ? bail : pctAn
+          loyerA += an
+          return { k: p.key, lib: p.libelle, refPct, refAn: an, retenuAn: an, ovr: null, poste: p, duBail: bailRenseigne }
+        }
+        const o = ovr['exploit:' + p.key] ?? null
+        const retenuAn = o ? (o.unit === 'pct' ? caA * o.valeur / 100 : o.valeur) : pctAn
+        if (o) nbAffines++
+        return { k: p.key, lib: p.libelle, refPct, refAn: pctAn, retenuAn, ovr: o, poste: p, duBail: false }
+      })
+      const refAn = lignes.reduce((s, x) => s + x.refAn, 0)
+      const retenuAn = lignes.reduce((s, x) => s + x.retenuAn, 0)
+      rubTot[it.key] = { ref: refAn, retenu: retenuAn }
+      totChargesRef += refAn; totCharges += retenuAn
+      exploit.push(...lignes)
+      pnl.push({ kind: 'rubrique', key: it.key, libelle: it.libelle, lignes, refAn, retenuAn })
+    } else {
+      const a = it.a === 'ca' ? { ref: caA, retenu: caA } : (subTot[it.a] ?? { ref: caA, retenu: caA })
+      const b = it.b === 'all'
+        ? Object.values(rubTot).reduce((s, x) => ({ ref: s.ref + x.ref, retenu: s.retenu + x.retenu }), { ref: 0, retenu: 0 })
+        : (rubTot[it.b] ?? { ref: 0, retenu: 0 })
+      const val = { ref: a.ref - b.ref, retenu: a.retenu - b.retenu }
+      subTot[it.key] = val
+      const nomA = it.a === 'ca' ? "chiffre d'affaires" : (pnl.find((x) => x.key === it.a)?.libelle ?? it.a)
+      const nomB = it.b === 'all' ? 'toutes les rubriques' : (pnl.find((x) => x.key === it.b)?.libelle ?? it.b)
+      pnl.push({ kind: 'soustotal', key: it.key, libelle: it.libelle, formule: `${nomA} − ${nomB}`, refAn: val.ref, retenuAn: val.retenu })
+    }
+  }
+  const ebitdaRef = caA - totChargesRef
   const ebitda = caA - totCharges
   const finA = charge * 12
   const resultat = ebitda - finA
 
-  return { surface, labo, caA, caM, postes, provisionRef, provision, budgetRef, budget, credit, leasing, apport, pret, charge, endet, exploit, loyerA, totCharges, ebitda, finA, resultat, nbAffines }
+  return { surface, labo, caA, caM, postes, provisionRef, provision, budgetRef, budget, credit, leasing, apport, pret, charge, endet, exploit, pnl, totChargesRef, ebitdaRef, loyerA, totCharges, ebitda, finA, resultat, nbAffines }
 }

@@ -4333,6 +4333,90 @@ function crm_loc_row_out(array $r): array
     return ['v' => $v, 'sim' => $sim];
 }
 
+/* ---------------------------------------------------------------------------
+ * Compte de résultat réseau (P&L) — la STRUCTURE de l'exploitation : rubriques,
+ * postes (% du CA, PCMN, gestion) et sous-totaux par formule. Réglée une fois
+ * dans le Référentiel, héritée par chaque dossier, qui y pose ses réels par la
+ * clé « exploit:<key> » (surcharges). Stockée en JSON dans crm_settings
+ * (impl_pnl) : une structure se lit et s'enregistre d'un bloc.
+ * Le défaut reprend le budget de référence du client (sept. 2026).
+ * --------------------------------------------------------------------------- */
+function crm_loc_pnl_default(): array
+{
+    $p = fn (string $k, string $lib, float $pct, string $desc = '', string $gest = '', string $pcmn = '', ?string $special = null) =>
+        ['key' => $k, 'libelle' => $lib, 'description' => $desc, 'gestion' => $gest, 'pcmn' => $pcmn, 'pct' => $pct, 'special' => $special];
+    return ['items' => [
+        ['kind' => 'rubrique', 'key' => 'matieres', 'libelle' => 'Matière première & Emballage', 'postes' => [
+            $p('food_cost_pct', 'Matière première', 36),
+            $p('emballage_pct', 'Emballage', 2),
+        ]],
+        ['kind' => 'soustotal', 'key' => 'marge_brute', 'libelle' => 'Marge brute', 'a' => 'ca', 'b' => 'matieres'],
+        ['kind' => 'rubrique', 'key' => 'occupation', 'libelle' => 'Occupation', 'postes' => [
+            $p('loyer', 'Loyer + charges locatives', 7, 'Selon emplacement', 'Fixe', '', 'loyer'),
+            $p('energie_pct', 'Énergie (eau, gaz, électricité)', 5, 'Variable selon la saison', "Groupement d'achat"),
+            $p('maintenance_pct', 'Maintenance & nettoyage', 0.5, 'Entretien du matériel', 'Préventif et régulier'),
+            $p('assurances_pct', 'Assurances, licences, etc.', 1, '', 'Suivi des échéances'),
+        ]],
+        ['kind' => 'rubrique', 'key' => 'redevances', 'libelle' => 'Redevances de marque', 'postes' => [
+            $p('royalties_pct', 'Royalties franchise', 2, 'Redevance marque', 'Fixe'),
+            $p('assistance_pct', 'Redevance assistance', 1.5, 'Accompagnement franchisé', 'Fixe'),
+            $p('marketing_pct', 'Marketing national / local', 1.5, 'Communication', 'Fixe'),
+        ]],
+        ['kind' => 'rubrique', 'key' => 'investissement', 'libelle' => 'Investissement', 'postes' => [
+            $p('amortissements_pct', 'Amortissements / leasing', 7, 'Machines, mobilier', 'Fixe'),
+        ]],
+        ['kind' => 'rubrique', 'key' => 'frais_generaux', 'libelle' => 'Frais généraux', 'postes' => [
+            $p('autres_pct', 'Autres (comptabilité, banque…)', 1.5, '', 'Optimisation des prestataires'),
+        ]],
+    ]];
+}
+
+/** Nettoie une structure reçue du navigateur : clés sûres et uniques, nombres
+ *  bornés, formules qui pointent sur des éléments existants. Retourne null si
+ *  rien d'exploitable — on ne remplace jamais une structure par du vide. */
+function crm_loc_pnl_clean($in): ?array
+{
+    if (!is_array($in) || !is_array($in['items'] ?? null)) return null;
+    $key = fn ($v) => preg_replace('/[^a-z0-9_]/', '', strtolower(trim((string) $v)));
+    $txt = fn ($v, int $n) => mb_substr(trim((string) $v), 0, $n);
+    $items = []; $seen = []; $rubs = []; $subs = [];
+    foreach ($in['items'] as $it) {
+        if (!is_array($it)) continue;
+        $k = $key($it['key'] ?? '');
+        if ($k === '' || isset($seen[$k])) $k = $k === '' ? 'r' . (count($seen) + 1) : $k . '_' . (count($seen) + 1);
+        $seen[$k] = true;
+        if (($it['kind'] ?? '') === 'rubrique') {
+            $postes = [];
+            foreach ((array) ($it['postes'] ?? []) as $po) {
+                if (!is_array($po)) continue;
+                $pk = $key($po['key'] ?? '');
+                if ($pk === '' || isset($seen[$pk])) $pk = ($pk === '' ? 'p' : $pk . '_') . (count($seen) + 1);
+                $seen[$pk] = true;
+                $postes[] = ['key' => $pk, 'libelle' => $txt($po['libelle'] ?? '', 120) ?: 'Poste', 'description' => $txt($po['description'] ?? '', 160),
+                    'gestion' => $txt($po['gestion'] ?? '', 80), 'pcmn' => $txt($po['pcmn'] ?? '', 12),
+                    'pct' => max(0, min(100, round((float) ($po['pct'] ?? 0), 2))), 'special' => ($po['special'] ?? null) === 'loyer' ? 'loyer' : null];
+            }
+            $rubs[] = $k;
+            $items[] = ['kind' => 'rubrique', 'key' => $k, 'libelle' => $txt($it['libelle'] ?? '', 120) ?: 'Rubrique', 'postes' => $postes];
+        } elseif (($it['kind'] ?? '') === 'soustotal') {
+            $a = $key($it['a'] ?? 'ca'); $b = $key($it['b'] ?? 'all');
+            // Une formule ne peut viser que ce qui la précède : CA ou un sous-total déjà défini, moins une rubrique déjà définie (ou toutes).
+            if ($a !== 'ca' && !in_array($a, $subs, true)) $a = 'ca';
+            if ($b !== 'all' && !in_array($b, $rubs, true)) $b = 'all';
+            $subs[] = $k;
+            $items[] = ['kind' => 'soustotal', 'key' => $k, 'libelle' => $txt($it['libelle'] ?? '', 120) ?: 'Sous-total', 'a' => $a, 'b' => $b];
+        }
+    }
+    return $rubs ? ['items' => $items] : null;
+}
+
+function crm_loc_pnl(): array
+{
+    $raw = setting('impl_pnl');
+    if ($raw !== null) { $d = crm_loc_pnl_clean(json_decode($raw, true)); if ($d) return $d; }
+    return crm_loc_pnl_default();
+}
+
 function crm_loc_ref_out(): array
 {
     $ref = db()->query('SELECT * FROM crm_loc_ref WHERE crm_loc_ref_id = 1')->fetch() ?: [];
@@ -4367,7 +4451,7 @@ function crm_loc_ref_out(): array
         'corps' => $f['crm_loc_reff_corps'], 'libelle' => $f['crm_loc_reff_libelle'],
         'entreprise' => $f['crm_loc_reff_entreprise'], 'reference' => $f['crm_loc_reff_reference'],
     ], db()->query('SELECT * FROM crm_loc_ref_fournisseurs ORDER BY crm_loc_reff_libelle')->fetchAll());
-    return ['ref' => $out, 'postes' => $postes, 'prixM2' => $prix, 'fournisseurs' => $fours];
+    return ['ref' => $out, 'postes' => $postes, 'prixM2' => $prix, 'fournisseurs' => $fours, 'pnl' => crm_loc_pnl()];
 }
 
 /** Moteur du simulateur — les formules de la documentation §6, côté serveur.
@@ -7501,6 +7585,17 @@ try {
         ensure_crm_loc_schema();
         db()->prepare('DELETE FROM crm_loc_ref_lignes WHERE crm_loc_refl_id = ?')->execute([(int) $m[1]]);
         audit_log('implantation_ligne_deleted', 'implantation', $m[1], []);
+        out(crm_loc_ref_out());
+    }
+    /* Structure du compte de résultat réseau — remplacée d'un bloc. */
+    if ($method === 'PUT' && $path === '/implantations-pnl') {
+        ensure_crm_loc_schema();
+        $b = body();
+        $pnl = crm_loc_pnl_clean($b['pnl'] ?? null);
+        if (!$pnl) out(['error' => 'bad_body', 'message' => 'Il faut au moins une rubrique.'], 422);
+        setting_put('impl_pnl', json_encode($pnl, JSON_UNESCAPED_UNICODE));
+        $u = crm_current_user();
+        audit_log('implantation_pnl_saved', 'referentiel', 'compte de résultat', ['items' => count($pnl['items'])], $u);
         out(crm_loc_ref_out());
     }
     if ($method === 'PUT' && $path === '/implantations-ref') {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Implantation } from './api'
 import type { Candidate } from './data'
-import { OPT, SECTIONS, EXPLOIT_LIGNES, fmtE, SOURCE_LABEL, type Champ, type DossierCalc } from './implref'
+import { OPT, SECTIONS, exploitLibelles, fmtE, SOURCE_LABEL, type Champ, type DossierCalc } from './implref'
 import { useAnnexes } from './annexes'
 
 /* Dossier d'implantation — le document complet d'un emplacement, en A4.
@@ -33,6 +33,8 @@ const RULE = '#EFEAE2'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 
 const NP = 6   // pages du dossier proprement dit (hors annexes)
+/** Une ligne du compte d'exploitation imprimé : libellé, sous-texte, % du CA, € / an, options. */
+type LignePdf = [string, string, string, number, { fort?: boolean; neg?: boolean; couleur?: string; retrait?: boolean }]
 
 const num = (x: unknown) => { const n = Number(x); return isFinite(n) ? n : 0 }
 const nf = (n: number, dec = 0) => new Intl.NumberFormat('fr-BE', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(n)
@@ -143,7 +145,7 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
   const np = NP + (files.length ? 1 : 0)
   const posteLbl: Record<string, string> = Object.fromEntries([
     ...c.postes.map((x) => ['poste:' + x.p.code, x.p.libelle]),
-    ...EXPLOIT_LIGNES.map(([k, lib]) => ['exploit:' + k, lib]),
+    ...exploitLibelles(d.reseau.pnl).map(([k, lib]) => ['exploit:' + k, lib]),
   ])
   /** Ce qu'une pièce documente : le poste, son fournisseur et le n° du devis. */
   const pieceTitre = (f: { key: string }) => {
@@ -153,7 +155,6 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
 
   const groupesRef: [string, [string, string, string][]][] = [
     ['Conditions de financement', [['credit_taux', 'Taux du crédit', '% / an'], ['credit_duree_mois', 'Durée du crédit', 'mois'], ['leasing_taux', 'Taux du leasing', '% / an'], ['leasing_duree_mois', 'Durée du leasing', 'mois'], ['apport_credit_pct', 'Quotité d’apport — crédit', '%'], ['apport_leasing_pct', 'Quotité d’apport — leasing', '%'], ['pret_marque_pct', 'Prêt de la marque', '% invest.'], ['pret_marque_taux', 'Taux du prêt de la marque', '% / an'], ['pret_marque_duree_mois', 'Durée du prêt de la marque', 'mois'], ['ligne_credit_pct', 'Ligne de crédit opérationnelle', '% du CA'], ['provision_pct', 'Provision pour imprévus', '% budget'], ['plafond_endettement', 'Plafond d’endettement', '%']]],
-    ['Structure de coûts (% du CA)', [['food_cost_pct', 'Food cost', '%'], ['emballage_pct', 'Emballages', '%'], ['energie_pct', 'Énergie', '%'], ['royalties_pct', 'Royalties', '%'], ['marketing_pct', 'Redevance marketing', '%'], ['maintenance_pct', 'Maintenance & nettoyage', '%'], ['assurances_pct', 'Assurances & licences', '%'], ['autres_pct', 'Autres frais généraux', '%'], ['personnel_pct', 'Personnel', '%']]],
   ]
 
   const enregistrer = () => {
@@ -358,18 +359,23 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
               </div>
               {([
                 ['Chiffre d’affaires (plan)', 'CA annuel plan du dossier', '100 %', caA, { fort: true }],
-                ...c.exploit.map((x) => [x.lib,
-                  x.ovr ? `réel du projet (${SOURCE_LABEL[x.ovr.source]}) — référentiel : ${nf(x.refPct, 1)} % soit ${fmtE(x.refAn)}` : `${nf(x.refPct, 1)} % du CA — référentiel réseau`,
-                  partCA(x.retenuAn), -x.retenuAn, { neg: true }] as const),
-                ['Loyer & charges locatives', 'bail du dossier (réel, pas un pourcentage)', partCA(c.loyerA), -c.loyerA, { neg: true }],
-                ['Résultat d’exploitation (EBITDA)', 'CA − charges d’exploitation', partCA(c.ebitda), c.ebitda, { fort: true, couleur: c.ebitda >= 0 ? '#1A6629' : ACCENT }],
+                // La structure du référentiel : rubrique (total), ses postes en retrait, sous-totaux par formule.
+                ...c.pnl.flatMap((it): LignePdf[] => it.kind === 'rubrique'
+                  ? [[it.libelle, '', partCA(it.retenuAn), -it.retenuAn, { neg: true, fort: true }],
+                     ...it.lignes.map((x): LignePdf => [x.lib,
+                       x.poste.special === 'loyer'
+                         ? (x.duBail ? 'bail du dossier (réel, pas un pourcentage)' : `bail non renseigné — estimation au % réseau (${nf(x.refPct, 1)} %)`)
+                         : x.ovr ? `réel du projet (${SOURCE_LABEL[x.ovr.source]}) — référentiel : ${nf(x.refPct, 1)} % soit ${fmtE(x.refAn)}` : `${nf(x.refPct, 1)} % du CA — référentiel réseau${x.poste.pcmn ? ` · PCMN ${x.poste.pcmn}` : ''}`,
+                       partCA(x.retenuAn), -x.retenuAn, { neg: true, retrait: true }])]
+                  : [[it.libelle, it.formule, partCA(it.retenuAn), it.retenuAn, { fort: true, couleur: ACCENT }]]),
+                ['EBITDA', `chiffre d’affaires − toutes les rubriques — référentiel seul : ${partCA(c.ebitdaRef)}`, partCA(c.ebitda), c.ebitda, { fort: true, couleur: c.ebitda >= 0 ? '#1A6629' : ACCENT }],
                 ['Charge financière', 'crédit + leasing + prêt de la marque', partCA(c.finA), -c.finA, { neg: true }],
                 ['Résultat avant impôt', 'EBITDA − charge financière', partCA(c.resultat), c.resultat, { fort: true, couleur: c.resultat >= 0 ? '#1A6629' : ACCENT }],
-              ] as [string, string, string, number, { fort?: boolean; neg?: boolean; couleur?: string }][]).map(([lib, sub, pc, an, o]) => (
-                <div key={lib} style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: o.fort ? '7px 0' : '4.5px 0', borderBottom: `1px solid ${o.fort ? RULE : '#F7F4EE'}` }}>
+              ] as LignePdf[]).map(([lib, sub, pc, an, o], i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: o.fort ? '5px 0' : '3px 0', paddingLeft: o.retrait ? 14 : 0, borderBottom: `1px solid ${o.fort ? RULE : '#F7F4EE'}` }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ fontSize: o.fort ? '11.5px' : '11px', fontWeight: o.fort ? 700 : 500, color: o.couleur ?? INK }}>{lib}</span>
-                    <span style={{ display: 'block', fontSize: '9px', color: FAINT }}>{sub}</span>
+                    <span style={{ fontSize: o.fort ? '11px' : '10.5px', fontWeight: o.fort ? 700 : 500, color: o.couleur ?? INK }}>{lib}</span>
+                    {sub && <span style={{ display: 'block', fontSize: '8.5px', color: FAINT, lineHeight: 1.2 }}>{sub}</span>}
                   </span>
                   <span style={{ flex: '0 0 auto', width: 62, textAlign: 'right', fontSize: '10px', color: MUTED, fontVariantNumeric: 'tabular-nums' }}>{pc}</span>
                   <span style={{ flex: '0 0 auto', width: 104, textAlign: 'right', fontSize: o.fort ? '12px' : '11px', fontWeight: 700, color: o.couleur ?? INK, fontVariantNumeric: 'tabular-nums' }}>{o.neg || an < 0 ? <>&minus;&nbsp;{fmtE(Math.abs(an))}</> : fmtE(Math.abs(an))}</span>
@@ -394,6 +400,18 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
                 {items.map(([k, lib, unit]) => <Ligne key={k} lib={lib} val={<>{nf(eff(k), Number.isInteger(eff(k)) ? 0 : 1)} <span style={{ fontWeight: 500, color: MUTED, fontSize: '9.5px' }}>{unit}</span></>} />)}
               </div>
             ))}
+            {/* Le compte de résultat réseau : la structure en % du CA, rubrique par rubrique. */}
+            <div style={{ breakInside: 'avoid' }}>
+              <H3>Compte de résultat réseau (% du CA)</H3>
+              {c.pnl.map((it) => it.kind === 'rubrique' ? (
+                <div key={it.key}>
+                  <Ligne lib={it.libelle} val={caA > 0 ? pct1(it.refAn / caA * 100) : pct1(it.lignes.reduce((s, x) => s + x.refPct, 0))} fort />
+                  {it.lignes.map((x) => <Ligne key={x.k} lib={x.lib} sub={[x.poste.pcmn ? `PCMN ${x.poste.pcmn}` : '', x.poste.gestion].filter(Boolean).join(' · ') || undefined} val={x.poste.special === 'loyer' ? <span style={{ fontWeight: 500, color: MUTED, fontSize: '9.5px' }}>bail · {nf(x.refPct, 1)} % à défaut</span> : pct1(x.refPct)} />)}
+                </div>
+              ) : (
+                <Ligne key={it.key} lib={it.libelle} sub={it.formule} val={caA > 0 ? pct1(it.refAn / caA * 100) : '—'} fort couleur={ACCENT} />
+              ))}
+            </div>
           </div>
           {d.reseau.fournisseurs.length > 0 && (
             <div style={{ marginTop: 16, breakInside: 'avoid' }}>
