@@ -29,11 +29,12 @@ const pct1 = (n: number) => n.toFixed(1).replace('.', ',') + ' %'
 
 export default function PnlEditor({ pnl, onSaved }: { pnl: ImplPnl; onSaved: (r: ImplReseau) => void }) {
   const [items, setItems] = useState<PnlItem[]>(() => clone(pnl).items)
+  const [labels, setLabels] = useState({ ebitda: pnl.labels?.ebitda || 'EBITDA', resultat: pnl.labels?.resultat || 'Résultat avant impôt' })
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [ca, setCa] = useState(600000)
-  useEffect(() => { setItems(clone(pnl).items); setDirty(false) }, [pnl])
+  useEffect(() => { setItems(clone(pnl).items); setLabels({ ebitda: pnl.labels?.ebitda || 'EBITDA', resultat: pnl.labels?.resultat || 'Résultat avant impôt' }); setDirty(false) }, [pnl])
 
   const set = (fn: (xs: PnlItem[]) => void) => { setItems((xs) => { const y = clone({ items: xs }).items; fn(y); return y }); setDirty(true) }
   const swap = <T,>(arr: T[], i: number, j: number) => { if (j < 0 || j >= arr.length) return; const t = arr[i]; arr[i] = arr[j]; arr[j] = t }
@@ -58,7 +59,7 @@ export default function PnlEditor({ pnl, onSaved }: { pnl: ImplPnl; onSaved: (r:
   const save = async () => {
     if (busy) return
     setBusy(true); setMsg('')
-    const r = await saveImplPnl({ items })
+    const r = await saveImplPnl({ items, labels })
     setBusy(false)
     if (r) { onSaved(r); setDirty(false); setMsg('✓ Compte de résultat enregistré — tous les dossiers le lisent.') }
     else setMsg("Échec de l'enregistrement — vérifiez la connexion.")
@@ -160,8 +161,10 @@ export default function PnlEditor({ pnl, onSaved }: { pnl: ImplPnl; onSaved: (r:
             </tr>
             <tr style={{ background: '#F3F8F4' }}>
               <td style={{ ...td, color: '#1A6629', fontWeight: 700 }}>=</td>
-              <td style={{ ...td, fontWeight: 700, color: '#1A6629' }}>EBITDA</td>
-              <td style={{ ...td, color: '#8A847C', fontSize: '11px' }} colSpan={3}>chiffre d'affaires − toutes les rubriques · puis, par dossier : − charge financière = résultat avant impôt</td>
+              {/* Le texte de ces deux lignes se règle ici (demande client) : « EBITDA »
+                  n'est pas le mot de tout le monde. */}
+              <td style={td}><input value={labels.ebitda} onChange={(e) => { setLabels({ ...labels, ebitda: e.target.value }); setDirty(true) }} title="Le texte de cette ligne, tel qu'il apparaît sur les dossiers et le PDF" style={{ ...inp, width: 210, color: '#1A6629', fontWeight: 700 }} /></td>
+              <td style={{ ...td, color: '#8A847C', fontSize: '11px' }} colSpan={3}>chiffre d'affaires − toutes les rubriques · puis, par dossier : − charge financière = <input value={labels.resultat} onChange={(e) => { setLabels({ ...labels, resultat: e.target.value }); setDirty(true) }} title="Le texte de la dernière ligne (résultat après charge financière)" style={{ ...inp, width: 190, fontWeight: 600, fontSize: '11.5px', marginLeft: 4 }} /></td>
               <td style={{ ...td, textAlign: 'right', fontWeight: 700, color: calc.ebitda >= 0 ? '#1A6629' : ACCENT }}>{pct1(calc.ebitda)}</td>
               <td style={{ ...td, textAlign: 'right', fontWeight: 700, color: calc.ebitda >= 0 ? '#1A6629' : ACCENT, fontVariantNumeric: 'tabular-nums' }}>{eur(calc.ebitda)}</td>
               <td style={td}></td>

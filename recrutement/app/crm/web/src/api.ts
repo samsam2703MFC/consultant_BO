@@ -1068,7 +1068,8 @@ export type PnlPoste = { key: string; libelle: string; description: string; gest
 export type PnlRubrique = { kind: 'rubrique'; key: string; libelle: string; postes: PnlPoste[] }
 export type PnlSousTotal = { kind: 'soustotal'; key: string; libelle: string; a: string; b: string }
 export type PnlItem = PnlRubrique | PnlSousTotal
-export type ImplPnl = { items: PnlItem[] }
+/** `labels` : les textes des deux lignes finales (EBITDA, résultat) — modifiables. */
+export type ImplPnl = { items: PnlItem[]; labels?: { ebitda: string; resultat: string } }
 export type ImplReseau = { ref: Record<string, number | string>; postes: ImplRefPoste[]; prixM2: ImplRefPrix[]; fournisseurs: ImplRefFour[]; pnl: ImplPnl }
 export type ImplFour = { corps: string; entreprise: string; contact: string; tel: string; email: string; devisRecu: boolean }
 /** Une surcharge de projet : un devis/une facture qui remplace le référentiel

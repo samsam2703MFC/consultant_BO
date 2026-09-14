@@ -5,7 +5,7 @@ import {
   saveImplOverrides, uploadImplFile, deleteImplFile, type ImplListItem, type Implantation, type ImplFour, type ImplReseau, type ImplOverride, type ImplFile,
 } from './api'
 import type { Candidate } from './data'
-import { OPT, SECTIONS, fmtE, posteBrut, calculerDossier, SOURCE_LABEL, type Champ } from './implref'
+import { OPT, SECTIONS, fmtE, posteBrut, calculerDossier, SOURCE_LABEL, pnlLabels, type Champ } from './implref'
 import DossierImpl from './DossierImpl'
 import PnlEditor from './PnlEditor'
 
@@ -643,9 +643,9 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                 ) : (
                   row(it.libelle, it.formule, pctOf(it.retenuAn), it.retenuAn, { bold: true, color: ACCENT, bg: '#F9EEF0', key: 's:' + it.key })
                 ))}
-                {row('EBITDA', `chiffre d’affaires − toutes les rubriques${c.nbAffines ? '' : ''} — référentiel seul : ${pctOf(c.ebitdaRef)}`, pctOf(c.ebitda), c.ebitda, { bold: true, color: c.ebitda >= 0 ? '#1A6629' : '#9B2C2C', bg: '#F3F8F4' })}
+                {row(pnlLabels(d.reseau.pnl).ebitda, `chiffre d’affaires − toutes les rubriques — référentiel seul : ${pctOf(c.ebitdaRef)}`, pctOf(c.ebitda), c.ebitda, { bold: true, color: c.ebitda >= 0 ? '#1A6629' : '#9B2C2C', bg: '#F3F8F4' })}
                 {row('Charge financière', 'crédit + leasing + prêt marque (plan de financement affiné)', pctOf(c.finA), -c.finA, { neg: true })}
-                {row('Résultat avant impôt', 'EBITDA − charge financière', pctOf(c.resultat), c.resultat, { bold: true, color: c.resultat >= 0 ? '#1A6629' : '#9B2C2C', bg: '#F3F8F4' })}
+                {row(pnlLabels(d.reseau.pnl).resultat, `${pnlLabels(d.reseau.pnl).ebitda} − charge financière`, pctOf(c.resultat), c.resultat, { bold: true, color: c.resultat >= 0 ? '#1A6629' : '#9B2C2C', bg: '#F3F8F4' })}
               </div>
             )}
           </div>

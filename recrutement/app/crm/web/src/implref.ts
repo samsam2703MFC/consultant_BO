@@ -113,6 +113,11 @@ export const mens = (P: number, tauxPct: number, nMois: number) => { if (P <= 0 
  * l'affiné — budget, apport exigé, endettement, compte d'exploitation.
  * --------------------------------------------------------------------------- */
 
+/** Les textes des deux lignes finales du compte de résultat, tels que réglés dans le Référentiel. */
+export const pnlLabels = (pnl: ImplPnl | undefined) => ({
+  ebitda: (pnl?.labels?.ebitda ?? '').trim() || 'EBITDA',
+  resultat: (pnl?.labels?.resultat ?? '').trim() || 'Résultat avant impôt',
+})
 /** Libellés des lignes d'exploitation, lus de la structure réseau (pour nommer une surcharge « exploit:<key> »). */
 export const exploitLibelles = (pnl: ImplPnl | undefined): [string, string][] =>
   (pnl?.items ?? []).flatMap((it) => (it.kind === 'rubrique' ? it.postes.map((p) => [p.key, p.libelle] as [string, string]) : []))

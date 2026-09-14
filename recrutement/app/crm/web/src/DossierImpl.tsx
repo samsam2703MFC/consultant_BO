@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Implantation } from './api'
 import type { Candidate } from './data'
-import { OPT, SECTIONS, exploitLibelles, fmtE, SOURCE_LABEL, type Champ, type DossierCalc } from './implref'
+import { OPT, SECTIONS, exploitLibelles, pnlLabels, fmtE, SOURCE_LABEL, type Champ, type DossierCalc } from './implref'
 import { useAnnexes } from './annexes'
 
 /* Dossier d'implantation — le document complet d'un emplacement, en A4.
@@ -368,9 +368,9 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
                          : x.ovr ? `réel du projet (${SOURCE_LABEL[x.ovr.source]}) — référentiel : ${nf(x.refPct, 1)} % soit ${fmtE(x.refAn)}` : `${nf(x.refPct, 1)} % du CA — référentiel réseau${x.poste.pcmn ? ` · PCMN ${x.poste.pcmn}` : ''}`,
                        partCA(x.retenuAn), -x.retenuAn, { neg: true, retrait: true }])]
                   : [[it.libelle, it.formule, partCA(it.retenuAn), it.retenuAn, { fort: true, couleur: ACCENT }]]),
-                ['EBITDA', `chiffre d’affaires − toutes les rubriques — référentiel seul : ${partCA(c.ebitdaRef)}`, partCA(c.ebitda), c.ebitda, { fort: true, couleur: c.ebitda >= 0 ? '#1A6629' : ACCENT }],
+                [pnlLabels(d.reseau.pnl).ebitda, `chiffre d’affaires − toutes les rubriques — référentiel seul : ${partCA(c.ebitdaRef)}`, partCA(c.ebitda), c.ebitda, { fort: true, couleur: c.ebitda >= 0 ? '#1A6629' : ACCENT }],
                 ['Charge financière', 'crédit + leasing + prêt de la marque', partCA(c.finA), -c.finA, { neg: true }],
-                ['Résultat avant impôt', 'EBITDA − charge financière', partCA(c.resultat), c.resultat, { fort: true, couleur: c.resultat >= 0 ? '#1A6629' : ACCENT }],
+                [pnlLabels(d.reseau.pnl).resultat, `${pnlLabels(d.reseau.pnl).ebitda} − charge financière`, partCA(c.resultat), c.resultat, { fort: true, couleur: c.resultat >= 0 ? '#1A6629' : ACCENT }],
               ] as LignePdf[]).map(([lib, sub, pc, an, o], i) => (
                 <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: o.fort ? '5px 0' : '3px 0', paddingLeft: o.retrait ? 14 : 0, borderBottom: `1px solid ${o.fort ? RULE : '#F7F4EE'}` }}>
                   <span style={{ flex: 1, minWidth: 0 }}>

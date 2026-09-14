@@ -4345,7 +4345,7 @@ function crm_loc_pnl_default(): array
 {
     $p = fn (string $k, string $lib, float $pct, string $desc = '', string $gest = '', string $pcmn = '', ?string $special = null) =>
         ['key' => $k, 'libelle' => $lib, 'description' => $desc, 'gestion' => $gest, 'pcmn' => $pcmn, 'pct' => $pct, 'special' => $special];
-    return ['items' => [
+    return ['labels' => ['ebitda' => 'EBITDA', 'resultat' => 'Résultat avant impôt'], 'items' => [
         ['kind' => 'rubrique', 'key' => 'matieres', 'libelle' => 'Matière première & Emballage', 'postes' => [
             $p('food_cost_pct', 'Matière première', 36),
             $p('emballage_pct', 'Emballage', 2),
@@ -4407,7 +4407,10 @@ function crm_loc_pnl_clean($in): ?array
             $items[] = ['kind' => 'soustotal', 'key' => $k, 'libelle' => $txt($it['libelle'] ?? '', 120) ?: 'Sous-total', 'a' => $a, 'b' => $b];
         }
     }
-    return $rubs ? ['items' => $items] : null;
+    // Libellés des deux lignes finales (EBITDA, résultat) : texte libre, jamais vide.
+    $labels = is_array($in['labels'] ?? null) ? $in['labels'] : [];
+    $lab = ['ebitda' => $txt($labels['ebitda'] ?? '', 80) ?: 'EBITDA', 'resultat' => $txt($labels['resultat'] ?? '', 80) ?: 'Résultat avant impôt'];
+    return $rubs ? ['items' => $items, 'labels' => $lab] : null;
 }
 
 function crm_loc_pnl(): array
