@@ -7390,6 +7390,11 @@ try {
         $o['reseau'] = crm_loc_ref_out();
         $o['overrides'] = crm_loc_overrides($m[1]);
         $o['files'] = crm_loc_files($m[1]);
+        // La photo de présentation de l'emplacement (Emplacements / espace candidat) : couverture du dossier.
+        $o['oppPhoto'] = null;
+        try {
+            if (!empty($r['crm_loc_opp_id'])) { $ph = db()->prepare('SELECT photo FROM cd_opportunities WHERE id = ?'); $ph->execute([(int) $r['crm_loc_opp_id']]); $o['oppPhoto'] = ($v = $ph->fetchColumn()) ? (string) $v : null; }
+        } catch (Throwable $e) { /* sans photo */ }
         out($o);
     }
     /* Pièce jointe du dossier (PDF seulement) : un devis, une facture. Le

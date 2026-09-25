@@ -1085,6 +1085,8 @@ export type Implantation = {
   reseau: ImplReseau
   overrides: Record<string, ImplOverride>
   files: ImplFile[]
+  /** Photo de présentation de l'emplacement (cd_opportunities.photo), pour la couverture du dossier. */
+  oppPhoto?: string | null
 }
 
 export async function listConsultantNames(): Promise<string[]> {

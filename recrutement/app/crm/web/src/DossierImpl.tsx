@@ -66,7 +66,9 @@ const Ligne = ({ lib, sub, val, fort, couleur, neg }: { lib: string; sub?: strin
   </div>
 )
 
-function Page({ n, np = NP, titre, nom, flow, annexe, children }: { n: number; np?: number; titre: string; nom: string; flow?: boolean; annexe?: boolean; children: React.ReactNode }) {
+function Page({ n, np = NP, titre, nom, flow, annexe, nue, children }: { n: number; np?: number; titre: string; nom: string; flow?: boolean; annexe?: boolean; nue?: boolean; children: React.ReactNode }) {
+  // « nue » : la page de couverture — ni en-tête, ni pied de page, l'image remplit la zone utile.
+  if (nue) return <section className="dos-page" style={{ display: 'block', position: 'relative' }}>{children}</section>
   return (
     <section className={'dos-page' + (flow ? ' dos-page--flow' : '') + (annexe ? ' dos-page--annexe' : '')}>
       <div style={{ flex: 1, minHeight: 0, display: annexe ? 'flex' : undefined, flexDirection: annexe ? 'column' : undefined }}>
@@ -87,10 +89,14 @@ function Page({ n, np = NP, titre, nom, flow, annexe, children }: { n: number; n
 }
 
 
-export default function DossierImpl({ d, c, candidats, stages, editePar, onClose, mode = 'complet' }: {
+export type CouvertureStyle = 'plein' | 'editorial' | 'bandeau'
+
+export default function DossierImpl({ d, c, candidats, stages, editePar, onClose, mode = 'complet', couverture = 'plein' }: {
   d: Implantation; c: DossierCalc; candidats: Candidate[]; stages: string[]; editePar: string; onClose: () => void
   /** « complet » = toutes les pages + annexes ; « synthese » = UNE page : la couverture, avec les chiffres clés à la place du sommaire. */
   mode?: 'complet' | 'synthese'
+  /** Style de la page de couverture du dossier complet (photo de présentation de l'emplacement). */
+  couverture?: CouvertureStyle
 }) {
   const synthese = mode === 'synthese'
   const [imprime, setImprime] = useState(false)
@@ -151,9 +157,17 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
   /* Numéros de pages : la page « Photos » s'intercale après Implantation quand il
      y a des photos, et décale les suivantes — les numéros sont calculés, jamais
      écrits en dur, pour que le sommaire et les pieds de page restent justes. */
-  const pg = { impl: 2, photos: photos.length ? 3 : 0, invest: photos.length ? 4 : 3, exploit: photos.length ? 5 : 4, ref: photos.length ? 6 : 5, cat: photos.length ? 7 : 6 }
-  const nbBase = NP + (photos.length ? 1 : 0)
+  /* La couverture (page 1, photo de présentation) n'existe que dans le dossier
+     complet : elle décale tout d'une page. La synthèse reste UNE feuille. */
+  const cov = synthese ? 0 : 1
+  const ph = photos.length ? 1 : 0
+  const pg = { oeil: 1 + cov, impl: 2 + cov, photos: ph ? 3 + cov : 0, invest: 3 + ph + cov, exploit: 4 + ph + cov, ref: 5 + ph + cov, cat: 6 + ph + cov }
+  const nbBase = NP + ph + cov
   const np = synthese ? 1 : nbBase + (files.length ? 1 : 0)
+  // Photo de couverture : celle de la présentation de l'emplacement, sinon la première photo du dossier.
+  const photoCouv = d.oppPhoto || photos[0]?.url || ''
+  const adresse = [String(v.adresse ?? '').trim(), [String(v.code_postal ?? '').trim(), String(v.ville ?? '').trim()].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+  const dateEdition = new Date().toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' })
   const pgAnnexes = nbBase + 1
   const posteLbl: Record<string, string> = Object.fromEntries([
     ...c.postes.map((x) => ['poste:' + x.p.code, x.p.libelle]),
@@ -201,8 +215,69 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
 
       <div className="dos-doc" style={{ fontFamily: FONT, color: INK }}>
 
-        {/* ————— 1 · Couverture + le dossier en un œil ————— */}
-        <Page n={1} np={np} titre="" nom={nom}>
+        {/* ————— 1 · Page de couverture (dossier complet) : le nom du projet, le logo,
+            la photo de présentation de l'emplacement. Trois styles, un seul retenu. ————— */}
+        {!synthese && couverture === 'plein' && (
+          <Page n={1} np={np} titre="" nom={nom} nue>
+            <div style={{ position: 'absolute', inset: '16mm', borderRadius: 6, overflow: 'hidden', background: photoCouv ? `#232220 center/cover no-repeat url("${photoCouv}")` : 'linear-gradient(160deg,#3a2326,#8D1D2C)' }}>
+              <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,.35) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 45%, rgba(20,12,10,.86) 100%)' }} />
+              <div style={{ position: 'absolute', top: 24, left: 26, background: 'rgba(255,255,255,.94)', borderRadius: 8, padding: '9px 13px' }}>
+                <img src="img/logo.png" alt="L'Atelier By" style={{ height: 26, width: 'auto', display: 'block' }} />
+              </div>
+              <div style={{ position: 'absolute', left: 26, right: 26, bottom: 28, color: '#fff' }}>
+                <div style={{ fontSize: '10px', letterSpacing: '.22em', textTransform: 'uppercase', fontWeight: 700, opacity: .85 }}>Dossier d'implantation</div>
+                <div style={{ fontSize: '40px', fontWeight: 400, letterSpacing: '-.025em', lineHeight: 1.05, margin: '8px 0 10px', textShadow: '0 2px 12px rgba(0,0,0,.35)' }}>{nom}</div>
+                <div style={{ fontSize: '12px', opacity: .9 }}>{adresse || <span style={{ opacity: .7 }}>adresse non renseignée</span>}</div>
+                <div style={{ display: 'flex', gap: 14, marginTop: 18, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,.35)', fontSize: '9.5px', letterSpacing: '.08em', textTransform: 'uppercase', opacity: .85 }}>
+                  <span>Édité le {dateEdition}</span>{editePar && <span>· par {editePar}</span>}<span style={{ marginLeft: 'auto' }}>{statut ? (OPT[statut] ?? statut) : ''}</span>
+                </div>
+              </div>
+            </div>
+          </Page>
+        )}
+        {!synthese && couverture === 'editorial' && (
+          <Page n={1} np={np} titre="" nom={nom} nue>
+            <div style={{ position: 'absolute', inset: '16mm', display: 'flex', flexDirection: 'column' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 20, paddingBottom: 14, borderBottom: `2px solid ${INK}` }}>
+                <img src="img/logo.png" alt="L'Atelier By" style={{ height: 30, width: 'auto' }} />
+                <span style={{ marginLeft: 'auto', fontSize: '9.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: MUTED, fontWeight: 700 }}>Dossier d'implantation</span>
+              </div>
+              <div style={{ flex: 1, minHeight: 0, margin: '22px 0 24px', borderRadius: 6, background: photoCouv ? `#F4EFE8 center/cover no-repeat url("${photoCouv}")` : '#F4EFE8', border: `1px solid ${RULE}` }} />
+              <div style={{ fontSize: '10px', letterSpacing: '.2em', textTransform: 'uppercase', color: ACCENT, fontWeight: 700 }}>Emplacement</div>
+              <div style={{ fontSize: '38px', fontWeight: 400, letterSpacing: '-.025em', lineHeight: 1.05, margin: '6px 0 8px' }}>{nom}</div>
+              <div style={{ fontSize: '12.5px', color: MUTED }}>{adresse || 'adresse non renseignée'}</div>
+              <div style={{ display: 'flex', gap: 14, marginTop: 18, paddingTop: 10, borderTop: `1px solid ${RULE}`, fontSize: '9.5px', letterSpacing: '.08em', textTransform: 'uppercase', color: FAINT }}>
+                <span>Édité le {dateEdition}</span>{editePar && <span>· par {editePar}</span>}<span style={{ marginLeft: 'auto', color: INK }}>{statut ? (OPT[statut] ?? statut) : ''}</span>
+              </div>
+            </div>
+          </Page>
+        )}
+        {!synthese && couverture === 'bandeau' && (
+          <Page n={1} np={np} titre="" nom={nom} nue>
+            <div style={{ position: 'absolute', inset: '16mm', display: 'flex', flexDirection: 'column', borderRadius: 6, overflow: 'hidden', border: `1px solid ${RULE}` }}>
+              <div style={{ flex: '0 0 58%', background: photoCouv ? `#F4EFE8 center/cover no-repeat url("${photoCouv}")` : '#F4EFE8' }} />
+              <div style={{ background: ACCENT, color: '#fff', padding: '26px 30px 22px' }}>
+                <div style={{ fontSize: '10px', letterSpacing: '.22em', textTransform: 'uppercase', fontWeight: 700, opacity: .8 }}>Dossier d'implantation</div>
+                <div style={{ fontSize: '36px', fontWeight: 400, letterSpacing: '-.025em', lineHeight: 1.05, margin: '8px 0 8px' }}>{nom}</div>
+                <div style={{ fontSize: '12px', opacity: .9 }}>{adresse || 'adresse non renseignée'}</div>
+              </div>
+              <div style={{ flex: 1, background: '#fff', padding: '18px 30px', display: 'flex', alignItems: 'flex-end', gap: 20 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 18, flex: 1 }}>
+                  {([['Surface', c.surface > 0 ? nf(c.surface) + ' m²' : '—'], ['CA plan', c.caM > 0 ? fmtE(c.caM) + ' / mois' : '—'], ['Budget', c.budget > 0 ? fmtE(c.budget) : '—']] as const).map(([l, x]) => (
+                    <div key={l}><div style={{ fontSize: '8.5px', letterSpacing: '.13em', textTransform: 'uppercase', color: MUTED, fontWeight: 700 }}>{l}</div><div style={{ fontSize: '17px', fontWeight: 700, marginTop: 3 }}>{x}</div></div>
+                  ))}
+                </div>
+                <div style={{ textAlign: 'right', flex: '0 0 auto' }}>
+                  <img src="img/logo.png" alt="L'Atelier By" style={{ height: 24, width: 'auto', display: 'block', marginLeft: 'auto' }} />
+                  <div style={{ fontSize: '8.5px', color: FAINT, marginTop: 8, letterSpacing: '.06em', textTransform: 'uppercase' }}>Édité le {dateEdition}{editePar ? ` · ${editePar}` : ''}</div>
+                </div>
+              </div>
+            </div>
+          </Page>
+        )}
+
+        {/* ————— Le dossier en un œil (couverture de la synthèse) ————— */}
+        <Page n={pg.oeil} np={np} titre="" nom={nom}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 20, borderBottom: `2px solid ${INK}`, paddingBottom: 14, marginBottom: 26 }}>
             <img src="img/logo.png" alt="L'Atelier By" style={{ height: 30, width: 'auto', flex: '0 0 auto' }} />
             <div style={{ marginLeft: 'auto', textAlign: 'right', fontSize: '9.5px', color: MUTED, lineHeight: 1.7 }}>

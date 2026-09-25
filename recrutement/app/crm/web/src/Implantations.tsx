@@ -696,7 +696,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
       })()}
       {tab === 'exploit' && (!d || !c) && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement de l'implantation…</div>}
 
-      {dossier && d && c && <DossierImpl d={d} c={c} mode={dossier} candidats={candidates} stages={stages} editePar={userName} onClose={() => setDossier(false)} />}
+      {dossier && d && c && <DossierImpl d={d} c={c} mode={dossier} couverture={(new URLSearchParams(window.location.search).get('couv') as 'plein' | 'editorial' | 'bandeau' | null) ?? 'plein'} candidats={candidates} stages={stages} editePar={userName} onClose={() => setDossier(false)} />}
     </div>
   )
 }
