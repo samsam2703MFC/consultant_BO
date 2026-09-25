@@ -76,6 +76,37 @@ foreach (['assigned_candidate_id', 'assigned_at', 'market_pre_file', 'postal_cod
     try { $ok = (bool) $pdo->query("SHOW COLUMNS FROM cd_opportunities LIKE " . $pdo->quote($col))->fetch(); printf("  colonne %-22s : %s\n", $col, $ok ? 'présente' : 'MANQUANTE'); } catch (Throwable $e) {}
 }
 
+echo "\n— Fichiers des emplacements (études) : présents sur le disque ? —\n";
+try {
+    foreach ($pdo->query("SELECT id, city, photo, market_pre_file, market_full_file FROM cd_opportunities") as $r) {
+        foreach (['photo', 'market_pre_file', 'market_full_file'] as $col) {
+            if (empty($r[$col])) continue;
+            $abs = '/var/www/crm/public' . preg_replace('#^/crm#', '', (string) $r[$col]);
+            printf("  #%-3s %-10s %-17s %s → %s\n", $r['id'], $r['city'], $col, $r[$col], is_file($abs) ? filesize($abs) . ' octets' : 'ABSENT DU DISQUE');
+        }
+    }
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+
+echo "\n— Pièces jointes des dossiers d'implantation (crm_loc_files) —\n";
+try {
+    foreach ($pdo->query("SELECT f.*, l.crm_loc_code FROM crm_loc_files f LEFT JOIN crm_loc l ON l.crm_loc_id = f.crm_loc_file_loc_id ORDER BY f.crm_loc_file_id") as $r) {
+        $abs = '/var/www/crm/public' . preg_replace('#^/crm#', '', (string) $r['crm_loc_file_path']);
+        printf("  #%-3s %-12s key=%-18s %-40s %s · %s\n", $r['crm_loc_file_id'], $r['crm_loc_code'], $r['crm_loc_file_key'] ?: '(libre)',
+            mb_substr((string) $r['crm_loc_file_name'], 0, 40), $r['crm_loc_file_created_at'], is_file($abs) ? filesize($abs) . ' octets sur disque' : 'ABSENT DU DISQUE');
+    }
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+
+echo "\n— Limites d'envoi de fichiers (PHP Apache) —\n";
+foreach (glob('/etc/php/*/apache2/php.ini') as $ini) {
+    foreach (['upload_max_filesize', 'post_max_size', 'memory_limit'] as $k) {
+        if (preg_match('/^\s*' . $k . '\s*=\s*(\S+)/m', (string) @file_get_contents($ini), $m)) printf("  %-22s : %s   (%s)\n", $k, $m[1], $ini);
+    }
+}
+foreach (glob('/etc/php/*/apache2/conf.d/*.ini') as $ini) {
+    $c = (string) @file_get_contents($ini);
+    if (preg_match('/upload_max_filesize|post_max_size/', $c)) echo "  surcharge dans $ini\n";
+}
+
 echo "\n— Emplacements ↔ fiches d'implantation —\n";
 try {
     foreach ($pdo->query("SELECT o.id, o.city, o.spot, o.archived, l.crm_loc_code
