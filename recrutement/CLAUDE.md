@@ -259,6 +259,29 @@
   rendues, et la barre affiche l'avancement : imprimer trop tôt donnerait un
   dossier sans ses pièces, sans que rien ne le dise.
 
+## Photos de l'emplacement et dossier « 1 page »
+
+- **Photos** : jusqu'à six, JPEG/PNG/WebP reconnus à la signature (8 Mo), même
+  table et même route que les annexes (`crm_loc_files`, `key = 'photo'`),
+  légende = le nom de la pièce (`PUT /implantations/{id}/files/{fid}`). Carte
+  « Photos pour le dossier » en tête de l'onglet Implantation. Dans le dossier
+  complet elles font une page à part après Implantation ; **les numéros de
+  pages sont calculés** (`pg` dans `DossierImpl.tsx`), jamais écrits en dur,
+  sinon le sommaire ment dès qu'une page s'intercale. Une photo de boutique
+  est presque toujours en paysage : 1-2 photos en pleine largeur, 3-6 sur deux
+  colonnes. Les photos ne sont **pas** des annexes (pas rasterisées par pdf.js).
+- **Dossier 1 page** (`mode="synthese"`) : la couverture seule, avec à la place
+  du sommaire les deux tableaux qu'un banquier lit en premier — plan de
+  financement et compte de résultat — et jusqu'à trois photos. Mêmes chiffres
+  que le complet (même objet `c`), sans annexes, sans la note « comment lire ».
+  Mesuré : 1123 px, exactement une feuille — toute ligne ajoutée à la
+  couverture doit être re-mesurée.
+- **Deux entrées** : les boutons « Dossier complet » / « Dossier 1 page » sur
+  l'écran Implantations, et « 🖨 Dossier complet » / « 🖨 1 page » sur chaque
+  ligne d'Emplacements (colonne de largeur fixe, présente même sans dossier,
+  pour que le badge de statut reste aligné). Emplacements charge le dossier
+  complet à la demande (`getImplantation`) et ouvre le même composant.
+
 ## Retenir le candidat final d'un emplacement
 
 - Un emplacement se joue entre plusieurs candidats ; le jour où l'un est

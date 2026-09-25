@@ -1117,6 +1117,10 @@ export async function uploadImplFile(id: string, key: string, file: File): Promi
     return r.ok && d?.ok ? { ok: true, files: d.files } : { ok: false, error: d?.message || d?.error || `HTTP ${r.status}` }
   } catch { return { ok: false, error: 'connexion impossible' } }
 }
+/** Renomme une pièce (sa légende affichée — pour les photos du dossier). */
+export async function renameImplFile(id: string, fileId: number, name: string): Promise<ImplFile[] | null> {
+  try { const r = await apiFetch('/implantations/' + id + '/files/' + fileId, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }); const d = await r.json().catch(() => null); return r.ok && d?.files ? d.files : null } catch { return null }
+}
 export async function deleteImplFile(id: string, fileId: number): Promise<ImplFile[] | null> {
   try { const r = await apiFetch('/implantations/' + id + '/files/' + fileId, { method: 'DELETE' }); const d = await r.json().catch(() => null); return r.ok && d?.files ? d.files : null } catch { return null }
 }

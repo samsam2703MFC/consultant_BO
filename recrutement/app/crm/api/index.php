@@ -7404,21 +7404,41 @@ try {
         if (empty($_FILES['file']) || ($_FILES['file']['error'] ?? 1) !== UPLOAD_ERR_OK) out(['error' => 'no_file', 'message' => 'Aucun fichier reçu.'], 422);
         $f = $_FILES['file'];
         $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+        $key = mb_substr(trim((string) ($_POST['key'] ?? '')), 0, 80);
         // Le type se vérifie sur le CONTENU, pas seulement sur l'extension :
         // un « .pdf » renommé ne doit pas finir imprimé dans un dossier bancaire.
-        $head = (string) @file_get_contents((string) $f['tmp_name'], false, null, 0, 5);
-        if ($ext !== 'pdf' || strncmp($head, '%PDF-', 5) !== 0) out(['error' => 'bad_type', 'message' => 'PDF uniquement.'], 422);
-        if ((int) $f['size'] > 15 * 1024 * 1024) out(['error' => 'too_large', 'message' => 'Fichier trop volumineux (15 Mo max).'], 422);
-        $key = mb_substr(trim((string) ($_POST['key'] ?? '')), 0, 80);
-        if ($key !== '' && !preg_match('/^(poste|exploit):[A-Za-z0-9_]+$/', $key)) $key = '';
+        $head = (string) @file_get_contents((string) $f['tmp_name'], false, null, 0, 12);
+        if ($key === 'photo') {
+            // Photos de l'emplacement (page du dossier) : JPEG, PNG ou WebP, reconnus à la signature.
+            $sig = strncmp($head, "\xFF\xD8\xFF", 3) === 0 ? 'jpg' : (strncmp($head, "\x89PNG", 4) === 0 ? 'png' : (substr($head, 0, 4) === 'RIFF' && substr($head, 8, 4) === 'WEBP' ? 'webp' : ''));
+            if ($sig === '') out(['error' => 'bad_type', 'message' => 'Photo JPEG, PNG ou WebP uniquement.'], 422);
+            if ((int) $f['size'] > 8 * 1024 * 1024) out(['error' => 'too_large', 'message' => 'Photo trop volumineuse (8 Mo max).'], 422);
+            $n = db()->prepare("SELECT COUNT(*) FROM crm_loc_files WHERE crm_loc_file_loc_id = ? AND crm_loc_file_key = 'photo'"); $n->execute([$m[1]]);
+            if ((int) $n->fetchColumn() >= 6) out(['error' => 'too_many', 'message' => 'Six photos au plus — retirez-en une d’abord.'], 422);
+            $ext = $sig;
+        } else {
+            if ($ext !== 'pdf' || strncmp($head, '%PDF-', 5) !== 0) out(['error' => 'bad_type', 'message' => 'PDF uniquement.'], 422);
+            if ((int) $f['size'] > 15 * 1024 * 1024) out(['error' => 'too_large', 'message' => 'Fichier trop volumineux (15 Mo max).'], 422);
+            if ($key !== '' && !preg_match('/^(poste|exploit):[A-Za-z0-9_]+$/', $key)) $key = '';
+            $ext = 'pdf';
+        }
         $dir = __DIR__ . '/../uploads/implantations/' . $m[1];
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) out(['error' => 'mkdir_failed'], 500);
-        $name = bin2hex(random_bytes(6)) . '.pdf';
+        $name = bin2hex(random_bytes(6)) . '.' . $ext;
         if (!move_uploaded_file((string) $f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
         $web = '/crm/uploads/implantations/' . $m[1] . '/' . $name;
         db()->prepare('INSERT INTO crm_loc_files (crm_loc_file_loc_id, crm_loc_file_key, crm_loc_file_name, crm_loc_file_path, crm_loc_file_size) VALUES (?,?,?,?,?)')
             ->execute([$m[1], $key, mb_substr((string) $f['name'], 0, 190), $web, (int) $f['size']]);
         audit_log('implantation_file_added', 'implantation', (string) $code, ['key' => $key, 'name' => (string) $f['name'], 'size' => (int) $f['size']]);
+        out(['ok' => true, 'files' => crm_loc_files($m[1])]);
+    }
+    /* Légende d'une pièce (le nom affiché) — pour les photos surtout. */
+    if ($method === 'PUT' && preg_match('#^/implantations/([0-9a-f-]{36})/files/(\d+)$#', $path, $m)) {
+        ensure_crm_loc_schema();
+        $b = body();
+        $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 190);
+        if ($name === '') out(['error' => 'bad_body'], 422);
+        db()->prepare('UPDATE crm_loc_files SET crm_loc_file_name = ? WHERE crm_loc_file_id = ? AND crm_loc_file_loc_id = ?')->execute([$name, (int) $m[2], $m[1]]);
         out(['ok' => true, 'files' => crm_loc_files($m[1])]);
     }
     if ($method === 'DELETE' && preg_match('#^/implantations/([0-9a-f-]{36})/files/(\d+)$#', $path, $m)) {

@@ -87,9 +87,12 @@ function Page({ n, np = NP, titre, nom, flow, annexe, children }: { n: number; n
 }
 
 
-export default function DossierImpl({ d, c, candidats, stages, editePar, onClose }: {
+export default function DossierImpl({ d, c, candidats, stages, editePar, onClose, mode = 'complet' }: {
   d: Implantation; c: DossierCalc; candidats: Candidate[]; stages: string[]; editePar: string; onClose: () => void
+  /** « complet » = toutes les pages + annexes ; « synthese » = UNE page : la couverture, avec les chiffres clés à la place du sommaire. */
+  mode?: 'complet' | 'synthese'
 }) {
+  const synthese = mode === 'synthese'
   const [imprime, setImprime] = useState(false)
   // Le fond de l'application ne doit pas défiler derrière l'aperçu, et
   // `dos-open` éteint à l'impression les blocs .crm-print des autres écrans.
@@ -140,9 +143,18 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
 
   /* Annexes : les PDF joints, rendus page à page. Le dossier compte une page
      de plus (le sommaire des annexes) dès qu'il y a une pièce. */
-  const files = d.files ?? []
+  // Les photos ont leur page (3) ; les autres pièces sont les annexes.
+  const photos = (d.files ?? []).filter((f) => f.key === 'photo')
+  // En synthèse, pas d'annexes : une page, c'est une page.
+  const files = synthese ? [] : (d.files ?? []).filter((f) => f.key !== 'photo')
   const ax = useAnnexes(files)
-  const np = NP + (files.length ? 1 : 0)
+  /* Numéros de pages : la page « Photos » s'intercale après Implantation quand il
+     y a des photos, et décale les suivantes — les numéros sont calculés, jamais
+     écrits en dur, pour que le sommaire et les pieds de page restent justes. */
+  const pg = { impl: 2, photos: photos.length ? 3 : 0, invest: photos.length ? 4 : 3, exploit: photos.length ? 5 : 4, ref: photos.length ? 6 : 5, cat: photos.length ? 7 : 6 }
+  const nbBase = NP + (photos.length ? 1 : 0)
+  const np = synthese ? 1 : nbBase + (files.length ? 1 : 0)
+  const pgAnnexes = nbBase + 1
   const posteLbl: Record<string, string> = Object.fromEntries([
     ...c.postes.map((x) => ['poste:' + x.p.code, x.p.libelle]),
     ...exploitLibelles(d.reseau.pnl).map(([k, lib]) => ['exploit:' + k, lib]),
@@ -175,9 +187,9 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
   return createPortal(
     <div className="dos-wrap">
       <div className="dos-bar">
-        <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#fff' }}>Dossier d'implantation — {nom}</span>
+        <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#fff' }}>{synthese ? 'Dossier 1 page' : "Dossier d'implantation"} — {nom}</span>
         <span style={{ fontSize: '11px', color: 'rgba(255,255,255,.6)' }}>
-          {np} pages A4{files.length > 0 && <> + {ax.pret ? `${ax.pages.length} page${ax.pages.length > 1 ? 's' : ''} d'annexes` : ax.total === null ? 'annexes en cours de lecture…' : `annexes : ${ax.rendues}/${ax.total} pages rendues…`}</>}
+          {synthese ? '1 page A4' : `${np} pages A4`}{files.length > 0 && <> + {ax.pret ? `${ax.pages.length} page${ax.pages.length > 1 ? 's' : ''} d'annexes` : ax.total === null ? 'annexes en cours de lecture…' : `annexes : ${ax.rendues}/${ax.total} pages rendues…`}</>}
         </span>
         <button onClick={enregistrer} disabled={imprime || !ax.pret} title={ax.pret ? undefined : 'Les annexes se préparent — un instant'} style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', color: ACCENT, border: 'none', borderRadius: 999, padding: '9px 20px', fontSize: '12.5px', fontWeight: 700, fontFamily: FONT, cursor: 'pointer', opacity: imprime ? 0.6 : 1 }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
@@ -229,30 +241,78 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
             ))}
           </div>
 
-          <div style={{ borderLeft: `3px solid ${APRICOT}`, background: '#FBF8F3', padding: '11px 15px', fontSize: '10.5px', lineHeight: 1.65, color: '#5C5950' }}>
+          {!synthese && (<div style={{ borderLeft: `3px solid ${APRICOT}`, background: '#FBF8F3', padding: '11px 15px', fontSize: '10.5px', lineHeight: 1.65, color: '#5C5950' }}>
             <b style={{ color: INK }}>Comment lire ce dossier.</b> Les six chiffres ci-dessus sont <b>calculés</b> depuis les postes
             saisis dans les pages suivantes — ils ne se saisissent pas et ne peuvent donc pas les contredire. Un montant absent
             est écrit <i style={{ color: FAINT }}>non renseigné</i> plutôt que remplacé par zéro : un dossier incomplet doit se voir.
-          </div>
+          </div>)}
 
+          {synthese ? (
+            /* Le dossier en une page : à la place du sommaire, les deux tableaux
+               qu'un banquier lit en premier — financement et compte de résultat —
+               et les photos s'il y en a. Mêmes chiffres que le dossier complet. */
+            <div style={{ marginTop: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 22 }}>
+                <div>
+                  <H2>Plan de financement</H2>
+                  <Ligne lib="Budget retenu" sub={c.nbAffines ? `${c.nbAffines} ligne${c.nbAffines > 1 ? 's' : ''} sur devis ou facture` : 'référentiel réseau'} val={fmtE(c.budget)} fort />
+                  <Ligne lib="Crédit bancaire" val={fmtE(c.credit)} />
+                  <Ligne lib="Leasing matériel" val={fmtE(c.leasing)} />
+                  <Ligne lib="Apport exigé" val={fmtE(c.apport)} fort />
+                  <Ligne lib="Apport du candidat" val={v.apport_candidat == null || String(v.apport_candidat) === '' ? <Vide /> : fmtE(num(v.apport_candidat))} />
+                  <Ligne lib="Prêt de la marque" val={fmtE(c.pret)} />
+                  <Ligne lib="Charge mensuelle" sub="crédit + leasing + prêt de la marque" val={fmtE(c.charge)} fort />
+                  <Ligne lib="Taux d’endettement" sub={`plafond réseau : ${nf(plafond, 0)} %`} val={pct1(c.endet)} fort couleur={c.endet > plafond ? ACCENT : '#1A6629'} />
+                </div>
+                <div>
+                  <H2>Compte de résultat prévisionnel</H2>
+                  {caA <= 0 ? <div style={{ fontSize: '10px', color: FAINT, padding: '6px 0' }}>CA annuel plan non renseigné.</div> : (
+                    <>
+                      <Ligne lib="Chiffre d’affaires (plan)" val={fmtE(caA)} fort />
+                      {c.pnl.map((it) => it.kind === 'rubrique'
+                        ? <Ligne key={it.key} lib={it.libelle} sub={partCA(it.retenuAn)} val={fmtE(it.retenuAn)} neg />
+                        : <Ligne key={it.key} lib={it.libelle} sub={partCA(it.retenuAn)} val={fmtE(it.retenuAn)} fort couleur={ACCENT} />)}
+                      <Ligne lib={pnlLabels(d.reseau.pnl).ebitda} sub={partCA(c.ebitda)} val={fmtE(c.ebitda)} fort couleur={c.ebitda >= 0 ? '#1A6629' : ACCENT} />
+                      <Ligne lib="Charge financière" sub={partCA(c.finA)} val={fmtE(c.finA)} neg />
+                      <Ligne lib={pnlLabels(d.reseau.pnl).resultat} sub={partCA(c.resultat)} val={fmtE(Math.abs(c.resultat))} fort couleur={c.resultat >= 0 ? '#1A6629' : ACCENT} neg={c.resultat < 0} />
+                    </>
+                  )}
+                </div>
+              </div>
+              {photos.length > 0 && (
+                <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(3, photos.length)}, 1fr)`, gap: '4mm', marginTop: 14 }}>
+                  {photos.slice(0, 3).map((f) => (
+                    <figure key={f.id} style={{ margin: 0 }}>
+                      <div style={{ height: '34mm', background: `#F4EFE8 center/cover no-repeat url("${f.url}")`, borderRadius: 4, border: `1px solid ${RULE}` }} />
+                      <figcaption style={{ fontSize: '8.5px', color: FAINT, marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
           <div style={{ marginTop: 26 }}>
             <H2>Ce que contient ce dossier</H2>
-            {([['Page 2 — Implantation', 'Identification, adresse et zone de chalandise, surfaces, bail et occupation, plan de CA'],
-               ['Page 3 — Investissement', 'Le détail des postes, le budget reconstitué, le plan de financement'],
-               ['Page 4 — Exploitation', 'Le compte d’exploitation prévisionnel, du CA au résultat'],
-               ['Page 5 — Référentiel', 'Les normes du réseau appliquées à ce calcul'],
-               ['Page 6 — Catalogue des postes', 'Le détail ligne à ligne de chaque poste du budget'],
-               ...(files.length ? [['Page 7 — Annexes', `${files.length} pièce${files.length > 1 ? 's' : ''} jointe${files.length > 1 ? 's' : ''} — devis, factures, documents — reproduite${files.length > 1 ? 's' : ''} intégralement à la suite`] as const] : [])] as readonly (readonly [string, string])[]).map(([g, dsc]) => (
+            {([[`Page ${pg.impl} — Implantation`, 'Identification, adresse et zone de chalandise, surfaces, bail et occupation, plan de CA'],
+               ...(photos.length ? [[`Page ${pg.photos} — Photos`, `${photos.length} photo${photos.length > 1 ? 's' : ''} de l’emplacement`] as const] : []),
+               [`Page ${pg.invest} — Investissement`, 'Le détail des postes, le budget reconstitué, le plan de financement'],
+               [`Page ${pg.exploit} — Exploitation`, 'Le compte d’exploitation prévisionnel, du CA au résultat'],
+               [`Page ${pg.ref} — Référentiel`, 'Les normes du réseau appliquées à ce calcul'],
+               [`Page ${pg.cat} — Catalogue des postes`, 'Le détail ligne à ligne de chaque poste du budget'],
+               ...(files.length ? [[`Page ${pgAnnexes} — Annexes`, `${files.length} pièce${files.length > 1 ? 's' : ''} jointe${files.length > 1 ? 's' : ''} — devis, factures, documents — reproduite${files.length > 1 ? 's' : ''} intégralement à la suite`] as const] : [])] as readonly (readonly [string, string])[]).map(([g, dsc]) => (
               <div key={g} style={{ display: 'flex', gap: 16, padding: '7px 0', borderBottom: `1px solid ${RULE}`, fontSize: '10.5px' }}>
                 <span style={{ flex: '0 0 auto', width: 190, color: MUTED }}>{g}</span>
                 <span style={{ flex: 1, minWidth: 0, color: INK }}>{dsc}</span>
               </div>
             ))}
           </div>
+          )}
         </Page>
 
+        {synthese ? null : <>
+
         {/* ————— 2 · Implantation ————— */}
-        <Page n={2} np={np} titre="Implantation" nom={nom}>
+        <Page n={pg.impl} np={np} titre="Implantation" nom={nom}>
           <H2>Implantation</H2>
           <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 4px', maxWidth: '92ch' }}>
             La fiche du dossier, telle qu'elle est saisie dans le CRM. Les surfaces et le plan de CA sont les deux sources
@@ -268,8 +328,37 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
           ))}
         </Page>
 
-        {/* ————— 3 · Investissement ————— */}
-        <Page n={3} np={np} titre="Investissement" nom={nom}>
+        {/* ————— Photos de l'emplacement (seulement s'il y en a) ————— */}
+        {photos.length > 0 && (
+          <Page n={pg.photos} np={np} titre="Photos" nom={nom}>
+            <H2>Photos de l'emplacement</H2>
+            <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 10px', maxWidth: '92ch' }}>
+              Façade, intérieur, environnement : l'emplacement tel qu'il est aujourd'hui.
+            </p>
+            {/* Deux colonnes ; la hauteur des vignettes suit le nombre de photos pour
+                que la page reste UNE page : 1-2 photos → grandes, 5-6 → compactes. */}
+            {(() => {
+              // Une photo de boutique est presque toujours en paysage : jusqu'à deux,
+              // on les garde en pleine largeur l'une sous l'autre ; au-delà, deux colonnes.
+              const cols = photos.length <= 2 ? 1 : 2
+              const rows = Math.ceil(photos.length / cols)
+              const h = cols === 1 ? (rows === 1 ? '150mm' : '112mm') : rows === 2 ? '96mm' : '64mm'
+              return (
+                <div style={{ display: 'grid', gridTemplateColumns: cols === 1 ? '1fr' : '1fr 1fr', gap: '6mm' }}>
+                  {photos.map((f) => (
+                    <figure key={f.id} style={{ margin: 0, breakInside: 'avoid' }}>
+                      <div style={{ height: h, background: `#F4EFE8 center/cover no-repeat url("${f.url}")`, borderRadius: 4, border: `1px solid ${RULE}` }} />
+                      <figcaption style={{ fontSize: '9.5px', color: MUTED, marginTop: 4, lineHeight: 1.3 }}>{f.name}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              )
+            })()}
+          </Page>
+        )}
+
+        {/* ————— Investissement ————— */}
+        <Page n={pg.invest} np={np} titre="Investissement" nom={nom}>
           <H2>Investissement</H2>
           <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 4px', maxWidth: '92ch' }}>
             Chaque poste vaut la somme de ses lignes de catalogue (quantité × prix net). Les postes d'un module non activé
@@ -338,7 +427,7 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
         </Page>
 
         {/* ————— 4 · Exploitation ————— */}
-        <Page n={4} np={np} titre="Exploitation" nom={nom}>
+        <Page n={pg.exploit} np={np} titre="Exploitation" nom={nom}>
           <H2>Compte d'exploitation prévisionnel</H2>
           <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 4px', maxWidth: '92ch' }}>
             Les pourcentages viennent du référentiel réseau (page 5) et s'appliquent au CA annuel plan du dossier ;
@@ -386,7 +475,7 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
         </Page>
 
         {/* ————— 5 · Référentiel réseau ————— */}
-        <Page n={5} np={np} titre="Référentiel réseau" nom={nom}>
+        <Page n={pg.ref} np={np} titre="Référentiel réseau" nom={nom}>
           <H2>Référentiel réseau</H2>
           <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 4px', maxWidth: '92ch' }}>
             Fixe pour toutes les implantations, réglé une fois : ce sont les normes appliquées au calcul des pages 3 et 4.
@@ -426,7 +515,7 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
         </Page>
 
         {/* ————— 6 · Catalogue des postes ————— */}
-        <Page n={6} np={np} titre="Catalogue des postes" nom={nom} flow>
+        <Page n={pg.cat} np={np} titre="Catalogue des postes" nom={nom} flow>
           <H2>Catalogue des postes</H2>
           <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 4px', maxWidth: '92ch' }}>
             Le détail ligne à ligne de chaque poste du budget de la page 3 : c'est ici que se lit d'où vient chaque euro.
@@ -456,7 +545,7 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
 
         {/* ————— 7 · Annexes : sommaire, puis chaque pièce page à page ————— */}
         {files.length > 0 && (
-          <Page n={7} np={np} titre="Annexes" nom={nom}>
+          <Page n={pgAnnexes} np={np} titre="Annexes" nom={nom}>
             <H2>Annexes</H2>
             <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 10px', maxWidth: '92ch' }}>
               Les pièces jointes au dossier — devis, factures, documents — reproduites intégralement à la suite de cette page, dans l'ordre ci-dessous.
@@ -488,21 +577,22 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
             {!ax.pret && <div style={{ fontSize: '9.5px', color: FAINT, marginTop: 10 }}>Lecture des pièces en cours — le bouton « Enregistrer en PDF » s'activera quand toutes les pages seront prêtes.</div>}
           </Page>
         )}
-        {ax.pages.map((pg) => {
-          const f = files.find((x) => x.id === pg.fileId)
+        {ax.pages.map((pa) => {
+          const f = files.find((x) => x.id === pa.fileId)
           const t = f ? pieceTitre(f) : { poste: '', fournisseur: '', devisNo: '', source: '' }
           const desc = [t.poste, t.fournisseur, t.devisNo ? `${t.source} n° ${t.devisNo}` : ''].filter(Boolean).join(' · ')
-          const titre = `Annexe ${pg.annexe} — ${desc}`
+          const titre = `Annexe ${pa.annexe} — ${desc}`
           // Le numéro de page d'abord : si l'en-tête doit se tronquer, c'est la
           // description qui perd sa fin, jamais le repère « 3/3 ».
           return (
-            <Page key={`${pg.fileId}-${pg.page}`} n={7} np={np} titre={`Annexe ${pg.annexe} · page ${pg.page}/${pg.nbPages} — ${desc}`} nom={nom} annexe>
-              {pg.src
-                ? <img src={pg.src} alt={`${titre}, page ${pg.page}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'top center' }} />
-                : <div style={{ fontSize: '10px', color: FAINT, padding: 20 }}>Page {pg.page} non rendue — consultez la pièce originale.</div>}
+            <Page key={`${pa.fileId}-${pa.page}`} n={pgAnnexes} np={np} titre={`Annexe ${pa.annexe} · page ${pa.page}/${pa.nbPages} — ${desc}`} nom={nom} annexe>
+              {pa.src
+                ? <img src={pa.src} alt={`${titre}, page ${pa.page}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'top center' }} />
+                : <div style={{ fontSize: '10px', color: FAINT, padding: 20 }}>Page {pa.page} non rendue — consultez la pièce originale.</div>}
             </Page>
           )
         })}
+        </>}
       </div>
     </div>,
     document.body,

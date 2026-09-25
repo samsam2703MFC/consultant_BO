@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import {
   listOpportunities, saveOpportunity, archiveOpportunity, libererOpportunity, deleteOpportunity,
   uploadOpportunityPhoto, uploadOpportunityMarketFile, clearOpportunityMarketFile,
-  getSettings, listImplantations, type Opportunity, type OppKind, type ImplListItem,
+  getSettings, listImplantations, getImplantation, type Opportunity, type OppKind, type ImplListItem, type Implantation,
 } from './api'
 import AddressAutocomplete from './AddressAutocomplete'
+import DossierImpl from './DossierImpl'
+import { calculerDossier } from './implref'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -37,6 +39,19 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
   // Dossiers d'implantation reliés (crm_loc_opp_id) : la modale lit leurs
   // chiffres au lieu de les ressaisir — zéro donnée redondante.
   const [impls, setImpls] = useState<ImplListItem[]>([])
+  /* Imprimer depuis la ligne : on charge le dossier d'implantation complet (la
+     liste n'en porte qu'un résumé) et on ouvre le même aperçu A4 que l'écran
+     Implantations — un seul document, deux entrées. */
+  const [print, setPrint] = useState<{ d: Implantation; mode: 'complet' | 'synthese' } | null>(null)
+  const [printBusy, setPrintBusy] = useState<string | null>(null)
+  const imprimer = async (implId: string, mode: 'complet' | 'synthese') => {
+    if (printBusy) return
+    setPrintBusy(implId + mode)
+    const d = await getImplantation(implId)
+    setPrintBusy(null)
+    if (!d) { alert("Le dossier d'implantation n'a pas pu être chargé — réessayez."); return }
+    setPrint({ d, mode })
+  }
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<Partial<Opportunity> | null>(null)
   const [photoFile, setPhotoFile] = useState<File | null>(null)
@@ -127,6 +142,23 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
               <div style={{ fontSize: '14.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.city} — {o.spot}</div>
               <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{[o.surface, o.completion].filter(Boolean).join(' · ') || '—'}{o.archived && !o.assignedCandidateId ? ' · archivé' : ''}</div>
             </div>
+            {/* Impression du dossier d'implantation, sans quitter l'écran (demande client). */}
+            {(() => {
+              const impl = impls.find((x) => x.oppId === o.id)
+              // Colonne de largeur FIXE, présente même sans dossier : le badge de
+              // statut qui suit reste aligné d'une ligne à l'autre (règle client).
+              if (!impl) return <span style={{ width: 214, flex: '0 0 auto' }} />
+              const b = (mode: 'complet' | 'synthese', lbl: string, tip: string) => (
+                <button onClick={() => void imprimer(impl.id, mode)} disabled={!!printBusy} title={tip}
+                  style={{ ...btn(), padding: '6px 10px', fontSize: '11.5px', whiteSpace: 'nowrap', opacity: printBusy === impl.id + mode ? 0.6 : 1 }}>{printBusy === impl.id + mode ? '…' : lbl}</button>
+              )
+              return (
+                <span style={{ display: 'inline-flex', gap: 6, flex: '0 0 auto', width: 214, justifyContent: 'flex-end' }}>
+                  {b('complet', '🖨 Dossier complet', 'Toutes les pages du dossier d’implantation + annexes — aperçu A4 puis Enregistrer en PDF')}
+                  {b('synthese', '🖨 1 page', 'Le dossier en une page A4 : identité, chiffres clés, financement, compte de résultat, photos')}
+                </span>
+              )
+            })()}
             {o.assignedCandidateId
               ? <span title={`Attribué le ${(o.assignedAt || '').slice(0, 10)} — fermé aux autres candidats`} style={{ fontSize: '11px', fontWeight: 700, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '4px 11px', whiteSpace: 'nowrap', flex: '0 0 auto' }}>★ Attribué à {o.assignedName || '—'}</span>
               : <span style={kindStyle(o.kind)}>{kindLabel(o.kind)}</span>}
@@ -258,6 +290,7 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
           </div>
         </div>
       )}
+      {print && <DossierImpl d={print.d} c={calculerDossier(print.d)} mode={print.mode} candidats={[]} stages={[]} editePar="" onClose={() => setPrint(null)} />}
     </div>
   )
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   listImplantations, getImplantation, saveImplantation, saveImplReseau, listConsultantNames,
   addImplLigne, updateImplLigne, deleteImplLigne, publishImplScenario, saveImplPoste,
-  saveImplOverrides, uploadImplFile, deleteImplFile, type ImplListItem, type Implantation, type ImplFour, type ImplReseau, type ImplOverride, type ImplFile,
+  saveImplOverrides, uploadImplFile, deleteImplFile, renameImplFile, type ImplListItem, type Implantation, type ImplFour, type ImplReseau, type ImplOverride, type ImplFile,
 } from './api'
 import type { Candidate } from './data'
 import { OPT, SECTIONS, fmtE, posteBrut, calculerDossier, SOURCE_LABEL, pnlLabels, type Champ } from './implref'
@@ -67,7 +67,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
   const [msg, setMsg] = useState('')
   const [tab, setTab] = useState<'impl' | 'invest' | 'exploit' | 'reseau' | 'catalogue'>('impl')
   const [pubBusy, setPubBusy] = useState(false)
-  const [dossier, setDossier] = useState(false)   // aperçu A4 + enregistrement PDF
+  const [dossier, setDossier] = useState<false | 'complet' | 'synthese'>(false)   // aperçu A4 + enregistrement PDF
 
   const [consultants, setConsultants] = useState<string[]>([])
   useEffect(() => { void listImplantations().then((l) => { setList(l); if (l.length && !id) setId(l[0].id) }); void listConsultantNames().then(setConsultants) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -106,6 +106,11 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
     setUpKey(null)
     if (r.ok && r.files) setD((x) => (x ? { ...x, files: r.files! } : x))
     else setMsg('Pièce non jointe : ' + (r.error ?? 'erreur'))
+  }
+  const legender = async (f: ImplFile, name: string) => {
+    if (!d || !name.trim() || name.trim() === f.name) return
+    const files = await renameImplFile(d.v.id, f.id, name.trim())
+    if (files) setD((x) => (x ? { ...x, files } : x))
   }
   const retirer = async (f: ImplFile) => {
     if (!d || !confirm(`Retirer « ${f.name} » du dossier ?`)) return
@@ -246,9 +251,13 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             {msg && <span style={{ fontSize: '12px', fontWeight: 600, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
             {/* Le dossier complet : les cinq volets de l'écran mis en pages A4,
                 avec un bouton d'enregistrement PDF. Rien n'y est ressaisi. */}
-            <button onClick={() => setDossier(true)} disabled={!d || !c} title="Le dossier complet en A4 — aperçu et enregistrement PDF"
+            <button onClick={() => setDossier('complet')} disabled={!d || !c} title="Le dossier complet en A4 (toutes les pages + annexes) — aperçu et enregistrement PDF"
               style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#fff', border: '1px solid rgba(35,34,32,.18)', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
               <Ic d={IC_DOC} size={14} />Dossier complet
+            </button>
+            <button onClick={() => setDossier('synthese')} disabled={!d || !c} title="Le dossier en UNE page A4 : identité, chiffres clés, financement, compte de résultat, photos"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#fff', border: '1px solid rgba(35,34,32,.18)', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
+              <Ic d={IC_DOC} size={14} />Dossier 1 page
             </button>
             {(tab === 'impl' || tab === 'invest' || tab === 'exploit') && <span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 999, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>}
             {(tab === 'impl' || tab === 'invest' || tab === 'exploit') && <button onClick={save} disabled={busy || !d} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 22px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>}
@@ -339,6 +348,40 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
 
         <main style={{ minWidth: 0 }}>
           {!d && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement de l'implantation…</div>}
+          {/* Photos de l'emplacement : elles font une page du dossier PDF. Six au
+              plus, envoyées dès le choix du fichier, légende modifiable. */}
+          {d && (() => {
+            const photos = (d.files ?? []).filter((f) => f.key === 'photo')
+            return (
+              <div style={card}>
+                <h3 style={{ fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10, margin: 0, flexWrap: 'wrap' }}>
+                  Photos pour le dossier <span style={mono}>crm_loc_files · photo</span>
+                  <span style={{ marginLeft: 'auto', fontSize: '11.5px', color: '#8A847C', fontWeight: 400 }}>{photos.length} / 6 — une page « Photos » dans le dossier complet</span>
+                </h3>
+                <div style={introS}>Façade, intérieur, rue, plan : deux ou trois photos suffisent. Elles s'impriment en page 3 du dossier complet, avec leur légende. JPEG, PNG ou WebP, 8 Mo max.</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 12 }}>
+                  {photos.map((f) => (
+                    <div key={f.id} style={{ border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, overflow: 'hidden', background: '#F9F8F5' }}>
+                      <a href={f.url} target="_blank" rel="noreferrer" title="Ouvrir la photo" style={{ display: 'block', height: 118, background: `#EFEAE2 center/cover no-repeat url("${f.url}")` }} />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: 6 }}>
+                        <input className="crm-in" defaultValue={f.name} placeholder="légende" title="Légende imprimée sous la photo"
+                          onBlur={(e) => void legender(f, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+                          style={{ ...inpS, flex: 1, minWidth: 0, padding: '5px 8px', fontSize: '11.5px', fontWeight: 600, background: '#fff' }} />
+                        <button onClick={() => void retirer(f)} title="Retirer cette photo" style={{ border: 'none', background: '#F1ECE4', color: '#8A847C', borderRadius: 999, width: 22, height: 22, cursor: 'pointer', fontSize: '11px', lineHeight: 1, padding: 0, flex: '0 0 auto' }}>✕</button>
+                      </div>
+                    </div>
+                  ))}
+                  {photos.length < 6 && (
+                    <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 160, border: `1.5px dashed ${ACCENT}`, borderRadius: 12, color: ACCENT, fontSize: '12.5px', fontWeight: 600, cursor: upKey ? 'wait' : 'pointer', background: '#fff', opacity: upKey ? 0.6 : 1, textAlign: 'center', padding: 10 }}>
+                      {upKey === 'photo' ? 'Envoi…' : '+ Ajouter une photo'}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" disabled={!!upKey} style={{ display: 'none' }}
+                        onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ''; void joindre('photo', f) }} />
+                    </label>
+                  )}
+                </div>
+              </div>
+            )
+          })()}
           {/* Barre de complétude globale : où en est le dossier, en un regard. */}
           {d && compl && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '2px 2px 14px' }}>
@@ -526,7 +569,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                     la banque) : elles s'impriment aussi en annexe du dossier. */}
                 {(() => {
                   const libres = (d.files ?? []).filter((f) => !f.key)
-                  const total = (d.files ?? []).length
+                  const total = (d.files ?? []).filter((f) => f.key !== 'photo').length
                   return (
                     <div style={{ marginTop: 14, borderTop: '1px solid #EFEAE2', paddingTop: 12, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                       <span style={{ fontSize: '12px', color: '#5C5950', flex: '0 0 auto' }}>
@@ -653,7 +696,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
       })()}
       {tab === 'exploit' && (!d || !c) && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement de l'implantation…</div>}
 
-      {dossier && d && c && <DossierImpl d={d} c={c} candidats={candidates} stages={stages} editePar={userName} onClose={() => setDossier(false)} />}
+      {dossier && d && c && <DossierImpl d={d} c={c} mode={dossier} candidats={candidates} stages={stages} editePar={userName} onClose={() => setDossier(false)} />}
     </div>
   )
 }
