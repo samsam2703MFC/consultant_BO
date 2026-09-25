@@ -276,6 +276,14 @@
   que le complet (même objet `c`), sans annexes, sans la note « comment lire ».
   Mesuré : 1123 px, exactement une feuille — toute ligne ajoutée à la
   couverture doit être re-mesurée.
+- **Couverture du dossier complet** (page 1, `nue` : ni en-tête ni pied) : logo,
+  la **photo de présentation de l'emplacement** (`cd_opportunities.photo`,
+  renvoyée par GET `/implantations/{id}` en `oppPhoto`, sinon la première photo
+  du dossier, sinon cadre vide) dans un grand cadre, nom du projet, adresse,
+  date d'édition et statut. Style « éditorial » **choisi par le client** parmi
+  trois propositions (plein cadre, éditorial, bandeau) — ne pas ressortir les
+  deux autres. Elle décale toutes les pages du complet d'une unité (`cov`) ;
+  la synthèse 1 page n'en a pas.
 - **Deux entrées** : les boutons « Dossier complet » / « Dossier 1 page » sur
   l'écran Implantations, et « 🖨 Dossier complet » / « 🖨 1 page » sur chaque
   ligne d'Emplacements (colonne de largeur fixe, présente même sans dossier,
