@@ -81,9 +81,20 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
     setBusy(true)
     const id = await saveOpportunity(editing.id ?? null, editing)
     if (id != null && photoFile) await uploadOpportunityPhoto(id, photoFile)
-    if (id != null && preFile) await uploadOpportunityMarketFile(id, 'pre', preFile)
-    if (id != null && fullFile) await uploadOpportunityMarketFile(id, 'full', fullFile)
+    // Un envoi d'étude qui échoue (trop gros pour le serveur, réseau) était
+    // avalé en silence : la fiche se fermait, l'étude n'était nulle part, et
+    // le dossier complet sortait sans elle. On le dit, et on garde la fiche ouverte.
+    const echecs: string[] = []
+    if (id != null && preFile) { const r = await uploadOpportunityMarketFile(id, 'pre', preFile); if (!r.ok) echecs.push(`Pré-étude « ${preFile.name} » : ${r.error}`) }
+    if (id != null && fullFile) { const r = await uploadOpportunityMarketFile(id, 'full', fullFile); if (!r.ok) echecs.push(`Étude « ${fullFile.name} » : ${r.error}`) }
     setBusy(false)
+    if (echecs.length) {
+      alert("L'emplacement est enregistré, mais une étude n'a PAS été reçue :\n\n" + echecs.join('\n') + '\n\nRéessayez avec un PDF plus léger.')
+      await load()
+      const fresh = (await listOpportunities()).find((o) => o.id === id)
+      if (fresh) { setEditing({ ...fresh }); setPhotoFile(null); if (!echecs.some((e) => e.startsWith('Pré-étude'))) setPreFile(null); if (!echecs.some((e) => e.startsWith('Étude'))) setFullFile(null) }
+      return
+    }
     close()
     await load()
   }

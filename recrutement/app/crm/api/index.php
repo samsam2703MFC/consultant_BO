@@ -1322,16 +1322,32 @@ function opp_liberer(int $oppId): array
     return ['ok' => true];
 }
 
+/** « 15M » → octets (valeurs de php.ini). */
+function crm_ini_bytes($v): float
+{
+    $v = trim((string) $v); if ($v === '') return PHP_INT_MAX;
+    $n = (float) $v; $u = strtolower(substr($v, -1));
+    return $u === 'g' ? $n * 1073741824 : ($u === 'm' ? $n * 1048576 : ($u === 'k' ? $n * 1024 : $n));
+}
+
 /** Store an uploaded market-study PDF (slot = pre|full) and save its web path. */
 function opp_market_file(int $id, string $slot): array
 {
     opp_ensure_market_columns();
     $col = $slot === 'full' ? 'market_full_file' : 'market_pre_file';
-    if (empty($_FILES['file']) || ($_FILES['file']['error'] ?? 1) !== UPLOAD_ERR_OK) out(['error' => 'no_file'], 422);
+    if (empty($_FILES['file']) || ($_FILES['file']['error'] ?? 1) !== UPLOAD_ERR_OK) {
+        // PHP jette un envoi plus gros que post_max_size AVANT nous : $_FILES est
+        // vide et l'appelant croyait le fichier parti. On nomme la limite.
+        $lim = ini_get('post_max_size') ?: ini_get('upload_max_filesize') ?: '?';
+        $err = (int) ($_FILES['file']['error'] ?? 0);
+        $trop = ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) || (empty($_FILES) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0);
+        out(['error' => $trop ? 'too_large' : 'no_file', 'detail' => $trop ? "Fichier trop volumineux pour le serveur (limite : $lim). Compressez le PDF ou réduisez-le." : 'Aucun fichier reçu.'], $trop ? 413 : 422);
+    }
     $f = $_FILES['file'];
     $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
     if ($ext !== 'pdf') out(['error' => 'bad_type', 'detail' => 'PDF uniquement.'], 422);
-    if ((int) $f['size'] > 25 * 1024 * 1024) out(['error' => 'too_large', 'detail' => 'Fichier trop volumineux (25 Mo max).'], 422);
+    $max = min(25 * 1024 * 1024, (int) crm_ini_bytes(ini_get('upload_max_filesize')), (int) crm_ini_bytes(ini_get('post_max_size')));
+    if ((int) $f['size'] > $max) out(['error' => 'too_large', 'detail' => 'Fichier trop volumineux (' . round($max / 1048576) . ' Mo max sur ce serveur).'], 422);
     $dir = __DIR__ . '/../uploads/opportunities';
     if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) out(['error' => 'mkdir_failed'], 500);
     $name = $id . '-' . $slot . '-' . bin2hex(random_bytes(4)) . '.pdf';
