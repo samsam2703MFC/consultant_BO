@@ -149,10 +149,15 @@
   « Enregistrer au format PDF ») : le texte reste du texte — sélectionnable,
   cherchable, net — là où une conversion en image donnerait une page floue et
   lourde. Aucune librairie PDF.
-- **Géométrie identique à l'écran et au papier** : 210 × 297 mm moins les 16 mm
-  de marge de `@page`, soit 178 × 265 mm des deux côtés (`styles.css`). Sans
+- **Géométrie identique à l'écran et au papier** : page de 210 × 297 mm avec
+  16 mm de padding, soit 178 × 265 mm utiles des deux côtés (`styles.css`). Sans
   cette égalité, une page qui tient à l'aperçu déborde à l'impression. Seul le
   catalogue (`.dos-page--flow`) grandit : sa longueur dépend des données.
+- **`@page { margin: 0 }` le temps de l'aperçu** (style injecté par
+  `DossierImpl`, retiré à la fermeture) : sans bande de marge, le navigateur
+  n'imprime plus l'adresse, la date, le titre et le n° de page (demande client).
+  La marge vit dans le padding de la page. `@page` ne se scope pas à une classe,
+  d'où l'injection : les fiches candidat (`.crm-print`) gardent leurs 16 mm.
 - `body.dos-open` éteint à l'impression `#root` (donc l'application ET les blocs
   `.crm-print` des autres écrans) — sinon un dossier candidat ouvert ailleurs
   s'imprimerait avec.

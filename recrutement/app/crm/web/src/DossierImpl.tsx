@@ -100,9 +100,17 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
   // `dos-open` éteint à l'impression les blocs .crm-print des autres écrans.
   useEffect(() => {
     document.body.classList.add('dos-open')
+    // @page ne se scope pas à une classe : on pose « marge 0 » le temps de
+    // l'aperçu seulement, sinon les fiches candidat perdraient leur marge.
+    // Marge 0 = plus d'en-tête ni de pied ajoutés par le navigateur (adresse,
+    // date, titre, n° de page) — le client n'en veut pas sur le dossier.
+    const st = document.createElement('style')
+    st.id = 'dos-page-style'
+    st.textContent = '@page { size: A4 portrait; margin: 0; }'
+    document.head.appendChild(st)
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', esc)
-    return () => { document.body.classList.remove('dos-open'); window.removeEventListener('keydown', esc) }
+    return () => { document.body.classList.remove('dos-open'); st.remove(); window.removeEventListener('keydown', esc) }
   }, [onClose])
 
   const v = d.v

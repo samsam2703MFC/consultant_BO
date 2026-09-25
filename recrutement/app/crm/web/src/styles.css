@@ -256,9 +256,13 @@ button, input, select, textarea { font-family: inherit; }
   body.dos-open > #root, body.dos-open .dos-bar, body.dos-open .dos-hint { display: none !important; }
   body.dos-open .dos-wrap { position: static; overflow: visible; background: #fff; }
   body.dos-open .dos-doc { padding: 0; }
-  body.dos-open .dos-page { width: auto; height: 265mm; margin: 0; padding: 0; box-shadow: none;
+  /* Sans marge navigateur (@page { margin: 0 }, posée par DossierImpl le temps
+     de l'aperçu) : le navigateur n'a plus de bande où imprimer l'adresse, la
+     date et le titre. La marge de 16 mm devient le padding de la page —
+     même zone utile de 178 × 265 mm qu'à l'écran. */
+  body.dos-open .dos-page { width: 210mm; height: 297mm; margin: 0; padding: 16mm; box-sizing: border-box; box-shadow: none;
     break-after: page; page-break-after: always; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body.dos-open .dos-page--flow { min-height: 265mm; }
+  body.dos-open .dos-page--flow { min-height: 297mm; }
   /* Une page d'annexe est une image : elle ne doit jamais se couper en deux. */
   body.dos-open .dos-page--annexe { break-inside: avoid; page-break-inside: avoid; overflow: hidden; }
   body.dos-open .dos-page:last-child { break-after: auto; page-break-after: auto; }
