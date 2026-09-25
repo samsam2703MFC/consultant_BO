@@ -7391,10 +7391,18 @@ try {
         $o['overrides'] = crm_loc_overrides($m[1]);
         $o['files'] = crm_loc_files($m[1]);
         // La photo de présentation de l'emplacement (Emplacements / espace candidat) : couverture du dossier.
-        $o['oppPhoto'] = null;
+        // … et ses études de marché (PDF de l'onglet Emplacements) : annexes du dossier complet.
+        $o['oppPhoto'] = null; $o['oppMarket'] = ['pre' => null, 'full' => null];
         try {
-            if (!empty($r['crm_loc_opp_id'])) { $ph = db()->prepare('SELECT photo FROM cd_opportunities WHERE id = ?'); $ph->execute([(int) $r['crm_loc_opp_id']]); $o['oppPhoto'] = ($v = $ph->fetchColumn()) ? (string) $v : null; }
-        } catch (Throwable $e) { /* sans photo */ }
+            if (!empty($r['crm_loc_opp_id'])) {
+                opp_ensure_market_columns();
+                $ph = db()->prepare('SELECT photo, market_pre_file, market_full_file FROM cd_opportunities WHERE id = ?'); $ph->execute([(int) $r['crm_loc_opp_id']]);
+                if ($op = $ph->fetch()) {
+                    $o['oppPhoto'] = !empty($op['photo']) ? (string) $op['photo'] : null;
+                    $o['oppMarket'] = ['pre' => !empty($op['market_pre_file']) ? (string) $op['market_pre_file'] : null, 'full' => !empty($op['market_full_file']) ? (string) $op['market_full_file'] : null];
+                }
+            }
+        } catch (Throwable $e) { /* sans photo ni étude */ }
         out($o);
     }
     /* Pièce jointe du dossier (PDF seulement) : un devis, une facture. Le

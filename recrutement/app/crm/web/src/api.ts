@@ -1087,6 +1087,8 @@ export type Implantation = {
   files: ImplFile[]
   /** Photo de présentation de l'emplacement (cd_opportunities.photo), pour la couverture du dossier. */
   oppPhoto?: string | null
+  /** Études de marché de l'emplacement (PDF, onglet Emplacements) : annexes du dossier complet. */
+  oppMarket?: { pre: string | null; full: string | null }
 }
 
 export async function listConsultantNames(): Promise<string[]> {

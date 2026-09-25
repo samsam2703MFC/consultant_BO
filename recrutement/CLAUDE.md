@@ -255,6 +255,12 @@
   imprimer un PDF embarqué et une fusion côté serveur exigerait une librairie
   PDF entière. Prix assumé : le texte des devis n'est plus sélectionnable dans
   le PDF final ; le dossier lui-même (pages 1-7) reste du vrai texte.
+- **Les études de marché de l'emplacement** (`cd_opportunities.market_pre_file`
+  / `market_full_file`, onglet Emplacements) ouvrent les annexes du dossier
+  complet — pré-étude puis étude, avant les devis. Renvoyées par GET
+  `/implantations/{id}` en `oppMarket`, injectées comme pièces virtuelles
+  (`id` négatif, `key = 'etude'`) : rien n'est copié dans `crm_loc_files`,
+  l'emplacement reste la seule source. Absentes de la synthèse 1 page.
 - Le bouton reste grisé tant que toutes les pages d'annexes ne sont pas
   rendues, et la barre affiche l'avancement : imprimer trop tôt donnerait un
   dossier sans ses pièces, sans que rien ne le dise.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { Implantation } from './api'
+import type { Implantation, ImplFile } from './api'
 import type { Candidate } from './data'
 import { OPT, SECTIONS, exploitLibelles, pnlLabels, fmtE, SOURCE_LABEL, type Champ, type DossierCalc } from './implref'
 import { useAnnexes } from './annexes'
@@ -148,7 +148,13 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
   // Les photos ont leur page (3) ; les autres pièces sont les annexes.
   const photos = (d.files ?? []).filter((f) => f.key === 'photo')
   // En synthèse, pas d'annexes : une page, c'est une page.
-  const files = synthese ? [] : (d.files ?? []).filter((f) => f.key !== 'photo')
+  // Dans le complet, les études de marché de l'emplacement (pré-étude, étude)
+  // ouvrent les annexes, avant les devis : c'est ce qu'un banquier lit d'abord.
+  const etudes: ImplFile[] = synthese ? [] : ([
+    d.oppMarket?.pre ? { id: -1, key: 'etude', name: 'Pré-étude de marché', url: d.oppMarket.pre, size: 0, createdAt: '' } : null,
+    d.oppMarket?.full ? { id: -2, key: 'etude', name: 'Étude de marché', url: d.oppMarket.full, size: 0, createdAt: '' } : null,
+  ].filter(Boolean) as ImplFile[])
+  const files = synthese ? [] : [...etudes, ...(d.files ?? []).filter((f) => f.key !== 'photo')]
   const ax = useAnnexes(files)
   /* Numéros de pages : la page « Photos » s'intercale après Implantation quand il
      y a des photos, et décale les suivantes — les numéros sont calculés, jamais
@@ -172,7 +178,7 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
   /** Ce qu'une pièce documente : le poste, son fournisseur et le n° du devis. */
   const pieceTitre = (f: { key: string }) => {
     const o = f.key ? d.overrides?.[f.key] : undefined
-    return { poste: f.key ? (posteLbl[f.key] ?? f.key) : 'Pièce du dossier', fournisseur: o?.fournisseur ?? '', devisNo: o?.devisNo ?? '', source: o ? SOURCE_LABEL[o.source] : '' }
+    return { poste: f.key === 'etude' ? "Étude de marché de l'emplacement" : f.key ? (posteLbl[f.key] ?? f.key) : 'Pièce du dossier', fournisseur: o?.fournisseur ?? '', devisNo: o?.devisNo ?? '', source: o ? SOURCE_LABEL[o.source] : '' }
   }
 
   const groupesRef: [string, [string, string, string][]][] = [
@@ -580,7 +586,7 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
             <H2>Annexes</H2>
             <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 10px', maxWidth: '92ch' }}>
               Les pièces jointes au dossier — devis, factures, documents — reproduites intégralement à la suite de cette page, dans l'ordre ci-dessous.
-              Les montants retenus en page 3 renvoient à leur annexe.
+              Les montants retenus en page {pg.invest} renvoient à leur annexe.
             </p>
             <div style={{ display: 'flex', gap: 10, fontSize: '8.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: FAINT, fontWeight: 700, paddingBottom: 4, borderBottom: `1px solid ${RULE}` }}>
               <span style={{ flex: '0 0 auto', width: 28 }}>N°</span>
