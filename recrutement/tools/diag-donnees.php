@@ -63,6 +63,19 @@ try {
     }
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
 
+echo "\n— Emplacements (cd_opportunities), tels que l'API les lit —\n";
+try {
+    foreach ($pdo->query("SELECT o.id, o.city, o.spot, o.kind, o.archived, o.assigned_candidate_id, c.name AS assigned_name, o.photo, o.market_pre_file, o.market_full_file
+                          FROM cd_opportunities o LEFT JOIN crm_candidates c ON c.id = o.assigned_candidate_id ORDER BY o.archived, o.position, o.id") as $r) {
+        printf("  #%-3s %-14s %-24s %-9s %s %s\n    photo=%s pré=%s étude=%s\n", $r['id'], mb_substr((string) $r['city'], 0, 14), mb_substr((string) $r['spot'], 0, 24), $r['kind'],
+            $r['archived'] ? 'ARCHIVÉ' : 'actif  ', $r['assigned_candidate_id'] ? '★ ' . $r['assigned_name'] : '',
+            $r['photo'] ? 'oui' : 'non', $r['market_pre_file'] ? 'oui' : 'non', $r['market_full_file'] ? 'oui' : 'non');
+    }
+} catch (Throwable $e) { echo '  ERREUR (la requête de l’API échouerait aussi) : ' . $e->getMessage() . "\n"; }
+foreach (['assigned_candidate_id', 'assigned_at', 'market_pre_file', 'postal_code', 'on_landing', 'lat'] as $col) {
+    try { $ok = (bool) $pdo->query("SHOW COLUMNS FROM cd_opportunities LIKE " . $pdo->quote($col))->fetch(); printf("  colonne %-22s : %s\n", $col, $ok ? 'présente' : 'MANQUANTE'); } catch (Throwable $e) {}
+}
+
 echo "\n— Emplacements ↔ fiches d'implantation —\n";
 try {
     foreach ($pdo->query("SELECT o.id, o.city, o.spot, o.archived, l.crm_loc_code
