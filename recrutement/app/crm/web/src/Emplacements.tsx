@@ -159,19 +159,26 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
                 </span>
               )
             })()}
-            {o.assignedCandidateId
-              ? <span title={`Attribué le ${(o.assignedAt || '').slice(0, 10)} — fermé aux autres candidats`} style={{ fontSize: '11px', fontWeight: 700, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '4px 11px', whiteSpace: 'nowrap', flex: '0 0 auto' }}>★ Attribué à {o.assignedName || '—'}</span>
-              : <span style={kindStyle(o.kind)}>{kindLabel(o.kind)}</span>}
-            {o.kind === 'avail' && !o.archived && (
-              <label
-                title="Proposé dans la liste « Emplacement souhaité » du formulaire de la page franchise"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, flex: '0 0 auto', cursor: o.ready === false ? 'default' : 'pointer', opacity: o.ready === false ? 0.5 : 1, whiteSpace: 'nowrap' }}
-              >
-                <input type="checkbox" checked={!!o.onLanding} disabled={o.ready === false} onChange={() => toggleLanding(o)} style={{ width: 15, height: 15, accentColor: ACCENT, cursor: o.ready === false ? 'default' : 'pointer' }} />
-                <span style={{ fontSize: '12px', fontWeight: 600, color: o.onLanding ? '#1A6629' : '#8A847C' }}>Sur le site</span>
-              </label>
-            )}
-            <div className="crm-emp-actions" style={{ display: 'flex', gap: 6, flex: '0 0 auto' }}>
+            {/* Colonnes de largeur FIXE quel que soit l'état de l'emplacement
+                (règle client) : statut, « Sur le site », actions — chaque colonne
+                existe sur chaque ligne, vide s'il n'y a rien à y mettre. */}
+            <span style={{ width: 150, flex: '0 0 auto', display: 'flex', justifyContent: 'center' }}>
+              {o.assignedCandidateId
+                ? <span title={`Attribué le ${(o.assignedAt || '').slice(0, 10)} — fermé aux autres candidats · ${o.assignedName || ''}`} style={{ fontSize: '11px', fontWeight: 700, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '4px 11px', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>★ {o.assignedName || 'Attribué'}</span>
+                : <span style={kindStyle(o.kind)}>{kindLabel(o.kind)}</span>}
+            </span>
+            <span style={{ width: 104, flex: '0 0 auto' }}>
+              {o.kind === 'avail' && !o.archived && (
+                <label
+                  title="Proposé dans la liste « Emplacement souhaité » du formulaire de la page franchise"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 7, cursor: o.ready === false ? 'default' : 'pointer', opacity: o.ready === false ? 0.5 : 1, whiteSpace: 'nowrap' }}
+                >
+                  <input type="checkbox" checked={!!o.onLanding} disabled={o.ready === false} onChange={() => toggleLanding(o)} style={{ width: 15, height: 15, accentColor: ACCENT, cursor: o.ready === false ? 'default' : 'pointer' }} />
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: o.onLanding ? '#1A6629' : '#8A847C' }}>Sur le site</span>
+                </label>
+              )}
+            </span>
+            <div className="crm-emp-actions" style={{ display: 'flex', gap: 6, flex: '0 0 auto', width: 226, justifyContent: 'flex-end' }}>
               <button onClick={() => openEdit(o)} style={btn()}>Éditer</button>
               {o.assignedCandidateId
                 ? <button onClick={() => void liberer(o)} title="Rouvrir l'emplacement aux candidats" style={btn()}>Libérer</button>
