@@ -83,7 +83,6 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
       const g = `Actions sur ${cand.name}`
       if (due) out.push({ group: g, cmd: { kind: 'reminderDone', candidate: cand.name, label: 'Marquer le rappel comme traité', icon: '📞', hint: due.reason }, sub: due.reason })
       out.push({ group: g, cmd: { kind: 'fiche', candidate: cand.name, label: 'Ouvrir le dossier', icon: '📂' } })
-      out.push({ group: g, cmd: { kind: 'etape', candidate: cand.name, label: `Ouvrir l'étape ${clamp(cand.stageIdx, stages.length) + 1} — ${stages[clamp(cand.stageIdx, stages.length)]?.name ?? ''}`, icon: '📍' } })
       out.push({ group: g, cmd: { kind: 'compose', candidate: cand.name, label: 'Écrire…', icon: '✉' } })
       out.push({ group: g, cmd: { kind: 'rendezvous', candidate: cand.name, label: 'Planifier un rendez-vous', icon: '📅' } })
       if (!isAbandoned(cand)) out.push({ group: g, cmd: { kind: 'stop', candidate: cand.name, label: 'Arrêter le parcours…', icon: '⛔' } })

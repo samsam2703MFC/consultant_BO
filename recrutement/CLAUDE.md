@@ -38,6 +38,31 @@
   rattachement conservé** (un navigateur qui ignore le champ ne doit rien
   effacer) ; `null` explicite = effacement volontaire.
 
+## Une seule surface pour le parcours : la fiche candidat
+
+- **`FicheCandidat.tsx` est l'UNIQUE endroit** où l'on suit et fait avancer un
+  candidat. Tous les écrans l'ouvrent via `ouvrirParcours(idx)` : Parcours,
+  Par localisation, Répertoire, Accueil, recherche, barre de commande, lien
+  `#candidat=`. L'ancien tiroir, l'ancienne modale d'étape (`stageModalOpen`,
+  `stageStep`), `StageWizard`, `Requalify` ont été **supprimés** : trois
+  chemins pour le même geste, et l'arrêt s'y perdait (« je ne sais plus
+  arrêter le parcours »). Ne pas en recréer un deuxième.
+- Barre du bas, toujours la même : **Valider l'étape** (ou, à la dernière,
+  **🏁 Clôturer — parcours abouti**) · ★ Retenir pour <lieu> · **⛔ Arrêter le
+  parcours**, toujours à droite. Validation grisée avec sa raison si l'étape
+  est bloquante et qu'il manque une pièce (`bloque`).
+- **Une seule fenêtre d'arrêt** (`ouvrirArret('stop' | 'abouti')` →
+  `confirmClosure`) : motif, note, puis « Prévenir le candidat » (e-mail
+  facultatif). Rendue **au-dessus** de la fiche (z-index 250 > 240) — à 130
+  elle s'ouvrait dessous, invisible. Elle pose une note « Arrêt parcours »
+  dans le fil. La fiche reste ouverte et propose « Rouvrir le parcours ».
+- Onglet **Profil** de la fiche = ce que faisait « voir la fiche » dans le
+  tiroir : prénom/nom (renommage serveur), e-mail, téléphone, CP, sexe, âge,
+  couleur agenda, journal d'activité, emplacement visé, impression du suivi.
+- `wizCand` (fiche affichée) et `s.openCand` (données) doivent rester égaux :
+  un effet ferme la fiche dès que `openCand` repasse à null (Échap,
+  navigation), sinon ses boutons ne faisaient plus rien.
+
 ## Vivant ou dormant (écran Parcours)
 
 - Sur dix contacts, huit ne donnent jamais suite (curiosité, lead mort). Le

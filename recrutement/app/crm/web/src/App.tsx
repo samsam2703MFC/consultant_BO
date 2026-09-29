@@ -7,7 +7,6 @@ import {
   normalizePhases, DEFAULT_PHASES, lireCreneau,
 } from './data'
 import { dueLabel } from './Priority'
-import { StageWizard, type WizCanal, type WizCap } from './StageWizard'
 import Repertoire from './Repertoire'
 import { ParcoursLigne } from './ParcoursLigne'
 import { FicheCandidat } from './FicheCandidat'
@@ -16,7 +15,6 @@ import { PhasesBlock } from './PhasesBlock'
 import { ImmersionTab } from './Immersion'
 import { ImmersionForm } from './ImmersionForm'
 import { MettreAgenda, libelleCreneau } from './MettreAgenda'
-import { RequalifyModal, type RequalifyOutcome } from './Requalify'
 import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
@@ -330,8 +328,6 @@ export default function App() {
   // file des rappels internes ouverts.
   /** Étape dont on renvoie le message depuis le fil (index), null = fermé. */
   const [resendIdx, setResendIdx] = useState<number | null>(null)
-  /** Contact en cours de requalification (nom), null = fermé. */
-  const [requal, setRequal] = useState<string | null>(null)
   // « Retenir » : le candidat final d'un emplacement (modale RetenirCandidat).
   const [retenir, setRetenir] = useState<{ cand: Candidate; opp: Opportunity } | null>(null)
   /** Même lieu ? Par identifiant d'abord ; sinon par le libellé complet
@@ -389,7 +385,6 @@ export default function App() {
   // Écriture au candidat : entrée unique (fiche, barre de commande, agenda).
   // `null` = fermée ; une chaîne vide = ouverte sans destinataire choisi.
   const [compose, setCompose] = useState<string | null>(null)
-  useEffect(() => { if (user) void followupNext().then(setFuNext) }, [user, s.openCand])
   const [candMsgs, setCandMsgs] = useState<Message[]>([])
   const [openStageEmail, setOpenStageEmail] = useState<number | null>(null)
   const [templates, setTemplates] = useState<DocTemplate[]>([])
@@ -461,7 +456,6 @@ export default function App() {
   // dérouler trois hauteurs d'écran pour atteindre le rendez-vous ou le rappel.
   // Une étape déjà validée (ou un parcours clos) saute la question : il n'y a
   // rien à décider, on ouvre directement le dossier.
-  const [stageStep, setStageStep] = useState<StageStep>('ask')
   // Wizard du panneau d'étape : neuf blocs sur un seul rouleau, personne ne
   // les lisait jusqu'en bas. On repart de la première halte à chaque ouverture.
   const [stageTab, setStageTab] = useState(0)
@@ -505,6 +499,9 @@ export default function App() {
   // C'est le seul geste qu'on ne défait pas d'un clic — le scinder évite les
   // arrêts posés dans la foulée, et les candidats laissés sans nouvelle.
   const [closureStep, setClosureStep] = useState<'why' | 'mail'>('why')
+  // « stop » = arrêter le parcours ; « abouti » = clôturer un dossier réussi
+  // (dernière étape). Même fenêtre, deux titres : le motif fait le reste.
+  const [closureKind, setClosureKind] = useState<'stop' | 'abouti'>('stop')
   const [stopTpl, setStopTpl] = useState('')
   const [stopSubject, setStopSubject] = useState('')
   const [stopBody, setStopBody] = useState('')
@@ -516,35 +513,14 @@ export default function App() {
   /** Ouvre la messagerie filtrée sur la conversation du candidat. */
   const openCandidateMail = (name: string) => { setMsgFocus(name); set({ view: 'messagerie', openIdx: null, openCand: null }) }
 
-  /** Ouvre le dossier du candidat et met le bouton « Arrêter le parcours » sous
-   *  la main (mis en évidence + focus clavier). Appelé par le ✕ d'une ligne de
-   *  l'agenda : effacer un rappel, c'est décider que le candidat sort — la
-   *  décision et son motif se prennent sur le dossier, pas dans l'agenda. */
-  const stopBtnRef = useRef<HTMLButtonElement | null>(null)
-  const [stopHot, setStopHot] = useState(false)
-  /** Écran imposé à la prochaine ouverture du panneau d'étape (sinon 'ask'). */
-  const forceStepRef = useRef<StageStep | null>(null)
+  /** Ouvre la fiche du candidat et, par-dessus, la fenêtre d'arrêt (barre de
+   *  commande « Arrêter le parcours… »). */
   const openCandidateStop = (name: string) => {
     const idx = s.candidates.findIndex((c) => c.name === name)
     if (idx < 0) { showFlash(false, `Fiche introuvable pour « ${name} ».`); return }
-    setStopHot(true)
-    forceStepRef.current = 'dossier'
-    // Le bouton d'arrêt vit dans la modale d'étape, pas dans la fiche : il faut
-    // ouvrir les deux. `dossier` court-circuite la question du wizard — la
-    // décision est déjà prise, on ne va pas la redemander.
     ouvrirParcours(idx)
+    ouvrirArret('stop')
   }
-  useEffect(() => {
-    if (!stopHot || s.openCand == null || !s.stageModalOpen) return
-    // La fiche s'anime à l'ouverture : on attend le rendu avant de viser.
-    const t = window.setTimeout(() => {
-      stopBtnRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-      stopBtnRef.current?.focus()
-    }, 140)
-    const off = window.setTimeout(() => setStopHot(false), 4000)
-    return () => { window.clearTimeout(t); window.clearTimeout(off) }
-  }, [stopHot, s.openCand])
-  useEffect(() => { if (s.openCand == null) setStopHot(false) }, [s.openCand])
 
   /** 🖨 Imprime le document de suivi : étape en cours + documents, fil des
    *  annotations (publiques & privées), fil des e-mails, annexes. Les PDF
@@ -580,32 +556,11 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, s.candidates])
 
-  // Le panneau d'étape repart toujours sur sa question d'entrée : une modale
-  // rouverte ne doit pas garder la branche du candidat précédent.
-  useEffect(() => {
-    setStageStep(forceStepRef.current ?? 'ask'); forceStepRef.current = null
-    setNextContactDate('')
-  }, [s.stageModalOpen, s.viewStage, s.openCand])
   // L'arrêt du parcours repart de son premier écran, sans traîner le message
   // préparé pour le candidat précédent.
   useEffect(() => {
     if (s.showClosure) { setClosureStep('why'); setStopMail(false); setStopTpl(''); setStopSubject(''); setStopBody('') }
   }, [s.showClosure, s.openCand])
-  // Branche choisie : on met le curseur là où le travail se fait. « On se
-  // recontacte » vise la date. Les branches « valider » et « rendez-vous »
-  // remontent en tête : y viser l'annotation ferait défiler la modale et
-  // masquerait justement les documents ou le rendez-vous qu'on vient d'appeler.
-  // Le dossier complet garde son focus historique sur l'annotation.
-  useEffect(() => {
-    if (!s.stageModalOpen || stageStep === 'ask') return
-    const t = setTimeout(() => {
-      if (stageStep === 'valider' || stageStep === 'rdv') { modalRef.current?.scrollTo({ top: 0 }); return }
-      const el = stageStep === 'contact' ? nextDateRef.current : noteRef.current
-      el?.focus({ preventScroll: true })
-      el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    }, 220)
-    return () => clearTimeout(t)
-  }, [s.stageModalOpen, stageStep])
   // Visionneuse de documents du panneau d'étape : repartir fermée à chaque ouverture.
   useEffect(() => { setOpenDocTpl(null); setDocVals({}) }, [s.stageModalOpen, s.viewStage, s.openCand])
   useEffect(() => { setStageTab(0) }, [s.openIdx])
@@ -681,8 +636,7 @@ export default function App() {
       if (guideOpenRef.current) { setGuideOpen(false); return }
       if (s.showClosure) { set({ showClosure: false }); return }
       if (openStageEmail != null) { setOpenStageEmail(null); return }
-      if (s.stageModalOpen) { set({ stageModalOpen: false, viewStage: null, noteDraft: '', notePrivate: true }); return }
-      if (s.openCand != null) { set({ openCand: null, stageModalOpen: false, viewStage: null }); return }
+      if (s.openCand != null) { fermerParcours(); return }
       if (s.openIdx != null) { set({ openIdx: null }) }
     }
     document.addEventListener('keydown', onKey)
@@ -908,7 +862,6 @@ export default function App() {
     if (c?.name) {
       listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))
       listAppointments(c.name).then((r) => setCandAppts(r.appointments))
-      followupLogs(c.name).then(setCandFuLogs)
       // Réponses aux questionnaires : colorent l'état des micro-modules de l'étape.
       if (c.email) listFormAnswers(c.email).then(setCandFormAnswers); else setCandFormAnswers([])
       listImmersions(c.name).then(setCandImmersions)
@@ -1076,6 +1029,17 @@ export default function App() {
 
   const ouvrirParcours = (idx: number) => { setWizCand(idx); setFicheVue(null); set({ openCand: idx, stageModalOpen: false, viewStage: null }) }
   const fermerParcours = () => { setWizCand(null); setFicheVue(null); set({ openCand: null }) }
+  /** Arrêter (ou clôturer) : une seule fenêtre, ouverte depuis la fiche. */
+  const ouvrirArret = (kind: 'stop' | 'abouti') => {
+    setClosureKind(kind)
+    set({ showClosure: true, closureNote: '', closureReason: kind === 'abouti' ? 'Parcours abouti — boutique ouverte' : '' })
+  }
+  // La fiche lit ses données via `openCand`. Tout ce qui le remet à null
+  // (Échap, recherche, raccourcis de navigation) ferme aussi la fiche :
+  // sinon elle restait affichée avec des boutons qui ne faisaient plus rien.
+  useEffect(() => {
+    if (s.openCand == null && wizCand != null) { setWizCand(null); setFicheVue(null) }
+  }, [s.openCand])
 
   const submitNote = () => {
     const t = s.noteDraft.trim(); if (!t) return
@@ -1449,7 +1413,17 @@ export default function App() {
       x.closedStageIdx = clamp(x.stageIdx, N); x.closedBy = by; x.waiting = false
     })
     const send = stopMail && !!c?.email
-    set({ showClosure: false, stageModalOpen: false, closureNote: '', closureReason: '' })
+    set({ showClosure: false, closureNote: '', closureReason: '' })
+    // La trace dans le fil : un dossier qui s'arrête sans note est un dossier
+    // qu'on ne saura plus expliquer dans trois mois.
+    if (c) void sendMessage({
+      prospect: c.name, direction: 'entrant', channel: 'note',
+      subject: isSuccessClosure(reason) ? `Dossier clôturé — ${reason}` : `Parcours arrêté — ${reason}`,
+      body: note || 'Sans commentaire.', tags: ['Arrêt parcours'],
+    }).then(() => listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages)))
+    if (!send && c) showFlash(true, isSuccessClosure(reason)
+      ? `Dossier de ${c.name} clôturé — parcours abouti.`
+      : `Parcours de ${c.name} arrêté — ${reason}. Il reste consultable (et réouvrable) depuis le Répertoire.`)
     // Envoi automatique de l'e-mail d'information au candidat (template d'arrêt).
     if (send && c) {
       const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject: stopSubject, body: stopBody, tags: ['Arrêt parcours'] })
@@ -1639,26 +1613,6 @@ export default function App() {
   // Ce qui peut réellement partir depuis l'étape en cours : un canal impossible
   // est barré avec son motif plutôt que d'échouer après le clic. Même règle que
   // la modale de renvoi — c'est la même question posée au même endroit.
-  const wizCaps: Record<WizCanal, WizCap> = (() => {
-    const vide: WizCap = { ok: false, raison: '' }
-    if (!cd || !mStage) return { email: vide, sms: vide, whatsapp: vide }
-    const court = (mStage.smsBody ?? '').trim()
-    const tel = (cd.phone ?? '').trim()
-    const modeleMail = (mStage.subject || '').trim() !== '' || (mStage.body || '').trim() !== ''
-    const courtKo = !tel ? `Aucun numéro de téléphone sur la fiche de ${cd.name}.`
-      : !settings?.smsConfigured ? 'Le SMS n’est pas connecté (Paramètres → Intégrations).'
-        : !court ? `Aucun texte court sur « ${mStage.name} » — rédigez-le dans Paramètres → Étapes.` : ''
-    return {
-      email: !cd.email ? { ok: false, raison: `Aucune adresse e-mail sur la fiche de ${cd.name}.` }
-        : !settings?.smtpConfigured ? { ok: false, raison: 'L’e-mail n’est pas connecté (⚙ dans Messagerie).' }
-          : !modeleMail ? { ok: false, raison: `Aucun modèle d’e-mail sur « ${mStage.name} ».` }
-            : { ok: true },
-      sms: courtKo ? { ok: false, raison: courtKo } : { ok: true },
-      // WhatsApp n'existe pas chez SMSAPI : le canal est refusé, avec sa
-      // raison, plutôt que proposé puis silencieusement sans effet.
-      whatsapp: { ok: false, raison: "WhatsApp n'est pas disponible chez SMSAPI." },
-    }
-  })()
   const wizHasForm = !!cd && stageModules.some((m) => m.stageIdx === csidx && m.enabled && m.moduleKey === 'questionnaire'
     && Number((m.config as { formId?: number } | null)?.formId ?? 0) > 0)
   // Étape bloquante : ni document ni module requis ne doit manquer pour avancer.
@@ -1668,23 +1622,6 @@ export default function App() {
   const advanceHint = blockedByReq
     ? `Étape bloquante : ${[missingReq ? `${missingReq} document(s) requis` : '', missingReqMods ? `${missingReqMods} formulaire(s) requis` : ''].filter(Boolean).join(' et ')} manquant(s).`
     : ''
-  /**
-   * Quelles sections de la modale d'étape la branche choisie affiche. Une étape
-   * validée ou un parcours clos n'a pas de wizard : tout est montré, comme avant.
-   * Les sections sont masquées en CSS (`display:none`) et non démontées — la
-   * saisie en cours d'une annotation survit à un changement de branche.
-   */
-  const stageShow = (part: 'docs' | 'rdvEtape' | 'rdvSuivant' | 'contact' | 'notes' | 'valider'): boolean => {
-    const step: StageStep = (viewingPast || candClosed) ? 'dossier' : stageStep
-    switch (part) {
-      case 'docs':       return step === 'valider' || step === 'dossier'
-      case 'rdvEtape':   return step === 'rdv' || step === 'dossier'
-      case 'rdvSuivant': return step === 'valider' || step === 'rdv' || step === 'dossier'
-      case 'contact':    return step === 'contact' || step === 'dossier'
-      case 'notes':      return step !== 'ask'
-      case 'valider':    return step === 'valider' || step === 'dossier'
-    }
-  }
   // « En attente » ne compte que les candidats encore en course : un parcours
   // arrêté n'attend plus rien de personne.
   const countWaiting = s.candidates.filter((c) => !isAbandoned(c) && c.waiting && s.stages[clamp(c.stageIdx, N)].blocking).length
@@ -2116,7 +2053,7 @@ export default function App() {
                           // pâle, nom barré, et le motif à la place de l'étape.
                           const sorti = !!c.closed
                           return (
-                            <div key={i} onClick={() => set({ openCand: i })} className="crm-row" style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', transition: 'background .18s', background: sorti ? '#FBF1F2' : undefined, boxShadow: sorti ? 'inset 3px 0 0 ' + ACCENT : undefined }}>
+                            <div key={i} onClick={() => ouvrirParcours(i)} className="crm-row" style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', transition: 'background .18s', background: sorti ? '#FBF1F2' : undefined, boxShadow: sorti ? 'inset 3px 0 0 ' + ACCENT : undefined }}>
                               <span style={{ ...avatar(i, 30), opacity: sorti ? 0.5 : 1 }}>{initials(c.name)}</span>
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: sorti ? ACCENT : undefined, textDecoration: sorti ? 'line-through' : undefined }}>{c.name}</div>
@@ -2646,941 +2583,6 @@ export default function App() {
           </Drawer>
         )}
 
-        {/* CANDIDATE DRAWER
-            Masqué tant que la modale du parcours est ouverte : celle-ci a
-            besoin d'openCand pour ses données (fil, validation d'étape), mais
-            afficher le tiroir DERRIÈRE elle remettrait deux couches à l'écran
-            pour un seul clic — exactement ce qu'on est en train de supprimer. */}
-        {cd && wizCand == null && (
-          <div style={{ position: 'fixed', inset: 0, zIndex: 100 }}>
-            <div onClick={() => set({ openCand: null, stageModalOpen: false, viewStage: null })} style={overlay} />
-            <div style={drawerPanel}>
-              <div style={{ ...drawerHead, alignItems: 'center' }}>
-                <button onClick={() => setCandInfoOpen((v) => !v)} title="Voir la fiche du candidat" style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0, border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', padding: 0 }}>
-                  <span style={{ ...avatar(ci!, 44), position: 'relative' }}>{initials(cd.name)}<span style={{ position: 'absolute', bottom: -2, right: -2, width: 16, height: 16, borderRadius: '50%', background: '#fff', border: '1px solid rgba(35,34,32,.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, color: '#5C5950', transform: candInfoOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}>▾</span></span>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cd.name}</div>
-                    <div style={{ fontSize: '12px', color: '#8A847C', display: 'flex', alignItems: 'center', gap: 5, marginTop: 2, flexWrap: 'wrap' }}>
-                      {/* Téléphone sous le nom (demande client) : cliquable pour appeler,
-                          sans déclencher l'ouverture/fermeture de la fiche. */}
-                      {cd.phone && <><PhoneSm /><span onClick={(e) => { e.stopPropagation(); window.location.href = `tel:${cd.phone!.replace(/[^+\d]/g, '')}` }} title={`Appeler ${cd.name}`} style={{ color: '#5C5950', fontWeight: 600, whiteSpace: 'nowrap' }}>{cd.phone}</span> · </>}
-                      <Pin sm />{cd.zone} · <span style={{ color: ACCENT, fontWeight: 600 }}>{candInfoOpen ? 'masquer la fiche' : 'voir la fiche'}</span>
-                    </div>
-                  </div>
-                </button>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
-                  {/* Les actions vivent toutes dans la barre juste dessous :
-                      l'en-tête ne garde que la fermeture. */}
-                  <button onClick={() => set({ openCand: null, stageModalOpen: false, viewStage: null })} aria-label="Fermer" style={closeBtn}><Close /></button>
-                </div>
-              </div>
-              <div style={{ padding: 24 }}>
-                {/* Le rail et le ruban ont vécu ici : deux barres à étapes
-                    empilées, deux grammaires pour une seule question. La modale
-                    du parcours (écran Parcours) les remplace toutes les deux —
-                    la fiche redevient ce qu'elle est, le détail d'un dossier. */}
-                {/* « Prochaine étape » : la fiche affiche beaucoup, mais ne
-                    concluait nulle part — et surtout, elle ne disait pas QUI
-                    doit agir. Le bandeau répond aux deux, toujours, même quand
-                    rien n'est prévu : c'est alors le trou qu'il faut voir.
-                    Même source que la file du jour et que l'agenda. */}
-                {!candClosed && (() => {
-                  const ts = (x: string) => new Date(x.replace(' ', 'T')).getTime()
-                  // Un candidat n'a qu'un rappel ouvert (règle serveur). Si un
-                  // doublon hérité subsistait, c'est la DERNIÈRE décision prise
-                  // qui fait foi — pas l'échéance la plus proche, qui pouvait
-                  // être un rappel périmé.
-                  const mine = reminders.filter((r) => r.candidate === cd.name).sort((a, b) => b.id - a.id)
-                  const rem = mine[0]
-                  const appt = candAppts.filter((a) => a.status !== 'annule' && ts(a.startsAt) >= Date.now())
-                    .sort((a, b) => ts(a.startsAt) - ts(b.startsAt))[0]
-                  // On montre l'échéance la plus proche des deux : c'est elle
-                  // qui commande la suite du dossier.
-                  const remT = rem ? ts(rem.dueAt) : Infinity
-                  const apptT = appt ? ts(appt.startsAt) : Infinity
-                  const useAppt = apptT < remT
-                  const when = useAppt ? apptT : remT
-                  const has = isFinite(when)
-                  const late = has && when < Date.now()
-                  const days = has ? Math.floor((Date.now() - when) / 86400000) : 0
-                  const first = cd.name.trim().split(/\s+/)[0] || cd.name
-                  // Qui agit ? Le motif du rappel le dit. Formulation sans
-                  // pronom : le sexe n'est pas toujours renseigné, et se
-                  // tromper de « il / elle » sur une fiche est pire que rien.
-                  const who = useAppt
-                    ? `Rendez-vous — ${appt!.title}`
-                    : !rem ? ''
-                      : /candidat doit rappeler/i.test(rem.reason) ? `${first} doit nous recontacter`
-                      : /rappeler le candidat|premier contact|relance/i.test(rem.reason) ? `Nous devons recontacter ${first}`
-                      : rem.reason
-                  const dayLabel = has
-                    ? new Date(when).toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long' })
-                      + (useAppt ? ' à ' + new Date(when).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) : '')
-                    : ''
-                  const tone = !has ? { bg: '#F9F8F5', bd: 'rgba(35,34,32,.12)', fg: '#8A847C' }
-                    : late ? { bg: '#F9EEF0', bd: 'rgba(141,29,44,.26)', fg: ACCENT }
-                    : { bg: '#EEF3FA', bd: 'rgba(46,94,140,.24)', fg: '#2E5E8C' }
-                  const act: React.CSSProperties = { flex: '0 0 auto', borderRadius: 999, padding: '9px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833' }
-                  return (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 13, flexWrap: 'wrap', background: tone.bg, border: `1px solid ${tone.bd}`, borderRadius: 13, padding: '13px 16px', marginBottom: 20 }}>
-                      <span style={{ fontSize: '20px', flex: '0 0 auto' }}>{!has ? '○' : useAppt ? '📅' : late ? '⏰' : '📞'}</span>
-                      <div style={{ flex: '1 1 240px', minWidth: 0 }}>
-                        <div style={{ fontSize: '10px', letterSpacing: '.14em', textTransform: 'uppercase', color: tone.fg, fontWeight: 700, marginBottom: 3 }}>
-                          {!has ? 'Prochaine étape' : late ? 'À faire maintenant' : 'Prochaine étape'}
-                        </div>
-                        <div style={{ fontSize: '14px', fontWeight: 600 }}>
-                          {has ? who : 'Rien de prévu — ce dossier ne reviendra pas de lui-même'}
-                        </div>
-                        <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>
-                          {has
-                            ? <>{late ? `en retard de ${Math.max(1, days)} j — prévu le ${dayLabel}` : dayLabel}</>
-                            : 'Planifiez un rappel ou un rendez-vous pour le garder dans la file du jour.'}
-                        </div>
-                      </div>
-                      {has && !useAppt && late && (
-                        <button onClick={() => onReminderDone(rem!.id)} style={{ ...act, background: ACCENT, color: '#fff', border: 'none' }}>📞 Traiter</button>
-                      )}
-                      {/* « Replanifier » et « Rendez-vous » sont dans la barre
-                          d'actions ci-dessus : les répéter ici donnait quatre
-                          boutons pour deux gestes. Ne reste que ce qui est
-                          propre à CE rappel : le traiter, ou envoyer son
-                          modèle. Quand rien n'est prévu, le bandeau renvoie
-                          vers la barre plutôt que de rouvrir un bouton. */}
-                      {!has && (
-                        <button onClick={() => { forceStepRef.current = 'contact'; set({ stageModalOpen: true, viewStage: null }) }}
-                          style={{ ...act, background: ACCENT, color: '#fff', border: 'none' }}>＋ Planifier la suite</button>
-                      )}
-                    </div>
-                  )
-                })()}
-                {candClosed && (() => {
-                  const ok = isSuccessClosure(cd.closureReason)
-                  const t = ok
-                    ? { bg: '#E7F2EA', bd: 'rgba(26,102,41,.2)', fg: '#1A6629', chipBd: 'rgba(26,102,41,.25)', note: '#3F5B4C', title: `Dossier clôturé · ${cd.closedDate}` }
-                    : { bg: '#FBEEEF', bd: 'rgba(155,44,44,.22)', fg: '#9B2C2C', chipBd: 'rgba(155,44,44,.28)', note: '#7A3A3A', title: `Parcours arrêté · ${cd.closedDate}` }
-                  const stopName = s.stages[stopStage(cd)]?.name
-                  return (
-                  <div style={{ background: t.bg, border: `1px solid ${t.bd}`, borderRadius: 14, padding: '16px 18px', marginBottom: 20 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 8, flexWrap: 'wrap' }}><CheckCircle /><span style={{ fontSize: '13.5px', fontWeight: 600, color: t.fg }}>{t.title}</span>{cd.closureReason && <span style={{ fontSize: '11.5px', fontWeight: 600, background: '#fff', border: `1px solid ${t.chipBd}`, color: t.fg, borderRadius: 999, padding: '2px 10px' }}>{cd.closureReason}</span>}</div>
-                    <div style={{ fontSize: '12px', color: '#8A847C', marginBottom: cd.closureNote ? 8 : 0 }}>{stopName ? <>Arrêté à l'étape <b style={{ color: '#5C5950' }}>« {stopName} »</b></> : null}{cd.closedBy ? <> · par <b style={{ color: '#5C5950' }}>{cd.closedBy}</b></> : null}</div>
-                    {cd.closureNote && <div style={{ fontSize: '13px', lineHeight: 1.55, color: t.note }}>{cd.closureNote}</div>}
-                    <button className="crm-add" onClick={() => window.print()} style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 7, border: `1px solid ${t.chipBd}`, background: '#fff', color: t.fg, borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}><Printer sm />Imprimer le dossier complet</button>
-                  </div>
-                  )
-                })()}
-                {/* Relances automatiques : dernière relance envoyée + archivage auto
-                    (traçable via crm_followup_logs) avec réactivation en un clic. */}
-                {(() => {
-                  const lastRel = candFuLogs.find((l) => l.event === 'relance')
-                  const auto = !!cd.closed && !!cd.autoArchived
-                  if (!lastRel && !auto) return null
-                  const fmt = (dt: string) => { const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(dt); return m ? `${m[3]}/${m[2]}/${m[1]} à ${m[4]}h${m[5]}` : dt }
-                  const stopName = s.stages[stopStage(cd)]?.name
-                  const badge = (bd: string, fg: string): React.CSSProperties => ({ fontSize: '11.5px', fontWeight: 600, background: '#fff', border: `1px solid ${bd}`, color: fg, borderRadius: 999, padding: '4px 12px', flex: '0 0 auto' })
-                  return (
-                    <div style={{ background: '#FBF6EC', border: '1px solid rgba(158,113,35,.22)', borderRadius: 14, padding: '13px 18px', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
-                      {lastRel && <span style={badge('rgba(158,113,35,.32)', '#8A6215')}>⏰ Relance n° {lastRel.reminderNo} envoyée le {fmt(lastRel.createdAt)} (étape : {lastRel.stageLabel})</span>}
-                      {auto && <span style={badge('rgba(155,44,44,.3)', '#9B2C2C')}>Archivé automatiquement{cd.closedDate ? ` le ${cd.closedDate}` : ''}{stopName ? ` depuis « ${stopName} »` : ''}{cd.closureReason ? ` — ${cd.closureReason}` : ''}</span>}
-                      {auto && (
-                        <button
-                          onClick={async () => {
-                            const n = await followupReactivate([cd.name])
-                            if (n > 0) { showFlash(true, `Candidat réactivé — il reprend à l'étape « ${stopName ?? '—'} ».`); setTimeout(() => window.location.reload(), 900) }
-                            else showFlash(false, 'Réactivation impossible — vérifiez la connexion et réessayez.')
-                          }}
-                          style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '7px 16px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }}>
-                          Réactiver
-                        </button>
-                      )}
-                    </div>
-                  )
-                })()}
-                {/* Chatbox : le fil avec l'espace candidat (bulle 💬). Réservé aux
-                    candidats qui ont un e-mail — c'est la clé de leur portail. */}
-                {/* Fil d'activité en tête : ouvrir un dossier, c'est d'abord
-                    demander « où en est-on avec cette personne ». Il était
-                    replié sous « voir la fiche », donc invisible par défaut. */}
-                <CandidateTimeline messages={candMsgs} appointments={candAppts} notes={cd.notes} stages={s.stages} currentStage={csidx} onToggleStar={toggleNoteStar} />
-                {candInfoOpen && (
-                  <div style={{ animation: 'crmUp .2s ease', marginBottom: 20 }}>
-                    {/* Identité éditable : le renommage re-pointe côté serveur les
-                        rendez-vous, messages et documents rattachés au nom. */}
-                    <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
-                      {([['Prénom', 'firstName'], ['Nom', 'lastName']] as const).map(([lab, key]) => (
-                        <div key={key} style={{ flex: 1, minWidth: 150 }}>
-                          <label style={{ display: 'block', fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 4 }}>{lab}</label>
-                          <input className="crm-in" defaultValue={(cd[key] as string) ?? ''} key={cd.name + key}
-                            onBlur={async (e) => {
-                              const v = e.target.value.trim()
-                              if (v === ((cd[key] as string) ?? '').trim()) return
-                              const first = key === 'firstName' ? v : (cd.firstName ?? '').trim()
-                              const last = key === 'lastName' ? v : (cd.lastName ?? '').trim()
-                              const newName = `${first} ${last}`.trim()
-                              if (!newName) { showFlash(false, 'Le candidat doit garder au moins un prénom ou un nom.'); return }
-                              const ok = await renameCandidate({ oldName: cd.name, newName, firstName: first, lastName: last })
-                              if (!ok) { showFlash(false, 'Renommage impossible — vérifiez la connexion.'); return }
-                              patchCand((c) => { c.firstName = first; c.lastName = last; c.name = newName })
-                              showFlash(true, `Fiche renommée : ${newName} (rendez-vous, messages et documents suivent).`)
-                            }}
-                            style={{ width: '100%', boxSizing: 'border-box', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }} />
-                        </div>
-                      ))}
-                    </div>
-                    {/* Coordonnées : champs étiquetés sur une grille fixe (même style que
-                        Prénom/Nom) — fini le repli hasardeux e-mail/téléphone/CP. */}
-                    {(() => {
-                      const coordLbl: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 5, fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 4 }
-                      const coordIn: React.CSSProperties = { width: '100%', boxSizing: 'border-box', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }
-                      return (
-                        <div className="crm-rgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
-                          <div style={{ gridColumn: '1 / -1' }}>
-                            <label style={coordLbl}><MailSm />E-mail <span style={{ fontWeight: 400 }}>· envoi automatique des étapes</span></label>
-                            <input type="email" className="crm-in" style={coordIn} value={cd.email ?? ''} onChange={(e) => patchCand((c) => { c.email = e.target.value })} placeholder="prenom.nom@exemple.be" />
-                          </div>
-                          <div>
-                            <label style={coordLbl}><PhoneSm />Téléphone</label>
-                            <input type="tel" className="crm-in" style={coordIn} value={cd.phone ?? ''} onChange={(e) => patchCand((c) => { c.phone = e.target.value })} placeholder="+32 470 12 34 56" />
-                          </div>
-                          <div>
-                            <label style={coordLbl}><Pin sm />Code postal</label>
-                            <input className="crm-in" style={coordIn} value={cd.postalCode ?? ''} onChange={(e) => patchCand((c) => { c.postalCode = e.target.value })} placeholder="1435" inputMode="numeric" maxLength={12} />
-                          </div>
-                          {/* Profil : sexe + tranche d'âge — badges à sélection unique
-                              (re-cliquer désélectionne), alignés sur leur propre ligne. */}
-                          {(() => {
-                            const chipStyle = (on: boolean): React.CSSProperties => ({
-                              border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.15)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : '#5C5950',
-                              borderRadius: 999, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto',
-                            })
-                            return (
-                              <>
-                                <div>
-                                  <label style={coordLbl}>Sexe</label>
-                                  <div style={{ display: 'flex', gap: 6 }}>
-                                    {([['homme', 'Homme'], ['femme', 'Femme']] as const).map(([v, lbl]) => (
-                                      <button key={v} onClick={() => patchCand((c) => { c.gender = c.gender === v ? '' : v })} style={chipStyle(cd.gender === v)}>{lbl}</button>
-                                    ))}
-                                  </div>
-                                </div>
-                                <div>
-                                  <label style={coordLbl}>Tranche d'âge</label>
-                                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                                    {AGE_BRACKETS.map((b) => (
-                                      <button key={b} onClick={() => patchCand((c) => { c.ageBracket = c.ageBracket === b ? '' : b })} style={chipStyle(cd.ageBracket === b)}>{b}</button>
-                                    ))}
-                                  </div>
-                                </div>
-                              </>
-                            )
-                          })()}
-                        </div>
-                      )
-                    })()}
-                    <ApptColorPicker name={cd.name} settings={settings} onSettings={setSettings} />
-                    {/* Les données du portail (expérience, financement, motivation…)
-                        faisaient double emploi avec les réponses aux questionnaires,
-                        qui sont désormais la source unique affichée ici. */}
-                    <CandidateFormAnswers email={cd.email ?? ''} />
-                    {/* Journal des ACTES du dossier — qui a fait quoi, et quand.
-                        Le fil au-dessus dit ce qu'on s'est écrit ; celui-ci dit
-                        ce qui a été fait. La réponse n'existait que dans l'écran
-                        d'administration, donc pour les seuls administrateurs. */}
-                    <section style={{ marginTop: 22 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
-                        <CheckCircle stroke={ACCENT} /><span style={sectionLabel}>Journal d'activité</span>
-                      </div>
-                      <ActivityLog candidate={cd.name} />
-                    </section>
-                    <PinnedNotes notes={cd.notes} onToggleStar={toggleNoteStar} />
-                  </div>
-                )}
-                <button className="crm-card" onClick={() => set({ stageModalOpen: true, viewStage: null })} style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: 20, cursor: 'pointer', transition: 'border-color .2s,box-shadow .25s' }}>
-                  <span style={{ ...chip(status(cd, s.stages)), flex: '0 0 auto' }}>{status(cd, s.stages).label}</span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: '13px', color: '#5C5950' }}>Étape {csidx + 1}/{N} · <b style={{ color: '#232220', fontWeight: 600 }}>{mStage!.name}</b></div>
-                    <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>Gérer les documents & annotations</div>
-                  </div>
-                  {/* Micro-modules de l'étape : pastille verte (validé) ou grisée (en
-                      attente) visible sans ouvrir la modale. */}
-                  {stageModules.filter((sm) => sm.stageIdx === csidx && sm.enabled).map((sm) => {
-                    const fid = Number((sm.config as { formId?: number } | null)?.formId ?? 0)
-                    const done = sm.moduleKey === 'questionnaire' && fid > 0 && candFormAnswers.some((a) => a.formId === fid)
-                    return (
-                      <span key={sm.id} title={`${sm.title} — ${done ? 'validé par le candidat · voir ses réponses' : 'en attente'}`}
-                        onClick={done ? (e) => { e.stopPropagation(); void openAnswers(cd.name, cd.email ?? '', fid) } : undefined}
-                        style={{ width: 26, height: 26, flex: '0 0 auto', borderRadius: 8, background: done ? '#E7F2EA' : '#F1EFEA', border: '1px solid ' + (done ? 'rgba(26,102,41,.25)' : 'rgba(35,34,32,.1)'), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: done ? 'pointer' : 'default' }}>
-                        {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 13, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(sm.moduleKey).icon}</span>}
-                      </span>
-                    )
-                  })}
-                  <Chevron />
-                </button>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12, color: ACCENT }}><Pin /><span style={sectionLabel}>Localisation</span></div>
-                <select className="crm-in" value={cdZoneCanonical || PENDING_ZONE} onChange={(e) => { const v = e.target.value; patchCand((c) => { c.zone = v }) }} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>
-                  <option value={PENDING_ZONE}>{PENDING_ZONE}</option>
-                  {zoneOptions.map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
-                <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 22, lineHeight: 1.45 }}>« {PENDING_ZONE} » tant que le candidat n'a pas d'emplacement attribué — c'est le cas des demandes venues du formulaire de la page franchise.</div>
-                {/* Prise de rendez-vous : UNIQUEMENT dans le panneau de validation
-                    d'étape (demande client) — plus de carte ici dans la fiche. */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 16 }}>
-                  <CheckCircle stroke={ACCENT} /><span style={sectionLabel}>Progression du parcours</span>
-                  {/* Imprimante RUBY (demande client) : imprime le document de suivi
-                      (étape actuelle & suivante, annotations, e-mails, annexes PDF). */}
-                  <button className="crm-cta" onClick={() => void doPrintSuivi()} title="Imprimer le document de suivi (étapes, annotations, e-mails + annexes PDF)" aria-label="Imprimer le document de suivi"
-                    style={{ marginLeft: 'auto', width: 32, height: 32, borderRadius: 9, border: 'none', background: ACCENT, color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'filter .2s', flex: '0 0 auto' }}><Printer sm /></button>
-                </div>
-                {/* La barre de parcours, dépliée : à la fois l'avancement et la
-                    navigation. Cliquer une étape la CONSULTE — le candidat ne
-                    bouge pas ; seule la validation le fait avancer. */}
-                <div style={{ marginBottom: 18 }}>
-                  <ParcoursBar stages={s.stages} candidate={cd} mode="full"
-                    viewIdx={ficheStep} onStep={(i) => setFicheStep(i === csidx ? null : i)} />
-                  <ParcoursLegende stages={s.stages} />
-                  {ficheStep !== null && ficheStep !== csidx && (
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, marginTop: 12, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 999, padding: '7px 14px', fontSize: '12px', color: '#5C5950' }}>
-                      Vous consultez une étape {ficheStep < csidx ? 'déjà franchie' : 'à venir'} — le candidat reste à l'étape {csidx + 1}.
-                      <button onClick={() => setFicheStep(null)} style={{ border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: '12px', fontWeight: 600, color: ACCENT, textDecoration: 'underline', cursor: 'pointer' }}>Revenir à l'étape en cours</button>
-                    </div>
-                  )}
-                </div>
-                {/* Une étape par écran : le détail de celle qu'on regarde. */}
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                  {s.stages.map((stg, i) => {
-                    if (i !== (ficheStep ?? csidx)) return null
-                    const done = i < csidx, current = i === csidx
-                    // Le DERNIER e-mail de l'étape : la liste arrive du plus ancien au
-                    // plus récent — après un renvoi, c'est la nouvelle version (avec les
-                    // variables à jour) qui doit s'afficher dans la progression.
-                    const stageMails = candMsgs.filter((m) => m.direction === 'sortant' && (m.tags ?? []).includes('Étape') && (m.tags ?? []).includes(stg.name))
-                    const mail = stageMails.length ? stageMails[stageMails.length - 1] : undefined
-                    const mailOpen = openStageEmail === i
-                    return (
-                      <div key={i} style={{ display: 'flex', gap: 14 }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: '0 0 auto' }}>
-                          <span style={{ width: 24, height: 24, borderRadius: '50%', flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', background: done ? '#1A6629' : current ? ACCENT : '#EFEAE1', border: done || current ? 'none' : '1px solid rgba(35,34,32,.12)' }}>
-                            {done && <Check white />}{current && <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#fff' }} />}
-                          </span>
-                          {i < N - 1 && <span style={{ width: 2, flex: 1, minHeight: 14, background: done ? '#1A6629' : '#EFEAE1', margin: '2px 0' }} />}
-                        </div>
-                        <div style={{ paddingBottom: 16, minWidth: 0, flex: 1 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <div style={{ fontSize: '13.5px', fontWeight: current ? 600 : 500, color: current ? '#232220' : done ? '#5C5950' : '#B8B2A8' }}>{stg.name}</div>
-                            {mail && <button onClick={() => setOpenStageEmail(mailOpen ? null : i)} title={`E-mail envoyé le ${mail.createdAt.slice(0, 10)} — cliquer pour voir`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid rgba(26,102,41,.22)', background: mailOpen ? '#E7F2EA' : '#fff', color: '#1A6629', borderRadius: 999, padding: '1px 8px', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}><MailSm />envoyé</button>}
-                            {/* Renvoyer, à n'importe quelle étape et par n'importe
-                                quel canal : e-mail, SMS, WhatsApp, avec ou sans le
-                                questionnaire. Le choix se fait dans la modale, qui
-                                barre les canaux impossibles avec leur motif. */}
-                            <button title={`Renvoyer le message de « ${stg.name} » — e-mail, SMS ou WhatsApp`}
-                              onClick={() => setResendIdx(i)}
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 999, padding: '1px 8px', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                              ↻ {mail ? 'renvoyer' : 'envoyer'}
-                            </button>
-                            {/* Rééditer une étape déjà validée : le candidat revient à cette
-                                étape (compteur d'inactivité remis à zéro) et son panneau
-                                documents & annotations se rouvre aussitôt. */}
-                            {done && !candClosed && (
-                              <button title={`Ouvrir l'étape « ${stg.name} » — consulter et annoter, sans modifier la progression`}
-                                onClick={() => set({ stageModalOpen: true, viewStage: i })}
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 999, padding: '1px 8px', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
-                                className="crm-add">
-                                ↩ rééditer
-                              </button>
-                            )}
-                          </div>
-                          {current && <div style={{ fontSize: '12px', color: ACCENT, marginTop: 2 }}>Étape en cours</div>}
-                          {mail && mailOpen && (
-                            <div style={{ marginTop: 8, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '10px 12px' }}>
-                              <div style={{ fontSize: '11px', color: '#8A847C', marginBottom: 4 }}>À {mail.to} · {mail.createdAt.slice(0, 16).replace('T', ' ')}</div>
-                              {mail.subject && <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', marginBottom: 4 }}>{mail.subject}</div>}
-                              <div style={{ fontSize: '12px', lineHeight: 1.5, color: '#5C5950', whiteSpace: 'pre-wrap', maxHeight: 160, overflowY: 'auto' }}>{mail.body}</div>
-                              {/* Renvoi : variables re-résolues au moment du clic — {mdp}
-                                  ouvre (ou régénère) l'accès portail avec un mot de passe
-                                  neuf, comme au premier envoi. Aperçu avant départ. */}
-                              <button onClick={() => { void sendStageEmail(cd, stg, i, { noSmtp: 'Connectez l\'e-mail (⚙ dans Messagerie) pour renvoyer ce message.' }) }}
-                                style={{ marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 999, padding: '6px 13px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                                ↻ Renvoyer cet e-mail (mot de passe régénéré si le modèle contient {'{mdp}'})
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-                <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginTop: 6 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}><FileSm stroke={ACCENT} big /><span style={sectionLabel}>Documents · étape en cours</span></div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                    {mStage!.docs.map((d, i) => (
-                      <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 11, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 11, padding: '11px 14px' }}>
-                        <span style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, background: '#F4EFE8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FileSm stroke="#6b4420" big /></span>
-                        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</div></div>
-                        <span style={d.required ? reqBadge : optBadge}>{d.required ? 'Requis' : 'Facultatif'}</span>
-                      </div>
-                    ))}
-                    {mStage!.docs.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '4px 2px' }}>Aucun document requis à cette étape.</div>}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* STAGE MODAL */}
-        {cd && s.stageModalOpen && (
-          <div style={{ position: 'fixed', inset: 0, zIndex: 120 }}>
-            <div onClick={() => set({ stageModalOpen: false, viewStage: null, noteDraft: '', notePrivate: true })} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.46)', backdropFilter: 'blur(3px)' }} />
-            {/* Posée à DROITE, dans la même colonne que la fiche : les deux se
-                lisent d'un seul mouvement au lieu de se recouvrir en diagonale. */}
-            <div ref={modalRef} tabIndex={-1} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(784px,96vw)', overflowY: 'auto', background: '#FCFBF8', boxShadow: '-16px 0 40px rgba(28,59,46,.2)', outline: 'none', animation: 'crmSlide .25s ease' }}>
-              <div style={{ position: 'sticky', top: 0, zIndex: 2, background: 'rgba(252,251,248,.96)', backdropFilter: 'blur(10px)', borderBottom: '1px solid rgba(35,34,32,.08)', padding: '20px 24px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14 }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 6 }}>{viewingPast ? 'Étape validée · consultation' : 'Étape en cours'} · {cd.name}</div>
-                  <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em' }}>Étape {msidx + 1} · {vStage!.name}</div>
-                </div>
-                {/* Appel au candidat : chaque clic consigne une note publique dans le fil (pas un toggle). */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 7, flex: '0 0 auto', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: '6px 10px', background: '#fff' }} title="Consigner un appel téléphonique au candidat">
-                  <span style={{ fontSize: '10px', fontWeight: 600, color: '#8A847C', letterSpacing: '.04em', lineHeight: 1.2, maxWidth: 64 }}>Appel au candidat</span>
-                  <button disabled={callBusy} onClick={() => logCall('repondu')} aria-label="Appel — le candidat a répondu" title="Appel — le candidat a répondu"
-                    style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(26,102,41,.35)', background: '#E7F2EA', cursor: callBusy ? 'default' : 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', opacity: callBusy ? 0.55 : 1, padding: 0 }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1A6629" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
-                  </button>
-                  <button disabled={callBusy} onClick={() => logCall('sans_reponse')} aria-label="Appel — pas de réponse" title="Appel — pas de réponse"
-                    style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(141,29,44,.35)', background: '#F9EEF0', cursor: callBusy ? 'default' : 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', opacity: callBusy ? 0.55 : 1, padding: 0 }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" /><path d="M2 2l20 20" /></svg>
-                  </button>
-                </div>
-                <button onClick={() => set({ stageModalOpen: false, viewStage: null, noteDraft: '', notePrivate: true })} aria-label="Fermer" style={closeBtn}><Close /></button>
-              </div>
-              {/* Fil du wizard. Une étape déjà validée, ou un parcours clos, n'a
-                  rien à décider : ni question ni fil, on ouvre le dossier. */}
-              {!viewingPast && !candClosed && (
-                <div style={{ display: 'flex', alignItems: 'center', padding: '11px 24px', borderBottom: '1px solid rgba(35,34,32,.08)', background: '#F9F8F5' }}>
-                  {([
-                    ['Où en est-on ?', stageStep === 'ask' ? 'on' : 'done'],
-                    [stageStep === 'contact' ? 'Prochain contact' : stageStep === 'rdv' ? 'Rendez-vous' : 'Le nécessaire', stageStep === 'ask' ? 'off' : 'on'],
-                    [stageStep === 'valider' ? 'Valider & e-mail' : 'Suite', 'off'],
-                  ] as const).map(([lbl, st], i) => (
-                    <span key={lbl + i} style={{ display: 'contents' }}>
-                      {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.14)', margin: '0 9px' }} />}
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap', color: st === 'on' ? '#232220' : st === 'done' ? '#5C5950' : '#B8B2A8' }}>
-                        <span style={{ width: 19, height: 19, flex: '0 0 auto', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 700, background: st === 'on' ? ACCENT : st === 'done' ? '#E7F2EA' : '#E4DFD6', color: st === 'on' ? '#fff' : st === 'done' ? '#1A6629' : '#8A847C' }}>{st === 'done' ? '✓' : i + 1}</span>
-                        {lbl}
-                      </span>
-                    </span>
-                  ))}
-                </div>
-              )}
-              {/* ÉCRAN 1 — la question d'entrée. Une seule décision à prendre en
-                  sortant de l'appel ; le reste de la modale en découle. */}
-              {!viewingPast && !candClosed && stageStep === 'ask' && (
-                <div style={{ padding: '22px 24px' }}>
-                  <div style={{ fontSize: '16.5px', fontWeight: 600, letterSpacing: '-.01em', marginBottom: 4 }}>On passe à l'étape suivante ?</div>
-                  <p style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 14px' }}>Une seule réponse à donner. Le reste de la modale s'adapte — rien n'est perdu, tout reste accessible.</p>
-                  {([
-                    { key: 'valider' as const, icon: '✓', bg: '#E7F2EA', title: canClose ? 'Oui — clôturer le parcours' : `Oui — valider l'étape ${msidx + 1}`,
-                      sub: 'Documents, micro-modules et e-mail de l\'étape suivante.',
-                      warn: missingReq > 0 ? `⚠ ${missingReq} document requis manquant${missingReq > 1 ? 's' : ''}` : '' },
-                    { key: 'rdv' as const, icon: '📅', bg: '#EEF3FA', title: 'Pas encore — on prend rendez-vous',
-                      sub: 'Date, heure et lieu. Le rendez-vous rejoint l\'agenda et l\'e-mail de l\'étape.', warn: '' },
-                    { key: 'contact' as const, icon: '📞', bg: '#F9EEF0', title: 'Pas encore — on se recontacte',
-                      sub: 'Qui rappelle qui, et quand. Une ligne dans l\'agenda, sans valider l\'étape.', warn: '' },
-                  ]).map((c) => (
-                    <button key={c.key} className="crm-card" onClick={() => setStageStep(c.key)}
-                      style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', gap: 11, alignItems: 'flex-start', background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 13, padding: '13px 14px', marginBottom: 9, cursor: 'pointer', fontFamily: 'inherit', transition: 'border-color .2s,box-shadow .25s' }}>
-                      <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', background: c.bg }}>{c.icon}</span>
-                      <span style={{ flex: 1, minWidth: 0 }}>
-                        <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>{c.title}</span>
-                        <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, marginTop: 3 }}>{c.sub}</span>
-                        {c.warn && <span style={{ display: 'block', fontSize: '11.5px', color: ACCENT, marginTop: 3 }}>{c.warn}</span>}
-                      </span>
-                      <span style={{ color: '#B8B2A8', fontSize: '14px', alignSelf: 'center', flex: '0 0 auto' }}>›</span>
-                    </button>
-                  ))}
-                  <button onClick={() => set({ showClosure: true, closureNote: '', closureReason: '' })}
-                    style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', gap: 11, alignItems: 'flex-start', background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 13, padding: '13px 14px', marginBottom: 9, cursor: 'pointer', fontFamily: 'inherit', opacity: .72 }}>
-                    <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', background: '#F4EFE8' }}>⛔</span>
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>Le candidat sort de la course</span>
-                      <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, marginTop: 3 }}>Ouvre l'arrêt du parcours, avec son motif.</span>
-                    </span>
-                    <span style={{ color: '#B8B2A8', fontSize: '14px', alignSelf: 'center', flex: '0 0 auto' }}>›</span>
-                  </button>
-                  <button onClick={() => setStageStep('dossier')}
-                    style={{ border: 'none', background: 'none', padding: 0, marginTop: 4, fontFamily: 'inherit', fontSize: '11.5px', color: '#8A847C', textDecoration: 'underline', cursor: 'pointer' }}>
-                    Je veux juste consulter le dossier (documents, annotations, fil) →
-                  </button>
-                </div>
-              )}
-              {/* Colonne flex : l'ordre des sections suit la branche (`order`),
-                  sans dupliquer un seul bloc de JSX. « Prochain contact » et le
-                  rendez-vous remontent en tête de leur branche respective — le
-                  reste garde l'ordre du dossier. */}
-              <div style={{ padding: '22px 24px', display: stageStep === 'ask' && !viewingPast && !candClosed ? 'none' : 'flex', flexDirection: 'column' }}>
-                {/* Retour à la question : la décision se change sans refermer. */}
-                {!viewingPast && !candClosed && (
-                  <button onClick={() => setStageStep('ask')}
-                    style={{ order: -2, alignSelf: 'flex-start', border: 'none', background: 'none', padding: 0, marginBottom: 14, fontFamily: 'inherit', fontSize: '11.5px', fontWeight: 600, color: '#8A847C', cursor: 'pointer' }}>‹ Changer de réponse</button>
-                )}
-                {/* Suite convenue à la fin de l'étape : qui rappelle qui, et
-                    quand. Le rappel rejoint la file de l'agenda — c'est la même
-                    mécanique que les rappels de priorité. */}
-                {!viewingPast && !cd.closed && stageShow('contact') && (
-                  <section style={{ order: stageStep === 'contact' ? -1 : 5, marginBottom: 12 }}>
-                    <div style={{ background: '#F9F8F5', border: '1px solid ' + (stageStep === 'contact' ? ACCENT : 'rgba(35,34,32,.1)'), boxShadow: stageStep === 'contact' ? '0 0 0 4px rgba(141,29,44,.13)' : undefined, borderRadius: 12, padding: '12px 14px' }}>
-                      <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 3 }}>Prochain contact</div>
-                      <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 10, lineHeight: 1.5 }}>Ce qui a été convenu au téléphone — jour <b>et heure</b>. La ligne apparaît dans l'agenda et dans « Actions requises » — l'étape n'est pas validée.</div>
-                      {/* Le calendrier natif rend « T00:00 » quand on ne choisit
-                          qu'un jour : minuit n'est l'heure de personne, on la
-                          ramène à 9 h — l'heure reste modifiable à la frappe. */}
-                      <FrDateTimeInput inputRef={nextDateRef} ariaLabel="Date et heure du prochain contact"
-                        value={nextContactDate}
-                        onChange={(v) => setNextContactDate(v.endsWith('T00:00') ? v.slice(0, 11) + '09:00' : v)}
-                        style={{ marginBottom: 9 }} />
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        {([
-                          ['Le candidat rappelle', 'Le candidat doit rappeler'],
-                          ['Nous le rappelons', 'Rappeler le candidat'],
-                        ] as const).map(([label, reason]) => (
-                          <button key={reason} disabled={!nextContactDate || nextBusy}
-                            onClick={() => {
-                              setNextBusy(true)
-                              void createReminder(cd.name, nextContactDate, reason).then((rest) => {
-                                setNextBusy(false)
-                                if (!rest) { showFlash(false, "Le rappel n'a pas pu être créé."); return }
-                                setReminders(rest); setNextContactDate('')
-                                showFlash(true, `${reason} — ajouté à l'agenda pour le ${dueLabel(nextContactDate)}.`)
-                              })
-                            }}
-                            style={{ flex: '1 1 160px', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '10px 14px', fontSize: '12.5px', fontWeight: 600, cursor: (!nextContactDate || nextBusy) ? 'default' : 'pointer', fontFamily: 'inherit', opacity: (!nextContactDate || nextBusy) ? 0.5 : 1 }}>
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </section>
-                )}
-                <section style={{ marginBottom: 26, display: stageShow('docs') ? undefined : 'none' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
-                    <SectionHead icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></>} noMargin>Documents</SectionHead>
-                    <span style={{ fontSize: '11.5px', color: '#8A847C' }}>{missingReq === 0 ? 'Tous les documents requis sont réunis' : `${missingReq} document(s) requis manquant(s)`}</span>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                    {vStage!.docs.map((d, i) => {
-                      const key = msidx + '|' + d.name; const ds = cd.docState[key]; const received = !!(ds && ds.received)
-                      return (
-                        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 14px' }}>
-                          <span style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, background: received ? '#E7F2EA' : '#F9EEF0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{received ? <Check stroke="#1A6629" /> : <Alert />}</span>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</span><span style={d.required ? reqBadgeSm : optBadgeSm}>{d.required ? 'Requis' : 'Facultatif'}</span></div>
-                            {received ? <div style={{ fontSize: '11.5px', color: '#1A6629', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Reçu · {ds.file}</div> : <div style={{ fontSize: '11.5px', color: ACCENT, marginTop: 2 }}>Manquant</div>}
-                          </div>
-                          {received
-                            ? <button onClick={() => patchCand((c) => { const o = { ...c.docState }; delete o[key]; c.docState = o })} style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#8A847C', borderRadius: 8, padding: '6px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>Retirer</button>
-                            : <label style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}><Paperclip />Joindre<input type="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) { const nm = f.name; patchCand((c) => { c.docState = { ...c.docState, [key]: { received: true, file: nm } }; c.lastActivityAt = nowDb() }) } }} style={{ display: 'none' }} /></label>}
-                        </div>
-                      )
-                    })}
-                    {vStage!.docs.length === 0 && <div style={{ textAlign: 'center', padding: 14, fontSize: '13px', color: '#B8B2A8', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 12 }}>Aucun document requis à cette étape.</div>}
-                  </div>
-                </section>
-                {(() => {
-                  // Micro-modules de l'étape en cours, avec leur état pour CE candidat.
-                  // Vert = validé (questionnaire répondu) ; grisé = en attente. Les
-                  // types sans suivi restent grisés jusqu'à leur écran métier.
-                  const mods = stageModules.filter((sm) => sm.stageIdx === msidx && sm.enabled)
-                  if (!mods.length || !stageShow('docs')) return null
-                  return (
-                    <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginBottom: 26 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}>
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><path d="M17.5 14v7M14 17.5h7" /></svg>
-                        <span style={sectionLabel}>Micro-modules</span>
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                        {mods.map((sm) => {
-                          const fid = Number((sm.config as { formId?: number } | null)?.formId ?? 0)
-                          const answer = sm.moduleKey === 'questionnaire' && fid
-                            ? candFormAnswers.find((a) => a.formId === fid) : undefined
-                          const done = !!answer
-                          const trackable = sm.moduleKey === 'questionnaire' && fid > 0
-                          const expanded = stageModalModuleOpen === sm.id
-                          return (
-                            <div key={sm.id} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, overflow: 'hidden' }}>
-                              <div
-                                role={done ? 'button' : undefined} tabIndex={done ? 0 : undefined}
-                                onClick={done ? () => setStageModalModuleOpen(expanded ? null : sm.id) : undefined}
-                                onKeyDown={done ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setStageModalModuleOpen(expanded ? null : sm.id) } } : undefined}
-                                style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', cursor: done ? 'pointer' : 'default' }}>
-                                <span title={done ? 'Validé par le candidat' : 'En attente du candidat'} style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, background: done ? '#E7F2EA' : '#F1EFEA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                  {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 15, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(sm.moduleKey).icon}</span>}
-                                </span>
-                                <div style={{ flex: 1, minWidth: 0 }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                    <span style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sm.title}</span>
-                                    <span style={sm.required ? reqBadgeSm : optBadgeSm}>{sm.required ? 'Requis' : 'Facultatif'}</span>
-                                  </div>
-                                  <div style={{ fontSize: '11.5px', color: done ? '#1A6629' : '#8A847C', marginTop: 2 }}>
-                                    {done ? `Validé · réponses reçues le ${frDateTime(answer!.submittedAt)} — cliquer pour ${expanded ? 'replier' : 'voir les réponses'}`
-                                      : trackable ? 'En attente — le candidat n\'a pas encore répondu'
-                                      : 'En attente — le suivi de ce module arrive avec son écran'}
-                                  </div>
-                                </div>
-                                {/* Pas encore répondu : le consultant peut poser les
-                                    questions (au téléphone) et saisir les réponses à
-                                    la place du candidat — mode écriture. */}
-                                {trackable && !done && (
-                                  <button
-                                    onClick={async (e) => {
-                                      e.stopPropagation()
-                                      if (!cd.email) { showFlash(false, `Renseignez l'e-mail de ${cd.name} dans sa fiche pour saisir ses réponses.`); return }
-                                      const f = (await listForms(true)).find((x) => x.id === fid)
-                                      if (!f) { showFlash(false, 'Formulaire introuvable — vérifiez Paramètres → Formulaires.'); return }
-                                      setFormFill({ form: f, email: cd.email, cand: cd.name })
-                                    }}
-                                    title="Le candidat est au téléphone ? Posez-lui les questions et saisissez ses réponses à sa place."
-                                    style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 999, padding: '6px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
-                                    📞 Remplir avec le candidat
-                                  </button>
-                                )}
-                                {done && <span style={{ flex: '0 0 auto', color: '#B8B2A8', fontSize: 13, transform: expanded ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>}
-                              </div>
-                              {/* Menu déroulant : les réponses du candidat, question par question. */}
-                              {expanded && answer && (
-                                <div style={{ borderTop: '1px dashed rgba(35,34,32,.14)', padding: '12px 14px 13px 56px', display: 'flex', flexDirection: 'column', gap: 9, background: '#FCFBF8' }}>
-                                  {answer.answers.map((a, ai) => (
-                                    <div key={ai}>
-                                      <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 2 }}>{a.label}</div>
-                                      <div style={{ fontSize: '13px', color: '#232220', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-                                        {a.value.trim() !== '' ? a.value : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </section>
-                  )
-                })()}
-                {(() => {
-                  // Documents de l'étape : modèles reliés (pivot multi-étapes, avec
-                  // retombée sur l'ancien champ 1-étape), visionneuse A4 intégrée.
-                  if (!stageShow('docs')) return null
-                  const tpls = templates.filter((t) => t.active !== false && tplStageLinks(t).some((l) => l.stageLabel === vStage!.name))
-                  const open = tpls.find((t) => t.id === openDocTpl) ?? null
-                  let viewHtml = ''
-                  let missing: string[] = []
-                  if (open) {
-                    // Les valeurs viennent de la fiche candidat (registre) et des valeurs
-                    // par défaut ENCODÉES DANS LE MODÈLE (Paramètres → Documents) — aucune
-                    // saisie ici : le panneau ne montre que les actions et l'aperçu.
-                    const allVars = effectiveVars(open.body, open.variables)
-                    const isChartVar = /<sc-for\b/i.test(open.body) ? (k: string) => k === 'parts' || k.startsWith('p.') : () => false
-                    const values = resolveDocValues(allVars, { name: cd.name, zone: cd.zone, email: cd.email, portal: cd.portal }, vStage!.name, user?.name ?? '')
-                    missing = allVars.filter((v) => !isChartVar(v.key) && v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
-                    viewHtml = applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(expandDocCharts(open.body, values), values)))
-                  }
-                  const sendOpenDoc = async () => {
-                    if (!open || genBusy) return
-                    if (!cd.email) { showFlash(false, `Renseignez l'e-mail de ${cd.name} pour envoyer le document.`); return }
-                    setGenBusy(true)
-                    const dname = `${open.name} — ${cd.name}`
-                    const id = await saveDocument({ templateId: open.id, typeId: open.typeId, name: dname, prospect: cd.name, stageLabel: vStage!.name, status: 'envoye', body: viewHtml })
-                    if (id == null) { setGenBusy(false); showFlash(false, 'Échec de la génération du document.'); return }
-                    const res = await sendMessage({ prospect: cd.name, direction: 'sortant', channel: 'email', to: cd.email, subject: open.name, body: `Bonjour ${firstName(cd.name)},\n\nVeuillez trouver en pièce jointe le document « ${open.name} ».\n\nBien à vous,\n${user?.name ?? "L'Atelier By"}`, tags: ['Document', vStage!.name], attachDocumentId: id })
-                    setGenBusy(false)
-                    if (res.ok && res.status === 'envoye') showFlash(true, `« ${open.name} » envoyé à ${cd.name} (copie classée dans Documents).`)
-                    else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status ?? 'brouillon'}. À vérifier dans Messagerie.`)
-                    else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)
-                    listMessages({ prospect: cd.name }).then((r) => setCandMsgs(r.messages))
-                  }
-                  const actBtn = (dim: boolean): React.CSSProperties => ({ border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 14px', fontSize: '12.5px', fontWeight: 600, cursor: dim ? 'default' : 'pointer', fontFamily: 'inherit', opacity: dim ? 0.55 : 1, width: '100%' })
-                  return (
-                    <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}><FileSm stroke={ACCENT} big /><span style={sectionLabel}>Documents de l'étape</span></div>
-                      {tpls.length === 0 ? (
-                        <div style={{ fontSize: '12.5px', color: '#B8B2A8', lineHeight: 1.5 }}>Aucun modèle relié à cette étape.</div>
-                      ) : (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                          {tpls.map((t) => {
-                            const l = tplStageLinks(t).find((x) => x.stageLabel === vStage!.name)!
-                            const isOpen = open?.id === t.id
-                            return (
-                              <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid ' + (isOpen ? ACCENT : 'rgba(35,34,32,.1)'), boxShadow: isOpen ? `0 0 0 1px ${ACCENT} inset` : 'none', borderRadius: 12, padding: '10px 14px', flexWrap: 'wrap' }}>
-                                <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 9, background: isOpen ? '#F9EEF0' : '#F1ECE4', color: isOpen ? ACCENT : '#5C5950', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px' }}>📄</span>
-                                <span style={{ flex: 1, minWidth: 140 }}>
-                                  <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600 }}>{t.name}</span>
-                                  <span style={{ display: 'block', fontSize: '11px', color: '#8A847C', marginTop: 1 }}>{(t.code || '') && <span style={{ fontFamily: 'ui-monospace,monospace' }}>{t.code} · </span>}{(t.format ?? 'pdf').toUpperCase()} · généré avec les données de {cd.name}</span>
-                                </span>
-                                {/* Bascule « joint à l'e-mail » : cochée = le document est généré et
-                                    joint tout seul à la validation de l'étape (réglage du MODÈLE,
-                                    commun à tous les candidats de cette étape). */}
-                                <label title="Cochée : le document est généré automatiquement et joint à l'e-mail envoyé au candidat à la validation de l'étape. Décochée : génération manuelle depuis ce panneau." style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: '0 0 auto', fontSize: '11.5px', fontWeight: 600, color: l.trigger === 'entree_etape' ? '#1A6629' : '#8A847C', background: l.trigger === 'entree_etape' ? '#E7F2EA' : '#F1ECE4', borderRadius: 999, padding: '6px 12px', cursor: genBusy ? 'default' : 'pointer' }}>
-                                  <input type="checkbox" checked={l.trigger === 'entree_etape'} disabled={genBusy}
-                                    onChange={async (e) => {
-                                      const on = e.target.checked
-                                      setGenBusy(true)
-                                      await saveTemplate(t.id, { ...t, stages: tplStageLinks(t).map((x) => x.stageLabel === vStage!.name ? { ...x, trigger: on ? 'entree_etape' as const : 'manuel' as const } : x) })
-                                      await listTemplates().then(setTemplates)
-                                      setGenBusy(false)
-                                      showFlash(true, on ? `« ${t.name} » sera joint automatiquement à l'e-mail de l'étape.` : `« ${t.name} » repasse en génération manuelle.`)
-                                    }} />
-                                  Joint à l'e-mail de l'étape
-                                </label>
-                                <button onClick={() => { setOpenDocTpl(isOpen ? null : t.id); setDocVals({}) }} style={{ border: isOpen ? 'none' : '1px solid rgba(35,34,32,.14)', background: isOpen ? ACCENT : '#fff', color: isOpen ? '#fff' : '#5C5950', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }}>{isOpen ? 'Fermer ▴' : 'Ouvrir ▾'}</button>
-                              </div>
-                            )
-                          })}
-                          {open && (
-                            <div className="crm-stagedoc-grid" style={{ marginTop: 6 }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                                <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 14px' }}>
-                                  <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: 9 }}>Actions sur le document</div>
-                                  {/* 4 mini-icônes discrètes sur une ligne (demande client). */}
-                                  {(() => {
-                                    const ico = (dim: boolean, accent?: boolean): React.CSSProperties => ({ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: accent ? 'none' : '1px solid rgba(35,34,32,.14)', background: accent ? ACCENT : '#fff', color: accent ? '#fff' : '#5C5950', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', cursor: dim ? 'default' : 'pointer', fontFamily: 'inherit', opacity: dim ? 0.5 : 1, padding: 0 })
-                                    return (
-                                      <div style={{ display: 'flex', gap: 7 }}>
-                                        <button disabled={missing.length > 0} onClick={() => printAsPdf(docFileName(open, cd.name).replace(/\.pdf$/, ''), viewHtml)} title="Télécharger le PDF (Enregistrer en PDF dans la fenêtre d'impression)" aria-label="Télécharger le PDF" style={ico(missing.length > 0, true)}>⬇</button>
-                                        <button disabled={missing.length > 0} onClick={() => printAsPdf(`${open.name} — ${cd.name}`, viewHtml)} title="Imprimer" aria-label="Imprimer" style={ico(missing.length > 0)}>🖨</button>
-                                        <button disabled={genBusy || missing.length > 0} onClick={sendOpenDoc} title="Envoyer par e-mail au candidat" aria-label="Envoyer par e-mail au candidat" style={ico(genBusy || missing.length > 0)}>✉</button>
-                                        <button disabled={genBusy || missing.length > 0} onClick={() => genStageDoc(cd, vStage!.name, open, true, docVals)} title="Envoyer à signer (DocuSign)" aria-label="Envoyer à signer" style={ico(genBusy || missing.length > 0)}>✍</button>
-                                      </div>
-                                    )
-                                  })()}
-                                  <div style={{ fontSize: '10.5px', color: '#8A847C', marginTop: 10, lineHeight: 1.5, wordBreak: 'break-all' }}>Fichier : <span style={{ fontFamily: 'ui-monospace,monospace', fontSize: '10px' }}>{docFileName(open, cd.name)}</span></div>
-                                  {missing.length > 0 && <div style={{ fontSize: '11px', color: ACCENT, marginTop: 8, lineHeight: 1.5 }}>Variables obligatoires sans valeur : {missing.join(', ')} — à encoder dans <b>Paramètres → Documents → ✎ le modèle → Variables personnalisées</b> (colonne « valeur par défaut »).</div>}
-                                </div>
-                              </div>
-                              <div style={{ minWidth: 0, height: 'min(60vh, 560px)', display: 'flex', flexDirection: 'column' }}>
-                                <FitPreview html={viewHtml} simple />
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </section>
-                  )
-                })()}
-                <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, display: stageShow('notes') ? undefined : 'none' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 6 }}><Speech /><span style={sectionLabel}>Annotations de cette étape</span></div>
-                  <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginBottom: 14 }}>Le fil complet, étape par étape, est dans la fiche du candidat (« voir la fiche »).</div>
-                  {cd.notes.some((n) => n.stageIdx === msidx) && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-                    {cd.notes.filter((n) => n.stageIdx === msidx).map((n, i) => n.type === 'appel' ? (
-                      // Note d'appel : UNE ligne minimaliste — pastille couleur, résultat, auteur · date.
-                      <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 9, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '8px 14px', minWidth: 0 }}>
-                        <CallDot ok={n.subType === 'repondu'} size={20} />
-                        <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', whiteSpace: 'nowrap', flex: '0 0 auto' }}>{n.subType === 'repondu' ? 'Appel — réponse obtenue' : 'Appel — pas de réponse'}</span>
-                        <span style={{ fontSize: '11px', color: '#B8B2A8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{n.author} · {n.date}</span>
-                        <span style={{ flex: 1 }} />
-                        <StarToggle on={!!n.starred} onClick={() => toggleNoteStar(cd.notes.indexOf(n))} />
-                      </div>
-                    ) : (
-                      <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '12px 14px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220' }}>{n.author}</span>
-                          <span style={{ fontSize: '11px', color: '#B8B2A8' }}>{n.date}</span>
-                          {n.stageIdx != null && s.stages[n.stageIdx] && (
-                            <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#5C5950', background: '#F1ECE4', borderRadius: 999, padding: '2px 9px' }}>Étape {n.stageIdx + 1} · {s.stages[n.stageIdx].name}</span>
-                          )}
-                          <span style={{ flex: 1 }} />
-                          <span style={n.private ? notePrivBadge : notePubBadge}>{n.private ? <><LockTiny />Privée</> : <><EyeTiny />Publique</>}</span>
-                          <StarToggle on={!!n.starred} onClick={() => toggleNoteStar(cd.notes.indexOf(n))} />
-                        </div>
-                        <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#5C5950' }}>{n.text}</div>
-                      </div>
-                    ))}
-                  </div>
-                  )}
-                  <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: 12 }}>
-                    {/* Zone 4× plus grande (8 lignes au lieu de 2) + focus auto centré à l'ouverture. */}
-                    <textarea ref={noteRef} className="crm-in" rows={8} value={s.noteDraft} onChange={(e) => set({ noteDraft: e.target.value })} placeholder="Ajouter une annotation…"
-                      onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' })}
-                      style={{ width: '100%', boxSizing: 'border-box', border: 'none', background: 'none', fontSize: '13.5px', lineHeight: 1.5, color: '#232220', outline: 'none', resize: 'vertical' }} />
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
-                      <div style={{ display: 'flex', gap: 3, background: '#F4EFE8', borderRadius: 9, padding: 3, flex: 1, maxWidth: 230 }}>
-                        <button onClick={() => set({ notePrivate: false })} style={s.notePrivate ? segOff : { ...segBase, color: '#1A6629', background: '#E7F2EA' }}><EyeTiny />Publique</button>
-                        <button onClick={() => set({ notePrivate: true })} style={s.notePrivate ? { ...segBase, color: ACCENT, background: '#F9EEF0' } : segOff}><LockTiny />Privée</button>
-                      </div>
-                      <button
-                        disabled={notePolishing || !s.noteDraft.trim()}
-                        onClick={async () => {
-                          const t = s.noteDraft.trim(); if (!t || notePolishing) return
-                          setNotePolishing(true)
-                          const r = await polishNote(t)
-                          setNotePolishing(false)
-                          if (r.text) set({ noteDraft: r.text })
-                          else showFlash(false, r.error?.startsWith('ai_not_configured') ? 'IA non configurée — renseignez la clé dans les Paramètres.' : 'Correction indisponible pour le moment — réessayez.')
-                        }}
-                        title="Corriger l'orthographe et mettre en forme l'annotation (IA)"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flex: '0 0 auto', border: '1px solid rgba(35,34,32,.15)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '5px 10px', fontSize: '11px', fontWeight: 600, cursor: notePolishing || !s.noteDraft.trim() ? 'default' : 'pointer', fontFamily: 'inherit', opacity: notePolishing || !s.noteDraft.trim() ? .5 : 1 }}>
-                        ✨ {notePolishing ? 'Correction…' : 'Corriger'}
-                      </button>
-                      <span style={{ flex: 1 }} />
-                      <button className="crm-cta" onClick={submitNote} style={{ border: 'none', background: '#232220', color: '#fff', borderRadius: 9, padding: '9px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s' }}>Ajouter</button>
-                    </div>
-                    <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 8, lineHeight: 1.4 }}>Une annotation <b style={{ color: '#1A6629', fontWeight: 600 }}>publique</b> peut figurer dans les rapports partagés ; une <b style={{ color: '#5C5950', fontWeight: 600 }}>privée</b> reste sur la fiche, entre consultants.</div>
-                  </div>
-                </section>
-                {/* RDV de l'étape AFFICHÉE (en cours ou validée en consultation) :
-                    planification/replanification — la carte n'existe plus dans la
-                    fiche, tout se passe dans ce panneau. */}
-                {/* La branche « on prend rendez-vous » propose toujours la carte,
-                    même si l'étape n'exige pas de rendez-vous : c'est ce qui a
-                    été demandé explicitement. */}
-                {/* Un rendez-vous se prend pour la SUITE, jamais pour l'étape
-                    où l'on est déjà : on convient d'une rencontre à venir, pas
-                    d'une rencontre en cours. Déplacer ou annuler un rendez-vous
-                    déjà posé se fait depuis l'écran Rendez-vous. */}
-                {/* RDV de l'étape suivante : à planifier ICI, avant de valider —
-                    l'e-mail composé à la validation reprend ces informations
-                    ({rdv_date}, {rdv_heure}, {rdv_lieu}…). */}
-                {!viewingPast && canAdvance && s.stages[csidx + 1] && stageShow('rdvSuivant') && (
-                  <section style={{ order: stageStep === 'rdv' ? -1 : 0, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 22, marginTop: 22 }}>
-                    <SectionHead icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous — {s.stages[csidx + 1].name}</SectionHead>
-                    <StageAppointmentCard candidate={cd.name} candidateEmail={cd.email} stage={s.stages[csidx + 1]} locations={settings?.apptLocations ?? []} />
-                  </section>
-                )}
-                <section style={{ order: 6, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 20, marginTop: 22 }}>
-                  {/* Étape passée en consultation : la progression ne bouge pas — pas de
-                      validation ni d'arrêt depuis ce panneau, juste lecture & annotation. */}
-                  {viewingPast && (
-                    <>
-                      <div style={{ width: '100%', boxSizing: 'border-box', background: '#E7F2EA', color: '#1A6629', border: '1px solid rgba(26,102,41,.2)', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>Étape déjà validée — consultation & annotation, la progression du candidat n'est pas modifiée.</div>
-                      {/* Renvoi de l'e-mail de CETTE étape : variables re-résolues au clic
-                          (RDV replanifié compris), aperçu avant l'envoi. */}
-                      <button
-                        onClick={() => { void sendStageEmail(cd, vStage!, msidx, { noEmail: `Renseignez l'e-mail de ${cd.name} dans sa fiche pour envoyer ce message.`, noSmtp: 'Connectez l\'e-mail (⚙ dans Messagerie) pour envoyer ce message.' }) }}
-                        style={{ width: '100%', marginTop: 10, background: 'none', border: '1px solid rgba(141,29,44,.3)', color: ACCENT, borderRadius: 999, padding: 12, fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
-                        <MailSm />Renvoyer l'e-mail de cette étape (aperçu avant envoi)
-                      </button>
-                    </>
-                  )}
-                  {/* Branches « on prend rendez-vous » et « on se recontacte » :
-                      la validation n'a pas lieu, on le dit noir sur blanc plutôt
-                      que de laisser le bouton d'avancement à portée de clic. */}
-                  {!viewingPast && !candClosed && (stageStep === 'rdv' || stageStep === 'contact') && (
-                    <>
-                      <div style={{ width: '100%', boxSizing: 'border-box', background: '#F4EFE8', color: '#8A847C', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>
-                        Étape {msidx + 1} non validée — le candidat reste où il est.
-                      </div>
-                      {/* La 3e étape du fil restait éteinte : une fois le
-                          rendez-vous pris, plus rien ne menait nulle part. Le
-                          consultant qui décide finalement d'avancer doit
-                          pouvoir le faire ici, sans revenir sur la question. */}
-                      {canAdvance && (
-                        <button className="crm-cta" onClick={() => { setStageStep('valider'); modalRef.current?.scrollTo({ top: 0, behavior: 'smooth' }) }}
-                          style={{ width: '100%', marginTop: 10, background: 'none', border: '1px solid rgba(141,29,44,.3)', color: ACCENT, borderRadius: 999, padding: 12, fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
-                          Finalement, valider l'étape {msidx + 1} maintenant<ArrowR />
-                        </button>
-                      )}
-                    </>
-                  )}
-                  {!viewingPast && canAdvance && stageShow('valider') && <button className="crm-cta" onClick={advanceStage} style={{ width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>Valider l'étape & passer à la suivante<ArrowR /></button>}
-                  {!viewingPast && canClose && stageShow('valider') && <button className="crm-cta" onClick={() => set({ showClosure: true, closureNote: '', closureReason: 'Parcours abouti — boutique ouverte' })} style={{ width: '100%', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><CheckCircle white />Clôturer le parcours</button>}
-                  {!viewingPast && !canAdvance && !canClose && advanceHint && stageShow('valider') && <div style={{ width: '100%', boxSizing: 'border-box', background: '#F4EFE8', color: '#8A847C', borderRadius: 999, padding: 13, fontSize: '13px', fontWeight: 600, textAlign: 'center' }}>{advanceHint}</div>}
-                  {/* stopHot : on arrive du ✕ d'un rappel — le bouton est mis en
-                      évidence quelques secondes, sinon il se perd en bas de la
-                      colonne et le geste semble n'avoir rien fait. */}
-                  {/* Dans les branches « rendez-vous » et « on se recontacte »,
-                      l'arrêt du parcours est déjà proposé sur l'écran de la
-                      question : un second bouton rouge ici ne ferait que brouiller
-                      la décision qui vient d'être prise. */}
-                  {!viewingPast && !cd.closed && !canClose && stageShow('valider') && <button ref={stopBtnRef} onClick={() => set({ showClosure: true, closureNote: '', closureReason: '' })} style={{ width: '100%', marginTop: 10, background: stopHot ? '#FBEEEF' : 'none', border: '1px solid ' + (stopHot ? '#9B2C2C' : 'rgba(155,44,44,.28)'), boxShadow: stopHot ? '0 0 0 4px rgba(155,44,44,.16)' : undefined, color: '#9B2C2C', borderRadius: 999, padding: 11, fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'box-shadow .2s, background .2s' }}>Arrêter le parcours candidat…</button>}
-                </section>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* CLOSURE MODAL */}
-        {cd && s.showClosure && (
-          <div style={{ position: 'fixed', inset: 0, zIndex: 130, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-            <div onClick={() => set({ showClosure: false })} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.46)', backdropFilter: 'blur(3px)' }} />
-            <div style={{ position: 'relative', width: 'min(460px,96vw)', background: '#FCFBF8', borderRadius: 16, boxShadow: '0 24px 60px rgba(28,59,46,.26)', overflow: 'hidden', animation: 'crmUp .25s ease' }}>
-              <div style={{ padding: '24px 24px 0' }}>
-                <span style={{ width: 44, height: 44, borderRadius: 12, background: '#E7F2EA', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}><CheckCircle big /></span>
-                {/* Fil du wizard : « pourquoi » puis « prévenir ». Sans e-mail
-                    connu, le second temps n'existe pas — on ne l'affiche pas. */}
-                {cd.email && (
-                  <div style={{ display: 'flex', alignItems: 'center', marginBottom: 14 }}>
-                    {([['Pourquoi', closureStep === 'why'], ['Prévenir le candidat', closureStep === 'mail']] as const).map(([lbl, on], i) => (
-                      <span key={lbl} style={{ display: 'contents' }}>
-                        {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.14)', margin: '0 9px' }} />}
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap', color: on ? '#232220' : i === 0 ? '#5C5950' : '#B8B2A8' }}>
-                          <span style={{ width: 19, height: 19, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 700, background: on ? '#9B2C2C' : i === 0 ? '#E7F2EA' : '#E4DFD6', color: on ? '#fff' : i === 0 ? '#1A6629' : '#8A847C' }}>{!on && i === 0 ? '✓' : i + 1}</span>
-                          {lbl}
-                        </span>
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 6 }}>{closureStep === 'mail' ? 'Prévenir le candidat' : canClose ? 'Clôturer le dossier' : 'Arrêter le parcours candidat'}</div>
-                <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#8A847C', marginBottom: 18 }}>Le parcours de <b style={{ color: '#232220', fontWeight: 600 }}>{cd.name}</b> sera {canClose ? 'clôturé' : 'arrêté'} à l'étape « {mStage!.name} ». Indiquez le motif et, si besoin, une note. L'arrêt est enregistré avec la date et votre nom.</div>
-                <div style={{ display: closureStep === 'why' ? undefined : 'none' }}>
-                <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Motif d'arrêt *</label>
-                <select className="crm-in" value={s.closureReason} onChange={(e) => set({ closureReason: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', marginBottom: 14, appearance: 'auto' }}>
-                  <option value="">— Choisir un motif —</option>
-                  {(settings?.closureReasons?.length ? settings.closureReasons : CLOSURE_REASONS).map((r) => <option key={r} value={r}>{r}</option>)}
-                </select>
-                {/* Même assistant ✨ que la zone d'annotations : corrige et met en
-                    forme la note de clôture avant l'arrêt du parcours. */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                  <label style={{ fontSize: '12px', color: '#8A847C' }}>Note de clôture</label>
-                  <button
-                    disabled={notePolishing || !s.closureNote.trim()}
-                    onClick={async () => {
-                      const t = s.closureNote.trim(); if (!t || notePolishing) return
-                      setNotePolishing(true)
-                      const r = await polishNote(t)
-                      setNotePolishing(false)
-                      if (r.text) set({ closureNote: r.text })
-                      else showFlash(false, r.error?.startsWith('ai_not_configured') ? 'IA non configurée — renseignez la clé dans les Paramètres.' : 'Correction indisponible pour le moment — réessayez.')
-                    }}
-                    title="Corriger l'orthographe et mettre en forme la note (IA)"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(35,34,32,.15)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '4px 10px', fontSize: '11px', fontWeight: 600, cursor: notePolishing || !s.closureNote.trim() ? 'default' : 'pointer', fontFamily: 'inherit', opacity: notePolishing || !s.closureNote.trim() ? .5 : 1 }}>
-                    ✨ {notePolishing ? 'Correction…' : 'Corriger'}
-                  </button>
-                </div>
-                <textarea className="crm-in" rows={4} value={s.closureNote} onChange={(e) => set({ closureNote: e.target.value })} placeholder="Ex. : Boutique ouverte le 12/09 — dossier complet. Ou : financement refusé par la banque le 03/07." style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
-                </div>
-                {cd.email && (
-                  <div style={{ display: closureStep === 'mail' ? undefined : 'none' }}>
-                    <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.55, marginBottom: 12 }}>
-                      Motif retenu : <b style={{ color: '#232220' }}>{s.closureReason || '—'}</b>. Un candidat qu'on arrête sans le prévenir revient tôt ou tard demander où en est son dossier.
-                    </div>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '13px', color: '#232220', fontWeight: 500, cursor: 'pointer' }}>
-                      <input type="checkbox" checked={stopMail} onChange={(e) => setStopMail(e.target.checked)} style={{ width: 15, height: 15, accentColor: ACCENT }} />
-                      Envoyer un e-mail d'information au candidat
-                    </label>
-                    {stopMail && (
-                      <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        <select className="crm-in" value={stopTpl} onChange={(e) => pickStopTemplate(e.target.value)} style={{ ...drawerInput, fontSize: '13px', appearance: 'auto' }}>
-                          <option value="">— Template d'e-mail prédéfini —</option>
-                          {closureTemplates.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
-                        </select>
-                        <input className="crm-in" value={stopSubject} onChange={(e) => setStopSubject(e.target.value)} placeholder="Objet de l'e-mail" style={{ ...drawerInput, fontSize: '13px' }} />
-                        <textarea className="crm-in" rows={5} value={stopBody} onChange={(e) => setStopBody(e.target.value)} placeholder="Choisissez un template ou rédigez le message…" style={{ ...drawerInput, fontSize: '13px', lineHeight: 1.5, resize: 'vertical' }} />
-                        {!settings?.smtpConfigured && <div style={{ fontSize: '11.5px', color: '#9B2C2C' }}>E-mail non connecté : le message sera enregistré en brouillon dans la Messagerie.</div>}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-              <div style={{ display: 'flex', gap: 10, padding: '18px 24px 22px' }}>
-                <button onClick={() => closureStep === 'mail' ? setClosureStep('why') : set({ showClosure: false })} style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer' }}>{closureStep === 'mail' ? '‹ Retour' : 'Annuler'}</button>
-                {/* Sans e-mail connu, il n'y a rien à préparer : on confirme
-                    directement depuis le premier écran. */}
-                {closureStep === 'why' && cd.email
-                  ? <button className="crm-cta" onClick={() => { suggestStopTemplate(s.closureReason); setClosureStep('mail') }} disabled={!s.closureReason.trim()} style={{ flex: 1, background: s.closureReason.trim() ? '#232220' : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default' }}>Continuer →</button>
-                  : <button className="crm-cta" onClick={confirmClosure} disabled={!s.closureReason.trim()} style={{ flex: 1, background: s.closureReason.trim() ? (canClose ? '#1A6629' : '#9B2C2C') : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', transition: 'filter .2s' }}>{canClose ? 'Clôturer le dossier' : stopMail ? "Arrêter & envoyer l'e-mail" : "Arrêter sans prévenir"}</button>}
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
       {retenir && (
@@ -4041,6 +3043,112 @@ export default function App() {
                 onFlash={showFlash}
               />
             )}
+            profil={(
+              <div>
+                {/* Tout ce qui se réglait dans l'ancien tiroir « voir la fiche »,
+                    désormais ici : un seul endroit pour le candidat. */}
+                  <div style={{ animation: 'crmUp .2s ease', marginBottom: 20 }}>
+                    {/* Identité éditable : le renommage re-pointe côté serveur les
+                        rendez-vous, messages et documents rattachés au nom. */}
+                    <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+                      {([['Prénom', 'firstName'], ['Nom', 'lastName']] as const).map(([lab, key]) => (
+                        <div key={key} style={{ flex: 1, minWidth: 150 }}>
+                          <label style={{ display: 'block', fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 4 }}>{lab}</label>
+                          <input className="crm-in" defaultValue={(w[key] as string) ?? ''} key={w.name + key}
+                            onBlur={async (e) => {
+                              const v = e.target.value.trim()
+                              if (v === ((w[key] as string) ?? '').trim()) return
+                              const first = key === 'firstName' ? v : (w.firstName ?? '').trim()
+                              const last = key === 'lastName' ? v : (w.lastName ?? '').trim()
+                              const newName = `${first} ${last}`.trim()
+                              if (!newName) { showFlash(false, 'Le candidat doit garder au moins un prénom ou un nom.'); return }
+                              const ok = await renameCandidate({ oldName: w.name, newName, firstName: first, lastName: last })
+                              if (!ok) { showFlash(false, 'Renommage impossible — vérifiez la connexion.'); return }
+                              patchCand((c) => { c.firstName = first; c.lastName = last; c.name = newName })
+                              showFlash(true, `Fiche renommée : ${newName} (rendez-vous, messages et documents suivent).`)
+                            }}
+                            style={{ width: '100%', boxSizing: 'border-box', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }} />
+                        </div>
+                      ))}
+                    </div>
+                    {/* Coordonnées : champs étiquetés sur une grille fixe (même style que
+                        Prénom/Nom) — fini le repli hasardeux e-mail/téléphone/CP. */}
+                    {(() => {
+                      const coordLbl: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 5, fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 4 }
+                      const coordIn: React.CSSProperties = { width: '100%', boxSizing: 'border-box', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }
+                      return (
+                        <div className="crm-rgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
+                          <div style={{ gridColumn: '1 / -1' }}>
+                            <label style={coordLbl}><MailSm />E-mail <span style={{ fontWeight: 400 }}>· envoi automatique des étapes</span></label>
+                            <input type="email" className="crm-in" style={coordIn} value={w.email ?? ''} onChange={(e) => patchCand((c) => { c.email = e.target.value })} placeholder="prenom.nom@exemple.be" />
+                          </div>
+                          <div>
+                            <label style={coordLbl}><PhoneSm />Téléphone</label>
+                            <input type="tel" className="crm-in" style={coordIn} value={w.phone ?? ''} onChange={(e) => patchCand((c) => { c.phone = e.target.value })} placeholder="+32 470 12 34 56" />
+                          </div>
+                          <div>
+                            <label style={coordLbl}><Pin sm />Code postal</label>
+                            <input className="crm-in" style={coordIn} value={w.postalCode ?? ''} onChange={(e) => patchCand((c) => { c.postalCode = e.target.value })} placeholder="1435" inputMode="numeric" maxLength={12} />
+                          </div>
+                          {/* Profil : sexe + tranche d'âge — badges à sélection unique
+                              (re-cliquer désélectionne), alignés sur leur propre ligne. */}
+                          {(() => {
+                            const chipStyle = (on: boolean): React.CSSProperties => ({
+                              border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.15)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : '#5C5950',
+                              borderRadius: 999, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto',
+                            })
+                            return (
+                              <>
+                                <div>
+                                  <label style={coordLbl}>Sexe</label>
+                                  <div style={{ display: 'flex', gap: 6 }}>
+                                    {([['homme', 'Homme'], ['femme', 'Femme']] as const).map(([v, lbl]) => (
+                                      <button key={v} onClick={() => patchCand((c) => { c.gender = c.gender === v ? '' : v })} style={chipStyle(w.gender === v)}>{lbl}</button>
+                                    ))}
+                                  </div>
+                                </div>
+                                <div>
+                                  <label style={coordLbl}>Tranche d'âge</label>
+                                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                    {AGE_BRACKETS.map((b) => (
+                                      <button key={b} onClick={() => patchCand((c) => { c.ageBracket = c.ageBracket === b ? '' : b })} style={chipStyle(w.ageBracket === b)}>{b}</button>
+                                    ))}
+                                  </div>
+                                </div>
+                              </>
+                            )
+                          })()}
+                        </div>
+                      )
+                    })()}
+                    <ApptColorPicker name={w.name} settings={settings} onSettings={setSettings} />
+                    {/* Les données du portail (expérience, financement, motivation…)
+                        faisaient double emploi avec les réponses aux questionnaires,
+                        qui sont désormais la source unique affichée ici. */}
+                    <CandidateFormAnswers email={w.email ?? ''} />
+                    {/* Journal des ACTES du dossier — qui a fait quoi, et quand.
+                        Le fil au-dessus dit ce qu'on s'est écrit ; celui-ci dit
+                        ce qui a été fait. La réponse n'existait que dans l'écran
+                        d'administration, donc pour les seuls administrateurs. */}
+                    <section style={{ marginTop: 22 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
+                        <CheckCircle stroke={ACCENT} /><span style={sectionLabel}>Journal d'activité</span>
+                      </div>
+                      <ActivityLog candidate={w.name} />
+                    </section>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9, margin: '6px 0 12px', color: ACCENT }}><Pin /><span style={sectionLabel}>Emplacement visé</span></div>
+                <select className="crm-in" value={cdZoneCanonical || PENDING_ZONE} onChange={(e) => { const v = e.target.value; patchCand((c) => { c.zone = v }) }} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>
+                  <option value={PENDING_ZONE}>{PENDING_ZONE}</option>
+                  {zoneOptions.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+                <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 22, lineHeight: 1.45 }}>« {PENDING_ZONE} » tant que le candidat n'a pas d'emplacement attribué — c'est le cas des demandes venues du formulaire de la page franchise.</div>
+                <button className="crm-add" onClick={() => void doPrintSuivi()} title="Imprimer le document de suivi (étapes, annotations, e-mails + annexes PDF)"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginTop: 4 }}>
+                  <Printer sm />Imprimer le document de suivi
+                </button>
+              </div>
+            )}
             busy={callBusy}
             fil={timelineItems(candMsgs, candAppts, w.notes, s.stages, wi)}
             // Les pièces attendues à l'étape EN COURS : celles des autres
@@ -4074,7 +3182,9 @@ export default function App() {
               if (!f) { showFlash(false, 'Questionnaire introuvable — vérifiez Paramètres → Formulaires.'); return }
               setFormFill({ form: f, email: w.email, cand: w.name })
             }}
-            onRenvoyer={() => { if (wst) void sendStageEmail(w, wst, wi, { noEmail: `Renseignez l'e-mail de ${w.name} pour lui renvoyer ce message.` }) }}
+            /* Renvoyer : e-mail, SMS ou WhatsApp, avec ou sans questionnaire —
+               la fenêtre de choix que seul l'ancien tiroir savait ouvrir. */
+            onRenvoyer={() => setResendIdx(wi)}
             /* Les modèles reliés à cette étape — générer un DIP ou une
                convention est quotidien, ça n'a pas à vivre dans un autre écran. */
             modeles={wst ? templates
@@ -4128,7 +3238,9 @@ export default function App() {
                la fiche montre l'étape suivante, on recommence. La fermer
                laissait réapparaître l'ancien tiroir resté ouvert dessous. */
             onEncore={() => { void advanceStage() }}
-            onStop={() => { setRequal(w.name) }}
+            onStop={() => ouvrirArret('stop')}
+            onCloturer={() => ouvrirArret('abouti')}
+            bloque={blockedByReq ? `${missingReq + missingReqMods} élément${missingReq + missingReqMods > 1 ? 's' : ''} requis manquant${missingReq + missingReqMods > 1 ? 's' : ''} à cette étape (documents ou questionnaire).` : ''}
             onAppel={(issue) => logCall(issue)}
             onEcrire={() => { if (wst) void sendStageEmail(w, wst, wi) }}
             onRdv={(quand, lieu, typeRdv) => {
@@ -4173,6 +3285,94 @@ export default function App() {
           />
         )
       })()}
+      {/* ARRÊT / CLÔTURE — au-dessus de la fiche (240) : il s'ouvre depuis elle.
+          C'était la seule fenêtre capable de prévenir le candidat, mais elle
+          s'affichait SOUS la fiche (130) : on cliquait « Arrêter » ailleurs
+          et rien ne semblait se passer. */}
+      {cd && s.showClosure && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div onClick={() => set({ showClosure: false })} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.46)', backdropFilter: 'blur(3px)' }} />
+          <div style={{ position: 'relative', width: 'min(460px,96vw)', background: '#FCFBF8', borderRadius: 16, boxShadow: '0 24px 60px rgba(28,59,46,.26)', overflow: 'hidden', animation: 'crmUp .25s ease' }}>
+            <div style={{ padding: '24px 24px 0' }}>
+              <span style={{ width: 44, height: 44, borderRadius: 12, background: '#E7F2EA', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}><CheckCircle big /></span>
+              {/* Fil du wizard : « pourquoi » puis « prévenir ». Sans e-mail
+                  connu, le second temps n'existe pas — on ne l'affiche pas. */}
+              {cd.email && closureKind === 'stop' && (
+                <div style={{ display: 'flex', alignItems: 'center', marginBottom: 14 }}>
+                  {([['Pourquoi', closureStep === 'why'], ['Prévenir le candidat', closureStep === 'mail']] as const).map(([lbl, on], i) => (
+                    <span key={lbl} style={{ display: 'contents' }}>
+                      {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.14)', margin: '0 9px' }} />}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap', color: on ? '#232220' : i === 0 ? '#5C5950' : '#B8B2A8' }}>
+                        <span style={{ width: 19, height: 19, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 700, background: on ? '#9B2C2C' : i === 0 ? '#E7F2EA' : '#E4DFD6', color: on ? '#fff' : i === 0 ? '#1A6629' : '#8A847C' }}>{!on && i === 0 ? '✓' : i + 1}</span>
+                        {lbl}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 6 }}>{closureStep === 'mail' ? 'Prévenir le candidat' : closureKind === 'abouti' ? 'Clôturer — parcours abouti' : 'Arrêter le parcours'}</div>
+              <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#8A847C', marginBottom: 18 }}>Le parcours de <b style={{ color: '#232220', fontWeight: 600 }}>{cd.name}</b> sera {closureKind === 'abouti' ? 'clôturé' : 'arrêté'} à l'étape « {mStage!.name} ». Indiquez le motif et, si besoin, une note : ils rejoignent le fil, avec la date et votre nom.</div>
+              <div style={{ display: closureStep === 'why' ? undefined : 'none' }}>
+              <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>{closureKind === 'abouti' ? 'Motif *' : "Motif d'arrêt *"}</label>
+              <select className="crm-in" value={s.closureReason} onChange={(e) => set({ closureReason: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', marginBottom: 14, appearance: 'auto' }}>
+                <option value="">— Choisir un motif —</option>
+                {(settings?.closureReasons?.length ? settings.closureReasons : CLOSURE_REASONS).map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
+              {/* Même assistant ✨ que la zone d'annotations : corrige et met en
+                  forme la note de clôture avant l'arrêt du parcours. */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                <label style={{ fontSize: '12px', color: '#8A847C' }}>Note de clôture</label>
+                <button
+                  disabled={notePolishing || !s.closureNote.trim()}
+                  onClick={async () => {
+                    const t = s.closureNote.trim(); if (!t || notePolishing) return
+                    setNotePolishing(true)
+                    const r = await polishNote(t)
+                    setNotePolishing(false)
+                    if (r.text) set({ closureNote: r.text })
+                    else showFlash(false, r.error?.startsWith('ai_not_configured') ? 'IA non configurée — renseignez la clé dans les Paramètres.' : 'Correction indisponible pour le moment — réessayez.')
+                  }}
+                  title="Corriger l'orthographe et mettre en forme la note (IA)"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(35,34,32,.15)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '4px 10px', fontSize: '11px', fontWeight: 600, cursor: notePolishing || !s.closureNote.trim() ? 'default' : 'pointer', fontFamily: 'inherit', opacity: notePolishing || !s.closureNote.trim() ? .5 : 1 }}>
+                  ✨ {notePolishing ? 'Correction…' : 'Corriger'}
+                </button>
+              </div>
+              <textarea className="crm-in" rows={4} value={s.closureNote} onChange={(e) => set({ closureNote: e.target.value })} placeholder="Ex. : Boutique ouverte le 12/09 — dossier complet. Ou : financement refusé par la banque le 03/07." style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
+              </div>
+              {cd.email && closureKind === 'stop' && (
+                <div style={{ display: closureStep === 'mail' ? undefined : 'none' }}>
+                  <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.55, marginBottom: 12 }}>
+                    Motif retenu : <b style={{ color: '#232220' }}>{s.closureReason || '—'}</b>. Un candidat qu'on arrête sans le prévenir revient tôt ou tard demander où en est son dossier.
+                  </div>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '13px', color: '#232220', fontWeight: 500, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={stopMail} onChange={(e) => setStopMail(e.target.checked)} style={{ width: 15, height: 15, accentColor: ACCENT }} />
+                    Envoyer un e-mail d'information au candidat
+                  </label>
+                  {stopMail && (
+                    <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <select className="crm-in" value={stopTpl} onChange={(e) => pickStopTemplate(e.target.value)} style={{ ...drawerInput, fontSize: '13px', appearance: 'auto' }}>
+                        <option value="">— Template d'e-mail prédéfini —</option>
+                        {closureTemplates.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
+                      </select>
+                      <input className="crm-in" value={stopSubject} onChange={(e) => setStopSubject(e.target.value)} placeholder="Objet de l'e-mail" style={{ ...drawerInput, fontSize: '13px' }} />
+                      <textarea className="crm-in" rows={5} value={stopBody} onChange={(e) => setStopBody(e.target.value)} placeholder="Choisissez un template ou rédigez le message…" style={{ ...drawerInput, fontSize: '13px', lineHeight: 1.5, resize: 'vertical' }} />
+                      {!settings?.smtpConfigured && <div style={{ fontSize: '11.5px', color: '#9B2C2C' }}>E-mail non connecté : le message sera enregistré en brouillon dans la Messagerie.</div>}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 10, padding: '18px 24px 22px' }}>
+              <button onClick={() => closureStep === 'mail' ? setClosureStep('why') : set({ showClosure: false })} style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer' }}>{closureStep === 'mail' ? '‹ Retour' : 'Annuler'}</button>
+              {/* Sans e-mail connu, il n'y a rien à préparer : on confirme
+                  directement depuis le premier écran. */}
+              {closureStep === 'why' && cd.email && closureKind === 'stop'
+                ? <button className="crm-cta" onClick={() => { suggestStopTemplate(s.closureReason); setClosureStep('mail') }} disabled={!s.closureReason.trim()} style={{ flex: 1, background: s.closureReason.trim() ? '#232220' : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default' }}>Continuer →</button>
+                : <button className="crm-cta" onClick={confirmClosure} disabled={!s.closureReason.trim()} style={{ flex: 1, background: s.closureReason.trim() ? (closureKind === 'abouti' ? '#1A6629' : '#9B2C2C') : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', transition: 'filter .2s' }}>{closureKind === 'abouti' ? 'Clôturer le dossier' : stopMail && cd.email ? "Arrêter & envoyer l'e-mail" : "Arrêter sans prévenir"}</button>}
+            </div>
+          </div>
+        </div>
+      )}
       {addOpen && (
         <AddCandidateModal
           campaigns={campaigns}
@@ -4251,38 +3451,6 @@ export default function App() {
             }} />
         )
       })()}
-      {/* Requalification d'un contact — depuis la liste, sans ouvrir sa fiche. */}
-      {requal && (
-        <RequalifyModal
-          candidate={requal}
-          currentStatus={s.candidates.find((c) => c.name === requal)?.leadStatus ?? ''}
-          reasons={settings?.closureReasons?.length ? settings.closureReasons : CLOSURE_REASONS}
-          onClose={() => setRequal(null)}
-          onConfirm={(o: RequalifyOutcome) => {
-            const who = requal
-            setRequal(null)
-            const by = user?.name || user?.email || ''
-            if (o.kind === 'stop') {
-              set((st) => ({ candidates: st.candidates.map((c) => (c.name === who
-                ? { ...c, closed: true, closureReason: o.reason, closureNote: o.note, closedDate: today(), closedStageIdx: clamp(c.stageIdx, N), closedBy: by, waiting: false }
-                : c)) }))
-              // Dossier arrêté : sa fiche n'a plus lieu d'être ouverte.
-              fermerParcours()
-              showFlash(true, `Parcours de ${who} arrêté — ${o.reason}. Retrouvez-le dans les Archives.`)
-            } else {
-              set((st) => ({ candidates: st.candidates.map((c) => (c.name === who ? { ...c, leadStatus: o.status } : c)) }))
-              showFlash(true, `${who} requalifié — ${o.status}.`)
-            }
-            // La trace : un dossier qui change de nature sans note est un
-            // dossier qu'on ne saura plus expliquer dans trois mois.
-            void sendMessage({
-              prospect: who, direction: 'entrant', channel: 'note',
-              subject: o.kind === 'stop' ? `Parcours arrêté — ${o.reason}` : `Requalifié — ${o.status}`,
-              body: o.note || (o.kind === 'stop' ? 'Arrêt sans commentaire.' : 'Requalification sans commentaire.'),
-              tags: ['Requalification'],
-            }).then(() => { if (cd?.name === who) void listMessages({ prospect: who }).then((r) => setCandMsgs(r.messages)) })
-          }} />
-      )}
       {/* Bascule contact → candidat : on change de mode de travail, pas
           seulement de statut. Un bandeau discret le dirait mal ; on s'arrête
           une seconde pour l'annoncer, et on propose la suite. */}
@@ -4306,7 +3474,7 @@ export default function App() {
         </div>
       )}
       {flash && (
-        <div onClick={() => setFlash(null)} style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 200, maxWidth: 'min(560px, 92vw)', background: flash.ok ? '#12321F' : '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 18px', fontSize: '13.5px', fontWeight: 500, lineHeight: 1.5, boxShadow: '0 12px 32px rgba(20,19,18,.28)', cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, animation: 'crmUp .2s ease' }}>
+        <div onClick={() => setFlash(null)} style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 300, maxWidth: 'min(560px, 92vw)', background: flash.ok ? '#12321F' : '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 18px', fontSize: '13.5px', fontWeight: 500, lineHeight: 1.5, boxShadow: '0 12px 32px rgba(20,19,18,.28)', cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, animation: 'crmUp .2s ease' }}>
           <span style={{ flex: '0 0 auto', marginTop: 1 }}>{flash.ok ? '✓' : '⚠'}</span>
           <span>{flash.msg}</span>
         </div>
@@ -4329,41 +3497,6 @@ export default function App() {
 
 
 /* ===== rendez-vous requis par l'étape (alimente le Module 5 + Google Agenda) ===== */
-function StageAppointmentCard({ candidate, candidateEmail, stage, locations }: { candidate: string; candidateEmail?: string; stage: Stage; locations: AppLocation[] }) {
-  const durMin = stage.apptDurationMin ?? 60
-  const durLabel = durMin % 60 === 0 ? `${durMin / 60} h` : `${durMin} min`
-  // Date proposée dans les paramètres de l'étape → pré-remplit le sélecteur (heure par défaut 09:00).
-  const [when, setWhen] = useState(stage.apptDate ? `${stage.apptDate}T09:00` : '')
-  const [confirming, setConfirming] = useState(false)
-  const [done, setDone] = useState<{ ok: boolean; msg: string } | null>(null)
-
-  return (
-    <div style={{ background: '#EEF2FA', border: '1px solid rgba(63,91,122,.2)', borderRadius: 14, padding: '15px 18px', marginBottom: 24 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 4 }}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3F5B7A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
-        {/* L'étape peut n'exiger aucun rendez-vous : la carte reste proposée
-            (branche « on prend rendez-vous ») mais ne le dit pas « requis ». */}
-        <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#2E4763' }}>{stage.needsAppointment ? 'Rendez-vous requis à cette étape' : 'Rendez-vous pour cette étape'}</span>
-      </div>
-      <div style={{ fontSize: '12.5px', color: '#5C6B7A', marginBottom: 12 }}>
-        Durée&nbsp;: <b>{durLabel}</b>{stage.apptLocation ? <> · Lieu&nbsp;: <b>{stage.apptLocation}</b></> : ''}
-      </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <FrDateTimeInput value={when} onChange={setWhen} style={{ flex: '1 1 220px' }} />
-        <button onClick={() => { if (!when) { setDone({ ok: false, msg: 'Choisissez une date et une heure.' }); return } setDone(null); setConfirming(true) }}
-          style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Planifier…</button>
-      </div>
-      {done && <div style={{ fontSize: '12px', fontWeight: 500, marginTop: 9, color: done.ok ? '#1A6629' : '#9B2C2C' }}>{done.ok ? '✓ ' : '⚠ '}{done.msg}</div>}
-      {confirming && (
-        <AppointmentConfirmModal
-          candidate={candidate} candidateEmail={candidateEmail} stage={stage} when={when} durMin={durMin} locations={locations}
-          onClose={() => setConfirming(false)}
-          onDone={(msg) => { setConfirming(false); setDone({ ok: true, msg }); setWhen('') }}
-        />
-      )}
-    </div>
-  )
-}
 
 /**
  * Modale de validation d'un rendez-vous (#8) — toute date ajoutée y passe.
@@ -5318,24 +4451,6 @@ function ApptColorPicker({ name, settings, onSettings }: { name: string; setting
   )
 }
 
-/** Bulle d'aide réutilisable — petit « i » qui déplie une explication du process. */
-function Help({ title, children, align = 'left' }: { title?: string; children: React.ReactNode; align?: 'left' | 'right' }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <span style={{ position: 'relative', display: 'inline-flex', verticalAlign: 'middle' }}>
-      <button onClick={() => setOpen((v) => !v)} title="Aide" aria-label="Aide" style={{ width: 19, height: 19, borderRadius: '50%', border: '1px solid ' + (open ? ACCENT : 'rgba(35,34,32,.28)'), background: open ? ACCENT : '#fff', color: open ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '11.5px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
-      {open && (
-        <>
-          <span onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 79 }} />
-          <span style={{ position: 'absolute', top: 'calc(100% + 8px)', [align]: 0, zIndex: 80, width: 'min(360px, 82vw)', background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, boxShadow: '0 12px 32px rgba(28,26,24,.16)', padding: '13px 15px', fontSize: '12.5px', lineHeight: 1.6, color: '#5C5950', fontWeight: 400, textAlign: 'left' }}>
-            {title && <span style={{ display: 'block', fontWeight: 700, color: '#232220', marginBottom: 5 }}>{title}</span>}
-            {children}
-          </span>
-        </>
-      )}
-    </span>
-  )
-}
 
 /** Bouton étoile pour épingler / désépingler une annotation. Plein = épinglée. */
 function StarToggle({ on, onClick }: { on: boolean; onClick: () => void }) {
@@ -5347,33 +4462,6 @@ function StarToggle({ on, onClick }: { on: boolean; onClick: () => void }) {
   )
 }
 
-/** Notes épinglées (★) — mises à part du fil d'activité. Retirer l'étoile
- *  renvoie la note dans le fil. Les autres annotations vivent dans le fil
- *  d'activité (voir CandidateTimeline). */
-function PinnedNotes({ notes, onToggleStar }: { notes: Note[]; onToggleStar: (idx: number) => void }) {
-  const pinned = notes.map((n, i) => ({ n, i })).filter((x) => x.n.starred)
-  if (pinned.length === 0) return null
-  return (
-    <section style={{ marginBottom: 22 }}>
-      <SectionHead icon={<><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.8 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z" /></>}>Notes épinglées</SectionHead>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {pinned.map(({ n, i }) => (
-          <div key={i} style={{ background: '#FFFDF5', border: '1px solid rgba(224,168,30,.32)', borderRadius: 12, padding: '11px 13px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
-              {n.type === 'appel' && <CallDot ok={n.subType === 'repondu'} size={20} />}
-              <span style={{ fontSize: '12px', fontWeight: 600, color: '#232220' }}>{n.author}</span>
-              <span style={{ fontSize: '11px', color: '#B8B2A8' }}>{n.date}</span>
-              <span style={{ flex: 1 }} />
-              <span style={n.private ? notePrivBadge : notePubBadge}>{n.private ? <><LockTiny />Privée</> : <><EyeTiny />Publique</>}</span>
-              <StarToggle on onClick={() => onToggleStar(i)} />
-            </div>
-            <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#5C5950' }}>{n.text}</div>
-          </div>
-        ))}
-      </div>
-    </section>
-  )
-}
 
 /** Fil d'activité (e-mails, rendez-vous) regroupé par étape du parcours, en
  *  sections repliables. Un e-mail est rattaché à l'étape dont il porte le nom
@@ -5402,10 +4490,15 @@ function timelineItems(messages: Message[], appointments: Appointment[], notes: 
     // l'étiquette « SMS ». Le dire, sinon il se lit « E-mail envoyé » et
     // personne ne sait plus par quel canal le candidat a été touché.
     const isSms = (m.tags ?? []).includes('SMS')
+    // Une note interne (appel consigné, arrêt du parcours) n'est pas un e-mail
+    // reçu : elle se lisait « E-mail reçu » dans le fil. On montre son texte.
+    const isNote = m.channel === 'note'
+    const texteNote = (m.body || '').trim()
     items.push({
-      icon: isSms ? '📱' : inb ? '📥' : prio ? '🎯' : '📤',
+      icon: isNote ? '✎' : isSms ? '📱' : inb ? '📥' : prio ? '🎯' : '📤',
       title: m.subject || '(sans objet)',
-      sub: isSms ? 'SMS envoyé' : inb ? 'E-mail reçu' : prio ? `E-mail envoyé · modèle ${prio}` : 'E-mail envoyé',
+      sub: isNote ? (texteNote && texteNote !== m.subject ? (texteNote.length > 160 ? texteNote.slice(0, 157) + '…' : texteNote) : 'Note interne')
+        : isSms ? 'SMS envoyé' : inb ? 'E-mail reçu' : prio ? `E-mail envoyé · modèle ${prio}` : 'E-mail envoyé',
       when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0, stage: stageOf(m.tags),
     })
   }
@@ -5705,21 +4798,6 @@ function Drawer({ onClose, title, eyebrowText, children }: { onClose: () => void
         </div>
         <div style={{ padding: 24 }}>{children}</div>
       </div>
-    </div>
-  )
-}
-function ZoneCandRow({ c, i, stages, onOpen }: { c: Candidate; i: number; stages: Stage[]; onOpen: () => void }) {
-  const n = stages.length
-  const sidx = clamp(c.stageIdx, n)
-  const st = status(c, stages)
-  return (
-    <div onClick={onOpen} className="crm-row" style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', transition: 'background .18s' }}>
-      <span style={avatar(i, 30)}>{initials(c.name)}</span>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
-        <div style={{ fontSize: '11.5px', color: '#8A847C' }}>{stages[sidx].name} · {sidx + 1}/{n}</div>
-      </div>
-      <span style={{ width: 9, height: 9, borderRadius: '50%', background: st.dot, flex: '0 0 auto' }} />
     </div>
   )
 }

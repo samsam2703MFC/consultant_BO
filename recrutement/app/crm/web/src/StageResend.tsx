@@ -57,7 +57,7 @@ export function StageResendModal({
   const choisis = (Object.keys(coche) as ResendChannel[]).filter((k) => coche[k] && dispo(k))
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 150, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, fontFamily: FONT }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, fontFamily: FONT }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.45)' }} />
       <div style={{ position: 'relative', width: 'min(560px, 100%)', maxHeight: '86vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, boxShadow: '0 18px 50px rgba(28,25,22,.28)', color: '#232220' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '22px 24px 0' }}>

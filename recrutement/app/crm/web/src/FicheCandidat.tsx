@@ -11,8 +11,11 @@
  *     il fallait descendre pour savoir s'il manquait une pièce. Chaque onglet
  *     porte son compteur, ce qui répond à la question sans cliquer.
  *  3. Une seule DÉCISION, toujours au même endroit. La barre du bas ne bouge
- *     pas : on continue, ou on arrête. Elle remplace trois barres d'actions
- *     dispersées dans l'ancienne fiche.
+ *     pas : on valide (ou, à la dernière étape, on clôture), ou on arrête.
+ *
+ * C'est l'UNIQUE surface du parcours : l'ancien tiroir, l'ancienne modale
+ * d'étape et la fenêtre « Requalifier » ont été retirés — ils faisaient la
+ * même chose par trois chemins différents, et l'arrêt s'y perdait.
  */
 import { useState } from 'react'
 import type { Candidate, Stage, Phase } from './data'
@@ -46,11 +49,11 @@ export type Questionnaire = {
 /** Un modèle de document relié à l'étape, générable pour ce candidat. */
 export type ModeleDoc = { id: number; nom: string; auto: boolean }
 
-type Onglet = 'fil' | 'docs' | 'forms' | 'imm'
+type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
-  onEncore, onStop, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
+  onEncore, onStop, onCloturer, bloque = '', profil, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
   retenir = null,
 }: {
   /** « ★ Retenir pour <lieu> » : proposé quand la fiche vise un emplacement encore
@@ -65,7 +68,14 @@ export function FicheCandidat({
   modeles?: ModeleDoc[]
   busy?: boolean
   onEncore: () => void
+  /** Arrêter le parcours : ouvre LA fenêtre d'arrêt (motif, note, e-mail au candidat). */
   onStop: () => void
+  /** Dernière étape franchie : clôturer le dossier comme abouti. */
+  onCloturer?: () => void
+  /** Pourquoi on ne peut pas valider (pièces ou questionnaire requis manquants) ; '' = rien ne bloque. */
+  bloque?: string
+  /** Onglet « Profil » : identité, coordonnées, emplacement — rendu par le parent. */
+  profil?: React.ReactNode
   onAppel: (issue: 'repondu' | 'sans_reponse') => void
   onEcrire: () => void
   onRdv: (quand: string, lieu: string, type: 'telephone' | 'visio' | 'physique') => void
@@ -214,6 +224,12 @@ export function FicheCandidat({
             <Ligne icone="📞" texte={c.phone || '—'} />
             <Ligne icone="✉️" texte={c.email || '—'} />
             <Ligne icone="📍" texte={c.zone || 'En attente'} />
+            {profil && (
+              <button onClick={() => setOnglet('profil')}
+                style={{ border: 'none', background: 'none', padding: '4px 0 0', fontSize: '12px', fontWeight: 600, color: ACCENT, cursor: 'pointer', fontFamily: FONT }}>
+                Modifier le profil ›
+              </button>
+            )}
             <div style={{ height: 1, background: BD, margin: '16px 0' }} />
             <p style={lb}>Arrivée</p>
             <Ligne icone="🌐" texte={[(c.source || '').trim() || 'Saisie manuelle', c.createdAt ? jour(c.createdAt) : ''].filter(Boolean).join(' · ')} />
@@ -307,6 +323,7 @@ export function FicheCandidat({
               {/* L'immersion n'apparaît que si le parent sait la rendre : la
                   fiche reste utilisable telle quelle sans ce bloc. */}
               {immersion ? tab('imm', 'Immersion', immersionCount || undefined) : null}
+              {profil ? tab('profil', 'Profil') : null}
             </div>
 
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 20px' }}>
@@ -429,6 +446,7 @@ export function FicheCandidat({
               )}
 
               {onglet === 'imm' && immersion}
+              {onglet === 'profil' && profil}
               {onglet === 'forms' && (
                 forms.length === 0
                   ? <Vide texte="Aucun questionnaire à cette étape." />
@@ -492,7 +510,7 @@ export function FicheCandidat({
             ? (
               <>
                 <span style={{ fontSize: '12.5px', color: '#8A847C' }}>
-                  Parcours arrêté{c.closedDate ? ` le ${c.closedDate}` : ''}{c.closureReason ? ` — ${c.closureReason}` : ''}.
+                  {abouti ? 'Dossier clôturé' : 'Parcours arrêté'}{c.closedDate ? ` le ${c.closedDate}` : ''}{c.closureReason ? ` — ${c.closureReason}` : ''}.
                 </span>
                 {/* Rouvrir se faisait dans l'ancienne fiche détaillée : c'était
                     la dernière raison d'en sortir. */}
@@ -506,14 +524,19 @@ export function FicheCandidat({
             )
             : (
               <>
-                <button onClick={onEncore} disabled={busy || !suivante}
-                  style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 700, background: suivante ? ACCENT : '#C7C1B6', color: '#fff', cursor: busy || !suivante ? 'default' : 'pointer', fontFamily: FONT }}>
-                  ✓ {suivante ? `Valider l'étape ${ici + 1} → ${suivante.name}` : `Dernière étape du parcours`}
-                </button>
-                <button onClick={onStop} disabled={busy}
-                  style={{ borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 700, background: '#fff', border: '1px solid rgba(141,29,44,.32)', color: ACCENT, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
-                  ⛔ Arrêter le parcours
-                </button>
+                {/* Le geste du jour : valider l'étape, ou — à la dernière —
+                    clôturer le dossier. Un seul bouton plein, toujours à gauche. */}
+                {suivante ? (
+                  <button onClick={onEncore} disabled={busy || !!bloque} title={bloque || undefined}
+                    style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 700, background: bloque ? '#C7C1B6' : ACCENT, color: '#fff', cursor: busy || bloque ? 'default' : 'pointer', fontFamily: FONT }}>
+                    ✓ Valider l'étape {ici + 1} → {suivante.name}
+                  </button>
+                ) : (
+                  <button onClick={onCloturer} disabled={busy || !onCloturer || !!bloque} title={bloque || undefined}
+                    style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 700, background: bloque ? '#C7C1B6' : VERT, color: '#fff', cursor: busy || bloque ? 'default' : 'pointer', fontFamily: FONT }}>
+                    🏁 Clôturer — parcours abouti
+                  </button>
+                )}
                 {/* Le candidat final de l'emplacement : un seul geste ferme le lieu
                     aux autres et les prévient. Quand c'est fait, on le dit. */}
                 {retenir && !retenir.deja && (
@@ -525,11 +548,18 @@ export function FicheCandidat({
                 {retenir && retenir.deja && (
                   <span style={{ fontSize: '12px', fontWeight: 700, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '6px 12px' }}>★ Retenu(e) pour {retenir.lieu}</span>
                 )}
-                <span style={{ marginLeft: 'auto', fontSize: '12px', color: manquants > 0 ? AMBRE : '#8A847C' }}>
-                  {manquants > 0
-                    ? `${manquants} document${manquants > 1 ? 's' : ''} encore attendu${manquants > 1 ? 's' : ''}.`
-                    : "L'e-mail de l'étape suivante vous sera proposé à la relecture."}
+                <span style={{ flex: '1 1 0', minWidth: 0, fontSize: '12px', lineHeight: 1.4, color: bloque || manquants > 0 ? AMBRE : '#8A847C' }}>
+                  {bloque
+                    || (manquants > 0
+                      ? `${manquants} document${manquants > 1 ? 's' : ''} encore attendu${manquants > 1 ? 's' : ''}.`
+                      : suivante ? "L'e-mail de l'étape suivante vous sera proposé à la relecture." : '')}
                 </span>
+                {/* Arrêter : toujours présent, toujours à droite, jamais caché
+                    derrière un autre écran. */}
+                <button onClick={onStop} disabled={busy}
+                  style={{ marginLeft: 'auto', flex: '0 0 auto', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 700, background: '#fff', border: '1px solid rgba(141,29,44,.32)', color: ACCENT, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                  ⛔ Arrêter le parcours
+                </button>
               </>
             )}
         </div>
