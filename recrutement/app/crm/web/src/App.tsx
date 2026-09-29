@@ -4,8 +4,7 @@ import {
   initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
   freshness, freshTip, nowDb, sinceLabel, lastTouch,
   isCandidat, isContact, basculeIdx,
-  normalizePhases, DEFAULT_PHASES, lireCreneau,
-} from './data'
+  normalizePhases, DEFAULT_PHASES, lireCreneau, STATUTS_GARDER, GARDER_AUCUN } from './data'
 import { dueLabel } from './Priority'
 import Repertoire from './Repertoire'
 import { ParcoursLigne } from './ParcoursLigne'
@@ -502,6 +501,12 @@ export default function App() {
   // « stop » = arrêter le parcours ; « abouti » = clôturer un dossier réussi
   // (dernière étape). Même fenêtre, deux titres : le motif fait le reste.
   const [closureKind, setClosureKind] = useState<'stop' | 'abouti'>('stop')
+  // Dans la fenêtre d'arrêt : arrêter (Archives) ou « le garder autrement »
+  // (statut + rappel éventuel, parcours ouvert). Arrêter reste le choix par
+  // défaut : c'est le bouton sur lequel on a cliqué.
+  const [arretMode, setArretMode] = useState<'arreter' | 'garder'>('arreter')
+  const [garderStatut, setGarderStatut] = useState('')
+  const [garderQuand, setGarderQuand] = useState('')
   const [stopTpl, setStopTpl] = useState('')
   const [stopSubject, setStopSubject] = useState('')
   const [stopBody, setStopBody] = useState('')
@@ -559,7 +564,11 @@ export default function App() {
   // L'arrêt du parcours repart de son premier écran, sans traîner le message
   // préparé pour le candidat précédent.
   useEffect(() => {
-    if (s.showClosure) { setClosureStep('why'); setStopMail(false); setStopTpl(''); setStopSubject(''); setStopBody('') }
+    if (s.showClosure) {
+      setClosureStep('why'); setStopMail(false); setStopTpl(''); setStopSubject(''); setStopBody('')
+      setArretMode('arreter'); setGarderQuand('')
+      setGarderStatut(STATUTS_GARDER.some((x) => x.value === cd?.leadStatus) ? (cd?.leadStatus ?? '') : '')
+    }
   }, [s.showClosure, s.openCand])
   // Visionneuse de documents du panneau d'étape : repartir fermée à chaque ouverture.
   useEffect(() => { setOpenDocTpl(null); setDocVals({}) }, [s.stageModalOpen, s.viewStage, s.openCand])
@@ -1431,6 +1440,38 @@ export default function App() {
       else if (res.ok) showFlash(false, `Parcours arrêté. E-mail enregistré en ${res.status} (Messagerie).`)
       else showFlash(false, `Parcours arrêté. Échec de l'e-mail : ${res.error || 'erreur'}.`)
     }
+  }
+  /**
+   * « Le garder autrement » : le parcours reste ouvert, on note ce qu'on fait
+   * du dossier (newsletter, à recontacter…) et, si une date est donnée, on pose
+   * le rappel — c'est lui qui le fera revenir dans la file du jour.
+   */
+  const confirmGarder = async () => {
+    const c = cd
+    if (!c || !garderStatut) return
+    const retirer = garderStatut === GARDER_AUCUN
+    const statut = retirer ? '' : garderStatut
+    const avant = (c.leadStatus ?? '').trim()
+    const note = s.closureNote.trim()
+    const quand = garderQuand
+    patchCand((x) => { x.leadStatus = statut; x.lastActivityAt = nowDb() })
+    set({ showClosure: false, closureNote: '', closureReason: '' })
+    void sendMessage({
+      prospect: c.name, direction: 'entrant', channel: 'note',
+      subject: retirer ? `Statut retiré${avant ? ` — ${avant}` : ''}` : `Gardé autrement — ${statut}`,
+      body: note || 'Sans commentaire.', tags: ['Requalification'],
+    }).then(() => listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages)))
+    let suffixe = ''
+    if (quand) {
+      const due = quand.replace('T', ' ') + ':00'
+      const rest = await createReminder(c.name, due, retirer ? 'Reprendre contact' : `${statut} — reprendre contact`)
+      if (!rest) { showFlash(false, `Statut enregistré, mais le rappel de ${c.name} n'a pas pu être posé. Posez-le depuis la fiche.`); return }
+      setReminders(rest)
+      suffixe = ` Rappel posé : ${dueLabel(due)}.`
+    }
+    showFlash(true, retirer
+      ? `Statut retiré pour ${c.name} — le parcours continue normalement.${suffixe}`
+      : `${c.name} gardé autrement — ${statut}. Le parcours reste ouvert.${suffixe}`)
   }
   // Templates d'arrêt (surchargeables via settings), et remplissage objet/corps.
   const closureTemplates = settings?.closureTemplates?.length ? settings.closureTemplates : CLOSURE_TEMPLATES
@@ -3292,12 +3333,24 @@ export default function App() {
       {cd && s.showClosure && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div onClick={() => set({ showClosure: false })} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.46)', backdropFilter: 'blur(3px)' }} />
-          <div style={{ position: 'relative', width: 'min(460px,96vw)', background: '#FCFBF8', borderRadius: 16, boxShadow: '0 24px 60px rgba(28,59,46,.26)', overflow: 'hidden', animation: 'crmUp .25s ease' }}>
+          <div style={{ position: 'relative', width: 'min(460px,96vw)', maxHeight: 'calc(100vh - 40px)', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, boxShadow: '0 24px 60px rgba(28,59,46,.26)', animation: 'crmUp .25s ease' }}>
             <div style={{ padding: '24px 24px 0' }}>
               <span style={{ width: 44, height: 44, borderRadius: 12, background: '#E7F2EA', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}><CheckCircle big /></span>
+              {/* Arrêter, ou le garder autrement : deux issues à la même
+                  question (« on ne le fait plus avancer »). Une seule fenêtre. */}
+              {closureKind === 'stop' && closureStep === 'why' && (
+                <div role="tablist" style={{ display: 'flex', gap: 4, background: '#F1ECE4', borderRadius: 12, padding: 4, marginBottom: 16 }}>
+                  {([['arreter', '■ Arrêter', 'Le dossier rejoint les Archives, avec son motif.'], ['garder', '↻ Le garder autrement', 'Pas de parcours actif pour l’instant, sans couper le lien.']] as const).map(([k, lbl, aide]) => (
+                    <button key={k} role="tab" aria-selected={arretMode === k} onClick={() => setArretMode(k)} title={aide}
+                      style={{ flex: 1, border: 'none', borderRadius: 9, padding: '9px 10px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', background: arretMode === k ? '#fff' : 'transparent', color: arretMode === k ? (k === 'arreter' ? '#9B2C2C' : ACCENT) : '#8A847C', boxShadow: arretMode === k ? '0 1px 3px rgba(35,34,32,.14)' : 'none' }}>
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              )}
               {/* Fil du wizard : « pourquoi » puis « prévenir ». Sans e-mail
                   connu, le second temps n'existe pas — on ne l'affiche pas. */}
-              {cd.email && closureKind === 'stop' && (
+              {cd.email && closureKind === 'stop' && arretMode === 'arreter' && (
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: 14 }}>
                   {([['Pourquoi', closureStep === 'why'], ['Prévenir le candidat', closureStep === 'mail']] as const).map(([lbl, on], i) => (
                     <span key={lbl} style={{ display: 'contents' }}>
@@ -3310,18 +3363,46 @@ export default function App() {
                   ))}
                 </div>
               )}
-              <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 6 }}>{closureStep === 'mail' ? 'Prévenir le candidat' : closureKind === 'abouti' ? 'Clôturer — parcours abouti' : 'Arrêter le parcours'}</div>
-              <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#8A847C', marginBottom: 18 }}>Le parcours de <b style={{ color: '#232220', fontWeight: 600 }}>{cd.name}</b> sera {closureKind === 'abouti' ? 'clôturé' : 'arrêté'} à l'étape « {mStage!.name} ». Indiquez le motif et, si besoin, une note : ils rejoignent le fil, avec la date et votre nom.</div>
+              <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 6 }}>{closureStep === 'mail' ? 'Prévenir le candidat' : closureKind === 'abouti' ? 'Clôturer — parcours abouti' : arretMode === 'garder' ? 'Le garder autrement' : 'Arrêter le parcours'}</div>
+              <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#8A847C', marginBottom: 18 }}>
+                {closureKind === 'stop' && arretMode === 'garder'
+                  ? <>Le parcours de <b style={{ color: '#232220', fontWeight: 600 }}>{cd.name}</b> reste ouvert à l'étape « {mStage!.name} », sans avancer. Dites ce qu'on en fait et, si besoin, quand reprendre contact.</>
+                  : <>Le parcours de <b style={{ color: '#232220', fontWeight: 600 }}>{cd.name}</b> sera {closureKind === 'abouti' ? 'clôturé' : 'arrêté'} à l'étape « {mStage!.name} ». Indiquez le motif et, si besoin, une note : ils rejoignent le fil, avec la date et votre nom.</>}
+              </div>
               <div style={{ display: closureStep === 'why' ? undefined : 'none' }}>
-              <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>{closureKind === 'abouti' ? 'Motif *' : "Motif d'arrêt *"}</label>
-              <select className="crm-in" value={s.closureReason} onChange={(e) => set({ closureReason: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', marginBottom: 14, appearance: 'auto' }}>
-                <option value="">— Choisir un motif —</option>
-                {(settings?.closureReasons?.length ? settings.closureReasons : CLOSURE_REASONS).map((r) => <option key={r} value={r}>{r}</option>)}
-              </select>
+              {(closureKind === 'abouti' || arretMode === 'arreter') ? (
+                <>
+                  <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>{closureKind === 'abouti' ? 'Motif *' : "Motif d'arrêt *"}</label>
+                  <select className="crm-in" value={s.closureReason} onChange={(e) => set({ closureReason: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', marginBottom: 14, appearance: 'auto' }}>
+                    <option value="">— Choisir un motif —</option>
+                    {(settings?.closureReasons?.length ? settings.closureReasons : CLOSURE_REASONS).map((r) => <option key={r} value={r}>{r}</option>)}
+                  </select>
+                </>
+              ) : (
+                <div style={{ marginBottom: 14 }}>
+                  <div style={{ fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Que devient ce dossier ? *</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                    {[...STATUTS_GARDER, ...(cd.leadStatus ? [{ value: GARDER_AUCUN, hint: `Retire « ${cd.leadStatus} » : le parcours continue normalement.` }] : [])].map((r) => {
+                      const on = garderStatut === r.value
+                      return (
+                        <label key={r.value} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer', background: on ? '#F9F8F5' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.28)' : 'rgba(35,34,32,.12)'), borderRadius: 11, padding: '9px 12px' }}>
+                          <input type="radio" name="garder-statut" checked={on} onChange={() => setGarderStatut(r.value)} style={{ marginTop: 3, accentColor: ACCENT }} />
+                          <span style={{ minWidth: 0 }}>
+                            <span style={{ fontSize: '13px', fontWeight: 600, color: '#232220' }}>{r.value === GARDER_AUCUN ? 'Aucun statut' : r.value}{r.value === cd.leadStatus ? <span style={{ fontWeight: 500, color: '#8A847C' }}> · actuel</span> : null}</span>
+                            <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', lineHeight: 1.45, marginTop: 1 }}>{r.hint}</span>
+                          </span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                  <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', margin: '12px 0 6px' }}>Reprendre contact le <span style={{ color: '#B8B2A8' }}>· facultatif, pose un rappel</span></label>
+                  <input type="datetime-local" className="crm-in" value={garderQuand} onChange={(e) => setGarderQuand(e.target.value)} style={{ ...drawerInput, fontSize: '13.5px' }} />
+                </div>
+              )}
               {/* Même assistant ✨ que la zone d'annotations : corrige et met en
                   forme la note de clôture avant l'arrêt du parcours. */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                <label style={{ fontSize: '12px', color: '#8A847C' }}>Note de clôture</label>
+                <label style={{ fontSize: '12px', color: '#8A847C' }}>{closureKind === 'stop' && arretMode === 'garder' ? "Ce qu'il faut retenir" : 'Note de clôture'}</label>
                 <button
                   disabled={notePolishing || !s.closureNote.trim()}
                   onClick={async () => {
@@ -3337,9 +3418,9 @@ export default function App() {
                   ✨ {notePolishing ? 'Correction…' : 'Corriger'}
                 </button>
               </div>
-              <textarea className="crm-in" rows={4} value={s.closureNote} onChange={(e) => set({ closureNote: e.target.value })} placeholder="Ex. : Boutique ouverte le 12/09 — dossier complet. Ou : financement refusé par la banque le 03/07." style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
+              <textarea className="crm-in" rows={4} value={s.closureNote} onChange={(e) => set({ closureNote: e.target.value })} placeholder={closureKind === 'stop' && arretMode === 'garder' ? 'Ex. : Projet décalé à 2027, attend la vente de sa maison.' : 'Ex. : Boutique ouverte le 12/09 — dossier complet. Ou : financement refusé par la banque le 03/07.'} style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
               </div>
-              {cd.email && closureKind === 'stop' && (
+              {cd.email && closureKind === 'stop' && arretMode === 'arreter' && (
                 <div style={{ display: closureStep === 'mail' ? undefined : 'none' }}>
                   <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.55, marginBottom: 12 }}>
                     Motif retenu : <b style={{ color: '#232220' }}>{s.closureReason || '—'}</b>. Un candidat qu'on arrête sans le prévenir revient tôt ou tard demander où en est son dossier.
@@ -3366,7 +3447,9 @@ export default function App() {
               <button onClick={() => closureStep === 'mail' ? setClosureStep('why') : set({ showClosure: false })} style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer' }}>{closureStep === 'mail' ? '‹ Retour' : 'Annuler'}</button>
               {/* Sans e-mail connu, il n'y a rien à préparer : on confirme
                   directement depuis le premier écran. */}
-              {closureStep === 'why' && cd.email && closureKind === 'stop'
+              {closureKind === 'stop' && arretMode === 'garder'
+                ? <button className="crm-cta" onClick={() => void confirmGarder()} disabled={!garderStatut} style={{ flex: 1, background: garderStatut ? ACCENT : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: garderStatut ? 'pointer' : 'default' }}>{garderQuand ? 'Enregistrer et poser le rappel' : 'Enregistrer'}</button>
+                : closureStep === 'why' && cd.email && closureKind === 'stop'
                 ? <button className="crm-cta" onClick={() => { suggestStopTemplate(s.closureReason); setClosureStep('mail') }} disabled={!s.closureReason.trim()} style={{ flex: 1, background: s.closureReason.trim() ? '#232220' : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default' }}>Continuer →</button>
                 : <button className="crm-cta" onClick={confirmClosure} disabled={!s.closureReason.trim()} style={{ flex: 1, background: s.closureReason.trim() ? (closureKind === 'abouti' ? '#1A6629' : '#9B2C2C') : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', transition: 'filter .2s' }}>{closureKind === 'abouti' ? 'Clôturer le dossier' : stopMail && cd.email ? "Arrêter & envoyer l'e-mail" : "Arrêter sans prévenir"}</button>}
             </div>

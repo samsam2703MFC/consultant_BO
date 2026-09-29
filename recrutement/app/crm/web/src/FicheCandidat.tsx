@@ -187,7 +187,17 @@ export function FicheCandidat({
           <button onClick={onClose} style={{ border: 'none', background: 'none', fontSize: '12.5px', fontWeight: 600, color: '#8A847C', cursor: 'pointer', fontFamily: FONT, padding: 0 }}>‹ Parcours</button>
           <span style={{ width: 40, height: 40, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 700, flex: '0 0 auto' }}>{initiales}</span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '18px', fontWeight: 700, letterSpacing: '-.01em' }}>{c.name}</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+              <span style={{ fontSize: '18px', fontWeight: 700, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{c.name}</span>
+              {/* Statut du dossier (« gardé autrement », immersion GO…) : il
+                  était enregistré mais plus affiché nulle part. */}
+              {c.leadStatus && !clos && (
+                <span title="Statut du dossier — se change par « Arrêter le parcours » → « Le garder autrement »."
+                  style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 700, color: AMBRE, background: '#FBF6EC', border: '1px solid rgba(138,98,21,.22)', borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>
+                  {c.leadStatus}
+                </span>
+              )}
+            </div>
             <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {(c.zone || 'Emplacement en attente')}{c.createdAt ? ` · dossier ouvert le ${jour(c.createdAt)}` : ''}
             </div>

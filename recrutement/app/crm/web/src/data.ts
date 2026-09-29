@@ -133,6 +133,19 @@ export const CLOSURE_REASONS = [
   'Autre',
 ]
 /** Clôture « aboutie » (succès) vs abandon : la boutique a ouvert. */
+/**
+ * « Le garder autrement » (fenêtre d'arrêt) : ce qu'on fait d'un candidat
+ * qu'on ne fait plus avancer, sans couper le lien. Le parcours reste OUVERT ;
+ * seul `leadStatus` change, et une note datée rejoint le fil.
+ */
+export const STATUTS_GARDER = [
+  { value: 'Newsletter', hint: 'On garde le lien par la newsletter, sans parcours actif.' },
+  { value: 'À recontacter', hint: 'Le projet tient, mais plus tard — on reprendra contact.' },
+  { value: 'Mauvais moment', hint: 'Intéressé, indisponible aujourd’hui (financement, emploi…).' },
+  { value: 'Profil à revoir', hint: 'À reprendre quand un élément du dossier aura changé.' },
+]
+/** Choix « retirer le statut » : proposé seulement quand le dossier en porte un. */
+export const GARDER_AUCUN = '__aucun__'
 export const isSuccessClosure = (r?: string) => !!r && /abouti|ouverte/i.test(r)
 /** Candidat converti : parcours abouti (boutique ouverte) ou statut « Converti ». */
 export const isConverted = (c: Candidate) => isSuccessClosure(c.closureReason) || /converti/i.test(c.leadStatus || '')

@@ -56,6 +56,15 @@
   facultatif). Rendue **au-dessus** de la fiche (z-index 250 > 240) — à 130
   elle s'ouvrait dessous, invisible. Elle pose une note « Arrêt parcours »
   dans le fil. La fiche reste ouverte et propose « Rouvrir le parcours ».
+- **« Le garder autrement »** vit DANS cette fenêtre (onglet à côté de
+  « Arrêter », qui reste le choix par défaut) : Newsletter · À recontacter ·
+  Mauvais moment · Profil à revoir (`STATUTS_GARDER`, `data.ts`). Le parcours
+  reste **ouvert** ; seul `leadStatus` change (`confirmGarder`), une note
+  « Requalification » rejoint le fil, et une date facultative pose un rappel
+  — c'est lui qui ramène le dossier dans « En cours ». « Aucun statut »
+  (`GARDER_AUCUN`) retire le statut. Le statut s'affiche en pastille à côté
+  du nom sur la fiche (il était enregistré mais plus montré nulle part — y
+  compris « RDV conjoint à planifier » posé par l'immersion).
 - Onglet **Profil** de la fiche = ce que faisait « voir la fiche » dans le
   tiroir : prénom/nom (renommage serveur), e-mail, téléphone, CP, sexe, âge,
   couleur agenda, journal d'activité, emplacement visé, impression du suivi.
