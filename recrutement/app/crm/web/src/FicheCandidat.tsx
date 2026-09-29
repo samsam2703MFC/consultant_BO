@@ -28,7 +28,9 @@ const AMBRE = '#8A6215'
 const BD = 'rgba(35,34,32,.09)'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 
-export type FilItem = { icon: string; title: string; sub: string; when: string }
+/** Une ligne du fil. `note` : c'est une annotation (index dans c.notes) —
+ *  elle peut alors être épinglée en tête du fil, ou désépinglée. */
+export type FilItem = { icon: string; title: string; sub: string; when: string; note?: { idx: number; private?: boolean; starred?: boolean } }
 /** Une pièce attendue à l'étape en cours. */
 export type PieceDoc = { nom: string; requis: boolean; recu: boolean; quand?: string }
 /**
@@ -53,7 +55,7 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
-  onEncore, onStop, onCloturer, bloque = '', profil, onAppel, onEcrire, onRdv, onNote, onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
+  onEncore, onStop, onCloturer, bloque = '', profil, onAppel, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
   retenir = null,
 }: {
   /** « ★ Retenir pour <lieu> » : proposé quand la fiche vise un emplacement encore
@@ -78,8 +80,19 @@ export function FicheCandidat({
   profil?: React.ReactNode
   onAppel: (issue: 'repondu' | 'sans_reponse') => void
   onEcrire: () => void
-  onRdv: (quand: string, lieu: string, type: 'telephone' | 'visio' | 'physique') => void
-  onNote: (texte: string) => void
+  /** Poser un rendez-vous : ouvre LA fenêtre complète (type, visio, accueil,
+   *  confirmation au candidat) — la fiche ne garde pas de saisie réduite. */
+  onRdv: () => void
+  /** Ajouter une annotation ; `prive` = interne (défaut), sinon publique. */
+  onNote: (texte: string, prive: boolean) => void
+  /** ✨ Corriger l'orthographe et la mise en forme d'une note (IA). */
+  onPolir?: (texte: string) => Promise<{ text?: string; error?: string }>
+  /** Épingler / désépingler une annotation (index dans c.notes). */
+  onEpingler?: (idx: number) => void
+  /** Imprimer le dossier complet (dossier clos : motif, note, auteur). */
+  onImprimerDossier?: () => void
+  /** Nom de l'étape où le parcours s'est arrêté (dossier clos). */
+  etapeArret?: string
   /** Poser un rappel interne : quand, et pourquoi. */
   onPlanifier: (quand: string, motif: string) => void
   /** Le rappel ouvert le plus proche, s'il y en a un. */
@@ -118,7 +131,11 @@ export function FicheCandidat({
   const [onglet, setOnglet] = useState<Onglet>('fil')
   const [noteOuverte, setNoteOuverte] = useState(false)
   const [note, setNote] = useState('')
-  const [rdvOuvert, setRdvOuvert] = useState(false)
+  // Privée par défaut, comme l'ancien panneau d'étape : une remarque interne
+  // ne doit pas sortir « publique » par simple oubli.
+  const [notePrivee, setNotePrivee] = useState(true)
+  const [polissage, setPolissage] = useState(false)
+  const [erreurPolir, setErreurPolir] = useState('')
   const [formOuvert, setFormOuvert] = useState<number | null>(null)
   const rappelEnRetard = !!rappel?.retard
   const [traiteOuvert, setTraiteOuvert] = useState(false)
@@ -134,9 +151,6 @@ export function FicheCandidat({
   const [rappelOuvert, setRappelOuvert] = useState(false)
   const [rappelQuand, setRappelQuand] = useState('')
   const [rappelMotif, setRappelMotif] = useState('')
-  const [quand, setQuand] = useState('')
-  const [lieu, setLieu] = useState('')
-  const [typeRdv, setTypeRdv] = useState<'telephone' | 'visio' | 'physique'>('physique')
 
   const N = stages.length
   const ici = clamp(c.stageIdx, N)
@@ -155,11 +169,16 @@ export function FicheCandidat({
   const poserNote = () => {
     const t = note.trim()
     if (!t) { setNoteOuverte(false); return }
-    onNote(t); setNote(''); setNoteOuverte(false)
+    onNote(t, notePrivee); setNote(''); setNoteOuverte(false); setNotePrivee(true); setErreurPolir('')
   }
-  const poserRdv = () => {
-    if (!quand) { setRdvOuvert(false); return }
-    onRdv(quand, lieu.trim(), typeRdv); setQuand(''); setLieu(''); setRdvOuvert(false)
+  const polir = async () => {
+    const t = note.trim()
+    if (!t || !onPolir || polissage) return
+    setPolissage(true); setErreurPolir('')
+    const r = await onPolir(t)
+    setPolissage(false)
+    if (r.text) setNote(r.text)
+    else setErreurPolir(r.error?.startsWith('ai_not_configured') ? 'IA non configurée — renseignez la clé dans les Paramètres.' : 'Correction indisponible pour le moment — réessayez.')
   }
 
   const lb: React.CSSProperties = { fontSize: '10px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, margin: '0 0 8px' }
@@ -214,9 +233,9 @@ export function FicheCandidat({
             {/* Les étapes franchies étaient cliquables depuis toujours, mais
                 rien ne le disait : l'info-bulle ne se découvre qu'en passant
                 dessus, donc jamais. On l'écrit. */}
-            {onVue && ici > 0 && !consultation && (
+            {onVue && !consultation && !clos && (
               <p style={{ margin: '7px 0 0', fontSize: '11px', color: '#8A847C' }}>
-                Cliquez une étape franchie pour la consulter et lui renvoyer son e-mail.
+                Cliquez une étape pour la consulter : ses pièces, ses questionnaires, et son e-mail à (r)envoyer.
               </p>
             )}
           </div>
@@ -342,7 +361,7 @@ export function FicheCandidat({
               {consultation && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#EFEDF6', border: '1px solid rgba(75,63,122,.2)', borderRadius: 10, padding: '10px 13px', marginBottom: 12 }}>
                   <span style={{ fontSize: '12.5px', color: '#4B3F7A', fontWeight: 600 }}>
-                    Consultation de l'étape {vueIdx + 1} · {etape?.name} — déjà franchie.
+                    Consultation de l'étape {vueIdx + 1} · {etape?.name} — {vueIdx < ici ? 'déjà franchie' : 'à venir : le candidat reste à l’étape ' + (ici + 1)}.
                   </span>
                   {onVue && (
                     <button onClick={() => onVue(null)}
@@ -371,42 +390,66 @@ export function FicheCandidat({
                       style={consultation ? { ...chip, borderColor: 'rgba(75,63,122,.35)', color: '#4B3F7A', fontWeight: 600 } : chip}>
                       ↻ Renvoyer l'e-mail{consultation ? ` de l'étape ${vueIdx + 1}` : ''}
                     </button>
-                    <button onClick={() => setRdvOuvert((v) => !v)} style={chip}>📅 Rendez-vous</button>
+                    {/* Un rendez-vous ouvre LA fenêtre complète (type, visio,
+                        accueil, confirmation au candidat) : la saisie réduite
+                        qui vivait ici n'envoyait rien au candidat. */}
+                    <button onClick={onRdv} style={chip}>📅 Rendez-vous</button>
                     <button onClick={() => setNoteOuverte((v) => !v)} style={chip}>✎ Note</button>
                   </div>
-                  {rdvOuvert && (
-                    <div style={{ display: 'flex', gap: 7, marginBottom: 12, flexWrap: 'wrap' }}>
-                      <input autoFocus type="datetime-local" value={quand} onChange={(e) => setQuand(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') poserRdv(); if (e.key === 'Escape') setRdvOuvert(false) }}
-                        style={{ ...champ, flex: '0 0 210px' }} />
-                      <select value={typeRdv} onChange={(e) => setTypeRdv(e.target.value as typeof typeRdv)} style={{ ...champ, flex: '0 0 auto', cursor: 'pointer' }}>
-                        <option value="physique">📍 Sur place</option>
-                        <option value="telephone">📞 Téléphone</option>
-                        <option value="visio">💻 Visio</option>
-                      </select>
-                      <input value={lieu} onChange={(e) => setLieu(e.target.value)} placeholder="Lieu (facultatif)"
-                        onKeyDown={(e) => { if (e.key === 'Enter') poserRdv(); if (e.key === 'Escape') setRdvOuvert(false) }}
-                        style={{ ...champ, flex: 1, minWidth: 120 }} />
-                      <button onClick={poserRdv} style={{ ...chip, background: '#232220', borderColor: '#232220', color: '#fff' }}>Poser</button>
-                    </div>
-                  )}
                   {noteOuverte && (
-                    <div style={{ display: 'flex', gap: 7, marginBottom: 12 }}>
-                      <input autoFocus value={note} onChange={(e) => setNote(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') poserNote(); if (e.key === 'Escape') { setNote(''); setNoteOuverte(false) } }}
-                        placeholder="Ce qu'il faut retenir…" style={{ ...champ, flex: 1, minWidth: 0 }} />
-                      <button onClick={poserNote} style={{ ...chip, background: '#232220', borderColor: '#232220', color: '#fff' }}>Ajouter</button>
+                    <div style={{ border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff', padding: 10, marginBottom: 12 }}>
+                      <textarea autoFocus rows={2} value={note} onChange={(e) => setNote(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); poserNote() }
+                          if (e.key === 'Escape') { setNote(''); setNoteOuverte(false) }
+                        }}
+                        placeholder="Ce qu'il faut retenir… (Entrée pour ajouter, Maj+Entrée pour aller à la ligne)"
+                        style={{ ...champ, width: '100%', boxSizing: 'border-box', resize: 'vertical', lineHeight: 1.5, border: 'none', padding: '4px 2px', outline: 'none' }} />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', marginTop: 6 }}>
+                        {/* Privée = interne à l'équipe ; publique = peut figurer
+                            sur les documents de suivi imprimés. */}
+                        <div role="radiogroup" aria-label="Visibilité de la note" style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 999, padding: 3 }}>
+                          {([[true, '🔒 Privée'], [false, '👁 Publique']] as const).map(([v, lbl]) => (
+                            <button key={String(v)} role="radio" aria-checked={notePrivee === v} onClick={() => setNotePrivee(v)}
+                              title={v ? 'Interne à l’équipe — jamais sur un document remis au candidat.' : 'Peut figurer sur le document de suivi imprimé.'}
+                              style={{ border: 'none', borderRadius: 999, padding: '5px 11px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: FONT, background: notePrivee === v ? '#fff' : 'transparent', color: notePrivee === v ? '#232220' : '#8A847C', boxShadow: notePrivee === v ? '0 1px 2px rgba(35,34,32,.14)' : 'none' }}>
+                              {lbl}
+                            </button>
+                          ))}
+                        </div>
+                        {onPolir && (
+                          <button onClick={() => void polir()} disabled={polissage || !note.trim()} title="Corriger l'orthographe et mettre en forme la note (IA)"
+                            style={{ ...chip, padding: '5px 11px', fontSize: '11.5px', opacity: polissage || !note.trim() ? 0.5 : 1, cursor: polissage || !note.trim() ? 'default' : 'pointer' }}>
+                            ✨ {polissage ? 'Correction…' : 'Corriger'}
+                          </button>
+                        )}
+                        <span style={{ flex: 1 }} />
+                        <button onClick={() => { setNote(''); setNoteOuverte(false); setErreurPolir('') }} style={{ ...chip, padding: '6px 12px' }}>Annuler</button>
+                        <button onClick={poserNote} disabled={!note.trim()} style={{ ...chip, padding: '6px 14px', background: note.trim() ? '#232220' : '#C7C1B6', borderColor: note.trim() ? '#232220' : '#C7C1B6', color: '#fff', cursor: note.trim() ? 'pointer' : 'default' }}>Ajouter</button>
+                      </div>
+                      {erreurPolir && <div style={{ fontSize: '11.5px', color: '#9B2C2C', marginTop: 6 }}>{erreurPolir}</div>}
                     </div>
                   )}
                   {fil.length === 0
                     ? <Vide texte="Rien d'échangé pour l'instant." />
                     : fil.map((f, i) => (
-                      <div key={i} style={{ display: 'flex', gap: 13, padding: '10px 0', fontSize: '13px', borderTop: i === 0 ? 'none' : '1px solid rgba(35,34,32,.07)' }}>
-                        <span style={{ flex: '0 0 88px', color: '#8A847C', fontSize: '12px' }}>{f.when}</span>
+                      <div key={i} style={{ display: 'flex', gap: 13, padding: '10px 0', fontSize: '13px', borderTop: i === 0 ? 'none' : '1px solid rgba(35,34,32,.07)', background: f.note?.starred ? '#FEFBF4' : undefined }}>
+                        <span style={{ flex: '0 0 88px', color: '#8A847C', fontSize: '12px' }}>{f.note?.starred ? <b style={{ color: AMBRE }}>★ Épinglée</b> : f.when}</span>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 600 }}>{f.icon} {f.title}</div>
+                          <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{f.icon} {f.title}</div>
                           {f.sub ? <div style={{ color: '#8A847C', fontSize: '12.5px', marginTop: 2 }}>{f.sub}</div> : null}
                         </div>
+                        {/* Colonne fixe : l'étoile reste alignée d'une ligne à
+                            l'autre, et n'existe que pour les annotations. */}
+                        <span style={{ flex: '0 0 auto', width: 30, display: 'flex', justifyContent: 'center' }}>
+                          {f.note && onEpingler && (
+                            <button onClick={() => onEpingler(f.note!.idx)} aria-pressed={!!f.note.starred}
+                              title={f.note.starred ? 'Désépingler — la note reprend sa place dans le fil' : 'Épingler en tête du fil'}
+                              style={{ width: 28, height: 28, borderRadius: 8, border: '1px solid ' + (f.note.starred ? 'rgba(138,98,21,.3)' : 'rgba(35,34,32,.12)'), background: f.note.starred ? '#FBF6EC' : '#fff', color: f.note.starred ? AMBRE : '#B8B2A8', cursor: 'pointer', fontSize: 14, lineHeight: 1, fontFamily: FONT, padding: 0 }}>
+                              {f.note.starred ? '★' : '☆'}
+                            </button>
+                          )}
+                        </span>
                       </div>
                     ))}
                 </>
@@ -519,14 +562,30 @@ export function FicheCandidat({
           {clos
             ? (
               <>
-                <span style={{ fontSize: '12.5px', color: '#8A847C' }}>
-                  {abouti ? 'Dossier clôturé' : 'Parcours arrêté'}{c.closedDate ? ` le ${c.closedDate}` : ''}{c.closureReason ? ` — ${c.closureReason}` : ''}.
+                {/* Pourquoi, où et par qui : un dossier clos sans ces trois
+                    réponses est un dossier qu'on ne sait plus expliquer. Les
+                    clôtures anciennes (et celles de « Retenir ») n'ont leur
+                    note QUE sur la fiche, pas dans le fil. */}
+                <span style={{ flex: '1 1 0', minWidth: 0, fontSize: '12.5px', color: '#8A847C', lineHeight: 1.45 }}>
+                  <b style={{ color: abouti ? VERT : ACCENT, fontWeight: 700 }}>{abouti ? 'Dossier clôturé' : 'Parcours arrêté'}</b>
+                  {c.closedDate ? ` le ${c.closedDate}` : ''}{c.closureReason ? ` — ${c.closureReason}` : ''}
+                  {etapeArret ? <> · à l'étape « {etapeArret} »</> : null}
+                  {c.closedBy ? <> · par {c.closedBy}</> : null}
+                  {c.closureNote?.trim()
+                    ? <span style={{ display: 'block', color: '#5C5950', marginTop: 2, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.closureNote.trim()}</span>
+                    : null}
                 </span>
+                {onImprimerDossier && (
+                  <button onClick={onImprimerDossier} title="Imprimer le dossier complet (étapes, documents, motif et note de clôture)"
+                    style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 10, padding: '10px 14px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: FONT }}>
+                    🖨 Imprimer le dossier
+                  </button>
+                )}
                 {/* Rouvrir se faisait dans l'ancienne fiche détaillée : c'était
                     la dernière raison d'en sortir. */}
                 {onRouvrir && (
                   <button onClick={onRouvrir} disabled={busy}
-                    style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 10, padding: '10px 16px', fontSize: '13px', fontWeight: 700, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                    style={{ flex: '0 0 auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 10, padding: '10px 16px', fontSize: '13px', fontWeight: 700, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                     ↺ Rouvrir le parcours
                   </button>
                 )}

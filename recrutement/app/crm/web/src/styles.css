@@ -166,6 +166,11 @@ button, input, select, textarea { font-family: inherit; }
 @media print {
   html, body { background: #fff !important; }
   .crm-app { display: none !important; }
+  /* La fiche candidat et ses fenêtres vivent HORS de .crm-app, en position
+     fixe : sans cette ligne, « Imprimer » depuis la fiche imprimait la fiche
+     par-dessus le document, sur chaque page. Tout ce qui est posé à la racine
+     de l'application s'éteint ; seule la zone d'impression reste. */
+  #root:has(> .crm-app) > *:not(.crm-print) { display: none !important; }
   .crm-print { display: block !important; }
   @page { margin: 16mm; }
 }

@@ -68,6 +68,24 @@
 - Onglet **Profil** de la fiche = ce que faisait « voir la fiche » dans le
   tiroir : prénom/nom (renommage serveur), e-mail, téléphone, CP, sexe, âge,
   couleur agenda, journal d'activité, emplacement visé, impression du suivi.
+- **Couches au-dessus de la fiche (240)** : toute fenêtre qu'on peut ouvrir
+  pendant qu'elle est affichée doit être à **250 ou plus** — arrêt, renvoi,
+  rendez-vous (`AppointmentConfirmModal`, ouvert par « 📅 Rendez-vous »),
+  réponses au questionnaire (255), « Écrire » (250), Retenir (260),
+  bannières de conflit d'enregistrement (280), toast (300). En dessous, elle
+  s'ouvre invisible. Échap ferme ces couches **une à la fois** avant la fiche,
+  et Échap dans un champ de la fiche quitte le champ, pas la fiche.
+- Changer de fiche remet à zéro la fenêtre d'arrêt, le renvoi et le
+  rendez-vous : sinon ils resurgissaient, pré-remplis, sur le candidat suivant.
+- Impression depuis la fiche : `#root:has(> .crm-app) > *:not(.crm-print)`
+  est masqué à l'impression (la fiche est en position fixe hors de `.crm-app`
+  et s'imprimait par-dessus chaque page).
+- Fil de la fiche : les notes **épinglées** y figurent en tête (★, colonne
+  fixe pour désépingler) ; une note est **privée par défaut**, ✨ Corriger
+  disponible. Les notes internes du fil partent en `direction: 'sortant'` et
+  `channel: 'note'` n'est jamais compté comme e-mail non lu.
+- Toutes les étapes se consultent depuis le rail, y compris **à venir**
+  (préparer ses pièces, envoyer son message en avance).
 - `wizCand` (fiche affichée) et `s.openCand` (données) doivent rester égaux :
   un effet ferme la fiche dès que `openCand` repasse à null (Échap,
   navigation), sinon ses boutons ne faisaient plus rien.

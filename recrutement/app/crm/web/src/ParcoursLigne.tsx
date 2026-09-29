@@ -60,9 +60,10 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
       {stages.map((st, i) => {
         const e = etat(i)
         const avant = i > 0 ? etat(i - 1) : null
-        // On ne consulte que ce qui est derrière : une étape à venir n'a rien
-        // à montrer, et la rendre cliquable laisserait croire le contraire.
-        const consultable = !!onEtape && i <= ici
+        // Toutes les étapes se consultent : une étape franchie pour relire et
+        // renvoyer son message, une étape À VENIR pour préparer ses pièces ou
+        // envoyer son message en avance (ce que faisait l'ancien tiroir).
+        const consultable = !!onEtape
         const consulte = actif != null && actif === i
         return (
           // Colonnes de largeur ÉGALE, trait en position absolue : c'est la
@@ -81,7 +82,7 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
               role={consultable ? 'button' : undefined}
               tabIndex={consultable ? 0 : undefined}
               onKeyDown={consultable ? (ev) => { if (ev.key === 'Enter') { ev.stopPropagation(); onEtape!(i) } } : undefined}
-              title={consultable ? `Voir l'étape ${i + 1} · ${st.name}` : undefined}
+              title={consultable ? `Voir l'étape ${i + 1} · ${st.name}${i > ici ? ' (à venir)' : ''}` : undefined}
               style={{
               position: 'relative', zIndex: 1,
               display: 'flex', alignItems: 'center', justifyContent: 'center',

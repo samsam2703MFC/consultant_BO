@@ -174,7 +174,7 @@ export default function Appointments({ candidates, stages, focusProspect, onFocu
           </div>
           {help && (
             <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 12, padding: '13px 16px', margin: '10px 0 0', maxWidth: '64ch', fontSize: '12.5px', lineHeight: 1.6, color: '#4A4458' }}>
-              <p style={{ margin: '0 0 6px' }}>Un rendez-vous se prend depuis la <b>fiche du candidat</b>, dans le panneau de l'étape qu'il prépare — il porte ainsi son étape, son titre et sa durée. Cet écran sert à <b>consulter, déplacer et annuler</b>.</p>
+              <p style={{ margin: '0 0 6px' }}>Un rendez-vous se prend depuis la <b>fiche du candidat</b>, bouton « 📅 Rendez-vous » — il porte ainsi son étape, son titre et sa durée, et la confirmation part au candidat. Cet écran sert à <b>consulter, déplacer et annuler</b>.</p>
               <p style={{ margin: '0 0 6px' }}>Le candidat reçoit une <b>invitation .ics par e-mail</b> quand il retient un créneau. {gcalConfigured ? <>Les rendez-vous sont <b>synchronisés dans Google Agenda</b>.</> : <>Google Agenda n'est pas connecté : rien n'y est synchronisé pour l'instant.</>}</p>
               <p style={{ margin: '0 0 6px' }}><b>Aucun rappel automatique n'est envoyé</b> — ni la veille, ni ailleurs. Ce qu'on veut ne pas oublier se note en rappel interne (bloc ci-dessous), qui ne part jamais au candidat.</p>
               <p style={{ margin: 0 }}>Basculez <b>Liste / 🗓 Agenda</b> pour voir l'agenda intégré (Semaine/Mois). Les <b>lieux</b> réutilisables se gèrent dans Paramètres.</p>
@@ -193,7 +193,7 @@ export default function Appointments({ candidates, stages, focusProspect, onFocu
           </span>
           <button style={btn()} onClick={async () => { setSettings(await getSettings()); setShowSettings(true) }}>⚙ Google Agenda</button>
           {/* Plus de création ici : un rendez-vous se prend depuis la fiche du
-              candidat, dans le panneau de l'étape qu'il prépare. Deux points de
+              candidat (« 📅 Rendez-vous », pour l'étape qu'il prépare). Deux points de
               saisie donnaient deux rendez-vous pour la même rencontre, et celui
               pris ici ne savait rien de l'étape. Cet écran voit, déplace, annule. */}
         </div>
@@ -239,7 +239,7 @@ export default function Appointments({ candidates, stages, focusProspect, onFocu
       ) : items.length === 0 ? (
         <div style={{ border: '1px dashed rgba(35,34,32,.18)', borderRadius: 14, padding: '40px 20px', textAlign: 'center', color: '#8A847C' }}>
           <div style={{ fontSize: '15px', fontWeight: 500, color: '#5C5950' }}>Aucun rendez-vous</div>
-          <div style={{ fontSize: '13.5px', marginTop: 6 }}>Ouvrez la fiche d'un candidat et planifiez depuis le panneau de l'étape suivante.</div>
+          <div style={{ fontSize: '13.5px', marginTop: 6 }}>Ouvrez la fiche d'un candidat et cliquez « 📅 Rendez-vous ».</div>
         </div>
       ) : (
         <>

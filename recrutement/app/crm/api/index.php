@@ -5265,7 +5265,9 @@ function msg_row(array $r): array
 /** Nombre d'e-mails reçus non lus (pastille de la Messagerie). */
 function msgs_unread_count(): int
 {
-    return (int) db()->query("SELECT COUNT(*) FROM crm_messages WHERE direction='entrant' AND read_at IS NULL AND hidden = 0")->fetchColumn();
+    // Une note interne (appel consigné, arrêt, requalification) n'est pas un
+    // e-mail reçu : elle ne doit jamais allumer le compteur de la Messagerie.
+    return (int) db()->query("SELECT COUNT(*) FROM crm_messages WHERE direction='entrant' AND channel <> 'note' AND read_at IS NULL AND hidden = 0")->fetchColumn();
 }
 
 /** Marque tous les e-mails reçus comme lus. */

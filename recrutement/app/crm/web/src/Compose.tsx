@@ -110,7 +110,9 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
   )
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+    /* 250 : « Écrire… » s'ouvre aussi par Ctrl+K pendant qu'une fiche (240) est
+       ouverte ; à égalité, la fiche peinte après la recouvrait. */
+    <div style={{ position: 'fixed', inset: 0, zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.46)', backdropFilter: 'blur(3px)' }} />
       <div style={{ position: 'relative', width: 'min(620px,96vw)', maxHeight: '88vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, boxShadow: '0 24px 60px rgba(28,59,46,.26)', animation: 'crmUp .22s ease', fontFamily: FONT, color: '#232220' }}>
         <div style={{ padding: '20px 22px 0' }}>

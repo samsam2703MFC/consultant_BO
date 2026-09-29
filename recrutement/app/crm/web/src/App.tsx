@@ -327,6 +327,11 @@ export default function App() {
   // file des rappels internes ouverts.
   /** Étape dont on renvoie le message depuis le fil (index), null = fermé. */
   const [resendIdx, setResendIdx] = useState<number | null>(null)
+  /** Rendez-vous posé depuis la fiche : LA fenêtre complète (type, visio,
+   *  personne d'accueil, durée de l'étape, confirmation au candidat avec
+   *  annexes). La fiche avait une saisie réduite qui n'envoyait rien au
+   *  candidat — deux formulaires pour un geste, dont un appauvri. */
+  const [rdvFiche, setRdvFiche] = useState<{ stageIdx: number } | null>(null)
   // « Retenir » : le candidat final d'un emplacement (modale RetenirCandidat).
   const [retenir, setRetenir] = useState<{ cand: Candidate; opp: Opportunity } | null>(null)
   /** Même lieu ? Par identifiant d'abord ; sinon par le libellé complet
@@ -512,7 +517,7 @@ export default function App() {
   const [stopBody, setStopBody] = useState('')
   const refreshUnreadMail = () => {
     listMessages().then((r) => setUnreadMailCands(new Set(
-      r.messages.filter((m) => m.direction === 'entrant' && m.read === false && m.prospect).map((m) => m.prospect as string),
+      r.messages.filter((m) => m.direction === 'entrant' && m.channel !== 'note' && m.read === false && m.prospect).map((m) => m.prospect as string),
     )))
   }
   /** Ouvre la messagerie filtrée sur la conversation du candidat. */
@@ -524,6 +529,10 @@ export default function App() {
     const idx = s.candidates.findIndex((c) => c.name === name)
     if (idx < 0) { showFlash(false, `Fiche introuvable pour « ${name} ».`); return }
     ouvrirParcours(idx)
+    // Un dossier déjà clos (abouti compris) ne se ré-arrête pas : on
+    // réécrivait son motif, sa date et son auteur. La fiche s'ouvre sur
+    // « Rouvrir », qui est le seul geste possible sur un dossier clos.
+    if (s.candidates[idx].closed) { showFlash(false, `Le dossier de ${name} est déjà clôturé — rouvrez-le d'abord si besoin.`); return }
     ouvrirArret('stop')
   }
 
@@ -645,12 +654,27 @@ export default function App() {
       if (guideOpenRef.current) { setGuideOpen(false); return }
       if (s.showClosure) { set({ showClosure: false }); return }
       if (openStageEmail != null) { setOpenStageEmail(null); return }
-      if (s.openCand != null) { fermerParcours(); return }
+      // Les fenêtres ouvertes PAR-DESSUS la fiche se ferment d'abord, une à
+      // la fois. Sans ces lignes, Échap fermait la fiche en dessous — et la
+      // fenêtre de renvoi resurgissait sur le candidat suivant.
+      if (retenir) return                        // RetenirCandidat gère Échap lui-même
+      if (resendIdx != null) { setResendIdx(null); return }
+      if (rdvFiche) { setRdvFiche(null); return }
+      if (formFill) { setFormFill(null); return }
+      if (answersView) { setAnswersView(null); return }
+      if (compose !== null) { setCompose(null); return }
+      if (s.openCand != null) {
+        // Échap dans un champ de la fiche (note, rendez-vous…) quitte le champ,
+        // pas la fiche : on perdait la saisie et le dossier d'un seul geste.
+        const t = e.target as HTMLElement | null
+        if (t && t.closest?.('input, textarea, select, [contenteditable="true"]')) { t.blur(); return }
+        fermerParcours(); return
+      }
       if (s.openIdx != null) { set({ openIdx: null }) }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [acctOpen, cmdOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx])
+  }, [acctOpen, cmdOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx, retenir, resendIdx, rdvFiche, formFill, answersView, compose])
 
   // ---- Recherche globale (candidats, e-mails, contrats, modèles) — débounce ----
   useEffect(() => {
@@ -743,8 +767,10 @@ export default function App() {
   useEffect(() => {
     if (!s.showClosure) return
     setStopTpl(''); setStopSubject(''); setStopBody('')
-    setStopMail(!!(cd?.email && settings?.smtpConfigured))
-  }, [s.showClosure])
+    // Seul l'arrêt prévient le candidat : une clôture « abouti » n'a pas
+    // d'écran « Prévenir », la case ne doit donc pas y être cochée d'office.
+    setStopMail(closureKind === 'stop' && !!(cd?.email && settings?.smtpConfigured))
+  }, [s.showClosure, closureKind])
   const newCandidates = seenReady.current ? s.candidates.filter((c) => !seen.has(candKey(c))).length : 0
   // Toujours le dernier état sous la main : l'enregistrement re-déclenché après
   // celui en vol part avec les modifications les plus récentes, jamais périmées.
@@ -1036,8 +1062,12 @@ export default function App() {
     return answeredForms.has(`${c.email.toLowerCase()}|${fid}`) ? 'repondu' : 'attente'
   }
 
-  const ouvrirParcours = (idx: number) => { setWizCand(idx); setFicheVue(null); set({ openCand: idx, stageModalOpen: false, viewStage: null }) }
-  const fermerParcours = () => { setWizCand(null); setFicheVue(null); set({ openCand: null }) }
+  // Changer de fiche, c'est repartir à blanc : la fenêtre d'arrêt et celle de
+  // renvoi appartiennent au candidat précédent. Restées ouvertes (ou en
+  // attente, invisibles), elles resurgissaient sur le suivant — pré-remplies
+  // avec son motif, sa note, l'étape à renvoyer.
+  const ouvrirParcours = (idx: number) => { setResendIdx(null); setRdvFiche(null); setWizCand(idx); setFicheVue(null); set({ openCand: idx, stageModalOpen: false, viewStage: null, showClosure: false, closureNote: '', closureReason: '' }) }
+  const fermerParcours = () => { setResendIdx(null); setRdvFiche(null); setWizCand(null); setFicheVue(null); set({ openCand: null, showClosure: false, closureNote: '', closureReason: '' }) }
   /** Arrêter (ou clôturer) : une seule fenêtre, ouverte depuis la fiche. */
   const ouvrirArret = (kind: 'stop' | 'abouti') => {
     setClosureKind(kind)
@@ -1047,8 +1077,15 @@ export default function App() {
   // (Échap, recherche, raccourcis de navigation) ferme aussi la fiche :
   // sinon elle restait affichée avec des boutons qui ne faisaient plus rien.
   useEffect(() => {
+    setResendIdx(null); setRdvFiche(null)
     if (s.openCand == null && wizCand != null) { setWizCand(null); setFicheVue(null) }
+    if (s.openCand == null && s.showClosure) set({ showClosure: false, closureNote: '', closureReason: '' })
   }, [s.openCand])
+  /** Nom du candidat dont la fiche est ouverte — pour qu'une réponse réseau
+   *  tardive ne remplisse pas le fil d'un AUTRE candidat ouvert entre-temps. */
+  const ficheNomRef = useRef<string | null>(null)
+  ficheNomRef.current = s.openCand != null ? s.candidates[s.openCand]?.name ?? null : null
+  const rafraichirFil = (nom: string) => listMessages({ prospect: nom }).then((r) => { if (ficheNomRef.current === nom) setCandMsgs(r.messages) })
 
   const submitNote = () => {
     const t = s.noteDraft.trim(); if (!t) return
@@ -1409,10 +1446,15 @@ export default function App() {
     const note = s.closureNote.trim()
     const by = user?.name || user?.email || ''
     const c = cd
+    // Le candidat n'est prévenu que sur le chemin « Arrêter » : la clôture
+    // « abouti » n'affiche ni la case ni le modèle. Sans ce garde-fou, un
+    // `stopMail` coché d'office (e-mail connu + SMTP branché) bloquait la
+    // clôture sur « choisissez un modèle » — sans case à décocher.
+    const mailPossible = closureKind === 'stop' && !!c?.email
     // « Prévenir le candidat » coché mais aucun modèle choisi : l'envoi était
     // abandonné en silence et le consultant croyait le message parti. On
     // contrôle AVANT d'arrêter le parcours, pour qu'il puisse corriger.
-    if (stopMail && c?.email && (stopSubject.trim() === '' || stopBody.trim() === '')) {
+    if (mailPossible && stopMail && (stopSubject.trim() === '' || stopBody.trim() === '')) {
       showFlash(false, "Choisissez un modèle d'e-mail (ou décochez « Prévenir le candidat ») avant de confirmer l'arrêt.")
       return
     }
@@ -1421,15 +1463,16 @@ export default function App() {
       x.closed = true; x.closureNote = note; x.closureReason = reason; x.closedDate = today()
       x.closedStageIdx = clamp(x.stageIdx, N); x.closedBy = by; x.waiting = false
     })
-    const send = stopMail && !!c?.email
+    const send = mailPossible && stopMail
     set({ showClosure: false, closureNote: '', closureReason: '' })
     // La trace dans le fil : un dossier qui s'arrête sans note est un dossier
-    // qu'on ne saura plus expliquer dans trois mois.
+    // qu'on ne saura plus expliquer dans trois mois. Note INTERNE : « sortant »,
+    // comme la note rapide — en « entrant » elle comptait comme un e-mail non lu.
     if (c) void sendMessage({
-      prospect: c.name, direction: 'entrant', channel: 'note',
+      prospect: c.name, direction: 'sortant', channel: 'note',
       subject: isSuccessClosure(reason) ? `Dossier clôturé — ${reason}` : `Parcours arrêté — ${reason}`,
       body: note || 'Sans commentaire.', tags: ['Arrêt parcours'],
-    }).then(() => listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages)))
+    }).then(() => rafraichirFil(c.name))
     if (!send && c) showFlash(true, isSuccessClosure(reason)
       ? `Dossier de ${c.name} clôturé — parcours abouti.`
       : `Parcours de ${c.name} arrêté — ${reason}. Il reste consultable (et réouvrable) depuis le Répertoire.`)
@@ -1457,10 +1500,10 @@ export default function App() {
     patchCand((x) => { x.leadStatus = statut; x.lastActivityAt = nowDb() })
     set({ showClosure: false, closureNote: '', closureReason: '' })
     void sendMessage({
-      prospect: c.name, direction: 'entrant', channel: 'note',
+      prospect: c.name, direction: 'sortant', channel: 'note',
       subject: retirer ? `Statut retiré${avant ? ` — ${avant}` : ''}` : `Gardé autrement — ${statut}`,
       body: note || 'Sans commentaire.', tags: ['Requalification'],
-    }).then(() => listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages)))
+    }).then(() => rafraichirFil(c.name))
     let suffixe = ''
     if (quand) {
       const due = quand.replace('T', ' ') + ':00'
@@ -2925,8 +2968,10 @@ export default function App() {
         </div>
       )}
       {/* Réponses d'un formulaire — ouverte d'un clic sur une pastille verte. */}
+      {/* 255 : au-dessus de la fiche (240), qu'ouvre aussi le lien
+          #candidat=…&form=… des e-mails « micro-module validé ». */}
       {answersView && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+        <div style={{ position: 'fixed', inset: 0, zIndex: 255, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div onClick={() => setAnswersView(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
           {/* Rendue hors du conteneur .crm-app : la police et la couleur doivent
               être redéclarées ici, comme sur les autres modales flottantes. */}
@@ -3054,11 +3099,12 @@ export default function App() {
       {wizCand != null && s.candidates[wizCand] && (() => {
         const w = s.candidates[wizCand]
         const wIci = clamp(w.stageIdx, N)
-        // L'étape que la fiche MONTRE : celle en cours, ou une étape passée
-        // qu'on consulte en cliquant sa pastille sur le rail. Tout ce que les
-        // onglets affichent en découle — sinon la consultation mentirait, en
-        // montrant les pièces de l'étape en cours sous le nom d'une autre.
-        const wi = ficheVue != null && ficheVue < wIci ? ficheVue : wIci
+        // L'étape que la fiche MONTRE : celle en cours, ou une autre (passée ou
+        // à venir) qu'on consulte en cliquant sa pastille sur le rail. Tout ce
+        // que les onglets affichent en découle — sinon la consultation
+        // mentirait, en montrant les pièces de l'étape en cours sous le nom
+        // d'une autre.
+        const wi = ficheVue != null && ficheVue >= 0 && ficheVue < N ? ficheVue : wIci
         const wst = s.stages[wi]
         return (
           <FicheCandidat
@@ -3103,9 +3149,14 @@ export default function App() {
                               const last = key === 'lastName' ? v : (w.lastName ?? '').trim()
                               const newName = `${first} ${last}`.trim()
                               if (!newName) { showFlash(false, 'Le candidat doit garder au moins un prénom ou un nom.'); return }
-                              const ok = await renameCandidate({ oldName: w.name, newName, firstName: first, lastName: last })
+                              const ancien = w.name
+                              const ok = await renameCandidate({ oldName: ancien, newName, firstName: first, lastName: last })
                               if (!ok) { showFlash(false, 'Renommage impossible — vérifiez la connexion.'); return }
-                              patchCand((c) => { c.firstName = first; c.lastName = last; c.name = newName })
+                              // Par l'ANCIEN nom, pas par la fiche ouverte : si la fiche a été
+                              // fermée (ou une autre ouverte) pendant la requête, patchCand
+                              // n'écrivait rien — ou renommait le mauvais candidat — et la
+                              // sauvegarde suivante réécrivait l'ancien nom côté serveur.
+                              set((st) => ({ candidates: st.candidates.map((c) => (c.name === ancien ? { ...c, firstName: first, lastName: last, name: newName } : c)) }))
                               showFlash(true, `Fiche renommée : ${newName} (rendez-vous, messages et documents suivent).`)
                             }}
                             style={{ width: '100%', boxSizing: 'border-box', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }} />
@@ -3179,7 +3230,16 @@ export default function App() {
                     </section>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 9, margin: '6px 0 12px', color: ACCENT }}><Pin /><span style={sectionLabel}>Emplacement visé</span></div>
-                <select className="crm-in" value={cdZoneCanonical || PENDING_ZONE} onChange={(e) => { const v = e.target.value; patchCand((c) => { c.zone = v }) }} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>
+                <select className="crm-in" value={cdZoneCanonical || PENDING_ZONE} onChange={(e) => {
+                  const v = e.target.value
+                  // Le libellé et l'identifiant bougent ENSEMBLE : « qui travaille
+                  // sur X ? » se lit par opp_id. Ne changer que le libellé laissait
+                  // le candidat rattaché à l'ancien emplacement (tuiles, Retenir).
+                  const actives = s.opportunities.filter((o) => !o.archived)
+                  const o = v === PENDING_ZONE ? null
+                    : actives.find((x) => oppName(x) === v) ?? actives.find((x) => zoneKey(oppName(x)) === zoneKey(v)) ?? null
+                  patchCand((c) => { c.zone = v; c.oppId = o ? o.id : null })
+                }} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>
                   <option value={PENDING_ZONE}>{PENDING_ZONE}</option>
                   {zoneOptions.map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
@@ -3284,22 +3344,25 @@ export default function App() {
             bloque={blockedByReq ? `${missingReq + missingReqMods} élément${missingReq + missingReqMods > 1 ? 's' : ''} requis manquant${missingReq + missingReqMods > 1 ? 's' : ''} à cette étape (documents ou questionnaire).` : ''}
             onAppel={(issue) => logCall(issue)}
             onEcrire={() => { if (wst) void sendStageEmail(w, wst, wi) }}
-            onRdv={(quand, lieu, typeRdv) => {
-              const debut = quand.replace('T', ' ') + ':00'
-              void saveAppointment(null, {
-                prospect: w.name, title: wst?.name ? `Rendez-vous · ${wst.name}` : 'Rendez-vous',
-                startsAt: debut, location: lieu || null, apptType: typeRdv,
-              }).then((id) => {
-                if (id == null) { showFlash(false, `Le rendez-vous de ${w.name} n'a pas pu être enregistré.`); return }
-                listAppointments(w.name).then((r) => setCandAppts(r.appointments))
-                patchCand((x) => { x.lastActivityAt = nowDb() })
-                showFlash(true, `Rendez-vous posé pour ${w.name} le ${dueLabel(debut)}${lieu ? ` · ${lieu}` : ''}.`)
-              })
+            /* Le rendez-vous se prend pour l'étape qui le demande : la suivante
+               si elle exige un rendez-vous (c'est elle qu'on prépare), sinon
+               l'étape affichée. */
+            onRdv={() => {
+              const suiv = wIci + 1 < N ? s.stages[wIci + 1] : null
+              setRdvFiche({ stageIdx: suiv?.needsAppointment && wi === wIci ? wIci + 1 : wi })
             }}
-            onNote={(texte) => {
+            /* Une note est PRIVÉE par défaut, comme dans l'ancien panneau
+               d'étape : la publier est un choix, pas un oubli. */
+            onNote={(texte, prive) => {
               const author = user?.name || user?.email || 'Consultant'
-              patchCand((x) => { x.notes = [{ text: texte, private: false, author, date: "à l'instant", stageIdx: wi } as Note, ...x.notes]; x.lastActivityAt = nowDb() })
+              patchCand((x) => { x.notes = [{ text: texte, private: prive, author, date: "à l'instant", stageIdx: wi } as Note, ...x.notes]; x.lastActivityAt = nowDb() })
             }}
+            onPolir={polishNote}
+            etapeArret={w.closed ? s.stages[clamp(stopStage(w), N)]?.name ?? '' : ''}
+            /* Le dossier complet (PrintDossier) ne s'imprimait plus qu'à
+               l'aveugle (Ctrl+P) : l'ancien tiroir portait son bouton. */
+            onImprimerDossier={() => { setPrintSuivi(false); window.setTimeout(() => window.print(), 60) }}
+            onEpingler={toggleNoteStar}
             onPlanifier={async (quand, motif) => {
               // Le rappel se pose SANS quitter la fiche : c'était la dernière
               // action qui la refermait pour ouvrir l'ancienne modale.
@@ -3323,6 +3386,29 @@ export default function App() {
                 : `« ${nom} » repasse en attente pour ${w.name}.`)
             }}
             onClose={fermerParcours}
+          />
+        )
+      })()}
+      {/* RENDEZ-VOUS depuis la fiche — la fenêtre complète, au-dessus d'elle. */}
+      {rdvFiche && cd && s.stages[rdvFiche.stageIdx] && (() => {
+        const stg = s.stages[rdvFiche.stageIdx]
+        // Demain 10 h par défaut : une date à corriger vaut mieux qu'un champ vide.
+        const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0)
+        const p = (x: number) => String(x).padStart(2, '0')
+        const demain = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+        const nom = cd.name
+        return (
+          <AppointmentConfirmModal
+            candidate={nom} candidateEmail={cd.email || undefined} stage={stg}
+            when={demain} durMin={stg.apptDurationMin ?? 60} locations={settings?.apptLocations ?? []}
+            onClose={() => setRdvFiche(null)}
+            onDone={(msg) => {
+              setRdvFiche(null)
+              showFlash(true, msg)
+              listAppointments(nom).then((r) => { if (ficheNomRef.current === nom) setCandAppts(r.appointments) })
+              rafraichirFil(nom)
+              patchCand((x) => { if (x.name === nom) x.lastActivityAt = nowDb() })
+            }}
           />
         )
       })()}
@@ -3563,13 +3649,16 @@ export default function App() {
         </div>
       )}
       {staleConflict ? (
-        <div style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 190, maxWidth: 'min(420px, 92vw)', background: '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 16px', fontSize: '13px', lineHeight: 1.55, boxShadow: '0 12px 32px rgba(20,19,18,.28)' }}>
+        /* 280 : la fiche (240) et ses fenêtres (250-260) sont l'endroit où l'on
+           travaille ; un conflit d'enregistrement caché dessous laissait
+           continuer à saisir des modifications qui ne partaient plus. */
+        <div style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 280, maxWidth: 'min(420px, 92vw)', background: '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 16px', fontSize: '13px', lineHeight: 1.55, boxShadow: '0 12px 32px rgba(20,19,18,.28)' }}>
           <div style={{ fontWeight: 700, marginBottom: 4 }}>⚠ Un autre consultant a enregistré</div>
           <div style={{ opacity: .88 }}>Pour ne pas effacer son travail, l'enregistrement automatique est suspendu. Rechargez l'état du serveur — vos modifications non enregistrées seront perdues.</div>
           <button onClick={reloadAfterConflict} style={{ marginTop: 10, background: '#fff', color: '#3A1417', border: 0, borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>Recharger l'état du serveur</button>
         </div>
       ) : saveErr && (
-        <div title="Vérifiez votre connexion — vos dernières modifications ne sont pas sauvegardées." style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 190, display: 'inline-flex', alignItems: 'center', gap: 8, background: '#3A1417', color: '#fff', borderRadius: 999, padding: '9px 15px', fontSize: '12.5px', fontWeight: 600, boxShadow: '0 8px 24px rgba(20,19,18,.28)' }}>
+        <div title="Vérifiez votre connexion — vos dernières modifications ne sont pas sauvegardées." style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 280, display: 'inline-flex', alignItems: 'center', gap: 8, background: '#3A1417', color: '#fff', borderRadius: 999, padding: '9px 15px', fontSize: '12.5px', fontWeight: 600, boxShadow: '0 8px 24px rgba(20,19,18,.28)' }}>
           <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#E38A3C', flex: '0 0 auto' }} />
           Non enregistré
         </div>
@@ -3655,7 +3744,8 @@ function AppointmentConfirmModal({ candidate, candidateEmail, stage, when, durMi
   const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 5 }
   const fld: React.CSSProperties = { ...drawerInput, fontSize: '14px' }
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+    /* 250 : elle s'ouvre depuis la fiche candidat (240) et doit passer devant. */
+    <div style={{ position: 'fixed', inset: 0, zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />
       <div style={{ position: 'relative', width: 'min(560px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, padding: '22px 22px 24px', boxShadow: '0 24px 60px rgba(28,25,22,.34)', animation: 'crmUp .22s ease', fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
@@ -4550,7 +4640,7 @@ function StarToggle({ on, onClick }: { on: boolean; onClick: () => void }) {
  *  sections repliables. Un e-mail est rattaché à l'étape dont il porte le nom
  *  en tag (les e-mails d'étape le portent) ; sinon il tombe dans « Hors étape ».
  *  Les rendez-vous suivent l'étape du candidat au moment où on l'ouvre. */
-type TimelineItem = { icon: string; title: string; sub: string; when: string; sort: number; stage: number; note?: { idx: number; private: boolean }; call?: boolean }
+type TimelineItem = { icon: string; title: string; sub: string; when: string; sort: number; stage: number; note?: { idx: number; private: boolean; starred?: boolean }; call?: boolean }
 
 /** Le fil d'un dossier, à plat et trié du plus récent au plus ancien.
  *  Extrait de CandidateTimeline pour que le ruban de décision montre
@@ -4596,8 +4686,10 @@ function timelineItems(messages: Message[], appointments: Appointment[], notes: 
   // elles sont rattachées (sinon « Hors étape »). Faute d'horodatage fiable, on
   // les place en tête de leur groupe, la plus récente d'abord (cd.notes est déjà
   // trié du plus récent au plus ancien). Les épinglées restent à part.
+  // Les ÉPINGLÉES vivent dans le même fil, en tête : la fiche est désormais le
+  // seul écran du candidat, et le bloc à part qui les montrait (ancien tiroir)
+  // a disparu — les filtrer ici les rendait invisibles, et indésépinglables.
   notes.forEach((n, gi) => {
-    if (n.starred) return
     const stage = (n.stageIdx != null && stages[n.stageIdx]) ? n.stageIdx : -1
     const isCall = n.type === 'appel'
     items.push({
@@ -4605,7 +4697,7 @@ function timelineItems(messages: Message[], appointments: Appointment[], notes: 
       // Appel : libellé court sur une ligne (le détail complet reste dans la note).
       title: isCall ? (n.subType === 'repondu' ? 'Appel — réponse obtenue' : 'Appel — pas de réponse') : n.text,
       sub: `${isCall ? 'Appel' : 'Note'} · ${n.author}${n.private ? ' · privée' : ''} · ${n.date}`,
-      when: '', sort: 9e15 - gi, stage, note: { idx: gi, private: n.private }, call: isCall ? n.subType === 'repondu' : undefined,
+      when: '', sort: (n.starred ? 9.5e15 : 9e15) - gi, stage, note: { idx: gi, private: n.private, starred: !!n.starred }, call: isCall ? n.subType === 'repondu' : undefined,
     })
   })
   items.sort((x, y) => y.sort - x.sort)

@@ -56,7 +56,8 @@ function Avatar({ name, size = 34 }: { name: string; size?: number }) {
 /** Qui afficher dans la liste : le prospect, sinon l'adresse, sinon le type. */
 const rowWho = (m: Message) => m.prospect || (m.direction === 'entrant' ? (m.from || 'Reçu') : (m.to || (m.channel === 'note' ? 'Note interne' : 'Envoyé')))
 const snippet = (m: Message) => m.body.split('\n').find((l) => l.trim())?.trim() ?? ''
-const isUnread = (m: Message) => m.direction === 'entrant' && m.read === false
+// Une note interne n'est pas un courrier à lire, même consignée en « entrant ».
+const isUnread = (m: Message) => m.direction === 'entrant' && m.channel !== 'note' && m.read === false
 
 export default function Messagerie({ candidates, user, onUnread, initialProspect }: { candidates: ProspectLite[]; user: string; onUnread?: (n: number) => void; initialProspect?: string | null }) {
   const [messages, setMessages] = useState<Message[]>([])

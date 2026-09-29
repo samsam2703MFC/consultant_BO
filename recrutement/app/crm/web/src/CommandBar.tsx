@@ -85,7 +85,8 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
       out.push({ group: g, cmd: { kind: 'fiche', candidate: cand.name, label: 'Ouvrir le dossier', icon: '📂' } })
       out.push({ group: g, cmd: { kind: 'compose', candidate: cand.name, label: 'Écrire…', icon: '✉' } })
       out.push({ group: g, cmd: { kind: 'rendezvous', candidate: cand.name, label: 'Planifier un rendez-vous', icon: '📅' } })
-      if (!isAbandoned(cand)) out.push({ group: g, cmd: { kind: 'stop', candidate: cand.name, label: 'Arrêter le parcours…', icon: '⛔' } })
+      // Pas d'« Arrêter » sur un dossier déjà clos — y compris un parcours abouti.
+      if (!isAbandoned(cand) && !cand.closed) out.push({ group: g, cmd: { kind: 'stop', candidate: cand.name, label: 'Arrêter le parcours…', icon: '⛔' } })
       return out
     }
     const n = norm(q.trim())
