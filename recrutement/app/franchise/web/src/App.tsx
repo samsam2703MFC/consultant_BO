@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import L_ from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { NL } from './i18n'
+import { EN, LANGS, detectLang, pick, rememberedLang, rememberLang, tr, type Lang } from './i18n'
 
 const RUBY = '#8D1D2C'
 const API = (import.meta.env.VITE_API_BASE as string) || './api'
@@ -32,25 +32,27 @@ const NAV = [
 
 // Boutiques du réseau. Aucun chiffre de performance ni nom d'exploitant n'est
 // affiché : seules les informations d'implantation réelles figurent ici.
+// [ville, clé de province, province en français, année, visuel, teinte, largeur]
+// — la province et « depuis » se traduisent, la ville reste un nom propre.
 const SHOPS = [
-  ['Halle', 'Brabant flamand · depuis 2016', 'croissant.png', '#F6E7D6', 118],
-  ['Corbais', 'Brabant wallon · depuis 2018', 'cake.png', '#EFE7DA', 118],
-  ['Gosselies', 'Hainaut · depuis 2020', 'bread-1.png', '#F1E3D0', 118],
-  ['Sombreffe', 'Namur · depuis 2019', 'savoury-tart.png', '#F5E9DC', 118],
+  ['Halle', 'prov.bf', 'Brabant flamand', 2016, 'croissant.png', '#F6E7D6', 118],
+  ['Corbais', 'prov.bw', 'Brabant wallon', 2018, 'cake.png', '#EFE7DA', 118],
+  ['Gosselies', 'prov.hainaut', 'Hainaut', 2020, 'bread-1.png', '#F1E3D0', 118],
+  ['Sombreffe', 'prov.namur', 'Namur', 2019, 'savoury-tart.png', '#F5E9DC', 118],
 ] as const
 
 // Diapositives du carrousel « En images » — servies par GET /photos (table
 // fl_photos, gérée depuis les paramètres du CRM). La liste ci-dessous ne sert
 // que si l'API est injoignable (aperçu statique). Une src en 'img/…' est un
 // visuel détouré sur fond teinté ; une src en '/…' est une photo plein cadre.
-type Photo = { src: string; tint: string; w: string; fr: string; sfr: string; nl: string; snl: string }
+type Photo = { src: string; tint: string; w: string; fr: string; sfr: string; nl: string; snl: string; en?: string; sen?: string }
 // Aucune photo de démonstration : le carrousel n'affiche que les photos
 // réellement téléversées depuis le CRM (GET /photos).
 const FALLBACK_PHOTOS: Photo[] = []
 
 // Vidéos du carrousel « En vidéo » — servies par GET /videos (table fl_videos,
 // 1 à 5 vidéos gérées depuis le CRM). Liste de secours pour l'aperçu hors ligne.
-type Video = { url: string; fr: string; sfr: string; nl: string; snl: string; portrait?: boolean }
+type Video = { url: string; fr: string; sfr: string; nl: string; snl: string; en?: string; sen?: string; portrait?: boolean }
 // Aucune vidéo de démonstration : seules les vidéos configurées dans le CRM
 // (GET /videos) s'affichent.
 const FALLBACK_VIDEOS: Video[] = []
@@ -60,43 +62,46 @@ const VID_BGS = ['linear-gradient(135deg,#3a2f2b,#1f1a18)', 'linear-gradient(135
 // Offre, chiffres clés et équipe : tant que rien n'est enregistré dans le CRM,
 // la page affiche ces défauts (le contenu historique) ; dès qu'un contenu est
 // enregistré, la page reflète exactement le back office.
-type OfferItem = { t: string; b: string; tNl?: string; bNl?: string; label?: string; labelNl?: string; accent?: boolean }
-type NumberItem = { value: number; suffix: string; suffixNl?: string; label: string; labelNl?: string }
-type NumbersContent = { items: NumberItem[]; note: string; noteNl?: string }
-type TeamMember = { avatar: string; name: string; role: string; roleNl?: string; photo?: string }
-type TeamGroup = { label: string; labelNl?: string; members: TeamMember[] }
+// Les champs « …En » ne sont pas saisis dans le CRM : le serveur les déduit du
+// français (GET …?lang=en, traduction mise en cache).
+type OfferItem = { t: string; b: string; tNl?: string; bNl?: string; tEn?: string; bEn?: string; label?: string; labelNl?: string; labelEn?: string; accent?: boolean }
+type NumberItem = { value: number; suffix: string; suffixNl?: string; suffixEn?: string; label: string; labelNl?: string; labelEn?: string }
+type NumbersContent = { items: NumberItem[]; note: string; noteNl?: string; noteEn?: string }
+type TeamMember = { avatar: string; name: string; role: string; roleNl?: string; roleEn?: string; photo?: string }
+type TeamGroup = { label: string; labelNl?: string; labelEn?: string; members: TeamMember[] }
 type LandingContent = { offer: OfferItem[] | null; numbers: NumbersContent | null; team: TeamGroup[] | null }
 
 const DEFAULT_OFFER: OfferItem[] = [
-  { t: 'Production 100 % interne', b: 'Des produits premium et artisanaux, exclusifs, préparés et livrés par le franchiseur. Vous vendez, nous produisons.', tNl: '100 % interne productie', bNl: 'Premium en ambachtelijke producten, exclusief, bereid en geleverd door de franchisegever. U verkoopt, wij produceren.' },
-  { t: 'Outil de gestion en temps réel', b: 'Franchise Buddy : pilotage financier quotidien, food-cost et planification, en un coup d’œil.', tNl: 'Beheertool in realtime', bNl: 'Franchise Buddy: dagelijkse financiële sturing, food-cost en planning, in één oogopslag.' },
-  { t: 'Accompagnement de bout en bout', b: "Un interlocuteur dédié, du premier contact jusqu'au jour de l'ouverture — et au-delà.", tNl: 'Begeleiding van a tot z', bNl: 'Een vaste contactpersoon, van het eerste contact tot de opening — en daarna.' },
-  { label: 'Financement facilité', labelNl: 'Vlotte financiering', t: "Démarrez dès 15 000 € d'apport", b: "Grâce à un système de prêts subordonnés accordés par le franchiseur, l'apport de départ peut descendre à 15 000 € — sous conditions, selon dossier (apport standard : 100 000 €).", tNl: 'Start vanaf 15.000 € inbreng', bNl: 'Dankzij een systeem van achtergestelde leningen van de franchisegever kan de startinbreng dalen tot 15.000 € — onder voorwaarden, afhankelijk van het dossier (standaardinbreng: 100.000 €).', accent: true },
-  { t: 'Marketing commun', b: "Une marque forte et des campagnes nationales, avec l'opportunité de communiquer localement.", tNl: 'Gemeenschappelijke marketing', bNl: 'Een sterk merk en nationale campagnes, met de kans om lokaal te communiceren.' },
-  { t: "Étude d'implantation experte", b: "Analyse d'emplacement par Geoconsulting, conforme à la loi Laruelle et au DIP.", tNl: 'Vestigingsstudie door experts', bNl: 'Locatieanalyse door Geoconsulting, conform de wet Laruelle en het DIP.' },
-  { t: 'Contrat éthique et transparent', b: 'Conforme à la Fédération Belge et Européenne de la Franchise.', tNl: 'Ethisch en transparant contract', bNl: 'Conform de Belgische en Europese Franchisefederatie.' },
-  { t: 'Suivi marketing par des agences de qualité', b: 'Un accompagnement marketing assuré par des agences partenaires reconnues, au service de votre boutique.', tNl: 'Marketingopvolging door kwaliteitsbureaus', bNl: 'Marketingbegeleiding door erkende partnerbureaus, ten dienste van uw winkel.' },
+  { t: 'Production 100 % interne', b: 'Des produits premium et artisanaux, exclusifs, préparés et livrés par le franchiseur. Vous vendez, nous produisons.', tNl: '100 % interne productie', bNl: 'Premium en ambachtelijke producten, exclusief, bereid en geleverd door de franchisegever. U verkoopt, wij produceren.', tEn: EN['offre.c1t'], bEn: EN['offre.c1b'] },
+  { t: 'Outil de gestion en temps réel', b: 'Franchise Buddy : pilotage financier quotidien, food-cost et planification, en un coup d’œil.', tNl: 'Beheertool in realtime', bNl: 'Franchise Buddy: dagelijkse financiële sturing, food-cost en planning, in één oogopslag.', tEn: EN['offre.c2t'], bEn: EN['offre.c2b'] },
+  { t: 'Accompagnement de bout en bout', b: "Un interlocuteur dédié, du premier contact jusqu'au jour de l'ouverture — et au-delà.", tNl: 'Begeleiding van a tot z', bNl: 'Een vaste contactpersoon, van het eerste contact tot de opening — en daarna.', tEn: EN['offre.c3t'], bEn: EN['offre.c3b'] },
+  { label: 'Financement facilité', labelNl: 'Vlotte financiering', t: "Démarrez dès 15 000 € d'apport", b: "Grâce à un système de prêts subordonnés accordés par le franchiseur, l'apport de départ peut descendre à 15 000 € — sous conditions, selon dossier (apport standard : 100 000 €).", tNl: 'Start vanaf 15.000 € inbreng', bNl: 'Dankzij een systeem van achtergestelde leningen van de franchisegever kan de startinbreng dalen tot 15.000 € — onder voorwaarden, afhankelijk van het dossier (standaardinbreng: 100.000 €).', accent: true, tEn: EN['offre.c4t'], bEn: EN['offre.c4b'], labelEn: EN['offre.c4label'] },
+  { t: 'Marketing commun', b: "Une marque forte et des campagnes nationales, avec l'opportunité de communiquer localement.", tNl: 'Gemeenschappelijke marketing', bNl: 'Een sterk merk en nationale campagnes, met de kans om lokaal te communiceren.', tEn: EN['offre.c5t'], bEn: EN['offre.c5b'] },
+  { t: "Étude d'implantation experte", b: "Analyse d'emplacement par Geoconsulting, conforme à la loi Laruelle et au DIP.", tNl: 'Vestigingsstudie door experts', bNl: 'Locatieanalyse door Geoconsulting, conform de wet Laruelle en het DIP.', tEn: EN['offre.c6t'], bEn: EN['offre.c6b'] },
+  { t: 'Contrat éthique et transparent', b: 'Conforme à la Fédération Belge et Européenne de la Franchise.', tNl: 'Ethisch en transparant contract', bNl: 'Conform de Belgische en Europese Franchisefederatie.', tEn: EN['offre.c7t'], bEn: EN['offre.c7b'] },
+  { t: 'Suivi marketing par des agences de qualité', b: 'Un accompagnement marketing assuré par des agences partenaires reconnues, au service de votre boutique.', tNl: 'Marketingopvolging door kwaliteitsbureaus', bNl: 'Marketingbegeleiding door erkende partnerbureaus, ten dienste van uw winkel.', tEn: EN['offre.c8t'], bEn: EN['offre.c8b'] },
 ]
 const DEFAULT_NUMBERS: NumbersContent = {
   items: [
-    { value: 5, suffix: ' %', label: 'de royalties', labelNl: "royalty's" },
-    { value: 20000, suffix: ' €', label: "de droit d'entrée", labelNl: 'instapvergoeding' },
-    { value: 9, suffix: ' ans', suffixNl: ' jaar', label: 'de durée de contrat', labelNl: 'contractduur' },
-    { value: 15000, suffix: ' €', label: 'pour démarrer votre boutique*', labelNl: 'om uw winkel te starten*' },
+    { value: 5, suffix: ' %', label: 'de royalties', labelNl: "royalty's", labelEn: EN['chiffres.n1'] },
+    { value: 20000, suffix: ' €', label: "de droit d'entrée", labelNl: 'instapvergoeding', labelEn: EN['chiffres.n2'] },
+    { value: 9, suffix: ' ans', suffixNl: ' jaar', suffixEn: ' years', label: 'de durée de contrat', labelNl: 'contractduur', labelEn: EN['chiffres.n3'] },
+    { value: 15000, suffix: ' €', label: 'pour démarrer votre boutique*', labelNl: 'om uw winkel te starten*', labelEn: EN['chiffres.n4'] },
   ],
   note: '*grâce à notre système de prêts subordonnés, sous conditions et selon dossier (apport standard : 100 000 €).',
   noteNl: '*dankzij ons systeem van achtergestelde leningen, onder voorwaarden en afhankelijk van het dossier (standaardinbreng: 100.000 €).',
+  noteEn: EN['chiffres.note'],
 }
 const DEFAULT_TEAM: TeamGroup[] = [
-  { label: 'Notre équipe', labelNl: 'Ons team', members: [
-    { avatar: 'SV', name: 'Sam Verheyden', role: 'Stratégie', roleNl: 'Strategie' },
-    { avatar: 'PB', name: 'Pierre Boseret', role: 'Recrutement', roleNl: 'Rekrutering' },
-    { avatar: 'LV', name: 'Loïc Verheyden', role: 'Opérations', roleNl: 'Operations' },
+  { label: 'Notre équipe', labelNl: 'Ons team', labelEn: EN['equipe.g1'], members: [
+    { avatar: 'SV', name: 'Sam Verheyden', role: 'Stratégie', roleNl: 'Strategie', roleEn: EN['equipe.r1'] },
+    { avatar: 'PB', name: 'Pierre Boseret', role: 'Recrutement', roleNl: 'Rekrutering', roleEn: EN['equipe.r2'] },
+    { avatar: 'LV', name: 'Loïc Verheyden', role: 'Opérations', roleNl: 'Operations', roleEn: EN['equipe.r3'] },
   ] },
-  { label: 'Les consultants', labelNl: 'De consultants', members: [
-    { avatar: 'S', name: 'Stephano', role: 'Formation', roleNl: 'Opleiding' },
-    { avatar: 'JB', name: 'Jean-Luc Bourchant', role: 'Produit', roleNl: 'Product' },
-    { avatar: 'net', name: 'Collectif Marketing', role: 'Réseaux sociaux', roleNl: 'Sociale media' },
+  { label: 'Les consultants', labelNl: 'De consultants', labelEn: EN['equipe.g2'], members: [
+    { avatar: 'S', name: 'Stephano', role: 'Formation', roleNl: 'Opleiding', roleEn: EN['equipe.c1'] },
+    { avatar: 'JB', name: 'Jean-Luc Bourchant', role: 'Produit', roleNl: 'Product', roleEn: EN['equipe.c2'] },
+    { avatar: 'net', name: 'Collectif Marketing', role: 'Réseaux sociaux', roleNl: 'Sociale media', roleEn: EN['equipe.c3'] },
   ] },
 ]
 // icônes des cartes de l'offre, attribuées par position (la carte accent a la sienne)
@@ -145,7 +150,17 @@ function videoThumb(url: string): string | null {
 }
 
 export default function App() {
-  const [lang, setLang] = useState<'fr' | 'nl'>('fr')
+  // Langue : le choix mémorisé sur cet appareil, sinon celle du navigateur
+  // (nl → néerlandais, en → anglais, le reste en français). `explicit` dit si
+  // elle a été CHOISIE (clic, ou choix d'une visite précédente) : seul un choix
+  // explicite peut changer la langue d'une fiche CRM qui existait déjà.
+  const [lang, setLangState] = useState<Lang>(() => rememberedLang() ?? detectLang())
+  const [langExplicit, setLangExplicit] = useState(() => rememberedLang() !== null)
+  const setLang = (l: Lang) => { setLangState(l); setLangExplicit(true); rememberLang(l) }
+  useEffect(() => { try { document.documentElement.lang = lang } catch { /* hors navigateur */ } }, [lang])
+  // Paramètre des contenus servis par l'API : en néerlandais et en anglais, le
+  // serveur complète ce que le CRM n'a saisi qu'en français.
+  const langQ = lang === 'fr' ? '' : `?lang=${lang}`
   const [menu, setMenu] = useState(false)
   const [modal, setModal] = useState(false)
   const [account, setAccount] = useState<Account | null>(null)
@@ -155,7 +170,7 @@ export default function App() {
   const [condensed, setCondensed] = useState(false)
   const [active, setActive] = useState('')
   const root = useRef<HTMLDivElement>(null)
-  const L = (key: string, fr: string) => (lang === 'fr' ? fr : NL[key] ?? fr)
+  const L = (key: string, fr: string) => tr(lang, key, fr)
 
   // scroll-reveal + counters (imperative classList persists across lang re-renders
   // because the className prop itself never changes)
@@ -185,12 +200,12 @@ export default function App() {
   // emplacements publiés par le CRM ; en cas d'échec on garde la liste de secours
   useEffect(() => {
     let alive = true
-    fetch(`${API}/zones`)
+    fetch(`${API}/zones${langQ}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => { if (alive && j && Array.isArray(j.zones)) setZones(j.zones) })
       .catch(() => { /* liste de secours */ })
     return () => { alive = false }
-  }, [])
+  }, [langQ])
 
   // carrousel « En vidéo » : 1 à 5 vidéos, navigation manuelle (pas d'avance
   // automatique — on ne fait pas défiler quelqu'un qui regarde)
@@ -204,12 +219,12 @@ export default function App() {
   const [content, setContent] = useState<LandingContent>({ offer: null, numbers: null, team: null })
   useEffect(() => {
     let alive = true
-    fetch(`${API}/content`)
+    fetch(`${API}/content${langQ}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => { if (alive && j) setContent({ offer: j.offer ?? null, numbers: j.numbers ?? null, team: j.team ?? null }) })
       .catch(() => { /* défauts */ })
     return () => { alive = false }
-  }, [])
+  }, [langQ])
   const offer = content.offer ?? DEFAULT_OFFER
   const numbers = content.numbers ?? DEFAULT_NUMBERS
   const team = content.team ?? DEFAULT_TEAM
@@ -221,11 +236,11 @@ export default function App() {
   useEffect(() => {
     let alive = true
     // Carte du réseau : magasins ouverts + emplacements en recherche.
-    fetch(`${API}/map`)
+    fetch(`${API}/map${langQ}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => { if (alive && j && Array.isArray(j.points)) setPoints(j.points) })
       .catch(() => { /* carte indisponible : on retombe sur les zones publiées */ })
-    fetch(`${API}/videos`)
+    fetch(`${API}/videos${langQ}`)
       .then((r) => (r.ok ? r.json() : null))
       // migration importée (ready) : le site reflète exactement le back office,
       // même vide ; sinon, liste de secours tant qu'il n'y a rien en base.
@@ -235,7 +250,7 @@ export default function App() {
       })
       .catch(() => { /* liste de secours */ })
     return () => { alive = false }
-  }, [])
+  }, [langQ])
   // la rangée est centrée quand toutes les cartes tiennent sans défilement
   const [vidCentered, setVidCentered] = useState(false)
   useEffect(() => {
@@ -268,7 +283,7 @@ export default function App() {
   const [phPaused, setPhPaused] = useState(false)
   useEffect(() => {
     let alive = true
-    fetch(`${API}/photos`)
+    fetch(`${API}/photos${langQ}`)
       .then((r) => (r.ok ? r.json() : null))
       // même règle que les vidéos : le nombre de photos affichées correspond
       // au back office dès que la migration est en place.
@@ -278,7 +293,7 @@ export default function App() {
       })
       .catch(() => { /* liste de secours */ })
     return () => { alive = false }
-  }, [])
+  }, [langQ])
   /**
    * Révélation au défilement (.la-rev → .in).
    *
@@ -390,7 +405,9 @@ export default function App() {
     e.preventDefault()
     const f = e.currentTarget
     if (!f.checkValidity()) { f.reportValidity(); return }
-    const data = Object.fromEntries(new FormData(f).entries())
+    // La langue de la page part avec la demande : elle devient celle de la
+    // fiche CRM et de tous les e-mails à venir (accusé de réception compris).
+    const data = { ...Object.fromEntries(new FormData(f).entries()), lang, langExplicit }
     setSending(true)
     let acct: Account | null = null
     try {
@@ -428,12 +445,11 @@ export default function App() {
             ))}
           </nav>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '0 0 auto' }}>
-            <div className="la-lang-hd" style={{ display: 'inline-flex', gap: 2, border: '1px solid rgba(35,34,32,.12)', borderRadius: 999, padding: 3 }}>
-              <LangBtn on={lang === 'fr'} onClick={() => setLang('fr')}>FR</LangBtn>
-              <LangBtn on={lang === 'nl'} onClick={() => setLang('nl')}>NL</LangBtn>
+            <div className="la-lang-hd" role="group" aria-label={L('aria.lang', 'Langue')} style={{ display: 'inline-flex', gap: 2, border: '1px solid rgba(35,34,32,.12)', borderRadius: 999, padding: 3 }}>
+              {LANGS.map((code) => <LangBtn key={code} on={lang === code} onClick={() => setLang(code)}>{code.toUpperCase()}</LangBtn>)}
             </div>
             <a href="/espace-candidat/" className="la-cta" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: RUBY, color: '#fff', borderRadius: 999, padding: '10px 18px', fontSize: '12.5px', fontWeight: 500, letterSpacing: '.02em', textDecoration: 'none', transition: 'filter .25s,gap .3s', whiteSpace: 'nowrap' }}>{L('cta', 'Se connecter')}</a>
-            <button className="la-burger" aria-label="Menu" onClick={() => setMenu((m) => !m)} style={{ display: 'none', width: 40, height: 40, borderRadius: 10, border: '1px solid rgba(35,34,32,.14)', background: '#fff', cursor: 'pointer', alignItems: 'center', justifyContent: 'center', padding: 0, flex: '0 0 auto' }}>
+            <button className="la-burger" aria-label={L('aria.menu', 'Menu')} onClick={() => setMenu((m) => !m)} style={{ display: 'none', width: 40, height: 40, borderRadius: 10, border: '1px solid rgba(35,34,32,.14)', background: '#fff', cursor: 'pointer', alignItems: 'center', justifyContent: 'center', padding: 0, flex: '0 0 auto' }}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#232220" strokeWidth={1.7} strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
             </button>
           </div>
@@ -445,8 +461,7 @@ export default function App() {
                 <a key={id} href={'#' + id} onClick={nav(id)} style={{ fontSize: '15px', color: '#8A847C', textDecoration: 'none', padding: '12px 4px', borderBottom: '1px solid rgba(35,34,32,.06)' }}>{L(key, fr)}</a>
               ))}
               <div style={{ display: 'inline-flex', gap: 2, border: '1px solid rgba(35,34,32,.12)', borderRadius: 999, padding: 3, marginTop: 16, alignSelf: 'flex-start' }}>
-                <LangBtn on={lang === 'fr'} onClick={() => setLang('fr')} big>FR</LangBtn>
-                <LangBtn on={lang === 'nl'} onClick={() => setLang('nl')} big>NL</LangBtn>
+                {LANGS.map((code) => <LangBtn key={code} on={lang === code} onClick={() => setLang(code)} big>{code.toUpperCase()}</LangBtn>)}
               </div>
             </div>
           </div>
@@ -503,12 +518,12 @@ export default function App() {
             <div style={{ textAlign: 'center', marginTop: 16 }}><span style={{ fontSize: 'clamp(16px,2vw,20px)', fontWeight: 400, color: '#232220', letterSpacing: '-.01em', maxWidth: '40ch', lineHeight: 1.4, display: 'inline-block' }}>{L('reseau.key', '« Un modèle éprouvé, réplicable, avec une production 100 % maîtrisée en interne. »')}</span></div>
           </div>
           <div className="la-shops la-rev" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
-            {SHOPS.map(([name, loc, img, bg, w]) => (
+            {SHOPS.map(([name, provKey, provFr, year, img, bg, w]) => (
               <a key={name} href="#contact" onClick={nav('contact')} className="la-shop" style={{ textDecoration: 'none', color: 'inherit', background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', transition: 'transform .3s', display: 'block' }}>
                 <div style={{ height: 132, background: bg as string, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}><img className="la-shop-img" src={`img/${img}`} alt="" style={{ width: w as number, height: 'auto', transition: 'transform .4s' }} /></div>
                 <div style={{ padding: '14px 16px' }}>
                   <div style={{ fontSize: '15px', fontWeight: 600, letterSpacing: '-.01em' }}>{name}</div>
-                  <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{loc}</div>
+                  <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{L(provKey, provFr)} · {L('shops.since', 'depuis')} {year}</div>
                 </div>
               </a>
             ))}
@@ -541,8 +556,8 @@ export default function App() {
           </div>
           <div ref={phTrack} onScroll={phScroll} className="la-rev la-phtrack" style={{ display: 'flex', gap: 18, marginTop: 34, overflowX: 'auto', scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch' }}>
             {photos.map((ph, i) => {
-              const title = lang === 'fr' ? ph.fr : ph.nl || ph.fr
-              const sub = lang === 'fr' ? ph.sfr : ph.snl || ph.sfr
+              const title = pick(lang, ph.fr, ph.nl, ph.en)
+              const sub = pick(lang, ph.sfr, ph.snl, ph.sen)
               const cover = !ph.w || /^(https?:)?\//.test(ph.src)   // photo plein cadre (téléversée)
               return (
                 <figure key={`${ph.src}-${i}`} className="la-phslide" style={{ margin: 0, scrollSnapAlign: 'start' }}>
@@ -582,10 +597,10 @@ export default function App() {
           </div>
           <div className="la-offer" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
             {offer.map((c, i) => {
-              const t = lang === 'fr' ? c.t : c.tNl || c.t
-              const b = lang === 'fr' ? c.b : c.bNl || c.b
+              const t = pick(lang, c.t, c.tNl, c.tEn)
+              const b = pick(lang, c.b, c.bNl, c.bEn)
               if (c.accent) {
-                const lab = lang === 'fr' ? c.label : c.labelNl || c.label
+                const lab = c.label === undefined ? undefined : pick(lang, c.label, c.labelNl, c.labelEn)
                 return (
                   <div key={`${c.t}-${i}`} className="la-card la-rev span2" style={{ background: RUBY, color: '#fff', border: '1px solid ' + RUBY, borderRadius: 16, padding: '26px 24px', transition: 'transform .3s', gridColumn: 'span 2', position: 'relative', overflow: 'hidden' }}>
                     <img src="img/loops-a.svg" alt="" style={{ position: 'absolute', right: -30, bottom: -30, width: 180, opacity: 0.12 }} />
@@ -628,8 +643,8 @@ export default function App() {
           )}
           <div ref={vidTrack} onScroll={vidScroll} className="la-rev la-phtrack" style={{ display: 'flex', gap: 18, overflowX: 'auto', scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', justifyContent: vidCentered ? 'center' : 'flex-start' }}>
             {videos.map((v, i) => {
-              const title = lang === 'fr' ? v.fr : v.nl || v.fr
-              const sub = lang === 'fr' ? v.sfr : v.snl || v.sfr
+              const title = pick(lang, v.fr, v.nl, v.en)
+              const sub = pick(lang, v.sfr, v.snl, v.sen)
               const thumb = v.url ? videoThumb(v.url) : null
               const emb = playing === i && v.url ? embedUrl(v.url) : null
               // vidéo verticale : case « Portrait » du CRM, ou lien YouTube Shorts
@@ -712,13 +727,13 @@ export default function App() {
           </div>
           <div className="la-nums" style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(Math.max(numbers.items.length, 1), 4)},1fr)`, gap: 20 }}>
             {numbers.items.map((n, i) => (
-              <Num key={`${n.label}-${i}`} target={n.value} suffix={lang === 'fr' ? n.suffix : n.suffixNl || n.suffix}
-                label={lang === 'fr' ? n.label : n.labelNl || n.label} first={i === 0}
+              <Num key={`${n.label}-${i}`} target={n.value} suffix={pick(lang, n.suffix, n.suffixNl, n.suffixEn)}
+                label={pick(lang, n.label, n.labelNl, n.labelEn)} first={i === 0}
                 accent={numbers.items.length > 1 && i === numbers.items.length - 1} />
             ))}
           </div>
-          {(lang === 'fr' ? numbers.note : numbers.noteNl || numbers.note) !== '' && (
-            <p style={{ textAlign: 'center', fontSize: '12px', color: 'rgba(255,255,255,.5)', margin: '30px auto 0', maxWidth: '60ch', lineHeight: 1.6 }}>{lang === 'fr' ? numbers.note : numbers.noteNl || numbers.note}</p>
+          {pick(lang, numbers.note, numbers.noteNl, numbers.noteEn) !== '' && (
+            <p style={{ textAlign: 'center', fontSize: '12px', color: 'rgba(255,255,255,.5)', margin: '30px auto 0', maxWidth: '60ch', lineHeight: 1.6 }}>{pick(lang, numbers.note, numbers.noteNl, numbers.noteEn)}</p>
           )}
         </div>
       </section>
@@ -734,14 +749,14 @@ export default function App() {
             <p style={ledeStyle}>{L('equipe.lede', 'De la direction à la production, une équipe qui vous accompagne à chaque instant de votre projet.')}</p>
           </div>
           {team.map((g, gi) => (
-            <TeamRow key={`${g.label}-${gi}`} label={lang === 'fr' ? g.label : g.labelNl || g.label} last={gi === team.length - 1}
+            <TeamRow key={`${g.label}-${gi}`} label={pick(lang, g.label, g.labelNl, g.labelEn)} last={gi === team.length - 1}
               members={g.members.map((m, mi) => {
                 // couleurs de la charte, attribuées par position : le premier visage
                 // en rubis, le dernier du dernier groupe en sombre, les autres en crème
                 const [bg, fg] = gi === 0 && mi === 0 ? [RUBY, '#F2C9A0']
                   : gi === team.length - 1 && mi === g.members.length - 1 && team.length > 1 ? ['#232220', '#F2C9A0']
                   : ['#EFE1D2', RUBY]
-                return [m.avatar || m.name.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase(), m.name, lang === 'fr' ? m.role : m.roleNl || m.role, bg, fg, m.photo || ''] as const
+                return [m.avatar || m.name.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase(), m.name, pick(lang, m.role, m.roleNl, m.roleEn), bg, fg, m.photo || ''] as const
               })} />
           ))}
         </div>
@@ -892,7 +907,7 @@ export default function App() {
               <Field label={L('form.firstname', 'Prénom')}><input type="text" name="first" required autoComplete="given-name" style={inputStyle} /></Field>
               <Field label={L('form.lastname', 'Nom')}><input type="text" name="last" required autoComplete="family-name" style={inputStyle} /></Field>
             </div>
-            <Field label={L('form.email', 'E-mail')} mb><input type="email" name="email" required autoComplete="email" placeholder="vous@exemple.be" style={inputStyle} /></Field>
+            <Field label={L('form.email', 'E-mail')} mb><input type="email" name="email" required autoComplete="email" placeholder={L('form.email.ph', 'vous@exemple.be')} style={inputStyle} /></Field>
             <Field label={L('form.phone', 'Téléphone')} mb><input type="tel" name="phone" autoComplete="tel" placeholder="+32 …" style={inputStyle} /></Field>
             <Field label={L('form.zone', 'Emplacement souhaité')} mb>
               <span style={{ position: 'relative', display: 'block' }}>
@@ -915,7 +930,7 @@ export default function App() {
                 <input type="text" name="zoneWish" maxLength={160} placeholder={L('form.zone.wishph', 'Ex. : Waterloo, Uccle, Namur…')} style={inputStyle} />
               </Field>
             )}
-            <Field label={L('form.message', 'Message')} mb><textarea name="message" rows={4} placeholder="Votre projet, votre zone, vos questions…" style={{ ...inputStyle, resize: 'vertical' }} /></Field>
+            <Field label={L('form.message', 'Message')} mb><textarea name="message" rows={4} placeholder={L('form.message.ph', 'Votre projet, votre zone, vos questions…')} style={{ ...inputStyle, resize: 'vertical' }} /></Field>
             <button type="submit" disabled={sending} className="la-cta" style={{ width: '100%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: RUBY, color: '#fff', border: 'none', cursor: sending ? 'default' : 'pointer', fontSize: '15px', fontWeight: 500, letterSpacing: '.02em', borderRadius: 999, padding: '15px 24px', transition: 'filter .25s,gap .3s', opacity: sending ? 0.75 : 1 }}>{sending ? L('form.sending', 'Envoi…') : L('form.submit', 'Envoyer ma demande')}<Arrow /></button>
             <p style={{ textAlign: 'center', fontSize: '12px', color: '#B8B2A8', margin: '14px 0 0' }}>{L('form.note', 'Sans engagement. Vos données restent confidentielles et ne sont jamais partagées.')}</p>
           </form>
@@ -936,7 +951,7 @@ export default function App() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 16 }}>
               <div style={{ fontSize: '15px', color: 'rgba(255,255,255,.8)', maxWidth: '30ch', lineHeight: 1.5 }}>{L('footer.cta', 'Recevez notre brochure franchise complète, avec chiffres, contrat-type et parcours détaillé.')}</div>
-              <a href={lang === 'nl' ? '?brochure&lang=nl' : '?brochure'} target="_blank" rel="noopener" className="la-cta" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, background: '#F2C9A0', color: '#6b4420', borderRadius: 999, padding: '14px 24px', fontSize: '14.5px', fontWeight: 600, textDecoration: 'none', transition: 'filter .25s,gap .3s' }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5M12 15V3" /></svg>{L('footer.brochure', 'Télécharger notre brochure')}</a>
+              <a href={lang === 'fr' ? '?brochure' : `?brochure&lang=${lang}`} target="_blank" rel="noopener" className="la-cta" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, background: '#F2C9A0', color: '#6b4420', borderRadius: 999, padding: '14px 24px', fontSize: '14.5px', fontWeight: 600, textDecoration: 'none', transition: 'filter .25s,gap .3s' }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5M12 15V3" /></svg>{L('footer.brochure', 'Télécharger notre brochure')}</a>
             </div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginTop: 24 }}>
@@ -951,7 +966,7 @@ export default function App() {
         <div style={{ position: 'fixed', inset: 0, zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div onClick={() => setModal(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(27,26,24,.55)', backdropFilter: 'blur(3px)' }} />
           <div style={{ position: 'relative', background: '#FCFBF8', width: '100%', maxWidth: 440, borderRadius: 18, boxShadow: '0 40px 90px -30px rgba(0,0,0,.5)', padding: '38px 36px', textAlign: 'center' }}>
-            <button onClick={() => setModal(false)} aria-label="Fermer" style={{ position: 'absolute', top: 14, right: 14, width: 36, height: 36, borderRadius: '50%', border: 'none', background: 'transparent', color: '#8A847C', fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
+            <button onClick={() => setModal(false)} aria-label={L('aria.close', 'Fermer')} style={{ position: 'absolute', top: 14, right: 14, width: 36, height: 36, borderRadius: '50%', border: 'none', background: 'transparent', color: '#8A847C', fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
             <div style={{ width: 56, height: 56, margin: '0 auto 20px', borderRadius: '50%', background: RUBY, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F2C9A0" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg></div>
             <p style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '.24em', textTransform: 'uppercase', color: '#8A847C', margin: '0 0 12px' }}>{L('modal.eyebrow', 'Merci')}</p>
             <h3 style={{ fontWeight: 400, fontSize: '25px', letterSpacing: '-.01em', lineHeight: 1.2, margin: '0 auto', maxWidth: '18ch' }}>{L('modal.title', 'Votre demande est bien reçue.')}</h3>
@@ -963,18 +978,18 @@ export default function App() {
                 son espace. */}
             {account && account.status === 'created' && (
               <div style={{ marginTop: 20, background: '#F7EFE6', border: '1px solid rgba(141,29,44,.16)', borderRadius: 14, padding: '18px 20px', textAlign: 'left' }}>
-                <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: RUBY, fontWeight: 600, marginBottom: 10 }}>Votre espace candidat est créé</div>
+                <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: RUBY, fontWeight: 600, marginBottom: 10 }}>{L('modal.created', 'Votre espace candidat est créé')}</div>
                 <p style={{ fontSize: '13px', lineHeight: 1.6, color: '#5C5950', margin: 0 }}>
-                  Vos identifiants viennent d'être envoyés à <b style={{ color: '#232220' }}>{account.email}</b>. Pensez à vérifier vos courriers indésirables.
+                  {L('modal.createdBody.a', "Vos identifiants viennent d'être envoyés à ")}<b style={{ color: '#232220' }}>{account.email}</b>{L('modal.createdBody.b', '. Pensez à vérifier vos courriers indésirables.')}
                 </p>
-                <a href={account.portalUrl} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 14, background: RUBY, color: '#fff', borderRadius: 999, padding: '11px 20px', fontSize: '13px', fontWeight: 600, textDecoration: 'none' }}>Accéder à mon espace candidat<Arrow /></a>
+                <a href={account.portalUrl} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 14, background: RUBY, color: '#fff', borderRadius: 999, padding: '11px 20px', fontSize: '13px', fontWeight: 600, textDecoration: 'none' }}>{L('modal.portal', 'Accéder à mon espace candidat')}<Arrow /></a>
               </div>
             )}
             {account && account.status === 'existing' && (
-              <p style={{ marginTop: 14, fontSize: '13px', color: '#8A847C' }}>Un espace candidat existe déjà pour cet e-mail — <a href={account.portalUrl} style={{ color: RUBY, fontWeight: 600 }}>connectez-vous</a>.</p>
+              <p style={{ marginTop: 14, fontSize: '13px', color: '#8A847C' }}>{L('modal.existing.a', 'Un espace candidat existe déjà pour cet e-mail — ')}<a href={account.portalUrl} style={{ color: RUBY, fontWeight: 600 }}>{L('modal.existing.link', 'connectez-vous')}</a>.</p>
             )}
             {account && account.status === 'pending' && (
-              <p style={{ marginTop: 14, fontSize: '13px', color: '#8A847C' }}>Votre demande est enregistrée. Notre équipe vous transmet vos accès à l'espace candidat par e-mail dans les meilleurs délais.</p>
+              <p style={{ marginTop: 14, fontSize: '13px', color: '#8A847C' }}>{L('modal.pending', "Votre demande est enregistrée. Notre équipe vous transmet vos accès à l'espace candidat par e-mail dans les meilleurs délais.")}</p>
             )}
 
             <button onClick={() => setModal(false)} style={{ marginTop: 22, display: 'inline-flex', alignItems: 'center', gap: 9, fontSize: '13px', letterSpacing: '.03em', color: '#232220', background: 'transparent', border: '1px solid rgba(35,34,32,.16)', borderRadius: 999, padding: '12px 24px', cursor: 'pointer' }}>{L('modal.close', 'Fermer')}</button>
@@ -1006,8 +1021,10 @@ const selectStyle: React.CSSProperties = { ...inputStyle, display: 'block', padd
 const zoneHead: React.CSSProperties = { fontSize: '12px', fontWeight: 600, letterSpacing: '.12em', textTransform: 'uppercase', color: RUBY, margin: '0 0 16px' }
 const socStyle: React.CSSProperties = { width: 42, height: 42, borderRadius: '50%', border: '1px solid rgba(255,255,255,.2)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .25s,border-color .25s,color .25s' }
 
+/** Une pastille du sélecteur de langue — largeur fixe : FR, NL et EN restent
+ *  alignés, le sélecteur ne bouge pas quand on change de langue. */
 function LangBtn({ on, onClick, children, big }: { on: boolean; onClick: () => void; children: React.ReactNode; big?: boolean }) {
-  return <button onClick={onClick} style={{ border: 'none', background: on ? '#232220' : 'transparent', color: on ? '#FCFBF8' : '#8A847C', font: 'inherit', fontSize: big ? '12px' : '11px', letterSpacing: '.06em', padding: big ? '7px 16px' : '5px 10px', borderRadius: 999, cursor: 'pointer' }}>{children}</button>
+  return <button onClick={onClick} aria-pressed={on} style={{ border: 'none', background: on ? '#232220' : 'transparent', color: on ? '#FCFBF8' : '#8A847C', font: 'inherit', fontSize: big ? '12px' : '11px', letterSpacing: '.06em', width: big ? 48 : 34, flex: '0 0 auto', textAlign: 'center', padding: big ? '7px 0' : '5px 0', borderRadius: 999, cursor: 'pointer' }}>{children}</button>
 }
 function Arrow() { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 5l7 7-7 7" /></svg> }
 function OfferCard({ icon, t, b }: { icon: React.ReactNode; t: string; b: string }) {

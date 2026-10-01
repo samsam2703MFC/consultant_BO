@@ -1,5 +1,12 @@
-// Dutch translations (keyed like the prototype's data-i18n). French is the
-// source text, kept inline in the JSX; L(key, fr) returns fr or the NL value.
+// Traductions de la page franchise (clés reprises du prototype, data-i18n).
+// Le français est le texte source, écrit dans le JSX ; L(key, fr) rend le
+// français ou la valeur de la langue choisie — et le français si une clé
+// manque, jamais un texte vide.
+//
+// Néerlandais : flamand de Belgique, vouvoiement (« u »). Anglais : britannique.
+export type Lang = 'fr' | 'nl' | 'en'
+export const LANGS: Lang[] = ['fr', 'nl', 'en']
+
 export const NL: Record<string, string> = {
   'nav.reseau': 'Ons netwerk', 'nav.offre': 'Ons aanbod', 'nav.videos': "Video's", 'nav.chiffres': 'Kerncijfers',
   'nav.equipe': 'Het team', 'nav.parcours': 'Het traject', 'nav.profil': 'Profiel', 'nav.zones': 'Vestigingen', 'nav.contact': 'Contact',
@@ -80,4 +87,158 @@ export const NL: Record<string, string> = {
   'modal.eyebrow': 'Bedankt', 'modal.title': 'Uw aanvraag is goed ontvangen.',
   'modal.body': 'We nemen zo snel mogelijk contact met u op om een gedetailleerde presentatie van de franchise te organiseren.',
   'modal.close': 'Sluiten',
+  'map.open': 'Open winkel', 'map.soon': 'Binnenkort open', 'map.search': 'Gezochte locatie',
+  'shops.since': 'sinds',
+  'prov.bf': 'Vlaams-Brabant', 'prov.bw': 'Waals-Brabant', 'prov.hainaut': 'Henegouwen', 'prov.namur': 'Namen',
+  'form.email.ph': 'u@voorbeeld.be', 'form.message.ph': 'Uw project, uw regio, uw vragen…',
+  'modal.created': 'Uw kandidatenruimte is aangemaakt',
+  'modal.createdBody.a': 'Uw inloggegevens werden zonet verstuurd naar ', 'modal.createdBody.b': '. Kijk ook even in uw ongewenste e-mails.',
+  'modal.portal': 'Naar mijn kandidatenruimte',
+  'modal.existing.a': 'Er bestaat al een kandidatenruimte voor dit e-mailadres — ', 'modal.existing.link': 'log in',
+  'modal.pending': 'Uw aanvraag is geregistreerd. Ons team bezorgt u zo snel mogelijk per e-mail uw toegang tot de kandidatenruimte.',
+  'aria.close': 'Sluiten', 'aria.menu': 'Menu', 'aria.lang': 'Taal',
+  'br.back': 'Terug naar de site', 'br.print': 'Afdrukken / opslaan als PDF', 'br.title': "Franchisebrochure — L'Atelier By",
+}
+
+/** English — every key of NL, plus the same additions. */
+export const EN: Record<string, string> = {
+  'nav.reseau': 'Our network', 'nav.offre': 'Our offer', 'nav.videos': 'Videos', 'nav.chiffres': 'Key figures',
+  'nav.equipe': 'The team', 'nav.parcours': 'The journey', 'nav.profil': 'Profile', 'nav.zones': 'Locations', 'nav.contact': 'Contact',
+  'cta': 'Sign in', 'cta.contact': 'Contact us', 'cta.line1': 'Want to know more about our model?', 'cta.line2': 'Ready to start your journey?',
+  'hero.kicker': 'Belgium · since 2004',
+  'hero.title.a': 'Join the franchise network of', 'hero.title.b': 'Atelier By',
+  'hero.lede': 'A Belgian sweet & savoury bakery brand founded in 2004, franchising since 2021 — and open to you without any bakery experience.',
+  'hero.hook': 'Start your own shop with a contribution from €15,000', 'hero.hooknote': '*subject to conditions, depending on your application',
+  'hero.discover': 'Discover the offer',
+  'reseau.eyebrow': 'Our network', 'reseau.title': '4 shops in Wallonia and Brabant',
+  'reseau.lede': 'From Halle to Sombreffe, our shops are supplied every day by our production workshops: a central workshop and several producing franchisees. A regional network, with production fully managed in-house.',
+  'reseau.prodname': 'Our production workshops', 'reseau.prod': 'Central workshop + producing franchisees',
+  'reseau.key': '“A proven, replicable model, with production 100% managed in-house.”',
+  'offre.eyebrow': 'What we offer', 'offre.title': 'Complete support, from first contact to opening day',
+  'offre.lede': 'Everything you need to launch and run your shop — production, tools, financing and people.',
+  'offre.c1t': '100% in-house production', 'offre.c1b': 'Premium, artisanal and exclusive products, prepared and delivered by the franchisor. You sell, we produce.',
+  'offre.c2t': 'Real-time management tool', 'offre.c2b': 'Franchise Buddy: daily financial steering, food cost and scheduling, at a glance.',
+  'offre.c3t': 'End-to-end support', 'offre.c3b': 'A dedicated contact, from the first conversation to opening day — and beyond.',
+  'offre.c4label': 'Easier financing', 'offre.c4t': 'Start with a contribution from €15,000',
+  'offre.c4b': 'Thanks to subordinated loans granted by the franchisor, the initial contribution can go down to €15,000 — subject to conditions, depending on your application (standard contribution: €100,000).',
+  'offre.c5t': 'Shared marketing', 'offre.c5b': 'A strong brand and national campaigns, with the opportunity to communicate locally.',
+  'offre.c6t': 'Expert location study', 'offre.c6b': 'Location analysis by Geoconsulting, in line with the Laruelle law and the DIP.',
+  'offre.c7t': 'Ethical and transparent contract', 'offre.c7b': 'In line with the Belgian and European Franchise Federations.',
+  'offre.c8t': 'Marketing support from quality agencies', 'offre.c8b': 'Marketing support provided by recognised partner agencies, for the benefit of your shop.',
+  'photos.eyebrow': 'In pictures', 'photos.title': 'Life in the network, up close',
+  'photos.lede': 'Shops, window displays and craftsmanship: a glimpse of everyday life. The carousel scrolls on its own — use the arrows, or swipe on mobile.',
+  'photos.prev': 'Previous photo', 'photos.next': 'Next photo', 'photos.auto': 'Scrolls automatically · pauses on hover',
+  'videos.eyebrow': 'On video', 'videos.title': 'The network, told by those who live it',
+  'videos.lede': 'A day in the shop, franchisee journeys, behind the scenes of production.',
+  'videos.soon': 'Coming soon', 'videos.prev': 'Previous video', 'videos.next': 'Next video',
+  'temoin.eyebrow': 'They did it',
+  'equipe.quote': '“I was supported every step of the way. I am not a baker, and yet I opened my shop with peace of mind.”',
+  'equipe.qrole': 'Franchisee in Sombreffe',
+  'chiffres.eyebrow': 'Key figures', 'chiffres.title': 'A proven model',
+  'chiffres.n1': 'royalties', 'chiffres.n2': 'entry fee', 'chiffres.n3': 'contract term', 'chiffres.n4': 'to start your shop*',
+  'chiffres.note': '*thanks to our subordinated loan scheme, subject to conditions and depending on your application (standard contribution: €100,000).',
+  'equipe.eyebrow': 'The team', 'equipe.title': 'Real people behind every step',
+  'equipe.lede': 'From management to production, a team that supports you at every moment of your project.',
+  'equipe.g1': 'Our team', 'equipe.g2': 'The consultants',
+  'equipe.r1': 'Strategy', 'equipe.r2': 'Recruitment', 'equipe.r3': 'Operations',
+  'equipe.c1': 'Training', 'equipe.c2': 'Product', 'equipe.c3': 'Social media',
+  'parcours.eyebrow': 'The launch journey', 'parcours.title': 'Ten steps, from discovery to opening day',
+  'parcours.lede': 'A clear, well-marked path — you always know where you stand and what comes next.',
+  'parcours.s1': 'Getting to know each other', 'parcours.s1b': 'A first conversation to get acquainted and check that our visions match.',
+  'parcours.s2': 'Immersion day', 'parcours.s2b': 'A day in the shop to experience the job from the inside.',
+  'parcours.s3': 'In-depth analysis', 'parcours.s3b': 'A study of your profile, your project and your financing plan.',
+  'parcours.s4': 'Handover of the D.I.P.', 'parcours.s4b': 'You receive the Pre-contractual Information Document, followed by a mandatory one-month reflection period before any signature.',
+  'parcours.s5': 'Finding and analysing the location', 'parcours.s5b': 'Location study by our experts (Geoconsulting), in line with the legal framework.',
+  'parcours.s6': 'Signing the franchise contract', 'parcours.s6b': 'An ethical and transparent contract, in line with the DIP and the Laruelle law.',
+  'parcours.s7': 'Training and planning', 'parcours.s7b': 'You learn the trade and how to run the business; we prepare the opening together.',
+  'parcours.s8': 'Fitting out the shop', 'parcours.s8b': 'Fit-out to the brand standards, turnkey.',
+  'parcours.s9': 'Pre-opening test', 'parcours.s9b': 'A dress rehearsal to fine-tune the team and the processes.',
+  'parcours.s10': 'Supported opening', 'parcours.s10b': 'On opening day we are by your side — and we stay there afterwards.',
+  'profil.eyebrow': 'Profile we are looking for', 'profil.title': 'What if it were you?',
+  'profil.lede': "Above all, we are looking for personalities. Here is what really matters to succeed with L'Atelier By.",
+  'profil.hl': 'Good news', 'profil.hlbody': 'No bakery training is needed — we train you. Not being a baker is even an advantage.',
+  'profil.p1': 'Motivated and outgoing', 'profil.p2': 'Independent', 'profil.p3': 'Committed to an inspiring project',
+  'profil.p4': 'Hard-working', 'profil.p5': 'Attentive to detail and hygiene standards', 'profil.p6': 'Able to manage a small team',
+  'profil.p7': 'Sales experience', 'profil.p7t': 'Asset', 'profil.p8': 'Business management certificate', 'profil.p8t': 'Required',
+  'zones.eyebrow': 'Location opportunities', 'zones.title': 'Locations available all over Belgium',
+  'zones.lede': 'We study locations throughout Wallonia, Brabant and Flanders. Here are the locations open today — tell us yours.',
+  'zones.mapph': 'Interactive map of available areas',
+  'map.choose': 'Choose this location',
+  'zones.none': 'No location published at the moment. We study locations all over Belgium — tell us yours.', 'zones.note': 'Your town is not on the list? It may still be available. Let’s talk.',
+  'zones.spots': 'Available locations',
+  'contact.eyebrow': 'Contact', 'contact.title': 'Let’s talk about your project',
+  'contact.lede': 'Get in touch and we will get back to you as soon as possible to arrange a detailed presentation.',
+  'contact.email': 'E-mail', 'contact.phone': 'Phone',
+  'form.firstname': 'First name', 'form.lastname': 'Last name', 'form.email': 'E-mail', 'form.phone': 'Phone',
+  'form.message': 'Message', 'form.submit': 'Send my request', 'form.sending': 'Sending…',
+  'form.zone': 'Preferred location', 'form.zone.ph': 'Choose a location…', 'form.zone.group': 'Available locations',
+  'form.zone.own': 'A location of my choice', 'form.zone.wish': 'Your town or district', 'form.zone.wishph': 'E.g. Waterloo, Uccle, Namur…',
+  'form.note': 'No commitment. Your data remains confidential and is never shared.',
+  'footer.tag': 'A Belgian sweet & savoury bakery brand since 2004, franchising since 2021. Production 100% managed in-house.',
+  'footer.cta': 'Get our complete franchise brochure, with figures, a model contract and the detailed journey.',
+  'footer.brochure': 'Download our brochure',
+  'footer.copy': "© 2026 L'Atelier By — All rights reserved.", 'footer.legal': 'Legal notice · Privacy · Terms',
+  'modal.eyebrow': 'Thank you', 'modal.title': 'We have received your request.',
+  'modal.body': 'We will get back to you as soon as possible to arrange a detailed presentation of the franchise.',
+  'modal.close': 'Close',
+  'map.open': 'Open shop', 'map.soon': 'Opening soon', 'map.search': 'Location wanted',
+  'shops.since': 'since',
+  'prov.bf': 'Flemish Brabant', 'prov.bw': 'Walloon Brabant', 'prov.hainaut': 'Hainaut', 'prov.namur': 'Namur',
+  'form.email.ph': 'you@example.com', 'form.message.ph': 'Your project, your area, your questions…',
+  'modal.created': 'Your candidate area has been created',
+  'modal.createdBody.a': 'Your login details have just been sent to ', 'modal.createdBody.b': '. Remember to check your spam folder.',
+  'modal.portal': 'Go to my candidate area',
+  'modal.existing.a': 'A candidate area already exists for this e-mail address — ', 'modal.existing.link': 'sign in',
+  'modal.pending': 'Your request has been recorded. Our team will send you your access to the candidate area by e-mail as soon as possible.',
+  'aria.close': 'Close', 'aria.menu': 'Menu', 'aria.lang': 'Language',
+  'br.back': 'Back to the website', 'br.print': 'Print / Save as PDF', 'br.title': "Franchise brochure — L'Atelier By",
+}
+
+const DICTS: Record<Exclude<Lang, 'fr'>, Record<string, string>> = { nl: NL, en: EN }
+
+/** Le texte d'une clé dans la langue voulue ; le français fourni à défaut. */
+export function tr(lang: Lang, key: string, fr: string): string {
+  return lang === 'fr' ? fr : DICTS[lang][key] ?? fr
+}
+
+/** Contenu saisi dans le CRM : la version de la langue voulue, sinon le français. */
+export function pick(lang: Lang, fr: string, nl?: string | null, en?: string | null): string {
+  if (lang === 'nl') return nl || fr
+  if (lang === 'en') return en || fr
+  return fr
+}
+
+/**
+ * Langue du visiteur, ramenée à ce que nous savons parler : `navigator.languages`
+ * (ordre de préférence réel), néerlandais → nl, anglais → en, le reste en
+ * français. L'adresse IP donnerait le pays, pas la langue — à Bruxelles elle se
+ * tromperait une fois sur deux.
+ */
+export function detectLang(): Lang {
+  try {
+    const list = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]) || []
+    for (const raw of list) {
+      const code = String(raw || '').toLowerCase()
+      if (code.startsWith('nl')) return 'nl'
+      if (code.startsWith('fr')) return 'fr'
+      if (code.startsWith('en')) return 'en'
+    }
+  } catch { /* navigateur muet : français */ }
+  return 'fr'
+}
+
+/* Choix mémorisé sur l'appareil. Même clé que l'espace candidat : la langue
+ * choisie ici suit le visiteur jusqu'à son écran de connexion. Le stockage
+ * peut être refusé (navigation privée) : tout est entouré de try/catch. */
+const STORE_KEY = 'atelierby.lang'
+
+export function rememberedLang(): Lang | null {
+  try {
+    const v = window.localStorage.getItem(STORE_KEY)
+    return v === 'fr' || v === 'nl' || v === 'en' ? v : null
+  } catch { return null }
+}
+
+export function rememberLang(lang: Lang): void {
+  try { window.localStorage.setItem(STORE_KEY, lang) } catch { /* stockage refusé : la page vit sans */ }
 }

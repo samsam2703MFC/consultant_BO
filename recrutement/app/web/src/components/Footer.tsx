@@ -1,6 +1,8 @@
 import { INK, FNT } from '../lib/theme'
+import { useT } from '../lib/i18n'
 
 export default function Footer() {
+  const T = useT()
   return (
     <footer style={{ borderTop: '1px solid rgba(35,34,32,.08)', marginTop: 12 }}>
       <div
@@ -17,10 +19,10 @@ export default function Footer() {
         }}
       >
         <span style={{ fontSize: '15px', color: INK, fontStyle: 'italic', letterSpacing: '.01em' }}>
-          « Ceci n'est pas une boulangerie »
+          {T.footerQuote}
         </span>
         <span style={{ fontSize: '11px', color: FNT, letterSpacing: '.04em' }}>
-          L'Atelier By · Espace candidat franchisé · Belgique
+          {T.footerLine}
         </span>
       </div>
     </footer>

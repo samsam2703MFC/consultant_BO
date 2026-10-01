@@ -2,6 +2,8 @@ import { RUBY, MUT, FONT } from '../lib/theme'
 import { Lock } from './Icons'
 import type { View } from '../App'
 import type { Bootstrap } from '../lib/types'
+import { useT, type Lang } from '../lib/i18n'
+import LangSwitch from './LangSwitch'
 
 const navStyle = (active: boolean): React.CSSProperties => ({
   fontSize: '12.5px',
@@ -27,6 +29,7 @@ export default function Header({
   onNav,
   onProfil,
   onLogout,
+  onLang,
 }: {
   view: View
   isN1: boolean
@@ -37,7 +40,10 @@ export default function Header({
   onNav: (v: View) => void
   onProfil: () => void
   onLogout: () => void
+  /** Choix de langue : enregistré sur la fiche du candidat par l'appelant. */
+  onLang: (l: Lang) => void
 }) {
+  const T = useT()
   return (
     <header
       style={{
@@ -63,8 +69,9 @@ export default function Header({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 18, minWidth: 0 }}>
           <img src="img/logo.png" alt="L'Atelier By" style={{ height: 19, width: 'auto', display: 'block' }} />
-          <span style={{ width: 1, height: 20, background: 'rgba(35,34,32,.14)' }} />
+          <span className="la-hidesm" style={{ width: 1, height: 20, background: 'rgba(35,34,32,.14)' }} />
           <span
+            className="la-hidesm"
             style={{
               fontSize: '10.5px',
               letterSpacing: '.2em',
@@ -74,20 +81,20 @@ export default function Header({
               whiteSpace: 'nowrap',
             }}
           >
-            Espace candidat
+            {T.portalName}
           </span>
         </div>
 
         <nav className="la-nav-wrap" style={{ display: 'flex', alignItems: 'center', gap: 30, overflowX: 'auto', scrollbarWidth: 'none' }}>
           <button className="la-nav" onClick={() => onNav('dashboard')} style={navStyle(view === 'dashboard')}>
-            Accueil
+            {T.navHome}
           </button>
           <button className="la-nav" onClick={() => onNav('parcours')} style={navStyle(view === 'parcours')}>
-            Mon parcours
+            {T.navParcours}
           </button>
           {sections.videos && (
             <button className="la-nav" onClick={() => onNav('videos')} style={navStyle(view === 'videos')}>
-              Vidéothèque
+              {T.navVideos}
             </button>
           )}
           {sections.map && (
@@ -96,7 +103,7 @@ export default function Header({
               onClick={() => !isN1 && onNav('map')}
               style={navStyle(view === 'map')}
             >
-              Emplacements
+              {T.navMap}
               {isN1 && (
                 <Lock size={11} width={1.9} style={{ marginLeft: 5, verticalAlign: -1, opacity: 0.6 }} />
               )}
@@ -104,25 +111,27 @@ export default function Header({
           )}
           {sections.documents && (
             <button className="la-nav" onClick={() => onNav('documents')} style={navStyle(view === 'documents')}>
-              Documents
+              {T.navDocs}
             </button>
           )}
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {/* Langue du candidat : FR · NL · EN, enregistrée sur sa fiche. */}
+          <LangSwitch onChange={onLang} />
           {/* Mon dossier : l'avancement vit dans le header, pas dans la page. */}
           <button
             onClick={onProfil}
-            title="Mon dossier — ouvrir mon profil"
+            title={T.myFileTitle}
             className="la-hidecol"
             style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 999, padding: '7px 13px', cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' }}
           >
-            <span style={{ fontSize: '11.5px', color: MUT, fontWeight: 500 }}>Mon dossier</span>
+            <span style={{ fontSize: '11.5px', color: MUT, fontWeight: 500 }}>{T.myFile}</span>
             <span style={{ fontSize: '12.5px', color: RUBY, fontWeight: 600 }}>{completion}%</span>
           </button>
           <button
             onClick={onProfil}
-            title="Ma fiche profil"
+            title={T.profileTitle}
             style={{
               width: 34,
               height: 34,
@@ -144,8 +153,8 @@ export default function Header({
           </button>
           <button
             onClick={onLogout}
-            title="Se déconnecter"
-            aria-label="Se déconnecter"
+            title={T.logout}
+            aria-label={T.logout}
             style={{
               width: 34,
               height: 34,

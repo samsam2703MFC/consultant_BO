@@ -3,6 +3,7 @@ import { RUBY, ABR, INK, MUT, FNT, PLUM, fmt } from '../lib/theme'
 import { Lock } from '../components/Icons'
 import type { Investor } from '../lib/types'
 import { api, type MonImplantation } from '../lib/api'
+import { useLang, useT } from '../lib/i18n'
 
 export default function Investors({
   investors,
@@ -15,6 +16,8 @@ export default function Investors({
 }) {
   const n1 = level < 2
   const [apport, setApport] = useState(40)
+  const T = useT()
+  useLang()   // les montants (fmt) suivent la langue : redessiner quand elle change
   // Étape 3 : le montage se base sur le scénario PUBLIÉ de l'implantation du
   // candidat (back-office Implantations du CRM). À défaut : projet type 220 k€.
   const [impl, setImpl] = useState<MonImplantation | null>(null)
@@ -36,26 +39,26 @@ export default function Investors({
   const marque = Math.round(rem * marqueShare)
   const invest = Math.max(0, rem - bank - marque)
   const segs = [
-    { label: 'Votre apport personnel', k: apport, color: RUBY },
-    { label: 'Prêt bancaire', k: bank, color: INK },
-    { label: 'Prêt subordonné — la marque', k: marque, color: ABR },
-    { label: 'Investisseur partenaire', k: invest, color: PLUM },
+    { label: T.segApport, k: apport, color: RUBY },
+    { label: T.segBank, k: bank, color: INK },
+    { label: T.segBrand, k: marque, color: ABR },
+    { label: T.segInvestor, k: invest, color: PLUM },
   ]
 
   return (
     <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 28px 72px', animation: 'laUp .35s ease both' }}>
       <div style={{ maxWidth: 620, marginBottom: 28 }}>
-        <p style={{ fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: MUT, fontWeight: 500, margin: '0 0 12px' }}>Financement</p>
-        <h1 style={{ fontWeight: 400, fontSize: '32px', letterSpacing: '-.02em', margin: '0 0 14px' }}>Investisseurs disponibles pour votre entreprise</h1>
+        <p style={{ fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: MUT, fontWeight: 500, margin: '0 0 12px' }}>{T.financing}</p>
+        <h1 style={{ fontWeight: 400, fontSize: '32px', letterSpacing: '-.02em', margin: '0 0 14px' }}>{T.invTitle}</h1>
         <p style={{ fontSize: '15px', lineHeight: 1.6, color: MUT, margin: 0 }}>
-          Chez L'Atelier By, votre apport n'est pas une barrière. La marque et ses partenaires co-financent votre ouverture — vous n'êtes jamais seul face à la banque.
+          {T.invLede}
         </p>
       </div>
 
       <div style={{ position: 'relative' }}>
         {investors.length === 0 && (
           <p style={{ fontSize: '14px', lineHeight: 1.6, color: MUT, margin: '0 0 26px', maxWidth: '56ch' }}>
-            Les partenaires investisseurs vous seront présentés par votre interlocuteur au moment du montage financier.
+            {T.invNone}
           </p>
         )}
         <div className="la-mods" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16, marginBottom: 26 }}>
@@ -63,13 +66,13 @@ export default function Investors({
             <div key={iv.letter} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: 22, display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ width: 38, height: 38, borderRadius: '50%', background: PLUM, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', fontWeight: 600 }}>{iv.letter}</span>
-                <span style={{ fontSize: '10px', letterSpacing: '.12em', textTransform: 'uppercase', color: MUT }}>Anonymisé</span>
+                <span style={{ fontSize: '10px', letterSpacing: '.12em', textTransform: 'uppercase', color: MUT }}>{T.anonymised}</span>
               </div>
               <div style={{ fontSize: '12px', color: MUT }}>{iv.kind}</div>
               <div style={{ fontSize: '22px', fontWeight: 400, letterSpacing: '-.01em', color: INK }}>{iv.amount}</div>
-              <div style={{ fontSize: '12.5px', color: '#5C5950', borderTop: '1px solid rgba(35,34,32,.07)', paddingTop: 11 }}>Zones : {iv.zones}</div>
+              <div style={{ fontSize: '12.5px', color: '#5C5950', borderTop: '1px solid rgba(35,34,32,.07)', paddingTop: 11 }}>{T.zones(iv.zones)}</div>
               <button className="la-cta" style={{ marginTop: 6, justifyContent: 'center', display: 'inline-flex', alignItems: 'center', gap: 8, background: RUBY, color: '#fff', border: 'none', borderRadius: 999, padding: 11, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s,gap .25s' }}>
-                Demander une mise en relation
+                {T.askIntro}
               </button>
             </div>
           ))}
@@ -78,21 +81,21 @@ export default function Investors({
         <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: '28px 30px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 20, flexWrap: 'wrap', marginBottom: 22 }}>
             <div>
-              <h2 style={{ fontWeight: 400, fontSize: '20px', letterSpacing: '-.01em', margin: '0 0 4px' }}>Simulateur de montage</h2>
+              <h2 style={{ fontWeight: 400, fontSize: '20px', letterSpacing: '-.01em', margin: '0 0 4px' }}>{T.simTitle}</h2>
               <p style={{ fontSize: '13px', color: MUT, margin: 0 }}>
                 {impl?.available
-                  ? <>Scénario publié pour <b style={{ color: INK }}>{impl.ville}</b> — investissement {fmt(total)}. Déplacez votre apport pour voir le montage se recomposer.</>
-                  : <>Projet type d'ouverture — {fmt(total)}. Déplacez votre apport pour voir le montage se recomposer.</>}
+                  ? <>{T.simPublishedA}<b style={{ color: INK }}>{impl.ville}</b>{T.simPublishedB(fmt(total))}</>
+                  : <>{T.simType(fmt(total))}</>}
               </p>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 500 }}>Votre apport</div>
+              <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 500 }}>{T.yourApport}</div>
               <div style={{ fontSize: '36px', fontWeight: 400, letterSpacing: '-.02em', color: RUBY, lineHeight: 1.1 }}>{fmt(apport)}</div>
             </div>
           </div>
           <input type="range" min={20} max={sliderMax} step={5} value={apport} onInput={(e) => setApport(parseInt((e.target as HTMLInputElement).value, 10))} style={{ width: '100%', accentColor: RUBY, marginBottom: 6 }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: FNT, marginBottom: 22 }}>
-            <span>20 000 €</span><span>100 000 €</span>
+            <span>{fmt(20)}</span><span>{fmt(100)}</span>
           </div>
           <div style={{ display: 'flex', height: 30, borderRadius: 8, overflow: 'hidden', marginBottom: 18 }}>
             {segs.map((s) => (
@@ -109,7 +112,7 @@ export default function Investors({
             ))}
           </div>
           <p style={{ fontSize: '11px', lineHeight: 1.5, color: FNT, margin: '22px 0 0', borderTop: '1px solid rgba(35,34,32,.07)', paddingTop: 14 }}>
-            Montages indicatifs, sous réserve de validation bancaire et du document d'information précontractuelle (DIP).
+            {T.simNote}
           </p>
         </div>
 
@@ -118,9 +121,9 @@ export default function Investors({
             <span style={{ width: 52, height: 52, borderRadius: '50%', background: RUBY, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Lock size={22} stroke="#fff" width={1.7} />
             </span>
-            <h3 style={{ fontWeight: 400, fontSize: '22px', letterSpacing: '-.01em', margin: 0, maxWidth: '26ch' }}>Le montage financier s'ouvre après validation</h3>
+            <h3 style={{ fontWeight: 400, fontSize: '22px', letterSpacing: '-.01em', margin: 0, maxWidth: '26ch' }}>{T.lockTitle}</h3>
             <p style={{ fontSize: '13.5px', color: MUT, margin: 0, maxWidth: '42ch', lineHeight: 1.55 }}>
-              Investisseurs partenaires et simulateur de co-financement sont dévoilés dès que votre dossier est validé. Vous y êtes presque.
+              {T.lockBody}
             </p>
           </div>
         )}

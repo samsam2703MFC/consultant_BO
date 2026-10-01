@@ -3,6 +3,7 @@ import { api, type Parcours as ParcoursData, type ParcoursStep, type ParcoursMod
 import { RUBY, INK, MUT, FNT, HAIR, PAPER } from '../lib/theme'
 import FormModal from '../components/FormModal'
 import type { Rdv } from '../lib/types'
+import { useLang, useT, type Strings } from '../lib/i18n'
 
 /**
  * Parcours candidat — les étapes viennent du back office (#4) et portent leurs
@@ -37,14 +38,14 @@ const card: React.CSSProperties = {
 }
 
 /** Rétro-agenda : « Sem. 1 », « Sem. 2-3 »… d'après les durées cumulées. */
-function weekLabels(steps: ParcoursStep[]): (string | null)[] {
+function weekLabels(steps: ParcoursStep[], T: Strings): (string | null)[] {
   let day = 0
   return steps.map((s) => {
     if (!s.durationDays) { return null }
     const from = Math.floor(day / 7) + 1
     day += s.durationDays
     const to = Math.ceil(day / 7)
-    return to > from ? `Sem. ${from}-${to}` : `Sem. ${from}`
+    return T.week(from, to)
   })
 }
 
@@ -63,7 +64,11 @@ export default function Parcours({ rdv = null }: { rdv?: Rdv | null }) {
   }, [open])
   // Questionnaire ouvert : identifiant du formulaire posé par le micro-module.
   const [formId, setFormId] = useState<number | null>(null)
+  const lang = useLang()
+  const T = useT()
 
+  // Relu à chaque changement de langue : noms d'étapes, documents et modules
+  // arrivent traduits du serveur.
   useEffect(() => {
     let alive = true
     api.parcours()
@@ -71,20 +76,20 @@ export default function Parcours({ rdv = null }: { rdv?: Rdv | null }) {
       .catch(() => { if (alive) setData({ ready: false, steps: [] }) })
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
-  }, [])
+  }, [lang])
 
   // Après l'envoi d'un questionnaire, relire le parcours : la carte du module
   // passe à « Répondu » sans que le candidat ait à recharger la page.
   const refresh = () => { api.parcours().then(setData).catch(() => { /* on garde l'affichage courant */ }) }
 
-  if (loading) return <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 28px', color: MUT, fontSize: 14 }}>Chargement de votre parcours…</main>
+  if (loading) return <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 28px', color: MUT, fontSize: 14 }}>{T.loadingParcours}</main>
   if (!data || !data.ready || data.steps.length === 0) {
     return (
       <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 28px 56px' }}>
         <div style={{ ...card, padding: '26px 26px 24px' }}>
-          <h1 style={{ fontWeight: 400, fontSize: 22, letterSpacing: '-.01em', margin: '0 0 8px' }}>Votre parcours</h1>
+          <h1 style={{ fontWeight: 400, fontSize: 22, letterSpacing: '-.01em', margin: '0 0 8px' }}>{T.yourParcours}</h1>
           <p style={{ fontSize: 14, lineHeight: 1.6, color: MUT, margin: 0 }}>
-            Votre parcours n'est pas encore ouvert. Il apparaîtra ici dès que votre dossier sera pris en charge par notre équipe.
+            {T.parcoursNotOpen}
           </p>
         </div>
       </main>
@@ -93,17 +98,17 @@ export default function Parcours({ rdv = null }: { rdv?: Rdv | null }) {
 
   const done = data.steps.filter((s) => s.state === 'done').length
   const pct = Math.round((done / data.steps.length) * 100)
-  const weeks = weekLabels(data.steps)
+  const weeks = weekLabels(data.steps, T)
   const totalDays = data.steps.reduce((n, s) => n + (s.durationDays ?? 0), 0)
   const opened = open !== null ? data.steps.find((s) => s.position === open) ?? null : null
 
   return (
     <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '36px 28px 56px' }}>
       <div style={{ marginBottom: 26 }}>
-        <p style={{ fontSize: 11, letterSpacing: '.16em', textTransform: 'uppercase', color: FNT, fontWeight: 600, margin: 0 }}>Votre voyage vers l'ouverture</p>
+        <p style={{ fontSize: 11, letterSpacing: '.16em', textTransform: 'uppercase', color: FNT, fontWeight: 600, margin: 0 }}>{T.journeyKicker}</p>
         <h1 style={{ fontWeight: 400, fontSize: 28, letterSpacing: '-.02em', margin: '5px 0 0' }}>
-          Parcours en {data.steps.length} étapes
-          {totalDays > 0 && <span style={{ fontSize: 15, color: MUT }}> · environ {Math.ceil(totalDays / 7)} semaines</span>}
+          {T.stepsTitle(data.steps.length)}
+          {totalDays > 0 && <span style={{ fontSize: 15, color: MUT }}>{T.aboutWeeks(Math.ceil(totalDays / 7))}</span>}
         </h1>
         {/* Jauge pleine largeur : une rangée à elle seule, alignée sur la grille
             des tuiles en dessous. */}
@@ -111,11 +116,11 @@ export default function Parcours({ rdv = null }: { rdv?: Rdv | null }) {
           <div style={{ flex: 1, height: 8, borderRadius: 999, background: 'rgba(35,34,32,.09)', overflow: 'hidden' }}>
             <div style={{ width: pct + '%', height: '100%', borderRadius: 999, background: RUBY, transition: 'width .4s ease' }} />
           </div>
-          <span style={{ fontSize: 12.5, fontWeight: 600, color: MUT, flex: '0 0 auto' }}>{done}/{data.steps.length} terminées</span>
+          <span style={{ fontSize: 12.5, fontWeight: 600, color: MUT, flex: '0 0 auto' }}>{T.doneCount(done, data.steps.length)}</span>
         </div>
         {data.closed && (
           <div style={{ marginTop: 14, background: '#FBEEEF', border: '1px solid rgba(155,44,44,.2)', borderRadius: 12, padding: '11px 14px', fontSize: 13, color: '#9B2C2C' }}>
-            Votre parcours est actuellement clôturé. Contactez votre conseiller pour toute question.
+            {T.closedBanner}
           </div>
         )}
       </div>
@@ -133,16 +138,16 @@ export default function Parcours({ rdv = null }: { rdv?: Rdv | null }) {
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={THIN} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
           </span>
           <div style={{ flex: 1, minWidth: 220 }}>
-            <div style={{ fontSize: 11, letterSpacing: '.16em', textTransform: 'uppercase', color: RUBY, fontWeight: 600 }}>Votre prochain rendez-vous</div>
+            <div style={{ fontSize: 11, letterSpacing: '.16em', textTransform: 'uppercase', color: RUBY, fontWeight: 600 }}>{T.nextRdv}</div>
             <div style={{ fontSize: 16, fontWeight: 600, color: INK, marginTop: 3 }}>{rdv.when}</div>
             <div style={{ fontSize: 12.5, color: MUT, marginTop: 2 }}>
-              {[rdv.type, rdv.location, rdv.host ? 'avec ' + rdv.host : ''].filter(Boolean).join(' · ')}
+              {[rdv.type, rdv.location, rdv.host ? T.withHost(rdv.host) : ''].filter(Boolean).join(' · ')}
             </div>
           </div>
           {rdv.meetUrl && (
             <a href={rdv.meetUrl} target="_blank" rel="noreferrer"
               style={{ flex: '0 0 auto', background: RUBY, color: '#fff', borderRadius: 999, padding: '11px 20px', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>
-              Rejoindre la visioconférence
+              {T.joinVideoLong}
             </a>
           )}
         </div>
@@ -179,6 +184,7 @@ function StepTile({ step, icon, week, selected, onSelect }: {
   const locked = step.state === 'locked'
   const isDone = step.state === 'done'
   const active = step.state === 'active'
+  const T = useT()
   return (
       <div
         role={locked ? undefined : 'button'}
@@ -201,12 +207,12 @@ function StepTile({ step, icon, week, selected, onSelect }: {
         }}>
         {/* Cadenas gris des étapes encore verrouillées, en haut à droite. */}
         {locked && (
-          <span aria-label="Étape verrouillée" style={{ position: 'absolute', top: 8, right: 9, color: FNT }}>
+          <span aria-label={T.lockedStep} style={{ position: 'absolute', top: 8, right: 9, color: FNT }}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={THIN} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
           </span>
         )}
         {isDone && (
-          <span aria-label="Étape terminée" style={{ position: 'absolute', top: 8, right: 9, color: '#1A6629' }}>
+          <span aria-label={T.doneStep} style={{ position: 'absolute', top: 8, right: 9, color: '#1A6629' }}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
           </span>
         )}
@@ -219,8 +225,8 @@ function StepTile({ step, icon, week, selected, onSelect }: {
         </span>
         <span style={{ fontSize: 12.5, fontWeight: 600, color: locked ? MUT : INK, lineHeight: 1.3 }}>{step.name}</span>
         <span style={{ marginTop: 'auto', fontSize: 10.5, fontWeight: 600, letterSpacing: '.06em', color: active ? RUBY : isDone ? '#1A6629' : FNT }}>
-          {week ?? `Étape ${step.position + 1}`}
-          {active && step.missingRequired > 0 && <span> · {step.missingRequired} doc.</span>}
+          {week ?? T.stepN(step.position + 1)}
+          {active && step.missingRequired > 0 && <span>{T.docsShort(step.missingRequired)}</span>}
         </span>
       </div>
   )
@@ -228,21 +234,22 @@ function StepTile({ step, icon, week, selected, onSelect }: {
 
 /** Détail de l'étape sélectionnée : documents, annexes, micro-modules. */
 function StepDetail({ step, onOpenForm }: { step: ParcoursStep; onOpenForm: (formId: number) => void }) {
+  const T = useT()
   return (
     <section style={{ ...card, borderColor: step.state === 'active' ? 'rgba(141,29,44,.28)' : 'rgba(35,34,32,.1)', animation: 'laUp .3s ease both' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 20px', borderBottom: '1px solid ' + HAIR }}>
         <span style={{ fontSize: 15.5, fontWeight: 600, color: INK, flex: 1, minWidth: 0 }}>{step.name}</span>
         {step.durationDays != null && (
-          <span style={{ fontSize: 11.5, color: MUT, flex: '0 0 auto' }}>Durée indicative : {step.durationDays} jour{step.durationDays > 1 ? 's' : ''}</span>
+          <span style={{ fontSize: 11.5, color: MUT, flex: '0 0 auto' }}>{T.duration(step.durationDays)}</span>
         )}
         <span style={{ flex: '0 0 auto', fontSize: 11.5, fontWeight: 600, color: step.state === 'done' ? '#1A6629' : RUBY, borderRadius: 999, padding: '4px 11px', background: step.state === 'done' ? '#E7F2EA' : '#F9EEF0' }}>
-          {step.state === 'done' ? 'Terminée' : 'En cours'}
+          {step.state === 'done' ? T.stDone : T.stCurrent}
         </span>
       </div>
       <div style={{ padding: '16px 20px 20px', display: 'flex', flexDirection: 'column', gap: 18 }}>
         {step.documents.length > 0 && (
           <div>
-            <SubTitle>Documents à fournir</SubTitle>
+            <SubTitle>{T.docsToProvide}</SubTitle>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
               {step.documents.map((d) => (
                 <div key={d.name} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5, color: INK }}>
@@ -251,8 +258,13 @@ function StepDetail({ step, onOpenForm }: { step: ParcoursStep; onOpenForm: (for
                     background: d.received ? '#E7F2EA' : 'rgba(35,34,32,.06)', color: d.received ? '#1A6629' : FNT, fontSize: 11,
                   }}>{d.received ? '✓' : '·'}</span>
                   <span style={{ flex: 1, minWidth: 0, color: d.received ? MUT : INK }}>{d.name}</span>
-                  {d.required && !d.received && <span style={{ fontSize: 10.5, fontWeight: 700, color: RUBY, background: '#F9EEF0', borderRadius: 999, padding: '2px 8px' }}>REQUIS</span>}
-                  {d.received && <span style={{ fontSize: 11.5, color: '#1A6629', fontWeight: 600 }}>Reçu</span>}
+                  {/* Colonne de largeur fixe : « REQUIS » / « VERPLICHT » / « Reçu »
+                      n'ont pas la même longueur, les pastilles restent pourtant
+                      alignées d'une ligne à l'autre (règle d'UI du client). */}
+                  <span style={{ width: 92, flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end' }}>
+                    {d.required && !d.received && <span style={{ fontSize: 10.5, fontWeight: 700, color: RUBY, background: '#F9EEF0', borderRadius: 999, padding: '2px 8px' }}>{T.requiredTag}</span>}
+                    {d.received && <span style={{ fontSize: 11.5, color: '#1A6629', fontWeight: 600 }}>{T.received}</span>}
+                  </span>
                 </div>
               ))}
             </div>
@@ -261,7 +273,7 @@ function StepDetail({ step, onOpenForm }: { step: ParcoursStep; onOpenForm: (for
 
         {step.annexes.length > 0 && (
           <div>
-            <SubTitle>Documents mis à votre disposition</SubTitle>
+            <SubTitle>{T.docsAvailable}</SubTitle>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {step.annexes.map((a) => (
                 <span key={a.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: PAPER, border: '1px solid ' + HAIR, borderRadius: 10, padding: '8px 12px', fontSize: 12.5, color: INK }}>
@@ -274,7 +286,7 @@ function StepDetail({ step, onOpenForm }: { step: ParcoursStep; onOpenForm: (for
 
         {step.modules.length > 0 && (
           <div>
-            <SubTitle>Vos modules</SubTitle>
+            <SubTitle>{T.yourModules}</SubTitle>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10 }}>
               {step.modules.map((m) => <ModuleCard key={m.id} m={m} onOpenForm={onOpenForm} />)}
             </div>
@@ -282,7 +294,7 @@ function StepDetail({ step, onOpenForm }: { step: ParcoursStep; onOpenForm: (for
         )}
 
         {step.documents.length === 0 && step.annexes.length === 0 && step.modules.length === 0 && (
-          <p style={{ fontSize: 13, color: MUT, margin: 0 }}>Rien à faire de votre côté pour cette étape — notre équipe revient vers vous.</p>
+          <p style={{ fontSize: 13, color: MUT, margin: 0 }}>{T.nothingToDo}</p>
         )}
       </div>
     </section>
@@ -295,6 +307,7 @@ function ModuleCard({ m, onOpenForm }: { m: ParcoursModule; onOpenForm: (formId:
   const cfgFormId = Number((m.config as { formId?: number } | null)?.formId ?? 0)
   const openable = m.available && m.moduleKey === 'questionnaire' && cfgFormId > 0
   const answered = !!m.answeredAt
+  const T = useT()
   return (
     <div
       role={openable ? 'button' : undefined}
@@ -310,14 +323,14 @@ function ModuleCard({ m, onOpenForm }: { m: ParcoursModule; onOpenForm: (formId:
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 17 }}>{KIND_ICON[m.moduleKey] ?? '🧩'}</span>
         <span style={{ fontSize: 13.5, fontWeight: 600, color: INK, flex: 1, minWidth: 0 }}>{m.title}</span>
-        {m.required && <span style={{ fontSize: 10, fontWeight: 700, color: RUBY, background: '#F9EEF0', borderRadius: 999, padding: '1px 7px' }}>REQUIS</span>}
+        {m.required && <span style={{ fontSize: 10, fontWeight: 700, color: RUBY, background: '#F9EEF0', borderRadius: 999, padding: '1px 7px' }}>{T.requiredTag}</span>}
       </div>
       {m.subtitle && <div style={{ fontSize: 12, color: MUT, lineHeight: 1.45 }}>{m.subtitle}</div>}
       <div style={{ marginTop: 'auto', fontSize: 11.5, fontWeight: 600, color: answered ? '#1A6629' : m.available ? RUBY : FNT }}>
-        {!m.available ? 'Verrouillé'
-          : answered ? '✓ Répondu — modifier mes réponses'
-          : openable ? 'Répondre au questionnaire →'
-          : 'Disponible'}
+        {!m.available ? T.modLocked
+          : answered ? T.modAnswered
+          : openable ? T.modAnswer
+          : T.modAvailable}
       </div>
     </div>
   )

@@ -8,6 +8,10 @@
  *     3. a CRM candidate  -> crm_candidates (étape « Dossier reçu »)
  *   All three share the e-mail, so the same person flows landing → CRM → portail.
  *   Sans emplacement choisi, la localisation est notée « En attente » côté CRM.
+ *   La langue de la page (fr|nl|en) voyage avec la demande : elle est posée sur
+ *   la fiche CRM (crm_candidates.lang) et l'accusé de réception part dans
+ *   cette langue. GET /content, /photos, /videos, /zones acceptent ?lang=nl|en
+ *   et complètent les textes que le CRM n'a saisis qu'en français.
  */
 declare(strict_types=1);
 
@@ -19,9 +23,117 @@ error_reporting(E_ALL);
 
 require __DIR__ . '/db.php';
 require __DIR__ . '/mailer.php';
+require_once __DIR__ . '/traduction.php';
 $config = require __DIR__ . '/config.php';
 
 const PENDING_ZONE = 'En attente';
+
+/* ---- Langue -----------------------------------------------------------------
+ * Le français reste la seule source : le CRM ne saisit que le français (et,
+ * pour certains contenus de la page, le néerlandais). L'anglais — et le
+ * néerlandais manquant — se déduisent du français par tr_text (traduction.php,
+ * partagé à l'identique avec le CRM et l'espace candidat). */
+
+/** Langue demandée par la page (?lang=), 'fr' par défaut. */
+function fl_req_lang(): string
+{
+    return tr_lang($_GET['lang'] ?? 'fr');
+}
+
+/**
+ * Un texte de la base dans la langue de la page.
+ *
+ * Choix de performance : une page publique ne doit jamais attendre des
+ * dizaines d'appels à l'IA. Le cache (crm_translations) sert tout ce qu'il
+ * connaît ; le reste n'a droit qu'à un petit budget d'appels par requête
+ * (FL_IA_MAX appels, FL_IA_SECONDES de cumul) — au-delà, le texte part en
+ * français. Chaque traduction obtenue est gardée : la page se complète d'elle-
+ * même au fil des visites. Pas de tâche de fond sur cet hébergement, d'où ce
+ * plafond plutôt qu'un préchauffage asynchrone.
+ */
+const FL_IA_MAX = 12;
+const FL_IA_SECONDES = 6.0;
+function fl_tx($fr, string $lang): string
+{
+    $fr = (string) ($fr ?? '');
+    $lang = tr_lang($lang);
+    if ($lang === 'fr' || trim($fr) === '') return $fr;
+    static $memo = [];
+    static $appels = 0;
+    static $duree = 0.0;
+    $k = $lang . '|' . $fr;
+    if (array_key_exists($k, $memo)) return $memo[$k];
+    $r = tr_lookup(db(), $fr, $lang);
+    if ($r) return $memo[$k] = (string) $r['txt'];
+    if ($appels >= FL_IA_MAX || $duree >= FL_IA_SECONDES) return $memo[$k] = $fr;
+    $appels++;
+    $t0 = microtime(true);
+    $out = tr_text(db(), $fr, $lang, true);   // repli français si l'IA échoue
+    $duree += microtime(true) - $t0;
+    return $memo[$k] = $out;
+}
+
+/**
+ * Complète un contenu éditable du CRM pour la langue demandée.
+ *
+ * $champs : liste de [champ français, champ néerlandais, champ anglais]. En
+ * anglais, le champ anglais reçoit la traduction du français ; en néerlandais,
+ * seul un champ néerlandais LAISSÉ VIDE dans le CRM est complété — une
+ * traduction saisie à la main l'emporte toujours.
+ */
+function fl_fill_lang(array $row, array $champs, string $lang): array
+{
+    if ($lang === 'fr') return $row;
+    foreach ($champs as [$frKey, $nlKey, $enKey]) {
+        if (!isset($row[$frKey]) || !is_string($row[$frKey]) || trim($row[$frKey]) === '') continue;
+        // Sans lettre (« % », « € ») : rien à traduire, pas d'appel à l'IA.
+        if (!preg_match('/\p{L}/u', $row[$frKey])) { if ($lang === 'en') $row[$enKey] = $row[$frKey]; continue; }
+        if ($lang === 'en') $row[$enKey] = fl_tx($row[$frKey], 'en');
+        elseif (trim((string) ($row[$nlKey] ?? '')) === '') $row[$nlKey] = fl_tx($row[$frKey], 'nl');
+    }
+    return $row;
+}
+
+/** Pose les colonnes `lang` (fiche CRM, compte portail, demande brute) si
+ *  la migration du CRM n'est pas encore passée. HORS transaction : un ALTER
+ *  TABLE valide implicitement la transaction en cours. */
+function fl_lang_ensure(PDO $pdo): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $fait = true;
+    foreach (['crm_candidates', 'cd_candidates', 'fl_leads'] as $t) {
+        try {
+            if (!$pdo->query("SHOW COLUMNS FROM `$t` LIKE 'lang'")->fetch()) {
+                $pdo->exec("ALTER TABLE `$t` ADD COLUMN lang CHAR(2) NOT NULL DEFAULT 'fr'");
+            }
+        } catch (Throwable $e) { /* posée entre-temps, ou table absente : sans gravité */ }
+    }
+}
+
+/**
+ * Textes FIXES de l'accusé de réception (bloc {acces_portail}). Relus, jamais
+ * traduits par l'IA : il porte un identifiant et un mot de passe, rien ne doit
+ * y être déformé. Dictionnaire local — traduction.php reste identique dans
+ * les trois applications.
+ */
+function fl_t(string $key, string $lang, array $vars = []): string
+{
+    static $d = [
+        'acces_titre' => ['fr' => 'Votre espace candidat personnel est ouvert :', 'nl' => 'Uw persoonlijke kandidatenruimte is geopend:', 'en' => 'Your personal candidate area is now open:'],
+        'acces_adresse' => ['fr' => '· Adresse : {x}', 'nl' => '· Adres: {x}', 'en' => '· Address: {x}'],
+        'acces_login' => ['fr' => '· Identifiant : {x}', 'nl' => '· Gebruikersnaam: {x}', 'en' => '· Username: {x}'],
+        'acces_mdp' => ['fr' => '· Mot de passe temporaire : {x}', 'nl' => '· Tijdelijk wachtwoord: {x}', 'en' => '· Temporary password: {x}'],
+        'acces_garder' => ['fr' => 'Conservez ce message : vous y suivrez chaque étape de votre parcours.', 'nl' => 'Bewaar dit bericht: u volgt er elke stap van uw traject.', 'en' => 'Keep this message: you will follow every step of your journey there.'],
+        'acces_existant' => ['fr' => 'Retrouvez votre dossier à tout moment dans votre espace candidat : {portail} (identifiant : {login}).', 'nl' => 'Raadpleeg uw dossier op elk moment in uw kandidatenruimte: {portail} (gebruikersnaam: {login}).', 'en' => 'You can view your file at any time in your candidate area: {portail} (username: {login}).'],
+        'vide' => ['fr' => '—', 'nl' => '—', 'en' => '—'],
+        'invalid' => ['fr' => 'Prénom, nom et e-mail valides requis.', 'nl' => 'Geldige voornaam, naam en e-mailadres vereist.', 'en' => 'A valid first name, last name and e-mail address are required.'],
+    ];
+    $lang = tr_lang($lang);
+    $s = $d[$key][$lang] ?? ($d[$key]['fr'] ?? $key);
+    foreach ($vars as $k => $v) $s = str_replace('{' . $k . '}', (string) $v, $s);
+    return $s;
+}
 
 /** Modèle d'e-mail réglé dans le CRM, ou valeur par défaut si rien n'est saisi. */
 function lead_tpl(string $key, string $default): string
@@ -49,15 +161,16 @@ function portal_url(): string
 function lead_fill(string $tpl, array $v): string
 {
     $portal = portal_url();
+    // Bloc d'accès dans la langue du candidat (dictionnaire relu, pas d'IA).
+    $lang = tr_lang($v['lang'] ?? 'fr');
     if (!empty($v['accountCreated']) && !empty($v['accountPassword'])) {
-        $acces = "Votre espace candidat personnel est ouvert :\n"
-            . '· Adresse : ' . $portal . "\n"
-            . '· Identifiant : ' . $v['email'] . "\n"
-            . '· Mot de passe temporaire : ' . $v['accountPassword'] . "\n"
-            . 'Conservez ce message : vous y suivrez chaque étape de votre parcours.';
+        $acces = fl_t('acces_titre', $lang) . "\n"
+            . fl_t('acces_adresse', $lang, ['x' => $portal]) . "\n"
+            . fl_t('acces_login', $lang, ['x' => $v['email']]) . "\n"
+            . fl_t('acces_mdp', $lang, ['x' => $v['accountPassword']]) . "\n"
+            . fl_t('acces_garder', $lang);
     } else {
-        $acces = 'Retrouvez votre dossier à tout moment dans votre espace candidat : '
-            . $portal . ' (identifiant : ' . $v['email'] . ').';
+        $acces = fl_t('acces_existant', $lang, ['portail' => $portal, 'login' => $v['email']]);
     }
     return strtr($tpl, [
         '{prenom}' => $v['first'], '{nom}' => $v['last'], '{email}' => $v['email'],
@@ -154,6 +267,14 @@ function lead_mails(PDO $pdo, array $v): array
     $stage0 = first_stage_email($pdo);
     $ackSubject = $stage0 ? $stage0['subject'] : lead_tpl('lead_ack_subject', LEAD_ACK_SUBJECT);
     $ackBody    = $stage0 ? $stage0['body'] : lead_tpl('lead_ack_body', LEAD_ACK_BODY);
+    // Accusé dans la langue de la page : le modèle (français) est traduit
+    // AVANT d'y poser les variables — tr_text garde {prenom}, {acces_portail}…
+    // intacts, ou rend le français tel quel si la traduction échoue. Seule la
+    // première demande en néerlandais ou en anglais attend l'IA (quelques
+    // secondes) ; les suivantes lisent le cache.
+    $lang = tr_lang($v['lang'] ?? 'fr');
+    $ackSubject = tr_text($pdo, $ackSubject, $lang);
+    $ackBody    = tr_text($pdo, $ackBody, $lang);
     $subject = lead_fill($ackSubject, $v);
     $body    = lead_fill($ackBody, $v);
     // Version journalisée : le mot de passe temporaire est masqué.
@@ -170,7 +291,7 @@ function lead_mails(PDO $pdo, array $v): array
     }
 
     $err = null;
-    $sent['candidate'] = smtp_send($v['email'], $subject, $body, $err, [], mail_html_for($body));
+    $sent['candidate'] = smtp_send($v['email'], $subject, $body, $err, [], mail_html_for($body, $lang));
     lead_log($pdo, [
         'prospect' => $prospect, 'direction' => 'sortant', 'to' => $v['email'],
         'from' => setting('smtp_from'), 'subject' => $subject, 'body' => $logBody,
@@ -178,8 +299,13 @@ function lead_mails(PDO $pdo, array $v): array
         'error' => $sent['candidate'] ? null : ($err ?: 'échec SMTP'),
     ]);
 
-    $subject = lead_fill(lead_tpl('lead_notify_subject', LEAD_NOTIFY_SUBJECT), $v);
-    $body    = lead_fill(lead_tpl('lead_notify_body', LEAD_NOTIFY_BODY), $v);
+    // Notification interne : en français (l'équipe), avec la langue du candidat
+    // quand ce n'est pas le français — c'est celle de tous ses e-mails à venir.
+    // Le bloc d'accès éventuel y reste en français.
+    $team_v = ['lang' => 'fr'] + $v;
+    $subject = lead_fill(lead_tpl('lead_notify_subject', LEAD_NOTIFY_SUBJECT), $team_v);
+    $body    = lead_fill(lead_tpl('lead_notify_body', LEAD_NOTIFY_BODY), $team_v);
+    if ($lang !== 'fr') $body .= "\n\nLangue du candidat : " . tr_lang_label($lang) . '.';
     foreach (array_filter(array_map('trim', explode(',', $team))) as $addr) {
         if (smtp_send($addr, $subject, $body, $err, [], mail_html_for($body))) $sent['team'] = true;
     }
@@ -487,7 +613,9 @@ function landing_zones(PDO $pdo): array
             $vusNom[mb_strtolower($nom)] = true;
             $out[] = [
                 'name' => $nom,
-                'meta' => trim(trim((string) ($o['surface'] ?? '')) . ' · ' . trim((string) ($o['completion'] ?? '')), ' ·'),
+                // Le nom reste tel quel (c'est la valeur renvoyée par le
+                // formulaire) ; seule l'échéance, du texte libre, se traduit.
+                'meta' => trim(trim((string) ($o['surface'] ?? '')) . ' · ' . fl_tx(trim((string) ($o['completion'] ?? '')), fl_req_lang()), ' ·'),
                 // coordonnées pour la carte (null tant qu'elles ne sont pas renseignées)
                 'lat' => isset($o['lat']) && $o['lat'] !== null ? (float) $o['lat'] : null,
                 'lng' => isset($o['lng']) && $o['lng'] !== null ? (float) $o['lng'] : null,
@@ -701,7 +829,7 @@ if ($method === 'GET' && $path === '/map') {
         $points[] = [
             'ville' => trim((string) $r['city']),
             'lieu' => trim((string) ($r['spot'] ?? '')),
-            'meta' => trim(trim((string) ($r['surface'] ?? '')) . ' · ' . trim((string) ($r['completion'] ?? '')), ' ·'),
+            'meta' => trim(trim((string) ($r['surface'] ?? '')) . ' · ' . fl_tx(trim((string) ($r['completion'] ?? '')), fl_req_lang()), ' ·'),
             'famille' => $famille,
             'lat' => (float) $r['lat'], 'lng' => (float) $r['lng'],
         ];
@@ -712,10 +840,14 @@ if ($method === 'GET' && $path === '/map') {
 if ($method === 'GET' && $path === '/photos') {
     // ready=false tant que la migration landing-photos.sql n'est pas importée :
     // le site garde alors ses visuels de secours au lieu d'une section vide.
-    out(['photos' => landing_photos(db()), 'ready' => landing_table_ready('fl_photos')]);
+    $lg = fl_req_lang();
+    $photos = array_map(fn ($ph) => fl_fill_lang($ph, [['fr', 'nl', 'en'], ['sfr', 'snl', 'sen']], $lg), landing_photos(db()));
+    out(['photos' => $photos, 'ready' => landing_table_ready('fl_photos')]);
 }
 if ($method === 'GET' && $path === '/videos') {
-    out(['videos' => landing_videos(db()), 'ready' => landing_table_ready('fl_videos')]);
+    $lg = fl_req_lang();
+    $videos = array_map(fn ($v) => fl_fill_lang($v, [['fr', 'nl', 'en'], ['sfr', 'snl', 'sen']], $lg), landing_videos(db()));
+    out(['videos' => $videos, 'ready' => landing_table_ready('fl_videos')]);
 }
 if ($method === 'GET' && $path === '/content') {
     // offre / chiffres clés / équipe édités dans le CRM (crm_settings, JSON) ;
@@ -725,7 +857,33 @@ if ($method === 'GET' && $path === '/content') {
         $d = $v !== null ? json_decode($v, true) : null;
         return is_array($d) ? $d : null;
     };
-    out(['offer' => $dec('landing_offer'), 'numbers' => $dec('landing_numbers'), 'team' => $dec('landing_team')]);
+    $offer = $dec('landing_offer');
+    $numbers = $dec('landing_numbers');
+    $team = $dec('landing_team');
+    // Anglais (et néerlandais laissé vide) : déduits du français saisi dans le CRM.
+    $lg = fl_req_lang();
+    if ($lg !== 'fr') {
+        if (is_array($offer)) {
+            $offer = array_map(fn ($c) => is_array($c) ? fl_fill_lang($c, [['t', 'tNl', 'tEn'], ['b', 'bNl', 'bEn'], ['label', 'labelNl', 'labelEn']], $lg) : $c, $offer);
+        }
+        if (is_array($numbers)) {
+            $numbers = fl_fill_lang($numbers, [['note', 'noteNl', 'noteEn']], $lg);
+            if (isset($numbers['items']) && is_array($numbers['items'])) {
+                $numbers['items'] = array_map(fn ($n) => is_array($n) ? fl_fill_lang($n, [['suffix', 'suffixNl', 'suffixEn'], ['label', 'labelNl', 'labelEn']], $lg) : $n, $numbers['items']);
+            }
+        }
+        if (is_array($team)) {
+            $team = array_map(function ($g) use ($lg) {
+                if (!is_array($g)) return $g;
+                $g = fl_fill_lang($g, [['label', 'labelNl', 'labelEn']], $lg);
+                if (isset($g['members']) && is_array($g['members'])) {
+                    $g['members'] = array_map(fn ($m) => is_array($m) ? fl_fill_lang($m, [['role', 'roleNl', 'roleEn']], $lg) : $m, $g['members']);
+                }
+                return $g;
+            }, $team);
+        }
+    }
+    out(['offer' => $offer, 'numbers' => $numbers, 'team' => $team]);
 }
 
 if (!($method === 'POST' && $path === '/lead')) {
@@ -741,12 +899,19 @@ $phone = trim((string) ($b['phone'] ?? ''));
 $message = trim((string) ($b['message'] ?? ''));
 $zoneChoice = trim((string) ($b['zone'] ?? ''));
 $zoneWish = mb_substr(trim((string) ($b['zoneWish'] ?? '')), 0, 160);
+// Langue dans laquelle le visiteur a lu la page : celle de tous ses e-mails à
+// venir. `langExplicit` = choisie d'un clic (ou mémorisée d'une visite
+// précédente), et non déduite du navigateur.
+$lang = tr_lang($b['lang'] ?? 'fr');
+$langExplicit = !empty($b['langExplicit']);
 
 if ($first === '' || $last === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    out(['error' => 'invalid', 'message' => 'Prénom, nom et e-mail valides requis.'], 422);
+    out(['error' => 'invalid', 'message' => fl_t('invalid', $lang)], 422);
 }
 
 $pdo = db();
+// Colonnes `lang` posées AVANT la transaction (un ALTER TABLE la validerait).
+fl_lang_ensure($pdo);
 
 // Seul un emplacement publié est accepté ; « emplacement de mon choix », vide ou
 // valeur inconnue ⇒ localisation « En attente » (le CRM l'attribuera plus tard).
@@ -778,7 +943,8 @@ try {
     // 3. CRM candidate at stage 0 (skip if this e-mail is already tracked)
     $st = $pdo->prepare('SELECT 1 FROM crm_candidates WHERE email = ? LIMIT 1');
     $st->execute([$email]);
-    if (!$st->fetchColumn()) {
+    $crmExisting = (bool) $st->fetchColumn();
+    if (!$crmExisting) {
         $pos = (int) $pdo->query('SELECT COALESCE(MAX(position),-1)+1 FROM crm_candidates')->fetchColumn();
         $pdo->prepare(
             'INSERT INTO crm_candidates (position,name,email,zone,stage_idx,waiting,updated_label)
@@ -800,12 +966,39 @@ try {
     out(['error' => 'server_error'], 500);
 }
 
+// Langue posée APRÈS l'enregistrement, chaque écriture pour son compte : une
+// colonne absente (droits insuffisants pour la créer) ne doit jamais faire
+// perdre une candidature. Une fiche qui existait déjà ne change de langue que
+// sur un choix explicite — sinon une simple détection du navigateur
+// écraserait un réglage fait par l'équipe.
+try { $pdo->prepare('UPDATE fl_leads SET lang = ? WHERE email = ? ORDER BY id DESC LIMIT 1')->execute([$lang, $email]); }
+catch (Throwable $e) { /* colonne absente : la demande reste enregistrée */ }
+// Fiche créée ou langue changée : la révision d'état du CRM avance. Sinon un
+// onglet CRM ouvert sur l'ancien état ignorerait la fiche, ou réécrirait
+// l'ancienne langue à sa prochaine sauvegarde.
+$bump = !$crmExisting;
+if (!$crmExisting || $langExplicit) {
+    try {
+        $st = $pdo->prepare('UPDATE crm_candidates SET lang = ? WHERE email = ?');
+        $st->execute([$lang, $email]);
+        if ($st->rowCount() > 0) $bump = true;
+    } catch (Throwable $e) { error_log('franchise lang: ' . $e->getMessage()); }
+}
+if ($bump) {
+    try { $pdo->exec("UPDATE crm_settings SET svalue = svalue + 1 WHERE skey = 'state_rev'"); } catch (Throwable $e) { /* sans gravité */ }
+}
+if ($account['created'] || $langExplicit) {
+    try { $pdo->prepare('UPDATE cd_candidates SET lang = ? WHERE email = ?')->execute([$lang, $email]); }
+    catch (Throwable $e) { /* compte portail sans colonne : la fiche CRM fait foi */ }
+}
+
 // La demande est enregistrée : les e-mails partent ensuite, hors transaction,
 // pour qu'un incident d'envoi ne fasse jamais perdre une candidature.
 $mails = lead_mails($pdo, [
     'first' => $first, 'last' => $last, 'email' => $email,
     'phone' => $phone, 'message' => $message, 'zone' => $zone,
     'accountCreated' => $account['created'], 'accountPassword' => $account['password'],
+    'lang' => $lang,
 ]);
 
 // Le mot de passe n'existant nulle part ailleurs que dans cet e-mail, un envoi

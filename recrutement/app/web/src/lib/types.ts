@@ -18,6 +18,8 @@ export interface Candidate {
   /** Clôturé pour abandon : l'espace se referme, les actions sont bloquées. */
   stopped: boolean
   closureReason: string
+  /** Langue du candidat (fiche CRM) : l'espace s'affiche dans celle-ci. */
+  lang?: 'fr' | 'nl' | 'en'
 }
 
 export interface Step {

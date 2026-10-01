@@ -140,11 +140,34 @@ function apply_mail_layout(string $layout, string $contentHtml): string
     return $done ? $l : $l . "\n" . $contentHtml;
 }
 
-/** Version HTML habillée d'un corps texte, ou null si l'habillage HTML est désactivé. */
-function mail_html_for(string $bodyText): ?string
+/**
+ * Pied de la mise en page dans la langue du destinataire (néerlandais,
+ * anglais). Même règle que le CRM (mail_layout_lang) : les phrases de la mise
+ * en page PAR DÉFAUT sont remplacées par leur version du dictionnaire relu de
+ * traduction.php (tr_ui) ; un texte personnalisé dans les Paramètres reste tel
+ * quel — on ne fait pas traduire du HTML de mise en page par l'IA. Appliqué à
+ * la mise en page AVANT d'y poser le contenu : le corps n'est jamais touché.
+ */
+function mail_layout_lang(string $layout, string $lang): string
+{
+    if (!function_exists('tr_ui') || !function_exists('tr_lang')) return $layout;
+    $lang = tr_lang($lang);
+    if ($lang === 'fr') return $layout;
+    $layout = str_replace('<html lang="fr"', '<html lang="' . $lang . '"', $layout);
+    return str_replace(
+        ['Recrutement franchise', "Cet e-mail vous est adressé par L'Atelier By."],
+        [tr_ui('mail.signature', $lang), tr_ui('mail.adresse_par', $lang)],
+        $layout
+    );
+}
+
+/** Version HTML habillée d'un corps texte, ou null si l'habillage HTML est désactivé.
+ *  $lang : langue du destinataire (pied de page traduit) — 'fr' par défaut. */
+function mail_html_for(string $bodyText, string $lang = 'fr'): ?string
 {
     if (!mail_html_enabled()) return null;
-    return apply_mail_layout((string) setting('mail_layout'), text_to_email_html($bodyText));
+    $layout = trim((string) setting('mail_layout')) !== '' ? (string) setting('mail_layout') : default_mail_layout();
+    return apply_mail_layout(mail_layout_lang($layout, $lang), text_to_email_html($bodyText));
 }
 
 const MAIL_BCC_DEFAULT = 'franchiseatelier@gmail.com';

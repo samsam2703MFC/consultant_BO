@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { RUBY, ABR, INK, MUT, FNT } from '../lib/theme'
 import { api } from '../lib/api'
 import type { Video } from '../lib/types'
+import { useT } from '../lib/i18n'
 
 export default function Videos({
   videos,
@@ -14,6 +15,7 @@ export default function Videos({
 }) {
   const [sel, setSel] = useState(0)
   const [marking, setMarking] = useState(false)
+  const T = useT()
   const v = videos[sel] || videos[0]
   const seen = videos.filter((vi) => vi.progress >= 100).length
 
@@ -30,9 +32,9 @@ export default function Videos({
   if (!v) {
     return (
       <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 28px 72px', animation: 'laUp .35s ease both' }}>
-        <h1 style={{ fontWeight: 400, fontSize: '32px', letterSpacing: '-.02em', margin: '0 0 14px' }}>Vidéothèque</h1>
+        <h1 style={{ fontWeight: 400, fontSize: '32px', letterSpacing: '-.02em', margin: '0 0 14px' }}>{T.videoLib}</h1>
         <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: MUT, maxWidth: '52ch' }}>
-          Les vidéos du parcours « Comment ça marche » seront bientôt disponibles ici.
+          {T.videosSoon}
         </p>
       </main>
     )
@@ -41,8 +43,8 @@ export default function Videos({
   return (
     <main className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 28px 72px', animation: 'laUp .35s ease both' }}>
       <div style={{ marginBottom: 26 }}>
-        <p style={{ fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: MUT, fontWeight: 500, margin: '0 0 12px' }}>Comment ça marche</p>
-        <h1 style={{ fontWeight: 400, fontSize: '32px', letterSpacing: '-.02em', margin: 0 }}>Vidéothèque</h1>
+        <p style={{ fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: MUT, fontWeight: 500, margin: '0 0 12px' }}>{T.howItWorks}</p>
+        <h1 style={{ fontWeight: 400, fontSize: '32px', letterSpacing: '-.02em', margin: 0 }}>{T.videoLib}</h1>
       </div>
 
       <div className="la-cols" style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 24, alignItems: 'start' }}>
@@ -51,24 +53,24 @@ export default function Videos({
             <img src={`img/${v.thumb}`} alt="" style={{ maxWidth: '44%', maxHeight: '70%', opacity: 0.9 }} />
             <button
               onClick={watch}
-              title={v.progress >= 100 ? 'Vidéo vue' : 'Marquer comme vue'}
-              aria-label={v.progress >= 100 ? 'Vidéo vue' : 'Regarder la vidéo'}
+              title={v.progress >= 100 ? T.videoSeen : T.markSeen}
+              aria-label={v.progress >= 100 ? T.videoSeen : T.watchVideo}
               style={{ position: 'absolute', inset: 0, margin: 'auto', width: 64, height: 64, borderRadius: '50%', background: v.progress >= 100 ? '#1A6629' : RUBY, border: 'none', cursor: v.progress >= 100 ? 'default' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 30px rgba(141,29,44,.35)', opacity: marking ? 0.6 : 1, transition: 'background .25s' }}
             >
               {v.progress >= 100
                 ? <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
                 : <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>}
             </button>
-            <span style={{ position: 'absolute', bottom: 12, right: 12, background: 'rgba(35,34,32,.82)', color: '#fff', fontSize: '11px', padding: '3px 8px', borderRadius: 6 }}>{v.progress >= 100 ? 'Vu ✓' : v.duration}</span>
+            <span style={{ position: 'absolute', bottom: 12, right: 12, background: 'rgba(35,34,32,.82)', color: '#fff', fontSize: '11px', padding: '3px 8px', borderRadius: 6 }}>{v.progress >= 100 ? T.seenBadge : v.duration}</span>
           </div>
           <h2 style={{ fontWeight: 400, fontSize: '22px', letterSpacing: '-.01em', margin: '18px 0 8px' }}>{v.title}</h2>
           <p style={{ fontSize: '14px', lineHeight: 1.6, color: MUT, margin: 0, maxWidth: '56ch' }}>
-            Une vidéo courte du parcours « Comment ça marche » — l'idéal pour préparer votre échange avec notre équipe.
+            {T.videoBlurb}
           </p>
         </div>
 
         <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: 12 }}>
-          <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: FNT, fontWeight: 500, padding: '8px 9px 10px' }}>{videos.length} vidéo{videos.length > 1 ? 's' : ''} · {seen} vue{seen > 1 ? 's' : ''}</div>
+          <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: FNT, fontWeight: 500, padding: '8px 9px 10px' }}>{T.videoCount(videos.length, seen)}</div>
           {videos.map((vi, i) => {
             const on = i === sel && !vi.locked
             return (

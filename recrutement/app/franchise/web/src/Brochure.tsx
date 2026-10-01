@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NL } from './i18n'
+import { EN, LANGS, pick, tr, type Lang } from './i18n'
 
 /*
  * Brochure franchise — document imprimable A4.
@@ -28,63 +28,67 @@ const GOLD = '#F2C9A0'
 const API = (import.meta.env.VITE_API_BASE as string) || './api'
 
 // ---------- types partagés avec la landing ----------
-type Photo = { src: string; tint: string; w: string; fr: string; sfr: string; nl: string; snl: string }
-type OfferItem = { t: string; b: string; tNl?: string; bNl?: string; label?: string; labelNl?: string; accent?: boolean }
-type NumberItem = { value: number; suffix: string; suffixNl?: string; label: string; labelNl?: string }
-type NumbersContent = { items: NumberItem[]; note: string; noteNl?: string }
-type TeamMember = { avatar: string; name: string; role: string; roleNl?: string; photo?: string }
-type TeamGroup = { label: string; labelNl?: string; members: TeamMember[] }
+// Champs « …En » : déduits du français par le serveur (?lang=en), jamais saisis.
+type Photo = { src: string; tint: string; w: string; fr: string; sfr: string; nl: string; snl: string; en?: string; sen?: string }
+type OfferItem = { t: string; b: string; tNl?: string; bNl?: string; tEn?: string; bEn?: string; label?: string; labelNl?: string; labelEn?: string; accent?: boolean }
+type NumberItem = { value: number; suffix: string; suffixNl?: string; suffixEn?: string; label: string; labelNl?: string; labelEn?: string }
+type NumbersContent = { items: NumberItem[]; note: string; noteNl?: string; noteEn?: string }
+type TeamMember = { avatar: string; name: string; role: string; roleNl?: string; roleEn?: string; photo?: string }
+type TeamGroup = { label: string; labelNl?: string; labelEn?: string; members: TeamMember[] }
 
 // ---------- repli statique (identique à la landing) ----------
 const FALLBACK_PHOTOS: Photo[] = [
-  { src: 'img/sandwiches.png', tint: '#F1E3D0', w: '72%', fr: 'La boutique de Wavre', sfr: 'Cœur du Brabant wallon · depuis 2022', nl: 'De winkel in Waver', snl: 'hart van Waals-Brabant · sinds 2022' },
-  { src: 'img/croissant.png', tint: '#F6E7D6', w: '54%', fr: 'Viennoiseries ProdAtelier', sfr: 'livrées chaque matin', nl: 'Viennoiserie van ProdAtelier', snl: 'elke ochtend geleverd' },
-  { src: 'img/cake.png', tint: '#EFE7DA', w: '50%', fr: 'Pâtisserie fine', sfr: '100 % maison', nl: 'Fijne patisserie', snl: '100 % huisgemaakt' },
-  { src: 'img/savoury-tart.png', tint: '#F5E9DC', w: '56%', fr: 'Le salé du midi', sfr: 'préparé sur place', nl: 'Hartig voor de middag', snl: 'ter plaatse bereid' },
-  { src: 'img/cupcake.png', tint: '#F6E7D6', w: '46%', fr: 'Créations de saison', sfr: 'éditions limitées', nl: 'Seizoenscreaties', snl: 'limited editions' },
-  { src: 'img/bread-1.png', tint: '#F1E3D0', w: '58%', fr: 'Boulangerie au levain', sfr: 'cuite du jour', nl: 'Zuurdesembrood', snl: 'vers gebakken' },
+  { src: 'img/sandwiches.png', tint: '#F1E3D0', w: '72%', fr: 'La boutique de Wavre', sfr: 'Cœur du Brabant wallon · depuis 2022', nl: 'De winkel in Waver', snl: 'hart van Waals-Brabant · sinds 2022', en: 'The Wavre shop', sen: 'Heart of Walloon Brabant · since 2022' },
+  { src: 'img/croissant.png', tint: '#F6E7D6', w: '54%', fr: 'Viennoiseries ProdAtelier', sfr: 'livrées chaque matin', nl: 'Viennoiserie van ProdAtelier', snl: 'elke ochtend geleverd', en: 'ProdAtelier pastries', sen: 'delivered every morning' },
+  { src: 'img/cake.png', tint: '#EFE7DA', w: '50%', fr: 'Pâtisserie fine', sfr: '100 % maison', nl: 'Fijne patisserie', snl: '100 % huisgemaakt', en: 'Fine patisserie', sen: '100% homemade' },
+  { src: 'img/savoury-tart.png', tint: '#F5E9DC', w: '56%', fr: 'Le salé du midi', sfr: 'préparé sur place', nl: 'Hartig voor de middag', snl: 'ter plaatse bereid', en: 'Savoury lunch', sen: 'prepared on site' },
+  { src: 'img/cupcake.png', tint: '#F6E7D6', w: '46%', fr: 'Créations de saison', sfr: 'éditions limitées', nl: 'Seizoenscreaties', snl: 'limited editions', en: 'Seasonal creations', sen: 'limited editions' },
+  { src: 'img/bread-1.png', tint: '#F1E3D0', w: '58%', fr: 'Boulangerie au levain', sfr: 'cuite du jour', nl: 'Zuurdesembrood', snl: 'vers gebakken', en: 'Sourdough bakery', sen: 'baked fresh daily' },
 ]
 
 const DEFAULT_OFFER: OfferItem[] = [
-  { t: 'Production 100 % interne', b: 'Des produits premium et artisanaux, exclusifs, préparés et livrés par le franchiseur. Vous vendez, nous produisons.', tNl: '100 % interne productie', bNl: 'Premium en ambachtelijke producten, exclusief, bereid en geleverd door de franchisegever. U verkoopt, wij produceren.' },
-  { t: 'Outil de gestion en temps réel', b: 'Franchise Buddy : pilotage financier quotidien, food-cost et planification, en un coup d’œil.', tNl: 'Beheertool in realtime', bNl: 'Franchise Buddy: dagelijkse financiële sturing, food-cost en planning, in één oogopslag.' },
-  { t: 'Accompagnement de bout en bout', b: "Un interlocuteur dédié, du premier contact jusqu'au jour de l'ouverture — et au-delà.", tNl: 'Begeleiding van a tot z', bNl: 'Een vaste contactpersoon, van het eerste contact tot de opening — en daarna.' },
-  { label: 'Financement facilité', labelNl: 'Vlotte financiering', t: "Démarrez dès 15 000 € d'apport", b: "Grâce à un système de prêts subordonnés accordés par le franchiseur, l'apport de départ peut descendre à 15 000 € — sous conditions, selon dossier (apport standard : 100 000 €).", tNl: 'Start vanaf 15.000 € inbreng', bNl: 'Dankzij een systeem van achtergestelde leningen van de franchisegever kan de startinbreng dalen tot 15.000 € — onder voorwaarden, afhankelijk van het dossier (standaardinbreng: 100.000 €).', accent: true },
-  { t: 'Marketing commun', b: "Une marque forte et des campagnes nationales, avec l'opportunité de communiquer localement.", tNl: 'Gemeenschappelijke marketing', bNl: 'Een sterk merk en nationale campagnes, met de kans om lokaal te communiceren.' },
-  { t: "Étude d'implantation experte", b: "Analyse d'emplacement par Geoconsulting, conforme à la loi Laruelle et au DIP.", tNl: 'Vestigingsstudie door experts', bNl: 'Locatieanalyse door Geoconsulting, conform de wet Laruelle en het DIP.' },
-  { t: 'Contrat éthique et transparent', b: 'Conforme à la Fédération Belge et Européenne de la Franchise.', tNl: 'Ethisch en transparant contract', bNl: 'Conform de Belgische en Europese Franchisefederatie.' },
-  { t: 'Suivi marketing par des agences de qualité', b: 'Un accompagnement marketing assuré par des agences partenaires reconnues, au service de votre boutique.', tNl: 'Marketingopvolging door kwaliteitsbureaus', bNl: 'Marketingbegeleiding door erkende partnerbureaus, ten dienste van uw winkel.' },
+  { t: 'Production 100 % interne', b: 'Des produits premium et artisanaux, exclusifs, préparés et livrés par le franchiseur. Vous vendez, nous produisons.', tNl: '100 % interne productie', bNl: 'Premium en ambachtelijke producten, exclusief, bereid en geleverd door de franchisegever. U verkoopt, wij produceren.', tEn: EN['offre.c1t'], bEn: EN['offre.c1b'] },
+  { t: 'Outil de gestion en temps réel', b: 'Franchise Buddy : pilotage financier quotidien, food-cost et planification, en un coup d’œil.', tNl: 'Beheertool in realtime', bNl: 'Franchise Buddy: dagelijkse financiële sturing, food-cost en planning, in één oogopslag.', tEn: EN['offre.c2t'], bEn: EN['offre.c2b'] },
+  { t: 'Accompagnement de bout en bout', b: "Un interlocuteur dédié, du premier contact jusqu'au jour de l'ouverture — et au-delà.", tNl: 'Begeleiding van a tot z', bNl: 'Een vaste contactpersoon, van het eerste contact tot de opening — en daarna.', tEn: EN['offre.c3t'], bEn: EN['offre.c3b'] },
+  { label: 'Financement facilité', labelNl: 'Vlotte financiering', t: "Démarrez dès 15 000 € d'apport", b: "Grâce à un système de prêts subordonnés accordés par le franchiseur, l'apport de départ peut descendre à 15 000 € — sous conditions, selon dossier (apport standard : 100 000 €).", tNl: 'Start vanaf 15.000 € inbreng', bNl: 'Dankzij een systeem van achtergestelde leningen van de franchisegever kan de startinbreng dalen tot 15.000 € — onder voorwaarden, afhankelijk van het dossier (standaardinbreng: 100.000 €).', accent: true, tEn: EN['offre.c4t'], bEn: EN['offre.c4b'], labelEn: EN['offre.c4label'] },
+  { t: 'Marketing commun', b: "Une marque forte et des campagnes nationales, avec l'opportunité de communiquer localement.", tNl: 'Gemeenschappelijke marketing', bNl: 'Een sterk merk en nationale campagnes, met de kans om lokaal te communiceren.', tEn: EN['offre.c5t'], bEn: EN['offre.c5b'] },
+  { t: "Étude d'implantation experte", b: "Analyse d'emplacement par Geoconsulting, conforme à la loi Laruelle et au DIP.", tNl: 'Vestigingsstudie door experts', bNl: 'Locatieanalyse door Geoconsulting, conform de wet Laruelle en het DIP.', tEn: EN['offre.c6t'], bEn: EN['offre.c6b'] },
+  { t: 'Contrat éthique et transparent', b: 'Conforme à la Fédération Belge et Européenne de la Franchise.', tNl: 'Ethisch en transparant contract', bNl: 'Conform de Belgische en Europese Franchisefederatie.', tEn: EN['offre.c7t'], bEn: EN['offre.c7b'] },
+  { t: 'Suivi marketing par des agences de qualité', b: 'Un accompagnement marketing assuré par des agences partenaires reconnues, au service de votre boutique.', tNl: 'Marketingopvolging door kwaliteitsbureaus', bNl: 'Marketingbegeleiding door erkende partnerbureaus, ten dienste van uw winkel.', tEn: EN['offre.c8t'], bEn: EN['offre.c8b'] },
 ]
 const DEFAULT_NUMBERS: NumbersContent = {
   items: [
-    { value: 5, suffix: ' %', label: 'de royalties', labelNl: "royalty's" },
-    { value: 20000, suffix: ' €', label: "de droit d'entrée", labelNl: 'instapvergoeding' },
-    { value: 9, suffix: ' ans', suffixNl: ' jaar', label: 'de durée de contrat', labelNl: 'contractduur' },
-    { value: 15000, suffix: ' €', label: 'pour démarrer votre boutique*', labelNl: 'om uw winkel te starten*' },
+    { value: 5, suffix: ' %', label: 'de royalties', labelNl: "royalty's", labelEn: EN['chiffres.n1'] },
+    { value: 20000, suffix: ' €', label: "de droit d'entrée", labelNl: 'instapvergoeding', labelEn: EN['chiffres.n2'] },
+    { value: 9, suffix: ' ans', suffixNl: ' jaar', suffixEn: ' years', label: 'de durée de contrat', labelNl: 'contractduur', labelEn: EN['chiffres.n3'] },
+    { value: 15000, suffix: ' €', label: 'pour démarrer votre boutique*', labelNl: 'om uw winkel te starten*', labelEn: EN['chiffres.n4'] },
   ],
   note: '*grâce à notre système de prêts subordonnés, sous conditions et selon dossier (apport standard : 100 000 €).',
   noteNl: '*dankzij ons systeem van achtergestelde leningen, onder voorwaarden en afhankelijk van het dossier (standaardinbreng: 100.000 €).',
+  noteEn: EN['chiffres.note'],
 }
 const DEFAULT_TEAM: TeamGroup[] = [
-  { label: 'Notre équipe', labelNl: 'Ons team', members: [
-    { avatar: 'SV', name: 'Sam Verheyden', role: 'Stratégie', roleNl: 'Strategie' },
-    { avatar: 'PB', name: 'Pierre Boseret', role: 'Recrutement', roleNl: 'Rekrutering' },
-    { avatar: 'LV', name: 'Loïc Verheyden', role: 'Opérations', roleNl: 'Operations' },
+  { label: 'Notre équipe', labelNl: 'Ons team', labelEn: EN['equipe.g1'], members: [
+    { avatar: 'SV', name: 'Sam Verheyden', role: 'Stratégie', roleNl: 'Strategie', roleEn: EN['equipe.r1'] },
+    { avatar: 'PB', name: 'Pierre Boseret', role: 'Recrutement', roleNl: 'Rekrutering', roleEn: EN['equipe.r2'] },
+    { avatar: 'LV', name: 'Loïc Verheyden', role: 'Opérations', roleNl: 'Operations', roleEn: EN['equipe.r3'] },
   ] },
-  { label: 'Les consultants', labelNl: 'De consultants', members: [
-    { avatar: 'S', name: 'Stephano', role: 'Formation', roleNl: 'Opleiding' },
-    { avatar: 'JB', name: 'Jean-Luc Bourchant', role: 'Produit', roleNl: 'Product' },
-    { avatar: 'net', name: 'Collectif Marketing', role: 'Réseaux sociaux', roleNl: 'Sociale media' },
+  { label: 'Les consultants', labelNl: 'De consultants', labelEn: EN['equipe.g2'], members: [
+    { avatar: 'S', name: 'Stephano', role: 'Formation', roleNl: 'Opleiding', roleEn: EN['equipe.c1'] },
+    { avatar: 'JB', name: 'Jean-Luc Bourchant', role: 'Produit', roleNl: 'Product', roleEn: EN['equipe.c2'] },
+    { avatar: 'net', name: 'Collectif Marketing', role: 'Réseaux sociaux', roleNl: 'Sociale media', roleEn: EN['equipe.c3'] },
   ] },
 ]
 
 // Boutiques du réseau (identique à la landing) : nom, localisation, exploitant, croissance, visuel, teinte.
 // Aucun chiffre de performance ni nom d'exploitant : implantations réelles seules.
-const SHOPS: [string, string, string, string][] = [
-  ['Halle', 'Brabant flamand · depuis 2016', 'croissant.png', '#F6E7D6'],
-  ['Corbais', 'Brabant wallon · depuis 2018', 'cake.png', '#EFE7DA'],
-  ['Gosselies', 'Hainaut · depuis 2020', 'bread-1.png', '#F1E3D0'],
-  ['Sombreffe', 'Namur · depuis 2019', 'savoury-tart.png', '#F5E9DC'],
+// [ville, clé de province, province en français, année, visuel, teinte] — la
+// province et « depuis » se traduisent, la ville reste un nom propre.
+const SHOPS: [string, string, string, number, string, string][] = [
+  ['Halle', 'prov.bf', 'Brabant flamand', 2016, 'croissant.png', '#F6E7D6'],
+  ['Corbais', 'prov.bw', 'Brabant wallon', 2018, 'cake.png', '#EFE7DA'],
+  ['Gosselies', 'prov.hainaut', 'Hainaut', 2020, 'bread-1.png', '#F1E3D0'],
+  ['Sombreffe', 'prov.namur', 'Namur', 2019, 'savoury-tart.png', '#F5E9DC'],
 ]
 
 const PARCOURS: [string, string, string, string][] = [
@@ -116,11 +120,14 @@ const PROFIL: [string, string, string?][] = [
  *  vérités pour une seule question, dont une que personne ne pouvait corriger. */
 type BrZone = { name: string; meta: string }
 
-type Lang = 'fr' | 'nl'
-
 export default function Brochure() {
-  const [lang, setLang] = useState<Lang>(() => (new URLSearchParams(location.search).get('lang') === 'nl' ? 'nl' : 'fr'))
-  const L = (fr: string, key?: string) => (lang === 'fr' ? fr : (key && NL[key]) || fr)
+  // Langue reçue de la landing (?lang=nl|en), français par défaut.
+  const [lang, setLang] = useState<Lang>(() => {
+    const q = new URLSearchParams(location.search).get('lang')
+    return q === 'nl' || q === 'en' ? q : 'fr'
+  })
+  const L = (fr: string, key?: string) => (key ? tr(lang, key, fr) : fr)
+  const langQ = lang === 'fr' ? '' : `?lang=${lang}`
 
   const [photos, setPhotos] = useState<Photo[]>(FALLBACK_PHOTOS)
   const [offer, setOffer] = useState<OfferItem[]>(DEFAULT_OFFER)
@@ -128,26 +135,26 @@ export default function Brochure() {
   const [team, setTeam] = useState<TeamGroup[]>(DEFAULT_TEAM)
   const [zones, setZones] = useState<BrZone[]>([])
 
-  useEffect(() => { document.title = "Brochure Franchise — L'Atelier By" }, [])
+  useEffect(() => { document.title = L("Brochure Franchise — L'Atelier By", 'br.title'); try { document.documentElement.lang = lang } catch { /* hors navigateur */ } }, [lang])
 
   // Hydratation depuis le back office (mêmes endpoints que la landing), avec
   // repli silencieux sur les valeurs par défaut pour rester imprimable hors ligne.
   useEffect(() => {
     let alive = true
-    fetch(`${API}/photos`).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    fetch(`${API}/photos${langQ}`).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (alive && j && Array.isArray(j.photos) && (j.ready || j.photos.length)) setPhotos(j.photos)
     }).catch(() => {})
-    fetch(`${API}/content`).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    fetch(`${API}/content${langQ}`).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (!alive || !j) return
       if (Array.isArray(j.offer) && j.offer.length) setOffer(j.offer)
       if (j.numbers && Array.isArray(j.numbers.items) && j.numbers.items.length) setNumbers(j.numbers)
       if (Array.isArray(j.team) && j.team.length) setTeam(j.team)
     }).catch(() => {})
-    fetch(`${API}/zones`).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    fetch(`${API}/zones${langQ}`).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (alive && j && Array.isArray(j.zones)) setZones(j.zones)
     }).catch(() => {})
     return () => { alive = false }
-  }, [])
+  }, [langQ])
 
   const nfmt = (n: number) => Math.round(n).toLocaleString('fr-BE').replace(/[  ]/g, ' ')
   const cover = photos[0] || FALLBACK_PHOTOS[0]
@@ -161,16 +168,15 @@ export default function Brochure() {
       <div className="br-toolbar">
         <a className="br-tb-back" href="./">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M11 19l-7-7 7-7" /></svg>
-          {lang === 'fr' ? 'Retour au site' : 'Terug naar de site'}
+          {L('Retour au site', 'br.back')}
         </a>
         <div className="br-tb-right">
           <div className="br-tb-lang">
-            <button className={lang === 'fr' ? 'on' : ''} onClick={() => setLang('fr')}>FR</button>
-            <button className={lang === 'nl' ? 'on' : ''} onClick={() => setLang('nl')}>NL</button>
+            {LANGS.map((code) => <button key={code} className={lang === code ? 'on' : ''} onClick={() => setLang(code)}>{code.toUpperCase()}</button>)}
           </div>
           <button className="br-tb-print" onClick={() => window.print()}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z" /></svg>
-            {lang === 'fr' ? 'Imprimer / Enregistrer en PDF' : 'Afdrukken / opslaan als PDF'}
+            {L('Imprimer / Enregistrer en PDF', 'br.print')}
           </button>
         </div>
       </div>
@@ -200,12 +206,12 @@ export default function Brochure() {
           <div className="br-nums-row">
             {numbers.items.slice(0, 4).map((n, i) => (
               <div key={i} className="br-num" style={{ borderLeft: i === 0 ? 'none' : '1px solid rgba(255,255,255,.16)' }}>
-                <div className="br-num-v" style={{ color: i === Math.min(numbers.items.length, 4) - 1 ? GOLD : '#fff' }}>{nfmt(n.value)}{lang === 'fr' ? n.suffix : n.suffixNl || n.suffix}</div>
-                <div className="br-num-l">{lang === 'fr' ? n.label : n.labelNl || n.label}</div>
+                <div className="br-num-v" style={{ color: i === Math.min(numbers.items.length, 4) - 1 ? GOLD : '#fff' }}>{nfmt(n.value)}{pick(lang, n.suffix, n.suffixNl, n.suffixEn)}</div>
+                <div className="br-num-l">{pick(lang, n.label, n.labelNl, n.labelEn)}</div>
               </div>
             ))}
           </div>
-          <div className="br-nums-note">{lang === 'fr' ? numbers.note : numbers.noteNl || numbers.note}</div>
+          <div className="br-nums-note">{pick(lang, numbers.note, numbers.noteNl, numbers.noteEn)}</div>
         </section>
 
         {/* ============ 01 · RÉSEAU ============ */}
@@ -213,12 +219,12 @@ export default function Brochure() {
           <SecHead n="01" eyebrow={L('Notre réseau', 'reseau.eyebrow')} title={L('4 boutiques en Wallonie et Brabant', 'reseau.title')} />
           <p className="br-lede">{L('De Halle à Sombreffe, nos boutiques sont alimentées chaque jour par nos ateliers de production : un atelier central et plusieurs franchisés producteurs. Un maillage régional, une production maîtrisée en interne.', 'reseau.lede')}</p>
           <div className="br-shops">
-            {SHOPS.map(([name, loc, img, bg]) => (
+            {SHOPS.map(([name, provKey, provFr, year, img, bg]) => (
               <div key={name} className="br-shop">
                 <div className="br-shop-img" style={{ background: bg }}><img src={`img/${img}`} alt="" /></div>
                 <div className="br-shop-body">
                   <div className="br-shop-top"><span className="br-shop-name">{name}</span></div>
-                  <div className="br-shop-loc">{loc}</div>
+                  <div className="br-shop-loc">{L(provFr, provKey)} · {L('depuis', 'shops.since')} {year}</div>
                 </div>
               </div>
             ))}
@@ -241,9 +247,9 @@ export default function Brochure() {
           <p className="br-lede">{L("Tout ce dont vous avez besoin pour lancer et piloter votre boutique — la production, les outils, le financement et l'humain.", 'offre.lede')}</p>
           <div className="br-offer">
             {offer.map((c, i) => {
-              const t = lang === 'fr' ? c.t : c.tNl || c.t
-              const b = lang === 'fr' ? c.b : c.bNl || c.b
-              const lab = c.label ? (lang === 'fr' ? c.label : c.labelNl || c.label) : undefined
+              const t = pick(lang, c.t, c.tNl, c.tEn)
+              const b = pick(lang, c.b, c.bNl, c.bEn)
+              const lab = c.label ? pick(lang, c.label, c.labelNl, c.labelEn) : undefined
               return (
                 <div key={i} className={'br-offer-card' + (c.accent ? ' accent' : '')}>
                   {lab && <span className="br-offer-label">{lab}</span>}
@@ -271,7 +277,7 @@ export default function Brochure() {
             {members.slice(0, 6).map((m, i) => (
               <div key={i} className="br-member">
                 <span className="br-member-av">{m.avatar === 'net' ? '•••' : (m.avatar || m.name.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase())}</span>
-                <div><b>{m.name}</b><span>{lang === 'fr' ? m.role : m.roleNl || m.role}</span></div>
+                <div><b>{m.name}</b><span>{pick(lang, m.role, m.roleNl, m.roleEn)}</span></div>
               </div>
             ))}
           </div>
@@ -287,8 +293,8 @@ export default function Brochure() {
                   ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M4 9l1.5-4h13L20 9M4 9v10h16V9M4 9h16" /><path d="M9 19v-6h6v6" /></svg>
                   : i + 1}</div>
                 <div className="br-step-body">
-                  <div className="br-step-t">{lang === 'fr' ? tfr : tnl}</div>
-                  <div className="br-step-s">{lang === 'fr' ? sfr : snl}</div>
+                  <div className="br-step-t">{pick(lang, tfr, tnl, EN[`parcours.s${i + 1}`])}</div>
+                  <div className="br-step-s">{pick(lang, sfr, snl, EN[`parcours.s${i + 1}b`])}</div>
                 </div>
               </div>
             ))}
@@ -302,7 +308,7 @@ export default function Brochure() {
           <div className="br-chips">
             {PROFIL.map(([fr, nl, tag], i) => (
               <span key={i} className={'br-chip' + (tag === 'requis' ? ' req' : tag === 'atout' ? ' atout' : '')}>
-                <span className="br-chip-dot" />{lang === 'fr' ? fr : nl}
+                <span className="br-chip-dot" />{pick(lang, fr, nl, EN[`profil.p${i + 1}`])}
                 {tag && <em>{tag === 'requis' ? L('Requis', 'profil.p8t') : L('Atout', 'profil.p7t')}</em>}
               </span>
             ))}
@@ -343,8 +349,8 @@ export default function Brochure() {
 /** Carte photo façon carrousel : produit détouré sur fond teinté, ou photo
  *  pleine (téléversée) en couverture, avec légende. */
 function PhotoCard({ ph, lang, wide }: { ph: Photo; lang: Lang; wide?: boolean }) {
-  const title = lang === 'fr' ? ph.fr : ph.nl || ph.fr
-  const sub = lang === 'fr' ? ph.sfr : ph.snl || ph.sfr
+  const title = pick(lang, ph.fr, ph.nl, ph.en)
+  const sub = pick(lang, ph.sfr, ph.snl, ph.sen)
   const cover = !ph.w || /^(https?:)?\//.test(ph.src)   // photo pleine (téléversée)
   return (
     <figure className={'br-photo' + (wide ? ' wide' : '')} style={{ background: ph.tint || '#F1E3D0' }}>

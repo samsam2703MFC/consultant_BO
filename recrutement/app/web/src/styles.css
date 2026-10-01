@@ -45,4 +45,8 @@ input, select, textarea { font-family: inherit; }
 @media (max-width: 900px) { .la-nav-wrap { display: none !important; } }
 @media (max-width: 820px) { .la-cols { grid-template-columns: 1fr !important; } .la-mods { grid-template-columns: 1fr 1fr !important; } }
 @media (max-width: 560px) { .la-drow { flex-wrap: wrap !important; } .la-dright { width: 100%; justify-content: flex-end; padding-left: 58px; margin-top: 4px; } }
+/* Petit écran : le sélecteur FR · NL · EN doit rester visible dans le bandeau ;
+   on lui fait de la place (le libellé et « Mon dossier » — l'avatar ouvre
+   le même profil). */
+@media (max-width: 600px) { .la-hidesm, .la-hidecol { display: none !important; } }
 @media (max-width: 520px) { .la-mods { grid-template-columns: 1fr !important; } .la-hero-h { font-size: 30px !important; } .la-pad { padding-left: 18px !important; padding-right: 18px !important; } }

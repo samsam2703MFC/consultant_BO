@@ -11,21 +11,21 @@
 import { useEffect, useState } from 'react'
 import type { FormField } from '../lib/api'
 import { RUBY, INK, MUT, FNT } from '../lib/theme'
-import { t, type Lang, type Strings } from '../lib/i18n'
+import { locale, t, useLang, type Lang, type Strings } from '../lib/i18n'
 
 /**
  * Le champ de saisie correspondant au type de réponse choisi dans le CRM.
  *
  * `lang` ne change QUE l'affichage. Les valeurs émises restent en français —
- * « Oui »/« Non » portent la pondération, les trimestres et les périodes sont
- * relus tels quels par la fiche CRM. L'espace candidat reste en français et
- * n'a donc rien à passer.
+ * « Oui »/« Non » et les options portent la pondération, les trimestres et les
+ * périodes sont relus tels quels par la fiche CRM. Sans `lang`, le champ suit
+ * la langue courante de l'espace.
  */
 export type Slot = {
   id: number; startsAt: string; dayLabel: string; timeLabel: string; durationMin: number; location: string
 }
 
-export function Field({ f, value, onChange, onToggle, style, lang = 'fr', slots = [], slotId = 0, onSlot }: {
+export function Field({ f, value, onChange, onToggle, style, lang: langProp, slots = [], slotId = 0, onSlot }: {
   f: FormField
   value: string | string[] | undefined
   onChange: (v: string) => void
@@ -37,7 +37,12 @@ export function Field({ f, value, onChange, onToggle, style, lang = 'fr', slots 
   slotId?: number
   onSlot?: (id: number) => void
 }) {
+  const cur = useLang()
+  const lang = langProp ?? cur
   const L = t(lang)
+  // Libellé affiché d'une option : la traduction servie par le serveur, à la
+  // même position — la valeur émise reste l'option française.
+  const optLabel = (i: number, o: string) => f.optionLabels?.[i] || o
   const s = typeof value === 'string' ? value : ''
   const arr = Array.isArray(value) ? value : []
 
@@ -66,8 +71,8 @@ export function Field({ f, value, onChange, onToggle, style, lang = 'fr', slots 
   if (f.ftype === 'choice') {
     return (
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {f.options.map((o) => (
-          <button key={o} type="button" onClick={() => onChange(o)} style={pill(s === o)}>{o}</button>
+        {f.options.map((o, i) => (
+          <button key={o} type="button" onClick={() => onChange(o)} style={pill(s === o)}>{optLabel(i, o)}</button>
         ))}
       </div>
     )
@@ -86,7 +91,7 @@ export function Field({ f, value, onChange, onToggle, style, lang = 'fr', slots 
     )
   }
   if (f.ftype === 'rendezvous') {
-    return <SlotPicker slots={slots} chosen={slotId} onPick={(id) => onSlot?.(id)} L={L} />
+    return <SlotPicker slots={slots} chosen={slotId} onPick={(id) => onSlot?.(id)} L={L} lang={lang} />
   }
   if (f.ftype === 'experience') {
     return <ExperienceField value={s} onChange={onChange} style={style} L={L} />
@@ -94,10 +99,10 @@ export function Field({ f, value, onChange, onToggle, style, lang = 'fr', slots 
   if (f.ftype === 'multi') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-        {f.options.map((o) => (
+        {f.options.map((o, i) => (
           <label key={o} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5, color: INK, cursor: 'pointer', background: '#fff', border: '1px solid ' + (arr.includes(o) ? RUBY : 'rgba(35,34,32,.16)'), borderRadius: 10, padding: '10px 13px' }}>
             <input type="checkbox" checked={arr.includes(o)} onChange={() => onToggle(o)} style={{ width: 16, height: 16, accentColor: RUBY }} />
-            {o}
+            {optLabel(i, o)}
           </label>
         ))}
       </div>
@@ -445,8 +450,8 @@ function ExperienceField({ value, onChange, style, L }: { value: string; onChang
  * les réponses mais à part — c'est lui qui sera verrouillé au moment de
  * l'envoi.
  */
-function SlotPicker({ slots, chosen, onPick, L }: {
-  slots: Slot[]; chosen: number; onPick: (id: number) => void; L: Strings
+function SlotPicker({ slots, chosen, onPick, L, lang }: {
+  slots: Slot[]; chosen: number; onPick: (id: number) => void; L: Strings; lang: Lang
 }) {
   if (!slots.length) {
     return (
@@ -456,11 +461,26 @@ function SlotPicker({ slots, chosen, onPick, L }: {
     )
   }
   // Groupés par jour : une colonne de vingt heures à la suite ne se lit pas.
+  // Le jour et l'heure se recomposent depuis la date réelle, dans la langue du
+  // candidat : les libellés saisis dans le CRM (« Mardi 8 juillet ») sont en
+  // français — on les garde tels quels en français, et à défaut de date
+  // exploitable.
+  const dayOf = (s: Slot) => {
+    const d = new Date(String(s.startsAt || '').replace(' ', 'T'))
+    if (lang === 'fr' || isNaN(d.getTime())) return s.dayLabel
+    const txt = d.toLocaleDateString(locale(lang), { weekday: 'long', day: 'numeric', month: 'long' })
+    return txt.charAt(0).toUpperCase() + txt.slice(1)
+  }
+  const timeOf = (s: Slot) => {
+    const d = new Date(String(s.startsAt || '').replace(' ', 'T'))
+    return lang === 'fr' || isNaN(d.getTime()) ? s.timeLabel : d.toLocaleTimeString(locale(lang), { hour: '2-digit', minute: '2-digit' })
+  }
   const days: { label: string; items: Slot[] }[] = []
   slots.forEach((s) => {
     const last = days[days.length - 1]
-    if (last && last.label === s.dayLabel) last.items.push(s)
-    else days.push({ label: s.dayLabel, items: [s] })
+    const label = dayOf(s)
+    if (last && last.label === label) last.items.push(s)
+    else days.push({ label, items: [s] })
   })
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -471,7 +491,7 @@ function SlotPicker({ slots, chosen, onPick, L }: {
             {d.items.map((s) => (
               <button key={s.id} type="button" onClick={() => onPick(s.id)}
                 style={{ ...pill(chosen === s.id), display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1, padding: '8px 15px' }}>
-                <span>{s.timeLabel}</span>
+                <span>{timeOf(s)}</span>
                 {s.location && (
                   <span style={{ fontSize: 10.5, opacity: chosen === s.id ? 0.85 : 0.7, fontWeight: 400 }}>{s.location}</span>
                 )}

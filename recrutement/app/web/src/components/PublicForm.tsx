@@ -12,7 +12,8 @@
 import { useEffect, useState } from 'react'
 import { API_BASE } from '../lib/api'
 import { Field, type Slot } from './FormFields'
-import { detectLang, t, type Lang } from '../lib/i18n'
+import { asLang, rememberedLang, setLang, t, useLang, type Lang } from '../lib/i18n'
+import LangSwitch from './LangSwitch'
 
 const ACCENT = '#8D1D2C'
 // L'espace candidat est servi sous un sous-chemin (/espace-candidat/). Un
@@ -22,8 +23,10 @@ const API = API_BASE
 
 type Field = {
   id: number; label: string; ftype: string; options: string[]; required: boolean; help: string
+  /** Libellés traduits des options (même ordre) — les valeurs restent françaises. */
+  optionLabels?: string[]
 }
-type Def = { name: string; intro: string; fields: Field[]; firstName: string; done: boolean; slots?: Slot[] }
+type Def = { name: string; intro: string; fields: Field[]; firstName: string; done: boolean; slots?: Slot[]; lang?: Lang }
 
 export default function PublicForm({ token }: { token: string }) {
   const [def, setDef] = useState<Def | null>(null)
@@ -35,19 +38,26 @@ export default function PublicForm({ token }: { token: string }) {
   const [logoKo, setLogoKo] = useState(false)
   // Le créneau ne vit pas dans les réponses : le serveur le verrouille à part.
   const [slotId, setSlotId] = useState(0)
-  // Langue du navigateur du candidat, qu'il peut forcer depuis le bandeau.
-  const [lang, setLang] = useState<Lang>(detectLang)
+  // Langue : le choix mémorisé sur cet appareil s'il existe ; sinon le
+  // serveur répond dans la langue de la fiche du candidat (celle de l'e-mail
+  // qui portait ce lien) et la page s'y range. Le bandeau permet de forcer.
+  const lang = useLang()
   const L = t(lang)
+  const [asked, setAsked] = useState<Lang | null>(rememberedLang)
+  // Choix fait d'un clic ici : il sera enregistré sur la fiche à l'envoi.
+  const [chosen, setChosen] = useState(false)
 
   useEffect(() => {
     // Une réponse qui n'est pas du JSON signale presque toujours une adresse
     // d'API erronée (page 404 du serveur). On le dit avec son code : un
     // « connexion impossible » générique a coûté deux allers-retours à
     // diagnostiquer, alors que le serveur répondait parfaitement.
-    fetch(`${API}/public/form?t=${encodeURIComponent(token)}`)
+    fetch(`${API}/public/form?t=${encodeURIComponent(token)}${asked ? `&lang=${asked}` : ''}`)
       .then(async (r) => {
         const d = await r.json().catch(() => null)
-        if (d?.ok) { setDef(d as Def); return }
+        // Les réponses déjà saisies survivent au changement de langue : ce
+        // sont des valeurs françaises, indépendantes de l'affichage.
+        if (d?.ok) { setDef(d as Def); setErr(''); if (d.lang) setLang(asLang(d.lang), false); return }
         // Jeton refusé : le serveur répond en français, on affiche notre
         // version traduite ; les autres messages restent tels quels.
         if (d?.error === 'bad_token') { setErr(L.linkDead); return }
@@ -55,9 +65,9 @@ export default function PublicForm({ token }: { token: string }) {
         setErr(d ? L.linkDead : L.unexpected(r.status))
       })
       .catch(() => setErr(L.offline))
-    // La langue ne relance pas l'appel : seuls les textes de repli changent.
+    // Seule une langue DEMANDÉE relance l'appel (textes traduits par le serveur).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token])
+  }, [token, asked])
 
   const set = (id: number, v: string | string[]) => { setAnswers((a) => ({ ...a, [id]: v })); setMissing(null) }
   const toggleMulti = (id: number, opt: string) => {
@@ -87,7 +97,7 @@ export default function PublicForm({ token }: { token: string }) {
     try {
       const r = await fetch(`${API}/public/form`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ t: token, answers, ...(slotId ? { slot: slotId } : {}) }),
+        body: JSON.stringify({ t: token, answers, ...(slotId ? { slot: slotId } : {}), lang, ...(chosen ? { langChosen: true } : {}) }),
       })
       const d = await r.json().catch(() => null)
       if (d?.ok) setSent(true)
@@ -113,18 +123,8 @@ export default function PublicForm({ token }: { token: string }) {
           )}
           {/* La langue du navigateur n'est pas toujours celle qu'on veut lire :
               un poste partagé, un ordinateur du travail. Le choix reste offert. */}
-          <div style={{ marginLeft: 'auto', display: 'flex', gap: 2 }}>
-            {(['fr', 'nl'] as const).map((code) => (
-              <button key={code} type="button" onClick={() => setLang(code)}
-                aria-pressed={lang === code}
-                style={{
-                  border: 'none', background: lang === code ? 'rgba(255,255,255,.16)' : 'transparent',
-                  color: lang === code ? '#fff' : '#8A847C', borderRadius: 7, padding: '4px 9px',
-                  fontSize: 11.5, fontWeight: 600, letterSpacing: '.08em', cursor: 'pointer', fontFamily: 'inherit',
-                }}>
-                {code.toUpperCase()}
-              </button>
-            ))}
+          <div style={{ marginLeft: 'auto' }}>
+            <LangSwitch dark onChange={(code) => { setChosen(true); setLang(code); setAsked(code) }} />
           </div>
         </div>
         <div style={{ padding: '26px 30px 30px' }}>{inner}</div>

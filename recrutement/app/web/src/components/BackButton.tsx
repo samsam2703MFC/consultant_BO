@@ -1,6 +1,8 @@
 import { MUT, FONT } from '../lib/theme'
+import { useT } from '../lib/i18n'
 
 export default function BackButton({ onClick }: { onClick: () => void }) {
+  const T = useT()
   return (
     <button
       onClick={onClick}
@@ -19,7 +21,7 @@ export default function BackButton({ onClick }: { onClick: () => void }) {
         whiteSpace: 'nowrap',
       }}
     >
-      ← Tableau de bord
+      {T.backDashboard}
     </button>
   )
 }

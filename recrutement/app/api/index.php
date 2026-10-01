@@ -17,6 +17,7 @@
  *   POST /quiz                       pass the concept quiz -> award "Connaisseur"
  *   POST /appointments  {slot_id}    book an interview slot
  *   POST /interest      {kind,ref}   register interest in a location/opportunity
+ *   POST /me/lang       {lang}       langue du candidat (fr|nl|en) → crm_candidates.lang
  */
 
 declare(strict_types=1);
@@ -29,6 +30,7 @@ error_reporting(E_ALL);
 
 require __DIR__ . '/db.php';
 require __DIR__ . '/mailer.php';
+require_once __DIR__ . '/traduction.php';
 $config = require __DIR__ . '/config.php';
 $GLOBALS['app_config'] = $config;
 
@@ -54,6 +56,175 @@ function setting(string $key): ?string
     } catch (Throwable $e) {
         return $cache[$key] = null;
     }
+}
+
+/* ---- Langue du candidat ---------------------------------------------------
+ * Tout ce que l'espace candidat lui montre ou lui envoie part dans SA langue
+ * (fr, nl, en). La source de vérité est crm_candidates.lang : c'est elle que le
+ * CRM lit pour ses e-mails d'étape. cd_candidates.lang n'en est qu'une copie,
+ * pour le compte portail dont la fiche CRM aurait disparu. */
+
+/** Pose les colonnes `lang` si la migration du CRM n'est pas encore passée. */
+function lang_ensure(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    foreach (['crm_candidates', 'cd_candidates'] as $t) {
+        try {
+            if (!db()->query("SHOW COLUMNS FROM `$t` LIKE 'lang'")->fetch()) {
+                db()->exec("ALTER TABLE `$t` ADD COLUMN lang CHAR(2) NOT NULL DEFAULT 'fr'");
+            }
+        } catch (Throwable $e) { /* colonne posée entre-temps, ou table absente : sans gravité */ }
+    }
+}
+
+/** Langue d'un candidat, retrouvé par son e-mail : fiche CRM d'abord, compte portail ensuite. */
+function lang_for_email(string $email, bool $fresh = false): string
+{
+    static $memo = [];
+    $email = strtolower(trim($email));
+    if ($email === '') return 'fr';
+    if (!$fresh && isset($memo[$email])) return $memo[$email];
+    lang_ensure();
+    foreach (['SELECT lang FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY id DESC LIMIT 1',
+              'SELECT lang FROM cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1'] as $sql) {
+        try {
+            $st = db()->prepare($sql);
+            $st->execute([$email]);
+            $v = $st->fetchColumn();
+            if ($v !== false && $v !== null) return $memo[$email] = tr_lang($v);
+        } catch (Throwable $e) { /* colonne absente : on essaie la suivante */ }
+    }
+    return $memo[$email] = 'fr';
+}
+
+/**
+ * Enregistre la langue d'un candidat, partout où le CRM et le portail la lisent.
+ *
+ * La révision d'état du CRM est incrémentée : sans ça, un onglet CRM resté
+ * ouvert sur l'ancien état réécrirait l'ancienne langue à sa prochaine
+ * sauvegarde.
+ */
+function lang_save(string $email, string $lang): void
+{
+    $email = strtolower(trim($email));
+    $lang = tr_lang($lang);
+    if ($email === '') return;
+    lang_ensure();
+    $changed = 0;
+    try {
+        $st = db()->prepare('UPDATE crm_candidates SET lang = ? WHERE LOWER(TRIM(email)) = ?');
+        $st->execute([$lang, $email]);
+        $changed = $st->rowCount();
+    } catch (Throwable $e) { error_log('lang crm: ' . $e->getMessage()); }
+    try { db()->prepare('UPDATE cd_candidates SET lang = ? WHERE LOWER(TRIM(email)) = ?')->execute([$lang, $email]); }
+    catch (Throwable $e) { /* compte portail sans colonne : la fiche CRM fait foi */ }
+    if ($changed > 0) {
+        try { db()->exec("UPDATE crm_settings SET svalue = svalue + 1 WHERE skey = 'state_rev'"); } catch (Throwable $e) { /* sans gravité */ }
+    }
+    lang_for_email($email, true);   // la suite de la requête lit la nouvelle langue
+}
+
+/** Langue de la réponse en cours : celle du candidat connecté (ou du jeton de questionnaire). */
+function portal_lang(): string
+{
+    return tr_lang($GLOBALS['portal_lang'] ?? 'fr');
+}
+
+/**
+ * Un contenu de la base (écrit en français dans le CRM) dans la langue du
+ * candidat, pour l'affichage.
+ *
+ * Choix de performance : une page ne doit jamais attendre des dizaines
+ * d'appels à l'IA. Le cache (crm_translations) sert tout ce qu'il connaît ;
+ * pour le reste, une requête n'a droit qu'à un petit budget d'appels IA
+ * (TX_IA_MAX appels et TX_IA_SECONDES de cumul) — au-delà, le texte part en
+ * français. Chaque traduction obtenue est mise en cache : la page se complète
+ * d'elle-même au fil des visites suivantes. Pas de file asynchrone ici (pas de
+ * tâche de fond sur cet hébergement), d'où ce plafond par requête.
+ */
+const TX_IA_MAX = 12;
+const TX_IA_SECONDES = 6.0;
+function tx($fr): string
+{
+    $fr = (string) ($fr ?? '');
+    $lang = portal_lang();
+    if ($lang === 'fr' || trim($fr) === '') return $fr;
+    static $memo = [];
+    static $appels = 0;
+    static $duree = 0.0;
+    $k = $lang . '|' . $fr;
+    if (array_key_exists($k, $memo)) return $memo[$k];
+    $r = tr_lookup(db(), $fr, $lang);
+    if ($r) return $memo[$k] = (string) $r['txt'];
+    if ($appels >= TX_IA_MAX || $duree >= TX_IA_SECONDES) return $memo[$k] = $fr;
+    $appels++;
+    $t0 = microtime(true);
+    $out = tr_text(db(), $fr, $lang, true);   // repli français si l'IA échoue
+    $duree += microtime(true) - $t0;
+    return $memo[$k] = $out;
+}
+
+/**
+ * Textes FIXES de l'espace candidat (messages d'erreur, libellés d'état,
+ * e-mail de mot de passe, réponses automatiques de la messagerie). Relus,
+ * jamais traduits par l'IA. Dictionnaire local : traduction.php est partagé à
+ * l'identique avec le CRM et la page franchise, on n'y ajoute pas nos phrases.
+ */
+function pl_t(string $key, array $vars = [], ?string $lang = null): string
+{
+    static $d = [
+        'journey_closed' => ['fr' => 'Votre parcours a été clôturé. Contactez votre interlocuteur.', 'nl' => 'Uw traject werd afgesloten. Neem contact op met uw contactpersoon.', 'en' => 'Your application process has been closed. Please contact your advisor.'],
+        'slot_gone'      => ['fr' => "Ce créneau n'existe plus.", 'nl' => 'Dit tijdslot bestaat niet meer.', 'en' => 'This time slot no longer exists.'],
+        'slot_taken'     => ['fr' => "Ce créneau vient d'être pris. Choisissez-en un autre.", 'nl' => 'Dit tijdslot is net ingenomen. Kies een ander.', 'en' => 'This time slot has just been taken. Please choose another one.'],
+        'answer_one'     => ['fr' => 'Répondez au moins à une question avant de valider.', 'nl' => 'Beantwoord minstens één vraag voordat u bevestigt.', 'en' => 'Please answer at least one question before submitting.'],
+        'pick_slot'      => ['fr' => 'Choisissez un créneau avant de valider.', 'nl' => 'Kies een tijdslot voordat u bevestigt.', 'en' => 'Please choose a time slot before submitting.'],
+        'q_required'     => ['fr' => 'La question « {q} » est obligatoire.', 'nl' => 'De vraag « {q} » is verplicht.', 'en' => 'The question “{q}” is required.'],
+        'pick_slot_for'  => ['fr' => 'Choisissez un créneau pour « {q} ».', 'nl' => 'Kies een tijdslot voor « {q} ».', 'en' => 'Please choose a time slot for “{q}”.'],
+        'forgot_done'    => ['fr' => 'Si un compte existe pour cette adresse, un code vient de lui être envoyé.', 'nl' => 'Als er een account bestaat voor dit adres, werd er zonet een code naar verstuurd.', 'en' => 'If an account exists for this address, a code has just been sent to it.'],
+        'bad_link'       => ['fr' => "Ce lien n'est plus valable. Demandez-en un nouveau depuis l'écran de connexion.", 'nl' => 'Deze link is niet meer geldig. Vraag een nieuwe aan via het inlogscherm.', 'en' => 'This link is no longer valid. Request a new one from the login screen.'],
+        'bad_token'      => ['fr' => "Ce lien n'est plus valable.", 'nl' => 'Deze link is niet meer geldig.', 'en' => 'This link is no longer valid.'],
+        'weak_password'  => ['fr' => "Choisissez un mot de passe d'au moins 8 caractères.", 'nl' => 'Kies een wachtwoord van minstens 8 tekens.', 'en' => 'Please choose a password of at least 8 characters.'],
+        'pw_exists'      => ['fr' => 'Un mot de passe existe déjà. Utilisez « mot de passe oublié » pour le changer.', 'nl' => 'Er bestaat al een wachtwoord. Gebruik « wachtwoord vergeten » om het te wijzigen.', 'en' => 'A password already exists. Use “forgot password” to change it.'],
+        'st_closed'      => ['fr' => 'Parcours clôturé', 'nl' => 'Traject afgesloten', 'en' => 'Process closed'],
+        'st_done'        => ['fr' => 'Parcours abouti', 'nl' => 'Traject voltooid', 'en' => 'Process completed'],
+        'st_valid'       => ['fr' => 'Candidat validé', 'nl' => 'Kandidaat goedgekeurd', 'en' => 'Application approved'],
+        'st_review'      => ['fr' => "Dossier en cours d'analyse", 'nl' => 'Dossier wordt geanalyseerd', 'en' => 'Application under review'],
+        'ag_booked'      => ['fr' => 'Entretien réservé · {quand}', 'nl' => 'Gesprek gereserveerd · {quand}', 'en' => 'Interview booked · {quand}'],
+        'ag_todo'        => ['fr' => 'Entretien à planifier', 'nl' => 'Gesprek in te plannen', 'en' => 'Interview to be scheduled'],
+        'vid_n2'         => ['fr' => 'Niveau 2', 'nl' => 'Niveau 2', 'en' => 'Level 2'],
+        'vid_seen'       => ['fr' => 'Vu', 'nl' => 'Bekeken', 'en' => 'Watched'],
+        'type_telephone' => ['fr' => 'Téléphone', 'nl' => 'Telefoon', 'en' => 'Phone call'],
+        'type_visio'     => ['fr' => 'Visioconférence', 'nl' => 'Videogesprek', 'en' => 'Video call'],
+        'type_physique'  => ['fr' => 'Sur place', 'nl' => 'Ter plaatse', 'en' => 'In person'],
+        'type_rdv'       => ['fr' => 'Rendez-vous', 'nl' => 'Afspraak', 'en' => 'Appointment'],
+        'chat_qui'       => ['fr' => 'votre consultant', 'nl' => 'uw consultant', 'en' => 'your advisor'],
+        'chat_dispo'     => ['fr' => "C'est noté ✅ {qui} voit vos disponibilités dans votre dossier et vous joindra sur ces créneaux.", 'nl' => 'Genoteerd ✅ {qui} ziet uw beschikbaarheden in uw dossier en contacteert u op die momenten.', 'en' => 'Noted ✅ {qui} can see your availability in your file and will reach you at those times.'],
+        'chat_auto'      => ['fr' => "Merci pour votre message ! Ceci n'est pas un robot : posez toutes vos questions, {qui} vous lit et vous répond dès que possible.", 'nl' => 'Bedankt voor uw bericht! Dit is geen robot: stel gerust al uw vragen, {qui} leest mee en antwoordt u zo snel mogelijk.', 'en' => 'Thank you for your message! This is not a bot: ask all your questions, {qui} reads them and will reply as soon as possible.'],
+        // E-mail « mot de passe oublié ».
+        'mdp_objet'      => ['fr' => "Votre accès — Espace candidat L'Atelier By", 'nl' => "Uw toegang — Kandidatenruimte L'Atelier By", 'en' => "Your access — L'Atelier By candidate area"],
+        'mdp_bonjour'    => ['fr' => 'Bonjour {prenom},', 'nl' => 'Beste {prenom},', 'en' => 'Dear {prenom},'],
+        'mdp_bonjour_seul' => ['fr' => 'Bonjour,', 'nl' => 'Beste,', 'en' => 'Hello,'],
+        'mdp_intro'      => ['fr' => "Voici votre accès à votre espace candidat L'Atelier By.", 'nl' => "Hier is uw toegang tot uw kandidatenruimte bij L'Atelier By.", 'en' => "Here is your access to your L'Atelier By candidate area."],
+        'mdp_btn'        => ['fr' => 'Ouvrir mon espace', 'nl' => 'Mijn ruimte openen', 'en' => 'Open my area'],
+        'mdp_lien'       => ['fr' => "Ce lien vous connecte directement. À l'arrivée, vous pourrez choisir votre mot de passe pour vos prochaines visites.\nIl est valable 24 heures.", 'nl' => "Via deze link bent u meteen ingelogd. Daarna kunt u een wachtwoord kiezen voor uw volgende bezoeken.\nDe link is 24 uur geldig.", 'en' => "This link signs you in directly. Once inside, you can choose a password for your next visits.\nIt is valid for 24 hours."],
+        'mdp_code_secours' => ['fr' => "Le lien ne fonctionne pas ? Utilisez ce code sur l'écran de connexion : {code} (valable 30 minutes, une seule fois).", 'nl' => 'Werkt de link niet? Gebruik deze code op het inlogscherm: {code} (30 minuten geldig, één keer bruikbaar).', 'en' => "Link not working? Use this code on the login screen: {code} (valid for 30 minutes, single use)."],
+        'mdp_code'       => ['fr' => "Votre code : {code}\n\nSaisissez-le sur l'écran de connexion avec le mot de passe de votre choix.\nCe code est valable 30 minutes et ne fonctionne qu'une fois.", 'nl' => "Uw code: {code}\n\nVoer hem in op het inlogscherm, samen met het wachtwoord van uw keuze.\nDeze code is 30 minuten geldig en werkt maar één keer.", 'en' => "Your code: {code}\n\nEnter it on the login screen together with the password of your choice.\nThis code is valid for 30 minutes and works only once."],
+        'mdp_ignorer'    => ['fr' => "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : rien ne change pour votre compte.", 'nl' => 'Hebt u dit niet zelf aangevraagd? Negeer dan dit bericht: er verandert niets aan uw account.', 'en' => 'If you did not make this request, simply ignore this message: nothing changes for your account.'],
+        // Confirmation de rendez-vous (modèles par défaut, invitation .ics).
+        'rdv_objet'      => ['fr' => "Votre rendez-vous L'Atelier By — {date}", 'nl' => "Uw afspraak bij L'Atelier By — {date}", 'en' => "Your L'Atelier By appointment — {date}"],
+        'rdv_corps'      => ['fr' => "Bonjour {prenom},\n\nVotre rendez-vous est confirmé : {date}.\n{lieu}\n\nÀ très bientôt,\nL'équipe L'Atelier By", 'nl' => "Beste {prenom},\n\nUw afspraak is bevestigd: {date}.\n{lieu}\n\nTot binnenkort,\nHet team van L'Atelier By", 'en' => "Dear {prenom},\n\nYour appointment is confirmed: {date}.\n{lieu}\n\nSee you soon,\nThe L'Atelier By team"],
+        'rdv_sms'        => ['fr' => "Bonjour {prenom}, votre rendez-vous L'Atelier By est confirmé : {date}. À bientôt !", 'nl' => "Beste {prenom}, uw afspraak bij L'Atelier By is bevestigd: {date}. Tot binnenkort!", 'en' => "Hello {prenom}, your L'Atelier By appointment is confirmed: {date}. See you soon!"],
+        'rdv_prenom_defaut' => ['fr' => 'bonjour', 'nl' => 'kandidaat', 'en' => 'candidate'],
+        'ics_desc'       => ['fr' => 'Rendez-vous avec {nom}.', 'nl' => 'Afspraak met {nom}.', 'en' => 'Appointment with {nom}.'],
+        'ics_vous'       => ['fr' => 'vous', 'nl' => 'u', 'en' => 'you'],
+        'ics_fichier'    => ['fr' => 'rendez-vous.ics', 'nl' => 'afspraak.ics', 'en' => 'appointment.ics'],
+    ];
+    $lang = tr_lang($lang ?? portal_lang());
+    $s = $d[$key][$lang] ?? ($d[$key]['fr'] ?? $key);
+    foreach ($vars as $k => $v) $s = str_replace('{' . $k . '}', (string) $v, $s);
+    return $s;
 }
 
 /** Une section de l'espace candidat est-elle activée ? (paramètres du CRM, oui par défaut) */
@@ -110,8 +281,7 @@ function require_level_2(int $cid): void
 function require_active(int $cid): void
 {
     if (derived_state(candidate_row($cid))['stopped']) {
-        json_out(['error' => 'journey_closed',
-                  'message' => 'Votre parcours a été clôturé. Contactez votre interlocuteur.'], 403);
+        json_out(['error' => 'journey_closed', 'message' => pl_t('journey_closed')], 403);
     }
 }
 
@@ -160,6 +330,29 @@ function form_definition(int $formId): ?array
         }
         return ['id' => (int) $f['id'], 'name' => (string) $f['name'], 'intro' => (string) $f['intro'], 'fields' => $fields];
     } catch (Throwable $e) { return null; }
+}
+
+/**
+ * Le questionnaire tel que le candidat le lit, dans sa langue.
+ *
+ * Seul l'AFFICHAGE est traduit. Les options gardent leur valeur française
+ * (`options`) — c'est elle que le navigateur renvoie, et le score du CRM est
+ * indexé dessus ; le libellé traduit voyage à côté (`optionLabels`, même
+ * ordre). La définition brute (form_definition) reste celle que lisent la
+ * validation et la notification au consultant, en français.
+ */
+function form_for_display(array $def): array
+{
+    if (portal_lang() === 'fr') return $def;
+    $def['name'] = tx($def['name']);
+    $def['intro'] = tx($def['intro']);
+    foreach ($def['fields'] as &$f) {
+        $f['label'] = tx($f['label']);
+        $f['help'] = tx($f['help']);
+        $f['optionLabels'] = array_map('tx', $f['options']);
+    }
+    unset($f);
+    return $def;
 }
 
 /** Réponses déjà données par ce candidat : [field_id => valeur]. */
@@ -255,10 +448,10 @@ function rdv_book(int $slotId, string $email, string $name): ?array
         $st = $pdo->prepare('SELECT * FROM cd_agenda_slots WHERE id = ? FOR UPDATE');
         $st->execute([$slotId]);
         $slot = $st->fetch();
-        if (!$slot) { $pdo->rollBack(); json_out(['error' => 'slot_not_found', 'message' => "Ce créneau n'existe plus."], 404); }
+        if (!$slot) { $pdo->rollBack(); json_out(['error' => 'slot_not_found', 'message' => pl_t('slot_gone')], 404); }
         if ((int) $slot['is_booked'] === 1) {
             $pdo->rollBack();
-            json_out(['error' => 'slot_taken', 'message' => "Ce créneau vient d'être pris. Choisissez-en un autre."], 409);
+            json_out(['error' => 'slot_taken', 'message' => pl_t('slot_taken')], 409);
         }
         $pdo->prepare('UPDATE cd_agenda_slots SET is_booked = 1, booked_by = ? WHERE id = ?')
             ->execute([mb_substr($name !== '' ? $name : $email, 0, 190), $slotId]);
@@ -352,8 +545,22 @@ function rdv_when(array $slot): string
         . ' à ' . date('H\hi', $ts);
 }
 
+/**
+ * La même phrase dans la langue du candidat. Le français garde la forme
+ * historique (rdv_when) ; les autres langues passent par tr_date, relue.
+ * rdv_when reste la forme enregistrée dans les réponses et le fil du CRM :
+ * l'équipe lit en français.
+ */
+function rdv_when_lang(array $slot, string $lang): string
+{
+    $lang = tr_lang($lang);
+    $ts = strtotime((string) $slot['starts_at']);
+    if ($lang === 'fr' || $ts === false) return rdv_when($slot);
+    return tr_date($ts, $lang);
+}
+
 /** Le rendez-vous en pièce jointe : un clic et il est dans son agenda. */
-function rdv_ics(array $slot, string $name): string
+function rdv_ics(array $slot, string $name, string $lang = 'fr'): string
 {
     $ts = strtotime((string) $slot['starts_at']) ?: time();
     $end = $ts + max(15, (int) ($slot['duration_min'] ?: 45)) * 60;
@@ -364,9 +571,10 @@ function rdv_ics(array $slot, string $name): string
         'DTSTAMP:' . gmdate('Ymd\THis\Z'),
         'DTSTART:' . gmdate('Ymd\THis\Z', $ts),
         'DTEND:' . gmdate('Ymd\THis\Z', $end),
-        'SUMMARY:' . $esc("Rendez-vous L'Atelier By"),
+        // Titre et description dans la langue du candidat : c'est son agenda.
+        'SUMMARY:' . $esc(tr_ui('rdv.titre_ics', $lang)),
         'LOCATION:' . $esc((string) $slot['location']),
-        'DESCRIPTION:' . $esc('Rendez-vous avec ' . ($name ?: 'vous') . "."),
+        'DESCRIPTION:' . $esc(pl_t('ics_desc', ['nom' => $name ?: pl_t('ics_vous', [], $lang)], $lang)),
         'END:VEVENT', 'END:VCALENDAR',
     ]) . "\r\n";
 }
@@ -378,23 +586,32 @@ function rdv_ics(array $slot, string $name): string
  */
 function rdv_confirm(array $slot, string $email, string $name, string $phone): void
 {
-    $when = rdv_when($slot);
+    // Langue du candidat (fiche CRM) : modèle, date, invitation et pied de page.
+    $lang = lang_for_email($email);
+    $when = rdv_when_lang($slot, $lang);
     $first = trim(explode(' ', trim($name))[0] ?? '');
-    $vars = ['{prenom}' => $first ?: 'bonjour', '{nom}' => $name, '{date}' => $when, '{lieu}' => (string) $slot['location']];
-    $fill = fn (string $tpl) => strtr($tpl, $vars);
+    $vars = ['{prenom}' => $first ?: pl_t('rdv_prenom_defaut', [], $lang), '{nom}' => $name, '{date}' => $when, '{lieu}' => (string) $slot['location']];
+    // Le modèle réglé dans le CRM est écrit en français : on le traduit AVANT
+    // d'y poser les variables (tr_text les garde intactes, ou rend le
+    // français). Sans modèle réglé, le texte par défaut vient du dictionnaire.
+    $tpl = function (string $key, string $defKey) use ($lang): string {
+        $v = setting($key);
+        return ($v !== null && trim($v) !== '') ? tr_text(db(), $v, $lang) : pl_t($defKey, [], $lang);
+    };
+    $fill = fn (string $t) => strtr($t, $vars);
 
     if (setting('rdv_confirm_email') !== '0' && $email !== '' && smtp_configured()) {
-        $subject = $fill(setting('rdv_confirm_subject') ?: "Votre rendez-vous L'Atelier By — {date}");
-        $body = $fill(setting('rdv_confirm_body') ?: "Bonjour {prenom},\n\nVotre rendez-vous est confirmé : {date}.\n{lieu}\n\nÀ très bientôt,\nL'équipe L'Atelier By");
+        $subject = $fill($tpl('rdv_confirm_subject', 'rdv_objet'));
+        $body = $fill($tpl('rdv_confirm_body', 'rdv_corps'));
         $err = null;
         try {
             smtp_send($email, $subject, $body, $err, [
-                ['filename' => 'rendez-vous.ics', 'data' => rdv_ics($slot, $name), 'mime' => 'text/calendar; charset=utf-8'],
-            ], mail_html_for($body));
+                ['filename' => pl_t('ics_fichier', [], $lang), 'data' => rdv_ics($slot, $name, $lang), 'mime' => 'text/calendar; charset=utf-8'],
+            ], mail_html_for($body, $lang));
         } catch (Throwable $e) { error_log('rdv mail: ' . $e->getMessage()); }
     }
 
-    $text = $fill(setting('rdv_confirm_sms_body') ?: "Bonjour {prenom}, votre rendez-vous L'Atelier By est confirmé : {date}. À bientôt !");
+    $text = $fill($tpl('rdv_confirm_sms_body', 'rdv_sms'));
     if (setting('rdv_confirm_sms') === '1') rdv_twilio($phone, $text, false);
     if (setting('rdv_confirm_whatsapp') === '1') rdv_twilio($phone, $text, true);
 }
@@ -507,7 +724,8 @@ function form_submit(int $cid, int $formId, array $b): array
         }
         // Le rendez-vous voyage à part (« slot »), sa présence se vérifie plus bas.
         if ($f['required'] && $v === '' && ($f['ftype'] ?? '') !== 'rendezvous') {
-            json_out(['error' => 'incomplete', 'field' => $f['id'], 'label' => $f['label']], 422);
+            json_out(['error' => 'incomplete', 'field' => $f['id'], 'label' => tx($f['label']),
+                      'message' => pl_t('q_required', ['q' => tx($f['label'])])], 422);
         }
         $values[(int) $f['id']] = mb_substr($v, 0, 4000);
     }
@@ -520,7 +738,8 @@ function form_submit(int $cid, int $formId, array $b): array
         $wanted = (int) ($b['slot'] ?? 0);
         foreach ($def['fields'] as $f) {
             if ((int) $f['id'] === $rdvField && $f['required'] && $wanted <= 0) {
-                json_out(['error' => 'incomplete', 'field' => $rdvField, 'label' => $f['label']], 422);
+                json_out(['error' => 'incomplete', 'field' => $rdvField, 'label' => tx($f['label']),
+                          'message' => pl_t('pick_slot_for', ['q' => tx($f['label'])])], 422);
             }
         }
         $slot = rdv_book($wanted, $email, $candName);
@@ -555,7 +774,7 @@ function form_submit(int $cid, int $formId, array $b): array
         rdv_confirm($slot, $email, $candName, rdv_phone($email));
     }
     form_notify_consultant($cid, $def, $email, $firstSubmit, $values);
-    return ['ok' => true, 'submittedAt' => form_submitted_at($formId, $email), 'rendezvous' => $slot ? rdv_when($slot) : null];
+    return ['ok' => true, 'submittedAt' => form_submitted_at($formId, $email), 'rendezvous' => $slot ? rdv_when_lang($slot, portal_lang()) : null];
 }
 
 /**
@@ -621,7 +840,7 @@ function chat_notify_consultant(array $c, string $email, string $preview): void
 function form_exiger_non_vide(array $values): void
 {
     foreach ($values as $v) if (trim((string) $v) !== '') return;
-    json_out(['error' => 'incomplete', 'message' => 'Répondez au moins à une question avant de valider.'], 422);
+    json_out(['error' => 'incomplete', 'message' => pl_t('answer_one')], 422);
 }
 
 function rdv_exiger(int $rdvField, int $wanted, ?array $slot, array $def): void
@@ -630,12 +849,12 @@ function rdv_exiger(int $rdvField, int $wanted, ?array $slot, array $def): void
     $label = 'Rendez-vous';
     foreach (($def['fields'] ?? []) as $f) if ((int) $f['id'] === $rdvField) $label = (string) $f['label'];
     if ($wanted <= 0) {
-        json_out(['error' => 'incomplete', 'field' => $rdvField, 'label' => $label,
-                  'message' => 'Choisissez un créneau avant de valider.'], 422);
+        json_out(['error' => 'incomplete', 'field' => $rdvField, 'label' => tx($label),
+                  'message' => pl_t('pick_slot')], 422);
     }
     if (!$slot) {
-        json_out(['error' => 'slot_taken', 'field' => $rdvField, 'label' => $label,
-                  'message' => "Ce créneau vient d'être pris. Choisissez-en un autre."], 409);
+        json_out(['error' => 'slot_taken', 'field' => $rdvField, 'label' => tx($label),
+                  'message' => pl_t('slot_taken')], 409);
     }
 }
 
@@ -833,7 +1052,9 @@ try {
         cd_ensure_password_resets();
         $b = body();
         $email = strtolower(trim((string) ($b['email'] ?? '')));
-        $done = ['ok' => true, 'message' => 'Si un compte existe pour cette adresse, un code vient de lui être envoyé.'];
+        // Avant connexion, la réponse suit la langue de l'écran (champ « lang ») ;
+        // l'e-mail, lui, part dans la langue enregistrée du candidat.
+        $done = ['ok' => true, 'message' => pl_t('forgot_done', [], (string) ($b['lang'] ?? 'fr'))];
         usleep(300000);                                   // même temps de réponse dans tous les cas
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) json_out($done);
         $st = db()->prepare('SELECT id, first_name FROM cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1');
@@ -855,19 +1076,19 @@ try {
             // se choisit une fois à l'intérieur. Le code reste en second recours
             // pour les messageries qui neutralisent les liens.
             $link = cd_make_login_link($cid2, 1);
-            $subject = "Votre accès — Espace candidat L'Atelier By";
-            $mail = 'Bonjour ' . ((string) $c['first_name'] ?: '') . ",\n\n"
-                . "Voici votre accès à votre espace candidat L'Atelier By.\n\n"
-                . ($link !== '' ? "👉 Ouvrir mon espace : " . $link . "\n\n"
-                    . "Ce lien vous connecte directement. À l'arrivée, vous pourrez choisir votre mot de passe pour vos prochaines visites.\n"
-                    . "Il est valable 24 heures.\n\n"
-                    . "Le lien ne fonctionne pas ? Utilisez ce code sur l'écran de connexion : " . $code . " (valable 30 minutes, une seule fois).\n\n"
-                    : 'Votre code : ' . $code . "\n\n"
-                    . "Saisissez-le sur l'écran de connexion avec le mot de passe de votre choix.\n"
-                    . "Ce code est valable 30 minutes et ne fonctionne qu'une fois.\n\n")
-                . "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : rien ne change pour votre compte.";
+            // Dans la langue du candidat : texte fixe, relu (dictionnaire pl_t).
+            $ml = lang_for_email($email);
+            $prenom = trim((string) $c['first_name']);
+            $subject = pl_t('mdp_objet', [], $ml);
+            $mail = ($prenom !== '' ? pl_t('mdp_bonjour', ['prenom' => $prenom], $ml) : pl_t('mdp_bonjour_seul', [], $ml)) . "\n\n"
+                . pl_t('mdp_intro', [], $ml) . "\n\n"
+                . ($link !== '' ? '👉 ' . pl_t('mdp_btn', [], $ml) . ' : ' . $link . "\n\n"
+                    . pl_t('mdp_lien', [], $ml) . "\n\n"
+                    . pl_t('mdp_code_secours', ['code' => $code], $ml) . "\n\n"
+                    : pl_t('mdp_code', ['code' => $code], $ml) . "\n\n")
+                . pl_t('mdp_ignorer', [], $ml);
             $err = null;
-            smtp_send($email, $subject, $mail, $err, [], mail_html_for($mail));
+            smtp_send($email, $subject, $mail, $err, [], mail_html_for($mail, $ml));
         }
         json_out($done);
     }
@@ -880,7 +1101,7 @@ try {
         $b = body();
         $tok = trim((string) ($b['token'] ?? ''));
         usleep(200000);
-        $bad = ['error' => 'bad_link', 'message' => "Ce lien n'est plus valable. Demandez-en un nouveau depuis l'écran de connexion."];
+        $bad = ['error' => 'bad_link', 'message' => pl_t('bad_link', [], (string) ($b['lang'] ?? 'fr'))];
         if ($tok === '') json_out($bad, 400);
         try {
             $st = db()->prepare("SELECT r.id, r.candidate_id FROM cd_password_resets r
@@ -912,11 +1133,16 @@ try {
         $pw = (string) ($b['password'] ?? '');
         $cidNow = (int) ($_SESSION['candidate_id'] ?? 0);
         if ($cidNow <= 0) json_out(['error' => 'not_authenticated'], 401);
-        if (strlen($pw) < 8) json_out(['error' => 'weak_password', 'message' => "Choisissez un mot de passe d'au moins 8 caractères."], 422);
+        try {
+            $stL = db()->prepare('SELECT email FROM cd_candidates WHERE id = ? LIMIT 1');
+            $stL->execute([$cidNow]);
+            $GLOBALS['portal_lang'] = lang_for_email((string) ($stL->fetchColumn() ?: ''));
+        } catch (Throwable $e) { /* message en français */ }
+        if (strlen($pw) < 8) json_out(['error' => 'weak_password', 'message' => pl_t('weak_password')], 422);
         $st = db()->prepare('SELECT password_hash FROM cd_candidates WHERE id = ? LIMIT 1');
         $st->execute([$cidNow]);
         $cur = (string) ($st->fetchColumn() ?: '');
-        if (trim($cur) !== '') json_out(['error' => 'already_set', 'message' => 'Un mot de passe existe déjà. Utilisez « mot de passe oublié » pour le changer.'], 409);
+        if (trim($cur) !== '') json_out(['error' => 'already_set', 'message' => pl_t('pw_exists')], 409);
         db()->prepare('UPDATE cd_candidates SET password_hash = ? WHERE id = ?')
             ->execute([password_hash($pw, PASSWORD_BCRYPT), $cidNow]);
         json_out(['ok' => true]);
@@ -928,7 +1154,7 @@ try {
         $email = strtolower(trim((string) ($b['email'] ?? '')));
         $code = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) ($b['code'] ?? '')));
         $pw = (string) ($b['password'] ?? '');
-        if (strlen($pw) < 8) json_out(['error' => 'weak_password', 'message' => 'Choisissez un mot de passe d\'au moins 8 caractères.'], 422);
+        if (strlen($pw) < 8) json_out(['error' => 'weak_password', 'message' => pl_t('weak_password', [], (string) ($b['lang'] ?? 'fr'))], 422);
         usleep(300000);
         $st = db()->prepare('SELECT id FROM cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1');
         $st->execute([$email]);
@@ -963,9 +1189,10 @@ try {
      * n'ouvre jamais l'espace candidat.
      */
     if ($path === '/public/form' && in_array($method, ['GET', 'POST'], true)) {
-        $bad = ['error' => 'bad_token', 'message' => "Ce lien n'est plus valable."];
+        $in0 = $method === 'GET' ? $_GET : body();
+        $bad = ['error' => 'bad_token', 'message' => pl_t('bad_token', [], (string) ($in0['lang'] ?? 'fr'))];
         $tok = null;
-        $t = trim((string) ($method === 'GET' ? ($_GET['t'] ?? '') : (body()['t'] ?? '')));
+        $t = trim((string) ($in0['t'] ?? ''));
         if ($t !== '') {
             try {
                 $st = db()->prepare('SELECT * FROM crm_form_tokens WHERE token_hash = ? AND expires_at > NOW() LIMIT 1');
@@ -979,20 +1206,31 @@ try {
         $def = form_definition($fid);
         if (!$def) json_out($bad, 400);
 
+        // Langue : celle que la page demande (choix explicite du candidat dans
+        // le bandeau), sinon celle de sa fiche — l'e-mail qui porte ce lien est
+        // déjà parti dans cette langue.
+        $asked = trim((string) ($in0['lang'] ?? ''));
+        // Un choix fait d'un clic sur le bandeau devient SA langue : le jeton
+        // est nominatif, et les e-mails suivants doivent suivre.
+        if ($method === 'POST' && $asked !== '' && !empty($in0['langChosen'])) lang_save($email, $asked);
+        $GLOBALS['portal_lang'] = $asked !== '' ? tr_lang($asked) : lang_for_email($email);
+
         if ($method === 'GET') {
             // `form_definition` ne renvoie jamais les pondérations : le candidat
             // n'a pas à savoir quelle réponse « rapporte » le plus.
             $first = trim((string) $tok['candidate']);
             $first = $first !== '' ? (preg_split('/\s+/', $first)[0] ?? '') : '';
+            $shown = form_for_display($def);
             json_out([
-                'ok' => true, 'name' => $def['name'], 'intro' => $def['intro'], 'fields' => $def['fields'],
+                'ok' => true, 'name' => $shown['name'], 'intro' => $shown['intro'], 'fields' => $shown['fields'],
                 'firstName' => $first, 'done' => $tok['used_at'] !== null,
+                'lang' => portal_lang(),
                 // Créneaux à proposer : seulement si une question en demande un.
                 'slots' => rdv_field_id($def) ? rdv_free_slots() : [],
             ]);
         }
 
-        $b = body();
+        $b = $in0;
         $in = (isset($b['answers']) && is_array($b['answers'])) ? $b['answers'] : [];
         $values = [];
         foreach ($def['fields'] as $f) {
@@ -1006,7 +1244,7 @@ try {
             // sa présence se vérifie plus bas, à la réservation.
             if (!empty($f['required']) && $v === '' && ($f['ftype'] ?? '') !== 'rendezvous') {
                 json_out(['error' => 'incomplete', 'field' => (int) $f['id'],
-                          'message' => 'La question « ' . $f['label'] . ' » est obligatoire.'], 422);
+                          'message' => pl_t('q_required', ['q' => tx($f['label'])])], 422);
             }
             $values[(int) $f['id']] = mb_substr($v, 0, 4000);
         }
@@ -1022,7 +1260,7 @@ try {
             foreach ($def['fields'] as $f) {
                 if ((int) $f['id'] === $rdvField && !empty($f['required']) && $wanted <= 0) {
                     json_out(['error' => 'incomplete', 'field' => $rdvField,
-                              'message' => 'Choisissez un créneau pour « ' . $f['label'] . ' ».'], 422);
+                              'message' => pl_t('pick_slot_for', ['q' => tx($f['label'])])], 422);
                 }
             }
             $slot = rdv_book($wanted, $email, $candName);
@@ -1058,7 +1296,7 @@ try {
             rdv_record($slot, $email, $candName, (string) $def['name']);
             rdv_confirm($slot, $email, $candName, rdv_phone($email));
         }
-        json_out(['ok' => true, 'rendezvous' => $slot ? rdv_when($slot) : null]);
+        json_out(['ok' => true, 'rendezvous' => $slot ? rdv_when_lang($slot, portal_lang()) : null]);
     }
 } catch (Throwable $e) {
     error_log('portal api: ' . $e->getMessage());
@@ -1066,8 +1304,22 @@ try {
 }
 
 $cid = current_candidate_id($config);
+// Langue du candidat connecté : tout ce qui suit (contenus, messages, e-mails)
+// lui parle dans cette langue.
+$GLOBALS['portal_lang'] = lang_for_email((string) (candidate_row($cid)['email'] ?? ''));
 
 try {
+    /* Le candidat choisit sa langue (sélecteur FR · NL · EN du bandeau).
+     * Enregistrée sur sa fiche CRM : les e-mails d'étape, rappels et SMS du
+     * CRM partiront désormais dans cette langue. */
+    if ($method === 'POST' && $path === '/me/lang') {
+        $raw = strtolower(trim((string) (body()['lang'] ?? '')));
+        if (!in_array($raw, ['fr', 'nl', 'en'], true)) json_out(['error' => 'bad_lang'], 422);
+        lang_save((string) (candidate_row($cid)['email'] ?? ''), $raw);
+        $GLOBALS['portal_lang'] = $raw;
+        json_out(['ok' => true, 'lang' => $raw]);
+    }
+
     // Formulaires d'étape — chemin porteur d'un identifiant, donc hors du switch.
     if (preg_match('#^/forms/(\d+)$#', $path, $fm)) {
         $fid = (int) $fm[1];
@@ -1076,7 +1328,7 @@ try {
             if (!$def) json_out(['error' => 'form_not_found'], 404);
             if (!form_is_open_for($cid, $fid)) json_out(['error' => 'form_locked'], 403);
             $mail = strtolower(trim((string) (candidate_row($cid)['email'] ?? '')));
-            json_out($def + [
+            json_out(form_for_display($def) + [
                 'answers' => form_answers($fid, $mail), 'submittedAt' => form_submitted_at($fid, $mail),
                 'slots' => rdv_field_id($def) ? rdv_free_slots() : [],
             ]);
@@ -1162,12 +1414,12 @@ try {
             db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, kind, read_by_candidat) VALUES (?, 'candidat', ?, ?, ?, 1)")
                 ->execute([$email, mb_substr($name !== '' ? $name : $email, 0, 120), mb_substr($body, 0, 4000), $kind]);
             if ($hadUnread === 0) chat_notify_consultant($c, $email, $body);
-            $qui = trim((string) ($c['interlocutor'] ?? '')) ?: 'votre consultant';
+            $qui = trim((string) ($c['interlocutor'] ?? '')) ?: pl_t('chat_qui');
             if ($kind === 'dispo_reply') {
                 // Les disponibilités données via les chips : l'agent confirme, et le
                 // bandeau « À joindre » de la fiche CRM se met à jour tout seul.
                 db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, kind, read_by_crm, read_by_candidat) VALUES (?, 'consultant', 'Mr Pierre', ?, 'text', 1, 1)")
-                    ->execute([$email, "C'est noté ✅ $qui voit vos disponibilités dans votre dossier et vous joindra sur ces créneaux."]);
+                    ->execute([$email, pl_t('chat_dispo', ['qui' => $qui])]);
             } else {
                 // Accusé automatique (demande client) : ce n'est PAS un chatbot —
                 // on le dit au candidat et on l'invite à tout poser. Un seul
@@ -1177,8 +1429,10 @@ try {
                 $st->execute([$email]);
                 $lastCons = $st->fetchColumn();
                 if ($lastCons === false || !in_array($lastCons, ['Réponse automatique', 'Mr Pierre'], true)) {
+                    // sender_name reste « Réponse automatique » : c'est une clé
+                    // (le CRM l'exclut de ses statistiques), pas un texte affiché.
                     db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, read_by_crm, read_by_candidat) VALUES (?, 'consultant', 'Réponse automatique', ?, 1, 1)")
-                        ->execute([$email, "Merci pour votre message ! Ceci n'est pas un robot : posez toutes vos questions, $qui vous lit et vous répond dès que possible."]);
+                        ->execute([$email, pl_t('chat_auto', ['qui' => $qui])]);
                 }
             }
         }
@@ -1208,7 +1462,7 @@ try {
 
         // Parcours piloté par les étapes du back office (#4) + micro-modules (#5).
         case 'GET /parcours':
-            json_out(parcours($cid));
+            json_out(parcours_display(parcours($cid)));
 
         // Chaque section vérifie côté serveur qu'elle est bien activée : couper
         // une section dans le CRM doit en fermer l'accès, pas seulement la cacher.
@@ -1218,11 +1472,11 @@ try {
 
         case 'GET /videos':
             require_section('videos');
-            json_out(['videos' => videos($cid)]);
+            json_out(['videos' => videos_display(videos($cid))]);
 
         case 'GET /documents':
             require_section('documents');
-            json_out(['documents' => documents($cid)]);
+            json_out(['documents' => documents_display(documents($cid))]);
 
         case 'GET /locations':
             require_section('map');
@@ -1230,12 +1484,12 @@ try {
 
         case 'GET /opportunities':
             require_section('map');
-            json_out(['opportunities' => opportunities()]);
+            json_out(['opportunities' => opportunities_display(opportunities())]);
 
         case 'GET /investors':
             require_section('investors');
             require_level_2($cid);
-            json_out(['investors' => investors()]);
+            json_out(['investors' => investors_display(investors())]);
 
         case 'GET /agenda':
             require_section('agenda');
@@ -1493,11 +1747,13 @@ function candidate_payload(int $cid): array
         'closed'       => (bool) $d['closed'],
         'stopped'      => (bool) $d['stopped'],
         'closureReason' => (string) $d['closureReason'],
-        'statusLabel'  => $d['stopped'] ? 'Parcours clôturé'
-            : ($d['closed'] ? 'Parcours abouti' : ($n2 ? 'Candidat validé' : "Dossier en cours d'analyse")),
-        'agendaMeta'   => $d['stopped'] ? 'Parcours clôturé'
+        'statusLabel'  => $d['stopped'] ? pl_t('st_closed')
+            : ($d['closed'] ? pl_t('st_done') : ($n2 ? pl_t('st_valid') : pl_t('st_review'))),
+        'agendaMeta'   => $d['stopped'] ? pl_t('st_closed')
             : (($appt = next_appointment_label($cid)) !== null
-                ? 'Entretien réservé · ' . $appt : 'Entretien à planifier'),
+                ? pl_t('ag_booked', ['quand' => $appt]) : pl_t('ag_todo')),
+        // Langue du candidat (fiche CRM) : l'espace s'affiche dans celle-ci.
+        'lang'         => lang_for_email((string) ($c['email'] ?? '')),
         // « Profil complété » = le formulaire a été rendu. Il ne dépend plus du
         // Niveau 2, que seul l'avancement du parcours dans le CRM accorde.
         'profilDone'   => application_exists($cid),
@@ -1726,7 +1982,7 @@ function videos(int $cid): array
             'url'      => (string) ($r['video_url'] ?? ''),
             'progress' => $prog,
             'locked'   => $locked,
-            'status'   => $locked ? 'Niveau 2' : ($prog >= 100 ? 'Vu' : ($prog > 0 ? $prog . ' %' : $r['duration'])),
+            'status'   => $locked ? pl_t('vid_n2') : ($prog >= 100 ? pl_t('vid_seen') : ($prog > 0 ? $prog . ' %' : $r['duration'])),
         ];
     }
     return $out;
@@ -1756,19 +2012,24 @@ function next_rdv(int $cid): ?array
         $st->execute([$name]);
         $r = $st->fetch();
         if (!$r) return null;
-        // « mardi 12 août · 10h00 » — en français, heure belge.
+        // « mardi 12 août · 10h00 » — heure belge, dans la langue du candidat
+        // (le français garde sa forme historique).
         $when = (string) $r['starts_at'];
         try {
             $d = new DateTime($when, new DateTimeZone('Europe/Brussels'));
-            $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-            $when = $jours[(int) $d->format('w')] . ' ' . (int) $d->format('j') . ' ' . fr_month((int) $d->format('n'))
-                  . ' · ' . $d->format('H\hi');
+            if (portal_lang() === 'fr') {
+                $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+                $when = $jours[(int) $d->format('w')] . ' ' . (int) $d->format('j') . ' ' . fr_month((int) $d->format('n'))
+                      . ' · ' . $d->format('H\hi');
+            } else {
+                $when = tr_date($d->getTimestamp(), portal_lang(), false) . ' · ' . $d->format('H:i');
+            }
         } catch (Throwable $e) { /* libellé brut à défaut */ }
-        $types = ['telephone' => 'Téléphone', 'visio' => 'Visioconférence', 'physique' => 'Sur place'];
+        $types = ['telephone' => pl_t('type_telephone'), 'visio' => pl_t('type_visio'), 'physique' => pl_t('type_physique')];
         return [
-            'title'    => (string) $r['title'],
+            'title'    => tx((string) $r['title']),
             'when'     => $when,
-            'type'     => $types[(string) ($r['appt_type'] ?? '')] ?? 'Rendez-vous',
+            'type'     => $types[(string) ($r['appt_type'] ?? '')] ?? pl_t('type_rdv'),
             'location' => (string) ($r['location'] ?? ''),
             'host'     => (string) ($r['host_name'] ?? ''),
             'meetUrl'  => (string) ($r['meet_url'] ?? ''),
@@ -1893,6 +2154,53 @@ function agenda(int $cid): array
     ];
 }
 
+/* ---- Contenus de la base, traduits pour l'affichage ---------------------
+ * Séparés des fonctions de lecture : celles-ci servent aussi aux contrôles
+ * (accès à un questionnaire, rapprochement d'un emplacement…), qui doivent
+ * travailler sur le français d'origine — et ne pas dépenser le budget IA. */
+
+/** Parcours : nom d'étape, documents demandés, titre et sous-titre des modules. */
+function parcours_display(array $p): array
+{
+    if (portal_lang() === 'fr' || empty($p['steps'])) return $p;
+    foreach ($p['steps'] as &$st) {
+        $st['name'] = tx($st['name']);
+        foreach ($st['documents'] as &$d) $d['name'] = tx($d['name']);
+        unset($d);
+        foreach ($st['modules'] as &$m) { $m['title'] = tx($m['title']); $m['subtitle'] = tx($m['subtitle']); }
+        unset($m);
+    }
+    unset($st);
+    return $p;
+}
+
+function videos_display(array $rows): array
+{
+    if (portal_lang() === 'fr') return $rows;
+    return array_map(fn ($v) => ['title' => tx($v['title'])] + $v, $rows);
+}
+
+function documents_display(array $rows): array
+{
+    if (portal_lang() === 'fr') return $rows;
+    return array_map(fn ($d) => ['title' => tx($d['title']), 'meta' => tx($d['meta']),
+        'legalNote' => $d['legalNote'] !== null ? tx($d['legalNote']) : null] + $d, $rows);
+}
+
+/** Emplacements : seul le statut se traduit. Ville et lieu sont des noms
+ *  propres — et le libellé « ville — lieu » sert de clé au choix du candidat. */
+function opportunities_display(array $rows): array
+{
+    if (portal_lang() === 'fr') return $rows;
+    return array_map(fn ($o) => ['status' => tx($o['status'])] + $o, $rows);
+}
+
+function investors_display(array $rows): array
+{
+    if (portal_lang() === 'fr') return $rows;
+    return array_map(fn ($i) => ['kind' => tx($i['kind'])] + $i, $rows);
+}
+
 function bootstrap(int $cid): array
 {
     // Le chargement initial n'envoie que ce à quoi ce candidat a droit : une
@@ -1903,14 +2211,14 @@ function bootstrap(int $cid): array
         'candidate'     => candidate_payload($cid),
         'journey'       => journey($cid),
         'badges'        => section_on('badges') ? badges($cid) : [],
-        'videos'        => section_on('videos') ? videos($cid) : [],
-        'documents'     => section_on('documents') ? documents($cid) : [],
+        'videos'        => section_on('videos') ? videos_display(videos($cid)) : [],
+        'documents'     => section_on('documents') ? documents_display(documents($cid)) : [],
         'locations'     => section_on('map') ? locations() : [],
         // Emplacements : même source que l'onglet Localisation du CRM
         // (cd_opportunities) et que la page franchise publique — pas de
         // niveau requis, le candidat y choisit son emplacement dès le début.
-        'opportunities' => section_on('map') ? opportunities($cid) : [],
-        'investors'     => (section_on('investors') && $n2) ? investors() : [],
+        'opportunities' => section_on('map') ? opportunities_display(opportunities($cid)) : [],
+        'investors'     => (section_on('investors') && $n2) ? investors_display(investors()) : [],
         'agenda'        => section_on('agenda') ? agenda($cid) : ['days' => [], 'booked' => null],
         // Prochain rendez-vous fixé par le consultant (CRM) : affiché dans le
         // parcours et le dossier — la prise de rendez-vous en ligne est retirée.
@@ -2049,7 +2357,7 @@ function video_progress(int $cid, array $b): array
     if ($seen >= 3) {
         award_badge($cid, 'curieux', 'Débloqué · ' . date('j') . ' ' . fr_month((int) date('n')));
     }
-    return ['ok' => true, 'seen' => $seen, 'videos' => videos($cid)];
+    return ['ok' => true, 'seen' => $seen, 'videos' => videos_display(videos($cid))];
 }
 
 function award_badge(int $cid, string $code, string $label): void

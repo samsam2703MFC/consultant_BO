@@ -4,6 +4,7 @@ import type { Bootstrap, Candidate } from '../lib/types'
 import { api } from '../lib/api'
 import FormModal from '../components/FormModal'
 import HostAvatar from '../components/HostAvatar'
+import { useLang, useT } from '../lib/i18n'
 
 /**
  * Blocs d'accueil de la page unique, en deux zones :
@@ -22,6 +23,8 @@ export default function Dashboard({ candidate, data, zone, sections, onNav }: {
   onNav?: (v: string) => void
 }) {
   const n2 = candidate.level === 2
+  const lang = useLang()
+  const T = useT()
 
   // Questionnaires posés par le parcours : celui qui attend une réponse ouvre
   // la page, avant tout le reste.
@@ -48,7 +51,8 @@ export default function Dashboard({ candidate, data, zone, sections, onNav }: {
       setJourneyForms(mods)
     }).catch(() => { /* la page vit sans */ })
   }
-  useEffect(loadForms, [zone])
+  // Relu au changement de langue : titres des questionnaires et de l'étape.
+  useEffect(loadForms, [zone, lang])
   // Deeplink des e-mails d'étape : /espace-candidat/#form=<id> ouvre le
   // questionnaire en un clic (le hash survit à l'écran de connexion), puis
   // est retiré de l'URL pour ne pas rouvrir la modale au prochain passage.
@@ -70,15 +74,15 @@ export default function Dashboard({ candidate, data, zone, sections, onNav }: {
     candidate.stopped ? null
     : pendingForm ? null   // la grande carte « À compléter » est déjà là
     : activeStep && activeStep.missing > 0
-      ? { text: `${activeStep.missing} document${activeStep.missing > 1 ? 's' : ''} à fournir pour l'étape « ${activeStep.name} »`, cta: 'Voir mon étape', target: 'parcours' }
+      ? { text: T.docsMissing(activeStep.missing, activeStep.name), cta: T.seeStep, target: 'parcours' }
     /* La prise de rendez-vous en ligne est retirée : le rendez-vous fixé par
        le consultant s'affiche dans le parcours et le dossier. */
     : data.rdv
-      ? { text: `Votre prochain rendez-vous : ${data.rdv.when}.`, cta: 'Voir le détail', target: 'parcours' }
+      ? { text: T.nextRdvText(data.rdv.when), cta: T.seeDetail, target: 'parcours' }
     : sections?.map && !zoneChosen && data.opportunities.some((o) => o.kind === 'avail')
-      ? { text: 'Choisissez l\'emplacement qui vous fait rêver.', cta: 'Voir les emplacements', target: 'map' }
+      ? { text: T.chooseSpotText, cta: T.seeSpots, target: 'map' }
     : nextVideo
-      ? { text: `Découvrez « ${nextVideo.title} » — quelques minutes pour comprendre le concept.`, cta: 'Regarder', target: 'videos' }
+      ? { text: T.discoverVideo(nextVideo.title), cta: T.watch, target: 'videos' }
       : null
 
   const contactEmail = data.contact?.email || 'franchise@atelierby.be'
@@ -92,11 +96,10 @@ export default function Dashboard({ candidate, data, zone, sections, onNav }: {
           <div style={{ background: INK, color: '#fff', animation: 'laUp .5s ease both' }}>
             <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '16px 28px' }}>
               <div style={{ fontSize: '15px', fontWeight: 600, letterSpacing: '-.01em' }}>
-                {candidate.firstName}, votre parcours de candidature a été clôturé.
+                {T.stoppedTitle(candidate.firstName)}
               </div>
               <div style={{ fontSize: '12.5px', color: 'rgba(255,255,255,.82)', marginTop: 2 }}>
-                Votre espace reste consultable, mais les nouvelles démarches y sont suspendues.
-                Pour toute question, écrivez à {contactEmail}.
+                {T.stoppedBody(contactEmail)}
               </div>
             </div>
           </div>
@@ -106,14 +109,14 @@ export default function Dashboard({ candidate, data, zone, sections, onNav }: {
             <div className="la-pad" style={{ maxWidth: 1180, margin: '0 auto', padding: '14px 28px', display: 'flex', alignItems: 'center', gap: 16 }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: '14.5px', fontWeight: 600, letterSpacing: '-.01em' }}>
-                  Félicitations {candidate.firstName} — votre dossier est validé.
+                  {T.congrats(candidate.firstName)}
                 </div>
                 <div style={{ fontSize: '12.5px', color: 'rgba(255,255,255,.82)', marginTop: 2 }}>
-                  Votre espace complet est ouvert : emplacements, montage financier et investisseurs sont accessibles.
+                  {T.congratsBody}
                 </div>
               </div>
               <span style={{ marginLeft: 'auto', fontSize: '10px', letterSpacing: '.16em', textTransform: 'uppercase', color: ABR, fontWeight: 500, whiteSpace: 'nowrap' }}>
-                Candidat validé
+                {T.validated}
               </span>
             </div>
           </div>
@@ -123,15 +126,15 @@ export default function Dashboard({ candidate, data, zone, sections, onNav }: {
             <div style={{ background: '#fff', border: '1.5px solid ' + RUBY, borderRadius: 18, padding: '22px 26px', display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap', boxShadow: '0 6px 24px rgba(141,29,44,.08)', animation: 'laUp .5s ease both' }}>
               <span style={{ width: 46, height: 46, flex: '0 0 auto', borderRadius: 12, background: '#F9EEF0', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 21 }}>📝</span>
               <div style={{ flex: 1, minWidth: 220 }}>
-                <div style={{ fontSize: '11px', letterSpacing: '.18em', textTransform: 'uppercase', color: RUBY, fontWeight: 600, marginBottom: 4 }}>À compléter</div>
+                <div style={{ fontSize: '11px', letterSpacing: '.18em', textTransform: 'uppercase', color: RUBY, fontWeight: 600, marginBottom: 4 }}>{T.toComplete}</div>
                 <div style={{ fontSize: '17px', fontWeight: 600, color: INK, letterSpacing: '-.01em' }}>{pendingForm.title}</div>
                 <div style={{ fontSize: '13px', color: MUT, marginTop: 3, lineHeight: 1.5 }}>
-                  {pendingForm.subtitle || 'Quelques questions avant la suite de votre parcours — deux minutes suffisent.'}
+                  {pendingForm.subtitle || T.formDefaultSub}
                 </div>
               </div>
               <button onClick={() => setOpenFormId(pendingForm.formId)}
                 style={{ flex: '0 0 auto', background: RUBY, color: '#fff', border: 'none', borderRadius: 999, padding: '13px 26px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                Répondre maintenant
+                {T.answerNow}
               </button>
             </div>
           </div>
@@ -144,14 +147,14 @@ export default function Dashboard({ candidate, data, zone, sections, onNav }: {
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 18, flexWrap: 'wrap' }}>
             <div style={{ minWidth: 0 }}>
               <h1 style={{ fontWeight: 400, fontSize: '30px', lineHeight: 1.15, letterSpacing: '-.02em', margin: 0 }}>
-                Bonjour {candidate.firstName},<br />
-                <span style={{ color: RUBY }}>voici où vous en êtes.</span>
+                {T.helloName(candidate.firstName)}<br />
+                <span style={{ color: RUBY }}>{T.whereYouAre}</span>
               </h1>
               {nextAction && (
                 <p style={{ fontSize: '14px', color: MUT, margin: '10px 0 0', lineHeight: 1.55 }}>{nextAction.text}</p>
               )}
               {!nextAction && !pendingForm && !candidate.stopped && (
-                <p style={{ fontSize: '14px', color: MUT, margin: '10px 0 0', lineHeight: 1.55 }}>Votre dossier est à jour — notre équipe revient vers vous très vite.</p>
+                <p style={{ fontSize: '14px', color: MUT, margin: '10px 0 0', lineHeight: 1.55 }}>{T.upToDate}</p>
               )}
             </div>
             {nextAction && onNav && (
@@ -177,18 +180,18 @@ export default function Dashboard({ candidate, data, zone, sections, onNav }: {
               ne charge pas) les initiales. */}
           <HostAvatar photo={data.teamPhotos?.[candidate.interlocutor.trim().toLowerCase()]} name={candidate.interlocutor} size={64} />
           <div style={{ minWidth: 0, flex: 1 }}>
-            <span style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: MUT, fontWeight: 500 }}>Votre interlocuteur recrutement</span>
+            <span style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: MUT, fontWeight: 500 }}>{T.yourRecruiter}</span>
             <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', marginTop: 3 }}>{candidate.interlocutor}</div>
-            <div style={{ fontSize: '13px', color: MUT, marginTop: 2 }}>Une question sur votre parcours ? Il vous répond sous 24 h.</div>
+            <div style={{ fontSize: '13px', color: MUT, marginTop: 2 }}>{T.recruiterHint}</div>
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <a
               className="la-cta"
-              href={`mailto:${contactEmail}?subject=${encodeURIComponent(`Question de ${candidate.firstName} ${candidate.lastName} — espace candidat`)}`}
+              href={`mailto:${contactEmail}?subject=${encodeURIComponent(T.mailSubject(candidate.firstName, candidate.lastName))}`}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: RUBY, color: '#fff', border: 'none', borderRadius: 999, padding: '12px 20px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', textDecoration: 'none', transition: 'filter .2s,gap .25s' }}
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v12H7l-3 3z" /></svg>
-              Envoyer un message
+              {T.sendMessage}
             </a>
             {whatsapp !== '' && (
               <a

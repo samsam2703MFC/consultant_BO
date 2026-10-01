@@ -1,4 +1,5 @@
 import type { Bootstrap, Candidate } from './types'
+import { getLang, type Lang } from './i18n'
 
 // Relative by default ('./api') so the app works whether it is served at the
 // document root or under a per-project subpath (e.g. /espace-candidat/ via an
@@ -47,7 +48,10 @@ export type ParcoursModule = {
 export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date' | 'datetime' | 'periode' | 'trimestre' | 'experience' | 'rendezvous'
 export type FormField = {
   id: number; label: string; ftype: FormFieldType
+  /** Valeurs des options, TOUJOURS en français : c'est elles qu'on renvoie (score). */
   options: string[]; required: boolean; help: string
+  /** Libellés traduits des options, même ordre que `options` (absent en français). */
+  optionLabels?: string[]
 }
 /** Créneau de rendez-vous encore libre, proposé au candidat. */
 export type Slot = {
@@ -114,11 +118,16 @@ export const api = {
 
   logout: () => req<{ ok: boolean }>('/logout', { method: 'POST' }),
 
+  /** Langue choisie par le candidat : enregistrée sur sa fiche CRM (e-mails, SMS). */
+  setLang: (lang: Lang) =>
+    req<{ ok: boolean; lang: Lang }>('/me/lang', { method: 'POST', body: JSON.stringify({ lang }) }),
+
   /** Demande de mot de passe : un code à usage unique part par e-mail. */
   forgotPassword: (email: string) =>
     req<{ ok: boolean; message: string }>('/password/forgot', {
       method: 'POST',
-      body: JSON.stringify({ email }),
+      // Avant connexion, le serveur répond dans la langue de l'écran.
+      body: JSON.stringify({ email, lang: getLang() }),
     }),
 
   /**
@@ -129,7 +138,7 @@ export const api = {
   linkLogin: (token: string) =>
     req<{ ok: boolean; candidate: Candidate; needsPassword: boolean }>('/password/link', {
       method: 'POST',
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ token, lang: getLang() }),
     }),
 
   /** Choix du mot de passe après une connexion par lien (comptes sans mot de passe). */
@@ -143,7 +152,7 @@ export const api = {
   resetPassword: (email: string, code: string, password: string) =>
     req<{ ok: boolean; candidate: Candidate }>('/password/reset', {
       method: 'POST',
-      body: JSON.stringify({ email, code, password }),
+      body: JSON.stringify({ email, code, password, lang: getLang() }),
     }),
 
   submitApplication: (form: Record<string, string>) =>

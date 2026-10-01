@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { api, ApiError, type FormDef, type FormField } from '../lib/api'
 import { RUBY, INK, MUT, HAIR } from '../lib/theme'
 import { Field } from './FormFields'
+import { locale, useLang, useT, type Lang } from '../lib/i18n'
 
 /**
  * Questionnaire d'une étape. Les questions viennent du CRM (Paramètres →
@@ -23,7 +24,12 @@ export default function FormModal({ formId, onClose, onSaved }: {
   // Le créneau ne vit pas dans `values` : le serveur le verrouille séparément.
   const [slotId, setSlotId] = useState(0)
   const [done, setDone] = useState(false)
+  const lang = useLang()
+  const T = useT()
 
+  // Relu quand la langue change : intitulés, aide et options arrivent traduits
+  // du serveur. Les réponses déjà saisies sont des valeurs françaises : elles
+  // restent valables d'une langue à l'autre.
   useEffect(() => {
     let alive = true
     api.form(formId).then((d) => {
@@ -37,12 +43,12 @@ export default function FormModal({ formId, onClose, onSaved }: {
       setValues(v)
     }).catch((e) => {
       if (!alive) return
-      setLoadErr(e instanceof ApiError && e.status === 403
-        ? "Ce questionnaire n'est pas encore ouvert pour votre parcours."
-        : 'Questionnaire indisponible pour le moment.')
+      setLoadErr(e instanceof ApiError && e.status === 403 ? T.formNotOpen : T.formUnavailable)
     })
     return () => { alive = false }
-  }, [formId])
+    // T suit lang : seule la langue relance la lecture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formId, lang])
 
   // Échap ferme, comme partout ailleurs dans l'espace.
   useEffect(() => {
@@ -70,7 +76,7 @@ export default function FormModal({ formId, onClose, onSaved }: {
       return f.required && (Array.isArray(v) ? v.length === 0 : !String(v ?? '').trim())
     })
     if (missing) {
-      setErr(missing.ftype === 'rendezvous' ? 'Choisissez un créneau de rendez-vous.' : `« ${missing.label} » est obligatoire.`)
+      setErr(missing.ftype === 'rendezvous' ? T.pickSlot : T.fieldRequired(missing.label))
       return
     }
     setBusy(true); setErr('')
@@ -80,7 +86,7 @@ export default function FormModal({ formId, onClose, onSaved }: {
       onSaved()
     } catch (e) {
       const d = e instanceof ApiError ? (e.detail as { message?: string } | null) : null
-      setErr(d?.message || "Envoi impossible pour le moment. Réessayez dans un instant.")
+      setErr(d?.message || T.sendImpossible)
     } finally {
       setBusy(false)
     }
@@ -103,39 +109,39 @@ export default function FormModal({ formId, onClose, onSaved }: {
     <div style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18, fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: INK, WebkitFontSmoothing: 'antialiased' }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(27,26,24,.55)', backdropFilter: 'blur(3px)' }} />
       <div style={{ position: 'relative', width: '100%', maxWidth: 560, maxHeight: '90vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, padding: '30px 30px 24px', boxShadow: '0 40px 90px -30px rgba(0,0,0,.5)' }}>
-        <button onClick={onClose} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, width: 34, height: 34, borderRadius: '50%', border: 'none', background: 'transparent', color: MUT, fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
+        <button onClick={onClose} aria-label={T.close} style={{ position: 'absolute', top: 12, right: 14, width: 34, height: 34, borderRadius: '50%', border: 'none', background: 'transparent', color: MUT, fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
 
         {loadErr && <p style={{ fontSize: 14, color: RUBY, margin: 0, lineHeight: 1.6 }}>{loadErr}</p>}
-        {!loadErr && !def && <p style={{ fontSize: 14, color: MUT, margin: 0 }}>Chargement…</p>}
+        {!loadErr && !def && <p style={{ fontSize: 14, color: MUT, margin: 0 }}>{T.loading}</p>}
 
         {def && done && (
           <div style={{ textAlign: 'center', padding: '10px 0' }}>
             <div style={{ width: 52, height: 52, margin: '0 auto 18px', borderRadius: '50%', background: RUBY, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F2C9A0" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
             </div>
-            <h3 style={{ fontWeight: 400, fontSize: 22, margin: '0 0 10px' }}>Merci, vos réponses sont enregistrées.</h3>
+            <h3 style={{ fontWeight: 400, fontSize: 22, margin: '0 0 10px' }}>{T.savedTitle}</h3>
             <p style={{ fontSize: 14, color: MUT, lineHeight: 1.6, margin: '0 auto', maxWidth: '34ch' }}>
-              Notre équipe en prend connaissance. Vous pouvez les modifier tant que cette étape reste ouverte.
+              {T.savedBody}
             </p>
-            <button onClick={onClose} style={{ marginTop: 22, background: RUBY, color: '#fff', border: 'none', borderRadius: 999, padding: '12px 26px', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', font: 'inherit', fontFamily: 'inherit' }}>Fermer</button>
+            <button onClick={onClose} style={{ marginTop: 22, background: RUBY, color: '#fff', border: 'none', borderRadius: 999, padding: '12px 26px', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', font: 'inherit', fontFamily: 'inherit' }}>{T.close}</button>
           </div>
         )}
 
         {def && !done && (
           <>
-            <p style={{ fontSize: 11, letterSpacing: '.22em', textTransform: 'uppercase', color: MUT, fontWeight: 500, margin: '0 0 12px' }}>Questionnaire</p>
+            <p style={{ fontSize: 11, letterSpacing: '.22em', textTransform: 'uppercase', color: MUT, fontWeight: 500, margin: '0 0 12px' }}>{T.questionnaire}</p>
             <h3 style={{ fontWeight: 400, fontSize: 25, letterSpacing: '-.02em', lineHeight: 1.2, margin: 0 }}>{def.name}</h3>
             {def.intro && <p style={{ fontSize: 14, color: MUT, lineHeight: 1.6, margin: '10px 0 0' }}>{def.intro}</p>}
             {def.submittedAt && (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, marginTop: 14, background: '#E7F2EA', border: '1px solid rgba(26,102,41,.2)', color: '#1A6629', borderRadius: 999, padding: '6px 13px', fontSize: 12, fontWeight: 600 }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
-                Déjà envoyé le {frDate(def.submittedAt)} — vous pouvez corriger vos réponses.
+                {T.alreadySent(fmtDate(def.submittedAt, lang))}
               </span>
             )}
 
             {def.fields.length === 0 && (
               <p style={{ fontSize: 14, color: MUT, lineHeight: 1.6, marginTop: 20 }}>
-                Ce questionnaire ne contient encore aucune question.
+                {T.noQuestions}
               </p>
             )}
 
@@ -162,9 +168,9 @@ export default function FormModal({ formId, onClose, onSaved }: {
 
             {def.fields.length > 0 && (
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 24, paddingTop: 18, borderTop: '1px solid ' + HAIR }}>
-                <button onClick={onClose} style={{ background: 'transparent', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+                <button onClick={onClose} style={{ background: 'transparent', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{T.cancel}</button>
                 <button onClick={submit} disabled={busy} style={{ background: RUBY, color: '#fff', border: 'none', borderRadius: 999, padding: '11px 24px', fontSize: 13.5, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: 'inherit' }}>
-                  {busy ? 'Envoi…' : 'Envoyer mes réponses'}
+                  {busy ? T.sending : T.send}
                 </button>
               </div>
             )}
@@ -177,7 +183,7 @@ export default function FormModal({ formId, onClose, onSaved }: {
 }
 
 /** Date lisible de l'envoi précédent, pour l'entête du questionnaire. */
-const frDate = (iso: string) => {
+const fmtDate = (iso: string, lang: Lang) => {
   const d = new Date(iso.replace(' ', 'T'))
-  return isNaN(d.getTime()) ? iso : d.toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
+  return isNaN(d.getTime()) ? iso : d.toLocaleDateString(locale(lang), { day: '2-digit', month: 'long', year: 'numeric' })
 }

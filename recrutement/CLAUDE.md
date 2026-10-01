@@ -121,6 +121,21 @@
   « 🌐 Traductions » (nom de l'étape, objet, corps, SMS ; NL et EN).
 - Routes : `POST /translate` (textes → traduits, `ok`/`manquants`),
   `POST /translations/lire`, `PUT /translations` (txt vide = effacer).
+- **Espace candidat** (`app/web`, `app/api`) : interface FR/NL/EN
+  (`lib/i18n.ts`, `useT`), sélecteur `LangSwitch` (en-tête + connexion) ;
+  connecté = la langue de la fiche, `POST /me/lang` l'enregistre (et
+  incrémente `state_rev`). Contenus de la base (étapes, documents, vidéos,
+  questionnaires) traduits à l'affichage, **plafonnés** (12 appels IA ou 6 s
+  par requête, le reste en français jusqu'au passage suivant). Les réponses
+  aux questionnaires restent les valeurs FRANÇAISES (le score en dépend) :
+  seuls les libellés sont traduits. E-mails du portail (mot de passe,
+  confirmation de rendez-vous + .ics) dans la langue.
+- **Page franchise** : FR/NL/EN (détection navigateur, choix retenu dans
+  `localStorage` `atelierby.lang`, partagé avec le portail) ; la langue part
+  avec la demande (`POST /lead` : `lang`, `langExplicit`) et s'écrit sur
+  `fl_leads`, `crm_candidates`, `cd_candidates`. Une fiche CRM existante ne
+  change de langue que sur un choix EXPLICITE. Contenus éditables : les
+  champs NL saisis dans le CRM l'emportent ; EN = traduction du français.
 - **Non traduits volontairement** : les documents générés (DIP, contrats —
   des pièces juridiques ne se traduisent pas par IA) et Mr Pierre (dormant).
 
