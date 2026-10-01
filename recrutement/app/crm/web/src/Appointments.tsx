@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import FrDateTimeInput from './FrDateTimeInput'
 import {
-  listAppointments, saveAppointment, deleteAppointment, getSettings, locationText,
+  listAppointments, saveAppointmentNotify, deleteAppointment, getSettings,
   APPT_TYPES, apptTypeLabel, inviteToAppointment, uninviteFromAppointment,
-  type Appointment, type ApptStatus, type ApptType, type AiSettings, type AppLocation,
+  type Appointment, type ApptStatus, type ApptType, type AiSettings,
 } from './api'
 import type { Stage } from './data'
+import { RendezVousForm } from './RendezVousForm'
+import { langOf } from './langue'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 
-export type ProspectLite = { name: string; zone: string; stageIdx?: number }
+export type ProspectLite = { name: string; zone: string; stageIdx?: number; email?: string | null; lang?: string | null }
 
 const STATUSES: { value: ApptStatus; label: string; bg: string; fg: string }[] = [
   { value: 'prevu', label: 'Prévu', bg: '#F1ECE4', fg: '#5C5950' },
@@ -25,27 +26,14 @@ const statusStyle = (s: string): React.CSSProperties => {
 
 const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
 const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
 /** MySQL 'YYYY-MM-DD HH:MM:SS' → Date. */
 const toDate = (s: string): Date => new Date(s.replace(' ', 'T'))
-/** MySQL datetime → value for <input type="datetime-local"> (YYYY-MM-DDTHH:MM). */
-const toLocalInput = (s: string | null): string => (s ? s.replace(' ', 'T').slice(0, 16) : '')
 const fmtDay = (d: Date) => d.toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })
 const fmtTime = (d: Date) => d.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
 
-type Draft = {
-  id: number | null; prospect: string; title: string
-  startsAt: string; endsAt: string; location: string; notes: string; status: ApptStatus
-  apptType: ApptType | ''; meetUrl: string; hostName: string; hostEmail: string; hostPhone: string
-}
-const emptyDraft = (): Draft => ({
-  id: null, prospect: '', title: '', startsAt: '', endsAt: '', location: '', notes: '', status: 'prevu',
-  apptType: '', meetUrl: '', hostName: '', hostEmail: '', hostPhone: '',
-})
 /** Pastille du type de rendez-vous — reprise dans l'agenda, la fiche et l'historique. */
 export const apptTypeChip = (t?: string | null): React.CSSProperties => ({
   display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 999, padding: '3px 9px',
@@ -54,13 +42,11 @@ export const apptTypeChip = (t?: string | null): React.CSSProperties => ({
   color: t === 'visio' ? '#4B3F7A' : t === 'telephone' ? '#6b4420' : '#1A6629',
 })
 
-export default function Appointments({ candidates, stages, focusProspect, onFocusConsumed, onReglages }: {
+export default function Appointments({ candidates, onReglages, onFlash }: {
   candidates: ProspectLite[]; stages: Stage[]
   /** Paramètres → Intégrations (Google Agenda) — un seul endroit pour ce réglage. */
   onReglages?: () => void
-  /** Ouvre d'emblée un brouillon de rendez-vous pour ce candidat (file du jour). */
-  focusProspect?: string | null
-  onFocusConsumed?: () => void
+  onFlash?: (ok: boolean, msg: string) => void
 }) {
   /* Pour QUEL emplacement ce rendez-vous a-t-il lieu ? Le lieu affiché est
      celui de la rencontre (souvent le magasin pilote, le même pour tout le
@@ -76,7 +62,8 @@ export default function Appointments({ candidates, stages, focusProspect, onFocu
   const [items, setItems] = useState<Appointment[]>([])
   const [loading, setLoading] = useState(true)
   const [gcalConfigured, setGcalConfigured] = useState(false)
-  const [draft, setDraft] = useState<Draft | null>(null)
+  /** Rendez-vous ouvert dans LE formulaire (RendezVousForm). */
+  const [edition, setEdition] = useState<{ appt: Appointment; statut?: ApptStatus } | null>(null)
   const [settings, setSettings] = useState<AiSettings | null>(null)
   const [tab, setTab] = useState<'list' | 'cal'>('list')
   const [calMode, setCalMode] = useState<'WEEK' | 'MONTH'>('MONTH')
@@ -138,28 +125,22 @@ export default function Appointments({ candidates, stages, focusProspect, onFocu
   /** Changer le statut depuis la liste : c'est le geste le plus fréquent après
    *  un rendez-vous, et il imposait d'ouvrir l'éditeur pour trouver un menu. */
   const setStatut = async (a: Appointment, status: ApptStatus) => {
+    // Annuler peut prévenir le candidat : ça passe par le formulaire, où une
+    // case le dit et en décide. Les autres statuts (confirmé, terminé) sont du
+    // suivi interne — le serveur réécrivait au candidat à chaque changement.
+    if (status === 'annule' && a.prospect) { setEdition({ appt: a, statut: 'annule' }); return }
     setItems((xs) => xs.map((x) => (x.id === a.id ? { ...x, status } : x)))   // réponse immédiate
-    const ok = await saveAppointment(a.id, { ...a, status })
-    if (ok == null) { await reload() }                                        // échec : on remet la vérité du serveur
+    const r = await saveAppointmentNotify(a.id, { ...a, status, notifyCandidate: false })
+    if (r.id == null) { await reload() }                                      // échec : on remet la vérité du serveur
   }
 
-  // Arrivée depuis la file du jour : le brouillon s'ouvre déjà rattaché au
-  // candidat, sinon il faudrait le retrouver dans la liste déroulante.
-  useEffect(() => {
-    if (!focusProspect) return
-    setDraft({ ...emptyDraft(), prospect: focusProspect })
-    onFocusConsumed?.()
-  }, [focusProspect])
-  const openEdit = (a: Appointment) => setDraft({
-    id: a.id, prospect: a.prospect ?? '', title: a.title,
-    startsAt: toLocalInput(a.startsAt), endsAt: toLocalInput(a.endsAt),
-    location: a.location ?? '', notes: a.notes ?? '', status: a.status,
-    apptType: a.apptType ?? 'physique', meetUrl: a.meetUrl ?? '',
-    hostName: a.hostName ?? '', hostEmail: a.hostEmail ?? '', hostPhone: a.hostPhone ?? '',
-  })
+  const openEdit = (a: Appointment) => setEdition({ appt: a })
 
   const onDelete = async (a: Appointment) => {
-    if (!confirm(`Supprimer le rendez-vous « ${a.title} » ?`)) return
+    // Supprimer ne prévient personne : pour annoncer l'annulation au
+    // candidat, on passe le statut à « Annulé » (le formulaire le propose).
+    const avenir = !!a.prospect && a.status !== 'annule' && toDate(a.startsAt).getTime() > Date.now()
+    if (!confirm(`Supprimer le rendez-vous « ${a.title} » ?` + (avenir ? `\n\n${a.prospect} n'en sera pas prévenu(e). Pour lui annoncer l'annulation, choisissez plutôt le statut « Annulé ».` : ''))) return
     if (await deleteAppointment(a.id)) setItems((xs) => xs.filter((x) => x.id !== a.id))
   }
 
@@ -271,13 +252,17 @@ export default function Appointments({ candidates, stages, focusProspect, onFocu
         </>
       )}
 
-      {draft && (
-        <ApptDrawer
-          draft={draft} candidates={candidates} stages={stages} gcalConfigured={gcalConfigured} locations={locations}
-          onClose={() => setDraft(null)}
-          onSaved={async () => { setDraft(null); await reload() }}
-        />
-      )}
+      {edition && (() => {
+        const c = candidates.find((x) => x.name === edition.appt.prospect)
+        return (
+          <RendezVousForm
+            cible={{ kind: 'modifier', appt: edition.appt, statut: edition.statut }}
+            email={c?.email || null} lang={langOf(c?.lang)} lieux={locations}
+            onClose={() => setEdition(null)}
+            onDone={async (msg) => { setEdition(null); onFlash?.(true, msg); await reload() }}
+          />
+        )
+      })()}
     </div>
   )
 }
@@ -444,272 +429,6 @@ function ApptRow({ a, onEdit, onDelete, onStatut, zone }: {
         {info && !err && <p style={{ fontSize: '12.5px', color: '#1A6629', fontWeight: 600, margin: '8px 0 0' }}>✓ {info}</p>}
       </div>
     )}
-    </div>
-  )
-}
-
-/** Puces numérotées reliées par un trait — même grammaire visuelle que le
- *  wizard d'étape (App.tsx) : réutilisée ici pour la création d'un RDV. */
-const WIZ_LABELS = ['Qui, quand', 'Type & lieu', 'Accueil & notes'] as const
-function WizardSteps({ step }: { step: 1 | 2 | 3 }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', padding: '11px 0', margin: '-4px 0 18px', borderBottom: '1px solid rgba(35,34,32,.08)' }}>
-      {WIZ_LABELS.map((lbl, i) => {
-        const n = (i + 1) as 1 | 2 | 3
-        const st = n < step ? 'done' : n === step ? 'on' : 'off'
-        return (
-          <span key={lbl} style={{ display: 'contents' }}>
-            {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(35,34,32,.14)', margin: '0 9px' }} />}
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap', color: st === 'on' ? '#232220' : st === 'done' ? '#5C5950' : '#B8B2A8' }}>
-              <span style={{ width: 19, height: 19, flex: '0 0 auto', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 700, background: st === 'on' ? ACCENT : st === 'done' ? '#E7F2EA' : '#E4DFD6', color: st === 'on' ? '#fff' : st === 'done' ? '#1A6629' : '#8A847C' }}>{st === 'done' ? '✓' : n}</span>
-              {lbl}
-            </span>
-          </span>
-        )
-      })}
-    </div>
-  )
-}
-
-function ApptDrawer({ draft, candidates, stages, gcalConfigured, locations, onClose, onSaved }: {
-  draft: Draft; candidates: ProspectLite[]; stages: Stage[]; gcalConfigured: boolean; locations: AppLocation[]; onClose: () => void; onSaved: () => void
-}) {
-  const isNew = draft.id == null
-  const [d, setD] = useState<Draft>(draft)
-  const [stageIdx, setStageIdx] = useState<number | ''>('')
-  // La création seule est guidée pas à pas (une décision à la fois) ; modifier
-  // un RDV existant garde tous les champs sous les yeux, pour corriger vite.
-  const [step, setStep] = useState<1 | 2 | 3>(1)
-  const [saving, setSaving] = useState(false)
-  const [err, setErr] = useState('')
-  const patch = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }))
-
-  // datetime-local (YYYY-MM-DDTHH:mm) sans décalage de fuseau.
-  const toInput = (dt: Date) => {
-    const p = (n: number) => String(n).padStart(2, '0')
-    return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}T${p(dt.getHours())}:${p(dt.getMinutes())}`
-  }
-  // Applique une étape : titre + lieu + durée + description pré-remplie (agenda).
-  const applyStage = (idx: number, cur: Draft) => {
-    const stg = stages[idx]; if (!stg) return {} as Partial<Draft>
-    const p: Partial<Draft> = { title: stg.name }
-    if (stg.apptLocation) p.location = stg.apptLocation
-    if (!cur.notes.trim()) p.notes = `Rendez-vous — étape « ${stg.name} ».\n\nNote du recruteur : `
-    if (cur.startsAt && stg.apptDurationMin) p.endsAt = toInput(new Date(new Date(cur.startsAt).getTime() + stg.apptDurationMin * 60000))
-    return p
-  }
-  const onStage = (v: string) => {
-    if (v === '') { setStageIdx(''); return }
-    const idx = parseInt(v, 10); setStageIdx(idx); setD((x) => ({ ...x, ...applyStage(idx, x) }))
-  }
-  // Choix du prospect : présélectionne son étape en cours (sans écraser un titre saisi).
-  const onProspect = (name: string) => {
-    const c = candidates.find((x) => x.name === name)
-    setD((x) => {
-      const next = { ...x, prospect: name }
-      if (c && typeof c.stageIdx === 'number') { setStageIdx(c.stageIdx); if (!x.title.trim()) Object.assign(next, applyStage(c.stageIdx, next)) }
-      return next
-    })
-  }
-
-  const validStep1 = () => {
-    if (!d.title.trim()) { setErr('Le titre est requis.'); return false }
-    if (!d.startsAt) { setErr('La date et l\'heure de début sont requises.'); return false }
-    setErr(''); return true
-  }
-  const validStep2 = () => {
-    if (!d.apptType) { setErr('Le type de rendez-vous est obligatoire.'); return false }
-    if (d.apptType === 'visio' && !d.meetUrl.trim()) { setErr('Indiquez le lien de visioconférence.'); return false }
-    setErr(''); return true
-  }
-  const goNext = () => {
-    if (step === 1 && validStep1()) setStep(2)
-    else if (step === 2 && validStep2()) setStep(3)
-  }
-  const goBack = () => setStep((s) => (s === 3 ? 2 : 1))
-
-  const save = async () => {
-    if (!d.title.trim()) { setErr('Le titre est requis.'); return }
-    if (!d.startsAt) { setErr('La date et l\'heure de début sont requises.'); return }
-    if (!d.apptType) { setErr('Le type de rendez-vous est obligatoire.'); return }
-    if (d.apptType === 'visio' && !d.meetUrl.trim()) { setErr('Indiquez le lien de visioconférence.'); return }
-    if (d.hostEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.hostEmail.trim())) { setErr("L'e-mail de la personne d'accueil est invalide.") ; return }
-    setSaving(true); setErr('')
-    const id = await saveAppointment(d.id, {
-      prospect: d.prospect || null, title: d.title.trim(),
-      startsAt: d.startsAt, endsAt: d.endsAt || null,
-      location: d.location || null, notes: d.notes || null, status: d.status,
-      apptType: d.apptType, meetUrl: d.meetUrl.trim() || null,
-      hostName: d.hostName.trim() || null, hostEmail: d.hostEmail.trim() || null, hostPhone: d.hostPhone.trim() || null,
-    })
-    setSaving(false)
-    if (id == null) { setErr('Échec de l\'enregistrement. Réessayez.'); return }
-    onSaved()
-  }
-
-  // Groupes de champs, chacun écrit une seule fois : la création (par étapes)
-  // et la modification (tout sous les yeux) les recomposent différemment.
-  const fWhen = (
-    <>
-      <div>
-        <label style={label}>Titre *</label>
-        <input style={input} value={d.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Entretien découverte, visite d'emplacement…" />
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-        <div>
-          <label style={label}>Prospect</label>
-          <input style={input} list="crm-prospects" value={d.prospect} onChange={(e) => onProspect(e.target.value)} placeholder="Nom du prospect (facultatif)" />
-          <datalist id="crm-prospects">
-            {candidates.map((c) => <option key={c.name} value={c.name}>{c.zone}</option>)}
-          </datalist>
-        </div>
-        <div>
-          <label style={label}>Étape</label>
-          <select style={input} value={stageIdx} onChange={(e) => onStage(e.target.value)}>
-            <option value="">— Choisir une étape —</option>
-            {stages.map((stg, i) => <option key={i} value={i}>{i + 1}. {stg.name}</option>)}
-          </select>
-        </div>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-        <div>
-          <label style={label}>Début *</label>
-          <FrDateTimeInput value={d.startsAt} onChange={(v) => patch({ startsAt: v })} />
-        </div>
-        <div>
-          <label style={label}>Fin</label>
-          <FrDateTimeInput value={d.endsAt} onChange={(v) => patch({ endsAt: v })} />
-        </div>
-      </div>
-    </>
-  )
-  const fTypeLieu = (
-    <>
-      {/* Type de rendez-vous — obligatoire (#7) */}
-      <div>
-        <label style={label}>Type de rendez-vous *</label>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {APPT_TYPES.map((t) => {
-            const on = d.apptType === t.value
-            return (
-              <button key={t.value} type="button" onClick={() => patch({ apptType: t.value })}
-                style={{ flex: '1 1 120px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.16)'), background: on ? '#F9EEF0' : '#fff', color: on ? ACCENT : '#5C5950', borderRadius: 10, padding: '11px 10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
-                <span>{t.icon}</span>{t.label}
-              </button>
-            )
-          })}
-        </div>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-        <div>
-          <label style={label}>Lieu</label>
-          <input style={input} list="crm-appt-lieux" value={d.location} onChange={(e) => patch({ location: e.target.value })} placeholder="Adresse, visio…" />
-          <datalist id="crm-appt-lieux">{locations.map((l) => <option key={locationText(l)} value={locationText(l)} />)}</datalist>
-        </div>
-        <div>
-          <label style={label}>Statut</label>
-          <select style={input} value={d.status} onChange={(e) => patch({ status: e.target.value as ApptStatus })}>
-            {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>
-        </div>
-      </div>
-      {d.apptType === 'visio' && (
-        <div>
-          <label style={label}>Lien de visioconférence *</label>
-          <input style={input} value={d.meetUrl} onChange={(e) => patch({ meetUrl: e.target.value })} placeholder="https://meet.google.com/…" />
-        </div>
-      )}
-    </>
-  )
-  const fAccueilNotes = (
-    <>
-      {/* Personne d'accueil — reçoit l'e-mail automatique (#9) */}
-      <div style={{ borderTop: isNew ? undefined : '1px solid rgba(35,34,32,.08)', paddingTop: isNew ? 0 : 14 }}>
-        <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 10 }}>Personne d'accueil <span style={{ fontWeight: 400, color: '#8A847C' }}>— côté équipe, pas le candidat</span></div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-          <div>
-            <label style={label}>Nom</label>
-            <input style={input} value={d.hostName} onChange={(e) => patch({ hostName: e.target.value })} placeholder="Qui accueille le candidat" />
-          </div>
-          <div>
-            <label style={label}>E-mail de l'accueil (interne)</label>
-            <input type="email" style={input} value={d.hostEmail} onChange={(e) => patch({ hostEmail: e.target.value })} placeholder="reçoit « Rendez-vous à assurer »" />
-          </div>
-          <div>
-            <label style={label}>Téléphone</label>
-            <input style={input} value={d.hostPhone} onChange={(e) => patch({ hostPhone: e.target.value })} placeholder="+32 4 …" />
-          </div>
-        </div>
-        <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 7, lineHeight: 1.45 }}>
-          Avec un e-mail renseigné, la personne d'accueil reçoit automatiquement le rendez-vous (infos candidat, date, heure, type, informations pratiques et lien calendrier).
-        </div>
-      </div>
-      <div>
-        <label style={label}>Notes</label>
-        <textarea style={{ ...input, minHeight: 78, resize: 'vertical' }} value={d.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder="Ordre du jour, informations utiles…" />
-      </div>
-    </>
-  )
-  const fGcalNotice = !gcalConfigured && (
-    <div style={{ fontSize: '12px', color: '#8A847C', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px' }}>
-      Google Agenda n'est pas connecté : le rendez-vous sera enregistré dans le CRM mais pas encore dans l'agenda.
-    </div>
-  )
-  const STEP_INTRO: Record<1 | 2 | 3, string> = {
-    1: "Le prospect et l'étape préremplissent le titre, le lieu et la durée.",
-    2: "Choisissez le type — le lien visio ne s'affiche que si besoin.",
-    3: "Qui accueille le candidat, et ce qu'il faut savoir avant d'y aller.",
-  }
-
-  return (
-    <Overlay onClose={onClose}>
-      <div style={{ width: 'min(560px, 94vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '26px 26px 22px' }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: isNew ? 6 : 18 }}>
-          <h2 style={{ fontSize: '20px', fontWeight: 500, margin: 0 }}>{isNew ? 'Nouveau rendez-vous' : 'Modifier le rendez-vous'}</h2>
-          <button onClick={onClose} aria-label="Fermer" style={{ background: 'none', border: 'none', fontSize: 22, color: '#B8B2A8', cursor: 'pointer', lineHeight: 1 }}>×</button>
-        </div>
-
-        {isNew ? (
-          <>
-            <WizardSteps step={step} />
-            <p style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.5, margin: '-8px 0 14px' }}>{STEP_INTRO[step]}</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {step === 1 && fWhen}
-              {step === 2 && fTypeLieu}
-              {step === 3 && <>{fAccueilNotes}{fGcalNotice}</>}
-              {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20 }}>
-              <button style={btn()} onClick={step === 1 ? onClose : goBack}>{step === 1 ? 'Annuler' : '‹ Retour'}</button>
-              {step < 3
-                ? <button style={primary} onClick={goNext}>Continuer →</button>
-                : <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>}
-            </div>
-          </>
-        ) : (
-          <>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {fWhen}
-              {fTypeLieu}
-              {fAccueilNotes}
-              {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
-              {fGcalNotice}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
-              <button style={btn()} onClick={onClose}>Annuler</button>
-              <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
-            </div>
-          </>
-        )}
-      </div>
-    </Overlay>
-  )
-}
-
-function Overlay({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
-  return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(20,19,18,.44)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60, padding: 16, animation: 'crmFade .2s ease' }}>
-      {children}
     </div>
   )
 }

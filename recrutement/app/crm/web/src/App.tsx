@@ -15,11 +15,12 @@ import { PhasesBlock } from './PhasesBlock'
 import { ImmersionTab } from './Immersion'
 import { ImmersionForm } from './ImmersionForm'
 import { MettreAgenda, libelleCreneau } from './MettreAgenda'
+import { RendezVousForm, type RendezVousCible } from './RendezVousForm'
 import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, archiveOpportunity, libererOpportunity, saveAppointment, createAppointmentNotify, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, archiveOpportunity, libererOpportunity, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -35,7 +36,6 @@ import SettingsGuide from './SettingsGuide'
 import FormFillModal from './FormFill'
 import { listImmersions, type ImmersionDay } from './api'
 import Consultants from './Consultants'
-import FrDateTimeInput from './FrDateTimeInput'
 import Implantations from './Implantations'
 import EcrireGroupe from './EcrireGroupe'
 import RetenirCandidat from './RetenirCandidat'
@@ -334,7 +334,13 @@ export default function App() {
    *  personne d'accueil, durée de l'étape, confirmation au candidat avec
    *  annexes). La fiche avait une saisie réduite qui n'envoyait rien au
    *  candidat — deux formulaires pour un geste, dont un appauvri. */
-  const [rdvFiche, setRdvFiche] = useState<{ stageIdx: number } | null>(null)
+  /** LE formulaire de rendez-vous, quel que soit l'endroit d'où on l'ouvre
+   *  (fiche, réponse de questionnaire, aperçu d'e-mail, barre de commande).
+   *  `apres` : ce que l'appelant fait une fois le rendez-vous enregistré. */
+  const [rdvForm, setRdvForm] = useState<{
+    cible: RendezVousCible; candidat: string; prevenir?: boolean; avertissement?: string
+    apres?: (r: { id: number; debut: string; candidat: string }) => void
+  } | null>(null)
   // « Retenir » : le candidat final d'un emplacement (modale RetenirCandidat).
   const [retenir, setRetenir] = useState<{ cand: Candidate; opp: Opportunity } | null>(null)
   /** Même lieu ? Par identifiant d'abord ; sinon par le libellé complet
@@ -370,9 +376,6 @@ export default function App() {
   /* Informer tout un emplacement : la tuile porte le bouton, le composeur
      est le même que celui du Répertoire (un seul texte, deux canaux). */
   const [groupe, setGroupe] = useState<{ titre: string; fiches: Candidate[] } | null>(null)
-  // Candidat pour lequel l'agenda doit ouvrir un brouillon de rendez-vous —
-  // posé par la file du jour, consommé par l'écran Rendez-vous.
-  const [apptFocus, setApptFocus] = useState<string | null>(null)
   // Barre de commande (Ctrl/⌘ + K) : atteindre une personne ou un écran, et
   // agir dessus, sans passer par les menus ni les filtres.
   const [cmdOpen, setCmdOpen] = useState(false)
@@ -604,7 +607,6 @@ export default function App() {
       // fenêtre de renvoi resurgissait sur le candidat suivant.
       if (retenir) return                        // RetenirCandidat gère Échap lui-même
       if (resendIdx != null) { setResendIdx(null); return }
-      if (rdvFiche) { setRdvFiche(null); return }
       if (formFill) { setFormFill(null); return }
       if (answersView) { setAnswersView(null); return }
       if (compose !== null) { setCompose(null); return }
@@ -620,7 +622,7 @@ export default function App() {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [acctOpen, cmdOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx, retenir, resendIdx, rdvFiche, formFill, answersView, compose, groupe])
+  }, [acctOpen, cmdOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx, retenir, resendIdx, formFill, answersView, compose, groupe])
 
   // ---- Recherche globale (candidats, e-mails, contrats, modèles) — débounce ----
   useEffect(() => {
@@ -977,8 +979,28 @@ export default function App() {
   // renvoi appartiennent au candidat précédent. Restées ouvertes (ou en
   // attente, invisibles), elles resurgissaient sur le suivant — pré-remplies
   // avec son motif, sa note, l'étape à renvoyer.
-  const ouvrirParcours = (idx: number) => { setResendIdx(null); setRdvFiche(null); setWizCand(idx); setFicheVue(null); set({ openCand: idx, stageModalOpen: false, viewStage: null, showClosure: false, closureNote: '', closureReason: '' }) }
-  const fermerParcours = () => { setResendIdx(null); setRdvFiche(null); setWizCand(null); setFicheVue(null); set({ openCand: null, showClosure: false, closureNote: '', closureReason: '' }) }
+  /** Rendez-vous pour une étape d'un candidat : titre, durée et lieu de
+   *  l'étape, demain 10 h par défaut (une date à corriger vaut mieux qu'un
+   *  champ vide). */
+  const rdvPourEtape = (c: Candidate, stageIdx: number) => {
+    const stg = s.stages[clamp(stageIdx, N)]
+    const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0)
+    const p2 = (x: number) => String(x).padStart(2, '0')
+    const quand = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T10:00`
+    return {
+      candidat: c.name,
+      cible: { kind: 'nouveau' as const, candidat: c.name, titre: `${stg?.name ?? 'Rendez-vous'} — ${c.name}`, quand, dureeMin: stg?.apptDurationMin ?? 60, lieu: stg?.apptLocation || '' },
+    }
+  }
+  /** L'étape pour laquelle on prend rendez-vous : la suivante si elle en exige
+   *  un (c'est elle qu'on prépare), sinon celle affichée. */
+  const etapeRdv = (c: Candidate, affichee: number) => {
+    const ici = clamp(c.stageIdx, N)
+    const suiv = ici + 1 < N ? s.stages[ici + 1] : null
+    return suiv?.needsAppointment && affichee === ici ? ici + 1 : affichee
+  }
+  const ouvrirParcours = (idx: number) => { setResendIdx(null); setRdvForm(null); setWizCand(idx); setFicheVue(null); set({ openCand: idx, stageModalOpen: false, viewStage: null, showClosure: false, closureNote: '', closureReason: '' }) }
+  const fermerParcours = () => { setResendIdx(null); setRdvForm(null); setWizCand(null); setFicheVue(null); set({ openCand: null, showClosure: false, closureNote: '', closureReason: '' }) }
   /** Arrêter (ou clôturer) : une seule fenêtre, ouverte depuis la fiche. */
   const ouvrirArret = (kind: 'stop' | 'abouti') => {
     setClosureKind(kind)
@@ -988,7 +1010,11 @@ export default function App() {
   // (Échap, recherche, raccourcis de navigation) ferme aussi la fiche :
   // sinon elle restait affichée avec des boutons qui ne faisaient plus rien.
   useEffect(() => {
-    setResendIdx(null); setRdvFiche(null)
+    setResendIdx(null)
+    // Un rendez-vous ouvert POUR la fiche qu'on affiche reste ouvert (barre de
+    // commande : on ouvre la fiche et le formulaire d'un même geste) ; un
+    // formulaire d'un autre candidat ne doit pas resurgir sur celui-ci.
+    setRdvForm((f) => (f && s.openCand != null && s.candidates[s.openCand]?.name === f.candidat ? f : null))
     if (s.openCand == null && wizCand != null) { setWizCand(null); setFicheVue(null) }
     if (s.openCand == null && s.showClosure) set({ showClosure: false, closureNote: '', closureReason: '' })
   }, [s.openCand])
@@ -1543,36 +1569,35 @@ export default function App() {
     const pose = debut ? candAppts.find((x) => x.prospect === candidat && String(x.startsAt).slice(0, 16) === debut) : undefined
     return (
       <MettreAgenda
-        creneau={creneau}
-        telephone={s.candidates.find((c) => c.name === candidat)?.phone || ''}
         dejaPose={pose ? { quand: String(pose.startsAt) } : null}
-        onVoir={() => { setAnswersView(null); setApptFocus(candidat); set({ view: 'rendezvous', openIdx: null, openCand: null }) }}
-        onPoser={async (v) => {
-          const p2 = (n: number) => String(n).padStart(2, '0')
-          // La durée s'exprime par la fin : l'agenda ne stocke pas de minutes,
-          // il stocke deux bornes.
-          const fin = new Date(`${v.date}T${v.heure}:00`)
-          fin.setMinutes(fin.getMinutes() + v.duree)
-          const finStr = `${fin.getFullYear()}-${p2(fin.getMonth() + 1)}-${p2(fin.getDate())} ${p2(fin.getHours())}:${p2(fin.getMinutes())}:00`
-          const id = await saveAppointment(null, {
-            prospect: candidat, title: `Rendez-vous · ${r.label}`,
-            startsAt: `${v.date} ${v.heure}:00`, endsAt: finStr,
-            location: v.lieu || null, apptType: v.type,
-          })
-          if (id == null) return false
-          // Le rappel de la veille à 9 h : un rendez-vous qu'on découvre le
-          // matin même n'est pas un rendez-vous préparé.
-          const veille = new Date(`${v.date}T09:00:00`)
-          veille.setDate(veille.getDate() - 1)
-          const quandRappel = `${veille.getFullYear()}-${p2(veille.getMonth() + 1)}-${p2(veille.getDate())} 09:00:00`
-          const libelle = libelleCreneau({ date: v.date, heure: v.heure, sur: 'certain' })
-          const rest = await createReminder(candidat, quandRappel, `Rendez-vous demain — ${libelle}`)
-          if (rest) setReminders(rest)
-          listAppointments(candidat).then((x) => setCandAppts(x.appointments))
-          marquerActivite(candidat)
-          showFlash(true, `Rendez-vous posé pour ${candidat} — ${libelle}. Rappel la veille.`)
-          return true
-        }}
+        onVoir={() => { setAnswersView(null); set({ view: 'rendezvous', openIdx: null, openCand: null }) }}
+        onOuvrir={() => setRdvForm({
+          candidat,
+          // Poser un créneau proposé reste un geste interne : la case
+          // « prévenir » part décochée, on confirme quand le créneau convient.
+          prevenir: false,
+          avertissement: creneau.sur === 'probable'
+            ? "Date lue dans une réponse en texte libre — vérifiez avant d'enregistrer." + (!creneau.heure ? " L'heure n'a pas été trouvée : indiquez-la." : '')
+            : undefined,
+          cible: {
+            kind: 'nouveau', candidat, titre: `Rendez-vous · ${r.label}`,
+            quand: `${creneau.date}T${creneau.heure || '10:00'}`, dureeMin: 30, type: 'telephone',
+            lieu: s.candidates.find((c) => c.name === candidat)?.phone || '',
+          },
+          apres: async ({ debut }) => {
+            // Le rappel de la veille à 9 h : un rendez-vous qu'on découvre le
+            // matin même n'est pas un rendez-vous préparé.
+            const p2 = (n: number) => String(n).padStart(2, '0')
+            const [jour, heure] = debut.split('T')
+            const veille = new Date(`${jour}T09:00:00`)
+            veille.setDate(veille.getDate() - 1)
+            const quandRappel = `${veille.getFullYear()}-${p2(veille.getMonth() + 1)}-${p2(veille.getDate())} 09:00:00`
+            const libelle = libelleCreneau({ date: jour, heure: heure ?? '', sur: 'certain' })
+            const rest = await createReminder(candidat, quandRappel, `Rendez-vous demain — ${libelle}`)
+            if (rest) { setReminders(rest); showFlash(true, `Rendez-vous posé pour ${candidat} — ${libelle}. Rappel la veille.`) }
+            listAppointments(candidat).then((x) => setCandAppts(x.appointments))
+          },
+        })}
       />
     )
   }
@@ -2051,8 +2076,7 @@ export default function App() {
             <Appointments
               onReglages={() => allerReglages('integrations')}
               candidates={s.candidates} stages={s.stages}
-              focusProspect={apptFocus}
-              onFocusConsumed={() => setApptFocus(null)}
+              onFlash={showFlash}
             />
           )}
 
@@ -2598,25 +2622,28 @@ export default function App() {
               if (!rdvManquant && !champs.length && !parLieu.length) return null
               const v = (k: string) => complet[k] ?? ''
               const maj = (k: string, val: string) => setComplet((o) => ({ ...o, [k]: val }))
-              const pretRdv = !rdvManquant || (!!v('_quand') && !!v('_type'))
               const pretChamps = champs.every((c) => v(c.k).trim() !== '')
               return (
                 <div style={{ background: '#F4FAF5', border: '1px solid rgba(26,102,41,.24)', borderRadius: 12, padding: '13px 15px', marginBottom: 14 }}>
                   <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#1A6629', marginBottom: 9 }}>✎ Compléter maintenant</div>
+                  {/* Le rendez-vous que l'e-mail annonce se prend dans LE
+                      formulaire de rendez-vous ; l'e-mail est recomposé
+                      ensuite avec ses vraies valeurs. La case « prévenir »
+                      part décochée : c'est cet e-mail-ci qui l'annoncera. */}
                   {rdvManquant && (
-                    <div style={{ marginBottom: 11 }}>
-                      <div style={{ fontSize: '11.5px', color: '#5C5950', marginBottom: 6 }}>Le rendez-vous que l'e-mail annonce — il sera enregistré dans l'agenda du candidat.</div>
-                      <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
-                        <input type="datetime-local" value={v('_quand')} onChange={(e) => maj('_quand', e.target.value)}
-                          style={{ flex: '1 1 190px', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '8px 10px' }} />
-                        <select value={v('_type')} onChange={(e) => maj('_type', e.target.value)}
-                          style={{ flex: '0 0 auto', fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '8px 10px', appearance: 'auto', cursor: 'pointer' }}>
-                          <option value="">Type…</option>
-                          {APPT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.icon} {t.label}</option>)}
-                        </select>
-                        <input value={v('_lieu')} onChange={(e) => maj('_lieu', e.target.value)} placeholder="Lieu (ou lien visio)"
-                          style={{ flex: '1 1 170px', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '8px 10px' }} />
-                      </div>
+                    <div style={{ marginBottom: 11, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <span style={{ flex: '1 1 220px', fontSize: '11.5px', color: '#5C5950' }}>L'e-mail annonce un rendez-vous qui n'est pas encore à l'agenda.</span>
+                      <button onClick={() => setRdvForm({
+                        ...rdvPourEtape(p.c, p.stageIdx), prevenir: false,
+                        apres: () => {
+                          setStagePreview(null)
+                          const cFrais = s.candidates.find((x) => x.name === p.c.name) ?? p.c
+                          setTimeout(() => { void sendStageEmail(cFrais, p.stage, p.stageIdx, { origine: p.origine }) }, 350)
+                        },
+                      })}
+                        style={{ flex: '0 0 auto', border: 'none', background: '#1A6629', color: '#fff', borderRadius: 999, padding: '8px 16px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                        📅 Planifier le rendez-vous
+                      </button>
                     </div>
                   )}
                   {champs.map(({ k, r }) => (
@@ -2634,21 +2661,11 @@ export default function App() {
                       {parLieu.map((k) => `{${k}}`).join(' ')} dépendent du <b>lieu</b> du rendez-vous : ils se renseignent une fois pour toutes dans <b>Paramètres → Lieux de rendez-vous</b>, pas ici — sinon la même valeur partirait pour tous les sites.
                     </div>
                   )}
-                  {(rdvManquant || champs.length > 0) && (
-                    <button disabled={completBusy || !pretRdv || !pretChamps}
+                  {champs.length > 0 && (
+                    <button disabled={completBusy || !pretChamps}
                       onClick={async () => {
                         setCompletBusy(true)
                         try {
-                          if (rdvManquant) {
-                            const debut = v('_quand').replace('T', ' ') + ':00'
-                            const id = await saveAppointment(null, {
-                              prospect: p.c.name, title: `Rendez-vous · ${p.stage.name}`,
-                              startsAt: debut, location: v('_lieu') || null,
-                              apptType: v('_type') as ApptType,
-                            })
-                            if (id == null) { showFlash(false, `Le rendez-vous de ${p.c.name} n'a pas pu être enregistré — rien n'a été modifié.`); setCompletBusy(false); return }
-                            listAppointments(p.c.name).then((r) => setCandAppts(r.appointments))
-                          }
                           const surFiche = champs.filter((c) => c.r.ou === 'candidat')
                           if (surFiche.length) {
                             // `set` déclenche l'enregistrement du state complet
@@ -2675,7 +2692,7 @@ export default function App() {
                           setTimeout(() => { void sendStageEmail({ ...cFrais, ...(surFiche.length ? surFiche.reduce((acc, c) => ({ ...acc, [(c.r as Extract<Remede, { ou: 'candidat' }>).champ]: v(c.k) }), {}) : {}) } as Candidate, p.stage, p.stageIdx, { origine: p.origine }) }, 350)
                         } catch { setCompletBusy(false); showFlash(false, 'Enregistrement impossible — réessayez.') }
                       }}
-                      style={{ border: 'none', background: (!pretRdv || !pretChamps || completBusy) ? '#C7C1B6' : '#1A6629', color: '#fff', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 700, cursor: (!pretRdv || !pretChamps || completBusy) ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+                      style={{ border: 'none', background: (!pretChamps || completBusy) ? '#C7C1B6' : '#1A6629', color: '#fff', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 700, cursor: (!pretChamps || completBusy) ? 'default' : 'pointer', fontFamily: 'inherit' }}>
                       {completBusy ? 'Enregistrement…' : 'Enregistrer et compléter l\'e-mail'}
                     </button>
                   )}
@@ -2891,7 +2908,9 @@ export default function App() {
             case 'etape': if (idx >= 0) ouvrirParcours(idx); break
             case 'compose': if (c.candidate) setCompose(c.candidate); break
             case 'stop': if (c.candidate) openCandidateStop(c.candidate); break
-            case 'rendezvous': if (c.candidate) { setApptFocus(c.candidate); set({ view: 'rendezvous', openIdx: null, openCand: null }) } break
+            // Le rendez-vous se prend sur la fiche : on l'ouvre, et le
+            // formulaire avec, pour l'étape que le candidat prépare.
+            case 'rendezvous': if (idx >= 0) { const cc = s.candidates[idx]; ouvrirParcours(idx); setRdvForm(rdvPourEtape(cc, etapeRdv(cc, clamp(cc.stageIdx, N)))) } break
             case 'reminderDone': {
               const end = new Date(); end.setHours(23, 59, 59, 999)
               const r = reminders.find((x) => x.candidate === c.candidate && new Date(x.dueAt.replace(' ', 'T')).getTime() <= end.getTime())
@@ -3172,10 +3191,7 @@ export default function App() {
             /* Le rendez-vous se prend pour l'étape qui le demande : la suivante
                si elle exige un rendez-vous (c'est elle qu'on prépare), sinon
                l'étape affichée. */
-            onRdv={() => {
-              const suiv = wIci + 1 < N ? s.stages[wIci + 1] : null
-              setRdvFiche({ stageIdx: suiv?.needsAppointment && wi === wIci ? wIci + 1 : wi })
-            }}
+            onRdv={() => setRdvForm(rdvPourEtape(w, etapeRdv(w, wi)))}
             /* Une note est PRIVÉE par défaut, comme dans l'ancien panneau
                d'étape : la publier est un choix, pas un oubli. */
             onNote={(texte, prive) => {
@@ -3214,25 +3230,25 @@ export default function App() {
           />
         )
       })()}
-      {/* RENDEZ-VOUS depuis la fiche — la fenêtre complète, au-dessus d'elle. */}
-      {rdvFiche && cd && s.stages[rdvFiche.stageIdx] && (() => {
-        const stg = s.stages[rdvFiche.stageIdx]
-        // Demain 10 h par défaut : une date à corriger vaut mieux qu'un champ vide.
-        const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0)
-        const p = (x: number) => String(x).padStart(2, '0')
-        const demain = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
-        const nom = cd.name
+      {/* RENDEZ-VOUS — LE formulaire, d'où qu'on l'ouvre (258 : au-dessus de la
+          fiche, de l'aperçu d'e-mail et des réponses au questionnaire). */}
+      {rdvForm && (() => {
+        const f = rdvForm
+        const c = s.candidates.find((x) => x.name === f.candidat)
         return (
-          <AppointmentConfirmModal
-            candidate={nom} candidateEmail={cd.email || undefined} stage={stg} lang={langOf(cd.lang)}
-            when={demain} durMin={stg.apptDurationMin ?? 60} locations={settings?.apptLocations ?? []}
-            onClose={() => setRdvFiche(null)}
-            onDone={(msg) => {
-              setRdvFiche(null)
+          <RendezVousForm
+            cible={f.cible} email={c?.email || null} lang={langOf(c?.lang)}
+            lieux={settings?.apptLocations ?? []} prevenirParDefaut={f.prevenir ?? true} avertissement={f.avertissement}
+            onClose={() => setRdvForm(null)}
+            onDone={(msg, r) => {
+              setRdvForm(null)
               showFlash(true, msg)
-              listAppointments(nom).then((r) => { if (ficheNomRef.current === nom) setCandAppts(r.appointments) })
-              rafraichirFil(nom)
-              patchCand((x) => { if (x.name === nom) x.lastActivityAt = nowDb() })
+              if (r.candidat) {
+                listAppointments(r.candidat).then((x) => { if (ficheNomRef.current === r.candidat) setCandAppts(x.appointments) })
+                rafraichirFil(r.candidat)
+                marquerActivite(r.candidat)
+              }
+              f.apres?.(r)
             }}
           />
         )
@@ -3507,171 +3523,6 @@ export default function App() {
  * alimentent les variables des modèles ({rdv_date}, {rdv_heure}, {rdv_type}…)
  * et déclenchent l'e-mail automatique à la personne d'accueil (#9).
  */
-function AppointmentConfirmModal({ candidate, candidateEmail, stage, when, durMin, locations, onClose, onDone, lang = 'fr' }: {
-  candidate: string; candidateEmail?: string; stage: Stage; when: string; durMin: number; locations: AppLocation[]
-  /** Langue du candidat : la confirmation lui part dans sa langue. */
-  lang?: Lang
-  onClose: () => void; onDone: (msg: string) => void
-}) {
-  const [apptType, setApptType] = useState<ApptType | ''>('')
-  const [startsAt, setStartsAt] = useState(when)
-  const [location, setLocation] = useState(stage.apptLocation || '')
-  const [meetUrl, setMeetUrl] = useState('')
-  const [hostName, setHostName] = useState('')
-  const [hostEmail, setHostEmail] = useState('')
-  const [hostPhone, setHostPhone] = useState('')
-  const [notes, setNotes] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
-  // Confirmation au candidat : jusqu'ici, prendre rendez-vous ne lui envoyait
-  // rien — il repartait sans trace écrite de la date.
-  const [tellCandidate, setTellCandidate] = useState(!!candidateEmail)
-  const [docs, setDocs] = useState<DocItem[]>([])
-  const [picked, setPicked] = useState<number[]>([])
-  useEffect(() => { listDocuments().then((d) => setDocs(d.filter((x) => x.sourceKind !== 'televerse' || x.fileUrl))) }, [])
-
-  const addMinutes = (local: string, min: number): string => {
-    const d = new Date(local); d.setMinutes(d.getMinutes() + min)
-    const p = (n: number) => String(n).padStart(2, '0')
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
-  }
-  const pretty = (() => { try { return new Date(startsAt).toLocaleString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) } catch { return startsAt } })()
-
-  const confirm = async () => {
-    if (!startsAt) { setErr('La date et l\'heure sont requises.'); return }
-    if (!apptType) { setErr('Le type de rendez-vous est obligatoire.'); return }
-    if (apptType === 'visio' && !meetUrl.trim()) { setErr('Indiquez le lien de visioconférence.'); return }
-    if (hostEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(hostEmail.trim())) { setErr("L'e-mail de la personne d'accueil est invalide."); return }
-    setBusy(true); setErr('')
-    // Une seule confirmation, envoyée par le serveur (avec l'invitation .ics
-    // et les annexes choisies, dans la langue du candidat). La fenêtre en
-    // envoyait une seconde : le candidat recevait deux e-mails, et un même
-    // quand la case était décochée.
-    const demande = tellCandidate && !!candidateEmail
-    const { id, notified } = await createAppointmentNotify({
-      prospect: candidate, title: `${stage.name} — ${candidate}`,
-      startsAt, endsAt: addMinutes(startsAt, durMin),
-      location: location.trim() || null, notes: notes.trim() || null, status: 'prevu',
-      apptType, meetUrl: meetUrl.trim() || null,
-      hostName: hostName.trim() || null, hostEmail: hostEmail.trim() || null, hostPhone: hostPhone.trim() || null,
-      notifyCandidate: demande, attachDocumentIds: demande ? picked : [],
-    })
-    const mailed = notified === true
-    setBusy(false)
-    if (id == null) { setErr('Échec de la planification. Réessayez.'); return }
-    const bits = [`Rendez-vous planifié — ${pretty}`]
-    if (mailed) bits.push(picked.length ? `confirmation envoyée au candidat avec ${picked.length} annexe${picked.length > 1 ? 's' : ''}` : 'confirmation envoyée au candidat')
-    else if (demande) bits.push("la confirmation au candidat n'est pas partie")
-    if (hostEmail.trim()) bits.push(`${hostName.trim() || "la personne d'accueil"} a été prévenu(e)`)
-    onDone(bits.join(' — ') + '.')
-  }
-
-  const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 5 }
-  const fld: React.CSSProperties = { ...drawerInput, fontSize: '14px' }
-  return (
-    /* 250 : elle s'ouvre depuis la fiche candidat (240) et doit passer devant. */
-    <div style={{ position: 'fixed', inset: 0, zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />
-      <div style={{ position: 'relative', width: 'min(560px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, padding: '22px 22px 24px', boxShadow: '0 24px 60px rgba(28,25,22,.34)', animation: 'crmUp .22s ease', fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-          <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em' }}>Valider le rendez-vous</div>
-          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
-        </div>
-        <div style={{ fontSize: '12.5px', color: '#8A847C', margin: '0 0 16px', lineHeight: 1.5 }}>
-          Étape « {stage.name} » avec <b style={{ color: '#232220' }}>{candidate}</b> — {pretty}. Complétez les informations pratiques avant validation.
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div>
-            <label style={lbl}>Date et heure *</label>
-            <FrDateTimeInput value={startsAt} onChange={setStartsAt} />
-          </div>
-          <div>
-            <label style={lbl}>Type de rendez-vous *</label>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {APPT_TYPES.map((t) => {
-                const on = apptType === t.value
-                return (
-                  <button key={t.value} type="button" onClick={() => setApptType(t.value)}
-                    style={{ flex: '1 1 120px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.16)'), background: on ? '#F9EEF0' : '#fff', color: on ? ACCENT : '#5C5950', borderRadius: 10, padding: '11px 10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                    <span>{t.icon}</span>{t.label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-          <div>
-            <label style={lbl}>Lieu</label>
-            <input className="crm-in" list="stage-appt-lieux" style={fld} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Adresse du rendez-vous" />
-            <datalist id="stage-appt-lieux">{locations.map((l) => <option key={locationText(l)} value={locationText(l)} />)}</datalist>
-          </div>
-          {/* Confirmation au candidat + annexes de la bibliothèque de documents. */}
-          <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14 }}>
-            <label style={{ display: 'flex', gap: 9, alignItems: 'flex-start', cursor: candidateEmail ? 'pointer' : 'default', opacity: candidateEmail ? 1 : 0.55 }}>
-              <input type="checkbox" checked={tellCandidate} disabled={!candidateEmail}
-                onChange={(e) => setTellCandidate(e.target.checked)}
-                style={{ width: 16, height: 16, accentColor: ACCENT, marginTop: 1, flex: '0 0 auto' }} />
-              <span style={{ fontSize: '13px', fontWeight: 600 }}>
-                Envoyer la confirmation au candidat
-                <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', fontWeight: 400, lineHeight: 1.5, marginTop: 2 }}>
-                  {candidateEmail
-                    ? <>Date, heure et lieu, à <b>{candidateEmail}</b>{lang !== 'fr' ? <> — en <b>{nomLangue(lang)}</b>, sa langue</> : null}.</>
-                    : <>Aucune adresse e-mail sur sa fiche — rien ne peut partir.</>}
-                </span>
-              </span>
-            </label>
-            {tellCandidate && candidateEmail && (
-              <div style={{ marginTop: 12 }}>
-                <label style={lbl}>Annexes à joindre <span style={{ color: '#B8B2A8', fontWeight: 400 }}>({picked.length} sur 10 au plus)</span></label>
-                {docs.length === 0 ? (
-                  <div style={{ fontSize: '12px', color: '#8A847C' }}>Aucun document dans la bibliothèque (Paramètres → Documents).</div>
-                ) : (
-                  <div style={{ maxHeight: 168, overflowY: 'auto', border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }}>
-                    {docs.map((d) => {
-                      const on = picked.includes(d.id)
-                      return (
-                        <label key={d.id} style={{ display: 'flex', gap: 9, alignItems: 'center', padding: '8px 11px', cursor: 'pointer', borderBottom: '1px solid rgba(35,34,32,.05)', fontSize: '12.5px' }}>
-                          <input type="checkbox" checked={on}
-                            onChange={() => setPicked((l) => (on ? l.filter((x) => x !== d.id) : l.length >= 10 ? l : [...l, d.id]))}
-                            style={{ width: 15, height: 15, accentColor: ACCENT, flex: '0 0 auto' }} />
-                          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
-                          {d.typeLabel && <span style={{ flex: '0 0 auto', fontSize: '10.5px', color: '#8A847C' }}>{d.typeLabel}</span>}
-                        </label>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-          {apptType === 'visio' && (
-            <div>
-              <label style={lbl}>Lien de visioconférence *</label>
-              <input className="crm-in" style={fld} value={meetUrl} onChange={(e) => setMeetUrl(e.target.value)} placeholder="https://meet.google.com/…" />
-            </div>
-          )}
-          <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14 }}>
-            <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: 10 }}>Personne d'accueil <span style={{ fontWeight: 400, color: '#8A847C' }}>— côté équipe, pas le candidat</span></div>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>Nom</label><input className="crm-in" style={fld} value={hostName} onChange={(e) => setHostName(e.target.value)} placeholder="Qui accueille" /></div>
-              <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>E-mail de l'accueil (interne)</label><input type="email" className="crm-in" style={fld} value={hostEmail} onChange={(e) => setHostEmail(e.target.value)} placeholder="reçoit « Rendez-vous à assurer »" /></div>
-              <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>Téléphone</label><input className="crm-in" style={fld} value={hostPhone} onChange={(e) => setHostPhone(e.target.value)} placeholder="+32 4 …" /></div>
-            </div>
-          </div>
-          <div>
-            <label style={lbl}>Informations pratiques</label>
-            <textarea className="crm-in" rows={3} style={{ ...fld, resize: 'vertical', lineHeight: 1.5 }} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Accès, étage, code, documents à apporter…" />
-          </div>
-          {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>⚠ {err}</div>}
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-            <button onClick={onClose} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
-            <button className="crm-cta" onClick={confirm} disabled={busy} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '12px 22px', fontSize: '13.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>{busy ? 'Validation…' : 'Valider le rendez-vous'}</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 /* ================= print ================= */
 
 /** « Document de suivi » imprimable (icône 🖨 du panneau d'étape) — maquette

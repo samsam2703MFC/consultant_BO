@@ -1303,12 +1303,19 @@ export async function listAppointments(prospect?: string): Promise<{ appointment
  * (une seule, avec .ics et annexes) — ou aucune si `notifyCandidate` est faux.
  * `notified` : true envoyée · false échec · null pas d'envoi demandé.
  */
-export async function createAppointmentNotify(data: Partial<Appointment> & { notifyCandidate: boolean; attachDocumentIds?: number[] }): Promise<{ id: number | null; notified: boolean | null }> {
+/**
+ * Crée (id null) ou modifie un rendez-vous en disant au serveur s'il doit
+ * écrire au candidat. `notified` : true = parti · false = échec · null = rien
+ * demandé (ou rien qui le justifie : ni création, ni horaire, ni statut changé).
+ */
+export async function saveAppointmentNotify(id: number | null, data: Partial<Appointment> & { notifyCandidate: boolean; attachDocumentIds?: number[] }): Promise<{ id: number | null; notified: boolean | null }> {
   try {
-    const r = await apiFetch('/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    const r = id == null
+      ? await apiFetch('/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      : await apiFetch(`/appointments/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
     if (!r.ok) return { id: null, notified: null }
     const d = await r.json().catch(() => null)
-    return { id: d?.id ?? null, notified: d?.notified ?? null }
+    return { id: id ?? d?.id ?? null, notified: d?.notified ?? null }
   } catch { return { id: null, notified: null } }
 }
 export async function saveAppointment(id: number | null, data: Partial<Appointment>): Promise<number | null> {

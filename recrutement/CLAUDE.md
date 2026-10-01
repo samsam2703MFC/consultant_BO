@@ -70,8 +70,7 @@
   couleur agenda, journal d'activité, emplacement visé, impression du suivi.
 - **Couches au-dessus de la fiche (240)** : toute fenêtre qu'on peut ouvrir
   pendant qu'elle est affichée doit être à **250 ou plus** — arrêt, renvoi,
-  rendez-vous (`AppointmentConfirmModal`, ouvert par « 📅 Rendez-vous »),
-  réponses au questionnaire (255), « Écrire » (250), Retenir (260),
+  réponses au questionnaire (255), formulaire de rendez-vous (258), « Écrire » (250), Retenir (260),
   bannières de conflit d'enregistrement (280), toast (300). En dessous, elle
   s'ouvre invisible. Échap ferme ces couches **une à la fois** avant la fiche,
   et Échap dans un champ de la fiche quitte le champ, pas la fiche.
@@ -93,6 +92,33 @@
   `notifyCandidate` (+ `attachDocumentIds`) ; le serveur envoie la
   confirmation (dans sa langue, .ics + annexes) et répond `notified`. Le CRM
   n'envoie plus rien lui-même : le candidat recevait deux e-mails.
+
+## Un seul formulaire de rendez-vous
+
+- **`RendezVousForm.tsx`** est l'UNIQUE fenêtre qui crée ou modifie un
+  rendez-vous. Il y en avait quatre : « Valider le rendez-vous » (fiche),
+  « Nouveau / Modifier » (écran Rendez-vous, `ApptDrawer`), le panneau
+  « Mettre à l'agenda » (réponse de questionnaire) et les trois champs
+  « Compléter maintenant » de l'aperçu d'e-mail. Ne pas en recréer.
+- Entrées : fiche « 📅 Rendez-vous » et barre de commande (`rdvPourEtape` +
+  `etapeRdv` : l'étape suivante si elle exige un rendez-vous) · Rendez-vous →
+  « Éditer » · « 📅 Mettre à l'agenda » (créneau lu dans la réponse, case
+  « prévenir » décochée, rappel interne la veille via `apres`) · aperçu
+  d'e-mail « 📅 Planifier le rendez-vous » (case décochée : c'est l'e-mail
+  d'étape qui l'annonce ; l'e-mail est recomposé ensuite). État `rdvForm`
+  dans `App.tsx`, `edition` dans `Appointments.tsx`.
+- **Une seule règle pour le candidat : la case décide.** Elle s'affiche dès
+  qu'un e-mail peut partir — création, horaire ou statut changé (le serveur
+  n'écrit que dans ces cas) — et `saveAppointmentNotify` envoie
+  `notifyCandidate` en POST comme en PUT (le PUT répond aussi `notified`).
+  Modifier une date dans l'agenda écrivait au candidat sans le dire.
+- Dans la liste de l'agenda, « Confirmé / Terminé » sont du suivi interne
+  (`notifyCandidate: false`) ; « Annulé » ouvre le formulaire, case
+  « Prévenir le candidat de l'annulation ». **Supprimer** ne prévient plus
+  personne (`DELETE …?notify=1` pour l'ancien comportement) — la
+  confirmation le dit et renvoie vers « Annulé ».
+- Le formulaire gère Échap lui-même (capture sur `window`) : il se ferme
+  seul, sans fermer la fiche ou l'aperçu dessous.
 - Retirés car morts : onglet « Relances » de l'étape (moteur éteint), « Date
   proposée du rendez-vous », « En attente du candidat », Paramètres →
   « Localisation » (doublon de l'écran Implantations), Archives → « Archivés

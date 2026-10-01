@@ -9618,7 +9618,7 @@ try {
         $u = crm_current_user();
         appt_save((int) $m[1], $b, $u['name'] ?? null);
         audit_log('appointment_updated', 'appointment', (string) ($b['prospect'] ?? ''), ['id' => (int) $m[1]]);
-        out(['ok' => true]);
+        out(['ok' => true, 'notified' => $GLOBALS['appt_notified'] ?? null]);
     }
     /* ---- Inviter quelqu'un à un rendez-vous ----
        Le conjoint, un franchisé, un collègue : des gens qui doivent être là
@@ -9699,8 +9699,10 @@ try {
         if (!empty($r['gcal_event_id'])) gcal_delete((string) $r['gcal_event_id']);
         $cal2 = setting('google_calendar_id_2');
         if ($cal2 && !empty($r['gcal_event_id_2'])) { try { gcal_delete((string) $r['gcal_event_id_2'], (string) $cal2); } catch (Throwable $e) {} }
-        // Prévient le candidat de l'annulation (best-effort).
-        if ($r) { try { $r['status'] = 'annule'; appt_notify_candidate($r); } catch (Throwable $e) {} }
+        // Supprimer = retirer de l'agenda, sans écrire au candidat : c'est la
+        // case « prévenir » du formulaire (statut « Annulé ») qui en décide.
+        // ?notify=1 garde l'ancien comportement pour un appelant qui le demande.
+        if ($r && ($_GET['notify'] ?? '') === '1') { try { $r['status'] = 'annule'; appt_notify_candidate($r); } catch (Throwable $e) {} }
         db()->prepare('DELETE FROM crm_appointments WHERE id = ?')->execute([(int) $m[1]]);
         out(['ok' => true]);
     }
