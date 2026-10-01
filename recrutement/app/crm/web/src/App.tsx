@@ -4,7 +4,7 @@ import {
   initials, docLabel, clamp, avatar, isSuccessClosure, stopStage,
   freshness, freshTip, nowDb,
   isContact, basculeIdx,
-  normalizePhases, DEFAULT_PHASES, lireCreneau, STATUTS_GARDER, GARDER_AUCUN } from './data'
+  normalizePhases, DEFAULT_PHASES, lireCreneau, STATUTS_GARDER, GARDER_AUCUN, bouge } from './data'
 import { dueLabel } from './Priority'
 import { ChoixLangue, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
 import { TraductionsModele } from './Traductions'
@@ -63,11 +63,10 @@ type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
 const SETTINGS_TABS: { key: SettingsTab; label: string; icon: React.ReactNode; adminOnly?: boolean }[] = [
   { key: 'etapes', label: 'Étapes du parcours', icon: <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></> },
   { key: 'formulaires', label: 'Formulaires', icon: <><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><rect x="9" y="3" width="6" height="4" rx="1" /></> },
-  { key: 'videotheque', label: 'Vidéos & documents', icon: <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m10 9 5 3-5 3z" /></> },
-  { key: 'documents', label: 'Documents', icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M9 13h6M9 17h6" /></> },
+  { key: 'portail', label: 'Espace candidat & page franchise', icon: <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m10 9 5 3-5 3z" /></> },
+  { key: 'documents', label: 'Documents & mise en page', icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M9 13h6M9 17h6" /></> },
   { key: 'general', label: 'Paramètres généraux', icon: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></> },
   { key: 'integrations', label: 'Intégrations', icon: <><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></> },
-  { key: 'autres', label: 'Autres paramètres', icon: <><path d="M12 2 2 7l10 5 10-5-10-5Z" /><path d="m2 17 10 5 10-5" /><path d="m2 12 10 5 10-5" /></> },
   { key: 'consultants', label: 'Consultants', adminOnly: true, icon: <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></> },
 ]
 
@@ -389,6 +388,9 @@ export default function App() {
   // Bloc « Appel au candidat » de la modale d'étape : anti-double-clic.
   const [callBusy, setCallBusy] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('etapes')
+  /** Ouvre Paramètres sur un onglet : chaque réglage n'existe qu'à un endroit,
+   *  les écrans y renvoient au lieu d'en garder une copie. */
+  const allerReglages = (t: SettingsTab) => { setSettingsTab(t); set({ view: 'settings', openIdx: null, openCand: null }); window.scrollTo({ top: 0 }) }
   const [saveErr, setSaveErr] = useState(false)
   // Un autre consultant a enregistré depuis notre lecture : on suspend
   // l'enregistrement automatique jusqu'à ce que l'utilisateur recharge.
@@ -1026,7 +1028,7 @@ export default function App() {
       trad = { ok: t.ok, ia: t.ia }
     }
     if (!c.email) { showFlash(false, msg?.noEmail ?? `Étape validée. Renseignez l'e-mail de ${c.name} dans son dossier pour l'envoi automatique.`); return false }
-    if (!settings?.smtpConfigured) { showFlash(false, msg?.noSmtp ?? `Étape validée. Connectez l'e-mail (⚙ dans Messagerie) pour l'envoi automatique.`); return false }
+    if (!settings?.smtpConfigured) { showFlash(false, msg?.noSmtp ?? `Étape validée. Connectez l'e-mail (Paramètres → Intégrations → E-mail) pour l'envoi automatique.`); return false }
     // Rendez-vous du candidat → alimente les variables {rdv_*} du modèle.
     const appts = (await listAppointments(c.name)).appointments
     const vars = buildVars(c, stage, settings, nextAppointment(appts))
@@ -1465,8 +1467,7 @@ export default function App() {
     return m
   }, [reminders])
   /** Tri de la liste : par immobilité (défaut), par date de rappel, ou par lieu. */
-  const [triCle, setTriCle] = useState<'mouvement' | 'rappel' | 'lieu'>('mouvement')
-  const [triAsc, setTriAsc] = useState(true)
+  const [triCle, setTriCle] = useState<'mouvement' | 'rappel'>('mouvement')
   /** Périmètre de la liste : ce qu'on travaille, ce qui dort, ou tout. */
   const [portee, setPortee] = useState<'vivants' | 'dormants' | 'tous'>('vivants')
   /**
@@ -1486,23 +1487,9 @@ export default function App() {
         return portee === 'vivants' ? vivant : !vivant
       })
       .filter(({ c }) => !lieuFiltre || (lieuFiltre === SANS_LIEU ? !zoneKey(c.zone) : zoneKey(c.zone) === lieuFiltre))
-    // Trier par lieu, c'est rassembler : on veut voir d'un bloc les dossiers
-    // qui visent le même endroit, pas les lire dans l'ordre du hasard.
-    // La comparaison passe par zoneKey (« Tubize » et « Tubize — » sont le
-    // même endroit) puis par localeCompare fr, qui range les accents
-    // correctement. À lieu égal on retombe sur l'immobilité : dans un même
-    // bloc, ce qui dort le plus remonte.
-    if (triCle === 'lieu') {
-      return base.sort((x, y) => {
-        const a = zoneKey(x.c.zone), b = zoneKey(y.c.zone)
-        // Les dossiers sans lieu ferment la marche dans les deux sens : un
-        // emplacement inconnu n'est pas un emplacement qui commence par « ».
-        if (!a !== !b) return a ? -1 : 1
-        const d = a.localeCompare(b, 'fr')
-        if (d !== 0) return triAsc ? d : -d
-        return bouge(x.c) - bouge(y.c)
-      })
-    }
+    // Deux tris, chacun dans son sens naturel : ce qui dort le plus en tête,
+    // ou le rappel le plus proche en tête. Le tri « par lieu » et le bouton
+    // de sens ont été retirés : le filtre Lieu rassemble déjà un endroit.
     const cle = ({ c }: { c: Candidate }) => triCle === 'mouvement'
       ? bouge(c)
       // Sans rappel, la valeur est l'infini : ces dossiers tombent en fin de
@@ -1514,9 +1501,9 @@ export default function App() {
       if (a === b) return 0
       if (!isFinite(a)) return 1
       if (!isFinite(b)) return -1
-      return triAsc ? a - b : b - a
+      return a - b
     })
-  }, [s.candidates, triCle, triAsc, prochainRappel, portee, lieuFiltre])
+  }, [s.candidates, triCle, prochainRappel, portee, lieuFiltre])
   /**
    * Phases effectives. Tant que les réglages ne sont pas chargés on prend le
    * découpage proposé : sinon la bande apparaîtrait une seconde après la
@@ -1831,21 +1818,10 @@ export default function App() {
                     {([
                       ['mouvement', 'Immobilité', "Du dossier qui a bougé le plus anciennement au plus récent."],
                       ['rappel', 'Prochain rappel', "Par date de rappel ; les dossiers sans rappel ferment la liste."],
-                      ['lieu', '📍 Localisation', "Regroupe les dossiers qui visent le même endroit ; sans lieu en fin de liste."],
                     ] as const).map(([k, lbl, aide]) => (
                       <button key={k} onClick={() => setTriCle(k)} title={aide}
                         style={{ border: '1px solid ' + (triCle === k ? ACCENT : 'rgba(35,34,32,.16)'), background: triCle === k ? ACCENT : '#fff', color: triCle === k ? '#fff' : '#5C5950', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{lbl}</button>
                     ))}
-                    {/* Le sens se dit dans les mots du tri en cours : « croissant »
-                        ne veut pas dire la même chose pour une date et pour un nom
-                        de commune. */}
-                    <button onClick={() => setTriAsc((v) => !v)}
-                      title={triCle === 'lieu'
-                        ? (triAsc ? 'A → Z — dans l\'ordre alphabétique des lieux' : 'Z → A — dans l\'ordre alphabétique inverse')
-                        : (triAsc ? 'Croissant — du plus proche au plus lointain' : 'Décroissant — du plus lointain au plus proche')}
-                      style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '5px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                      {triCle === 'lieu' ? (triAsc ? '↑ A → Z' : '↓ Z → A') : (triAsc ? '↑ Croissant' : '↓ Décroissant')}
-                    </button>
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: '0 0 auto' }}>
@@ -2059,17 +2035,18 @@ export default function App() {
 
           {s.view === 'emplacements' && <Emplacements onOpenImplantation={(implId) => { setImplFocus(implId); set({ view: 'implantations', openIdx: null, openCand: null }) }} />}
 
-          {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} />}
+          {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} onReglages={() => allerReglages('integrations')} />}
 
           {s.view === 'rendezvous' && (
             <Appointments
+              onReglages={() => allerReglages('integrations')}
               candidates={s.candidates} stages={s.stages}
               focusProspect={apptFocus}
               onFocusConsumed={() => setApptFocus(null)}
             />
           )}
 
-          {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} initialProspect={msgFocus} onUnread={(n) => { setUnread(n); prevUnread.current = n }} />}
+          {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} onReglages={() => allerReglages('integrations')} initialProspect={msgFocus} onUnread={(n) => { setUnread(n); prevUnread.current = n }} />}
 
           {s.view === 'repertoire' && (
             <Repertoire candidates={s.candidates} stages={s.stages} settings={settings} user={user?.name ?? ''}
@@ -2109,7 +2086,7 @@ export default function App() {
                   <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '0 0 16px', maxWidth: '60ch' }}>Un modèle d'e-mail, les documents à fournir et le caractère bloquant — configurés une fois, appliqués à tous les candidats. Cliquez sur l'engrenage d'une étape.</p>
                   {/* Correction appliquée côté serveur : on relit l'état, sinon
                       les deux écrans continueraient d'afficher l'ancien partage. */}
-                  <ReconcileBlock onFixed={() => { void getState().then(applyIfChanged) }} />
+                  {user?.role === 'admin' && <ReconcileBlock onFixed={() => { void getState().then(applyIfChanged) }} />}
                   <PhasesBlock stages={s.stages} settings={settings} onSaved={setSettings} />
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {s.stages.map((stg, i) => (
@@ -2157,7 +2134,7 @@ export default function App() {
                   ? <Consultants settings={settings} user={user} />
                   : <p style={{ fontSize: '13.5px', color: '#8A847C' }}>Réservé aux administrateurs.</p>
               ) : (
-                settings && <SettingsHub settings={settings} onSaved={setSettings} tab={settingsTab} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} />
+                settings && <SettingsHub settings={settings} onSaved={setSettings} tab={settingsTab} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} isAdmin={user?.role === 'admin'} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} />
               )}
             </div>
           )}
@@ -2259,16 +2236,15 @@ export default function App() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {STAGE_CANAUX.map((c) => {
                   const on = c.key === 'notifyEmail' ? cur.notifyEmail !== false : !!cur[c.key]
-                  const bloque = false
                   return (
-                    <label key={c.key} title={bloque ? 'Renseignez l’expéditeur WhatsApp dans Paramètres → Rendez-vous' : undefined}
-                      style={{ display: 'flex', gap: 11, alignItems: 'flex-start', cursor: bloque ? 'not-allowed' : 'pointer', opacity: bloque ? .6 : 1, background: on ? '#F9F8F5' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.22)' : 'rgba(35,34,32,.12)'), borderRadius: 12, padding: '12px 14px' }}>
-                      <input type="checkbox" checked={on && !bloque} disabled={bloque} onChange={() => patchCur((x) => ({ [c.key]: c.key === 'notifyEmail' ? x.notifyEmail === false : !x[c.key] }) as Partial<Stage>)}
+                    <label key={c.key}
+                      style={{ display: 'flex', gap: 11, alignItems: 'flex-start', cursor: 'pointer', background: on ? '#F9F8F5' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.22)' : 'rgba(35,34,32,.12)'), borderRadius: 12, padding: '12px 14px' }}>
+                      <input type="checkbox" checked={on} onChange={() => patchCur((x) => ({ [c.key]: c.key === 'notifyEmail' ? x.notifyEmail === false : !x[c.key] }) as Partial<Stage>)}
                         style={{ width: 16, height: 16, accentColor: ACCENT, marginTop: 2, flex: '0 0 auto' }} />
                       <span style={{ minWidth: 0 }}>
                         <span style={{ fontSize: '13.5px', fontWeight: 600 }}>{c.icone} {c.nom}</span>
                         <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, marginTop: 2 }}>
-                          {bloque ? "Aucun expéditeur WhatsApp validé : renseignez-le dans Paramètres → Rendez-vous pour activer ce canal." : c.aide}
+                          {c.aide}
                         </span>
                       </span>
                     </label>
@@ -2283,7 +2259,7 @@ export default function App() {
               {(cur.notifySms || cur.notifyWhatsapp) && (
                 <div style={{ marginTop: 16 }}>
                   {/* Un seul texte pour les deux : le message ne change pas selon le tuyau. */}
-                  <label style={drawerLabel}>Texte court — SMS et WhatsApp</label>
+                  <label style={drawerLabel}>Texte court — SMS</label>
                   <textarea className="crm-in" rows={3} value={cur.smsBody ?? ''} onChange={(e) => patchCur({ smsBody: e.target.value })}
                     placeholder="Bonjour {prenom}, votre dossier avance — nous revenons vers vous très vite."
                     style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
@@ -2884,7 +2860,7 @@ export default function App() {
             const si = clamp(cc.stageIdx, N)
             void sendStageEmail(cc, s.stages[si], si, {
               noEmail: `Renseignez l'e-mail de ${cc.name} dans sa fiche pour lui écrire.`,
-              noSmtp: "Connectez l'e-mail (⚙ dans Messagerie) pour envoyer ce message.",
+              noSmtp: "Connectez l'e-mail (Paramètres → Intégrations → E-mail) pour envoyer ce message.",
             })
             return
           }
@@ -3424,7 +3400,7 @@ export default function App() {
             if (etapeArrivee) void sendStageEmail(c, etapeArrivee, idx, {
               origine: 'encodage',
               noEmail: `Candidat « ${c.name} » ajouté. Renseignez son e-mail pour lui envoyer l'e-mail de l'étape ${idx + 1} « ${etapeArrivee.name} ».`,
-              noSmtp: `Candidat « ${c.name} » ajouté. Connectez l'e-mail (⚙ Messagerie) pour envoyer l'e-mail de l'étape ${idx + 1} « ${etapeArrivee.name} ».`,
+              noSmtp: `Candidat « ${c.name} » ajouté. Connectez l'e-mail (Paramètres → Intégrations → E-mail) pour envoyer l'e-mail de l'étape ${idx + 1} « ${etapeArrivee.name} ».`,
             })
           }}
         />
@@ -3448,7 +3424,7 @@ export default function App() {
             defaults={{ email: stg.notifyEmail !== false, sms: !!stg.notifySms, whatsapp: !!stg.notifyWhatsapp }}
             caps={{
               email: !cd.email ? { ok: false, raison: `Aucune adresse e-mail sur la fiche de ${cd.name}.` }
-                : !settings?.smtpConfigured ? { ok: false, raison: 'L’e-mail n’est pas connecté (⚙ dans Messagerie).' }
+                : !settings?.smtpConfigured ? { ok: false, raison: 'L’e-mail n’est pas connecté (Paramètres → Intégrations → E-mail).' }
                   : !hasMailTpl ? { ok: false, raison: `Aucun modèle d’e-mail sur « ${stg.name} » — composez-le dans Paramètres → Étapes.` }
                     : { ok: true },
               sms: courtKo ? { ok: false, raison: courtKo } : { ok: true },
@@ -3898,27 +3874,6 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
 /* ================= small pieces ================= */
 const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, margin: '0 0 10px' }
 const h1: React.CSSProperties = { fontWeight: 400, fontSize: '32px', lineHeight: 1.1, letterSpacing: '-.02em', margin: 0 }
-
-/** Date du dernier mouvement d'un dossier, en millisecondes (0 si inconnue). */
-/**
- * Quand ce dossier a-t-il bougé pour la dernière fois ?
- *
- * La PLUS RÉCENTE des trois dates, pas la première renseignée. L'ancienne
- * version prenait `stageChangedAt || lastActivityAt || createdAt` : dès qu'une
- * étape avait été validée un jour, la date d'étape gagnait pour toujours et
- * plus rien ne pouvait rafraîchir le compteur. On relançait un candidat, on
- * lui envoyait trois e-mails, et la fiche affichait toujours « 11 jours sans
- * mouvement » — parce que la seule date lue datait de la dernière validation.
- */
-function bouge(c: Candidate): number {
-  const quand = (v?: string | null) => {
-    const brut = (v ?? '').trim()
-    if (!brut) return 0
-    const t = new Date(brut.replace(' ', 'T')).getTime()
-    return Number.isFinite(t) ? t : 0
-  }
-  return Math.max(quand(c.stageChangedAt), quand(c.lastActivityAt), quand(c.createdAt))
-}
 
 /** Un dossier sans rappel et immobile depuis ce délai est tenu pour dormant. */
 const JOURS_DORMANT = 30

@@ -5,11 +5,11 @@
  * possibilité d'envoyer le message SANS le lien du questionnaire (relancer
  * quelqu'un qui a déjà répondu, par exemple). Cette modale ouvre les trois
  * canaux, laisse décider du questionnaire, et dit ce qui partira vraiment —
- * un canal impossible (pas d'e-mail, pas de numéro, Twilio pas branché) est
+ * un canal impossible (pas d'e-mail, pas de numéro, SMS pas branché) est
  * barré avec son motif, plutôt que d'échouer après le clic.
  *
  * Chaque envoi est journalisé sous l'étape dans le suivi : l'e-mail par la
- * route des messages, le SMS et WhatsApp par la route Twilio, tous deux
+ * route des messages, le SMS par la route SMSAPI, tous deux
  * étiquetés « Étape » + nom de l'étape.
  */
 import { useState } from 'react'
@@ -44,14 +44,13 @@ export function StageResendModal({
   const [coche, setCoche] = useState<Record<ResendChannel, boolean>>({
     email: defaults.email && dispo('email'),
     sms: defaults.sms && dispo('sms'),
-    whatsapp: defaults.whatsapp && dispo('whatsapp'),
+    whatsapp: false,   // SMSAPI ne fait pas WhatsApp : le canal n'est plus proposé
   })
   const [avecForm, setAvecForm] = useState(true)
 
   const LIGNES: { k: ResendChannel; icone: string; nom: string; aide: string }[] = [
     { k: 'email', icone: '✉', nom: 'E-mail', aide: "Le modèle de l'étape, variables résolues, avec ses annexes. Aperçu avant départ." },
     { k: 'sms', icone: '💬', nom: 'SMS', aide: hasShortText ? "Le texte court de l'étape, au numéro de la fiche." : "Aucun texte court sur cette étape — rédigez-le dans Paramètres → Étapes." },
-    { k: 'whatsapp', icone: '🟢', nom: 'WhatsApp', aide: hasShortText ? "Le même texte court, par WhatsApp." : "Aucun texte court sur cette étape — rédigez-le dans Paramètres → Étapes." },
   ]
 
   const choisis = (Object.keys(coche) as ResendChannel[]).filter((k) => coche[k] && dispo(k))

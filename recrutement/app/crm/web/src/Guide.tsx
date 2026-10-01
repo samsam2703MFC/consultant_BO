@@ -17,7 +17,7 @@ const GUIDE: Group[] = [
     ],
   },
   {
-    icon: '👤', title: 'Candidats & parcours', view: 'candidates',
+    icon: '👤', title: 'Candidats & parcours', view: 'parcours',
     intro: "Le pipeline : chaque candidat avance d'étape en étape jusqu'à la signature.",
     items: [
       { q: 'Comment fonctionne le parcours (pipeline) ?', a: "Chaque candidat a une étape courante. Vous le faites avancer en validant l'étape ; le CRM peut alors envoyer automatiquement l'e-mail correspondant et proposer un rendez-vous.", where: 'Onglet Candidats', kw: 'pipeline etape stage colonnes' },

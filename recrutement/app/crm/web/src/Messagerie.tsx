@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  listMessages, sendMessage, resendMessage, hideMessage, getSettings, saveSettings, testEmail, fetchInbox, setMessageTags,
+  listMessages, sendMessage, resendMessage, hideMessage, getSettings, fetchInbox, setMessageTags,
   markMessageRead, markMessagesRead,
   type Message, type MsgChannel, type MsgDirection, type AiSettings,
 } from './api'
@@ -24,7 +24,6 @@ const statusStyle = (s: string): React.CSSProperties => {
 
 const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
 const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
 const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
@@ -60,7 +59,9 @@ const snippet = (m: Message) => m.body.split('\n').find((l) => l.trim())?.trim()
 // Une note interne n'est pas un courrier à lire, même consignée en « entrant ».
 const isUnread = (m: Message) => m.direction === 'entrant' && m.channel !== 'note' && m.read === false
 
-export default function Messagerie({ candidates, user, onUnread, initialProspect }: { candidates: ProspectLite[]; user: string; onUnread?: (n: number) => void; initialProspect?: string | null }) {
+export default function Messagerie({ candidates, user, onUnread, initialProspect, onReglages }: { candidates: ProspectLite[]; user: string; onUnread?: (n: number) => void; initialProspect?: string | null
+  /** Ouvre Paramètres → Intégrations : les réglages e-mail n'existent qu'à un endroit. */
+  onReglages?: () => void }) {
   const [messages, setMessages] = useState<Message[]>([])
   const [hiddenMsgs, setHiddenMsgs] = useState<Message[]>([])
   const [smtpConfigured, setSmtpConfigured] = useState(false)
@@ -76,7 +77,6 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
   const [compose, setCompose] = useState<null | { prospect?: string; to?: string; subject?: string }>(null)
   // Rédaction depuis un fil : composeur ancré dans la colonne principale, pré-rempli.
   const [inline, setInline] = useState<null | { prospect?: string; to?: string; cc?: string; subject?: string }>(null)
-  const [showSettings, setShowSettings] = useState(false)
   const [settings, setSettings] = useState<AiSettings | null>(null)
 
   const reload = async (silent = false) => {
@@ -243,7 +243,7 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
       subject: last ? reSubject(last.subject) : '',
     })
   }
-  const openSettings = async () => { setSettings(await getSettings()); setShowSettings(true) }
+  const openSettings = () => onReglages?.()
 
   return (
     <div className="crm-messagerie crm-compact" style={{ animation: 'crmUp .3s ease' }}>
@@ -263,7 +263,7 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
             {smtpConfigured ? 'E-mail connecté' : 'E-mail non connecté'}
           </span>
           <button style={{ ...btn(), opacity: refreshing ? 0.6 : 1 }} disabled={refreshing} onClick={refreshNow} title="Actualiser la boîte maintenant">{refreshing ? '⟳ Actualisation…' : '⟳ Actualiser'}</button>
-          <button style={{ ...btn(), color: '#8A847C', fontWeight: 500 }} onClick={openSettings} title="Régler l'intervalle d'actualisation automatique de la boîte">⟳ Auto : {pollSeconds}s</button>
+          <button style={{ ...btn(), color: '#8A847C', fontWeight: 500 }} onClick={openSettings} title="Intervalle d'actualisation — se règle dans Paramètres → Intégrations → E-mail">⟳ Auto : {pollSeconds}s</button>
           {imapConfigured && <button style={{ ...btn(), opacity: fetching ? 0.6 : 1 }} disabled={fetching} onClick={relever}>{fetching ? 'Relève…' : '⭳ Relever les e-mails'}</button>}
           <button style={btn()} onClick={openSettings}>⚙ E-mail</button>
         </div>
@@ -406,13 +406,6 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
         />
       )}
 
-      {showSettings && settings && (
-        <SmtpSettingsModal
-          settings={settings}
-          onClose={() => setShowSettings(false)}
-          onPersist={(s) => { setSettings(s); setSmtpConfigured(!!s.smtpConfigured) }}
-        />
-      )}
     </div>
   )
 }
@@ -619,7 +612,7 @@ function InlineComposer({ prefill, candidates, smtpConfigured, onClose, onSent }
       </div>
       {!smtpConfigured && (
         <div style={{ fontSize: '11.5px', color: '#8A847C', background: '#F9F8F5', borderTop: '1px solid rgba(35,34,32,.08)', padding: '8px 16px' }}>
-          E-mail non connecté : enregistré comme brouillon. Configurez l'envoi via « ⚙ E-mail ».
+          E-mail non connecté : enregistré comme brouillon. Configurez l'envoi dans Paramètres → Intégrations → E-mail.
         </div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderTop: '1px solid rgba(35,34,32,.08)' }}>
@@ -702,7 +695,7 @@ function ComposeWin({ prefill, candidates, smtpConfigured, onClose, onSent }: {
           <textarea ref={bodyRef} style={{ ...bare, minHeight: 150, resize: 'vertical', borderBottom: 'none' }} value={body} onChange={(e) => setBody(e.target.value)} placeholder={channel === 'note' ? 'Note interne (non envoyée)…' : 'Votre message…'} />
           {channel === 'email' && direction === 'sortant' && !smtpConfigured && (
             <div style={{ fontSize: '11.5px', color: '#8A847C', background: '#F9F8F5', borderTop: '1px solid rgba(35,34,32,.08)', padding: '8px 14px' }}>
-              E-mail non connecté : enregistré comme brouillon. Configurez l'envoi via « ⚙ E-mail ».
+              E-mail non connecté : enregistré comme brouillon. Configurez l'envoi dans Paramètres → Intégrations → E-mail.
             </div>
           )}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderTop: '1px solid rgba(35,34,32,.08)' }}>
@@ -713,158 +706,6 @@ function ComposeWin({ prefill, candidates, smtpConfigured, onClose, onSent }: {
           </div>
         </div>
       )}
-    </div>
-  )
-}
-
-function SmtpSettingsModal({ settings, onClose, onPersist }: { settings: AiSettings; onClose: () => void; onPersist: (s: AiSettings) => void }) {
-  const [host, setHost] = useState(settings.smtpHost ?? '')
-  const [port, setPort] = useState(settings.smtpPort ?? '587')
-  const [secure, setSecure] = useState(settings.smtpSecure ?? 'tls')
-  const [userName, setUserName] = useState(settings.smtpUser ?? '')
-  const [pass, setPass] = useState('')
-  const [from, setFrom] = useState(settings.smtpFrom ?? '')
-  const [fromName, setFromName] = useState(settings.smtpFromName || "L'Atelier By")
-  const [fromEdited, setFromEdited] = useState(!!settings.smtpFrom)
-  const [secureEdited, setSecureEdited] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [err, setErr] = useState('')
-  const [testTo, setTestTo] = useState(settings.smtpFrom ?? '')
-  const [testTouched, setTestTouched] = useState(!!settings.smtpFrom)
-  const [testing, setTesting] = useState(false)
-  const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  // Réception IMAP
-  const [imapEnabled, setImapEnabled] = useState(!!settings.imapEnabled)
-  const [imapHost, setImapHost] = useState(settings.imapHost ?? '')
-  const [imapPort, setImapPort] = useState(settings.imapPort ?? '993')
-  // Actualisation automatique de la boîte (secondes).
-  const [pollSec, setPollSec] = useState(String(settings.mailPollSeconds ?? 10))
-
-  // Pré-remplissage intelligent : l'expéditeur (et le destinataire de test)
-  // suivent l'utilisateur tant qu'ils n'ont pas été édités à la main.
-  const onUser = (v: string) => {
-    setUserName(v)
-    if (!fromEdited) setFrom(v)
-    if (!testTouched) setTestTo(v)
-  }
-  // La sécurité suit le port (465 → SSL, sinon STARTTLS) sauf choix manuel.
-  const onPort = (v: string) => {
-    setPort(v)
-    if (!secureEdited) { const p = parseInt(v, 10); setSecure(p === 465 ? 'ssl' : p === 25 ? 'none' : 'tls') }
-  }
-
-  const buildPayload = () => {
-    const p: Record<string, string | boolean | number> = { smtpHost: host.trim(), smtpPort: port.trim(), smtpSecure: secure, smtpUser: userName.trim(), smtpFrom: (from || userName).trim(), smtpFromName: fromName.trim(), imapEnabled, imapHost: imapHost.trim(), imapPort: imapPort.trim(), mailPollSeconds: Math.max(3, parseInt(pollSec, 10) || 10) }
-    if (pass.trim()) p.smtpPass = pass
-    return p as Parameters<typeof saveSettings>[0]
-  }
-  const persist = async (): Promise<AiSettings | null> => {
-    const res = await saveSettings(buildPayload())
-    if (res) onPersist(res)
-    return res
-  }
-  const save = async () => {
-    if (!host.trim() || !(from || userName).trim()) { setErr('Serveur et adresse expéditeur sont requis.'); return }
-    setSaving(true); setErr('')
-    const res = await persist()
-    setSaving(false)
-    if (!res) { setErr('Échec de l\'enregistrement.'); return }
-    onClose()
-  }
-  const runTest = async () => {
-    if (!host.trim() || !(from || userName).trim()) { setErr('Renseignez au moins le serveur et l\'expéditeur avant de tester.'); return }
-    setTesting(true); setErr(''); setTestMsg(null)
-    const res = await persist()                       // save first so the test uses these values
-    if (!res) { setTesting(false); setTestMsg({ ok: false, text: 'Impossible d\'enregistrer avant le test.' }); return }
-    const r = await testEmail(testTo.trim() || undefined)
-    setTesting(false)
-    setPass('')                                       // saved now — clear the field
-    setTestMsg(r.ok
-      // « Envoyé » ne veut pas dire « arrivé » : on rend la réponse du serveur
-      // (identifiant de file) et l'expéditeur réel, seules prises pour tracer
-      // un message accepté puis jamais reçu.
-      ? { ok: true, text: `Accepté par ${r.host || 'le serveur'} pour ${r.to || testTo}, expédié depuis ${r.from || '?'}.`
-          + (r.reply ? ` Réponse : « ${r.reply} ».` : '')
-          + (r.bcc && r.bcc.length ? ` Copie cachée : ${r.bcc.join(', ')}.` : '')
-          + (r.html === false ? ' ⚠ Habillage HTML désactivé : les liens partiront en toutes lettres — activez-le dans Paramètres → E-mail pour lire « Ici notre formulaire ».' : '')
-          + ' Si rien n\'arrive : regardez les indésirables, puis demandez à votre hébergeur de tracer ce message.' }
-      : { ok: false, text: `Échec de l'envoi : ${r.error || 'erreur inconnue'}` })
-  }
-
-  return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(20,19,18,.44)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60, padding: 16, animation: 'crmFade .2s ease' }}>
-      <div style={{ width: 'min(560px, 94vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '26px 26px 22px' }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <h2 style={{ fontSize: '20px', fontWeight: 500, margin: 0 }}>Connexion e-mail (SMTP)</h2>
-          <button onClick={onClose} aria-label="Fermer" style={{ background: 'none', border: 'none', fontSize: 22, color: '#B8B2A8', cursor: 'pointer', lineHeight: 1 }}>×</button>
-        </div>
-        <p style={{ fontSize: '13px', lineHeight: 1.6, color: '#8A847C', margin: '0 0 18px' }}>
-          Renseignez le serveur d'envoi de votre boîte e-mail (ex. Gmail : <b>smtp.gmail.com</b> port <b>587</b> TLS, avec un mot de passe d'application).
-          {settings.smtpConfigured && <><br /><span style={{ color: '#1A6629', fontWeight: 600 }}>✓ Un serveur est déjà configuré</span> — laissez le mot de passe vide pour le conserver.</>}
-        </p>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
-            <div><label style={label}>Serveur SMTP</label><input style={input} value={host} onChange={(e) => setHost(e.target.value)} placeholder="smtp.exemple.be" /></div>
-            <div><label style={label}>Port</label><input style={input} value={port} onChange={(e) => onPort(e.target.value)} placeholder="587" /></div>
-            <div><label style={label}>Sécurité</label>
-              <select style={input} value={secure} onChange={(e) => { setSecureEdited(true); setSecure(e.target.value) }}>
-                <option value="tls">STARTTLS</option><option value="ssl">SSL</option><option value="none">Aucune</option>
-              </select>
-            </div>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
-            <div><label style={label}>Utilisateur</label><input style={input} value={userName} onChange={(e) => onUser(e.target.value)} placeholder="adresse@exemple.be" /></div>
-            <div><label style={label}>Mot de passe {settings.smtpConfigured ? '(laisser vide)' : ''}</label><input style={input} type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="••••••••" autoComplete="new-password" /></div>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
-            <div><label style={label}>Adresse expéditeur</label><input style={input} type="email" value={from} onChange={(e) => { setFromEdited(true); setFrom(e.target.value) }} placeholder="franchise@atelierby.be" /></div>
-            <div><label style={label}>Nom affiché</label><input style={input} value={fromName} onChange={(e) => setFromName(e.target.value)} placeholder="L'Atelier By" /></div>
-          </div>
-          {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
-          <div style={{ fontSize: '11.5px', color: '#B8B2A8' }}>Le mot de passe est stocké côté serveur et n'est jamais réaffiché.</div>
-
-          {/* Test de connexion : enregistre puis envoie un vrai e-mail */}
-          <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14, marginTop: 2 }}>
-            <label style={label}>Tester l'envoi</label>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <input style={{ ...input, flex: '1 1 200px' }} type="email" value={testTo} onChange={(e) => { setTestTouched(true); setTestTo(e.target.value) }} placeholder="destinataire du test" />
-              <button style={{ ...btn(), padding: '10px 16px', whiteSpace: 'nowrap', opacity: testing ? 0.6 : 1 }} disabled={testing} onClick={runTest}>{testing ? 'Envoi…' : '✉ Envoyer un test'}</button>
-            </div>
-            {testMsg && <div style={{ fontSize: '12.5px', fontWeight: 500, marginTop: 8, color: testMsg.ok ? '#1A6629' : '#9B2C2C' }}>{testMsg.ok ? '✓ ' : '⚠ '}{testMsg.text}</div>}
-            <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6 }}>Le test enregistre d'abord les réglages, puis envoie un e-mail réel — l'erreur SMTP exacte s'affiche en cas d'échec.</div>
-          </div>
-
-          {/* Réception IMAP */}
-          <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>Recevoir les réponses (IMAP)</div>
-                <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Relève la boîte de réception et affiche les e-mails reçus dans le fil du prospect{settings.imapAvailable === false ? ' — (indisponible : extension IMAP absente du serveur)' : '. Réutilise les identifiants ci-dessus.'}</div>
-              </div>
-              <button onClick={() => setImapEnabled((v) => !v)} disabled={settings.imapAvailable === false} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: settings.imapAvailable === false ? 'not-allowed' : 'pointer', background: imapEnabled ? ACCENT : '#DDD8CF', position: 'relative', transition: 'background .2s', opacity: settings.imapAvailable === false ? 0.5 : 1 }}><span style={{ position: 'absolute', top: 3, left: imapEnabled ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
-            </div>
-            {imapEnabled && (
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10, marginTop: 12 }}>
-                <div><label style={label}>Serveur IMAP</label><input style={input} value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="ssl0.ovh.net (défaut : serveur SMTP)" /></div>
-                <div><label style={label}>Port</label><input style={input} value={imapPort} onChange={(e) => setImapPort(e.target.value)} placeholder="993" /></div>
-              </div>
-            )}
-          </div>
-
-          {/* Actualisation automatique de la boîte */}
-          <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 14 }}>
-            <label style={label}>Actualisation automatique (secondes)</label>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <input style={{ ...input, width: 110 }} type="number" min={3} max={3600} value={pollSec} onChange={(e) => setPollSec(e.target.value)} />
-              <span style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.45, flex: 1, minWidth: 180 }}>La boîte se recharge et relève les nouveaux e-mails à cet intervalle (défaut&nbsp;: 10&nbsp;s, minimum 3&nbsp;s).</span>
-            </div>
-          </div>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
-          <button style={btn()} onClick={onClose}>Fermer</button>
-          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
-        </div>
-      </div>
     </div>
   )
 }

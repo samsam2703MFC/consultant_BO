@@ -95,33 +95,38 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
 
 /** Onglets du back office « Paramètres » (le 5e, « Étapes du parcours », vit dans App.tsx
  *  aux côtés de son propre état d'édition — ce composant ne gère que les 4 autres). */
-export type SettingsHubTab = 'formulaires' | 'videotheque' | 'documents' | 'general' | 'integrations' | 'autres'
+export type SettingsHubTab = 'formulaires' | 'portail' | 'documents' | 'general' | 'integrations'
 
-export default function SettingsHub({ settings, onSaved, tab, stageNames, candidates, user, onDocTemplatesChanged }: {
+export default function SettingsHub({ settings, onSaved, tab, stageNames, candidates, user, isAdmin, onDocTemplatesChanged }: {
   settings: AiSettings; onSaved: (s: AiSettings) => void; tab: SettingsHubTab; stageNames: string[]
-  candidates?: ProspectLite[]; user?: string; onDocTemplatesChanged?: () => void
+  candidates?: ProspectLite[]; user?: string; isAdmin?: boolean; onDocTemplatesChanged?: () => void
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* Un onglet = une question. Documents : tout ce qui se met en page
+          (modèles, papier, e-mails). Espace candidat : tout ce que le
+          candidat voit hors e-mail (portail, page franchise, vidéos). */}
       {tab === 'documents' && (<>
         <DocTemplatesTab settings={settings} stageNames={stageNames} candidates={candidates ?? []} user={user ?? ''} onChanged={onDocTemplatesChanged} />
         <DocLayoutBlock settings={settings} onSaved={onSaved} />
+        <MailLayoutBlock settings={settings} onSaved={onSaved} />
       </>)}
       {tab === 'formulaires' && (<>
         <FormsBlock settings={settings} onSaved={onSaved} />
+      </>)}
+      {tab === 'portail' && (<>
         <PortalBlock settings={settings} onSaved={onSaved} stageNames={stageNames} />
+        <VideothequeBlock />
+        <PortalDocsBlock />
         <LandingContentBlock settings={settings} onSaved={onSaved} />
         <SitePhotosBlock />
         <SiteVideosBlock />
       </>)}
-      {tab === 'videotheque' && (<>
-        <VideothequeBlock />
-        <PortalDocsBlock />
-      </>)}
       {tab === 'general' && (<>
         <ContactsBlock settings={settings} onSaved={onSaved} />
         <LocationsBlock settings={settings} onSaved={onSaved} />
-        <LienEmplacementsBlock />
+        {/* Outil de reprise (une fois), pas un réglage : réservé à l'admin. */}
+        {isAdmin && <LienEmplacementsBlock />}
         <SlotsBlock settings={settings} onSaved={onSaved} />
         <NotificationsBlock settings={settings} />
         <LeadSilenceBlock settings={settings} onSaved={onSaved} />
@@ -135,10 +140,6 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
         <GoogleBlock settings={settings} onSaved={onSaved} />
         <AiBlock settings={settings} onSaved={onSaved} />
         <DocusignBlock settings={settings} onSaved={onSaved} />
-      </>)}
-      {tab === 'autres' && (<>
-        {/* La mise en page des documents a déménagé dans l'onglet « Documents ». */}
-        <MailLayoutBlock settings={settings} onSaved={onSaved} />
       </>)}
     </div>
   )
@@ -1063,6 +1064,7 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
   const [imapEnabled, setImapEnabled] = useState(!!settings.imapEnabled)
   const [imapHost, setImapHost] = useState(settings.imapHost ?? '')
   const [imapPort, setImapPort] = useState(settings.imapPort ?? '993')
+  const [pollSec, setPollSec] = useState(String(settings.mailPollSeconds ?? 10))
   const [testTo, setTestTo] = useState(settings.smtpFrom ?? '')
   const [testTouched, setTestTouched] = useState(!!settings.smtpFrom)
   const [saving, setSaving] = useState(false)
@@ -1073,7 +1075,7 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
   const onPort = (v: string) => { setPort(v); if (!secureEdited) { const p = parseInt(v, 10); setSecure(p === 465 ? 'ssl' : p === 25 ? 'none' : 'tls') } }
 
   const payload = () => {
-    const p: Record<string, string | boolean> = { smtpHost: host.trim(), smtpPort: port.trim(), smtpSecure: secure, smtpUser: userName.trim(), smtpFrom: (from || userName).trim(), smtpFromName: fromName.trim(), imapEnabled, imapHost: imapHost.trim(), imapPort: imapPort.trim() }
+    const p: Record<string, string | boolean | number> = { smtpHost: host.trim(), smtpPort: port.trim(), smtpSecure: secure, smtpUser: userName.trim(), smtpFrom: (from || userName).trim(), smtpFromName: fromName.trim(), imapEnabled, imapHost: imapHost.trim(), imapPort: imapPort.trim(), mailPollSeconds: Math.max(3, parseInt(pollSec, 10) || 10) }
     if (pass.trim()) p.smtpPass = pass
     return p as Parameters<typeof saveSettings>[0]
   }
@@ -1156,6 +1158,7 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10, marginTop: 12 }}>
               <div><label style={label}>Serveur IMAP</label><input style={input} value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="ssl0.ovh.net (défaut : serveur SMTP)" /></div>
               <div><label style={label}>Port</label><input style={input} value={imapPort} onChange={(e) => setImapPort(e.target.value)} placeholder="993" /></div>
+              <div style={{ gridColumn: '1 / -1' }}><label style={label}>Actualiser la Messagerie toutes les … secondes</label><input style={{ ...input, width: 110 }} type="number" min={3} max={3600} value={pollSec} onChange={(e) => setPollSec(e.target.value)} /></div>
             </div>
           )}
         </div>

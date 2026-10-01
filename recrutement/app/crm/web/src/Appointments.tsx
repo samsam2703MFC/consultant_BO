@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import FrDateTimeInput from './FrDateTimeInput'
 import {
-  listAppointments, saveAppointment, deleteAppointment, getSettings, saveSettings, locationText,
+  listAppointments, saveAppointment, deleteAppointment, getSettings, locationText,
   APPT_TYPES, apptTypeLabel, inviteToAppointment, uninviteFromAppointment,
   type Appointment, type ApptStatus, type ApptType, type AiSettings, type AppLocation,
 } from './api'
@@ -54,8 +54,10 @@ export const apptTypeChip = (t?: string | null): React.CSSProperties => ({
   color: t === 'visio' ? '#4B3F7A' : t === 'telephone' ? '#6b4420' : '#1A6629',
 })
 
-export default function Appointments({ candidates, stages, focusProspect, onFocusConsumed }: {
+export default function Appointments({ candidates, stages, focusProspect, onFocusConsumed, onReglages }: {
   candidates: ProspectLite[]; stages: Stage[]
+  /** Paramètres → Intégrations (Google Agenda) — un seul endroit pour ce réglage. */
+  onReglages?: () => void
   /** Ouvre d'emblée un brouillon de rendez-vous pour ce candidat (file du jour). */
   focusProspect?: string | null
   onFocusConsumed?: () => void
@@ -75,7 +77,6 @@ export default function Appointments({ candidates, stages, focusProspect, onFocu
   const [loading, setLoading] = useState(true)
   const [gcalConfigured, setGcalConfigured] = useState(false)
   const [draft, setDraft] = useState<Draft | null>(null)
-  const [showSettings, setShowSettings] = useState(false)
   const [settings, setSettings] = useState<AiSettings | null>(null)
   const [tab, setTab] = useState<'list' | 'cal'>('list')
   const [calMode, setCalMode] = useState<'WEEK' | 'MONTH'>('MONTH')
@@ -191,7 +192,7 @@ export default function Appointments({ candidates, stages, focusProspect, onFocu
             <span style={{ width: 8, height: 8, borderRadius: 999, background: gcalConfigured ? '#1A6629' : '#CFC8BC' }} />
             {gcalConfigured ? 'Google Agenda connecté' : 'Google Agenda non connecté'}
           </span>
-          <button style={btn()} onClick={async () => { setSettings(await getSettings()); setShowSettings(true) }}>⚙ Google Agenda</button>
+          {onReglages && <button style={btn()} onClick={onReglages} title="Paramètres → Intégrations → Google Agenda">⚙ Google Agenda</button>}
           {/* Plus de création ici : un rendez-vous se prend depuis la fiche du
               candidat (« 📅 Rendez-vous », pour l'étape qu'il prépare). Deux points de
               saisie donnaient deux rendez-vous pour la même rencontre, et celui
@@ -275,13 +276,6 @@ export default function Appointments({ candidates, stages, focusProspect, onFocu
           draft={draft} candidates={candidates} stages={stages} gcalConfigured={gcalConfigured} locations={locations}
           onClose={() => setDraft(null)}
           onSaved={async () => { setDraft(null); await reload() }}
-        />
-      )}
-      {showSettings && settings && (
-        <GcalSettingsModal
-          settings={settings}
-          onClose={() => setShowSettings(false)}
-          onSaved={(s) => { setSettings(s); setGcalConfigured(!!s.gcalConfigured); setShowSettings(false) }}
         />
       )}
     </div>
@@ -707,60 +701,6 @@ function ApptDrawer({ draft, candidates, stages, gcalConfigured, locations, onCl
             </div>
           </>
         )}
-      </div>
-    </Overlay>
-  )
-}
-
-function GcalSettingsModal({ settings, onClose, onSaved }: {
-  settings: AiSettings; onClose: () => void; onSaved: (s: AiSettings) => void
-}) {
-  const [calId, setCalId] = useState(settings.gcalCalendarId ?? '')
-  const [sa, setSa] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [err, setErr] = useState('')
-
-  const save = async () => {
-    setSaving(true); setErr('')
-    const payload: { googleCalendarId?: string; googleServiceAccount?: string } = { googleCalendarId: calId.trim() }
-    if (sa.trim()) payload.googleServiceAccount = sa.trim()
-    const res = await saveSettings(payload)
-    setSaving(false)
-    if (!res) { setErr('Clé de service invalide (JSON attendu avec client_email et private_key) ou échec réseau.'); return }
-    onSaved(res)
-  }
-
-  return (
-    <Overlay onClose={onClose}>
-      <div style={{ width: 'min(560px, 94vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '26px 26px 22px' }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <h2 style={{ fontSize: '20px', fontWeight: 500, margin: 0 }}>Connexion Google Agenda</h2>
-          <button onClick={onClose} aria-label="Fermer" style={{ background: 'none', border: 'none', fontSize: 22, color: '#B8B2A8', cursor: 'pointer', lineHeight: 1 }}>×</button>
-        </div>
-        <p style={{ fontSize: '13px', lineHeight: 1.6, color: '#8A847C', margin: '0 0 18px' }}>
-          Synchronisez les rendez-vous avec un agenda Google via un <b>compte de service</b>.
-          Créez-en un dans Google Cloud, partagez votre agenda avec son adresse e-mail (droit « Apporter des modifications »),
-          puis collez ci-dessous la clé JSON et l'identifiant de l'agenda.
-          {settings.gcalConfigured && <><br /><span style={{ color: '#1A6629', fontWeight: 600 }}>✓ Un compte de service est déjà enregistré</span> — laissez le champ vide pour le conserver.</>}
-        </p>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div>
-            <label style={label}>Identifiant de l'agenda</label>
-            <input style={input} value={calId} onChange={(e) => setCalId(e.target.value)} placeholder="ex. agenda@latelierby.be ou …@group.calendar.google.com" />
-          </div>
-          <div>
-            <label style={label}>Clé JSON du compte de service {settings.gcalConfigured ? '(laisser vide pour conserver)' : ''}</label>
-            <textarea style={{ ...input, minHeight: 120, resize: 'vertical', fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', fontSize: '12px' }} value={sa} onChange={(e) => setSa(e.target.value)} placeholder='{ "type": "service_account", "client_email": "...", "private_key": "-----BEGIN PRIVATE KEY-----\n..." }' />
-          </div>
-          {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
-          <div style={{ fontSize: '11.5px', color: '#B8B2A8' }}>La clé est stockée côté serveur et n'est jamais réaffichée.</div>
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
-          <button style={btn()} onClick={onClose}>Annuler</button>
-          <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
-        </div>
       </div>
     </Overlay>
   )

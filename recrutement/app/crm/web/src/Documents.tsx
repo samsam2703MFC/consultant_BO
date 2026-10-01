@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   listDocTypes, addDocType, listTemplates, saveTemplate, deleteTemplate,
   listDocuments, getDocument, saveDocument, setDocumentStatus, deleteDocument,
-  uploadDocument, analyzeDocument, sendToDocuSign, getSettings, saveSettings,
+  uploadDocument, analyzeDocument, sendToDocuSign, getSettings,
   listTemplateFiles, uploadTemplateFile, deleteTemplateFile,
   type DocType, type DocTemplate, type TemplateVar, type DocItem, type DocFull, type DocStatus,
   type DocAI, type AiSettings, type TemplateFile,
@@ -97,7 +97,7 @@ const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fon
 const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
 const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
-export default function Documents({ candidates, stages, user }: { candidates: ProspectLite[]; stages: { name: string }[]; user: string }) {
+export default function Documents({ candidates, stages, user, onReglages }: { candidates: ProspectLite[]; stages: { name: string }[]; user: string; onReglages?: () => void }) {
   const [sub, setSub] = useState<'lexique' | 'modeles'>('lexique')
   const [types, setTypes] = useState<DocType[]>([])
   const [templates, setTemplates] = useState<DocTemplate[]>([])
@@ -108,7 +108,6 @@ export default function Documents({ candidates, stages, user }: { candidates: Pr
   const [generating, setGenerating] = useState<DocTemplate | null>(null)
   const [viewing, setViewing] = useState<DocFull | null>(null)
   const [uploading, setUploading] = useState(false)
-  const [showSettings, setShowSettings] = useState(false)
   const [modHelp, setModHelp] = useState(false)
   const [settings, setSettings] = useState<AiSettings>({ aiConfigured: false, aiModel: 'claude-opus-5' })
 
@@ -149,7 +148,7 @@ export default function Documents({ candidates, stages, user }: { candidates: Pr
         )}
         {sub === 'lexique' && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <button onClick={() => setShowSettings(true)} style={btn()} title="Configurer l'interprétation IA">⚙ IA {settings.aiConfigured ? '✓' : '—'}</button>
+            <button onClick={() => onReglages?.()} style={btn()} title="Paramètres → Intégrations → Assistant IA">⚙ IA {settings.aiConfigured ? '✓' : '—'}</button>
             <button onClick={() => setUploading(true)} style={primary}>📎 Importer un PDF</button>
           </div>
         )}
@@ -234,7 +233,7 @@ export default function Documents({ candidates, stages, user }: { candidates: Pr
         <DocViewer
           doc={viewing} aiConfigured={settings.aiConfigured}
           onClose={() => setViewing(null)}
-          onOpenSettings={() => setShowSettings(true)}
+          onOpenSettings={() => onReglages?.()}
           onStatus={async (st) => { await setDocumentStatus(viewing.id, st); setViewing({ ...viewing, status: st }); loadDocs() }}
           onAnalyzed={(ai) => { setViewing({ ...viewing, ai }); loadDocs() }}
         />
@@ -243,9 +242,6 @@ export default function Documents({ candidates, stages, user }: { candidates: Pr
         <UploadModal types={types} candidates={candidates} stages={stages}
           onClose={() => setUploading(false)}
           onDone={() => { setUploading(false); setSub('lexique'); loadDocs() }} />
-      )}
-      {showSettings && (
-        <SettingsModal value={settings} onClose={() => setShowSettings(false)} onSaved={(s) => { setSettings(s); setShowSettings(false) }} />
       )}
     </div>
   )
@@ -312,45 +308,6 @@ function UploadModal({ types, candidates, stages, onClose, onDone }: { types: Do
 }
 
 // ---------- AI settings (Anthropic key + model) ----------
-function SettingsModal({ value, onClose, onSaved }: { value: AiSettings; onClose: () => void; onSaved: (s: AiSettings) => void }) {
-  const [key, setKey] = useState('')
-  const [model, setModel] = useState(value.aiModel || 'claude-opus-5')
-  const [busy, setBusy] = useState(false)
-  const save = async () => {
-    if (busy) return
-    setBusy(true)
-    const s = await saveSettings({ anthropicApiKey: key.trim() || undefined, aiModel: model })
-    setBusy(false)
-    if (s) onSaved(s); else window.alert('Échec de l’enregistrement.')
-  }
-  return (
-    <Modal onClose={onClose} width={520}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-        <div style={{ fontSize: '19px', fontWeight: 600 }}>Interprétation IA — configuration</div>
-        <button onClick={onClose} aria-label="Fermer" style={{ ...btn(), fontSize: '16px' }}>✕</button>
-      </div>
-      <p style={{ fontSize: '13px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 14px' }}>
-        L’interprétation des documents utilise l’API Claude (Anthropic). Collez votre clé API pour l’activer — elle est stockée côté serveur et n’est jamais réaffichée. État actuel : <b style={{ color: value.aiConfigured ? '#1A6629' : ACCENT }}>{value.aiConfigured ? 'configurée ✓' : 'non configurée'}</b>.
-      </p>
-      <div style={{ display: 'grid', gap: 12 }}>
-        <Field label="Clé API Anthropic (sk-ant-…)"><input style={input} type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={value.aiConfigured ? '•••••••• (laisser vide pour conserver)' : 'sk-ant-...'} autoComplete="off" /></Field>
-        <Field label="Modèle">
-          <select style={{ ...input, appearance: 'auto' }} value={model} onChange={(e) => setModel(e.target.value)}>
-            <option value="claude-opus-5">Claude Opus 5 (le plus capable)</option>
-            <option value="claude-sonnet-5">Claude Sonnet 5 (équilibré, moins cher)</option>
-            <option value="claude-haiku-4-5">Claude Haiku 4.5 (rapide, économique)</option>
-          </select>
-        </Field>
-      </div>
-      <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-        <button onClick={save} disabled={busy} style={{ ...primary, flex: 1, padding: 13, opacity: busy ? 0.7 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
-        <button onClick={onClose} style={{ ...btn(), padding: '13px 22px', borderRadius: 999 }}>Fermer</button>
-      </div>
-    </Modal>
-  )
-}
-
-// ---------- Template editor (name + type + body + variables) ----------
 function TemplateEditor({ value, types, stages, layout, onClose, onSaved }: { value: Partial<DocTemplate>; types: DocType[]; stages: { name: string }[]; layout?: string; onClose: () => void; onSaved: () => void }) {
   const [t, setT] = useState<Partial<DocTemplate>>({ variables: [], ...value })
   const [busy, setBusy] = useState(false)

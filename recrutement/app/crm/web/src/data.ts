@@ -429,3 +429,27 @@ function heureDans(texte: string): string {
   if (h > 23) return ''
   return `${p2(h)}:${m[2] ?? '00'}`
 }
+
+/**
+ * Quand ce dossier a-t-il bougé pour la dernière fois ?
+ *
+ * La PLUS RÉCENTE des trois dates, pas la première renseignée. L'ancienne
+ * version prenait `stageChangedAt || lastActivityAt || createdAt` : dès qu'une
+ * étape avait été validée un jour, la date d'étape gagnait pour toujours et
+ * plus rien ne pouvait rafraîchir le compteur. On relançait un candidat, on
+ * lui envoyait trois e-mails, et la fiche affichait toujours « 11 jours sans
+ * mouvement » — parce que la seule date lue datait de la dernière validation.
+ *
+ * Une seule mesure pour tout l'écran : la ligne du Parcours, le filtre
+ * Dormants et la fiche lisent cette fonction (la fiche avait sa propre
+ * copie, restée sur l'ancienne règle).
+ */
+export function bouge(c: Candidate): number {
+  const quand = (v?: string | null) => {
+    const brut = (v ?? '').trim()
+    if (!brut) return 0
+    const t = new Date(brut.replace(' ', 'T')).getTime()
+    return Number.isFinite(t) ? t : 0
+  }
+  return Math.max(quand(c.stageChangedAt), quand(c.lastActivityAt), quand(c.createdAt))
+}

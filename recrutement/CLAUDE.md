@@ -103,6 +103,27 @@
   un effet ferme la fiche dès que `openCand` repasse à null (Échap,
   navigation), sinon ses boutons ne faisaient plus rien.
 
+## Paramètres : un réglage, un seul endroit
+
+- Six onglets (+ Consultants pour l'admin) : Étapes du parcours ·
+  Formulaires · Espace candidat & page franchise (portail, vidéothèque,
+  documents du portail, contenus/photos/vidéos de la page franchise) ·
+  Documents & mise en page (modèles, papier, **e-mails**) · Paramètres
+  généraux · Intégrations. Les anciens « Vidéos & documents », « Autres
+  paramètres » et « Localisation » ont été fondus ou retirés.
+- Les écrans **renvoient** aux Paramètres au lieu d'en garder une copie :
+  « ⚙ E-mail » (Messagerie), « ⚙ Google Agenda » (Rendez-vous), « ⚙ IA »
+  (Documents) appellent `allerReglages('integrations')` dans `App.tsx`.
+  L'intervalle d'actualisation de la Messagerie vit dans le bloc E-mail.
+- Outils de reprise (« Corriger le partage », « Rattacher les fiches à leur
+  emplacement ») : **admin seulement** — ce sont des outils, pas des réglages.
+- WhatsApp n'existe pas chez SMSAPI : plus proposé nulle part.
+- Une seule mesure d'inactivité textuelle : `bouge()` (`data.ts`, la plus
+  récente des trois dates), lue par la ligne du Parcours, le filtre Dormants
+  et la fiche. Le badge de fraîcheur garde sa propre règle (client).
+- Parcours : deux tris seulement (Immobilité, Prochain rappel), chacun dans
+  son sens naturel ; le filtre Lieu remplace l'ancien tri par lieu.
+
 ## Langue du candidat (FR · NL · EN) — tout contact dans SA langue
 
 - `crm_candidates.lang` (`fr` défaut · `nl` · `en`), posée par la page

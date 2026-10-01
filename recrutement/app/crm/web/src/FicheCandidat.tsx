@@ -19,7 +19,7 @@
  */
 import { useState } from 'react'
 import type { Candidate, Stage, Phase } from './data'
-import { clamp, isSuccessClosure } from './data'
+import { bouge, clamp, isSuccessClosure } from './data'
 import { ParcoursLigne } from './ParcoursLigne'
 
 const ACCENT = '#8D1D2C'
@@ -234,7 +234,8 @@ export function FicheCandidat({
 
         {/* ---- Barre de titre : qui, et les deux gestes de contact ---- */}
         <div style={{ background: '#fff', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 14, flex: '0 0 auto' }}>
-          <button onClick={onClose} style={{ border: 'none', background: 'none', fontSize: '12.5px', fontWeight: 600, color: '#8A847C', cursor: 'pointer', fontFamily: FONT, padding: 0 }}>‹ Parcours</button>
+          {/* Une seule sortie, le ✕ à droite : « ‹ Parcours » mentait quand la
+              fiche s'ouvrait depuis l'Accueil, un emplacement ou la recherche. */}
           <span style={{ width: 40, height: 40, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 700, flex: '0 0 auto' }}>{initiales}</span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
@@ -697,10 +698,11 @@ function Vide({ texte }: { texte: string }) {
 
 /** « 15 jours sans mouvement » — vide si le dossier a bougé récemment. */
 function immobile(c: Candidate): string {
-  const brut = (c.stageChangedAt || c.lastActivityAt || c.createdAt || '').trim()
-  if (!brut) return ''
-  const t = new Date(brut.replace(' ', 'T')).getTime()
-  if (!Number.isFinite(t)) return ''
+  // Même mesure que la ligne du Parcours (bouge, data.ts) : la fiche lisait
+  // la première date renseignée, la liste la plus récente — deux chiffres
+  // différents pour le même dossier.
+  const t = bouge(c)
+  if (!t) return ''
   const j = Math.floor((Date.now() - t) / 86400000)
   return j >= 2 ? `${j} jours sans mouvement` : ''
 }
