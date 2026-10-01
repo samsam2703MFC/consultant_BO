@@ -440,7 +440,7 @@ function LeadSilenceBlock({ settings, onSaved }: { settings: AiSettings; onSaved
       help={<>Un lead qui n'a <b>jamais</b> donné signe de vie reçoit une relance (le <b>même</b> e-mail que le
         premier), puis son dossier se clôture. Les délais courent depuis <b>l'envoi du premier e-mail</b>, pas depuis
         l'encodage. Tout signe de vie arrête la mécanique : réponse, questionnaire rempli, rendez-vous, rappel posé,
-        étape franchie. Un dossier clôturé n'est pas supprimé — il part dans les Archives et se rouvre d'un clic.</>}>
+        étape franchie. Un dossier clôturé n'est pas supprimé — il rejoint « Arrêtés » dans le Parcours et se rouvre d'un clic.</>}>
 
       <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '13.5px', color: '#232220', cursor: 'pointer', marginBottom: 14 }}>
         <input type="checkbox" checked={on} onChange={(e) => { setMsg(null); setOn(e.target.checked) }} style={{ width: 16, height: 16, accentColor: ACCENT }} />

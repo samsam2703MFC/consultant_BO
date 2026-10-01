@@ -8,7 +8,7 @@ import GeoSection from './GeoAnalysis'
  * détaillée : définition de l'indicateur, chiffres par segment, évolution,
  * tableau sous-jacent et lecture recommandée. Le « Retour » est double :
  * bouton visible en haut à gauche ET bouton retour du navigateur (routage
- * par hash #accueil/<tuile>, les filtres restant en mémoire du parent).
+ * par hash #analyse/<tuile>, les filtres restant en mémoire du parent).
  */
 
 const ACCENT = '#8D1D2C'
@@ -434,10 +434,10 @@ function EmptyNote() {
   return <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '14px 4px', textAlign: 'center' }}>Aucune donnée sur la période sélectionnée.</div>
 }
 
-/* ---- routage par hash : #accueil/<tuile> ---------------------------------- */
+/* ---- routage par hash : #analyse/<tuile> ---------------------------------- */
 export function useTileRoute(): [TileKey | null, (k: TileKey | null) => void] {
   const read = (): TileKey | null => {
-    const m = /^#accueil\/([a-z]+)$/.exec(window.location.hash)
+    const m = /^#analyse\/([a-z]+)$/.exec(window.location.hash)
     return m && (TILE_ORDER as string[]).includes(m[1]) ? (m[1] as TileKey) : null
   }
   const [tile, setTile] = useState<TileKey | null>(read)
@@ -448,7 +448,7 @@ export function useTileRoute(): [TileKey | null, (k: TileKey | null) => void] {
     return () => { window.removeEventListener('hashchange', on); window.removeEventListener('popstate', on) }
   }, [])
   const nav = (k: TileKey | null) => {
-    if (k) { window.location.hash = 'accueil/' + k }
+    if (k) { window.location.hash = 'analyse/' + k }
     else if (read()) { history.back() }   // le bouton Retour = le retour navigateur
     setTile(k)
   }

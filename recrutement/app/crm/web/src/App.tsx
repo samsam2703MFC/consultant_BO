@@ -8,7 +8,6 @@ import {
 import { dueLabel } from './Priority'
 import { ChoixLangue, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
 import { TraductionsModele } from './Traductions'
-import Repertoire from './Repertoire'
 import { ParcoursLigne } from './ParcoursLigne'
 import { FicheCandidat } from './FicheCandidat'
 import { ReconcileBlock } from './ReconcileBlock'
@@ -27,10 +26,9 @@ import Emplacements from './Emplacements'
 import Documents from './Documents'
 import { tplStageLinks } from './DocSettings'
 import Appointments from './Appointments'
-import Dashboard from './Dashboard'
+import Dashboard, { Indicateurs } from './Dashboard'
 import GuideCenter from './Guide'
 import Messagerie from './Messagerie'
-import Archives from './Archives'
 import Analytics from './Analytics'
 import SettingsHub, { type SettingsHubTab } from './SettingsHub'
 import SettingsGuide from './SettingsGuide'
@@ -55,7 +53,7 @@ const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; 
   implantation: { label: 'Implant.', color: '#8A6215', bg: '#F4EFE8' },
   rdv: { label: 'RDV', color: '#2E5FA6', bg: '#EFEDF6' },
 }
-type View = 'accueil' | 'parcours' | 'repertoire' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings' | 'implantations'
+type View = 'accueil' | 'parcours' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
@@ -610,6 +608,7 @@ export default function App() {
       if (formFill) { setFormFill(null); return }
       if (answersView) { setAnswersView(null); return }
       if (compose !== null) { setCompose(null); return }
+      if (groupe) { setGroupe(null); return }
       if (s.openCand != null) {
         // Échap dans un champ de la fiche (note, rendez-vous…) quitte le champ,
         // pas la fiche : on perdait la saisie et le dossier d'un seul geste.
@@ -621,7 +620,7 @@ export default function App() {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [acctOpen, cmdOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx, retenir, resendIdx, rdvFiche, formFill, answersView, compose])
+  }, [acctOpen, cmdOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx, retenir, resendIdx, rdvFiche, formFill, answersView, compose, groupe])
 
   // ---- Recherche globale (candidats, e-mails, contrats, modèles) — débounce ----
   useEffect(() => {
@@ -1468,8 +1467,19 @@ export default function App() {
   }, [reminders])
   /** Tri de la liste : par immobilité (défaut), par date de rappel, ou par lieu. */
   const [triCle, setTriCle] = useState<'mouvement' | 'rappel'>('mouvement')
-  /** Périmètre de la liste : ce qu'on travaille, ce qui dort, ou tout. */
-  const [portee, setPortee] = useState<'vivants' | 'dormants' | 'tous'>('vivants')
+  /** Périmètre de la liste : ce qu'on travaille, ce qui dort, tout l'ouvert,
+   *  ou les dossiers arrêtés (ex-Archives). */
+  const [portee, setPortee] = useState<'vivants' | 'dormants' | 'tous' | 'arretes'>('vivants')
+  /** Recherche dans la liste (ex-Répertoire) : nom, e-mail, téléphone, lieu,
+   *  et les notes — souvent la seule trace de ce qu'on cherche. */
+  const [cherche, setCherche] = useState('')
+  const dansPortee = (c: Candidate) => {
+    const arrete = !!c.closed || !!c.autoArchived
+    if (portee === 'arretes') return arrete
+    if (arrete) return false
+    if (portee === 'tous') return true
+    return (portee === 'vivants') === estVivant(c, prochainRappel.has(c.name))
+  }
   /**
    * Filtre par lieu. On stocke la CLÉ (zoneKey), jamais le libellé : « Tubize »
    * et « Tubize — » sont le même endroit et doivent tomber dans le même filtre.
@@ -1480,13 +1490,14 @@ export default function App() {
   const lignes = useMemo(() => {
     const base = s.candidates
       .map((c, idx) => ({ c, idx }))
-      .filter(({ c }) => !c.closed && !c.autoArchived)
-      .filter(({ c }) => {
-        if (portee === 'tous') return true
-        const vivant = estVivant(c, prochainRappel.has(c.name))
-        return portee === 'vivants' ? vivant : !vivant
-      })
+      .filter(({ c }) => dansPortee(c))
       .filter(({ c }) => !lieuFiltre || (lieuFiltre === SANS_LIEU ? !zoneKey(c.zone) : zoneKey(c.zone) === lieuFiltre))
+      .filter(({ c }) => {
+        const t = cherche.trim().toLowerCase()
+        if (!t) return true
+        const notes = [c.notesText ?? '', ...(c.notes ?? []).map((n) => n.text)].join(' ')
+        return [c.name, c.email ?? '', c.phone ?? '', c.zone ?? '', notes].join(' ').toLowerCase().includes(t)
+      })
     // Deux tris, chacun dans son sens naturel : ce qui dort le plus en tête,
     // ou le rappel le plus proche en tête. Le tri « par lieu » et le bouton
     // de sens ont été retirés : le filtre Lieu rassemble déjà un endroit.
@@ -1503,7 +1514,8 @@ export default function App() {
       if (!isFinite(b)) return -1
       return a - b
     })
-  }, [s.candidates, triCle, prochainRappel, portee, lieuFiltre])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.candidates, triCle, prochainRappel, portee, lieuFiltre, cherche])
   /**
    * Phases effectives. Tant que les réglages ne sont pas chargés on prend le
    * découpage proposé : sinon la bande apparaîtrait une seconde après la
@@ -1661,14 +1673,6 @@ export default function App() {
                       <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name || '—'}</div>
                       {user?.email && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.email}</div>}
                     </div>
-                    <button role="menuitem" onClick={() => { setAcctOpen(false); set({ view: 'repertoire', openIdx: null, openCand: null }) }} className="crm-menuitem" style={acctItem(s.view === 'repertoire')}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={s.view === 'repertoire' ? ACCENT : '#5C5950'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4z" /><path d="M4 4v18M8 9h8M8 13h6" /></svg>
-                      Répertoire
-                    </button>
-                    <button role="menuitem" onClick={() => { setAcctOpen(false); set({ view: 'archives', openIdx: null, openCand: null }) }} className="crm-menuitem" style={acctItem(s.view === 'archives')}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={s.view === 'archives' ? ACCENT : '#5C5950'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" /></svg>
-                      <span>Archives</span>
-                    </button>
                     <button role="menuitem" onClick={() => { setAcctOpen(false); set({ view: 'implantations', openIdx: null, openCand: null }) }} className="crm-menuitem" style={acctItem(s.view === 'implantations')}>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={s.view === 'implantations' ? ACCENT : '#5C5950'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></svg>
                       <span>Implantations</span>
@@ -1695,8 +1699,9 @@ export default function App() {
                 <Tab active={s.view === 'accueil'} onClick={() => set({ view: 'accueil', openIdx: null, openCand: null })} icon={<><path d="M3 9.5 12 3l9 6.5" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></>}>Accueil</Tab>
                 {/* Une ligne par candidat, et une seule modale pour agir. */}
                 <Tab active={s.view === 'parcours'} onClick={() => set({ view: 'parcours', openIdx: null, openCand: null })} icon={<><path d="M3 12h18" /><circle cx="6" cy="12" r="2.5" /><circle cx="12" cy="12" r="2.5" /><circle cx="18" cy="12" r="2.5" /></>}>Parcours</Tab>
-                <Tab active={s.view === 'locations'} onClick={() => set({ view: 'locations', openIdx: null, openCand: null })} icon={<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></>}>Par localisation</Tab>
-                <Tab active={s.view === 'emplacements'} onClick={() => set({ view: 'emplacements', openIdx: null, openCand: null })} icon={<><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /></>}>Emplacements</Tab>
+                {/* « Par localisation » et « Emplacements » parlaient des mêmes
+                    lieux depuis deux onglets : un seul, avec deux vues. */}
+                <Tab active={s.view === 'locations' || s.view === 'emplacements'} onClick={() => set({ view: 'locations', openIdx: null, openCand: null })} icon={<><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /></>}>Emplacements</Tab>
                 <Tab active={s.view === 'documents'} onClick={() => set({ view: 'documents', openIdx: null, openCand: null })} icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></>}>Documents</Tab>
                 <Tab active={s.view === 'rendezvous'} onClick={() => set({ view: 'rendezvous', openIdx: null, openCand: null })} icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous</Tab>
                 <Tab active={s.view === 'messagerie'} notify={unread > 0} onClick={() => { setMsgFocus(null); set({ view: 'messagerie', openIdx: null, openCand: null }) }} icon={<><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m22 6-10 7L2 6" /></>}>Messagerie</Tab>
@@ -1709,8 +1714,7 @@ export default function App() {
         <main className="crm-main" style={{ maxWidth: 1120, margin: '0 auto' }}>
           {s.view === 'accueil' && (
             <Dashboard
-              candidates={s.candidates} stages={s.stages} unread={unread} userName={user?.name ?? ''} campaigns={campaigns}
-              ready={loaded.current}
+              candidates={s.candidates} stages={s.stages} unread={unread} userName={user?.name ?? ''}
               reminders={reminders}
               onReminderDone={onReminderDone}
               onOpenCandidate={(idx) => ouvrirParcours(idx)}
@@ -1728,7 +1732,7 @@ export default function App() {
               <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 22 }}>
                 <div>
                   <p style={eyebrow}>Candidats</p>
-                  <h1 style={h1}>{lignes.length} {portee === 'dormants' ? (lignes.length > 1 ? 'dossiers dormants' : 'dossier dormant') : portee === 'tous' ? 'parcours' : (lignes.length > 1 ? 'parcours en cours' : 'parcours en cours')}</h1>
+                  <h1 style={h1}>{lignes.length} {portee === 'dormants' ? (lignes.length > 1 ? 'dossiers dormants' : 'dossier dormant') : portee === 'arretes' ? (lignes.length > 1 ? 'dossiers arrêtés' : 'dossier arrêté') : portee === 'tous' ? 'parcours' : 'parcours en cours'}</h1>
                   <p style={{ fontSize: '13px', color: '#8A847C', margin: '6px 0 0', lineHeight: 1.6 }}>
                     Une ligne = un parcours. Le point plein dit où on en est ; cliquez n'importe où sur la ligne.
                   </p>
@@ -1742,12 +1746,14 @@ export default function App() {
                     const dansLeLieu = (c: Candidate) => !lieuFiltre || (lieuFiltre === SANS_LIEU ? !zoneKey(c.zone) : zoneKey(c.zone) === lieuFiltre)
                     const vivants = s.candidates.filter((c) => !c.closed && !c.autoArchived && dansLeLieu(c) && estVivant(c, prochainRappel.has(c.name))).length
                     const dormants = s.candidates.filter((c) => !c.closed && !c.autoArchived && dansLeLieu(c) && !estVivant(c, prochainRappel.has(c.name))).length
+                    const arretes = s.candidates.filter((c) => (c.closed || c.autoArchived) && dansLeLieu(c)).length
                     return (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 12, flexWrap: 'wrap' }}>
                         {([
                           ['vivants', 'En cours', vivants, "Un rappel posé, un mouvement récent, ou une étape franchie."],
                           ['dormants', 'Dormants', dormants, `Aucun rappel, aucun mouvement depuis ${JOURS_DORMANT} jours, jamais sortis de la 1re étape.`],
                           ['tous', 'Tous', vivants + dormants, 'Tous les dossiers ouverts.'],
+                          ['arretes', 'Arrêtés', arretes, 'Les parcours arrêtés ou aboutis — ce qu’étaient les Archives. La fiche se rouvre d’un clic.'],
                         ] as const).map(([k, lbl, n, aide]) => (
                           <button key={k} onClick={() => setPortee(k)} title={aide}
                             style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (portee === k ? ACCENT : 'rgba(35,34,32,.16)'), background: portee === k ? ACCENT : '#fff', color: portee === k ? '#fff' : '#5C5950', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -1764,9 +1770,7 @@ export default function App() {
                       déroulante et non des pastilles : le nombre d'emplacements
                       grandit, la rangée de pastilles, elle, ne grandit pas bien. */}
                   {(() => {
-                    const ouverts = s.candidates
-                      .filter((c) => !c.closed && !c.autoArchived)
-                      .filter((c) => portee === 'tous' ? true : (portee === 'vivants') === estVivant(c, prochainRappel.has(c.name)))
+                    const ouverts = s.candidates.filter((c) => dansPortee(c))
                     // Un compte par CLÉ, pas par libellé, et on affiche le nom
                     // canonique de l'emplacement quand il en existe un : sinon
                     // « Tubize » et « Tubize — » feraient deux lignes.
@@ -1814,6 +1818,8 @@ export default function App() {
                       qui est prévu). Les rappels vivaient dans l'écran
                       Rendez-vous, loin des dossiers qu'ils concernent. */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 10, flexWrap: 'wrap' }}>
+                    <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Chercher : nom, e-mail, téléphone, note…" aria-label="Chercher dans la liste"
+                      style={{ border: '1px solid rgba(35,34,32,.16)', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontFamily: 'inherit', width: 240, background: '#fff', marginRight: 8 }} />
                     <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Trier par</span>
                     {([
                       ['mouvement', 'Immobilité', "Du dossier qui a bougé le plus anciennement au plus récent."],
@@ -1825,13 +1831,15 @@ export default function App() {
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: '0 0 auto' }}>
-                  {/* Le Parcours ne montre que les dossiers vivants : le chemin
-                      vers la liste complète part d'ici, sinon personne ne la
-                      trouve dans le menu du compte. */}
-                  <button onClick={() => set({ view: 'repertoire', openIdx: null, openCand: null })}
-                    style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
-                    Tous les candidats →
-                  </button>
+                  {/* Écrire à la liste AFFICHÉE (périmètre, lieu, recherche) :
+                      c'est ce que faisait le Répertoire, depuis un autre écran. */}
+                  {lignes.length > 0 && (
+                    <button onClick={() => setGroupe({ titre: lieuFiltre && lieuFiltre !== SANS_LIEU ? (activeOppNames.find((n) => zoneKey(n) === lieuFiltre) ?? 'la sélection') : 'la sélection', fiches: lignes.map((x) => x.c) })}
+                      title="E-mail ou SMS à tous les dossiers de la liste affichée — les sans-adresse sont nommés avant l'envoi."
+                      style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                      ✉ Écrire à ces {lignes.length}
+                    </button>
+                  )}
                   <button className="crm-cta" onClick={() => setAddOpen(true)}
                     style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                     + Nouveau candidat
@@ -1839,7 +1847,7 @@ export default function App() {
                 </div>
               </div>
               {lignes.length === 0 && (
-                <div style={{ fontSize: '13px', color: '#8A847C' }}>Aucun parcours en cours.</div>
+                <div style={{ fontSize: '13px', color: '#8A847C' }}>{cherche.trim() ? `Aucun dossier ne correspond à « ${cherche.trim()} » dans cette liste.` : portee === 'arretes' ? 'Aucun dossier arrêté.' : 'Aucun parcours en cours.'}</div>
               )}
               {lignes.map(({ c, idx }) => (
                 <button key={idx} onClick={() => ouvrirParcours(idx)}
@@ -1897,10 +1905,11 @@ export default function App() {
           {/* ---- PAR LOCALISATION ---- */}
           {s.view === 'locations' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
+              <VuesLieux vue="locations" onVue={(v) => set({ view: v, openIdx: null, openCand: null })} />
               <div style={{ marginBottom: 24 }}>
                 <p style={eyebrow}>Répartition géographique</p>
-                <h1 style={{ ...h1, marginBottom: 10 }}>Candidats par localisation</h1>
-                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '58ch' }}>Quels candidats sont positionnés sur quel emplacement. Les emplacements affichés proviennent de l'onglet « Emplacements ».</p>
+                <h1 style={{ ...h1, marginBottom: 10 }}>Candidats par emplacement</h1>
+                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '58ch' }}>Qui vise quel lieu, où en est chacun, et « Écrire aux N candidats » d'un emplacement. Les lieux eux-mêmes se gèrent dans « Gérer les emplacements ».</p>
               </div>
               {/* 3 tuiles par ligne (demande client : colonnes ~30 % plus larges). */}
               <div className="crm-loc-grid">
@@ -1928,7 +1937,7 @@ export default function App() {
                   // Les fiches sans emplacement ne s'affichent PAS ici (demande client) :
                   // cet écran répond à « qui vise quel lieu ? », pas à « qui reste à placer ? ».
                   const all = cards
-                  if (!all.length) return <div style={{ fontSize: '13.5px', color: '#B8B2A8', gridColumn: '1 / -1', padding: '8px 2px' }}>Aucun emplacement. Ajoutez-en dans l'onglet « Emplacements ».</div>
+                  if (!all.length) return <div style={{ fontSize: '13.5px', color: '#B8B2A8', gridColumn: '1 / -1', padding: '8px 2px' }}>Aucun emplacement. Ajoutez-en dans « Gérer les emplacements ».</div>
                   return all.map((z) => (
                     <div key={z.name} className="crm-card" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: 20, boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
                       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
@@ -1960,7 +1969,7 @@ export default function App() {
                                 const ok = await archiveOpportunity(z.id, true)
                                 if (!ok) { showFlash(false, `L'emplacement « ${z.name} » n'a pas pu être archivé.`); return }
                                 listOpportunities().then((o) => set({ opportunities: o }))
-                                showFlash(true, `Emplacement « ${z.name} » archivé. Vous pouvez le rouvrir dans l'onglet Emplacements.`)
+                                showFlash(true, `Emplacement « ${z.name} » archivé. Vous pouvez le rouvrir dans « Gérer les emplacements ».`)
                               }}
                               style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 8, padding: '5px 10px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>Archiver</button>
                           )}
@@ -2033,9 +2042,10 @@ export default function App() {
             </div>
           )}
 
+          {s.view === 'emplacements' && <VuesLieux vue="emplacements" onVue={(v) => set({ view: v, openIdx: null, openCand: null })} />}
           {s.view === 'emplacements' && <Emplacements onOpenImplantation={(implId) => { setImplFocus(implId); set({ view: 'implantations', openIdx: null, openCand: null }) }} />}
 
-          {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} onReglages={() => allerReglages('integrations')} />}
+          {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} onReglages={(t) => allerReglages(t)} />}
 
           {s.view === 'rendezvous' && (
             <Appointments
@@ -2048,15 +2058,14 @@ export default function App() {
 
           {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} onReglages={() => allerReglages('integrations')} initialProspect={msgFocus} onUnread={(n) => { setUnread(n); prevUnread.current = n }} />}
 
-          {s.view === 'repertoire' && (
-            <Repertoire candidates={s.candidates} stages={s.stages} settings={settings} user={user?.name ?? ''}
-              onOpen={(idx) => ouvrirParcours(idx)} onFlash={(ok, t) => showFlash(ok, t)} />
-          )}
-          {s.view === 'archives' && <Archives candidates={s.candidates} stages={s.stages} />}
 
           {s.view === 'implantations' && <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} focusId={implFocus} onFocusConsumed={() => setImplFocus(null)} userName={user?.name || ''} />}
 
-          {s.view === 'analyse' && settings && <Analytics candidates={s.candidates} stages={s.stages} settings={settings} onSettings={setSettings} campaigns={campaigns} />}
+          {s.view === 'analyse' && settings && (
+            <Indicateurs candidates={s.candidates} stages={s.stages} campaigns={campaigns} ready={loaded.current} onOpenCandidate={(idx) => ouvrirParcours(idx)}>
+              <div style={{ marginTop: 28 }}><Analytics candidates={s.candidates} stages={s.stages} settings={settings} onSettings={setSettings} campaigns={campaigns} /></div>
+            </Indicateurs>
+          )}
 
           {s.view === 'settings' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
@@ -3242,7 +3251,7 @@ export default function App() {
                   question (« on ne le fait plus avancer »). Une seule fenêtre. */}
               {closureKind === 'stop' && closureStep === 'why' && (
                 <div role="tablist" style={{ display: 'flex', gap: 4, background: '#F1ECE4', borderRadius: 12, padding: 4, marginBottom: 16 }}>
-                  {([['arreter', '■ Arrêter', 'Le dossier rejoint les Archives, avec son motif.'], ['garder', '↻ Le garder autrement', 'Pas de parcours actif pour l’instant, sans couper le lien.']] as const).map(([k, lbl, aide]) => (
+                  {([['arreter', '■ Arrêter', 'Le dossier rejoint les « Arrêtés » du Parcours, avec son motif.'], ['garder', '↻ Le garder autrement', 'Pas de parcours actif pour l’instant, sans couper le lien.']] as const).map(([k, lbl, aide]) => (
                     <button key={k} role="tab" aria-selected={arretMode === k} onClick={() => setArretMode(k)} title={aide}
                       style={{ flex: 1, border: 'none', borderRadius: 9, padding: '9px 10px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', background: arretMode === k ? '#fff' : 'transparent', color: arretMode === k ? (k === 'arreter' ? '#9B2C2C' : ACCENT) : '#8A847C', boxShadow: arretMode === k ? '0 1px 3px rgba(35,34,32,.14)' : 'none' }}>
                       {lbl}
@@ -3872,6 +3881,20 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
 }
 
 /* ================= small pieces ================= */
+/** Les deux vues de l'onglet Emplacements : qui vise quoi · gérer les lieux. */
+function VuesLieux({ vue, onVue }: { vue: 'locations' | 'emplacements'; onVue: (v: 'locations' | 'emplacements') => void }) {
+  return (
+    <div role="tablist" style={{ display: 'inline-flex', gap: 4, background: '#F1ECE4', borderRadius: 999, padding: 4, marginBottom: 18 }}>
+      {([['locations', 'Candidats par emplacement'], ['emplacements', 'Gérer les emplacements']] as const).map(([k, lbl]) => (
+        <button key={k} role="tab" aria-selected={vue === k} onClick={() => onVue(k)}
+          style={{ border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', fontWeight: 600, borderRadius: 999, padding: '7px 16px', background: vue === k ? '#fff' : 'transparent', color: vue === k ? '#232220' : '#8A847C', boxShadow: vue === k ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>
+          {lbl}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, margin: '0 0 10px' }
 const h1: React.CSSProperties = { fontWeight: 400, fontSize: '32px', lineHeight: 1.1, letterSpacing: '-.02em', margin: 0 }
 

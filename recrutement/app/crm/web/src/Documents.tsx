@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  listDocTypes, addDocType, listTemplates, saveTemplate, deleteTemplate,
+  listDocTypes, listTemplates,
   listDocuments, getDocument, saveDocument, setDocumentStatus, deleteDocument,
   uploadDocument, analyzeDocument, sendToDocuSign, getSettings,
-  listTemplateFiles, uploadTemplateFile, deleteTemplateFile,
-  type DocType, type DocTemplate, type TemplateVar, type DocItem, type DocFull, type DocStatus,
-  type DocAI, type AiSettings, type TemplateFile,
+  type DocType, type DocTemplate, type DocItem, type DocFull, type DocStatus,
+  type DocAI, type AiSettings,
 } from './api'
 import type { PortalProfile } from './data'
-import { mergeDocStrict, keysInBody, todayFR, autoValue, applyLayout, withDocBreaks, PLACEHOLDER_RE, escapeHtml, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
+import { mergeDocStrict, todayFR, autoValue, applyLayout, withDocBreaks, escapeHtml, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -37,8 +36,6 @@ const SOURCES: { value: string; label: string; key?: string }[] = [
   { value: 'system.user', label: 'Consultant connecté', key: 'consultant' },
 ]
 const sourceLabel = (s: string) => SOURCES.find((x) => x.value === s)?.label ?? s
-/** Palette d'insertion assistée (toutes les sources auto, hors saisie manuelle). */
-const PALETTE = SOURCES.filter((s) => s.value !== 'manual' && s.key)
 
 const STATUSES: { value: DocStatus; label: string; bg: string; fg: string }[] = [
   { value: 'brouillon', label: 'Brouillon', bg: '#F1ECE4', fg: '#5C5950' },
@@ -97,14 +94,15 @@ const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fon
 const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
 const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
-export default function Documents({ candidates, stages, user, onReglages }: { candidates: ProspectLite[]; stages: { name: string }[]; user: string; onReglages?: () => void }) {
+export default function Documents({ candidates, stages, user, onReglages }: { candidates: ProspectLite[]; stages: { name: string }[]; user: string
+  /** Ouvre un onglet des Paramètres : l'IA (intégrations) ou les modèles (documents). */
+  onReglages?: (onglet: 'integrations' | 'documents') => void }) {
   const [sub, setSub] = useState<'lexique' | 'modeles'>('lexique')
   const [types, setTypes] = useState<DocType[]>([])
   const [templates, setTemplates] = useState<DocTemplate[]>([])
   const [docs, setDocs] = useState<DocItem[]>([])
   const [filter, setFilter] = useState<{ typeId: number | null; status: string; prospect: string }>({ typeId: null, status: '', prospect: '' })
 
-  const [editing, setEditing] = useState<Partial<DocTemplate> | null>(null)
   const [generating, setGenerating] = useState<DocTemplate | null>(null)
   const [viewing, setViewing] = useState<DocFull | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -129,10 +127,10 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
             <button onClick={() => setModHelp((v) => !v)} title="Comment marche ce module ?" aria-label="Aide"
               style={{ width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (modHelp ? ACCENT : 'rgba(35,34,32,.28)'), background: modHelp ? ACCENT : '#fff', color: modHelp ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '12px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
           </div>
-          <p style={{ fontSize: '14px', color: '#8A847C', margin: '8px 0 0', maxWidth: '64ch', lineHeight: 1.5 }}>Créez des modèles avec des variables de fusion, générez les documents d'un prospect, et retrouvez tout classé par type dans le Lexique.</p>
+          <p style={{ fontSize: '14px', color: '#8A847C', margin: '8px 0 0', maxWidth: '64ch', lineHeight: 1.5 }}>Générez les documents d'un candidat depuis un modèle, et retrouvez tout classé par type dans le Lexique. Les modèles se créent dans Paramètres → Documents & mise en page.</p>
           {modHelp && (
             <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 12, padding: '13px 16px', margin: '12px 0 0', maxWidth: '68ch', fontSize: '12.5px', lineHeight: 1.6, color: '#4A4458' }}>
-              <p style={{ margin: '0 0 6px' }}><b>Modèles</b> : les documents types réutilisables (contrat, attestation…) avec des variables remplies automatiquement. On les crée/édite ici.</p>
+              <p style={{ margin: '0 0 6px' }}><b>Modèles</b> : les documents types réutilisables (contrat, attestation…) avec des variables remplies automatiquement. On les <b>génère</b> ici ; on les crée et les modifie dans Paramètres → Documents & mise en page.</p>
               <p style={{ margin: '0 0 6px' }}><b>Lexique</b> : le classement de tous les documents <b>générés ou téléversés</b>, rangés par <b>Type</b> et par prospect. C'est votre archive consultable.</p>
               <p style={{ margin: 0 }}><b>Génération</b> : depuis un modèle (bouton « Générer »), ou en <b>1 clic depuis la fiche d'un candidat</b> si le modèle est rattaché à son étape. L'<b>IA</b> (⚙) peut lire et résumer les documents téléversés.</p>
             </div>
@@ -143,12 +141,15 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
         {sub === 'modeles' && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <button onClick={() => setUploading(true)} style={btn()} title="Importer un fichier existant (brochure, plaquette…) sans passer par un modèle">📎 Importer un PDF</button>
-            <button onClick={() => setEditing({ name: '', typeId: null, body: '<h1>Titre</h1>\n<p>Bonjour {{nom_prospect}},</p>\n', variables: [] })} style={primary}>+ Nouveau modèle</button>
+            {/* Les modèles se créent et s'éditent à UN endroit : Paramètres →
+                Documents & mise en page (éditeur complet, étapes liées). Ici on
+                les utilise. Deux éditeurs divergeaient. */}
+            <button onClick={() => onReglages?.('documents')} style={primary}>✎ Créer / modifier les modèles</button>
           </div>
         )}
         {sub === 'lexique' && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <button onClick={() => onReglages?.()} style={btn()} title="Paramètres → Intégrations → Assistant IA">⚙ IA {settings.aiConfigured ? '✓' : '—'}</button>
+            <button onClick={() => onReglages?.('integrations')} style={btn()} title="Paramètres → Intégrations → Assistant IA">⚙ IA {settings.aiConfigured ? '✓' : '—'}</button>
             <button onClick={() => setUploading(true)} style={primary}>📎 Importer un PDF</button>
           </div>
         )}
@@ -164,7 +165,7 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
 
       {sub === 'modeles' && (
         <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
-          {templates.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun modèle. Cliquez sur « Nouveau modèle » pour en créer un.</div>}
+          {templates.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun modèle. Créez-en dans Paramètres → Documents & mise en page.</div>}
           {templates.map((t, i) => (
             <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -173,8 +174,6 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
                 <button onClick={() => setGenerating(t)} style={{ ...btn(), color: ACCENT, borderColor: 'rgba(141,29,44,.3)' }}>Générer</button>
-                <button onClick={() => setEditing({ ...t })} style={btn()}>Éditer</button>
-                <button onClick={async () => { if (window.confirm(`Supprimer le modèle « ${t.name} » ?`)) { await deleteTemplate(t.id); loadTemplates() } }} title="Supprimer" style={{ ...btn(), color: ACCENT }}>✕</button>
               </div>
             </div>
           ))}
@@ -215,13 +214,6 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
         </>
       )}
 
-      {editing && (
-        <TemplateEditor
-          value={editing} types={types} stages={stages} layout={withDocBreaks(settings.docLayout, settings.docBreakChapters, settings.docBreakSubchapters)}
-          onClose={() => setEditing(null)}
-          onSaved={() => { setEditing(null); loadTemplates() }}
-        />
-      )}
       {generating && (
         <Generate
           template={generating} types={types} candidates={candidates} stages={stages} user={user} layout={withDocBreaks(settings.docLayout, settings.docBreakChapters, settings.docBreakSubchapters)}
@@ -233,7 +225,7 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
         <DocViewer
           doc={viewing} aiConfigured={settings.aiConfigured}
           onClose={() => setViewing(null)}
-          onOpenSettings={() => onReglages?.()}
+          onOpenSettings={() => onReglages?.('integrations')}
           onStatus={async (st) => { await setDocumentStatus(viewing.id, st); setViewing({ ...viewing, status: st }); loadDocs() }}
           onAnalyzed={(ai) => { setViewing({ ...viewing, ai }); loadDocs() }}
         />
@@ -308,261 +300,6 @@ function UploadModal({ types, candidates, stages, onClose, onDone }: { types: Do
 }
 
 // ---------- AI settings (Anthropic key + model) ----------
-function TemplateEditor({ value, types, stages, layout, onClose, onSaved }: { value: Partial<DocTemplate>; types: DocType[]; stages: { name: string }[]; layout?: string; onClose: () => void; onSaved: () => void }) {
-  const [t, setT] = useState<Partial<DocTemplate>>({ variables: [], ...value })
-  const [busy, setBusy] = useState(false)
-  const [showInfo, setShowInfo] = useState(false)
-  const [showGuide, setShowGuide] = useState(!value.id)   // guide ouvert d'office pour un nouveau modèle
-  const [showDetect, setShowDetect] = useState(false)
-  const [hlVars, setHlVars] = useState(true)              // surligner les variables dans l'aperçu (vérification)
-  const [typeList, setTypeList] = useState<DocType[]>(types)
-  const createType = async () => {
-    const label = window.prompt('Nom du nouveau type de document (ex. Contrats, Attestations, Courriers)…')?.trim()
-    if (!label) return
-    const key = label.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || ('type_' + Date.now())
-    const id = await addDocType(key, label)
-    setTypeList(await listDocTypes())
-    if (id) set({ typeId: id })
-  }
-  const bodyRef = useRef<HTMLTextAreaElement>(null)
-  const set = (patch: Partial<DocTemplate>) => setT((x) => ({ ...x, ...patch }))
-  const vars = t.variables ?? []
-  const setVars = (v: TemplateVar[]) => set({ variables: v })
-
-  /** Insertion assistée : ajoute {{clé}} au curseur + la variable (avec sa source) si absente. */
-  const insertVar = (item: { value: string; label: string; key?: string }) => {
-    const key = item.key || 'variable'
-    const token = `{{${key}}}`
-    const body = t.body ?? ''
-    const ta = bodyRef.current
-    const s = ta?.selectionStart ?? body.length
-    const e = ta?.selectionEnd ?? body.length
-    set({ body: body.slice(0, s) + token + body.slice(e) })
-    if (!vars.some((v) => v.key === key)) setVars([...vars, { key, label: item.label.replace(/^[^—]*—\s*/, ''), source: item.value, required: false }])
-    setTimeout(() => { if (ta) { ta.focus(); const pos = s + token.length; ta.setSelectionRange(pos, pos) } }, 0)
-  }
-  // Aperçu : valeur par défaut de la variable si encodée, sinon (surlignage) son libellé.
-  const previewValues = Object.fromEntries(vars.filter((v) => v.key).map((v) => [v.key, (v.defaultValue ?? '').trim()])) as Record<string, string>
-  // Surlignage coché : chaque variable en gras (valeur par défaut ou libellé — sans guillemets).
-  // Décoché : rendu FIDÈLE au document final (variable sans valeur = vide).
-  const previewInner = hlVars
-    ? (t.body ?? '').replace(new RegExp(PLACEHOLDER_RE.source, 'g'), (_m: string, k1: string, k2: string) => {
-        const k = k1 ?? k2
-        const v = vars.find((x) => x.key === k)
-        const shown = (v?.defaultValue ?? '').trim() || v?.label || k
-        return `<b style="color:#8D1D2C;background:#F9EEF0;padding:0 3px;border-radius:3px">${escapeHtml(shown)}</b>`
-      })
-    : mergeDocStrict(expandDocCharts(t.body ?? '', previewValues), previewValues)
-  const previewHtml = applyLayout(layout, previewInner)   // contenu habillé de la mise en page
-
-  const detect = () => {
-    const have = new Set(vars.map((v) => v.key))
-    const found = keysInBody(t.body ?? '')
-    const add = found.filter((k) => !have.has(k)).map((k) => ({ key: k, label: k, source: 'manual', required: false }))
-    if (add.length) setVars([...vars, ...add])
-    else if (found.length) window.alert('Toutes les variables du corps sont déjà listées.')
-    else window.alert('Aucune variable trouvée dans le corps. Placez-les entre accolades, par ex. {nom} ou {{nom}}.')
-  }
-  const save = async () => {
-    if (busy) return
-    if (!(t.name ?? '').trim()) { window.alert('Donnez un nom au modèle.'); return }
-    setBusy(true)
-    await saveTemplate(t.id ?? null, { name: t.name, typeId: t.typeId ?? null, body: t.body ?? '', stageLabel: t.stageLabel ?? '', variables: vars })
-    setBusy(false)
-    onSaved()
-  }
-
-  return (
-    <Modal onClose={onClose} width="min(1600px, 80vw)">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <div style={{ fontSize: '19px', fontWeight: 600 }}>{t.id ? 'Éditer le modèle' : 'Nouveau modèle'}</div>
-          <button onClick={() => setShowGuide((v) => !v)} title="À quoi sert chaque champ ?" aria-label="Aide"
-            style={{ width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (showGuide ? ACCENT : 'rgba(35,34,32,.28)'), background: showGuide ? ACCENT : '#fff', color: showGuide ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '12px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
-        </div>
-        <button onClick={onClose} aria-label="Fermer" style={{ ...btn(), fontSize: '16px' }}>✕</button>
-      </div>
-      {showGuide && (
-        <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 12, padding: '14px 16px', marginBottom: 16, fontSize: '12.5px', lineHeight: 1.6, color: '#4A4458' }}>
-          <div style={{ fontWeight: 700, color: '#3E2E5C', marginBottom: 6 }}>À quoi sert un modèle — et pourquoi relier quoi ?</div>
-          <p style={{ margin: '0 0 8px' }}>Un <b>modèle</b> est un document type (contrat, attestation, courrier…) que le CRM <b>personnalise automatiquement</b> pour chaque candidat. On le prépare une fois, on le réutilise à l'infini.</p>
-          <ul style={{ margin: '0 0 8px', paddingLeft: 18 }}>
-            <li style={{ marginBottom: 4 }}><b>Nom</b> — juste pour vous y retrouver dans la liste.</li>
-            <li style={{ marginBottom: 4 }}><b>Type (Lexique)</b> — le <b>classeur</b> où seront rangés les documents générés (ex. « Contrats »). Sert à les filtrer et les retrouver. <i>« ＋ Créer un type… »</i> pour en ajouter un.</li>
-            <li style={{ marginBottom: 4 }}><b>Étape rattachée</b> — si vous liez le modèle à une <b>étape du parcours</b>, un bouton <b>« Générer »</b> apparaît directement sur la fiche du candidat <b>à cette étape</b> (génération 1-clic au bon moment). Sinon, génération manuelle depuis l'onglet Documents.</li>
-            <li style={{ marginBottom: 4 }}><b>Corps</b> — le <b>texte</b> du document, avec des <b>variables</b> entre accolades, ex. <code style={{ background: '#EFE9F6', borderRadius: 4, padding: '1px 5px' }}>{'{nom_prospect}'}</code>. Pas besoin de gérer le style ici : la <b>mise en page</b> (logo, polices, en-tête/pied) est commune à tous les documents et se règle dans <b>Paramètres → Mise en page</b> ; l'aperçu de droite montre déjà votre texte habillé.</li>
-            <li><b>Variables</b> — les « trous » remplis <b>automatiquement</b> (nom, zone, date…) ou <b>à la main</b> à la génération. Détail via le petit <i>i</i> plus bas.</li>
-          </ul>
-          <p style={{ margin: 0 }}><b>En résumé :</b> on relie un modèle à un <b>Type</b> pour le <b>classer</b>, et à une <b>Étape</b> pour le <b>générer au bon moment</b> — le reste (les valeurs) est rempli tout seul.</p>
-        </div>
-      )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 20, alignItems: 'start' }}>
-      <div style={{ minWidth: 0 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
-        <div><label style={label}>Nom du modèle</label><input style={input} value={t.name ?? ''} onChange={(e) => set({ name: e.target.value })} placeholder="ex. Contrat de franchise" /></div>
-        <div><label style={label}>Type (Lexique)</label>
-          <select style={{ ...input, appearance: 'auto' }} value={t.typeId ?? ''} onChange={(e) => { if (e.target.value === '__new') void createType(); else set({ typeId: e.target.value ? parseInt(e.target.value, 10) : null }) }}>
-            <option value="">— Aucun —</option>
-            {typeList.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
-            <option value="__new">＋ Créer un type…</option>
-          </select>
-        </div>
-      </div>
-      <div style={{ marginBottom: 14 }}>
-        <label style={label}>Étape rattachée (génération 1-clic depuis la fiche candidat)</label>
-        <select style={{ ...input, appearance: 'auto' }} value={t.stageLabel ?? ''} onChange={(e) => set({ stageLabel: e.target.value })}>
-          <option value="">— Aucune (génération manuelle) —</option>
-          {stages.map((s, i) => <option key={i} value={s.name}>{s.name}</option>)}
-        </select>
-      </div>
-      <div style={{ marginBottom: 10 }}>
-        <label style={label}>Corps du document (HTML, variables entre <code style={{ background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>{'{ }'}</code> ou <code style={{ background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>{'{{ }}'}</code>)</label>
-        <textarea ref={bodyRef} value={t.body ?? ''} onChange={(e) => set({ body: e.target.value })} spellCheck={false}
-          style={{ ...input, minHeight: 160, fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', fontSize: '12.5px', lineHeight: 1.5, resize: 'vertical' }} />
-      </div>
-      {/* Insertion assistée */}
-      <div style={{ marginBottom: 14 }}>
-        <div style={{ fontSize: '11px', color: '#8A847C', marginBottom: 6 }}>Insérer une variable (clic → ajoutée au curseur et à la liste) :</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {PALETTE.map((it) => (
-            <button key={it.value} type="button" title={it.label} onClick={() => insertVar(it)}
-              style={{ fontSize: '11px', background: '#F4EFE8', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 6, padding: '3px 9px', cursor: 'pointer', fontFamily: FONT }}>
-              {it.label.replace(/^[^—]*—\s*/, '')}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-          <label style={{ ...label, marginBottom: 0 }}>Variables de fusion</label>
-          <button onClick={() => setShowInfo((v) => !v)} aria-label="Comment fonctionnent les variables ?" title="Comment ça fonctionne ?"
-            style={{ width: 18, height: 18, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (showInfo ? ACCENT : 'rgba(35,34,32,.28)'), background: showInfo ? ACCENT : '#fff', color: showInfo ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '11px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
-        </div>
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <button onClick={() => setShowDetect((v) => !v)} aria-label="À quoi sert « Détecter » ?" title="À quoi sert « Détecter dans le corps » ?"
-            style={{ width: 18, height: 18, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (showDetect ? ACCENT : 'rgba(35,34,32,.28)'), background: showDetect ? ACCENT : '#fff', color: showDetect ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '11px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
-          <button onClick={detect} title="Scanne le corps et liste automatiquement les variables trouvées" style={btn()}>Détecter dans le corps</button>
-          <button onClick={() => setVars([...vars, { key: '', label: '', source: 'manual', required: false }])} title="Ajouter une variable à la main" style={btn()}>+ Variable</button>
-        </div>
-      </div>
-      {showDetect && (
-        <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '12px 15px', marginBottom: 14, fontSize: '12.5px', lineHeight: 1.6, color: '#5C5950' }}>
-          <div style={{ fontWeight: 600, color: '#232220', marginBottom: 5 }}>« Détecter dans le corps » — comment ça marche</div>
-          <p style={{ margin: '0 0 6px' }}>Le bouton <b>lit le corps du document</b>, repère toutes les variables entre accolades — <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{clé}'}</code> ou <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{{clé}}'}</code> — et <b>ajoute à la liste celles qui n'y sont pas encore</b> (source « saisie manuelle » par défaut).</p>
-          <p style={{ margin: 0 }}>Le réflexe : tapez d'abord votre texte avec ses <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{variables}'}</code>, puis cliquez <b>Détecter</b> → tout se liste d'un coup ; il ne reste qu'à choisir la <b>source</b> de chacune. Les variables déjà listées ne sont pas dupliquées.</p>
-        </div>
-      )}
-      {showInfo && (
-        <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '14px 16px', marginBottom: 14, fontSize: '12.5px', lineHeight: 1.6, color: '#5C5950' }}>
-          <div style={{ fontWeight: 600, color: '#232220', marginBottom: 6 }}>Comment fonctionnent les variables ?</div>
-          <p style={{ margin: '0 0 8px' }}>Une variable est un « trou » dans le document que le CRM remplit automatiquement pour chaque prospect. Trois étapes :</p>
-          <ol style={{ margin: '0 0 10px', paddingLeft: 18 }}>
-            <li style={{ marginBottom: 3 }}>Dans le <b>corps</b>, écrivez la variable entre accolades, ex. <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{nom_prospect}'}</code>.</li>
-            <li style={{ marginBottom: 3 }}>Cliquez <b>« Détecter dans le corps »</b> : chaque variable trouvée s'ajoute à la liste ci-dessous.</li>
-            <li>Choisissez la <b>source</b> de chaque variable (colonne du milieu) — d'où vient la valeur.</li>
-          </ol>
-          <div style={{ fontWeight: 600, color: '#232220', margin: '0 0 4px' }}>Les sources possibles</div>
-          <ul style={{ margin: '0 0 10px', paddingLeft: 18 }}>
-            <li><b>Saisie manuelle</b> — vous tapez la valeur au moment de générer le document.</li>
-            <li><b>Prospect — nom / emplacement / étape</b> — repris automatiquement de la fiche du prospect.</li>
-            <li><b>Date du jour</b> — la date de génération.</li>
-            <li><b>Consultant connecté</b> — votre nom.</li>
-          </ul>
-          <p style={{ margin: '0 0 8px' }}>À la génération, chaque <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{clé}'}</code> du corps est remplacé par sa valeur. La <b>clé</b> doit être identique dans le corps et dans la liste. Les accolades simples <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{ }'}</code> et doubles <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{{ }}'}</code> fonctionnent toutes les deux.</p>
-          <p style={{ margin: 0 }}>La case <b>« obligatoire »</b> rend la variable indispensable : la génération est <b>bloquée</b> tant qu'elle n'est pas remplie (utile pour ne jamais oublier le nom, la date…).</p>
-        </div>
-      )}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
-        {vars.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Aucune variable. « Détecter » scanne le corps, ou ajoutez-en manuellement.</div>}
-        {vars.map((v, i) => (
-          <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr auto auto', gap: 8, alignItems: 'center' }}>
-            <input value={v.key} onChange={(e) => setVars(vars.map((x, j) => j === i ? { ...x, key: e.target.value } : x))} placeholder="clé (ex. nom_prospect)" style={{ ...input, padding: '8px 10px', fontSize: '12.5px' }} />
-            <input value={v.label} onChange={(e) => setVars(vars.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} placeholder="libellé" style={{ ...input, padding: '8px 10px', fontSize: '12.5px' }} />
-            <select value={v.source} onChange={(e) => setVars(vars.map((x, j) => j === i ? { ...x, source: e.target.value } : x))} style={{ ...input, padding: '8px 10px', fontSize: '12.5px', appearance: 'auto' }}>
-              {SOURCES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </select>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11.5px', color: '#5C5950' }} title="Obligatoire : bloque la génération tant que la variable n'est pas remplie">
-              <input type="checkbox" checked={v.required} onChange={(e) => setVars(vars.map((x, j) => j === i ? { ...x, required: e.target.checked } : x))} /> obligatoire
-            </label>
-            <button onClick={() => setVars(vars.filter((_, j) => j !== i))} title="Retirer" style={{ ...btn(), color: ACCENT }}>✕</button>
-          </div>
-        ))}
-      </div>
-      <TemplateAnnexes templateId={value.id} initial={value.annexes} />
-      </div>{/* fin colonne gauche */}
-      <div className="crm-doc-preview" style={{ minWidth: 0, position: 'sticky', top: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-          <label style={{ ...label, marginBottom: 0 }}>Aperçu en direct</label>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', color: '#5C5950', cursor: 'pointer' }} title="Affiche les variables en gras/surligné pour vérifier qu'elles sont bien placées">
-            <input type="checkbox" checked={hlVars} onChange={(e) => setHlVars(e.target.checked)} /> Surligner les variables
-          </label>
-        </div>
-        <iframe title="aperçu-modèle" srcDoc={previewHtml || '<p style="color:#B8B2A8;font-family:sans-serif">Le rendu du document s\'affiche ici…</p>'} sandbox="" style={{ width: '100%', height: 'min(72vh, 640px)', border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
-        <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6 }}>Surlignage coché : chaque variable montre sa valeur par défaut (ou son libellé). Décoché : rendu fidèle au document final.</div>
-      </div>
-      </div>{/* fin grille 2 colonnes */}
-      <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
-        <button onClick={save} disabled={busy} style={{ ...primary, flex: 1, padding: 13, opacity: busy ? 0.7 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer le modèle'}</button>
-        <button onClick={onClose} style={{ ...btn(), padding: '13px 22px', borderRadius: 999 }}>Annuler</button>
-      </div>
-    </Modal>
-  )
-}
-
-// ---------- Annexes attachées à un modèle (ex. annexes d'un DIP) ----------
-function TemplateAnnexes({ templateId, initial }: { templateId?: number; initial?: TemplateFile[] }) {
-  const [files, setFiles] = useState<TemplateFile[]>(initial ?? [])
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0]
-    if (!f || !templateId) return
-    setBusy(true); setErr(null)
-    const r = await uploadTemplateFile(templateId, f)
-    setBusy(false)
-    if (inputRef.current) inputRef.current.value = ''
-    if (r.id == null) { setErr(r.error ?? 'Échec du téléversement.'); return }
-    setFiles(await listTemplateFiles(templateId))
-  }
-  const del = async (id: number) => {
-    if (!window.confirm('Retirer cette annexe du modèle ?')) return
-    if (await deleteTemplateFile(id)) setFiles((xs) => xs.filter((x) => x.id !== id))
-  }
-
-  return (
-    <div style={{ marginTop: 16, background: '#F9F6F1', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 15px' }}>
-      <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 3 }}>📎 Annexes du document</div>
-      <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 10 }}>Fichiers joints automatiquement au document (ex. les annexes d'un DIP) — envoyés avec lui, en pièces jointes séparées, dans l'e-mail d'étape.</div>
-      {!templateId ? (
-        <div style={{ fontSize: '12.5px', color: '#9A6B1F', background: '#FBF3E6', border: '1px solid rgba(180,120,30,.25)', borderRadius: 8, padding: '9px 11px' }}>Enregistrez d'abord le modèle (bouton ci-dessous) pour pouvoir lui attacher des annexes.</div>
-      ) : (
-        <>
-          {files.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', marginBottom: 8 }}>Aucune annexe pour l'instant.</div>}
-          {files.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
-              {files.map((f) => (
-                <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 8, padding: '7px 10px' }}>
-                  <span style={{ fontSize: '14px' }}>📄</span>
-                  <a href={f.fileUrl} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: '#232220', textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</a>
-                  <button onClick={() => del(f.id)} title="Retirer" style={{ ...btn(), color: ACCENT, padding: '3px 8px' }}>✕</button>
-                </div>
-              ))}
-            </div>
-          )}
-          <input ref={inputRef} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.docx" onChange={onPick} style={{ display: 'none' }} />
-          <button onClick={() => inputRef.current?.click()} disabled={busy} style={{ ...btn(), opacity: busy ? 0.6 : 1 }}>{busy ? 'Téléversement…' : '＋ Ajouter une annexe'}</button>
-          {err && <div style={{ fontSize: '12px', color: ACCENT, marginTop: 8 }}>{err}</div>}
-        </>
-      )}
-    </div>
-  )
-}
-
-// ---------- Generation (individual publipostage) ----------
-// Aperçu A4 mis à l'échelle pour tenir dans la fenêtre (fit-to-window).
-// « Ajuster largeur » = pleine largeur + défilement vertical ; « Page entière » = tout visible.
 export function FitPreview({ html, simple }: { html: string; simple?: boolean }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLIFrameElement>(null)

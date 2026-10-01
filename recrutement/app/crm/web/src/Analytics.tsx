@@ -157,8 +157,8 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
   return (
     <div style={{ animation: 'crmUp .3s ease' }}>
       <div style={{ marginBottom: 22 }}>
-        <p style={eyebrow}>Pilotage</p>
-        <h1 style={h1}>Analyse</h1>
+        <p style={eyebrow}>En détail</p>
+        <h2 style={{ ...h1, fontSize: '24px' }}>Volumes, étapes et motifs</h2>
         <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: '8px 0 0', maxWidth: '60ch' }}>Vue d'ensemble du recrutement : volume par emplacement, progression et clôtures par étape, motifs d'abandon et coûts.</p>
       </div>
 

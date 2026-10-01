@@ -22,8 +22,8 @@ const fsel: React.CSSProperties = { fontFamily: "'Gotham',-apple-system,system-u
 
 type View = 'parcours' | 'rendezvous' | 'messagerie' | 'analyse'
 
-export default function Dashboard({ candidates, stages, unread, userName, campaigns = [], ready = true, reminders = [], onOpenCandidate, onReminderDone, goto }: {
-  candidates: Candidate[]; stages: Stage[]; unread: number; userName: string; campaigns?: Campaign[]; ready?: boolean
+export default function Dashboard({ candidates, stages, unread, userName, reminders = [], onOpenCandidate, onReminderDone, goto }: {
+  candidates: Candidate[]; stages: Stage[]; unread: number; userName: string
   reminders?: Reminder[]
   onOpenCandidate: (idx: number) => void
   onReminderDone?: (id: number) => void
@@ -61,17 +61,6 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
     return reminders.filter((r) => toDate(r.dueAt).getTime() <= endOfDay.getTime()).slice(0, 6)
   }, [reminders])
 
-  // --- Résumé du parcours candidat (filtrable : période / localisation / campagne) ---
-  const [period, setPeriod] = useState('all')
-  const [loc, setLoc] = useState('all')
-  const [camp, setCamp] = useState('all')
-  const locations = useMemo(() => [...new Set(candidates.map((c) => c.zone).filter(Boolean))].sort(), [candidates])
-
-  const pDays = PERIODS.find((p) => p.key === period)?.days ?? null
-  const stats = useHomeStats(candidates, stages, campaigns, pDays, loc, camp)
-  // Tuile ouverte : routée par hash (#accueil/<tuile>) — le retour navigateur
-  // referme la vue détaillée, les filtres restent en mémoire ici.
-  const [tile, navTile] = useTileRoute()
 
   const Card = ({ big, label, tone, onClick }: { big: React.ReactNode; label: string; tone?: string; onClick?: () => void }) => (
     <button onClick={onClick} disabled={!onClick} style={{ flex: '1 1 150px', textAlign: 'left', background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '16px 18px', cursor: onClick ? 'pointer' : 'default', fontFamily: 'inherit', boxShadow: '0 1px 2px rgba(28,59,46,.04)' }}>
@@ -79,11 +68,6 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
       <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{label}</div>
     </button>
   )
-
-  if (tile) {
-    return <TileDetail tile={tile} stats={stats} periodDays={pDays} candidates={candidates} campaigns={campaigns}
-      onBack={() => navTile(null)} onOpenCandidate={onOpenCandidate} />
-  }
 
   return (
     <div style={{ animation: 'crmUp .3s ease' }}>
@@ -107,38 +91,10 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
           désormais. Les rappels échus restent listés dans « Actions requises »
           plus bas. */}
 
-      {/* ===== 6 tuiles analytiques (2 par ligne) — cliquables ===== */}
-      <section style={{ marginBottom: 24 }}>
-        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-          <div>
-            <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }}>Vue d'ensemble</p>
-            <h2 style={{ fontSize: '19px', fontWeight: 400, letterSpacing: '-.01em', margin: '3px 0 0' }}>Les 6 indicateurs du recrutement</h2>
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <select value={period} onChange={(e) => setPeriod(e.target.value)} style={fsel} title="Période">{PERIODS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select>
-            <select value={loc} onChange={(e) => setLoc(e.target.value)} style={fsel} title="Localisation souhaitée"><option value="all">Toutes localisations</option>{locations.map((l) => <option key={l} value={l}>{l}</option>)}</select>
-            <select value={camp} onChange={(e) => setCamp(e.target.value)} style={fsel} title="Campagne d'origine"><option value="all">Toutes campagnes</option>{campaigns.map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}</select>
-          </div>
-        </div>
-        <HomeTileGrid stats={stats} ready={ready} periodDays={pDays} onOpen={(k) => navTile(k)} />
-      </section>
+      {/* Les six indicateurs ont déménagé dans Analyse : l'Accueil ne répond
+          plus qu'à « qu'est-ce que je fais aujourd'hui ? ». */}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 18 }}>
-        {/* Aujourd'hui */}
-        <Panel title="🗓 Aujourd'hui" action={{ label: 'Tout voir', on: () => goto('rendezvous') }}>
-          {today.length === 0
-            ? <Empty>Aucun rendez-vous aujourd'hui.</Empty>
-            : today.map((a) => (
-              <Row key={a.id} onClick={() => goto('rendezvous')}>
-                <span style={{ flex: '0 0 auto', fontSize: '14px', fontWeight: 600, color: ACCENT, minWidth: 46 }}>{fmtTime(toDate(a.startsAt))}</span>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.title}</span>
-                  {(a.prospect || a.location) && <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{[a.prospect, a.location].filter(Boolean).join(' · ')}</span>}
-                </span>
-              </Row>
-            ))}
-        </Panel>
-
         {/* Actions requises — rappels internes d'abord (les plus en retard en
             tête, cf. tri du serveur), puis les blocages du parcours. */}
         <Panel title="🚨 Actions requises" count={actions.length + dueReminders.length}>
@@ -197,22 +153,27 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
             })}
         </Panel>
 
-        {/* Prochains rendez-vous */}
-        <Panel title="⏭ Prochains rendez-vous" action={{ label: 'Agenda', on: () => goto('rendezvous') }}>
-          {upcoming.length === 0
+        {/* UN panneau de rendez-vous : ceux du jour en tête, puis les
+            suivants. Deux panneaux pour la même liste coupée en deux, c'était
+            un de trop. */}
+        <Panel title="🗓 Rendez-vous" count={today.length || undefined} action={{ label: 'Agenda', on: () => goto('rendezvous') }}>
+          {today.length === 0 && upcoming.length === 0
             ? <Empty>Aucun rendez-vous à venir.</Empty>
-            : upcoming.map((a) => (
-              <Row key={a.id} onClick={() => goto('rendezvous')}>
-                <span style={{ flex: '0 0 auto', textAlign: 'center', minWidth: 52 }}>
-                  <span style={{ display: 'block', fontSize: '11px', color: '#8A847C', textTransform: 'capitalize' }}>{fmtDay(toDate(a.startsAt))}</span>
-                  <span style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, color: ACCENT }}>{fmtTime(toDate(a.startsAt))}</span>
-                </span>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.title}</span>
-                  {a.prospect && <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C' }}>{a.prospect}</span>}
-                </span>
-              </Row>
-            ))}
+            : [...today, ...upcoming].map((a) => {
+              const auj = a.startsAt.slice(0, 10) === todayKey
+              return (
+                <Row key={a.id} onClick={() => goto('rendezvous')}>
+                  <span style={{ flex: '0 0 auto', textAlign: 'center', minWidth: 58 }}>
+                    <span style={{ display: 'block', fontSize: '11px', color: auj ? ACCENT : '#8A847C', fontWeight: auj ? 700 : 400, textTransform: 'capitalize' }}>{auj ? "Aujourd'hui" : fmtDay(toDate(a.startsAt))}</span>
+                    <span style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, color: ACCENT }}>{fmtTime(toDate(a.startsAt))}</span>
+                  </span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.title}</span>
+                    {(a.prospect || a.location) && <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{[a.prospect, a.location].filter(Boolean).join(' · ')}</span>}
+                  </span>
+                </Row>
+              )
+            })}
         </Panel>
       </div>
     </div>
@@ -235,4 +196,54 @@ function Row({ children, onClick }: { children: React.ReactNode; onClick?: () =>
 }
 function Empty({ children }: { children: React.ReactNode }) {
   return <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '14px 8px', textAlign: 'center' }}>{children}</div>
+}
+
+/**
+ * Les six indicateurs du recrutement (tuiles cliquables + vue détaillée).
+ * Vivaient sur l'Accueil ; ils ouvrent désormais l'écran Analyse, où l'on
+ * vient justement pour les chiffres. La vue détaillée remplace l'écran
+ * (enfants compris) et se referme avec le retour navigateur.
+ */
+export function Indicateurs({ candidates, stages, campaigns = [], ready = true, onOpenCandidate, children }: {
+  candidates: Candidate[]; stages: Stage[]; campaigns?: Campaign[]; ready?: boolean
+  onOpenCandidate: (idx: number) => void
+  children?: React.ReactNode
+}) {
+  // --- Résumé du parcours candidat (filtrable : période / localisation / campagne) ---
+  const [period, setPeriod] = useState('all')
+  const [loc, setLoc] = useState('all')
+  const [camp, setCamp] = useState('all')
+  const locations = useMemo(() => [...new Set(candidates.map((c) => c.zone).filter(Boolean))].sort(), [candidates])
+
+  const pDays = PERIODS.find((p) => p.key === period)?.days ?? null
+  const stats = useHomeStats(candidates, stages, campaigns, pDays, loc, camp)
+  // Tuile ouverte : routée par hash (#accueil/<tuile>) — le retour navigateur
+  // referme la vue détaillée, les filtres restent en mémoire ici.
+  const [tile, navTile] = useTileRoute()
+
+  if (tile) {
+    return <TileDetail tile={tile} stats={stats} periodDays={pDays} candidates={candidates} campaigns={campaigns}
+      onBack={() => navTile(null)} onOpenCandidate={onOpenCandidate} />
+  }
+  return (
+    <>
+      <section style={{ marginBottom: 24 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+          <div>
+            <p style={{ fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, margin: '0 0 10px' }}>Pilotage</p>
+            <h1 style={{ fontWeight: 400, fontSize: '32px', lineHeight: 1.1, letterSpacing: '-.02em', margin: 0 }}>Analyse</h1>
+            <p style={{ fontSize: '14px', color: '#8A847C', margin: '8px 0 0' }}>Les six indicateurs du recrutement — cliquez une tuile pour le détail.</p>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <select value={period} onChange={(e) => setPeriod(e.target.value)} style={fsel} title="Période">{PERIODS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select>
+            <select value={loc} onChange={(e) => setLoc(e.target.value)} style={fsel} title="Localisation souhaitée"><option value="all">Toutes localisations</option>{locations.map((l) => <option key={l} value={l}>{l}</option>)}</select>
+            <select value={camp} onChange={(e) => setCamp(e.target.value)} style={fsel} title="Campagne d'origine"><option value="all">Toutes campagnes</option>{campaigns.map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}</select>
+          </div>
+        </div>
+        <HomeTileGrid stats={stats} ready={ready} periodDays={pDays} onOpen={(k) => navTile(k)} />
+      </section>
+
+      {children}
+    </>
+  )
 }

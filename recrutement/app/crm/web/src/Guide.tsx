@@ -9,102 +9,82 @@ type Group = { icon: string; title: string; view?: string; intro?: string; items
 /** Base de connaissance — « comment fonctionne le CRM », interrogeable. */
 const GUIDE: Group[] = [
   {
-    icon: '🏠', title: 'Accueil (cockpit)', view: 'accueil',
-    intro: "Votre tableau de bord d'ouverture : ce qu'il faut faire aujourd'hui, en un coup d'œil.",
+    icon: '🏠', title: 'Accueil', view: 'accueil',
+    intro: "Ce qu'il faut faire aujourd'hui : les actions requises et les rendez-vous.",
     items: [
-      { q: "À quoi sert la page d'accueil ?", a: "Elle regroupe les rendez-vous du jour, les actions requises (candidats en attente, blocages, sans e-mail), les messages non lus et les chiffres clés. C'est le point de départ chaque matin.", where: 'Onglet Accueil' },
-      { q: 'Comment chercher une fonction ou un candidat rapidement ?', a: "Utilisez la barre de recherche globale en haut : elle cherche dans les candidats, les e-mails, les documents et les modèles. Tapez un nom, un objet, un mot.", where: 'Barre supérieure', kw: 'recherche globale search trouver' },
+      { q: "À quoi sert la page d'accueil ?", a: "Quatre compteurs (candidats en cours, en attente, RDV du jour, e-mails non lus), les « Actions requises » (rappels échus, étapes bloquées, e-mails manquants) et les rendez-vous à venir. « 📞 Traiter » ouvre la fiche du candidat. Les indicateurs chiffrés sont dans Analyse.", where: 'Onglet Accueil', kw: 'accueil cockpit actions requises rappels journee' },
+      { q: 'Comment chercher une fonction ou un candidat rapidement ?', a: "La barre de recherche en haut cherche dans les candidats, les e-mails, les documents et les modèles. Dans le Parcours, le champ « Chercher » filtre aussi la liste (notes comprises).", where: 'Barre supérieure', kw: 'recherche globale search trouver' },
     ],
   },
   {
-    icon: '👤', title: 'Candidats & parcours', view: 'parcours',
-    intro: "Le pipeline : chaque candidat avance d'étape en étape jusqu'à la signature.",
+    icon: '👤', title: 'Parcours & fiche candidat', view: 'parcours',
+    intro: "Une ligne par candidat ; la fiche, toujours la même, est le seul endroit où l'on fait avancer un dossier.",
     items: [
-      { q: 'Comment fonctionne le parcours (pipeline) ?', a: "Chaque candidat a une étape courante. Vous le faites avancer en validant l'étape ; le CRM peut alors envoyer automatiquement l'e-mail correspondant et proposer un rendez-vous.", where: 'Onglet Candidats', kw: 'pipeline etape stage colonnes' },
-      { q: 'Comment voir toute la fiche d’un candidat ?', a: "Cliquez sur l'avatar (ou le nom) du candidat : sa fiche complète s'ouvre avec des onglets (informations, financement, expérience…) reprises du portail.", where: 'Carte candidat → avatar', kw: 'fiche profil onglets donnees portail' },
-      { q: 'Comment clôturer / abandonner un candidat ?', a: "Bouton de clôture sur la fiche : vous choisissez un motif d'abandon dans la liste déroulante et une note. Le candidat est archivé et le motif alimente les statistiques.", where: 'Fiche candidat → Clôturer', kw: 'abandon perdu cloture motif archiver' },
+      { q: 'Que montrent les filtres En cours · Dormants · Tous · Arrêtés ?', a: "En cours = un rappel posé, une étape franchie ou un mouvement depuis moins de 30 jours. Dormants = rien de tout cela. Tous = tous les dossiers ouverts. Arrêtés = les parcours arrêtés ou aboutis (les anciennes Archives) ; la fiche se rouvre d'un clic.", where: 'Parcours', kw: 'vivant dormant arretes archives filtre' },
+      { q: 'Comment écrire à plusieurs candidats ?', a: "Filtrez la liste (périmètre, lieu, recherche) puis « ✉ Écrire à ces N » : un seul composeur, e-mail ou SMS, dans la langue de chacun. Les candidats sans adresse sont nommés avant l'envoi.", where: 'Parcours → Écrire à ces N', kw: 'groupe diffusion newsletter sms plusieurs repertoire' },
+      { q: 'Comment faire avancer un candidat ?', a: "Ouvrez sa fiche : « Valider l'étape » en bas (grisé avec sa raison s'il manque une pièce requise). L'e-mail de l'étape s'affiche en aperçu avant de partir.", where: 'Fiche → Valider l’étape', kw: 'valider etape avancer pipeline' },
+      { q: 'Comment consigner un appel ?', a: "« 📞 Appel » dans le fil de la fiche : vous dites ce qui s'est passé (a répondu, en attente, pas de réponse) et le CRM pose la relance suivante.", where: 'Fiche → Fil → Appel', kw: 'appel telephone relance rappel' },
+      { q: 'Écrire, renvoyer, rendez-vous : quelle différence ?', a: "« ✉️ Écrire » (en haut de la fiche) = un message libre. « ↻ Renvoyer l'e-mail » = le message de l'étape. « 📅 Rendez-vous » = la fenêtre de rendez-vous, qui envoie UNE confirmation au candidat (avec le .ics).", where: 'Fiche', kw: 'ecrire renvoyer email rendez-vous message' },
+      { q: 'Comment arrêter un parcours ?', a: "« ⛔ Arrêter le parcours » (toujours en bas à droite de la fiche) : motif, note, et e-mail facultatif au candidat. L'onglet « Le garder autrement » laisse le parcours ouvert avec un statut (Newsletter, À recontacter…).", where: 'Fiche → Arrêter le parcours', kw: 'abandon arreter cloturer motif garder autrement' },
+      { q: 'Dans quelle langue part le courrier ?', a: "Dans celle du candidat (FR, NL ou EN), réglée sur sa fiche (onglet Profil). Les modèles s'écrivent en français ; leurs traductions se relisent dans Paramètres → Étapes du parcours → 2. Envois → 🌐 Traductions.", where: 'Fiche → Profil', kw: 'langue neerlandais anglais traduction nl en' },
     ],
   },
   {
-    icon: '✉️', title: 'Étapes & e-mails au candidat',
-    intro: "À chaque passage d'étape, un e-mail personnalisé peut partir automatiquement.",
+    icon: '📍', title: 'Emplacements', view: 'locations',
+    intro: "Deux vues du même onglet : qui vise quel lieu, et la gestion des lieux eux-mêmes.",
     items: [
-      { q: 'Comment envoyer un e-mail à une étape ?', a: "Validez l'étape : si un modèle d'e-mail y est associé et que l'e-mail est configuré, un aperçu s'affiche. Vous vérifiez, puis vous envoyez.", where: 'Fiche candidat → valider l’étape', kw: 'e-mail etape envoi automatique modele' },
-      { q: 'Que sont les variables { … } dans les e-mails ?', a: "Des champs remplis automatiquement : {nom}, {zone}, {email_recruteur}, {representant}… Le CRM les remplace par les vraies valeurs du candidat au moment de l'envoi.", kw: 'variables fusion accolades personnalisation' },
-      { q: 'Puis-je voir l’e-mail avant qu’il parte ?', a: "Oui : un aperçu s'affiche avant l'envoi. Une bascule « Rendu / Texte » montre l'e-mail habillé de la charte, tel que le candidat le recevra.", kw: 'apercu previsualiser rendu avant envoi' },
-      { q: 'Comment joindre des PDF à un e-mail d’étape ?', a: "Les annexes PDF fixes de l'étape sont jointes automatiquement, ainsi que les PDF de préparation de l'étape suivante.", where: 'Paramètres → Étapes / annexes', kw: 'annexes pieces jointes pdf preparation' },
+      { q: 'Où voir les candidats d’un emplacement ?', a: "Emplacements → « Candidats par emplacement » : une tuile par lieu, avec chaque candidat et son étape, « Écrire aux N candidats », Archiver ou Libérer le lieu.", where: 'Emplacements', kw: 'localisation lieu tuile candidats ecrire' },
+      { q: 'Comment gérer les emplacements ?', a: "Emplacements → « Gérer les emplacements » : liste, fiche avec photo et études de marché, dossiers d'implantation (🖨 complet ou 1 page).", where: 'Emplacements → Gérer', kw: 'emplacements opportunites points vente photo archiver portail dossier' },
+      { q: 'Comment retenir le candidat final d’un lieu ?', a: "Depuis sa fiche, « ★ Retenir pour <lieu> » : l'emplacement lui est attribué et archivé, les autres candidats du lieu sont prévenus (ou gardés ouverts, au choix).", where: 'Fiche → Retenir', kw: 'retenir attribuer emplacement final' },
     ],
   },
   {
-    icon: '📄', title: 'Documents & modèles', view: 'documents',
-    intro: "Créez des modèles réutilisables, générez le document d'un candidat, classez tout dans le Lexique.",
+    icon: '📄', title: 'Documents', view: 'documents',
+    intro: "Générer le document d'un candidat et retrouver tout ce qui a été produit ou reçu.",
     items: [
-      { q: 'Comment créer un modèle de document ?', a: "Onglet Documents → Modèles → Nouveau modèle. Écrivez le texte avec des variables entre accolades, choisissez un Type (classeur), et éventuellement rattachez-le à une étape.", where: 'Documents → Modèles', kw: 'modele template creer contrat attestation' },
-      { q: 'Comment générer un document pour un candidat ?', a: "Bouton Générer : choisissez le prospect, les variables se remplissent seules, l'aperçu s'affiche en grand (ajuster largeur / page entière). Puis « Générer & classer » ou export PDF.", where: 'Documents → Générer', kw: 'generer document pdf apercu fit' },
-      { q: 'C’est quoi le « Type (Lexique) » ?', a: "Le classeur où sont rangés les documents générés (ex. Contrats). Il sert à filtrer et retrouver. Vous pouvez en créer un à la volée avec « ＋ Créer un type… ».", kw: 'type lexique classer categorie' },
-      { q: 'Où se règle le design (logo, marges) des documents ?', a: "Dans Paramètres → Mise en page des documents : c'est le « papier à en-tête » commun. Les modèles ne contiennent que le texte ; la mise en page s'applique à la génération et au PDF.", where: 'Paramètres → Mise en page des documents', kw: 'design charte gabarit en-tete logo css' },
-      { q: 'Comment faire signer un document (DocuSign) ?', a: "Depuis un document généré, l'envoi à la signature électronique se fait en un clic si DocuSign est configuré dans les Paramètres.", kw: 'signature docusign electronique signer' },
+      { q: 'Comment générer un document pour un candidat ?', a: "Documents → Modèles → Générer (ou en un clic depuis la fiche si le modèle est relié à l'étape). Les variables se remplissent seules.", where: 'Documents → Modèles', kw: 'generer document pdf apercu contrat dip' },
+      { q: 'Où créer ou modifier un modèle ?', a: "Dans Paramètres → Documents & mise en page — un seul éditeur, avec les étapes liées. Le papier à en-tête et l'habillage des e-mails s'y règlent aussi.", where: 'Paramètres → Documents & mise en page', kw: 'modele template creer editer mise en page charte' },
+      { q: 'Comment faire signer un document (DocuSign) ?', a: "Depuis un document généré, l'envoi à la signature électronique se fait en un clic si DocuSign est configuré (Paramètres → Intégrations).", kw: 'signature docusign electronique signer' },
+    ],
+  },
+  {
+    icon: '📅', title: 'Rendez-vous', view: 'rendezvous',
+    intro: "L'agenda des rendez-vous, synchronisé avec Google.",
+    items: [
+      { q: 'Comment prendre un rendez-vous ?', a: "Depuis la fiche (« 📅 Rendez-vous ») ou l'onglet Rendez-vous. Le candidat reçoit une confirmation dans sa langue, avec le .ics et les annexes choisies.", where: 'Fiche → Rendez-vous', kw: 'rdv rendez-vous prise agenda ics invitation' },
+      { q: 'Comment connecter Google Agenda ?', a: "Paramètres → Intégrations → Google : compte de service, ID de l'agenda, test de connexion. Le bouton « ⚙ Google Agenda » de l'onglet Rendez-vous y mène.", where: 'Paramètres → Intégrations', kw: 'google agenda calendar compte service connexion' },
+      { q: 'Où gérer les lieux de rendez-vous ?', a: "Paramètres → Paramètres généraux → Lieux de rendez-vous (nom, adresse, responsable de site).", where: 'Paramètres → Paramètres généraux', kw: 'lieux adresse centrale pilote franchise' },
     ],
   },
   {
     icon: '💬', title: 'Messagerie', view: 'messagerie',
-    intro: "Tous les e-mails, envoyés et reçus, réunis et reliés aux candidats.",
+    intro: "Tous les e-mails, envoyés et reçus, reliés aux candidats.",
     items: [
-      { q: 'Comment recevoir les réponses des candidats ?', a: "Activez la réception IMAP dans les Paramètres (elle réutilise les identifiants e-mail). Les réponses apparaissent dans la Messagerie, reliées au candidat.", where: 'Paramètres → E-mail (IMAP)', kw: 'imap reception reponses relever' },
-      { q: 'À quoi servent les dossiers et étiquettes ?', a: "Les e-mails se classent par Étape et par étiquette. Vous pouvez tagguer un e-mail et filtrer par dossier pour vous y retrouver.", kw: 'dossiers etiquettes tags classer filtrer' },
-      { q: 'Comment savoir s’il y a un e-mail non lu ?', a: "L'icône Messagerie passe en apricot quand un e-mail reçu n'est pas lu.", kw: 'non lu notification apricot pastille' },
+      { q: 'Comment recevoir les réponses des candidats ?', a: "Paramètres → Intégrations → E-mail : activez la réception IMAP (mêmes identifiants) et l'intervalle d'actualisation. Le bouton « ⚙ E-mail » de la Messagerie y mène.", where: 'Paramètres → Intégrations → E-mail', kw: 'imap reception reponses relever actualisation' },
       { q: 'Puis-je supprimer un e-mail ?', a: "On ne supprime pas : on masque. L'e-mail sort de la vue mais reste conservé.", kw: 'supprimer masquer cacher archive' },
     ],
   },
   {
-    icon: '📅', title: 'Rendez-vous & Google Agenda', view: 'rendezvous',
-    intro: "Prenez les RDV, envoyez l'invitation au candidat, synchronisez votre agenda Google.",
-    items: [
-      { q: 'Comment prendre un rendez-vous ?', a: "Onglet Rendez-vous (ou depuis une étape qui en demande un). Choisissez la date, la durée, le lieu et l'étape suivante. Le candidat reçoit une invitation .ics.", where: 'Onglet Rendez-vous', kw: 'rdv rendez-vous prise agenda ics invitation' },
-      { q: 'Comment connecter Google Agenda ?', a: "Paramètres → Google — Agenda & adresses : collez le compte de service, l'ID de l'agenda, et testez la connexion. Vous pouvez aussi copier les RDV dans un 2e agenda.", where: 'Paramètres → Google', kw: 'google agenda calendar compte service connexion' },
-      { q: 'Une couleur différente par candidat, c’est possible ?', a: "Oui : dans les Paramètres Google, associez une couleur à chaque candidat ; les événements Google prennent cette couleur.", kw: 'couleur candidat colorId agenda' },
-      { q: 'Comment gérer les lieux de rendez-vous ?', a: "Les lieux (Centrale, Magasin Pilote, Franchisé…) se définissent avec un nom + une adresse. Avec une clé Google Maps, l'adresse se complète automatiquement en tapant.", where: 'Paramètres → Google → Lieux', kw: 'lieux adresse places autocompletion maps centrale pilote franchise' },
-      { q: 'Les candidats reçoivent-ils un rappel ?', a: "Oui : un rappel automatique part la veille (J-1) pour les rendez-vous à venir.", kw: 'rappel reminder j-1 veille automatique' },
-    ],
-  },
-  {
-    icon: '🏬', title: 'Emplacements', view: 'emplacements',
-    intro: "Les opportunités / points de vente présentés aux candidats sur le portail.",
-    items: [
-      { q: 'Comment gérer les emplacements ?', a: "Onglet Emplacements : liste et fiche (drawer) avec photo. Vous pouvez archiver un emplacement pour le retirer du portail sans le supprimer.", where: 'Onglet Emplacements', kw: 'emplacements opportunites points vente photo archiver portail' },
-    ],
-  },
-  {
-    icon: '🏗️', title: 'Implantations', view: 'implantations',
-    intro: "Le dossier financier et technique d'un point de vente : identification, adresse, surfaces, bail, plan de CA.",
-    items: [
-      { q: 'Comment est structuré un dossier d’implantation ?', a: "Cinq sections en accordéon (Identification, Adresse & zone de chalandise, Surfaces, Bail & occupation, Plan de CA), chacune avec un badge « rempli x/y ». La barre en tête d'écran donne la complétude globale du dossier.", where: 'Paramètres → Localisation', kw: 'implantation dossier sections accordeon complete' },
-      { q: 'Que veulent dire Budget, Apport, Endettement, Plafond ?', a: "Budget reconstitué = coût total du projet, calculé depuis les postes du dossier. Apport exigé = la part que le candidat finance sur fonds propres. Endettement = la part financée par emprunt, en % du budget — à comparer au Plafond fixé par le réseau (réglé dans le Référentiel). Le détail est aussi accessible via le bouton « i » à côté de « Le dossier en un œil ».", where: 'Implantations → Le dossier en un œil', kw: 'budget apport endettement plafond financement jargon' },
-      { q: 'Où se réglent les valeurs communes à toutes les implantations ?', a: "Dans le Référentiel réseau (verrouillé, accessible depuis le raccourci en bas de la synthèse) : il fixe les règles partagées, pour ne pas les ressaisir dossier par dossier.", where: 'Implantations → Référentiel réseau', kw: 'referentiel reseau verrouille commun' },
-    ],
-  },
-  {
     icon: '📊', title: 'Analyse', view: 'analyse',
-    intro: "Les indicateurs de recrutement.",
+    intro: "Les chiffres du recrutement.",
     items: [
-      { q: 'Que montre le tableau d’analyse ?', a: "Les leads par emplacement, les clôtures par étape, les motifs d'abandon et les coûts de recrutement. De quoi piloter le tunnel.", where: 'Onglet Analyse', kw: 'analyse statistiques dashboard leads clotures motifs couts' },
+      { q: 'Que montre l’écran Analyse ?', a: "En tête, les six indicateurs du recrutement (filtrables par période, lieu, campagne ; cliquez une tuile pour le détail), puis les leads par emplacement, les arrêts par étape, les motifs et les coûts.", where: 'Onglet Analyse', kw: 'analyse statistiques indicateurs tuiles leads clotures motifs couts' },
+    ],
+  },
+  {
+    icon: '🏗️', title: 'Implantations',
+    intro: "Le dossier financier et technique d'un point de vente (menu du compte → Implantations).",
+    items: [
+      { q: 'Comment est structuré un dossier d’implantation ?', a: "Implantation, Investissement, Exploitation : le référentiel réseau sert de base, un devis ou une facture le remplace ligne à ligne. « Dossier complet » et « Dossier 1 page » produisent le PDF pour le banquier.", where: 'Menu du compte → Implantations', kw: 'implantation dossier budget apport endettement pdf banquier' },
     ],
   },
   {
     icon: '⚙️', title: 'Paramètres', view: 'settings',
-    intro: "Tout se configure ici : e-mail, Google, IA, contacts, mises en page, notifications.",
+    intro: "Six onglets ; chaque réglage n'existe qu'à un seul endroit. La recherche en tête des Paramètres trouve un réglage par mot-clé.",
     items: [
-      { q: 'Comment configurer l’envoi d’e-mails ?', a: "Paramètres → E-mail : serveur SMTP (hôte, port, identifiants, expéditeur). Une fois configuré, les e-mails d'étape partent automatiquement.", where: 'Paramètres → E-mail', kw: 'smtp e-mail envoi configurer expediteur' },
-      { q: 'Comment habiller les e-mails à la charte ?', a: "Paramètres → Mise en page des e-mails : gabarit HTML compatible messageries, aperçu en direct, et un interrupteur pour activer/désactiver l'habillage. {{contenu}} = le texte, {{logo}} = le logo.", where: 'Paramètres → Mise en page des e-mails', kw: 'e-mail html charte gabarit design logo' },
-      { q: 'Où mettre la clé IA (Anthropic) ?', a: "Paramètres → Intelligence artificielle : la clé permet de lire et résumer les documents téléversés. Le reste du CRM marche sans.", where: 'Paramètres → IA', kw: 'ia intelligence artificielle anthropic cle document' },
-      { q: 'Où renseigner les contacts (recruteur, marque) ?', a: "Paramètres → Contacts : ces informations alimentent les variables des e-mails ({email_recruteur}, {representant}…).", kw: 'contacts recruteur representant marque variables' },
-    ],
-  },
-  {
-    icon: '🔔', title: 'Notifications',
-    intro: "Être prévenu même quand le CRM est fermé.",
-    items: [
-      { q: 'Comment activer les notifications ?', a: "Paramètres → Notifications : activez le navigateur, puis le Web Push pour être notifié même l'application fermée. Astuce : nécessite le CRM en HTTPS.", where: 'Paramètres → Notifications', kw: 'notifications push navigateur web push https' },
+      { q: 'Où est quoi ?', a: "Étapes du parcours (e-mails, pièces, rendez-vous, phases, traductions) · Formulaires · Espace candidat & page franchise · Documents & mise en page (modèles, papier, e-mails) · Paramètres généraux (contacts, lieux, motifs d'arrêt, leads sans réponse, campagnes) · Intégrations (e-mail, SMS, Google, IA, DocuSign).", kw: 'parametres onglets reglages ou' },
+      { q: 'Comment configurer les SMS ?', a: "Paramètres → Intégrations → SMS (SMSAPI) : jeton OAuth avec la permission « sms », plateforme .com ou .pl selon le compte, et la Belgique autorisée dans les pays d'envoi.", where: 'Paramètres → Intégrations → SMS', kw: 'sms smsapi jeton pays 101 112' },
+      { q: 'Comment activer les notifications ?', a: "Paramètres → Paramètres généraux → Notifications : navigateur puis Web Push pour être prévenu même CRM fermé (HTTPS requis).", where: 'Paramètres → Paramètres généraux', kw: 'notifications push navigateur web push https' },
     ],
   },
   {
