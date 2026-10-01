@@ -84,6 +84,19 @@
   fixe pour désépingler) ; une note est **privée par défaut**, ✨ Corriger
   disponible. Les notes internes du fil partent en `direction: 'sortant'` et
   `channel: 'note'` n'est jamais compté comme e-mail non lu.
+- **Un seul geste par intention** sur la fiche : « ✉️ Écrire » (en-tête) =
+  message libre (`Compose`) ; « ↻ Renvoyer l'e-mail » (Fil) = le message de
+  l'étape ; « 📞 Appel » (Fil) ouvre « Que s'est-il passé ? » dans la carte
+  Prochaine étape — l'issue est consignée ET la relance posée. Les anciens
+  boutons « Répondu / Sans réponse » (une note, pas de suite) ont disparu.
+- **Confirmation de rendez-vous : une seule.** `POST /appointments` reçoit
+  `notifyCandidate` (+ `attachDocumentIds`) ; le serveur envoie la
+  confirmation (dans sa langue, .ics + annexes) et répond `notified`. Le CRM
+  n'envoie plus rien lui-même : le candidat recevait deux e-mails.
+- Retirés car morts : onglet « Relances » de l'étape (moteur éteint), « Date
+  proposée du rendez-vous », « En attente du candidat », Paramètres →
+  « Localisation » (doublon de l'écran Implantations), Archives → « Archivés
+  auto ».
 - Toutes les étapes se consultent depuis le rail, y compris **à venir**
   (préparer ses pièces, envoyer son message en avance).
 - `wizCand` (fiche affichée) et `s.openCand` (données) doivent rester égaux :

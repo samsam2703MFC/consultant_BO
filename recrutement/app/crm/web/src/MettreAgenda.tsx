@@ -21,7 +21,6 @@ const VERT = '#1A6629'
 const AMBRE = '#8A6215'
 const VIOLET = '#4B3F7A'
 const MUT = '#8A847C'
-const BD = 'rgba(35,34,32,.1)'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 
 export type TypeRdv = 'physique' | 'telephone' | 'visio'
@@ -142,9 +141,3 @@ export function MettreAgenda({ creneau, telephone, dejaPose, onPoser, onVoir }: 
 
 /** Le libellé « lundi 24 août à 11h00 » d'un créneau lu. */
 export const libelleCreneau = (c: CreneauLu) => frJour(c.date) + (c.heure ? ` à ${c.heure.replace(':', 'h')}` : '')
-
-/** Bordure et fond de la réponse porteuse d'un créneau, selon son état. */
-export const teinteCreneau = (pose: boolean): React.CSSProperties =>
-  pose ? { borderColor: 'rgba(26,102,41,.3)', background: '#FCFEFC' } : { borderColor: 'rgba(141,29,44,.28)', background: '#FDFBFA' }
-
-export const BORDURE = BD

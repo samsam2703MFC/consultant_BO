@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, AGE_BRACKETS, type Stage, type Candidate, type Note, type Zone, type DocState,
-  initials, zoneShort, docLabel, clamp, avatar, status, chip, isSuccessClosure, isAbandoned, stopStage,
-  freshness, freshTip, nowDb, sinceLabel, lastTouch,
-  isCandidat, isContact, basculeIdx,
+  initials, docLabel, clamp, avatar, isSuccessClosure, stopStage,
+  freshness, freshTip, nowDb,
+  isContact, basculeIdx,
   normalizePhases, DEFAULT_PHASES, lireCreneau, STATUTS_GARDER, GARDER_AUCUN } from './data'
 import { dueLabel } from './Priority'
 import { ChoixLangue, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
@@ -18,14 +18,13 @@ import { ImmersionForm } from './ImmersionForm'
 import { MettreAgenda, libelleCreneau } from './MettreAgenda'
 import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
-import ParcoursBar, { ParcoursLegende } from './ParcoursBar'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, archiveOpportunity, libererOpportunity, saveAppointment, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, deleteStageFile, listMessages, listTemplates, saveTemplate, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupLogs, followupReactivate, followupNext, listReminders, reminderDone, createReminder, type Reminder, type FollowupNext, type FollowupLog, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
-import { resolveDocValues, mergeDoc, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, docFileName, expandDocCharts } from './docmerge'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, archiveOpportunity, libererOpportunity, saveAppointment, createAppointmentNotify, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type ApptType, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
+import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
-import Documents, { FitPreview, printAsPdf } from './Documents'
+import Documents from './Documents'
 import { tplStageLinks } from './DocSettings'
 import Appointments from './Appointments'
 import Dashboard from './Dashboard'
@@ -38,7 +37,7 @@ import SettingsGuide from './SettingsGuide'
 import FormFillModal from './FormFill'
 import { listImmersions, type ImmersionDay } from './api'
 import Consultants from './Consultants'
-import FrDateTimeInput, { FrDateInput } from './FrDateTimeInput'
+import FrDateTimeInput from './FrDateTimeInput'
 import Implantations from './Implantations'
 import EcrireGroupe from './EcrireGroupe'
 import RetenirCandidat from './RetenirCandidat'
@@ -59,7 +58,7 @@ const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; 
 type View = 'accueil' | 'parcours' | 'repertoire' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'archives' | 'analyse' | 'settings' | 'implantations'
 
 // ---- onglets du back office « Paramètres » (#3) ----
-type SettingsTab = 'etapes' | SettingsHubTab | 'consultants' | 'localisation'
+type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
 // `adminOnly` : onglet réservé aux administrateurs (gestion des consultants + journal).
 const SETTINGS_TABS: { key: SettingsTab; label: string; icon: React.ReactNode; adminOnly?: boolean }[] = [
   { key: 'etapes', label: 'Étapes du parcours', icon: <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></> },
@@ -69,7 +68,6 @@ const SETTINGS_TABS: { key: SettingsTab; label: string; icon: React.ReactNode; a
   { key: 'general', label: 'Paramètres généraux', icon: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></> },
   { key: 'integrations', label: 'Intégrations', icon: <><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></> },
   { key: 'autres', label: 'Autres paramètres', icon: <><path d="M12 2 2 7l10 5 10-5-10-5Z" /><path d="m2 17 10 5 10-5" /><path d="m2 12 10 5 10-5" /></> },
-  { key: 'localisation', label: 'Localisation', icon: <><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></> },
   { key: 'consultants', label: 'Consultants', adminOnly: true, icon: <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></> },
 ]
 
@@ -80,7 +78,9 @@ const STAGE_TABS = [
   { t: 'Envois', d: 'Canaux de notification et modèle d’e-mail' },
   { t: 'Attendus', d: 'Documents à fournir, annexes, micro-modules' },
   { t: 'Rendez-vous', d: 'Rendez-vous requis à cette étape' },
-  { t: 'Relances', d: 'Relances automatiques et délais d’inactivité' },
+  // « Relances » retirée : le moteur qui lisait ses réglages (rappel avant
+  // l'échéance) est éteint depuis longtemps — on réglait des envois qui ne
+  // partaient jamais. Une relance = un rappel posé sur la fiche.
 ]
 /** Canaux prévenant le candidat à la validation d'une étape. */
 const STAGE_CANAUX = [
@@ -272,10 +272,6 @@ const CLOSURE_TEMPLATES: { name: string; subject: string; body: string }[] = [
     body: "Bonjour {prenom},\n\nComme convenu, nous mettons votre dossier en pause. Recontactez-nous dès que vous souhaiterez reprendre votre projet : nous serons ravis de poursuivre l'aventure avec vous.\n\nBien à vous,\nL'équipe L'Atelier By" },
 ]
 
-/** Écrans du wizard de la modale d'étape. 'ask' = la question d'entrée ;
- *  'dossier' = tout l'écran d'un coup (consultation d'une étape validée). */
-type StageStep = 'ask' | 'valider' | 'rdv' | 'contact' | 'dossier'
-
 interface State {
   view: View
   openIdx: number | null
@@ -295,9 +291,6 @@ interface State {
 }
 
 const today = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
-
-/** Identifie un candidat pour le suivi « déjà vu » : e-mail, ou nom à défaut. */
-const candKey = (c: { email?: string; name: string }) => (c.email || c.name).trim().toLowerCase()
 
 /** Libellé d'un emplacement, identique à celui de l'écran Emplacements. */
 // Libellé canonique d'un emplacement — IDENTIQUE partout (menu Localisation,
@@ -330,8 +323,6 @@ export default function App() {
   const [quickNote, setQuickNote] = useState(false)
   const navRef = useRef<HTMLDivElement>(null)
   const acctRef = useRef<HTMLDivElement>(null)
-  // Zone « Ajouter une annotation » : focalisée et centrée à l'ouverture de la fiche.
-  const noteRef = useRef<HTMLTextAreaElement>(null)
   // Mini bouton ✨ « Corriger » : correction orthographe + mise en forme par l'IA.
   const [notePolishing, setNotePolishing] = useState(false)
   // 🖨 Document de suivi : rendu d'impression dédié + annexes PDF fusionnées.
@@ -376,19 +367,6 @@ export default function App() {
   const [stageModules, setStageModules] = useState<StageModule[]>([])
   const reloadStageModules = () => { listStageModules().then(setStageModules) }
   const [unread, setUnread] = useState(0)
-  const [candInfoOpen, setCandInfoOpen] = useState(false)
-  /** Déplier le bloc identité à la prochaine ouverture de fiche (sinon replié). */
-  const openInfoRef = useRef(false)
-  /** Étape CONSULTÉE dans la fiche (barre de parcours). null = l'étape en
-   *  cours. Consulter n'avance pas le candidat : c'est une lecture. */
-  const [ficheStep, setFicheStep] = useState<number | null>(null)
-  /** Candidat déplié en pleine page (parcours guidé). Le tiroir reste pour le
-   *  détail ; ici on travaille l'étape, au large, sans rien recouvrir. */
-  // Chatbox : messages candidats non lus (badge 💬 du pipeline, clé = e-mail) —
-  // rafraîchi une fois connecté, puis à l'ouverture ET à la fermeture d'une
-  // fiche (l'ouverture acquitte). Avant la connexion : 401, on ne tente rien.
-  // Relances : prochaine échéance par candidat (« ⏰ J-x », étapes actives seulement).
-  const [fuNext, setFuNext] = useState<Record<string, FollowupNext>>({})
   // « Ouvrir l'implantation » depuis la modale d'un emplacement : le dossier
   // à sélectionner en arrivant sur l'écran Implantations.
   const [implFocus, setImplFocus] = useState<string | null>(null)
@@ -408,9 +386,6 @@ export default function App() {
   const [openStageEmail, setOpenStageEmail] = useState<number | null>(null)
   const [templates, setTemplates] = useState<DocTemplate[]>([])
   const [genBusy, setGenBusy] = useState(false)
-  // Panneau d'étape → documents reliés : modèle ouvert dans la visionneuse + saisies manuelles.
-  const [openDocTpl, setOpenDocTpl] = useState<number | null>(null)
-  const [docVals, setDocVals] = useState<Record<string, string>>({})
   // Bloc « Appel au candidat » de la modale d'étape : anti-double-clic.
   const [callBusy, setCallBusy] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('etapes')
@@ -433,14 +408,11 @@ export default function App() {
   const [search, setSearch] = useState('')
   const [searchResults, setSearchResults] = useState<SearchResult[]>([])
   const [candAppts, setCandAppts] = useState<Appointment[]>([])
-  const [candFuLogs, setCandFuLogs] = useState<FollowupLog[]>([])
   /** Jeton d'évaluation d'immersion présent dans l'URL, lu une seule fois. */
   const [jetonImmersion] = useState(() => /[#&]immersion=([^&]+)/.exec(window.location.hash)?.[1] ?? '')
   const [candFormAnswers, setCandFormAnswers] = useState<FormAnswerSet[]>([])
   /** Journées d'immersion du candidat ouvert — document interne, jamais exposé au candidat. */
   const [candImmersions, setCandImmersions] = useState<ImmersionDay[]>([])
-  // Module déplié dans la modale « Étape en cours » (menu déroulant des réponses).
-  const [stageModalModuleOpen, setStageModalModuleOpen] = useState<number | null>(null)
   // Visionneuse des réponses d'un formulaire (clic sur une pastille verte).
   const [answersView, setAnswersView] = useState<{ cand: string; set: FormAnswerSet } | null>(null)
   const openAnswers = async (candName: string, email: string, formId: number) => {
@@ -455,30 +427,9 @@ export default function App() {
   // le candidat n'a pas répondu en ligne, on remplit le formulaire à sa place
   // depuis la modale de validation d'étape.
   const [formFill, setFormFill] = useState<{ form: CrmForm; email: string; cand: string } | null>(null)
-  // Périmètre du pipeline. « Suivi » (défaut) = la définition commerciale des
-  // candidats en suivi : les A et B y sont toujours, les C et D seulement quand
-  // leur rappel arrive à échéance — entre deux rappels, un C dort et n'a rien à
-  // faire dans la liste de travail. Les non classés restent visibles : les
-  // masquer les rendrait introuvables, donc jamais classables. « Tous » lève la
-  // règle pour retrouver n'importe quel dossier actif.
-  // Contacts à appeler : dans quel ordre décrocher son téléphone. Par priorité
-  // (les A d'abord) quand on rappelle les meilleurs dossiers, par localisation
-  // quand on traite une région d'un coup. Le filtre isole une localisation.
-  // '' = toutes · '-' = les contacts pas encore classés · sinon le code du palier.
-  // Suite d'étape : date ET heure du prochain contact convenu avec le candidat
-  // (« YYYY-MM-DDTHH:mm »). L'heure compte autant que le jour : « il rappelle
-  // jeudi » ne dit pas s'il faut être joignable le matin ou en fin de journée.
-  const [nextContactDate, setNextContactDate] = useState('')
-  const [nextBusy, setNextBusy] = useState(false)
-  // Wizard de la modale d'étape. On ouvre toujours sur la question « on passe à
-  // l'étape suivante ? » : la réponse décide de ce qui s'affiche, au lieu de
-  // dérouler trois hauteurs d'écran pour atteindre le rendez-vous ou le rappel.
-  // Une étape déjà validée (ou un parcours clos) saute la question : il n'y a
-  // rien à décider, on ouvre directement le dossier.
   // Wizard du panneau d'étape : neuf blocs sur un seul rouleau, personne ne
   // les lisait jusqu'en bas. On repart de la première halte à chaque ouverture.
   const [stageTab, setStageTab] = useState(0)
-  const nextDateRef = useRef<HTMLInputElement>(null)
   /** Rappel traité : après le contact téléphonique, l'e-mail de la priorité est
    *  proposé dans la foulée — sauf s'il est déjà parti à ce candidat. */
   const onReminderDone = (id: number) => {
@@ -506,11 +457,7 @@ export default function App() {
   const [complet, setComplet] = useState<Record<string, string>>({})
   const [completBusy, setCompletBusy] = useState(false)
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
-  // Indicateur e-mail par candidat : ensemble des candidats ayant au moins un
-  // e-mail reçu NON LU. La ligne du Suivi candidats affiche l'icône Mail apricot
-  // tant qu'un e-mail n'a pas été ouvert ; l'icône disparaît une fois lu.
-  // `msgFocus` = candidat vers lequel ouvrir la messagerie au clic sur l'icône.
-  const [unreadMailCands, setUnreadMailCands] = useState<Set<string>>(new Set())
+  // `msgFocus` = candidat vers lequel ouvrir la messagerie (null = toutes).
   const [msgFocus, setMsgFocus] = useState<string | null>(null)
   // Arrêt du parcours : e-mail d'information au candidat (template prédéfini, éditable).
   const [stopMail, setStopMail] = useState(false)
@@ -530,13 +477,6 @@ export default function App() {
   const [stopTpl, setStopTpl] = useState('')
   const [stopSubject, setStopSubject] = useState('')
   const [stopBody, setStopBody] = useState('')
-  const refreshUnreadMail = () => {
-    listMessages().then((r) => setUnreadMailCands(new Set(
-      r.messages.filter((m) => m.direction === 'entrant' && m.channel !== 'note' && m.read === false && m.prospect).map((m) => m.prospect as string),
-    )))
-  }
-  /** Ouvre la messagerie filtrée sur la conversation du candidat. */
-  const openCandidateMail = (name: string) => { setMsgFocus(name); set({ view: 'messagerie', openIdx: null, openCand: null }) }
 
   /** Ouvre la fiche du candidat et, par-dessus, la fenêtre d'arrêt (barre de
    *  commande « Arrêter le parcours… »). */
@@ -594,8 +534,6 @@ export default function App() {
       setGarderStatut(STATUTS_GARDER.some((x) => x.value === cd?.leadStatus) ? (cd?.leadStatus ?? '') : '')
     }
   }, [s.showClosure, s.openCand])
-  // Visionneuse de documents du panneau d'étape : repartir fermée à chaque ouverture.
-  useEffect(() => { setOpenDocTpl(null); setDocVals({}) }, [s.stageModalOpen, s.viewStage, s.openCand])
   useEffect(() => { setStageTab(0) }, [s.openIdx])
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -615,14 +553,6 @@ export default function App() {
   const N = s.stages.length
   const set = (patch: Partial<State> | ((st: State) => Partial<State>)) =>
     setS((st) => ({ ...st, ...(typeof patch === 'function' ? patch(st) : patch) }))
-
-  /** Écran d'appartenance d'une fiche : un contact ouvert depuis la recherche
-   *  ou la barre de commande doit poser sa liste sur « Contacts », pas sur le
-   *  pipeline où il ne figure pas. */
-  /* Un seul écran pour les personnes : leur ligne. « Avant l'appel » et
-     « après l'appel » étaient deux écrans pour un même dossier — on ouvrait
-     l'un en cherchant l'autre. */
-  const viewOf = (_idx: number): View => 'parcours'
 
   // Applique un état relu du serveur SANS le réenregistrer aussitôt : le prochain
   // passage de l'effet d'autosave est neutralisé (voir skipSave). Toute relecture
@@ -738,41 +668,12 @@ export default function App() {
     reloadStageFiles()
     reloadStageModules()
     listAnsweredForms().then(setAnsweredForms)
-    refreshUnreadMail()
     listTemplates().then(setTemplates)
   }, [auth])
   const doLogout = async () => { await logout(); loaded.current = false; setUser(null); setAuth('out') }
 
-  // ---- pastille « nouveaux candidats » ----
-  // Un candidat compte comme nouveau tant que l'onglet Candidats n'a pas été
-  // ouvert depuis son arrivée. Le suivi est propre à chaque consultant et vit
-  // dans son navigateur : rien à stocker en base, rien à synchroniser.
-  const seenStore = `crm.seenCandidates.${user?.email ?? ''}`
-  const [seen, setSeen] = useState<Set<string>>(() => new Set())
-  const seenReady = useRef(false)
-  const markSeen = (list: Candidate[]) => {
-    const all = new Set(list.map(candKey))
-    setSeen(all)
-    try { localStorage.setItem(seenStore, JSON.stringify([...all])) } catch { /* navigation privée */ }
-  }
-  // Première ouverture : les candidats déjà présents ne sont pas « nouveaux ».
-  useEffect(() => {
-    if (auth !== 'in' || !user || !loaded.current || seenReady.current) return
-    let stored: string[] | null = null
-    try { const raw = localStorage.getItem(seenStore); if (raw) stored = JSON.parse(raw) } catch { /* ignore */ }
-    if (stored) setSeen(new Set(stored)); else markSeen(s.candidates)
-    seenReady.current = true
-  }, [auth, user, s.candidates])
-  // Ouvrir la section vaut lecture.
-  useEffect(() => {
-    if (!seenReady.current || s.view !== 'parcours') return
-    markSeen(s.candidates)
-  }, [s.view, s.candidates])
-  // Revenir sur le Suivi candidats réévalue l'indicateur e-mail non lu : après
-  // avoir ouvert les e-mails dans la Messagerie, l'icône apricot disparaît.
   useEffect(() => {
     if (s.view !== 'parcours') return
-    refreshUnreadMail()
     // Entrer dans le suivi recharge la liste depuis le serveur : les candidats
     // du formulaire landing y apparaissent aussitôt (bug « ne remontent pas »).
     if (!editingRef.current) getState().then(applyIfChanged)
@@ -786,7 +687,6 @@ export default function App() {
     // d'écran « Prévenir », la case ne doit donc pas y être cochée d'office.
     setStopMail(closureKind === 'stop' && !!(cd?.email && settings?.smtpConfigured))
   }, [s.showClosure, closureKind])
-  const newCandidates = seenReady.current ? s.candidates.filter((c) => !seen.has(candKey(c))).length : 0
   // Toujours le dernier état sous la main : l'enregistrement re-déclenché après
   // celui en vol part avec les modifications les plus récentes, jamais périmées.
   const stateForSaveRef = useRef({ stages: s.stages, candidates: s.candidates, zones: s.zones })
@@ -869,7 +769,6 @@ export default function App() {
       reloadStageFiles()
       reloadStageModules()
       listAnsweredForms().then(setAnsweredForms)
-      refreshUnreadMail()
     }
     window.addEventListener('focus', onFocus)
     // Rafraîchissement périodique : les candidats arrivés par le formulaire de la
@@ -889,7 +788,6 @@ export default function App() {
         try { new Notification("L'Atelier By — nouvel e-mail", { body: `${n} e-mail(s) reçu(s) non lu(s).`, tag: 'crm-mail' }) } catch { /* ignore */ }
       }
       prevUnread.current = n; setUnread(n)
-      if (s.view === 'parcours') refreshUnreadMail()   // garde l'icône Mail des lignes à jour
     }) }
     refresh()
     const iv = setInterval(refresh, 90000)
@@ -902,12 +800,9 @@ export default function App() {
       if (el) try { (el as HTMLElement).scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }) } catch { /* anciens navigateurs */ }
     }
   }, [auth, s.view])
-  // Replier la fiche d'infos + charger les e-mails du candidat à l'ouverture.
+  // Charger les e-mails du candidat à l'ouverture.
   useEffect(() => {
-    // …sauf si on vient justement d'y être envoyé (rail « Arrivée », deeplink) :
-    // sans ce relais, l'effet refermait le bloc dans le même rendu que l'ouverture.
-    setCandInfoOpen(openInfoRef.current); openInfoRef.current = false
-    setOpenStageEmail(null); setFicheStep(null)
+    setOpenStageEmail(null)
     const c = s.openCand != null ? s.candidates[s.openCand] : null
     if (c?.name) {
       listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))
@@ -1102,42 +997,9 @@ export default function App() {
   ficheNomRef.current = s.openCand != null ? s.candidates[s.openCand]?.name ?? null : null
   const rafraichirFil = (nom: string) => listMessages({ prospect: nom }).then((r) => { if (ficheNomRef.current === nom) setCandMsgs(r.messages) })
 
-  const submitNote = () => {
-    const t = s.noteDraft.trim(); if (!t) return
-    const priv = s.notePrivate
-    // Signée par le consultant réellement connecté (et non « Vous ») : la note
-    // reste attribuable une fois relue par un autre membre de l'équipe.
-    const author = user?.name || user?.email || 'Consultant'
-    // Rattachée à l'étape affichée dans le panneau : l'étape passée en
-    // consultation si c'est le cas, sinon l'étape où en est le candidat.
-    const stageIdx = cd ? (s.viewStage != null ? clamp(s.viewStage, N) : clamp(cd.stageIdx, N)) : null
-    patchCand((c) => { c.notes = [{ text: t, private: priv, author, date: "à l'instant", stageIdx } as Note, ...c.notes]; c.lastActivityAt = nowDb() })
-    set({ noteDraft: '', notePrivate: true })
-  }
   // Épingle / désépingle une annotation. Une note étoilée est mise à part
   // (section « épinglées ») ; la retirer la renvoie dans le fil d'activité.
   const toggleNoteStar = (idx: number) => patchCand((c) => { c.notes = c.notes.map((n, i) => (i === idx ? { ...n, starred: !n.starred } : n)) })
-  /** Consigne un appel téléphonique depuis la modale d'étape : chaque clic crée
-   *  une NOUVELLE note publique typée (pas un toggle) dans le fil de suivi —
-   *  mêmes règles (édition, épingle) que n'importe quelle note publique. */
-  const logCall = (sub: 'repondu' | 'sans_reponse') => {
-    if (!cd || callBusy) return
-    setCallBusy(true)
-    const author = user?.name || user?.email || 'Consultant'
-    const stageIdx = s.viewStage != null ? clamp(s.viewStage, N) : clamp(cd.stageIdx, N)
-    const stageName = s.stages[stageIdx]?.name ?? ''
-    const now = new Date()
-    const date = now.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + now.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
-    const text = `📞 Appel au candidat — ${sub === 'repondu' ? 'Réponse obtenue' : 'Pas de réponse'} — étape : ${stageName}`
-    // Un appel sans réponse est un mouvement lui aussi : le candidat n'a rien
-    // fait, mais nous si — et c'est notre travail que le compteur mesure.
-    patchCand((c) => { c.notes = [{ text, private: false, author, date, stageIdx, type: 'appel', subType: sub } as Note, ...c.notes]; c.lastActivityAt = nowDb() })
-    const nom = cd.name
-    void soldeRappels(nom).then((suffixe) => {
-      showFlash(true, (sub === 'repondu' ? `Appel consigné : ${nom} a répondu.` : `Appel consigné : pas de réponse de ${nom}.`) + suffixe)
-    })
-    window.setTimeout(() => setCallBusy(false), 700)
-  }
   /**
    * Ouvre l'aperçu de l'e-mail de l'étape pour le candidat (variables résolues),
    * prêt à l'envoi. Renvoie true si l'aperçu s'affiche, false sinon (pas d'e-mail
@@ -1326,7 +1188,6 @@ export default function App() {
     else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status}. À vérifier dans Messagerie.`)
     else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)
     listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))   // rafraîchir l'indicateur ✉
-    refreshUnreadMail()                                                    // maj de l'icône Mail de la ligne du candidat
   }
   /** Génère (et éventuellement envoie à signer) un modèle d'étape pour un candidat, en 1 clic. */
   const genStageDoc = async (c: Candidate, stageName: string, tpl: DocTemplate, sign: boolean, manual?: Record<string, string>) => {
@@ -1722,11 +1583,6 @@ export default function App() {
   const cd = ci == null ? null : s.candidates[ci]
   const csidx = cd ? clamp(cd.stageIdx, N) : 0
   const mStage = cd ? s.stages[csidx] : null
-  // Étape AFFICHÉE dans le panneau : une étape passée en consultation/édition
-  // (viewStage) ou l'étape en cours. La progression du candidat ne bouge pas.
-  const msidx = s.viewStage != null ? clamp(s.viewStage, N) : csidx
-  const vStage = cd ? s.stages[msidx] : null
-  const viewingPast = !!cd && s.viewStage != null && msidx !== csidx
   let missingReq = 0
   if (cd && mStage) mStage.docs.forEach((d) => { const ds = cd.docState[csidx + '|' + d.name]; if (d.required && !(ds && ds.received)) missingReq++ })
   // Micro-modules requis non validés par le candidat : un questionnaire marqué
@@ -1741,22 +1597,8 @@ export default function App() {
     if (!candFormAnswers.some((a) => a.formId === fid)) missingReqMods++
   })
   const candClosed = cd?.closed ?? false
-  const atLast = cd ? csidx >= N - 1 && !candClosed : false
-  // Ce qui peut réellement partir depuis l'étape en cours : un canal impossible
-  // est barré avec son motif plutôt que d'échouer après le clic. Même règle que
-  // la modale de renvoi — c'est la même question posée au même endroit.
-  const wizHasForm = !!cd && stageModules.some((m) => m.stageIdx === csidx && m.enabled && m.moduleKey === 'questionnaire'
-    && Number((m.config as { formId?: number } | null)?.formId ?? 0) > 0)
   // Étape bloquante : ni document ni module requis ne doit manquer pour avancer.
   const blockedByReq = !!(cd && mStage && mStage.blocking && (missingReq + missingReqMods) > 0)
-  const canAdvance = cd ? csidx < N - 1 && !blockedByReq && !candClosed : false
-  const canClose = atLast && !blockedByReq
-  const advanceHint = blockedByReq
-    ? `Étape bloquante : ${[missingReq ? `${missingReq} document(s) requis` : '', missingReqMods ? `${missingReqMods} formulaire(s) requis` : ''].filter(Boolean).join(' et ')} manquant(s).`
-    : ''
-  // « En attente » ne compte que les candidats encore en course : un parcours
-  // arrêté n'attend plus rien de personne.
-  const countWaiting = s.candidates.filter((c) => !isAbandoned(c) && c.waiting && s.stages[clamp(c.stageIdx, N)].blocking).length
   // Localisations proposées dans la fiche candidat : emplacements réels
   // (cd_opportunities) et zones du CRM. « En attente » couvre les candidats
   // venus du formulaire sans emplacement choisi.
@@ -1773,26 +1615,6 @@ export default function App() {
     ...activeOppNames,
     ...(cdZoneCanonical && !activeOppNames.some((n) => zoneKey(n) === zoneKey(cdZoneCanonical)) ? [cdZoneCanonical] : []),
   ])]
-  /** Micro-modules de l'étape : tous faits ? (null = aucun module attendu) */
-  const candModsDone = (c: Candidate): boolean | null => {
-    const sidx = clamp(c.stageIdx, N)
-    const fids = stageModules
-      .filter((sm) => sm.stageIdx === sidx && sm.enabled && sm.moduleKey === 'questionnaire')
-      .map((sm) => Number((sm.config as { formId?: number } | null)?.formId ?? 0))
-      .filter((fid) => fid > 0)
-    if (!fids.length) return null
-    const em = (c.email ?? '').toLowerCase()
-    if (!em) return false
-    return fids.every((fid) => answeredForms.has(`${em}|${fid}`))
-  }
-  // Candidats « à traiter » : ceux dont un rappel de l'agenda est échu ou tombe
-  // aujourd'hui. Même source que la file de l'agenda et de l'Accueil.
-  const todoNames = useMemo(() => {
-    const end = new Date(); end.setHours(23, 59, 59, 999)
-    return new Set(reminders.filter((r) => new Date(r.dueAt.replace(' ', 'T')).getTime() <= end.getTime()).map((r) => r.candidate))
-  }, [reminders])
-  // Tout candidat ayant au moins un rappel ouvert, quelle que soit son échéance.
-  const remindedNames = useMemo(() => new Set(reminders.map((r) => r.candidate)), [reminders])
 
   /**
    * Fiche d'évaluation d'immersion (#immersion=<jeton>) — rendue AVANT
@@ -2330,8 +2152,6 @@ export default function App() {
                     <button className="crm-add" onClick={addStage} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 16, padding: 16, fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter une étape</button>
                   </div>
                 </div>
-              ) : settingsTab === 'localisation' ? (
-                <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} userName={user?.name || ''} />
               ) : settingsTab === 'consultants' ? (
                 user?.role === 'admin' && settings
                   ? <Consultants settings={settings} user={user} />
@@ -2397,9 +2217,9 @@ export default function App() {
               <div style={{ marginTop: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '6px 18px' }}>
                 {([
                   { key: 'isBascule' as const, titre: 'Le contact devient candidat ici',
-                    aide: "Valider cette étape fait passer la personne de « Contacts à appeler » au parcours guidé. Une seule étape porte ce rôle — l'activer ailleurs la déplace." },
-                  { key: 'awaitsCandidate' as const, titre: 'En attente du candidat',
-                    aide: "L'équipe n'a rien à faire à cette étape qu'attendre le candidat (dossier à remettre, formulaire à remplir). Elle apparaît en contour dans la barre de parcours." },
+                    aide: "Valider cette étape compte la personne comme « candidat » (et non plus simple contact) dans l'Analyse. Une seule étape porte ce rôle — l'activer ailleurs la déplace." },
+                  // « En attente du candidat » retiré : seule l'ancienne barre de
+                  // parcours le dessinait, et elle n'est plus affichée nulle part.
                   // « Déclenche la notification dossier remis » a été retiré : le
                   // réglage promettait un envoi WhatsApp/SMS que rien n'exécutait.
                   // Les canaux de la halte « Envois » font ce travail, eux, pour de bon.
@@ -2640,68 +2460,8 @@ export default function App() {
                     </div>
                     <datalist id="crm-lieux">{(settings?.apptLocations ?? []).map((l) => <option key={locationText(l)} value={locationText(l)} />)}</datalist>
                   </div>
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <label style={drawerLabel}>Date proposée du rendez-vous (facultatif)</label>
-                    <FrDateInput value={cur.apptDate ?? ''} onChange={(v) => patchCur({ apptDate: v })} style={{ maxWidth: 220 }} />
-                    <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 4 }}>Pré-remplit la date lors de la prise de rendez-vous à cette étape (heure ajustable).</div>
-                  </div>
                 </div>
               )}
-            </section>
-            </>)}
-            {/* Les relances ont leur propre halte : c'est un réglage à part
-                entière (délais, canaux, arrêt), pas une annexe des documents. */}
-            {stageTab === 4 && (<>
-            {/* Rappel AVANT l'échéance — l'inverse des relances, qui ne partent
-                qu'APRÈS un silence. Prévenir « il vous reste 3 jours » évite
-                l'oubli ; relancer après coup constate le retard. */}
-            <section style={{ marginBottom: 26 }}>
-              <SectionHead icon={<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>}>Rappel avant l'échéance</SectionHead>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '14px 16px' }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Prévenir le candidat avant la fin de l'étape</div>
-                  <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>
-                    {cur.durationDays
-                      ? <>Compté sur la durée prévue de l'étape ({cur.durationDays} j, halte 1). 0 = aucun rappel.</>
-                      : <>Renseignez d'abord la <b>durée prévue</b> de l'étape (halte 1) : sans échéance, il n'y a rien à devancer.</>}
-                  </div>
-                </div>
-                <input className="crm-in" type="number" min={0} max={365} placeholder="0"
-                  value={cur.remindDays ?? ''} onChange={(e) => { const v = parseInt(e.target.value, 10); patchCur({ remindDays: isFinite(v) && v > 0 ? v : 0 }) }}
-                  style={{ ...drawerInput, width: 82, flex: '0 0 auto', textAlign: 'center' }} />
-                <span style={{ fontSize: '12.5px', color: '#8A847C', flex: '0 0 auto' }}>jours avant</span>
-              </div>
-
-              {(cur.remindDays ?? 0) > 0 && (<>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
-                  {STAGE_CANAUX.map((c) => {
-                    const key = ({ notifyEmail: 'remindEmail', notifySms: 'remindSms', notifyWhatsapp: 'remindWhatsapp' } as const)[c.key]
-                    const on = key === 'remindEmail' ? cur.remindEmail !== false : !!cur[key]
-                    const bloque = false
-                    return (
-                      <label key={key} title={bloque ? 'Renseignez l’expéditeur WhatsApp dans Paramètres → Rendez-vous' : undefined}
-                        style={{ display: 'flex', gap: 11, alignItems: 'center', cursor: bloque ? 'not-allowed' : 'pointer', opacity: bloque ? .6 : 1, background: on && !bloque ? '#F9F8F5' : '#fff', border: '1px solid ' + (on && !bloque ? 'rgba(141,29,44,.22)' : 'rgba(35,34,32,.12)'), borderRadius: 12, padding: '11px 14px' }}>
-                        <input type="checkbox" checked={on && !bloque} disabled={bloque}
-                          onChange={() => patchCur((x) => ({ [key]: key === 'remindEmail' ? x.remindEmail === false : !x[key] }) as Partial<Stage>)}
-                          style={{ width: 16, height: 16, accentColor: ACCENT, flex: '0 0 auto' }} />
-                        <span style={{ fontSize: '13.5px', fontWeight: 600 }}>{c.icone} {c.nom}</span>
-                      </label>
-                    )
-                  })}
-                </div>
-                {cur.remindEmail !== false && (<>
-                  <label style={{ ...drawerLabel, marginTop: 16 }}>Objet du rappel</label>
-                  <input className="crm-in" value={cur.remindSubject ?? ''} onChange={(e) => patchCur({ remindSubject: e.target.value })}
-                    placeholder={`Rappel — ${cur.name}`} style={{ ...drawerInput, fontWeight: 600, marginBottom: 12 }} />
-                </>)}
-                <label style={drawerLabel}>Message du rappel</label>
-                <textarea className="crm-in" rows={4} value={cur.remindBody ?? ''} onChange={(e) => patchCur({ remindBody: e.target.value })}
-                  placeholder={"Bonjour {prenom}, il vous reste quelques jours pour finaliser l'étape « {etape} »."}
-                  style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
-                <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6 }}>
-                  Variables : {'{prenom}'} · {'{nom}'} · {'{etape}'} · {'{zone}'}. Le même texte sert aux SMS et à WhatsApp.
-                </div>
-              </>)}
             </section>
             </>)}
             {/* Pied du wizard : on avance de halte en halte plutôt que de
@@ -3382,12 +3142,16 @@ export default function App() {
                on referme le rappel, et on pose le suivant. Les trois gestes
                allaient de pair et n'en formaient aucun. */
             onRappelTraite={async (issue, quand) => {
+              // Anti double-clic : un appel = une note, un rappel.
+              if (callBusy) return
+              setCallBusy(true)
+              window.setTimeout(() => setCallBusy(false), 900)
               const r = prochainRappel.get(w.name)
               const texte = issue === 'repondu' ? 'Appel — le candidat a répondu.'
                 : issue === 'attente' ? "Appel passé — en attente de sa réponse."
                 : 'Appel — pas de réponse.'
               await sendMessage({
-                prospect: w.name, direction: 'entrant', channel: 'note',
+                prospect: w.name, direction: 'sortant', channel: 'note',
                 subject: texte, body: texte, tags: ['Appel'],
               })
               listMessages({ prospect: w.name }).then((x) => setCandMsgs(x.messages))
@@ -3419,8 +3183,7 @@ export default function App() {
             onStop={() => ouvrirArret('stop')}
             onCloturer={() => ouvrirArret('abouti')}
             bloque={blockedByReq ? `${missingReq + missingReqMods} élément${missingReq + missingReqMods > 1 ? 's' : ''} requis manquant${missingReq + missingReqMods > 1 ? 's' : ''} à cette étape (documents ou questionnaire).` : ''}
-            onAppel={(issue) => logCall(issue)}
-            onEcrire={() => { if (wst) void sendStageEmail(w, wst, wi) }}
+            onEcrire={() => setCompose(w.name)}
             /* Le rendez-vous se prend pour l'étape qui le demande : la suivante
                si elle exige un rendez-vous (c'est elle qu'on prépare), sinon
                l'étape affichée. */
@@ -3795,34 +3558,25 @@ function AppointmentConfirmModal({ candidate, candidateEmail, stage, when, durMi
     if (apptType === 'visio' && !meetUrl.trim()) { setErr('Indiquez le lien de visioconférence.'); return }
     if (hostEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(hostEmail.trim())) { setErr("L'e-mail de la personne d'accueil est invalide."); return }
     setBusy(true); setErr('')
-    const id = await saveAppointment(null, {
+    // Une seule confirmation, envoyée par le serveur (avec l'invitation .ics
+    // et les annexes choisies, dans la langue du candidat). La fenêtre en
+    // envoyait une seconde : le candidat recevait deux e-mails, et un même
+    // quand la case était décochée.
+    const demande = tellCandidate && !!candidateEmail
+    const { id, notified } = await createAppointmentNotify({
       prospect: candidate, title: `${stage.name} — ${candidate}`,
       startsAt, endsAt: addMinutes(startsAt, durMin),
       location: location.trim() || null, notes: notes.trim() || null, status: 'prevu',
       apptType, meetUrl: meetUrl.trim() || null,
       hostName: hostName.trim() || null, hostEmail: hostEmail.trim() || null, hostPhone: hostPhone.trim() || null,
+      notifyCandidate: demande, attachDocumentIds: demande ? picked : [],
     })
-    let mailed = false
-    if (tellCandidate && candidateEmail) {
-      // Dans la langue du candidat : textes fixes du dictionnaire (langue.tsx),
-      // date en toutes lettres dans sa locale.
-      const quandCand = (() => { try { return new Date(startsAt).toLocaleString(localeOf(lang), { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) } catch { return startsAt } })()
-      const lieu = apptType === 'visio' ? (meetUrl.trim() || fixe('rdv.visio', lang)) : (location.trim() || fixe('rdv.apreciser', lang))
-      const res = await sendMessage({
-        prospect: candidate, direction: 'sortant', channel: 'email', to: candidateEmail,
-        subject: fixe('rdv.objet', lang, { quand: quandCand }),
-        body: fixe('rdv.corps', lang, { quand: quandCand, lieu, annexes: picked.length ? fixe(picked.length > 1 ? 'rdv.annexes' : 'rdv.annexe', lang) : '' }),
-        tags: ['Rendez-vous', stage.name],
-        attachDocumentIds: picked,
-        lang,
-      })
-      mailed = !!res.ok
-    }
+    const mailed = notified === true
     setBusy(false)
     if (id == null) { setErr('Échec de la planification. Réessayez.'); return }
     const bits = [`Rendez-vous planifié — ${pretty}`]
     if (mailed) bits.push(picked.length ? `confirmation envoyée au candidat avec ${picked.length} annexe${picked.length > 1 ? 's' : ''}` : 'confirmation envoyée au candidat')
-    else if (tellCandidate && candidateEmail) bits.push("la confirmation au candidat n'est pas partie")
+    else if (demande) bits.push("la confirmation au candidat n'est pas partie")
     if (hostEmail.trim()) bits.push(`${hostName.trim() || "la personne d'accueil"} a été prévenu(e)`)
     onDone(bits.join(' — ') + '.')
   }
@@ -4205,14 +3959,6 @@ const drawerHead: React.CSSProperties = { position: 'sticky', top: 0, zIndex: 2,
 const drawerLabel: React.CSSProperties = { display: 'block', fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 8 }
 const drawerInput: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.14)', background: '#fff', borderRadius: 10, padding: '11px 13px', color: '#232220', outline: 'none', transition: 'border-color .2s' }
 const closeBtn: React.CSSProperties = { width: 34, height: 34, flex: '0 0 auto', borderRadius: 9, border: '1px solid rgba(35,34,32,.12)', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }
-const reqBadge: React.CSSProperties = { fontSize: '11px', fontWeight: 600, color: '#8D1D2C', background: '#F9EEF0', borderRadius: 999, padding: '3px 10px', flex: '0 0 auto' }
-const optBadge: React.CSSProperties = { fontSize: '11px', fontWeight: 500, color: '#8A847C', background: '#F1ECE4', borderRadius: 999, padding: '3px 10px', flex: '0 0 auto' }
-const reqBadgeSm: React.CSSProperties = { fontSize: '10.5px', fontWeight: 600, color: '#8D1D2C', background: '#F9EEF0', borderRadius: 999, padding: '2px 8px' }
-const optBadgeSm: React.CSSProperties = { fontSize: '10.5px', fontWeight: 500, color: '#8A847C', background: '#F1ECE4', borderRadius: 999, padding: '2px 8px' }
-const notePubBadge: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '10.5px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '2px 9px' }
-const notePrivBadge: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '10.5px', fontWeight: 600, color: '#8D1D2C', background: '#F9EEF0', borderRadius: 999, padding: '2px 9px' }
-const segBase: React.CSSProperties = { flex: 1, textAlign: 'center', border: 'none', cursor: 'pointer', font: 'inherit', fontSize: '12.5px', fontWeight: 600, padding: '8px 10px', borderRadius: 8, transition: 'all .18s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }
-const segOff: React.CSSProperties = { ...segBase, color: '#8A847C', background: 'transparent' }
 const arrowBtn = (dis: boolean): React.CSSProperties => ({ width: 26, height: 18, borderRadius: 6, border: '1px solid rgba(35,34,32,.12)', background: '#fff', cursor: dis ? 'default' : 'pointer', color: dis ? '#D8D3CA' : '#8A847C', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 })
 const acctItem = (active: boolean): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 11, width: '100%', textAlign: 'left', border: 'none', background: active ? '#F9EEF0' : 'transparent', cursor: 'pointer', borderRadius: 9, padding: '10px 11px', fontSize: '13px', fontWeight: 600, color: active ? ACCENT : '#3A3833', fontFamily: 'inherit', transition: 'background .15s' })
 
@@ -4717,27 +4463,12 @@ function ApptColorPicker({ name, settings, onSettings }: { name: string; setting
   )
 }
 
-
-/** Bouton étoile pour épingler / désépingler une annotation. Plein = épinglée. */
-function StarToggle({ on, onClick }: { on: boolean; onClick: () => void }) {
-  return (
-    <button onClick={onClick} title={on ? 'Retirer l’épingle (renvoie la note dans le fil d’activité)' : 'Épingler cette note en haut de la fiche'}
-      style={{ flex: '0 0 auto', border: 'none', background: 'none', cursor: 'pointer', padding: 2, lineHeight: 0, color: on ? '#E0A81E' : '#C9C3B8' }}>
-      <svg width="15" height="15" viewBox="0 0 24 24" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.8 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z" /></svg>
-    </button>
-  )
-}
-
-
-/** Fil d'activité (e-mails, rendez-vous) regroupé par étape du parcours, en
- *  sections repliables. Un e-mail est rattaché à l'étape dont il porte le nom
- *  en tag (les e-mails d'étape le portent) ; sinon il tombe dans « Hors étape ».
+/** Élément du fil d'activité. Un e-mail est rattaché à l'étape dont il porte
+ *  le nom en tag (les e-mails d'étape le portent) ; sinon -1 (« Hors étape »).
  *  Les rendez-vous suivent l'étape du candidat au moment où on l'ouvre. */
 type TimelineItem = { icon: string; title: string; sub: string; when: string; sort: number; stage: number; note?: { idx: number; private: boolean; starred?: boolean }; call?: boolean }
 
-/** Le fil d'un dossier, à plat et trié du plus récent au plus ancien.
- *  Extrait de CandidateTimeline pour que le ruban de décision montre
- *  EXACTEMENT le même fil, en plus court — deux lectures d'une seule vérité. */
+/** Le fil d'un dossier, à plat et trié du plus récent au plus ancien. */
 function timelineItems(messages: Message[], appointments: Appointment[], notes: Note[], stages: Stage[], currentStage: number): TimelineItem[] {
   const fmt = (t: number) => new Date(t).toLocaleDateString('fr-BE', { day: '2-digit', month: 'short', year: '2-digit' }) + ' · ' + new Date(t).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
   type Item = TimelineItem
@@ -4795,59 +4526,6 @@ function timelineItems(messages: Message[], appointments: Appointment[], notes: 
   })
   items.sort((x, y) => y.sort - x.sort)
   return items
-}
-
-/** Fil d'activité (e-mails, rendez-vous) regroupé par étape du parcours, en
- *  sections repliables. Un e-mail est rattaché à l'étape dont il porte le nom
- *  en tag (les e-mails d'étape le portent) ; sinon il tombe dans « Hors étape ».
- *  Les rendez-vous suivent l'étape du candidat au moment où on l'ouvre. */
-function CandidateTimeline({ messages, appointments, notes, stages, currentStage, onToggleStar }: { messages: Message[]; appointments: Appointment[]; notes: Note[]; stages: Stage[]; currentStage: number; onToggleStar: (idx: number) => void }) {
-  type Item = TimelineItem
-  const items = timelineItems(messages, appointments, notes, stages, currentStage)
-  if (items.length === 0) return null
-  // Groupes : une étape par bloc (celles qui ont de l'activité), plus « Hors étape ».
-  const groups: { key: string; title: string; items: Item[] }[] = []
-  stages.forEach((st, i) => {
-    const its = items.filter((it) => it.stage === i)
-    if (its.length) groups.push({ key: 's' + i, title: `Étape ${i + 1} · ${st.name}`, items: its })
-  })
-  const loose = items.filter((it) => it.stage < 0)
-  if (loose.length) groups.push({ key: 'x', title: 'Hors étape', items: loose })
-  return (
-    <section style={{ marginTop: 22, marginBottom: 20 }}>
-      <SectionHead icon={<><circle cx="12" cy="12" r="9" /><path d="M12 8v4l3 2" /></>}>Fil d'activité</SectionHead>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {groups.map((g, gi) => (
-          // Étape courante ouverte par défaut ; les autres repliées.
-          <details key={g.key} style={{ border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, background: '#fff', overflow: 'hidden' }}>
-            <summary style={{ cursor: 'pointer', listStyle: 'none', display: 'flex', alignItems: 'center', gap: 9, padding: '11px 13px', fontSize: '12.5px', fontWeight: 600, color: '#232220' }}>
-              <svg className="crm-caret" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#B8B2A8" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto' }}><path d="m9 18 6-6-6-6" /></svg>
-              <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.title}</span>
-              <span style={{ fontSize: '11px', color: '#B8B2A8', fontWeight: 600, flex: '0 0 auto' }}>{g.items.length}</span>
-            </summary>
-            <div style={{ padding: '0 13px 8px', display: 'flex', flexDirection: 'column' }}>
-              {g.items.map((it, k) => (
-                <div key={k} style={{ display: 'flex', gap: 11, padding: '9px 2px', borderTop: '1px solid rgba(35,34,32,.06)' }}>
-                  {it.call !== undefined
-                    ? <CallDot ok={it.call} size={20} />
-                    : <span style={{ flex: '0 0 auto', fontSize: 15, lineHeight: '18px' }}>{it.icon}</span>}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    {it.note ? (
-                      <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#232220', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{it.title}</div>
-                    ) : (
-                      <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.title}</div>
-                    )}
-                    <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 1 }}>{it.sub}{it.when ? ' · ' + it.when : ''}</div>
-                  </div>
-                  {it.note && <StarToggle on={false} onClick={() => onToggleStar(it.note!.idx)} />}
-                </div>
-              ))}
-            </div>
-          </details>
-        ))}
-      </div>
-    </section>
-  )
 }
 
 function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: StageFile[]; onChange: () => void }) {
@@ -5089,20 +4767,10 @@ function FreshBadge({ c }: { c: Candidate }) {
 const sv = (c: React.ReactNode, p: any = {}) => <svg width={p.w || 16} height={p.w || 16} viewBox="0 0 24 24" fill="none" stroke={p.s || 'currentColor'} strokeWidth={p.sw || 1.7} strokeLinecap="round" strokeLinejoin="round" style={p.style}>{c}</svg>
 const Gear = ({ stroke = 'currentColor' }: { stroke?: string }) => sv(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></>, { w: 17, s: stroke, sw: 1.6 })
 const Pin = ({ sm }: { sm?: boolean }) => sv(<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></>, { w: sm ? 11 : 15, s: sm ? '#B8B2A8' : 'currentColor', sw: 1.8, style: { flex: '0 0 auto' } })
-const Chevron = () => sv(<path d="m9 18 6-6-6-6" />, { w: 18, s: '#C7C1B7', sw: 1.8, style: { flex: '0 0 auto' } })
 const ChevUp = () => sv(<path d="m18 15-6-6-6 6" />, { w: 14, sw: 2 })
 const ChevDown = () => sv(<path d="m6 9 6 6 6-6" />, { w: 14, sw: 2 })
 const MailSm = () => sv(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>, { w: 13, s: '#8A847C' })
 const PhoneSm = () => sv(<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />, { w: 12, s: '#8A847C', style: { flex: '0 0 auto' } })
-/** Pastille « appel » au code couleur : vert = le candidat a répondu, ruby = sans réponse. */
-const CallDot = ({ ok, size = 22 }: { ok: boolean; size?: number }) => (
-  <span title={ok ? 'Appel — réponse obtenue' : 'Appel — pas de réponse'} style={{ width: size, height: size, borderRadius: Math.round(size / 3), background: ok ? '#E7F2EA' : '#F9EEF0', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}>
-    <svg width={Math.round(size * 0.55)} height={Math.round(size * 0.55)} viewBox="0 0 24 24" fill="none" stroke={ok ? '#1A6629' : ACCENT} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
-      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
-      {!ok && <path d="M2 2l20 20" />}
-    </svg>
-  </span>
-)
 const FileSm = ({ stroke = 'currentColor', big }: { stroke?: string; big?: boolean }) => sv(<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></>, { w: big ? 15 : 13, s: stroke })
 const LockSm = ({ big }: { big?: boolean }) => sv(<><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>, { w: big ? 18 : 12, s: ACCENT, sw: big ? 1.7 : 1.9 })
 const Plus = () => sv(<path d="M12 5v14M5 12h14" />, { w: 16, sw: 1.9 })
@@ -5111,9 +4779,4 @@ const Close = () => sv(<path d="M18 6 6 18M6 6l12 12" />, { w: 16, s: '#5C5950',
 const Printer = ({ sm }: { sm?: boolean }) => sv(<><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M6 14h12v8H6z" /></>, { w: sm ? 14 : 16 })
 const CheckCircle = ({ stroke = '#1A6629', white, big }: { stroke?: string; white?: boolean; big?: boolean }) => sv(<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><path d="m9 11 3 3L22 4" /></>, { w: big ? 22 : 16, s: white ? '#fff' : stroke, sw: white ? 2 : 1.9 })
 const Check = ({ white, stroke = '#fff' }: { white?: boolean; stroke?: string }) => sv(<path d="M20 6 9 17l-5-5" />, { w: 12, s: white ? '#fff' : stroke, sw: white ? 3 : 2.2 })
-const Alert = () => sv(<path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />, { w: 15, s: ACCENT, sw: 1.9 })
 const Paperclip = () => sv(<path d="M21.44 11.05 12.25 20.24a5 5 0 0 1-7.07-7.07l9.19-9.19a3 3 0 0 1 4.24 4.24l-9.2 9.19a1 1 0 0 1-1.41-1.41l8.49-8.49" />, { w: 13, s: '#fff', sw: 1.9 })
-const Speech = () => sv(<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />, { w: 16, s: ACCENT })
-const ArrowR = () => sv(<path d="M5 12h14M13 6l6 6-6 6" />, { w: 16, s: '#fff', sw: 2 })
-const EyeTiny = () => sv(<><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></>, { w: 10, sw: 2 })
-const LockTiny = () => sv(<><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>, { w: 10, sw: 2 })

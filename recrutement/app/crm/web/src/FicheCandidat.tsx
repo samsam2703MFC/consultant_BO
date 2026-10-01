@@ -55,7 +55,7 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
-  onEncore, onStop, onCloturer, bloque = '', profil, onAppel, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
+  onEncore, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
   retenir = null,
 }: {
   /** « ★ Retenir pour <lieu> » : proposé quand la fiche vise un emplacement encore
@@ -78,7 +78,7 @@ export function FicheCandidat({
   bloque?: string
   /** Onglet « Profil » : identité, coordonnées, emplacement — rendu par le parent. */
   profil?: React.ReactNode
-  onAppel: (issue: 'repondu' | 'sans_reponse') => void
+  /** Message libre au candidat (éditeur « Écrire »). */
   onEcrire: () => void
   /** Poser un rendez-vous : ouvre LA fenêtre complète (type, visio, accueil,
    *  confirmation au candidat) — la fiche ne garde pas de saisie réduite. */
@@ -181,6 +181,37 @@ export function FicheCandidat({
     else setErreurPolir(r.error?.startsWith('ai_not_configured') ? 'IA non configurée — renseignez la clé dans les Paramètres.' : 'Correction indisponible pour le moment — réessayez.')
   }
 
+  // Une seule façon de consigner un appel : l'issue, puis la suite. Les
+  // anciens boutons « Répondu / Sans réponse » du fil n'en posaient aucune.
+  const panneauAppel = onRappelTraite && traiteOuvert ? (
+                    <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ fontSize: '11.5px', color: '#5C5950' }}>Que s'est-il passé ?</div>
+                      {([
+                        ['repondu', '📞 A répondu', 0],
+                        ['attente', "⏳ En attente de sa réponse", 7],
+                        ['sans_reponse', '📵 Pas de réponse', 2],
+                      ] as const).map(([k, lbl, j]) => (
+                        <button key={k} onClick={() => { setIssue(k); setQuandSuite(dansNJours(j)) }}
+                          style={{ textAlign: 'left', border: '1px solid ' + (issue === k ? ACCENT : 'rgba(35,34,32,.16)'), background: issue === k ? '#F9EEF0' : '#fff', color: issue === k ? ACCENT : '#5C5950', borderRadius: 9, padding: '8px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>{lbl}</button>
+                      ))}
+                      {issue && (
+                        <>
+                          <div style={{ fontSize: '11.5px', color: '#5C5950', marginTop: 2 }}>
+                            {issue === 'repondu' ? 'Prochain rappel (facultatif)' : 'On le relance quand ?'}
+                          </div>
+                          <input type="datetime-local" value={quandSuite} onChange={(e) => setQuandSuite(e.target.value)}
+                            style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '7px 9px' }} />
+                        </>
+                      )}
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button onClick={() => { setTraiteOuvert(false); setIssue(null); setQuandSuite('') }}
+                          style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
+                        <button disabled={!issue || busy}
+                          onClick={() => { onRappelTraite(issue!, quandSuite || null); setTraiteOuvert(false); setIssue(null); setQuandSuite('') }}
+                          style={{ flex: 1, border: 'none', background: issue ? '#1A6629' : '#C7C1B6', color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 700, cursor: issue && !busy ? 'pointer' : 'default', fontFamily: FONT }}>Enregistrer</button>
+                      </div>
+                    </div>
+                  ) : null
   const lb: React.CSSProperties = { fontSize: '10px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, margin: '0 0 8px' }
   const ic: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', background: '#fff', borderRadius: 9, height: 34, padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12.5px', fontWeight: 600, color: '#5C5950', cursor: 'pointer', fontFamily: FONT, flex: '0 0 auto' }
   const chip: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', background: '#fff', borderRadius: 999, padding: '7px 13px', fontSize: '12px', fontWeight: 600, color: '#5C5950', cursor: 'pointer', fontFamily: FONT }
@@ -290,43 +321,16 @@ export function FicheCandidat({
                       📞 Traiter l'appel
                     </button>
                   )}
-                  {onRappelTraite && traiteOuvert && (
-                    <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <div style={{ fontSize: '11.5px', color: '#5C5950' }}>Que s'est-il passé ?</div>
-                      {([
-                        ['repondu', '📞 A répondu', 0],
-                        ['attente', "⏳ En attente de sa réponse", 7],
-                        ['sans_reponse', '📵 Pas de réponse', 2],
-                      ] as const).map(([k, lbl, j]) => (
-                        <button key={k} onClick={() => { setIssue(k); setQuandSuite(dansNJours(j)) }}
-                          style={{ textAlign: 'left', border: '1px solid ' + (issue === k ? ACCENT : 'rgba(35,34,32,.16)'), background: issue === k ? '#F9EEF0' : '#fff', color: issue === k ? ACCENT : '#5C5950', borderRadius: 9, padding: '8px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>{lbl}</button>
-                      ))}
-                      {issue && (
-                        <>
-                          <div style={{ fontSize: '11.5px', color: '#5C5950', marginTop: 2 }}>
-                            {issue === 'repondu' ? 'Prochain rappel (facultatif)' : 'On le relance quand ?'}
-                          </div>
-                          <input type="datetime-local" value={quandSuite} onChange={(e) => setQuandSuite(e.target.value)}
-                            style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '7px 9px' }} />
-                        </>
-                      )}
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <button onClick={() => { setTraiteOuvert(false); setIssue(null); setQuandSuite('') }}
-                          style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
-                        <button disabled={!issue || busy}
-                          onClick={() => { onRappelTraite(issue!, quandSuite || null); setTraiteOuvert(false); setIssue(null); setQuandSuite('') }}
-                          style={{ flex: 1, border: 'none', background: issue ? '#1A6629' : '#C7C1B6', color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 700, cursor: issue && !busy ? 'pointer' : 'default', fontFamily: FONT }}>Enregistrer</button>
-                      </div>
-                    </div>
-                  )}
+                  {panneauAppel}
                 </>
               ) : (
                 <>
               <b style={{ fontWeight: 600 }}>Rien de prévu</b>
               <div style={{ color: '#8A847C', marginTop: 3, lineHeight: 1.5 }}>Ce dossier ne reviendra pas de lui-même.</div>
+              {panneauAppel}
               {/* Poser un rappel fermait la fiche pour ouvrir l'ancienne
                   modale. Deux champs suffisent : quand, et pourquoi. */}
-              {!rappelOuvert ? (
+              {traiteOuvert ? null : !rappelOuvert ? (
                 <button onClick={() => setRappelOuvert(true)}
                   style={{ width: '100%', marginTop: 9, border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '9px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
                   + Planifier un rappel
@@ -381,9 +385,11 @@ export function FicheCandidat({
               {onglet === 'fil' && (
                 <>
                   <div style={{ display: 'flex', gap: 7, marginBottom: 14, flexWrap: 'wrap' }}>
-                    <button onClick={() => onAppel('repondu')} style={chip}>📞 Répondu</button>
-                    <button onClick={() => onAppel('sans_reponse')} style={chip}>📞 Sans réponse</button>
-                    <button onClick={onEcrire} style={chip}>✉️ Écrire</button>
+                    {/* UN bouton d'appel : il ouvre « Que s'est-il passé ? » dans
+                        la carte Prochaine étape, qui consigne ET pose la suite.
+                        « Écrire » vit dans l'en-tête (message libre) ; ici on
+                        ne garde que le renvoi du message de l'étape. */}
+                    {onRappelTraite && <button onClick={() => setTraiteOuvert(true)} style={traiteOuvert ? { ...chip, borderColor: ACCENT, color: ACCENT } : chip}>📞 Appel</button>}
                     {/* Renvoyer l'e-mail de l'étape : il fallait ouvrir
                         l'ancienne modale pour le retrouver. */}
                     {/* En consultation, « Renvoyer l'e-mail » sans plus de

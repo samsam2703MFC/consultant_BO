@@ -67,9 +67,6 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
   const cand = candidates.find((c) => c.name === who)
   const sidx = cand ? clamp(cand.stageIdx, stages.length) : 0
   const stage = cand ? stages[sidx] : undefined
-  // Le modèle de la priorité est-il encore à envoyer ? Le rappel ouvert porte
-  // déjà la réponse — c'est la même que celle affichée dans l'agenda.
-  const pending = cand ? reminders.some((r) => r.candidate === cand.name && r.mailPending) : false
 
   const hits = useMemo(() => {
     const n = norm(q.trim())

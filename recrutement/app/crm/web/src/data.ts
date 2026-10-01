@@ -111,9 +111,6 @@ export const isContact = (c: Candidate, stages: Stage[]): boolean => !isCandidat
 /** Tranches d'âge proposées dans la fiche (badges à sélection unique). */
 export const AGE_BRACKETS = ['<25', '25-35', '35-45', '45-55', '55+']
 
-/** Statuts de suivi d'un lead saisi manuellement. */
-export const LEAD_STATUSES = ['Nouveau', 'Contacté', 'Qualifié', 'Rendez-vous', 'Converti', 'Perdu']
-
 /** Provenances proposées pour un candidat (source / plateforme). */
 export const CANDIDATE_SOURCES = ['Facebook', 'Google', 'Instagram', 'Référence', 'Site web', 'Événement', 'LinkedIn', 'Autre']
 
@@ -164,30 +161,6 @@ export const stopStage = (c: Candidate) => (c.closedStageIdx ?? c.stageIdx)
  * 2 j neutre, 4 j ambre, 7 j bordeaux, 10 j piste morte (💀).
  * Aucun badge pour un dossier clôturé ou sans date d'encodage. */
 export type Freshness = { kind: 'new' } | { kind: 'age'; days: number; tier: 0 | 2 | 4 | 7 | 10 }
-
-/**
- * Ancienneté lisible d'une date : « à l'instant », « il y a 12 min », « il y a
- * 3 h », « il y a 5 j »… Le libellé stocké en base (updated_label) est figé au
- * moment de l'écriture ; il affiche « à l'instant » pour toujours. Ce calcul
- * repose sur un vrai horodatage et vieillit donc correctement.
- */
-export function sinceLabel(s?: string): string {
-  const d = parseDbDate(s)
-  if (!d) return ''
-  const min = Math.floor((Date.now() - d.getTime()) / 60000)
-  if (min < 1) return "à l'instant"
-  if (min < 60) return `il y a ${min} min`
-  const h = Math.floor(min / 60)
-  if (h < 24) return `il y a ${h} h`
-  const j = Math.floor(h / 24)
-  if (j < 31) return `il y a ${j} j`
-  const mo = Math.floor(j / 30)
-  return mo < 12 ? `il y a ${mo} mois` : `il y a ${Math.floor(mo / 12)} an${mo >= 24 ? 's' : ''}`
-}
-
-/** Dernier signe de vie exploitable d'un candidat, du plus fiable au plus vague. */
-export const lastTouch = (c: Candidate): string | undefined =>
-  c.lastActivityAt || c.stageChangedAt || c.createdAt
 
 const parseDbDate = (s?: string): Date | null => {
   if (!s) return null
@@ -272,7 +245,6 @@ export const ZONES: Zone[] = []
 export const CANDIDATES: Candidate[] = []
 
 export const initials = (n: string) => n.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
-export const zoneShort = (z: string) => z.split(' — ')[0]
 export const docLabel = (n: number) => (n === 0 ? 'Aucun document' : n + (n > 1 ? ' documents' : ' document'))
 export const clamp = (i: number, n: number) => Math.max(0, Math.min(i, n - 1))
 
@@ -293,7 +265,6 @@ export function status(c: Candidate, stages: Stage[]): Status {
   if (idx === 0) return { label: 'Nouveau', bg: '#EFEDF6', fg: '#4B3F7A', dot: '#6C5CC4' }
   return { label: 'En cours', bg: '#E7F2EA', fg: '#1A6629', dot: '#1A6629' }
 }
-export const chip = (st: Status): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', gap: 6, background: st.bg, color: st.fg, borderRadius: 999, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap' })
 
 /* ------------------------------------------------------------------ *
  * Phases du parcours — des tranches d'étapes nommées et colorées.
@@ -362,20 +333,6 @@ export function normalizePhases(list: Phase[] | null | undefined, N: number): Ph
   }
   if (out.length) out[0] = { ...out[0], start: 0 }
   return out
-}
-
-/** Rang de la phase qui contient l'étape i, ou -1 si aucune. */
-export function phaseIdxOf(phases: Phase[], i: number): number {
-  let k = -1
-  for (let p = 0; p < phases.length; p++) if (phases[p].start <= i) k = p
-  return k
-}
-
-/** La phase qui contient l'étape i, avec son rang et son étendue. */
-export function phaseAt(phases: Phase[], i: number, N: number): { phase: Phase; rang: number; debut: number; fin: number } | null {
-  const k = phaseIdxOf(phases, i)
-  if (k < 0) return null
-  return { phase: phases[k], rang: k, debut: phases[k].start, fin: (k + 1 < phases.length ? phases[k + 1].start : N) - 1 }
 }
 
 /* ------------------------------------------------------------------ *

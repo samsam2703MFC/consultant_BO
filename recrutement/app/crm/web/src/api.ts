@@ -166,19 +166,6 @@ export async function getOpportunities(): Promise<Opportunity[]> {
   }
 }
 
-export async function setOpportunityLanding(id: number, onLanding: boolean): Promise<boolean> {
-  try {
-    const r = await fetch(`${BASE}/opportunities`, {
-      method: 'PUT',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, onLanding }),
-    })
-    return r.ok
-  } catch {
-    return false
-  }
-}
 
 export async function saveState(state: CrmState): Promise<SaveStateResult> {
   try {
@@ -253,7 +240,6 @@ export const FORM_FIELD_TYPES: { value: FormFieldType; label: string; hint: stri
   { value: 'experience', label: 'Parcours professionnel', hint: 'expériences : période, poste, responsabilités — 3 max' },
   { value: 'rendezvous', label: 'Rendez-vous', hint: 'le candidat choisit un de vos créneaux ouverts' },
 ]
-export const formFieldType = (t: string) => FORM_FIELD_TYPES.find((x) => x.value === t) ?? FORM_FIELD_TYPES[0]
 
 export type FormField = {
   id?: number; label: string; ftype: FormFieldType; options: string[]; required: boolean; help: string
@@ -341,22 +327,6 @@ export async function reconcilePersons(apply = false): Promise<ReconcileReport |
   } catch { return null }
 }
 
-/* --- Dépouillement pondéré : ce qui justifie le classement d'un contact --- */
-export type ScoreLine = { label: string; answer: string; points: number; max: number }
-export type ScoredForm = { formId: number; formName: string; submittedAt: string; score: number; max: number; tier: string; lines: ScoreLine[] }
-export type ScoreTier = { code: string; label: string; minScore: number; range: string; action: string }
-export type ScoreReport = {
-  forms: ScoredForm[]; tiers: ScoreTier[]; priority: string
-  total: number; max: number; scored: boolean; suggested: string
-}
-/** Relit le score d'un contact SANS le reclasser (lecture seule côté serveur). */
-export async function formScoreReport(email: string): Promise<ScoreReport | null> {
-  try {
-    const r = await apiFetch('/forms/score?email=' + encodeURIComponent(email))
-    if (!r.ok) return null
-    return await r.json() as ScoreReport
-  } catch { return null }
-}
 
 /** Résultat d'une saisie : l'erreur éventuelle, et le score du questionnaire
  *  quand il est pondéré (`tier` vide = aucune question ne rapporte de points). */
@@ -521,48 +491,11 @@ export async function createCandidate(data: {
   } catch { return null }
 }
 
-/* ---- Priorités A/B/C/D + rappels internes --------------------------------
- * Libellés, plages de score, actions recommandées et délais viennent du
- * serveur (GET /priorities) : rien n'est écrit en dur côté navigateur. */
-export type PriorityTier = {
-  code: string; label: string; range: string; action: string; delayLabel: string; amount: number
-  /** Seuil numérique du palier (le score doit l'atteindre pour y prétendre). */
-  minScore: number
-  /** Relance cyclique : un rappel validé repose aussitôt le suivant, au même délai. */
-  repeat: boolean
-  /** Modèle commercial de la priorité : document joint + e-mail au candidat. */
-  documentId: number; documentName: string; mailSubject: string; mailBody: string; hasMail: boolean
-  /** Questionnaire joint à la réponse (0 = aucun) — lien connecté dans l'e-mail. */
-  formId: number; formName: string
-  /** 'classement' = e-mail proposé dès le classement · 'rappel' = après l'appel. */
-  mailTrigger: string
-  /** Textes d'origine, pour rétablir le modèle proposé depuis les réglages. */
-  defaultMailSubject: string; defaultMailBody: string
-}
+/* ---- Priorités A/B/C/D + rappels internes -------------------------------- */
 /** Champs d'un modèle de priorité que le métier peut ajuster. */
 export type PriorityTierEdit = {
   label: string; action: string; amount: number; repeat: boolean
   documentId: number; formId: number; mailSubject: string; mailBody: string; mailTrigger: string
-}
-/** E-mail de priorité préparé par le serveur — variables déjà remplacées. */
-export type PriorityMail = {
-  ok: boolean; reason?: string; code?: string; label?: string
-  to?: string; subject?: string; body?: string
-  documentId?: number; documentName?: string; sentAt?: string
-  formId?: number; formName?: string
-  /** Pourquoi le lien du questionnaire manque ('' = tout va bien). */
-  formIssue?: string
-  /** Date proposée pour le rappel de suivi, dérivée du délai de la priorité. */
-  nextAt?: string
-  /** Langue du candidat, et si le modèle a réellement pu y être traduit. */
-  lang?: 'fr' | 'nl' | 'en'; translated?: boolean
-}
-export async function priorityMail(candidate: string): Promise<PriorityMail | null> {
-  try {
-    const r = await apiFetch('/priority-mail?candidate=' + encodeURIComponent(candidate))
-    const d = await r.json().catch(() => null)
-    return d ?? null
-  } catch { return null }
 }
 export type Reminder = {
   id: number; candidate: string; dueAt: string; reason: string; priority: string
@@ -573,32 +506,6 @@ export type Reminder = {
   mailPending: boolean
 }
 
-export async function listPriorities(): Promise<PriorityTier[]> {
-  try {
-    const r = await apiFetch('/priorities')
-    if (!r.ok) return []
-    const d = await r.json()
-    return Array.isArray(d?.tiers) ? d.tiers : []
-  } catch { return [] }
-}
-/**
- * Reclasse un candidat déjà enregistré. Le serveur recalcule son rappel de
- * premier contact et renvoie la file à jour. On adopte la révision d'état
- * comme à la création, sans quoi NOTRE propre écriture ferait échouer le
- * prochain enregistrement de la fiche en 409.
- */
-export async function setCandidatePriority(candidate: string, priority: string): Promise<Reminder[] | null> {
-  try {
-    const r = await apiFetch('/candidates/priority', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ candidate, priority }),
-    })
-    if (!r.ok) return null
-    const d = await r.json().catch(() => null)
-    if (typeof d?.rev === 'number' && (stateRev == null || d.rev >= stateRev)) stateRev = d.rev
-    return Array.isArray(d?.reminders) ? d.reminders : []
-  } catch { return null }
-}
 export async function listReminders(): Promise<Reminder[]> {
   try {
     const r = await apiFetch('/reminders')
@@ -1016,32 +923,7 @@ export type FollowupCfg = {
    *  hériter du défaut global) ; absent/null = hérité. */
   documentId?: number | null
 }
-export type FollowupEntry = { candidate: string; email: string; reminderNo?: number }
-export type FollowupRunResult = {
-  dry?: boolean; skipped?: string
-  reminded: FollowupEntry[]; archived: FollowupEntry[]
-  byStage: Record<string, { stageIdx: number; stage: string; reminded: FollowupEntry[]; archived: FollowupEntry[] }>
-}
-export type FollowupLog = { candidate: string; stageIdx: number; stageLabel: string; event: string; reminderNo: number; trigger: string; payload?: { reason?: string; subject?: string } | null; createdAt: string }
-export type FollowupStat = { stageIdx: number; stageLabel: string; reminders: number; archived: number; candidates: number; replied: number }
 
-export async function followupDryRun(): Promise<FollowupRunResult | null> {
-  try { const r = await apiFetch('/followup/dry-run'); return r.ok ? await r.json() : null } catch { return null }
-}
-export async function followupRunNow(): Promise<FollowupRunResult | null> {
-  try { const r = await apiFetch('/followup/run', { method: 'POST' }); return r.ok ? await r.json() : null } catch { return null }
-}
-export async function followupLogs(prospect?: string): Promise<FollowupLog[]> {
-  try {
-    const r = await apiFetch('/followup/logs' + (prospect ? `?prospect=${encodeURIComponent(prospect)}` : ''))
-    if (!r.ok) return []
-    const d = await r.json()
-    return Array.isArray(d?.logs) ? d.logs : []
-  } catch { return [] }
-}
-export async function followupStats(): Promise<FollowupStat[]> {
-  try { const r = await apiFetch('/followup/stats'); const d = r.ok ? await r.json() : null; return Array.isArray(d?.stats) ? d.stats : [] } catch { return [] }
-}
 export async function followupReactivate(names: string[]): Promise<number> {
   try {
     const r = await apiFetch('/followup/reactivate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ names }) })
@@ -1151,52 +1033,11 @@ export async function saveImplReseau(ref: Record<string, number | string>): Prom
     return r.ok ? await r.json() : null
   } catch { return null }
 }
-/* ============ Chatbox candidat ↔ consultant (crm_chat_messages) ============
-   Le candidat écrit depuis la bulle de son espace ; le fil ressort dans la
-   fiche (panneau « Chat avec le candidat »), clé = e-mail du candidat. */
-export type ChatMsg = { id: number; sender: 'consultant' | 'candidat'; senderName: string; body: string; kind: 'text' | 'dispo_request' | 'dispo_reply' | 'question'; createdAt: string }
-export async function listChat(email: string): Promise<ChatMsg[]> {
-  try { const r = await apiFetch('/chat/' + encodeURIComponent(email)); return r.ok ? (await r.json()).messages : [] } catch { return [] }
-}
-/** notify : case « prévenir par e-mail » — e-mail minimal avec bouton connecté
- *  vers le chat, envoyé au premier non-lu d'une salve seulement. */
-export async function sendChat(email: string, body: string, notify = true): Promise<ChatMsg[] | null> {
-  try {
-    const r = await apiFetch('/chat/' + encodeURIComponent(email), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body, notify }) })
-    return r.ok ? (await r.json()).messages : null
-  } catch { return null }
-}
-/** Actions de l'agent (Mr Pierre) : demande de disponibilités ou questions de
- *  l'étape. Rend le fil mis à jour, ou null (p. ex. aucune question configurée). */
-export async function sendChatAction(email: string, action: { kind: 'dispo_request' } | { kind: 'stage_questions'; stageIdx: number; stageLabel?: string }, notify = true): Promise<ChatMsg[] | null> {
-  try {
-    const r = await apiFetch('/chat/' + encodeURIComponent(email), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...action, notify }) })
-    return r.ok ? (await r.json()).messages : null
-  } catch { return null }
-}
-/** Questions d'étape de l'agent — configurées dans le panneau de l'étape. */
-export async function getChatQuestions(stageIdx: number): Promise<string[]> {
-  try { const r = await apiFetch('/chat-questions/' + stageIdx); return r.ok ? (await r.json()).questions : [] } catch { return [] }
-}
-export async function saveChatQuestions(stageIdx: number, questions: string[]): Promise<boolean> {
-  try {
-    const r = await apiFetch('/chat-questions/' + stageIdx, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ questions }) })
-    return r.ok
-  } catch { return false }
-}
-/** Compteur des messages candidats non lus, par e-mail (badge des fiches). */
-export async function chatUnread(): Promise<Record<string, number>> {
-  try { const r = await apiFetch('/chat-unread'); return r.ok ? (await r.json()).unread : {} } catch { return {} }
-}
+/* ============ Chatbox candidat ↔ consultant (crm_chat_messages) ============ */
 /** Le pouls de la chatbox (fenêtre 30 jours) pour l'écran Analyse. */
 export type ChatStats = { messages30: number; candidats30: number; duCandidat30: number; nonLus: number }
 export async function chatStats(): Promise<ChatStats | null> {
   try { const r = await apiFetch('/chat-stats'); return r.ok ? await r.json() : null } catch { return null }
-}
-/** Prochaine échéance de relance par candidat (« ⏰ J-x » du pipeline). */
-export type FollowupNext = { event: 'relance' | 'archivage'; no: number; days: number; ouvres: boolean }
-export async function followupNext(): Promise<Record<string, FollowupNext>> {
-  try { const r = await apiFetch('/followup/next'); return r.ok ? (await r.json()).next : {} } catch { return {} }
 }
 
 /* Catalogue des postes (base de l'investissement) — ouvert aux consultants connectés.
@@ -1457,6 +1298,19 @@ export async function listAppointments(prospect?: string): Promise<{ appointment
 }
 
 /** Create (id null) or update a rendez-vous. Returns its id, or null on error. */
+/**
+ * Crée un rendez-vous ET laisse le serveur envoyer LA confirmation au candidat
+ * (une seule, avec .ics et annexes) — ou aucune si `notifyCandidate` est faux.
+ * `notified` : true envoyée · false échec · null pas d'envoi demandé.
+ */
+export async function createAppointmentNotify(data: Partial<Appointment> & { notifyCandidate: boolean; attachDocumentIds?: number[] }): Promise<{ id: number | null; notified: boolean | null }> {
+  try {
+    const r = await apiFetch('/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!r.ok) return { id: null, notified: null }
+    const d = await r.json().catch(() => null)
+    return { id: d?.id ?? null, notified: d?.notified ?? null }
+  } catch { return { id: null, notified: null } }
+}
 export async function saveAppointment(id: number | null, data: Partial<Appointment>): Promise<number | null> {
   try {
     const r = id == null

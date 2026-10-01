@@ -12,17 +12,6 @@ const fmtDay = (d: Date) => d.toLocaleDateString('fr-BE', { weekday: 'short', da
 const todayFR = () => new Date().toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })
 const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((x) => x[0]?.toUpperCase() ?? '').join('')
 
-// Dates de clôture au format français long (« 3 août 2026 ») ou ISO — reparse pour filtrer par période.
-const FR_MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
-function parseFrDate(s?: string): Date | null {
-  if (!s) return null
-  const t = s.trim()
-  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(t)
-  if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]))
-  const m = /^(\d{1,2})\s+([A-Za-zÀ-ÿ]+)\.?\s+(\d{4})$/.exec(t)
-  if (m) { const mi = FR_MONTHS.findIndex((x) => x === m[2].toLowerCase()); if (mi >= 0) return new Date(Number(m[3]), mi, Number(m[1])) }
-  return null
-}
 const PERIODS: { key: string; label: string; days: number | null }[] = [
   { key: 'all', label: 'Toute la période', days: null },
   { key: '30', label: '30 derniers jours', days: 30 },
@@ -57,7 +46,7 @@ export default function Dashboard({ candidates, stages, unread, userName, campai
   const openCandidates = candidates.filter((c) => !c.closed)
   // Actions requises : candidats en attente sur une étape bloquante, ou sans e-mail.
   const actions = useMemo(() => openCandidates
-    .map((c, i) => ({ c, i: candidates.indexOf(c) }))
+    .map((c) => ({ c, i: candidates.indexOf(c) }))
     .filter(({ c }) => {
       const stg = stages[clamp(c.stageIdx, stages.length)]
       return (c.waiting && stg?.blocking) || !c.email

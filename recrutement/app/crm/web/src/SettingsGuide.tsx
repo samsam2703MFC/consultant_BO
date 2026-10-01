@@ -62,17 +62,6 @@ const INDEX: { label: string; tab: string; where: string; keys: string }[] = [
   { label: 'Consultants & droits', tab: 'consultants', where: 'Consultants', keys: 'consultant utilisateur compte droit administrateur journal traçabilité' },
 ]
 
-/** Points maximum atteignables par un formulaire (somme des meilleures réponses). */
-function maxScore(f: CrmForm): number {
-  return f.fields.reduce((sum, fl) => {
-    const pts = Object.values(fl.points ?? {})
-    if (!pts.length) return sum
-    // Choix multiple : toutes les réponses positives peuvent être cochées
-    // ensemble ; choix unique et Oui/Non : la meilleure seulement.
-    return sum + (fl.ftype === 'multi' ? pts.filter((p) => p > 0).reduce((a, b) => a + b, 0) : Math.max(...pts))
-  }, 0)
-}
-
 export default function SettingsGuide({ settings, stages, onGo }: {
   settings: AiSettings; stages: Stage[]; onGo: (tab: string) => void
 }) {

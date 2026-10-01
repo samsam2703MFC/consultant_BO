@@ -3297,15 +3297,17 @@ function appt_type_label_lang(?string $t, string $lang): string
  * dans SA langue : textes fixes du dictionnaire, date en toutes lettres
  * localisée, informations pratiques traduites.
  */
-function appt_notify_candidate(array $row): void
+function appt_notify_candidate(array $row, array $annexIds = []): bool
 {
-    if (!smtp_configured()) return;
+    if (!smtp_configured()) return false;
     $to = candidate_email($row['prospect'] ?? null);
-    if (!$to) return;
+    if (!$to) return false;
     $lang = candidate_lang($row['prospect'] ?? null);
     $cancelled = ($row['status'] ?? '') === 'annule';
     $from = (string) setting('smtp_from');
     $ics = appt_ics($row, $from, '', $lang);
+    // Annexes jointes : on le dit dans le corps (dictionnaire, dans sa langue).
+    $phraseAnnexes = $annexIds && !$cancelled ? "\n\n" . tr_ui(count($annexIds) > 1 ? 'rdv.annexes' : 'rdv.annexe', $lang) : '';
     if ($lang === 'fr') {
         $when = '';
         try { $d = new DateTime((string) $row['starts_at'], new DateTimeZone('Europe/Brussels')); $when = $d->format('d/m/Y à H\hi'); } catch (Throwable $e) {}
@@ -3318,6 +3320,7 @@ function appt_notify_candidate(array $row): void
                 . (!empty($row['meet_url']) ? "\nLien visioconférence : {$row['meet_url']}" : '')
                 . (!empty($row['host_name']) ? "\nVous serez accueilli(e) par : {$row['host_name']}" : '')
                 . (!empty($row['host_phone']) ? "\nTéléphone de contact : {$row['host_phone']}" : '')
+                . $phraseAnnexes
                 . "\n\nLe fichier joint (.ics) vous permet de l'ajouter à votre agenda en un clic.\n\nL'Atelier By";
     } else {
         $ts = strtotime((string) $row['starts_at']) ?: time();
@@ -3335,16 +3338,27 @@ function appt_notify_candidate(array $row): void
                 . "\n" . tr_ui('rdv.lieu', $lang, ['lieu' => $lieu])
                 . (!empty($row['host_name']) ? "\n" . tr_ui('rdv.accueil', $lang, ['nom' => (string) $row['host_name']]) : '')
                 . (!empty($row['host_phone']) ? "\n" . (string) $row['host_phone'] : '')
+                . $phraseAnnexes
                 . "\n\n" . tr_ui('rdv.ics_joint', $lang);
         }
         $body .= "\n\n" . tr_ui('rdv.salutation', $lang);
     }
-    $err = null;
-    smtp_send($to, $subject, $body, $err, [[
+    $pj = [[
         'filename' => 'rendez-vous.ics',
         'mime'     => 'text/calendar; method=' . ($cancelled ? 'CANCEL' : 'REQUEST') . '; charset=utf-8',
         'data'     => $ics,
-    ]], mail_html_for($body, $lang));
+    ]];
+    // Annexes de la bibliothèque choisies dans la fenêtre de rendez-vous.
+    foreach ($annexIds as $did) { try { $pj = array_merge($pj, single_document_attachment((int) $did)); } catch (Throwable $e) {} }
+    $err = null;
+    $ok = smtp_send($to, $subject, $body, $err, $pj, mail_html_for($body, $lang));
+    // La confirmation laisse sa trace dans le fil du candidat, comme tout envoi.
+    try {
+        db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+            ->execute([(string) ($row['prospect'] ?? ''), 'sortant', 'email', $to, setting('smtp_from'), $subject, $body,
+                       $ok ? 'envoye' : 'echec', $ok ? null : ($err ?: 'échec SMTP'), 'Rendez-vous', 'Rendez-vous']);
+    } catch (Throwable $e) { /* la trace ne bloque pas l'envoi */ }
+    return $ok;
 }
 
 /**
@@ -4763,7 +4777,17 @@ function appt_save(?int $id, array $b, ?string $user): int
     // le statut change (reprogrammation, annulation). Indépendant de Google.
     $changed = $wasCreate || ($old && ((string) $old['starts_at'] !== (string) ($row['starts_at'] ?? '')
         || (string) $old['status'] !== (string) ($row['status'] ?? '')));
-    if ($row && $changed) { try { appt_notify_candidate($row); } catch (Throwable $e) { /* jamais bloquant */ } }
+    // UN seul e-mail au candidat, et c'est la case « Envoyer la confirmation »
+    // qui en décide (notifyCandidate === false = rien). Le navigateur envoyait
+    // le sien en plus : le candidat en recevait deux, et un même décoché.
+    // Les annexes choisies dans la fenêtre partent avec celui-ci.
+    $GLOBALS['appt_notified'] = null;
+    $notify = !array_key_exists('notifyCandidate', $b) || !empty($b['notifyCandidate']);
+    $annexIds = isset($b['attachDocumentIds']) && is_array($b['attachDocumentIds']) ? array_slice(array_values(array_filter($b['attachDocumentIds'], 'is_numeric')), 0, 10) : [];
+    if ($row && $changed && $notify) {
+        try { $GLOBALS['appt_notified'] = appt_notify_candidate($row, array_map('intval', $annexIds)); }
+        catch (Throwable $e) { $GLOBALS['appt_notified'] = false; }
+    }
     // Prévient la personne d'accueil (#9) — à la création, ou si l'horaire/statut change.
     if ($row) { try { appt_notify_host($row, $changed && !$wasCreate); } catch (Throwable $e) { /* jamais bloquant */ } }
 
@@ -9585,7 +9609,8 @@ try {
         $u = crm_current_user();
         $apptId = appt_save(null, $b, $u['name'] ?? null);
         audit_log('appointment_saved', 'appointment', (string) ($b['prospect'] ?? ''), ['title' => (string) ($b['title'] ?? ''), 'startsAt' => (string) ($b['startsAt'] ?? '')]);
-        out(['ok' => true, 'id' => $apptId]);
+        // notified : true = confirmation partie · false = échec · null = pas d'envoi demandé.
+        out(['ok' => true, 'id' => $apptId, 'notified' => $GLOBALS['appt_notified'] ?? null]);
     }
     if ($method === 'PUT' && preg_match('#^/appointments/(\d+)$#', $path, $m)) {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);

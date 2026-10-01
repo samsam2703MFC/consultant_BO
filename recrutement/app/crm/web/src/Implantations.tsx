@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   listImplantations, getImplantation, saveImplantation, saveImplReseau, listConsultantNames,
   addImplLigne, updateImplLigne, deleteImplLigne, publishImplScenario, saveImplPoste,
-  saveImplOverrides, uploadImplFile, deleteImplFile, renameImplFile, type ImplListItem, type Implantation, type ImplFour, type ImplReseau, type ImplOverride, type ImplFile,
+  saveImplOverrides, uploadImplFile, deleteImplFile, renameImplFile, type ImplListItem, type Implantation, type ImplReseau, type ImplOverride, type ImplFile,
 } from './api'
 import type { Candidate } from './data'
 import { OPT, SECTIONS, fmtE, posteBrut, calculerDossier, SOURCE_LABEL, pnlLabels, type Champ } from './implref'
@@ -224,8 +224,6 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
       </div>
     )
   }
-
-  const go = (sid: string) => { document.getElementById('impl-' + sid)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
 
   return (
     <div style={{ animation: 'crmUp .3s ease' }}>

@@ -8,7 +8,7 @@ import {
   type DocAI, type AiSettings, type TemplateFile,
 } from './api'
 import type { PortalProfile } from './data'
-import { mergeDoc, mergeDocStrict, keysInBody, todayFR, autoValue, applyLayout, withDocBreaks, PLACEHOLDER_RE, escapeHtml, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
+import { mergeDocStrict, keysInBody, todayFR, autoValue, applyLayout, withDocBreaks, PLACEHOLDER_RE, escapeHtml, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -51,9 +51,6 @@ const statusStyle = (s: string): React.CSSProperties => {
   return { display: 'inline-flex', borderRadius: 999, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: o?.bg ?? '#EFEAE1', color: o?.fg ?? '#5C5950', whiteSpace: 'nowrap' }
 }
 const statusLabel = (s: string) => STATUSES.find((x) => x.value === s)?.label ?? s
-
-// Fusion & résolution des variables : logique partagée (docmerge.ts).
-const merge = mergeDoc
 
 /** Ouvre une vue A4 imprimable (en-tête logo, pied de page) et lance l'impression → PDF.
  *  Le <title> injecté devient le nom de fichier proposé par « Enregistrer en PDF ». */
