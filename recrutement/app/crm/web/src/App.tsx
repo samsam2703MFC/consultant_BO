@@ -2087,7 +2087,7 @@ export default function App() {
 
           {s.view === 'analyse' && settings && (
             <Indicateurs candidates={s.candidates} stages={s.stages} campaigns={campaigns} ready={loaded.current} onOpenCandidate={(idx) => ouvrirParcours(idx)}>
-              <div style={{ marginTop: 28 }}><Analytics candidates={s.candidates} stages={s.stages} settings={settings} onSettings={setSettings} campaigns={campaigns} /></div>
+              <div style={{ marginTop: 28 }}><Analytics candidates={s.candidates} stages={s.stages} settings={settings} onSettings={setSettings} campaigns={campaigns} lieux={s.opportunities.map((o) => ({ id: o.id, label: oppName(o) }))} /></div>
             </Indicateurs>
           )}
 
@@ -4154,7 +4154,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated }: {
                 <option value="">— Aucune campagne —</option>
                 {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}{c.platform ? ` · ${c.platform}` : ''}</option>)}
               </select>
-              {campaigns.length === 0 && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5 }}>Aucune campagne — créez-en dans Paramètres → Campagnes marketing.</div>}
+              {campaigns.length === 0 && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5 }}>Aucune campagne — créez-en dans Paramètres → Paramètres généraux → Campagnes.</div>}
             </div>
           </div>
           {/* Localisation souhaitée. Facultative : elle se décide souvent à

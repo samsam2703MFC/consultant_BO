@@ -366,7 +366,7 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
         <SectionTitle />
         <div style={{ ...panel, fontSize: '13px', color: '#8A847C', lineHeight: 1.6 }}>
           Aucune campagne n'est rattachée à un magasin. Reliez une campagne à son emplacement dans
-          <b> Paramètres → Campagnes marketing → « Magasin »</b>, et l'analyse géographique apparaîtra ici.
+          <b> Paramètres → Paramètres généraux → Campagnes → « Magasins »</b>, et l'analyse géographique apparaîtra ici.
         </div>
       </section>
     )

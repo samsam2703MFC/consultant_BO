@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type AdCampaign, type Campaign, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse } from './api'
+import { saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
@@ -132,7 +132,6 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
         <LeadSilenceBlock settings={settings} onSaved={onSaved} />
         <ClosureReasonsBlock settings={settings} onSaved={onSaved} />
         <CampaignsBlock />
-        <PubliciteBlock settings={settings} onSaved={onSaved} />
       </>)}
       {tab === 'integrations' && (<>
         <EmailBlock settings={settings} onSaved={onSaved} />
@@ -585,8 +584,8 @@ function CampaignsBlock() {
     else { const fresh = await listCampaigns(); setRows(fresh); setMsg({ ok: false, text: "Certaines campagnes n'ont pas pu être enregistrées." }) }
   }
   return (
-    <Section icon="🎯" title="Campagnes marketing" subtitle="Type, plateforme, dates et coût publicitaire par campagne — reliez-y vos candidats et suivez le coût par lead dans l'Analyse." status={<Dot on={rows.length > 0} />}
-      help={<>Chaque ligne est une <b>campagne marketing</b> à part entière : <b>nom</b>, <b>type</b> (acquisition, notoriété, retargeting…), <b>plateforme/source</b> (Facebook, Google, Instagram, référence, site web, événement…), <b>dates</b> de début et de fin et <b>coût publicitaire</b>. À la création d'un candidat (bouton « + Candidat » dans l'onglet Candidats), vous pouvez le <b>rattacher à une campagne</b>. La page <b>Analyse</b> calcule alors les <b>leads par campagne</b>, le <b>coût par lead</b>, le <b>taux de conversion</b> et la répartition <b>manuel vs automatique</b>.</>}>
+    <Section icon="🎯" title="Campagnes" subtitle="Toutes les campagnes de recrutement : coût, plateforme, dates, magasins — l'Analyse en tire le coût par lead et le total des coûts." status={<Dot on={rows.length > 0} />}
+      help={<>Chaque ligne est une <b>campagne marketing</b> à part entière : <b>nom</b>, <b>type</b> (acquisition, notoriété, retargeting…), <b>plateforme/source</b> (Facebook, Google, Instagram, référence, site web, événement…), <b>dates</b> de début et de fin et <b>coût publicitaire</b>. À l'encodage d'un candidat (« + Nouveau candidat » dans le Parcours), vous pouvez le <b>rattacher à une campagne</b>. La page <b>Analyse</b> en tire les <b>leads par campagne</b>, le <b>coût par lead</b>, le <b>taux de conversion</b>, le <b>total des coûts de recrutement</b> et la répartition du coût <b>par magasin</b> (à parts égales entre les magasins de la campagne). C'est la seule liste de campagnes : l'ancienne liste « Publicité » y a été reprise.</>}>
       {!loaded && <p style={lcHint}>Chargement…</p>}
       {loaded && rows.length === 0 && <p style={lcHint}>Aucune campagne pour l'instant — ajoutez la première ci-dessous.</p>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -635,68 +634,6 @@ function CampaignsBlock() {
       <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
         <button style={btn} disabled={rows.length >= 60} onClick={addRow}>+ Ajouter une campagne</button>
         {rows.length > 0 && <span style={{ fontSize: '12px', color: '#8A847C' }}>Budget total : <b style={{ color: '#232220' }}>{eurTot}</b></span>}
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.08)' }}>
-        <Saved msg={msg} />
-        <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer les campagnes'}</button>
-      </div>
-    </Section>
-  )
-}
-
-/* ---------------- Publicité : campagnes, montants et emplacements ciblés ---------------- */
-function PubliciteBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
-  const [rows, setRows] = useState<AdCampaign[]>(settings.adCampaigns ?? [])
-  const [zones, setZones] = useState<string[]>([])
-  const [saving, setSaving] = useState(false)
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  useEffect(() => {
-    getOpportunities().then((l) => setZones(l.filter((o) => !o.archived).map((o) => (o.spot ? `${o.city} — ${o.spot}` : o.city))))
-  }, [])
-  const patch = (i: number, p: Partial<AdCampaign>) => setRows((l) => l.map((c, ci) => (ci === i ? { ...c, ...p } : c)))
-  const toggleZone = (i: number, z: string) =>
-    setRows((l) => l.map((c, ci) => (ci === i ? { ...c, zones: c.zones.includes(z) ? c.zones.filter((x) => x !== z) : [...c.zones, z] } : c)))
-  const total = rows.reduce((s, c) => s + (Number.isFinite(c.amount) ? c.amount : 0), 0)
-  const eurTot = total.toLocaleString('fr-BE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
-  const save = async () => {
-    setSaving(true); setMsg(null)
-    const r = await saveSettings({ adCampaigns: rows.filter((c) => c.name.trim() !== '') })
-    setSaving(false)
-    if (r) { onSaved(r); setMsg({ ok: true, text: 'Campagnes enregistrées — reprises dans la page Analyse.' }) } else setMsg({ ok: false, text: "Échec de l'enregistrement." })
-  }
-  return (
-    <Section icon="📣" title="Publicité (campagnes de recrutement)" subtitle="Montant, prestataire et emplacements ciblés par campagne — la page Analyse en déduit le coût de recrutement." status={<Dot on={rows.length > 0} />}
-      help={<>Chaque ligne est une <b>campagne</b> : son nom, le <b>prestataire</b> (Meta, Google, agence…), le <b>montant dépensé</b> et les <b>emplacements</b> qu'elle cible (cases à cocher — la liste vient de l'écran Emplacements). La page <b>Analyse</b> additionne ces montants dans les coûts de recrutement, détaille chaque campagne et répartit la dépense par emplacement pour calculer un <b>coût publicitaire par candidat</b>. Une campagne sans emplacement coché compte dans le total global, sans répartition.</>}>
-      {rows.length === 0 && <p style={lcHint}>Aucune campagne pour l'instant — ajoutez la première ci-dessous.</p>}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {rows.map((c, i) => {
-          const opts = [...zones, ...c.zones.filter((z) => !zones.includes(z))]
-          return (
-            <div key={i} style={lcRow}>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <input style={{ ...input, flex: 2, minWidth: 150 }} value={c.name} onChange={(e) => patch(i, { name: e.target.value })} placeholder="Nom de la campagne — ex. Lancement Namur" />
-                <input style={{ ...input, flex: 1, minWidth: 120 }} value={c.provider} onChange={(e) => patch(i, { provider: e.target.value })} placeholder="Prestataire — ex. Meta Ads" />
-                <input style={{ ...input, width: 110 }} type="number" min={0} step={50} value={Number.isFinite(c.amount) ? c.amount : 0} onChange={(e) => patch(i, { amount: Math.max(0, Number(e.target.value) || 0) })} placeholder="Montant" title="Montant dépensé, en euros" />
-                <span style={{ fontSize: '12px', color: '#8A847C' }}>€</span>
-                <button style={{ ...lcMini, color: ACCENT }} onClick={() => setRows((l) => l.filter((_, ci) => ci !== i))}>✕</button>
-              </div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                <span style={{ fontSize: '11px', color: '#B8B2A8', fontWeight: 600 }}>Emplacements :</span>
-                {opts.length === 0 && <span style={{ fontSize: '11.5px', color: '#8A847C' }}>aucun emplacement dans le CRM (écran Emplacements).</span>}
-                {opts.map((z) => (
-                  <label key={z} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11.5px', cursor: 'pointer', border: '1px solid rgba(35,34,32,.14)', borderRadius: 999, padding: '3px 10px 3px 7px', background: c.zones.includes(z) ? '#F9EEF0' : '#fff' }}>
-                    <input type="checkbox" checked={c.zones.includes(z)} onChange={() => toggleZone(i, z)} style={{ width: 13, height: 13, accentColor: ACCENT }} />
-                    {z}{zones.includes(z) ? '' : ' (retiré du CRM)'}
-                  </label>
-                ))}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-      <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
-        <button style={btn} disabled={rows.length >= 30} onClick={() => setRows((l) => [...l, { name: '', provider: '', amount: 0, zones: [] }])}>+ Ajouter une campagne</button>
-        {rows.length > 0 && <span style={{ fontSize: '12px', color: '#8A847C' }}>Total : <b style={{ color: '#232220' }}>{eurTot}</b></span>}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.08)' }}>
         <Saved msg={msg} />

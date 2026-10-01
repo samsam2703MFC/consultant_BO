@@ -2313,7 +2313,6 @@ function settings_public(): array
         'landingNumbers' => (function () { $v = setting('landing_numbers'); $d = $v ? json_decode($v, true) : null; return is_array($d) ? $d : null; })(),
         'landingTeam'    => (function () { $v = setting('landing_team'); $d = $v ? json_decode($v, true) : null; return is_array($d) ? $d : null; })(),
         // campagnes publicitaires (montant, prestataire, emplacements) pour l'analyse du coût de recrutement
-        'adCampaigns'    => (function () { $v = setting('ad_campaigns'); $d = $v ? json_decode($v, true) : null; return is_array($d) ? $d : []; })(),
         // espace candidat : sections visibles + contact du tableau de bord
         'portalSections' => [
             'videos'    => setting('portal_sec_videos') !== '0',
@@ -5864,6 +5863,7 @@ function ensure_crm_marketing_schema(): void
         db()->exec('INSERT IGNORE INTO crm_campaign_emplacements (campaign_id, emplacement_id)
                     SELECT id, emplacement_id FROM crm_campaigns WHERE emplacement_id IS NOT NULL');
     } catch (Throwable $e) { /* dégradation propre */ }
+    campaigns_absorb_ad();
 
     // Colonnes candidat — ajout guardé (compatible MySQL 8 et MariaDB, qui
     // n'ont pas tous « ADD COLUMN IF NOT EXISTS »).
@@ -6511,6 +6511,66 @@ function campaign_emplacement_ids(int $campaignId): array
         $st->execute([$campaignId]);
         return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
     } catch (Throwable $e) { return []; }
+}
+
+/**
+ * Reprise UNIQUE des campagnes « Publicité » (réglage JSON `ad_campaigns` :
+ * nom, prestataire, montant, emplacements cochés PAR LIBELLÉ) dans
+ * `crm_campaigns`, la seule liste désormais.
+ *
+ * Il y avait deux listes de campagnes : celle-ci, qui alimentait le total
+ * des coûts de recrutement, et « Campagnes marketing », où l'on rattache les
+ * candidats (coût par lead). La même campagne s'y saisissait deux fois, avec
+ * deux montants qui finissaient par différer.
+ *
+ * Règles : montant → coût pub., prestataire → plateforme, libellés →
+ * emplacements (libellé exact « ville — lieu » ou ville seule ; un libellé
+ * qui ne correspond à rien est perdu pour la répartition, pas pour le
+ * montant). Une campagne de MÊME NOM déjà présente n'est pas dupliquée : on
+ * la complète (coût s'il était à 0, plateforme vide, emplacements ajoutés) —
+ * jamais deux fois la même dépense. Idempotent (`ad_campaigns_merged`), et
+ * le réglage d'origine est gardé tel quel en base, en sauvegarde.
+ */
+function campaigns_absorb_ad(): void
+{
+    try {
+        if (setting('ad_campaigns_merged') === '1') return;
+        $raw = setting('ad_campaigns');
+        $ads = $raw ? json_decode($raw, true) : null;
+        if (!is_array($ads) || !$ads) { setting_put('ad_campaigns_merged', '1'); return; }
+        $norm = static fn(string $x): string => mb_strtolower(trim(preg_replace('/\s*[—–-]\s*$/u', '', trim($x))));
+        $lieux = [];
+        foreach (db()->query('SELECT id, city, spot FROM cd_opportunities')->fetchAll() as $o) {
+            $city = trim((string) $o['city']); $spot = trim((string) ($o['spot'] ?? ''));
+            $lieux[$norm($spot !== '' ? "$city — $spot" : $city)] ??= (int) $o['id'];
+            $lieux[$norm($city)] ??= (int) $o['id'];
+        }
+        $pos = (int) db()->query('SELECT COALESCE(MAX(position),0) FROM crm_campaigns')->fetchColumn();
+        foreach ($ads as $a) {
+            if (!is_array($a)) continue;
+            $name = mb_substr(trim((string) ($a['name'] ?? '')), 0, 160);
+            if ($name === '') continue;
+            $amount = max(0, (float) ($a['amount'] ?? 0));
+            $provider = mb_substr(trim((string) ($a['provider'] ?? '')), 0, 80);
+            $ids = [];
+            foreach ((array) ($a['zones'] ?? []) as $z) { $k = $norm((string) $z); if (isset($lieux[$k])) $ids[$lieux[$k]] = true; }
+            $st = db()->prepare('SELECT * FROM crm_campaigns WHERE archived = 0 AND LOWER(TRIM(name)) = ? LIMIT 1');
+            $st->execute([mb_strtolower($name)]);
+            $deja = $st->fetch();
+            if ($deja) {
+                $cid = (int) $deja['id'];
+                db()->prepare('UPDATE crm_campaigns SET spend = IF(spend = 0, ?, spend), platform = IF(platform = \'\', ?, platform) WHERE id = ?')
+                    ->execute([$amount, $provider, $cid]);
+                $tous = array_fill_keys(campaign_emplacement_ids($cid), true) + $ids;
+                campaign_set_emplacements($cid, array_keys($tous));
+            } else {
+                db()->prepare('INSERT INTO crm_campaigns (position,name,ctype,platform,spend,created_by) VALUES (?,?,?,?,?,?)')
+                    ->execute([++$pos, $name, '', $provider, $amount, 'Reprise « Publicité »']);
+                campaign_set_emplacements((int) db()->lastInsertId(), array_keys($ids));
+            }
+        }
+        setting_put('ad_campaigns_merged', '1');
+    } catch (Throwable $e) { /* on retentera au passage suivant */ }
 }
 
 /** Remplace les emplacements d'une campagne (ids validés contre cd_opportunities). */
@@ -10225,28 +10285,8 @@ try {
             }
             setting_put('landing_team', json_encode($groups, JSON_UNESCAPED_UNICODE));
         }
-        // Campagnes publicitaires : montant dépensé, prestataire, emplacements ciblés.
-        if (array_key_exists('adCampaigns', $b)) {
-            $in = is_array($b['adCampaigns']) ? array_slice($b['adCampaigns'], 0, 30) : [];
-            $camps = [];
-            foreach ($in as $c) {
-                if (!is_array($c)) continue;
-                $name = mb_substr(trim((string) ($c['name'] ?? '')), 0, 120);
-                if ($name === '') continue;
-                $zones = [];
-                foreach (array_slice(is_array($c['zones'] ?? null) ? $c['zones'] : [], 0, 40) as $z) {
-                    $z = mb_substr(trim((string) $z), 0, 160);
-                    if ($z !== '') $zones[] = $z;
-                }
-                $camps[] = [
-                    'name'     => $name,
-                    'provider' => mb_substr(trim((string) ($c['provider'] ?? '')), 0, 120),
-                    'amount'   => max(0, (float) ($c['amount'] ?? 0)),
-                    'zones'    => $zones,
-                ];
-            }
-            setting_put('ad_campaigns', json_encode($camps, JSON_UNESCAPED_UNICODE));
-        }
+        // « adCampaigns » (ancienne liste Publicité) n'est plus écrit : ses
+        // campagnes ont rejoint crm_campaigns (campaigns_absorb_ad).
         // Espace candidat : sections visibles + contact du tableau de bord.
         if (isset($b['portalSections']) && is_array($b['portalSections'])) {
             foreach (['videos', 'badges', 'documents', 'map', 'investors', 'agenda'] as $sec) {

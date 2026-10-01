@@ -56,7 +56,7 @@ const INDEX: { label: string; tab: string; where: string; keys: string }[] = [
   { label: 'Coordonnées & consultants référents', tab: 'general', where: 'Paramètres généraux', keys: 'contact recruteur e-mail référent marque destinataire candidatures leads' },
   { label: 'Lieux de rendez-vous', tab: 'general', where: 'Paramètres généraux', keys: 'lieu rendez-vous adresse entretien visio bureau couleur' },
   { label: "Motifs d'arrêt du parcours", tab: 'general', where: 'Paramètres généraux', keys: 'arrêt abandon motif raison clôture stop' },
-  { label: 'Campagnes publicitaires', tab: 'general', where: 'Paramètres généraux', keys: 'campagne publicité budget facebook google source coût' },
+  { label: 'Campagnes (coût, plateforme, magasins)', tab: 'general', where: 'Paramètres généraux', keys: 'campagne publicité marketing budget facebook google meta source coût lead magasin' },
   { label: 'Notifications', tab: 'general', where: 'Paramètres généraux', keys: 'notification alerte push navigateur' },
   { label: 'Mise en page des e-mails', tab: 'documents', where: 'Documents & mise en page', keys: 'mise en page e-mail html signature entête pied' },
   { label: 'Consultants & droits', tab: 'consultants', where: 'Consultants', keys: 'consultant utilisateur compte droit administrateur journal traçabilité' },

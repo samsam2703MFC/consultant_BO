@@ -168,6 +168,26 @@
 - Parcours : deux tris seulement (Immobilité, Prochain rappel), chacun dans
   son sens naturel ; le filtre Lieu remplace l'ancien tri par lieu.
 
+## Une seule liste de campagnes
+
+- **`crm_campaigns`** (Paramètres → Paramètres généraux → « 🎯 Campagnes »,
+  `CampaignsBlock`) est la SEULE liste : nom, type, plateforme, dates, coût,
+  magasins (`crm_campaign_emplacements`). Les candidats s'y rattachent
+  (`campaign_id`) ; l'Analyse en tire le coût par lead, le **total des coûts
+  de recrutement** et la répartition du coût **par magasin** (parts égales,
+  candidats comptés par `oppId`, à défaut par libellé).
+- L'ancienne liste « 📣 Publicité » (réglage JSON `ad_campaigns` : nom,
+  prestataire, montant, emplacements par LIBELLÉ) faisait saisir la même
+  campagne deux fois, avec deux montants. Elle est reprise une fois pour
+  toutes par `campaigns_absorb_ad()` (appelée par
+  `ensure_crm_marketing_schema`) : montant → coût, prestataire → plateforme,
+  libellés → magasins. Une campagne de **même nom** est complétée, jamais
+  dupliquée (coût repris seulement s'il était à 0). Drapeau
+  `ad_campaigns_merged` ; le réglage `ad_campaigns` reste en base en
+  sauvegarde, mais n'est plus ni servi ni écrit par `/settings`.
+- Le champ « Publicité » des coûts de recrutement reste : c'est la dépense
+  **hors campagnes** (`costAds`).
+
 ## Langue du candidat (FR · NL · EN) — tout contact dans SA langue
 
 - `crm_candidates.lang` (`fr` défaut · `nl` · `en`), posée par la page
