@@ -171,6 +171,7 @@ export function PriorityMailModal({ mail, candidate, onClose, onSent, smsReady, 
       to: mail.to, subject: subject.trim(), body,
       attachDocumentId: mail.documentId && mail.documentId > 0 ? mail.documentId : undefined,
       tags: ['Priorité ' + (mail.code ?? ''), 'Modèle'],
+      lang: mail.lang,
     })
     if (!r.ok || r.error) { setBusy(false); setErr(r.error ? `Échec de l'envoi : ${r.error}` : "Échec de l'envoi."); return }
     // L'e-mail est parti : on pose le point de contrôle dans l'agenda.
@@ -221,6 +222,15 @@ export function PriorityMailModal({ mail, candidate, onClose, onSent, smsReady, 
           </div>
         ) : (
           <div style={{ fontSize: '12px', color: '#B8B2A8', marginBottom: 14 }}>Aucun document joint à cette priorité.</div>
+        )}
+        {/* Langue du candidat : dans quelle langue part le message, et si la
+            traduction a réellement pu être produite. */}
+        {mail.lang && mail.lang !== 'fr' && (
+          <div style={{ background: mail.translated === false ? '#FBEEEF' : '#EEF3FA', border: '1px solid ' + (mail.translated === false ? 'rgba(155,44,44,.25)' : 'rgba(46,94,140,.22)'), borderRadius: 10, padding: '9px 12px', fontSize: '12.5px', color: mail.translated === false ? '#9B2C2C' : '#2E5E8C', marginBottom: 14, lineHeight: 1.5 }}>
+            {mail.translated === false
+              ? <>Ce candidat lit le <b>{mail.lang === 'nl' ? 'néerlandais' : 'anglais'}</b>, mais la traduction du modèle n'a pas pu être produite : le texte ci-dessous est resté en français. Traduisez-le avant l'envoi.</>
+              : <>Envoyé en <b>{mail.lang === 'nl' ? 'néerlandais' : 'anglais'}</b>, la langue du candidat (modèle traduit depuis le français — relisez-le).</>}
+          </div>
         )}
         {/* Le questionnaire ne s'attache pas au message : il y entre comme un
             lien connecté. Le dire évite de le chercher en pièce jointe. */}

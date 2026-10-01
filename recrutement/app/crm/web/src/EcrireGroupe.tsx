@@ -145,21 +145,26 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
       })
       setEnvoi(false)
       if (!r.ok) { onFlash(false, `Envoi refusé : ${r.error}.`); return }
-      onFlash(r.failed === 0, r.failed === 0
-        ? `Lettre envoyée à ${r.sent} candidat(s).`
-        : `${r.sent} envoi(s) réussi(s), ${r.failed} échec(s) — détail dans la Messagerie.`)
-      if (r.failed === 0) onClose()
+      const nt = r.untranslated ?? []
+      onFlash(r.failed === 0 && nt.length === 0, [
+        r.failed === 0 ? `Lettre envoyée à ${r.sent} candidat(s).` : `${r.sent} envoi(s) réussi(s), ${r.failed} échec(s) — détail dans la Messagerie.`,
+        // Pas de français envoyé en silence à qui lit une autre langue.
+        nt.length ? `Non envoyée à ${nt.length} candidat(s) faute de traduction dans leur langue : ${nt.slice(0, 6).join(', ')}${nt.length > 6 ? '…' : ''}.` : '',
+      ].filter(Boolean).join(' '))
+      if (r.failed === 0 && nt.length === 0) onClose()
     } else {
       const r = await sendSmsBroadcast({ text: texteSms, to: cible.map((c) => c.name) })
       setEnvoi(false)
       if (!r.ok) { onFlash(false, `Envoi refusé : ${r.error}.`); return }
       const restes = (r.noPhone ?? []).length
-      onFlash(r.failed === 0, [
+      const nt = r.untranslated ?? []
+      onFlash(r.failed === 0 && nt.length === 0, [
         `${r.sent} SMS envoyé(s)`,
         r.failed ? `${r.failed} échec(s)` : '',
         restes ? `${restes} sans numéro exploitable` : '',
+        nt.length ? `${nt.length} non envoyé(s) faute de traduction : ${nt.slice(0, 6).join(', ')}` : '',
       ].filter(Boolean).join(' · '))
-      if (r.failed === 0) onClose()
+      if (r.failed === 0 && nt.length === 0) onClose()
     }
   }
 
@@ -204,6 +209,18 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
           </div>
         )}
 
+        {/* Langues : chacun reçoit le message dans SA langue. On le dit avant
+            l'envoi, avec le nombre de destinataires concernés. */}
+        {(() => {
+          const autres = cible.filter((c) => c.lang === 'nl' || c.lang === 'en')
+          if (!autres.length) return null
+          const nl = autres.filter((c) => c.lang === 'nl').length, en = autres.filter((c) => c.lang === 'en').length
+          return (
+            <div style={{ fontSize: '11.5px', color: '#2E5E8C', background: '#EEF3FA', border: '1px solid rgba(46,94,140,.22)', borderRadius: 10, padding: '8px 12px', marginTop: 8, lineHeight: 1.5 }}>
+              Écrivez en français : {[nl ? `${nl} destinataire${nl > 1 ? 's' : ''} le recevr${nl > 1 ? 'ont' : 'a'} en néerlandais` : '', en ? `${en} en anglais` : ''].filter(Boolean).join(', ')} — traduit automatiquement, une fois par langue, variables {'{prenom}'} {'{lieu}'} conservées.
+            </div>
+          )
+        })()}
         {clos.length > 0 && (
           <label title={clos.map((c) => c.name).slice(0, 12).join(', ')}
             style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: '12px', color: '#5C5950', cursor: 'pointer' }}>

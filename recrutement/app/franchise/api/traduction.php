@@ -1,0 +1,285 @@
+<?php
+/**
+ * Langue du candidat — tout ce qu'on lui envoie part dans SA langue
+ * (français, néerlandais, anglais). Demande client, oct. 2026.
+ *
+ * COPIE IDENTIQUE dans trois applications déployées séparément mais qui
+ * partagent la même base : app/crm/api/lib/, app/api/ (espace candidat) et
+ * app/franchise/api/ (page franchise). Modifier les trois ensemble ;
+ * tools/check-traduction.sh échoue si elles divergent.
+ *
+ * Principe :
+ *  - Le FRANÇAIS est la source unique. Un modèle (e-mail d'étape, SMS…) ne
+ *    s'écrit qu'une fois, en français.
+ *  - tr_text() rend sa version NL ou EN : d'abord la table crm_translations
+ *    (une traduction relue/corrigée par l'équipe — « manuel » — l'emporte
+ *    toujours), sinon une traduction IA mise en cache, sinon le français.
+ *  - La clé est l'empreinte du texte français : corriger le français
+ *    redemande une traduction, une ancienne ne peut pas partir par erreur.
+ *  - Les {variables}, liens, e-mails et lignes « 👉 Libellé : URL » sont
+ *    vérifiés après traduction : si l'IA en a perdu un, on garde le français
+ *    plutôt qu'envoyer un message cassé.
+ *  - Les textes FIXES du code (boutons, pieds de page, rendez-vous…) ne
+ *    passent pas par l'IA : tr_ui() les sert depuis un dictionnaire.
+ */
+if (!function_exists('tr_lang')) {
+
+/** Langue normalisée : 'fr' (défaut), 'nl' ou 'en'. */
+function tr_lang($v): string
+{
+    $v = strtolower(substr(trim((string) $v), 0, 2));
+    return in_array($v, ['nl', 'en'], true) ? $v : 'fr';
+}
+
+/** Libellé humain d'une langue, dans la langue de l'équipe (français). */
+function tr_lang_label(string $lang): string
+{
+    return ['fr' => 'français', 'nl' => 'néerlandais', 'en' => 'anglais'][tr_lang($lang)];
+}
+
+function tr_ensure(PDO $pdo): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $fait = true;
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS crm_translations (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            src_hash CHAR(40) NOT NULL,
+            lang CHAR(2) NOT NULL,
+            src MEDIUMTEXT NOT NULL,
+            txt MEDIUMTEXT NOT NULL,
+            origin VARCHAR(10) NOT NULL DEFAULT 'ia',
+            updated_by VARCHAR(160) NULL,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_tr (src_hash, lang)
+        ) DEFAULT CHARSET=utf8mb4");
+    } catch (Throwable $e) { error_log('crm_translations: ' . $e->getMessage()); }
+}
+
+/** Empreinte d'un texte source (fins de ligne normalisées). */
+function tr_hash(string $fr): string
+{
+    return sha1(str_replace("\r\n", "\n", $fr));
+}
+
+function tr_setting(PDO $pdo, string $k): ?string
+{
+    try {
+        $st = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
+        $st->execute([$k]);
+        $v = $st->fetchColumn();
+        return $v === false || $v === null || $v === '' ? null : (string) $v;
+    } catch (Throwable $e) { return null; }
+}
+
+/** La traduction connue d'un texte : ['txt' => …, 'origin' => 'ia'|'manuel'] ou null. */
+function tr_lookup(PDO $pdo, string $fr, string $lang): ?array
+{
+    tr_ensure($pdo);
+    try {
+        $st = $pdo->prepare('SELECT txt, origin, updated_by, updated_at FROM crm_translations WHERE src_hash = ? AND lang = ?');
+        $st->execute([tr_hash($fr), tr_lang($lang)]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        return $r ?: null;
+    } catch (Throwable $e) { return null; }
+}
+
+/** Enregistre une traduction ('manuel' = relue par l'équipe, prioritaire). */
+function tr_store(PDO $pdo, string $fr, string $lang, string $txt, string $origin = 'ia', ?string $by = null): void
+{
+    tr_ensure($pdo);
+    $lang = tr_lang($lang);
+    if ($lang === 'fr') return;
+    try {
+        $pdo->prepare('INSERT INTO crm_translations (src_hash, lang, src, txt, origin, updated_by) VALUES (?,?,?,?,?,?)
+                       ON DUPLICATE KEY UPDATE txt = VALUES(txt), origin = VALUES(origin), updated_by = VALUES(updated_by), src = VALUES(src)')
+            ->execute([tr_hash($fr), $lang, $fr, $txt, $origin === 'manuel' ? 'manuel' : 'ia', $by]);
+    } catch (Throwable $e) { error_log('tr_store: ' . $e->getMessage()); }
+}
+
+/** Retire une traduction (la suivante sera regénérée). */
+function tr_forget(PDO $pdo, string $fr, string $lang): void
+{
+    tr_ensure($pdo);
+    try { $pdo->prepare('DELETE FROM crm_translations WHERE src_hash = ? AND lang = ?')->execute([tr_hash($fr), tr_lang($lang)]); }
+    catch (Throwable $e) { /* sans gravité */ }
+}
+
+/** Ce qui doit traverser la traduction intact : variables, liens, e-mails. */
+function tr_invariants(string $s): array
+{
+    preg_match_all('/\{\{?\s*[A-Za-z0-9_]+\s*\}?\}|https?:\/\/[^\s<>"\']+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/u', $s, $m);
+    $v = array_map('trim', $m[0]);
+    sort($v);
+    return $v;
+}
+
+function tr_ai_key(PDO $pdo): ?string
+{
+    if (function_exists('ai_key')) { $k = ai_key(); if ($k) return $k; }
+    return tr_setting($pdo, 'anthropic_api_key') ?: (getenv('ANTHROPIC_API_KEY') ?: null);
+}
+
+function tr_ai_model(PDO $pdo): string
+{
+    if (function_exists('ai_model')) return ai_model();
+    return tr_setting($pdo, 'ai_model') ?: 'claude-opus-5';
+}
+
+/** Traduction IA brute. null = pas d'IA configurée, ou réponse inutilisable. */
+function tr_ai(PDO $pdo, string $fr, string $lang): ?string
+{
+    $key = tr_ai_key($pdo);
+    if (!$key || !function_exists('curl_init')) return null;
+    $cible = $lang === 'nl'
+        ? "le néerlandais de Belgique (Flandre), en vouvoyant (« u », jamais « je/jij »)"
+        : "l'anglais (britannique), sur un ton professionnel et chaleureux";
+    $prompt = "Tu traduis un message que L'Atelier By — réseau belge de franchise en boulangerie-pâtisserie — adresse à un candidat franchisé. "
+        . "Traduis-le du français vers $cible.\n\nRègles STRICTES :\n"
+        . "- Conserve à l'identique tout ce qui est entre accolades ({prenom}, {{lien}}, {date}…) : ce sont des variables remplacées plus tard.\n"
+        . "- Conserve à l'identique les adresses web, les adresses e-mail, les emojis, les chiffres, les sauts de ligne et les balises HTML éventuelles.\n"
+        . "- Sur une ligne de la forme « 👉 Libellé : URL », traduis seulement le libellé.\n"
+        . "- Ne traduis pas les noms propres (L'Atelier By, noms de personnes, de villes, de rues).\n"
+        . "- N'ajoute, ne retire et n'explique rien. Réponds UNIQUEMENT avec la traduction, sans guillemets.\n\n"
+        . "Texte :\n" . mb_substr($fr, 0, 12000);
+    $attendus = tr_invariants($fr);
+    for ($essai = 0; $essai < 2; $essai++) {
+        $ch = curl_init('https://api.anthropic.com/v1/messages');
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_HTTPHEADER     => ['x-api-key: ' . $key, 'anthropic-version: 2023-06-01', 'content-type: application/json'],
+            CURLOPT_POSTFIELDS     => json_encode(['model' => tr_ai_model($pdo), 'max_tokens' => 4000, 'messages' => [['role' => 'user', 'content' => $prompt]]], JSON_UNESCAPED_UNICODE),
+            CURLOPT_TIMEOUT        => 60,
+        ]);
+        $resp = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($resp === false || $code >= 400) { error_log("tr_ai $lang: HTTP $code"); return null; }
+        $data = json_decode((string) $resp, true);
+        $out = '';
+        foreach (($data['content'] ?? []) as $blk) if (($blk['type'] ?? '') === 'text') $out .= $blk['text'];
+        $out = trim($out);
+        if ($out === '') continue;
+        // Fins et débuts de texte : on garde les blancs du français (un
+        // corps qui commence par un saut de ligne le garde).
+        preg_match('/^\s*/u', $fr, $a); preg_match('/\s*$/u', $fr, $z);
+        $out = ($a[0] ?? '') . $out . ($z[0] ?? '');
+        if (tr_invariants($out) === $attendus) return $out;
+        error_log("tr_ai $lang: variables ou liens perdus, essai " . ($essai + 1));
+    }
+    return null;
+}
+
+/**
+ * Le texte dans la langue demandée. Français, texte vide ou traduction
+ * impossible : le texte français, tel quel. $ia = false : cache seulement
+ * (pour un écran qui ne doit pas attendre l'IA).
+ */
+function tr_text(PDO $pdo, string $fr, $lang, bool $ia = true): string
+{
+    $lang = tr_lang($lang);
+    if ($lang === 'fr' || trim($fr) === '') return $fr;
+    $r = tr_lookup($pdo, $fr, $lang);
+    if ($r) return (string) $r['txt'];
+    if (!$ia) return $fr;
+    $out = tr_ai($pdo, $fr, $lang);
+    if ($out === null) return $fr;
+    tr_store($pdo, $fr, $lang, $out, 'ia');
+    return $out;
+}
+
+/** Plusieurs textes d'un coup (même ordre, mêmes clés). */
+function tr_many(PDO $pdo, array $texts, $lang, bool $ia = true): array
+{
+    $out = [];
+    foreach ($texts as $k => $t) $out[$k] = tr_text($pdo, (string) $t, $lang, $ia);
+    return $out;
+}
+
+/** La traduction est-elle réellement disponible (pas de repli français) ? */
+function tr_available(PDO $pdo, string $fr, $lang): bool
+{
+    $lang = tr_lang($lang);
+    return $lang === 'fr' || trim($fr) === '' || tr_lookup($pdo, $fr, $lang) !== null;
+}
+
+/* ------------------------------------------------------------------------
+ * Textes FIXES du code : jamais d'IA, un dictionnaire relu.
+ * --------------------------------------------------------------------- */
+function tr_dict(): array
+{
+    return [
+        // Boutons des e-mails (mail_link_label).
+        'btn.formulaire'   => ['fr' => 'Ici notre formulaire', 'nl' => 'Naar ons formulier', 'en' => 'Open our form'],
+        'btn.conversation' => ['fr' => 'Ouvrir la conversation', 'nl' => 'Het gesprek openen', 'en' => 'Open the conversation'],
+        'btn.calendrier'   => ['fr' => 'Ajouter à mon calendrier', 'nl' => 'Toevoegen aan mijn agenda', 'en' => 'Add to my calendar'],
+        'btn.espace'       => ['fr' => 'Mon espace candidat', 'nl' => 'Mijn kandidatenruimte', 'en' => 'My candidate area'],
+        // Pied de la mise en page.
+        'mail.signature'   => ['fr' => 'Recrutement franchise', 'nl' => 'Rekrutering franchise', 'en' => 'Franchise recruitment'],
+        'mail.adresse_par' => ['fr' => "Cet e-mail vous est adressé par L'Atelier By.", 'nl' => "Deze e-mail wordt u verstuurd door L'Atelier By.", 'en' => "This e-mail is sent to you by L'Atelier By."],
+        // Rendez-vous (confirmation, annulation, invitation .ics).
+        'rdv.objet'        => ['fr' => 'Votre rendez-vous — {quand}', 'nl' => 'Uw afspraak — {quand}', 'en' => 'Your appointment — {quand}'],
+        'rdv.objet_annule' => ['fr' => 'Rendez-vous annulé — {quand}', 'nl' => 'Afspraak geannuleerd — {quand}', 'en' => 'Appointment cancelled — {quand}'],
+        'rdv.bonjour'      => ['fr' => 'Bonjour {prenom},', 'nl' => 'Beste {prenom},', 'en' => 'Dear {prenom},'],
+        'rdv.bonjour_seul' => ['fr' => 'Bonjour,', 'nl' => 'Beste,', 'en' => 'Hello,'],
+        'rdv.confirme'     => ['fr' => 'Votre rendez-vous est confirmé : {quand}.', 'nl' => 'Uw afspraak is bevestigd: {quand}.', 'en' => 'Your appointment is confirmed: {quand}.'],
+        'rdv.annule'       => ['fr' => 'Votre rendez-vous du {quand} est annulé. Nous revenons vers vous pour en fixer un nouveau.', 'nl' => 'Uw afspraak van {quand} is geannuleerd. We nemen contact met u op om een nieuwe vast te leggen.', 'en' => 'Your appointment on {quand} has been cancelled. We will get back to you to set a new one.'],
+        'rdv.lieu'         => ['fr' => 'Lieu : {lieu}', 'nl' => 'Plaats: {lieu}', 'en' => 'Location: {lieu}'],
+        'rdv.lieu_visio'   => ['fr' => 'en visioconférence', 'nl' => 'via videogesprek', 'en' => 'by video call'],
+        'rdv.lieu_apreciser' => ['fr' => 'à préciser', 'nl' => 'nog te bepalen', 'en' => 'to be confirmed'],
+        'rdv.type'         => ['fr' => 'Type : {type}', 'nl' => 'Soort: {type}', 'en' => 'Type: {type}'],
+        'rdv.accueil'      => ['fr' => "Personne d'accueil : {nom}", 'nl' => 'Contactpersoon ter plaatse: {nom}', 'en' => 'Host: {nom}'],
+        'rdv.annexes'      => ['fr' => 'Vous trouverez ci-joint les documents utiles à cet échange.', 'nl' => 'In bijlage vindt u de documenten voor dit gesprek.', 'en' => 'Please find attached the documents for this meeting.'],
+        'rdv.annexe'       => ['fr' => 'Vous trouverez ci-joint le document utile à cet échange.', 'nl' => 'In bijlage vindt u het document voor dit gesprek.', 'en' => 'Please find attached the document for this meeting.'],
+        'rdv.ics_joint'    => ['fr' => "L'invitation est jointe : ouvrez-la pour l'ajouter à votre agenda.", 'nl' => 'De uitnodiging zit in bijlage: open ze om ze aan uw agenda toe te voegen.', 'en' => 'The invitation is attached: open it to add it to your calendar.'],
+        'rdv.salutation'   => ['fr' => "À très bientôt,\nL'équipe L'Atelier By", 'nl' => "Tot binnenkort,\nHet team van L'Atelier By", 'en' => "See you soon,\nThe L'Atelier By team"],
+        'rdv.type.telephone' => ['fr' => 'Téléphone', 'nl' => 'Telefoon', 'en' => 'Phone call'],
+        'rdv.type.visio'     => ['fr' => 'Visioconférence', 'nl' => 'Videogesprek', 'en' => 'Video call'],
+        'rdv.type.physique'  => ['fr' => 'Visite physique', 'nl' => 'Bezoek ter plaatse', 'en' => 'In-person visit'],
+        'rdv.titre_ics'    => ['fr' => "Rendez-vous L'Atelier By", 'nl' => "Afspraak L'Atelier By", 'en' => "L'Atelier By appointment"],
+        // Signature (DocuSign).
+        'sign.objet'       => ['fr' => 'À signer : {doc}', 'nl' => 'Te ondertekenen: {doc}', 'en' => 'To sign: {doc}'],
+        // Mot de passe oublié (espace candidat).
+        'mdp.objet'        => ['fr' => 'Votre accès à votre espace candidat', 'nl' => 'Uw toegang tot uw kandidatenruimte', 'en' => 'Access to your candidate area'],
+        // Pièces jointes de préparation.
+        'pj.preparation'   => ['fr' => 'Préparation — ', 'nl' => 'Voorbereiding — ', 'en' => 'Preparation — '],
+    ];
+}
+
+/** Texte fixe dans la langue voulue, variables {x} remplacées. */
+function tr_ui(string $key, $lang, array $vars = []): string
+{
+    $d = tr_dict()[$key] ?? null;
+    $lang = tr_lang($lang);
+    $s = $d ? ($d[$lang] ?? $d['fr']) : $key;
+    foreach ($vars as $k => $v) $s = str_replace('{' . $k . '}', (string) $v, $s);
+    return $s;
+}
+
+/** Date (et heure) en toutes lettres : « mardi 14 octobre 2026 à 10:00 ». */
+function tr_date(int $ts, $lang, bool $heure = true): string
+{
+    $lang = tr_lang($lang);
+    $jours = [
+        'fr' => ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
+        'nl' => ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'],
+        'en' => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+    ][$lang];
+    $mois = [
+        'fr' => ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+        'nl' => ['', 'januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'],
+        'en' => ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    ][$lang];
+    $j = $jours[(int) date('w', $ts)];
+    $d = (int) date('j', $ts);
+    $m = $mois[(int) date('n', $ts)];
+    $y = date('Y', $ts);
+    $h = date('H:i', $ts);
+    if ($lang === 'en') return "$j $d $m $y" . ($heure ? " at $h" : '');
+    if ($lang === 'nl') return "$j $d $m $y" . ($heure ? " om $h" : '');
+    return "$j $d $m $y" . ($heure ? " à $h" : '');
+}
+
+}

@@ -26,7 +26,7 @@ let onUnauthorized: (() => void) | null = null
 export function setUnauthorizedHandler(fn: (() => void) | null): void { onUnauthorized = fn }
 
 /** fetch wrapper that surfaces a 401 to the registered handler (session expiry). */
-async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   const r = await fetch(`${BASE}${path}`, { credentials: 'include', ...init })
   if (r.status === 401) onUnauthorized?.()
   return r
@@ -502,7 +502,7 @@ export async function createCandidate(data: {
   firstName: string; lastName: string; email?: string; phone?: string; postalCode?: string
   leadStatus?: string; source?: string; campaignId?: number | null
   zone?: string; stageIdx?: number; notes?: string; createdAt?: string
-  gender?: string; ageBracket?: string; priority?: string
+  gender?: string; ageBracket?: string; priority?: string; lang?: 'fr' | 'nl' | 'en'
 }): Promise<Candidate | null> {
   try {
     const r = await apiFetch('/candidates', {
@@ -554,6 +554,8 @@ export type PriorityMail = {
   formIssue?: string
   /** Date proposée pour le rappel de suivi, dérivée du délai de la priorité. */
   nextAt?: string
+  /** Langue du candidat, et si le modèle a réellement pu y être traduit. */
+  lang?: 'fr' | 'nl' | 'en'; translated?: boolean
 }
 export async function priorityMail(candidate: string): Promise<PriorityMail | null> {
   try {
@@ -1599,7 +1601,7 @@ export async function deleteMsgTemplate(id: number): Promise<boolean> {
 }
 
 /** Diffusion SMS : on envoie des NOMS, le numéro se lit sur la fiche. */
-export type SmsBroadcastResult = { ok: boolean; sent: number; failed: number; error?: string; errors?: { name: string; error: string }[]; noPhone?: string[] }
+export type SmsBroadcastResult = { ok: boolean; sent: number; failed: number; error?: string; errors?: { name: string; error: string }[]; noPhone?: string[]; untranslated?: string[] }
 export async function sendSmsBroadcast(p: { text: string; to: string[] }): Promise<SmsBroadcastResult> {
   try {
     const r = await apiFetch('/sms-broadcast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) })
@@ -1610,7 +1612,7 @@ export async function sendSmsBroadcast(p: { text: string; to: string[] }): Promi
 }
 
 /** Envoi groupé d'une lettre d'information aux candidats sélectionnés. */
-export type NewsletterResult = { ok: boolean; sent: number; failed: number; error?: string; errors?: { email: string; error: string }[] }
+export type NewsletterResult = { ok: boolean; sent: number; failed: number; error?: string; errors?: { email: string; error: string }[]; untranslated?: string[] }
 export async function sendNewsletter(p: { subject: string; body: string; to: string[]; documentIds?: number[]; formId?: number | null }): Promise<NewsletterResult> {
   try {
     const r = await apiFetch('/newsletter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) })
@@ -1697,6 +1699,9 @@ export async function sendMessage(data: {
   /** Secret présent dans le corps (mot de passe de l'espace candidat) : envoyé
    *  au candidat, masqué dans la copie gardée par la Messagerie. */
   secret?: string
+  /** Langue du destinataire : mise en page (pied, libellés des boutons) dans
+   *  sa langue. Le corps, lui, est déjà traduit par l'appelant. */
+  lang?: 'fr' | 'nl' | 'en'
 }): Promise<{ ok: boolean; id?: number; status?: MsgStatus; error?: string | null }> {
   try {
     const r = await apiFetch('/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })

@@ -4,11 +4,12 @@ import {
   markMessageRead, markMessagesRead,
   type Message, type MsgChannel, type MsgDirection, type AiSettings,
 } from './api'
+import { BandeauLangue } from './langue'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 
-export type ProspectLite = { name: string; zone: string }
+export type ProspectLite = { name: string; zone: string; lang?: 'fr' | 'nl' | 'en' }
 
 const STATUS: Record<string, { label: string; bg: string; fg: string }> = {
   brouillon: { label: 'Brouillon', bg: '#F1ECE4', fg: '#5C5950' },
@@ -611,6 +612,7 @@ function InlineComposer({ prefill, candidates, smtpConfigured, onClose, onSent }
           <input style={fin} type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="adresse@exemple.be" /></div>
         <div style={field}><span style={flab}>Cc</span>
           <input style={fin} value={cc} onChange={(e) => setCc(e.target.value)} placeholder="copies : adresse1@…, adresse2@… (facultatif)" /></div>
+        {(() => { const p = candidates.find((c) => c.name === prospectName); return p ? <div style={{ padding: '8px 0 0' }}><BandeauLangue lang={p.lang} nom={p.name} textes={[subject, body]} onTraduit={([a, b]) => { setSubject(a); setBody(b) }} /></div> : null })()}
         <div style={field}><span style={flab}>Objet</span>
           <input style={fin} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Objet de l'e-mail" /></div>
         <textarea ref={bodyRef} style={{ ...fin, minHeight: 130, resize: 'vertical', padding: '10px 4px' }} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Votre message…" />
@@ -693,6 +695,7 @@ function ComposeWin({ prefill, candidates, smtpConfigured, onClose, onSent }: {
             <>
               <input style={bare} type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder={direction === 'sortant' ? 'À : adresse@exemple.be' : 'De : adresse@exemple.be'} />
               {direction === 'sortant' && <input style={bare} value={cc} onChange={(e) => setCc(e.target.value)} placeholder="Cc : copies, séparées par des virgules (facultatif)" />}
+              {direction === 'sortant' && (() => { const p = candidates.find((c) => c.name === prospectName); return p ? <div style={{ padding: '8px 12px 0' }}><BandeauLangue lang={p.lang} nom={p.name} textes={[subject, body]} onTraduit={([a, b]) => { setSubject(a); setBody(b) }} /></div> : null })()}
               <input style={bare} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Objet" />
             </>
           )}

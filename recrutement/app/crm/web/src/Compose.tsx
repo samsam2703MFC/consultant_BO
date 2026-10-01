@@ -15,6 +15,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { listDocuments, sendMessage, type DocItem, type Reminder } from './api'
+import { BandeauLangue, langOf } from './langue'
 import { clamp, isAbandoned, type Candidate, type Stage } from './data'
 
 const ACCENT = '#8D1D2C'
@@ -87,7 +88,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
     setBusy(true)
     const r = await sendMessage({
       prospect: cand.name, direction: 'sortant', channel: 'email', to: cand.email,
-      subject: subject.trim(), body, tags: ['Message libre'],
+      subject: subject.trim(), body, tags: ['Message libre'], lang: langOf(cand.lang),
       ...(docId > 0 ? { attachDocumentId: docId } : {}),
     })
     setBusy(false)
@@ -180,6 +181,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
               <div style={{ fontSize: '12px', color: '#8A847C', marginBottom: 12 }}>À : <b style={{ color: '#232220' }}>{cand.email || '—'}</b></div>
               <div style={{ marginBottom: 12 }}>
                 <label style={lbl}>Objet</label>
+                <BandeauLangue lang={cand.lang} nom={cand.name} textes={[subject, body]} onTraduit={([a, b]) => { setSubject(a); setBody(b) }} />
                 <input autoFocus value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Objet du message" style={input} />
               </div>
               <div style={{ marginBottom: 12 }}>

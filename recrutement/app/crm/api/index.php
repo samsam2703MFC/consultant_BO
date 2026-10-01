@@ -15,6 +15,8 @@ ini_set('log_errors', '1');
 error_reporting(E_ALL);
 
 require __DIR__ . '/db.php';
+// Langue du candidat : traduction des messages (copie partagée, voir le fichier).
+require_once __DIR__ . '/lib/traduction.php';
 $config = require __DIR__ . '/config.php';
 
 // Dedicated session name so the consultant login never collides with the
@@ -2142,9 +2144,26 @@ function lead_silence_relancer(array $c): bool
     // que la mécanique reste simple. Les variables qui exigent un compte
     // ({mdp}, {lien_direct}) ne sont pas résolues ici : une relance ne doit
     // pas ouvrir un accès que le premier envoi n'avait pas ouvert.
-    $vars = ['{prenom}' => $first, '{nom}' => $nom, '{etape}' => (string) $etape['name'], '{zone}' => (string) ($c['zone'] ?? '')];
-    $sujet = strtr((string) $etape['email_subject'], $vars);
-    $corps = strtr((string) $etape['email_body'], $vars);
+    // Dans la langue du candidat : le modèle français est traduit avant que
+    // les variables y soient placées. Pas de traduction disponible = pas de
+    // relance (elle sera retentée au passage suivant) — on ne relance pas en
+    // français quelqu'un qui lit le néerlandais.
+    $lang = tr_lang($c['lang'] ?? candidate_lang($nom));
+    $sujetFr = (string) $etape['email_subject'];
+    $corpsFr = (string) $etape['email_body'];
+    $etapeNom = (string) $etape['name'];
+    if ($lang !== 'fr') {
+        $sujetFr = tr_text(db(), $sujetFr, $lang);
+        $corpsFr = tr_text(db(), $corpsFr, $lang);
+        $etapeNom = tr_text(db(), $etapeNom, $lang);
+        if (!tr_available(db(), (string) $etape['email_body'], $lang) || !tr_available(db(), (string) $etape['email_subject'], $lang)) {
+            error_log("lead_silence_relancer: pas de traduction $lang pour $nom — relance reportée");
+            return false;
+        }
+    }
+    $vars = ['{prenom}' => $first, '{nom}' => $nom, '{etape}' => $etapeNom, '{zone}' => (string) ($c['zone'] ?? '')];
+    $sujet = strtr($sujetFr, $vars);
+    $corps = strtr($corpsFr, $vars);
     if (trim($corps) === '') return false;
     // Une tentative précédente qui a échoué est effacée avant d'en refaire
     // une. Sans ça, un serveur d'envoi muet pendant trois semaines laissait
@@ -2160,7 +2179,7 @@ function lead_silence_relancer(array $c): bool
     $r = msg_create([
         'prospect' => $nom, 'direction' => 'sortant', 'channel' => 'email',
         'to' => (string) $c['email'], 'subject' => $sujet, 'body' => $corps,
-        'tags' => ['Relance', 'Sans réponse'],
+        'tags' => ['Relance', 'Sans réponse'], 'lang' => $lang,
     ], 'Relance automatique');
     return ($r['status'] ?? '') === 'envoye';
 }
@@ -2944,6 +2963,12 @@ function docusign_send(array $b): array
     $baseUri = rtrim((string) setting('docusign_base_uri'), '/');
     $accountId = (string) setting('docusign_account_id');
     $subject = trim((string) ($b['subject'] ?? '')) ?: ('À signer : ' . $doc['name']);
+    // Signataire = un candidat connu : l'objet de l'enveloppe dans sa langue
+    // (l'objet par défaut « À signer : » partait en français pour tous).
+    $langSign = candidate_lang_by_email($email);
+    if ($langSign !== 'fr' && strpos($subject, 'À signer : ') === 0) {
+        $subject = tr_ui('sign.objet', $langSign, ['doc' => mb_substr($subject, mb_strlen('À signer : '))]);
+    }
     $envelope = [
         'emailSubject' => mb_substr($subject, 0, 100),
         'documents' => [[
@@ -3196,8 +3221,9 @@ function appt_gcal_url(array $row): string
  *   Refuser » dans Outlook et Gmail — sans elle, le fichier s'ouvre mais ne
  *   propose rien. Vide pour les envois au candidat, qui n'a rien à arbitrer.
  */
-function appt_ics(array $row, string $organizer, string $attendee = ''): string
+function appt_ics(array $row, string $organizer, string $attendee = '', string $lang = 'fr'): string
 {
+    $lang = tr_lang($lang);
     $tzUtc = new DateTimeZone('UTC');
     $tzBe  = new DateTimeZone('Europe/Brussels');
     $toUtc = function (string $dt) use ($tzBe, $tzUtc): string {
@@ -3224,17 +3250,28 @@ function appt_ics(array $row, string $organizer, string $attendee = ''): string
         'DTSTAMP:' . gmdate('Ymd\THis\Z'),
         'DTSTART:' . $start,
         'DTEND:' . $end,
-        'SUMMARY:' . $esc((string) $row['title']),
+        // Le titre interne (« Étape — Nom », en français) ne va pas dans l'agenda
+        // d'un candidat qui lit une autre langue : titre fixe dans sa langue.
+        'SUMMARY:' . $esc($lang === 'fr' ? (string) $row['title'] : tr_ui('rdv.titre_ics', $lang)),
     ];
     // Lieu : pour une visio, le lien de connexion fait office de lieu.
     $place = (string) ($row['location'] ?? '');
     if (($row['appt_type'] ?? '') === 'visio' && !empty($row['meet_url'])) $place = (string) $row['meet_url'];
     if ($place !== '') $lines[] = 'LOCATION:' . $esc($place);
     // Description enrichie : type, modalités d'accueil, puis les notes.
-    $head = 'Type : ' . appt_type_label($row['appt_type'] ?? null);
-    if (!empty($row['meet_url'])) $head .= "\nLien visioconférence : " . (string) $row['meet_url'];
-    if (!empty($row['host_name'])) $head .= "\nPersonne d'accueil : " . (string) $row['host_name'];
-    if (!empty($row['host_phone'])) $head .= "\nTéléphone : " . (string) $row['host_phone'];
+    if ($lang === 'fr') {
+        $head = 'Type : ' . appt_type_label($row['appt_type'] ?? null);
+        if (!empty($row['meet_url'])) $head .= "\nLien visioconférence : " . (string) $row['meet_url'];
+        if (!empty($row['host_name'])) $head .= "\nPersonne d'accueil : " . (string) $row['host_name'];
+        if (!empty($row['host_phone'])) $head .= "\nTéléphone : " . (string) $row['host_phone'];
+    } else {
+        $head = tr_ui('rdv.type', $lang, ['type' => appt_type_label_lang($row['appt_type'] ?? null, $lang)]);
+        if (!empty($row['meet_url'])) $head .= "\n" . (string) $row['meet_url'];
+        if (!empty($row['host_name'])) $head .= "\n" . tr_ui('rdv.accueil', $lang, ['nom' => (string) $row['host_name']]);
+        if (!empty($row['host_phone'])) $head .= "\n" . (string) $row['host_phone'];
+        // Les notes pratiques sont écrites par l'équipe, en français.
+        $desc = tr_text(db(), $desc, $lang);
+    }
     $desc = $desc !== '' ? ($head . "\n\n" . $desc) : $head;
     if ($desc !== '') $lines[] = 'DESCRIPTION:' . $esc($desc);
     $lines[] = 'ORGANIZER:mailto:' . $organizer;
@@ -3247,33 +3284,67 @@ function appt_ics(array $row, string $organizer, string $attendee = ''): string
     return implode("\r\n", $lines) . "\r\n";
 }
 
-/** Envoie le RDV au candidat par e-mail avec pièce jointe .ics (best-effort). */
+/** Type de rendez-vous dans une langue (fr = libellé historique). */
+function appt_type_label_lang(?string $t, string $lang): string
+{
+    $lang = tr_lang($lang);
+    if ($lang === 'fr' || !in_array($t, ['telephone', 'visio', 'physique'], true)) return appt_type_label($t);
+    return tr_ui('rdv.type.' . $t, $lang);
+}
+
+/**
+ * Envoie le RDV au candidat par e-mail avec pièce jointe .ics (best-effort),
+ * dans SA langue : textes fixes du dictionnaire, date en toutes lettres
+ * localisée, informations pratiques traduites.
+ */
 function appt_notify_candidate(array $row): void
 {
     if (!smtp_configured()) return;
     $to = candidate_email($row['prospect'] ?? null);
     if (!$to) return;
+    $lang = candidate_lang($row['prospect'] ?? null);
     $cancelled = ($row['status'] ?? '') === 'annule';
     $from = (string) setting('smtp_from');
-    $when = '';
-    try { $d = new DateTime((string) $row['starts_at'], new DateTimeZone('Europe/Brussels')); $when = $d->format('d/m/Y à H\hi'); } catch (Throwable $e) {}
-    $subject = ($cancelled ? 'Rendez-vous annulé' : 'Votre rendez-vous') . ' — ' . (string) $row['title'];
-    $body = $cancelled
-        ? "Bonjour,\n\nLe rendez-vous « {$row['title']} »" . ($when ? " du $when" : '') . " est annulé.\n\nL'Atelier By"
-        : "Bonjour,\n\nVoici votre rendez-vous : « {$row['title']} »" . ($when ? " le $when" : '') . '.'
-            . "\nType : " . appt_type_label($row['appt_type'] ?? null)
-            . (!empty($row['location']) ? "\nLieu : {$row['location']}" : '')
-            . (!empty($row['meet_url']) ? "\nLien visioconférence : {$row['meet_url']}" : '')
-            . (!empty($row['host_name']) ? "\nVous serez accueilli(e) par : {$row['host_name']}" : '')
-            . (!empty($row['host_phone']) ? "\nTéléphone de contact : {$row['host_phone']}" : '')
-            . "\n\nLe fichier joint (.ics) vous permet de l'ajouter à votre agenda en un clic.\n\nL'Atelier By";
-    $ics = appt_ics($row, $from);
+    $ics = appt_ics($row, $from, '', $lang);
+    if ($lang === 'fr') {
+        $when = '';
+        try { $d = new DateTime((string) $row['starts_at'], new DateTimeZone('Europe/Brussels')); $when = $d->format('d/m/Y à H\hi'); } catch (Throwable $e) {}
+        $subject = ($cancelled ? 'Rendez-vous annulé' : 'Votre rendez-vous') . ' — ' . (string) $row['title'];
+        $body = $cancelled
+            ? "Bonjour,\n\nLe rendez-vous « {$row['title']} »" . ($when ? " du $when" : '') . " est annulé.\n\nL'Atelier By"
+            : "Bonjour,\n\nVoici votre rendez-vous : « {$row['title']} »" . ($when ? " le $when" : '') . '.'
+                . "\nType : " . appt_type_label($row['appt_type'] ?? null)
+                . (!empty($row['location']) ? "\nLieu : {$row['location']}" : '')
+                . (!empty($row['meet_url']) ? "\nLien visioconférence : {$row['meet_url']}" : '')
+                . (!empty($row['host_name']) ? "\nVous serez accueilli(e) par : {$row['host_name']}" : '')
+                . (!empty($row['host_phone']) ? "\nTéléphone de contact : {$row['host_phone']}" : '')
+                . "\n\nLe fichier joint (.ics) vous permet de l'ajouter à votre agenda en un clic.\n\nL'Atelier By";
+    } else {
+        $ts = strtotime((string) $row['starts_at']) ?: time();
+        $quand = tr_date($ts, $lang);
+        $subject = tr_ui($cancelled ? 'rdv.objet_annule' : 'rdv.objet', $lang, ['quand' => $quand]);
+        $body = tr_ui('rdv.bonjour_seul', $lang) . "\n\n";
+        if ($cancelled) {
+            $body .= tr_ui('rdv.annule', $lang, ['quand' => $quand]);
+        } else {
+            $lieu = ($row['appt_type'] ?? '') === 'visio'
+                ? (!empty($row['meet_url']) ? (string) $row['meet_url'] : tr_ui('rdv.lieu_visio', $lang))
+                : (!empty($row['location']) ? (string) $row['location'] : tr_ui('rdv.lieu_apreciser', $lang));
+            $body .= tr_ui('rdv.confirme', $lang, ['quand' => $quand])
+                . "\n" . tr_ui('rdv.type', $lang, ['type' => appt_type_label_lang($row['appt_type'] ?? null, $lang)])
+                . "\n" . tr_ui('rdv.lieu', $lang, ['lieu' => $lieu])
+                . (!empty($row['host_name']) ? "\n" . tr_ui('rdv.accueil', $lang, ['nom' => (string) $row['host_name']]) : '')
+                . (!empty($row['host_phone']) ? "\n" . (string) $row['host_phone'] : '')
+                . "\n\n" . tr_ui('rdv.ics_joint', $lang);
+        }
+        $body .= "\n\n" . tr_ui('rdv.salutation', $lang);
+    }
     $err = null;
     smtp_send($to, $subject, $body, $err, [[
         'filename' => 'rendez-vous.ics',
         'mime'     => 'text/calendar; method=' . ($cancelled ? 'CANCEL' : 'REQUEST') . '; charset=utf-8',
         'data'     => $ics,
-    ]], mail_html_for($body));
+    ]], mail_html_for($body, $lang));
 }
 
 /**
@@ -4865,6 +4936,8 @@ function sms_dossier_text(string $candidate): string
 {
     $tpl = trim((string) setting('sms_dossier_body'));
     if ($tpl === '') $tpl = SMS_DOSSIER_DEFAULT;
+    // Dans la langue du candidat (repli : le français, faute de traduction).
+    $tpl = tr_text(db(), $tpl, candidate_lang($candidate));
     $first = trim(explode(' ', trim($candidate))[0] ?? '');
     return str_replace(['{prenom}', '{nom}'], [$first, trim($candidate)], $tpl);
 }
@@ -4950,9 +5023,14 @@ HTML;
  * expose son adresse et sa clé d'accès, et ça ressemble à un lien piégé. Le
  * lien reste le même — seul le texte affiché change.
  */
-function mail_link_label(string $url): string
+function mail_link_label(string $url, string $lang = 'fr'): string
 {
     $u = html_entity_decode($url, ENT_QUOTES, 'UTF-8');
+    // Libellés dans la langue du candidat (dictionnaire de lib/traduction.php).
+    if (strpos($u, 'form=') !== false || strpos($u, '#q=') !== false) return tr_ui('btn.formulaire', $lang);
+    if (strpos($u, 'chat=') !== false) return tr_ui('btn.conversation', $lang);
+    if (strpos($u, 'calendar.google') !== false || strpos($u, '/calendar/') !== false) return tr_ui('btn.calendrier', $lang);
+    if (strpos($u, 'espace-candidat') !== false || strpos($u, 'acces=') !== false) return tr_ui('btn.espace', $lang);
     // « #q= » est la page PUBLIQUE d'un questionnaire. Elle était rangée avec
     // l'espace candidat : le lien du questionnaire arrivait donc chez le
     // candidat sous le bouton « Mon espace candidat », alors que l'aperçu du
@@ -4997,7 +5075,7 @@ function mail_bouton(string $url, string $label): string
         . '</td></tr></table>';
 }
 
-function text_to_email_html(string $text): string
+function text_to_email_html(string $text, string $lang = 'fr'): string
 {
     $html = '';
     foreach (preg_split('/\n{2,}/', trim($text)) as $raw) {
@@ -5014,20 +5092,20 @@ function text_to_email_html(string $text): string
         // libellé déduit du lien.
         if (preg_match('#^(https?://\S+)$#', $raw, $m)) {
             $url = htmlspecialchars($m[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            $lbl = htmlspecialchars(mail_link_label($m[1]), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $lbl = htmlspecialchars(mail_link_label($m[1], $lang), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $html .= mail_bouton($url, $lbl);
             continue;
         }
         $b = htmlspecialchars($raw, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         // Lien au fil du texte : le lien reste entier dans href, mais le texte
         // affiché devient lisible.
-        $b = preg_replace_callback('#(https?://[^\s<]+)#', static function (array $m): string {
+        $b = preg_replace_callback('#(https?://[^\s<]+)#', static function (array $m) use ($lang): string {
             // Au fil du texte, le fond est blanc : c'est la couleur du TEXTE qui
             // porte le code, et l'apricot y serait trop pâle — on prend sa
             // version foncée, même famille, contraste tenu.
             $famille = mail_link_colors($m[1])[0] === '#E38A3C' ? '#A75F16' : '#8D1D2C';
             return '<a href="' . $m[1] . '" style="color:' . $famille . ';font-weight:600;">'
-                . htmlspecialchars(mail_link_label($m[1]), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</a>';
+                . htmlspecialchars(mail_link_label($m[1], $lang), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</a>';
         }, $b);
         $html .= '<p style="margin:0 0 14px;">' . str_replace("\n", '<br>', $b) . '</p>';
     }
@@ -5050,10 +5128,53 @@ function apply_mail_layout(string $layout, string $contentHtml): string
 }
 
 /** Version HTML habillée d'un corps texte, ou null si l'habillage HTML est désactivé. */
-function mail_html_for(string $bodyText): ?string
+function mail_html_for(string $bodyText, string $lang = 'fr'): ?string
 {
     if (!mail_html_enabled()) return null;
-    return apply_mail_layout((string) setting('mail_layout'), text_to_email_html($bodyText));
+    $layout = trim((string) setting('mail_layout')) !== '' ? (string) setting('mail_layout') : default_mail_layout();
+    return apply_mail_layout(mail_layout_lang($layout, $lang), text_to_email_html($bodyText, $lang));
+}
+
+/**
+ * Pied de la mise en page dans la langue du destinataire. Les phrases de la
+ * mise en page PAR DÉFAUT sont remplacées par leur version du dictionnaire
+ * (lib/traduction.php) ; un texte personnalisé dans Paramètres reste tel
+ * quel — on ne fait pas traduire du HTML de mise en page par l'IA.
+ */
+/** Langue d'un candidat (par son nom de fiche) ; 'fr' si inconnu. */
+function candidate_lang(?string $name): string
+{
+    if ($name === null || $name === '') return 'fr';
+    try {
+        ensure_crm_marketing_schema();
+        $st = db()->prepare('SELECT lang FROM crm_candidates WHERE name = ? LIMIT 1');
+        $st->execute([$name]);
+        return tr_lang($st->fetchColumn() ?: 'fr');
+    } catch (Throwable $e) { return 'fr'; }
+}
+
+/** Langue d'un candidat par son e-mail ; 'fr' si inconnu. */
+function candidate_lang_by_email(?string $email): string
+{
+    if ($email === null || trim($email) === '') return 'fr';
+    try {
+        ensure_crm_marketing_schema();
+        $st = db()->prepare('SELECT lang FROM crm_candidates WHERE email = ? LIMIT 1');
+        $st->execute([trim($email)]);
+        return tr_lang($st->fetchColumn() ?: 'fr');
+    } catch (Throwable $e) { return 'fr'; }
+}
+
+function mail_layout_lang(string $layout, string $lang): string
+{
+    $lang = tr_lang($lang);
+    if ($lang === 'fr') return $layout;
+    $layout = str_replace('<html lang="fr"', '<html lang="' . $lang . '"', $layout);
+    return str_replace(
+        ['Recrutement franchise', "Cet e-mail vous est adressé par L'Atelier By."],
+        [tr_ui('mail.signature', $lang), tr_ui('mail.adresse_par', $lang)],
+        $layout
+    );
 }
 
 const MAIL_BCC_DEFAULT = 'franchiseatelier@gmail.com';
@@ -5748,6 +5869,10 @@ function ensure_crm_marketing_schema(): void
         // orthographes d'une même ville y sont trois emplacements différents.
         // Un candidat ne vise qu'un emplacement : une colonne suffit, pas de pivot.
         'opp_id'      => 'ADD COLUMN opp_id      INT UNSIGNED NULL',
+        // Langue du candidat : fr (défaut) · nl · en. TOUT ce qu'on lui envoie
+        // part dans cette langue (lib/traduction.php). Posée par la page
+        // franchise, l'espace candidat ou la fiche.
+        'lang'        => "ADD COLUMN lang        CHAR(2)     NOT NULL DEFAULT 'fr'",
     ];
     foreach ($cols as $name => $ddl) {
         try {
@@ -6269,8 +6394,8 @@ function create_manual_candidate($b): array
     $st = db()->prepare('INSERT INTO crm_candidates
         (position,name,email,zone,opp_id,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,
          first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,created_at,
-         gender,age_bracket,priority,person_status,converted_at,converted_by)
-        VALUES (?,?,?,?,?,?,0,?,0,\'\',NULL,\'\',?,?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?)');
+         gender,age_bracket,priority,person_status,converted_at,converted_by,lang)
+        VALUES (?,?,?,?,?,?,0,?,0,\'\',NULL,\'\',?,?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?)');
     $createdAt = crm_datetime_or_now($b['createdAt'] ?? null);
     $zoneSaisie = mb_substr(trim((string) ($b['zone'] ?? '')), 0, 160);
     $st->execute([
@@ -6299,6 +6424,7 @@ function create_manual_candidate($b): array
         $bornCandidat ? 'candidat' : 'contact',
         $bornCandidat ? $createdAt : null,
         $bornCandidat ? mb_substr((string) ($u['name'] ?? ''), 0, 160) : '',
+        tr_lang($b['lang'] ?? 'fr'),
     ]);
     $id = (int) db()->lastInsertId();
     $r = db()->query('SELECT * FROM crm_candidates WHERE id = ' . $id)->fetch();
@@ -6315,6 +6441,7 @@ function create_manual_candidate($b): array
     return ['ok' => true, 'rev' => (int) (setting('state_rev') ?? 0), 'reminderId' => $reminderId, 'candidate' => [
         'name' => $r['name'], 'zone' => $r['zone'], 'stageIdx' => (int) $r['stage_idx'],
         'oppId' => isset($r['opp_id']) && $r['opp_id'] !== null ? (int) $r['opp_id'] : null,
+        'lang' => tr_lang($r['lang'] ?? 'fr'),
         'email' => $r['email'] ?? '', 'waiting' => false, 'updated' => $r['updated_label'],
         'docState' => (object) [], 'notes' => [],
         'closed' => false, 'closureNote' => '', 'closureReason' => '', 'closedDate' => '',
@@ -6622,6 +6749,10 @@ function msg_create(array $b, ?string $user): array
     $to       = isset($b['to']) ? trim((string) $b['to']) : '';
     $subject  = isset($b['subject']) ? mb_substr(trim((string) $b['subject']), 0, 255) : '';
     $prospect = isset($b['prospect']) && $b['prospect'] !== '' ? mb_substr((string) $b['prospect'], 0, 200) : null;
+    // Langue du destinataire : celle transmise, sinon celle de la fiche du
+    // candidat. Elle habille l'e-mail (pied, boutons) ; le corps arrive déjà
+    // dans la bonne langue.
+    $lang = isset($b['lang']) ? tr_lang($b['lang']) : candidate_lang($prospect);
     // Copies carbone : « a@b.be, c@d.be » (ou tableau) → 5 adresses valides max.
     $ccIn = $b['cc'] ?? '';
     $cc = array_values(array_unique(array_filter(
@@ -6670,9 +6801,9 @@ function msg_create(array $b, ?string $user): array
             $annexes = array_merge($annexes, stage_annex_files((int) $b['stageFileIdx']));
         }
         if ($att['prep'] && isset($b['nextStageFileIdx']) && is_numeric($b['nextStageFileIdx'])) {
-            $annexes = array_merge($annexes, stage_annex_files((int) $b['nextStageFileIdx'], 'Préparation'));
+            $annexes = array_merge($annexes, stage_annex_files((int) $b['nextStageFileIdx'], rtrim(tr_ui('pj.preparation', $lang), ' —')));
         }
-        $sent = smtp_send($to, $subject !== '' ? $subject : '(sans objet)', $body, $error, $annexes, mail_html_for($body), $cc);
+        $sent = smtp_send($to, $subject !== '' ? $subject : '(sans objet)', $body, $error, $annexes, mail_html_for($body, $lang), $cc);
         $status = $sent ? 'envoye' : 'echec';
     }
 
@@ -6739,7 +6870,7 @@ function msg_resend(int $id): array
     }
     $err = null;
     $cc = isset($m['cc_addr']) && $m['cc_addr'] !== null ? array_map('trim', explode(',', (string) $m['cc_addr'])) : [];
-    $sent = smtp_send((string) $m['to_addr'], (string) ($m['subject'] ?: '(sans objet)'), (string) $m['body'], $err, [], mail_html_for((string) $m['body']), $cc);
+    $sent = smtp_send((string) $m['to_addr'], (string) ($m['subject'] ?: '(sans objet)'), (string) $m['body'], $err, [], mail_html_for((string) $m['body'], candidate_lang($m['prospect'] ?? null)), $cc);
     db()->prepare('UPDATE crm_messages SET status = ?, error = ?, from_addr = ? WHERE id = ?')
         ->execute([$sent ? 'envoye' : 'echec', $err, setting('smtp_from'), $id]);
     return ['ok' => $sent, 'status' => $sent ? 'envoye' : 'echec', 'error' => $err];
@@ -8923,14 +9054,30 @@ try {
             $mq->execute([$name, '%Priorité ' . $tier['code'] . '%']);
             $sentAt = (string) ($mq->fetchColumn() ?: '');
         } catch (Throwable $e) { /* journal indisponible */ }
+        // Langue du candidat : modèle traduit AVANT les variables, date et nom
+        // d'étape dans sa langue. `lang`/`translated` partent avec l'aperçu,
+        // qui dit dans quelle langue le message va partir.
+        $lang = tr_lang($c['lang'] ?? 'fr');
+        $mSubj = (string) $tier['mailSubject'];
+        $mBody = (string) $tier['mailBody'];
+        $translated = true;
+        if ($lang !== 'fr') {
+            $mSubj = tr_text(db(), $mSubj, $lang);
+            $mBody = tr_text(db(), $mBody, $lang);
+            $translated = tr_available(db(), (string) $tier['mailSubject'], $lang) && tr_available(db(), (string) $tier['mailBody'], $lang);
+            $vars['etape'] = tr_text(db(), $vars['etape'], $lang);
+            $vars['date'] = tr_date(time(), $lang, false);
+        }
+        $libQ = ['fr' => '👉 Remplir le questionnaire', 'nl' => '👉 De vragenlijst invullen', 'en' => '👉 Fill in the questionnaire'][$lang];
         out([
             'ok' => true, 'code' => $tier['code'], 'label' => $tier['label'],
-            'to' => $email, 'subject' => followup_apply_vars((string) $tier['mailSubject'], $vars),
+            'to' => $email, 'subject' => followup_apply_vars($mSubj, $vars),
+            'lang' => $lang, 'translated' => $translated,
             // {formulaire} dans le modèle, sinon le bouton part en pied d'e-mail :
             // un questionnaire choisi et jamais proposé n'aurait servi à rien.
-            'body' => followup_apply_vars((string) $tier['mailBody'], $vars)
+            'body' => followup_apply_vars($mBody, $vars)
                 . ($vars['formulaire'] !== '' && strpos((string) $tier['mailBody'], '{formulaire}') === false
-                    ? "\n\n👉 Remplir le questionnaire : " . $vars['formulaire'] : ''),
+                    ? "\n\n" . $libQ . ' : ' . $vars['formulaire'] : ''),
             'documentId' => $docId, 'documentName' => $docName, 'sentAt' => $sentAt,
             'formId' => $formId, 'formName' => $formName, 'formIssue' => $formIssue,
             // Date proposée pour le point suivant : le délai de la priorité,
@@ -9341,6 +9488,53 @@ try {
     }
     /* Mini bouton « Corriger » des annotations : orthographe + mise en forme
      * par l'IA (même clé/modèle que l'analyse de documents), sens préservé. */
+    /* ---- Langue du candidat : traduction des modèles (lib/traduction.php) ----
+     * Le navigateur envoie les gabarits FRANÇAIS (variables non remplacées) ;
+     * le serveur rend leur version NL/EN : relue si l'équipe l'a corrigée,
+     * sinon traduite par l'IA et mise en cache. `ok` = tout est réellement
+     * traduit — sinon l'aperçu le dit au lieu d'envoyer du français en
+     * silence. */
+    if ($method === 'POST' && $path === '/translate') {
+        $b = body();
+        $lang = tr_lang($b['lang'] ?? 'fr');
+        $textes = array_values(array_map('strval', array_slice((array) ($b['textes'] ?? []), 0, 20)));
+        $out = []; $manquants = 0; $ia = false;
+        foreach ($textes as $t) {
+            $avant = tr_available(db(), $t, $lang);
+            $tr = tr_text(db(), $t, $lang);
+            if (!$avant && tr_available(db(), $t, $lang)) $ia = true;
+            if ($lang !== 'fr' && trim($t) !== '' && !tr_available(db(), $t, $lang)) $manquants++;
+            $out[] = $tr;
+        }
+        out(['textes' => $out, 'ok' => $manquants === 0, 'manquants' => $manquants, 'ia' => $ia, 'aiConfigured' => (bool) ai_key()]);
+    }
+    if ($method === 'POST' && $path === '/translations/lire') {
+        $b = body();
+        $lang = tr_lang($b['lang'] ?? 'nl');
+        $lignes = [];
+        foreach (array_slice((array) ($b['textes'] ?? []), 0, 40) as $t) {
+            $t = (string) $t;
+            $r = trim($t) === '' ? null : tr_lookup(db(), $t, $lang);
+            $lignes[] = ['fr' => $t, 'txt' => $r ? (string) $r['txt'] : '', 'origine' => $r ? (string) $r['origin'] : 'aucune'];
+        }
+        out(['lignes' => $lignes]);
+    }
+    if ($method === 'PUT' && $path === '/translations') {
+        $b = body();
+        $fr = (string) ($b['fr'] ?? '');
+        $lang = tr_lang($b['lang'] ?? 'fr');
+        if (trim($fr) === '' || $lang === 'fr') out(['error' => 'bad_request'], 422);
+        $txt = (string) ($b['txt'] ?? '');
+        $u = crm_current_user();
+        // Une traduction relue qui perd {prenom} ou un lien enverrait un message
+        // cassé à tous les candidats de cette langue : on la refuse en le disant.
+        if (trim($txt) !== '' && tr_invariants($txt) !== tr_invariants($fr)) {
+            out(['error' => 'invariants', 'attendus' => tr_invariants($fr), 'trouves' => tr_invariants($txt)], 422);
+        }
+        if (trim($txt) === '') tr_forget(db(), $fr, $lang);
+        else tr_store(db(), $fr, $lang, $txt, 'manuel', mb_substr((string) ($u['name'] ?? ($u['email'] ?? '')), 0, 160));
+        out(['ok' => true]);
+    }
     if ($method === 'POST' && $path === '/notes/polish') {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         $text = is_array($b) ? trim((string) ($b['text'] ?? '')) : '';
@@ -9560,13 +9754,19 @@ try {
         $fiches = [];
         try {
             $in = implode(',', array_fill(0, count($noms), '?'));
-            $st = db()->prepare("SELECT name, phone, zone FROM crm_candidates WHERE name IN ($in)");
+            ensure_crm_marketing_schema();
+            $st = db()->prepare("SELECT name, phone, zone, lang FROM crm_candidates WHERE name IN ($in)");
             $st->execute($noms);
             foreach ($st->fetchAll() as $r) $fiches[(string) $r['name']] = $r;
         } catch (Throwable $e) { out(['error' => 'read_failed', 'message' => 'Fiches illisibles.'], 500); }
 
         $u = (string) (crm_current_user()['name'] ?? '');
-        $envoyes = 0; $echecs = []; $sansNum = [];
+        $envoyes = 0; $echecs = []; $sansNum = []; $nonTraduits = [];
+        // Chaque candidat reçoit le SMS dans SA langue. Le texte (écrit en
+        // français) est traduit UNE fois par langue ; s'il ne peut pas l'être,
+        // ces candidats-là ne reçoivent rien et sont NOMMÉS dans le retour —
+        // pas de français envoyé en silence à un néerlandophone.
+        $parLangue = ['fr' => $texte];
         foreach ($noms as $nom) {
             $f = $fiches[$nom] ?? null;
             $num = $f ? sms_e164((string) ($f['phone'] ?? '')) : '';
@@ -9574,8 +9774,14 @@ try {
             // une diffusion qui laisse des gens de côté en silence est pire
             // qu'une diffusion qui échoue franchement.
             if ($num === '') { $sansNum[] = $nom; continue; }
+            $lg = tr_lang($f['lang'] ?? 'fr');
+            if (!array_key_exists($lg, $parLangue)) {
+                $tx = tr_text(db(), $texte, $lg);
+                $parLangue[$lg] = tr_available(db(), $texte, $lg) ? $tx : null;
+            }
+            if ($parLangue[$lg] === null) { $nonTraduits[] = $nom; continue; }
             $prenom = (preg_split('/\s+/', trim($nom))[0] ?? '');
-            $t = strtr($texte, ['{prenom}' => $prenom, '{nom}' => $nom, '{lieu}' => (string) ($f['zone'] ?? '')]);
+            $t = strtr($parLangue[$lg], ['{prenom}' => $prenom, '{nom}' => $nom, '{lieu}' => (string) ($f['zone'] ?? '')]);
             $r = sms_api_send($num, $t, false);
             if ($r['ok']) {
                 $envoyes++;
@@ -9592,7 +9798,8 @@ try {
             'echecs' => count($echecs), 'sans_numero' => count($sansNum),
         ]);
         out(['ok' => true, 'sent' => $envoyes, 'failed' => count($echecs),
-             'errors' => array_slice($echecs, 0, 20), 'noPhone' => array_slice($sansNum, 0, 50)]);
+             'errors' => array_slice($echecs, 0, 20), 'noPhone' => array_slice($sansNum, 0, 50),
+             'untranslated' => array_slice($nonTraduits, 0, 50)]);
     }
 
     if ($method === 'POST' && $path === '/newsletter') {
@@ -9621,9 +9828,10 @@ try {
         $noms = [];
         try {
             $in = implode(',', array_fill(0, count($adrs), '?'));
-            $st = db()->prepare("SELECT email, name, zone FROM crm_candidates WHERE email IN ($in)");
+            ensure_crm_marketing_schema();
+            $st = db()->prepare("SELECT email, name, zone, lang FROM crm_candidates WHERE email IN ($in)");
             $st->execute($adrs);
-            foreach ($st->fetchAll() as $r) $noms[strtolower((string) $r['email'])] = ['nom' => (string) $r['name'], 'lieu' => (string) ($r['zone'] ?? '')];
+            foreach ($st->fetchAll() as $r) $noms[strtolower((string) $r['email'])] = ['nom' => (string) $r['name'], 'lieu' => (string) ($r['zone'] ?? ''), 'lang' => tr_lang($r['lang'] ?? 'fr')];
         } catch (Throwable $e) { /* sans nom, les variables restent vides */ }
 
         // Pièces jointes : les mêmes pour tout le monde, donc lues UNE fois.
@@ -9643,25 +9851,37 @@ try {
         // toutes les réponses sur la même personne.
         $formId = isset($b['formId']) && is_numeric($b['formId']) ? (int) $b['formId'] : 0;
 
-        $envoyes = 0; $echecs = [];
+        $envoyes = 0; $echecs = []; $nonTraduits = [];
+        // Chaque destinataire reçoit la lettre dans SA langue : objet et corps
+        // (écrits en français) traduits UNE fois par langue. Traduction
+        // impossible : ces destinataires ne reçoivent rien et sont nommés.
+        $parLangue = ['fr' => [$subject, $bodyTxt]];
+        $libQuestionnaire = ['fr' => '👉 Remplir le questionnaire', 'nl' => '👉 De vragenlijst invullen', 'en' => '👉 Fill in the questionnaire'];
         foreach ($adrs as $a) {
             $nom  = (string) ($noms[$a]['nom'] ?? '');
             $lieu = (string) ($noms[$a]['lieu'] ?? '');
+            $lg   = (string) ($noms[$a]['lang'] ?? 'fr');
+            if (!array_key_exists($lg, $parLangue)) {
+                $tr = [tr_text(db(), $subject, $lg), tr_text(db(), $bodyTxt, $lg)];
+                $parLangue[$lg] = (tr_available(db(), $subject, $lg) && tr_available(db(), $bodyTxt, $lg)) ? $tr : null;
+            }
+            if ($parLangue[$lg] === null) { $nonTraduits[] = $nom !== '' ? $nom : $a; continue; }
+            [$subjectL, $bodyL] = $parLangue[$lg];
             $prenom = $nom !== '' ? (preg_split('/\s+/', trim($nom))[0] ?? '') : '';
             $lienForm = '';
             if ($formId > 0) {
                 try { $lienForm = form_mail_link($formId, $a, $nom); } catch (Throwable $e) { $lienForm = ''; }
             }
             $vars = ['{prenom}' => $prenom, '{nom}' => $nom, '{email}' => $a, '{lieu}' => $lieu, '{formulaire}' => $lienForm];
-            $suj = strtr($subject, $vars);
-            $corps = strtr($bodyTxt, $vars);
+            $suj = strtr($subjectL, $vars);
+            $corps = strtr($bodyL, $vars);
             // Modèle qui ne place pas {formulaire} : le lien rejoint le pied,
             // comme dans les e-mails d'étape.
             if ($lienForm !== '' && strpos($bodyTxt, '{formulaire}') === false) {
-                $corps .= "\n\n👉 Remplir le questionnaire : " . $lienForm;
+                $corps .= "\n\n" . $libQuestionnaire[$lg] . ' : ' . $lienForm;
             }
             $err = null;
-            $ok = smtp_send($a, $suj, $corps, $err, $annexes, mail_html_for($corps));
+            $ok = smtp_send($a, $suj, $corps, $err, $annexes, mail_html_for($corps, $lg));
             if ($ok) $envoyes++; else $echecs[] = ['email' => $a, 'error' => $err ?: 'échec SMTP'];
             // Chaque envoi laisse sa trace dans le fil du candidat : une lettre
             // partie sans trace, c'est un candidat qu'on recontacte à l'aveugle.
@@ -9675,7 +9895,7 @@ try {
             } catch (Throwable $e) { /* la trace ne doit pas interrompre l'envoi */ }
         }
         audit_log('newsletter_sent', 'newsletter', $subject, ['destinataires' => count($adrs), 'envoyes' => $envoyes, 'echecs' => count($echecs), 'annexes' => count($annexes), 'formId' => $formId]);
-        out(['ok' => true, 'sent' => $envoyes, 'failed' => count($echecs), 'errors' => array_slice($echecs, 0, 20)]);
+        out(['ok' => true, 'sent' => $envoyes, 'failed' => count($echecs), 'errors' => array_slice($echecs, 0, 20), 'untranslated' => array_slice($nonTraduits, 0, 50)]);
     }
 
     // Pourquoi un téléversement refuse : droits du dossier, colonne de secours,
@@ -10383,6 +10603,7 @@ function read_state(): array
             // Emplacement visé, par identifiant. `zone` reste le libellé affiché ;
             // `oppId` est la seule clé fiable pour « qui travaille sur Namur ? ».
             'oppId' => isset($c['opp_id']) && $c['opp_id'] !== null ? (int) $c['opp_id'] : null,
+            'lang' => tr_lang($c['lang'] ?? 'fr'),
             'email' => $c['email'] ?? '',
             'waiting' => (bool) $c['waiting'], 'updated' => $c['updated_label'],
             'docState' => $docsByCand[$c['id']] ?? (object) [],
@@ -10480,7 +10701,7 @@ function write_state(array $st): int
         }
         $bascIdx = crm_bascule_idx();
         $statusBefore = [];   // clé d'identité (e-mail sinon nom) → ligne d'avant
-        foreach ($pdo->query('SELECT email,name,stage_idx,person_status,converted_at,converted_by,opp_id FROM crm_candidates')->fetchAll() as $r) {
+        foreach ($pdo->query('SELECT email,name,stage_idx,person_status,converted_at,converted_by,opp_id,lang FROM crm_candidates')->fetchAll() as $r) {
             $statusBefore[crm_person_key($r['email'] ?? '', $r['name'] ?? '')] = $r;
         }
 
@@ -10557,7 +10778,7 @@ function write_state(array $st): int
         // compteur « nouveaux candidats » de la PWA propriétaire.
         // Colonnes des fiches, dans l'ordre : sert à la fois à insérer, à
         // mettre à jour, et à comparer l'entrant à l'existant.
-        $CC = ['position','name','email','zone','opp_id','stage_idx','waiting','updated_label','closed','closure_note','closure_reason','closed_date','first_name','last_name','phone','postal_code','lead_status','source','campaign_id','is_manual','notes_text','created_by','closed_stage_idx','closed_by','created_at','stage_changed_at','gender','age_bracket','priority','last_activity_at','auto_archived','person_status','converted_at','converted_by'];
+        $CC = ['position','name','email','zone','opp_id','stage_idx','waiting','updated_label','closed','closure_note','closure_reason','closed_date','first_name','last_name','phone','postal_code','lead_status','source','campaign_id','is_manual','notes_text','created_by','closed_stage_idx','closed_by','created_at','stage_changed_at','gender','age_bracket','priority','last_activity_at','auto_archived','person_status','converted_at','converted_by','lang'];
         $insCand = $pdo->prepare('INSERT INTO crm_candidates (' . implode(',', $CC) . ') VALUES (' . implode(',', array_fill(0, count($CC), '?')) . ')');
         $updCand = $pdo->prepare('UPDATE crm_candidates SET ' . implode(', ', array_map(fn ($c) => $c . ' = ?', $CC)) . ' WHERE id = ?');
         // NULL et '' se ressemblent trop pour être comparés tels quels : on
@@ -10645,6 +10866,10 @@ function write_state(array $st): int
                 $isCandidat ? 'candidat' : 'contact',
                 $convAt !== '' ? $convAt : null,
                 $convBy,
+                // Langue : même règle que l'emplacement — clé absente = on garde
+                // celle d'avant (posée peut-être par l'espace candidat ou la page
+                // franchise), jamais un retour silencieux au français.
+                array_key_exists('lang', $c) ? tr_lang($c['lang']) : tr_lang($prev['lang'] ?? 'fr'),
             ];
 
             // Les annotations et documents entrants, mis en forme une fois :

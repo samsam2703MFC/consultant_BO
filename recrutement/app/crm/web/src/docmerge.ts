@@ -241,12 +241,23 @@ export const DEFAULT_MAIL_LAYOUT = `<!doctype html>
  * L'aperçu de la fiche et le message réellement reçu doivent montrer la même
  * chose ; deux conversions divergentes, c'est un aperçu qui ment.
  */
-export const mailLinkLabel = (url: string): string => {
+// Libellés des boutons dans la langue du candidat — MÊMES textes que
+// tr_dict() côté serveur (lib/traduction.php, clés btn.*).
+const BTN = {
+  formulaire: { fr: 'Ici notre formulaire', nl: 'Naar ons formulier', en: 'Open our form' },
+  conversation: { fr: 'Ouvrir la conversation', nl: 'Het gesprek openen', en: 'Open the conversation' },
+  calendrier: { fr: 'Ajouter à mon calendrier', nl: 'Toevoegen aan mijn agenda', en: 'Add to my calendar' },
+  espace: { fr: 'Mon espace candidat', nl: 'Mijn kandidatenruimte', en: 'My candidate area' },
+} as const
+type LangMail = 'fr' | 'nl' | 'en'
+const lm = (l?: string | null): LangMail => (l === 'nl' || l === 'en' ? l : 'fr')
+export const mailLinkLabel = (url: string, lang?: string | null): string => {
   const u = url.replace(/&amp;/g, '&')
-  if (u.includes('form=') || u.includes('#q=')) return 'Ici notre formulaire'
-  if (u.includes('chat=')) return 'Ouvrir la conversation'
-  if (u.includes('calendar.google') || u.includes('/calendar/')) return 'Ajouter à mon calendrier'
-  if (u.includes('espace-candidat') || u.includes('acces=')) return 'Mon espace candidat'
+  const L = lm(lang)
+  if (u.includes('form=') || u.includes('#q=')) return BTN.formulaire[L]
+  if (u.includes('chat=')) return BTN.conversation[L]
+  if (u.includes('calendar.google') || u.includes('/calendar/')) return BTN.calendrier[L]
+  if (u.includes('espace-candidat') || u.includes('acces=')) return BTN.espace[L]
   try { return new URL(u).host.replace(/^www\./, '') } catch { return u }
 }
 /**
@@ -273,7 +284,7 @@ const mailBouton = (url: string, label: string): string => {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr><td align="center"><a href="${escapeHtml(url)}" style="display:inline-block;width:300px;max-width:92%;box-sizing:border-box;text-align:center;background:${c.bg};color:${c.fg};text-decoration:none;font-weight:600;font-size:14px;padding:13px 18px;border-radius:999px;font-family:'Gotham',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${escapeHtml(label)}</a></td></tr></table>`
 }
 
-export const textToEmailHtml = (text: string): string => {
+export const textToEmailHtml = (text: string, lang?: string | null): string => {
   const html = text.trim().split(/\n{2,}/).map((raw) => {
     const t = raw.trim()
     if (t === '') return ''
@@ -281,12 +292,12 @@ export const textToEmailHtml = (text: string): string => {
     if (m) return mailBouton(m[2], m[1])
     // Une ligne qui n'est QU'une adresse devient le même bouton.
     const seule = /^(https?:\/\/\S+)$/.exec(t)
-    if (seule) return mailBouton(seule[1], mailLinkLabel(seule[1]))
+    if (seule) return mailBouton(seule[1], mailLinkLabel(seule[1], lang))
     // Au fil du texte, le fond est blanc : c'est la couleur du TEXTE qui porte
     // le code, et l'apricot y serait trop pâle — sa version foncée tient le
     // contraste sans changer de famille.
     const esc = escapeHtml(t).replace(/(https?:\/\/[^\s<]+)/g,
-      (u) => `<a href="${u}" style="color:${mailLinkColors(u).texte};font-weight:600;">${escapeHtml(mailLinkLabel(u))}</a>`)
+      (u) => `<a href="${u}" style="color:${mailLinkColors(u).texte};font-weight:600;">${escapeHtml(mailLinkLabel(u, lang))}</a>`)
     return `<p style="margin:0 0 14px;">${esc.replace(/\n/g, '<br>')}</p>`
   }).join('')
   return html || '<p style="margin:0;">&nbsp;</p>'
@@ -298,8 +309,22 @@ const mailFontCss = (): string => {
   return `@font-face{font-family:'Gotham';src:url('${b}/crm/fonts/Gotham_Regular_New.otf') format('opentype');font-weight:400;font-style:normal;}`
     + `@font-face{font-family:'Gotham';src:url('${b}/crm/fonts/Gotham_Medium.otf') format('opentype');font-weight:500 800;font-style:normal;}`
 }
-export const applyMailLayout = (layout: string | null | undefined, contentHtml: string): string => {
-  const l = ((layout ?? '').trim() || DEFAULT_MAIL_LAYOUT).replace(/\{\{?\s*police\s*\}?\}/g, () => mailFontCss()).replace(/\{\{?\s*logo\s*\}?\}/g, () => logoUrl())
+/** Le pied de la mise en page dans la langue du candidat — mêmes règles que
+ *  mail_layout_lang() côté serveur : les phrases connues de la mise en page
+ *  par défaut sont remplacées ; un texte personnalisé reste tel quel. */
+export const layoutLangue = (layout: string, lang?: string | null): string => {
+  const L = lm(lang)
+  if (L === 'fr') return layout
+  const t = {
+    nl: [['Recrutement franchise', 'Rekrutering franchise'], ["Cet e-mail vous est adressé par L'Atelier By.", "Deze e-mail wordt u verstuurd door L'Atelier By."]],
+    en: [['Recrutement franchise', 'Franchise recruitment'], ["Cet e-mail vous est adressé par L'Atelier By.", "This e-mail is sent to you by L'Atelier By."]],
+  }[L]
+  let out = layout.replace(/<html lang="fr"/, `<html lang="${L}"`)
+  for (const [a, b] of t) out = out.split(a).join(b)
+  return out
+}
+export const applyMailLayout = (layout: string | null | undefined, contentHtml: string, lang?: string | null): string => {
+  const l = layoutLangue((layout ?? '').trim() || DEFAULT_MAIL_LAYOUT, lang).replace(/\{\{?\s*police\s*\}?\}/g, () => mailFontCss()).replace(/\{\{?\s*logo\s*\}?\}/g, () => logoUrl())
   return /\{\{?\s*contenu\s*\}?\}/.test(l) ? l.replace(/\{\{?\s*contenu\s*\}?\}/, () => contentHtml) : (l + '\n' + contentHtml)
 }
 

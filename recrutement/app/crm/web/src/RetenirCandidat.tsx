@@ -91,6 +91,10 @@ export default function RetenirCandidat({ candidat, opp, autres, reasons, user, 
       // {consultant} n'est pas une variable serveur : même signataire pour tous, on le pose ici.
       const rr = await sendNewsletter({ subject: sujet.trim().replace(/\{consultant\}/g, user), body: corps.replace(/\{consultant\}/g, user), to: aPrevenir.map((c) => c.email!.trim()) })
       mailInfo = rr.ok ? (rr.failed === 0 ? ` · ${rr.sent} candidat(s) prévenu(s)` : ` · ${rr.sent} prévenu(s), ${rr.failed} échec(s) (Messagerie)`) : ` · e-mails NON envoyés (${rr.error})`
+      // Chacun est prévenu dans SA langue (traduction côté serveur) ; ceux dont
+      // la langue n'a pas pu être servie sont nommés, pas oubliés.
+      const nt = rr.untranslated ?? []
+      if (rr.ok && nt.length) mailInfo += ` · non prévenu(s) faute de traduction : ${nt.join(', ')}`
     }
     setBusy(false)
     onDone()

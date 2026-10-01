@@ -62,6 +62,9 @@ export type Candidate = {
    *  le libellé affiché : trois orthographes d'une ville y sont trois endroits.
    *  Absent = le serveur conserve le rattachement existant ; null = on l'efface. */
   oppId?: number | null
+  /** Langue du candidat : tout ce qu'on lui envoie part dans cette langue
+   *  (fr par défaut). Absente = le serveur conserve celle qu'il a. */
+  lang?: 'fr' | 'nl' | 'en'
   docState: DocState; notes: Note[]
   closed?: boolean; closureNote?: string; closureReason?: string; closedDate?: string
   // Arrêt du parcours : étape exacte où le candidat s'est arrêté + utilisateur ayant clôturé (audit).

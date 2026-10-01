@@ -6,6 +6,8 @@ import {
   isCandidat, isContact, basculeIdx,
   normalizePhases, DEFAULT_PHASES, lireCreneau, STATUTS_GARDER, GARDER_AUCUN } from './data'
 import { dueLabel } from './Priority'
+import { ChoixLangue, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
+import { TraductionsModele } from './Traductions'
 import Repertoire from './Repertoire'
 import { ParcoursLigne } from './ParcoursLigne'
 import { FicheCandidat } from './FicheCandidat'
@@ -135,7 +137,9 @@ const buildVars = (c: Candidate, stage: Stage, settings: AiSettings | null, appt
     nom: c.name,
     email: c.email || '',
     zone: c.zone,
-    date: new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' }),
+    // Dates dans la LANGUE du candidat : « 14 oktober 2026 » pour un
+    // néerlandophone, pas « 14 octobre » au milieu d'un e-mail néerlandais.
+    date: new Date().toLocaleDateString(localeOf(c.lang), { day: '2-digit', month: 'long', year: 'numeric' }),
     etape: stage.name,
     // Adresse de l'espace candidat, sans ouvrir/renouveler le compte : la vraie
     // URL (avec identifiants) ne remplace celle-ci que si le modèle utilise {mdp}.
@@ -146,9 +150,9 @@ const buildVars = (c: Candidate, stage: Stage, settings: AiSettings | null, appt
     representant: settings?.brandRepName || '',
     representant_marque: settings?.brandRepName || '',
     // Rendez-vous (#8) — vides tant qu'aucun RDV n'est planifié pour ce candidat.
-    rdv_date: at ? at.toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : '',
-    rdv_heure: at ? at.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) : '',
-    rdv_type: appt ? apptTypeLabel(appt.apptType) : '',
+    rdv_date: at ? at.toLocaleDateString(localeOf(c.lang), { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : '',
+    rdv_heure: at ? at.toLocaleTimeString(localeOf(c.lang), { hour: '2-digit', minute: '2-digit' }) : '',
+    rdv_type: appt ? typeRdvLangue(appt.apptType, c.lang) : '',
     rdv_lieu: appt?.location || '',
     rdv_lien: appt?.meetUrl || '',
     rdv_accueil: appt?.hostName || '',
@@ -223,16 +227,27 @@ const STAGE_VARS: { key: string; desc: string }[] = [
 
 /** Prochain rendez-vous actif d'un candidat (le plus proche à venir, sinon le dernier). */
 /** Lien « Ajouter à Google Agenda » d'un RDV — rendu en bouton charte dans l'e-mail. */
-const gcalUrl = (a: Appointment): string => {
+/** Type de rendez-vous dans la langue du candidat (variable {rdv_type}). */
+const typeRdvLangue = (t: string | null | undefined, lang?: string | null): string => {
+  const l = langOf(lang)
+  if (l === 'fr') return apptTypeLabel(t as never)
+  const m: Record<string, { nl: string; en: string }> = {
+    telephone: { nl: 'Telefoon', en: 'Phone call' }, visio: { nl: 'Videogesprek', en: 'Video call' }, physique: { nl: 'Bezoek ter plaatse', en: 'In-person visit' },
+  }
+  return m[t ?? '']?.[l] ?? apptTypeLabel(t as never)
+}
+const gcalUrl = (a: Appointment, lang?: string | null): string => {
   const p = (n: number) => String(n).padStart(2, '0')
   const f = (d: Date) => `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}T${p(d.getHours())}${p(d.getMinutes())}00`
   const st = new Date(a.startsAt.replace(' ', 'T'))
   const en = a.endsAt ? new Date(a.endsAt.replace(' ', 'T')) : new Date(st.getTime() + 3600_000)
   const q = new URLSearchParams({
-    action: 'TEMPLATE', text: a.title || "Rendez-vous — L'Atelier By",
+    // Le titre interne du rendez-vous (« Étape — Nom ») est en français :
+    // l'agenda du candidat reçoit un titre dans sa langue.
+    action: 'TEMPLATE', text: langOf(lang) === 'fr' ? (a.title || "Rendez-vous — L'Atelier By") : ({ nl: "Afspraak — L'Atelier By", en: "Appointment — L'Atelier By" } as const)[langOf(lang) as 'nl' | 'en'],
     dates: `${f(st)}/${f(en)}`, ctz: 'Europe/Brussels',
     location: a.location || a.meetUrl || '',
-    details: `Rendez-vous L'Atelier By${a.meetUrl ? `\nVisioconférence : ${a.meetUrl}` : ''}`,
+    details: ({ fr: "Rendez-vous L'Atelier By", nl: "Afspraak L'Atelier By", en: "L'Atelier By appointment" } as const)[langOf(lang)] + (a.meetUrl ? `\n${({ fr: 'Visioconférence', nl: 'Videogesprek', en: 'Video call' } as const)[langOf(lang)]} : ${a.meetUrl}` : ''),
   })
   return `https://calendar.google.com/calendar/render?${q.toString()}`
 }
@@ -483,7 +498,7 @@ export default function App() {
       showFlash(true, `Rappel de ${r?.candidate ?? 'ce candidat'} traité.`)
     })
   }
-  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string; origine?: 'encodage'; manques?: { vides: string[]; brutes: string[]; rdvPasse: string; questionnaireAbsent?: boolean }; liens?: { label: string; url: string; origine: string }[] }| null>(null)
+  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string; origine?: 'encodage'; manques?: { vides: string[]; brutes: string[]; rdvPasse: string; questionnaireAbsent?: boolean }; liens?: { label: string; url: string; origine: string }[]; lang?: Lang; trad?: { ok: boolean; ia: boolean } }| null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   /** Pièces jointes réelles de l'aperçu en cours (calculées par le serveur). */
   const [previewAnnexes, setPreviewAnnexes] = useState<{ items: MailAttachment[]; total: number; limit: number } | null>(null)
@@ -1133,14 +1148,27 @@ export default function App() {
   /** `msg.withForm === false` : on n'attache pas le questionnaire — relancer
    *  quelqu'un qui a déjà répondu en lui redemandant de remplir agace. */
   const sendStageEmail = async (c: Candidate, stage: Stage, stageIdx: number, msg?: { noEmail?: string; noSmtp?: string; withForm?: boolean; origine?: 'encodage' }): Promise<boolean> => {
-    const subjTpl = (stage.subject || '').trim()
+    let subjTpl = (stage.subject || '').trim()
     let bodyTpl = (stage.body || '').trim()
     if (!subjTpl && !bodyTpl) return false                 // pas d'e-mail configuré pour cette étape
+    // Langue du candidat : le gabarit FRANÇAIS est traduit AVANT d'y placer
+    // les {variables} (elles traversent la traduction intactes, et le cache
+    // sert à tous les candidats de la même langue). Le nom de l'étape aussi :
+    // {etape} ne doit pas rester en français au milieu d'un e-mail néerlandais.
+    const lang = langOf(c.lang)
+    let trad: { ok: boolean; ia: boolean } = { ok: true, ia: false }
+    let etapeLangue = stage.name
+    if (lang !== 'fr') {
+      const t = await traduire([subjTpl, bodyTpl, stage.name], lang)
+      ;[subjTpl, bodyTpl, etapeLangue] = t.textes
+      trad = { ok: t.ok, ia: t.ia }
+    }
     if (!c.email) { showFlash(false, msg?.noEmail ?? `Étape validée. Renseignez l'e-mail de ${c.name} dans son dossier pour l'envoi automatique.`); return false }
     if (!settings?.smtpConfigured) { showFlash(false, msg?.noSmtp ?? `Étape validée. Connectez l'e-mail (⚙ dans Messagerie) pour l'envoi automatique.`); return false }
     // Rendez-vous du candidat → alimente les variables {rdv_*} du modèle.
     const appts = (await listAppointments(c.name)).appointments
     const vars = buildVars(c, stage, settings, nextAppointment(appts))
+    vars.etape = etapeLangue
     // Formulaire (micro-module « Questionnaire ») rattaché à l'étape : lien
     // direct vers l'espace candidat, qui ouvre le questionnaire en un clic.
     const stageForm = msg?.withForm === false ? undefined
@@ -1206,7 +1234,7 @@ export default function App() {
         vars.lien_direct = link
         // Modèle qui ne cite pas la variable : le lien rejoint le pied de
         // l'e-mail, sinon la case cochée n'aurait aucun effet visible.
-        if (!used.has('lien_direct')) bodyTpl = bodyTpl.replace(/\s+$/, '') + '\n\n👉 Accéder à mon espace candidat en un clic : {lien_direct}'
+        if (!used.has('lien_direct')) bodyTpl = bodyTpl.replace(/\s+$/, '') + '\n\n' + fixe('lien.espace', lang) + ' : {lien_direct}'
       } else {
         showFlash(false, `Le lien direct pour ${c.name} n'a pas pu être créé — l'e-mail part sans lui.`)
       }
@@ -1216,7 +1244,7 @@ export default function App() {
     // Questionnaire de l'étape : si le modèle ne place pas {formulaire} lui-même,
     // le bouton « Remplir le questionnaire » est ajouté automatiquement — sauf si
     // l'étape l'a désactivé (case dans Paramètres → Étapes du parcours).
-    if (vars.formulaire && !used.has('formulaire') && stage.formButton !== false) body += `\n\n👉 Remplir le questionnaire de l'étape : ${vars.formulaire}`
+    if (vars.formulaire && !used.has('formulaire') && stage.formButton !== false) body += `\n\n${fixe('lien.questionnaire', lang)} : ${vars.formulaire}`
     // Plus rien n'est ajouté d'office : le lien vers l'espace candidat partait
     // en pied de CHAQUE e-mail d'étape sans qu'aucun réglage ne le commande —
     // y compris le tout premier, où on ne veut pas encore envoyer le candidat
@@ -1225,7 +1253,7 @@ export default function App() {
     // directe » sur l'étape.
     // E-mail avec rendez-vous : bouton « Ajouter à mon calendrier » (Google Agenda).
     const apptForMail = nextAppointment(appts)
-    if (apptForMail && (stage.needsAppointment || used.has('rdv_date') || used.has('rdv_heure'))) body += `\n\n👉 Ajouter à mon calendrier : ${gcalUrl(apptForMail)}`
+    if (apptForMail && (stage.needsAppointment || used.has('rdv_date') || used.has('rdv_heure'))) body += `\n\n${fixe('lien.calendrier', lang)} : ${gcalUrl(apptForMail, lang)}`
     // Ce que le modèle réclame et que le dossier n'a pas. Calculé ici, une
     // fois toutes les variables résolues (y compris {mdp}, {portail} et
     // {formulaire}, remplies plus haut), donc valable pour TOUS les chemins
@@ -1260,7 +1288,7 @@ export default function App() {
     for (const u of urlsDuCorps) {
       const origine = u === vars.formulaire ? `questionnaire « ${nomForm} » · case de l'étape`
         : u === vars.lien_direct ? "connexion en un clic · case de l'étape"
-        : apptForMail && u === gcalUrl(apptForMail) ? 'ajouté avec le rendez-vous'
+        : apptForMail && u === gcalUrl(apptForMail, lang) ? 'ajouté avec le rendez-vous'
         : 'écrit dans le modèle'
       liens.push({ label: mailLinkLabel(u), url: u, origine })
     }
@@ -1277,7 +1305,7 @@ export default function App() {
     const nextIdx = Math.min(N - 1, stageIdx + 1)
     void stageAttachments({ prospect: c.name, stage: stage.name, stageIdx, nextIdx: nextIdx > stageIdx ? nextIdx : undefined })
       .then((r) => setPreviewAnnexes({ items: r.attachments, total: r.total, limit: r.limit }))
-    setStagePreview({ c, stage, stageIdx, subject, body, secret, origine: msg?.origine, manques: { vides, brutes, rdvPasse, questionnaireAbsent }, liens })   // aperçu avant envoi
+    setStagePreview({ c, stage, stageIdx, subject, body, secret, origine: msg?.origine, manques: { vides, brutes, rdvPasse, questionnaireAbsent }, liens, lang, trad })   // aperçu avant envoi
     return true
   }
   /** Envoi effectif de l'e-mail d'étape, après l'aperçu. */
@@ -1286,7 +1314,8 @@ export default function App() {
     setStagePreview(null)
     const { c, stage, stageIdx, subject, body, secret } = p
     const nextIdx = Math.min(N - 1, stageIdx + 1)
-    const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body, secret, tags: ['Étape', stage.name], annexesStage: stage.name, stageFileIdx: stageIdx, nextStageFileIdx: nextIdx > stageIdx ? nextIdx : undefined })
+    // `lang` : la mise en page (pied, libellés des boutons) suit la langue du corps.
+    const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body, secret, tags: ['Étape', stage.name], annexesStage: stage.name, stageFileIdx: stageIdx, nextStageFileIdx: nextIdx > stageIdx ? nextIdx : undefined, lang: langOf(c.lang) })
     // Un e-mail parti, c'est du mouvement sur le dossier — c'est même le
     // mouvement le plus fréquent. Il ne comptait pas.
     if (res.ok) marquerActivite(c.name)
@@ -1314,7 +1343,7 @@ export default function App() {
     if (id == null) { setGenBusy(false); showFlash(false, 'Échec de la génération du document.'); return }
     if (sign) {
       if (!c.email) { setGenBusy(false); showFlash(false, `Document généré. Renseignez l'e-mail de ${c.name} pour l'envoyer à signer.`); return }
-      const r = await sendToDocuSign({ documentId: id, signerEmail: c.email, signerName: c.name, prospect: c.name, subject: 'À signer : ' + name })
+      const r = await sendToDocuSign({ documentId: id, signerEmail: c.email, signerName: c.name, prospect: c.name, subject: fixe('sign.objet', c.lang, { doc: name }) })
       setGenBusy(false)
       if (r.ok) marquerActivite(c.name)
       showFlash(r.ok, r.ok ? `« ${tpl.name} » généré et envoyé à signer à ${c.name}.` : `Document généré. Envoi DocuSign échoué : ${r.error || ''}.`)
@@ -1390,14 +1419,25 @@ export default function App() {
       ...(stage.notifyWhatsapp ? ['whatsapp' as const] : []),
     ]
     if (!canaux.length) return
-    const tpl = (stage.smsBody ?? '').trim()
+    let tpl = (stage.smsBody ?? '').trim()
     if (!tpl) return
+    // Langue du candidat. Un SMS n'a pas d'aperçu : s'il ne peut pas partir
+    // dans sa langue, il ne part pas — on le dit, au lieu d'envoyer du
+    // français à un néerlandophone sans que personne ne le voie.
+    const langSms = langOf(c.lang)
+    let etapeSms = stage.name
+    if (langSms !== 'fr') {
+      const t = await traduire([tpl, stage.name], langSms)
+      if (!t.ok) { showFlash(false, `SMS non envoyé à ${c.name} : sa langue est le ${nomLangue(langSms)} et la traduction du modèle n'a pas pu être produite. Traduisez-le dans Paramètres → Étapes du parcours → « Traductions ».`); return }
+      ;[tpl, etapeSms] = t.textes
+    }
     // Mêmes variables que l'e-mail, résolues de la même façon. Le SMS n'en
     // connaissait que quatre : un modèle citant {rdv_date} partait avec les
     // accolades dans le texte, chez le candidat, et personne ne le voyait —
     // un SMS n'a pas d'aperçu.
     const apptsSms = (await listAppointments(c.name)).appointments
     const varsSms = buildVars(c, stage, settings, nextAppointment(apptsSms))
+    varsSms.etape = etapeSms
     // Questionnaire de l'étape : la page publique, sans compte ni mot de passe
     // — c'est la seule forme de lien tenable dans un SMS. Résolu AVANT le
     // contrôle, sinon {formulaire} passerait pour une variable inconnue.
@@ -1478,7 +1518,7 @@ export default function App() {
       : `Parcours de ${c.name} arrêté — ${reason}. Il reste consultable (et réouvrable) depuis le Répertoire.`)
     // Envoi automatique de l'e-mail d'information au candidat (template d'arrêt).
     if (send && c) {
-      const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject: stopSubject, body: stopBody, tags: ['Arrêt parcours'] })
+      const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject: stopSubject, body: stopBody, tags: ['Arrêt parcours'], lang: langOf(c.lang) })
       if (res.ok && res.status === 'envoye') showFlash(true, `Parcours de ${c.name} arrêté — e-mail envoyé.`)
       else if (res.ok) showFlash(false, `Parcours arrêté. E-mail enregistré en ${res.status} (Messagerie).`)
       else showFlash(false, `Parcours arrêté. Échec de l'e-mail : ${res.error || 'erreur'}.`)
@@ -1518,10 +1558,18 @@ export default function App() {
   }
   // Templates d'arrêt (surchargeables via settings), et remplissage objet/corps.
   const closureTemplates = settings?.closureTemplates?.length ? settings.closureTemplates : CLOSURE_TEMPLATES
-  const pickStopTemplate = (name: string) => {
+  const pickStopTemplate = async (name: string) => {
     setStopTpl(name)
     const t = closureTemplates.find((x) => x.name === name)
-    if (t && cd && mStage) { const vars = buildVars(cd, mStage, settings, nextAppointment(candAppts)); setStopSubject(applyVars(t.subject, vars)); setStopBody(applyVars(t.body, vars)) }
+    if (t && cd && mStage) {
+      // Dans la langue du candidat : le modèle français est traduit avant que
+      // les variables y soient placées. Le texte reste modifiable ici.
+      const tr = await traduire([t.subject, t.body, mStage.name], cd.lang)
+      const vars = buildVars(cd, mStage, settings, nextAppointment(candAppts))
+      vars.etape = tr.textes[2]
+      setStopSubject(applyVars(tr.textes[0], vars)); setStopBody(applyVars(tr.textes[1], vars))
+      if (!tr.ok) showFlash(false, `Modèle resté en français : la traduction en ${nomLangue(cd.lang)} n'a pas pu être produite. Corrigez le texte avant l'envoi.`)
+    }
   }
   /**
    * Devine le modèle d'e-mail d'après le motif d'arrêt, à l'entrée du second
@@ -1539,7 +1587,7 @@ export default function App() {
       const score = words.reduce((acc, w) => acc + (n.includes(w) ? 1 : 0), 0)
       if (score > 0 && (!best || score > best.score)) best = { name: t.name, score }
     }
-    if (best) { pickStopTemplate(best.name); setStopMail(true) }
+    if (best) { void pickStopTemplate(best.name); setStopMail(true) }
   }
 
   // ================= derived =================
@@ -2472,6 +2520,14 @@ export default function App() {
                 <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 7, lineHeight: 1.5 }}>
                   Les e-mails « recruteur » et « représentant de la marque » se règlent dans <b>Paramètres → Contacts</b>. L'e-mail du candidat se saisit dans sa fiche.
                 </div>
+                {/* Versions NL / EN du modèle, à relire. Le français reste la
+                    seule source ; la traduction suit le texte ENREGISTRÉ. */}
+                <TraductionsModele textes={[
+                  { label: "Nom de l'étape ({etape})", fr: cur.name ?? '' },
+                  { label: 'Objet', fr: cur.subject ?? '' },
+                  { label: 'Corps du message', fr: cur.body ?? '', lignes: 8 },
+                  { label: 'Message court (SMS)', fr: cur.smsBody ?? '', lignes: 3 },
+                ]} />
                 {/* Deux liens, deux cases, une seule question : qu'est-ce que
                     le message emporte ? Les explications longues (jeton, durée,
                     emplacement de la variable) vivaient ici et noyaient le
@@ -2723,6 +2779,19 @@ export default function App() {
               )}
             </div>
             <div style={{ fontSize: '13px', color: '#8A847C', marginBottom: 14 }}>À&nbsp;: <b style={{ color: '#232220' }}>{stagePreview.c.name}</b> &lt;{stagePreview.c.email}&gt;</div>
+            {/* Langue : on dit dans quelle langue part le message, et si la
+                traduction est relue, automatique, ou impossible (dans ce cas
+                le texte est resté en français — on le dit avant l'envoi). */}
+            {stagePreview.lang && stagePreview.lang !== 'fr' && (
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: stagePreview.trad?.ok === false ? '#FBF1F2' : '#EEF3FA', border: '1px solid ' + (stagePreview.trad?.ok === false ? 'rgba(141,29,44,.22)' : 'rgba(46,94,140,.22)'), borderRadius: 12, padding: '10px 13px', marginBottom: 14, fontSize: '12.5px', lineHeight: 1.55, color: '#3A3833' }}>
+                <b style={{ flex: '0 0 auto', color: stagePreview.trad?.ok === false ? ACCENT : '#2E5E8C' }}>{stagePreview.lang.toUpperCase()}</b>
+                <span>
+                  {stagePreview.trad?.ok === false
+                    ? <>Ce candidat lit le <b>{nomLangue(stagePreview.lang)}</b>, mais la traduction de ce modèle n'a pas pu être produite (IA non configurée ou indisponible) : <b>le message est resté en français</b>. Traduisez le modèle dans Paramètres → Étapes du parcours → « Traductions », puis renvoyez.</>
+                    : <>Envoyé en <b>{nomLangue(stagePreview.lang)}</b>, la langue du candidat. Le modèle est rédigé en français et traduit {stagePreview.trad?.ia ? <><b>automatiquement à l'instant</b> — relisez-le ici, et corrigez la traduction dans Paramètres → Étapes du parcours si besoin.</> : <>depuis la version enregistrée (relue ou automatique — voir Paramètres → Étapes du parcours → « Traductions »).</>}</>}
+                </span>
+              </div>
+            )}
             {/* Données manquantes : ce que le modèle réclame et que le dossier
                 n'a pas. Le candidat lirait « votre rendez-vous du  à  » — on le
                 dit ici, où c'est encore réparable. */}
@@ -2764,7 +2833,7 @@ export default function App() {
             <div style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, overflow: 'hidden' }}>
               <div style={{ padding: '11px 14px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.1)', fontSize: '14px', fontWeight: 600, color: '#232220' }}>{stagePreview.subject || <span style={{ color: '#B8B2A8' }}>(sans objet)</span>}</div>
               {settings?.mailHtml !== false && stagePreviewMode === 'render'
-                ? <iframe title="aperçu-email" srcDoc={applyMailLayout(settings?.mailLayout, textToEmailHtml(stagePreview.body))} sandbox="" style={{ width: '100%', height: '46vh', border: 'none', background: '#fff', display: 'block' }} />
+                ? <iframe title="aperçu-email" srcDoc={applyMailLayout(settings?.mailLayout, textToEmailHtml(stagePreview.body, stagePreview.lang), stagePreview.lang)} sandbox="" style={{ width: '100%', height: '46vh', border: 'none', background: '#fff', display: 'block' }} />
                 : <div style={{ padding: '14px', fontSize: '13.5px', lineHeight: 1.6, color: '#3A3833', whiteSpace: 'pre-wrap', maxHeight: '46vh', overflowY: 'auto' }}>{stagePreview.body}</div>}
             </div>
             {/* On ne se contente plus de signaler : on répare ici. Chaque trou
@@ -3135,6 +3204,14 @@ export default function App() {
                 {/* Tout ce qui se réglait dans l'ancien tiroir « voir la fiche »,
                     désormais ici : un seul endroit pour le candidat. */}
                   <div style={{ animation: 'crmUp .2s ease', marginBottom: 20 }}>
+                    {/* Langue en tête du profil : elle décide de la langue de TOUT
+                        ce qui part vers le candidat — e-mails, SMS, rendez-vous,
+                        espace candidat. */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '11px 14px', marginBottom: 16 }}>
+                      <span style={{ fontSize: '12px', color: '#5C5950', fontWeight: 600 }}>Langue du candidat</span>
+                      <ChoixLangue value={w.lang} onChange={(l) => { patchCand((c) => { c.lang = l }); showFlash(true, `${w.name} : tout lui sera désormais envoyé en ${nomLangue(l)}.`) }} />
+                      <span style={{ fontSize: '11.5px', color: '#8A847C', flex: '1 1 220px' }}>E-mails, SMS, rendez-vous et espace candidat partent dans cette langue.</span>
+                    </div>
                     {/* Identité éditable : le renommage re-pointe côté serveur les
                         rendez-vous, messages et documents rattachés au nom. */}
                     <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
@@ -3399,7 +3476,7 @@ export default function App() {
         const nom = cd.name
         return (
           <AppointmentConfirmModal
-            candidate={nom} candidateEmail={cd.email || undefined} stage={stg}
+            candidate={nom} candidateEmail={cd.email || undefined} stage={stg} lang={langOf(cd.lang)}
             when={demain} durMin={stg.apptDurationMin ?? 60} locations={settings?.apptLocations ?? []}
             onClose={() => setRdvFiche(null)}
             onDone={(msg) => {
@@ -3511,13 +3588,18 @@ export default function App() {
                   <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.55, marginBottom: 12 }}>
                     Motif retenu : <b style={{ color: '#232220' }}>{s.closureReason || '—'}</b>. Un candidat qu'on arrête sans le prévenir revient tôt ou tard demander où en est son dossier.
                   </div>
+                  {langOf(cd.lang) !== 'fr' && (
+                    <div style={{ fontSize: '12px', color: '#2E5E8C', background: '#EEF3FA', border: '1px solid rgba(46,94,140,.22)', borderRadius: 10, padding: '8px 11px', marginBottom: 12 }}>
+                      Langue du candidat : <b>{nomLangue(cd.lang)}</b> — le modèle choisi est traduit dans sa langue ; relisez-le avant l'envoi.
+                    </div>
+                  )}
                   <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '13px', color: '#232220', fontWeight: 500, cursor: 'pointer' }}>
                     <input type="checkbox" checked={stopMail} onChange={(e) => setStopMail(e.target.checked)} style={{ width: 15, height: 15, accentColor: ACCENT }} />
                     Envoyer un e-mail d'information au candidat
                   </label>
                   {stopMail && (
                     <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <select className="crm-in" value={stopTpl} onChange={(e) => pickStopTemplate(e.target.value)} style={{ ...drawerInput, fontSize: '13px', appearance: 'auto' }}>
+                      <select className="crm-in" value={stopTpl} onChange={(e) => void pickStopTemplate(e.target.value)} style={{ ...drawerInput, fontSize: '13px', appearance: 'auto' }}>
                         <option value="">— Template d'e-mail prédéfini —</option>
                         {closureTemplates.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
                       </select>
@@ -3677,8 +3759,10 @@ export default function App() {
  * alimentent les variables des modèles ({rdv_date}, {rdv_heure}, {rdv_type}…)
  * et déclenchent l'e-mail automatique à la personne d'accueil (#9).
  */
-function AppointmentConfirmModal({ candidate, candidateEmail, stage, when, durMin, locations, onClose, onDone }: {
+function AppointmentConfirmModal({ candidate, candidateEmail, stage, when, durMin, locations, onClose, onDone, lang = 'fr' }: {
   candidate: string; candidateEmail?: string; stage: Stage; when: string; durMin: number; locations: AppLocation[]
+  /** Langue du candidat : la confirmation lui part dans sa langue. */
+  lang?: Lang
   onClose: () => void; onDone: (msg: string) => void
 }) {
   const [apptType, setApptType] = useState<ApptType | ''>('')
@@ -3720,15 +3804,17 @@ function AppointmentConfirmModal({ candidate, candidateEmail, stage, when, durMi
     })
     let mailed = false
     if (tellCandidate && candidateEmail) {
-      const lieu = apptType === 'visio' ? (meetUrl.trim() || 'en visioconférence') : (location.trim() || 'à préciser')
+      // Dans la langue du candidat : textes fixes du dictionnaire (langue.tsx),
+      // date en toutes lettres dans sa locale.
+      const quandCand = (() => { try { return new Date(startsAt).toLocaleString(localeOf(lang), { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) } catch { return startsAt } })()
+      const lieu = apptType === 'visio' ? (meetUrl.trim() || fixe('rdv.visio', lang)) : (location.trim() || fixe('rdv.apreciser', lang))
       const res = await sendMessage({
         prospect: candidate, direction: 'sortant', channel: 'email', to: candidateEmail,
-        subject: `Votre rendez-vous — ${pretty}`,
-        body: `Bonjour,\n\nVotre rendez-vous est confirmé : ${pretty}.\nLieu : ${lieu}\n\n`
-          + (picked.length ? `Vous trouverez ci-joint ${picked.length > 1 ? 'les documents utiles' : 'le document utile'} à cet échange.\n\n` : '')
-          + `À très bientôt,\nL'équipe L'Atelier By`,
+        subject: fixe('rdv.objet', lang, { quand: quandCand }),
+        body: fixe('rdv.corps', lang, { quand: quandCand, lieu, annexes: picked.length ? fixe(picked.length > 1 ? 'rdv.annexes' : 'rdv.annexe', lang) : '' }),
         tags: ['Rendez-vous', stage.name],
         attachDocumentIds: picked,
+        lang,
       })
       mailed = !!res.ok
     }
@@ -3789,7 +3875,7 @@ function AppointmentConfirmModal({ candidate, candidateEmail, stage, when, durMi
                 Envoyer la confirmation au candidat
                 <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', fontWeight: 400, lineHeight: 1.5, marginTop: 2 }}>
                   {candidateEmail
-                    ? <>Date, heure et lieu, à <b>{candidateEmail}</b>.</>
+                    ? <>Date, heure et lieu, à <b>{candidateEmail}</b>{lang !== 'fr' ? <> — en <b>{nomLangue(lang)}</b>, sa langue</> : null}.</>
                     : <>Aucune adresse e-mail sur sa fiche — rien ne peut partir.</>}
                 </span>
               </span>
@@ -4364,6 +4450,8 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated }: {
   const [campaignId, setCampaignId] = useState<string>('')
   const [gender, setGender] = useState('')
   const [ageBracket, setAgeBracket] = useState('')
+  // Langue du candidat : tout ce qu'on lui enverra, dès le premier e-mail.
+  const [lang, setLang] = useState<Lang>('fr')
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -4389,7 +4477,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated }: {
       source: source.trim(), campaignId: campaignId ? Number(campaignId) : null,
       // Localisation facultative : « En attente » tant qu'elle n'est pas décidée.
       zone: zone.trim(), stageIdx: 0, notes: notes.trim(),
-      gender, ageBracket,
+      gender, ageBracket, lang,
     })
     setBusy(false)
     if (c) onCreated(c, envoyerMail && !!email.trim()); else setErr("Échec de l'enregistrement. Vérifiez votre connexion et réessayez.")
@@ -4423,6 +4511,11 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated }: {
             <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>E-mail</label><input className="crm-in" type="email" style={field} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="marie.dupont@email.be" /></div>
             <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Téléphone</label><input className="crm-in" style={field} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+32 4 …" /></div>
             <div style={{ flex: '0 1 130px', minWidth: 110 }}><label style={lbl}>Code postal</label><input className="crm-in" inputMode="numeric" maxLength={12} style={field} value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="1435" /></div>
+          </div>
+          <div style={{ display: step === 0 ? 'block' : 'none' }}>
+            <label style={lbl}>Langue du candidat</label>
+            <ChoixLangue value={lang} onChange={setLang} />
+            <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', marginTop: 5 }}>E-mails, SMS, rendez-vous et espace candidat partiront dans cette langue.</span>
           </div>
           {/* Profil : mêmes badges que la fiche candidat (re-cliquer désélectionne). */}
           {(() => {

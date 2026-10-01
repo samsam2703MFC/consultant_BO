@@ -90,6 +90,40 @@
   un effet ferme la fiche dès que `openCand` repasse à null (Échap,
   navigation), sinon ses boutons ne faisaient plus rien.
 
+## Langue du candidat (FR · NL · EN) — tout contact dans SA langue
+
+- `crm_candidates.lang` (`fr` défaut · `nl` · `en`), posée par la page
+  franchise, l'espace candidat (sélecteur) ou la fiche (onglet Profil,
+  pastille NL/EN à côté du nom ; aussi à l'encodage). Aller-retour
+  `read_state`/`write_state` : **clé absente = langue conservée** (comme
+  `oppId`). Toute écriture hors CRM incrémente `state_rev`.
+- **Le français est la SEULE source** des modèles. `lib/traduction.php` —
+  **copie identique** dans `app/api/` et `app/franchise/api/`
+  (`tools/check-traduction.sh` échoue si elles divergent) — rend la version
+  NL/EN : traduction **relue** (`crm_translations.origin = 'manuel'`), sinon
+  traduction **IA** (clé Anthropic des Paramètres) mise en cache, sinon le
+  français. Clé = empreinte du français : corriger le français redemande
+  une traduction.
+- On traduit le **gabarit** AVANT d'y placer les `{variables}` ; l'IA doit
+  rendre exactement les mêmes variables, liens et e-mails (`tr_invariants`),
+  sinon on garde le français. Une traduction relue qui perd une variable
+  est **refusée** (`PUT /translations` → 422).
+- Textes FIXES du code (boutons 👉, pied de mise en page, rendez-vous, .ics,
+  objet DocuSign) : dictionnaires relus, jamais d'IA — `tr_dict()` côté
+  PHP, `langue.tsx` (`fixe()`) et `docmerge.ts` (`BTN`) côté CRM. Dates
+  localisées (`tr_date`, `localeOf`).
+- **Pas de français en silence** : sans traduction possible, l'aperçu
+  d'e-mail le dit en rouge ; un SMS, une diffusion groupée, la relance
+  « leads sans réponse » ne partent PAS à ce candidat et il est nommé.
+- Messages LIBRES (Écrire, Messagerie) : jamais traduits d'office — bandeau
+  « lit le néerlandais » + bouton « ✨ Traduire ».
+- Relire/corriger : Paramètres → Étapes du parcours → 2. Envois →
+  « 🌐 Traductions » (nom de l'étape, objet, corps, SMS ; NL et EN).
+- Routes : `POST /translate` (textes → traduits, `ok`/`manquants`),
+  `POST /translations/lire`, `PUT /translations` (txt vide = effacer).
+- **Non traduits volontairement** : les documents générés (DIP, contrats —
+  des pièces juridiques ne se traduisent pas par IA) et Mr Pierre (dormant).
+
 ## Vivant ou dormant (écran Parcours)
 
 - Sur dix contacts, huit ne donnent jamais suite (curiosité, lead mort). Le
