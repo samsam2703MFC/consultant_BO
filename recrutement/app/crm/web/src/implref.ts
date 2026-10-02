@@ -144,7 +144,9 @@ export type ExploitCalc = {
  *  postes et son total), ou sous-total calculé par formule. */
 export type PnlCalcItem =
   | { kind: 'rubrique'; key: string; libelle: string; lignes: ExploitCalc[]; refAn: number; retenuAn: number }
-  | { kind: 'soustotal'; key: string; libelle: string; formule: string; refAn: number; retenuAn: number }
+  | { kind: 'soustotal'; key: string; libelle: string; formule: string; refAn: number; retenuAn: number
+      /** Termes de la formule « a − b » (clés), pour la réécrire dans une autre langue. */
+      a: string; b: string }
 export type DossierCalc = {
   surface: number; labo: number; caA: number; caM: number
   postes: PosteCalc[]
@@ -240,7 +242,7 @@ export function calculerDossier(d: Implantation): DossierCalc {
       subTot[it.key] = val
       const nomA = it.a === 'ca' ? "chiffre d'affaires" : (pnl.find((x) => x.key === it.a)?.libelle ?? it.a)
       const nomB = it.b === 'all' ? 'toutes les rubriques' : (pnl.find((x) => x.key === it.b)?.libelle ?? it.b)
-      pnl.push({ kind: 'soustotal', key: it.key, libelle: it.libelle, formule: `${nomA} − ${nomB}`, refAn: val.ref, retenuAn: val.retenu })
+      pnl.push({ kind: 'soustotal', key: it.key, libelle: it.libelle, formule: `${nomA} − ${nomB}`, refAn: val.ref, retenuAn: val.retenu, a: it.a, b: it.b })
     }
   }
   const ebitdaRef = caA - totChargesRef

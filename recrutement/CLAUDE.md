@@ -236,6 +236,7 @@
   champs NL saisis dans le CRM l'emportent ; EN = traduction du français.
 - **Non traduits volontairement** : les documents générés (DIP, contrats —
   des pièces juridiques ne se traduisent pas par IA) et Mr Pierre (dormant).
+  Le dossier d'implantation, lui, se traduit (voir « Dossier d'implantation »).
 
 ## Vivant ou dormant (écran Parcours)
 
@@ -360,6 +361,26 @@
 - `body.dos-open` éteint à l'impression `#root` (donc l'application ET les blocs
   `.crm-print` des autres écrans) — sinon un dossier candidat ouvert ailleurs
   s'imprimerait avec.
+- **Langue du dossier : FR · NL · EN, au choix au moment d'imprimer**
+  (sélecteur dans la barre de l'aperçu ; la barre elle-même reste en français,
+  c'est l'écran du consultant). Deux sources de texte, deux traitements :
+  · textes FIXES du document (titres, paragraphes, libellés et unités de
+  `SECTIONS`, options `OPT`, sources) → dictionnaire relu
+  `dossierLangue.ts` (clé = le texte français), jamais d'IA ; une clé absente
+  est comptée dans la barre (« N textes fixes sans traduction ») ;
+  · textes SAISIS dans le CRM (postes, lignes du catalogue, rubriques et
+  postes du P&L, `gestion`, corps de métier, légendes de photos) →
+  `traduireLot` → `POST /translate/lot` → `tr_ai_lot` (UN appel IA par lot de
+  40, contexte « dossier » fixé côté serveur), même cache `crm_translations`.
+  Le dictionnaire l'emporte quand il connaît le texte. « 🌐 Relire les
+  traductions » ouvre `TraductionsModele` sur ces libellés ; une correction est
+  « relue » et sert à tous les dossiers. Ce qui n'a pas pu être traduit est
+  DIT dans la barre et le bouton PDF attend la fin de la traduction.
+  Ne se traduisent pas : noms propres (projet, adresse, entreprises, modèles,
+  n° de devis) et les annexes, reproduites telles quelles.
+- Montants, % et dates suivent la langue (`outils()` dans `DossierImpl`) :
+  « 1 234 € » · « € 1.234 » · « €1,234 ». Les renvois du texte (« voir page
+  6 ») sont calculés depuis `pg`, comme le sommaire.
 
 ## Affiner un dossier d'implantation avec les vraies données du projet
 

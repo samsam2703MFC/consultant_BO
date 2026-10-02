@@ -16,9 +16,15 @@ import { enregistrerTraduction, lireTraductions, traduire, type Lang, type Ligne
 const ACCENT = '#8D1D2C'
 const BLEU = '#2E5E8C'
 
-export function TraductionsModele({ textes }: { textes: { label: string; fr: string; lignes?: number }[] }) {
-  const [ouvert, setOuvert] = useState(false)
-  const [lang, setLang] = useState<Exclude<Lang, 'fr'>>('nl')
+export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial = false, intro }: {
+  textes: { label: string; fr: string; lignes?: number }[]
+  langInitiale?: Exclude<Lang, 'fr'>
+  ouvertInitial?: boolean
+  /** Remplace la phrase d'aide sous le titre (le dossier n'est pas un e-mail). */
+  intro?: string
+}) {
+  const [ouvert, setOuvert] = useState(ouvertInitial)
+  const [lang, setLang] = useState<Exclude<Lang, 'fr'>>(langInitiale)
   const [lignes, setLignes] = useState<LigneTraduction[] | null>(null)
   const [brouillons, setBrouillons] = useState<Record<number, string>>({})
   const [busy, setBusy] = useState<number | 'tout' | null>(null)
@@ -73,7 +79,7 @@ export function TraductionsModele({ textes }: { textes: { label: string; fr: str
       <button type="button" onClick={() => setOuvert((v) => !v)} aria-expanded={ouvert}
         style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', padding: '11px 14px', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
         <span style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: BLEU, fontWeight: 700 }}>🌐 Traductions</span>
-        <span style={{ flex: 1, fontSize: '11.5px', color: '#8A847C' }}>Néerlandais et anglais — pour les candidats qui lisent ces langues.</span>
+        <span style={{ flex: 1, fontSize: '11.5px', color: '#8A847C' }}>{intro ?? 'Néerlandais et anglais — pour les candidats qui lisent ces langues.'}</span>
         <span style={{ color: '#B8B2A8', transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>
       </button>
       {ouvert && (

@@ -173,6 +173,59 @@ function tr_ai(PDO $pdo, string $fr, string $lang): ?string
 }
 
 /**
+ * Traduction IA d'une LISTE de libellés courts, en UN appel.
+ *
+ * `tr_ai` traite un texte par appel : parfait pour un e-mail, beaucoup trop
+ * lent pour un dossier d'implantation qui compte cent libellés (postes,
+ * lignes de catalogue, rubriques comptables). Même cache (`crm_translations`,
+ * origine « ia ») : une traduction relue ensuite l'emporte, comme partout.
+ *
+ * @param string $contexte  phrase qui situe les libellés (domaine, lecteur).
+ * @return array<int, ?string> même ordre que $frs ; null = non traduit.
+ */
+function tr_ai_lot(PDO $pdo, array $frs, string $lang, string $contexte = ''): array
+{
+    $frs = array_values(array_map('strval', $frs));
+    $out = array_fill(0, count($frs), null);
+    $key = tr_ai_key($pdo);
+    if (!$frs || !$key || !function_exists('curl_init')) return $out;
+    $cible = $lang === 'nl' ? 'le néerlandais de Belgique (Flandre)' : "l'anglais (britannique)";
+    $prompt = "Tu traduis des libellés courts du français vers $cible." . ($contexte !== '' ? " Contexte : $contexte" : '') . "\n\n"
+        . "Règles STRICTES :\n"
+        . "- Un libellé traduit par libellé, dans le même ordre.\n"
+        . "- Emploie les termes techniques et comptables usuels de la langue cible.\n"
+        . "- Ne traduis pas les noms propres, les marques ni les références de modèles ; garde les chiffres, unités et symboles.\n"
+        . "- Réponds UNIQUEMENT avec un tableau JSON de chaînes, de même longueur que l'entrée, sans commentaire.\n\n"
+        . "Libellés :\n" . json_encode($frs, JSON_UNESCAPED_UNICODE);
+    $ch = curl_init('https://api.anthropic.com/v1/messages');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST           => true,
+        CURLOPT_HTTPHEADER     => ['x-api-key: ' . $key, 'anthropic-version: 2023-06-01', 'content-type: application/json'],
+        CURLOPT_POSTFIELDS     => json_encode(['model' => tr_ai_model($pdo), 'max_tokens' => 8000, 'messages' => [['role' => 'user', 'content' => $prompt]]], JSON_UNESCAPED_UNICODE),
+        CURLOPT_TIMEOUT        => 90,
+    ]);
+    $resp = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($resp === false || $code >= 400) { error_log("tr_ai_lot $lang: HTTP $code"); return $out; }
+    $data = json_decode((string) $resp, true);
+    $txt = '';
+    foreach (($data['content'] ?? []) as $blk) if (($blk['type'] ?? '') === 'text') $txt .= $blk['text'];
+    $i0 = strpos($txt, '['); $i1 = strrpos($txt, ']');
+    $liste = ($i0 !== false && $i1 !== false && $i1 > $i0) ? json_decode(substr($txt, $i0, $i1 - $i0 + 1), true) : null;
+    // Une liste qui n'a pas la bonne longueur est décalée : pas une ligne n'est sûre.
+    if (!is_array($liste) || count($liste) !== count($frs)) { error_log("tr_ai_lot $lang: réponse inutilisable"); return $out; }
+    foreach (array_values($liste) as $i => $t) {
+        if (!is_string($t) || trim($t) === '') continue;
+        if (tr_invariants($t) !== tr_invariants($frs[$i])) continue;
+        $out[$i] = trim($t);
+        tr_store($pdo, $frs[$i], $lang, $out[$i], 'ia');
+    }
+    return $out;
+}
+
+/**
  * Le texte dans la langue demandée. Français, texte vide ou traduction
  * impossible : le texte français, tel quel. $ia = false : cache seulement
  * (pour un écran qui ne doit pas attendre l'IA).

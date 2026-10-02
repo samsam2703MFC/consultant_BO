@@ -54,6 +54,12 @@ export type Traduits = { textes: string[]; ok: boolean; manquants: number; ia: b
 export async function traduire(textes: string[], lang?: string | null): Promise<Traduits> {
   const l = langOf(lang)
   if (l === 'fr' || textes.every((t) => !t.trim())) return { textes, ok: true, manquants: 0, ia: false }
+  // Le serveur traduit 20 textes par appel : au-delà, on enchaîne.
+  if (textes.length > 20) {
+    const parts: Traduits[] = []
+    for (let i = 0; i < textes.length; i += 20) parts.push(await traduire(textes.slice(i, i + 20), l))
+    return { textes: parts.flatMap((p) => p.textes), ok: parts.every((p) => p.ok), manquants: parts.reduce((n, p) => n + p.manquants, 0), ia: parts.some((p) => p.ia) }
+  }
   try {
     const r = await apiFetch('/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ textes, lang: l }) })
     const d = await r.json().catch(() => null)
@@ -64,13 +70,42 @@ export async function traduire(textes: string[], lang?: string | null): Promise<
 
 export type LigneTraduction = { fr: string; txt: string; origine: 'ia' | 'manuel' | 'aucune' }
 
-/** Traductions connues de textes (sans en créer) — pour l'éditeur. */
+/** Traductions connues de textes (sans en créer) — pour l'éditeur. Le
+ *  serveur en lit 40 par appel : une liste plus longue part en plusieurs fois. */
 export async function lireTraductions(textes: string[], lang: Lang): Promise<LigneTraduction[]> {
-  try {
-    const r = await apiFetch('/translations/lire', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ textes, lang }) })
-    const d = await r.json().catch(() => null)
-    return Array.isArray(d?.lignes) ? d.lignes : textes.map((fr) => ({ fr, txt: '', origine: 'aucune' as const }))
-  } catch { return textes.map((fr) => ({ fr, txt: '', origine: 'aucune' as const })) }
+  const vide = (l: string[]) => l.map((fr) => ({ fr, txt: '', origine: 'aucune' as const }))
+  const out: LigneTraduction[] = []
+  for (let i = 0; i < textes.length; i += 40) {
+    const part = textes.slice(i, i + 40)
+    try {
+      const r = await apiFetch('/translations/lire', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ textes: part, lang }) })
+      const d = await r.json().catch(() => null)
+      out.push(...(Array.isArray(d?.lignes) && d.lignes.length === part.length ? d.lignes : vide(part)))
+    } catch { out.push(...vide(part)) }
+  }
+  return out
+}
+
+/**
+ * Traduit une LISTE de libellés courts par lots (un appel IA par lot de 40
+ * côté serveur, au lieu d'un par libellé) — pour le dossier d'implantation.
+ * `onAvance(faits, total)` suit la progression. Même cache que `traduire`.
+ */
+export async function traduireLot(textes: string[], lang: Lang, onAvance?: (faits: number, total: number) => void): Promise<Traduits> {
+  if (lang === 'fr' || textes.length === 0) return { textes, ok: true, manquants: 0, ia: false }
+  const out: string[] = []
+  let manquants = 0, ia = false
+  for (let i = 0; i < textes.length; i += 40) {
+    const part = textes.slice(i, i + 40)
+    try {
+      const r = await apiFetch('/translate/lot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ textes: part, lang, contexte: 'dossier' }) })
+      const d = await r.json().catch(() => null)
+      if (!r.ok || !d || !Array.isArray(d.textes) || d.textes.length !== part.length) { out.push(...part); manquants += part.length }
+      else { out.push(...(d.textes as string[])); manquants += Number(d.manquants ?? 0); ia = ia || !!d.ia }
+    } catch { out.push(...part); manquants += part.length }
+    onAvance?.(Math.min(i + 40, textes.length), textes.length)
+  }
+  return { textes: out, ok: manquants === 0, manquants, ia }
 }
 
 /** Enregistre une traduction relue (prioritaire sur l'IA). txt vide = l'oublier. */

@@ -244,6 +244,11 @@ button, input, select, textarea { font-family: inherit; }
 .dos-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
   background: #232220; padding: 11px 20px; border-bottom: 1px solid rgba(255,255,255,.12); }
 .dos-hint { text-align: center; font-size: 11px; color: rgba(255,255,255,.62); padding: 10px 20px 0; }
+/* Langue du dossier : état de la traduction, puis le panneau de relecture
+   des libellés saisis (TraductionsModele). Écran seulement. */
+.dos-tr { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #34322E; color: rgba(255,255,255,.82);
+  font-size: 11.5px; line-height: 1.5; padding: 8px 20px; border-bottom: 1px solid rgba(255,255,255,.1); }
+.dos-relire { max-width: 860px; margin: 12px auto 0; background: #fff; border-radius: 12px; padding: 4px 14px 14px; max-height: 60vh; overflow: auto; }
 .dos-doc { padding: 16px 12px 40px; }
 /* La géométrie de l'aperçu est CELLE de l'impression : 210×297 mm moins les
    16 mm de marge de @page, soit une zone utile de 178×265 mm des deux côtés.
@@ -258,7 +263,7 @@ button, input, select, textarea { font-family: inherit; }
 @media print {
   /* La surcouche EST la page imprimée : l'application et les autres zones
      d'impression (.crm-print des écrans candidat) sortent du document. */
-  body.dos-open > #root, body.dos-open .dos-bar, body.dos-open .dos-hint { display: none !important; }
+  body.dos-open > #root, body.dos-open .dos-bar, body.dos-open .dos-hint, body.dos-open .dos-tr, body.dos-open .dos-relire { display: none !important; }
   body.dos-open .dos-wrap { position: static; overflow: visible; background: #fff; }
   body.dos-open .dos-doc { padding: 0; }
   /* Sans marge navigateur (@page { margin: 0 }, posée par DossierImpl le temps

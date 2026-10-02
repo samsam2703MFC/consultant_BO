@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Implantation, ImplFile } from './api'
 import type { Candidate } from './data'
-import { OPT, SECTIONS, exploitLibelles, pnlLabels, fmtE, SOURCE_LABEL, type Champ, type DossierCalc } from './implref'
+import { OPT, SECTIONS, exploitLibelles, pnlLabels, SOURCE_LABEL, type Champ, type DossierCalc, type PnlCalcItem } from './implref'
 import { useAnnexes } from './annexes'
+import { LANGS, traduireLot, type Lang } from './langue'
+import { TraductionsModele } from './Traductions'
+import { dicoDossier, enDico, manquesDico } from './dossierLangue'
 
 /* Dossier d'implantation — le document complet d'un emplacement, en A4.
  *
@@ -22,7 +25,19 @@ import { useAnnexes } from './annexes'
  *
  * Les ANNEXES (devis PDF joints au dossier) sont l'exception assumée : elles
  * sont rasterisées par pdf.js (`annexes.ts`) et s'impriment à la suite, pour
- * que le banquier reçoive un seul fichier — dossier + pièces. */
+ * que le banquier reçoive un seul fichier — dossier + pièces.
+ *
+ * LANGUE (FR · NL · EN, au choix au moment d'imprimer) : deux sources de
+ * texte, deux traitements, comme pour les e-mails.
+ *  · Les textes FIXES du document (titres, paragraphes, libellés des champs,
+ *    options, unités) : dictionnaire relu `dossierLangue.ts`, jamais d'IA.
+ *  · Les textes SAISIS dans le CRM (postes, lignes du catalogue, rubriques
+ *    du compte de résultat, corps de métier, légendes) : traduction par lot
+ *    (`traduireLot`), mise en cache et relisible ici même (« Relire les
+ *    traductions »). Ce qui n'a pas pu être traduit est DIT dans la barre.
+ *  · Ne se traduisent pas : noms propres (projet, adresse, entreprises,
+ *    références de modèles), et les annexes, reproduites telles quelles.
+ * La barre d'outils, elle, reste en français : c'est l'écran du consultant. */
 
 const ACCENT = '#8D1D2C'
 const APRICOT = '#E38A3C'
@@ -37,15 +52,37 @@ const NP = 6   // pages du dossier proprement dit (hors annexes)
 type LignePdf = [string, string, string, number, { fort?: boolean; neg?: boolean; couleur?: string; retrait?: boolean }]
 
 const num = (x: unknown) => { const n = Number(x); return isFinite(n) ? n : 0 }
-const nf = (n: number, dec = 0) => new Intl.NumberFormat('fr-BE', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(n)
-const pct1 = (n: number) => nf(n, 1) + ' %'
-/** Montant : à l'euro près, sauf s'il porte des centimes (un ticket moyen à
- *  9,80 € arrondi à 10 € fausserait le plan de CA qui en découle). */
-const euro = (n: number) => (Number.isInteger(n) ? fmtE(n) : nf(n, 2) + ' €')
-const dateFr = (v: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v); return m ? `${m[3]}/${m[2]}/${m[1]}` : v }
+const LOCALE: Record<Lang, string> = { fr: 'fr-BE', nl: 'nl-BE', en: 'en-GB' }
+
+/** Les outils de langue du document : textes fixes, nombres, montants, dates. */
+function outils(lang: Lang, manques: Set<string>) {
+  const loc = LOCALE[lang]
+  const t = (fr: string, vars?: Record<string, string | number>) => {
+    let s = dicoDossier(fr, lang)
+    if (s === null) { manques.add(fr); s = fr }
+    if (vars) for (const [k, v] of Object.entries(vars)) s = s.split('{' + k + '}').join(String(v))
+    return s
+  }
+  const nf = (n: number, dec = 0) => new Intl.NumberFormat(loc, { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(n)
+  // Français : « 12,5 % » (espace) ; néerlandais et anglais : « 12,5% » / « 12.5% ».
+  const pct = (n: number, dec = 1) => nf(n, dec) + (lang === 'fr' ? ' %' : '%')
+  /** Montant à l'euro près — « 1 234 € », « € 1.234 », « €1,234 » selon la langue. */
+  const fmtE = (n: number) => lang === 'fr'
+    ? nf(Math.round(n)) + ' €'
+    : new Intl.NumberFormat(loc, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(Math.round(n))
+  /** Montant : à l'euro près, sauf s'il porte des centimes (un ticket moyen à
+   *  9,80 € arrondi à 10 € fausserait le plan de CA qui en découle). */
+  const euro = (n: number) => Number.isInteger(n) ? fmtE(n)
+    : lang === 'fr' ? nf(n, 2) + ' €' : new Intl.NumberFormat(loc, { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
+  const dateCourte = (v: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v); return m ? `${m[3]}/${m[2]}/${m[1]}` : v }
+  const dateLongue = (d: Date) => d.toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric' })
+  return { lang, t, nf, pct, fmtE, euro, dateCourte, dateLongue }
+}
+type Outils = ReturnType<typeof outils>
+const Ctx = createContext<Outils>(outils('fr', new Set()))
 
 /** Valeur manquante — jamais un zéro déguisé. */
-const Vide = () => <span style={{ color: FAINT, fontStyle: 'italic', fontWeight: 400 }}>non renseigné</span>
+const Vide = () => { const { t } = useContext(Ctx); return <span style={{ color: FAINT, fontStyle: 'italic', fontWeight: 400 }}>{t('non renseigné')}</span> }
 
 /* — briques de mise en page — */
 const H2 = ({ children }: { children: React.ReactNode }) => (
@@ -67,6 +104,7 @@ const Ligne = ({ lib, sub, val, fort, couleur, neg }: { lib: string; sub?: strin
 )
 
 function Page({ n, np = NP, titre, nom, flow, annexe, nue, children }: { n: number; np?: number; titre: string; nom: string; flow?: boolean; annexe?: boolean; nue?: boolean; children: React.ReactNode }) {
+  const { t } = useContext(Ctx)
   // « nue » : la page de couverture — ni en-tête, ni pied de page, l'image remplit la zone utile.
   if (nue) return <section className="dos-page" style={{ display: 'block', position: 'relative' }}>{children}</section>
   return (
@@ -81,7 +119,7 @@ function Page({ n, np = NP, titre, nom, flow, annexe, nue, children }: { n: numb
         {annexe ? <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>{children}</div> : children}
       </div>
       <div style={{ display: 'flex', gap: 12, borderTop: `1px solid ${RULE}`, paddingTop: 6, marginTop: 14, fontSize: '8.5px', color: FAINT }}>
-        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>L'Atelier By — Dossier d'implantation · {nom}</span>
+        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t("L'Atelier By — Dossier d'implantation")} · {nom}</span>
         <span style={{ flex: '0 0 auto' }}>{n} / {np}</span>
       </div>
     </section>
@@ -89,13 +127,19 @@ function Page({ n, np = NP, titre, nom, flow, annexe, nue, children }: { n: numb
 }
 
 
-export default function DossierImpl({ d, c, candidats, stages, editePar, onClose, mode = 'complet' }: {
+export default function DossierImpl({ d, c, candidats, stages: _stages, editePar, onClose, mode = 'complet' }: {
   d: Implantation; c: DossierCalc; candidats: Candidate[]; stages: string[]; editePar: string; onClose: () => void
   /** « complet » = toutes les pages + annexes ; « synthese » = UNE page : la couverture, avec les chiffres clés à la place du sommaire. */
   mode?: 'complet' | 'synthese'
 }) {
   const synthese = mode === 'synthese'
   const [imprime, setImprime] = useState(false)
+  /* ---- Langue du document : choisie ici, au moment d'imprimer ---- */
+  const [lang, setLang] = useState<Lang>('fr')
+  const [trad, setTrad] = useState<Record<string, string>>({})
+  const [etatTrad, setEtatTrad] = useState<{ faits: number; total: number; fini: boolean; manquants: number } | null>(null)
+  const [relire, setRelire] = useState(false)
+  const [relance, setRelance] = useState(0)
   // Le fond de l'application ne doit pas défiler derrière l'aperçu, et
   // `dos-open` éteint à l'impression les blocs .crm-print des autres écrans.
   useEffect(() => {
@@ -108,16 +152,34 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
     st.id = 'dos-page-style'
     st.textContent = '@page { size: A4 portrait; margin: 0; }'
     document.head.appendChild(st)
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    return () => { document.body.classList.remove('dos-open'); st.remove() }
+  }, [])
+  useEffect(() => {
+    // Échap ferme d'abord le panneau de relecture (en appliquant ce qui a été
+    // relu), puis l'aperçu.
+    const esc = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; if (relire) { setRelire(false); setRelance((x) => x + 1) } else onClose() }
     window.addEventListener('keydown', esc)
-    return () => { document.body.classList.remove('dos-open'); st.remove(); window.removeEventListener('keydown', esc) }
-  }, [onClose])
+    return () => window.removeEventListener('keydown', esc)
+  }, [onClose, relire])
+
+  // Textes fixes sans entrée au dictionnaire : comptés, et dits dans la barre
+  // (un oubli ne doit pas partir en français sans que personne le voie).
+  const manques = useMemo(() => new Set<string>(), [lang])
+  const o = useMemo(() => outils(lang, manques), [lang, manques])
+  // Le compte se lit APRÈS le rendu : la barre est dessinée avant le document.
+  const [nbManques, setNbManques] = useState(0)
+  useEffect(() => { if (manques.size !== nbManques) setNbManques(manques.size) })
+  const { t, nf, pct, fmtE, euro, dateCourte, dateLongue } = o
+  /** Texte SAISI dans le CRM : le dictionnaire s'il le connaît (relu), sinon
+   *  la traduction du lot (relue ou IA), sinon le français. */
+  const tx = (s: string) => (lang === 'fr' || !s.trim() ? s : enDico(s) ? t(s) : (trad[s] ?? s))
 
   const v = d.v
   const eff = (k: string) => num(d.reseau.ref[k])
   const plafond = eff('plafond_endettement')
   const nom = String(v.nom || v.ville || v.code || 'Implantation')
   const statut = String(v.statut ?? '')
+  const opt = (s: string) => (OPT[s] ? t(OPT[s]) : s)
 
   /* Même rattachement qu'à l'écran (par ville) : le papier et la fiche ne
      peuvent pas désigner des candidats différents. */
@@ -133,23 +195,31 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
       return <Vide />
     }
     const raw = v[col]
-    if (type === 'bool') return raw ? 'Oui' : 'Non'
+    if (type === 'bool') return raw ? t('Oui') : t('Non')
     if (raw === null || raw === undefined || String(raw).trim() === '') return <Vide />
     const s = String(raw)
-    if (type === 'select') return OPT[s] ?? s
-    if (type === 'date') return dateFr(s)
+    if (type === 'select') return opt(s)
+    if (type === 'date') return dateCourte(s)
     if (type === 'money') return euro(num(raw))
-    if (type === 'pct') return nf(num(raw), 1) + ' %'
-    if (type === 'num') return nf(num(raw), Number.isInteger(num(raw)) ? 0 : 1) + (unit ? ' ' + unit : '')
+    if (type === 'pct') return pct(num(raw), 1)
+    if (type === 'num') return nf(num(raw), Number.isInteger(num(raw)) ? 0 : 1) + (unit ? ' ' + t(unit) : '')
     return s
   }
 
   const finLbl: Record<string, string> = { credit: 'Crédit', leasing: 'Leasing', garantie: 'Garantie locative', ligne_credit: 'Ligne de crédit', pret_marque: 'Prêt de la marque' }
   const corpsLbl: Record<string, string> = Object.fromEntries(d.reseau.fournisseurs.map((f) => [f.corps, f.libelle]))
+  const src = (s: keyof typeof SOURCE_LABEL) => t(SOURCE_LABEL[s])
   // Tout le chiffrage vient de `c` (calculerDossier) — le même objet que l'écran.
   const caA = c.caA
-  const partCA = (x: number) => (caA > 0 ? pct1(Math.abs(x) / caA * 100) : '—')
+  const partCA = (x: number) => (caA > 0 ? pct(Math.abs(x) / caA * 100) : '—')
   const nbPostesAff = c.postes.filter((x) => x.ovr && !x.exclu).length
+  const lbl = pnlLabels(d.reseau.pnl)
+  /** La formule d'un sous-total, réécrite avec les libellés de la langue. */
+  const formule = (it: Extract<PnlCalcItem, { kind: 'soustotal' }>) => {
+    if (lang === 'fr') return it.formule
+    const nomDe = (k: string) => tx(c.pnl.find((x) => x.key === k)?.libelle ?? k)
+    return `${it.a === 'ca' ? t("chiffre d'affaires") : nomDe(it.a)} − ${it.b === 'all' ? t('toutes les rubriques') : nomDe(it.b)}`
+  }
 
   /* Annexes : les PDF joints, rendus page à page. Le dossier compte une page
      de plus (le sommaire des annexes) dès qu'il y a une pièce. */
@@ -166,7 +236,8 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
   const ax = useAnnexes(files)
   /* Numéros de pages : la page « Photos » s'intercale après Implantation quand il
      y a des photos, et décale les suivantes — les numéros sont calculés, jamais
-     écrits en dur, pour que le sommaire et les pieds de page restent justes. */
+     écrits en dur, pour que le sommaire, les pieds de page ET les renvois du
+     texte (« voir page 5 ») restent justes. */
   /* La couverture (page 1, photo de présentation) n'existe que dans le dossier
      complet : elle décale tout d'une page. La synthèse reste UNE feuille. */
   const cov = synthese ? 0 : 1
@@ -177,7 +248,7 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
   // Photo de couverture : celle de la présentation de l'emplacement, sinon la première photo du dossier.
   const photoCouv = d.oppPhoto || photos[0]?.url || ''
   const adresse = [String(v.adresse ?? '').trim(), [String(v.code_postal ?? '').trim(), String(v.ville ?? '').trim()].filter(Boolean).join(' ')].filter(Boolean).join(', ')
-  const dateEdition = new Date().toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' })
+  const dateEdition = dateLongue(new Date())
   const pgAnnexes = nbBase + 1
   const posteLbl: Record<string, string> = Object.fromEntries([
     ...c.postes.map((x) => ['poste:' + x.p.code, x.p.libelle]),
@@ -185,13 +256,49 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
   ])
   /** Ce qu'une pièce documente : le poste, son fournisseur et le n° du devis. */
   const pieceTitre = (f: { key: string }) => {
-    const o = f.key ? d.overrides?.[f.key] : undefined
-    return { poste: f.key === 'etude' ? "Étude de marché de l'emplacement" : f.key ? (posteLbl[f.key] ?? f.key) : 'Pièce du dossier', fournisseur: o?.fournisseur ?? '', devisNo: o?.devisNo ?? '', source: o ? SOURCE_LABEL[o.source] : '' }
+    const ov = f.key ? d.overrides?.[f.key] : undefined
+    return { poste: f.key === 'etude' ? t("Étude de marché de l'emplacement") : f.key ? tx(posteLbl[f.key] ?? f.key) : t('Pièce du dossier'), fournisseur: ov?.fournisseur ?? '', devisNo: ov?.devisNo ?? '', source: ov ? src(ov.source) : '' }
   }
+  const refDevis = (source: string, no: string) => t('{source} n° {no}', { source, no })
 
   const groupesRef: [string, [string, string, string][]][] = [
     ['Conditions de financement', [['credit_taux', 'Taux du crédit', '% / an'], ['credit_duree_mois', 'Durée du crédit', 'mois'], ['leasing_taux', 'Taux du leasing', '% / an'], ['leasing_duree_mois', 'Durée du leasing', 'mois'], ['apport_credit_pct', 'Quotité d’apport — crédit', '%'], ['apport_leasing_pct', 'Quotité d’apport — leasing', '%'], ['pret_marque_pct', 'Prêt de la marque', '% invest.'], ['pret_marque_taux', 'Taux du prêt de la marque', '% / an'], ['pret_marque_duree_mois', 'Durée du prêt de la marque', 'mois'], ['ligne_credit_pct', 'Ligne de crédit opérationnelle', '% du CA'], ['provision_pct', 'Provision pour imprévus', '% budget'], ['plafond_endettement', 'Plafond d’endettement', '%']]],
   ]
+
+  /* ---- Les textes SAISIS à traduire : tout ce qui vient de la base et se lit
+     comme une phrase ou un libellé — jamais les noms propres. ---- */
+  const aTraduire = useMemo(() => {
+    const s = new Set<string>()
+    const add = (x?: string | null) => { const y = (x ?? '').trim(); if (y && /\p{L}/u.test(y) && !enDico(y)) s.add(y) }
+    for (const x of c.postes) { add(x.p.libelle); x.p.lignes.forEach((l) => add(l.produit)) }
+    for (const it of c.pnl) {
+      add(it.libelle)
+      if (it.kind === 'rubrique') it.lignes.forEach((x) => { add(x.lib); add(x.poste.gestion) })
+    }
+    add(lbl.ebitda); add(lbl.resultat)
+    d.reseau.fournisseurs.forEach((f) => add(f.libelle))
+    photos.forEach((f) => add(f.name))
+    return [...s]
+  }, [c, d, lbl.ebitda, lbl.resultat, photos])
+  // La liste se recalcule à chaque rendu (`photos`, `c` sont neufs) : l'effet
+  // ne doit repartir que si son CONTENU change, sinon il se relance en boucle.
+  const cleTrad = aTraduire.join('\u0001')
+
+  useEffect(() => {
+    if (lang === 'fr') { setTrad({}); setEtatTrad(null); return }
+    let vivant = true
+    setEtatTrad({ faits: 0, total: aTraduire.length, fini: false, manquants: 0 })
+    void traduireLot(aTraduire, lang, (faits, total) => { if (vivant) setEtatTrad({ faits, total, fini: false, manquants: 0 }) }).then((r) => {
+      if (!vivant) return
+      const m: Record<string, string> = {}
+      aTraduire.forEach((fr, i) => { m[fr] = r.textes[i] ?? fr })
+      setTrad(m)
+      setEtatTrad({ faits: aTraduire.length, total: aTraduire.length, fini: true, manquants: r.manquants })
+    })
+    return () => { vivant = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, cleTrad, relance])
+  const traductionPrete = lang === 'fr' || !!etatTrad?.fini
 
   const enregistrer = () => {
     // window.print() bloque le fil tant que la boîte est ouverte : on laisse
@@ -207,23 +314,76 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
       <div style={{ fontSize: '9px', color: FAINT, marginTop: 5, lineHeight: 1.4 }}>{sub}</div>
     </div>
   )
+  const plur = (n: number, un: string, plusieurs: string, vars: Record<string, string | number> = {}) => t(n > 1 ? plusieurs : un, { n, ...vars })
+
+  /* Le paragraphe « Comment lire ce dossier » porte du gras et de l'italique :
+     une version par langue plutôt qu'une phrase découpée en morceaux. */
+  const commentLire = lang === 'nl' ? (
+    <><b style={{ color: INK }}>Hoe dit dossier te lezen.</b> De zes cijfers hierboven worden <b>berekend</b> uit de posten op de volgende pagina’s —
+      ze worden niet ingevoerd en kunnen er dus niet mee in tegenspraak zijn. Een ontbrekend bedrag staat er als <i style={{ color: FAINT }}>niet ingevuld</i>,
+      niet als nul: een onvolledig dossier moet zichtbaar zijn.</>
+  ) : lang === 'en' ? (
+    <><b style={{ color: INK }}>How to read this file.</b> The six figures above are <b>calculated</b> from the items on the following pages —
+      they are never entered by hand and therefore cannot contradict them. A missing amount is shown as <i style={{ color: FAINT }}>not provided</i>
+      rather than replaced by zero: an incomplete file must be visible.</>
+  ) : (
+    <><b style={{ color: INK }}>Comment lire ce dossier.</b> Les six chiffres ci-dessus sont <b>calculés</b> depuis les postes
+      saisis dans les pages suivantes — ils ne se saisissent pas et ne peuvent donc pas les contredire. Un montant absent
+      est écrit <i style={{ color: FAINT }}>non renseigné</i> plutôt que remplacé par zéro : un dossier incomplet doit se voir.</>
+  )
 
   return createPortal(
+    <Ctx.Provider value={o}>
     <div className="dos-wrap">
       <div className="dos-bar">
         <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#fff' }}>{synthese ? 'Dossier 1 page' : "Dossier d'implantation"} — {nom}</span>
         <span style={{ fontSize: '11px', color: 'rgba(255,255,255,.6)' }}>
           {synthese ? '1 page A4' : `${np} pages A4`}{files.length > 0 && <> + {ax.pret ? `${ax.pages.length} page${ax.pages.length > 1 ? 's' : ''} d'annexes` : ax.total === null ? 'annexes en cours de lecture…' : `annexes : ${ax.rendues}/${ax.total} pages rendues…`}</>}
         </span>
-        <button onClick={enregistrer} disabled={imprime || !ax.pret} title={ax.pret ? undefined : 'Les annexes se préparent — un instant'} style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', color: ACCENT, border: 'none', borderRadius: 999, padding: '9px 20px', fontSize: '12.5px', fontWeight: 700, fontFamily: FONT, cursor: 'pointer', opacity: imprime ? 0.6 : 1 }}>
+        {/* Langue du document : le dossier part chez un banquier ou un bailleur
+            flamand, ou chez un investisseur anglophone. */}
+        <span role="radiogroup" aria-label="Langue du dossier" style={{ marginLeft: 'auto', display: 'inline-flex', background: 'rgba(255,255,255,.12)', borderRadius: 999, padding: 3, gap: 2 }}>
+          {LANGS.map((l) => (
+            <button key={l.v} type="button" role="radio" aria-checked={lang === l.v} title={l.nom} onClick={() => { setRelire(false); setLang(l.v) }}
+              style={{ border: 'none', borderRadius: 999, padding: '6px 12px', fontSize: '12px', fontWeight: 700, fontFamily: FONT, cursor: 'pointer', background: lang === l.v ? '#fff' : 'transparent', color: lang === l.v ? ACCENT : '#fff' }}>
+              {l.court}
+            </button>
+          ))}
+        </span>
+        <button onClick={enregistrer} disabled={imprime || !ax.pret || !traductionPrete} title={!ax.pret ? 'Les annexes se préparent — un instant' : !traductionPrete ? 'La traduction se prépare — un instant' : undefined} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', color: ACCENT, border: 'none', borderRadius: 999, padding: '9px 20px', fontSize: '12.5px', fontWeight: 700, fontFamily: FONT, cursor: 'pointer', opacity: imprime || !traductionPrete ? 0.6 : 1 }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
-          {imprime ? 'Préparation…' : ax.pret ? 'Enregistrer en PDF' : 'Annexes en préparation…'}
+          {imprime ? 'Préparation…' : !traductionPrete ? 'Traduction…' : ax.pret ? 'Enregistrer en PDF' : 'Annexes en préparation…'}
         </button>
         <button onClick={onClose} style={{ background: 'none', border: '1px solid rgba(255,255,255,.35)', color: '#fff', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>Fermer</button>
       </div>
+      {lang !== 'fr' && (
+        <div className="dos-tr">
+          <span style={{ flex: 1, minWidth: 0 }}>
+            {!etatTrad?.fini
+              ? <>Traduction des libellés saisis dans le CRM — {etatTrad?.faits ?? 0} / {etatTrad?.total ?? aTraduire.length}…</>
+              : etatTrad.manquants > 0
+                ? <b style={{ color: '#FFD9A8' }}>⚠ {etatTrad.manquants} libellé{etatTrad.manquants > 1 ? 's' : ''} saisi{etatTrad.manquants > 1 ? 's' : ''} n'{etatTrad.manquants > 1 ? 'ont' : 'a'} pas pu être traduit{etatTrad.manquants > 1 ? 's' : ''} (IA non configurée ou indisponible) : il{etatTrad.manquants > 1 ? 's restent' : ' reste'} en français. Traduisez-le{etatTrad.manquants > 1 ? 's' : ''} dans « Relire les traductions ».</b>
+                : <>Dossier en {LANGS.find((l) => l.v === lang)!.nom.toLowerCase()} — textes du document relus ; {aTraduire.length} libellé{aTraduire.length > 1 ? 's' : ''} saisi{aTraduire.length > 1 ? 's' : ''} traduit{aTraduire.length > 1 ? 's' : ''} (traduction relue ou automatique, à relire avant envoi).</>}
+            {nbManques > 0 && <b style={{ color: '#FFD9A8' }}> ⚠ {nbManques} texte{nbManques > 1 ? 's' : ''} fixe{nbManques > 1 ? 's' : ''} du document sans traduction — à ajouter à dossierLangue.ts.</b>}
+          </span>
+          {aTraduire.length > 0 && etatTrad?.fini && (
+            <button onClick={() => { if (relire) setRelance((x) => x + 1); setRelire((x) => !x) }}
+              style={{ flex: '0 0 auto', background: 'none', border: '1px solid rgba(255,255,255,.35)', color: '#fff', borderRadius: 999, padding: '6px 14px', fontSize: '12px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>
+              {relire ? 'Fermer et appliquer' : '🌐 Relire les traductions'}
+            </button>
+          )}
+        </div>
+      )}
+      {relire && lang !== 'fr' && (
+        <div className="dos-relire">
+          <TraductionsModele key={lang} langInitiale={lang} ouvertInitial
+            intro="Les libellés saisis dans le CRM (postes, catalogue, compte de résultat). Une traduction corrigée ici est « relue » et sert à tous les dossiers."
+            textes={aTraduire.map((fr) => ({ label: fr.length > 60 ? fr.slice(0, 60) + '…' : fr, fr, lignes: 1 }))} />
+        </div>
+      )}
       <div className="dos-hint">Dans la boîte d'impression, choisissez la destination <b>« Enregistrer au format PDF »</b> (ou « Microsoft Print to PDF »).</div>
 
-      <div className="dos-doc" style={{ fontFamily: FONT, color: INK }}>
+      <div className="dos-doc" lang={lang} style={{ fontFamily: FONT, color: INK }}>
 
         {/* ————— 1 · Page de couverture (dossier complet) : le logo, la photo de
             présentation de l'emplacement dans un grand cadre, le nom du projet et
@@ -234,14 +394,14 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
             <div style={{ position: 'absolute', inset: '16mm', display: 'flex', flexDirection: 'column' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 20, paddingBottom: 14, borderBottom: `2px solid ${INK}` }}>
                 <img src="img/logo.png" alt="L'Atelier By" style={{ height: 30, width: 'auto' }} />
-                <span style={{ marginLeft: 'auto', fontSize: '9.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: MUTED, fontWeight: 700 }}>Dossier d'implantation</span>
+                <span style={{ marginLeft: 'auto', fontSize: '9.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: MUTED, fontWeight: 700 }}>{t("Dossier d'implantation")}</span>
               </div>
               <div style={{ flex: 1, minHeight: 0, margin: '22px 0 24px', borderRadius: 6, background: photoCouv ? `#F4EFE8 center/cover no-repeat url("${photoCouv}")` : '#F4EFE8', border: `1px solid ${RULE}` }} />
-              <div style={{ fontSize: '10px', letterSpacing: '.2em', textTransform: 'uppercase', color: ACCENT, fontWeight: 700 }}>Emplacement</div>
+              <div style={{ fontSize: '10px', letterSpacing: '.2em', textTransform: 'uppercase', color: ACCENT, fontWeight: 700 }}>{t('Emplacement')}</div>
               <div style={{ fontSize: '38px', fontWeight: 400, letterSpacing: '-.025em', lineHeight: 1.05, margin: '6px 0 8px' }}>{nom}</div>
-              <div style={{ fontSize: '12.5px', color: MUTED }}>{adresse || 'adresse non renseignée'}</div>
+              <div style={{ fontSize: '12.5px', color: MUTED }}>{adresse || t('adresse non renseignée')}</div>
               <div style={{ display: 'flex', gap: 14, marginTop: 18, paddingTop: 10, borderTop: `1px solid ${RULE}`, fontSize: '9.5px', letterSpacing: '.08em', textTransform: 'uppercase', color: FAINT }}>
-                <span>Édité le {dateEdition}</span>{editePar && <span>· par {editePar}</span>}<span style={{ marginLeft: 'auto', color: INK }}>{statut ? (OPT[statut] ?? statut) : ''}</span>
+                <span>{t('Édité le {date}', { date: dateEdition })}</span>{editePar && <span>· {t('par {nom}', { nom: editePar })}</span>}<span style={{ marginLeft: 'auto', color: INK }}>{statut ? opt(statut) : ''}</span>
               </div>
             </div>
           </Page>
@@ -251,45 +411,43 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 20, borderBottom: `2px solid ${INK}`, paddingBottom: 14, marginBottom: 26 }}>
             <img src="img/logo.png" alt="L'Atelier By" style={{ height: 30, width: 'auto', flex: '0 0 auto' }} />
             <div style={{ marginLeft: 'auto', textAlign: 'right', fontSize: '9.5px', color: MUTED, lineHeight: 1.7 }}>
-              <div style={{ letterSpacing: '.14em', textTransform: 'uppercase', fontWeight: 700 }}>Dossier d'implantation</div>
-              <div>Édité le {new Date().toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
-              {editePar && <div>par {editePar}</div>}
+              <div style={{ letterSpacing: '.14em', textTransform: 'uppercase', fontWeight: 700 }}>{t("Dossier d'implantation")}</div>
+              <div>{t('Édité le {date}', { date: dateEdition })}</div>
+              {editePar && <div>{t('par {nom}', { nom: editePar })}</div>}
             </div>
           </div>
 
-          <div style={{ fontSize: '9.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: FAINT, fontWeight: 700 }}>Emplacement</div>
+          <div style={{ fontSize: '9.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: FAINT, fontWeight: 700 }}>{t('Emplacement')}</div>
           <h1 style={{ fontSize: '30px', fontWeight: 400, letterSpacing: '-.025em', margin: '5px 0 10px', lineHeight: 1.15 }}>{nom}</h1>
           <div style={{ fontSize: '12px', color: MUTED, lineHeight: 1.75 }}>
-            {[String(v.adresse ?? '').trim(), [String(v.code_postal ?? '').trim(), String(v.ville ?? '').trim()].filter(Boolean).join(' '), OPT[String(v.pays ?? '')] ?? ''].filter(Boolean).join(', ') || <Vide />}
-            {v.zone_type ? <> — {OPT[String(v.zone_type)] ?? String(v.zone_type)}</> : null}
+            {[String(v.adresse ?? '').trim(), [String(v.code_postal ?? '').trim(), String(v.ville ?? '').trim()].filter(Boolean).join(' '), v.pays ? opt(String(v.pays)) : ''].filter(Boolean).join(', ') || <Vide />}
+            {v.zone_type ? <> — {opt(String(v.zone_type))}</> : null}
             {/* Aucun nom de candidat sur le papier (demande client) : ce dossier
                 part chez un banquier ou un bailleur, pas dans l'équipe. Seul le
                 nombre de candidatures en cours reste, sans identité. */}
             <div>
-              {(() => { const n = lies.filter((cd) => !cd.closed).length; return n === 0 ? 'Aucune candidature en cours à ce jour.' : `${n} candidature${n > 1 ? 's' : ''} en cours sur cet emplacement.` })()}
+              {(() => { const n = lies.filter((cd) => !cd.closed).length; return n === 0 ? t('Aucune candidature en cours à ce jour.') : plur(n, '{n} candidature en cours sur cet emplacement.', '{n} candidatures en cours sur cet emplacement.') })()}
             </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', border: `1px solid ${RULE}`, borderRight: 'none', borderBottom: 'none', margin: '22px 0 18px' }}>
-            {kpi('Statut', statut ? <span style={{ display: 'inline-block', background: '#F1ECE4', color: statut === 'ouvert' ? '#1A6629' : INK, borderRadius: 999, padding: '3px 13px', fontSize: '14px' }}>{OPT[statut] ?? statut}</span> : <Vide />, statut === 'prospect' ? 'Aucun bail signé à ce jour.' : 'Statut du dossier d’implantation.')}
-            {kpi('Surface', c.surface > 0 ? <>{nf(c.surface)} m²</> : <Vide />, 'Concept : 120 à 200 m² hors modules.')}
-            {kpi('CA plan', c.caM > 0 ? <>{fmtE(c.caM)}<span style={{ fontSize: '11px', fontWeight: 500, color: MUTED }}> / mois</span></> : <Vide />, caA > 0 ? fmtE(caA) + ' / an' : 'Plan de CA non renseigné.')}
-            {kpi('Budget reconstitué', c.budget > 0 ? fmtE(c.budget) : <Vide />, 'Somme des postes du dossier.')}
-            {kpi('Apport exigé', c.apport > 0 ? fmtE(c.apport) : <Vide />, 'Part à financer sur fonds propres.')}
-            {kpi('Endettement', <span style={{ color: c.endet > plafond ? ACCENT : '#1A6629' }}>{pct1(c.endet)}</span>, (
+            {kpi(t('Statut'), statut ? <span style={{ display: 'inline-block', background: '#F1ECE4', color: statut === 'ouvert' ? '#1A6629' : INK, borderRadius: 999, padding: '3px 13px', fontSize: '14px' }}>{opt(statut)}</span> : <Vide />, statut === 'prospect' ? t('Aucun bail signé à ce jour.') : t('Statut du dossier d’implantation.'))}
+            {kpi(t('Surface'), c.surface > 0 ? <>{nf(c.surface)} m²</> : <Vide />, t('Concept : 120 à 200 m² hors modules.'))}
+            {kpi(t('CA plan'), c.caM > 0 ? <>{fmtE(c.caM)}<span style={{ fontSize: '11px', fontWeight: 500, color: MUTED }}> {t('/ mois')}</span></> : <Vide />, caA > 0 ? fmtE(caA) + ' ' + t('/ an') : t('Plan de CA non renseigné.'))}
+            {kpi(t('Budget reconstitué'), c.budget > 0 ? fmtE(c.budget) : <Vide />, t('Somme des postes du dossier.'))}
+            {kpi(t('Apport exigé'), c.apport > 0 ? fmtE(c.apport) : <Vide />, t('Part à financer sur fonds propres.'))}
+            {kpi(t('Endettement'), <span style={{ color: c.endet > plafond ? ACCENT : '#1A6629' }}>{pct(c.endet)}</span>, (
               <>
                 <span style={{ display: 'block', height: 4, borderRadius: 3, background: RULE, overflow: 'hidden', margin: '2px 0 5px' }}>
                   <span style={{ display: 'block', width: Math.min(100, plafond > 0 ? c.endet / plafond * 100 : 0) + '%', height: '100%', background: c.endet > plafond ? ACCENT : '#1A6629' }} />
                 </span>
-                Plafond réseau : {nf(plafond, 0)} %
+                {t('Plafond réseau : {x}', { x: pct(plafond, 0) })}
               </>
             ))}
           </div>
 
           {!synthese && (<div style={{ borderLeft: `3px solid ${APRICOT}`, background: '#FBF8F3', padding: '11px 15px', fontSize: '10.5px', lineHeight: 1.65, color: '#5C5950' }}>
-            <b style={{ color: INK }}>Comment lire ce dossier.</b> Les six chiffres ci-dessus sont <b>calculés</b> depuis les postes
-            saisis dans les pages suivantes — ils ne se saisissent pas et ne peuvent donc pas les contredire. Un montant absent
-            est écrit <i style={{ color: FAINT }}>non renseigné</i> plutôt que remplacé par zéro : un dossier incomplet doit se voir.
+            {commentLire}
           </div>)}
 
           {synthese ? (
@@ -299,27 +457,27 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
             <div style={{ marginTop: 14 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 22 }}>
                 <div>
-                  <H2>Plan de financement</H2>
-                  <Ligne lib="Budget retenu" sub={c.nbAffines ? `${c.nbAffines} ligne${c.nbAffines > 1 ? 's' : ''} sur devis ou facture` : 'référentiel réseau'} val={fmtE(c.budget)} fort />
-                  <Ligne lib="Crédit bancaire" val={fmtE(c.credit)} />
-                  <Ligne lib="Leasing matériel" val={fmtE(c.leasing)} />
-                  <Ligne lib="Apport exigé" val={fmtE(c.apport)} fort />
-                  <Ligne lib="Apport du candidat" val={v.apport_candidat == null || String(v.apport_candidat) === '' ? <Vide /> : fmtE(num(v.apport_candidat))} />
-                  <Ligne lib="Prêt de la marque" val={fmtE(c.pret)} />
-                  <Ligne lib="Charge mensuelle" sub="crédit + leasing + prêt de la marque" val={fmtE(c.charge)} fort />
-                  <Ligne lib="Taux d’endettement" sub={`plafond réseau : ${nf(plafond, 0)} %`} val={pct1(c.endet)} fort couleur={c.endet > plafond ? ACCENT : '#1A6629'} />
+                  <H2>{t('Plan de financement')}</H2>
+                  <Ligne lib={t('Budget retenu')} sub={c.nbAffines ? plur(c.nbAffines, '{n} ligne sur devis ou facture', '{n} lignes sur devis ou facture') : t('référentiel réseau')} val={fmtE(c.budget)} fort />
+                  <Ligne lib={t('Crédit bancaire')} val={fmtE(c.credit)} />
+                  <Ligne lib={t('Leasing matériel')} val={fmtE(c.leasing)} />
+                  <Ligne lib={t('Apport exigé')} val={fmtE(c.apport)} fort />
+                  <Ligne lib={t('Apport du candidat')} val={v.apport_candidat == null || String(v.apport_candidat) === '' ? <Vide /> : fmtE(num(v.apport_candidat))} />
+                  <Ligne lib={t('Prêt de la marque')} val={fmtE(c.pret)} />
+                  <Ligne lib={t('Charge mensuelle')} sub={t('crédit + leasing + prêt de la marque')} val={fmtE(c.charge)} fort />
+                  <Ligne lib={t('Taux d’endettement')} sub={t('plafond réseau : {x}', { x: pct(plafond, 0) })} val={pct(c.endet)} fort couleur={c.endet > plafond ? ACCENT : '#1A6629'} />
                 </div>
                 <div>
-                  <H2>Compte de résultat prévisionnel</H2>
-                  {caA <= 0 ? <div style={{ fontSize: '10px', color: FAINT, padding: '6px 0' }}>CA annuel plan non renseigné.</div> : (
+                  <H2>{t('Compte de résultat prévisionnel')}</H2>
+                  {caA <= 0 ? <div style={{ fontSize: '10px', color: FAINT, padding: '6px 0' }}>{t('CA annuel plan non renseigné.')}</div> : (
                     <>
-                      <Ligne lib="Chiffre d’affaires (plan)" val={fmtE(caA)} fort />
+                      <Ligne lib={t('Chiffre d’affaires (plan)')} val={fmtE(caA)} fort />
                       {c.pnl.map((it) => it.kind === 'rubrique'
-                        ? <Ligne key={it.key} lib={it.libelle} sub={partCA(it.retenuAn)} val={fmtE(it.retenuAn)} neg />
-                        : <Ligne key={it.key} lib={it.libelle} sub={partCA(it.retenuAn)} val={fmtE(it.retenuAn)} fort couleur={ACCENT} />)}
-                      <Ligne lib={pnlLabels(d.reseau.pnl).ebitda} sub={partCA(c.ebitda)} val={fmtE(c.ebitda)} fort couleur={c.ebitda >= 0 ? '#1A6629' : ACCENT} />
-                      <Ligne lib="Charge financière" sub={partCA(c.finA)} val={fmtE(c.finA)} neg />
-                      <Ligne lib={pnlLabels(d.reseau.pnl).resultat} sub={partCA(c.resultat)} val={fmtE(Math.abs(c.resultat))} fort couleur={c.resultat >= 0 ? '#1A6629' : ACCENT} neg={c.resultat < 0} />
+                        ? <Ligne key={it.key} lib={tx(it.libelle)} sub={partCA(it.retenuAn)} val={fmtE(it.retenuAn)} neg />
+                        : <Ligne key={it.key} lib={tx(it.libelle)} sub={partCA(it.retenuAn)} val={fmtE(it.retenuAn)} fort couleur={ACCENT} />)}
+                      <Ligne lib={tx(lbl.ebitda)} sub={partCA(c.ebitda)} val={fmtE(c.ebitda)} fort couleur={c.ebitda >= 0 ? '#1A6629' : ACCENT} />
+                      <Ligne lib={t('Charge financière')} sub={partCA(c.finA)} val={fmtE(c.finA)} neg />
+                      <Ligne lib={tx(lbl.resultat)} sub={partCA(c.resultat)} val={fmtE(Math.abs(c.resultat))} fort couleur={c.resultat >= 0 ? '#1A6629' : ACCENT} neg={c.resultat < 0} />
                     </>
                   )}
                 </div>
@@ -329,7 +487,7 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
                   {photos.slice(0, 3).map((f) => (
                     <figure key={f.id} style={{ margin: 0 }}>
                       <div style={{ height: '34mm', background: `#F4EFE8 center/cover no-repeat url("${f.url}")`, borderRadius: 4, border: `1px solid ${RULE}` }} />
-                      <figcaption style={{ fontSize: '8.5px', color: FAINT, marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</figcaption>
+                      <figcaption style={{ fontSize: '8.5px', color: FAINT, marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tx(f.name)}</figcaption>
                     </figure>
                   ))}
                 </div>
@@ -337,14 +495,14 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
             </div>
           ) : (
           <div style={{ marginTop: 26 }}>
-            <H2>Ce que contient ce dossier</H2>
-            {([[`Page ${pg.impl} — Implantation`, 'Identification, adresse et zone de chalandise, surfaces, bail et occupation, plan de CA'],
-               ...(photos.length ? [[`Page ${pg.photos} — Photos`, `${photos.length} photo${photos.length > 1 ? 's' : ''} de l’emplacement`] as const] : []),
-               [`Page ${pg.invest} — Investissement`, 'Le détail des postes, le budget reconstitué, le plan de financement'],
-               [`Page ${pg.exploit} — Exploitation`, 'Le compte d’exploitation prévisionnel, du CA au résultat'],
-               [`Page ${pg.ref} — Référentiel`, 'Les normes du réseau appliquées à ce calcul'],
-               [`Page ${pg.cat} — Catalogue des postes`, 'Le détail ligne à ligne de chaque poste du budget'],
-               ...(files.length ? [[`Page ${pgAnnexes} — Annexes`, `${files.length} pièce${files.length > 1 ? 's' : ''} jointe${files.length > 1 ? 's' : ''} — devis, factures, documents — reproduite${files.length > 1 ? 's' : ''} intégralement à la suite`] as const] : [])] as readonly (readonly [string, string])[]).map(([g, dsc]) => (
+            <H2>{t('Ce que contient ce dossier')}</H2>
+            {([[t('Page {n} — {titre}', { n: pg.impl, titre: t('Implantation') }), t('Identification, adresse et zone de chalandise, surfaces, bail et occupation, plan de CA')],
+               ...(photos.length ? [[t('Page {n} — {titre}', { n: pg.photos, titre: t('Photos') }), plur(photos.length, '{n} photo de l’emplacement', '{n} photos de l’emplacement')] as const] : []),
+               [t('Page {n} — {titre}', { n: pg.invest, titre: t('Investissement') }), t('Le détail des postes, le budget reconstitué, le plan de financement')],
+               [t('Page {n} — {titre}', { n: pg.exploit, titre: t('Exploitation') }), t('Le compte d’exploitation prévisionnel, du CA au résultat')],
+               [t('Page {n} — {titre}', { n: pg.ref, titre: t('Référentiel') }), t('Les normes du réseau appliquées à ce calcul')],
+               [t('Page {n} — {titre}', { n: pg.cat, titre: t('Catalogue des postes') }), t('Le détail ligne à ligne de chaque poste du budget')],
+               ...(files.length ? [[t('Page {n} — {titre}', { n: pgAnnexes, titre: t('Annexes') }), plur(files.length, '{n} pièce jointe — devis, factures, documents — reproduite intégralement à la suite', '{n} pièces jointes — devis, factures, documents — reproduites intégralement à la suite')] as const] : [])] as readonly (readonly [string, string])[]).map(([g, dsc]) => (
               <div key={g} style={{ display: 'flex', gap: 16, padding: '7px 0', borderBottom: `1px solid ${RULE}`, fontSize: '10.5px' }}>
                 <span style={{ flex: '0 0 auto', width: 190, color: MUTED }}>{g}</span>
                 <span style={{ flex: 1, minWidth: 0, color: INK }}>{dsc}</span>
@@ -357,17 +515,16 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
         {synthese ? null : <>
 
         {/* ————— 2 · Implantation ————— */}
-        <Page n={pg.impl} np={np} titre="Implantation" nom={nom}>
-          <H2>Implantation</H2>
+        <Page n={pg.impl} np={np} titre={t('Implantation')} nom={nom}>
+          <H2>{t('Implantation')}</H2>
           <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 4px', maxWidth: '92ch' }}>
-            La fiche du dossier, telle qu'elle est saisie dans le CRM. Les surfaces et le plan de CA sont les deux sources
-            du reste du document : tout le budget et tout le compte d'exploitation en découlent.
+            {t("La fiche du dossier, telle qu'elle est saisie dans le CRM. Les surfaces et le plan de CA sont les deux sources du reste du document : tout le budget et tout le compte d'exploitation en découlent.")}
           </p>
           {SECTIONS.map((s) => (
             <div key={s.id} style={{ breakInside: 'avoid' }}>
-              <H3>{s.titre}</H3>
+              <H3>{t(s.titre)}</H3>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 26 }}>
-                {s.champs.map((ch) => <Ligne key={ch[0]} lib={ch[1]} val={valeur(ch)} />)}
+                {s.champs.map((ch) => <Ligne key={ch[0]} lib={t(ch[1])} val={valeur(ch)} />)}
               </div>
             </div>
           ))}
@@ -375,10 +532,10 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
 
         {/* ————— Photos de l'emplacement (seulement s'il y en a) ————— */}
         {photos.length > 0 && (
-          <Page n={pg.photos} np={np} titre="Photos" nom={nom}>
-            <H2>Photos de l'emplacement</H2>
+          <Page n={pg.photos} np={np} titre={t('Photos')} nom={nom}>
+            <H2>{t("Photos de l'emplacement")}</H2>
             <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 10px', maxWidth: '92ch' }}>
-              Façade, intérieur, environnement : l'emplacement tel qu'il est aujourd'hui.
+              {t("Façade, intérieur, environnement : l'emplacement tel qu'il est aujourd'hui.")}
             </p>
             {/* Deux colonnes ; la hauteur des vignettes suit le nombre de photos pour
                 que la page reste UNE page : 1-2 photos → grandes, 5-6 → compactes. */}
@@ -393,7 +550,7 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
                   {photos.map((f) => (
                     <figure key={f.id} style={{ margin: 0, breakInside: 'avoid' }}>
                       <div style={{ height: h, background: `#F4EFE8 center/cover no-repeat url("${f.url}")`, borderRadius: 4, border: `1px solid ${RULE}` }} />
-                      <figcaption style={{ fontSize: '9.5px', color: MUTED, marginTop: 4, lineHeight: 1.3 }}>{f.name}</figcaption>
+                      <figcaption style={{ fontSize: '9.5px', color: MUTED, marginTop: 4, lineHeight: 1.3 }}>{tx(f.name)}</figcaption>
                     </figure>
                   ))}
                 </div>
@@ -403,116 +560,114 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
         )}
 
         {/* ————— Investissement ————— */}
-        <Page n={pg.invest} np={np} titre="Investissement" nom={nom}>
-          <H2>Investissement</H2>
+        <Page n={pg.invest} np={np} titre={t('Investissement')} nom={nom}>
+          <H2>{t('Investissement')}</H2>
           <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 4px', maxWidth: '92ch' }}>
-            Chaque poste vaut la somme de ses lignes de catalogue (quantité × prix net). Les postes d'un module non activé
-            dans le compteur de surfaces sont barrés : ils ne comptent pas dans ce dossier.
+            {t("Chaque poste vaut la somme de ses lignes de catalogue (quantité × prix net). Les postes d'un module non activé dans le compteur de surfaces sont barrés : ils ne comptent pas dans ce dossier.")}
           </p>
-          <H3>Détail des postes</H3>
+          <H3>{t('Détail des postes')}</H3>
           <div style={{ display: 'flex', gap: 10, fontSize: '8.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: FAINT, fontWeight: 700, paddingBottom: 4, borderBottom: `1px solid ${RULE}` }}>
-            <span style={{ flex: 1 }}>Poste</span>
-            <span style={{ flex: '0 0 auto', width: 80, textAlign: 'center' }}>Financement</span>
-            <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right' }}>Référentiel</span>
-            <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right' }}>Retenu</span>
-            <span style={{ flex: '0 0 auto', width: 62, textAlign: 'right' }}>Source</span>
+            <span style={{ flex: 1 }}>{t('Poste')}</span>
+            <span style={{ flex: '0 0 auto', width: 80, textAlign: 'center' }}>{t('Financement')}</span>
+            <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right' }}>{t('Référentiel')}</span>
+            <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right' }}>{t('Retenu')}</span>
+            <span style={{ flex: '0 0 auto', width: 62, textAlign: 'right' }}>{t('Source')}</span>
           </div>
           {c.postes.map(({ p, exclu, ref, retenu, ovr }) => {
             const isProv = p.code === 'provision'
             return (
               <div key={p.code} style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '2px 0', borderBottom: '1px solid #F7F4EE', opacity: exclu ? 0.5 : 1 }}>
                 <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ fontSize: '11px', fontWeight: 600 }}>{p.libelle}</span>
+                  <span style={{ fontSize: '11px', fontWeight: 600 }}>{tx(p.libelle)}</span>
                   <span style={{ display: 'block', fontSize: '9px', color: FAINT, lineHeight: 1.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {/* Le devis derrière le chiffre remplace « N lignes au catalogue » :
                         qui, quel numéro, et à quelle annexe le lire — sur UNE ligne,
-                        la page 3 n'a pas de marge pour une deuxième. */}
+                        la page n'a pas de marge pour une deuxième. */}
                     {(() => {
                       const iAnn = files.findIndex((f) => f.key === 'poste:' + p.code)
-                      const devis = ovr && !exclu ? [ovr.fournisseur, ovr.devisNo ? `${SOURCE_LABEL[ovr.source]} n° ${ovr.devisNo}` : '', iAnn >= 0 ? `annexe ${iAnn + 1}` : ''].filter(Boolean).join(' · ') : ''
+                      const devis = ovr && !exclu ? [ovr.fournisseur, ovr.devisNo ? refDevis(src(ovr.source), ovr.devisNo) : '', iAnn >= 0 ? t('annexe {n}', { n: iAnn + 1 }) : ''].filter(Boolean).join(' · ') : ''
                       if (devis) return <span style={{ color: MUTED }}>{devis}</span>
-                      return isProv ? `provision pour imprévus — ${nf(eff('provision_pct'), 1)} % du budget` : `${p.lignes.length} ligne${p.lignes.length > 1 ? 's' : ''} au catalogue`
+                      return isProv ? t('provision pour imprévus — {x} du budget', { x: pct(eff('provision_pct'), 1) }) : plur(p.lignes.length, '{n} ligne au catalogue', '{n} lignes au catalogue')
                     })()}
-                    {exclu ? ' — module non activé' : ''}
+                    {exclu ? ' — ' + t('module non activé') : ''}
                   </span>
                 </span>
-                <span style={{ flex: '0 0 auto', width: 80, textAlign: 'center', fontSize: '9px', color: MUTED }}>{finLbl[p.financement] ?? p.financement}</span>
+                <span style={{ flex: '0 0 auto', width: 80, textAlign: 'center', fontSize: '9px', color: MUTED }}>{finLbl[p.financement] ? t(finLbl[p.financement]) : p.financement}</span>
                 <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right', fontSize: '10.5px', color: ovr ? FAINT : INK, fontWeight: ovr ? 400 : 700, fontVariantNumeric: 'tabular-nums', textDecoration: exclu ? 'line-through' : 'none' }}>{fmtE(ref)}</span>
                 <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right', fontSize: '11px', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: ovr ? ACCENT : INK, textDecoration: exclu ? 'line-through' : 'none' }}>{exclu ? '—' : fmtE(retenu)}</span>
-                <span style={{ flex: '0 0 auto', width: 62, textAlign: 'right', fontSize: '9px', color: ovr ? ACCENT : FAINT }}>{exclu ? '' : ovr ? SOURCE_LABEL[ovr.source] : isProv ? 'calculée' : 'référentiel'}</span>
+                <span style={{ flex: '0 0 auto', width: 62, textAlign: 'right', fontSize: '9px', color: ovr ? ACCENT : FAINT }}>{exclu ? '' : ovr ? src(ovr.source) : isProv ? t('calculée') : t('référentiel')}</span>
               </div>
             )
           })}
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '9px 0 0' }}>
-            <b style={{ flex: 1, fontSize: '12px' }}>Budget retenu (crédit + leasing, provision incluse)</b>
+            <b style={{ flex: 1, fontSize: '12px' }}>{t('Budget retenu (crédit + leasing, provision incluse)')}</b>
             <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right', fontSize: '10.5px', color: FAINT, fontVariantNumeric: 'tabular-nums' }}>{fmtE(c.budgetRef)}</span>
             <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right', fontSize: '13.5px', fontWeight: 700, color: ACCENT, fontVariantNumeric: 'tabular-nums' }}>{fmtE(c.budget)}</span>
             <span style={{ flex: '0 0 auto', width: 62 }} />
           </div>
           {nbPostesAff > 0 && (
             <div style={{ fontSize: '9.5px', color: MUTED, marginTop: 4 }}>
-              {nbPostesAff} poste{nbPostesAff > 1 ? 's' : ''} sur devis ou facture : le budget retenu s'écarte du référentiel de <b style={{ color: c.budget - c.budgetRef < 0 ? '#1A6629' : ACCENT }}>{c.budget - c.budgetRef < 0 ? '−' : '+'} {fmtE(Math.abs(c.budget - c.budgetRef))}</b>. Apport exigé et endettement sont calculés sur le retenu.
+              {plur(nbPostesAff, '{n} poste sur devis ou facture : le budget retenu s’écarte du référentiel de', '{n} postes sur devis ou facture : le budget retenu s’écarte du référentiel de')} <b style={{ color: c.budget - c.budgetRef < 0 ? '#1A6629' : ACCENT }}>{c.budget - c.budgetRef < 0 ? '−' : '+'} {fmtE(Math.abs(c.budget - c.budgetRef))}</b>. {t('Apport exigé et endettement sont calculés sur le retenu.')}
             </div>
           )}
 
           <div style={{ marginTop: 20, breakInside: 'avoid' }}>
-            <H3>Plan de financement</H3>
-            <Ligne lib="Crédit bancaire" sub="postes financés par emprunt, provision incluse" val={fmtE(c.credit)} />
-            <Ligne lib="Leasing matériel" sub="postes financés en leasing" val={fmtE(c.leasing)} />
-            <Ligne lib="Apport exigé" sub={`quotités du réseau : ${nf(eff('apport_credit_pct'), 0)} % sur le crédit, ${nf(eff('apport_leasing_pct'), 0)} % sur le leasing`} val={fmtE(c.apport)} fort />
-            <Ligne lib="Apport du candidat" sub="fonds propres annoncés" val={v.apport_candidat == null || String(v.apport_candidat) === '' ? <Vide /> : fmtE(num(v.apport_candidat))} />
-            <Ligne lib="Prêt de la marque" sub="complément consenti par le réseau si l'apport ne couvre pas l'exigence" val={fmtE(c.pret)} />
-            <Ligne lib="Charge mensuelle" sub="crédit + leasing + prêt de la marque" val={fmtE(c.charge)} fort />
+            <H3>{t('Plan de financement')}</H3>
+            <Ligne lib={t('Crédit bancaire')} sub={t('postes financés par emprunt, provision incluse')} val={fmtE(c.credit)} />
+            <Ligne lib={t('Leasing matériel')} sub={t('postes financés en leasing')} val={fmtE(c.leasing)} />
+            <Ligne lib={t('Apport exigé')} sub={t('quotités du réseau : {a} sur le crédit, {b} sur le leasing', { a: pct(eff('apport_credit_pct'), 0), b: pct(eff('apport_leasing_pct'), 0) })} val={fmtE(c.apport)} fort />
+            <Ligne lib={t('Apport du candidat')} sub={t('fonds propres annoncés')} val={v.apport_candidat == null || String(v.apport_candidat) === '' ? <Vide /> : fmtE(num(v.apport_candidat))} />
+            <Ligne lib={t('Prêt de la marque')} sub={t("complément consenti par le réseau si l'apport ne couvre pas l'exigence")} val={fmtE(c.pret)} />
+            <Ligne lib={t('Charge mensuelle')} sub={t('crédit + leasing + prêt de la marque')} val={fmtE(c.charge)} fort />
             {/* Le dépassement se dit DANS la ligne, pas dans un encart : la page
                 doit tenir sur une feuille même quand tout y est. */}
-            <Ligne lib="Taux d’endettement (leasing exclu)"
-              sub={c.endet > plafond ? `DÉPASSE le plafond réseau de ${nf(plafond, 0)} % — apport supérieur, budget revu ou dérogation écrite` : `plafond réseau : ${nf(plafond, 0)} %`}
-              val={pct1(c.endet)} fort couleur={c.endet > plafond ? ACCENT : '#1A6629'} />
+            <Ligne lib={t('Taux d’endettement (leasing exclu)')}
+              sub={c.endet > plafond ? t('DÉPASSE le plafond réseau de {x} — apport supérieur, budget revu ou dérogation écrite', { x: pct(plafond, 0) }) : t('plafond réseau : {x}', { x: pct(plafond, 0) })}
+              val={pct(c.endet)} fort couleur={c.endet > plafond ? ACCENT : '#1A6629'} />
           </div>
         </Page>
 
         {/* ————— 4 · Exploitation ————— */}
-        <Page n={pg.exploit} np={np} titre="Exploitation" nom={nom}>
-          <H2>Compte d'exploitation prévisionnel</H2>
+        <Page n={pg.exploit} np={np} titre={t('Exploitation')} nom={nom}>
+          <H2>{t("Compte d'exploitation prévisionnel")}</H2>
           <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 4px', maxWidth: '92ch' }}>
-            Les pourcentages viennent du référentiel réseau (page 5) et s'appliquent au CA annuel plan du dossier ;
-            le loyer est celui du bail, la charge financière celle du plan de financement. Une ligne « réel du projet » remplace le % réseau quand un contrat ou un devis existe.
+            {t("Les pourcentages viennent du référentiel réseau (page {ref}) et s'appliquent au CA annuel plan du dossier ; le loyer est celui du bail, la charge financière celle du plan de financement. Une ligne « réel du projet » remplace le % réseau quand un contrat ou un devis existe.", { ref: pg.ref })}
           </p>
           {caA <= 0 ? (
             <div style={{ marginTop: 12, borderLeft: `3px solid ${APRICOT}`, background: '#FBF8F3', padding: '11px 15px', fontSize: '10.5px', lineHeight: 1.65, color: '#5C5950' }}>
-              Le <b>CA annuel plan</b> n'est pas renseigné (page 2, « Plan de CA ») : le compte d'exploitation ne peut pas être projeté.
+              {t("Le CA annuel plan n'est pas renseigné (page {impl}, « Plan de CA ») : le compte d'exploitation ne peut pas être projeté.", { impl: pg.impl })}
             </div>
           ) : (
             <div style={{ marginTop: 10 }}>
               <div style={{ display: 'flex', gap: 12, fontSize: '8.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: FAINT, fontWeight: 700, paddingBottom: 5, borderBottom: `1px solid ${RULE}` }}>
-                <span style={{ flex: 1 }}>Poste</span>
-                <span style={{ flex: '0 0 auto', width: 62, textAlign: 'right' }}>% du CA</span>
-                <span style={{ flex: '0 0 auto', width: 104, textAlign: 'right' }}>€ / an</span>
-                <span style={{ flex: '0 0 auto', width: 88, textAlign: 'right' }}>€ / mois</span>
+                <span style={{ flex: 1 }}>{t('Poste')}</span>
+                <span style={{ flex: '0 0 auto', width: 62, textAlign: 'right' }}>{t('% du CA')}</span>
+                <span style={{ flex: '0 0 auto', width: 104, textAlign: 'right' }}>{t('€ / an')}</span>
+                <span style={{ flex: '0 0 auto', width: 88, textAlign: 'right' }}>{t('€ / mois')}</span>
               </div>
               {([
-                ['Chiffre d’affaires (plan)', 'CA annuel plan du dossier', '100 %', caA, { fort: true }],
+                [t('Chiffre d’affaires (plan)'), t('CA annuel plan du dossier'), pct(100, 0), caA, { fort: true }],
                 // La structure du référentiel : rubrique (total), ses postes en retrait, sous-totaux par formule.
                 ...c.pnl.flatMap((it): LignePdf[] => it.kind === 'rubrique'
-                  ? [[it.libelle, '', partCA(it.retenuAn), -it.retenuAn, { neg: true, fort: true }],
-                     ...it.lignes.map((x): LignePdf => [x.lib,
+                  ? [[tx(it.libelle), '', partCA(it.retenuAn), -it.retenuAn, { neg: true, fort: true }],
+                     ...it.lignes.map((x): LignePdf => [tx(x.lib),
                        x.poste.special === 'loyer'
-                         ? (x.duBail ? 'bail du dossier (réel, pas un pourcentage)' : `bail non renseigné — estimation au % réseau (${nf(x.refPct, 1)} %)`)
-                         : x.ovr ? `réel du projet (${SOURCE_LABEL[x.ovr.source]}) — référentiel : ${nf(x.refPct, 1)} % soit ${fmtE(x.refAn)}` : `${nf(x.refPct, 1)} % du CA — référentiel réseau${x.poste.pcmn ? ` · PCMN ${x.poste.pcmn}` : ''}`,
+                         ? (x.duBail ? t('bail du dossier (réel, pas un pourcentage)') : t('bail non renseigné — estimation au % réseau ({x})', { x: pct(x.refPct, 1) }))
+                         : x.ovr ? t('réel du projet ({source}) — référentiel : {x} soit {y}', { source: src(x.ovr.source), x: pct(x.refPct, 1), y: fmtE(x.refAn) }) : t('{x} du CA — référentiel réseau', { x: pct(x.refPct, 1) }) + (x.poste.pcmn ? ` · ${t('PCMN')} ${x.poste.pcmn}` : ''),
                        partCA(x.retenuAn), -x.retenuAn, { neg: true, retrait: true }])]
-                  : [[it.libelle, it.formule, partCA(it.retenuAn), it.retenuAn, { fort: true, couleur: ACCENT }]]),
-                [pnlLabels(d.reseau.pnl).ebitda, `chiffre d’affaires − toutes les rubriques — référentiel seul : ${partCA(c.ebitdaRef)}`, partCA(c.ebitda), c.ebitda, { fort: true, couleur: c.ebitda >= 0 ? '#1A6629' : ACCENT }],
-                ['Charge financière', 'crédit + leasing + prêt de la marque', partCA(c.finA), -c.finA, { neg: true }],
-                [pnlLabels(d.reseau.pnl).resultat, `${pnlLabels(d.reseau.pnl).ebitda} − charge financière`, partCA(c.resultat), c.resultat, { fort: true, couleur: c.resultat >= 0 ? '#1A6629' : ACCENT }],
-              ] as LignePdf[]).map(([lib, sub, pc, an, o], i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: o.fort ? '5px 0' : '3px 0', paddingLeft: o.retrait ? 14 : 0, borderBottom: `1px solid ${o.fort ? RULE : '#F7F4EE'}` }}>
+                  : [[tx(it.libelle), formule(it), partCA(it.retenuAn), it.retenuAn, { fort: true, couleur: ACCENT }]]),
+                [tx(lbl.ebitda), t('chiffre d’affaires − toutes les rubriques — référentiel seul : {x}', { x: partCA(c.ebitdaRef) }), partCA(c.ebitda), c.ebitda, { fort: true, couleur: c.ebitda >= 0 ? '#1A6629' : ACCENT }],
+                [t('Charge financière'), t('crédit + leasing + prêt de la marque'), partCA(c.finA), -c.finA, { neg: true }],
+                [tx(lbl.resultat), t('{ebitda} − charge financière', { ebitda: tx(lbl.ebitda) }), partCA(c.resultat), c.resultat, { fort: true, couleur: c.resultat >= 0 ? '#1A6629' : ACCENT }],
+              ] as LignePdf[]).map(([lib, sub, pc, an, op], i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: op.fort ? '5px 0' : '3px 0', paddingLeft: op.retrait ? 14 : 0, borderBottom: `1px solid ${op.fort ? RULE : '#F7F4EE'}` }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ fontSize: o.fort ? '11px' : '10.5px', fontWeight: o.fort ? 700 : 500, color: o.couleur ?? INK }}>{lib}</span>
+                    <span style={{ fontSize: op.fort ? '11px' : '10.5px', fontWeight: op.fort ? 700 : 500, color: op.couleur ?? INK }}>{lib}</span>
                     {sub && <span style={{ display: 'block', fontSize: '8.5px', color: FAINT, lineHeight: 1.2 }}>{sub}</span>}
                   </span>
                   <span style={{ flex: '0 0 auto', width: 62, textAlign: 'right', fontSize: '10px', color: MUTED, fontVariantNumeric: 'tabular-nums' }}>{pc}</span>
-                  <span style={{ flex: '0 0 auto', width: 104, textAlign: 'right', fontSize: o.fort ? '12px' : '11px', fontWeight: 700, color: o.couleur ?? INK, fontVariantNumeric: 'tabular-nums' }}>{o.neg || an < 0 ? <>&minus;&nbsp;{fmtE(Math.abs(an))}</> : fmtE(Math.abs(an))}</span>
-                  <span style={{ flex: '0 0 auto', width: 88, textAlign: 'right', fontSize: '10px', color: MUTED, fontVariantNumeric: 'tabular-nums' }}>{o.neg || an < 0 ? <>&minus;&nbsp;{fmtE(Math.abs(an) / 12)}</> : fmtE(Math.abs(an) / 12)}</span>
+                  <span style={{ flex: '0 0 auto', width: 104, textAlign: 'right', fontSize: op.fort ? '12px' : '11px', fontWeight: 700, color: op.couleur ?? INK, fontVariantNumeric: 'tabular-nums' }}>{op.neg || an < 0 ? <>&minus;&nbsp;{fmtE(Math.abs(an))}</> : fmtE(Math.abs(an))}</span>
+                  <span style={{ flex: '0 0 auto', width: 88, textAlign: 'right', fontSize: '10px', color: MUTED, fontVariantNumeric: 'tabular-nums' }}>{op.neg || an < 0 ? <>&minus;&nbsp;{fmtE(Math.abs(an) / 12)}</> : fmtE(Math.abs(an) / 12)}</span>
                 </div>
               ))}
             </div>
@@ -520,39 +675,38 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
         </Page>
 
         {/* ————— 5 · Référentiel réseau ————— */}
-        <Page n={pg.ref} np={np} titre="Référentiel réseau" nom={nom}>
-          <H2>Référentiel réseau</H2>
+        <Page n={pg.ref} np={np} titre={t('Référentiel réseau')} nom={nom}>
+          <H2>{t('Référentiel réseau')}</H2>
           <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 4px', maxWidth: '92ch' }}>
-            Fixe pour toutes les implantations, réglé une fois : ce sont les normes appliquées au calcul des pages 3 et 4.
-            Elles ne se surchargent pas dossier par dossier — deux emplacements comparés le sont donc à conditions égales.
+            {t('Fixe pour toutes les implantations, réglé une fois : ce sont les normes appliquées au calcul des pages {a} et {b}. Elles ne se surchargent pas dossier par dossier — deux emplacements comparés le sont donc à conditions égales.', { a: pg.invest, b: pg.exploit })}
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 26 }}>
             {groupesRef.map(([titre, items]) => (
               <div key={titre} style={{ breakInside: 'avoid' }}>
-                <H3>{titre}</H3>
-                {items.map(([k, lib, unit]) => <Ligne key={k} lib={lib} val={<>{nf(eff(k), Number.isInteger(eff(k)) ? 0 : 1)} <span style={{ fontWeight: 500, color: MUTED, fontSize: '9.5px' }}>{unit}</span></>} />)}
+                <H3>{t(titre)}</H3>
+                {items.map(([k, lib, unit]) => <Ligne key={k} lib={t(lib)} val={<>{nf(eff(k), Number.isInteger(eff(k)) ? 0 : 1)} <span style={{ fontWeight: 500, color: MUTED, fontSize: '9.5px' }}>{t(unit)}</span></>} />)}
               </div>
             ))}
             {/* Le compte de résultat réseau : la structure en % du CA, rubrique par rubrique. */}
             <div style={{ breakInside: 'avoid' }}>
-              <H3>Compte de résultat réseau (% du CA)</H3>
+              <H3>{t('Compte de résultat réseau (% du CA)')}</H3>
               {c.pnl.map((it) => it.kind === 'rubrique' ? (
                 <div key={it.key}>
-                  <Ligne lib={it.libelle} val={caA > 0 ? pct1(it.refAn / caA * 100) : pct1(it.lignes.reduce((s, x) => s + x.refPct, 0))} fort />
-                  {it.lignes.map((x) => <Ligne key={x.k} lib={x.lib} sub={[x.poste.pcmn ? `PCMN ${x.poste.pcmn}` : '', x.poste.gestion].filter(Boolean).join(' · ') || undefined} val={x.poste.special === 'loyer' ? <span style={{ fontWeight: 500, color: MUTED, fontSize: '9.5px' }}>bail · {nf(x.refPct, 1)} % à défaut</span> : pct1(x.refPct)} />)}
+                  <Ligne lib={tx(it.libelle)} val={caA > 0 ? pct(it.refAn / caA * 100) : pct(it.lignes.reduce((s, x) => s + x.refPct, 0))} fort />
+                  {it.lignes.map((x) => <Ligne key={x.k} lib={tx(x.lib)} sub={[x.poste.pcmn ? `${t('PCMN')} ${x.poste.pcmn}` : '', x.poste.gestion ? tx(x.poste.gestion) : ''].filter(Boolean).join(' · ') || undefined} val={x.poste.special === 'loyer' ? <span style={{ fontWeight: 500, color: MUTED, fontSize: '9.5px' }}>{t('bail · {x} à défaut', { x: pct(x.refPct, 1) })}</span> : pct(x.refPct)} />)}
                 </div>
               ) : (
-                <Ligne key={it.key} lib={it.libelle} sub={it.formule} val={caA > 0 ? pct1(it.refAn / caA * 100) : '—'} fort couleur={ACCENT} />
+                <Ligne key={it.key} lib={tx(it.libelle)} sub={formule(it)} val={caA > 0 ? pct(it.refAn / caA * 100) : '—'} fort couleur={ACCENT} />
               ))}
             </div>
           </div>
           {d.reseau.fournisseurs.length > 0 && (
             <div style={{ marginTop: 16, breakInside: 'avoid' }}>
-              <H3>Fournisseurs imposés du réseau</H3>
-              <p style={{ fontSize: '9.5px', color: FAINT, lineHeight: 1.5, margin: '0 0 4px' }}>Les lignes du catalogue (page 6) s'y réfèrent corps de métier par corps de métier.</p>
+              <H3>{t('Fournisseurs imposés du réseau')}</H3>
+              <p style={{ fontSize: '9.5px', color: FAINT, lineHeight: 1.5, margin: '0 0 4px' }}>{t("Les lignes du catalogue (page {n}) s'y réfèrent corps de métier par corps de métier.", { n: pg.cat })}</p>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 26 }}>
                 {d.reseau.fournisseurs.map((f) => (
-                  <Ligne key={f.corps} lib={f.libelle} val={f.entreprise ? <>{f.entreprise}</> : <span style={{ color: FAINT, fontStyle: 'italic', fontWeight: 400 }}>à nommer au dossier</span>} />
+                  <Ligne key={f.corps} lib={tx(f.libelle)} val={f.entreprise ? <>{f.entreprise}</> : <span style={{ color: FAINT, fontStyle: 'italic', fontWeight: 400 }}>{t('à nommer au dossier')}</span>} />
                 ))}
               </div>
             </div>
@@ -560,24 +714,24 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
         </Page>
 
         {/* ————— 6 · Catalogue des postes ————— */}
-        <Page n={pg.cat} np={np} titre="Catalogue des postes" nom={nom} flow>
-          <H2>Catalogue des postes</H2>
+        <Page n={pg.cat} np={np} titre={t('Catalogue des postes')} nom={nom} flow>
+          <H2>{t('Catalogue des postes')}</H2>
           <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 4px', maxWidth: '92ch' }}>
-            Le détail ligne à ligne de chaque poste du budget de la page 3 : c'est ici que se lit d'où vient chaque euro.
+            {t("Le détail ligne à ligne de chaque poste du budget de la page {n} : c'est ici que se lit d'où vient chaque euro.", { n: pg.invest })}
           </p>
           {c.postes.filter((r) => r.p.code !== 'provision').map(({ p, exclu, ref: brut }) => (
             <div key={p.code} style={{ marginTop: 13, breakInside: 'avoid', opacity: exclu ? 0.5 : 1 }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, borderBottom: `1px solid ${RULE}`, paddingBottom: 4 }}>
-                <b style={{ flex: 1, minWidth: 0, fontSize: '11.5px' }}>{p.libelle}{exclu ? <span style={{ fontWeight: 500, color: FAINT }}> — module non activé</span> : ''}</b>
+                <b style={{ flex: 1, minWidth: 0, fontSize: '11.5px' }}>{tx(p.libelle)}{exclu ? <span style={{ fontWeight: 500, color: FAINT }}> — {t('module non activé')}</span> : ''}</b>
                 <span style={{ flex: '0 0 auto', width: 96, textAlign: 'right', fontSize: '11.5px', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmtE(brut)}</span>
               </div>
               {p.lignes.length === 0
-                ? <div style={{ fontSize: '9.5px', color: FAINT, padding: '5px 0' }}>Aucune ligne au catalogue — montant forfaitaire du poste.</div>
+                ? <div style={{ fontSize: '9.5px', color: FAINT, padding: '5px 0' }}>{t('Aucune ligne au catalogue — montant forfaitaire du poste.')}</div>
                 : p.lignes.map((l) => (
                   <div key={l.id} style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '3.5px 0', borderBottom: '1px solid #FAF8F4', fontSize: '10px' }}>
                     <span style={{ flex: 1, minWidth: 0 }}>
-                      {l.produit}
-                      {(l.modele || l.fournisseur) && <span style={{ color: FAINT }}> — {[l.modele, l.fournisseur ? (corpsLbl[l.fournisseur] ?? l.fournisseur) : ''].filter(Boolean).join(' · ')}</span>}
+                      {tx(l.produit)}
+                      {(l.modele || l.fournisseur) && <span style={{ color: FAINT }}> — {[l.modele, l.fournisseur ? tx(corpsLbl[l.fournisseur] ?? l.fournisseur) : ''].filter(Boolean).join(' · ')}</span>}
                     </span>
                     <span style={{ flex: '0 0 auto', width: 40, textAlign: 'right', color: MUTED, fontVariantNumeric: 'tabular-nums' }}>× {nf(l.qty, Number.isInteger(l.qty) ? 0 : 2)}</span>
                     <span style={{ flex: '0 0 auto', width: 78, textAlign: 'right', color: MUTED, fontVariantNumeric: 'tabular-nums' }}>{fmtE(l.prixNet)}</span>
@@ -590,56 +744,62 @@ export default function DossierImpl({ d, c, candidats, stages, editePar, onClose
 
         {/* ————— 7 · Annexes : sommaire, puis chaque pièce page à page ————— */}
         {files.length > 0 && (
-          <Page n={pgAnnexes} np={np} titre="Annexes" nom={nom}>
-            <H2>Annexes</H2>
+          <Page n={pgAnnexes} np={np} titre={t('Annexes')} nom={nom}>
+            <H2>{t('Annexes')}</H2>
             <p style={{ fontSize: '10px', color: MUTED, lineHeight: 1.6, margin: '0 0 10px', maxWidth: '92ch' }}>
-              Les pièces jointes au dossier — devis, factures, documents — reproduites intégralement à la suite de cette page, dans l'ordre ci-dessous.
-              Les montants retenus en page {pg.invest} renvoient à leur annexe.
+              {t('Les pièces jointes au dossier — devis, factures, documents — reproduites intégralement à la suite de cette page, dans l’ordre ci-dessous. Les montants retenus en page {n} renvoient à leur annexe.', { n: pg.invest })}
             </p>
             <div style={{ display: 'flex', gap: 10, fontSize: '8.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: FAINT, fontWeight: 700, paddingBottom: 4, borderBottom: `1px solid ${RULE}` }}>
-              <span style={{ flex: '0 0 auto', width: 28 }}>N°</span>
-              <span style={{ flex: 1 }}>Pièce</span>
-              <span style={{ flex: '0 0 auto', width: 140 }}>Fournisseur</span>
-              <span style={{ flex: '0 0 auto', width: 130 }}>Référence</span>
-              <span style={{ flex: '0 0 auto', width: 44, textAlign: 'right' }}>Pages</span>
+              <span style={{ flex: '0 0 auto', width: 28 }}>{t('N°')}</span>
+              <span style={{ flex: 1 }}>{t('Pièce')}</span>
+              <span style={{ flex: '0 0 auto', width: 140 }}>{t('Fournisseur')}</span>
+              <span style={{ flex: '0 0 auto', width: 130 }}>{t('Référence')}</span>
+              <span style={{ flex: '0 0 auto', width: 44, textAlign: 'right' }}>{t('Pages')}</span>
             </div>
             {files.map((f, i) => {
-              const t = pieceTitre(f)
+              const ti = pieceTitre(f)
               const et = ax.etats.find((e) => e.fileId === f.id)
               return (
                 <div key={f.id} style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '4px 0', borderBottom: '1px solid #F7F4EE' }}>
                   <span style={{ flex: '0 0 auto', width: 28, fontSize: '11px', fontWeight: 700, color: ACCENT }}>{i + 1}</span>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ fontSize: '11px', fontWeight: 600 }}>{t.poste}</span>
-                    <span style={{ display: 'block', fontSize: '9px', color: FAINT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}{et?.erreur ? <span style={{ color: ACCENT }}> — {et.erreur}, non reproduite</span> : ''}</span>
+                    <span style={{ fontSize: '11px', fontWeight: 600 }}>{ti.poste}</span>
+                    <span style={{ display: 'block', fontSize: '9px', color: FAINT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.id < 0 ? t(f.name) : f.name}{et?.erreur ? <span style={{ color: ACCENT }}> — {t('{e}, non reproduite', { e: t(et.erreur) })}</span> : ''}</span>
                   </span>
-                  <span style={{ flex: '0 0 auto', width: 140, fontSize: '10.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.fournisseur || <span style={{ color: FAINT }}>—</span>}</span>
-                  <span style={{ flex: '0 0 auto', width: 130, fontSize: '10.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.devisNo ? `${t.source} n° ${t.devisNo}` : <span style={{ color: FAINT }}>—</span>}</span>
+                  <span style={{ flex: '0 0 auto', width: 140, fontSize: '10.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ti.fournisseur || <span style={{ color: FAINT }}>—</span>}</span>
+                  <span style={{ flex: '0 0 auto', width: 130, fontSize: '10.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ti.devisNo ? refDevis(ti.source, ti.devisNo) : <span style={{ color: FAINT }}>—</span>}</span>
                   <span style={{ flex: '0 0 auto', width: 44, textAlign: 'right', fontSize: '10.5px', fontVariantNumeric: 'tabular-nums', color: MUTED }}>{et ? (et.nbPages || '—') : '…'}</span>
                 </div>
               )
             })}
-            {!ax.pret && <div style={{ fontSize: '9.5px', color: FAINT, marginTop: 10 }}>Lecture des pièces en cours — le bouton « Enregistrer en PDF » s'activera quand toutes les pages seront prêtes.</div>}
+            {!ax.pret && <div style={{ fontSize: '9.5px', color: FAINT, marginTop: 10 }}>{t('Lecture des pièces en cours — le bouton « Enregistrer en PDF » s’activera quand toutes les pages seront prêtes.')}</div>}
           </Page>
         )}
         {ax.pages.map((pa) => {
           const f = files.find((x) => x.id === pa.fileId)
-          const t = f ? pieceTitre(f) : { poste: '', fournisseur: '', devisNo: '', source: '' }
-          const desc = [t.poste, t.fournisseur, t.devisNo ? `${t.source} n° ${t.devisNo}` : ''].filter(Boolean).join(' · ')
-          const titre = `Annexe ${pa.annexe} — ${desc}`
+          const ti = f ? pieceTitre(f) : { poste: '', fournisseur: '', devisNo: '', source: '' }
+          const desc = [ti.poste, ti.fournisseur, ti.devisNo ? refDevis(ti.source, ti.devisNo) : ''].filter(Boolean).join(' · ')
           // Le numéro de page d'abord : si l'en-tête doit se tronquer, c'est la
           // description qui perd sa fin, jamais le repère « 3/3 ».
+          const titre = t('Annexe {n} · page {p}/{total} — {desc}', { n: pa.annexe, p: pa.page, total: pa.nbPages, desc })
           return (
-            <Page key={`${pa.fileId}-${pa.page}`} n={pgAnnexes} np={np} titre={`Annexe ${pa.annexe} · page ${pa.page}/${pa.nbPages} — ${desc}`} nom={nom} annexe>
+            <Page key={`${pa.fileId}-${pa.page}`} n={pgAnnexes} np={np} titre={titre} nom={nom} annexe>
               {pa.src
-                ? <img src={pa.src} alt={`${titre}, page ${pa.page}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'top center' }} />
-                : <div style={{ fontSize: '10px', color: FAINT, padding: 20 }}>Page {pa.page} non rendue — consultez la pièce originale.</div>}
+                ? <img src={pa.src} alt={titre} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'top center' }} />
+                : <div style={{ fontSize: '10px', color: FAINT, padding: 20 }}>{t('Page {p} non rendue — consultez la pièce originale.', { p: pa.page })}</div>}
             </Page>
           )
         })}
         </>}
       </div>
-    </div>,
+    </div>
+    </Ctx.Provider>,
     document.body,
   )
 }
+
+/** Vérification (tests) : textes fixes du référentiel de saisie sans traduction. */
+export const textesFixesManquants = () => manquesDico([
+  ...SECTIONS.flatMap((s) => [s.titre, ...s.champs.flatMap((ch) => [ch[1], ch[3]].filter((x) => x && /\p{L}/u.test(x)))]),
+  ...Object.values(OPT), ...Object.values(SOURCE_LABEL),
+])

@@ -9592,6 +9592,33 @@ try {
         }
         out(['textes' => $out, 'ok' => $manquants === 0, 'manquants' => $manquants, 'ia' => $ia, 'aiConfigured' => (bool) ai_key()]);
     }
+    /* Traduction PAR LOT de libellés courts (dossier d'implantation) : un
+       seul appel IA pour ce qui manque au cache, au lieu d'un par libellé.
+       Le contexte est choisi ici, jamais pris tel quel de la requête. */
+    if ($method === 'POST' && $path === '/translate/lot') {
+        $b = body();
+        $lang = tr_lang($b['lang'] ?? 'fr');
+        $textes = array_values(array_map('strval', array_slice((array) ($b['textes'] ?? []), 0, 60)));
+        $contexte = ($b['contexte'] ?? '') === 'dossier'
+            ? "libellés d'un dossier d'implantation d'un point de vente de boulangerie-pâtisserie (réseau de franchise belge L'Atelier By), destiné à une banque : postes d'investissement, équipements de laboratoire et de magasin, rubriques d'un compte de résultat, corps de métier, légendes de photos."
+            : '';
+        $out = []; $aFaire = [];
+        foreach ($textes as $i => $t) {
+            if ($lang === 'fr' || trim($t) === '') { $out[$i] = $t; continue; }
+            $r = tr_lookup(db(), $t, $lang);
+            if ($r) $out[$i] = (string) $r['txt']; else $aFaire[$i] = $t;
+        }
+        $ia = false;
+        if ($aFaire) {
+            $res = tr_ai_lot(db(), array_values($aFaire), $lang, $contexte);
+            $k = 0;
+            foreach ($aFaire as $i => $t) { $v = $res[$k++] ?? null; $out[$i] = $v ?? $t; if ($v !== null) $ia = true; }
+        }
+        ksort($out);
+        $manquants = 0;
+        foreach ($textes as $i => $t) if ($lang !== 'fr' && trim($t) !== '' && !tr_available(db(), $t, $lang)) $manquants++;
+        out(['textes' => array_values($out), 'ok' => $manquants === 0, 'manquants' => $manquants, 'ia' => $ia, 'aiConfigured' => (bool) ai_key()]);
+    }
     if ($method === 'POST' && $path === '/translations/lire') {
         $b = body();
         $lang = tr_lang($b['lang'] ?? 'nl');
