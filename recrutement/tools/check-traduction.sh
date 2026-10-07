@@ -8,3 +8,8 @@ for c in app/api/traduction.php app/franchise/api/traduction.php; do
   if ! cmp -s "$src" "$c"; then echo "DIVERGENCE : $c diffère de $src — recopiez-le." >&2; exit 1; fi
 done
 echo "traduction.php : 3 copies identiques."
+# Graph API Meta (formulaires Facebook) : CRM et page franchise.
+if ! cmp -s app/crm/api/lib/meta_graph.php app/franchise/api/meta_graph.php; then
+  echo "DIVERGENCE : app/franchise/api/meta_graph.php diffère de app/crm/api/lib/meta_graph.php — recopiez-le." >&2; exit 1
+fi
+echo "meta_graph.php : 2 copies identiques."

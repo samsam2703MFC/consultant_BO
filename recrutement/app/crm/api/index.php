@@ -17,6 +17,7 @@ error_reporting(E_ALL);
 require __DIR__ . '/db.php';
 // Langue du candidat : traduction des messages (copie partagée, voir le fichier).
 require_once __DIR__ . '/lib/traduction.php';
+require_once __DIR__ . '/lib/meta_graph.php';
 $config = require __DIR__ . '/config.php';
 
 // Dedicated session name so the consultant login never collides with the
@@ -2396,7 +2397,63 @@ function settings_public(): array
         'dsRedirectUri'  => docusign_redirect_uri(),
         'pushAvailable'  => function_exists('openssl_pkey_new'),
         'cronToken'      => push_cron_token(),
+        // Formulaires Facebook / Instagram (Meta Lead Ads). Les secrets ne
+        // repartent jamais vers le navigateur : on dit seulement s'ils sont là.
+        'metaAppId'        => (string) setting('meta_app_id'),
+        'metaPageId'       => (string) setting('meta_page_id'),
+        'metaAppSecretSet' => trim((string) setting('meta_app_secret')) !== '',
+        'metaPageTokenSet' => trim((string) setting('meta_page_token')) !== '',
+        'metaVerifyToken'  => meta_verify_token(),
+        'metaCallbackUrl'  => meta_callback_url(),
+        'metaCallbackAuto' => trim((string) setting('meta_callback_url')) === '',
+        'metaConfigured'   => meta_configured(),
+        'metaLastSync'     => (string) setting('meta_sync_last'),
     ];
+}
+
+/* ---- Formulaires Facebook / Instagram (Meta Lead Ads) ----
+ * Le webhook et la création des candidats vivent dans l'API de la page
+ * franchise (même chemin qu'une demande du site). Ici : les réglages, la
+ * connexion (abonnements Meta), le rattrapage et le journal. */
+
+/** Jeton que Meta renvoie pour vérifier l'adresse de rappel (généré une fois). */
+function meta_verify_token(): string
+{
+    $t = setting('meta_verify_token');
+    if (!$t) { $t = 'atelierby-' . bin2hex(random_bytes(12)); setting_put('meta_verify_token', $t); }
+    return $t;
+}
+/** Adresse de rappel à donner à Meta : réglée à la main, sinon celle que l'API franchise a retenue d'elle-même. */
+function meta_callback_url(): string
+{
+    $m = trim((string) setting('meta_callback_url'));
+    if ($m !== '') return $m;
+    $base = trim((string) setting('franchise_api_url'));
+    return $base !== '' ? rtrim($base, '/') . '/meta/leads' : '';
+}
+function meta_configured(): bool
+{
+    return trim((string) setting('meta_page_id')) !== '' && trim((string) setting('meta_page_token')) !== ''
+        && trim((string) setting('meta_app_secret')) !== '';
+}
+/** Rattrapage : demande à l'API franchise de relire les leads des derniers jours. */
+function meta_rattrapage(int $jours): array
+{
+    $cb = meta_callback_url();
+    if ($cb === '' || !function_exists('curl_init')) return ['ok' => false, 'error' => "Adresse de l'API de la page franchise inconnue — ouvrez une fois la page franchise, ou renseignez l'adresse de rappel."];
+    $url = preg_replace('#/meta/leads$#', '', $cb) . '/meta/sync';
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 250, CURLOPT_CONNECTTIMEOUT => 8,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Sync-Token: ' . push_cron_token()],
+        CURLOPT_POSTFIELDS => json_encode(['jours' => $jours]),
+    ]);
+    $raw = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    $d = is_string($raw) ? json_decode($raw, true) : null;
+    if (!is_array($d)) return ['ok' => false, 'error' => "L'API de la page franchise ne répond pas ($url, HTTP $code)."];
+    return $d;
 }
 
 /** Jeton du endpoint cron de relève (généré une fois). */
@@ -7209,6 +7266,12 @@ try {
         // Leads sans réponse : une relance à J+7, clôture à J+14.
         $leads = null;
         try { $leads = lead_silence_run(false); } catch (Throwable $e) { /* jamais bloquant */ }
+        // Formulaires Facebook : rattrapage des leads dont le webhook se serait
+        // perdu — au plus une fois par heure, sur les trois derniers jours.
+        try {
+            $der = strtotime((string) setting('meta_cron_last')) ?: 0;
+            if (meta_configured() && time() - $der >= 3600) { setting_put('meta_cron_last', date('Y-m-d H:i:s')); meta_rattrapage(3); }
+        } catch (Throwable $e) { /* jamais bloquant */ }
         if (!imap_configured()) out(['ok' => true, 'reminders' => $reminders, 'followup' => $followup, 'immersion' => $immersion, 'leads' => $leads, 'imap' => 'not_configured']);
         $r = imap_fetch();
         if (is_array($r)) { $r['reminders'] = $reminders; $r['followup'] = $followup; $r['immersion'] = $immersion; $r['leads'] = $leads; }
@@ -9595,6 +9658,51 @@ try {
     /* Traduction PAR LOT de libellés courts (dossier d'implantation) : un
        seul appel IA pour ce qui manque au cache, au lieu d'un par libellé.
        Le contexte est choisi ici, jamais pris tel quel de la requête. */
+    /* ---- Formulaires Facebook / Instagram ---- */
+    // Connecter : vérifie la Page et le jeton, abonne la Page à l'application
+    // (champ « leadgen ») et l'application à notre adresse de rappel — les deux
+    // réglages que l'interface Meta cache le mieux. Chaque étape dit ce qui
+    // va, ou ce qui manque, en clair.
+    if ($method === 'POST' && $path === '/meta/connect') {
+        $etapes = [];
+        $page = (string) setting('meta_page_id');
+        $jeton = (string) setting('meta_page_token');
+        $appId = (string) setting('meta_app_id');
+        $secret = (string) setting('meta_app_secret');
+        $cb = meta_callback_url();
+        $manque = array_keys(array_filter(['ID de la Page' => $page === '', 'jeton de la Page' => $jeton === '', "ID de l'application" => $appId === '', "secret de l'application" => $secret === '', 'adresse de rappel' => $cb === '']));
+        if ($manque) out(['ok' => false, 'etapes' => [['titre' => 'Réglages', 'ok' => false, 'detail' => 'À renseigner : ' . implode(', ', $manque) . '.']]]);
+        $r = meta_graph('GET', $page, ['fields' => 'id,name'], $jeton);
+        $etapes[] = ['titre' => 'Page Facebook', 'ok' => $r['ok'], 'detail' => $r['ok'] ? '« ' . ($r['data']['name'] ?? $page) . ' » — le jeton y donne accès.' : $r['error']];
+        if ($r['ok']) {
+            $f = meta_graph('GET', "$page/leadgen_forms", ['fields' => 'id,name,status', 'limit' => 100], $jeton);
+            $n = $f['ok'] ? count((array) ($f['data']['data'] ?? [])) : 0;
+            $etapes[] = ['titre' => 'Formulaires de prospects', 'ok' => $f['ok'], 'detail' => $f['ok'] ? ($n > 0 ? "$n formulaire" . ($n > 1 ? 's' : '') . ' lisible' . ($n > 1 ? 's' : '') . '.' : 'Aucun formulaire sur la Page pour l’instant — la connexion fonctionnera dès le premier.') : $f['error']];
+            $a = meta_graph('POST', "$page/subscribed_apps", ['subscribed_fields' => 'leadgen'], $jeton);
+            $etapes[] = ['titre' => 'Page abonnée aux leads', 'ok' => $a['ok'], 'detail' => $a['ok'] ? 'La Page envoie ses nouveaux leads à l’application.' : $a['error']];
+        }
+        $s = meta_graph('POST', "$appId/subscriptions", ['object' => 'page', 'callback_url' => $cb, 'fields' => 'leadgen', 'verify_token' => meta_verify_token(), 'include_values' => 'true'], $appId . '|' . $secret);
+        $etapes[] = ['titre' => 'Adresse de rappel', 'ok' => $s['ok'], 'detail' => $s['ok'] ? "Meta a vérifié $cb et y enverra chaque lead." : $s['error'] . " (adresse : $cb)"];
+        $ok = !in_array(false, array_column($etapes, 'ok'), true);
+        audit_log('meta_connect', 'settings', 'meta', ['ok' => $ok]);
+        out(['ok' => $ok, 'etapes' => $etapes]);
+    }
+    if ($method === 'POST' && $path === '/meta/sync') {
+        $b = body();
+        out(meta_rattrapage(max(1, min(90, (int) ($b['jours'] ?? 7)))));
+    }
+    // Journal des leads reçus (table de l'API franchise, même base).
+    if ($method === 'GET' && $path === '/meta/journal') {
+        try {
+            $rows = db()->query('SELECT leadgen_id, status, via, form_name, campaign_name, ad_name, platform, name, email, error, created_time, received_at FROM fl_meta_leads ORDER BY received_at DESC LIMIT 60')->fetchAll();
+        } catch (Throwable $e) { $rows = []; }
+        out(['leads' => array_map(fn ($r) => [
+            'id' => (string) $r['leadgen_id'], 'status' => (string) $r['status'], 'via' => (string) $r['via'],
+            'form' => (string) ($r['form_name'] ?? ''), 'campaign' => (string) ($r['campaign_name'] ?? ''), 'ad' => (string) ($r['ad_name'] ?? ''),
+            'platform' => (string) ($r['platform'] ?? ''), 'name' => (string) ($r['name'] ?? ''), 'email' => (string) ($r['email'] ?? ''),
+            'error' => (string) ($r['error'] ?? ''), 'createdTime' => (string) ($r['created_time'] ?? ''), 'receivedAt' => (string) $r['received_at'],
+        ], $rows)]);
+    }
     if ($method === 'POST' && $path === '/translate/lot') {
         $b = body();
         $lang = tr_lang($b['lang'] ?? 'fr');
@@ -10230,6 +10338,13 @@ try {
         if (isset($b['smtpPass']) && trim((string) $b['smtpPass']) !== '') {
             setting_put('smtp_pass', (string) $b['smtpPass']);
         }
+        // Meta (formulaires Facebook) — secrets écrasés seulement par une
+        // nouvelle valeur, jamais par le champ vide d'un écran rechargé.
+        if (isset($b['metaAppId']))  setting_put('meta_app_id', preg_replace('/[^0-9]/', '', (string) $b['metaAppId']));
+        if (isset($b['metaPageId'])) setting_put('meta_page_id', preg_replace('/[^0-9]/', '', (string) $b['metaPageId']));
+        if (isset($b['metaAppSecret']) && trim((string) $b['metaAppSecret']) !== '') setting_put('meta_app_secret', trim((string) $b['metaAppSecret']));
+        if (isset($b['metaPageToken']) && trim((string) $b['metaPageToken']) !== '') setting_put('meta_page_token', trim((string) $b['metaPageToken']));
+        if (array_key_exists('metaCallbackUrl', $b)) setting_put('meta_callback_url', trim((string) $b['metaCallbackUrl']));
         // SMS (SMSAPI) — même règle que SMTP : le jeton n'est écrasé que si un
         // nouveau est envoyé, jamais par le champ vide d'un écran rechargé.
         if (isset($b['smsFrom'])) setting_put('smsapi_from', trim((string) $b['smsFrom']));

@@ -1153,6 +1153,9 @@ export type AiSettings = {
   dsConfigured?: boolean; dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string
   dsConsentUrl?: string; dsRedirectUri?: string
   pushAvailable?: boolean; cronToken?: string
+  /** Formulaires Facebook / Instagram (Meta Lead Ads). Secrets jamais renvoyés : *Set dit s'ils sont enregistrés. */
+  metaAppId?: string; metaPageId?: string; metaAppSecretSet?: boolean; metaPageTokenSet?: boolean
+  metaVerifyToken?: string; metaCallbackUrl?: string; metaCallbackAuto?: boolean; metaConfigured?: boolean; metaLastSync?: string
   // Confirmation d'un rendez-vous retenu dans un questionnaire.
   rdvConfirmEmail?: boolean; rdvConfirmSms?: boolean; rdvConfirmWhatsapp?: boolean
   rdvConfirmSubject?: string; rdvConfirmBody?: string; rdvConfirmSmsBody?: string
@@ -1195,6 +1198,7 @@ export async function saveSettings(data: {
   phases?: Phase[]
   leadSilence?: { on?: boolean; relance?: number; cloture?: number; motif?: string; notify?: boolean }
   dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string; dsPrivateKey?: string
+  metaAppId?: string; metaAppSecret?: string; metaPageId?: string; metaPageToken?: string; metaCallbackUrl?: string
 }): Promise<AiSettings | null> {
   try {
     const r = await apiFetch('/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
@@ -1798,4 +1802,36 @@ export async function apercuLeadsSansReponse(): Promise<{ relances: number; clot
     const d = await r.json()
     return { relances: Number(d?.relances ?? 0), clotures: Number(d?.clotures ?? 0), candidats: Array.isArray(d?.candidats) ? d.candidats : [] }
   } catch { return null }
+}
+
+/* ---- Formulaires Facebook / Instagram (Meta Lead Ads) ---- */
+export type MetaEtape = { titre: string; ok: boolean; detail: string }
+/** Vérifie la Page et le jeton, abonne la Page et l'application (adresse de rappel). */
+export async function metaConnect(): Promise<{ ok: boolean; etapes: MetaEtape[] }> {
+  try {
+    const r = await apiFetch('/meta/connect', { method: 'POST' })
+    const d = await r.json().catch(() => null)
+    return d && Array.isArray(d.etapes) ? d : { ok: false, etapes: [{ titre: 'Connexion', ok: false, detail: 'Réponse inattendue du serveur.' }] }
+  } catch { return { ok: false, etapes: [{ titre: 'Connexion', ok: false, detail: 'Serveur injoignable.' }] } }
+}
+export type MetaBilan = { ok: boolean; error?: string | null; formulaires?: number; vus?: number; crees?: number; existants?: number; deja?: number; erreurs?: number }
+/** Relit les leads des `jours` derniers jours (rattrapage). */
+export async function metaSync(jours: number): Promise<MetaBilan> {
+  try {
+    const r = await apiFetch('/meta/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jours }) })
+    const d = await r.json().catch(() => null)
+    return d && typeof d.ok === 'boolean' ? d : { ok: false, error: 'Réponse inattendue du serveur.' }
+  } catch { return { ok: false, error: 'Serveur injoignable.' } }
+}
+export type MetaLeadLog = {
+  id: string; status: 'recu' | 'encours' | 'ok' | 'existant' | 'erreur' | string; via: string
+  form: string; campaign: string; ad: string; platform: string; name: string; email: string; error: string
+  createdTime: string; receivedAt: string
+}
+export async function metaJournal(): Promise<MetaLeadLog[]> {
+  try {
+    const r = await apiFetch('/meta/journal')
+    const d = await r.json().catch(() => null)
+    return Array.isArray(d?.leads) ? d.leads : []
+  } catch { return [] }
 }

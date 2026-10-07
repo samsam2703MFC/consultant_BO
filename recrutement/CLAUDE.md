@@ -188,6 +188,48 @@
 - Le champ « Publicité » des coûts de recrutement reste : c'est la dépense
   **hors campagnes** (`costAds`).
 
+## Formulaires Facebook / Instagram (Meta Lead Ads)
+
+- Un formulaire de prospects rempli sur une publicité Meta devient une fiche
+  par le **même chemin** qu'une demande de la page franchise :
+  `fl_enregistrer_lead()` (`app/franchise/api/index.php`) — fiche CRM étape 1,
+  compte espace candidat, langue, accusé de réception, notification équipe.
+  `POST /lead` l'appelle aussi : ne pas recréer un second chemin.
+- **Webhook dans l'API de la page franchise** : `GET /meta/leads` (vérification
+  `hub.challenge` avec `meta_verify_token`), `POST /meta/leads` (signature
+  `X-Hub-Signature-256` = HMAC du corps brut avec `meta_app_secret`, sinon 403 ;
+  réponse immédiate puis traitement). Le webhook ne porte que `leadgen_id` :
+  `fl_meta_traiter()` lit le lead par la Graph API (`meta_graph.php`, **v25.0**,
+  jeton `meta_page_token`) puis le formulaire (`name`, `locale` → langue).
+- **Une seule création par lead** : table `fl_meta_leads` (clé = id du lead,
+  verrou `recu/erreur → encours`), journal affiché dans le CRM. Statuts : `ok`
+  (fiche créée) · `existant` (déjà suivi : une NOTE, pas une seconde fiche) ·
+  `erreur` (raison en clair, retenté au rattrapage). Sans e-mail valide, pas de
+  fiche : c'est dit dans le journal.
+- Correspondance des champs : `email`, `full_name` / `first_name` + `last_name`,
+  `phone_number`, `city`, `zip`… ; une question qui parle d'emplacement
+  (`emplacement|localisation|commune|région…`) → emplacement souhaité ; TOUTES
+  les autres réponses et les cases de consentement
+  (`custom_disclaimer_responses`) partent en note sur la fiche.
+- **Campagne** : par `crm_campaigns.meta_campaign_id`, sinon par nom, sinon
+  créée (coût 0, à compléter dans « Campagnes » pour le coût par lead).
+  `campaign_name` demande la permission `ads_management` : sans elle on relit
+  le lead sans les champs publicitaires plutôt que de le perdre.
+- **CRM** (Paramètres → Intégrations → « Formulaires Facebook / Instagram ») :
+  ID et clé secrète de l'application, ID et jeton de la Page (secrets jamais
+  renvoyés), adresse de rappel = `franchise_api_url` (que l'API franchise
+  retient d'elle-même à chaque `/zones`) + `/meta/leads`, ou saisie à la main.
+  « Connecter et tester » (`POST /meta/connect`) vérifie la Page et les
+  formulaires, abonne la Page (`subscribed_apps`, `leadgen`) ET l'application à
+  l'adresse de rappel (`/{app}/subscriptions`, jeton d'application).
+- **Rattrapage** : `POST /meta/sync` (CRM) → `POST /meta/sync` de l'API
+  franchise (en-tête `X-Sync-Token` = `cron_token`), qui relit les leads des N
+  derniers jours de tous les formulaires (`filtering time_created`). Aussi dans
+  `/cron/fetch`, au plus une fois par heure, sur 3 jours.
+- `meta_graph.php` existe en **deux copies identiques** (CRM `lib/` et API
+  franchise) : `tools/check-traduction.sh` le vérifie. Tests locaux : variable
+  d'environnement `META_GRAPH_BASE` vers un faux serveur Graph.
+
 ## Langue du candidat (FR · NL · EN) — tout contact dans SA langue
 
 - `crm_candidates.lang` (`fr` défaut · `nl` · `en`), posée par la page

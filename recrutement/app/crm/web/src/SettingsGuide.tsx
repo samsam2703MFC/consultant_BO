@@ -40,6 +40,7 @@ const card: React.CSSProperties = {
 const INDEX: { label: string; tab: string; where: string; keys: string }[] = [
   { label: 'Envoi des e-mails (SMTP)', tab: 'integrations', where: 'Intégrations', keys: 'mail smtp serveur expéditeur envoi courriel port ssl tls mot de passe' },
   { label: 'SMS (SMSAPI)', tab: 'integrations', where: 'Intégrations', keys: 'sms smsapi jeton token téléphone numéro test pays' },
+  { label: 'Formulaires Facebook / Instagram (Lead Ads)', tab: 'integrations', where: 'Intégrations', keys: 'facebook instagram meta lead ads formulaire prospects webhook publicité jeton page' },
   { label: 'Google Agenda', tab: 'integrations', where: 'Intégrations', keys: 'google agenda calendrier rendez-vous synchronisation gcal' },
   { label: 'Assistant IA', tab: 'integrations', where: 'Intégrations', keys: 'ia intelligence anthropic claude note reformulation' },
   { label: 'Signature électronique (DocuSign)', tab: 'integrations', where: 'Intégrations', keys: 'docusign signature contrat électronique' },
