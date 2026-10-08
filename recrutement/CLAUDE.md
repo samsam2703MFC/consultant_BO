@@ -558,11 +558,50 @@
   trois propositions (plein cadre, éditorial, bandeau) — ne pas ressortir les
   deux autres. Elle décale toutes les pages du complet d'une unité (`cov`) ;
   la synthèse 1 page n'en a pas.
-- **Deux entrées** : les boutons « Dossier complet » / « Dossier 1 page » sur
-  l'écran Implantations, et « 🖨 Dossier complet » / « 🖨 1 page » sur chaque
-  ligne d'Emplacements (colonne de largeur fixe, présente même sans dossier,
-  pour que le badge de statut reste aligné). Emplacements charge le dossier
-  complet à la demande (`getImplantation`) et ouvre le même composant.
+- **Deux entrées** : les boutons « Dossier complet » / « Dossier 1 page » /
+  « Dossier type » sur l'écran Implantations, et « 🖨 Dossier complet » /
+  « 🖨 1 page » / « 🖨 Type » sur chaque ligne d'Emplacements (colonne de
+  largeur fixe, présente même sans dossier, pour que le badge de statut reste
+  aligné). Emplacements charge le dossier complet à la demande
+  (`getImplantation`) et ouvre le même composant.
+
+## Dossier type (première présentation au candidat) et projection sur 3 ans
+
+- Annotations client sur un dossier imprimé (oct. 2026) : « dans une première
+  présentation, je simplifierai le dossier ; l'étude complète du marché, ils la
+  reçoivent dans le DIP et aux étapes suivantes. En revanche, pouvoir se
+  projeter sur 3 ans est essentiel. » D'où `mode="type"` de `DossierImpl` —
+  **même objet `c`, mêmes chiffres**, troisième forme du même document, jamais
+  un second composant.
+- Ce qui change : couverture **« L'Atelier By — Franchisé »** (kicker
+  « Dossier franchisé »), pas de nom de lieu ni d'adresse — l'implantation qui a
+  servi de base n'est dite qu'en petit, en « Hypothèses de calcul » ; **pas** de
+  page Implantation, **pas** de Catalogue des postes, **pas** d'annexes (études
+  de marché comprises), **pas** de bloc « Fournisseurs imposés » (neuf lignes
+  « à nommer au dossier » n'apprennent rien au candidat). Pied de page
+  « Dossier type · première présentation ». Les numéros de pages sont calculés
+  (`pg`, pages absentes = 0), jamais écrits en dur.
+- **Compte d'exploitation sur trois ans** (dans le complet ET le type) : la
+  colonne « € / mois » a cédé sa place à Année 1 · 2 · 3, à côté du Plan.
+  Montée en charge = la règle de l'étude de marché, `RAMPE_PCT` dans
+  `implref.ts` (70 % · 80 % · 90 % du CA plan, le plan dès la 4ᵉ année).
+  `calculerDossier` produit `annees[]` par la **même** fonction `structure()`
+  que le référentiel et le retenu : les % suivent le CA de l'année ; le loyer
+  du bail, les réels saisis en € et la charge financière restent fixes.
+- Les quatre annotations sur le **référentiel** (poste « Droits de marque,
+  d'entrée » ; P&L « Royalties franchise & assistance » = UNE ligne à 3,5 %
+  sur la clé `royalties_pct`, plus de `assistance_pct` ; « Marketing
+  national » ; sous-total « Disponible pour le gérant ») sont dans les défauts
+  (`crm_loc_seed_ref`, `crm_loc_pnl_default`) ET reprises une fois sur la base
+  existante par `crm_loc_ref_renames_2026_10()` (drapeau
+  `impl_ref_renames_2026_10`, appelée après `crm_loc_seed_ref`). Un réel
+  `exploit:assistance_pct` est reporté sur `exploit:royalties_pct` s'il n'y en
+  a pas, sinon retiré et dit dans `error_log`. On ne repasse jamais derrière
+  une correction faite ensuite par le client.
+- La phrase « complément consenti par le réseau si l'apport ne couvre pas
+  l'exigence » sous « Prêt de la marque » est **retirée de tous les dossiers**
+  (décision client, oct. 2026) : la ligne et son montant restent, sans
+  sous-texte. Ne pas la remettre.
 
 ## Retenir le candidat final d'un emplacement
 

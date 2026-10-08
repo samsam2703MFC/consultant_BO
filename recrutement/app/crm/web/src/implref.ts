@@ -124,6 +124,12 @@ export const exploitLibelles = (pnl: ImplPnl | undefined): [string, string][] =>
 
 export const SOURCE_LABEL: Record<ImplOverride['source'], string> = { devis: 'devis', facture: 'facture', estimation: 'estimation' }
 
+/** Montée en charge du réseau — la règle de l'étude de marché : trois ans pour
+ *  arriver au plan, 70 % du CA prévu la première année, 80 % la deuxième, 90 %
+ *  la troisième, le plan à partir de la quatrième. Le dossier projette le
+ *  compte d'exploitation sur ces trois années (demande client, oct. 2026). */
+export const RAMPE_PCT: readonly number[] = [70, 80, 90]
+
 export type PosteCalc = {
   p: ImplRefPoste
   exclu: boolean            // module non activé dans le compteur
@@ -147,6 +153,17 @@ export type PnlCalcItem =
   | { kind: 'soustotal'; key: string; libelle: string; formule: string; refAn: number; retenuAn: number
       /** Termes de la formule « a − b » (clés), pour la réécrire dans une autre langue. */
       a: string; b: string }
+/** Le compte d'exploitation d'UNE année de la montée en charge : le CA de
+ *  l'année, puis chaque rubrique, poste et sous-total par sa clé. Les % du
+ *  référentiel suivent le CA de l'année ; le loyer du bail, les réels saisis
+ *  en € et la charge financière, eux, ne bougent pas. */
+export type AnneeCalc = {
+  n: number                 // 1, 2, 3
+  pct: number               // part du plan (70, 80, 90)
+  caA: number
+  parCle: Record<string, number>   // rubriques, sous-totaux ET postes, en € / an (charges positives)
+  totCharges: number; ebitda: number; finA: number; resultat: number
+}
 export type DossierCalc = {
   surface: number; labo: number; caA: number; caM: number
   postes: PosteCalc[]
@@ -157,6 +174,7 @@ export type DossierCalc = {
   pnl: PnlCalcItem[]        // la structure : rubriques + sous-totaux, dans l'ordre
   totChargesRef: number; ebitdaRef: number   // ce que donnerait le référentiel seul
   loyerA: number; totCharges: number; ebitda: number; finA: number; resultat: number
+  annees: AnneeCalc[]       // la projection sur trois ans (RAMPE_PCT), mêmes règles que le plan
   nbAffines: number         // combien de lignes (postes + exploitation) portent une surcharge
 }
 
@@ -207,48 +225,71 @@ export function calculerDossier(d: Implantation): DossierCalc {
   const bail = (num(v.loyer_mensuel) + num(v.charges_mensuelles)) * 12
   const bailRenseigne = v.loyer_mensuel != null && String(v.loyer_mensuel) !== '' && num(v.loyer_mensuel) > 0
   const items = d.reseau.pnl?.items ?? []
+  /** Une ligne d'exploitation pour un CA donné : le % réseau (référentiel), ou
+   *  le retenu — surcharge en % (suit le CA) ou en € (fixe) — ; le loyer du bail
+   *  est fixe quel que soit le CA. */
+  const ligneAn = (p: PnlPoste, caX: number, retenu: boolean): number => {
+    const pctAn = caX * num(p.pct) / 100
+    if (p.special === 'loyer') return bailRenseigne ? bail : pctAn
+    const o = retenu ? (ovr['exploit:' + p.key] ?? null) : null
+    return o ? (o.unit === 'pct' ? caX * o.valeur / 100 : o.valeur) : pctAn
+  }
+  /** Toute la structure (rubriques, postes, sous-totaux) valorisée pour un CA :
+   *  UNE fonction pour le référentiel, le retenu et chaque année de la montée en
+   *  charge — trois calculs qui ne peuvent donc pas diverger. */
+  const structure = (caX: number, retenu: boolean) => {
+    const parCle: Record<string, number> = {}
+    const rubTot: Record<string, number> = {}
+    const subTot: Record<string, number> = {}
+    let tot = 0
+    for (const it of items) {
+      if (it.kind === 'rubrique') {
+        let r = 0
+        for (const p of it.postes) { const x = ligneAn(p, caX, retenu); parCle[p.key] = x; r += x }
+        rubTot[it.key] = r; parCle[it.key] = r; tot += r
+      } else {
+        const a = it.a === 'ca' ? caX : (subTot[it.a] ?? caX)
+        const b = it.b === 'all' ? Object.values(rubTot).reduce((s, x) => s + x, 0) : (rubTot[it.b] ?? 0)
+        subTot[it.key] = a - b; parCle[it.key] = a - b
+      }
+    }
+    return { parCle, tot }
+  }
+  const R = structure(caA, false)
+  const T = structure(caA, true)
   const exploit: ExploitCalc[] = []
   const pnl: PnlCalcItem[] = []
-  const rubTot: Record<string, { ref: number; retenu: number }> = {}
-  const subTot: Record<string, { ref: number; retenu: number }> = {}
-  let totChargesRef = 0, totCharges = 0, loyerA = 0
+  let loyerA = 0
   for (const it of items) {
     if (it.kind === 'rubrique') {
       const lignes: ExploitCalc[] = it.postes.map((p) => {
         const refPct = num(p.pct)
-        const pctAn = caA * refPct / 100
-        if (p.special === 'loyer') {
-          const an = bailRenseigne ? bail : pctAn
-          loyerA += an
-          return { k: p.key, lib: p.libelle, refPct, refAn: an, retenuAn: an, ovr: null, poste: p, duBail: bailRenseigne }
-        }
+        if (p.special === 'loyer') { loyerA += T.parCle[p.key]; return { k: p.key, lib: p.libelle, refPct, refAn: R.parCle[p.key], retenuAn: T.parCle[p.key], ovr: null, poste: p, duBail: bailRenseigne } }
         const o = ovr['exploit:' + p.key] ?? null
-        const retenuAn = o ? (o.unit === 'pct' ? caA * o.valeur / 100 : o.valeur) : pctAn
         if (o) nbAffines++
-        return { k: p.key, lib: p.libelle, refPct, refAn: pctAn, retenuAn, ovr: o, poste: p, duBail: false }
+        return { k: p.key, lib: p.libelle, refPct, refAn: R.parCle[p.key], retenuAn: T.parCle[p.key], ovr: o, poste: p, duBail: false }
       })
-      const refAn = lignes.reduce((s, x) => s + x.refAn, 0)
-      const retenuAn = lignes.reduce((s, x) => s + x.retenuAn, 0)
-      rubTot[it.key] = { ref: refAn, retenu: retenuAn }
-      totChargesRef += refAn; totCharges += retenuAn
       exploit.push(...lignes)
-      pnl.push({ kind: 'rubrique', key: it.key, libelle: it.libelle, lignes, refAn, retenuAn })
+      pnl.push({ kind: 'rubrique', key: it.key, libelle: it.libelle, lignes, refAn: R.parCle[it.key], retenuAn: T.parCle[it.key] })
     } else {
-      const a = it.a === 'ca' ? { ref: caA, retenu: caA } : (subTot[it.a] ?? { ref: caA, retenu: caA })
-      const b = it.b === 'all'
-        ? Object.values(rubTot).reduce((s, x) => ({ ref: s.ref + x.ref, retenu: s.retenu + x.retenu }), { ref: 0, retenu: 0 })
-        : (rubTot[it.b] ?? { ref: 0, retenu: 0 })
-      const val = { ref: a.ref - b.ref, retenu: a.retenu - b.retenu }
-      subTot[it.key] = val
       const nomA = it.a === 'ca' ? "chiffre d'affaires" : (pnl.find((x) => x.key === it.a)?.libelle ?? it.a)
       const nomB = it.b === 'all' ? 'toutes les rubriques' : (pnl.find((x) => x.key === it.b)?.libelle ?? it.b)
-      pnl.push({ kind: 'soustotal', key: it.key, libelle: it.libelle, formule: `${nomA} − ${nomB}`, refAn: val.ref, retenuAn: val.retenu, a: it.a, b: it.b })
+      pnl.push({ kind: 'soustotal', key: it.key, libelle: it.libelle, formule: `${nomA} − ${nomB}`, refAn: R.parCle[it.key], retenuAn: T.parCle[it.key], a: it.a, b: it.b })
     }
   }
+  const totChargesRef = R.tot
+  const totCharges = T.tot
   const ebitdaRef = caA - totChargesRef
   const ebitda = caA - totCharges
   const finA = charge * 12
   const resultat = ebitda - finA
+  // La montée en charge : le même calcul, sur le CA de chaque année.
+  const annees: AnneeCalc[] = RAMPE_PCT.map((pct, i) => {
+    const caX = caA * pct / 100
+    const S = structure(caX, true)
+    const eb = caX - S.tot
+    return { n: i + 1, pct, caA: caX, parCle: S.parCle, totCharges: S.tot, ebitda: eb, finA, resultat: eb - finA }
+  })
 
-  return { surface, labo, caA, caM, postes, provisionRef, provision, budgetRef, budget, credit, leasing, apport, pret, charge, endet, exploit, pnl, totChargesRef, ebitdaRef, loyerA, totCharges, ebitda, finA, resultat, nbAffines }
+  return { surface, labo, caA, caM, postes, provisionRef, provision, budgetRef, budget, credit, leasing, apport, pret, charge, endet, exploit, pnl, totChargesRef, ebitdaRef, loyerA, totCharges, ebitda, finA, resultat, annees, nbAffines }
 }
