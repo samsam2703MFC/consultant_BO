@@ -10245,7 +10245,30 @@ try {
             $absents = array_values(array_diff(['leads_retrieval', 'pages_manage_metadata', 'pages_show_list', 'pages_read_engagement', 'pages_manage_ads'], $scopes));
             $notes = []; $alerte = false;
             $exp = (int) ($info['expires_at'] ?? 0);
-            if ($exp <= 0) $notes[] = "N'expire jamais.";
+            // Jeton d'utilisateur à durée courte (Explorateur de l'API Graph :
+            // une ou deux heures) : le CRM le prolonge lui-même avec la clé
+            // secrète de l'app (60 jours) AVANT d'en tirer le jeton de la Page,
+            // qui n'expire alors plus. Tiré du jeton court, le jeton de Page
+            // mourait avec lui le soir même — et l'étape « Étendre » du
+            // débogueur de Meta s'oubliait facilement.
+            $prolonge = false;
+            if ($type !== 'PAGE' && $exp > 0) {
+                $l = meta_graph('GET', 'oauth/access_token', ['grant_type' => 'fb_exchange_token', 'client_id' => $appId,
+                    'client_secret' => $secret, 'fb_exchange_token' => $jeton]);
+                $long = $l['ok'] ? trim((string) ($l['data']['access_token'] ?? '')) : '';
+                if ($long !== '') {
+                    $jeton = $long;
+                    $prolonge = true;
+                    $exp = isset($l['data']['expires_in']) ? time() + (int) $l['data']['expires_in'] : 0;
+                }
+            }
+            if ($type !== 'PAGE') {
+                // Ce qui compte est le jeton de PAGE qu'on va en tirer : son
+                // expiration est dite à l'étape suivante.
+                if ($prolonge) $notes[] = 'Prolongé par le CRM' . ($exp > 0 ? ' jusqu\'au ' . date('d/m/Y', $exp) : '') . ' pour en tirer un jeton de Page durable.';
+                elseif ($exp > 0) { $notes[] = 'Expire le ' . date('d/m/Y à H:i', $exp) . " — le CRM n'a pas pu le prolonger (clé secrète de l'application ?)."; $alerte = true; }
+                else $notes[] = "N'expire jamais.";
+            } elseif ($exp <= 0) $notes[] = "N'expire jamais.";
             else {
                 $notes[] = 'Expire le ' . date('d/m/Y à H:i', $exp) . '.';
                 if ($exp - time() < 7 * 86400) { $notes[] = "⚠ Dans moins de 7 jours : préférez le jeton d'un utilisateur système, qui n'expire pas."; $alerte = true; }
@@ -10271,7 +10294,14 @@ try {
                 }
                 if ($pt !== $jeton) setting_put('meta_page_token', $pt);
                 $jeton = $pt;
-                $etapes[] = ['titre' => 'Jeton de la Page', 'ok' => true, 'detail' => "Jeton d'utilisateur converti en jeton de la Page « " . (string) ($x['data']['name'] ?? $page) . ' » et enregistré à sa place.'];
+                // C'est CE jeton que le CRM garde : son expiration est la seule
+                // qui compte pour les leads à venir.
+                $dp = meta_graph('GET', 'debug_token', ['input_token' => $pt], $appTok);
+                $pexp = $dp['ok'] ? (int) ($dp['data']['data']['expires_at'] ?? 0) : -1;
+                $etapes[] = ['titre' => 'Jeton de la Page', 'ok' => true, 'alerte' => $pexp > 0,
+                    'detail' => "Jeton d'utilisateur converti en jeton de la Page « " . (string) ($x['data']['name'] ?? $page) . ' » et enregistré à sa place.'
+                        . ($pexp === 0 ? " Il n'expire pas."
+                            : ($pexp > 0 ? ' ⚠ Il expire le ' . date('d/m/Y à H:i', $pexp) . " : collez le jeton d'un utilisateur système, ou vérifiez la clé secrète de l'application." : ''))];
             } elseif (isset($info['profile_id']) && (string) $info['profile_id'] !== $page) {
                 $etapes[] = ['titre' => 'Jeton de la Page', 'ok' => false, 'detail' => "Ce jeton est le jeton d'une autre Page (" . (string) $info['profile_id'] . ", pas $page) — régénérez-le pour la bonne Page, ou corrigez l'ID de la Page."];
                 $fin();

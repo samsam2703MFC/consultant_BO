@@ -296,6 +296,10 @@
   `subscribed_apps` et `leadgen_forms` exigent un jeton de Page. Un jeton créé
   pour une autre app (« Graph API Explorer ») est refusé : sinon tout était vert
   et aucun webhook n'arrivait. L'abonnement de la Page est relu après coup.
+  Un jeton d'utilisateur **court** (Explorateur de l'API Graph, 1-2 h) est
+  d'abord **prolongé par le CRM** (`oauth/access_token`, `fb_exchange_token`,
+  clé secrète de l'app) : le jeton de Page qu'on en tire n'expire alors pas.
+  L'étape « Jeton de la Page » dit l'expiration du jeton réellement gardé.
 - **Adresse de rappel figée** : l'API franchise ne propose son adresse que
   d'une requête https vers un NOM de domaine (jamais l'IP de la sonde) ; le CRM
   ne l'accepte que sur le même domaine que lui, et la **fige** dans
