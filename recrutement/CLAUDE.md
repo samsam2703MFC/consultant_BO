@@ -302,7 +302,14 @@
   `meta_callback_url` au premier « Connecter et tester » réussi. Le rattrapage
   n'utilise QUE cette valeur (il y envoie `cron_token`) : un en-tête Host forgé
   ne peut plus rien détourner. Bloc Meta, `/meta/connect`, `/meta/sync`,
-  `/meta/journal` : **admin seulement**.
+  `/meta/journal` et les destinataires des leads : **ouverts à tout compte
+  connecté** (décision client, oct. 2026 : « laisse tout ouvert »).
+- **Jamais sans administrateur** : un CRM sans administrateur actif était
+  verrouillé (seul un admin nomme un admin — cas d'une équipe d'un seul
+  compte créé « consultant »). `crm_admin_si_aucun()` (appelée par
+  `crm_current_user()` et au login) passe alors le compte connecté
+  administrateur, en base, avec une entrée `role_auto_admin` au journal
+  d'audit. Dès qu'un admin actif existe, rien ne change.
 - **Emplacement** : une réponse explicite (« quel emplacement ? ») l'emporte
   TOUJOURS sur la ville du profil ; retenue seulement si elle désigne UN seul
   emplacement publié (nom, ville, début de nom en mot entier — « Ath » n'est

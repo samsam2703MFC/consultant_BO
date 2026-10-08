@@ -76,7 +76,36 @@ function crm_current_user(): ?array
     $st = db()->prepare('SELECT id, email, name, role FROM crm_users WHERE id = ? AND active = 1 LIMIT 1');
     $st->execute([(int) $_SESSION['crm_user_id']]);
     $u = $st->fetch();
-    return $u ?: null;
+    return $u ? crm_admin_si_aucun($u) : null;
+}
+
+/**
+ * Un CRM sans aucun administrateur actif est un CRM verrouillé : seuls les
+ * administrateurs gèrent les comptes (Paramètres → Consultants), donc
+ * personne ne pouvait plus en nommer un — c'était le cas d'une équipe d'un
+ * seul compte, créé « consultant » (décision client, oct. 2026). Le compte
+ * connecté le devient alors, de façon durable et tracée dans le journal
+ * d'audit. Dès qu'un administrateur actif existe, rien ne change.
+ */
+function crm_admin_si_aucun(array $u): array
+{
+    if (($u['role'] ?? '') === 'admin') return $u;
+    static $promu = [];
+    $id = (int) $u['id'];
+    if (!array_key_exists($id, $promu)) {
+        $promu[$id] = false;
+        try {
+            $n = (int) db()->query("SELECT COUNT(*) FROM crm_users WHERE active = 1 AND role = 'admin'")->fetchColumn();
+            if ($n === 0) {
+                db()->prepare("UPDATE crm_users SET role = 'admin' WHERE id = ? AND active = 1")->execute([$id]);
+                audit_log('role_auto_admin', 'user', (string) ($u['email'] ?? ''), ['raison' => 'aucun administrateur actif'],
+                    ['id' => $id, 'name' => (string) ($u['name'] ?? ''), 'email' => (string) ($u['email'] ?? '')]);
+                $promu[$id] = true;
+            }
+        } catch (Throwable $e) { /* rôle inchangé : on ne promeut pas dans le doute */ }
+    }
+    if ($promu[$id]) $u['role'] = 'admin';
+    return $u;
 }
 
 /** Append a row to the access journal. Best-effort — never breaks the request. */
@@ -7596,6 +7625,8 @@ try {
         $_SESSION['crm_user_id'] = (int) $u['id'];
         db()->prepare('UPDATE crm_users SET last_login_at = NOW() WHERE id = ?')->execute([(int) $u['id']]);
         crm_log((int) $u['id'], $email, 'success');
+        // Même règle qu'à chaque requête : sans administrateur actif, ce compte le devient.
+        $u = crm_admin_si_aucun($u);
         audit_log('login', 'user', $email, ['role' => $u['role']], ['id' => (int) $u['id'], 'name' => $u['name'], 'email' => $u['email']]);
         out(['ok' => true, 'user' => ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']]]);
     }
@@ -10168,13 +10199,8 @@ try {
     // les formulaires aussi, l'abonnement « réussit »)… et c'est l'Explorer
     // qui était abonné : aucun webhook ne nous parvenait jamais.
     if ($method === 'POST' && $path === '/meta/connect') {
-        // Admin seulement : on y réécrit le jeton de la Page et on y fige
-        // l'adresse vers laquelle partira le jeton du cron. Le refus porte
-        // une étape lisible : l'écran affiche les étapes, pas le code 403.
-        if ((crm_current_user()['role'] ?? '') !== 'admin') {
-            out(['error' => 'forbidden', 'ok' => false, 'etapes' => [['titre' => 'Accès', 'ok' => false,
-                'detail' => "Réservé à un administrateur : la connexion réécrit le jeton de la Page et fige l'adresse de rappel."]]], 403);
-        }
+        // Ouvert à tout compte connecté (décision client, oct. 2026 : « laisse
+        // tout ouvert », l'équipe tient en un compte).
         $etapes = [];
         $page = (string) setting('meta_page_id');
         $jeton = (string) setting('meta_page_token');
@@ -10317,19 +10343,14 @@ try {
         }
         $fin();
     }
-    // Rattrapage et journal : administrateur seulement, comme le bloc qui les
-    // appelle (Paramètres → Intégrations) et « Connecter et tester ». Le
-    // rattrapage envoie le jeton du cron ; le journal liste nom, e-mail et
-    // téléphone de leads qui ne sont parfois sur aucune fiche (« sans_email »).
-    // Le refus garde la forme attendue par l'écran : `ok` + `error`, `leads`.
+    // Rattrapage et journal : ouverts à tout compte connecté, comme le bloc
+    // qui les appelle (décision client, oct. 2026).
     if ($method === 'POST' && $path === '/meta/sync') {
-        if ((crm_current_user()['role'] ?? '') !== 'admin') out(['ok' => false, 'error' => 'Réservé à un administrateur.'], 403);
         $b = body();
         out(meta_rattrapage(max(1, min(90, (int) ($b['jours'] ?? 7)))));
     }
     // Journal des leads reçus (table de l'API franchise, même base).
     if ($method === 'GET' && $path === '/meta/journal') {
-        if ((crm_current_user()['role'] ?? '') !== 'admin') out(['error' => 'forbidden', 'leads' => []], 403);
         $cols = 'leadgen_id, status, via, form_name, campaign_name, ad_name, platform, name, email, error, created_time, received_at';
         try {
             $rows = db()->query("SELECT $cols, phone FROM fl_meta_leads ORDER BY received_at DESC LIMIT 60")->fetchAll();
@@ -10868,21 +10889,10 @@ try {
     if ($method === 'PUT' && $path === '/settings') {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
-        // Intégration Meta (jetons, adresse de rappel) et destinataires des
-        // demandes de la page franchise : administrateur seulement. Un écran
-        // rechargé renvoie ces champs avec le reste — on les ignore, le reste
-        // de l'enregistrement passe. Mais on le DIT (`ignored`) : un
-        // « Réglages enregistrés » sur des jetons jetés en silence enverrait
-        // le consultant tester une connexion qui n'a jamais été réglée.
+        // Intégration Meta et destinataires des nouveaux leads : ouverts à
+        // tout compte connecté (décision client, oct. 2026 : « laisse tout
+        // ouvert »). `ignored` reste dans la réponse, toujours vide.
         $ignores = [];
-        if ((crm_current_user()['role'] ?? '') !== 'admin') {
-            foreach (array_keys($b) as $k) {
-                if (str_starts_with((string) $k, 'meta') || in_array($k, ['leadMailTo', 'leadMailEnabled'], true)) {
-                    unset($b[$k]);
-                    $ignores[] = (string) $k;
-                }
-            }
-        }
         if (isset($b['anthropicApiKey']) && trim((string) $b['anthropicApiKey']) !== '') {
             setting_put('anthropic_api_key', trim((string) $b['anthropicApiKey']));
         }
