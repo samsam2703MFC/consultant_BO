@@ -235,7 +235,7 @@ export function FicheCandidat({
         {/* ---- Barre de titre : qui, et les deux gestes de contact ---- */}
         <div style={{ background: '#fff', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 14, flex: '0 0 auto' }}>
           {/* Une seule sortie, le ✕ à droite : « ‹ Parcours » mentait quand la
-              fiche s'ouvrait depuis l'Accueil, un emplacement ou la recherche. */}
+              fiche s'ouvrait depuis un emplacement, la recherche ou un lien. */}
           <span style={{ width: 40, height: 40, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 700, flex: '0 0 auto' }}>{initiales}</span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>

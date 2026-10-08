@@ -41,9 +41,9 @@
 ## Une seule surface pour le parcours : la fiche candidat
 
 - **`FicheCandidat.tsx` est l'UNIQUE endroit** où l'on suit et fait avancer un
-  candidat. Tous les écrans l'ouvrent via `ouvrirParcours(idx)` : Parcours,
-  Candidats par emplacement, Accueil, recherche, barre de commande, lien
-  `#candidat=`. L'ancien tiroir, l'ancienne modale d'étape (`stageModalOpen`,
+  candidat. Tous les écrans l'ouvrent via `ouvrirParcours(idx)` : Parcours
+  (« À traiter » compris), Candidats par emplacement, recherche, barre de
+  commande, lien `#candidat=`. L'ancien tiroir, l'ancienne modale d'étape (`stageModalOpen`,
   `stageStep`), `StageWizard`, `Requalify` ont été **supprimés** : trois
   chemins pour le même geste, et l'arrêt s'y perdait (« je ne sais plus
   arrêter le parcours »). Ne pas en recréer un deuxième.
@@ -66,8 +66,11 @@
   du nom sur la fiche (il était enregistré mais plus montré nulle part — y
   compris « RDV conjoint à planifier » posé par l'immersion).
 - Onglet **Profil** de la fiche = ce que faisait « voir la fiche » dans le
-  tiroir : prénom/nom (renommage serveur), e-mail, téléphone, CP, sexe, âge,
-  couleur agenda, journal d'activité, emplacement visé, impression du suivi.
+  tiroir : prénom/nom (renommage serveur : rendez-vous, messages, documents
+  ET rappels suivent le nouveau nom, à l'écran comme en base — un rappel
+  resté sur l'ancien nom ne s'affichait plus nulle part), e-mail, téléphone,
+  CP, sexe, âge, couleur agenda, journal d'activité, emplacement visé,
+  impression du suivi.
 - **Couches au-dessus de la fiche (240)** : toute fenêtre qu'on peut ouvrir
   pendant qu'elle est affichée doit être à **250 ou plus** — arrêt, renvoi,
   réponses au questionnaire (255), formulaire de rendez-vous (258), « Écrire » (250), Retenir (260),
@@ -149,18 +152,59 @@
 
 ## Écrans (après la simplification d'octobre 2026)
 
-- Barre : **Accueil · Parcours · Emplacements · Documents · Rendez-vous ·
-  Messagerie · Analyse** ; menu du compte : Implantations, Paramètres.
+- Barre : **Parcours · Emplacements · Documents · Rendez-vous · Messagerie ·
+  Analyse** ; menu du compte : Implantations, Paramètres. **Le Parcours est
+  l'écran d'arrivée** (état initial, après connexion ; `#analyse/<tuile>`
+  ouvre l'Analyse).
+- **L'Accueil a été retiré** (oct. 2026, client : « elle ne sert à rien »).
+  Salutation, quatre compteurs et panneau Rendez-vous sont abandonnés pour de
+  bon : les e-mails non lus sont la pastille de l'onglet Messagerie, les
+  rendez-vous ont leur écran. Ne pas le recréer. Ce qui servait — « Actions
+  requises » — est devenu le filtre **« À traiter »** du Parcours.
 - **Parcours** absorbe l'ancien **Répertoire** (recherche nom/e-mail/tél/lieu/
-  notes, « ✉ Écrire à ces N ») et les anciennes **Archives** (périmètre
-  « Arrêtés » : dossiers clos ou auto-archivés). L'impression d'un dossier et
-  de sa correspondance se fait depuis la fiche (onglet Profil).
+  notes, « ✉ Écrire à ces N »), les anciennes **Archives** (périmètre
+  « Arrêtés » : dossiers clos ou auto-archivés) et l'ancien **Accueil**
+  (périmètre « À traiter »). L'impression d'un dossier et de sa
+  correspondance se fait depuis la fiche (onglet Profil).
+- **« À traiter »** : premier filtre du Parcours (le défaut reste « En
+  cours »), compteur à la couleur d'accent dès qu'il n'est pas vide. Dossiers
+  ouverts (ni clos ni auto-archivés) ayant au moins un motif, **déduit,
+  jamais saisi** (`motifATraiter`, `data.ts`) : **Nouveau** (lead à appeler,
+  `estNouveauLead`) · **Rappel échu** (rappel ouvert dû avant ce soir) ·
+  **Bloqué** (`waiting` sur une étape bloquante) · **Sans e-mail**. Ordre fixe,
+  quel que soit le tri : nouveaux (le plus ancien d'abord), rappels (le plus
+  en retard d'abord), blocages, sans e-mail — les boutons de tri y cèdent la
+  place à cette phrase. Lieu, recherche et « ✉ Écrire à ces N » y marchent
+  comme ailleurs. Pas de croix : un dossier en sort par le geste qu'il attend
+  (appel, note, e-mail, étape, rappel, arrêt). Arriver sur le Parcours relit
+  `/state` (`rafraichirATraiter`) — **gardé par `authRef`** : écran
+  d'arrivée, l'effet tourne au chargement, avant la session ; une lecture
+  partie avant celle de `[auth]` lui faisait répondre « inchangé » et la
+  sauvegarde automatique ne se débloquait jamais. Barre de commande :
+  « À traiter ».
+- **Une seule horloge** (`horloge`, remise à l'heure à l'arrivée sur le
+  Parcours puis chaque minute) : les motifs sont calculés UNE fois
+  (`motifs`, mémorisé) et lus par la pastille, la liste, son titre, les
+  badges et la colonne Rappel. Chacun sa `Date.now()`, la pastille disait
+  « 5 » au-dessus de « 4 dossiers à traiter » après minuit.
+- Quitter l'Analyse retire `#analyse/<tuile>` de l'adresse (`replaceState`) :
+  sinon chaque rechargement rouvrait la tuile au lieu du Parcours.
+- **Badge de motif** sur CHAQUE ligne du Parcours, tous périmètres : UN badge
+  (Nouveau > Rappel échu > Bloqué > Sans e-mail) dans sa colonne de 84 px
+  (`MOTIF_COL`, `flex: '0 0 auto'`) entre le nom et la pastille de
+  questionnaire, vide quand il n'y a rien — les lignes restent alignées. Un
+  rappel dû plus tard dans la journée n'est pas « échu » : son badge dit
+  l'heure (« Rappel 17:00 »), comme la colonne Rappel de la même ligne, et
+  « Rappel échu » une fois l'heure passée. Un
+  nouveau lead dit sous ses pastilles d'où il vient et depuis quand il attend
+  (« Facebook · arrivé il y a 3 h », `origineLead`, `ilYa`). Sous 900 px la
+  ligne se replie (`.crm-prow`, `styles.css`) : nom, motif, questionnaire et
+  rappel en haut, pastilles dessous.
 - **Emplacements** = un onglet, deux vues (`VuesLieux`) : « Candidats par
   emplacement » (vue `locations`, ex-« Par localisation ») et « Gérer les
   emplacements » (vue `emplacements`).
-- **Accueil** = compteurs, Actions requises, un seul panneau Rendez-vous. Les
-  six indicateurs (`Indicateurs`, `Dashboard.tsx`) ouvrent l'écran **Analyse**
-  (route de tuile `#analyse/<tuile>`).
+- **Analyse** s'ouvre sur les six indicateurs (`Indicateurs`, seul contenu
+  restant de `Dashboard.tsx`), route de tuile `#analyse/<tuile>`.
 - **Documents** : on y génère et on y classe ; les modèles se créent et se
   modifient UNIQUEMENT dans Paramètres → Documents & mise en page (l'ancien
   second éditeur a été supprimé).
@@ -184,7 +228,8 @@
   récente des trois dates), lue par la ligne du Parcours, le filtre Dormants
   et la fiche. Le badge de fraîcheur garde sa propre règle (client).
 - Parcours : deux tris seulement (Immobilité, Prochain rappel), chacun dans
-  son sens naturel ; le filtre Lieu remplace l'ancien tri par lieu.
+  son sens naturel ; le filtre Lieu remplace l'ancien tri par lieu. « À
+  traiter » n'a pas de tri : son ordre est celui des motifs.
 
 ## Une seule liste de campagnes
 
@@ -273,20 +318,43 @@
   « Lead déjà suivi — étape x/y » (ou arrêté, avec date et motif).
 - Mod_php en production : `POST /meta/leads` ferme la réponse à la main
   (Content-Length, Connection: close, tampons vidés) avant de traiter.
+- **Campagne Facebook → emplacement** (demande client) : dans « 🎯 Campagnes »,
+  chaque campagne porte son **ID campagne Facebook** (`meta_campaign_id`,
+  chiffres seuls, unique parmi les campagnes actives — 409 sinon, avec
+  « Reprendre ses leads ici » quand l'autre n'est que la campagne créée par un
+  premier lead) et ses **magasins** (`crm_campaign_emplacements`). Un lead Meta
+  trouve son emplacement dans cet ordre (`fl_meta_traiter`) : a. sa réponse à la
+  question d'emplacement (parmi les magasins de la campagne, puis les
+  emplacements publiés) — elle l'emporte toujours ; b. la campagne n'a qu'UN
+  magasin libre → celui-là ; c. plusieurs → la ville du profil départage, entre
+  eux seulement ; d. aucun magasin → la ville parmi les emplacements publiés ;
+  e. sinon « En attente », avec une note qui le dit. Le choix venu de la
+  campagne passe par `zoneForcee` (accepté même hors page franchise, jamais
+  pour un emplacement archivé/attribué) ; une fiche déjà suivie n'est jamais
+  déplacée. La pastille de la ligne dit où iront ses leads.
+- Relier une campagne à son magasin **après coup** rattache ses leads restés
+  « En attente » (`campaign_route_leads`), seulement quand la sauvegarde la fait
+  passer à UN magasin, seulement les fiches arrivées d'elles-mêmes, et pas
+  celles dont la demande nommait un autre lieu — elles sont nommées, pas
+  oubliées. Note dans le fil, journal, `state_rev`.
+- Sans `ads_management`, Meta ne rend pas la campagne du lead : la note de la
+  fiche le dit (« emplacement non déduit de la campagne »).
 - `meta_graph.php` existe en **deux copies identiques** (CRM `lib/` et API
   franchise) : `tools/check-traduction.sh` le vérifie. Tests locaux : variable
   d'environnement `META_GRAPH_BASE` vers un faux serveur Graph.
 
 ## Suivi des leads entrants par les consultants
 
-- **« Nouveau lead à appeler »** en tête de **Accueil → Actions requises**
-  (`estNouveauLead`, `Dashboard.tsx`) — déduit, jamais saisi : dossier ouvert à
-  l'étape 1, arrivé de lui-même il y a moins de 30 jours (`crm_candidates.lead_at`,
-  posé par l'API franchise à la création ET à chaque nouvelle demande ; à défaut
+- **« Nouveau lead à appeler »** = motif **Nouveau**, en tête de **Parcours →
+  « À traiter »** (`estNouveauLead` + `arriveeLead`, `data.ts`, seule
+  implémentation) — déduit, jamais saisi : dossier ouvert à l'étape 1, arrivé
+  de lui-même il y a moins de 30 jours (`crm_candidates.lead_at`, posé par
+  l'API franchise à la création ET à chaque nouvelle demande ; à défaut
   `createdAt` d'une fiche sans auteur), sans rappel ouvert ni mouvement depuis
-  son arrivée (+5 min). « 📞 Traiter » ouvre la fiche ; tout geste l'en sort
-  (appel consigné — `marquerActivite` par le NOM, avant les appels réseau —,
-  note, e-mail libre, étape, arrêt). Pas de croix pour l'écarter.
+  son arrivée (+5 min). Un clic sur la ligne ouvre la fiche ; tout geste l'en
+  sort (appel consigné — `marquerActivite` par le NOM, avant les appels
+  réseau —, note, e-mail libre, étape, rappel, arrêt). Pas de croix pour
+  l'écarter.
 - **E-mail à l'équipe** à chaque lead, avec le lien direct
   `https://…/crm/#candidat=<e-mail>` (`crm_public_url`, retenue par le CRM sur
   une requête authentifiée en https). Destinataires : **« Prévenir à chaque
@@ -359,7 +427,8 @@
 ## Vivant ou dormant (écran Parcours)
 
 - Sur dix contacts, huit ne donnent jamais suite (curiosité, lead mort). Le
-  Parcours les séparait pas : trois filtres — **En cours · Dormants · Tous**.
+  Parcours les séparait pas : trois filtres — **En cours · Dormants · Tous**
+  (encadrés par « À traiter » en tête et « Arrêtés » en fin).
 - La règle est **déduite**, jamais saisie (`estVivant` dans `App.tsx`). Un
   dossier est vivant si **l'un** des trois est vrai :
   1. un rappel ouvert est posé,
@@ -406,10 +475,12 @@
   premier e-mail. En cas d'erreur de lecture on considère qu'il a répondu :
   **on ne clôture jamais dans le doute.**
 - Visible à deux endroits : colonne « Rappel » du Parcours (triable) et
-  carte « Prochaine étape » de la fiche. Le bloc « Ma journée » de l'Accueil
-  a été retiré (il doublait le Parcours et la fiche) ; les rappels échus
-  restent dans « Actions requises », où « 📞 Traiter » ouvre la fiche —
-  un rappel se solde par une action, pas par une croix.
+  carte « Prochaine étape » de la fiche. Les rappels échus (ou du jour)
+  remontent en plus dans **Parcours → « À traiter »** (badge « Rappel échu »,
+  ou « Rappel HH:MM » tant que l'heure n'est pas passée ; le plus en retard
+  d'abord) ; un clic ouvre la fiche, où « 📞 Appel » le
+  solde — un rappel se solde par une action, pas par une croix. (L'ancien
+  Accueil, et son bloc « Ma journée », ont été retirés.)
 
 ## SMS (SMSAPI)
 

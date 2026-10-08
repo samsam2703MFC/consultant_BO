@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { metaConnect, metaSync, metaJournal, getSettings, type MetaEtape, type MetaBilan, type MetaLeadLog, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse } from './api'
+import { metaConnect, metaSync, metaJournal, getSettings, type MetaEtape, type MetaBilan, type MetaLeadLog, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
@@ -400,7 +400,32 @@ function PortalBlock({ settings, onSaved, stageNames }: { settings: AiSettings; 
 }
 
 /* ---------------- Campagnes marketing (crm_campaigns) : entité complète ---------------- */
-type CampRow = Campaign & { _new?: boolean }
+/** `_note` : le retour du dernier enregistrement de CETTE ligne (leads rattachés,
+ *  ID Facebook refusé…), affiché sous elle ; `reprendre` : la campagne qui
+ *  détient déjà l'ID et peut être reprise ici (bouton « Reprendre ses leads ici »). */
+type CampRow = Campaign & { _new?: boolean; _note?: { ok: boolean; text: string; reprendre?: CampaignConflict } }
+
+/** Une liste de noms lisible : les huit premiers, puis le compte. */
+const nomsLisibles = (n: string[]) => (n.length <= 8 ? n.join(', ') : `${n.slice(0, 8).join(', ')} et ${n.length - 8} autre${n.length - 8 > 1 ? 's' : ''}`)
+/** Ce que l'enregistrement d'une campagne a fait de ses leads déjà reçus — chacun nommé. */
+function bilanCampagne(res: CampaignSave, repriseDe?: string): string {
+  const t: string[] = []
+  const r = res.repris, a = res.rattaches.length, l = res.laisses.length
+  if (repriseDe && res.absorbed) t.push(`« ${repriseDe} » reprise ici${r > 0 ? ` avec ${r} lead${r > 1 ? 's' : ''}` : ''}, puis retirée.`)
+  if (a > 0) t.push(`${a} lead${a > 1 ? 's' : ''} déjà reçu${a > 1 ? 's' : ''} rattaché${a > 1 ? 's' : ''} à ${res.rattacheA} : ${nomsLisibles(res.rattaches)}.`)
+  if (l > 0) t.push(`Reste${l > 1 ? 'nt' : ''} « En attente » — sa réponse ou sa ville désigne un autre lieu, à trancher : ${nomsLisibles(res.laisses)}.`)
+  return t.join(' ')
+}
+/**
+ * App relit /state (et les campagnes) quand l'onglet reprend le focus : même
+ * relecture, tout de suite. Rattacher, reprendre ou détacher des leads fait
+ * avancer state_rev côté serveur ; sans elle, les leads rattachés
+ * n'apparaissaient dans « Candidats par emplacement » qu'au cycle suivant
+ * (60 s), et la sauvegarde suivante de CET onglet prenait un 409 « un autre
+ * consultant… » causé par lui-même. Relire, pas adopter la révision : l'état
+ * en mémoire porte encore `oppId: null` et le réécrirait.
+ */
+const relireEtat = () => window.dispatchEvent(new Event('focus'))
 
 /**
  * Leads sans réponse — une relance, puis une clôture.
@@ -561,31 +586,92 @@ function CampaignsBlock() {
   const [loaded, setLoaded] = useState(false)
   // Emplacements actifs : la « localisation unique » de chaque campagne.
   const [opps, setOpps] = useState<{ id: number; label: string }[]>([])
-  useEffect(() => { getOpportunities().then((l) => setOpps(l.filter((o) => !o.archived).map((o) => ({ id: o.id, label: (o.spot || '').trim() ? `${o.city} — ${o.spot}` : o.city })))) }, [])
+  const [oppsLus, setOppsLus] = useState(false)
+  useEffect(() => { getOpportunities().then((l) => { setOpps(l.filter((o) => !o.archived).map((o) => ({ id: o.id, label: (o.spot || '').trim() ? `${o.city} — ${o.spot}` : o.city }))); setOppsLus(true) }) }, [])
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  useEffect(() => { listCampaigns().then((l) => { setRows(l); setLoaded(true) }) }, [])
-  const patch = (i: number, p: Partial<CampRow>) => setRows((l) => l.map((c, ci) => (ci === i ? { ...c, ...p } : c)))
-  const addRow = () => setRows((l) => [...l, { id: 0, _new: true, name: '', ctype: '', platform: '', startDate: '', endDate: '', spend: 0, emplacementIds: [] }])
+  // ID Facebook tel que lu du serveur : on ne le renvoie que s'il a été modifié
+  // (clé absente = conservé). Le premier lead d'une campagne le remplit tout
+  // seul, peut-être pendant que cet écran est ouvert : l'enregistrer ne doit
+  // pas l'effacer.
+  const metaLu = useRef(new Map<number, string>())
+  const retenirMeta = (l: Campaign[]) => { for (const c of l) metaLu.current.set(c.id, c.metaCampaignId ?? '') }
+  useEffect(() => { listCampaigns().then((l) => { retenirMeta(l); setRows(l); setLoaded(true) }) }, [])
+  // Toute modification efface le retour du dernier enregistrement de la ligne.
+  const patch = (i: number, p: Partial<CampRow>) => setRows((l) => l.map((c, ci) => (ci === i ? { ...c, ...p, _note: undefined } : c)))
+  const addRow = () => setRows((l) => [...l, { id: 0, _new: true, name: '', ctype: '', platform: '', startDate: '', endDate: '', spend: 0, emplacementIds: [], metaCampaignId: '' }])
   const removeRow = async (i: number) => {
     const row = rows[i]
-    if (row.id && !row._new) { const ok = await deleteCampaign(row.id); if (!ok) { setMsg({ ok: false, text: "Suppression impossible." }); return } }
+    if (row.id && !row._new) {
+      // Ses leads restent dans le CRM, sans campagne : ils ne rejoindraient
+      // plus jamais son emplacement. Pour réunir deux campagnes du même ID,
+      // « Reprendre ses leads ici » sur celle qu'on garde.
+      if ((metaLu.current.get(row.id) ?? '') !== '' && !window.confirm(`Supprimer « ${row.name} » ? Ses leads Facebook restent dans le CRM mais ne sont plus rattachés à aucune campagne — ni à son emplacement, ni au coût par lead.\n\nPour la réunir à une autre campagne, saisissez plutôt son ID Facebook sur celle que vous gardez : « Reprendre ses leads ici ».`)) return
+      const ok = await deleteCampaign(row.id); if (!ok) { setMsg({ ok: false, text: "Suppression impossible." }); return }
+      relireEtat()
+    }
     setRows((l) => l.filter((_, ci) => ci !== i))
   }
   const total = rows.reduce((s, c) => s + (Number.isFinite(c.spend) ? c.spend : 0), 0)
   const eurTot = total.toLocaleString('fr-BE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
+  /** Enregistre une ligne. L'ID Facebook ne part que s'il a changé (ou pour une
+   *  reprise, qui porte sur lui). */
+  const enregistrer = (c: CampRow, absorbCampaignId?: number) => {
+    const meta = (c.metaCampaignId ?? '').replace(/\s+/g, '')
+    const metaChange = c._new || absorbCampaignId != null || meta !== (metaLu.current.get(c.id) ?? '')
+    return saveCampaign(c._new ? null : c.id, { name: c.name, ctype: c.ctype, platform: c.platform, startDate: c.startDate, endDate: c.endDate, spend: c.spend, emplacementIds: c.emplacementIds ?? (c.emplacementId != null ? [c.emplacementId] : []), ...(metaChange ? { metaCampaignId: meta } : {}), ...(absorbCampaignId != null ? { absorbCampaignId } : {}) })
+  }
+  /** La ligne après son enregistrement : le bilan des leads en cas de succès ;
+   *  sinon telle qu'on l'a saisie (rien ne se perd), avec la raison. */
+  const apres = (c: CampRow, res: CampaignSave, repriseDe?: string): CampRow => {
+    if (res.campaign) {
+      retenirMeta([res.campaign])
+      const t = bilanCampagne(res, repriseDe)
+      return t ? { ...res.campaign, _note: { ok: true, text: t } } : res.campaign
+    }
+    return { ...c, _note: { ok: false, text: res.message || "Cette campagne n'a pas pu être enregistrée.", reprendre: res.conflict?.absorbable ? res.conflict : undefined } }
+  }
+  const touche = (res: CampaignSave) => res.rattaches.length > 0 || res.absorbed != null
   const save = async () => {
     setSaving(true); setMsg(null)
     const toSave = rows.filter((c) => c.name.trim() !== '')
-    let ok = true
+    let ok = true, etat = false
     const saved: CampRow[] = []
     for (const c of toSave) {
-      const res = await saveCampaign(c._new ? null : c.id, { name: c.name, ctype: c.ctype, platform: c.platform, startDate: c.startDate, endDate: c.endDate, spend: c.spend, emplacementIds: c.emplacementIds ?? (c.emplacementId != null ? [c.emplacementId] : []) })
-      if (res) saved.push(res); else ok = false
+      const res = await enregistrer(c)
+      if (!res.campaign) ok = false
+      if (touche(res)) etat = true
+      saved.push(apres(c, res))
     }
     setSaving(false)
-    if (ok) { setRows(saved); setMsg({ ok: true, text: 'Campagnes enregistrées — reprises dans la page Analyse.' }) }
-    else { const fresh = await listCampaigns(); setRows(fresh); setMsg({ ok: false, text: "Certaines campagnes n'ont pas pu être enregistrées." }) }
+    setRows(saved)
+    if (etat) relireEtat()
+    setMsg(ok ? { ok: true, text: 'Campagnes enregistrées — reprises dans la page Analyse.' } : { ok: false, text: "Certaines campagnes n'ont pas pu être enregistrées — voir la ligne concernée." })
+  }
+  /** « Reprendre ses leads ici » : l'ID Facebook est déjà celui d'une campagne
+   *  sans coût ni magasin (créée par son premier lead) — ses leads passent sur
+   *  cette ligne, l'autre est retirée de la liste. */
+  const reprendre = async (i: number) => {
+    const c = rows[i]
+    const k = c._note?.reprendre
+    if (!k) return
+    setSaving(true); setMsg(null)
+    const res = await enregistrer(c, k.id)
+    setSaving(false)
+    setRows((l) => l.map((r, ri) => (ri === i ? apres(r, res, k.name) : r)).filter((r) => !(res.absorbed != null && r.id === res.absorbed)))
+    if (touche(res)) relireEtat()
+  }
+  /** Où vont les leads d'une campagne Facebook : la même règle que le serveur
+   *  (emplacements actifs seulement). Un seul = certain ; plusieurs = c'est le
+   *  lead qui tranche ; aucun = « En attente ». */
+  const destination = (c: CampRow): { text: string; bg: string; fg: string; title: string } => {
+    const actifs = (c.emplacementIds ?? (c.emplacementId != null ? [c.emplacementId] : [])).filter((id) => opps.some((o) => o.id === id))
+    if (actifs.length === 1) {
+      const lieu = opps.find((o) => o.id === actifs[0])?.label ?? ''
+      return { text: `→ ${lieu}`, bg: '#E7F2EA', fg: '#1A6629', title: `Les leads de cette campagne rejoignent ${lieu}. Ceux déjà reçus « En attente » le rejoignent à l'enregistrement qui relie ce magasin — sauf si leur réponse (ou leur ville) désigne un autre lieu : ils sont alors nommés, à trancher.` }
+    }
+    if (actifs.length === 0) return { text: 'aucun magasin : leads « En attente »', bg: '#FBF1E2', fg: '#8F5A12', title: "Ajoutez un magasin à la campagne : ses leads le rejoindront, ceux déjà reçus aussi — sauf si leur réponse (ou leur ville) désigne un autre lieu." }
+    return { text: `${actifs.length} magasins : la réponse ou la ville tranche`, bg: '#F1ECE4', fg: '#5C5950', title: 'Plusieurs magasins : un lead ne rejoint un emplacement que si sa réponse (ou sa ville) en désigne un seul.' }
   }
   return (
     <Section icon="🎯" title="Campagnes" subtitle="Toutes les campagnes de recrutement : coût, plateforme, dates, magasins — l'Analyse en tire le coût par lead et le total des coûts." status={<Dot on={rows.length > 0} />}
@@ -632,6 +718,32 @@ function CampaignsBlock() {
                 {opps.filter((o) => !(c.emplacementIds ?? []).includes(o.id)).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
               </select>
             </div>
+            {/* Campagne Facebook / Instagram : son ID relie ses leads à CETTE
+                campagne, donc à son emplacement. */}
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <label style={{ fontSize: '11px', color: '#8A847C', fontWeight: 600 }} title="Ads Manager → colonne « ID de la campagne »">ID campagne Facebook</label>
+              <input style={{ ...input, width: 210, fontVariantNumeric: 'tabular-nums' }} inputMode="numeric" value={c.metaCampaignId ?? ''}
+                onChange={(e) => patch(i, { metaCampaignId: e.target.value })} placeholder="ex. 120210000000000000" />
+              {/* Destination des leads dans SA colonne de largeur fixe (règle d'interface). */}
+              <span style={{ flex: '0 0 auto', width: 330, display: 'flex' }}>
+                {(c.metaCampaignId ?? '').trim() !== '' && oppsLus && (() => {
+                  const d = destination(c)
+                  return <span title={d.title} style={{ fontSize: '11.5px', fontWeight: 600, background: d.bg, color: d.fg, borderRadius: 999, padding: '4px 11px', lineHeight: 1.35 }}>{d.text}</span>
+                })()}
+              </span>
+            </div>
+            <p style={{ ...lcHint, margin: 0 }}>Ads Manager → colonne « ID de la campagne ». Rempli tout seul par le premier lead reçu.</p>
+            {c._note && (
+              <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap', fontSize: '12px', fontWeight: 500, color: c._note.ok ? '#1A6629' : '#9B2C2C' }}>
+                <span style={{ flex: '1 1 320px' }}>{c._note.ok ? '✓ ' : '⚠ '}{c._note.text}</span>
+                {c._note.reprendre && (
+                  <button style={{ ...lcMini, color: ACCENT, flex: '0 0 auto' }} disabled={saving} onClick={() => reprendre(i)}
+                    title={`Les ${c._note.reprendre.leads} lead(s) de « ${c._note.reprendre.name} » passent sur cette campagne (et rejoignent son magasin s'il est seul), puis « ${c._note.reprendre.name} » est retirée.`}>
+                    Reprendre ses leads ici
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         ))}
       </div>

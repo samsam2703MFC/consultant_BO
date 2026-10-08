@@ -9,18 +9,12 @@ type Group = { icon: string; title: string; view?: string; intro?: string; items
 /** Base de connaissance — « comment fonctionne le CRM », interrogeable. */
 const GUIDE: Group[] = [
   {
-    icon: '🏠', title: 'Accueil', view: 'accueil',
-    intro: "Ce qu'il faut faire aujourd'hui : les actions requises et les rendez-vous.",
-    items: [
-      { q: "À quoi sert la page d'accueil ?", a: "Quatre compteurs (candidats en cours, en attente, RDV du jour, e-mails non lus), les « Actions requises » (rappels échus, étapes bloquées, e-mails manquants) et les rendez-vous à venir. « 📞 Traiter » ouvre la fiche du candidat. Les indicateurs chiffrés sont dans Analyse.", where: 'Onglet Accueil', kw: 'accueil cockpit actions requises rappels journee' },
-      { q: 'Comment chercher une fonction ou un candidat rapidement ?', a: "La barre de recherche en haut cherche dans les candidats, les e-mails, les documents et les modèles. Dans le Parcours, le champ « Chercher » filtre aussi la liste (notes comprises).", where: 'Barre supérieure', kw: 'recherche globale search trouver' },
-    ],
-  },
-  {
     icon: '👤', title: 'Parcours & fiche candidat', view: 'parcours',
-    intro: "Une ligne par candidat ; la fiche, toujours la même, est le seul endroit où l'on fait avancer un dossier.",
+    intro: "L'écran d'arrivée du CRM. Une ligne par candidat ; la fiche, toujours la même, est le seul endroit où l'on fait avancer un dossier.",
     items: [
+      { q: 'Que faut-il faire aujourd’hui ? (« À traiter »)', a: "Le premier filtre du Parcours, « À traiter », liste ce qui attend un geste : les nouveaux leads à appeler (arrivés seuls, page franchise ou Facebook/Instagram, depuis moins de 30 jours, sans rappel ni mouvement), les rappels échus ou du jour, les dossiers bloqués sur une étape, les fiches sans e-mail. Un badge dit le motif sur chaque ligne ; l'ordre est fixe (nouveaux leads, rappels, blocages, e-mails manquants). Pas de croix : un clic ouvre la fiche, et le dossier sort de la liste par le geste qu'il attend — appel consigné, note, e-mail, étape validée, rappel posé ou arrêt. C'est ce que faisait l'ancien Accueil.", where: 'Parcours → À traiter', kw: 'a traiter actions requises nouveau lead appeler rappel echu bloque sans email accueil journee cockpit' },
       { q: 'Que montrent les filtres En cours · Dormants · Tous · Arrêtés ?', a: "En cours = un rappel posé, une étape franchie ou un mouvement depuis moins de 30 jours. Dormants = rien de tout cela. Tous = tous les dossiers ouverts. Arrêtés = les parcours arrêtés ou aboutis (les anciennes Archives) ; la fiche se rouvre d'un clic.", where: 'Parcours', kw: 'vivant dormant arretes archives filtre' },
+      { q: 'Comment chercher une fonction ou un candidat rapidement ?', a: "La barre de recherche en haut cherche dans les candidats, les e-mails, les documents et les modèles. Dans le Parcours, le champ « Chercher » filtre aussi la liste (notes comprises). Ctrl/⌘ + K ouvre la barre de commande, de n'importe quel écran.", where: 'Barre supérieure', kw: 'recherche globale search trouver commande' },
       { q: 'Comment écrire à plusieurs candidats ?', a: "Filtrez la liste (périmètre, lieu, recherche) puis « ✉ Écrire à ces N » : un seul composeur, e-mail ou SMS, dans la langue de chacun. Les candidats sans adresse sont nommés avant l'envoi.", where: 'Parcours → Écrire à ces N', kw: 'groupe diffusion newsletter sms plusieurs repertoire' },
       { q: 'Comment faire avancer un candidat ?', a: "Ouvrez sa fiche : « Valider l'étape » en bas (grisé avec sa raison s'il manque une pièce requise). L'e-mail de l'étape s'affiche en aperçu avant de partir.", where: 'Fiche → Valider l’étape', kw: 'valider etape avancer pipeline' },
       { q: 'Comment consigner un appel ?', a: "« 📞 Appel » dans le fil de la fiche : vous dites ce qui s'est passé (a répondu, en attente, pas de réponse) et le CRM pose la relance suivante.", where: 'Fiche → Fil → Appel', kw: 'appel telephone relance rappel' },

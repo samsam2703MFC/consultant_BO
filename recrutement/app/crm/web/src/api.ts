@@ -448,6 +448,9 @@ export type Campaign = {
   /** Emplacements (magasins) de la campagne — une campagne peut en viser plusieurs. */
   emplacementId?: number | null
   emplacementIds?: number[]
+  /** ID de la campagne dans Ads Manager ('' = aucun) : c'est par lui qu'un lead
+   *  Facebook / Instagram retrouve sa campagne, donc son emplacement. */
+  metaCampaignId?: string
   createdBy?: string; createdAt?: string
 }
 
@@ -480,15 +483,40 @@ export async function listCampaigns(): Promise<Campaign[]> {
     return Array.isArray(d?.campaigns) ? d.campaigns : []
   } catch { return [] }
 }
-export async function saveCampaign(id: number | null, data: Partial<Campaign>): Promise<Campaign | null> {
+/** Résultat d'un enregistrement de campagne.
+ *  · `rattaches` / `laisses` : leads déjà reçus, restés « En attente », qui
+ *    viennent de rejoindre `rattacheA` — ou qui y restent, leur réponse (ou
+ *    leur ville) désignant un autre lieu. Seulement quand CET enregistrement
+ *    fait de la campagne celle d'UN emplacement, ou qu'elle en reprend une autre.
+ *  · `repris` / `absorbed` : leads repris de la campagne `absorbed`, retirée.
+ *  · refus : `message` lisible et, pour un ID Facebook déjà relié ailleurs,
+ *    `conflict` — `absorbable` : elle peut être reprise ici (`absorbCampaignId`). */
+export type CampaignConflict = { id: number; name: string; leads: number; absorbable: boolean }
+export type CampaignSave = {
+  campaign: Campaign | null; rattaches: string[]; laisses: string[]; rattacheA: string
+  repris: number; absorbed: number | null; message?: string; conflict?: CampaignConflict
+}
+const noms = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+export async function saveCampaign(id: number | null, data: Partial<Campaign> & { absorbCampaignId?: number }): Promise<CampaignSave> {
+  const vide: CampaignSave = { campaign: null, rattaches: [], laisses: [], rattacheA: '', repris: 0, absorbed: null }
   try {
     const r = id == null
       ? await apiFetch('/campaigns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
       : await apiFetch(`/campaigns/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
-    if (!r.ok) return null
     const d = await r.json().catch(() => null)
-    return (d && d.campaign) || null
-  } catch { return null }
+    if (!r.ok) {
+      const k = d?.conflict
+      return {
+        ...vide, message: typeof d?.message === 'string' ? d.message : undefined,
+        conflict: k && Number(k.id) > 0 ? { id: Number(k.id), name: String(k.name ?? ''), leads: Number(k.leads) || 0, absorbable: !!k.absorbable } : undefined,
+      }
+    }
+    return {
+      campaign: (d && d.campaign) || null, rattaches: noms(d?.rattaches), laisses: noms(d?.laisses),
+      rattacheA: typeof d?.rattacheA === 'string' ? d.rattacheA : '',
+      repris: Number(d?.repris) || 0, absorbed: Number(d?.absorbed) > 0 ? Number(d.absorbed) : null,
+    }
+  } catch { return vide }
 }
 export async function deleteCampaign(id: number): Promise<boolean> {
   try { const r = await apiFetch(`/campaigns/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }

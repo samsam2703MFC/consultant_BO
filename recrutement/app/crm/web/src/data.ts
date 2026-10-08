@@ -254,20 +254,6 @@ export function avatar(i: number, sz = 36): React.CSSProperties {
   return { width: sz, height: sz, borderRadius: '50%', background: AV[i % AV.length], color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: sz < 32 ? '11px' : '12.5px', fontWeight: 600, flex: '0 0 auto', letterSpacing: '.02em' }
 }
 
-export type Status = { label: string; bg: string; fg: string; dot: string }
-export function status(c: Candidate, stages: Stage[]): Status {
-  // Candidat hors course (parcours arrêté sans aboutir) : « Inactif » prime sur
-  // l'étape où il s'est arrêté — partout où il reste visible.
-  if (isAbandoned(c)) return { label: 'Inactif', bg: '#FBEEEF', fg: '#9B2C2C', dot: '#9B2C2C' }
-  const last = stages.length - 1
-  const idx = clamp(c.stageIdx, stages.length)
-  const stg = stages[idx]
-  if (idx >= last) return { label: 'Ouverture', bg: '#F7EFE6', fg: '#6b4420', dot: '#C9821E' }
-  if (c.waiting && stg.blocking) return { label: 'En attente', bg: '#F9EEF0', fg: '#8D1D2C', dot: '#8D1D2C' }
-  if (idx === 0) return { label: 'Nouveau', bg: '#EFEDF6', fg: '#4B3F7A', dot: '#6C5CC4' }
-  return { label: 'En cours', bg: '#E7F2EA', fg: '#1A6629', dot: '#1A6629' }
-}
-
 /* ------------------------------------------------------------------ *
  * Phases du parcours — des tranches d'étapes nommées et colorées.
  *
@@ -454,4 +440,91 @@ export function bouge(c: Candidate): number {
     return Number.isFinite(t) ? t : 0
   }
   return Math.max(quand(c.stageChangedAt), quand(c.lastActivityAt), quand(c.createdAt))
+}
+
+/** Horodatage de la base (« 2026-10-08 14:03:00 ») en millisecondes ; NaN si absent. */
+const quandMs = (v?: string | null): number => {
+  const brut = (v ?? '').trim()
+  if (!brut) return NaN
+  return new Date(brut.replace(' ', 'T')).getTime()
+}
+
+/* --- Nouveau lead à appeler -------------------------------------------------
+ * Un lead de campagne (page franchise, Facebook, Instagram) arrive à l'étape 1
+ * sans rappel : rien ne le listait nulle part, et dans le Parcours il coulait
+ * en bas, sous les dossiers qu'on travaille. Il n'attend pourtant qu'un appel.
+ * La règle est DÉDUITE, jamais saisie — le dossier en sort de lui-même au
+ * premier geste du consultant : appel consigné, note, e-mail d'étape,
+ * rendez-vous, étape validée, rappel posé, arrêt.
+ *
+ * Une seule implémentation : le filtre « À traiter » du Parcours, son
+ * compteur et son badge la lisent tous. */
+const NOUVEAU_JOURS = 30
+/** Ce que la création elle-même écrit autour de l'arrivée (accusé, langue…)
+ *  n'est pas un geste du consultant. */
+const MARGE_ARRIVEE_MS = 5 * 60 * 1000
+/**
+ * L'heure de sa dernière arrivée par lui-même (page franchise, Meta) : posée
+ * à la création ET quand un dossier suivi refait une demande — il revient
+ * alors dans la file. Fiches d'avant cette date : la création, si la fiche
+ * est arrivée d'elle-même (une fiche encodée au CRM porte son auteur
+ * `created_by` et le drapeau `manual`). NaN = pas un lead entrant.
+ */
+export function arriveeLead(c: Candidate): number {
+  return quandMs(c.leadAt)
+    || (c.manual || (c.createdBy ?? '').trim() ? NaN : quandMs(c.createdAt))
+}
+export function estNouveauLead(c: Candidate, aUnRappel: boolean, now = Date.now()): boolean {
+  if (c.closed || c.autoArchived || c.stageIdx !== 0) return false
+  const arrive = arriveeLead(c)
+  if (!Number.isFinite(arrive) || now - arrive > NOUVEAU_JOURS * 86400000) return false
+  if (aUnRappel) return false
+  // Le moindre mouvement après l'arrivée le sort de la file.
+  const bouge = Math.max(quandMs(c.lastActivityAt) || 0, quandMs(c.stageChangedAt) || 0)
+  return !(bouge > arrive + MARGE_ARRIVEE_MS)
+}
+/** D'où il vient : la plateforme Meta, sinon la page franchise (qui ne pose pas de source). */
+export const origineLead = (c: Candidate): string => (c.source ?? '').trim() || 'Page franchise'
+/** « il y a 3 h » — la durée d'attente d'un lead, en clair. */
+export const ilYa = (t: number, now = Date.now()): string => {
+  const min = Math.max(0, Math.floor((now - t) / 60000))
+  if (min < 1) return "à l'instant"
+  if (min < 60) return `il y a ${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `il y a ${h} h`
+  const j = Math.floor(h / 24)
+  return `il y a ${j} jour${j > 1 ? 's' : ''}`
+}
+
+/* --- À traiter --------------------------------------------------------------
+ * Ce qui attend un geste du consultant, et pourquoi. C'était le panneau
+ * « Actions requises » de l'Accueil ; l'Accueil retiré (« il ne sert à
+ * rien »), la file devient le premier filtre du Parcours. Quatre motifs,
+ * déduits, jamais saisis : pas de croix pour écarter un dossier, il sort
+ * d'ici par le geste qu'il attend (appel, note, e-mail, étape, rappel, arrêt).
+ *
+ * UN motif par dossier, le plus urgent : un nouveau lead n'a par définition
+ * aucun rappel ouvert, et un rappel échu dit déjà qu'il faut ouvrir la fiche
+ * — y ajouter « bloqué » ne changerait rien au geste.
+ */
+export type MotifATraiter = 'nouveau' | 'rappel' | 'bloque' | 'sans_email'
+/** L'ordre de la file : celui qui attend un premier appel d'abord. */
+export const RANG_A_TRAITER: Record<MotifATraiter, number> = { nouveau: 0, rappel: 1, bloque: 2, sans_email: 3 }
+/** Fin de la journée en cours : un rappel du jour est à traiter dès le matin. */
+const finDuJour = (now: number): number => { const d = new Date(now); d.setHours(23, 59, 59, 999); return d.getTime() }
+/** Le rappel ouvert qui tombe le plus tôt — échu, ou dû avant ce soir ? */
+export const rappelEchu = (rappel: { dueAt: string } | null | undefined, now = Date.now()): boolean =>
+  !!rappel && quandMs(rappel.dueAt) <= finDuJour(now)
+/**
+ * Pourquoi ce dossier est à traiter (null = rien à faire). `rappel` = son
+ * prochain rappel ouvert (le plus tôt), s'il en a un. Dossier arrêté ou
+ * auto-archivé : rien — un rappel oublié sur un dossier clos ne le rouvre pas.
+ */
+export function motifATraiter(c: Candidate, stages: Stage[], rappel: { dueAt: string } | null | undefined, now = Date.now()): MotifATraiter | null {
+  if (c.closed || c.autoArchived) return null
+  if (estNouveauLead(c, !!rappel, now)) return 'nouveau'
+  if (rappelEchu(rappel, now)) return 'rappel'
+  if (c.waiting && stages[clamp(c.stageIdx, stages.length)]?.blocking) return 'bloque'
+  if (!(c.email ?? '').trim()) return 'sans_email'
+  return null
 }

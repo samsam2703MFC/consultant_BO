@@ -4,7 +4,8 @@ import {
   initials, docLabel, clamp, avatar, isSuccessClosure, stopStage,
   freshness, freshTip, nowDb,
   isContact, basculeIdx,
-  normalizePhases, DEFAULT_PHASES, lireCreneau, STATUTS_GARDER, GARDER_AUCUN, bouge } from './data'
+  normalizePhases, DEFAULT_PHASES, lireCreneau, STATUTS_GARDER, GARDER_AUCUN, bouge,
+  motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, ilYa, type MotifATraiter } from './data'
 import { dueLabel } from './Priority'
 import { ChoixLangue, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
 import { TraductionsModele } from './Traductions'
@@ -27,7 +28,7 @@ import Emplacements from './Emplacements'
 import Documents from './Documents'
 import { tplStageLinks } from './DocSettings'
 import Appointments from './Appointments'
-import Dashboard, { Indicateurs } from './Dashboard'
+import { Indicateurs } from './Dashboard'
 import GuideCenter from './Guide'
 import Messagerie from './Messagerie'
 import Analytics from './Analytics'
@@ -53,7 +54,7 @@ const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; 
   implantation: { label: 'Implant.', color: '#8A6215', bg: '#F4EFE8' },
   rdv: { label: 'RDV', color: '#2E5FA6', bg: '#EFEDF6' },
 }
-type View = 'accueil' | 'parcours' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations'
+type View = 'parcours' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
@@ -303,7 +304,10 @@ const SANS_LIEU = '\u0000sans-lieu'
 
 export default function App() {
   const [s, setS] = useState<State>({
-    view: 'accueil', openIdx: null, openCand: null, stageModalOpen: false, viewStage: null,
+    // On arrive sur le Parcours : l'Accueil a été retiré (« il ne sert à
+    // rien »), sa file d'actions est devenue le filtre « À traiter ». Un lien
+    // vers une tuile d'Analyse (#analyse/<tuile>) ouvre l'Analyse.
+    view: /^#analyse\//.test(window.location.hash) ? 'analyse' : 'parcours', openIdx: null, openCand: null, stageModalOpen: false, viewStage: null,
     noteDraft: '', notePrivate: true, showClosure: false, closureNote: '', closureReason: '',
     stages: STAGES.map((x) => ({ ...x, docs: x.docs.map((d) => ({ ...d })) })),
     candidates: CANDIDATES.map((c) => ({ ...c, docState: { ...c.docState }, notes: c.notes.map((n) => ({ ...n })) })),
@@ -446,9 +450,9 @@ export default function App() {
         return
       }
       setReminders(rest)
-      // Traiter un rappel change souvent le reste du panneau (un blocage levé,
-      // une étape validée dans la foulée). On relit tout de suite.
-      rafraichirActions()
+      // Traiter un rappel change souvent le reste de la file « À traiter » (un
+      // blocage levé, une étape validée dans la foulée). On relit tout de suite.
+      rafraichirATraiter()
       showFlash(true, `Rappel de ${r?.candidate ?? 'ce candidat'} traité.`)
     })
   }
@@ -681,12 +685,6 @@ export default function App() {
   }, [auth])
   const doLogout = async () => { await logout(); loaded.current = false; setUser(null); setAuth('out') }
 
-  useEffect(() => {
-    if (s.view !== 'parcours') return
-    // Entrer dans le suivi recharge la liste depuis le serveur : les candidats
-    // du formulaire landing y apparaissent aussitôt (bug « ne remontent pas »).
-    if (!editingRef.current) getState().then(applyIfChanged)
-  }, [s.view])
   // À l'ouverture de la modale d'arrêt : proposer l'e-mail si le candidat a une
   // adresse et le SMTP est connecté ; réinitialiser le template.
   useEffect(() => {
@@ -746,24 +744,38 @@ export default function App() {
   editingRef.current = s.openIdx != null || s.openCand != null || s.stageModalOpen || s.showClosure
 
   /**
-   * Rafraîchit ce qui alimente « Actions requises » de l'Accueil, sans
-   * attendre le cycle de 60 secondes.
+   * Rafraîchit ce qui alimente « À traiter » du Parcours, sans attendre le
+   * cycle de 60 secondes.
    *
-   * Le panneau a deux moitiés qui ne vivaient pas au même rythme : les
-   * rappels sont en mémoire et disparaissaient aussitôt traités, mais les
-   * blocages du parcours viennent de /state et restaient affichés jusqu'à la
-   * minute suivante. On voyait donc le compteur mentir après avoir agi.
+   * La file a deux moitiés qui ne vivent pas au même rythme : les rappels
+   * sont en mémoire et disparaissent aussitôt traités, mais les blocages du
+   * parcours et les nouveaux leads viennent de /state et restaient affichés
+   * jusqu'à la minute suivante. On voyait donc le compteur mentir après avoir
+   * agi.
    *
    * Seul /state est rechargé : les campagnes, réglages et annexes n'ont rien
-   * à voir avec ce panneau et coûteraient cinq requêtes pour rien.
+   * à voir avec cette file et coûteraient cinq requêtes pour rien.
    */
-  const rafraichirActions = () => {
+  const rafraichirATraiter = () => {
     if (authRef.current !== 'in' || editingRef.current) return
     void getState().then(applyIfChanged)
   }
-  // Arriver sur l'Accueil relit l'état : on y revient justement pour voir
-  // l'effet de ce qu'on vient de faire ailleurs.
-  useEffect(() => { if (s.view === 'accueil') rafraichirActions() }, [s.view])
+  // Arriver sur le Parcours relit l'état : on y revient justement pour voir
+  // l'effet de ce qu'on vient de faire ailleurs. Le Parcours étant l'écran
+  // d'arrivée, cet effet tourne AU CHARGEMENT, session pas encore vérifiée :
+  // la garde `authRef` de rafraichirATraiter est vitale. Une lecture partie
+  // avant celle de [auth] lui faisait répondre « rien de neuf », la
+  // sauvegarde automatique ne se débloquait jamais et toute saisie se perdait
+  // au rechargement. Ne pas recréer de relecture sans cette garde.
+  useEffect(() => { if (s.view === 'parcours') rafraichirATraiter() }, [s.view])
+  // Le hash d'une tuile (#analyse/<tuile>) ne vit que le temps de l'Analyse.
+  // Quitter l'Analyse par un onglet le laissait dans l'adresse, et chaque
+  // rechargement rouvrait alors la tuile au lieu du Parcours, l'écran
+  // d'arrivée. replaceState : pas d'entrée d'historique, pas de hashchange.
+  useEffect(() => {
+    if (s.view !== 'analyse' && /^#analyse\//.test(window.location.hash))
+      history.replaceState(history.state, '', window.location.pathname + window.location.search)
+  }, [s.view])
   useEffect(() => {
     const onFocus = () => {
       if (authRef.current !== 'in' || editingRef.current) return
@@ -1509,13 +1521,37 @@ export default function App() {
   }, [reminders])
   /** Tri de la liste : par immobilité (défaut), par date de rappel, ou par lieu. */
   const [triCle, setTriCle] = useState<'mouvement' | 'rappel'>('mouvement')
-  /** Périmètre de la liste : ce qu'on travaille, ce qui dort, tout l'ouvert,
-   *  ou les dossiers arrêtés (ex-Archives). */
-  const [portee, setPortee] = useState<'vivants' | 'dormants' | 'tous' | 'arretes'>('vivants')
+  /** Périmètre de la liste : ce qui attend un geste (ex-Accueil), ce qu'on
+   *  travaille, ce qui dort, tout l'ouvert, ou les dossiers arrêtés
+   *  (ex-Archives). */
+  const [portee, setPortee] = useState<'atraiter' | 'vivants' | 'dormants' | 'tous' | 'arretes'>('vivants')
   /** Recherche dans la liste (ex-Répertoire) : nom, e-mail, téléphone, lieu,
    *  et les notes — souvent la seule trace de ce qu'on cherche. */
   const [cherche, setCherche] = useState('')
-  const dansPortee = (c: Candidate) => {
+  /**
+   * L'heure à laquelle « À traiter » est lu. Ses deux règles dépendent de
+   * l'heure (rappel dû avant ce soir, lead de moins de 30 jours) : le
+   * compteur de la pastille, recalculé à chaque rendu, et la liste,
+   * mémorisée, lisaient chacun la leur — après minuit, « À traiter 5 » au-
+   * dessus de « 4 dossiers à traiter ». Une seule horloge pour les deux,
+   * remise à l'heure à l'arrivée sur le Parcours puis chaque minute.
+   */
+  const [horloge, setHorloge] = useState(() => Date.now())
+  useEffect(() => {
+    if (s.view !== 'parcours') return
+    setHorloge(Date.now())
+    const iv = setInterval(() => setHorloge(Date.now()), 60000)
+    return () => clearInterval(iv)
+  }, [s.view])
+  /** Pourquoi chaque dossier attend un geste (null = rien) — règle de
+   *  `data.ts`, calculée UNE fois par dossier, à l'heure `horloge`, pour la
+   *  pastille, la liste, son titre et ses badges. Indexé comme s.candidates. */
+  const motifs = useMemo(
+    () => s.candidates.map((c) => motifATraiter(c, s.stages, prochainRappel.get(c.name), horloge)),
+    [s.candidates, s.stages, prochainRappel, horloge],
+  )
+  const dansPortee = (c: Candidate, idx: number) => {
+    if (portee === 'atraiter') return motifs[idx] != null
     const arrete = !!c.closed || !!c.autoArchived
     if (portee === 'arretes') return arrete
     if (arrete) return false
@@ -1531,8 +1567,10 @@ export default function App() {
   const [lieuFiltre, setLieuFiltre] = useState('')
   const lignes = useMemo(() => {
     const base = s.candidates
-      .map((c, idx) => ({ c, idx }))
-      .filter(({ c }) => dansPortee(c))
+      // Le motif est calculé pour TOUTES les lignes : sa colonne garde les
+      // lignes alignées dans chaque périmètre, pas seulement dans « À traiter ».
+      .map((c, idx) => ({ c, idx, motif: motifs[idx] ?? null }))
+      .filter(({ c, idx }) => dansPortee(c, idx))
       .filter(({ c }) => !lieuFiltre || (lieuFiltre === SANS_LIEU ? !zoneKey(c.zone) : zoneKey(c.zone) === lieuFiltre))
       .filter(({ c }) => {
         const t = cherche.trim().toLowerCase()
@@ -1540,6 +1578,19 @@ export default function App() {
         const notes = [c.notesText ?? '', ...(c.notes ?? []).map((n) => n.text)].join(' ')
         return [c.name, c.email ?? '', c.phone ?? '', c.zone ?? '', notes].join(' ').toLowerCase().includes(t)
       })
+    // « À traiter » a son ordre à lui, quel que soit le tri choisi : le
+    // nouveau lead qui attend depuis le plus longtemps, puis le rappel le plus
+    // en retard, puis les blocages, puis les e-mails manquants (ces deux-là du
+    // plus immobile au plus récent). C'est l'ordre dans lequel on les traite.
+    if (portee === 'atraiter') {
+      const dans = ({ c, motif }: { c: Candidate; motif: MotifATraiter | null }): number => {
+        if (motif === 'nouveau') return arriveeLead(c) || 0
+        const r = prochainRappel.get(c.name)
+        if (motif === 'rappel' && r) return new Date(r.dueAt.replace(' ', 'T')).getTime() || 0
+        return bouge(c)
+      }
+      return base.sort((x, y) => (RANG_A_TRAITER[x.motif ?? 'sans_email'] - RANG_A_TRAITER[y.motif ?? 'sans_email']) || (dans(x) - dans(y)))
+    }
     // Deux tris, chacun dans son sens naturel : ce qui dort le plus en tête,
     // ou le rappel le plus proche en tête. Le tri « par lieu » et le bouton
     // de sens ont été retirés : le filtre Lieu rassemble déjà un endroit.
@@ -1557,7 +1608,7 @@ export default function App() {
       return a - b
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.candidates, triCle, prochainRappel, portee, lieuFiltre, cherche])
+  }, [s.candidates, motifs, triCle, prochainRappel, portee, lieuFiltre, cherche])
   /**
    * Phases effectives. Tant que les réglages ne sont pas chargés on prend le
    * découpage proposé : sinon la bande apparaîtrait une seconde après la
@@ -1737,8 +1788,8 @@ export default function App() {
             {/* nav toggle : les vignettes sur une ligne, style segmenté */}
             <nav style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
               <div ref={navRef} className="crm-navtoggle" style={{ display: 'inline-flex', gap: 3, background: '#F1ECE4', border: '1px solid rgba(35,34,32,.07)', borderRadius: 13, padding: 4, maxWidth: '100%', overflowX: 'auto' }}>
-                <Tab active={s.view === 'accueil'} onClick={() => set({ view: 'accueil', openIdx: null, openCand: null })} icon={<><path d="M3 9.5 12 3l9 6.5" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></>}>Accueil</Tab>
-                {/* Une ligne par candidat, et une seule modale pour agir. */}
+                {/* Une ligne par candidat, et une seule modale pour agir.
+                    Premier onglet, et l'écran où l'on arrive. */}
                 <Tab active={s.view === 'parcours'} onClick={() => set({ view: 'parcours', openIdx: null, openCand: null })} icon={<><path d="M3 12h18" /><circle cx="6" cy="12" r="2.5" /><circle cx="12" cy="12" r="2.5" /><circle cx="18" cy="12" r="2.5" /></>}>Parcours</Tab>
                 {/* « Par localisation » et « Emplacements » parlaient des mêmes
                     lieux depuis deux onglets : un seul, avec deux vues. */}
@@ -1753,15 +1804,6 @@ export default function App() {
         </header>
 
         <main className="crm-main" style={{ maxWidth: 1120, margin: '0 auto' }}>
-          {s.view === 'accueil' && (
-            <Dashboard
-              candidates={s.candidates} stages={s.stages} unread={unread} userName={user?.name ?? ''}
-              reminders={reminders}
-              onReminderDone={onReminderDone}
-              onOpenCandidate={(idx) => ouvrirParcours(idx)}
-              goto={(v) => set({ view: v, openIdx: null, openCand: null })}
-            />
-          )}
           {/* ---- PARCOURS : une ligne par candidat ----
               Le CRM ne pose qu'une question — où en est chacun, et qu'est-ce
               qu'on en fait. Une ligne y répond d'un coup d'œil ; le clic ouvre
@@ -1773,7 +1815,7 @@ export default function App() {
               <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 22 }}>
                 <div>
                   <p style={eyebrow}>Candidats</p>
-                  <h1 style={h1}>{lignes.length} {portee === 'dormants' ? (lignes.length > 1 ? 'dossiers dormants' : 'dossier dormant') : portee === 'arretes' ? (lignes.length > 1 ? 'dossiers arrêtés' : 'dossier arrêté') : portee === 'tous' ? 'parcours' : 'parcours en cours'}</h1>
+                  <h1 style={h1}>{lignes.length} {portee === 'atraiter' ? (lignes.length > 1 ? 'dossiers à traiter' : 'dossier à traiter') : portee === 'dormants' ? (lignes.length > 1 ? 'dossiers dormants' : 'dossier dormant') : portee === 'arretes' ? (lignes.length > 1 ? 'dossiers arrêtés' : 'dossier arrêté') : portee === 'tous' ? 'parcours' : 'parcours en cours'}</h1>
                   <p style={{ fontSize: '13px', color: '#8A847C', margin: '6px 0 0', lineHeight: 1.6 }}>
                     Une ligne = un parcours. Le point plein dit où on en est ; cliquez n'importe où sur la ligne.
                   </p>
@@ -1788,9 +1830,15 @@ export default function App() {
                     const vivants = s.candidates.filter((c) => !c.closed && !c.autoArchived && dansLeLieu(c) && estVivant(c, prochainRappel.has(c.name))).length
                     const dormants = s.candidates.filter((c) => !c.closed && !c.autoArchived && dansLeLieu(c) && !estVivant(c, prochainRappel.has(c.name))).length
                     const arretes = s.candidates.filter((c) => (c.closed || c.autoArchived) && dansLeLieu(c)).length
+                    // Mêmes motifs que la liste (même horloge) : la pastille
+                    // et le titre ne peuvent plus annoncer deux nombres.
+                    const aTraiter = s.candidates.filter((c, i) => dansLeLieu(c) && motifs[i] != null).length
                     return (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 12, flexWrap: 'wrap' }}>
                         {([
+                          // En tête : ce qui attend un geste du consultant,
+                          // et seulement ça.
+                          ['atraiter', 'À traiter', aTraiter, 'Les nouveaux leads à appeler, les rappels échus ou du jour, les dossiers bloqués sur une étape et les fiches sans e-mail — chacun en sort par le geste qu’il attend, pas par une croix.'],
                           ['vivants', 'En cours', vivants, "Un rappel posé, un mouvement récent, ou une étape franchie."],
                           ['dormants', 'Dormants', dormants, `Aucun rappel, aucun mouvement depuis ${JOURS_DORMANT} jours, jamais sortis de la 1re étape.`],
                           ['tous', 'Tous', vivants + dormants, 'Tous les dossiers ouverts.'],
@@ -1799,7 +1847,10 @@ export default function App() {
                           <button key={k} onClick={() => setPortee(k)} title={aide}
                             style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (portee === k ? ACCENT : 'rgba(35,34,32,.16)'), background: portee === k ? ACCENT : '#fff', color: portee === k ? '#fff' : '#5C5950', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                             {lbl}
-                            <span style={{ fontSize: '11px', fontWeight: 700, background: portee === k ? 'rgba(255,255,255,.22)' : '#F1ECE4', color: portee === k ? '#fff' : '#8A847C', borderRadius: 999, padding: '1px 7px' }}>{n}</span>
+                            {/* « À traiter » non vide : son compteur passe à la
+                                couleur d'accent, il doit accrocher l'œil sans
+                                être ouvert. */}
+                            <span style={{ fontSize: '11px', fontWeight: 700, background: portee === k ? 'rgba(255,255,255,.22)' : k === 'atraiter' && n > 0 ? ACCENT : '#F1ECE4', color: portee === k || (k === 'atraiter' && n > 0) ? '#fff' : '#8A847C', borderRadius: 999, padding: '1px 7px' }}>{n}</span>
                           </button>
                         ))}
                       </div>
@@ -1811,7 +1862,7 @@ export default function App() {
                       déroulante et non des pastilles : le nombre d'emplacements
                       grandit, la rangée de pastilles, elle, ne grandit pas bien. */}
                   {(() => {
-                    const ouverts = s.candidates.filter((c) => dansPortee(c))
+                    const ouverts = s.candidates.filter((c, i) => dansPortee(c, i))
                     // Un compte par CLÉ, pas par libellé, et on affiche le nom
                     // canonique de l'emplacement quand il en existe un : sinon
                     // « Tubize » et « Tubize — » feraient deux lignes.
@@ -1850,6 +1901,11 @@ export default function App() {
                       </div>
                     )
                   })()}
+                  {portee === 'atraiter' && (
+                    <p style={{ fontSize: '12px', color: '#8A847C', margin: '9px 0 0', lineHeight: 1.55, maxWidth: '62ch' }}>
+                      Ce qui attend un geste de votre part. Pas de croix pour écarter un dossier : il sort d'ici par ce qu'il attend — appel consigné, note, e-mail, étape validée, rappel posé ou arrêt du parcours.
+                    </p>
+                  )}
                   {portee === 'dormants' && (
                     <p style={{ fontSize: '12px', color: '#8A847C', margin: '9px 0 0', lineHeight: 1.55, maxWidth: '62ch' }}>
                       Ces dossiers n'ont aucun rappel, n'ont pas bougé depuis {JOURS_DORMANT} jours et ne sont jamais sortis de la première étape. Poser un rappel sur l'un d'eux le ramène aussitôt dans « En cours ».
@@ -1861,14 +1917,20 @@ export default function App() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 10, flexWrap: 'wrap' }}>
                     <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Chercher : nom, e-mail, téléphone, note…" aria-label="Chercher dans la liste"
                       style={{ border: '1px solid rgba(35,34,32,.16)', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontFamily: 'inherit', width: 240, background: '#fff', marginRight: 8 }} />
-                    <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Trier par</span>
-                    {([
-                      ['mouvement', 'Immobilité', "Du dossier qui a bougé le plus anciennement au plus récent."],
-                      ['rappel', 'Prochain rappel', "Par date de rappel ; les dossiers sans rappel ferment la liste."],
-                    ] as const).map(([k, lbl, aide]) => (
-                      <button key={k} onClick={() => setTriCle(k)} title={aide}
-                        style={{ border: '1px solid ' + (triCle === k ? ACCENT : 'rgba(35,34,32,.16)'), background: triCle === k ? ACCENT : '#fff', color: triCle === k ? '#fff' : '#5C5950', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{lbl}</button>
-                    ))}
+                    {/* « À traiter » a son ordre fixe : des boutons de tri
+                        qui ne trient rien seraient un piège. On dit l'ordre. */}
+                    {portee === 'atraiter'
+                      ? <span style={{ fontSize: '11.5px', color: '#8A847C' }}>Ordre : nouveaux leads (le plus ancien d'abord), rappels (le plus en retard d'abord), blocages, e-mails manquants.</span>
+                      : <>
+                        <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Trier par</span>
+                        {([
+                          ['mouvement', 'Immobilité', "Du dossier qui a bougé le plus anciennement au plus récent."],
+                          ['rappel', 'Prochain rappel', "Par date de rappel ; les dossiers sans rappel ferment la liste."],
+                        ] as const).map(([k, lbl, aide]) => (
+                          <button key={k} onClick={() => setTriCle(k)} title={aide}
+                            style={{ border: '1px solid ' + (triCle === k ? ACCENT : 'rgba(35,34,32,.16)'), background: triCle === k ? ACCENT : '#fff', color: triCle === k ? '#fff' : '#5C5950', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{lbl}</button>
+                        ))}
+                      </>}
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: '0 0 auto' }}>
@@ -1888,18 +1950,47 @@ export default function App() {
                 </div>
               </div>
               {lignes.length === 0 && (
-                <div style={{ fontSize: '13px', color: '#8A847C' }}>{cherche.trim() ? `Aucun dossier ne correspond à « ${cherche.trim()} » dans cette liste.` : portee === 'arretes' ? 'Aucun dossier arrêté.' : 'Aucun parcours en cours.'}</div>
+                <div style={{ fontSize: '13px', color: '#8A847C' }}>{cherche.trim() ? `Aucun dossier ne correspond à « ${cherche.trim()} » dans cette liste.` : portee === 'atraiter' ? 'Rien à traiter — tout est à jour.' : portee === 'arretes' ? 'Aucun dossier arrêté.' : 'Aucun parcours en cours.'}</div>
               )}
-              {lignes.map(({ c, idx }) => (
-                <button key={idx} onClick={() => ouvrirParcours(idx)}
+              {lignes.map(({ c, idx, motif }) => (
+                <button key={idx} onClick={() => ouvrirParcours(idx)} className="crm-prow"
                   style={{
                     display: 'flex', alignItems: 'center', gap: 20, width: '100%', textAlign: 'left',
                     background: '#fff', border: '1px solid rgba(35,34,32,.11)', borderRadius: 14,
                     padding: '14px 18px', marginBottom: 9, cursor: 'pointer', fontFamily: 'inherit', color: 'inherit',
                   }}>
-                  <span style={{ flex: '0 0 190px', minWidth: 0 }}>
+                  <span className="crm-prow-nom" style={{ flex: '0 0 190px', minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: '14.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
                     <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.zone || 'En attente'}</span>
+                  </span>
+                  {/* Pourquoi ce dossier attend un geste (« À traiter ») : UN
+                      badge, dans SA colonne de largeur fixe, présente sur
+                      toutes les lignes et dans tous les périmètres — vide
+                      quand il n'y a rien à faire — pour que noms, badges et
+                      pastilles restent alignés d'une ligne à l'autre. */}
+                  <span style={{ flex: '0 0 auto', width: MOTIF_COL, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                    {motif && (() => {
+                      const b = MOTIF_BADGE[motif]
+                      const r = prochainRappel.get(c.name)
+                      const st = s.stages[clamp(c.stageIdx, s.stages.length)]
+                      // « Rappel » couvre l'échu ET celui de ce soir. Un rappel
+                      // de 17 h vu à 9 h n'est pas « échu » : la colonne Rappel
+                      // de la même ligne le dit à l'heure, pas « en retard ».
+                      // Le badge dit donc l'heure tant qu'elle n'est pas passée
+                      // — même horloge que la colonne et que la file.
+                      const du = r ? new Date(r.dueAt.replace(' ', 'T')) : null
+                      const echu = !!du && du.getTime() < horloge
+                      const label = motif === 'rappel' && du && !echu
+                        ? `Rappel ${du.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}`
+                        : b.label
+                      const aide = motif === 'nouveau' ? `Nouveau lead à appeler — ${origineLead(c)}, arrivé ${ilYa(arriveeLead(c), horloge)}. Un appel consigné, une note, un e-mail ou un rappel le fait sortir d'ici.`
+                        : motif === 'rappel' && r ? `Rappel ${echu ? 'échu' : 'du jour'} : ${r.reason} · ${dueLabel(r.dueAt)}.`
+                        : motif === 'bloque' ? `En attente à l'étape bloquante « ${st?.name ?? ''} » : elle ne se valide pas tant que ce qu'elle attend n'est pas là.`
+                        : "Pas d'adresse e-mail : aucun message d'étape ne peut partir. Renseignez-la dans l'onglet Profil de la fiche."
+                      return (
+                        <span title={aide} style={{ width: '100%', boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 700, whiteSpace: 'nowrap', background: b.bg, color: b.fg, borderRadius: 999, padding: '3px 0' }}>{label}</span>
+                      )
+                    })()}
                   </span>
                   {/* Colonne dédiée, largeur fixe : une pastille accolée à un
                       nom de longueur variable ne s'aligne plus d'une ligne à
@@ -1915,19 +2006,27 @@ export default function App() {
                       )
                     })()}
                   </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
+                  <span className="crm-prow-ligne" style={{ flex: 1, minWidth: 0 }}>
                     <ParcoursLigne c={c} stages={s.stages} phases={phases} nomsPhases="courante" />
-                    <span style={{ display: 'block', fontSize: '11.5px', color: '#5C5950', marginTop: 7 }}>{ouLigne(c, s.stages)}</span>
+                    {/* Un nouveau lead n'a encore rien vécu : « 3 jours sans
+                        mouvement » ne dirait rien. On dit d'où il vient et
+                        depuis quand il attend son premier appel. */}
+                    <span style={{ display: 'block', fontSize: '11.5px', color: '#5C5950', marginTop: 7 }}>
+                      {motif === 'nouveau'
+                        ? `${s.stages[clamp(c.stageIdx, s.stages.length)]?.name ?? ''} · ${origineLead(c)} · arrivé ${ilYa(arriveeLead(c), horloge)}`
+                        : ouLigne(c, s.stages)}
+                    </span>
                   </span>
                   {/* Colonne dédiée, largeur fixe : la date de rappel doit
                       s'aligner d'une ligne à l'autre pour se comparer d'un
                       coup d'œil. */}
-                  <span style={{ flex: '0 0 132px', width: 132, textAlign: 'right' }}>
+                  <span className="crm-prow-rappel" style={{ flex: '0 0 132px', width: 132, textAlign: 'right' }}>
                     {(() => {
                       const r = prochainRappel.get(c.name)
                       if (!r) return <span style={{ fontSize: '11.5px', color: '#C7C1B6' }}>aucun rappel</span>
                       const t = new Date(r.dueAt.replace(' ', 'T'))
-                      const retard = t.getTime() < Date.now()
+                      // Même horloge que le badge « À traiter » de la ligne.
+                      const retard = t.getTime() < horloge
                       return (
                         <span title={`${r.reason} · ${dueLabel(r.dueAt)}`}>
                           <span style={{ display: 'block', fontSize: '10px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }}>Rappel</span>
@@ -2928,8 +3027,8 @@ export default function App() {
       <Compose open={compose !== null} initial={compose || null}
         candidates={s.candidates} stages={s.stages} reminders={reminders}
         onClose={() => setCompose(null)} onFlash={showFlash}
-        // Écrire au candidat est un mouvement : le dossier quitte « Nouveau
-        // lead à appeler » et ne glisse pas vers « Dormants ».
+        // Écrire au candidat est un mouvement : le dossier perd son motif
+        // « Nouveau » (Parcours → À traiter) et ne glisse pas vers « Dormants ».
         onSent={marquerActivite}
         onPick={(c: ComposeChoice) => {
           setCompose(null)
@@ -2971,7 +3070,7 @@ export default function App() {
               if (r) onReminderDone(r.id)
               break
             }
-            case 'goto-accueil': set({ view: 'accueil', openIdx: null, openCand: null }); break
+            case 'goto-atraiter': setPortee('atraiter'); set({ view: 'parcours', openIdx: null, openCand: null }); break
             case 'goto-parcours': set({ view: 'parcours', openIdx: null, openCand: null }); break
             case 'goto-rendezvous': set({ view: 'rendezvous', openIdx: null, openCand: null }); break
             case 'goto-messagerie': set({ view: 'messagerie', openIdx: null, openCand: null }); break
@@ -3031,7 +3130,7 @@ export default function App() {
                       <span style={{ fontSize: '11.5px', color: '#8A847C', flex: '1 1 220px' }}>E-mails, SMS, rendez-vous et espace candidat partent dans cette langue.</span>
                     </div>
                     {/* Identité éditable : le renommage re-pointe côté serveur les
-                        rendez-vous, messages et documents rattachés au nom. */}
+                        rendez-vous, rappels, messages et documents rattachés au nom. */}
                     <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
                       {([['Prénom', 'firstName'], ['Nom', 'lastName']] as const).map(([lab, key]) => (
                         <div key={key} style={{ flex: 1, minWidth: 150 }}>
@@ -3052,7 +3151,11 @@ export default function App() {
                               // n'écrivait rien — ou renommait le mauvais candidat — et la
                               // sauvegarde suivante réécrivait l'ancien nom côté serveur.
                               set((st) => ({ candidates: st.candidates.map((c) => (c.name === ancien ? { ...c, firstName: first, lastName: last, name: newName } : c)) }))
-                              showFlash(true, `Fiche renommée : ${newName} (rendez-vous, messages et documents suivent).`)
+                              // Les rappels se rattachent au NOM : le serveur les a
+                              // suivis, l'écran aussi — sinon « À traiter », la
+                              // colonne Rappel et la fiche le perdaient de vue.
+                              setReminders((rs) => rs.map((r) => (r.candidate === ancien ? { ...r, candidate: newName } : r)))
+                              showFlash(true, `Fiche renommée : ${newName} (rendez-vous, rappels, messages et documents suivent).`)
                             }}
                             style={{ width: '100%', boxSizing: 'border-box', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }} />
                         </div>
@@ -3207,8 +3310,8 @@ export default function App() {
               const r = prochainRappel.get(w.name)
               // L'appel est un mouvement, posé tout de suite et PAR LE NOM : après
               // les attentes réseau, la fiche ouverte peut être une autre (ou
-              // aucune), et un « a répondu » sans rappel laissait le lead dans
-              // « Nouveau lead à appeler » de l'Accueil.
+              // aucune), et un « a répondu » sans rappel laissait le lead en
+              // « Nouveau » dans « À traiter » du Parcours.
               marquerActivite(w.name)
               const texte = issue === 'repondu' ? 'Appel — le candidat a répondu.'
                 : issue === 'attente' ? "Appel passé — en attente de sa réponse."
@@ -3809,6 +3912,19 @@ const h1: React.CSSProperties = { fontWeight: 400, fontSize: '32px', lineHeight:
 
 /** Un dossier sans rappel et immobile depuis ce délai est tenu pour dormant. */
 const JOURS_DORMANT = 30
+
+/** Badge du motif « À traiter » sur la ligne du Parcours. Les règles vivent
+ *  dans `data.ts` (`motifATraiter`) ; ici, seulement l'habit. Largeur fixe,
+ *  taillée pour « Rappel 23:59 » (≈ 71 px en Gotham Black 10,5), le plus
+ *  long : un rappel dû plus tard dans la journée affiche son heure à la place
+ *  de « Rappel échu », qu'il n'est pas encore. */
+const MOTIF_COL = 84
+const MOTIF_BADGE: Record<MotifATraiter, { label: string; bg: string; fg: string }> = {
+  nouveau: { label: 'Nouveau', bg: '#FBEEEF', fg: '#9B2C2C' },
+  rappel: { label: 'Rappel échu', bg: '#FBF1E4', fg: '#8A5A12' },
+  bloque: { label: 'Bloqué', bg: '#EFEDF6', fg: '#4B3F7A' },
+  sans_email: { label: 'Sans e-mail', bg: '#F1ECE4', fg: '#5C5950' },
+}
 
 /**
  * Vivant ou dormant ?

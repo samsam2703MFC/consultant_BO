@@ -162,6 +162,24 @@ button, input, select, textarea { font-family: inherit; }
 @media (max-width: 640px) { .crm-main { padding-left: 12px !important; padding-right: 12px !important; } }
 @media (max-width: 560px) { .crm-loc-grid { grid-template-columns: 1fr !important; } }
 
+/* Ligne du Parcours. Ses colonnes fixes — nom 190 · motif « À traiter » 84 ·
+   questionnaire 26 · rappel 132, plus les espaces — prennent plus de 500 px :
+   en dessous de 900 px les pastilles d'étape n'avaient plus leurs 18 px et se
+   chevauchaient, et sur un téléphone la ligne débordait de l'écran. Elle se
+   replie alors en deux rangs : nom, motif, questionnaire et rappel en haut —
+   toujours dans leurs colonnes de largeur fixe, donc alignés d'une ligne à
+   l'autre —, les pastilles et la phrase « où en est-il » dessous, pleine
+   largeur. Au-dessus de 900 px, rien ne change. */
+@media (max-width: 900px) {
+  .crm-prow { flex-wrap: wrap; column-gap: 12px !important; row-gap: 10px !important; }
+  .crm-prow-nom { flex: 1 1 0 !important; }
+  .crm-prow-ligne { order: 1; flex: 1 1 100% !important; }
+}
+@media (max-width: 640px) {
+  .crm-prow { padding: 12px 14px !important; column-gap: 8px !important; }
+  .crm-prow-rappel { flex-basis: 84px !important; width: 84px !important; }
+}
+
 .crm-print { display: none; }
 @media print {
   html, body { background: #fff !important; }
@@ -181,7 +199,7 @@ button, input, select, textarea { font-family: inherit; }
 .crm-app details[open] > summary .crm-caret { transform: rotate(90deg); }
 .crm-app .crm-caret { transition: transform .15s ease; }
 
-/* Accueil — grille de 6 tuiles : 2 par ligne, 1 colonne en mobile. */
+/* Analyse — grille de 6 tuiles : 2 par ligne, 1 colonne en mobile. */
 .crm-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 860px) { .crm-tiles { grid-template-columns: 1fr; } }
 .crm-tile { transition: transform .18s ease, box-shadow .22s ease, border-color .2s ease; }

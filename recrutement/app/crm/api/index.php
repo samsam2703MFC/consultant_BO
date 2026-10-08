@@ -6096,6 +6096,14 @@ function ensure_crm_marketing_schema(): void
         db()->exec('INSERT IGNORE INTO crm_campaign_emplacements (campaign_id, emplacement_id)
                     SELECT id, emplacement_id FROM crm_campaigns WHERE emplacement_id IS NOT NULL');
     } catch (Throwable $e) { /* dégradation propre */ }
+    // ID de la campagne Facebook / Instagram (Ads Manager) : c'est par lui
+    // qu'un lead Meta retrouve SA campagne, donc son emplacement. L'API de la
+    // page franchise pose la même colonne (fl_meta_ensure) : qui passe le
+    // premier la crée.
+    try {
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_campaigns LIKE 'meta_campaign_id'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_campaigns ADD COLUMN meta_campaign_id VARCHAR(40) NULL');
+    } catch (Throwable $e) { /* dégradation propre */ }
     campaigns_absorb_ad();
 
     // Colonnes candidat — ajout guardé (compatible MySQL 8 et MariaDB, qui
@@ -6838,6 +6846,247 @@ function campaign_emplacement_or_null($v): ?int
     } catch (Throwable $e) { return null; }
 }
 
+/**
+ * L'ID de campagne Facebook envoyé par POST/PUT /campaigns (`metaCampaignId`).
+ * Chiffres seuls — les espaces d'un copier-coller depuis Ads Manager tombent —,
+ * '' ou null = effacé, clé absente = conservé (`meta` = false).
+ *
+ * Un ID déjà relié à une AUTRE campagne active est refusé (409) :
+ * fl_meta_campagne() prendrait la première venue, et les leads changeraient
+ * d'emplacement sans que rien ne le dise. Le cas courant : la campagne créée
+ * par le premier lead (« Recrutement Namur — oct. ») alors que l'équipe avait
+ * déjà la sienne (« Lancement Namur »). Si l'autre ne porte rien de saisi
+ * (campaign_absorbable), le refus propose de la REPRENDRE ici — le corps
+ * renvoyé avec `absorbCampaignId` = son id passe, et `absorb` la nomme. La
+ * supprimer, le geste qui vient à l'esprit, détachait ses leads de toute
+ * campagne : ils ne rejoignaient plus jamais son emplacement.
+ *
+ * @return array{meta: string|null|false, absorb: int}
+ */
+function campaign_meta_from_body(array $b, int $selfId): array
+{
+    if (!array_key_exists('metaCampaignId', $b)) return ['meta' => false, 'absorb' => 0];
+    $v = (string) preg_replace('/\s+/u', '', (string) ($b['metaCampaignId'] ?? ''));
+    if ($v === '') return ['meta' => null, 'absorb' => 0];
+    if (!preg_match('/^\d{1,40}$/', $v)) {
+        out(['error' => 'meta_campaign_invalid', 'message' => "L'ID de campagne Facebook ne contient que des chiffres (Ads Manager → colonne « ID de la campagne »)."], 422);
+    }
+    $st = db()->prepare('SELECT id, name, spend FROM crm_campaigns WHERE archived = 0 AND meta_campaign_id = ? AND id <> ? LIMIT 1');
+    $st->execute([$v, $selfId]);
+    $autre = $st->fetch();
+    if (!$autre) return ['meta' => $v, 'absorb' => 0];
+    $aid = (int) $autre['id'];
+    $reprenable = campaign_absorbable($autre);
+    if ($reprenable && (int) ($b['absorbCampaignId'] ?? 0) === $aid) return ['meta' => $v, 'absorb' => $aid];
+    $n = (int) db()->query('SELECT COUNT(*) FROM crm_candidates WHERE campaign_id = ' . $aid)->fetchColumn();
+    $nom = (string) $autre['name'];
+    $leads = $n . ' lead' . ($n > 1 ? 's' : '');
+    out(['error' => 'meta_campaign_taken',
+        'message' => $reprenable
+            ? "Cet ID de campagne Facebook est déjà celui de « $nom » ($leads, sans coût ni magasin : sans doute créée par son premier lead). « Reprendre ses leads ici » les rattache à cette campagne-ci et retire « $nom ». Ne la supprimez pas : ses leads seraient détachés de toute campagne."
+            : "Cet ID de campagne Facebook est déjà relié à « $nom » ($leads), qui porte un coût ou des magasins : complétez plutôt celle-là. La supprimer détacherait ses leads de toute campagne.",
+        'conflict' => ['id' => $aid, 'name' => $nom, 'leads' => $n, 'absorbable' => $reprenable]], 409);
+}
+
+/**
+ * Une campagne ne se reprend dans une autre que si elle ne porte rien de
+ * saisi — ni coût, ni magasin : celle que crée le premier lead d'une campagne
+ * Facebook (fl_meta_campagne). Un coût ou un magasin, c'est l'équipe qui les a
+ * posés : on ne les fond pas d'office, c'est elle qui complète la bonne.
+ */
+function campaign_absorbable(array $c): bool
+{
+    if ((float) ($c['spend'] ?? 0) > 0) return false;
+    try {
+        $st = db()->prepare('SELECT 1 FROM crm_campaign_emplacements WHERE campaign_id = ? LIMIT 1');
+        $st->execute([(int) $c['id']]);
+        return !$st->fetchColumn();
+    } catch (Throwable $e) { return false; }
+}
+
+/**
+ * Reprend la campagne $autre dans $id : ses leads (campaign_id) passent ici,
+ * elle est archivée comme par « Supprimer » (historique gardé) et perd son ID
+ * Facebook — fl_meta_campagne() ne la retrouve plus.
+ *
+ * @return list<int> les fiches reprises
+ */
+function campaign_absorb(int $id, int $autre): array
+{
+    $st = db()->prepare('SELECT id FROM crm_candidates WHERE campaign_id = ?');
+    $st->execute([$autre]);
+    $ids = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    db()->prepare('UPDATE crm_candidates SET campaign_id = ? WHERE campaign_id = ?')->execute([$id, $autre]);
+    db()->prepare('UPDATE crm_campaigns SET archived = 1, meta_campaign_id = NULL WHERE id = ?')->execute([$autre]);
+    // campaign_id vit dans une table /state (voir DELETE /campaigns).
+    if ($ids) crm_bump_state_rev();
+    audit_log('campaign_absorbed', 'campaign', (string) $id, ['from' => $autre, 'candidates' => count($ids)]);
+    return $ids;
+}
+
+/** Emplacements ACTIFS d'une campagne (ids triés) : ceux qui peuvent accueillir ses leads. */
+function campaign_active_emplacement_ids(int $campaignId): array
+{
+    try {
+        $st = db()->prepare('SELECT o.id FROM crm_campaign_emplacements ce
+                               JOIN cd_opportunities o ON o.id = ce.emplacement_id
+                              WHERE ce.campaign_id = ? AND o.archived = 0 ORDER BY o.id');
+        $st->execute([$campaignId]);
+        return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    } catch (Throwable $e) { return []; }
+}
+
+/**
+ * Un souhait d'emplacement (réponse au formulaire, ou ville du profil Meta)
+ * désigne-t-il ce libellé ? Les trois règles de fl_meta_zone() (API de la
+ * page franchise) : nom complet, ville (avant « — »), début du nom en mot
+ * entier — « Ath » ne désigne pas « Athus ». Un code postal en tête
+ * (« 5000 Namur », la ville du profil) est retiré.
+ */
+function campaign_wish_designates(string $souhait, string $libelle): bool
+{
+    $norm = fn (string $s): string => trim((string) preg_replace(['/\s*[—–-]\s*/u', '/\s+/u'], [' - ', ' '], str_replace('_', ' ', mb_strtolower($s))));
+    $r = $norm((string) preg_replace('/^\s*\d{4,5}\s+/u', '', $souhait));
+    if ($r === '') return false;
+    $nom = $norm($libelle);
+    return $nom === $r
+        || $norm(explode(' — ', $libelle, 2)[0]) === $r
+        || (mb_strlen($r) >= 3 && preg_match('/^' . preg_quote($r, '/') . '(?=$|[ -])/u', $nom) === 1);
+}
+
+/**
+ * Les leads DÉJÀ reçus d'une campagne rejoignent son emplacement — appelée
+ * seulement quand un enregistrement change leur sort (voir PUT /campaigns) :
+ * la campagne devient celle d'UN emplacement, ou elle reprend les leads d'une
+ * autre ($seulement = ceux-là). Plusieurs emplacements : rien, la campagne ne
+ * tranche pas.
+ *
+ * On n'écrit que les certaines. Ne bougent que les fiches :
+ *  · arrivées d'elles-mêmes (lead_at, pas is_manual) — une fiche encodée par
+ *    l'équipe « à décider à l'appel » l'a été exprès ;
+ *  · ouvertes, sans opp_id, encore « En attente » ou sans localisation ;
+ *  · dont aucun souhait (fl_leads.zone_wish : réponse au formulaire ou ville
+ *    du profil) ne désigne un AUTRE lieu sans désigner celui-ci. « Namur »
+ *    répondu à une campagne de Waterloo reste « à trancher » : la règle de
+ *    fl_meta_traiter, jamais contre ce que la personne a dit. Sans savoir si
+ *    le souhait était une réponse ou la ville du profil, on le traite comme
+ *    une réponse. Souhaits illisibles : la fiche reste où elle est.
+ * Celles qui restent sont NOMMÉES (`laisses`), jamais écartées en silence.
+ *
+ * @param list<int>|null $seulement null = tous les leads de la campagne
+ * @return array{emplacement: string, rattaches: list<string>, laisses: list<string>}
+ */
+function campaign_route_leads(int $campaignId, ?array $seulement = null): array
+{
+    $vide = ['emplacement' => '', 'rattaches' => [], 'laisses' => []];
+    if ($seulement === []) return $vide;
+    try {
+        $st = db()->prepare('SELECT o.id, o.city, o.spot FROM crm_campaign_emplacements ce
+                               JOIN cd_opportunities o ON o.id = ce.emplacement_id
+                              WHERE ce.campaign_id = ? AND o.archived = 0');
+        $st->execute([$campaignId]);
+        $opps = $st->fetchAll();
+        if (count($opps) !== 1) return $vide;
+        $oppId = (int) $opps[0]['id'];
+        // Même libellé que la page franchise (fl_opp_nom) : « Ville — lieu ».
+        $libelle = fn (string $ville, string $lieu): string => trim(trim($ville) . ' — ' . trim($lieu), ' —');
+        $label = $libelle((string) $opps[0]['city'], (string) $opps[0]['spot']);
+        $st = db()->prepare('SELECT name FROM crm_campaigns WHERE id = ?');
+        $st->execute([$campaignId]);
+        $campagne = (string) $st->fetchColumn();
+
+        // Les autres lieux qu'un souhait peut désigner : tous les emplacements
+        // actifs, publiés ou non, et les implantations « prospect » que la
+        // page franchise propose aussi (landing_zones).
+        $autres = [];
+        foreach (db()->query('SELECT id, city, spot FROM cd_opportunities WHERE archived = 0')->fetchAll() as $o) {
+            if ((int) $o['id'] !== $oppId) $autres[] = $libelle((string) $o['city'], (string) $o['spot']);
+        }
+        try {
+            foreach (db()->query("SELECT crm_loc_ville, crm_loc_nom FROM crm_loc
+                                   WHERE LOWER(crm_loc_statut) = 'prospect' AND (crm_loc_opp_id IS NULL OR crm_loc_opp_id <> $oppId)")->fetchAll() as $r) {
+                $v = trim((string) $r['crm_loc_ville']);
+                $n = trim((string) $r['crm_loc_nom']);
+                $autres[] = $v !== '' && $n !== '' && $n !== $v ? "$v — $n" : ($v !== '' ? $v : $n);
+            }
+        } catch (Throwable $e) { /* pas d'implantations : les emplacements suffisent */ }
+        $autres = array_values(array_filter($autres, fn (string $x): bool => $x !== ''));
+
+        $sql = "SELECT id, name, email FROM crm_candidates
+                 WHERE campaign_id = ? AND closed = 0 AND opp_id IS NULL
+                   AND lead_at IS NOT NULL AND is_manual = 0
+                   AND (zone IS NULL OR TRIM(zone) = '' OR zone = 'En attente')";
+        if ($seulement !== null) $sql .= ' AND id IN (' . implode(',', array_map('intval', $seulement)) . ')';
+        $st = db()->prepare($sql . ' ORDER BY id');
+        $st->execute([$campaignId]);
+        $fiches = $st->fetchAll();
+        if (!$fiches) return ['emplacement' => $label] + $vide;
+
+        $souhaits = db()->prepare("SELECT zone_wish FROM fl_leads WHERE email = ? AND zone_wish IS NOT NULL AND TRIM(zone_wish) <> ''");
+        $maj = db()->prepare('UPDATE crm_candidates SET opp_id = ?, zone = ? WHERE id = ? AND opp_id IS NULL');
+        // Le portail affiche aussi la localisation : même libellé, s'il attendait encore.
+        $portail = db()->prepare("UPDATE cd_candidates SET zone = ? WHERE email = ? AND zone = 'En attente'");
+        // Note en tête du fil (position 0, les autres descendent d'un cran) :
+        // l'emplacement de la fiche change, elle dit pourquoi.
+        $decale = db()->prepare('UPDATE crm_notes SET position = position + 1 WHERE candidate_id = ?');
+        $note = db()->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label) VALUES (?,0,?,0,?,?)');
+        $auteur = mb_substr((string) (crm_current_user()['name'] ?? '') ?: 'Campagnes', 0, 160);
+        $texte = "Rattaché à $label : seul magasin de sa campagne « $campagne » (Paramètres → Campagnes).";
+        $rattaches = $laisses = [];
+        foreach ($fiches as $c) {
+            $nom = (string) $c['name'];
+            $email = strtolower(trim((string) $c['email']));
+            $ailleurs = false;
+            try {
+                $souhaits->execute([$email]);
+                foreach ($souhaits->fetchAll(PDO::FETCH_COLUMN) as $s) {
+                    if (campaign_wish_designates((string) $s, $label)) continue;
+                    foreach ($autres as $a) if (campaign_wish_designates((string) $s, $a)) { $ailleurs = true; break 2; }
+                }
+            } catch (Throwable $e) { $ailleurs = true; }
+            if ($ailleurs) { $laisses[] = $nom; continue; }
+            $maj->execute([$oppId, $label, (int) $c['id']]);
+            if ($maj->rowCount() === 0) continue;
+            $rattaches[] = $nom;
+            try {
+                $decale->execute([(int) $c['id']]);
+                $note->execute([(int) $c['id'], $texte, $auteur, tr_date(time(), 'fr', false)]);
+            } catch (Throwable $e) { error_log('campaign route note: ' . $e->getMessage()); }
+            if ($email !== '') {
+                try { $portail->execute([$label, $email]); } catch (Throwable $e) { /* portail absent : sans gravité */ }
+            }
+        }
+        if ($rattaches) {
+            // opp_id et les notes vivent dans /state : sans ce bump, un onglet
+            // ouvert renverrait `oppId: null` à sa prochaine sauvegarde.
+            crm_bump_state_rev();
+            audit_log('campaign_leads_routed', 'campaign', (string) $campaignId, ['oppId' => $oppId, 'emplacement' => $label, 'candidates' => $rattaches, 'left' => $laisses]);
+        }
+        return ['emplacement' => $label, 'rattaches' => $rattaches, 'laisses' => $laisses];
+    } catch (Throwable $e) {
+        error_log('campaign route: ' . $e->getMessage());
+        return $vide;
+    }
+}
+
+/**
+ * Après un enregistrement de campagne : les leads déjà reçus ne bougent que
+ * si CET enregistrement change leur sort — la campagne devient celle d'UN
+ * emplacement (aucun, plusieurs ou un autre avant) : tous ses leads en attente
+ * sont revus ; elle vient de reprendre ceux d'une autre : ceux-là seulement.
+ * L'écran renvoie toutes les campagnes à chaque « Enregistrer » : modifier le
+ * coût de l'une ne doit déplacer personne.
+ *
+ * @param list<int> $avant emplacements actifs avant l'enregistrement
+ * @param list<int> $repris fiches reprises d'une autre campagne
+ */
+function campaign_route_after_save(int $id, array $avant, array $repris): array
+{
+    $apres = campaign_active_emplacement_ids($id);
+    if (count($apres) !== 1) return ['emplacement' => '', 'rattaches' => [], 'laisses' => []];
+    return campaign_route_leads($id, $apres !== $avant ? null : $repris);
+}
+
 /* =====================================================================
  *  Géographie — géocodage (Nominatim/OSM, avec cache), provinces belges,
  *  distances à vol d'oiseau (Haversine). Base de l'analyse de localisation.
@@ -6940,6 +7189,7 @@ function campaign_row(array $r): array
         'spend'     => (float) ($r['spend'] ?? 0),
         'emplacementId' => isset($r['emplacement_id']) && $r['emplacement_id'] !== null ? (int) $r['emplacement_id'] : null,
         'emplacementIds' => campaign_emplacement_ids((int) $r['id']),
+        'metaCampaignId' => (string) ($r['meta_campaign_id'] ?? ''),
         'createdBy' => (string) ($r['created_by'] ?? ''),
         'createdAt' => (string) ($r['created_at'] ?? ''),
     ];
@@ -8283,6 +8533,11 @@ try {
                 foreach (['crm_appointments', 'crm_messages', 'crm_documents'] as $t) {
                     try { db()->prepare("UPDATE $t SET prospect = ? WHERE prospect = ?")->execute([$new, $old]); } catch (Throwable $e) { /* table absente */ }
                 }
+                // Les rappels aussi (colonne `candidate`) : restés sur l'ancien
+                // nom, ils ne se rattachaient plus à aucune fiche — absents de
+                // « À traiter », de la colonne Rappel et de la fiche : le rappel
+                // était perdu sans un mot.
+                try { db()->prepare('UPDATE crm_reminders SET candidate = ? WHERE candidate = ?')->execute([$new, $old]); } catch (Throwable $e) { /* table absente */ }
             }
             crm_bump_state_rev();
             audit_log('candidate_renamed', 'candidate', $new, ['from' => $old]);
@@ -8969,9 +9224,10 @@ try {
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 160);
         if ($name === '') out(['error' => 'name_required'], 422);
+        ['meta' => $meta, 'absorb' => $absorb] = campaign_meta_from_body($b, 0);
         $u = crm_current_user();
         $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_campaigns')->fetchColumn();
-        $st = db()->prepare('INSERT INTO crm_campaigns (position,name,ctype,platform,start_date,end_date,spend,emplacement_id,created_by) VALUES (?,?,?,?,?,?,?,?,?)');
+        $st = db()->prepare('INSERT INTO crm_campaigns (position,name,ctype,platform,start_date,end_date,spend,emplacement_id,created_by,meta_campaign_id) VALUES (?,?,?,?,?,?,?,?,?,?)');
         $st->execute([
             $pos, $name,
             mb_substr(trim((string) ($b['ctype'] ?? '')), 0, 80),
@@ -8981,11 +9237,17 @@ try {
             max(0, (float) ($b['spend'] ?? 0)),
             campaign_emplacement_or_null($b['emplacementId'] ?? null),
             mb_substr((string) ($u['name'] ?? ''), 0, 160),
+            null,
         ]);
         $id = (int) db()->lastInsertId();
+        // Reprise d'abord, ID ensuite : il ne vit jamais sur deux campagnes actives.
+        $repris = $absorb ? campaign_absorb($id, $absorb) : [];
+        if ($meta !== false && $meta !== null) db()->prepare('UPDATE crm_campaigns SET meta_campaign_id = ? WHERE id = ?')->execute([$meta, $id]);
         campaign_set_emplacements($id, is_array($b['emplacementIds'] ?? null) ? $b['emplacementIds'] : (isset($b['emplacementId']) ? [$b['emplacementId']] : []));
+        // Une campagne neuve n'a de leads que ceux qu'elle reprend.
+        $routage = campaign_route_after_save($id, [], $repris);
         $row = db()->query('SELECT * FROM crm_campaigns WHERE id = ' . $id)->fetch();
-        out(['campaign' => campaign_row($row)]);
+        out(['campaign' => campaign_row($row), 'rattaches' => $routage['rattaches'], 'laisses' => $routage['laisses'], 'rattacheA' => $routage['emplacement'], 'repris' => count($repris), 'absorbed' => $absorb ?: null]);
     }
     if ($method === 'PUT' && preg_match('#^/campaigns/(\d+)$#', $path, $m)) {
         ensure_crm_marketing_schema();
@@ -8993,6 +9255,10 @@ try {
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         $name = mb_substr(trim((string) ($b['name'] ?? '')), 0, 160);
         if ($name === '') out(['error' => 'name_required'], 422);
+        $id = (int) $m[1];
+        if (!db()->query('SELECT id FROM crm_campaigns WHERE id = ' . $id)->fetchColumn()) out(['error' => 'not_found'], 404);
+        ['meta' => $meta, 'absorb' => $absorb] = campaign_meta_from_body($b, $id);
+        $avant = campaign_active_emplacement_ids($id);
         $st = db()->prepare('UPDATE crm_campaigns SET name=?,ctype=?,platform=?,start_date=?,end_date=?,spend=?,emplacement_id=? WHERE id=?');
         $st->execute([
             $name,
@@ -9002,12 +9268,17 @@ try {
             crm_date_or_null($b['endDate'] ?? null),
             max(0, (float) ($b['spend'] ?? 0)),
             campaign_emplacement_or_null($b['emplacementId'] ?? null),
-            (int) $m[1],
+            $id,
         ]);
-        campaign_set_emplacements((int) $m[1], is_array($b['emplacementIds'] ?? null) ? $b['emplacementIds'] : (isset($b['emplacementId']) ? [$b['emplacementId']] : []));
-        $row = db()->query('SELECT * FROM crm_campaigns WHERE id = ' . (int) $m[1])->fetch();
+        // Reprise d'abord, ID ensuite : il ne vit jamais sur deux campagnes actives.
+        $repris = $absorb ? campaign_absorb($id, $absorb) : [];
+        // Clé absente = ID conservé (un écran qui ne connaît pas le champ n'efface rien).
+        if ($meta !== false) db()->prepare('UPDATE crm_campaigns SET meta_campaign_id = ? WHERE id = ?')->execute([$meta, $id]);
+        campaign_set_emplacements($id, is_array($b['emplacementIds'] ?? null) ? $b['emplacementIds'] : (isset($b['emplacementId']) ? [$b['emplacementId']] : []));
+        $routage = campaign_route_after_save($id, $avant, $repris);
+        $row = db()->query('SELECT * FROM crm_campaigns WHERE id = ' . $id)->fetch();
         if (!$row) out(['error' => 'not_found'], 404);
-        out(['campaign' => campaign_row($row)]);
+        out(['campaign' => campaign_row($row), 'rattaches' => $routage['rattaches'], 'laisses' => $routage['laisses'], 'rattacheA' => $routage['emplacement'], 'repris' => count($repris), 'absorbed' => $absorb ?: null]);
     }
     if ($method === 'DELETE' && preg_match('#^/campaigns/(\d+)$#', $path, $m)) {
         ensure_crm_marketing_schema();

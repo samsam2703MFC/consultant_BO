@@ -19,7 +19,7 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 
 export type CommandKind =
   | 'fiche' | 'etape' | 'mail' | 'compose' | 'rendezvous' | 'reminderDone' | 'stop'
-  | 'goto-accueil' | 'goto-parcours' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse'
+  | 'goto-atraiter' | 'goto-parcours' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse'
 
 export type Command = { kind: CommandKind; candidate?: string; label: string; icon: string; hint?: string }
 
@@ -65,9 +65,9 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
   const due = cand ? dueFor(cand.name) : undefined
 
   const GOTO: Command[] = useMemo(() => [
-    // La file du jour a été retirée de l'accueil : l'entrée mène simplement à
-    // l'accueil, elle ne promet plus une file qui n'existe plus.
-    { kind: 'goto-accueil', label: 'Accueil', icon: '🏠', hint: 'Indicateurs et actions requises' },
+    // L'Accueil a été retiré : sa file vit dans le Parcours, filtre
+    // « À traiter ». L'entrée y mène directement, filtre posé.
+    { kind: 'goto-atraiter', label: 'À traiter', icon: '🚨', hint: 'Nouveaux leads, rappels échus, blocages, e-mails manquants' },
     { kind: 'goto-parcours', label: 'Parcours des candidats', icon: '👥' },
     { kind: 'goto-rendezvous', label: 'Rendez-vous', icon: '📅' },
     { kind: 'goto-messagerie', label: 'Messagerie', icon: '✉' },

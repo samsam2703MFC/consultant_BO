@@ -733,6 +733,17 @@ function landing_implantations(PDO $pdo, int &$budget): array
 }
 
 /**
+ * Libellé « Ville — lieu » d'un emplacement (cd_opportunities) : celui de la
+ * liste publiée ET celui que reçoit la fiche (crm_candidates.zone). Une seule
+ * fabrique — un lead de campagne et un lead de la page doivent porter le
+ * même libellé pour le même endroit.
+ */
+function fl_opp_nom(array $o): string
+{
+    return trim(trim((string) ($o['city'] ?? '')) . ' — ' . trim((string) ($o['spot'] ?? '')), ' —');
+}
+
+/**
  * Emplacements qu'un candidat peut choisir : la liste de la landing ET la
  * liste déroulante du formulaire.
  *
@@ -757,7 +768,7 @@ function landing_zones(PDO $pdo, bool $avecOpp = false): array
               WHERE kind = 'avail' AND on_landing = 1 AND archived = 0 ORDER BY position"
         )->fetchAll();
         foreach ($rows as $o) {
-            $nom = trim(trim((string) $o['city']) . ' — ' . trim((string) $o['spot']), ' —');
+            $nom = fl_opp_nom($o);
             if ($nom === '') continue;
             $vusOpp[(int) $o['id']] = true;
             $vusNom[mb_strtolower($nom)] = true;
@@ -1209,6 +1220,46 @@ function fl_meta_campagne(PDO $pdo, string $metaId, string $nom, string $platefo
 }
 
 /**
+ * Les magasins d'une campagne du CRM (Paramètres → Campagnes,
+ * crm_campaign_emplacements), au format de landing_zones($pdo, true) pour
+ * passer par fl_meta_zone(). Publiés sur la page ou non : c'est la campagne
+ * qui les désigne. Un emplacement archivé n'accueille plus personne ; son nom
+ * est gardé à part pour le dire en note : « pris » s'il a été attribué à un
+ * candidat retenu (assigned_candidate_id), « archives » sinon — archivé à la
+ * main, projet abandonné : la note ne doit pas inventer un retenu.
+ * Table absente (elle appartient au CRM) : aucun magasin.
+ *
+ * @return array{libres: list<array{name: string, oppId: int}>, pris: list<string>, archives: list<string>}
+ */
+function fl_meta_campagne_lieux(PDO $pdo, ?int $campId): array
+{
+    $out = ['libres' => [], 'pris' => [], 'archives' => []];
+    if (!$campId) return $out;
+    // assigned_candidate_id est posé par le CRM (« Retenir ») : sans elle, la
+    // même lecture sans attribution — tout archivé est alors « archivé ».
+    foreach ([', o.assigned_candidate_id', ''] as $attrib) {
+        try {
+            $st = $pdo->prepare("SELECT o.id, o.city, o.spot, o.archived$attrib
+                                   FROM crm_campaign_emplacements ce
+                                   JOIN cd_opportunities o ON o.id = ce.emplacement_id
+                                  WHERE ce.campaign_id = ?
+                                  ORDER BY o.position, o.id");
+            $st->execute([$campId]);
+            $rows = $st->fetchAll();
+        } catch (Throwable $e) { continue; /* colonne, ou magasins des campagnes, pas encore créés par le CRM */ }
+        foreach ($rows as $o) {
+            $nom = fl_opp_nom($o);
+            if ($nom === '') continue;
+            if ((int) $o['archived'] !== 1) $out['libres'][] = ['name' => $nom, 'oppId' => (int) $o['id']];
+            elseif (!empty($o['assigned_candidate_id'])) $out['pris'][] = $nom;
+            else $out['archives'][] = $nom;
+        }
+        break;
+    }
+    return $out;
+}
+
+/**
  * L'emplacement publié que désigne une réponse libre, ou null. Une réponse
  * n'est retenue que si elle désigne UN SEUL emplacement : « Namur » face à
  * « Namur — Centre » et « Namur — Jambes » reste à trancher par l'équipe (la
@@ -1314,10 +1365,16 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via): string
     if ($jeton === '') return $fin('erreur', ['error' => "Jeton de la Page absent (CRM → Paramètres → Intégrations → Facebook)."]);
 
     // Les champs de la publicité (campagne, annonce) demandent une permission
-    // de plus : sans elle, on lit le lead sans eux plutôt que de le perdre.
-    // (ads_management, selon la doc Meta) : sans elle, on lit le lead sans eux.
-    $r = meta_graph('GET', $leadId, ['fields' => 'created_time,field_data,custom_disclaimer_responses,form_id,ad_id,ad_name,campaign_id,campaign_name,platform,is_organic'], $jeton);
-    if (!$r['ok']) $r = meta_graph('GET', $leadId, ['fields' => 'created_time,field_data,custom_disclaimer_responses,form_id,platform,is_organic'], $jeton);
+    // de plus (ads_management, selon la doc Meta) : sans elle, on lit le lead
+    // sans eux plutôt que de le perdre. Trois lectures, de la plus riche à la
+    // plus sûre — tout · les ID sans les noms · le lead seul : l'ID de la
+    // campagne suffit à trouver ses magasins (Paramètres → Campagnes), il
+    // n'est sacrifié qu'en dernier, et la note le dit ($pub === '').
+    $champs = 'created_time,field_data,custom_disclaimer_responses,form_id,platform,is_organic';
+    foreach ([',ad_id,ad_name,campaign_id,campaign_name', ',ad_id,campaign_id', ''] as $pub) {
+        $r = meta_graph('GET', $leadId, ['fields' => $champs . $pub], $jeton);
+        if ($r['ok']) break;
+    }
     if (!$r['ok']) return $fin('erreur', ['error' => mb_substr((string) $r['error'], 0, 2000)]);
     $lead = $r['data'];
 
@@ -1388,37 +1445,116 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via): string
     }
     if ($first === '') $first = $nom !== '' ? $nom : strstr($email, '@', true);
 
-    // L'emplacement : seule une réponse qui désigne UN emplacement publié et un
-    // seul est retenue. Une réponse explicite l'emporte TOUJOURS sur la ville
-    // du profil — « Namur » répondu par quelqu'un qui habite Bruxelles visait
-    // Namur, et finissait sur « Bruxelles — Louise ». La ville du profil ne
-    // sert que faute de question sur l'emplacement.
+    $metaCamp = (string) preg_replace('/[^0-9]/', '', (string) ($lead['campaign_id'] ?? ''));
+    $campId = fl_meta_campagne($pdo, $metaCamp, $campagne, $plateforme);
+    // Lu sans les noms : celui de la campagne du CRM, retrouvée par son ID.
+    if ($campagne === '' && $campId) {
+        try {
+            $st = $pdo->prepare('SELECT name FROM crm_campaigns WHERE id = ?');
+            $st->execute([$campId]);
+            $campagne = trim((string) $st->fetchColumn());
+            if ($campagne !== '') $journal['campaign_name'] = mb_substr($campagne, 0, 255);
+        } catch (Throwable $e) { /* le nom n'est qu'un libellé */ }
+    }
+
+    // L'emplacement du lead. Le premier qui désigne UN emplacement décide :
+    //  a. la réponse à une question sur l'emplacement — parmi les magasins de
+    //     la campagne, et seulement si elle n'en nomme aucun, parmi les
+    //     emplacements publiés. Le choix de la personne l'emporte TOUJOURS :
+    //     « Namur » répondu par quelqu'un qui habite Bruxelles visait Namur ;
+    //  b. la campagne ne vise qu'UN magasin (Paramètres → Campagnes) : c'est
+    //     lui, l'annonce ne parlait que de lui. Aussi quand la réponse ne
+    //     désigne aucun lieu proposé (« Charleroi », « peu importe ») : la
+    //     note le dit, au consultant de le vérifier ;
+    //  c. elle en vise plusieurs : la ville du profil départage, parmi eux
+    //     seulement — faute de question, ou quand la réponse en nomme
+    //     plusieurs. Jamais contre une réponse : « Charleroi » répondu depuis
+    //     Nivelles ne fait pas un candidat de Nivelles, il reste à trancher ;
+    //  d. campagne sans magasin libre, pas de question : la ville du profil
+    //     parmi les emplacements publiés (règle d'avant les campagnes). Un
+    //     magasin de la campagne n'est jamais remplacé par un lieu voisin du
+    //     domicile : la personne a répondu à l'annonce de CE magasin ;
+    //  e. sinon « En attente », et la note dit ce qui reste à trancher.
+    // Une réponse qui désigne plusieurs lieux (« Namur » face à deux Namur)
+    // borne b et c à ceux-là : la campagne et la ville départagent ce que la
+    // personne a laissé ouvert, jamais contre ce qu'elle a dit. On n'écrit que
+    // les certaines.
     $zones = landing_zones($pdo, true);
-    $z = $zoneExplicite ? fl_meta_zone($zones, $zoneWish) : ($ville !== '' ? fl_meta_zone($zones, $ville) : null);
+    $lieux = fl_meta_campagne_lieux($pdo, $campId);
+    $magasins = $lieux['libres'];
+    $designes = fn (array $zs): array => array_values(array_filter($zs, fn (array $x): bool => fl_meta_zone([$x], $zoneWish) !== null));
+    $z = null;
+    $villeDepartage = !$zoneExplicite; // c : la ville peut-elle départager ?
+    $sansLieu = false;                 // réponse qui ne désigne aucun lieu proposé
+    if ($zoneExplicite && ($vises = $designes($magasins))) {
+        $z = fl_meta_zone($magasins, $zoneWish);
+        $magasins = $vises;
+        $villeDepartage = true;
+    } elseif ($zoneExplicite) {
+        $z = fl_meta_zone($zones, $zoneWish);
+        // Elle vise un lieu hors campagne, sans le départager : à trancher.
+        if ($designes($zones)) $magasins = [];
+        else $sansLieu = true;
+    }
+    if ($z === null && count($magasins) === 1) $z = $magasins[0];
+    elseif ($z === null && count($magasins) > 1 && $villeDepartage && $ville !== '') $z = fl_meta_zone($magasins, $ville);
+    elseif ($z === null && !$lieux['libres'] && !$zoneExplicite && $ville !== '') $z = fl_meta_zone($zones, $ville);
     $zoneChoisie = $z ? (string) $z['name'] : '';
     $oppId = $z && !empty($z['oppId']) ? (int) $z['oppId'] : null;
+    // Un magasin de la campagne peut ne pas être publié sur la page : il est
+    // alors imposé à fl_enregistrer_lead(), qui ne connaît sinon que la liste
+    // publiée.
+    $nomsCampagne = array_column($lieux['libres'], 'name');
+    $deCampagne = $oppId !== null && in_array($oppId, array_column($lieux['libres'], 'oppId'), true);
+    $etat = fn (array $noms, string $un, string $plusieurs): string => $noms ? implode(', ', $noms) . ' (' . (count($noms) > 1 ? $plusieurs : $un) . ')' : '';
+    $lienCampagne = match (true) {
+        $z === null && $nomsCampagne !== [] => 'Campagne liée à : ' . implode(', ', $nomsCampagne) . ' — emplacement à trancher.',
+        $z !== null && !$deCampagne && $nomsCampagne !== [] => 'Campagne liée à : ' . implode(', ', $nomsCampagne) . ' — la réponse au formulaire désigne un autre emplacement.',
+        $deCampagne && $sansLieu => 'La réponse au formulaire (« ' . mb_substr($zoneWish, 0, 80) . ' ») ne désigne aucun emplacement proposé : rattaché au magasin de la campagne.',
+        $nomsCampagne === [] && ($lieux['pris'] || $lieux['archives']) => 'Campagne liée à '
+            . implode(' ; ', array_filter([$etat($lieux['pris'], 'déjà attribué', 'déjà attribués'), $etat($lieux['archives'], 'archivé', 'archivés')])) . '.',
+        default => '',
+    };
+    // La campagne n'a pas pu servir : dit sur la fiche — sinon le lead d'une
+    // campagne « Namur » arrive « En attente » ou sur une autre ville, sans
+    // que rien n'explique pourquoi.
+    $avisCampagne = match (true) {
+        $pub === '' && empty($lead['is_organic']) => 'Campagne non lue : Meta refuse les champs publicitaires à ce jeton (permission ads_management ?) — emplacement non déduit de la campagne.',
+        $campId === null && $metaCamp !== '' && $campagne === '' => "Campagne Meta n° $metaCamp absente de Paramètres → Campagnes (son nom ne se lit pas sans la permission ads_management) : "
+            . 'renseignez cet ID sur la campagne (« ID campagne Facebook ») — emplacement non déduit de la campagne.',
+        default => '',
+    };
+    // Ces lignes parlent du ROUTAGE : seule une fiche nouvelle est routée
+    // (fl_enregistrer_lead ne réoriente jamais un dossier suivi). Sur une
+    // fiche déjà suivie, « emplacement à trancher » demanderait de décider ce
+    // qui l'est déjà : elle ne reçoit que « Campagne : … ».
+    $routage = implode("\n", array_filter([$avisCampagne, $lienCampagne]));
 
-    $campId = fl_meta_campagne($pdo, preg_replace('/[^0-9]/', '', (string) ($lead['campaign_id'] ?? '')), $campagne, $plateforme);
     $origine = "formulaire $plateforme" . ($formName !== '' ? " « $formName »" : '') . ($campagne !== '' ? ", campagne « $campagne »" : '');
-    $note = "Lead $plateforme" . ($formName !== '' ? " — formulaire « $formName »" : '')
-        . ($campagne !== '' ? "\nCampagne : $campagne" : '') . ($annonce !== '' ? "\nPublicité : $annonce" : '')
+    $tete = "Lead $plateforme" . ($formName !== '' ? " — formulaire « $formName »" : '') . ($campagne !== '' ? "\nCampagne : $campagne" : '');
+    $suite = ($annonce !== '' ? "\nPublicité : $annonce" : '')
         . (!empty($lead['is_organic']) ? "\n(lead organique, sans publicité)" : '')
         . ($reponses ? "\n\n" . implode("\n", $reponses) : '');
+    $note = $tete . $suite;
+    $noteNouvelle = $tete . ($routage !== '' ? "\n$routage" : '') . $suite;
 
     $res = fl_enregistrer_lead($pdo, [
         'first' => $first, 'last' => $last, 'email' => $email, 'phone' => $phone,
         'message' => implode("\n", $reponses), 'zone' => $zoneChoisie, 'zoneWish' => mb_substr($zoneWish, 0, 160),
+        'zoneForcee' => $deCampagne ? ['name' => $zoneChoisie, 'oppId' => $oppId] : null,
         // La langue du formulaire est celle de l'annonce, pas un choix de la
         // personne : elle donne sa langue à une fiche NOUVELLE (et à un compte
         // espace candidat tout juste ouvert), jamais à un dossier déjà suivi —
         // une campagne en néerlandais ne doit pas basculer en NL un candidat
         // que l'équipe suit en français.
         'lang' => $lang, 'langExplicit' => false,
-        'source' => 'facebook', 'auteur' => 'Formulaire ' . $plateforme, 'note' => $note, 'origine' => $origine,
+        'source' => 'facebook', 'auteur' => 'Formulaire ' . $plateforme, 'note' => $note, 'noteNouvelle' => $noteNouvelle, 'origine' => $origine,
         // Source = la plateforme seule : l'Analyse groupe la provenance par
         // libellé exact, et le formulaire est déjà dans la note et le journal.
+        // opp_id d'un magasin de campagne : posé par fl_enregistrer_lead()
+        // s'il est encore libre, jamais d'ici (il a pu être attribué entre-temps).
         'crm' => ['phone' => $phone, 'first_name' => $first, 'last_name' => $last, 'source' => $plateforme, 'campaign_id' => $campId,
-            'opp_id' => $oppId, 'postal_code' => $cp !== '' ? mb_substr($cp, 0, 12) : null],
+            'opp_id' => $deCampagne ? null : $oppId, 'postal_code' => $cp !== '' ? mb_substr($cp, 0, 12) : null],
     ]);
     if ($res === null) return $fin('erreur', $journal + ['error' => "Enregistrement impossible (base de données) — sera retenté au prochain rattrapage."]);
     return $fin($res['crmExisting'] ? 'existant' : 'ok', $journal + ['error' => null]);
@@ -1593,10 +1729,14 @@ out([
  *
  * $l : first, last, email, phone, message, zone (choix), zoneWish, lang,
  *      langExplicit, source (fl_leads.source) ; facultatifs : note (posée sur
- *      la fiche, nouvelle ou non), auteur (de la note), crm (colonnes de la
+ *      la fiche, nouvelle ou non), noteNouvelle (remplace `note` sur une fiche
+ *      NOUVELLE : elle seule dit comment le lead a été routé), auteur (de la
+ *      note), crm (colonnes de la
  *      fiche à poser à la création : phone, first_name, last_name, source,
  *      campaign_id, opp_id, postal_code), origine (dit aux e-mails d'où vient
- *      la demande).
+ *      la demande), zoneForcee ({name, oppId} : emplacement imposé par la
+ *      campagne Meta, publié ou non ; une fiche déjà suivie n'est jamais
+ *      réorientée).
  *
  * @return array{zone: string, mails: array, status: string, crmExisting: bool}|null  null = échec base
  */
@@ -1622,12 +1762,28 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
     // `zone` n'est qu'un libellé, « qui travaille sur Namur ? » passe par lui.
     $zone = PENDING_ZONE;
     $oppZone = null;
-    foreach (landing_zones($pdo, true) as $zz) {
+    // zoneForcee (chemin Meta seulement, jamais le corps de POST /lead) : le
+    // magasin de la campagne du lead, retenu même s'il n'est pas publié sur
+    // la page — pourvu qu'il existe et ne soit pas archivé (attribué ou
+    // retiré entre-temps). Libellé relu en base, même fabrique que la liste publiée.
+    // Refusé : retour à la règle commune.
+    $impose = false;
+    $forcee = is_array($l['zoneForcee'] ?? null) ? $l['zoneForcee'] : [];
+    if ((int) ($forcee['oppId'] ?? 0) > 0) {
+        try {
+            $st = $pdo->prepare('SELECT id, city, spot FROM cd_opportunities WHERE id = ? AND archived = 0');
+            $st->execute([(int) $forcee['oppId']]);
+            $o = $st->fetch();
+            $nom = $o ? (fl_opp_nom($o) ?: trim((string) ($forcee['name'] ?? ''))) : '';
+            if ($nom !== '') { $zone = $nom; $oppZone = (int) $o['id']; $impose = true; }
+        } catch (Throwable $e) { error_log('lead emplacement imposé: ' . $e->getMessage()); }
+    }
+    if (!$impose) foreach (landing_zones($pdo, true) as $zz) {
         if ($zz['name'] === $zoneChoice) { $zone = $zoneChoice; $oppZone = $zz['oppId'] ?? null; break; }
     }
     if ($zone !== PENDING_ZONE) $zoneWish = '';
     $colonnes = !empty($l['crm']) && is_array($l['crm']) ? $l['crm'] : [];
-    if (($colonnes['opp_id'] ?? null) === null && $oppZone !== null) $colonnes['opp_id'] = $oppZone;
+    if ($impose || (($colonnes['opp_id'] ?? null) === null && $oppZone !== null)) $colonnes['opp_id'] = $oppZone;
 
     $pdo->beginTransaction();
     try {
@@ -1682,11 +1838,13 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
                 try { $pdo->prepare("UPDATE crm_candidates SET $col = ? WHERE id = ?")->execute([$colonnes[$col], $cid]); }
                 catch (Throwable $e) { error_log("lead crm $col: " . $e->getMessage()); }
             }
-            // Note de la source (réponses d'un formulaire Facebook…).
-            if (!empty($l['note'])) {
+            // Note de la source (réponses d'un formulaire Facebook…) — avec,
+            // sur une fiche nouvelle, ce qui a décidé de son emplacement.
+            $noteFiche = (string) ($l['noteNouvelle'] ?? $l['note'] ?? '');
+            if ($noteFiche !== '') {
                 try {
                     $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label) VALUES (?,0,?,0,?,?)')
-                        ->execute([$cid, (string) $l['note'], $auteur, "aujourd'hui"]);
+                        ->execute([$cid, $noteFiche, $auteur, "aujourd'hui"]);
                 } catch (Throwable $e) { error_log('lead note: ' . $e->getMessage()); }
             }
             // Une fiche nouvelle prend la langue de la demande.
