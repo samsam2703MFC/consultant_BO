@@ -71,7 +71,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
     { kind: 'goto-parcours', label: 'Parcours des candidats', icon: '👥' },
     { kind: 'goto-rendezvous', label: 'Rendez-vous', icon: '📅' },
     { kind: 'goto-messagerie', label: 'Messagerie', icon: '✉' },
-    { kind: 'goto-locations', label: 'Par localisation', icon: '📍' },
+    { kind: 'goto-locations', label: 'Emplacements', icon: '📍' },
     { kind: 'goto-analyse', label: 'Analyse', icon: '📊' },
   ], [reminders])
 

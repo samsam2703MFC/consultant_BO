@@ -30,10 +30,10 @@ const GUIDE: Group[] = [
     ],
   },
   {
-    icon: '📍', title: 'Emplacements', view: 'locations',
-    intro: "Deux vues du même onglet : qui vise quel lieu, et la gestion des lieux eux-mêmes.",
+    icon: '📍', title: 'Emplacements', view: 'emplacements',
+    intro: "La gestion des lieux. Qui vise quel lieu se lit dans le Parcours, avec le menu « Emplacement ».",
     items: [
-      { q: 'Où voir les candidats d’un emplacement ?', a: "Emplacements → « Candidats par emplacement » : une tuile par lieu, avec chaque candidat et son étape, « Écrire aux N candidats », Archiver ou Libérer le lieu.", where: 'Emplacements', kw: 'localisation lieu tuile candidats ecrire' },
+      { q: 'Où voir les candidats d’un emplacement ?', a: "Parcours → menu « Emplacement » : la liste se limite au lieu choisi, et un bandeau donne son statut, ses dossiers d'implantation à imprimer (complet, 1 page, type), Archiver ou Libérer. « ✉ Écrire à ces N » écrit à la liste affichée.", where: 'Parcours → Emplacement', kw: 'localisation lieu candidats ecrire filtre emplacement' },
       { q: 'Comment gérer les emplacements ?', a: "Emplacements → « Gérer les emplacements » : liste, fiche avec photo et études de marché, dossiers d'implantation (🖨 complet ou 1 page).", where: 'Emplacements → Gérer', kw: 'emplacements opportunites points vente photo archiver portail dossier' },
       { q: 'Comment retenir le candidat final d’un lieu ?', a: "Depuis sa fiche, « ★ Retenir pour <lieu> » : l'emplacement lui est attribué et archivé, les autres candidats du lieu sont prévenus (ou gardés ouverts, au choix).", where: 'Fiche → Retenir', kw: 'retenir attribuer emplacement final' },
     ],

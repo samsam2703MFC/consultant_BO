@@ -1537,7 +1537,9 @@ export async function sendNewsletter(p: { subject: string; body: string; to: str
 }
 
 /** Pièces jointes que porterait l'e-mail d'étape — métadonnées seulement. */
-export type MailAttachment = { name: string; size: number; origine: 'candidat' | 'etape' | 'suivante' }
+export type MailAttachment = { name: string; size: number; origine: 'candidat' | 'etape' | 'suivante'
+  /** Identité stable de la pièce (`doc:<id>`, `sf:<id>`, `tf:<id>`) : c'est elle qu'on renvoie dans `attachKeys` pour la garder. */
+  key: string }
 export async function stageAttachments(q: { prospect?: string; stage?: string; stageIdx?: number; nextIdx?: number }): Promise<{ attachments: MailAttachment[]; total: number; limit: number }> {
   const p = new URLSearchParams()
   if (q.prospect) p.set('prospect', q.prospect)
@@ -1608,6 +1610,9 @@ export async function sendMessage(data: {
   attachDocumentIds?: number[]
   /** Annexes PDF fixes de l'étape (par index) + de la prochaine étape (préparation). */
   stageFileIdx?: number; nextStageFileIdx?: number
+  /** Les pièces AUTOMATIQUES gardées (clés de `stageAttachments`) : une pièce
+   *  absente ne part pas. Clé absente = tout part (comportement d'avant). */
+  attachKeys?: string[]
   /** Secret présent dans le corps (mot de passe de l'espace candidat) : envoyé
    *  au candidat, masqué dans la copie gardée par la Messagerie. */
   secret?: string

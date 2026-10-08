@@ -20,10 +20,12 @@ import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, archiveOpportunity, libererOpportunity, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, archiveOpportunity, libererOpportunity, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, listImplantations, getImplantation, type ImplListItem, type Implantation } from './api'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
+import DossierImpl from './DossierImpl'
+import { calculerDossier } from './implref'
 import Documents from './Documents'
 import { tplStageLinks } from './DocSettings'
 import Appointments from './Appointments'
@@ -53,7 +55,7 @@ const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; 
   implantation: { label: 'Implant.', color: '#8A6215', bg: '#F4EFE8' },
   rdv: { label: 'RDV', color: '#2E5FA6', bg: '#EFEDF6' },
 }
-type View = 'accueil' | 'parcours' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations'
+type View = 'accueil' | 'parcours' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
@@ -456,6 +458,12 @@ export default function App() {
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   /** Pièces jointes réelles de l'aperçu en cours (calculées par le serveur). */
   const [previewAnnexes, setPreviewAnnexes] = useState<{ items: MailAttachment[]; total: number; limit: number } | null>(null)
+  /* Validation des pièces dans l'aperçu (demande client) : ce que le consultant
+     a DÉCOCHÉ (clés), et ce qu'il a AJOUTÉ (documents de la bibliothèque :
+     ceux du candidat et les génériques). Remis à zéro à chaque aperçu. */
+  const [annexesExclues, setAnnexesExclues] = useState<Set<string>>(new Set())
+  const [annexesAjout, setAnnexesAjout] = useState<DocItem[]>([])
+  const [annexesChoix, setAnnexesChoix] = useState<DocItem[]>([])
   /** Saisie en cours dans le bloc « Compléter » de l'aperçu. */
   const [complet, setComplet] = useState<Record<string, string>>({})
   const [completBusy, setCompletBusy] = useState(false)
@@ -1185,6 +1193,11 @@ export default function App() {
     // l'envoi : c'est la seule façon que l'aperçu ne mente pas sur ce qu'il
     // annonce en pied de fenêtre depuis toujours.
     setPreviewAnnexes(null)
+    setAnnexesExclues(new Set()); setAnnexesAjout([]); setAnnexesChoix([])
+    // Ce qu'on peut AJOUTER à la main : les documents du candidat (toutes
+    // étapes) et les documents génériques de la bibliothèque — jamais le
+    // document personnalisé d'un autre candidat (fuite de données).
+    void listDocuments().then((all) => setAnnexesChoix(all.filter((d) => !d.prospect || d.prospect === c.name)))
     setComplet({})
     // Les documents reliés à l'étape et cochés « joint à l'e-mail » sont
     // produits ICI, avant de compter les pièces jointes. Ils ne l'étaient qu'à
@@ -1204,7 +1217,12 @@ export default function App() {
     const { c, stage, stageIdx, subject, body, secret } = p
     const nextIdx = Math.min(N - 1, stageIdx + 1)
     // `lang` : la mise en page (pied, libellés des boutons) suit la langue du corps.
-    const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body, secret, tags: ['Étape', stage.name], annexesStage: stage.name, stageFileIdx: stageIdx, nextStageFileIdx: nextIdx > stageIdx ? nextIdx : undefined, lang: langOf(c.lang) })
+    // La sélection de l'aperçu : les pièces automatiques laissées cochées
+    // (seulement si la liste a été calculée — sinon tout part, comme avant)
+    // et les documents ajoutés à la main.
+    const attachKeys = previewAnnexes ? previewAnnexes.items.filter((a) => !annexesExclues.has(a.key)).map((a) => a.key) : undefined
+    const attachDocumentIds = annexesAjout.length ? annexesAjout.map((d) => d.id) : undefined
+    const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body, secret, tags: ['Étape', stage.name], annexesStage: stage.name, stageFileIdx: stageIdx, nextStageFileIdx: nextIdx > stageIdx ? nextIdx : undefined, lang: langOf(c.lang), attachKeys, attachDocumentIds })
     // Un e-mail parti, c'est du mouvement sur le dossier — c'est même le
     // mouvement le plus fréquent. Il ne comptait pas.
     if (res.ok) marquerActivite(c.name)
@@ -1513,11 +1531,38 @@ export default function App() {
    * encore choisi, qui méritent d'être isolables (c'est une file de travail).
    */
   const [lieuFiltre, setLieuFiltre] = useState('')
+  /* Depuis la fusion avec « Candidats par emplacement » (oct. 2026), le menu
+     Lieu liste d'abord les EMPLACEMENTS (valeur `opp:<id>`, rattachement par
+     `memeLieu` : opp_id, puis libellé, puis ville — la même règle que les
+     anciennes tuiles), puis les lieux libres que des fiches portent encore
+     (clé zoneKey), puis « Sans lieu ». */
+  const lieuOpp = lieuFiltre.startsWith('opp:') ? (s.opportunities.find((o) => o.id === Number(lieuFiltre.slice(4))) ?? null) : null
+  const oppsLieu = s.opportunities.filter((o) => !o.archived || o.assignedCandidateId)
+  const dansLieu = (c: Candidate): boolean => {
+    if (!lieuFiltre) return true
+    if (lieuOpp) return memeLieu(c, lieuOpp)
+    if (lieuFiltre === SANS_LIEU) return !zoneKey(c.zone) && !oppsLieu.some((o) => memeLieu(c, o))
+    return zoneKey(c.zone) === lieuFiltre && !oppsLieu.some((o) => memeLieu(c, o))
+  }
+  /* Impression du dossier d'implantation du lieu filtré (comme sur les lignes
+     d'Emplacements) : la liste des implantations, chargée une fois. */
+  const [impls, setImpls] = useState<ImplListItem[]>([])
+  useEffect(() => { if (s.view === 'parcours' && impls.length === 0) void listImplantations().then(setImpls) }, [s.view])   // eslint-disable-line react-hooks/exhaustive-deps
+  const [printLieu, setPrintLieu] = useState<{ d: Implantation; mode: 'complet' | 'synthese' | 'type' } | null>(null)
+  const [printLieuBusy, setPrintLieuBusy] = useState('')
+  const imprimerLieu = async (implId: string, mode: 'complet' | 'synthese' | 'type') => {
+    if (printLieuBusy) return
+    setPrintLieuBusy(implId + mode)
+    const d = await getImplantation(implId)
+    setPrintLieuBusy('')
+    if (!d) { showFlash(false, "Le dossier d'implantation n'a pas pu être chargé — réessayez."); return }
+    setPrintLieu({ d, mode })
+  }
   const lignes = useMemo(() => {
     const base = s.candidates
       .map((c, idx) => ({ c, idx }))
       .filter(({ c }) => dansPortee(c))
-      .filter(({ c }) => !lieuFiltre || (lieuFiltre === SANS_LIEU ? !zoneKey(c.zone) : zoneKey(c.zone) === lieuFiltre))
+      .filter(({ c }) => dansLieu(c))
       .filter(({ c }) => {
         const t = cherche.trim().toLowerCase()
         if (!t) return true
@@ -1541,7 +1586,7 @@ export default function App() {
       return a - b
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.candidates, triCle, prochainRappel, portee, lieuFiltre, cherche])
+  }, [s.candidates, s.opportunities, triCle, prochainRappel, portee, lieuFiltre, cherche])
   /**
    * Phases effectives. Tant que les réglages ne sont pas chargés on prend le
    * découpage proposé : sinon la bande apparaîtrait une seconde après la
@@ -1726,7 +1771,7 @@ export default function App() {
                 <Tab active={s.view === 'parcours'} onClick={() => set({ view: 'parcours', openIdx: null, openCand: null })} icon={<><path d="M3 12h18" /><circle cx="6" cy="12" r="2.5" /><circle cx="12" cy="12" r="2.5" /><circle cx="18" cy="12" r="2.5" /></>}>Parcours</Tab>
                 {/* « Par localisation » et « Emplacements » parlaient des mêmes
                     lieux depuis deux onglets : un seul, avec deux vues. */}
-                <Tab active={s.view === 'locations' || s.view === 'emplacements'} onClick={() => set({ view: 'locations', openIdx: null, openCand: null })} icon={<><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /></>}>Emplacements</Tab>
+                <Tab active={s.view === 'emplacements'} onClick={() => set({ view: 'emplacements', openIdx: null, openCand: null })} icon={<><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /></>}>Emplacements</Tab>
                 <Tab active={s.view === 'documents'} onClick={() => set({ view: 'documents', openIdx: null, openCand: null })} icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></>}>Documents</Tab>
                 <Tab active={s.view === 'rendezvous'} onClick={() => set({ view: 'rendezvous', openIdx: null, openCand: null })} icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous</Tab>
                 <Tab active={s.view === 'messagerie'} notify={unread > 0} onClick={() => { setMsgFocus(null); set({ view: 'messagerie', openIdx: null, openCand: null }) }} icon={<><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m22 6-10 7L2 6" /></>}>Messagerie</Tab>
@@ -1768,7 +1813,7 @@ export default function App() {
                     // Les compteurs obéissent au filtre de lieu : afficher
                     // « En cours 40 » au-dessus d'une liste de 3 dossiers
                     // tubiziens ferait douter du filtre, pas du compteur.
-                    const dansLeLieu = (c: Candidate) => !lieuFiltre || (lieuFiltre === SANS_LIEU ? !zoneKey(c.zone) : zoneKey(c.zone) === lieuFiltre)
+                    const dansLeLieu = dansLieu
                     const vivants = s.candidates.filter((c) => !c.closed && !c.autoArchived && dansLeLieu(c) && estVivant(c, prochainRappel.has(c.name))).length
                     const dormants = s.candidates.filter((c) => !c.closed && !c.autoArchived && dansLeLieu(c) && !estVivant(c, prochainRappel.has(c.name))).length
                     const arretes = s.candidates.filter((c) => (c.closed || c.autoArchived) && dansLeLieu(c)).length
@@ -1796,39 +1841,45 @@ export default function App() {
                       grandit, la rangée de pastilles, elle, ne grandit pas bien. */}
                   {(() => {
                     const ouverts = s.candidates.filter((c) => dansPortee(c))
-                    // Un compte par CLÉ, pas par libellé, et on affiche le nom
-                    // canonique de l'emplacement quand il en existe un : sinon
-                    // « Tubize » et « Tubize — » feraient deux lignes.
-                    const par = new Map<string, { label: string; n: number }>()
+                    // Les emplacements d'abord (tous, même sans candidat : on
+                    // peut vouloir imprimer leur dossier ou vérifier qu'ils
+                    // sont vides), avec le nombre de dossiers du périmètre.
+                    const opps = oppsLieu
+                      .map((o) => ({ o, n: ouverts.filter((c) => memeLieu(c, o)).length }))
+                      .sort((x, y) => oppName(x.o).localeCompare(oppName(y.o), 'fr'))
+                    // Puis les lieux libres : des fiches qui portent un libellé
+                    // qui ne correspond à aucun emplacement (ancien, archivé…).
+                    const libres = new Map<string, { label: string; n: number }>()
                     let sans = 0
                     for (const c of ouverts) {
+                      if (oppsLieu.some((o) => memeLieu(c, o))) continue
                       const k = zoneKey(c.zone)
                       if (!k) { sans++; continue }
-                      const prev = par.get(k)
-                      const canon = activeOppNames.find((n) => zoneKey(n) === k)
-                      par.set(k, { label: canon ?? prev?.label ?? (c.zone || '').trim().replace(/\s*[—–-]\s*$/, ''), n: (prev?.n ?? 0) + 1 })
+                      const prev = libres.get(k)
+                      libres.set(k, { label: prev?.label ?? (c.zone || '').trim().replace(/\s*[—–-]\s*$/, ''), n: (prev?.n ?? 0) + 1 })
                     }
-                    const liste = [...par.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label, 'fr'))
+                    const liste = [...libres.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label, 'fr'))
                     // Un lieu choisi qui n'a plus personne dans ce périmètre reste
                     // dans la liste : sinon le filtre se viderait en silence et on
                     // croirait à un bug plutôt qu'à un « zéro » légitime.
-                    const orphelin = lieuFiltre && lieuFiltre !== SANS_LIEU && !par.has(lieuFiltre)
+                    const orphelin = lieuFiltre && lieuFiltre !== SANS_LIEU && !lieuOpp && !libres.has(lieuFiltre)
                     const actif = lieuFiltre !== ''
                     return (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Lieu</span>
+                        <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Emplacement</span>
                         <select value={lieuFiltre} onChange={(e) => setLieuFiltre(e.target.value)}
                           title="N'afficher que les dossiers qui visent cet emplacement."
-                          style={{ border: '1px solid ' + (actif ? ACCENT : 'rgba(35,34,32,.16)'), background: actif ? ACCENT : '#fff', color: actif ? '#fff' : '#5C5950', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', maxWidth: 260 }}>
-                          <option value="">Tous les lieux ({ouverts.length})</option>
-                          {liste.map(([k, v]) => <option key={k} value={k}>{v.label} ({v.n})</option>)}
+                          style={{ border: '1px solid ' + (actif ? ACCENT : 'rgba(35,34,32,.16)'), background: actif ? ACCENT : '#fff', color: actif ? '#fff' : '#5C5950', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', maxWidth: 300 }}>
+                          <option value="">Tous les emplacements ({ouverts.length})</option>
+                          {opps.map(({ o, n }) => <option key={o.id} value={'opp:' + o.id}>{o.assignedCandidateId ? '★ ' : ''}{oppName(o)} ({n})</option>)}
+                          {liste.length > 0 && <optgroup label="Autres lieux">{liste.map(([k, v]) => <option key={k} value={k}>{v.label} ({v.n})</option>)}</optgroup>}
                           {orphelin && <option value={lieuFiltre}>Ce lieu (0)</option>}
                           {(sans > 0 || lieuFiltre === SANS_LIEU) && <option value={SANS_LIEU}>Sans lieu ({sans})</option>}
                         </select>
                         {actif && (
-                          <button onClick={() => setLieuFiltre('')} title="Retirer le filtre de lieu"
+                          <button onClick={() => setLieuFiltre('')} title="Retirer le filtre d'emplacement"
                             style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '5px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                            ✕ Tous les lieux
+                            ✕ Tous
                           </button>
                         )}
                       </div>
@@ -1859,7 +1910,7 @@ export default function App() {
                   {/* Écrire à la liste AFFICHÉE (périmètre, lieu, recherche) :
                       c'est ce que faisait le Répertoire, depuis un autre écran. */}
                   {lignes.length > 0 && (
-                    <button onClick={() => setGroupe({ titre: lieuFiltre && lieuFiltre !== SANS_LIEU ? (activeOppNames.find((n) => zoneKey(n) === lieuFiltre) ?? 'la sélection') : 'la sélection', fiches: lignes.map((x) => x.c) })}
+                    <button onClick={() => setGroupe({ titre: lieuOpp ? oppName(lieuOpp) : lieuFiltre && lieuFiltre !== SANS_LIEU ? (activeOppNames.find((n) => zoneKey(n) === lieuFiltre) ?? 'la sélection') : 'la sélection', fiches: lignes.map((x) => x.c) })}
                       title="E-mail ou SMS à tous les dossiers de la liste affichée — les sans-adresse sont nommés avant l'envoi."
                       style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                       ✉ Écrire à ces {lignes.length}
@@ -1871,8 +1922,70 @@ export default function App() {
                   </button>
                 </div>
               </div>
+              {/* Le bandeau de l'emplacement filtré : ce que la tuile
+                  « Candidats par emplacement » apportait en plus de la liste —
+                  statut, ★ attribué, dossiers d'implantation à imprimer,
+                  Libérer / Archiver. Fusion des deux écrans (client, oct. 2026). */}
+              {lieuOpp && (() => {
+                const o = lieuOpp
+                const KMAP: Record<string, { label: string; bg: string; fg: string }> = {
+                  avail: { label: 'Disponible', bg: '#F7EFE6', fg: '#6b4420' },
+                  prospect: { label: 'Prospection', bg: '#EFEDF6', fg: '#4B3F7A' },
+                  signed: { label: 'Bail signé', bg: '#E7F2EA', fg: '#1A6629' },
+                  works: { label: 'Travaux en cours', bg: '#F9EEF0', fg: ACCENT },
+                }
+                const k = o.assignedCandidateId ? { label: `★ retenu(e) : ${o.assignedName || '—'}`, bg: '#E7F2EA', fg: '#1A6629' } : (KMAP[o.kind] ?? { label: o.kind, bg: '#F1ECE4', fg: '#8A847C' })
+                const meta = [o.surface, o.completion].filter(Boolean).join(' · ')
+                const impl = impls.find((x) => x.oppId === o.id)
+                const bt: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '6px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+                const pb = (mode: 'complet' | 'synthese' | 'type', lbl: string, tip: string) => impl && (
+                  <button onClick={() => void imprimerLieu(impl.id, mode)} disabled={!!printLieuBusy} title={tip} style={{ ...bt, opacity: printLieuBusy === impl.id + mode ? 0.6 : 1 }}>{printLieuBusy === impl.id + mode ? '…' : lbl}</button>
+                )
+                return (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: '#fff', border: '1px solid rgba(35,34,32,.11)', borderLeft: `4px solid ${o.assignedCandidateId ? '#1A6629' : ACCENT}`, borderRadius: 14, padding: '12px 16px', marginBottom: 12 }}>
+                    <span style={{ width: 36, height: 36, flex: '0 0 auto', borderRadius: 10, background: o.photo ? `center/cover no-repeat url("${o.photo}")` : '#F1ECE4' }} />
+                    <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                      <div style={{ fontSize: '15px', fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{oppName(o)}</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, minWidth: 0 }}>
+                        <span title={k.label} style={{ fontSize: '11px', fontWeight: 600, color: k.fg, background: k.bg, borderRadius: 6, padding: '2px 8px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{k.label}</span>
+                        {meta && !o.assignedCandidateId && <span style={{ fontSize: '11.5px', color: '#B8B2A8', whiteSpace: 'nowrap' }}>{meta}</span>}
+                        {!impl && <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>· pas de dossier d'implantation</span>}
+                      </div>
+                    </div>
+                    {/* Colonne de largeur fixe pour les trois impressions (règle client : alignement). */}
+                    <span style={{ display: 'inline-flex', gap: 6, flex: '0 0 auto', width: 300, justifyContent: 'flex-end' }}>
+                      {pb('complet', '🖨 Dossier complet', 'Toutes les pages du dossier d’implantation + annexes — aperçu A4 puis Enregistrer en PDF')}
+                      {pb('synthese', '🖨 1 page', 'Le dossier en une page A4 : identité, chiffres clés, financement, compte de résultat, photos')}
+                      {pb('type', '🖨 Type', 'Le dossier type de première présentation au candidat : sans nom de lieu, sans étude de marché ni catalogue, avec l’exploitation sur 3 ans')}
+                    </span>
+                    <span style={{ display: 'inline-flex', gap: 6, flex: '0 0 auto' }}>
+                      {o.assignedCandidateId ? (
+                        <button title="Libérer cet emplacement — il redevient proposable aux candidats. Le dossier du candidat retenu n'est pas modifié."
+                          onClick={async () => {
+                            if (!window.confirm(`Libérer l'emplacement « ${oppName(o)} » ?\n\nIl redevient proposable à tous les candidats. Le dossier du candidat retenu n'est pas modifié : à vous de décider de sa suite.`)) return
+                            const ok = await libererOpportunity(o.id)
+                            if (!ok) { showFlash(false, `L'emplacement « ${oppName(o)} » n'a pas pu être libéré.`); return }
+                            listOpportunities().then((x) => set({ opportunities: x }))
+                            showFlash(true, `Emplacement « ${oppName(o)} » libéré — de nouveau proposé aux candidats.`)
+                          }} style={bt}>Libérer</button>
+                      ) : (
+                        <button title="Archiver cet emplacement — il disparaît des listes de choix, sans rien supprimer. Réversible dans Emplacements."
+                          onClick={async () => {
+                            if (!window.confirm(`Archiver l'emplacement « ${oppName(o)} » ?\n\nIl disparaît des listes de choix. Les ${lignes.length} dossier(s) affichés ne sont pas modifiés. Réversible depuis l'onglet Emplacements.`)) return
+                            const ok = await archiveOpportunity(o.id, true)
+                            if (!ok) { showFlash(false, `L'emplacement « ${oppName(o)} » n'a pas pu être archivé.`); return }
+                            listOpportunities().then((x) => set({ opportunities: x }))
+                            setLieuFiltre('')
+                            showFlash(true, `Emplacement « ${oppName(o)} » archivé. Vous pouvez le rouvrir dans Emplacements.`)
+                          }} style={bt}>Archiver</button>
+                      )}
+                      <button title="Ouvrir la fiche de l'emplacement (photo, études de marché, dossier d'implantation)" onClick={() => set({ view: 'emplacements', openIdx: null, openCand: null })} style={bt}>Gérer ›</button>
+                    </span>
+                  </div>
+                )
+              })()}
               {lignes.length === 0 && (
-                <div style={{ fontSize: '13px', color: '#8A847C' }}>{cherche.trim() ? `Aucun dossier ne correspond à « ${cherche.trim()} » dans cette liste.` : portee === 'arretes' ? 'Aucun dossier arrêté.' : 'Aucun parcours en cours.'}</div>
+                <div style={{ fontSize: '13px', color: '#8A847C' }}>{cherche.trim() ? `Aucun dossier ne correspond à « ${cherche.trim()} » dans cette liste.` : lieuOpp ? 'Aucun dossier ne vise cet emplacement dans ce périmètre.' : portee === 'arretes' ? 'Aucun dossier arrêté.' : 'Aucun parcours en cours.'}</div>
               )}
               {lignes.map(({ c, idx }) => (
                 <button key={idx} onClick={() => ouvrirParcours(idx)}
@@ -1927,147 +2040,8 @@ export default function App() {
               ))}
             </div>
           )}
-          {/* ---- PAR LOCALISATION ---- */}
-          {s.view === 'locations' && (
-            <div style={{ animation: 'crmUp .3s ease' }}>
-              <VuesLieux vue="locations" onVue={(v) => set({ view: v, openIdx: null, openCand: null })} />
-              <div style={{ marginBottom: 24 }}>
-                <p style={eyebrow}>Répartition géographique</p>
-                <h1 style={{ ...h1, marginBottom: 10 }}>Candidats par emplacement</h1>
-                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '58ch' }}>Qui vise quel lieu, où en est chacun, et « Écrire aux N candidats » d'un emplacement. Les lieux eux-mêmes se gèrent dans « Gérer les emplacements ».</p>
-              </div>
-              {/* 3 tuiles par ligne (demande client : colonnes ~30 % plus larges). */}
-              <div className="crm-loc-grid">
-                {(() => {
-                  // Buckets derived from the live emplacements (cd_opportunities) so
-                  // this view stays in sync with the « Emplacements » tab. Any
-                  // candidate whose zone matches no emplacement lands in « Non positionnés ».
-                  const KMAP: Record<string, { label: string; bg: string; fg: string }> = {
-                    avail: { label: 'Disponible', bg: '#F7EFE6', fg: '#6b4420' },
-                    prospect: { label: 'Prospection', bg: '#EFEDF6', fg: '#4B3F7A' },
-                    signed: { label: 'Bail signé', bg: '#E7F2EA', fg: '#1A6629' },
-                    works: { label: 'Travaux en cours', bg: '#F9EEF0', fg: ACCENT },
-                  }
-                  const withIdx = s.candidates.map((c, i) => ({ c, i }))
-                  // Un emplacement attribué est archivé pour les propositions, mais il
-                  // reste ICI : c'est là qu'on suit le candidat retenu.
-                  const cards = s.opportunities.filter((o) => !o.archived || o.assignedCandidateId).map((o) => {
-                    const name = oppName(o)
-                    const k = o.assignedCandidateId ? { label: `★ retenu(e) : ${o.assignedName || '—'}`, bg: '#E7F2EA', fg: '#1A6629' } : (KMAP[o.kind] ?? { label: o.kind, bg: '#F1ECE4', fg: '#8A847C' })
-                    // Correspondance tolérante (zoneKey) : « Tubize — » enregistré
-                    // hier rejoint bien la colonne « Tubize ».
-                    // Rattachement par identifiant d'abord (opp_id), puis libellé, puis ville.
-                    return { id: o.id, name, type: k.label, bg: k.bg, fg: k.fg, assigned: !!o.assignedCandidateId, meta: [o.surface, o.completion].filter(Boolean).join(' · '), list: withIdx.filter((x) => memeLieu(x.c, o)) }
-                  })
-                  // Les fiches sans emplacement ne s'affichent PAS ici (demande client) :
-                  // cet écran répond à « qui vise quel lieu ? », pas à « qui reste à placer ? ».
-                  const all = cards
-                  if (!all.length) return <div style={{ fontSize: '13.5px', color: '#B8B2A8', gridColumn: '1 / -1', padding: '8px 2px' }}>Aucun emplacement. Ajoutez-en dans « Gérer les emplacements ».</div>
-                  return all.map((z) => (
-                    <div key={z.name} className="crm-card" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: 20, boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
-                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>{z.name}</div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, minWidth: 0 }}><span title={z.type} style={{ fontSize: '11px', fontWeight: 600, color: z.fg, background: z.bg, borderRadius: 6, padding: '2px 8px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{z.type}</span>{z.meta && !z.assigned && <span style={{ fontSize: '11.5px', color: '#B8B2A8', whiteSpace: 'nowrap' }}>{z.meta}</span>}</div>
-                        </div>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
-                          {/* Archiver depuis ICI : l'emplacement se ferme là où
-                              on constate qu'il n'a plus de candidat, pas dans un
-                              autre onglet qu'il faut penser à aller chercher. */}
-                          {z.id > 0 && z.assigned && (
-                            <button title="Libérer cet emplacement — il redevient proposable aux candidats. Le dossier du candidat retenu n'est pas modifié."
-                              onClick={async (e) => {
-                                e.stopPropagation()
-                                if (!window.confirm(`Libérer l'emplacement « ${z.name} » ?\n\nIl redevient proposable à tous les candidats. Le dossier du candidat retenu n'est pas modifié : à vous de décider de sa suite.`)) return
-                                const ok = await libererOpportunity(z.id)
-                                if (!ok) { showFlash(false, `L'emplacement « ${z.name} » n'a pas pu être libéré.`); return }
-                                listOpportunities().then((o) => set({ opportunities: o }))
-                                showFlash(true, `Emplacement « ${z.name} » libéré — de nouveau proposé aux candidats.`)
-                              }}
-                              style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 8, padding: '5px 10px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>Libérer</button>
-                          )}
-                          {z.id > 0 && !z.assigned && (
-                            <button title="Archiver cet emplacement — il disparaît de cet écran et des listes de choix, sans rien supprimer."
-                              onClick={async (e) => {
-                                e.stopPropagation()
-                                if (!window.confirm(`Archiver l'emplacement « ${z.name} » ?\n\nIl disparaît de cet écran et des listes de choix. Les ${z.list.length} candidat(s) qui y sont rattachés ne sont pas modifiés. Réversible depuis l'onglet Emplacements.`)) return
-                                const ok = await archiveOpportunity(z.id, true)
-                                if (!ok) { showFlash(false, `L'emplacement « ${z.name} » n'a pas pu être archivé.`); return }
-                                listOpportunities().then((o) => set({ opportunities: o }))
-                                showFlash(true, `Emplacement « ${z.name} » archivé. Vous pouvez le rouvrir dans « Gérer les emplacements ».`)
-                              }}
-                              style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 8, padding: '5px 10px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>Archiver</button>
-                          )}
-                          <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, background: '#232220', color: '#FCFBF8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600 }}>{z.list.length}</span>
-                        </span>
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                        {z.list.map(({ c, i }) => {
-                          const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]
-                          // Micro-modules demandés à l'étape courante : une seule
-                          // colonne d'icône (la première pastille, « +n » en info-bulle)
-                          // — même logique que les lignes du Suivi.
-                          const mods = stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled)
-                          const m0 = mods[0]
-                          const fid = m0 ? Number((m0.config as { formId?: number } | null)?.formId ?? 0) : 0
-                          const done = !!m0 && m0.moduleKey === 'questionnaire' && fid > 0 && !!c.email && answeredForms.has(`${c.email!.toLowerCase()}|${fid}`)
-                          // Un candidat sorti reste listé sur son emplacement —
-                          // c'est utile pour juger une zone — mais il ne doit
-                          // pas se lire comme un dossier vivant : fond rouge
-                          // pâle, nom barré, et le motif à la place de l'étape.
-                          const sorti = !!c.closed
-                          return (
-                            <div key={i} onClick={() => ouvrirParcours(i)} className="crm-row" style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', transition: 'background .18s', background: sorti ? '#FBF1F2' : undefined, boxShadow: sorti ? 'inset 3px 0 0 ' + ACCENT : undefined }}>
-                              <span style={{ ...avatar(i, 30), opacity: sorti ? 0.5 : 1 }}>{initials(c.name)}</span>
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: sorti ? ACCENT : undefined, textDecoration: sorti ? 'line-through' : undefined }}>{c.name}</div>
-                                <div style={{ fontSize: '11.5px', color: sorti ? ACCENT : '#8A847C', fontWeight: sorti ? 600 : undefined, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                  {sorti ? `Sorti${c.closureReason ? ' — ' + c.closureReason : ''}${c.closedDate ? ' · ' + c.closedDate : ''}` : stg.name}
-                                </div>
-                              </div>
-                              {/* Colonnes de largeur FIXE : badge de fraîcheur, icône module
-                                  puis badge d'étape restent alignés verticalement sur toutes les tuiles. */}
-                              <span style={{ width: 26, flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><FreshBadge c={c} /></span>
-                              <span style={{ width: 24, height: 24, flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                                {m0 && (
-                                  <span title={`${mods.map((m) => m.title).join(' · ')} — ${done ? 'validé par le candidat · voir ses réponses' : 'en attente'}${mods.length > 1 ? ` (+${mods.length - 1})` : ''}`}
-                                    onClick={done ? (e) => { e.stopPropagation(); void openAnswers(c.name, c.email ?? '', fid) } : undefined}
-                                    style={{ width: 24, height: 24, borderRadius: 7, background: done ? '#E7F2EA' : '#F1EFEA', border: '1px solid ' + (done ? 'rgba(26,102,41,.25)' : 'rgba(35,34,32,.1)'), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: done ? 'pointer' : 'default' }}>
-                                    {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 12, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(m0.moduleKey).icon}</span>}
-                                  </span>
-                                )}
-                              </span>
-                              <span title={stg.name} style={{ width: 46, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', fontSize: '11px', fontWeight: 700, color: '#5C5950', background: '#F1EFEA', border: '1px solid rgba(35,34,32,.08)', borderRadius: 999, padding: '3px 0' }}>{sidx + 1}/{N}</span>
-                            </div>
-                          )
-                        })}
-                        {z.list.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 10px' }}>Aucun candidat positionné.</div>}
-                      </div>
-                      {/* Informer tout l'emplacement d'un coup : c'est le geste
-                          qu'on vient faire ici (une ouverture, une séance
-                          d'information), et il n'existait nulle part. */}
-                      {(() => {
-                        // Le bouton annonce le nombre qu'il va RÉELLEMENT
-                        // toucher : les dossiers arrêtés sont écartés par
-                        // défaut dans le composeur (une case les ramène).
-                        const actifs = z.list.filter((x) => !x.c.closed)
-                        if (actifs.length === 0) return null
-                        return (
-                          <button onClick={() => setGroupe({ titre: z.name, fiches: z.list.map((x) => x.c) })}
-                            title={`Écrire aux ${actifs.length} candidats en cours de ${z.name} — e-mail ou SMS. Les dossiers arrêtés sont écartés par défaut.`}
-                            style={{ marginTop: 14, width: '100%', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                            ✉ Écrire aux {actifs.length} candidat{actifs.length > 1 ? 's' : ''}
-                          </button>
-                        )
-                      })()}
-                    </div>
-                  ))
-                })()}
-              </div>
-            </div>
-          )}
-
-          {s.view === 'emplacements' && <VuesLieux vue="emplacements" onVue={(v) => set({ view: v, openIdx: null, openCand: null })} />}
+          {/* « Candidats par emplacement » a fusionné avec le Parcours (menu
+              Emplacement + bandeau du lieu) : l'onglet ne garde que la gestion. */}
           {s.view === 'emplacements' && <Emplacements onOpenImplantation={(implId) => { setImplFocus(implId); set({ view: 'implantations', openIdx: null, openCand: null }) }} />}
 
           {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} onReglages={(t) => allerReglages(t)} />}
@@ -2522,6 +2496,8 @@ export default function App() {
         <EcrireGroupe destinataires={groupe.fiches} titre={groupe.titre} settings={settings} user={user?.name ?? ''}
           onClose={() => setGroupe(null)} onFlash={showFlash} />
       )}
+      {/* Dossier d'implantation imprimé depuis le bandeau de l'emplacement du Parcours. */}
+      {printLieu && <DossierImpl d={printLieu.d} c={calculerDossier(printLieu.d)} mode={printLieu.mode} candidats={s.candidates} stages={s.stages.map((x) => x.name)} editePar={user?.name ?? ''} onClose={() => setPrintLieu(null)} />}
 
       {/* PRINT DOSSIER */}
       <div className="crm-print" style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220' }}>
@@ -2736,35 +2712,70 @@ export default function App() {
               const a = previewAnnexes
               const ko = (n: number) => n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko'
               const source = (o: MailAttachment['origine']) => o === 'candidat' ? 'document du candidat' : o === 'etape' ? "annexe de l'étape" : 'étape suivante'
+              // Ce qui part vraiment : les automatiques cochées + les ajoutées.
+              const gardees = a ? a.items.filter((x) => !annexesExclues.has(x.key)) : []
+              const total = gardees.reduce((s, x) => s + x.size, 0)
+              const nb = gardees.length + annexesAjout.length
+              const dejaJointes = new Set(a ? a.items.map((x) => x.key) : [])
+              const ajoutables = annexesChoix.filter((d) => !dejaJointes.has('doc:' + d.id) && !annexesAjout.some((x) => x.id === d.id))
+              const basculer = (k: string) => setAnnexesExclues((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
               return (
                 <div style={{ marginTop: 12, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 14px' }}>
                   <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 8 }}>
-                    Pièces jointes{a ? ` (${a.items.length})${a.items.length ? ' · ' + ko(a.total) : ''}` : ''}
+                    Pièces jointes{a ? ` (${nb})${gardees.length ? ' · ' + ko(total) : ''}` : ''}
                   </div>
                   {!a && <div style={{ fontSize: '12px', color: '#B8B2A8' }}>Calcul en cours…</div>}
-                  {a && a.items.length === 0 && (
-                    <div style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }}>Aucune. Réglez ce qui doit partir dans <b>Paramètres → Étapes du parcours → Pièces jointes</b>.</div>
+                  {a && a.items.length === 0 && annexesAjout.length === 0 && (
+                    <div style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }}>Aucune pièce automatique. Réglez ce qui doit partir dans <b>Paramètres → Étapes du parcours → Pièces jointes</b>, ou ajoutez un document ci-dessous.</div>
                   )}
+                  {/* Chaque pièce automatique a sa case : décochée, elle ne part
+                      pas — c'est le serveur qui applique la sélection, par clé. */}
                   {a && a.items.length > 0 && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                      {a.items.map((f, i) => (
-                        <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', wordBreak: 'break-word' }}>📄 {f.name}</span>
-                          <span style={{ fontSize: '11px', color: '#8A847C' }}>{ko(f.size)}</span>
-                          <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#5C5950', background: '#F1ECE4', borderRadius: 999, padding: '2px 8px' }}>{source(f.origine)}</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      {a.items.map((f, i) => {
+                        const ok = !annexesExclues.has(f.key)
+                        return (
+                          <label key={f.key || i} style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', cursor: f.key ? 'pointer' : 'default', opacity: ok ? 1 : 0.55 }}>
+                            <input type="checkbox" checked={ok} disabled={!f.key} onChange={() => f.key && basculer(f.key)} style={{ accentColor: ACCENT, alignSelf: 'center' }} />
+                            <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', wordBreak: 'break-word', textDecoration: ok ? 'none' : 'line-through' }}>📄 {f.name}</span>
+                            <span style={{ fontSize: '11px', color: '#8A847C' }}>{ko(f.size)}</span>
+                            <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#5C5950', background: '#F1ECE4', borderRadius: 999, padding: '2px 8px' }}>{source(f.origine)}</span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
+                  {/* Les documents ajoutés à la main, retirables d'un clic. */}
+                  {annexesAjout.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: a && a.items.length ? 6 : 0 }}>
+                      {annexesAjout.map((d) => (
+                        <div key={d.id} style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                          <button onClick={() => setAnnexesAjout((prev) => prev.filter((x) => x.id !== d.id))} title="Retirer cette pièce" aria-label="Retirer" style={{ border: 'none', background: 'none', color: ACCENT, cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', padding: 0, alignSelf: 'center' }}>✕</button>
+                          <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', wordBreak: 'break-word' }}>📎 {d.name}</span>
+                          <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '2px 8px' }}>{d.prospect ? 'document du candidat' : 'bibliothèque'} · ajouté</span>
                         </div>
                       ))}
                     </div>
                   )}
-                  {a && a.total > a.limit && (
+                  {/* Ajouter une pièce : les documents du candidat et les
+                      génériques de la bibliothèque. Dix au plus (limite serveur). */}
+                  {a && ajoutables.length > 0 && annexesAjout.length < 10 && (
+                    <select value="" onChange={(e) => { const d = ajoutables.find((x) => String(x.id) === e.target.value); if (d) setAnnexesAjout((prev) => [...prev, d]) }}
+                      style={{ marginTop: 9, width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12.5px', color: '#5C5950', background: '#fff', border: '1px solid rgba(35,34,32,.16)', borderRadius: 10, padding: '8px 10px', cursor: 'pointer' }}>
+                      <option value="">＋ Joindre un document…</option>
+                      {ajoutables.some((d) => d.prospect) && <optgroup label={`Documents de ${stagePreview.c.name}`}>{ajoutables.filter((d) => d.prospect).map((d) => <option key={d.id} value={d.id}>{d.name}{d.stageLabel ? ` — ${d.stageLabel}` : ''}</option>)}</optgroup>}
+                      {ajoutables.some((d) => !d.prospect) && <optgroup label="Bibliothèque (documents génériques)">{ajoutables.filter((d) => !d.prospect).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</optgroup>}
+                    </select>
+                  )}
+                  {a && total > a.limit && (
                     <div style={{ fontSize: '12px', color: ACCENT, fontWeight: 600, lineHeight: 1.5, marginTop: 8 }}>
-                      ⚠ {ko(a.total)} au total, au-delà de la limite de {ko(a.limit)} : les pièces en trop seront écartées à l'envoi, sans avertissement du serveur de messagerie.
+                      ⚠ {ko(total)} au total, au-delà de la limite de {ko(a.limit)} : les pièces en trop seront écartées à l'envoi, sans avertissement du serveur de messagerie. Décochez-en.
                     </div>
                   )}
                 </div>
               )
             })()}
-            <div style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 2px 0' }}>Les annexes PDF de l'étape (et les PDF de préparation de l'étape suivante) sont jointes automatiquement. {stagePreview.origine === 'encodage' ? "Le dossier est créé : fermer cette fenêtre ne le supprime pas, cela renonce seulement à l'e-mail." : "L'étape est déjà validée : fermer cette fenêtre ne l'annule pas, cela renonce seulement à l'e-mail."}</div>
+            <div style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 2px 0' }}>Les pièces cochées partent avec l'e-mail ; décochez-en une pour ne pas l'envoyer cette fois (le réglage de l'étape ne change pas). {stagePreview.origine === 'encodage' ? "Le dossier est créé : fermer cette fenêtre ne le supprime pas, cela renonce seulement à l'e-mail." : "L'étape est déjà validée : fermer cette fenêtre ne l'annule pas, cela renonce seulement à l'e-mail."}</div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
               {/* L'étape a déjà été validée : « Annuler » laissait croire au contraire. */}
               <button onClick={dismissStagePreview} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Passer sans e-mail</button>
@@ -2924,7 +2935,7 @@ export default function App() {
             case 'goto-parcours': set({ view: 'parcours', openIdx: null, openCand: null }); break
             case 'goto-rendezvous': set({ view: 'rendezvous', openIdx: null, openCand: null }); break
             case 'goto-messagerie': set({ view: 'messagerie', openIdx: null, openCand: null }); break
-            case 'goto-locations': set({ view: 'locations', openIdx: null, openCand: null }); break
+            case 'goto-locations': set({ view: 'emplacements', openIdx: null, openCand: null }); break
             case 'goto-analyse': set({ view: 'analyse', openIdx: null, openCand: null }); break
           }
         }} />
@@ -3739,20 +3750,6 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
 }
 
 /* ================= small pieces ================= */
-/** Les deux vues de l'onglet Emplacements : qui vise quoi · gérer les lieux. */
-function VuesLieux({ vue, onVue }: { vue: 'locations' | 'emplacements'; onVue: (v: 'locations' | 'emplacements') => void }) {
-  return (
-    <div role="tablist" style={{ display: 'inline-flex', gap: 4, background: '#F1ECE4', borderRadius: 999, padding: 4, marginBottom: 18 }}>
-      {([['locations', 'Candidats par emplacement'], ['emplacements', 'Gérer les emplacements']] as const).map(([k, lbl]) => (
-        <button key={k} role="tab" aria-selected={vue === k} onClick={() => onVue(k)}
-          style={{ border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', fontWeight: 600, borderRadius: 999, padding: '7px 16px', background: vue === k ? '#fff' : 'transparent', color: vue === k ? '#232220' : '#8A847C', boxShadow: vue === k ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>
-          {lbl}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, margin: '0 0 10px' }
 const h1: React.CSSProperties = { fontWeight: 400, fontSize: '32px', lineHeight: 1.1, letterSpacing: '-.02em', margin: 0 }
 
