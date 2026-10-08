@@ -139,7 +139,17 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
         {/* Jetons Meta, adresse de rappel et destinataires des nouveaux
             leads : administrateur seulement (le serveur ignore ces champs
             venant d'un autre compte — l'écran ne les propose donc pas). */}
-        {isAdmin && <MetaLeadsBlock settings={settings} onSaved={onSaved} />}
+        {isAdmin ? <MetaLeadsBlock settings={settings} onSaved={onSaved} /> : (
+          // Caché, le bloc faisait croire à une intégration absente : un
+          // consultant le voit, avec la raison et la marche à suivre.
+          <Section icon="📣" title="Formulaires Facebook / Instagram" subtitle="Les leads des formulaires de vos campagnes Meta deviennent des fiches."
+            status={<Dot on={!!settings.metaConfigured} />}>
+            <div style={{ fontSize: '13px', color: '#5C5950', lineHeight: 1.6 }}>
+              Réglage <b>réservé à un administrateur</b> du CRM (jetons et clé secrète de Meta). Un administrateur peut passer votre
+              compte en administrateur dans <b>Paramètres → Consultants</b>.
+            </div>
+          </Section>
+        )}
         <GoogleBlock settings={settings} onSaved={onSaved} />
         <AiBlock settings={settings} onSaved={onSaved} />
         <DocusignBlock settings={settings} onSaved={onSaved} />
