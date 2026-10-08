@@ -235,7 +235,6 @@ const D: Record<string, [nl: string, en: string]> = {
   'postes financés en leasing': ['posten gefinancierd via leasing', 'items financed by leasing'],
   'quotités du réseau : {a} sur le crédit, {b} sur le leasing': ['netwerkquota: {a} op het krediet, {b} op de leasing', 'network ratios: {a} of the loan, {b} of the leasing'],
   'fonds propres annoncés': ['aangekondigde eigen middelen', 'stated own funds'],
-  "complément consenti par le réseau si l'apport ne couvre pas l'exigence": ['aanvulling door het netwerk als de inbreng de vereiste niet dekt', 'top-up granted by the network if the equity does not meet the requirement'],
   'Taux d’endettement (leasing exclu)': ['Schuldgraad (zonder leasing)', 'Debt ratio (excluding leasing)'],
   'DÉPASSE le plafond réseau de {x} — apport supérieur, budget revu ou dérogation écrite': ['OVERSCHRIJDT het netwerkplafond van {x} — hogere inbreng, herzien budget of schriftelijke afwijking', 'EXCEEDS the network ceiling of {x} — higher equity, revised budget or written waiver'],
 

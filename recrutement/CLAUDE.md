@@ -591,9 +591,11 @@
 - Non codées (ce sont des RÉGLAGES, à faire dans le CRM) : les libellés du
   P&L (« Royalties franchise & assistance 3,5 % », « Marketing national »,
   « Disponible pour le gérant ») → Implantations → Référentiel ; le poste
-  « Droits de marque, d'entrée » → Catalogue des postes. Et une question
-  ouverte du client : garder ou non la phrase « complément consenti par le
-  réseau si l'apport ne couvre pas l'exigence » sous « Prêt de la marque ».
+  « Droits de marque, d'entrée » → Catalogue des postes.
+- La phrase « complément consenti par le réseau si l'apport ne couvre pas
+  l'exigence » sous « Prêt de la marque » est **retirée de tous les dossiers**
+  (décision client, oct. 2026) : la ligne et son montant restent, sans
+  sous-texte. Ne pas la remettre.
 
 ## Retenir le candidat final d'un emplacement
 

@@ -651,7 +651,10 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
             <Ligne lib={t('Leasing matériel')} sub={t('postes financés en leasing')} val={fmtE(c.leasing)} />
             <Ligne lib={t('Apport exigé')} sub={t('quotités du réseau : {a} sur le crédit, {b} sur le leasing', { a: pct(eff('apport_credit_pct'), 0), b: pct(eff('apport_leasing_pct'), 0) })} val={fmtE(c.apport)} fort />
             <Ligne lib={t('Apport du candidat')} sub={t('fonds propres annoncés')} val={v.apport_candidat == null || String(v.apport_candidat) === '' ? <Vide /> : fmtE(num(v.apport_candidat))} />
-            <Ligne lib={t('Prêt de la marque')} sub={t("complément consenti par le réseau si l'apport ne couvre pas l'exigence")} val={fmtE(c.pret)} />
+            {/* Sans sous-texte : la phrase « complément consenti par le réseau si
+                l'apport ne couvre pas l'exigence » a été retirée de tous les
+                dossiers (décision client, oct. 2026). */}
+            <Ligne lib={t('Prêt de la marque')} val={fmtE(c.pret)} />
             <Ligne lib={t('Charge mensuelle')} sub={t('crédit + leasing + prêt de la marque')} val={fmtE(c.charge)} fort />
             {/* Le dépassement se dit DANS la ligne, pas dans un encart : la page
                 doit tenir sur une feuille même quand tout y est. */}
