@@ -52,7 +52,9 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
   const [who, setWho] = useState('')
   const [q, setQ] = useState('')
   const [docs, setDocs] = useState<DocItem[]>([])
-  const [docId, setDocId] = useState(0)
+  // Plusieurs pièces possibles (dix au plus, limite serveur) : un plan d'accès
+  // ET une brochure partent souvent ensemble.
+  const [docIds, setDocIds] = useState<number[]>([])
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
@@ -60,11 +62,13 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
   useEffect(() => {
     if (!open) return
     setWho(initial ?? ''); setStep(initial ? 1 : 0); setQ('')
-    setDocId(0); setSubject(''); setBody(''); setBusy(false)
-    // Seuls les documents GÉNÉRIQUES sont proposés : joindre le document
+    setDocIds([]); setSubject(''); setBody(''); setBusy(false)
+    // Documents GÉNÉRIQUES et ceux DU candidat choisi : joindre le document
     // personnalisé d'un autre candidat serait une fuite de données.
-    void listDocuments().then((all) => setDocs(all.filter((d) => !d.prospect)))
+    void listDocuments().then(setDocs)
   }, [open, initial])
+  // La liste des pièces proposées dépend du candidat choisi à l'étape 1.
+  const joignables = useMemo(() => docs.filter((d) => !d.prospect || d.prospect === who), [docs, who])
 
   const cand = candidates.find((c) => c.name === who)
   const sidx = cand ? clamp(cand.stageIdx, stages.length) : 0
@@ -88,7 +92,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
     const r = await sendMessage({
       prospect: cand.name, direction: 'sortant', channel: 'email', to: cand.email,
       subject: subject.trim(), body, tags: ['Message libre'], lang: langOf(cand.lang),
-      ...(docId > 0 ? { attachDocumentId: docId } : {}),
+      ...(docIds.length ? { attachDocumentIds: docIds } : {}),
     })
     setBusy(false)
     if (r.ok && r.status === 'envoye') onFlash(true, `Message envoyé à ${cand.name}.`)
@@ -189,11 +193,23 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
                 <textarea rows={12} value={body} onChange={(e) => setBody(e.target.value)} placeholder={`Bonjour ${cand.name.split(' ')[0]},\n\n…`} style={{ ...input, lineHeight: 1.55, resize: 'vertical' }} />
               </div>
               <div style={{ marginBottom: 14 }}>
-                <label style={lbl}>Pièce jointe <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400, color: '#B8B2A8' }}>— documents génériques uniquement</span></label>
-                <select value={String(docId)} onChange={(e) => setDocId(Number(e.target.value))} style={{ ...input, appearance: 'auto', cursor: 'pointer' }}>
-                  <option value="0">Aucune pièce jointe</option>
-                  {docs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </select>
+                <label style={lbl}>Pièces jointes{docIds.length ? ` (${docIds.length})` : ''} <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400, color: '#B8B2A8' }}>— documents de {cand.name.split(' ')[0]} et documents génériques</span></label>
+                {joignables.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Aucun document disponible.</div>}
+                {/* Cochées = jointes. Les documents du candidat d'abord, les génériques ensuite. */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 180, overflowY: 'auto' }}>
+                  {[...joignables.filter((d) => d.prospect), ...joignables.filter((d) => !d.prospect)].map((d) => {
+                    const on = docIds.includes(d.id)
+                    const plein = !on && docIds.length >= 10
+                    return (
+                      <label key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '12.5px', color: plein ? '#B8B2A8' : '#232220', cursor: plein ? 'default' : 'pointer' }}>
+                        <input type="checkbox" checked={on} disabled={plein} onChange={(e) => setDocIds((prev) => e.target.checked ? [...prev, d.id] : prev.filter((x) => x !== d.id))} style={{ accentColor: ACCENT }} />
+                        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}{d.stageLabel ? <span style={{ color: '#8A847C' }}> — {d.stageLabel}</span> : null}</span>
+                        <span style={{ flex: '0 0 auto', fontSize: '10.5px', fontWeight: 600, color: d.prospect ? '#1A6629' : '#5C5950', background: d.prospect ? '#E7F2EA' : '#F1ECE4', borderRadius: 999, padding: '2px 8px' }}>{d.prospect ? 'du candidat' : 'générique'}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+                {docIds.length >= 10 && <div style={{ fontSize: '11.5px', color: '#8A6215', marginTop: 6 }}>Dix pièces au plus par e-mail.</div>}
               </div>
             </>
           )}

@@ -5700,7 +5700,7 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
     $out = [];
     $total = 0;
     $max = 18 * 1024 * 1024;
-    $st = db()->prepare('SELECT name, body, file_path, mime, template_id FROM crm_documents WHERE prospect = ? AND stage_label = ? ORDER BY id');
+    $st = db()->prepare('SELECT id, name, body, file_path, mime, template_id FROM crm_documents WHERE prospect = ? AND stage_label = ? ORDER BY id');
     $st->execute([$prospect, $stageLabel]);
     $tplSeen = [];   // annexes de modèle jointes une seule fois
     foreach ($st->fetchAll() as $d) {
@@ -5722,7 +5722,9 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
         }
         $total += strlen($data);
         if ($total > $max) break;
-        $out[] = ['filename' => $fname, 'mime' => $mime, 'data' => $data];
+        // `key` : l'identité stable de la pièce, pour que l'aperçu puisse en
+        // décocher une et que l'envoi retrouve exactement celle-là.
+        $out[] = ['filename' => $fname, 'mime' => $mime, 'data' => $data, 'key' => 'doc:' . (int) $d['id']];
         // Annexes du modèle dont ce document est issu (ex. annexes du DIP).
         $tplId = isset($d['template_id']) && $d['template_id'] !== null ? (int) $d['template_id'] : 0;
         if ($tplId > 0 && !isset($tplSeen[$tplId])) {
@@ -5752,7 +5754,7 @@ function single_document_attachment(int $id): array
         if ($data !== '') {
             $ext = pathinfo((string) $d['file_path'], PATHINFO_EXTENSION);
             $fname = ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) ? "$name.$ext" : $name;
-            $out[] = ['filename' => $fname, 'mime' => (string) ($d['mime'] ?: 'application/octet-stream'), 'data' => $data];
+            $out[] = ['filename' => $fname, 'mime' => (string) ($d['mime'] ?: 'application/octet-stream'), 'data' => $data, 'key' => 'doc:' . $id];
         }
     } else {
         $html = (string) ($d['body'] ?? '');
@@ -5760,7 +5762,7 @@ function single_document_attachment(int $id): array
             $data = preg_match('/<!doctype|<html/i', $html)
                 ? $html
                 : "<!doctype html><meta charset=\"utf-8\"><title>" . htmlspecialchars($name) . "</title>\n" . $html;
-            $out[] = ['filename' => "$name.html", 'mime' => 'text/html', 'data' => $data];
+            $out[] = ['filename' => "$name.html", 'mime' => 'text/html', 'data' => $data, 'key' => 'doc:' . $id];
         }
     }
     $tplId = isset($d['template_id']) && $d['template_id'] !== null ? (int) $d['template_id'] : 0;
@@ -5819,7 +5821,7 @@ function stage_attachments_list(?string $prospect, ?string $stageLabel, ?int $st
     $out = [];
     $add = function (array $items, string $origine) use (&$out) {
         foreach ($items as $a) {
-            $out[] = ['name' => (string) $a['filename'], 'size' => strlen((string) $a['data']), 'origine' => $origine];
+            $out[] = ['name' => (string) $a['filename'], 'size' => strlen((string) $a['data']), 'origine' => $origine, 'key' => (string) ($a['key'] ?? '')];
         }
     };
     if ($f['docs'] && $prospect !== null && $stageLabel !== null && $stageLabel !== '') {
@@ -5933,7 +5935,7 @@ function stage_annex_files(int $stageIdx, string $prefix = ''): array
 {
     ensure_upload_fallback_schema();
     $out = [];
-    $st = db()->prepare('SELECT name, file_path, mime, data FROM crm_stage_files WHERE stage_idx = ? ORDER BY id');
+    $st = db()->prepare('SELECT id, name, file_path, mime, data FROM crm_stage_files WHERE stage_idx = ? ORDER BY id');
     $st->execute([$stageIdx]);
     foreach ($st->fetchAll() as $f) {
         $data = contenu_annexe($f, 'stage-files');
@@ -5942,7 +5944,7 @@ function stage_annex_files(int $stageIdx, string $prefix = ''): array
         // Le nom d'origine porte l'extension quand le fichier vit en base.
         $ext = pathinfo((string) ($f['file_path'] ?: $name), PATHINFO_EXTENSION);
         if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
-        $out[] = ['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data];
+        $out[] = ['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data, 'key' => 'sf:' . (int) $f['id']];
     }
     return $out;
 }
@@ -6964,7 +6966,7 @@ function template_annex_files(int $templateId, string $prefix = ''): array
     ensure_template_files_table();
     ensure_upload_fallback_schema();
     $out = [];
-    $st = db()->prepare('SELECT name, file_path, mime, data FROM crm_template_files WHERE template_id = ? ORDER BY position, id');
+    $st = db()->prepare('SELECT id, name, file_path, mime, data FROM crm_template_files WHERE template_id = ? ORDER BY position, id');
     $st->execute([$templateId]);
     foreach ($st->fetchAll() as $f) {
         $data = contenu_annexe($f, 'template-files');
@@ -6972,7 +6974,7 @@ function template_annex_files(int $templateId, string $prefix = ''): array
         $name = trim((string) ($f['name'] ?? '')) ?: 'annexe';
         $ext = pathinfo((string) ($f['file_path'] ?: $name), PATHINFO_EXTENSION);
         if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
-        $out[] = ['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data];
+        $out[] = ['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data, 'key' => 'tf:' . (int) $f['id']];
     }
     return $out;
 }
@@ -7102,27 +7104,48 @@ function msg_create(array $b, ?string $user): array
             ? (int) $b['stageFileIdx']
             : (!empty($b['annexesStage']) ? stage_pos_by_name((string) $b['annexesStage']) : null);
         $att = stage_attach_flags($posRef);
-        $annexes = ($att['docs'] && $prospect !== null && !empty($b['annexesStage']))
+        // Les pièces AUTOMATIQUES (documents du candidat, annexes de l'étape,
+        // préparation de la suivante), chacune avec sa clé.
+        $auto = ($att['docs'] && $prospect !== null && !empty($b['annexesStage']))
             ? stage_document_attachments($prospect, (string) $b['annexesStage'])
             : [];
+        if ($att['files'] && isset($b['stageFileIdx']) && is_numeric($b['stageFileIdx'])) {
+            $auto = array_merge($auto, stage_annex_files((int) $b['stageFileIdx']));
+        }
+        if ($att['prep'] && isset($b['nextStageFileIdx']) && is_numeric($b['nextStageFileIdx'])) {
+            $auto = array_merge($auto, stage_annex_files((int) $b['nextStageFileIdx'], rtrim(tr_ui('pj.preparation', $lang), ' —')));
+        }
+        // Validation des pièces dans l'aperçu (demande client, oct. 2026) :
+        // `attachKeys` = les clés que le consultant a laissées cochées ; une
+        // pièce automatique absente de la liste ne part pas. Clé `attachKeys`
+        // absente du corps = comportement d'avant, tout part.
+        if (isset($b['attachKeys']) && is_array($b['attachKeys'])) {
+            $garde = array_fill_keys(array_map('strval', $b['attachKeys']), true);
+            $auto = array_values(array_filter($auto, fn ($a) => (string) ($a['key'] ?? '') === '' || isset($garde[(string) $a['key']])));
+        }
+        $annexes = $auto;
         // Envoi ciblé d'UN document généré (panneau d'étape → « Envoyer par e-mail »).
         if (isset($b['attachDocumentId']) && is_numeric($b['attachDocumentId'])) {
             $annexes = array_merge($annexes, single_document_attachment((int) $b['attachDocumentId']));
         }
         // Plusieurs annexes : un rendez-vous s'accompagne souvent d'un dossier
-        // ET d'un plan d'accès. Dix au plus — au-delà, l'e-mail se fait rejeter
-        // pour son poids et le candidat ne reçoit rien du tout.
+        // ET d'un plan d'accès ; et l'aperçu d'étape permet d'en ajouter. Dix au
+        // plus — au-delà, l'e-mail se fait rejeter pour son poids et le
+        // candidat ne reçoit rien du tout. Ajoutées à la main : jamais filtrées.
         if (isset($b['attachDocumentIds']) && is_array($b['attachDocumentIds'])) {
             foreach (array_slice($b['attachDocumentIds'], 0, 10) as $docId) {
                 if (is_numeric($docId)) $annexes = array_merge($annexes, single_document_attachment((int) $docId));
             }
         }
-        if ($att['files'] && isset($b['stageFileIdx']) && is_numeric($b['stageFileIdx'])) {
-            $annexes = array_merge($annexes, stage_annex_files((int) $b['stageFileIdx']));
-        }
-        if ($att['prep'] && isset($b['nextStageFileIdx']) && is_numeric($b['nextStageFileIdx'])) {
-            $annexes = array_merge($annexes, stage_annex_files((int) $b['nextStageFileIdx'], rtrim(tr_ui('pj.preparation', $lang), ' —')));
-        }
+        // Une même pièce ne part qu'une fois (document déjà joint par l'étape
+        // ET ajouté à la main, annexes d'un même modèle…).
+        $vus = [];
+        $annexes = array_values(array_filter($annexes, function ($a) use (&$vus) {
+            $k = (string) ($a['key'] ?? '');
+            if ($k === '') return true;
+            if (isset($vus[$k])) return false;
+            $vus[$k] = true; return true;
+        }));
         $sent = smtp_send($to, $subject !== '' ? $subject : '(sans objet)', $body, $error, $annexes, mail_html_for($body, $lang), $cc);
         $status = $sent ? 'envoye' : 'echec';
     }

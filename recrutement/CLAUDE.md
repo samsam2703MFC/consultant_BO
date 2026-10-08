@@ -93,6 +93,24 @@
   confirmation (dans sa langue, .ics + annexes) et répond `notified`. Le CRM
   n'envoie plus rien lui-même : le candidat recevait deux e-mails.
 
+## Pièces jointes d'un e-mail : validées dans l'aperçu, jamais en silence
+
+- L'aperçu de l'e-mail d'étape (`stagePreview`, `App.tsx`) liste les pièces
+  que le serveur joindrait (`GET /messages/attachments`, même règle que
+  l'envoi) avec **une case par pièce** et un sélecteur « ＋ Joindre un
+  document » (documents du candidat + génériques de la bibliothèque, jamais
+  le document personnalisé d'un autre candidat). Décocher ne touche pas au
+  réglage de l'étape : c'est pour CET envoi.
+- Chaque pièce automatique porte une **clé stable** posée par le serveur
+  (`doc:<id>` document, `sf:<id>` annexe d'étape, `tf:<id>` annexe de
+  modèle). `POST /messages` reçoit `attachKeys` (les clés gardées) : une
+  pièce automatique absente ne part pas ; **clé `attachKeys` absente du
+  corps = tout part** (ancien comportement, autres appelants). Les documents
+  ajoutés à la main (`attachDocumentId[s]`) ne sont jamais filtrés, et une
+  même clé ne part qu'une fois.
+- « Message libre » (`Compose.tsx`) : plusieurs pièces (dix au plus, limite
+  serveur), documents du candidat ET génériques.
+
 ## Un seul formulaire de rendez-vous
 
 - **`RendezVousForm.tsx`** est l'UNIQUE fenêtre qui crée ou modifie un

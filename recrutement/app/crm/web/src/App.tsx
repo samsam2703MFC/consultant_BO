@@ -456,6 +456,12 @@ export default function App() {
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   /** Pièces jointes réelles de l'aperçu en cours (calculées par le serveur). */
   const [previewAnnexes, setPreviewAnnexes] = useState<{ items: MailAttachment[]; total: number; limit: number } | null>(null)
+  /* Validation des pièces dans l'aperçu (demande client) : ce que le consultant
+     a DÉCOCHÉ (clés), et ce qu'il a AJOUTÉ (documents de la bibliothèque :
+     ceux du candidat et les génériques). Remis à zéro à chaque aperçu. */
+  const [annexesExclues, setAnnexesExclues] = useState<Set<string>>(new Set())
+  const [annexesAjout, setAnnexesAjout] = useState<DocItem[]>([])
+  const [annexesChoix, setAnnexesChoix] = useState<DocItem[]>([])
   /** Saisie en cours dans le bloc « Compléter » de l'aperçu. */
   const [complet, setComplet] = useState<Record<string, string>>({})
   const [completBusy, setCompletBusy] = useState(false)
@@ -1185,6 +1191,11 @@ export default function App() {
     // l'envoi : c'est la seule façon que l'aperçu ne mente pas sur ce qu'il
     // annonce en pied de fenêtre depuis toujours.
     setPreviewAnnexes(null)
+    setAnnexesExclues(new Set()); setAnnexesAjout([]); setAnnexesChoix([])
+    // Ce qu'on peut AJOUTER à la main : les documents du candidat (toutes
+    // étapes) et les documents génériques de la bibliothèque — jamais le
+    // document personnalisé d'un autre candidat (fuite de données).
+    void listDocuments().then((all) => setAnnexesChoix(all.filter((d) => !d.prospect || d.prospect === c.name)))
     setComplet({})
     // Les documents reliés à l'étape et cochés « joint à l'e-mail » sont
     // produits ICI, avant de compter les pièces jointes. Ils ne l'étaient qu'à
@@ -1204,7 +1215,12 @@ export default function App() {
     const { c, stage, stageIdx, subject, body, secret } = p
     const nextIdx = Math.min(N - 1, stageIdx + 1)
     // `lang` : la mise en page (pied, libellés des boutons) suit la langue du corps.
-    const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body, secret, tags: ['Étape', stage.name], annexesStage: stage.name, stageFileIdx: stageIdx, nextStageFileIdx: nextIdx > stageIdx ? nextIdx : undefined, lang: langOf(c.lang) })
+    // La sélection de l'aperçu : les pièces automatiques laissées cochées
+    // (seulement si la liste a été calculée — sinon tout part, comme avant)
+    // et les documents ajoutés à la main.
+    const attachKeys = previewAnnexes ? previewAnnexes.items.filter((a) => !annexesExclues.has(a.key)).map((a) => a.key) : undefined
+    const attachDocumentIds = annexesAjout.length ? annexesAjout.map((d) => d.id) : undefined
+    const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject, body, secret, tags: ['Étape', stage.name], annexesStage: stage.name, stageFileIdx: stageIdx, nextStageFileIdx: nextIdx > stageIdx ? nextIdx : undefined, lang: langOf(c.lang), attachKeys, attachDocumentIds })
     // Un e-mail parti, c'est du mouvement sur le dossier — c'est même le
     // mouvement le plus fréquent. Il ne comptait pas.
     if (res.ok) marquerActivite(c.name)
@@ -2736,35 +2752,70 @@ export default function App() {
               const a = previewAnnexes
               const ko = (n: number) => n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko'
               const source = (o: MailAttachment['origine']) => o === 'candidat' ? 'document du candidat' : o === 'etape' ? "annexe de l'étape" : 'étape suivante'
+              // Ce qui part vraiment : les automatiques cochées + les ajoutées.
+              const gardees = a ? a.items.filter((x) => !annexesExclues.has(x.key)) : []
+              const total = gardees.reduce((s, x) => s + x.size, 0)
+              const nb = gardees.length + annexesAjout.length
+              const dejaJointes = new Set(a ? a.items.map((x) => x.key) : [])
+              const ajoutables = annexesChoix.filter((d) => !dejaJointes.has('doc:' + d.id) && !annexesAjout.some((x) => x.id === d.id))
+              const basculer = (k: string) => setAnnexesExclues((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
               return (
                 <div style={{ marginTop: 12, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '11px 14px' }}>
                   <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 8 }}>
-                    Pièces jointes{a ? ` (${a.items.length})${a.items.length ? ' · ' + ko(a.total) : ''}` : ''}
+                    Pièces jointes{a ? ` (${nb})${gardees.length ? ' · ' + ko(total) : ''}` : ''}
                   </div>
                   {!a && <div style={{ fontSize: '12px', color: '#B8B2A8' }}>Calcul en cours…</div>}
-                  {a && a.items.length === 0 && (
-                    <div style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }}>Aucune. Réglez ce qui doit partir dans <b>Paramètres → Étapes du parcours → Pièces jointes</b>.</div>
+                  {a && a.items.length === 0 && annexesAjout.length === 0 && (
+                    <div style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }}>Aucune pièce automatique. Réglez ce qui doit partir dans <b>Paramètres → Étapes du parcours → Pièces jointes</b>, ou ajoutez un document ci-dessous.</div>
                   )}
+                  {/* Chaque pièce automatique a sa case : décochée, elle ne part
+                      pas — c'est le serveur qui applique la sélection, par clé. */}
                   {a && a.items.length > 0 && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                      {a.items.map((f, i) => (
-                        <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', wordBreak: 'break-word' }}>📄 {f.name}</span>
-                          <span style={{ fontSize: '11px', color: '#8A847C' }}>{ko(f.size)}</span>
-                          <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#5C5950', background: '#F1ECE4', borderRadius: 999, padding: '2px 8px' }}>{source(f.origine)}</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      {a.items.map((f, i) => {
+                        const ok = !annexesExclues.has(f.key)
+                        return (
+                          <label key={f.key || i} style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', cursor: f.key ? 'pointer' : 'default', opacity: ok ? 1 : 0.55 }}>
+                            <input type="checkbox" checked={ok} disabled={!f.key} onChange={() => f.key && basculer(f.key)} style={{ accentColor: ACCENT, alignSelf: 'center' }} />
+                            <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', wordBreak: 'break-word', textDecoration: ok ? 'none' : 'line-through' }}>📄 {f.name}</span>
+                            <span style={{ fontSize: '11px', color: '#8A847C' }}>{ko(f.size)}</span>
+                            <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#5C5950', background: '#F1ECE4', borderRadius: 999, padding: '2px 8px' }}>{source(f.origine)}</span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
+                  {/* Les documents ajoutés à la main, retirables d'un clic. */}
+                  {annexesAjout.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: a && a.items.length ? 6 : 0 }}>
+                      {annexesAjout.map((d) => (
+                        <div key={d.id} style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                          <button onClick={() => setAnnexesAjout((prev) => prev.filter((x) => x.id !== d.id))} title="Retirer cette pièce" aria-label="Retirer" style={{ border: 'none', background: 'none', color: ACCENT, cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', padding: 0, alignSelf: 'center' }}>✕</button>
+                          <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', wordBreak: 'break-word' }}>📎 {d.name}</span>
+                          <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '2px 8px' }}>{d.prospect ? 'document du candidat' : 'bibliothèque'} · ajouté</span>
                         </div>
                       ))}
                     </div>
                   )}
-                  {a && a.total > a.limit && (
+                  {/* Ajouter une pièce : les documents du candidat et les
+                      génériques de la bibliothèque. Dix au plus (limite serveur). */}
+                  {a && ajoutables.length > 0 && annexesAjout.length < 10 && (
+                    <select value="" onChange={(e) => { const d = ajoutables.find((x) => String(x.id) === e.target.value); if (d) setAnnexesAjout((prev) => [...prev, d]) }}
+                      style={{ marginTop: 9, width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12.5px', color: '#5C5950', background: '#fff', border: '1px solid rgba(35,34,32,.16)', borderRadius: 10, padding: '8px 10px', cursor: 'pointer' }}>
+                      <option value="">＋ Joindre un document…</option>
+                      {ajoutables.some((d) => d.prospect) && <optgroup label={`Documents de ${stagePreview.c.name}`}>{ajoutables.filter((d) => d.prospect).map((d) => <option key={d.id} value={d.id}>{d.name}{d.stageLabel ? ` — ${d.stageLabel}` : ''}</option>)}</optgroup>}
+                      {ajoutables.some((d) => !d.prospect) && <optgroup label="Bibliothèque (documents génériques)">{ajoutables.filter((d) => !d.prospect).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</optgroup>}
+                    </select>
+                  )}
+                  {a && total > a.limit && (
                     <div style={{ fontSize: '12px', color: ACCENT, fontWeight: 600, lineHeight: 1.5, marginTop: 8 }}>
-                      ⚠ {ko(a.total)} au total, au-delà de la limite de {ko(a.limit)} : les pièces en trop seront écartées à l'envoi, sans avertissement du serveur de messagerie.
+                      ⚠ {ko(total)} au total, au-delà de la limite de {ko(a.limit)} : les pièces en trop seront écartées à l'envoi, sans avertissement du serveur de messagerie. Décochez-en.
                     </div>
                   )}
                 </div>
               )
             })()}
-            <div style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 2px 0' }}>Les annexes PDF de l'étape (et les PDF de préparation de l'étape suivante) sont jointes automatiquement. {stagePreview.origine === 'encodage' ? "Le dossier est créé : fermer cette fenêtre ne le supprime pas, cela renonce seulement à l'e-mail." : "L'étape est déjà validée : fermer cette fenêtre ne l'annule pas, cela renonce seulement à l'e-mail."}</div>
+            <div style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 2px 0' }}>Les pièces cochées partent avec l'e-mail ; décochez-en une pour ne pas l'envoyer cette fois (le réglage de l'étape ne change pas). {stagePreview.origine === 'encodage' ? "Le dossier est créé : fermer cette fenêtre ne le supprime pas, cela renonce seulement à l'e-mail." : "L'étape est déjà validée : fermer cette fenêtre ne l'annule pas, cela renonce seulement à l'e-mail."}</div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
               {/* L'étape a déjà été validée : « Annuler » laissait croire au contraire. */}
               <button onClick={dismissStagePreview} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Passer sans e-mail</button>
