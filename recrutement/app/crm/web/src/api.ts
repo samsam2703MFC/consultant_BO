@@ -1,7 +1,11 @@
 import type { Stage, Candidate, Zone, Phase } from './data'
 
 const BASE = (import.meta.env.VITE_API_BASE as string) || './api'
-export type CrmState = { stages: Stage[]; candidates: Candidate[]; zones: Zone[] }
+export type CrmState = {
+  stages: Stage[]; candidates: Candidate[]; zones: Zone[]
+  /** Compteur des fiches créées hors CRM (page franchise, Meta) — lu, jamais renvoyé. */
+  seen?: number
+}
 export type CrmUser = { name: string; email: string; role: string }
 export type Session = { authenticated: boolean; user: CrmUser | null }
 
@@ -54,6 +58,7 @@ export async function login(email: string, password: string): Promise<CrmUser | 
       body: JSON.stringify({ email, password }),
     })
     if (!r.ok) return null
+    oublierRevision()
     const d = await r.json()
     return (d && d.user) || { name: '', email, role: 'consultant' }
   } catch {
@@ -90,7 +95,7 @@ export async function resetPassword(email: string, code: string, password: strin
       body: JSON.stringify({ email, code, password }),
     })
     const d = await r.json().catch(() => null)
-    if (r.ok) return { ok: true, user: (d && d.user) || undefined }
+    if (r.ok) { oublierRevision(); return { ok: true, user: (d && d.user) || undefined } }
     return { ok: false, error: (d && d.error) || 'error' }
   } catch {
     return { ok: false, error: 'network' }
@@ -122,9 +127,27 @@ export async function globalSearch(q: string): Promise<SearchResult[]> {
 // travail. Gardée ici plutôt que dans l'état React : c'est une donnée de
 // transport, pas d'affichage.
 let stateRev: number | null = null
+// Compteur des fiches NOUVELLES arrivées hors CRM (page franchise, formulaire
+// Meta). Elles n'avancent plus `stateRev` — elles ne peuvent rien écraser, il
+// n'y a pas lieu de faire échouer la sauvegarde d'un onglet ouvert — mais
+// « rien de neuf » doit tenir compte d'elles, sinon l'onglet ne les verrait
+// jamais. Lu seulement : l'enregistrement ne l'envoie pas (le serveur ne
+// juge un conflit que sur la révision).
+let stateSeen: number | null = null
 
 /** Révision d'état connue par ce navigateur (monotone). */
 export function currentStateRev(): number | null { return stateRev }
+/**
+ * Nouvelle session (connexion après déconnexion ou expiration, sans
+ * rechargement de la page) : on repart sans révision ni compteur.
+ *
+ * Gardés, ils faisaient répondre « rien de neuf » à la PREMIÈRE lecture de
+ * la session — que l'écran prend pour un échec : il ne débloque alors jamais
+ * la sauvegarde automatique, et tout ce qui se saisit ensuite se perd au
+ * rechargement, sans un mot. Aucune écriture ne part entre-temps : la
+ * sauvegarde reste bloquée jusqu'à cette première lecture complète.
+ */
+function oublierRevision(): void { stateRev = null; stateSeen = null }
 
 export type SaveStateResult = { ok: true } | { ok: false; stale: boolean }
 
@@ -135,11 +158,32 @@ export async function getState(): Promise<CrmState | null | typeof STATE_UNCHANG
   try {
     // On annonce la révision détenue : un rafraîchissement de focus qui ne
     // rapporte rien coûte alors quelques octets au lieu de tout l'état.
-    const r = await apiFetch('/state' + (stateRev != null ? `?rev=${stateRev}` : ''))
+    // `seen` ne part qu'avec `rev` : seul, il ne permet pas au serveur de
+    // répondre « rien de neuf ». Inconnu (serveur plus ancien) = révision seule.
+    const annonceVu = stateRev != null && stateSeen != null
+    const q = stateRev != null ? `?rev=${stateRev}` + (annonceVu ? `&seen=${stateSeen}` : '') : ''
+    const r = await apiFetch('/state' + q)
     if (!r.ok) return null
     const d = await r.json()
-    if (d && d.unchanged) return STATE_UNCHANGED
+    if (d && d.unchanged) {
+      // « Rien de neuf » ne prouve qu'on détient les fiches que si on a
+      // annoncé notre compteur : répondu sur la seule révision, il ne dit
+      // rien des fiches arrivées depuis — l'adopter les cacherait pour de bon.
+      if (annonceVu && typeof d.seen === 'number' && d.seen >= (stateSeen as number)) stateSeen = d.seen
+      return STATE_UNCHANGED
+    }
     if (!d || !Array.isArray(d.stages) || !Array.isArray(d.candidates)) return null
+    // Instantané plus ancien que celui qu'on a déjà affiché : une lecture
+    // partie avant une autre revient après elle. À révision égale, seul le
+    // compteur les distingue — appliquée, elle retirerait de l'écran la fiche
+    // arrivée entre-temps, et « rien de neuf » l'y laisserait absente.
+    if (typeof d.seen === 'number' && stateSeen != null && d.seen < stateSeen) return STATE_UNCHANGED
+    // Compteur MONOTONE, et adopté seulement avec un instantané que l'écran
+    // appliquera : une révision plus ancienne est écartée par l'appelant
+    // (applyServerState) — en retenir le compteur ferait croire vues des
+    // fiches jamais affichées.
+    const revPerimee = typeof d.rev === 'number' && stateRev != null && d.rev < stateRev
+    if (typeof d.seen === 'number' && !revPerimee) stateSeen = d.seen
     // normalise docState: server may send {} as object
     d.candidates.forEach((c: Candidate) => { if (!c.docState || Array.isArray(c.docState)) c.docState = {} })
     // Révision MONOTONE : une lecture partie AVANT un de nos propres
@@ -1156,6 +1200,13 @@ export type AiSettings = {
   /** Formulaires Facebook / Instagram (Meta Lead Ads). Secrets jamais renvoyés : *Set dit s'ils sont enregistrés. */
   metaAppId?: string; metaPageId?: string; metaAppSecretSet?: boolean; metaPageTokenSet?: boolean
   metaVerifyToken?: string; metaCallbackUrl?: string; metaCallbackAuto?: boolean; metaConfigured?: boolean; metaLastSync?: string
+  /** Adresse de rappel figée : saisie à la main, ou vérifiée par Meta lors d'un
+   *  « Connecter et tester » réussi. Le rattrapage n'utilise qu'elle. */
+  metaCallbackFrozen?: boolean
+  /** Bilan du dernier rattrapage horaire lancé par le cron (null = jamais passé). */
+  metaCronResult?: { at: string; ok: boolean; error?: string | null; crees?: number; erreurs?: number } | null
+  /** Dernier passage du cron (/cron/fetch), « AAAA-MM-JJ HH:MM:SS » ; vide = jamais. */
+  cronLastRun?: string
   // Confirmation d'un rendez-vous retenu dans un questionnaire.
   rdvConfirmEmail?: boolean; rdvConfirmSms?: boolean; rdvConfirmWhatsapp?: boolean
   rdvConfirmSubject?: string; rdvConfirmBody?: string; rdvConfirmSmsBody?: string
@@ -1806,15 +1857,17 @@ export async function apercuLeadsSansReponse(): Promise<{ relances: number; clot
 
 /* ---- Formulaires Facebook / Instagram (Meta Lead Ads) ---- */
 export type MetaEtape = { titre: string; ok: boolean; detail: string }
-/** Vérifie la Page et le jeton, abonne la Page et l'application (adresse de rappel). */
-export async function metaConnect(): Promise<{ ok: boolean; etapes: MetaEtape[] }> {
+/** Vérifie la Page et le jeton, abonne la Page et l'application (adresse de rappel).
+ *  `settings` : les réglages après la connexion (adresse de rappel figée, jeton
+ *  de Page échangé) — absents quand elle s'arrête avant (réglages manquants, refus). */
+export async function metaConnect(): Promise<{ ok: boolean; etapes: MetaEtape[]; settings?: AiSettings }> {
   try {
     const r = await apiFetch('/meta/connect', { method: 'POST' })
     const d = await r.json().catch(() => null)
     return d && Array.isArray(d.etapes) ? d : { ok: false, etapes: [{ titre: 'Connexion', ok: false, detail: 'Réponse inattendue du serveur.' }] }
   } catch { return { ok: false, etapes: [{ titre: 'Connexion', ok: false, detail: 'Serveur injoignable.' }] } }
 }
-export type MetaBilan = { ok: boolean; error?: string | null; formulaires?: number; vus?: number; crees?: number; existants?: number; deja?: number; erreurs?: number }
+export type MetaBilan = { ok: boolean; error?: string | null; formulaires?: number; vus?: number; crees?: number; existants?: number; deja?: number; erreurs?: number; sansEmail?: number }
 /** Relit les leads des `jours` derniers jours (rattrapage). */
 export async function metaSync(jours: number): Promise<MetaBilan> {
   try {
@@ -1824,8 +1877,11 @@ export async function metaSync(jours: number): Promise<MetaBilan> {
   } catch { return { ok: false, error: 'Serveur injoignable.' } }
 }
 export type MetaLeadLog = {
-  id: string; status: 'recu' | 'encours' | 'ok' | 'existant' | 'erreur' | string; via: string
+  /** `sans_email` : terminal — pas d'adresse valide, jamais de fiche ni de nouvel essai. */
+  id: string; status: 'recu' | 'encours' | 'ok' | 'existant' | 'erreur' | 'sans_email' | string; via: string
   form: string; campaign: string; ad: string; platform: string; name: string; email: string; error: string
+  /** Téléphone lu sur le lead : le seul moyen de joindre un lead sans e-mail. */
+  phone?: string
   createdTime: string; receivedAt: string
 }
 export async function metaJournal(): Promise<MetaLeadLog[]> {

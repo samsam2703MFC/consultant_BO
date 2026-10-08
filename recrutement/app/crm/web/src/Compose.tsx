@@ -34,7 +34,7 @@ const input: React.CSSProperties = {
 }
 const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 700, marginBottom: 5 }
 
-export default function Compose({ open, candidates, stages, reminders, initial, onClose, onPick, onFlash }: {
+export default function Compose({ open, candidates, stages, reminders, initial, onClose, onPick, onFlash, onSent }: {
   open: boolean
   candidates: Candidate[]
   stages: Stage[]
@@ -45,6 +45,8 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
   /** Relecture déléguée à l'aperçu correspondant. */
   onPick: (c: ComposeChoice) => void
   onFlash: (ok: boolean, msg: string) => void
+  /** Un message libre est parti : c'est un mouvement du dossier (par le nom). */
+  onSent?: (candidat: string) => void
 }) {
   const [step, setStep] = useState<0 | 1 | 2>(0)
   const [who, setWho] = useState('')
@@ -92,6 +94,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
     if (r.ok && r.status === 'envoye') onFlash(true, `Message envoyé à ${cand.name}.`)
     else if (r.ok) onFlash(false, `Message enregistré en ${r.status ?? 'brouillon'} — à vérifier dans Messagerie.`)
     else { onFlash(false, `Échec de l'envoi : ${r.error || 'erreur'}.`); return }
+    onSent?.(cand.name)
     onClose()
   }
 

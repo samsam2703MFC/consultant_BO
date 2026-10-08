@@ -2877,6 +2877,9 @@ export default function App() {
       <Compose open={compose !== null} initial={compose || null}
         candidates={s.candidates} stages={s.stages} reminders={reminders}
         onClose={() => setCompose(null)} onFlash={showFlash}
+        // Écrire au candidat est un mouvement : le dossier quitte « Nouveau
+        // lead à appeler » et ne glisse pas vers « Dormants ».
+        onSent={marquerActivite}
         onPick={(c: ComposeChoice) => {
           setCompose(null)
           const idx = s.candidates.findIndex((x) => x.name === c.candidate)
@@ -3151,6 +3154,11 @@ export default function App() {
               setCallBusy(true)
               window.setTimeout(() => setCallBusy(false), 900)
               const r = prochainRappel.get(w.name)
+              // L'appel est un mouvement, posé tout de suite et PAR LE NOM : après
+              // les attentes réseau, la fiche ouverte peut être une autre (ou
+              // aucune), et un « a répondu » sans rappel laissait le lead dans
+              // « Nouveau lead à appeler » de l'Accueil.
+              marquerActivite(w.name)
               const texte = issue === 'repondu' ? 'Appel — le candidat a répondu.'
                 : issue === 'attente' ? "Appel passé — en attente de sa réponse."
                 : 'Appel — pas de réponse.'
@@ -3168,7 +3176,6 @@ export default function App() {
                 if (rest) setReminders(rest)
                 else showFlash(false, `L'appel est consigné, mais le rappel suivant de ${w.name} n'a pas pu être enregistré.`)
               }
-              patchCand((x) => { x.lastActivityAt = nowDb() })
               showFlash(true, quand ? `Appel consigné — ${w.name} revient dans la file au prochain rappel.` : `Appel consigné pour ${w.name}.`)
             }}
             vue={ficheVue}

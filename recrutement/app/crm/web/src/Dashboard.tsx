@@ -11,6 +11,51 @@ const fmtTime = (d: Date) => d.toLocaleTimeString('fr-BE', { hour: '2-digit', mi
 const fmtDay = (d: Date) => d.toLocaleDateString('fr-BE', { weekday: 'short', day: '2-digit', month: 'short' })
 const todayFR = () => new Date().toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })
 const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((x) => x[0]?.toUpperCase() ?? '').join('')
+const quandMs = (v?: string | null): number => {
+  const brut = (v ?? '').trim()
+  if (!brut) return NaN
+  return new Date(brut.replace(' ', 'T')).getTime()
+}
+/** « il y a 3 h » — la durée d'attente d'un lead, en clair. */
+const ilYa = (t: number, now: number): string => {
+  const min = Math.max(0, Math.floor((now - t) / 60000))
+  if (min < 1) return "à l'instant"
+  if (min < 60) return `il y a ${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `il y a ${h} h`
+  const j = Math.floor(h / 24)
+  return `il y a ${j} jour${j > 1 ? 's' : ''}`
+}
+
+/* --- Nouveau lead à appeler -------------------------------------------------
+ * Un lead de campagne (page franchise, Facebook, Instagram) arrive à l'étape 1
+ * sans rappel : rien ne le listait nulle part, et dans le Parcours il coulait
+ * en bas, sous les dossiers qu'on travaille. Il n'attend pourtant qu'un appel.
+ * La file est DÉDUITE, jamais saisie — elle se vide d'elle-même au premier
+ * geste du consultant : appel consigné, note, e-mail d'étape, rendez-vous,
+ * étape validée, rappel posé, arrêt. */
+const NOUVEAU_JOURS = 30
+/** Ce que la création elle-même écrit autour de l'arrivée (accusé, langue…)
+ *  n'est pas un geste du consultant. */
+const MARGE_ARRIVEE_MS = 5 * 60 * 1000
+function estNouveauLead(c: Candidate, avecRappel: Set<string>, now: number): boolean {
+  if (c.closed || c.autoArchived || c.stageIdx !== 0) return false
+  // L'heure de sa dernière arrivée par lui-même (page franchise, Meta) : posée
+  // à la création ET quand un dossier suivi refait une demande — il revient
+  // alors dans la file. Fiches d'avant cette date : la création, si la fiche
+  // est arrivée d'elle-même (une fiche encodée au CRM porte son auteur
+  // `created_by` et le drapeau `manual`).
+  const arrive = quandMs(c.leadAt)
+    || (c.manual || (c.createdBy ?? '').trim() ? NaN : quandMs(c.createdAt))
+  if (!Number.isFinite(arrive) || now - arrive > NOUVEAU_JOURS * 86400000) return false
+  if (avecRappel.has(c.name)) return false
+  // Le moindre mouvement après l'arrivée le sort de la file.
+  const bouge = Math.max(quandMs(c.lastActivityAt) || 0, quandMs(c.stageChangedAt) || 0)
+  return !(bouge > arrive + MARGE_ARRIVEE_MS)
+}
+/** D'où il vient : la plateforme Meta, sinon la page franchise (qui ne pose pas de source). */
+const origineLead = (c: Candidate): string => (c.source ?? '').trim() || 'Page franchise'
+const NOUVEAUX_MAX = 8
 
 const PERIODS: { key: string; label: string; days: number | null }[] = [
   { key: 'all', label: 'Toute la période', days: null },
@@ -44,13 +89,29 @@ export default function Dashboard({ candidates, stages, unread, userName, remind
   }, [appts, todayKey, now])
 
   const openCandidates = candidates.filter((c) => !c.closed)
-  // Actions requises : candidats en attente sur une étape bloquante, ou sans e-mail.
-  const actions = useMemo(() => openCandidates
-    .map((c) => ({ c, i: candidates.indexOf(c) }))
-    .filter(({ c }) => {
-      const stg = stages[clamp(c.stageIdx, stages.length)]
-      return (c.waiting && stg?.blocking) || !c.email
-    }), [candidates, stages])
+  // Nouveaux leads à appeler — le plus ancien en tête : c'est lui qui attend
+  // depuis le plus longtemps. Un rappel ouvert, quel qu'il soit, l'en retire
+  // (`reminders` = la file des rappels ouverts, la même que ci-dessous).
+  const nouveaux = useMemo(() => {
+    const t = Date.now()
+    const avecRappel = new Set(reminders.map((r) => r.candidate))
+    return candidates
+      .map((c, i) => ({ c, i, arrive: quandMs(c.createdAt) }))
+      .filter(({ c }) => estNouveauLead(c, avecRappel, t))
+      .sort((a, b) => a.arrive - b.arrive)
+  }, [candidates, reminders])
+  // Actions requises : candidats en attente sur une étape bloquante, ou sans
+  // e-mail — hors nouveaux leads, déjà listés en tête (une ligne par dossier).
+  const actions = useMemo(() => {
+    const deja = new Set(nouveaux.map((n) => n.i))
+    return openCandidates
+      .map((c) => ({ c, i: candidates.indexOf(c) }))
+      .filter(({ c, i }) => {
+        if (deja.has(i)) return false
+        const stg = stages[clamp(c.stageIdx, stages.length)]
+        return (c.waiting && stg?.blocking) || !c.email
+      })
+  }, [candidates, stages, nouveaux])
 
   const waitingCount = openCandidates.filter((c) => c.waiting && stages[clamp(c.stageIdx, stages.length)]?.blocking).length
 
@@ -95,9 +156,39 @@ export default function Dashboard({ candidates, stages, unread, userName, remind
           plus qu'à « qu'est-ce que je fais aujourd'hui ? ». */}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 18 }}>
-        {/* Actions requises — rappels internes d'abord (les plus en retard en
-            tête, cf. tri du serveur), puis les blocages du parcours. */}
-        <Panel title="🚨 Actions requises" count={actions.length + dueReminders.length}>
+        {/* Actions requises — nouveaux leads d'abord (personne ne les a encore
+            appelés), puis les rappels internes (les plus en retard en tête,
+            cf. tri du serveur), puis les blocages du parcours. */}
+        <Panel title="🚨 Actions requises" count={nouveaux.length + actions.length + dueReminders.length}>
+          {nouveaux.slice(0, NOUVEAUX_MAX).map(({ c, i, arrive }) => (
+            // <div> et non <button> : la ligne contient le bouton « Traiter ».
+            <div key={'new-' + i} onClick={() => onOpenCandidate(i)} className="crm-menuitem"
+              style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 11, borderRadius: 10, padding: '8px', cursor: 'pointer' }}>
+              {/* Badge dans SA colonne de largeur fixe (règle d'interface) :
+                  les noms restent alignés d'une ligne à l'autre. */}
+              <span style={{ flex: '0 0 auto', width: 66, boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 700, background: '#FBEEEF', color: RUBY, borderRadius: 999, padding: '3px 0' }}>Nouveau</span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {c.name}{c.zone ? <span style={{ fontWeight: 400, color: '#8A847C' }}> · {c.zone}</span> : null}
+                </span>
+                <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {origineLead(c)} · arrivé {ilYa(arrive, now)}
+                </span>
+              </span>
+              {/* Même geste que pour un rappel : la fiche, où l'appel se
+                  consigne avec son issue — c'est lui qui sort le lead d'ici. */}
+              <button onClick={(e) => { e.stopPropagation(); onOpenCandidate(i) }}
+                title="Ouvrir la fiche pour appeler ce nouveau lead et consigner l'appel."
+                style={{ flex: '0 0 auto', border: '1px solid ' + ACCENT, background: ACCENT, color: '#fff', borderRadius: 999, padding: '5px 12px', fontSize: '11px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>📞 Traiter</button>
+            </div>
+          ))}
+          {/* Les plus anciens d'abord, les autres attendent leur tour : ils
+              remontent à mesure que la file se vide (le compteur les inclut). */}
+          {nouveaux.length > NOUVEAUX_MAX && (
+            <div style={{ fontSize: '11.5px', color: '#8A847C', padding: '2px 8px 6px' }}>
+              … et {nouveaux.length - NOUVEAUX_MAX} {nouveaux.length - NOUVEAUX_MAX > 1 ? 'autres nouveaux leads, plus récents' : 'autre nouveau lead, plus récent'}.
+            </div>
+          )}
           {dueReminders.map((r) => {
             const idx = candidates.findIndex((c) => c.name === r.candidate)
             const late = new Date(r.dueAt.replace(' ', 'T')).getTime() < now
@@ -135,7 +226,7 @@ export default function Dashboard({ candidates, stages, unread, userName, remind
               </div>
             )
           })}
-          {actions.length === 0 && dueReminders.length === 0
+          {actions.length === 0 && dueReminders.length === 0 && nouveaux.length === 0
             ? <Empty>Rien à traiter — tout est à jour. 🎉</Empty>
             : actions.slice(0, 8).map(({ c, i }) => {
               const st = status(c, stages)

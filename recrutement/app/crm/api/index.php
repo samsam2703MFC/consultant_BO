@@ -2016,9 +2016,15 @@ function lead_a_repondu(array $c, string $t0): bool
     $nom = (string) $c['name'];
     $mail = strtolower(trim((string) ($c['email'] ?? '')));
     try {
-        // 1. Un message entrant, quel qu'en soit le contenu.
-        $st = db()->prepare("SELECT 1 FROM crm_messages WHERE prospect = ? AND direction = 'entrant' LIMIT 1");
-        $st->execute([$nom]);
+        // 1. Un message entrant, quel qu'en soit le contenu — mais APRÈS le
+        //    premier e-mail (une minute de marge). Le message laissé sur la
+        //    page franchise et les réponses des anciens formulaires Meta sont
+        //    consignés en « entrant » juste AVANT l'accusé de réception :
+        //    comptés, ils faisaient passer chaque lead pour un lead qui avait
+        //    répondu, et la relance ne partait jamais.
+        $st = db()->prepare("SELECT 1 FROM crm_messages WHERE prospect = ? AND direction = 'entrant'
+                               AND created_at > DATE_ADD(?, INTERVAL 60 SECOND) LIMIT 1");
+        $st->execute([$nom, $t0]);
         if ($st->fetch()) return true;
         // 2. Un questionnaire rempli, même partiellement : il a ouvert le lien.
         if ($mail !== '') {
@@ -2086,8 +2092,17 @@ function lead_silence_run(bool $dry = false): array
 
         $jours = (int) floor((time() - strtotime($t0)) / 86400);
 
-        // Clôture — on regarde d'abord le palier le plus avancé.
-        if ($jours >= $cfg['cloture'] && empty($c['silence_closed_at'])) {
+        // Clôture — on regarde d'abord le palier le plus avancé. Jamais sans
+        // la relance : un lead déjà vieux de vingt jours quand la mécanique
+        // s'allume (ou que l'entrant de la page franchise cesse de compter
+        // comme réponse) reçoit d'abord SA relance, et n'est clôturé que
+        // l'écart relance → clôture plus tard (au moins un jour). Sans cette
+        // garde, tout l'arriéré partait aux Archives au premier passage, avec
+        // une note « malgré une relance » qui n'avait jamais été envoyée.
+        $relanceAt = trim((string) ($c['silence_relance_at'] ?? ''));
+        $delai = max(1, $cfg['cloture'] - $cfg['relance']) * 86400;
+        if ($jours >= $cfg['cloture'] && empty($c['silence_closed_at'])
+            && $relanceAt !== '' && time() - strtotime($relanceAt) >= $delai) {
             if (!$dry) {
                 try {
                     db()->prepare("UPDATE crm_candidates
@@ -2405,9 +2420,22 @@ function settings_public(): array
         'metaPageTokenSet' => trim((string) setting('meta_page_token')) !== '',
         'metaVerifyToken'  => meta_verify_token(),
         'metaCallbackUrl'  => meta_callback_url(),
-        'metaCallbackAuto' => trim((string) setting('meta_callback_url')) === '',
+        // Auto = rien d'enregistré : l'adresse affichée n'est qu'une
+        // proposition. Figée = saisie à la main, ou retenue par un
+        // « Connecter et tester » réussi — la seule que le rattrapage utilise.
+        'metaCallbackAuto' => meta_callback_stored() === '',
+        'metaCallbackFrozen' => meta_callback_stored() !== '',
         'metaConfigured'   => meta_configured(),
         'metaLastSync'     => (string) setting('meta_sync_last'),
+        // Bilan du dernier rattrapage horaire (null = jamais passé).
+        'metaCronResult'   => (function () {
+            $v = setting('meta_cron_result');
+            $d = $v ? json_decode((string) $v, true) : null;
+            return is_array($d) ? $d : null;
+        })(),
+        // Dernier passage du cron (/cron/fetch) : un cron arrêté ne se voit
+        // nulle part ailleurs — ni relève, ni relances, ni rattrapage Meta.
+        'cronLastRun'      => (string) setting('cron_last_run'),
     ];
 }
 
@@ -2423,24 +2451,85 @@ function meta_verify_token(): string
     if (!$t) { $t = 'atelierby-' . bin2hex(random_bytes(12)); setting_put('meta_verify_token', $t); }
     return $t;
 }
-/** Adresse de rappel à donner à Meta : réglée à la main, sinon celle que l'API franchise a retenue d'elle-même. */
+/** Adresse de rappel à donner à Meta : enregistrée (saisie ou figée), sinon PROPOSÉE d'après celle que l'API franchise a retenue d'elle-même. */
 function meta_callback_url(): string
 {
-    $m = trim((string) setting('meta_callback_url'));
+    $m = meta_callback_stored();
     if ($m !== '') return $m;
     $base = trim((string) setting('franchise_api_url'));
     return $base !== '' ? rtrim($base, '/') . '/meta/leads' : '';
+}
+/**
+ * Adresse de rappel ENREGISTRÉE : saisie à la main, ou figée par un
+ * « Connecter et tester » réussi (Meta l'a vérifiée). C'est la seule qu'on
+ * appelle avec le jeton du cron — la proposition automatique, elle, vient
+ * d'un en-tête Host que n'importe qui peut forger sur l'API franchise.
+ */
+function meta_callback_stored(): string
+{
+    return trim((string) setting('meta_callback_url'));
+}
+/**
+ * Avant de donner à Meta l'adresse PROPOSÉE (et d'y envoyer plus tard le
+ * jeton du cron), on exige : https, un vrai nom de domaine (pas une IP) et le
+ * même domaine que le CRM — franchise.atelierby.be ↔ crm.atelierby.be.
+ * Renvoie la raison du refus, ou null si l'adresse passe.
+ */
+function meta_callback_refus(string $cb): ?string
+{
+    $p = parse_url($cb);
+    if (!is_array($p) || strtolower((string) ($p['scheme'] ?? '')) !== 'https') return "elle n'est pas en https";
+    $h = strtolower((string) ($p['host'] ?? ''));
+    if ($h === '' || $h[0] === '[' || filter_var($h, FILTER_VALIDATE_IP) || !str_contains($h, '.')) return 'elle ne désigne pas un nom de domaine';
+    // Hôte de la requête du CRM, sans le port.
+    $crm = strtolower(preg_replace('/:\d+$/', '', trim((string) ($_SERVER['HTTP_HOST'] ?? ''))));
+    if ($crm === '' || $crm[0] === '[' || filter_var($crm, FILTER_VALIDATE_IP) || !str_contains($crm, '.')) {
+        return "le CRM n'est pas ouvert sous un nom de domaine, impossible de comparer";
+    }
+    $dom = fn (string $x): string => implode('.', array_slice(explode('.', $x), -2));
+    if ($dom($h) !== $dom($crm)) return "son domaine ($h) n'est pas celui du CRM ($crm)";
+    return null;
+}
+/**
+ * L'adresse publique du CRM (« https://crm.atelierby.be/crm »), retenue pour
+ * l'API de la page franchise : elle en tire le lien vers la fiche
+ * (#candidat=…) de la notification d'un nouveau lead. Apprise UNIQUEMENT
+ * d'une requête authentifiée — un Host forgé par un inconnu ne doit pas
+ * pouvoir détourner ce lien —, en https et sur un vrai nom de domaine.
+ */
+function crm_retenir_url_publique(): void
+{
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
+    if (!$https) return;
+    $host = strtolower(trim((string) ($_SERVER['HTTP_HOST'] ?? '')));
+    // Nom à points (localhost et [::1] écartés d'office), port facultatif.
+    if (!preg_match('/^([a-z0-9-]+(?:\.[a-z0-9-]+)+)(:\d{1,5})?$/', $host, $h)) return;
+    // Ni IP, ni « *.localhost » (boucle locale, comme côté API franchise).
+    if (filter_var($h[1], FILTER_VALIDATE_IP) || str_ends_with($h[1], '.localhost')) return;
+    // Ce qui précède « /api » : le CRM vit sous /crm/, son API sous /crm/api/.
+    $chemin = (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
+    if (!preg_match('#^(.*)/api(?:/|$)#', $chemin, $m)) return;
+    $url = 'https://' . $host . rtrim($m[1], '/');
+    if (setting('crm_public_url') === $url) return;
+    try { setting_put('crm_public_url', $url); } catch (Throwable $e) { /* sans gravité */ }
 }
 function meta_configured(): bool
 {
     return trim((string) setting('meta_page_id')) !== '' && trim((string) setting('meta_page_token')) !== ''
         && trim((string) setting('meta_app_secret')) !== '';
 }
-/** Rattrapage : demande à l'API franchise de relire les leads des derniers jours. */
+/**
+ * Rattrapage : demande à l'API franchise de relire les leads des derniers jours.
+ * Uniquement vers l'adresse ENREGISTRÉE (saisie, ou figée par « Connecter et
+ * tester ») : la requête porte le jeton du cron, elle ne part jamais vers une
+ * adresse déduite d'un en-tête Host.
+ */
 function meta_rattrapage(int $jours): array
 {
-    $cb = meta_callback_url();
-    if ($cb === '' || !function_exists('curl_init')) return ['ok' => false, 'error' => "Adresse de l'API de la page franchise inconnue — ouvrez une fois la page franchise, ou renseignez l'adresse de rappel."];
+    $cb = meta_callback_stored();
+    if ($cb === '') return ['ok' => false, 'error' => "Cliquez d'abord « Connecter et tester » : l'adresse de l'API de la page franchise y est vérifiée puis retenue."];
+    if (!function_exists('curl_init')) return ['ok' => false, 'error' => 'Extension cURL absente du serveur.'];
     $url = preg_replace('#/meta/leads$#', '', $cb) . '/meta/sync';
     $ch = curl_init($url);
     curl_setopt_array($ch, [
@@ -2453,6 +2542,16 @@ function meta_rattrapage(int $jours): array
     curl_close($ch);
     $d = is_string($raw) ? json_decode($raw, true) : null;
     if (!is_array($d)) return ['ok' => false, 'error' => "L'API de la page franchise ne répond pas ($url, HTTP $code)."];
+    // Un refus de l'API franchise (jeton du cron refusé → 403, route absente
+    // d'une version ancienne → 404) répond `{error}` sans `ok` : l'écran le
+    // prenait pour une « réponse inattendue » et le bilan horaire pour un
+    // échec sans raison. On le dit en clair.
+    if (!isset($d['ok']) || !is_bool($d['ok'])) {
+        $raison = trim((string) ($d['error'] ?? ''));
+        return ['ok' => false, 'error' => $raison === 'forbidden'
+            ? "L'API de la page franchise refuse le jeton du cron ($url, HTTP $code) — les deux API doivent lire la même base."
+            : "Réponse inattendue de l'API de la page franchise ($url, HTTP $code" . ($raison !== '' ? ", $raison" : '') . ').'];
+    }
     return $d;
 }
 
@@ -6015,6 +6114,11 @@ function ensure_crm_marketing_schema(): void
         'closed_by'   => "ADD COLUMN closed_by   VARCHAR(160) NOT NULL DEFAULT ''",
         // Badges de fraîcheur : date de la dernière validation d'étape (NULL = jamais).
         'stage_changed_at' => 'ADD COLUMN stage_changed_at DATETIME NULL',
+        // Dernière ARRIVÉE du lead par lui-même (page franchise, formulaire
+        // Meta) — à la création, et de nouveau quand un dossier suivi refait une
+        // demande. C'est l'heure d'où se compte « Nouveau lead à appeler »
+        // (Accueil) : jamais écrite par le navigateur.
+        'lead_at'     => 'ADD COLUMN lead_at DATETIME NULL',
         // Profil : sexe + tranche d'âge (badges de la fiche candidat).
         'gender'      => "ADD COLUMN gender      VARCHAR(10) NOT NULL DEFAULT ''",
         'age_bracket' => "ADD COLUMN age_bracket VARCHAR(10) NOT NULL DEFAULT ''",
@@ -7327,6 +7431,13 @@ try {
     // Ex. cron OVH toutes les 5 min : curl -s "https://.../api/cron/fetch?token=XXX"
     if ($method === 'GET' && $path === '/cron/fetch') {
         if (($_GET['token'] ?? '') === '' || ($_GET['token'] ?? '') !== setting('cron_token')) out(['error' => 'forbidden'], 403);
+        // Témoin de passage, affiché dans Paramètres → Intégrations : un cron
+        // arrêté ne se voit nulle part ailleurs. Heure de Bruxelles, comme les
+        // rappels : l'écran la compare à l'horloge du navigateur, et un PHP
+        // réglé en UTC la vieillissait de deux heures l'été — « cron arrêté »
+        // en permanence alors qu'il tournait.
+        $cronNow = (new DateTime('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i:s');
+        try { setting_put('cron_last_run', $cronNow); } catch (Throwable $e) { /* jamais bloquant */ }
         // Plus de rappel automatique de rendez-vous (décision client). Il
         // partait 24 h avant, avec un texte écrit en dur que personne ne
         // pouvait relire ni modifier — le même reproche que les relances.
@@ -7345,7 +7456,17 @@ try {
         // perdu — au plus une fois par heure, sur les trois derniers jours.
         try {
             $der = strtotime((string) setting('meta_cron_last')) ?: 0;
-            if (meta_configured() && time() - $der >= 3600) { setting_put('meta_cron_last', date('Y-m-d H:i:s')); meta_rattrapage(3); }
+            if (meta_configured() && time() - $der >= 3600) {
+                setting_put('meta_cron_last', date('Y-m-d H:i:s'));
+                try { $mr = meta_rattrapage(3); } catch (Throwable $e) { $mr = ['ok' => false, 'error' => $e->getMessage()]; }
+                // Le bilan est gardé : jeté, un rattrapage qui échoue toutes
+                // les heures ne se voyait nulle part.
+                setting_put('meta_cron_result', json_encode([
+                    'at' => $cronNow, 'ok' => !empty($mr['ok']),
+                    'error' => isset($mr['error']) && $mr['error'] !== null && $mr['error'] !== '' ? (string) $mr['error'] : null,
+                    'crees' => (int) ($mr['crees'] ?? 0), 'erreurs' => (int) ($mr['erreurs'] ?? 0),
+                ], JSON_UNESCAPED_UNICODE));
+            }
         } catch (Throwable $e) { /* jamais bloquant */ }
         if (!imap_configured()) out(['ok' => true, 'reminders' => $reminders, 'followup' => $followup, 'immersion' => $immersion, 'leads' => $leads, 'imap' => 'not_configured']);
         $r = imap_fetch();
@@ -8054,9 +8175,17 @@ try {
         // plusieurs centaines de kilo-octets pour rien, à chaque aller-retour.
         // Si le navigateur annonce la révision qu'il détient et qu'elle est la
         // nôtre, on répond « rien de neuf » en quelques octets.
+        // Une fiche NOUVELLE créée hors CRM (page franchise, formulaire Meta)
+        // n'avance que `state_seen`, pas `state_rev` : elle ne peut rien
+        // écraser, inutile de faire échouer l'enregistrement d'un onglet
+        // ouvert. Mais elle doit s'afficher : « rien de neuf » exige donc les
+        // deux compteurs. Navigateur qui n'envoie pas `seen` = ancien
+        // comportement (révision seule).
         if (isset($_GET['rev']) && $_GET['rev'] !== '') {
             $ici = (int) (setting('state_rev') ?? 0);
-            if ((int) $_GET['rev'] === $ici) out(['unchanged' => true, 'rev' => $ici]);
+            $vu = (int) (setting('state_seen') ?? 0);
+            $seenOk = !isset($_GET['seen']) || (int) $_GET['seen'] === $vu;
+            if ((int) $_GET['rev'] === $ici && $seenOk) out(['unchanged' => true, 'rev' => $ici, 'seen' => $vu]);
         }
         out(read_state());
     }
@@ -9734,47 +9863,196 @@ try {
        seul appel IA pour ce qui manque au cache, au lieu d'un par libellé.
        Le contexte est choisi ici, jamais pris tel quel de la requête. */
     /* ---- Formulaires Facebook / Instagram ---- */
-    // Connecter : vérifie la Page et le jeton, abonne la Page à l'application
-    // (champ « leadgen ») et l'application à notre adresse de rappel — les deux
-    // réglages que l'interface Meta cache le mieux. Chaque étape dit ce qui
-    // va, ou ce qui manque, en clair.
+    // Connecter : vérifie le jeton (bonne application, bonnes permissions,
+    // jeton de PAGE), la Page et ses formulaires, abonne la Page à
+    // l'application (champ « leadgen ») et l'application à notre adresse de
+    // rappel — les réglages que l'interface Meta cache le mieux. Chaque étape
+    // dit ce qui va, ou ce qui manque, en clair ; `alerte` = ✓ avec réserve.
+    //
+    // Pourquoi tant de contrôles : un jeton tiré du « Graph API Explorer »
+    // appartient à CETTE application-là. Tout répondait ✓ (la Page se lit,
+    // les formulaires aussi, l'abonnement « réussit »)… et c'est l'Explorer
+    // qui était abonné : aucun webhook ne nous parvenait jamais.
     if ($method === 'POST' && $path === '/meta/connect') {
+        // Admin seulement : on y réécrit le jeton de la Page et on y fige
+        // l'adresse vers laquelle partira le jeton du cron. Le refus porte
+        // une étape lisible : l'écran affiche les étapes, pas le code 403.
+        if ((crm_current_user()['role'] ?? '') !== 'admin') {
+            out(['error' => 'forbidden', 'ok' => false, 'etapes' => [['titre' => 'Accès', 'ok' => false,
+                'detail' => "Réservé à un administrateur : la connexion réécrit le jeton de la Page et fige l'adresse de rappel."]]], 403);
+        }
         $etapes = [];
         $page = (string) setting('meta_page_id');
         $jeton = (string) setting('meta_page_token');
         $appId = (string) setting('meta_app_id');
         $secret = (string) setting('meta_app_secret');
+        $cbFixe = meta_callback_stored();
         $cb = meta_callback_url();
         $manque = array_keys(array_filter(['ID de la Page' => $page === '', 'jeton de la Page' => $jeton === '', "ID de l'application" => $appId === '', "secret de l'application" => $secret === '', 'adresse de rappel' => $cb === '']));
         if ($manque) out(['ok' => false, 'etapes' => [['titre' => 'Réglages', 'ok' => false, 'detail' => 'À renseigner : ' . implode(', ', $manque) . '.']]]);
+        // Les réglages repartent avec le bilan : la connexion peut avoir figé
+        // l'adresse de rappel ou remplacé le jeton. Un écran resté sur
+        // l'ancien état renverrait au prochain « Enregistrer » une adresse
+        // vide — et défigerait sans le savoir celle que Meta vient de vérifier.
+        $fin = function () use (&$etapes): void {
+            $ok = !in_array(false, array_column($etapes, 'ok'), true);
+            audit_log('meta_connect', 'settings', 'meta', ['ok' => $ok]);
+            out(['ok' => $ok, 'etapes' => $etapes, 'settings' => settings_public()]);
+        };
+        $appTok = $appId . '|' . $secret;
+
+        // 1. Le jeton, lu par Meta avec le jeton de NOTRE application.
+        $dbg = meta_graph('GET', 'debug_token', ['input_token' => $jeton], $appTok);
+        if (!$dbg['ok']) {
+            // Clé secrète erronée, Meta indisponible… On poursuit avec le
+            // jeton tel quel, mais sans le ✓ : rien ne prouve qu'il est le bon.
+            $etapes[] = ['titre' => 'Jeton', 'ok' => false, 'detail' => 'Vérification impossible — ' . $dbg['error'] . " On poursuit avec le jeton tel quel, sans pouvoir garantir qu'il appartient à votre application."];
+        } else {
+            $info = (array) ($dbg['data']['data'] ?? []);
+            $type = strtoupper((string) ($info['type'] ?? ''));
+            if (empty($info['is_valid'])) {
+                $pourquoi = trim((string) ($info['error']['message'] ?? ''));
+                $etapes[] = ['titre' => 'Jeton', 'ok' => false, 'detail' => 'Jeton invalide ou expiré' . ($pourquoi !== '' ? " ($pourquoi)" : '') . " — générez-en un nouveau (Business Suite → Utilisateurs système → Générer un jeton, en choisissant votre application) et collez-le dans « Jeton »."];
+                $fin();
+            }
+            if ((string) ($info['app_id'] ?? '') !== $appId) {
+                $autre = trim((string) ($info['application'] ?? ''));
+                $etapes[] = ['titre' => 'Jeton', 'ok' => false, 'detail' => 'Ce jeton a été créé pour une autre application (souvent « Graph API Explorer ») — régénérez-le en choisissant votre application.'
+                    . ($autre !== '' ? " Application du jeton : « $autre »." : '')];
+                $fin();
+            }
+            $scopes = array_map('strval', (array) ($info['scopes'] ?? []));
+            $absents = array_values(array_diff(['leads_retrieval', 'pages_manage_metadata', 'pages_show_list', 'pages_read_engagement', 'pages_manage_ads'], $scopes));
+            $notes = []; $alerte = false;
+            $exp = (int) ($info['expires_at'] ?? 0);
+            if ($exp <= 0) $notes[] = "N'expire jamais.";
+            else {
+                $notes[] = 'Expire le ' . date('d/m/Y à H:i', $exp) . '.';
+                if ($exp - time() < 7 * 86400) { $notes[] = "⚠ Dans moins de 7 jours : préférez le jeton d'un utilisateur système, qui n'expire pas."; $alerte = true; }
+            }
+            if (!in_array('ads_management', $scopes, true)) { $notes[] = '⚠ Sans ads_management, les leads arriveront sans le nom de leur campagne.'; $alerte = true; }
+            $genre = $type === 'PAGE' ? 'Jeton de Page' : "Jeton d'utilisateur";
+            $etapes[] = $absents
+                ? ['titre' => 'Jeton', 'ok' => false, 'detail' => 'Permission' . (count($absents) > 1 ? 's manquantes' : ' manquante') . ' : ' . implode(', ', $absents)
+                    . ' — régénérez le jeton en les cochant. ' . implode(' ', $notes)]
+                : ['titre' => 'Jeton', 'ok' => true, 'alerte' => $alerte, 'detail' => "$genre de votre application, permissions requises présentes. " . implode(' ', $notes)];
+
+            // 2. Les formulaires et l'abonnement exigent un jeton de PAGE ; la
+            //    notice faisait coller celui d'un utilisateur système. On
+            //    l'échange une fois pour toutes et on l'enregistre à sa place.
+            if ($type !== 'PAGE') {
+                $x = meta_graph('GET', $page, ['fields' => 'id,name,access_token'], $jeton);
+                $pt = $x['ok'] ? trim((string) ($x['data']['access_token'] ?? '')) : '';
+                if ($pt === '') {
+                    $etapes[] = ['titre' => 'Jeton de la Page', 'ok' => false, 'detail' => "Ce jeton est celui d'un utilisateur : les formulaires et l'abonnement aux leads demandent un jeton de la Page, et Meta ne l'a pas donné"
+                        . ($x['ok'] ? '' : ' (' . rtrim((string) $x['error'], '.') . ')')
+                        . ". L'utilisateur système doit avoir la Page parmi ses ressources : Meta Business Suite → Paramètres → Utilisateurs système → l'utilisateur → Attribuer des ressources → Pages → la Page (contrôle total), puis régénérez son jeton."];
+                    $fin();
+                }
+                if ($pt !== $jeton) setting_put('meta_page_token', $pt);
+                $jeton = $pt;
+                $etapes[] = ['titre' => 'Jeton de la Page', 'ok' => true, 'detail' => "Jeton d'utilisateur converti en jeton de la Page « " . (string) ($x['data']['name'] ?? $page) . ' » et enregistré à sa place.'];
+            } elseif (isset($info['profile_id']) && (string) $info['profile_id'] !== $page) {
+                $etapes[] = ['titre' => 'Jeton de la Page', 'ok' => false, 'detail' => "Ce jeton est le jeton d'une autre Page (" . (string) $info['profile_id'] . ", pas $page) — régénérez-le pour la bonne Page, ou corrigez l'ID de la Page."];
+                $fin();
+            }
+        }
+
+        // 3. La Page.
         $r = meta_graph('GET', $page, ['fields' => 'id,name'], $jeton);
         $etapes[] = ['titre' => 'Page Facebook', 'ok' => $r['ok'], 'detail' => $r['ok'] ? '« ' . ($r['data']['name'] ?? $page) . ' » — le jeton y donne accès.' : $r['error']];
         if ($r['ok']) {
-            $f = meta_graph('GET', "$page/leadgen_forms", ['fields' => 'id,name,status', 'limit' => 100], $jeton);
-            $n = $f['ok'] ? count((array) ($f['data']['data'] ?? [])) : 0;
-            $etapes[] = ['titre' => 'Formulaires de prospects', 'ok' => $f['ok'], 'detail' => $f['ok'] ? ($n > 0 ? "$n formulaire" . ($n > 1 ? 's' : '') . ' lisible' . ($n > 1 ? 's' : '') . '.' : 'Aucun formulaire sur la Page pour l’instant — la connexion fonctionnera dès le premier.') : $f['error']];
+            // 4. Ses formulaires, avec leur langue : c'est elle qui devient la
+            //    langue du candidat (e-mails, espace candidat).
+            $f = meta_graph('GET', "$page/leadgen_forms", ['fields' => 'id,name,status,locale', 'limit' => 100], $jeton);
+            if (!$f['ok']) $etapes[] = ['titre' => 'Formulaires de prospects', 'ok' => false, 'detail' => $f['error']];
+            else {
+                $liste = array_values(array_filter((array) ($f['data']['data'] ?? []), 'is_array'));
+                $n = count($liste);
+                $noms = [];
+                foreach (array_slice($liste, 0, 8) as $fo) {
+                    $loc = trim((string) ($fo['locale'] ?? ''));
+                    $etat = strtoupper((string) ($fo['status'] ?? ''));
+                    $noms[] = '« ' . trim((string) ($fo['name'] ?? ($fo['id'] ?? '?'))) . ' »' . ($loc !== '' ? " ($loc)" : '')
+                        . (in_array($etat, ['ARCHIVED', 'DELETED'], true) ? ' — archivé' : '');
+                }
+                $etapes[] = ['titre' => 'Formulaires de prospects', 'ok' => true, 'detail' => $n > 0
+                    ? "$n formulaire" . ($n > 1 ? 's' : '') . ' lisible' . ($n > 1 ? 's' : '') . ' : ' . implode(', ', $noms)
+                        . ($n > 8 ? ' et ' . ($n - 8) . ' autre' . ($n - 8 > 1 ? 's' : '') : '')
+                        . ". La langue du formulaire devient celle du candidat (nl_… → néerlandais, en_… → anglais, sinon français)."
+                    : 'Aucun formulaire sur la Page pour l’instant — la connexion fonctionnera dès le premier.'];
+            }
+            // 5. Abonner la Page… puis VÉRIFIER : Meta répond « success » même
+            //    quand le jeton appartient à une autre application — c'est
+            //    alors celle-là qu'il abonne. On relit donc la liste.
             $a = meta_graph('POST', "$page/subscribed_apps", ['subscribed_fields' => 'leadgen'], $jeton);
-            $etapes[] = ['titre' => 'Page abonnée aux leads', 'ok' => $a['ok'], 'detail' => $a['ok'] ? 'La Page envoie ses nouveaux leads à l’application.' : $a['error']];
+            if (!$a['ok']) $etapes[] = ['titre' => 'Page abonnée aux leads', 'ok' => false, 'detail' => $a['error']];
+            else {
+                $v = meta_graph('GET', "$page/subscribed_apps", ['fields' => 'id,name,subscribed_fields'], $jeton);
+                $nous = null; $autres = [];
+                foreach ($v['ok'] ? (array) ($v['data']['data'] ?? []) : [] as $app) {
+                    if (!is_array($app)) continue;
+                    if ((string) ($app['id'] ?? '') === $appId) $nous = $app;
+                    else $autres[] = '« ' . (string) ($app['name'] ?? ($app['id'] ?? '?')) . ' »';
+                }
+                $champs = $nous ? array_map(fn ($c) => is_array($c) ? (string) ($c['name'] ?? '') : (string) $c, (array) ($nous['subscribed_fields'] ?? [])) : [];
+                if (!$v['ok']) $res = [false, 'Abonnement demandé, mais impossible de le vérifier — ' . $v['error']];
+                elseif (!$nous) $res = [false, "Votre application ($appId) n'est pas parmi celles abonnées à la Page" . ($autres ? ' (' . implode(', ', $autres) . ')' : '')
+                    . ' : le jeton appartient sans doute à une autre application, et aucun lead ne vous parviendra.'];
+                elseif (!in_array('leadgen', $champs, true)) $res = [false, 'Votre application est abonnée à la Page, mais pas au champ « leadgen » : aucun lead ne lui parviendra.'];
+                else $res = [true, 'La Page envoie ses nouveaux leads à votre application (abonnement « leadgen » vérifié).'];
+                $etapes[] = ['titre' => 'Page abonnée aux leads', 'ok' => $res[0], 'detail' => $res[1]];
+            }
         }
-        $s = meta_graph('POST', "$appId/subscriptions", ['object' => 'page', 'callback_url' => $cb, 'fields' => 'leadgen', 'verify_token' => meta_verify_token(), 'include_values' => 'true'], $appId . '|' . $secret);
-        $etapes[] = ['titre' => 'Adresse de rappel', 'ok' => $s['ok'], 'detail' => $s['ok'] ? "Meta a vérifié $cb et y enverra chaque lead." : $s['error'] . " (adresse : $cb)"];
-        $ok = !in_array(false, array_column($etapes, 'ok'), true);
-        audit_log('meta_connect', 'settings', 'meta', ['ok' => $ok]);
-        out(['ok' => $ok, 'etapes' => $etapes]);
+
+        // 6. L'adresse de rappel. Proposée d'office (rien d'enregistré), elle
+        //    vient d'un en-tête Host reçu par l'API franchise — falsifiable :
+        //    on exige https et le domaine du CRM. Vérifiée par Meta, elle est
+        //    FIGÉE : le rattrapage n'utilisera plus qu'elle, et un Host forgé
+        //    plus tard sur l'API franchise ne détournera plus rien.
+        $refus = $cbFixe === '' ? meta_callback_refus($cb) : null;
+        if ($refus !== null) {
+            $etapes[] = ['titre' => 'Adresse de rappel', 'ok' => false, 'detail' => "L'adresse proposée ($cb) n'est pas retenue : $refus. "
+                . "Saisissez l'adresse de l'API de la page franchise suivie de /meta/leads dans « Adresse de rappel », enregistrez, puis recommencez."];
+        } else {
+            $s = meta_graph('POST', "$appId/subscriptions", ['object' => 'page', 'callback_url' => $cb, 'fields' => 'leadgen', 'verify_token' => meta_verify_token(), 'include_values' => 'true'], $appTok);
+            if ($s['ok'] && $cbFixe !== $cb) setting_put('meta_callback_url', $cb);
+            $etapes[] = ['titre' => 'Adresse de rappel', 'ok' => $s['ok'], 'detail' => $s['ok']
+                ? "Meta a vérifié $cb et y enverra chaque lead." . ($cbFixe === '' ? ' Adresse retenue : le rattrapage passera désormais par elle seule.' : '')
+                : $s['error'] . " (adresse : $cb)"];
+        }
+        $fin();
     }
+    // Rattrapage et journal : administrateur seulement, comme le bloc qui les
+    // appelle (Paramètres → Intégrations) et « Connecter et tester ». Le
+    // rattrapage envoie le jeton du cron ; le journal liste nom, e-mail et
+    // téléphone de leads qui ne sont parfois sur aucune fiche (« sans_email »).
+    // Le refus garde la forme attendue par l'écran : `ok` + `error`, `leads`.
     if ($method === 'POST' && $path === '/meta/sync') {
+        if ((crm_current_user()['role'] ?? '') !== 'admin') out(['ok' => false, 'error' => 'Réservé à un administrateur.'], 403);
         $b = body();
         out(meta_rattrapage(max(1, min(90, (int) ($b['jours'] ?? 7)))));
     }
     // Journal des leads reçus (table de l'API franchise, même base).
     if ($method === 'GET' && $path === '/meta/journal') {
+        if ((crm_current_user()['role'] ?? '') !== 'admin') out(['error' => 'forbidden', 'leads' => []], 403);
+        $cols = 'leadgen_id, status, via, form_name, campaign_name, ad_name, platform, name, email, error, created_time, received_at';
         try {
-            $rows = db()->query('SELECT leadgen_id, status, via, form_name, campaign_name, ad_name, platform, name, email, error, created_time, received_at FROM fl_meta_leads ORDER BY received_at DESC LIMIT 60')->fetchAll();
-        } catch (Throwable $e) { $rows = []; }
+            $rows = db()->query("SELECT $cols, phone FROM fl_meta_leads ORDER BY received_at DESC LIMIT 60")->fetchAll();
+        } catch (Throwable $e) {
+            // Base d'avant la colonne « phone » (l'API franchise l'ajoute
+            // d'elle-même) : le journal s'affiche quand même, sans numéro.
+            try {
+                $rows = db()->query("SELECT $cols FROM fl_meta_leads ORDER BY received_at DESC LIMIT 60")->fetchAll();
+            } catch (Throwable $e) { $rows = []; }
+        }
         out(['leads' => array_map(fn ($r) => [
             'id' => (string) $r['leadgen_id'], 'status' => (string) $r['status'], 'via' => (string) $r['via'],
             'form' => (string) ($r['form_name'] ?? ''), 'campaign' => (string) ($r['campaign_name'] ?? ''), 'ad' => (string) ($r['ad_name'] ?? ''),
             'platform' => (string) ($r['platform'] ?? ''), 'name' => (string) ($r['name'] ?? ''), 'email' => (string) ($r['email'] ?? ''),
+            // Un lead « sans_email » n'a pas de fiche : le numéro est alors le
+            // seul moyen de le rappeler.
+            'phone' => (string) ($r['phone'] ?? ''),
             'error' => (string) ($r['error'] ?? ''), 'createdTime' => (string) ($r['created_time'] ?? ''), 'receivedAt' => (string) $r['received_at'],
         ], $rows)]);
     }
@@ -10288,11 +10566,29 @@ try {
 
     /* --- réglages (intégration IA + Google Calendar + e-mail SMTP) --- */
     if ($method === 'GET' && $path === '/settings') {
+        // Chaque chargement du CRM passe ici, authentifié : c'est là qu'on
+        // retient l'adresse publique du CRM pour l'API de la page franchise.
+        crm_retenir_url_publique();
         out(settings_public());
     }
     if ($method === 'PUT' && $path === '/settings') {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        // Intégration Meta (jetons, adresse de rappel) et destinataires des
+        // demandes de la page franchise : administrateur seulement. Un écran
+        // rechargé renvoie ces champs avec le reste — on les ignore, le reste
+        // de l'enregistrement passe. Mais on le DIT (`ignored`) : un
+        // « Réglages enregistrés » sur des jetons jetés en silence enverrait
+        // le consultant tester une connexion qui n'a jamais été réglée.
+        $ignores = [];
+        if ((crm_current_user()['role'] ?? '') !== 'admin') {
+            foreach (array_keys($b) as $k) {
+                if (str_starts_with((string) $k, 'meta') || in_array($k, ['leadMailTo', 'leadMailEnabled'], true)) {
+                    unset($b[$k]);
+                    $ignores[] = (string) $k;
+                }
+            }
+        }
         if (isset($b['anthropicApiKey']) && trim((string) $b['anthropicApiKey']) !== '') {
             setting_put('anthropic_api_key', trim((string) $b['anthropicApiKey']));
         }
@@ -10568,7 +10864,16 @@ try {
         if (isset($b['dsBaseUri']))        setting_put('docusign_base_uri', trim((string) $b['dsBaseUri']));
         if (isset($b['dsAuthBase']))       setting_put('docusign_auth_base', trim((string) $b['dsAuthBase']));
         if (isset($b['dsPrivateKey']) && trim((string) $b['dsPrivateKey']) !== '') setting_put('docusign_private_key', (string) $b['dsPrivateKey']);
-        out(settings_public());
+        // `ignored` n'apparaît que si des champs ont été écartés : l'écran
+        // peut alors dire « réservé à l'administrateur » au lieu de « enregistré ».
+        if (!$ignores) out(settings_public());
+        $quoi = [];
+        foreach ($ignores as $k) {
+            $quoi[str_starts_with($k, 'meta') ? 'meta' : 'mail'] = str_starts_with($k, 'meta')
+                ? 'les réglages Facebook / Instagram' : 'les destinataires des nouveaux leads';
+        }
+        out(settings_public() + ['ignored' => $ignores,
+            'warning' => 'Réservé à un administrateur : ' . implode(' et ', $quoi) . " n'ont pas été enregistrés."]);
     }
     // Envoyer un document à signer via DocuSign.
     if ($method === 'POST' && $path === '/docusign/send') {
@@ -10783,6 +11088,13 @@ function read_state(): array
     // Questionnaires remplis depuis l'espace candidat : on les classe avant de
     // composer l'état, sinon le consultant lirait une priorité déjà périmée.
     try { ensure_forms_schema(); form_score_drain(); } catch (Throwable $e) { /* le score ne bloque pas la lecture */ }
+    // Les deux compteurs sont lus AVANT les fiches (mais après le classement
+    // ci-dessus, qui peut lui-même avancer la révision). Lus à la fin, une
+    // fiche arrivée pendant la lecture repartait avec un compteur « à jour »
+    // sans être dans la liste — et l'onglet ne la redemandait jamais. Lus au
+    // début, le pire est un rechargement de trop.
+    $rev = (int) (setting('state_rev') ?? 0);
+    $seen = (int) (setting('state_seen') ?? 0);
     $pdo = db();
     // stages + their docs
     crm_ensure_stage_appt_date();
@@ -10917,6 +11229,8 @@ function read_state(): array
             'priority'   => (string) ($c['priority'] ?? ''),
             // Relances : dernière activité connue (côté fiche) + archivage automatique.
             'lastActivityAt' => (string) ($c['last_activity_at'] ?? ''),
+            // Dernière arrivée du lead par lui-même (voir la colonne lead_at).
+            'leadAt'         => (string) ($c['lead_at'] ?? ''),
             'autoArchived'   => (int) ($c['auto_archived'] ?? 0) === 1,
             // Contact tant que l'appel n'a pas eu lieu, candidat ensuite. Le
             // serveur est seul juge de ce champ (voir write_state) : le
@@ -10929,8 +11243,11 @@ function read_state(): array
     }
     // Révision de l'état : sert à détecter qu'un autre consultant a enregistré
     // entre-temps (voir write_state) et à refuser un écrasement aveugle.
+    // `seen` : compteur des fiches créées hors CRM (voir GET /state). Lui
+    // seul ne part qu'ici et dans « rien de neuf » — jamais dans la réponse
+    // d'un enregistrement, sinon l'onglet le croirait vu sans avoir la fiche.
     return ['stages' => $stages, 'candidates' => $candidates, 'zones' => $zones,
-            'rev' => (int) (setting('state_rev') ?? 0)];
+            'rev' => $rev, 'seen' => $seen];
 }
 
 /** Écrit tout l'état du CRM et renvoie la nouvelle révision. */

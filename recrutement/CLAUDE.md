@@ -226,9 +226,67 @@
   franchise (en-tête `X-Sync-Token` = `cron_token`), qui relit les leads des N
   derniers jours de tous les formulaires (`filtering time_created`). Aussi dans
   `/cron/fetch`, au plus une fois par heure, sur 3 jours.
+- **Jeton** : on colle le jeton de l'**utilisateur système** (ou un jeton de
+  Page). « Connecter et tester » le passe à `debug_token` (même app ? permissions ?
+  expiration ?) puis, s'il n'est pas de type PAGE, l'échange contre le jeton de
+  la Page (`GET /{page}?fields=access_token`) et l'enregistre à sa place —
+  `subscribed_apps` et `leadgen_forms` exigent un jeton de Page. Un jeton créé
+  pour une autre app (« Graph API Explorer ») est refusé : sinon tout était vert
+  et aucun webhook n'arrivait. L'abonnement de la Page est relu après coup.
+- **Adresse de rappel figée** : l'API franchise ne propose son adresse que
+  d'une requête https vers un NOM de domaine (jamais l'IP de la sonde) ; le CRM
+  ne l'accepte que sur le même domaine que lui, et la **fige** dans
+  `meta_callback_url` au premier « Connecter et tester » réussi. Le rattrapage
+  n'utilise QUE cette valeur (il y envoie `cron_token`) : un en-tête Host forgé
+  ne peut plus rien détourner. Bloc Meta, `/meta/connect`, `/meta/sync`,
+  `/meta/journal` : **admin seulement**.
+- **Emplacement** : une réponse explicite (« quel emplacement ? ») l'emporte
+  TOUJOURS sur la ville du profil ; retenue seulement si elle désigne UN seul
+  emplacement publié (nom, ville, début de nom en mot entier — « Ath » n'est
+  pas « Athus ») → `zone` + `opp_id`. Le CP va dans `postal_code`. Source =
+  « Facebook » / « Instagram » seul (le formulaire est dans la note).
+- Les réponses Meta ne sont **pas** journalisées comme e-mail entrant (elles
+  faisaient croire que le lead avait répondu) ; la langue du formulaire ne
+  s'applique qu'à une fiche NOUVELLE. Lead sans e-mail → statut terminal
+  `sans_email`, téléphone au journal, l'équipe prévenue une fois.
+- **Dossier déjà suivi qui refait une demande** (Meta ou page franchise) : pas
+  de second « Dossier reçu » (sauf compte portail tout juste ouvert : son mot de
+  passe n'est que là), note + `last_activity_at` + `lead_at`, et l'équipe reçoit
+  « Lead déjà suivi — étape x/y » (ou arrêté, avec date et motif).
+- Mod_php en production : `POST /meta/leads` ferme la réponse à la main
+  (Content-Length, Connection: close, tampons vidés) avant de traiter.
 - `meta_graph.php` existe en **deux copies identiques** (CRM `lib/` et API
   franchise) : `tools/check-traduction.sh` le vérifie. Tests locaux : variable
   d'environnement `META_GRAPH_BASE` vers un faux serveur Graph.
+
+## Suivi des leads entrants par les consultants
+
+- **« Nouveau lead à appeler »** en tête de **Accueil → Actions requises**
+  (`estNouveauLead`, `Dashboard.tsx`) — déduit, jamais saisi : dossier ouvert à
+  l'étape 1, arrivé de lui-même il y a moins de 30 jours (`crm_candidates.lead_at`,
+  posé par l'API franchise à la création ET à chaque nouvelle demande ; à défaut
+  `createdAt` d'une fiche sans auteur), sans rappel ouvert ni mouvement depuis
+  son arrivée (+5 min). « 📞 Traiter » ouvre la fiche ; tout geste l'en sort
+  (appel consigné — `marquerActivite` par le NOM, avant les appels réseau —,
+  note, e-mail libre, étape, arrêt). Pas de croix pour l'écarter.
+- **E-mail à l'équipe** à chaque lead, avec le lien direct
+  `https://…/crm/#candidat=<e-mail>` (`crm_public_url`, retenue par le CRM sur
+  une requête authentifiée en https). Destinataires : **« Prévenir à chaque
+  nouveau lead »** (`lead_mail_to`, plusieurs adresses séparées par des virgules),
+  dans le bloc Facebook / Instagram — le SEUL endroit où il se règle ; l'espace
+  candidat (chatbox, micro-module) découpe la liste aussi (`smtp_send_equipe`).
+- **Plus de faux conflit** : une fiche NOUVELLE créée hors CRM fait avancer
+  `state_seen`, pas `state_rev` (un onglet ouvert ne peut plus l'effacer :
+  `write_state` ne supprime pas les fiches absentes). `GET /state?rev=&seen=`
+  ne répond « inchangé » que si les deux concordent. Une fiche EXISTANTE
+  modifiée hors CRM (note, langue, activité) fait toujours avancer `state_rev`.
+- **Cron** : `GET /cron/fetch` (toutes les 5 min, chez l'hébergeur) porte le
+  rattrapage Meta horaire, les leads sans réponse et les relances d'immersion.
+  Il note `cron_last_run` ; le bloc Meta dit en rouge s'il ne tourne plus
+  (> 2 h) et affiche l'échec du dernier rattrapage automatique (`meta_cron_result`).
+- « Leads sans réponse » : ne compte comme réponse qu'un message entrant
+  POSTÉRIEUR au premier e-mail (+60 s) ; et un dossier n'est clôturé qu'après
+  avoir effectivement reçu sa relance.
 
 ## Langue du candidat (FR · NL · EN) — tout contact dans SA langue
 

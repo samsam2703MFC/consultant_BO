@@ -40,7 +40,10 @@ const card: React.CSSProperties = {
 const INDEX: { label: string; tab: string; where: string; keys: string }[] = [
   { label: 'Envoi des e-mails (SMTP)', tab: 'integrations', where: 'Intégrations', keys: 'mail smtp serveur expéditeur envoi courriel port ssl tls mot de passe' },
   { label: 'SMS (SMSAPI)', tab: 'integrations', where: 'Intégrations', keys: 'sms smsapi jeton token téléphone numéro test pays' },
-  { label: 'Formulaires Facebook / Instagram (Lead Ads)', tab: 'integrations', where: 'Intégrations', keys: 'facebook instagram meta lead ads formulaire prospects webhook publicité jeton page' },
+  // Administrateur seulement (jetons Meta). Le jeton collé est celui de
+  // l'utilisateur système : « Connecter et tester » en tire le jeton de la Page.
+  { label: 'Formulaires Facebook / Instagram (Lead Ads)', tab: 'integrations', where: 'Intégrations · administrateur', keys: 'facebook instagram meta lead ads formulaire prospects webhook adresse de rappel publicité jeton utilisateur système page app application rattrapage journal sans e-mail' },
+  { label: 'Prévenir à chaque nouveau lead', tab: 'integrations', where: 'Intégrations › Formulaires Facebook / Instagram · administrateur', keys: 'destinataire notification nouveau lead candidature demande page franchise alerte équipe e-mail' },
   { label: 'Google Agenda', tab: 'integrations', where: 'Intégrations', keys: 'google agenda calendrier rendez-vous synchronisation gcal' },
   { label: 'Assistant IA', tab: 'integrations', where: 'Intégrations', keys: 'ia intelligence anthropic claude note reformulation' },
   { label: 'Signature électronique (DocuSign)', tab: 'integrations', where: 'Intégrations', keys: 'docusign signature contrat électronique' },
@@ -54,7 +57,7 @@ const INDEX: { label: string; tab: string; where: string; keys: string }[] = [
   { label: 'Contenus de la page franchise', tab: 'portail', where: 'Espace candidat & page franchise', keys: 'landing page franchise offre chiffres équipe photos vidéos site public' },
   { label: 'Vidéothèque du candidat', tab: 'portail', where: 'Espace candidat & page franchise', keys: 'vidéo vidéothèque youtube documents candidat téléchargement' },
   { label: 'Modèles de documents', tab: 'documents', where: 'Documents & mise en page', keys: 'document modèle contrat dip dossier variables pdf mise en page' },
-  { label: 'Coordonnées & consultants référents', tab: 'general', where: 'Paramètres généraux', keys: 'contact recruteur e-mail référent marque destinataire candidatures leads' },
+  { label: 'Coordonnées & consultants référents', tab: 'general', where: 'Paramètres généraux', keys: 'contact recruteur e-mail référent marque' },
   { label: 'Lieux de rendez-vous', tab: 'general', where: 'Paramètres généraux', keys: 'lieu rendez-vous adresse entretien visio bureau couleur' },
   { label: "Motifs d'arrêt du parcours", tab: 'general', where: 'Paramètres généraux', keys: 'arrêt abandon motif raison clôture stop' },
   { label: 'Campagnes (coût, plateforme, magasins)', tab: 'general', where: 'Paramètres généraux', keys: 'campagne publicité marketing budget facebook google meta source coût lead magasin' },
@@ -109,12 +112,13 @@ export default function SettingsGuide({ settings, stages, onGo }: {
           : `${stages.length} étapes, toutes avec un modèle d'e-mail.`,
       'etapes')
 
-    // 4. Où arrivent les candidatures de la page franchise.
+    // 4. Où arrivent les candidatures (page franchise, Facebook, Instagram).
+    //    Réglé dans « Prévenir à chaque nouveau lead » (Intégrations, admin).
     const to = settings.leadMailTo || settings.recruiterEmail || ''
     add(to ? 'ok' : 'todo', true, 'Destinataire des candidatures',
-      to ? `Les nouveaux candidats sont annoncés à ${to}.`
-        : 'Aucune adresse : une candidature déposée sur la page franchise ne préviendra personne.',
-      'general')
+      to ? `Les nouveaux leads (page franchise, Facebook, Instagram) sont annoncés à ${to}.`
+        : 'Aucune adresse : un nouveau lead (page franchise, Facebook, Instagram) ne préviendra personne. Réglage administrateur : Intégrations › Formulaires Facebook / Instagram.',
+      'integrations')
 
     // 5. Lieux de rendez-vous — seulement si une étape en demande un.
     const needsAppt = stages.some((s) => s.needsAppointment)

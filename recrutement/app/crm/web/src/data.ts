@@ -84,6 +84,8 @@ export type Candidate = {
   // Relances : dernière activité côté fiche (notes, appels, documents reçus…)
   // + marqueur d'archivage automatique (réversible via « Réactiver »).
   lastActivityAt?: string
+  /** Dernière arrivée du lead par lui-même (page franchise, Meta) — serveur seul. */
+  leadAt?: string
   autoArchived?: boolean
   /** Contact tant que l'appel n'a pas eu lieu, candidat une fois l'étape de
    *  bascule franchie. **Décidé par le serveur** (write_state) : le navigateur

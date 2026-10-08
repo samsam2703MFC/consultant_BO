@@ -783,6 +783,25 @@ function form_submit(int $cid, int $formId, array $b): array
  * Best-effort : un échec d'envoi ne doit pas faire échouer l'enregistrement,
  * la copie tracée dans la Messagerie du CRM garde de toute façon la trace.
  */
+/**
+ * Envoi aux destinataires de l'équipe (`lead_mail_to`) : une adresse ou
+ * plusieurs, séparées par des virgules — le CRM permet d'en saisir plusieurs
+ * (Paramètres → Intégrations), et la page franchise les découpe déjà ainsi.
+ * Passée telle quelle, la liste était refusée par smtp_send (« destinataire
+ * invalide ») et plus aucune alerte ne partait. Vrai si au moins un envoi a
+ * réussi ; $err garde la dernière erreur.
+ */
+function smtp_send_equipe(string $to, string $subject, string $body, ?string &$err): bool
+{
+    $ok = false;
+    foreach (array_filter(array_map('trim', preg_split('/[,;]/', $to) ?: [])) as $addr) {
+        $e = null;
+        if (smtp_send($addr, $subject, $body, $e, [], mail_html_for($body))) $ok = true;
+        else $err = $e;
+    }
+    return $ok;
+}
+
 /** Chatbox : prévenir l'équipe qu'un candidat a écrit (1er non-lu d'une salve
  *  seulement — pas un e-mail par message). Même canal que les micro-modules :
  *  adresse des leads + trace dans la Messagerie du CRM + deeplink de la fiche. */
@@ -799,7 +818,7 @@ function chat_notify_consultant(array $c, string $email, string $preview): void
             . ($link !== '' ? "\n\n👉 Ouvrir sa fiche & répondre : $link" : '');
         $to = setting('lead_mail_to') ?: (setting('recruiter_email') ?: 'franchise@atelierby.be');
         $sent = false; $err = null;
-        if (smtp_configured()) $sent = smtp_send($to, $subject, $body, $err, [], mail_html_for($body));
+        if (smtp_configured()) $sent = smtp_send_equipe($to, $subject, $body, $err);
         try {
             db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
                 ->execute([
@@ -905,7 +924,7 @@ function form_notify(string $name, string $zone, array $def, string $email, bool
         }
         $to = setting('lead_mail_to') ?: (setting('recruiter_email') ?: 'franchise@atelierby.be');
         $sent = false; $err = null;
-        if (smtp_configured()) $sent = smtp_send($to, $subject, $body, $err, [], mail_html_for($body));
+        if (smtp_configured()) $sent = smtp_send_equipe($to, $subject, $body, $err);
         // Trace dans la Messagerie du CRM, reliée à la fiche du candidat.
         try {
             db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
