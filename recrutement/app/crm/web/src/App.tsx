@@ -40,6 +40,7 @@ import { listImmersions, type ImmersionDay } from './api'
 import Consultants from './Consultants'
 import Implantations from './Implantations'
 import EcrireGroupe from './EcrireGroupe'
+import EffacerCandidat from './EffacerCandidat'
 import RetenirCandidat from './RetenirCandidat'
 
 const ACCENT = '#8D1D2C'
@@ -348,6 +349,8 @@ export default function App() {
   } | null>(null)
   // « Retenir » : le candidat final d'un emplacement (modale RetenirCandidat).
   const [retenir, setRetenir] = useState<{ cand: Candidate; opp: Opportunity } | null>(null)
+  // Effacement RGPD en cours de confirmation (fiche → Profil, administrateur).
+  const [effacer, setEffacer] = useState<{ nom: string; email: string } | null>(null)
   /** Même lieu ? Par identifiant d'abord ; sinon par le libellé complet
    *  (« Namur — Rue de Fer 10 »), sinon par la ville seule (« Namur ») — les
    *  fiches anciennes ne portent souvent que la ville. */
@@ -623,6 +626,7 @@ export default function App() {
       // la fois. Sans ces lignes, Échap fermait la fiche en dessous — et la
       // fenêtre de renvoi resurgissait sur le candidat suivant.
       if (retenir) return                        // RetenirCandidat gère Échap lui-même
+      if (effacer) return                        // EffacerCandidat aussi
       if (resendIdx != null) { setResendIdx(null); return }
       if (formFill) { setFormFill(null); return }
       if (answersView) { setAnswersView(null); return }
@@ -639,7 +643,7 @@ export default function App() {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [acctOpen, cmdOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx, retenir, resendIdx, formFill, answersView, compose, groupe])
+  }, [acctOpen, cmdOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx, retenir, effacer, resendIdx, formFill, answersView, compose, groupe])
 
   // ---- Recherche globale (candidats, e-mails, contrats, modèles) — débounce ----
   useEffect(() => {
@@ -1024,7 +1028,7 @@ export default function App() {
     const suiv = ici + 1 < N ? s.stages[ici + 1] : null
     return suiv?.needsAppointment && affichee === ici ? ici + 1 : affichee
   }
-  const ouvrirParcours = (idx: number) => { setResendIdx(null); setRdvForm(null); setWizCand(idx); setFicheVue(null); set({ openCand: idx, stageModalOpen: false, viewStage: null, showClosure: false, closureNote: '', closureReason: '' }) }
+  const ouvrirParcours = (idx: number) => { setResendIdx(null); setRdvForm(null); setEffacer(null); setWizCand(idx); setFicheVue(null); set({ openCand: idx, stageModalOpen: false, viewStage: null, showClosure: false, closureNote: '', closureReason: '' }) }
   /**
    * Écran Leads : ouvre la fiche d'un lead d'après son e-mail (comparé comme le
    * lien #candidat=, minuscules et sans espaces). Plusieurs fiches pour une
@@ -1054,7 +1058,7 @@ export default function App() {
     if (idx < 0) { showFlash(false, `Aucune fiche avec l'adresse ${cle} — rechargez la page (Ctrl+Maj+R) si elle vient d'être créée.`); return }
     ouvrirParcours(idx)
   }
-  const fermerParcours = () => { setResendIdx(null); setRdvForm(null); setWizCand(null); setFicheVue(null); set({ openCand: null, showClosure: false, closureNote: '', closureReason: '' }) }
+  const fermerParcours = () => { setResendIdx(null); setRdvForm(null); setEffacer(null); setWizCand(null); setFicheVue(null); set({ openCand: null, showClosure: false, closureNote: '', closureReason: '' }) }
   /** Arrêter (ou clôturer) : une seule fenêtre, ouverte depuis la fiche. */
   const ouvrirArret = (kind: 'stop' | 'abouti') => {
     setClosureKind(kind)
@@ -2662,6 +2666,22 @@ export default function App() {
 
       </div>
 
+      {effacer && (
+        <EffacerCandidat nom={effacer.nom} email={effacer.email}
+          onClose={() => setEffacer(null)}
+          onEfface={() => {
+            // Effacé côté serveur (révision déjà adoptée) : on sort la fiche de
+            // l'écran dans le même geste que sa fermeture — par l'e-mail quand
+            // il existe (deux homonymes ne partent pas ensemble), sinon le nom.
+            const { nom, email } = effacer
+            const vise = (c: Candidate) => (email ? (c.email || '').trim().toLowerCase() === email : c.name === nom)
+            setEffacer(null)
+            fermerParcours()
+            set((st) => ({ candidates: st.candidates.filter((c) => !vise(c)), openCand: null }))
+            setReminders((rs) => rs.filter((r) => r.candidate !== nom))
+            showFlash(true, `${nom} a été effacé du CRM.`)
+          }} />
+      )}
       {retenir && (
         <RetenirCandidat
           candidat={retenir.cand}
@@ -3300,6 +3320,18 @@ export default function App() {
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginTop: 4 }}>
                   <Printer sm />Imprimer le document de suivi
                 </button>
+                {/* Effacement RGPD : administrateur seulement, tout en bas —
+                    irréversible, il ne doit pas se trouver sur le chemin. */}
+                {user?.role === 'admin' && (
+                  <div style={{ marginTop: 26, paddingTop: 14, borderTop: '1px solid rgba(155,44,44,.18)' }}>
+                    <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#9B2C2C', fontWeight: 700, marginBottom: 6 }}>Zone sensible</div>
+                    <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.45, marginBottom: 8 }}>À la demande de la personne (RGPD) : efface définitivement sa fiche, son fil, ses rendez-vous, son espace candidat et ses demandes reçues.</div>
+                    <button onClick={() => setEffacer({ nom: w.name, email: (w.email || '').trim().toLowerCase() })}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                      🗑 Effacer ce candidat (RGPD)
+                    </button>
+                  </div>
+                )}
               </div>
             )}
             busy={callBusy}

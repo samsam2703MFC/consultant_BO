@@ -793,6 +793,38 @@
   (décision client, oct. 2026) : la ligne et son montant restent, sans
   sous-texte. Ne pas la remettre.
 
+## Effacement RGPD d'un candidat (« 🗑 Effacer ce candidat »)
+
+- Fiche → onglet **Profil**, tout en bas, « Zone sensible », **administrateur
+  seulement** (`require_crm_admin`). La page de confidentialité promet
+  l'effacement sous 30 jours : c'est ce geste. Modale `EffacerCandidat.tsx`
+  (z-index 262, Échap = elle seule) : la **simulation** liste ce qui partira,
+  puis on **tape le nom** pour confirmer ; après coup elle affiche ce qui reste
+  à faire À LA MAIN (boîte de l'équipe + copie cachée, SMSAPI, DocuSign,
+  Espace Prospects Meta, confirmation au demandeur).
+- `GET /candidates/erase` = simulation, `POST` = écriture
+  (`candidat_effacement()`, même modèle que `/candidates/link-opps`). Personne
+  visée : la fiche par e-mail (à défaut par nom) + son compte portail.
+  Effacé : fiche, notes, pièces, documents (+ fichiers), messages (au nom ou à
+  l'adresse), rappels, rendez-vous (+ événements Google, puis réécriture des
+  « ⏰ rappels » du jour), questionnaires (réponses, liens, file de score),
+  conversation portail, immersion, suivi automatique, couleur d'agenda, compte
+  espace candidat et ses tables, `fl_leads`.
+- **Pierres tombales** — sinon un importeur recrée la donnée : `fl_meta_leads`
+  passe au statut terminal `efface` (nom/e-mail/téléphone vidés ; le
+  rattrapage Meta ne reprend que `recu`/`erreur`) ; les e-mails relevés par
+  IMAP (`ext_uid`) sont vidés et masqués mais gardés (la relève de 30 jours
+  les réimporterait) ; `cd_agenda_slots.booked_by` vidé, créneau gardé pris.
+- **Une transaction** qui verrouille `state_rev` (`FOR UPDATE`) puis l'avance :
+  un onglet resté ouvert reçoit 409 au lieu de ressusciter la fiche
+  (`write_state` ré-insère une fiche absente). Le client adopte la révision
+  rendue, ferme la fiche et la retire de l'état dans le même geste.
+- **Blocage** : un candidat retenu pour un emplacement (`assigned_candidate_id`)
+  → 409, « Libérer » d'abord. Un **nom partagé** avec une autre fiche n'efface
+  rien de ce qui n'est rattaché qu'au nom : c'est dit dans la liste manuelle.
+- Journal d'audit **pseudonymisé** (« candidat effacé », détail vidé) + une
+  ligne `candidate_erased` sans donnée personnelle.
+
 ## Retenir le candidat final d'un emplacement
 
 - Un emplacement se joue entre plusieurs candidats ; le jour où l'un est

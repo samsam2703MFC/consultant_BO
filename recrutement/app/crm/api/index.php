@@ -6480,6 +6480,259 @@ function opp_id_for_zone(string $zone, ?array $idx = null): ?int
 }
 
 /**
+ * Effacement RGPD d'UN candidat (« Effacer ce candidat », fiche → Profil,
+ * administrateur). Le CRM ne supprimait rien : write_state ne retire jamais
+ * une fiche, et les données d'une personne vivent dans une vingtaine de tables
+ * reliées par id, par NOM (messages, rappels, rendez-vous…) ou par E-MAIL
+ * (questionnaires, espace candidat, page franchise). La page de
+ * confidentialité promet l'effacement sous 30 jours : c'est ce geste.
+ *
+ * $appliquer = false → simulation (compteurs, blocages, ce qui reste manuel),
+ * rien n'est écrit. Même modèle que /candidates/link-opps.
+ *
+ * Règles :
+ *  · une fiche retenue pour un emplacement bloque tout (« Libérer » d'abord) ;
+ *  · un NOM porté aussi par une autre fiche n'efface rien de ce qui n'est
+ *    rattaché qu'au nom (rappels, rendez-vous, documents…) : c'est dit ;
+ *  · pierres tombales là où un importeur recréerait la donnée : la ligne
+ *    fl_meta_leads passe au statut terminal « efface » (sinon le rattrapage
+ *    Meta réimporte le lead) et les e-mails relevés par IMAP sont vidés mais
+ *    gardés (sinon la relève des 30 derniers jours les réimporte) ;
+ *  · tout se fait dans UNE transaction qui verrouille puis avance state_rev :
+ *    un onglet CRM resté ouvert reçoit 409 au lieu de ressusciter la fiche
+ *    (write_state ré-insère une fiche absente de la base) ;
+ *  · le journal d'audit est pseudonymisé, et une ligne sans donnée
+ *    personnelle garde la trace de l'effacement.
+ */
+function candidat_effacement(string $email, string $nom, bool $appliquer): array
+{
+    $pdo = db();
+    $email = strtolower(trim($email));
+    $nom = trim($nom);
+    $colonnes = [];
+    $aCol = function (string $t, string $c) use ($pdo, &$colonnes): bool {
+        $k = "$t.$c";
+        if (!array_key_exists($k, $colonnes)) {
+            try { $colonnes[$k] = (bool) $pdo->query("SHOW COLUMNS FROM `$t` LIKE " . $pdo->quote($c))->fetch(); }
+            catch (Throwable $e) { $colonnes[$k] = false; }
+        }
+        return $colonnes[$k];
+    };
+    $in = fn (array $v): string => implode(',', array_fill(0, max(1, count($v)), '?'));
+
+    // 1. Qui : la fiche (par e-mail, à défaut par nom), son compte portail.
+    try {
+        if ($email !== '') {
+            $st = $pdo->prepare('SELECT id, name, email FROM crm_candidates WHERE LOWER(TRIM(email)) = ?');
+            $st->execute([$email]);
+        } else {
+            $st = $pdo->prepare("SELECT id, name, email FROM crm_candidates WHERE name = ? AND (email IS NULL OR TRIM(email) = '')");
+            $st->execute([$nom]);
+        }
+        $fiches = $st->fetchAll();
+    } catch (Throwable $e) { $fiches = []; }
+    if (!$fiches) return ['ok' => false, 'error' => 'not_found', 'message' => 'Fiche introuvable : rien à effacer.'];
+    $ids = array_map(fn ($f) => (int) $f['id'], $fiches);
+    $noms = []; $emails = $email !== '' ? [$email] : [];
+    foreach ($fiches as $f) {
+        if (trim((string) $f['name']) !== '') $noms[trim((string) $f['name'])] = true;
+        $e = strtolower(trim((string) ($f['email'] ?? '')));
+        if ($e !== '') $emails[] = $e;
+    }
+    $emails = array_values(array_unique($emails));
+    $pids = [];
+    if ($emails) {
+        try {
+            $st = $pdo->prepare('SELECT id, first_name, last_name FROM cd_candidates WHERE LOWER(TRIM(email)) IN (' . $in($emails) . ')');
+            $st->execute($emails);
+            foreach ($st->fetchAll() as $c) {
+                $pids[] = (int) $c['id'];
+                $n = trim(((string) $c['first_name']) . ' ' . ((string) $c['last_name']));
+                if ($n !== '') $noms[$n] = true;
+            }
+        } catch (Throwable $e) { /* pas d'espace candidat */ }
+    }
+    $noms = array_keys($noms);
+    // Un nom porté aussi par une AUTRE fiche ne désigne pas que ce candidat.
+    $nomsSurs = []; $partages = [];
+    foreach ($noms as $n) {
+        $st = $pdo->prepare('SELECT COUNT(*) FROM crm_candidates WHERE name = ? AND id NOT IN (' . $in($ids) . ')');
+        $st->execute(array_merge([$n], $ids));
+        if ((int) $st->fetchColumn() > 0) $partages[] = $n; else $nomsSurs[] = $n;
+    }
+    $cles = array_merge($nomsSurs, $emails);
+
+    // 2. Blocage : un emplacement attribué à ce candidat.
+    $blocages = [];
+    if ($aCol('cd_opportunities', 'assigned_candidate_id')) {
+        $st = $pdo->prepare('SELECT id, city, spot FROM cd_opportunities WHERE assigned_candidate_id IN (' . $in($ids) . ')');
+        $st->execute($ids);
+        foreach ($st->fetchAll() as $o) {
+            $lieu = trim(trim((string) $o['city']) . ' — ' . trim((string) ($o['spot'] ?? '')), ' —');
+            $blocages[] = "Ce candidat est retenu pour « $lieu » : libérez d'abord l'emplacement (Emplacements → « Libérer »), puis effacez.";
+        }
+    }
+
+    // 3. Ce qui part. Chaque entrée : libellé, table, condition, paramètres,
+    //    action (delete · redact = pierre tombale · null = colonne vidée).
+    $plan = [];
+    $ajoute = function (string $libelle, string $table, string $where, array $params, string $action = 'delete', string $set = '') use (&$plan) {
+        if ($params === [] && strpos($where, '?') !== false) return;
+        $plan[] = compact('libelle', 'table', 'where', 'params', 'action', 'set');
+    };
+    $idsIn = $in($ids);
+    $ajoute('Fiche du candidat', 'crm_candidates', "id IN ($idsIn)", $ids);
+    $ajoute('Notes du fil', 'crm_notes', "candidate_id IN ($idsIn)", $ids);
+    $ajoute("Pièces des étapes", 'crm_candidate_docs', "candidate_id IN ($idsIn)", $ids);
+    if ($nomsSurs) {
+        $nIn = $in($nomsSurs);
+        $ajoute('Documents', 'crm_documents', "prospect IN ($nIn)", $nomsSurs);
+        $ajoute('Rappels', 'crm_reminders', "candidate IN ($nIn)", $nomsSurs);
+        $ajoute('Rendez-vous', 'crm_appointments', "prospect IN ($nIn)", $nomsSurs);
+        $ajoute('Immersion (évaluations)', 'crm_immersion_evals', "day_id IN (SELECT id FROM crm_immersion_days WHERE candidate IN ($nIn))", $nomsSurs);
+        $ajoute('Immersion (journées)', 'crm_immersion_days', "candidate IN ($nIn)", $nomsSurs);
+        $ajoute('Suivi automatique', 'crm_followup_logs', "candidate IN ($nIn)", $nomsSurs);
+    }
+    // Messages : au nom (sûr) ou à l'adresse. Les e-mails relevés par IMAP
+    // (ext_uid) restent, vidés : c'est leur ext_uid qui empêche la relève de
+    // les réimporter.
+    $condMsg = []; $pMsg = [];
+    if ($nomsSurs) { $condMsg[] = 'prospect IN (' . $in($nomsSurs) . ')'; $pMsg = array_merge($pMsg, $nomsSurs); }
+    foreach ($emails as $e) {
+        foreach (['to_addr', 'from_addr', 'cc_addr'] as $c) {
+            if ($c === 'cc_addr' && !$aCol('crm_messages', 'cc_addr')) continue;
+            $condMsg[] = "LOWER($c) LIKE ?"; $pMsg[] = '%' . $e . '%';
+        }
+    }
+    if ($condMsg) {
+        $w = '(' . implode(' OR ', $condMsg) . ')';
+        $avecUid = $aCol('crm_messages', 'ext_uid');
+        $ajoute('Messages, e-mails et SMS', 'crm_messages', $w . ($avecUid ? " AND (ext_uid IS NULL OR ext_uid = '')" : ''), $pMsg);
+        if ($avecUid) {
+            $ajoute('E-mails reçus (vidés, gardés contre la réimportation)', 'crm_messages', $w . " AND ext_uid IS NOT NULL AND ext_uid <> ''", $pMsg, 'redact',
+                "prospect = NULL, subject = '[effacé — RGPD]', body = '', to_addr = NULL, from_addr = NULL"
+                . ($aCol('crm_messages', 'cc_addr') ? ', cc_addr = NULL' : '') . ($aCol('crm_messages', 'hidden') ? ', hidden = 1' : ''));
+        }
+    }
+    if ($emails) {
+        $eIn = $in($emails);
+        $ajoute('Réponses aux questionnaires', 'crm_form_answers', "LOWER(TRIM(email)) IN ($eIn)", $emails);
+        $ajoute('Liens de questionnaire', 'crm_form_tokens', "LOWER(TRIM(email)) IN ($eIn)", $emails);
+        $ajoute('Questionnaires en attente de score', 'crm_form_score_queue', "LOWER(TRIM(email)) IN ($eIn)", $emails);
+        $ajoute('Conversation de l\'espace candidat', 'crm_chat_messages', "LOWER(TRIM(chat_email)) IN ($eIn)", $emails);
+        $ajoute('Demandes de la page franchise', 'fl_leads', "LOWER(TRIM(email)) IN ($eIn)", $emails);
+        $ajoute('Journal des leads Facebook (gardé contre la réimportation)', 'fl_meta_leads', "LOWER(TRIM(email)) IN ($eIn) AND status <> 'efface'", $emails, 'redact',
+            "status = 'efface', name = NULL, email = NULL, error = NULL" . ($aCol('fl_meta_leads', 'phone') ? ', phone = NULL' : ''));
+    }
+    if ($pids) {
+        $pIn = $in($pids);
+        foreach (['cd_candidate_steps', 'cd_candidate_badges', 'cd_video_progress', 'cd_appointments', 'cd_applications', 'cd_password_resets'] as $t) {
+            $ajoute('Espace candidat (' . str_replace(['cd_candidate_', 'cd_'], '', $t) . ')', $t, "candidate_id IN ($pIn)", $pids);
+        }
+        $ajoute('Compte de l\'espace candidat', 'cd_candidates', "id IN ($pIn)", $pids);
+    }
+    if ($cles && $aCol('cd_agenda_slots', 'booked_by')) {
+        // Le créneau reste pris (il n'est pas proposé à nouveau) ; seul le nom part.
+        $ajoute('Créneaux réservés (nom retiré)', 'cd_agenda_slots', 'booked_by IN (' . $in($cles) . ')', $cles, 'redact', "booked_by = ''");
+    }
+    if ($cles) {
+        $ajoute("Journal d'activité (pseudonymisé)", 'crm_audit_log', 'entity_ref IN (' . $in($cles) . ')', $cles, 'redact', "entity_ref = 'candidat effacé', detail = NULL");
+    }
+    foreach ($emails as $e) {
+        // Lignes d'une autre entité qui citent son adresse (les siennes sont déjà ci-dessus).
+        $ajoute("Journal d'activité (pseudonymisé)", 'crm_audit_log', "detail LIKE ? AND entity_ref <> 'candidat effacé'"
+            . ($cles ? ' AND entity_ref NOT IN (' . $in($cles) . ')' : ''), array_merge(['%' . $e . '%'], $cles), 'redact', 'detail = NULL');
+    }
+
+    // Comptage (simulation) — une table absente compte 0.
+    $compte = [];
+    foreach ($plan as $i => $op) {
+        try {
+            $st = $pdo->prepare("SELECT COUNT(*) FROM `{$op['table']}` WHERE {$op['where']}");
+            $st->execute($op['params']);
+            $plan[$i]['n'] = (int) $st->fetchColumn();
+        } catch (Throwable $e) { $plan[$i]['n'] = 0; $plan[$i]['absente'] = true; }
+    }
+    $couleurs = json_decode((string) (setting('appt_colors') ?? ''), true);
+    $nCouleurs = is_array($couleurs) ? count(array_intersect(array_keys($couleurs), $nomsSurs)) : 0;
+    $resume = [];
+    foreach ($plan as $op) {
+        if ($op['n'] <= 0) continue;
+        $resume[$op['libelle']] = ($resume[$op['libelle']] ?? 0) + $op['n'];
+    }
+    if ($nCouleurs) $resume['Couleur d\'agenda'] = $nCouleurs;
+
+    $manuel = [
+        "Boîte e-mail de l'équipe : notifications « Lead … », éléments envoyés et reçus de ce candidat, et la copie cachée des e-mails envoyés.",
+        'SMSAPI : historique des SMS envoyés à ce candidat (panneau SMSAPI).',
+        "DocuSign : enveloppes envoyées à ce candidat, s'il y en a.",
+        "Meta : le prospect dans l'Espace Prospects de la Page, s'il venait d'un formulaire Facebook / Instagram.",
+        'Confirmer l’effacement au demandeur par e-mail (30 jours maximum).',
+    ];
+    foreach ($partages as $n) {
+        $manuel[] = "« $n » est aussi le nom d'une autre fiche : ce qui n'était rattaché qu'à ce nom (rappels, rendez-vous, documents, messages sans adresse) n'a pas été effacé — à vérifier à la main.";
+    }
+    $qui = ['nom' => (string) $fiches[0]['name'], 'email' => $email !== '' ? $email : (string) ($fiches[0]['email'] ?? ''), 'fiches' => count($ids)];
+    if (!$appliquer || $blocages) {
+        return ['ok' => !$blocages, 'applique' => false, 'candidat' => $qui, 'blocages' => $blocages,
+            'efface' => $resume, 'manuel' => $manuel, 'error' => $blocages ? 'blocked' : null];
+    }
+
+    // 4. Écriture : rendez-vous Google et fichiers repérés AVANT, traités APRÈS
+    //    le commit (une transaction annulée ne doit rien avoir détruit dehors).
+    $evenements = []; $fichiers = [];
+    if ($nomsSurs) {
+        try {
+            $st = $pdo->prepare('SELECT * FROM crm_appointments WHERE prospect IN (' . $in($nomsSurs) . ')');
+            $st->execute($nomsSurs);
+            foreach ($st->fetchAll() as $a) {
+                if (!empty($a['gcal_event_id'])) $evenements[] = [(string) $a['gcal_event_id'], null];
+                if (!empty($a['gcal_event_id_2']) && setting('google_calendar_id_2')) $evenements[] = [(string) $a['gcal_event_id_2'], (string) setting('google_calendar_id_2')];
+            }
+        } catch (Throwable $e) { /* pas d'agenda */ }
+        try {
+            $st = $pdo->prepare("SELECT file_path FROM crm_documents WHERE prospect IN (" . $in($nomsSurs) . ") AND file_path IS NOT NULL AND file_path <> ''");
+            $st->execute($nomsSurs);
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $fp) $fichiers[] = __DIR__ . '/../uploads/documents/' . basename((string) $fp);
+        } catch (Throwable $e) { /* pas de documents */ }
+    }
+    $pdo->beginTransaction();
+    try {
+        // Verrou de la révision AVANT d'effacer : un write_state concurrent
+        // attend, puis voit la nouvelle révision et refuse (409).
+        $pdo->exec("INSERT IGNORE INTO crm_settings (skey, svalue) VALUES ('state_rev', '0')");
+        $lock = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ? FOR UPDATE');
+        $lock->execute(['state_rev']);
+        $rev = (int) ($lock->fetchColumn() ?: 0);
+        foreach ($plan as $op) {
+            if (!empty($op['absente']) || $op['n'] <= 0) continue;
+            $sql = $op['action'] === 'redact'
+                ? "UPDATE `{$op['table']}` SET {$op['set']} WHERE {$op['where']}"
+                : "DELETE FROM `{$op['table']}` WHERE {$op['where']}";
+            $pdo->prepare($sql)->execute($op['params']);
+        }
+        if ($nCouleurs) {
+            foreach ($nomsSurs as $n) unset($couleurs[$n]);
+            $pdo->prepare('UPDATE crm_settings SET svalue = ? WHERE skey = ?')->execute([json_encode($couleurs, JSON_UNESCAPED_UNICODE), 'appt_colors']);
+        }
+        $rev++;
+        $pdo->prepare('UPDATE crm_settings SET svalue = ? WHERE skey = ?')->execute([(string) $rev, 'state_rev']);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        error_log('effacement RGPD : ' . $e->getMessage());
+        return ['ok' => false, 'applique' => false, 'error' => 'server_error', 'message' => "L'effacement a échoué ; rien n'a été modifié."];
+    }
+    foreach ($evenements as [$eid, $cal]) { try { gcal_delete($eid, $cal); } catch (Throwable $e) { /* best-effort */ } }
+    foreach ($fichiers as $f) { if (is_file($f)) @unlink($f); }
+    // Les événements « ⏰ rappels » du jour listaient son nom : on les réécrit.
+    if (!empty($resume['Rappels'])) { try { reminders_gcal_sync(); } catch (Throwable $e) { /* best-effort */ } }
+    // Trace sans donnée personnelle.
+    audit_log('candidate_erased', 'candidate', 'candidat effacé', ['elements' => array_sum($resume), 'categories' => count($resume)]);
+    return ['ok' => true, 'applique' => true, 'candidat' => $qui, 'blocages' => [], 'efface' => $resume, 'manuel' => $manuel, 'rev' => $rev];
+}
+
+/**
  * Rattache les candidats à leur emplacement.
  *
  * @param bool $apply false = simulation (rien n'est écrit), true = on écrit.
@@ -9732,6 +9985,17 @@ try {
 
     /* Reprise emplacement : GET = simulation (rien n'est écrit), POST = on écrit.
      * Toujours consultable avant d'agir — c'est le métier qui décide, pas nous. */
+    // Effacement RGPD d'un candidat : GET = simulation, POST = écriture.
+    // Administrateur seulement — c'est irréversible.
+    if (($method === 'GET' || $method === 'POST') && $path === '/candidates/erase') {
+        require_crm_admin();
+        ensure_crm_marketing_schema();
+        $b = $method === 'POST' ? (json_decode(file_get_contents('php://input') ?: 'null', true) ?: []) : $_GET;
+        $r = candidat_effacement((string) ($b['email'] ?? ''), (string) ($b['name'] ?? ''), $method === 'POST');
+        $code = $r['ok'] ? 200 : (($r['error'] ?? '') === 'not_found' ? 404 : (($r['error'] ?? '') === 'blocked' ? 409 : 500));
+        out($r, $method === 'GET' && ($r['error'] ?? '') === 'blocked' ? 200 : $code);
+    }
+
     if (($method === 'GET' || $method === 'POST') && $path === '/candidates/link-opps') {
         $rap = candidates_link_opps($method === 'POST');
         if ($method === 'POST') {

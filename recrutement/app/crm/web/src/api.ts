@@ -540,6 +540,32 @@ export async function renameCandidate(data: { oldName: string; newName: string; 
   } catch { return false }
 }
 
+/** Effacement RGPD d'un candidat (administrateur) : `blocages` non vide = rien
+ *  ne peut partir ; `efface` = libellé → nombre d'éléments ; `manuel` = ce qui
+ *  reste à faire hors du CRM. */
+export type EffacementBilan = {
+  ok: boolean; applique: boolean; error?: string | null; message?: string
+  candidat?: { nom: string; email: string; fiches: number }
+  blocages: string[]; efface: Record<string, number>; manuel: string[]; rev?: number
+}
+async function effacementAppel(method: 'GET' | 'POST', email: string, name: string): Promise<EffacementBilan> {
+  const vide: EffacementBilan = { ok: false, applique: false, blocages: [], efface: {}, manuel: [] }
+  try {
+    const r = method === 'GET'
+      ? await apiFetch('/candidates/erase?' + new URLSearchParams({ email, name }).toString())
+      : await apiFetch('/candidates/erase', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, name }) })
+    const d = await r.json().catch(() => null)
+    if (!d) return { ...vide, error: `HTTP ${r.status}`, message: r.status === 403 ? 'Réservé à un administrateur.' : `Réponse inattendue du serveur (HTTP ${r.status}).` }
+    if (d.error === 'forbidden') return { ...vide, error: 'forbidden', message: 'Réservé à un administrateur.' }
+    // La révision a avancé avec l'effacement : on l'adopte, sinon la
+    // sauvegarde suivante de CET onglet serait refusée (409).
+    if (typeof d.rev === 'number' && (stateRev == null || d.rev >= stateRev)) stateRev = d.rev
+    return { ...vide, ...d, blocages: d.blocages ?? [], efface: d.efface ?? {}, manuel: d.manuel ?? [] }
+  } catch { return { ...vide, error: 'network', message: 'Connexion impossible.' } }
+}
+export const simulerEffacement = (email: string, name: string) => effacementAppel('GET', email, name)
+export const effacerCandidat = (email: string, name: string) => effacementAppel('POST', email, name)
+
 export async function createCandidate(data: {
   firstName: string; lastName: string; email?: string; phone?: string; postalCode?: string
   leadStatus?: string; source?: string; campaignId?: number | null
