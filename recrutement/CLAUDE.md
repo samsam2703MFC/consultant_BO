@@ -3,7 +3,7 @@
 ## Règles d'UI (demandes explicites du client)
 
 - **Badges toujours alignés en colonnes** : tout badge ou pastille affiché dans une
-  liste (pipeline « Candidats en suivi », bandeau d'emplacement du Parcours, etc.) doit
+  liste (pipeline « Candidats en suivi », tuiles « Candidats par emplacement », etc.) doit
   vivre dans sa **propre colonne de largeur fixe** (`width` fixe + `flex: '0 0 auto'`),
   jamais accolé à un texte de longueur variable — les badges doivent rester alignés
   verticalement d'une ligne à l'autre. Voir les colonnes existantes (badge de
@@ -42,7 +42,7 @@
 
 - **`FicheCandidat.tsx` est l'UNIQUE endroit** où l'on suit et fait avancer un
   candidat. Tous les écrans l'ouvrent via `ouvrirParcours(idx)` : Parcours,
-  Accueil, recherche, barre de commande, lien
+  Candidats par emplacement, Accueil, recherche, barre de commande, lien
   `#candidat=`. L'ancien tiroir, l'ancienne modale d'étape (`stageModalOpen`,
   `stageStep`), `StageWizard`, `Requalify` ont été **supprimés** : trois
   chemins pour le même geste, et l'arrêt s'y perdait (« je ne sais plus
@@ -155,16 +155,9 @@
   notes, « ✉ Écrire à ces N ») et les anciennes **Archives** (périmètre
   « Arrêtés » : dossiers clos ou auto-archivés). L'impression d'un dossier et
   de sa correspondance se fait depuis la fiche (onglet Profil).
-- **Emplacements** = la gestion des lieux seulement (vue `emplacements`).
-  L'ancienne vue « Candidats par emplacement » (tuiles, vue `locations`,
-  `VuesLieux`) a **fusionné avec le Parcours** (client, oct. 2026) : le menu
-  **« Emplacement »** du Parcours liste d'abord les emplacements (valeur
-  `opp:<id>`, rattachement par `memeLieu` — la règle des anciennes tuiles —,
-  même ceux sans candidat), puis les lieux libres (clé `zoneKey`), puis
-  « Sans lieu ». Un emplacement choisi affiche un **bandeau** au-dessus de la
-  liste : statut / ★ attribué, 🖨 Dossier complet · 1 page · Type (si une
-  implantation lui est liée, `listImplantations`), Libérer / Archiver,
-  « Gérer › ». Ne pas recréer une seconde liste de candidats par lieu.
+- **Emplacements** = un onglet, deux vues (`VuesLieux`) : « Candidats par
+  emplacement » (vue `locations`, ex-« Par localisation ») et « Gérer les
+  emplacements » (vue `emplacements`).
 - **Accueil** = compteurs, Actions requises, un seul panneau Rendez-vous. Les
   six indicateurs (`Indicateurs`, `Dashboard.tsx`) ouvrent l'écran **Analyse**
   (route de tuile `#analyse/<tuile>`).
@@ -557,10 +550,10 @@
 
 ## Informer tout un emplacement (e-mail et SMS groupés)
 
-- Point d'entrée : **Parcours → menu « Emplacement » → « ✉ Écrire à ces N »**,
-  qui écrit à la liste affichée (périmètre, emplacement par `memeLieu` ou clé
-  `zoneKey` — jamais le libellé —, recherche). L'ancien bouton des tuiles
-  « Candidats par emplacement » a disparu avec elles.
+- Point d'entrée : **Emplacements → « Candidats par emplacement » → « ✉ Écrire
+  aux N candidats »** sur la tuile, et **Parcours → « ✉ Écrire à ces N »** qui
+  écrit à la liste affichée (périmètre, filtre *Lieu* par clé `zoneKey` —
+  jamais le libellé —, recherche).
 - **Un seul composeur, deux canaux** (`EcrireGroupe.tsx`), utilisé par les deux
   écrans : écrire la même annonce dans deux modales différentes, c'est se
   garantir que les deux versions divergeront.
@@ -694,8 +687,8 @@
   `RetenirCandidat.tsx`. Rien ne part avant le clic final.
 - **L'emplacement est attribué ET archivé** (`cd_opportunities.assigned_candidate_id`,
   `assigned_at`, `archived = 1`) : plus proposé à personne — ni à l'espace
-  candidat, ni à la page franchise. Il reste visible dans le menu « Emplacement »
-  du Parcours (★) et dans « Emplacements » avec le badge « ★ Attribué à … » ; **« Libérer »** le
+  candidat, ni à la page franchise. Il reste visible dans « Candidats par emplacement »
+  et « Emplacements » avec le badge « ★ Attribué à … » ; **« Libérer »** le
   rouvre sans toucher au dossier du candidat. Routes
   `POST /opportunities/{id}/retenir` (refuse un dossier arrêté ou un
   emplacement déjà attribué à un autre) et `/liberer`.
@@ -712,7 +705,7 @@
   `oppId: null` et effacerait le rattachement.
 - **Même lieu** = `memeLieu()` dans `App.tsx` : par `opp_id` d'abord, puis
   libellé complet, puis ville seule (les fiches anciennes ne portent que la
-  ville). Le menu « Emplacement » du Parcours l'utilise aussi.
+  ville). Les tuiles « Candidats par emplacement » l'utilisent aussi.
 - Espace candidat : `opportunities($cid)` renvoie l'emplacement attribué
   **au seul candidat retenu** (`retained: true`) — il voit « Votre boutique »
   sans « Changer d'emplacement » ; les autres ne le voient plus.
