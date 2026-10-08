@@ -588,10 +588,16 @@
   `calculerDossier` produit `annees[]` par la **même** fonction `structure()`
   que le référentiel et le retenu : les % suivent le CA de l'année ; le loyer
   du bail, les réels saisis en € et la charge financière restent fixes.
-- Non codées (ce sont des RÉGLAGES, à faire dans le CRM) : les libellés du
-  P&L (« Royalties franchise & assistance 3,5 % », « Marketing national »,
-  « Disponible pour le gérant ») → Implantations → Référentiel ; le poste
-  « Droits de marque, d'entrée » → Catalogue des postes.
+- Les quatre annotations sur le **référentiel** (poste « Droits de marque,
+  d'entrée » ; P&L « Royalties franchise & assistance » = UNE ligne à 3,5 %
+  sur la clé `royalties_pct`, plus de `assistance_pct` ; « Marketing
+  national » ; sous-total « Disponible pour le gérant ») sont dans les défauts
+  (`crm_loc_seed_ref`, `crm_loc_pnl_default`) ET reprises une fois sur la base
+  existante par `crm_loc_ref_renames_2026_10()` (drapeau
+  `impl_ref_renames_2026_10`, appelée après `crm_loc_seed_ref`). Un réel
+  `exploit:assistance_pct` est reporté sur `exploit:royalties_pct` s'il n'y en
+  a pas, sinon retiré et dit dans `error_log`. On ne repasse jamais derrière
+  une correction faite ensuite par le client.
 - La phrase « complément consenti par le réseau si l'apport ne couvre pas
   l'exigence » sous « Prêt de la marque » est **retirée de tous les dossiers**
   (décision client, oct. 2026) : la ligne et son montant restent, sans

@@ -4298,6 +4298,80 @@ function ensure_crm_loc_schema(): void
     /* colonne de liaison ajoutée après coup si la table existait déjà */
     try { $has = db()->query("SHOW COLUMNS FROM crm_loc LIKE 'crm_loc_opp_id'")->fetch(); if (!$has) db()->exec('ALTER TABLE crm_loc ADD COLUMN crm_loc_opp_id INT NULL'); } catch (Throwable $e) {}
     crm_loc_seed_ref();
+    crm_loc_ref_renames_2026_10();
+}
+
+/**
+ * Reprise UNE fois pour toutes des quatre annotations client d'octobre 2026
+ * sur le référentiel DÉJÀ EN BASE (les défauts ci-dessus ne servent qu'à une
+ * base vide) :
+ *  · poste « Droits de marque » → « Droits de marque, d'entrée » ;
+ *  · P&L : « Royalties franchise » + « Redevance assistance » → UNE ligne
+ *    « Royalties franchise & assistance », % additionnés (2 + 1,5 = 3,5),
+ *    sur la clé `royalties_pct` (les réels `exploit:royalties_pct` suivent ;
+ *    un réel posé sur `assistance_pct` est reporté sur la ligne fusionnée
+ *    s'il n'y en a pas déjà un, sinon il est retiré — dit dans le journal) ;
+ *  · « Marketing national / local » → « Marketing national » ;
+ *  · sous-total « Disponible pour rémunération » → « Disponible pour le gérant ».
+ * Idempotent (`impl_ref_renames_2026_10`) : on ne repasse jamais derrière une
+ * correction faite ensuite par le client dans le Référentiel.
+ */
+function crm_loc_ref_renames_2026_10(): void
+{
+    try {
+        if (setting('impl_ref_renames_2026_10') === '1') return;
+        db()->prepare("UPDATE crm_loc_ref_postes SET crm_loc_refp_libelle = ? WHERE crm_loc_refp_code = 'droits' AND crm_loc_refp_libelle = 'Droits de marque'")
+            ->execute(["Droits de marque, d'entrée"]);
+        $raw = setting('impl_pnl');
+        $pnl = $raw ? json_decode($raw, true) : null;
+        if (is_array($pnl) && is_array($pnl['items'] ?? null)) {
+            $lib = static fn($x): string => mb_strtolower(trim((string) $x));
+            foreach ($pnl['items'] as &$it) {
+                if (!is_array($it)) continue;
+                if (($it['kind'] ?? '') === 'soustotal') {
+                    if ($lib($it['libelle'] ?? '') === 'disponible pour rémunération') $it['libelle'] = 'Disponible pour le gérant';
+                    continue;
+                }
+                if (($it['kind'] ?? '') !== 'rubrique' || !is_array($it['postes'] ?? null)) continue;
+                $iRoy = null; $iAss = null;
+                foreach ($it['postes'] as $i => $po) {
+                    if (!is_array($po)) continue;
+                    $k = (string) ($po['key'] ?? ''); $l = $lib($po['libelle'] ?? '');
+                    if ($k === 'royalties_pct' || $l === 'royalties franchise') $iRoy = $i;
+                    elseif ($k === 'assistance_pct' || $l === 'redevance assistance') $iAss = $i;
+                    elseif ($l === 'marketing national / local') $it['postes'][$i]['libelle'] = 'Marketing national';
+                }
+                if ($iRoy !== null && $iAss !== null) {
+                    $roy = &$it['postes'][$iRoy]; $ass = $it['postes'][$iAss];
+                    $roy['libelle'] = 'Royalties franchise & assistance';
+                    $roy['pct'] = round((float) ($roy['pct'] ?? 0) + (float) ($ass['pct'] ?? 0), 2);
+                    if (trim((string) ($roy['description'] ?? '')) === '' || $lib($roy['description'] ?? '') === 'redevance marque') $roy['description'] = 'Redevance marque et accompagnement franchisé';
+                    unset($roy);
+                    $kRoy = (string) ($it['postes'][$iRoy]['key'] ?? 'royalties_pct'); $kAss = (string) ($ass['key'] ?? 'assistance_pct');
+                    array_splice($it['postes'], $iAss, 1);
+                    // Les réels posés sur l'ancienne ligne « assistance » : reportés
+                    // sur la ligne fusionnée quand elle n'en a pas, sinon retirés.
+                    try {
+                        $rows = db()->prepare('SELECT crm_loc_ovr_loc_id AS loc FROM crm_loc_overrides WHERE crm_loc_ovr_key = ?');
+                        $rows->execute(["exploit:$kAss"]);
+                        foreach ($rows->fetchAll() as $r) {
+                            $has = db()->prepare('SELECT COUNT(*) FROM crm_loc_overrides WHERE crm_loc_ovr_loc_id = ? AND crm_loc_ovr_key = ?');
+                            $has->execute([$r['loc'], "exploit:$kRoy"]);
+                            if (!(int) $has->fetchColumn()) {
+                                db()->prepare('UPDATE crm_loc_overrides SET crm_loc_ovr_key = ? WHERE crm_loc_ovr_loc_id = ? AND crm_loc_ovr_key = ?')->execute(["exploit:$kRoy", $r['loc'], "exploit:$kAss"]);
+                            } else {
+                                db()->prepare('DELETE FROM crm_loc_overrides WHERE crm_loc_ovr_loc_id = ? AND crm_loc_ovr_key = ?')->execute([$r['loc'], "exploit:$kAss"]);
+                                error_log("impl_ref_renames_2026_10: réel exploit:$kAss retiré sur l'implantation {$r['loc']} (la ligne fusionnée en portait déjà un)");
+                            }
+                        }
+                    } catch (Throwable $e) { /* table absente : rien à reporter */ }
+                }
+            }
+            unset($it);
+            setting_put('impl_pnl', json_encode($pnl, JSON_UNESCAPED_UNICODE));
+        }
+        setting_put('impl_ref_renames_2026_10', '1');
+    } catch (Throwable $e) { /* on retentera au passage suivant */ }
 }
 
 /** Les pièces jointes d'un dossier, dans l'ordre d'ajout. */
@@ -4356,7 +4430,7 @@ function crm_loc_seed_ref(): void
             ['production', 'Matériel de production', 'Bruyerre — pro forma puis facture', 'leasing', 1, null, 102112, 0.55],
             ['agencement', 'Agencement & POS', 'Agenceur et fournisseur POS', 'credit', 1, null, 26900, 0.87],
             ['enseigne', 'Enseigne & signalétique', 'Enseigniste — facture de pose', 'credit', 1, null, 28000, 0.94],
-            ['droits', 'Droits de marque', 'Contractuel — pas de mise en concurrence', 'credit', 0, null, 69000, 1],
+            ['droits', "Droits de marque, d'entrée", 'Contractuel — pas de mise en concurrence', 'credit', 0, null, 69000, 1],
             ['formation', 'Formation', 'Payée puis remboursée par le crédit d’investissement', 'credit', 0, null, 30000, 1],
             ['petit_materiel', 'Petit matériel & consommables', 'Achats fractionnés — non rattachables', 'credit', 0, null, 9650, 0.89],
             ['module_cafe', 'Module AtelierCafé', 'Module optionnel — actif si retenu au compteur', 'credit', 1, 'cafe', 86500, 1],
@@ -4514,10 +4588,11 @@ function crm_loc_pnl_default(): array
             $p('maintenance_pct', 'Maintenance & nettoyage', 0.5, 'Entretien du matériel', 'Préventif et régulier'),
             $p('assurances_pct', 'Assurances, licences, etc.', 1, '', 'Suivi des échéances'),
         ]],
+        // Royalties et assistance : UNE ligne à 3,5 % (annotation client, oct.
+        // 2026) ; la clé historique `royalties_pct` est gardée pour les réels.
         ['kind' => 'rubrique', 'key' => 'redevances', 'libelle' => 'Redevances de marque', 'postes' => [
-            $p('royalties_pct', 'Royalties franchise', 2, 'Redevance marque', 'Fixe'),
-            $p('assistance_pct', 'Redevance assistance', 1.5, 'Accompagnement franchisé', 'Fixe'),
-            $p('marketing_pct', 'Marketing national / local', 1.5, 'Communication', 'Fixe'),
+            $p('royalties_pct', 'Royalties franchise & assistance', 3.5, 'Redevance marque et accompagnement franchisé', 'Fixe'),
+            $p('marketing_pct', 'Marketing national', 1.5, 'Communication', 'Fixe'),
         ]],
         ['kind' => 'rubrique', 'key' => 'investissement', 'libelle' => 'Investissement', 'postes' => [
             $p('amortissements_pct', 'Amortissements / leasing', 7, 'Machines, mobilier', 'Fixe'),
