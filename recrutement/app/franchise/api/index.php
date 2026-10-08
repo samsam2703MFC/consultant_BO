@@ -1328,9 +1328,17 @@ function fl_meta_alerte_sans_email(array $d): string
  * traité (« ok », « existant », « sans_email ») n'est jamais repris ; un lead
  * en erreur est retenté au passage suivant.
  *
+ * $silencieux (import de l'historique, « Récupérer les leads des N derniers
+ * jours ») : la fiche est créée ou complétée comme d'habitude, mais AUCUN
+ * e-mail ne part — ni accusé au candidat, ni notification ou alerte « sans
+ * e-mail » à l'équipe — et la note le dit. Un lead d'il y a deux mois qui
+ * recevrait aujourd'hui « nous vous rappelons sous 48 h » serait pire que pas
+ * de message du tout. Un lead en erreur repris par un import silencieux est
+ * traité en silence, lui aussi : c'est l'appel qui décide, pas le lead.
+ *
  * @return string ok | existant | sans_email | deja | erreur
  */
-function fl_meta_traiter(PDO $pdo, string $leadId, string $via): string
+function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux = false): string
 {
     fl_meta_ensure($pdo);
     $leadId = preg_replace('/[^0-9]/', '', $leadId);
@@ -1381,8 +1389,53 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via): string
     $formId = preg_replace('/[^0-9]/', '', (string) ($lead['form_id'] ?? ''));
     $form = $formId !== '' ? meta_graph('GET', $formId, ['fields' => 'name,locale'], $jeton) : ['ok' => false, 'data' => []];
     $formName = $form['ok'] ? trim((string) ($form['data']['name'] ?? '')) : '';
-    $lang = meta_lang($form['ok'] ? (string) ($form['data']['locale'] ?? '') : '');
+    $nomForm = $formName !== '' ? "« $formName »" : "n° $formId";
+    // Réglage du formulaire (CRM → Paramètres → Intégrations → Facebook,
+    // crm_settings.meta_forms) : les formulaires du client portent le nom de
+    // leur ville (« FRANCHISE ANDERLUES ») ; chacun y reçoit un emplacement et
+    // une langue. {"<id>": {"lang": "fr"|"nl"|"en"|"", "oppId": int|null}} ;
+    // réglage absent, illisible ou formulaire non réglé : rien d'imposé.
+    $reglages = json_decode((string) setting('meta_forms'), true);
+    $reglage = $formId !== '' && is_array($reglages) && is_array($reglages[$formId] ?? null) ? $reglages[$formId] : [];
+    // La langue réglée l'emporte sur la « locale » déclarée chez Meta :
+    // plusieurs formulaires en français y sont en en_US, et leurs candidats
+    // recevaient leurs e-mails en anglais. '' = suivre Meta.
+    $langForm = (string) ($reglage['lang'] ?? '');
+    $lang = in_array($langForm, ['fr', 'nl', 'en'], true) ? $langForm : meta_lang($form['ok'] ? (string) ($form['data']['locale'] ?? '') : '');
+    // L'emplacement du formulaire, relu en base : il doit encore exister et
+    // accueillir (non archivé — un emplacement attribué l'est aussi). Libellé
+    // de la même fabrique que la liste publiée (fl_opp_nom). Sinon il est
+    // ignoré, et la note le dit : le réglage est à revoir.
+    $formLieu = null;
+    $avisFormulaire = '';
+    if (is_numeric($reglage['oppId'] ?? null) && (int) $reglage['oppId'] > 0) {
+        try {
+            $st = $pdo->prepare('SELECT id, city, spot, archived FROM cd_opportunities WHERE id = ?');
+            $st->execute([(int) $reglage['oppId']]);
+            $o = $st->fetch();
+            $nomLieu = $o ? fl_opp_nom($o) : '';
+            if ($o && (int) $o['archived'] === 0 && $nomLieu !== '') $formLieu = ['name' => $nomLieu, 'oppId' => (int) $o['id']];
+            else $avisFormulaire = "Formulaire $nomForm relié à un emplacement archivé ou supprimé — emplacement non déduit du formulaire.";
+        } catch (Throwable $e) {
+            error_log('meta formulaire emplacement: ' . $e->getMessage());
+            $avisFormulaire = "Formulaire $nomForm : emplacement illisible (base de données) — emplacement non déduit du formulaire.";
+        }
+    }
     $plateforme = strtolower((string) ($lead['platform'] ?? '')) === 'ig' ? 'Instagram' : 'Facebook';
+    // Date RÉELLE de la demande (« created_time ») : celle de la fiche, de son
+    // arrivée et du journal — un lead lu deux mois après coup ne doit pas
+    // passer pour « arrivé il y a 3 min ». Convertie par la base
+    // (FROM_UNIXTIME) : même fuseau que NOW(), qui date tout le reste ; jamais
+    // dans le futur. Absente ou illisible : NOW(), comme avant.
+    $tsForm = !empty($lead['created_time']) ? strtotime((string) $lead['created_time']) : false;
+    $arrivee = null;
+    if ($tsForm !== false && $tsForm > 0) {
+        try {
+            $st = $pdo->prepare("SELECT DATE_FORMAT(LEAST(FROM_UNIXTIME(CAST(? AS UNSIGNED)), NOW()), '%Y-%m-%d %H:%i:%s')");
+            $st->execute([$tsForm]);
+            $arrivee = ((string) $st->fetchColumn()) ?: null;
+        } catch (Throwable $e) { error_log('meta created_time: ' . $e->getMessage()); }
+    }
     $campagne = trim((string) ($lead['campaign_name'] ?? ''));
     $annonce = trim((string) ($lead['ad_name'] ?? ''));
 
@@ -1430,7 +1483,8 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via): string
         // Le téléphone de CHAQUE lead : c'est par lui qu'on rappelle celui qui
         // n'a pas laissé d'e-mail, et il se lit au journal du CRM.
         'phone' => $phone !== '' ? mb_substr($phone, 0, 40) : null,
-        'created_time' => !empty($lead['created_time']) ? date('Y-m-d H:i:s', strtotime((string) $lead['created_time']) ?: time()) : null];
+        // Même fuseau que received_at (CURRENT_TIMESTAMP de la base).
+        'created_time' => $arrivee];
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         // Statut TERMINAL, pas « erreur » : le relire ne fera pas apparaître
         // d'e-mail. En « erreur », il était retenté à chaque rattrapage et
@@ -1439,6 +1493,10 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via): string
             . ($phone !== '' ? " À rappeler au $phone." : " Pas de téléphone non plus : le retrouver dans le gestionnaire de prospects de Meta.")
             . " Rendez la question « E-mail » obligatoire dans le formulaire Meta.";
         $fin('sans_email', $journal + ['error' => $texte]);
+        // Import de l'historique : pas d'alerte non plus — des dizaines
+        // d'anciens leads arriveraient d'un coup dans la boîte de l'équipe.
+        // Le journal du CRM les liste, téléphone compris.
+        if ($silencieux) return $fin('sans_email', ['error' => $texte . " Importé sans e-mail : équipe non prévenue, à rappeler depuis ce journal."]);
         $prevenus = fl_meta_alerte_sans_email(['plateforme' => $plateforme, 'nom' => $nom, 'phone' => $phone, 'form' => $formName,
             'campagne' => $campagne, 'annonce' => $annonce, 'reponses' => $reponses]);
         return $fin('sans_email', ['error' => $texte . ($prevenus !== '' ? " Équipe prévenue par e-mail ($prevenus)." : " Équipe NON prévenue (e-mails de demande désactivés ou SMTP absent).")]);
@@ -1458,35 +1516,46 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via): string
     }
 
     // L'emplacement du lead. Le premier qui désigne UN emplacement décide :
-    //  a. la réponse à une question sur l'emplacement — parmi les magasins de
-    //     la campagne, et seulement si elle n'en nomme aucun, parmi les
-    //     emplacements publiés. Le choix de la personne l'emporte TOUJOURS :
-    //     « Namur » répondu par quelqu'un qui habite Bruxelles visait Namur ;
-    //  b. la campagne ne vise qu'UN magasin (Paramètres → Campagnes) : c'est
+    //  a. la réponse à une question sur l'emplacement — d'abord l'emplacement
+    //     du formulaire, puis les magasins de la campagne, et seulement si
+    //     elle n'en nomme aucun, les emplacements publiés. Le choix de la
+    //     personne l'emporte TOUJOURS : « Namur » répondu par quelqu'un qui
+    //     habite Bruxelles visait Namur ;
+    //  b. le formulaire est relié à un emplacement (réglage meta_forms) :
+    //     c'est lui — un formulaire « FRANCHISE ANDERLUES » ne parle que
+    //     d'Anderlues, plus précis qu'une campagne qui en couvre plusieurs.
+    //     Aussi quand la réponse ne désigne aucun lieu proposé ; jamais
+    //     contre une réponse qui en désigne un autre (la note le dit) ;
+    //  c. la campagne ne vise qu'UN magasin (Paramètres → Campagnes) : c'est
     //     lui, l'annonce ne parlait que de lui. Aussi quand la réponse ne
     //     désigne aucun lieu proposé (« Charleroi », « peu importe ») : la
     //     note le dit, au consultant de le vérifier ;
-    //  c. elle en vise plusieurs : la ville du profil départage, parmi eux
+    //  d. elle en vise plusieurs : la ville du profil départage, parmi eux
     //     seulement — faute de question, ou quand la réponse en nomme
     //     plusieurs. Jamais contre une réponse : « Charleroi » répondu depuis
     //     Nivelles ne fait pas un candidat de Nivelles, il reste à trancher ;
-    //  d. campagne sans magasin libre, pas de question : la ville du profil
+    //  e. campagne sans magasin libre, pas de question : la ville du profil
     //     parmi les emplacements publiés (règle d'avant les campagnes). Un
     //     magasin de la campagne n'est jamais remplacé par un lieu voisin du
     //     domicile : la personne a répondu à l'annonce de CE magasin ;
-    //  e. sinon « En attente », et la note dit ce qui reste à trancher.
+    //  f. sinon « En attente », et la note dit ce qui reste à trancher.
     // Une réponse qui désigne plusieurs lieux (« Namur » face à deux Namur)
-    // borne b et c à ceux-là : la campagne et la ville départagent ce que la
-    // personne a laissé ouvert, jamais contre ce qu'elle a dit. On n'écrit que
-    // les certaines.
+    // borne b, c et d à ceux-là : le formulaire, la campagne et la ville
+    // départagent ce que la personne a laissé ouvert, jamais contre ce
+    // qu'elle a dit. On n'écrit que les certaines.
     $zones = landing_zones($pdo, true);
     $lieux = fl_meta_campagne_lieux($pdo, $campId);
     $magasins = $lieux['libres'];
     $designes = fn (array $zs): array => array_values(array_filter($zs, fn (array $x): bool => fl_meta_zone([$x], $zoneWish) !== null));
     $z = null;
-    $villeDepartage = !$zoneExplicite; // c : la ville peut-elle départager ?
+    $villeDepartage = !$zoneExplicite; // d : la ville peut-elle départager ?
     $sansLieu = false;                 // réponse qui ne désigne aucun lieu proposé
-    if ($zoneExplicite && ($vises = $designes($magasins))) {
+    // La réponse désigne l'emplacement du formulaire (seul, ou parmi
+    // d'autres) : c'est lui, publié sur la page ou non.
+    $formVise = $formLieu !== null && $zoneExplicite && $designes([$formLieu]) !== [];
+    if ($formVise) {
+        $z = $formLieu;
+    } elseif ($zoneExplicite && ($vises = $designes($magasins))) {
         $z = fl_meta_zone($magasins, $zoneWish);
         $magasins = $vises;
         $villeDepartage = true;
@@ -1496,18 +1565,32 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via): string
         if ($designes($zones)) $magasins = [];
         else $sansLieu = true;
     }
-    if ($z === null && count($magasins) === 1) $z = $magasins[0];
+    // b : la réponse en désigne un AUTRE (même sans le départager) — elle
+    // l'emporte, le formulaire ne tranche pas contre elle.
+    $formContredit = $formLieu !== null && $zoneExplicite && !$formVise && !$sansLieu;
+    if ($z === null && $formLieu !== null && !$formContredit) $z = $formLieu;
+    elseif ($z === null && count($magasins) === 1) $z = $magasins[0];
     elseif ($z === null && count($magasins) > 1 && $villeDepartage && $ville !== '') $z = fl_meta_zone($magasins, $ville);
     elseif ($z === null && !$lieux['libres'] && !$zoneExplicite && $ville !== '') $z = fl_meta_zone($zones, $ville);
     $zoneChoisie = $z ? (string) $z['name'] : '';
     $oppId = $z && !empty($z['oppId']) ? (int) $z['oppId'] : null;
-    // Un magasin de la campagne peut ne pas être publié sur la page : il est
-    // alors imposé à fl_enregistrer_lead(), qui ne connaît sinon que la liste
-    // publiée.
+    // Un magasin de la campagne, ou l'emplacement du formulaire, peut ne pas
+    // être publié sur la page : il est alors imposé à fl_enregistrer_lead(),
+    // qui ne connaît sinon que la liste publiée.
     $nomsCampagne = array_column($lieux['libres'], 'name');
     $deCampagne = $oppId !== null && in_array($oppId, array_column($lieux['libres'], 'oppId'), true);
+    $deFormulaire = $oppId !== null && $formLieu !== null && $oppId === $formLieu['oppId'];
     $etat = fn (array $noms, string $un, string $plusieurs): string => $noms ? implode(', ', $noms) . ' (' . (count($noms) > 1 ? $plusieurs : $un) . ')' : '';
+    $lienFormulaire = match (true) {
+        $avisFormulaire !== '' => $avisFormulaire,
+        $formContredit => "Formulaire $nomForm relié à : " . $formLieu['name'] . ' — la réponse au formulaire désigne un autre emplacement.',
+        $deFormulaire && $sansLieu => 'La réponse au formulaire (« ' . mb_substr($zoneWish, 0, 80) . ' ») ne désigne aucun emplacement proposé : rattaché à l\'emplacement du formulaire.',
+        default => '',
+    };
     $lienCampagne = match (true) {
+        // Le formulaire a tranché : la campagne n'a plus rien à expliquer,
+        // sauf qu'elle visait ailleurs.
+        $deFormulaire => !$deCampagne && $nomsCampagne !== [] ? 'Campagne liée à : ' . implode(', ', $nomsCampagne) . ' — rattaché à l\'emplacement du formulaire.' : '',
         $z === null && $nomsCampagne !== [] => 'Campagne liée à : ' . implode(', ', $nomsCampagne) . ' — emplacement à trancher.',
         $z !== null && !$deCampagne && $nomsCampagne !== [] => 'Campagne liée à : ' . implode(', ', $nomsCampagne) . ' — la réponse au formulaire désigne un autre emplacement.',
         $deCampagne && $sansLieu => 'La réponse au formulaire (« ' . mb_substr($zoneWish, 0, 80) . ' ») ne désigne aucun emplacement proposé : rattaché au magasin de la campagne.',
@@ -1517,21 +1600,33 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via): string
     };
     // La campagne n'a pas pu servir : dit sur la fiche — sinon le lead d'une
     // campagne « Namur » arrive « En attente » ou sur une autre ville, sans
-    // que rien n'explique pourquoi.
+    // que rien n'explique pourquoi. Quand le formulaire a tranché, seul le
+    // lieu n'est plus en cause : le lead reste hors campagne, donc hors coût
+    // par lead dans l'Analyse — dit aussi, sinon plus aucune campagne ne
+    // recevrait son ID Facebook une fois tous les formulaires reliés.
+    $perdu = $deFormulaire ? 'lead non rattaché à une campagne (coût par lead)' : 'emplacement non déduit de la campagne';
     $avisCampagne = match (true) {
-        $pub === '' && empty($lead['is_organic']) => 'Campagne non lue : Meta refuse les champs publicitaires à ce jeton (permission ads_management ?) — emplacement non déduit de la campagne.',
+        $pub === '' && empty($lead['is_organic']) => "Campagne non lue : Meta refuse les champs publicitaires à ce jeton (permission ads_management ?) — $perdu.",
         $campId === null && $metaCamp !== '' && $campagne === '' => "Campagne Meta n° $metaCamp absente de Paramètres → Campagnes (son nom ne se lit pas sans la permission ads_management) : "
-            . 'renseignez cet ID sur la campagne (« ID campagne Facebook ») — emplacement non déduit de la campagne.',
+            . "renseignez cet ID sur la campagne (« ID campagne Facebook ») — $perdu.",
         default => '',
     };
     // Ces lignes parlent du ROUTAGE : seule une fiche nouvelle est routée
     // (fl_enregistrer_lead ne réoriente jamais un dossier suivi). Sur une
     // fiche déjà suivie, « emplacement à trancher » demanderait de décider ce
     // qui l'est déjà : elle ne reçoit que « Campagne : … ».
-    $routage = implode("\n", array_filter([$avisCampagne, $lienCampagne]));
+    $routage = implode("\n", array_filter([$lienFormulaire, $avisCampagne, $lienCampagne]));
 
+    // Import de l'historique : la note dit d'où vient la fiche, et qu'aucun
+    // e-mail n'est parti — l'équipe ne doit pas croire le candidat servi.
+    // Heures lues à Bruxelles, comme partout ailleurs à l'écran.
+    $tzBe = new DateTimeZone('Europe/Brussels');
+    $rempli = $tsForm !== false && $tsForm > 0 ? (new DateTime('@' . $tsForm))->setTimezone($tzBe) : null;
+    $import = !$silencieux ? '' : "Importé depuis $plateforme le " . (new DateTime('now', $tzBe))->format('d/m/Y')
+        . ($rempli ? ' — formulaire rempli le ' . $rempli->format('d/m/Y') . ' à ' . $rempli->format('H:i') : ' — date du formulaire non fournie par Meta')
+        . ". Aucun e-mail n'est parti.\n";
     $origine = "formulaire $plateforme" . ($formName !== '' ? " « $formName »" : '') . ($campagne !== '' ? ", campagne « $campagne »" : '');
-    $tete = "Lead $plateforme" . ($formName !== '' ? " — formulaire « $formName »" : '') . ($campagne !== '' ? "\nCampagne : $campagne" : '');
+    $tete = $import . "Lead $plateforme" . ($formName !== '' ? " — formulaire « $formName »" : '') . ($campagne !== '' ? "\nCampagne : $campagne" : '');
     $suite = ($annonce !== '' ? "\nPublicité : $annonce" : '')
         . (!empty($lead['is_organic']) ? "\n(lead organique, sans publicité)" : '')
         . ($reponses ? "\n\n" . implode("\n", $reponses) : '');
@@ -1541,8 +1636,10 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via): string
     $res = fl_enregistrer_lead($pdo, [
         'first' => $first, 'last' => $last, 'email' => $email, 'phone' => $phone,
         'message' => implode("\n", $reponses), 'zone' => $zoneChoisie, 'zoneWish' => mb_substr($zoneWish, 0, 160),
-        'zoneForcee' => $deCampagne ? ['name' => $zoneChoisie, 'oppId' => $oppId] : null,
-        // La langue du formulaire est celle de l'annonce, pas un choix de la
+        'zoneForcee' => $deCampagne || $deFormulaire ? ['name' => $zoneChoisie, 'oppId' => $oppId] : null,
+        'arriveeLe' => $arrivee, 'silencieux' => $silencieux,
+        // La langue du formulaire (réglée dans le CRM, sinon déclarée chez
+        // Meta) est celle de l'annonce, pas un choix de la
         // personne : elle donne sa langue à une fiche NOUVELLE (et à un compte
         // espace candidat tout juste ouvert), jamais à un dossier déjà suivi —
         // une campagne en néerlandais ne doit pas basculer en NL un candidat
@@ -1551,24 +1648,31 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via): string
         'source' => 'facebook', 'auteur' => 'Formulaire ' . $plateforme, 'note' => $note, 'noteNouvelle' => $noteNouvelle, 'origine' => $origine,
         // Source = la plateforme seule : l'Analyse groupe la provenance par
         // libellé exact, et le formulaire est déjà dans la note et le journal.
-        // opp_id d'un magasin de campagne : posé par fl_enregistrer_lead()
-        // s'il est encore libre, jamais d'ici (il a pu être attribué entre-temps).
+        // opp_id d'un magasin de campagne ou de l'emplacement du formulaire :
+        // posé par fl_enregistrer_lead() s'il est encore libre, jamais d'ici
+        // (il a pu être attribué entre-temps).
         'crm' => ['phone' => $phone, 'first_name' => $first, 'last_name' => $last, 'source' => $plateforme, 'campaign_id' => $campId,
-            'opp_id' => $deCampagne ? null : $oppId, 'postal_code' => $cp !== '' ? mb_substr($cp, 0, 12) : null],
+            'opp_id' => $deCampagne || $deFormulaire ? null : $oppId, 'postal_code' => $cp !== '' ? mb_substr($cp, 0, 12) : null],
     ]);
     if ($res === null) return $fin('erreur', $journal + ['error' => "Enregistrement impossible (base de données) — sera retenté au prochain rattrapage."]);
     return $fin($res['crmExisting'] ? 'existant' : 'ok', $journal + ['error' => null]);
 }
 
-/** Rattrapage : relit les leads des `$jours` derniers jours de tous les formulaires de la Page. */
-function fl_meta_rattrapage(PDO $pdo, int $jours): array
+/**
+ * Rattrapage : relit les leads des `$jours` derniers jours de tous les
+ * formulaires de la Page. $silencieux = import de l'historique (bouton du
+ * CRM) : fiches créées sans aucun e-mail (voir fl_meta_traiter). Le
+ * rattrapage horaire du cron reste NON silencieux : il repêche des webhooks
+ * manqués, des demandes d'aujourd'hui qui attendent leur accusé.
+ */
+function fl_meta_rattrapage(PDO $pdo, int $jours, bool $silencieux = false): array
 {
     fl_meta_ensure($pdo);
     $jeton = (string) setting('meta_page_token');
     $page = preg_replace('/[^0-9]/', '', (string) setting('meta_page_id'));
     if ($jeton === '' || $page === '') return ['ok' => false, 'error' => "ID de la Page ou jeton absent (CRM → Paramètres → Intégrations → Facebook)."];
     $depuis = time() - max(1, min(90, $jours)) * 86400;
-    $bilan = ['ok' => true, 'formulaires' => 0, 'vus' => 0, 'crees' => 0, 'existants' => 0, 'sansEmail' => 0, 'deja' => 0, 'erreurs' => 0, 'error' => null];
+    $bilan = ['ok' => true, 'silencieux' => $silencieux, 'formulaires' => 0, 'vus' => 0, 'crees' => 0, 'existants' => 0, 'sansEmail' => 0, 'deja' => 0, 'erreurs' => 0, 'error' => null];
     $forms = [];
     $r = meta_graph('GET', "$page/leadgen_forms", ['fields' => 'id,name', 'limit' => 100], $jeton);
     for ($n = 0; $r['ok'] && $n < 5; $n++) {
@@ -1591,7 +1695,9 @@ function fl_meta_rattrapage(PDO $pdo, int $jours): array
                 // Plafond par passage : le reste attend le suivant (une page
                 // Meta hors d'usage ne doit pas tenir le serveur des minutes).
                 if ($faits >= 150) continue;
-                $res = fl_meta_traiter($pdo, $id, 'rattrapage');
+                // Un lead déjà traité par le webhook (« ok », « existant »,
+                // « sans_email ») n'est jamais repris : le verrou le rend « deja ».
+                $res = fl_meta_traiter($pdo, $id, 'rattrapage', $silencieux);
                 // Seul ce qui crée, complète ou retente une fiche compte dans
                 // le plafond : un lead sans e-mail (terminal, traité une fois)
                 // ne doit pas priver de leur tour les leads qui suivent.
@@ -1669,7 +1775,10 @@ if ($method === 'POST' && $path === '/meta/sync') {
     if ($attendu === '' || !hash_equals($attendu, $jeton)) out(['error' => 'forbidden'], 403);
     @set_time_limit(240);
     $b = json_decode(file_get_contents('php://input') ?: '[]', true);
-    out(fl_meta_rattrapage(db(), (int) ($b['jours'] ?? 3)));
+    if (!is_array($b)) $b = [];
+    // `silencieux` absent = comme avant (accusé au candidat, équipe prévenue) :
+    // c'est ce qu'envoie le cron du CRM.
+    out(fl_meta_rattrapage(db(), (int) ($b['jours'] ?? 3), filter_var($b['silencieux'] ?? false, FILTER_VALIDATE_BOOLEAN)));
 }
 
 if (!($method === 'POST' && $path === '/lead')) {
@@ -1735,8 +1844,11 @@ out([
  *      fiche à poser à la création : phone, first_name, last_name, source,
  *      campaign_id, opp_id, postal_code), origine (dit aux e-mails d'où vient
  *      la demande), zoneForcee ({name, oppId} : emplacement imposé par la
- *      campagne Meta, publié ou non ; une fiche déjà suivie n'est jamais
- *      réorientée).
+ *      campagne ou le formulaire Meta, publié ou non ; une fiche déjà suivie
+ *      n'est jamais réorientée), arriveeLe ('Y-m-d H:i:s', fuseau de NOW() :
+ *      date réelle de la demande — formulaire Meta rempli il y a des jours ;
+ *      absente = NOW()), silencieux (import de l'historique : fiche créée ou
+ *      complétée, mais ni compte espace candidat ni AUCUN e-mail).
  *
  * @return array{zone: string, mails: array, status: string, crmExisting: bool}|null  null = échec base
  */
@@ -1752,6 +1864,10 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
     $lang = tr_lang($l['lang'] ?? 'fr');
     $langExplicit = !empty($l['langExplicit']);
     $auteur = (string) ($l['auteur'] ?? 'Formulaire site');
+    $silencieux = !empty($l['silencieux']);
+    // Date de la demande quand elle n'est pas « maintenant » (lead Meta lu
+    // après coup). Format vérifié : elle part telle quelle dans les requêtes.
+    $arrivee = is_string($l['arriveeLe'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $l['arriveeLe']) ? $l['arriveeLe'] : null;
 
     // Colonnes `lang` posées AVANT la transaction (un ALTER TABLE la validerait).
     fl_lang_ensure($pdo);
@@ -1788,15 +1904,19 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
     $pdo->beginTransaction();
     try {
         // 1. raw lead
-        $pdo->prepare('INSERT INTO fl_leads (first_name,last_name,email,phone,message,zone,zone_wish,source,created_at) VALUES (?,?,?,?,?,?,?,?,NOW())')
-            ->execute([$first, $last, $email, $phone, $message, $zone, $zoneWish !== '' ? $zoneWish : null, (string) ($l['source'] ?? 'franchise-landing')]);
+        $pdo->prepare('INSERT INTO fl_leads (first_name,last_name,email,phone,message,zone,zone_wish,source,created_at) VALUES (?,?,?,?,?,?,?,?,COALESCE(?, NOW()))')
+            ->execute([$first, $last, $email, $phone, $message, $zone, $zoneWish !== '' ? $zoneWish : null, (string) ($l['source'] ?? 'franchise-landing'), $arrivee]);
 
         // 2. portal account (idempotent on e-mail)
         $st = $pdo->prepare('SELECT id FROM cd_candidates WHERE email = ?');
         $st->execute([$email]);
         $existing = $st->fetchColumn();
         $account = ['email' => $email, 'created' => false, 'password' => null];
-        if (!$existing) {
+        // Import silencieux : PAS de compte. Son mot de passe ne voyage que
+        // dans l'accusé, qui ne part pas — un compte ouvert ici serait un
+        // compte auquel personne ne peut se connecter. Il s'ouvrira au
+        // premier envoi qui le porte.
+        if (!$existing && !$silencieux) {
             $password = gen_password();
             $pdo->prepare(
                 'INSERT INTO cd_candidates
@@ -1850,10 +1970,17 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
             // Une fiche nouvelle prend la langue de la demande.
             try { $pdo->prepare('UPDATE crm_candidates SET lang = ? WHERE id = ?')->execute([$lang, $cid]); }
             catch (Throwable $e) { error_log('franchise lang: ' . $e->getMessage()); }
-            // Heure d'arrivée du lead : « Nouveau lead à appeler » (Accueil du
-            // CRM) se compte à partir d'elle. Colonne posée par le CRM.
-            try { $pdo->prepare('UPDATE crm_candidates SET lead_at = NOW() WHERE id = ?')->execute([$cid]); }
+            // Heure d'arrivée du lead : « Nouveau lead à appeler » (Parcours →
+            // À traiter) se compte à partir d'elle. Colonne posée par le CRM.
+            try { $pdo->prepare('UPDATE crm_candidates SET lead_at = COALESCE(?, NOW()) WHERE id = ?')->execute([$arrivee, $cid]); }
             catch (Throwable $e) { /* colonne pas encore créée par le CRM */ }
+            // Fiche datée du jour de la demande, pas de sa lecture : un lead
+            // importé deux mois après coup n'est pas « encodé aujourd'hui »
+            // (badge de fraîcheur, ancienneté du dossier).
+            if ($arrivee !== null) {
+                try { $pdo->prepare('UPDATE crm_candidates SET created_at = ? WHERE id = ?')->execute([$arrivee, $cid]); }
+                catch (Throwable $e) { error_log('lead created_at: ' . $e->getMessage()); }
+            }
         }
 
         $pdo->commit();
@@ -1894,20 +2021,27 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
             } catch (Throwable $e) { error_log('lead note: ' . $e->getMessage()); }
         }
         // Il a refait une demande : c'est un signe de vie. Le dossier quitte
-        // « Dormants » et remonte dans le tri par immobilité.
-        try {
-            $st = $pdo->prepare('UPDATE crm_candidates SET last_activity_at = NOW() WHERE email = ?');
-            $st->execute([$email]);
-            if ($st->rowCount() > 0) $bump = true;
-        } catch (Throwable $e) { /* colonne absente : la demande reste enregistrée */ }
-        // … et une nouvelle ARRIVÉE : resté à l'étape 1 sans que personne l'ait
-        // appelé, il revient dans « Nouveau lead à appeler ». Sans elle, la
-        // date d'activité ci-dessus le faisait passer pour déjà traité.
-        try {
-            $st = $pdo->prepare('UPDATE crm_candidates SET lead_at = NOW() WHERE email = ?');
-            $st->execute([$email]);
-            if ($st->rowCount() > 0) $bump = true;
-        } catch (Throwable $e) { /* colonne pas encore créée par le CRM */ }
+        // « Dormants » et remonte dans le tri par immobilité (last_activity_at)…
+        // … et c'est une nouvelle ARRIVÉE (lead_at) : resté à l'étape 1 sans
+        // que personne l'ait appelé, il revient dans « Nouveau lead à
+        // appeler ». Sans elle, la date d'activité le faisait passer pour déjà
+        // traité.
+        // Demande datée (lead Meta lu après coup) : ces dates n'avancent que
+        // si elle est plus récente — une demande vieille de deux mois ne fait
+        // pas passer un dossier pour « arrivé tout à l'heure », ni ne recule
+        // une arrivée plus récente.
+        foreach (['last_activity_at', 'lead_at'] as $col) {
+            try {
+                if ($arrivee === null) {
+                    $st = $pdo->prepare("UPDATE crm_candidates SET $col = NOW() WHERE email = ?");
+                    $st->execute([$email]);
+                } else {
+                    $st = $pdo->prepare("UPDATE crm_candidates SET $col = ? WHERE email = ? AND ($col IS NULL OR $col < ?)");
+                    $st->execute([$arrivee, $email, $arrivee]);
+                }
+                if ($st->rowCount() > 0) $bump = true;
+            } catch (Throwable $e) { /* colonne pas encore créée par le CRM : la demande reste enregistrée */ }
+        }
         if ($langExplicit) {
             try {
                 $st = $pdo->prepare('UPDATE crm_candidates SET lang = ? WHERE email = ?');
@@ -1934,6 +2068,14 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
     if ($account['created'] || $langExplicit) {
         try { $pdo->prepare('UPDATE cd_candidates SET lang = ? WHERE email = ?')->execute([$suivi['lang'] ?? $lang, $email]); }
         catch (Throwable $e) { /* compte portail sans colonne : la fiche CRM fait foi */ }
+    }
+
+    // Import silencieux : rien ne part, rien n'est journalisé comme envoyé —
+    // ni accusé, ni notification à l'équipe. La note de la fiche le dit.
+    // 'silent' = aucun compte espace candidat ouvert (voir plus haut).
+    if ($silencieux) {
+        return ['zone' => $zone, 'mails' => ['candidate' => false, 'team' => false],
+            'status' => $existing ? 'existing' : 'silent', 'crmExisting' => $crmExisting];
     }
 
     // La demande est enregistrée : les e-mails partent ensuite, hors transaction,

@@ -40,9 +40,14 @@ const card: React.CSSProperties = {
 const INDEX: { label: string; tab: string; where: string; keys: string }[] = [
   { label: 'Envoi des e-mails (SMTP)', tab: 'integrations', where: 'Intégrations', keys: 'mail smtp serveur expéditeur envoi courriel port ssl tls mot de passe' },
   { label: 'SMS (SMSAPI)', tab: 'integrations', where: 'Intégrations', keys: 'sms smsapi jeton token téléphone numéro test pays' },
-  // Administrateur seulement (jetons Meta). Le jeton collé est celui de
+  // La CONNEXION seulement (ouverte à tout compte). Le jeton collé est celui de
   // l'utilisateur système : « Connecter et tester » en tire le jeton de la Page.
-  { label: 'Formulaires Facebook / Instagram (Lead Ads)', tab: 'integrations', where: 'Intégrations', keys: 'facebook instagram meta lead ads formulaire prospects webhook adresse de rappel publicité jeton utilisateur système page app application rattrapage journal sans e-mail' },
+  { label: 'Connexion Facebook / Instagram (Lead Ads)', tab: 'integrations', where: 'Intégrations', keys: 'facebook instagram meta lead ads connexion connecter tester webhook adresse de rappel publicité jeton utilisateur système page app application clé secrète' },
+  // Ce qu'on fait des leads vit hors des Paramètres, dans l'onglet Leads :
+  // App ouvre l'écran (onGo('leads')) au lieu d'un onglet de réglages.
+  { label: 'Leads Facebook / Instagram reçus', tab: 'leads', where: 'Onglet Leads (barre du haut)', keys: 'leads reçus journal liste rafraîchir rattrapage récupérer sans e-mail erreur facebook instagram meta cron' },
+  { label: 'Formulaires Meta : emplacement et langue à valider', tab: 'leads', where: 'Onglet Leads (barre du haut)', keys: 'formulaire formulaires meta facebook instagram emplacement langue valider anglais en_us mapping suggestion' },
+  { label: "Importer l'historique des leads", tab: 'leads', where: 'Onglet Leads (barre du haut)', keys: 'import importer historique leads passés silencieux accusé récupérer facebook instagram meta' },
   { label: 'Prévenir à chaque nouveau lead', tab: 'integrations', where: 'Intégrations › Formulaires Facebook / Instagram', keys: 'destinataire notification nouveau lead candidature demande page franchise alerte équipe e-mail' },
   { label: 'Google Agenda', tab: 'integrations', where: 'Intégrations', keys: 'google agenda calendrier rendez-vous synchronisation gcal' },
   { label: 'Assistant IA', tab: 'integrations', where: 'Intégrations', keys: 'ia intelligence anthropic claude note reformulation' },

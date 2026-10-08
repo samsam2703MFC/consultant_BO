@@ -32,6 +32,7 @@ import { Indicateurs } from './Dashboard'
 import GuideCenter from './Guide'
 import Messagerie from './Messagerie'
 import Analytics from './Analytics'
+import Leads from './Leads'
 import SettingsHub, { type SettingsHubTab } from './SettingsHub'
 import SettingsGuide from './SettingsGuide'
 import FormFillModal from './FormFill'
@@ -54,7 +55,7 @@ const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; 
   implantation: { label: 'Implant.', color: '#8A6215', bg: '#F4EFE8' },
   rdv: { label: 'RDV', color: '#2E5FA6', bg: '#EFEDF6' },
 }
-type View = 'parcours' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations'
+type View = 'parcours' | 'leads' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
@@ -396,6 +397,10 @@ export default function App() {
   /** Ouvre Paramètres sur un onglet : chaque réglage n'existe qu'à un endroit,
    *  les écrans y renvoient au lieu d'en garder une copie. */
   const allerReglages = (t: SettingsTab) => { setSettingsTab(t); set({ view: 'settings', openIdx: null, openCand: null }); window.scrollTo({ top: 0 }) }
+  /** Écran Leads, en haut de page : on y arrive aussi du bas des Paramètres
+   *  (bloc Facebook, sous E-mail et SMS) — sans remonter, on atterrissait au
+   *  milieu de la liste au lieu des formulaires à valider. */
+  const allerLeads = () => { set({ view: 'leads', openIdx: null, openCand: null }); window.scrollTo({ top: 0 }) }
   const [saveErr, setSaveErr] = useState(false)
   // Un autre consultant a enregistré depuis notre lecture : on suspend
   // l'enregistrement automatique jusqu'à ce que l'utilisateur recharge.
@@ -570,14 +575,16 @@ export default function App() {
   // Applique un état relu du serveur SANS le réenregistrer aussitôt : le prochain
   // passage de l'effet d'autosave est neutralisé (voir skipSave). Toute relecture
   // (chargement, focus, refresh périodique, reprise après conflit) passe par ici.
-  const applyServerState = (d: { stages: State['stages']; candidates: State['candidates']; zones?: State['zones']; rev?: number }) => {
+  /** Renvoie false quand l'instantané, périmé, a été ignoré. */
+  const applyServerState = (d: { stages: State['stages']; candidates: State['candidates']; zones?: State['zones']; rev?: number }): boolean => {
     // Instantané périmé : une lecture partie avant notre dernier enregistrement
     // a pu revenir avec une révision plus ancienne. L'appliquer annulerait
     // visuellement ce qu'on vient de sauvegarder — on l'ignore (getState a déjà
     // gardé la révision la plus récente, monotone).
-    if (typeof d.rev === 'number' && currentStateRev() != null && d.rev < (currentStateRev() as number)) return
+    if (typeof d.rev === 'number' && currentStateRev() != null && d.rev < (currentStateRev() as number)) return false
     skipSave.current = true
     set({ stages: d.stages, candidates: d.candidates, zones: d.zones && d.zones.length ? d.zones : ZONES })
+    return true
   }
 
   // Lus par le gestionnaire Échap, qui n'est pas réabonné à chaque frappe : il
@@ -1018,6 +1025,35 @@ export default function App() {
     return suiv?.needsAppointment && affichee === ici ? ici + 1 : affichee
   }
   const ouvrirParcours = (idx: number) => { setResendIdx(null); setRdvForm(null); setWizCand(idx); setFicheVue(null); set({ openCand: idx, stageModalOpen: false, viewStage: null, showClosure: false, closureNote: '', closureReason: '' }) }
+  /**
+   * Écran Leads : ouvre la fiche d'un lead d'après son e-mail (comparé comme le
+   * lien #candidat=, minuscules et sans espaces). Plusieurs fiches pour une
+   * adresse : la première OUVERTE, sinon la première — la règle du serveur
+   * pour la colonne Emplacement, sinon la ligne montrerait une fiche et le
+   * clic en ouvrirait une autre. Fiche créée à l'instant, pas encore dans
+   * l'état chargé : on relit /state une fois. La vue ne change pas — la fiche
+   * se pose par-dessus n'importe quel écran.
+   */
+  const ouvrirFicheParEmail = async (email: string) => {
+    const cle = email.trim().toLowerCase()
+    if (!cle) return
+    const chercher = (liste: Candidate[]) => {
+      let premiere = -1
+      for (let i = 0; i < liste.length; i++) {
+        if ((liste[i].email || '').trim().toLowerCase() !== cle) continue
+        if (!liste[i].closed && !liste[i].autoArchived) return i
+        if (premiere < 0) premiere = i
+      }
+      return premiere
+    }
+    let idx = chercher(s.candidates)
+    if (idx < 0) {
+      const d = await getState()
+      if (d && d !== STATE_UNCHANGED && applyServerState(d)) idx = chercher(d.candidates)
+    }
+    if (idx < 0) { showFlash(false, `Aucune fiche avec l'adresse ${cle} — rechargez la page (Ctrl+Maj+R) si elle vient d'être créée.`); return }
+    ouvrirParcours(idx)
+  }
   const fermerParcours = () => { setResendIdx(null); setRdvForm(null); setWizCand(null); setFicheVue(null); set({ openCand: null, showClosure: false, closureNote: '', closureReason: '' }) }
   /** Arrêter (ou clôturer) : une seule fenêtre, ouverte depuis la fiche. */
   const ouvrirArret = (kind: 'stop' | 'abouti') => {
@@ -1791,6 +1827,10 @@ export default function App() {
                 {/* Une ligne par candidat, et une seule modale pour agir.
                     Premier onglet, et l'écran où l'on arrive. */}
                 <Tab active={s.view === 'parcours'} onClick={() => set({ view: 'parcours', openIdx: null, openCand: null })} icon={<><path d="M3 12h18" /><circle cx="6" cy="12" r="2.5" /><circle cx="12" cy="12" r="2.5" /><circle cx="18" cy="12" r="2.5" /></>}>Parcours</Tab>
+                {/* Leads Facebook / Instagram (demande client : « dans le menu
+                    mettre Lead ») : Rafraîchir, formulaires à valider, journal.
+                    Ouvert à tout compte connecté, comme le bloc Meta. */}
+                <Tab active={s.view === 'leads'} onClick={allerLeads} icon={<><path d="M3 4h18l-7 8.5V19l-4 2v-8.5L3 4z" /></>}>Leads</Tab>
                 {/* « Par localisation » et « Emplacements » parlaient des mêmes
                     lieux depuis deux onglets : un seul, avec deux vues. */}
                 <Tab active={s.view === 'locations' || s.view === 'emplacements'} onClick={() => set({ view: 'locations', openIdx: null, openCand: null })} icon={<><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /></>}>Emplacements</Tab>
@@ -2197,6 +2237,16 @@ export default function App() {
 
           {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} onReglages={() => allerReglages('integrations')} initialProspect={msgFocus} onUnread={(n) => { setUnread(n); prevUnread.current = n }} />}
 
+          {/* Leads Facebook / Instagram. La connexion reste dans Paramètres →
+              Intégrations ; un clic sur un lead ouvre SA fiche, la seule
+              surface d'action (ouvrirParcours). */}
+          {s.view === 'leads' && settings && (
+            <Leads settings={settings} onSettings={setSettings}
+              onOuvrirFiche={(email) => { void ouvrirFicheParEmail(email) }}
+              onReglages={(t) => allerReglages(t)}
+              onFichesChangees={rafraichirATraiter} />
+          )}
+
 
           {s.view === 'implantations' && <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} focusId={implFocus} onFocusConsumed={() => setImplFocus(null)} userName={user?.name || ''} />}
 
@@ -2217,6 +2267,9 @@ export default function App() {
                   questions qui portent sur l'ensemble des onglets, donc au-dessus. */}
               {settings && (
                 <SettingsGuide settings={settings} stages={s.stages} onGo={(t) => {
+                  // Formulaires Meta, journal et import des leads vivent dans
+                  // l'onglet Leads, plus dans les Paramètres.
+                  if (t === 'leads') { allerLeads(); return }
                   setSettingsTab(t as SettingsTab)
                   window.scrollTo({ top: 0, behavior: 'smooth' })
                 }} />
@@ -2282,7 +2335,7 @@ export default function App() {
                   ? <Consultants settings={settings} user={user} />
                   : <p style={{ fontSize: '13.5px', color: '#8A847C' }}>Réservé aux administrateurs.</p>
               ) : (
-                settings && <SettingsHub settings={settings} onSaved={setSettings} tab={settingsTab} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} isAdmin={user?.role === 'admin'} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} />
+                settings && <SettingsHub settings={settings} onSaved={setSettings} tab={settingsTab} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} isAdmin={user?.role === 'admin'} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} onVoirLeads={allerLeads} />
               )}
             </div>
           )}
@@ -3072,6 +3125,7 @@ export default function App() {
             }
             case 'goto-atraiter': setPortee('atraiter'); set({ view: 'parcours', openIdx: null, openCand: null }); break
             case 'goto-parcours': set({ view: 'parcours', openIdx: null, openCand: null }); break
+            case 'goto-leads': allerLeads(); break
             case 'goto-rendezvous': set({ view: 'rendezvous', openIdx: null, openCand: null }); break
             case 'goto-messagerie': set({ view: 'messagerie', openIdx: null, openCand: null }); break
             case 'goto-locations': set({ view: 'locations', openIdx: null, openCand: null }); break

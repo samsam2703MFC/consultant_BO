@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { metaConnect, metaSync, metaJournal, getSettings, type MetaEtape, type MetaBilan, type MetaLeadLog, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse } from './api'
+import { metaConnect, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
@@ -97,9 +97,11 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
  *  aux côtés de son propre état d'édition — ce composant ne gère que les 4 autres). */
 export type SettingsHubTab = 'formulaires' | 'portail' | 'documents' | 'general' | 'integrations'
 
-export default function SettingsHub({ settings, onSaved, tab, stageNames, candidates, user, isAdmin, onDocTemplatesChanged }: {
+export default function SettingsHub({ settings, onSaved, tab, stageNames, candidates, user, isAdmin, onDocTemplatesChanged, onVoirLeads }: {
   settings: AiSettings; onSaved: (s: AiSettings) => void; tab: SettingsHubTab; stageNames: string[]
   candidates?: ProspectLite[]; user?: string; isAdmin?: boolean; onDocTemplatesChanged?: () => void
+  /** Ouvre l'onglet Leads (formulaires à valider, journal, import). */
+  onVoirLeads?: () => void
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -137,8 +139,9 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
         <EmailBlock settings={settings} onSaved={onSaved} />
         <SmsBlock settings={settings} onSaved={onSaved} />
         {/* Jetons Meta, adresse de rappel et destinataires des nouveaux
-            leads : ouverts à tout compte connecté (décision client). */}
-        <MetaLeadsBlock settings={settings} onSaved={onSaved} />
+            leads : ouverts à tout compte connecté (décision client). Les
+            leads eux-mêmes ont leur onglet (Leads). */}
+        <MetaLeadsBlock settings={settings} onSaved={onSaved} onVoirLeads={onVoirLeads} />
         <GoogleBlock settings={settings} onSaved={onSaved} />
         <AiBlock settings={settings} onSaved={onSaved} />
         <DocusignBlock settings={settings} onSaved={onSaved} />
@@ -1771,18 +1774,10 @@ function DocusignBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
  * Chaque formulaire de prospects rempli sur une publicité Meta devient une
  * fiche, par le MÊME chemin qu'une demande de la page franchise (fiche CRM,
  * espace candidat, langue du formulaire, accusé, notification, campagne).
- * Le webhook vit dans l'API de la page franchise ; ce bloc règle, connecte,
- * rattrape et montre le journal. */
-const META_STATUT: Record<string, [string, string, string]> = {
-  ok: ['✓ fiche créée', '#E7F2EA', '#1A6629'],
-  existant: ['déjà suivi', '#F1ECE4', '#5C5950'],
-  erreur: ['erreur', '#FBEEEF', '#9B2C2C'],
-  // Terminal : pas d'adresse valide, donc pas de fiche, et jamais retenté.
-  // L'équipe a reçu le numéro par e-mail ; il est aussi rappelé ici.
-  sans_email: ['sans e-mail', '#FBEEEF', '#9B2C2C'],
-  recu: ['en cours', '#EEF3FA', '#2E5E8C'],
-  encours: ['en cours', '#EEF3FA', '#2E5E8C'],
-}
+ * Le webhook vit dans l'API de la page franchise ; ce bloc ne règle que la
+ * CONNEXION. Ce qu'on fait des leads — Rafraîchir, formulaires à valider,
+ * journal, import de l'historique, santé du cron — vit dans l'onglet Leads
+ * (Leads.tsx) : un réglage, un seul endroit. */
 /** Destinataires des nouveaux leads : une ou plusieurs adresses, séparées
  *  par des virgules ('' = adresse par défaut du serveur), normalisées en
  *  « a, b » — ou la raison du refus. La page franchise ET l'espace candidat
@@ -1794,7 +1789,7 @@ function lireDestinataires(v: string): { liste: string; refus: string | null } {
   if (faute) return { liste: v, refus: `« ${faute} » n'est pas une adresse e-mail valide (Prévenir à chaque nouveau lead).` }
   return { liste: adresses.join(', '), refus: null }
 }
-function MetaLeadsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
+function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettings; onSaved: (s: AiSettings) => void; onVoirLeads?: () => void }) {
   const [appId, setAppId] = useState(settings.metaAppId ?? '')
   const [secret, setSecret] = useState('')
   const [pageId, setPageId] = useState(settings.metaPageId ?? '')
@@ -1827,17 +1822,14 @@ function MetaLeadsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [etapes, setEtapes] = useState<MetaEtape[] | null>(null)
   const [connexion, setConnexion] = useState(false)
-  const [jours, setJours] = useState(7)
-  const [bilan, setBilan] = useState<MetaBilan | null>(null)
-  const [sync, setSync] = useState(false)
-  const [journal, setJournal] = useState<MetaLeadLog[] | null>(null)
-  const recharger = () => { void metaJournal().then(setJournal) }
-  useEffect(() => { recharger() }, [])
+  // Connexion entièrement verte : la suite se passe dans l'onglet Leads
+  // (valider les formulaires, puis importer l'historique) — on le dit.
+  const [suite, setSuite] = useState(false)
 
-  // Le test et le rattrapage interrogent le SERVEUR : ils lisent les réglages
-  // enregistrés, pas ceux affichés. On refuse donc de tester une saisie en
-  // attente — sinon on teste l'ancien jeton sans le savoir. Les destinataires
-  // n'entrent pas dans le test : ils ne changent rien à la connexion Meta.
+  // Le test interroge le SERVEUR : il lit les réglages enregistrés, pas ceux
+  // affichés. On refuse donc de tester une saisie en attente — sinon on teste
+  // l'ancien jeton sans le savoir. Les destinataires n'entrent pas dans le
+  // test : ils ne changent rien à la connexion Meta.
   const enAttente = appId.trim() !== (settings.metaAppId ?? '') || pageId.trim() !== (settings.metaPageId ?? '')
     || secret.trim() !== '' || jeton.trim() !== '' || rappel.trim() !== rappelServeur
   const save = async () => {
@@ -1869,23 +1861,17 @@ function MetaLeadsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
   }
   const connecter = async () => {
     if (enAttente) { setMsg({ ok: false, text: "Enregistrez d'abord : la connexion utilise les réglages du serveur." }); return }
-    setConnexion(true); setEtapes(null); setMsg(null)
+    setConnexion(true); setEtapes(null); setMsg(null); setSuite(false)
     const r = await metaConnect()
     setConnexion(false); setEtapes(r.etapes)
+    setSuite(r.ok && r.etapes.length > 0 && r.etapes.every((e) => e.ok))
     // Une connexion réussie fige l'adresse de rappel vérifiée par Meta : les
     // réglages repartent avec le bilan, pour que l'écran le dise (et que le
     // champ la montre). Arrêtée avant (réglages manquants), on les relit.
     const frais = r.settings ?? await getSettings()
     if (frais && frais.metaVerifyToken !== undefined) onSaved(frais)
   }
-  const rattraper = async () => {
-    if (enAttente) { setMsg({ ok: false, text: "Enregistrez d'abord : la récupération utilise les réglages du serveur." }); return }
-    setSync(true); setBilan(null)
-    const r = await metaSync(jours)
-    setSync(false); setBilan(r); recharger()
-  }
   const copier = (t: string) => { void navigator.clipboard?.writeText(t) }
-  const quand = (v: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(v); return m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}` : v }
   const champ = (lib: React.ReactNode, el: React.ReactNode, aide?: React.ReactNode) => (
     <div style={{ flex: '1 1 260px', minWidth: 220 }}>
       <label style={label}>{lib}</label>{el}{aide && <div style={{ ...lcHint, margin: '5px 0 0' }}>{aide}</div>}
@@ -1893,17 +1879,10 @@ function MetaLeadsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
   )
   const fait = <span style={{ color: '#1A6629', fontWeight: 600 }}> — enregistré</span>
 
-  // Santé du cron : le rattrapage automatique (et la relève, et les leads sans
-  // réponse) n'en dépend que de lui. Arrêté, rien ne le montrait ailleurs.
-  const cronDernier = (settings.cronLastRun ?? '').trim()
-  const cronT = cronDernier ? new Date(cronDernier.replace(' ', 'T')).getTime() : NaN
-  const cronArrete = !cronDernier || !Number.isFinite(cronT) || Date.now() - cronT > 2 * 3600 * 1000
-  const cronEchec = settings.metaCronResult && !settings.metaCronResult.ok ? settings.metaCronResult : null
-
   return (
-    <Section icon="📣" title="Formulaires Facebook / Instagram" subtitle="Chaque formulaire de prospects rempli sur une publicité Meta devient une fiche, comme une demande du site."
+    <Section icon="📣" title="Formulaires Facebook / Instagram" subtitle="La connexion à Meta : chaque formulaire de prospects rempli sur une publicité devient une fiche, comme une demande du site."
       status={<Dot on={!!settings.metaConfigured} />}
-      help={<>Le lead arrive en quelques secondes : fiche CRM à l'étape 1, compte espace candidat, accusé de réception <b>dans la langue du formulaire</b>, notification à l'équipe, et rattachement à sa <b>campagne</b> (créée dans « Campagnes » si elle n'existe pas — renseignez-y son coût pour le coût par lead). Les réponses aux questions du formulaire rejoignent le fil de la fiche. Un lead n'est jamais créé deux fois ; un candidat déjà suivi reçoit une note, pas une seconde fiche.</>}>
+      help={<>Le lead arrive en quelques secondes : fiche CRM à l'étape 1, compte espace candidat, accusé de réception <b>dans la langue de son formulaire</b>, notification à l'équipe, rattachement à l'<b>emplacement de son formulaire</b> (validé dans l'onglet <b>Leads</b>) et à sa <b>campagne</b> (créée dans « Campagnes » si elle n'existe pas — renseignez-y son coût pour le coût par lead). Les réponses aux questions du formulaire rejoignent le fil de la fiche. Un lead n'est jamais créé deux fois ; un candidat déjà suivi reçoit une note, pas une seconde fiche. Ici, la connexion seulement ; les leads reçus, les formulaires à valider et l'import de l'historique sont dans l'onglet Leads.</>}>
       <details style={{ background: '#FBF8F3', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '10px 13px', marginBottom: 14 }}>
         <summary style={{ cursor: 'pointer', fontSize: '12.5px', fontWeight: 700, color: '#232220' }}>À faire une fois, chez Meta</summary>
         <ol style={{ fontSize: '12px', color: '#5C5950', lineHeight: 1.65, margin: '8px 0 0', paddingLeft: 20 }}>
@@ -1911,7 +1890,7 @@ function MetaLeadsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
           <li><b>developers.facebook.com</b> → Créer une app → cas d'usage <b>« Capturer et gérer les prospects publicitaires »</b> (Capture &amp; manage ad leads with Marketing API), rattachée à ce portefeuille. Dans le cas d'usage → Personnaliser → ajoutez <code>pages_manage_metadata</code> (facultative chez Meta, indispensable ici). Paramètres de l'app → Général : notez l'<b>ID</b> et la <b>clé secrète</b> ; renseignez l'URL de politique de confidentialité, la catégorie et l'icône ; puis <b>Publier</b> l'app. En mode développement, seuls les leads des administrateurs de l'app arrivent.</li>
           <li>Business Suite → Paramètres → <b>Utilisateurs système</b> : un utilisateur système (rôle Employé), à qui vous attribuez l'app, la Page et le compte publicitaire ; puis « Générer un jeton » : votre app, expiration <b>Jamais</b>, permissions <code>leads_retrieval</code>, <code>pages_manage_metadata</code>, <code>pages_manage_ads</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>ads_management</code>. Collez ce jeton ici : le CRM en tire lui-même le jeton de la Page.</li>
           <li>Paramètres → Intégrations → <b>Accès aux prospects</b> : si l'accès a été personnalisé, ajoutez l'app (onglet CRM) et l'utilisateur système (Personnes). Sinon, rien à faire.</li>
-          <li>Ici : <b>Enregistrer</b>, puis <b>Connecter et tester</b>. Ensuite un lead d'essai avec l'outil de test de Meta (<b>Lead Ads Testing Tool</b>), puis le vrai test : un formulaire rempli sur une vraie publicité par quelqu'un qui n'a <b>aucun rôle</b> sur l'app.</li>
+          <li>Ici : <b>Enregistrer</b>, puis <b>Connecter et tester</b>. Allez ensuite dans l'onglet <b>Leads</b> (barre du haut) : <b>validez</b> l'emplacement et la langue de chaque formulaire, puis <b>importez les leads passés</b> (« Importer l'historique », en bas : import silencieux, aucun e-mail ne part ; au moins 3 jours — le rattrapage automatique ne démarre qu'après, pour ne pas traiter cet historique comme des leads en direct). Ensuite un lead d'essai avec l'outil de test de Meta (<b>Lead Ads Testing Tool</b>), puis le vrai test : un formulaire rempli sur une vraie publicité par quelqu'un qui n'a <b>aucun rôle</b> sur l'app.</li>
         </ol>
       </details>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
@@ -1954,13 +1933,9 @@ function MetaLeadsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.08)' }}>
         <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={() => void save()}>{saving ? '…' : 'Enregistrer'}</button>
         <button style={btn} disabled={connexion} onClick={() => void connecter()}>{connexion ? 'Connexion…' : '🔌 Connecter et tester'}</button>
-        <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px', color: '#5C5950' }}>
-          Récupérer les leads des
-          <select style={{ ...input, width: 'auto', padding: '6px 8px', fontSize: '12.5px' }} value={jours} onChange={(e) => setJours(Number(e.target.value))}>
-            {[1, 3, 7, 30, 90].map((n) => <option key={n} value={n}>{n} dernier{n > 1 ? 's' : ''} jour{n > 1 ? 's' : ''}</option>)}
-          </select>
-          <button style={btn} disabled={sync} onClick={() => void rattraper()}>{sync ? 'Récupération…' : '↻ Récupérer'}</button>
-        </span>
+        {/* Les leads eux-mêmes (liste, formulaires à valider, import) ont leur
+            onglet : on y renvoie au lieu d'en garder une copie ici. */}
+        {onVoirLeads && <button type="button" style={{ ...btn, marginLeft: 'auto', color: ACCENT }} onClick={onVoirLeads}>Voir les leads →</button>}
       </div>
       <Saved msg={msg} />
       {etapes && (
@@ -1974,59 +1949,14 @@ function MetaLeadsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
           ))}
         </div>
       )}
-      {bilan && (
-        <div style={{ marginTop: 12, fontSize: '12.5px', color: bilan.ok && !bilan.error ? '#1A6629' : '#9B2C2C', lineHeight: 1.55 }}>
-          {bilan.ok
-            ? <>{bilan.formulaires} formulaire{(bilan.formulaires ?? 0) > 1 ? 's' : ''} lu{(bilan.formulaires ?? 0) > 1 ? 's' : ''}, {bilan.vus} lead{(bilan.vus ?? 0) > 1 ? 's' : ''} vu{(bilan.vus ?? 0) > 1 ? 's' : ''} : <b>{bilan.crees} fiche{(bilan.crees ?? 0) > 1 ? 's' : ''} créée{(bilan.crees ?? 0) > 1 ? 's' : ''}</b>, {bilan.existants} déjà suivi{(bilan.existants ?? 0) > 1 ? 's' : ''}, {bilan.deja} déjà traité{(bilan.deja ?? 0) > 1 ? 's' : ''}{bilan.sansEmail ? <>, <b>{bilan.sansEmail} sans e-mail</b> (à rappeler, voir le journal)</> : null}{bilan.erreurs ? <>, <b>{bilan.erreurs} en erreur</b> (voir le journal)</> : null}.{bilan.error ? <> — {bilan.error}</> : null}</>
-            : <>Récupération impossible : {bilan.error}</>}
+      {suite && (
+        <div style={{ marginTop: 12, fontSize: '13px', fontWeight: 600, color: '#1A6629' }}>
+          ✓ Connecté.{' '}
+          {onVoirLeads
+            ? <button type="button" onClick={onVoirLeads} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit', textDecoration: 'underline' }}>Prochaine étape : validez vos formulaires dans l'onglet Leads →</button>
+            : <>Prochaine étape : validez vos formulaires dans l'onglet Leads.</>}
         </div>
       )}
-      <div style={{ marginTop: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 700 }}>Derniers leads reçus</span>
-          {settings.metaLastSync && <span style={{ fontSize: '11px', color: '#B8B2A8' }}>dernier rattrapage : {quand(settings.metaLastSync)}</span>}
-          {!cronArrete && <span style={{ fontSize: '11px', color: '#B8B2A8' }}>cron : {quand(cronDernier)}</span>}
-          <button type="button" style={{ ...lcMini, marginLeft: 'auto' }} onClick={recharger}>Actualiser</button>
-        </div>
-        {cronArrete && (
-          <div style={{ fontSize: '12px', color: '#9B2C2C', lineHeight: 1.5, margin: '0 0 6px' }}>
-            ⚠ Le cron du serveur ne tourne pas (dernier passage : {cronDernier ? `le ${quand(cronDernier)}` : 'jamais'}) — le rattrapage automatique des leads perdus est arrêté. Voir Paramètres → Paramètres généraux → Notifications pour l'adresse à appeler toutes les 5 minutes.
-          </div>
-        )}
-        {cronEchec && (
-          <div style={{ fontSize: '12px', color: '#9B2C2C', lineHeight: 1.5, margin: '0 0 6px' }}>
-            Dernier rattrapage automatique en échec{cronEchec.at ? ` (le ${quand(cronEchec.at)})` : ''} : {cronEchec.error || 'raison inconnue'}
-          </div>
-        )}
-        {journal === null ? <div style={lcHint}>Chargement…</div> : journal.length === 0 ? <div style={lcHint}>Aucun lead reçu pour l'instant.</div> : (
-          <div style={{ border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, background: '#fff', maxHeight: 320, overflowY: 'auto' }}>
-            {journal.map((l) => {
-              const st = META_STATUT[l.status] ?? [l.status, '#F1ECE4', '#5C5950']
-              const sansEmail = l.status === 'sans_email'
-              return (
-                <div key={l.id} style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '7px 11px', borderBottom: '1px solid rgba(35,34,32,.05)', fontSize: '12px' }}>
-                  <span style={{ flex: '0 0 auto', width: 78, color: '#8A847C', fontVariantNumeric: 'tabular-nums' }}>{quand(l.createdTime || l.receivedAt)}</span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ fontWeight: 600, color: '#232220' }}>{l.name || l.email || l.phone || `lead ${l.id}`}</span>
-                    {l.email && l.name && <span style={{ color: '#8A847C' }}> · {l.email}</span>}
-                    {/* Sans e-mail, pas de fiche : le numéro est le seul moyen
-                        de joindre ce lead — on le met en évidence. */}
-                    {l.phone && l.phone !== l.name && (
-                      <span style={{ color: sansEmail ? '#232220' : '#8A847C', fontWeight: sansEmail ? 600 : 400 }}> · 📞 {sansEmail ? <a href={`tel:${l.phone}`} style={{ color: 'inherit' }}>{l.phone}</a> : l.phone}</span>
-                    )}
-                    <span style={{ display: 'block', color: '#8A847C', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {[l.platform, l.form && `« ${l.form} »`, l.campaign && `campagne « ${l.campaign} »`, l.via === 'rattrapage' ? 'récupéré au rattrapage' : ''].filter(Boolean).join(' · ')}
-                    </span>
-                    {(l.status === 'erreur' || sansEmail) && l.error && <span style={{ display: 'block', color: '#9B2C2C', lineHeight: 1.45 }}>{l.error}</span>}
-                  </span>
-                  {/* Statut dans SA colonne de largeur fixe (règle d'interface). */}
-                  <span style={{ flex: '0 0 auto', width: 96, textAlign: 'center', fontSize: '10.5px', fontWeight: 700, background: st[1], color: st[2], borderRadius: 999, padding: '3px 8px' }}>{st[0]}</span>
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
     </Section>
   )
 }

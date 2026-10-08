@@ -152,7 +152,7 @@
 
 ## Écrans (après la simplification d'octobre 2026)
 
-- Barre : **Parcours · Emplacements · Documents · Rendez-vous · Messagerie ·
+- Barre : **Parcours · Leads · Emplacements · Documents · Rendez-vous · Messagerie ·
   Analyse** ; menu du compte : Implantations, Paramètres. **Le Parcours est
   l'écran d'arrivée** (état initial, après connexion ; `#analyse/<tuile>`
   ouvre l'Analyse).
@@ -350,6 +350,38 @@
   oubliées. Note dans le fil, journal, `state_rev`.
 - Sans `ads_management`, Meta ne rend pas la campagne du lead : la note de la
   fiche le dit (« emplacement non déduit de la campagne »).
+- **Écran « Leads »** (barre du haut, après Parcours ; `Leads.tsx`, vue `leads`,
+  barre de commande « Leads ») = l'exploitation des leads Meta ; Paramètres →
+  Intégrations ne garde que la CONNEXION (champs, « Prévenir à chaque nouveau
+  lead », « Connecter et tester ») et renvoie vers l'écran (« Voir les leads → »).
+  · **↻ Rafraîchir** (`POST /meta/refresh`) = le rattrapage horaire à la main
+  (3 jours) ; SILENCIEUX tant que la porte du cron est fermée
+  (`meta_cron_ouvert()` : avant le premier import d'historique / les premiers
+  jours après la connexion), pour ne jamais écrire à d'anciens leads avant que
+  les formulaires soient validés. Il ne touche pas `meta_cron_last/_result`.
+  · **Formulaires à valider** (`GET /meta/forms`, réglage `meta_forms` =
+  `{formId: {lang, oppId}}`) : par formulaire Meta, la **langue** (FR/NL/EN,
+  « Langue de Meta » par défaut) et l'**emplacement** ; suggestion d'après le
+  nom du formulaire (ville en mot entier), jamais retenue avant « Valider ».
+  Pastilles « à valider » / « ✓ validé » / « modifié » ; « Tout valider »
+  n'enregistre pas un formulaire déclaré en anglais chez Meta resté sur
+  « Langue de Meta ». Emplacement inactif refusé par le serveur
+  (`metaFormsRefus`). Ordre de rattachement : réponse du candidat > formulaire >
+  campagne > ville.
+  · **Derniers leads reçus** (`GET /meta/journal`, 200, plus récents d'abord,
+  avec la fiche trouvée par e-mail : nom, emplacement, close) ; un clic ouvre
+  la fiche ; filtres Tous · À rappeler (sans e-mail) · Erreurs.
+  · **Importer l'historique** (≤ 90 jours) : **silencieux par défaut** (case
+  « Envoyer l'accusé et prévenir l'équipe » décochée) — fiches créées sans
+  AUCUN e-mail ni compte espace candidat, datées du jour où le formulaire a
+  été rempli (`created_time` → `created_at`/`lead_at`), note « Importé depuis
+  Facebook le … ». Le direct (webhook) garde accusé + alerte équipe.
+- **Page de confidentialité** : `app/franchise/web/public/confidentialite/`
+  (FR/NL/EN, https://franchise.atelierby.be/confidentialite/, suppression :
+  `#suppression` — URLs déclarées chez Meta, ne pas renommer). Hébergeur
+  OVHcloud ; conservation 3 ans après le dernier contact (validé) ; newsletter
+  seulement avec l'accord du candidat noté dans le fil (règle d'équipe).
+  Reste au client : dénomination légale, adresse, n° BCE (`#responsable`).
 - `meta_graph.php` existe en **deux copies identiques** (CRM `lib/` et API
   franchise) : `tools/check-traduction.sh` le vérifie. Tests locaux : variable
   d'environnement `META_GRAPH_BASE` vers un faux serveur Graph.

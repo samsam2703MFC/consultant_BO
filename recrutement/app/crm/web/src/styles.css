@@ -179,6 +179,29 @@ button, input, select, textarea { font-family: inherit; }
   .crm-prow { padding: 12px 14px !important; column-gap: 8px !important; }
   .crm-prow-rappel { flex-basis: 84px !important; width: 84px !important; }
 }
+/* Écran Leads, même repli que le Parcours. Ligne du journal : date 78 ·
+   plateforme 84 · formulaire 160 · campagne 140 · emplacement 140 · statut
+   104 = près de 800 px de colonnes fixes ; à 860 px il ne restait qu'une
+   soixantaine de pixels au nom, à l'e-mail et au téléphone, et le statut
+   tombait seul à la ligne. Sous 900 px : date, personne et statut en haut,
+   plateforme, formulaire, campagne et emplacement dessous, décalés sous la
+   personne (84 + 10) — toujours dans leurs colonnes fixes. Formulaire et
+   campagne disparaissent sous 720 px (.crm-hidecol). Sur un téléphone, la
+   personne n'avait plus qu'une centaine de pixels (numéro coupé, raison
+   d'un « sans e-mail » sur vingt lignes) : date et statut en haut, la
+   personne pleine largeur, plateforme et emplacement dessous. Ligne de
+   formulaire à valider : le nom passe au-dessus de ses réglages. */
+@media (max-width: 900px) {
+  .crm-lrow { flex-wrap: wrap; row-gap: 6px !important; }
+  .crm-lrow-cols { order: 1; flex: 1 1 100% !important; padding-left: 94px; }
+  .crm-frow { flex-wrap: wrap; row-gap: 8px !important; }
+  .crm-frow-nom { flex: 1 1 100% !important; }
+}
+@media (max-width: 640px) {
+  .crm-lrow-qui { order: 1; flex: 1 1 100% !important; }
+  .crm-lrow-statut { margin-left: auto; }
+  .crm-lrow-cols { order: 2; padding-left: 0; }
+}
 
 .crm-print { display: none; }
 @media print {

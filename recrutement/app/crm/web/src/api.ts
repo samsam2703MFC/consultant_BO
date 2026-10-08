@@ -1231,6 +1231,21 @@ export type AiSettings = {
   /** Adresse de rappel figée : saisie à la main, ou vérifiée par Meta lors d'un
    *  « Connecter et tester » réussi. Le rattrapage n'utilise qu'elle. */
   metaCallbackFrozen?: boolean
+  /** Langue et emplacement par formulaire de prospects (id du formulaire →
+   *  réglage). Un formulaire absent suit la langue déclarée chez Meta, sans
+   *  emplacement. Lu par l'API de la page franchise à chaque lead. */
+  metaForms?: Record<string, MetaFormCfg>
+  /** Réponse d'un PUT /settings : ce qui n'a pas été retenu, en clair. */
+  warning?: string
+  /** Réponse d'un PUT /settings : formulaires Meta NON enregistrés (emplacement
+   *  devenu inactif) — ils gardent leur réglage d'avant. */
+  metaFormsRefus?: string[]
+  /** Rattrapage horaire démarré le (« AAAA-MM-JJ HH:MM:SS ») ; null = il attend
+   *  que l'historique soit réglé (import complet d'au moins 3 jours, ou 3 jours
+   *  après la première connexion) — sinon il le prendrait pour des leads en direct. */
+  metaCronOuvert?: string | null
+  /** Première connexion réussie (« Connecter et tester ») ; vide = jamais. */
+  metaConnecteLe?: string
   /** Bilan du dernier rattrapage horaire lancé par le cron (null = jamais passé). */
   metaCronResult?: { at: string; ok: boolean; error?: string | null; crees?: number; erreurs?: number } | null
   /** Dernier passage du cron (/cron/fetch), « AAAA-MM-JJ HH:MM:SS » ; vide = jamais. */
@@ -1278,6 +1293,9 @@ export async function saveSettings(data: {
   leadSilence?: { on?: boolean; relance?: number; cloture?: number; motif?: string; notify?: boolean }
   dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string; dsPrivateKey?: string
   metaAppId?: string; metaAppSecret?: string; metaPageId?: string; metaPageToken?: string; metaCallbackUrl?: string
+  /** Seuls les formulaires envoyés changent ; « langue de Meta + aucun » est gardé
+   *  comme un choix (le nom du formulaire ne repropose plus d'emplacement). */
+  metaForms?: Record<string, MetaFormCfg>
 }): Promise<AiSettings | null> {
   try {
     const r = await apiFetch('/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
@@ -1900,13 +1918,60 @@ export async function metaConnect(): Promise<{ ok: boolean; etapes: MetaEtape[];
     return d && Array.isArray(d.etapes) ? d : { ok: false, etapes: [{ titre: 'Connexion', ok: false, detail: 'Réponse inattendue du serveur.' }] }
   } catch { return { ok: false, etapes: [{ titre: 'Connexion', ok: false, detail: 'Serveur injoignable.' }] } }
 }
-export type MetaBilan = { ok: boolean; error?: string | null; formulaires?: number; vus?: number; crees?: number; existants?: number; deja?: number; erreurs?: number; sansEmail?: number }
-/** Relit les leads des `jours` derniers jours (rattrapage). */
-export async function metaSync(jours: number): Promise<MetaBilan> {
+export type MetaBilan = {
+  ok: boolean; error?: string | null; formulaires?: number; vus?: number; crees?: number; existants?: number; deja?: number; erreurs?: number; sansEmail?: number
+  /** Import silencieux : fiches créées sans accusé au candidat ni alerte à l'équipe. */
+  silencieux?: boolean
+  /** Leads vus mais pas examinés (plafond de 150 fiches par passage) : à relancer. */
+  restants?: number
+  /** Réglages relus après l'import (le rattrapage horaire a-t-il démarré ?). */
+  settings?: AiSettings
+}
+/** Relit les leads des `jours` derniers jours. `silencieux` (import
+ *  d'historique) : aucun e-mail ne part, ni au candidat ni à l'équipe. */
+export async function metaSync(jours: number, silencieux = false): Promise<MetaBilan> {
   try {
-    const r = await apiFetch('/meta/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jours }) })
+    const r = await apiFetch('/meta/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jours, silencieux }) })
     const d = await r.json().catch(() => null)
     return d && typeof d.ok === 'boolean' ? d : { ok: false, error: 'Réponse inattendue du serveur.' }
+  } catch { return { ok: false, error: 'Serveur injoignable.' } }
+}
+/** « ↻ Rafraîchir » (écran Leads) : le rattrapage horaire du cron (trois
+ *  jours), tout de suite. Silencieux tant que le rattrapage automatique n'a pas
+ *  démarré (`silencieux` dans le bilan) ; il n'ouvre rien lui-même. */
+export async function metaRefresh(): Promise<MetaBilan> {
+  try {
+    const r = await apiFetch('/meta/refresh', { method: 'POST' })
+    const d = await r.json().catch(() => null)
+    return d && typeof d.ok === 'boolean' ? d : { ok: false, error: 'Réponse inattendue du serveur.' }
+  } catch { return { ok: false, error: 'Serveur injoignable.' } }
+}
+/** Réglage d'un formulaire : '' = la langue déclarée chez Meta ; oppId = emplacement (cd_opportunities). */
+export type MetaFormCfg = { lang: '' | 'fr' | 'nl' | 'en'; oppId: number | null }
+/** Un formulaire de prospects de la Page, tel que Meta le décrit, avec son réglage. */
+export type MetaForm = {
+  id: string; name: string
+  /** ACTIVE, ARCHIVED, DELETED… (tel que Meta le dit). */
+  status: string
+  /** Locale déclarée chez Meta (nl_BE, en_US…) et la langue CRM qu'elle donne. */
+  locale: string; metaLang: 'fr' | 'nl' | 'en'
+  lang: MetaFormCfg['lang']; oppId: number | null
+  /** Un réglage est enregistré pour ce formulaire. */
+  saved: boolean
+  /** Emplacement enregistré puis archivé, attribué ou supprimé : ignoré désormais. */
+  oppPerdu?: string | null
+  /** Emplacement que le nom du formulaire désigne (ville en mot entier), s'il n'y en a qu'un. */
+  suggestion: { oppId: number; label: string } | null
+}
+/** Emplacement proposable à un formulaire (non archivé), libellé « Ville — lieu ». */
+export type MetaEmplacement = { id: number; label: string; city: string; status: string; kind: string; onLanding: boolean }
+/** Formulaires de la Page lus chez Meta + emplacements proposables, en un appel. */
+export async function metaForms(): Promise<{ ok: true; forms: MetaForm[]; emplacements: MetaEmplacement[] } | { ok: false; error: string }> {
+  try {
+    const r = await apiFetch('/meta/forms')
+    const d = await r.json().catch(() => null)
+    if (d?.ok === true && Array.isArray(d.forms)) return { ok: true, forms: d.forms, emplacements: Array.isArray(d.emplacements) ? d.emplacements : [] }
+    return { ok: false, error: String(d?.error || 'Réponse inattendue du serveur.') }
   } catch { return { ok: false, error: 'Serveur injoignable.' } }
 }
 export type MetaLeadLog = {
@@ -1916,6 +1981,11 @@ export type MetaLeadLog = {
   /** Téléphone lu sur le lead : le seul moyen de joindre un lead sans e-mail. */
   phone?: string
   createdTime: string; receivedAt: string
+  /** Formulaire Meta (id) : relie la ligne au réglage de son formulaire. */
+  formId?: string
+  /** Fiche CRM trouvée par e-mail (la première ouverte, sinon la première) ;
+   *  null = aucune. `closed` : arrêtée ou auto-archivée. */
+  fiche?: { name: string; zone: string; oppId: number | null; closed: boolean } | null
 }
 export async function metaJournal(): Promise<MetaLeadLog[]> {
   try {

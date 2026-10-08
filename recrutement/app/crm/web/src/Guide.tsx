@@ -24,6 +24,17 @@ const GUIDE: Group[] = [
     ],
   },
   {
+    icon: '📣', title: 'Leads Facebook / Instagram', view: 'leads',
+    intro: "Les demandes arrivées par les formulaires de prospects Meta : les récupérer, régler leurs formulaires, les retrouver. La connexion à Meta se règle dans Paramètres → Intégrations.",
+    items: [
+      { q: 'À quoi sert « ↻ Rafraîchir » ?', a: "Il relit tout de suite chez Meta les leads des trois derniers jours qui ne seraient pas arrivés (un webhook perdu) — ce que le cron fait seul toutes les heures. La ligne sous le bouton dit ce qu'il a trouvé : nouveaux leads, déjà suivis, sans e-mail, erreurs, ou « rien de nouveau ». Tant que le rattrapage automatique n'a pas démarré (avant l'import de l'historique), il est silencieux : les fiches sont créées sans aucun e-mail.", where: 'Leads → Rafraîchir', kw: 'rafraichir rattrapage webhook perdu recuperer meta facebook instagram cron' },
+      { q: 'Que veut dire « Formulaires à valider » ?', a: "Chaque formulaire Meta donne à ses leads une langue et un emplacement. Une ligne est « à valider » tant que rien n'est enregistré (l'emplacement que son nom suggère est prérempli, pas retenu), si son emplacement n'est plus actif, ou s'il est déclaré en anglais chez Meta et laissé à « Langue de Meta » — choisissez alors la langue sur la ligne. « Valider » enregistre la ligne ; « Tout valider » toutes celles qui attendent, sauf celles dont la langue reste à choisir. « modifié » = retouché, pas encore enregistré ; « ✓ validé » = ses prochains leads prennent ce réglage.", where: 'Leads → Formulaires à valider', kw: 'formulaire valider mapping emplacement langue anglais en_us suggestion tout valider archive' },
+      { q: 'Que montre la liste « Derniers leads reçus » ?', a: "Les 200 derniers leads, du plus récent au plus ancien : date, personne (e-mail, téléphone), Facebook ou Instagram, formulaire, campagne, l'emplacement de sa fiche et son statut — fiche créée, déjà suivi, sans e-mail (pas de fiche : le numéro est en gras pour le rappeler), erreur (retentée au prochain rattrapage). Un clic sur une ligne ouvre la fiche du candidat. Filtres : « À rappeler — sans e-mail », « Erreurs ».", where: 'Leads → Derniers leads reçus', kw: 'journal liste leads recus statut sans email erreur telephone fiche emplacement campagne' },
+      { q: 'Comment importer les leads passés ?', a: "« Importer l'historique » en bas de l'écran, une fois au branchement, APRÈS avoir validé les formulaires : de 1 à 90 jours. Silencieux par défaut (ni accusé au candidat, ni alerte à l'équipe ; la case « Envoyer l'accusé et prévenir l'équipe » change cela). Un import complet d'au moins 3 jours démarre le rattrapage automatique horaire. Un lead déjà reçu n'est jamais recréé.", where: 'Leads → Importer l’historique', kw: 'import historique leads passes silencieux accuse 90 jours' },
+      { q: 'Où se règle la connexion à Facebook ?', a: "Paramètres → Intégrations → Formulaires Facebook / Instagram : ID et clé de l'application, Page, jeton, adresse de rappel, « Prévenir à chaque nouveau lead », puis « Connecter et tester ». Le bouton « Voir les leads → » ramène ici.", where: 'Paramètres → Intégrations', kw: 'connexion jeton page application webhook adresse rappel prevenir nouveau lead' },
+    ],
+  },
+  {
     icon: '📍', title: 'Emplacements', view: 'locations',
     intro: "Deux vues du même onglet : qui vise quel lieu, et la gestion des lieux eux-mêmes.",
     items: [
@@ -76,7 +87,7 @@ const GUIDE: Group[] = [
     icon: '⚙️', title: 'Paramètres', view: 'settings',
     intro: "Six onglets ; chaque réglage n'existe qu'à un seul endroit. La recherche en tête des Paramètres trouve un réglage par mot-clé.",
     items: [
-      { q: 'Où est quoi ?', a: "Étapes du parcours (e-mails, pièces, rendez-vous, phases, traductions) · Formulaires · Espace candidat & page franchise · Documents & mise en page (modèles, papier, e-mails) · Paramètres généraux (contacts, lieux, motifs d'arrêt, leads sans réponse, campagnes) · Intégrations (e-mail, SMS, Google, IA, DocuSign).", kw: 'parametres onglets reglages ou' },
+      { q: 'Où est quoi ?', a: "Étapes du parcours (e-mails, pièces, rendez-vous, phases, traductions) · Formulaires · Espace candidat & page franchise · Documents & mise en page (modèles, papier, e-mails) · Paramètres généraux (contacts, lieux, motifs d'arrêt, leads sans réponse, campagnes) · Intégrations (e-mail, SMS, connexion Facebook / Instagram, Google, IA, DocuSign). Les leads Facebook / Instagram eux-mêmes — formulaires à valider, liste, import — ont leur onglet, Leads.", kw: 'parametres onglets reglages ou' },
       { q: 'Comment configurer les SMS ?', a: "Paramètres → Intégrations → SMS (SMSAPI) : jeton OAuth avec la permission « sms », plateforme .com ou .pl selon le compte, et la Belgique autorisée dans les pays d'envoi.", where: 'Paramètres → Intégrations → SMS', kw: 'sms smsapi jeton pays 101 112' },
       { q: 'Comment activer les notifications ?', a: "Paramètres → Paramètres généraux → Notifications : navigateur puis Web Push pour être prévenu même CRM fermé (HTTPS requis).", where: 'Paramètres → Paramètres généraux', kw: 'notifications push navigateur web push https' },
     ],

@@ -136,7 +136,9 @@ function embedUrl(url: string): string | null {
   const yt = ytId(u)
   if (yt) return `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0`
   const vm = u.match(/vimeo\.com\/(?:video\/)?(\d+)/)
-  if (vm) return `https://player.vimeo.com/video/${vm[1]}?autoplay=1`
+  // dnt=1 : le lecteur Vimeo ne pose ni cookie ni statistique de suivi
+  // (la politique de confidentialité dit « aucun outil de mesure d'audience »).
+  if (vm) return `https://player.vimeo.com/video/${vm[1]}?autoplay=1&dnt=1`
   const gd = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]{10,})/)
   if (gd) return `https://drive.google.com/file/d/${gd[1]}/preview`
   const dm = u.match(/dailymotion\.com\/(?:embed\/)?video\/([a-z0-9]+)/i) || u.match(/dai\.ly\/([a-z0-9]+)/i)
@@ -932,7 +934,13 @@ export default function App() {
             )}
             <Field label={L('form.message', 'Message')} mb><textarea name="message" rows={4} placeholder={L('form.message.ph', 'Votre projet, votre zone, vos questions…')} style={{ ...inputStyle, resize: 'vertical' }} /></Field>
             <button type="submit" disabled={sending} className="la-cta" style={{ width: '100%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: RUBY, color: '#fff', border: 'none', cursor: sending ? 'default' : 'pointer', fontSize: '15px', fontWeight: 500, letterSpacing: '.02em', borderRadius: 999, padding: '15px 24px', transition: 'filter .25s,gap .3s', opacity: sending ? 0.75 : 1 }}>{sending ? L('form.sending', 'Envoi…') : L('form.submit', 'Envoyer ma demande')}<Arrow /></button>
-            <p style={{ textAlign: 'center', fontSize: '12px', color: '#B8B2A8', margin: '14px 0 0' }}>{L('form.note', 'Sans engagement. Vos données restent confidentielles et ne sont jamais partagées.')}</p>
+            {/* « Jamais partagées » était faux (Meta, Google, SMSAPI… sont
+                nommés dans la politique) : on promet ce qui est vrai, « jamais
+                vendues », et la politique s'ouvre là où les données sont saisies. */}
+            <p style={{ textAlign: 'center', fontSize: '12px', color: '#B8B2A8', margin: '14px 0 0' }}>
+              {L('form.note', 'Sans engagement. Vos données restent confidentielles et ne sont jamais vendues.')}{' '}
+              <a href={`confidentialite/?lang=${lang}`} target="_blank" rel="noopener" style={{ color: '#8A847C', textDecoration: 'underline', textUnderlineOffset: 3 }}>{L('form.privacy', 'En savoir plus')}</a>
+            </p>
           </form>
         </div>
       </section>
@@ -956,7 +964,16 @@ export default function App() {
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginTop: 24 }}>
             <span style={{ fontSize: '12px', color: 'rgba(255,255,255,.45)' }}>{L('footer.copy', '© 2026 L\'Atelier By — Tous droits réservés.')}</span>
-            <span style={{ fontSize: '12px', color: 'rgba(255,255,255,.45)' }}>{L('footer.legal', 'Mentions légales · Confidentialité · Conditions')}</span>
+            {/* « Confidentialité » mène à la page statique public/confidentialite/
+                (FR · NL · EN, URL déclarée chez Meta). La langue affichée part
+                avec le lien : la page s'ouvre dans celle que le visiteur lit.
+                Les deux autres mots restent du texte tant que leurs pages
+                n'existent pas. */}
+            <span style={{ fontSize: '12px', color: 'rgba(255,255,255,.45)' }}>
+              {L('footer.mentions', 'Mentions légales')}{' · '}
+              <a href={`confidentialite/?lang=${lang}`} target="_blank" rel="noopener" style={{ color: 'rgba(255,255,255,.72)', textDecoration: 'underline', textUnderlineOffset: 3 }}>{L('footer.privacy', 'Confidentialité')}</a>
+              {' · '}{L('footer.terms', 'Conditions')}
+            </span>
           </div>
         </div>
       </footer>

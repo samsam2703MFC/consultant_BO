@@ -2455,7 +2455,14 @@ function settings_public(): array
         'metaCallbackAuto' => meta_callback_stored() === '',
         'metaCallbackFrozen' => meta_callback_stored() !== '',
         'metaConfigured'   => meta_configured(),
+        // Langue et emplacement par formulaire ({id: {lang, oppId}}) ; objet
+        // vide = tous les formulaires suivent Meta, sans emplacement.
+        'metaForms'        => (object) meta_forms_cfg(),
         'metaLastSync'     => (string) setting('meta_sync_last'),
+        // Rattrapage horaire démarré (date) ou en attente de l'historique
+        // (null) ; première connexion réussie, d'où il partira de lui-même.
+        'metaCronOuvert'   => meta_cron_ouvert(),
+        'metaConnecteLe'   => (string) setting('meta_connecte_le'),
         // Bilan du dernier rattrapage horaire (null = jamais passé).
         'metaCronResult'   => (function () {
             $v = setting('meta_cron_result');
@@ -2554,7 +2561,7 @@ function meta_configured(): bool
  * tester ») : la requête porte le jeton du cron, elle ne part jamais vers une
  * adresse déduite d'un en-tête Host.
  */
-function meta_rattrapage(int $jours): array
+function meta_rattrapage(int $jours, bool $silencieux = false): array
 {
     $cb = meta_callback_stored();
     if ($cb === '') return ['ok' => false, 'error' => "Cliquez d'abord « Connecter et tester » : l'adresse de l'API de la page franchise y est vérifiée puis retenue."];
@@ -2564,7 +2571,10 @@ function meta_rattrapage(int $jours): array
     curl_setopt_array($ch, [
         CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 250, CURLOPT_CONNECTTIMEOUT => 8,
         CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Sync-Token: ' . push_cron_token()],
-        CURLOPT_POSTFIELDS => json_encode(['jours' => $jours]),
+        // Silencieux = import d'historique : fiches créées sans accusé ni
+        // alerte à l'équipe (décision client). Le rattrapage horaire, lui,
+        // reprend des webhooks perdus : il prévient comme un lead en direct.
+        CURLOPT_POSTFIELDS => json_encode(['jours' => $jours, 'silencieux' => $silencieux]),
     ]);
     $raw = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -2581,7 +2591,215 @@ function meta_rattrapage(int $jours): array
             ? "L'API de la page franchise refuse le jeton du cron ($url, HTTP $code) — les deux API doivent lire la même base."
             : "Réponse inattendue de l'API de la page franchise ($url, HTTP $code" . ($raison !== '' ? ", $raison" : '') . ').'];
     }
+    // Leads vus mais pas examinés : au-delà de 150 fiches par passage, l'API
+    // franchise les compte dans `vus` sans les traiter. Sans ce compte, un
+    // import de 90 jours coupé à mi-chemin passait pour complet — et le cron
+    // ne remonte que trois jours.
+    if ($d['ok'] && isset($d['vus'])) {
+        $d['restants'] = max(0, (int) $d['vus'] - array_sum(array_map(fn ($k) => (int) ($d[$k] ?? 0), ['crees', 'existants', 'deja', 'sansEmail', 'erreurs'])));
+    }
     return $d;
+}
+
+/**
+ * Le rattrapage horaire repêche des webhooks PERDUS : il prévient comme un
+ * lead en direct (accusé, alerte à l'équipe). Il ne démarre donc qu'une fois
+ * l'historique réglé. Sans cette attente, le premier passage après
+ * « Connecter et tester » prenait les leads des trois derniers jours —
+ * arrivés avant la connexion, formulaires pas encore réglés — pour des leads
+ * en direct : accusé dans la langue déclarée chez Meta (en_US → anglais),
+ * sans l'emplacement du formulaire, une alerte par fiche, avant même l'import
+ * silencieux.
+ * Il s'ouvre (une fois pour toutes) par un import complet d'au moins trois
+ * jours (bouton « Récupérer »), ou trois jours après la première connexion
+ * réussie : sa fenêtre ne contient plus alors que des leads arrivés depuis.
+ * Une installation où un rattrapage avait déjà abouti avant cette règle
+ * reste ouverte — décidé une seule fois, avant tout import de cette version.
+ * Renvoie la date d'ouverture, ou null tant qu'il attend.
+ */
+function meta_cron_ouvert(): ?string
+{
+    $o = trim((string) setting('meta_cron_ouvert'));
+    if ($o !== '') return $o;
+    $ouvrir = false;
+    try {
+        if (setting('meta_cron_migre') === null) {
+            setting_put('meta_cron_migre', '1');
+            if (trim((string) setting('meta_sync_last')) !== '') $ouvrir = true;
+        }
+        $c = strtotime((string) setting('meta_connecte_le')) ?: 0;
+        if ($c > 0 && time() - $c >= 3 * 86400) $ouvrir = true;
+        if (!$ouvrir) return null;
+        $o = date('Y-m-d H:i:s');
+        setting_put('meta_cron_ouvert', $o);
+        return $o;
+    } catch (Throwable $e) { return null; }
+}
+
+/**
+ * Réglage par formulaire de prospects (`meta_forms`) : la langue et
+ * l'emplacement de chaque formulaire, lus par l'API franchise
+ * (fl_meta_traiter). Les formulaires du client portent le nom d'une ville
+ * (« FRANCHISE TUBIZE-V2 ») et plusieurs sont déclarés en_US chez Meta alors
+ * qu'ils sont en français : sans ce réglage, des candidats francophones
+ * recevaient leurs e-mails en anglais.
+ * {"<id>": {"lang": "fr"|"nl"|"en"|"", "oppId": int|null}} — '' = la langue
+ * déclarée chez Meta ; formulaire absent = langue de Meta, sans emplacement.
+ * Une entrée {"lang": "", "oppId": null} dit la même chose à l'API franchise,
+ * mais l'équipe l'a choisie : son nom ne repropose plus d'emplacement.
+ *
+ * @return array<string, array{lang: string, oppId: int|null}>
+ */
+function meta_forms_cfg(): array
+{
+    $d = json_decode((string) setting('meta_forms'), true);
+    $out = [];
+    foreach (is_array($d) ? $d : [] as $id => $f) {
+        $id = (string) $id;
+        if (!preg_match('/^\d{1,40}$/', $id) || !is_array($f)) continue;
+        $out[$id] = [
+            'lang' => in_array($f['lang'] ?? '', ['fr', 'nl', 'en'], true) ? (string) $f['lang'] : '',
+            'oppId' => is_numeric($f['oppId'] ?? null) && (int) $f['oppId'] > 0 ? (int) $f['oppId'] : null,
+        ];
+    }
+    return $out;
+}
+
+/**
+ * Emplacements qu'un formulaire peut viser : les non archivés (un
+ * emplacement attribué l'est aussi — l'API franchise le refuserait). Même
+ * libellé que la page franchise (fl_opp_nom) : « Ville — lieu ».
+ *
+ * @return list<array{id: int, label: string, city: string, status: string, kind: string, onLanding: bool}>
+ */
+function meta_forms_emplacements(): array
+{
+    opp_ensure_market_columns();
+    $out = [];
+    foreach (db()->query('SELECT * FROM cd_opportunities WHERE archived = 0 ORDER BY position, id')->fetchAll() as $o) {
+        $out[] = [
+            'id' => (int) $o['id'],
+            'label' => trim(trim((string) ($o['city'] ?? '')) . ' — ' . trim((string) ($o['spot'] ?? '')), ' —'),
+            'city' => trim((string) ($o['city'] ?? '')),
+            'status' => (string) ($o['status'] ?? ''), 'kind' => (string) ($o['kind'] ?? ''),
+            'onLanding' => (bool) ($o['on_landing'] ?? 0),
+        ];
+    }
+    return $out;
+}
+
+/** Texte comparable : minuscules, sans accents, tout ce qui n'est ni lettre ni chiffre devient une espace. */
+function meta_forms_norm(string $s): string
+{
+    $s = mb_strtolower($s);
+    if (class_exists('Normalizer')) $s = (string) Normalizer::normalize($s, Normalizer::FORM_D);
+    // Sans l'extension intl : les accents des villes belges, à la main.
+    else $s = strtr($s, ['à' => 'a', 'â' => 'a', 'ä' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'î' => 'i', 'ï' => 'i',
+        'ô' => 'o', 'ö' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ç' => 'c', 'ÿ' => 'y', 'ñ' => 'n']);
+    $s = (string) preg_replace('/\p{Mn}+/u', '', $s);
+    return trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', $s));
+}
+
+/**
+ * L'emplacement que le NOM d'un formulaire désigne (« FRANCHISE TUBIZE-V2 »
+ * → Tubize) : la ville en mot entier — « Ath » ne désigne pas « Athus ».
+ * Une simple proposition, rien n'est écrit tant que l'équipe n'a pas
+ * enregistré. On ne propose que les certaines : deux emplacements dans la
+ * ville (et un nom qui ne précise pas lequel), ou deux villes citées → null.
+ *
+ * @param list<array{id: int, label: string, city: string}> $emplacements
+ */
+function meta_forms_suggestion(string $nomFormulaire, array $emplacements): ?array
+{
+    $nom = ' ' . meta_forms_norm($nomFormulaire) . ' ';
+    if (trim($nom) === '') return null;
+    $dans = fn (string $x): bool => $x !== '' && str_contains($nom, " $x ");
+    $trouves = [];
+    foreach ($emplacements as $e) {
+        $ville = meta_forms_norm($e['city']);
+        if (mb_strlen($ville) >= 3 && $dans($ville)) $trouves[] = $e + ['_v' => $ville];
+    }
+    // « Braine » et « Braine le Comte » trouvés tous deux : la plus longue
+    // l'emporte, la courte n'est qu'un morceau de l'autre.
+    $trouves = array_values(array_filter($trouves, function ($e) use ($trouves): bool {
+        foreach ($trouves as $autre) {
+            if ($autre['_v'] !== $e['_v'] && str_contains(" {$autre['_v']} ", " {$e['_v']} ")) return false;
+        }
+        return true;
+    }));
+    // Plusieurs emplacements trouvés. Deux villes citées (« MONS / LA
+    // LOUVIERE ») : rien. Dans UNE ville, seul un lieu écrit dans le nom
+    // (« Namur Gare ») départage — un emplacement sans lieu n'a que la ville
+    // pour libellé, il passerait toujours : « HANNUT » face à « Hannut » et
+    // « Hannut — Gare » ne dit pas lequel.
+    if (count($trouves) > 1) {
+        if (count(array_unique(array_column($trouves, '_v'))) > 1) return null;
+        $trouves = array_values(array_filter($trouves, function ($e) use ($dans): bool {
+            $libelle = meta_forms_norm($e['label']);
+            return mb_strlen($libelle) > mb_strlen($e['_v']) && $dans($libelle);
+        }));
+    }
+    return count($trouves) === 1 ? ['oppId' => $trouves[0]['id'], 'label' => $trouves[0]['label']] : null;
+}
+
+/**
+ * Les formulaires de la Page, lus chez Meta, avec leur réglage enregistré et
+ * l'emplacement que leur nom suggère — et la liste des emplacements
+ * proposables, pour que l'écran n'ait qu'un appel à faire.
+ */
+function meta_forms_liste(): array
+{
+    $page = preg_replace('/[^0-9]/', '', (string) setting('meta_page_id'));
+    $jeton = trim((string) setting('meta_page_token'));
+    if ($page === '' || $jeton === '') {
+        return ['ok' => false, 'error' => "Renseignez l'ID de la Page et le jeton, enregistrez, puis « Connecter et tester »."];
+    }
+    $liste = [];
+    $r = meta_graph('GET', "$page/leadgen_forms", ['fields' => 'id,name,status,locale', 'limit' => 100], $jeton);
+    // Même pagination que le rattrapage (API franchise) : cinq pages au plus.
+    for ($n = 0; $r['ok'] && $n < 5; $n++) {
+        foreach ((array) ($r['data']['data'] ?? []) as $f) if (is_array($f) && !empty($f['id'])) $liste[] = $f;
+        $next = (string) ($r['data']['paging']['next'] ?? '');
+        if ($next === '') break;
+        $r = meta_graph('GET', $next);
+    }
+    if (!$r['ok']) return ['ok' => false, 'error' => (string) $r['error']];
+
+    $cfg = meta_forms_cfg();
+    $emplacements = meta_forms_emplacements();
+    $actifs = array_column($emplacements, 'label', 'id');
+    $forms = [];
+    foreach ($liste as $f) {
+        $id = preg_replace('/[^0-9]/', '', (string) $f['id']);
+        if ($id === '') continue;
+        $locale = trim((string) ($f['locale'] ?? ''));
+        $reg = $cfg[$id] ?? null;
+        $opp = $reg['oppId'] ?? null;
+        // Emplacement enregistré puis archivé ou attribué : l'API franchise
+        // l'ignore désormais. On le dit au lieu de l'effacer en silence.
+        $perdu = null;
+        if ($opp !== null && !isset($actifs[$opp])) {
+            $st = db()->prepare('SELECT city, spot FROM cd_opportunities WHERE id = ?');
+            $st->execute([$opp]);
+            $o = $st->fetch();
+            $perdu = $o ? trim(trim((string) $o['city']) . ' — ' . trim((string) ($o['spot'] ?? '')), ' —') : "n° $opp (supprimé)";
+            $opp = null;
+        }
+        $forms[] = [
+            'id' => $id,
+            'name' => trim((string) ($f['name'] ?? '')),
+            'status' => strtoupper(trim((string) ($f['status'] ?? ''))),
+            'locale' => $locale,
+            'metaLang' => meta_lang($locale),
+            'lang' => $reg['lang'] ?? '',
+            'oppId' => $opp,
+            // Un réglage existe pour ce formulaire (sinon : suggestion à confirmer).
+            'saved' => $reg !== null,
+            'oppPerdu' => $perdu,
+            'suggestion' => meta_forms_suggestion((string) ($f['name'] ?? ''), $emplacements),
+        ];
+    }
+    return ['ok' => true, 'forms' => $forms, 'emplacements' => $emplacements];
 }
 
 /** Jeton du endpoint cron de relève (généré une fois). */
@@ -7758,11 +7976,13 @@ try {
         try { $leads = lead_silence_run(false); } catch (Throwable $e) { /* jamais bloquant */ }
         // Formulaires Facebook : rattrapage des leads dont le webhook se serait
         // perdu — au plus une fois par heure, sur les trois derniers jours.
+        // Pas avant que l'historique soit réglé (meta_cron_ouvert) : il le
+        // prendrait pour des leads en direct.
         try {
             $der = strtotime((string) setting('meta_cron_last')) ?: 0;
-            if (meta_configured() && time() - $der >= 3600) {
+            if (meta_configured() && time() - $der >= 3600 && meta_cron_ouvert() !== null) {
                 setting_put('meta_cron_last', date('Y-m-d H:i:s'));
-                try { $mr = meta_rattrapage(3); } catch (Throwable $e) { $mr = ['ok' => false, 'error' => $e->getMessage()]; }
+                try { $mr = meta_rattrapage(3, false); } catch (Throwable $e) { $mr = ['ok' => false, 'error' => $e->getMessage()]; }
                 // Le bilan est gardé : jeté, un rattrapage qui échoue toutes
                 // les heures ne se voyait nulle part.
                 setting_put('meta_cron_result', json_encode([
@@ -10329,7 +10549,7 @@ try {
                 $etapes[] = ['titre' => 'Formulaires de prospects', 'ok' => true, 'detail' => $n > 0
                     ? "$n formulaire" . ($n > 1 ? 's' : '') . ' lisible' . ($n > 1 ? 's' : '') . ' : ' . implode(', ', $noms)
                         . ($n > 8 ? ' et ' . ($n - 8) . ' autre' . ($n - 8 > 1 ? 's' : '') : '')
-                        . ". La langue du formulaire devient celle du candidat (nl_… → néerlandais, en_… → anglais, sinon français)."
+                        . ". Validez l'emplacement et la langue de chacun dans l'onglet Leads (« Formulaires à valider ») ; sans réglage, la langue déclarée chez Meta devient celle du candidat (nl_… → néerlandais, en_… → anglais, sinon français)."
                     : 'Aucun formulaire sur la Page pour l’instant — la connexion fonctionnera dès le premier.'];
             }
             // 5. Abonner la Page… puis VÉRIFIER : Meta répond « success » même
@@ -10367,38 +10587,109 @@ try {
         } else {
             $s = meta_graph('POST', "$appId/subscriptions", ['object' => 'page', 'callback_url' => $cb, 'fields' => 'leadgen', 'verify_token' => meta_verify_token(), 'include_values' => 'true'], $appTok);
             if ($s['ok'] && $cbFixe !== $cb) setting_put('meta_callback_url', $cb);
+            // Première connexion réussie : dans trois jours, le rattrapage
+            // horaire ne verra plus que des leads arrivés depuis (meta_cron_ouvert).
+            if ($s['ok'] && setting('meta_connecte_le') === null) setting_put('meta_connecte_le', date('Y-m-d H:i:s'));
             $etapes[] = ['titre' => 'Adresse de rappel', 'ok' => $s['ok'], 'detail' => $s['ok']
                 ? "Meta a vérifié $cb et y enverra chaque lead." . ($cbFixe === '' ? ' Adresse retenue : le rattrapage passera désormais par elle seule.' : '')
                 : $s['error'] . " (adresse : $cb)"];
         }
         $fin();
     }
-    // Rattrapage et journal : ouverts à tout compte connecté, comme le bloc
-    // qui les appelle (décision client, oct. 2026).
+    // Rattrapage, Rafraîchir, formulaires et journal : l'écran Leads, ouvert
+    // à tout compte connecté comme le bloc Meta (décision client, oct. 2026).
     if ($method === 'POST' && $path === '/meta/sync') {
         $b = body();
-        out(meta_rattrapage(max(1, min(90, (int) ($b['jours'] ?? 7)))));
+        $jours = max(1, min(90, (int) ($b['jours'] ?? 7)));
+        // Décide l'ouverture héritée AVANT que cet import n'écrive meta_sync_last.
+        meta_cron_ouvert();
+        // `silencieux` absent = comme avant (accusé et alerte à l'équipe).
+        $r = meta_rattrapage($jours, !empty($b['silencieux']));
+        // Import complet (rien d'écarté, rien en erreur) d'au moins trois
+        // jours : l'historique que le rattrapage horaire verrait est traité,
+        // il peut démarrer. En erreur, un lead serait retenté par lui — avec
+        // accusé : on attend.
+        if (!empty($r['ok']) && empty($r['error']) && $jours >= 3 && (int) ($r['restants'] ?? 0) === 0 && (int) ($r['erreurs'] ?? 0) === 0
+            && setting('meta_cron_ouvert') === null) {
+            setting_put('meta_cron_ouvert', date('Y-m-d H:i:s'));
+        }
+        // Les réglages repartent avec le bilan : l'écran dit si le rattrapage
+        // horaire a démarré.
+        out($r + ['settings' => settings_public()]);
     }
-    // Journal des leads reçus (table de l'API franchise, même base).
+    // « ↻ Rafraîchir » de l'écran Leads : le rattrapage horaire du cron (trois
+    // jours), tout de suite. Tant qu'il n'a pas démarré (meta_cron_ouvert),
+    // il tourne SILENCIEUX : les leads d'avant la connexion ne reçoivent pas
+    // d'accusé avant que les formulaires soient validés. Démarré, il prévient
+    // comme le cron. Il n'ouvre rien lui-même (c'est l'import de l'historique
+    // qui le fait) et ne touche ni à meta_cron_last ni au bilan du cron.
+    if ($method === 'POST' && $path === '/meta/refresh') {
+        if (!meta_configured()) {
+            out(['ok' => false, 'error' => 'Connexion Meta non réglée — Paramètres → Intégrations.', 'settings' => settings_public()]);
+        }
+        // Décidé UNE fois, avant que ce passage n'écrive meta_sync_last (dont
+        // meta_cron_ouvert tire la reprise d'une installation ancienne).
+        $silencieux = meta_cron_ouvert() === null;
+        try { $r = meta_rattrapage(3, $silencieux); } catch (Throwable $e) { $r = ['ok' => false, 'error' => $e->getMessage()]; }
+        $r['silencieux'] = $silencieux;
+        out($r + ['settings' => settings_public()]);
+    }
+    // Formulaires de la Page (lus chez Meta) avec leur langue et leur
+    // emplacement (écran Leads) : ouvert à tout compte connecté.
+    if ($method === 'GET' && $path === '/meta/forms') {
+        out(meta_forms_liste());
+    }
+    // Journal des leads reçus (table de l'API franchise, même base) : la liste
+    // de l'écran Leads. Les 200 plus récents à la date AFFICHÉE (rempli le,
+    // sinon reçu le) : trié à la réception, un import de 90 jours poussait
+    // les leads d'hier hors de la fenêtre.
     if ($method === 'GET' && $path === '/meta/journal') {
-        $cols = 'leadgen_id, status, via, form_name, campaign_name, ad_name, platform, name, email, error, created_time, received_at';
+        $cols = 'leadgen_id, status, via, form_id, form_name, campaign_name, ad_name, platform, name, email, error, created_time, received_at';
+        $ordre = 'ORDER BY COALESCE(created_time, received_at) DESC, received_at DESC LIMIT 200';
         try {
-            $rows = db()->query("SELECT $cols, phone FROM fl_meta_leads ORDER BY received_at DESC LIMIT 60")->fetchAll();
+            $rows = db()->query("SELECT $cols, phone FROM fl_meta_leads $ordre")->fetchAll();
         } catch (Throwable $e) {
             // Base d'avant la colonne « phone » (l'API franchise l'ajoute
             // d'elle-même) : le journal s'affiche quand même, sans numéro.
             try {
-                $rows = db()->query("SELECT $cols FROM fl_meta_leads ORDER BY received_at DESC LIMIT 60")->fetchAll();
+                $rows = db()->query("SELECT $cols FROM fl_meta_leads $ordre")->fetchAll();
             } catch (Throwable $e) { $rows = []; }
+        }
+        // La fiche CRM de chaque lead, trouvée par e-mail : son emplacement à
+        // l'écran, et le clic qui l'ouvre. Plusieurs fiches pour une adresse :
+        // la première OUVERTE (ni arrêtée ni auto-archivée), sinon la première
+        // — la même règle que l'écran, sinon la ligne montrerait une fiche et
+        // le clic en ouvrirait une autre. SELECT * : une base sans
+        // auto_archived ou opp_id se lit quand même ; en erreur, journal sans
+        // fiches plutôt que pas de journal.
+        $fiches = [];
+        $emails = array_values(array_unique(array_filter(array_map(fn ($r) => strtolower(trim((string) ($r['email'] ?? ''))), $rows))));
+        if ($emails) {
+            try {
+                $st = db()->prepare('SELECT * FROM crm_candidates WHERE LOWER(TRIM(email)) IN (' . implode(',', array_fill(0, count($emails), '?')) . ') ORDER BY position ASC, id ASC');
+                $st->execute($emails);
+                foreach ($st->fetchAll() as $c) {
+                    $em = strtolower(trim((string) ($c['email'] ?? '')));
+                    $ferme = (int) ($c['closed'] ?? 0) === 1 || (int) ($c['auto_archived'] ?? 0) === 1;
+                    if (isset($fiches[$em]) && (!$fiches[$em]['closed'] || $ferme)) continue;
+                    $fiches[$em] = [
+                        'name' => (string) ($c['name'] ?? ''), 'zone' => (string) ($c['zone'] ?? ''),
+                        'oppId' => isset($c['opp_id']) && $c['opp_id'] !== null ? (int) $c['opp_id'] : null,
+                        'closed' => $ferme,
+                    ];
+                }
+            } catch (Throwable $e) { $fiches = []; }
         }
         out(['leads' => array_map(fn ($r) => [
             'id' => (string) $r['leadgen_id'], 'status' => (string) $r['status'], 'via' => (string) $r['via'],
+            'formId' => (string) ($r['form_id'] ?? ''),
             'form' => (string) ($r['form_name'] ?? ''), 'campaign' => (string) ($r['campaign_name'] ?? ''), 'ad' => (string) ($r['ad_name'] ?? ''),
             'platform' => (string) ($r['platform'] ?? ''), 'name' => (string) ($r['name'] ?? ''), 'email' => (string) ($r['email'] ?? ''),
             // Un lead « sans_email » n'a pas de fiche : le numéro est alors le
             // seul moyen de le rappeler.
             'phone' => (string) ($r['phone'] ?? ''),
             'error' => (string) ($r['error'] ?? ''), 'createdTime' => (string) ($r['created_time'] ?? ''), 'receivedAt' => (string) $r['received_at'],
+            'fiche' => $fiches[strtolower(trim((string) ($r['email'] ?? '')))] ?? null,
         ], $rows)]);
     }
     if ($method === 'POST' && $path === '/translate/lot') {
@@ -11050,6 +11341,38 @@ try {
         if (isset($b['metaAppSecret']) && trim((string) $b['metaAppSecret']) !== '') setting_put('meta_app_secret', trim((string) $b['metaAppSecret']));
         if (isset($b['metaPageToken']) && trim((string) $b['metaPageToken']) !== '') setting_put('meta_page_token', trim((string) $b['metaPageToken']));
         if (array_key_exists('metaCallbackUrl', $b)) setting_put('meta_callback_url', trim((string) $b['metaCallbackUrl']));
+        // Langue et emplacement par formulaire. Seuls les formulaires envoyés
+        // changent (clé absente = conservé). « Langue de Meta, aucun
+        // emplacement » est GARDÉ tel quel, pas retiré : retiré, le formulaire
+        // redevenait « jamais réglé », son nom (« FRANCHISE DOUR ») reproposait
+        // Dour au chargement suivant, et le prochain « Enregistrer » l'écrivait
+        // à la place du « aucun » choisi. Un emplacement archivé, attribué ou
+        // inconnu n'est pas retenu, et le formulaire n'est PAS enregistré : il
+        // garde son réglage d'avant. Écrit à « aucun », il passait pour validé
+        // à la relecture et ses leads arrivaient sans emplacement — sans que
+        // rien ne le rappelle. C'est dit (`warning`, `metaFormsRefus`).
+        $formsRefus = [];
+        if (array_key_exists('metaForms', $b) && is_array($b['metaForms'])) {
+            // Lecture-fusion-écriture : l'écran Leads valide formulaire par
+            // formulaire. Deux « Valider » simultanés (deux consultants)
+            // relisaient le même réglage et le second effaçait le premier.
+            // Verrou MySQL nommé ; s'il est indisponible, on écrit quand même.
+            $verrou = false;
+            try { $verrou = (int) db()->query("SELECT GET_LOCK('crm_meta_forms', 5)")->fetchColumn() === 1; } catch (Throwable $e) { /* sans verrou */ }
+            $forms = meta_forms_cfg();
+            $actifs = array_column(meta_forms_emplacements(), 'label', 'id');
+            foreach ($b['metaForms'] as $fid => $f) {
+                $fid = (string) $fid;
+                if (!preg_match('/^\d{1,40}$/', $fid) || !is_array($f)) continue;
+                $lang = in_array($f['lang'] ?? '', ['fr', 'nl', 'en'], true) ? (string) $f['lang'] : '';
+                $opp = is_numeric($f['oppId'] ?? null) ? (int) $f['oppId'] : 0;
+                if ($opp > 0 && !isset($actifs[$opp])) { $formsRefus[] = $fid; continue; }
+                $forms[$fid] = ['lang' => $lang, 'oppId' => $opp > 0 ? $opp : null];
+            }
+            // (object) : un réglage vide s'écrit {} et non [].
+            setting_put('meta_forms', json_encode((object) $forms, JSON_UNESCAPED_UNICODE));
+            if ($verrou) { try { db()->query("SELECT RELEASE_LOCK('crm_meta_forms')"); } catch (Throwable $e) { /* libéré à la déconnexion */ } }
+        }
         // SMS (SMSAPI) — même règle que SMTP : le jeton n'est écrasé que si un
         // nouveau est envoyé, jamais par le champ vide d'un écran rechargé.
         if (isset($b['smsFrom'])) setting_put('smsapi_from', trim((string) $b['smsFrom']));
@@ -11200,6 +11523,12 @@ try {
         if (isset($b['dsPrivateKey']) && trim((string) $b['dsPrivateKey']) !== '') setting_put('docusign_private_key', (string) $b['dsPrivateKey']);
         // `ignored` n'apparaît que si des champs ont été écartés : l'écran
         // peut alors dire « réservé à l'administrateur » au lieu de « enregistré ».
+        if ($formsRefus) {
+            out(settings_public() + ['ignored' => $ignores, 'metaFormsRefus' => $formsRefus, 'warning' => 'Emplacement non retenu pour '
+                . (count($formsRefus) > 1 ? 'les formulaires ' : 'le formulaire ') . implode(', ', $formsRefus)
+                . " : il n'est plus actif (archivé, attribué ou supprimé). Rien n'a été enregistré pour "
+                . (count($formsRefus) > 1 ? 'ces formulaires' : 'ce formulaire') . ' : choisissez un autre emplacement.']);
+        }
         if (!$ignores) out(settings_public());
         $quoi = [];
         foreach ($ignores as $k) {
