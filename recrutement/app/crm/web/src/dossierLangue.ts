@@ -23,6 +23,23 @@ const D: Record<string, [nl: string, en: string]> = {
   "L'Atelier By — Dossier d'implantation": ['L’Atelier By — Vestigingsdossier', 'L’Atelier By — Site file'],
   "Dossier d'implantation": ['Vestigingsdossier', 'Site file'],
   'Emplacement': ['Locatie', 'Location'],
+  // ---- Dossier type (première présentation au candidat) ----
+  'Dossier type': ['Modeldossier', 'Model file'],
+  "L'Atelier By — Dossier type": ['L’Atelier By — Modeldossier', 'L’Atelier By — Model file'],
+  'première présentation': ['eerste presentatie', 'first presentation'],
+  'Dossier franchisé': ['Franchisedossier', 'Franchisee file'],
+  "L'Atelier By — Franchisé": ['L’Atelier By — Franchisenemer', 'L’Atelier By — Franchisee'],
+  'Première présentation — investissement, financement et exploitation sur trois ans.': ['Eerste presentatie — investering, financiering en exploitatie over drie jaar.', 'First presentation — investment, financing and operations over three years.'],
+  'Hypothèses de calcul : {nom} — {surface} m², CA plan {ca} / an.': ['Rekenhypothesen: {nom} — {surface} m², omzetplan {ca} / jaar.', 'Calculation assumptions: {nom} — {surface} m², turnover plan {ca} / year.'],
+  // ---- Projection sur trois ans ----
+  'Plan': ['Plan', 'Plan'],
+  'Année {n}': ['Jaar {n}', 'Year {n}'],
+  '{x} du plan': ['{x} van het plan', '{x} of plan'],
+  'Le compte d’exploitation prévisionnel, du CA au résultat, projeté sur trois ans': ['De geraamde exploitatierekening, van omzet tot resultaat, geprojecteerd over drie jaar', 'The projected operating account, from turnover to result, over three years'],
+  "Montée en charge du réseau : {a} du CA plan la première année, {b} la deuxième, {c} la troisième, le plan à partir de la quatrième. Les pourcentages suivent le CA de l'année ; le loyer du bail, les réels saisis en euros et la charge financière restent fixes.":
+    ['Opstartcurve van het netwerk: {a} van de geplande omzet in het eerste jaar, {b} in het tweede, {c} in het derde, het plan vanaf het vierde. De percentages volgen de omzet van het jaar; de huur, de in euro ingevoerde werkelijke bedragen en de financiële last blijven vast.',
+     'Network ramp-up: {a} of the planned turnover in year one, {b} in year two, {c} in year three, the full plan from year four. Percentages follow the year’s turnover; the lease rent, actual amounts entered in euros and finance costs stay fixed.'],
+  "Le CA annuel plan n'est pas renseigné sur l'implantation : le compte d'exploitation ne peut pas être projeté.": ['Het geplande jaaromzetcijfer is niet ingevuld op de vestiging: de exploitatierekening kan niet worden geraamd.', 'The planned annual turnover is not provided on the site: the operating account cannot be projected.'],
   'adresse non renseignée': ['adres niet ingevuld', 'address not provided'],
   'Édité le {date}': ['Opgesteld op {date}', 'Issued on {date}'],
   'par {nom}': ['door {nom}', 'by {nom}'],

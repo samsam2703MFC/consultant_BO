@@ -75,7 +75,7 @@ const GUIDE: Group[] = [
     icon: '🏗️', title: 'Implantations',
     intro: "Le dossier financier et technique d'un point de vente (menu du compte → Implantations).",
     items: [
-      { q: 'Comment est structuré un dossier d’implantation ?', a: "Implantation, Investissement, Exploitation : le référentiel réseau sert de base, un devis ou une facture le remplace ligne à ligne. « Dossier complet » et « Dossier 1 page » produisent le PDF pour le banquier.", where: 'Menu du compte → Implantations', kw: 'implantation dossier budget apport endettement pdf banquier' },
+      { q: 'Comment est structuré un dossier d’implantation ?', a: "Implantation, Investissement, Exploitation : le référentiel réseau sert de base, un devis ou une facture le remplace ligne à ligne. « Dossier complet » et « Dossier 1 page » produisent le PDF pour le banquier ; « Dossier type » la première présentation au candidat (sans étude de marché ni catalogue, exploitation sur 3 ans).", where: 'Menu du compte → Implantations', kw: 'implantation dossier type budget apport endettement pdf banquier candidat présentation' },
     ],
   },
   {

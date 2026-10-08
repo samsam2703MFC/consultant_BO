@@ -67,7 +67,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
   const [msg, setMsg] = useState('')
   const [tab, setTab] = useState<'impl' | 'invest' | 'exploit' | 'reseau' | 'catalogue'>('impl')
   const [pubBusy, setPubBusy] = useState(false)
-  const [dossier, setDossier] = useState<false | 'complet' | 'synthese'>(false)   // aperçu A4 + enregistrement PDF
+  const [dossier, setDossier] = useState<false | 'complet' | 'synthese' | 'type'>(false)   // aperçu A4 + enregistrement PDF
 
   const [consultants, setConsultants] = useState<string[]>([])
   useEffect(() => { void listImplantations().then((l) => { setList(l); if (l.length && !id) setId(l[0].id) }); void listConsultantNames().then(setConsultants) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -256,6 +256,13 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             <button onClick={() => setDossier('synthese')} disabled={!d || !c} title="Le dossier en UNE page A4 : identité, chiffres clés, financement, compte de résultat, photos"
               style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#fff', border: '1px solid rgba(35,34,32,.18)', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
               <Ic d={IC_DOC} size={14} />Dossier 1 page
+            </button>
+            {/* Le dossier type : la première présentation au candidat — sans nom de
+                lieu, sans fiche Implantation, catalogue ni annexes, avec le compte
+                d'exploitation sur trois ans (demande client, oct. 2026). */}
+            <button onClick={() => setDossier('type')} disabled={!d || !c} title="Le dossier type de première présentation : chiffres clés, investissement, exploitation sur 3 ans, référentiel — sans étude de marché, catalogue ni annexes"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#fff', border: '1px solid rgba(35,34,32,.18)', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
+              <Ic d={IC_DOC} size={14} />Dossier type
             </button>
             {(tab === 'impl' || tab === 'invest' || tab === 'exploit') && <span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 999, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>}
             {(tab === 'impl' || tab === 'invest' || tab === 'exploit') && <button onClick={save} disabled={busy || !d} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 22px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>}

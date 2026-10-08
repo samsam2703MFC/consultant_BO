@@ -42,9 +42,9 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
   /* Imprimer depuis la ligne : on charge le dossier d'implantation complet (la
      liste n'en porte qu'un résumé) et on ouvre le même aperçu A4 que l'écran
      Implantations — un seul document, deux entrées. */
-  const [print, setPrint] = useState<{ d: Implantation; mode: 'complet' | 'synthese' } | null>(null)
+  const [print, setPrint] = useState<{ d: Implantation; mode: 'complet' | 'synthese' | 'type' } | null>(null)
   const [printBusy, setPrintBusy] = useState<string | null>(null)
-  const imprimer = async (implId: string, mode: 'complet' | 'synthese') => {
+  const imprimer = async (implId: string, mode: 'complet' | 'synthese' | 'type') => {
     if (printBusy) return
     setPrintBusy(implId + mode)
     const d = await getImplantation(implId)
@@ -158,15 +158,16 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
               const impl = impls.find((x) => x.oppId === o.id)
               // Colonne de largeur FIXE, présente même sans dossier : le badge de
               // statut qui suit reste aligné d'une ligne à l'autre (règle client).
-              if (!impl) return <span style={{ width: 214, flex: '0 0 auto' }} />
-              const b = (mode: 'complet' | 'synthese', lbl: string, tip: string) => (
+              if (!impl) return <span style={{ width: 290, flex: '0 0 auto' }} />
+              const b = (mode: 'complet' | 'synthese' | 'type', lbl: string, tip: string) => (
                 <button onClick={() => void imprimer(impl.id, mode)} disabled={!!printBusy} title={tip}
                   style={{ ...btn(), padding: '6px 10px', fontSize: '11.5px', whiteSpace: 'nowrap', opacity: printBusy === impl.id + mode ? 0.6 : 1 }}>{printBusy === impl.id + mode ? '…' : lbl}</button>
               )
               return (
-                <span style={{ display: 'inline-flex', gap: 6, flex: '0 0 auto', width: 214, justifyContent: 'flex-end' }}>
+                <span style={{ display: 'inline-flex', gap: 6, flex: '0 0 auto', width: 290, justifyContent: 'flex-end' }}>
                   {b('complet', '🖨 Dossier complet', 'Toutes les pages du dossier d’implantation + annexes — aperçu A4 puis Enregistrer en PDF')}
                   {b('synthese', '🖨 1 page', 'Le dossier en une page A4 : identité, chiffres clés, financement, compte de résultat, photos')}
+                  {b('type', '🖨 Type', 'Le dossier type de première présentation au candidat : sans nom de lieu, sans étude de marché ni catalogue, avec l’exploitation sur 3 ans')}
                 </span>
               )
             })()}
