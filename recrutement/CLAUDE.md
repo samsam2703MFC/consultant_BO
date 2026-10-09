@@ -203,6 +203,22 @@
 - **Emplacements** = un onglet, deux vues (`VuesLieux`) : « Candidats par
   emplacement » (vue `locations`, ex-« Par localisation ») et « Gérer les
   emplacements » (vue `emplacements`).
+- **« Candidats par emplacement » = bascule ▤ Tableau · 🗺 Carte**
+  (`LieuxVues.tsx` ; décision client, oct. 2026, parmi cinq maquettes : tuiles,
+  tableau, matrice lieux × étapes, colonnes, carte, liste — « toggle avec
+  tableau et carte ». Les tuiles ont été retirées ; ne pas les recréer). Choix
+  retenu sur le poste (`localStorage` `crm.lieux.vue`). **Tableau** : une ligne
+  par lieu, colonnes FIXES (statut, en cours, barre « candidats par phase »,
+  le plus avancé, dernier mouvement, ✉, chevron), triée par nombre en cours ;
+  un clic la déplie sur ses candidats (`ParcoursLigne` + pastille module +
+  fraîcheur ; arrêtés barrés en fin) avec « Écrire aux N » et Archiver/Libérer.
+  Sous 900 px la ligne se replie (`.crm-ltab-*`, `styles.css`). **Carte** :
+  Leaflet + OSM, une pastille par lieu (`cd_opportunities.lat/lng`) — chiffre =
+  en cours, couleur = phase du plus avancé ; panneau du lieu choisi (ouvert
+  d'office sur le plus fourni) et liste de tous les lieux ; les lieux sans
+  coordonnées sont NOMMÉS sous la carte. Même source pour les deux : lieux
+  calculés dans App.tsx (`memeLieu`), gestes du lieu et pastille module passés
+  en props.
 - **Analyse** s'ouvre sur les six indicateurs (`Indicateurs`, seul contenu
   restant de `Dashboard.tsx`), route de tuile `#analyse/<tuile>`.
 - **Documents** : on y génère et on y classe ; les modèles se créent et se

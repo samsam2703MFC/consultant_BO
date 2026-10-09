@@ -38,7 +38,7 @@ const GUIDE: Group[] = [
     icon: '📍', title: 'Emplacements', view: 'locations',
     intro: "Deux vues du même onglet : qui vise quel lieu, et la gestion des lieux eux-mêmes.",
     items: [
-      { q: 'Où voir les candidats d’un emplacement ?', a: "Emplacements → « Candidats par emplacement » : une tuile par lieu, avec chaque candidat et son étape, « Écrire aux N candidats », Archiver ou Libérer le lieu.", where: 'Emplacements', kw: 'localisation lieu tuile candidats ecrire' },
+      { q: 'Où voir les candidats d’un emplacement ?', a: "Emplacements → « Candidats par emplacement » : au choix un Tableau (une ligne par lieu — statut, candidats en cours, répartition par phase, le plus avancé ; un clic la déplie sur ses candidats) ou une Carte (les lieux à leur place, un clic ouvre le lieu). « Écrire aux N candidats », Archiver ou Libérer le lieu.", where: 'Emplacements', kw: 'localisation lieu tableau carte candidats ecrire' },
       { q: 'Comment gérer les emplacements ?', a: "Emplacements → « Gérer les emplacements » : liste, fiche avec photo et études de marché, dossiers d'implantation (🖨 complet ou 1 page).", where: 'Emplacements → Gérer', kw: 'emplacements opportunites points vente photo archiver portail dossier' },
       { q: 'Comment retenir le candidat final d’un lieu ?', a: "Depuis sa fiche, « ★ Retenir pour <lieu> » : l'emplacement lui est attribué et archivé, les autres candidats du lieu sont prévenus (ou gardés ouverts, au choix).", where: 'Fiche → Retenir', kw: 'retenir attribuer emplacement final' },
     ],

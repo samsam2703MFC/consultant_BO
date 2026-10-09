@@ -9,6 +9,7 @@ import {
 import { dueLabel } from './Priority'
 import { ChoixLangue, LANGS, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
 import { TraductionsModele } from './Traductions'
+import { VueTableau, VueCarte, type Lieu } from './LieuxVues'
 import { ParcoursLigne } from './ParcoursLigne'
 import { FicheCandidat } from './FicheCandidat'
 import { ReconcileBlock } from './ReconcileBlock'
@@ -1808,6 +1809,11 @@ export default function App() {
    * liste, ce qui donne l'impression que l'écran se répare tout seul.
    * Une liste vide ENREGISTRÉE reste vide — c'est ainsi qu'on les éteint.
    */
+  // « Candidats par emplacement » : Tableau ou Carte, retenu sur ce poste.
+  const [vueLieux, setVueLieux] = useState<'tableau' | 'carte'>(() => {
+    try { return localStorage.getItem('crm.lieux.vue') === 'carte' ? 'carte' : 'tableau' } catch { return 'tableau' }
+  })
+  const choisirVueLieux = (v: 'tableau' | 'carte') => { setVueLieux(v); try { localStorage.setItem('crm.lieux.vue', v) } catch { /* navigation privée */ } }
   const phases = useMemo(
     () => normalizePhases(settings ? (settings.phases ?? []) : DEFAULT_PHASES, s.stages.length),
     [settings, s.stages.length],
@@ -2252,134 +2258,86 @@ export default function App() {
                 <h1 style={{ ...h1, marginBottom: 10 }}>Candidats par emplacement</h1>
                 <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '58ch' }}>Qui vise quel lieu, où en est chacun, et « Écrire aux N candidats » d'un emplacement. Les lieux eux-mêmes se gèrent dans « Gérer les emplacements ».</p>
               </div>
-              {/* 3 tuiles par ligne (demande client : colonnes ~30 % plus larges). */}
-              <div className="crm-loc-grid">
-                {(() => {
-                  // Buckets derived from the live emplacements (cd_opportunities) so
-                  // this view stays in sync with the « Emplacements » tab. Any
-                  // candidate whose zone matches no emplacement lands in « Non positionnés ».
-                  const KMAP: Record<string, { label: string; bg: string; fg: string }> = {
-                    avail: { label: 'Disponible', bg: '#F7EFE6', fg: '#6b4420' },
-                    prospect: { label: 'Prospection', bg: '#EFEDF6', fg: '#4B3F7A' },
-                    signed: { label: 'Bail signé', bg: '#E7F2EA', fg: '#1A6629' },
-                    works: { label: 'Travaux en cours', bg: '#F9EEF0', fg: ACCENT },
-                  }
-                  const withIdx = s.candidates.map((c, i) => ({ c, i }))
-                  // Un emplacement attribué est archivé pour les propositions, mais il
-                  // reste ICI : c'est là qu'on suit le candidat retenu.
-                  const cards = s.opportunities.filter((o) => !o.archived || o.assignedCandidateId).map((o) => {
-                    const name = oppName(o)
-                    const k = o.assignedCandidateId ? { label: `★ retenu(e) : ${o.assignedName || '—'}`, bg: '#E7F2EA', fg: '#1A6629' } : (KMAP[o.kind] ?? { label: o.kind, bg: '#F1ECE4', fg: '#8A847C' })
-                    // Correspondance tolérante (zoneKey) : « Tubize — » enregistré
-                    // hier rejoint bien la colonne « Tubize ».
-                    // Rattachement par identifiant d'abord (opp_id), puis libellé, puis ville.
-                    return { id: o.id, name, type: k.label, bg: k.bg, fg: k.fg, assigned: !!o.assignedCandidateId, meta: [o.surface, o.completion].filter(Boolean).join(' · '), list: withIdx.filter((x) => memeLieu(x.c, o)) }
-                  })
-                  // Les fiches sans emplacement ne s'affichent PAS ici (demande client) :
-                  // cet écran répond à « qui vise quel lieu ? », pas à « qui reste à placer ? ».
-                  const all = cards
-                  if (!all.length) return <div style={{ fontSize: '13.5px', color: '#B8B2A8', gridColumn: '1 / -1', padding: '8px 2px' }}>Aucun emplacement. Ajoutez-en dans « Gérer les emplacements ».</div>
-                  return all.map((z) => (
-                    <div key={z.name} className="crm-card" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: 20, boxShadow: '0 1px 2px rgba(28,59,46,.04)', transition: 'border-color .2s,box-shadow .25s' }}>
-                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>{z.name}</div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, minWidth: 0 }}><span title={z.type} style={{ fontSize: '11px', fontWeight: 600, color: z.fg, background: z.bg, borderRadius: 6, padding: '2px 8px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{z.type}</span>{z.meta && !z.assigned && <span style={{ fontSize: '11.5px', color: '#B8B2A8', whiteSpace: 'nowrap' }}>{z.meta}</span>}</div>
-                        </div>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
-                          {/* Archiver depuis ICI : l'emplacement se ferme là où
-                              on constate qu'il n'a plus de candidat, pas dans un
-                              autre onglet qu'il faut penser à aller chercher. */}
-                          {z.id > 0 && z.assigned && (
-                            <button title="Libérer cet emplacement — il redevient proposable aux candidats. Le dossier du candidat retenu n'est pas modifié."
-                              onClick={async (e) => {
-                                e.stopPropagation()
-                                if (!window.confirm(`Libérer l'emplacement « ${z.name} » ?\n\nIl redevient proposable à tous les candidats. Le dossier du candidat retenu n'est pas modifié : à vous de décider de sa suite.`)) return
-                                const ok = await libererOpportunity(z.id)
-                                if (!ok) { showFlash(false, `L'emplacement « ${z.name} » n'a pas pu être libéré.`); return }
-                                listOpportunities().then((o) => set({ opportunities: o }))
-                                showFlash(true, `Emplacement « ${z.name} » libéré — de nouveau proposé aux candidats.`)
-                              }}
-                              style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 8, padding: '5px 10px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>Libérer</button>
-                          )}
-                          {z.id > 0 && !z.assigned && (
-                            <button title="Archiver cet emplacement — il disparaît de cet écran et des listes de choix, sans rien supprimer."
-                              onClick={async (e) => {
-                                e.stopPropagation()
-                                if (!window.confirm(`Archiver l'emplacement « ${z.name} » ?\n\nIl disparaît de cet écran et des listes de choix. Les ${z.list.length} candidat(s) qui y sont rattachés ne sont pas modifiés. Réversible depuis l'onglet Emplacements.`)) return
-                                const ok = await archiveOpportunity(z.id, true)
-                                if (!ok) { showFlash(false, `L'emplacement « ${z.name} » n'a pas pu être archivé.`); return }
-                                listOpportunities().then((o) => set({ opportunities: o }))
-                                showFlash(true, `Emplacement « ${z.name} » archivé. Vous pouvez le rouvrir dans « Gérer les emplacements ».`)
-                              }}
-                              style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 8, padding: '5px 10px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>Archiver</button>
-                          )}
-                          <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, background: '#232220', color: '#FCFBF8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600 }}>{z.list.length}</span>
-                        </span>
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                        {z.list.map(({ c, i }) => {
-                          const sidx = clamp(c.stageIdx, N); const stg = s.stages[sidx]
-                          // Micro-modules demandés à l'étape courante : une seule
-                          // colonne d'icône (la première pastille, « +n » en info-bulle)
-                          // — même logique que les lignes du Suivi.
-                          const mods = stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled)
-                          const m0 = mods[0]
-                          const fid = m0 ? Number((m0.config as { formId?: number } | null)?.formId ?? 0) : 0
-                          const done = !!m0 && m0.moduleKey === 'questionnaire' && fid > 0 && !!c.email && answeredForms.has(`${c.email!.toLowerCase()}|${fid}`)
-                          // Un candidat sorti reste listé sur son emplacement —
-                          // c'est utile pour juger une zone — mais il ne doit
-                          // pas se lire comme un dossier vivant : fond rouge
-                          // pâle, nom barré, et le motif à la place de l'étape.
-                          const sorti = !!c.closed
-                          return (
-                            <div key={i} onClick={() => ouvrirParcours(i)} className="crm-row" style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', transition: 'background .18s', background: sorti ? '#FBF1F2' : undefined, boxShadow: sorti ? 'inset 3px 0 0 ' + ACCENT : undefined }}>
-                              <span style={{ ...avatar(i, 30), opacity: sorti ? 0.5 : 1 }}>{initials(c.name)}</span>
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ fontSize: '13.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: sorti ? ACCENT : undefined, textDecoration: sorti ? 'line-through' : undefined }}>{c.name}</div>
-                                <div style={{ fontSize: '11.5px', color: sorti ? ACCENT : '#8A847C', fontWeight: sorti ? 600 : undefined, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                  {sorti ? `Sorti${c.closureReason ? ' — ' + c.closureReason : ''}${c.closedDate ? ' · ' + c.closedDate : ''}` : stg.name}
-                                </div>
-                              </div>
-                              {/* Colonnes de largeur FIXE : badge de fraîcheur, icône module
-                                  puis badge d'étape restent alignés verticalement sur toutes les tuiles. */}
-                              <span style={{ width: 26, flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><FreshBadge c={c} /></span>
-                              <span style={{ width: 24, height: 24, flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                                {m0 && (
-                                  <span title={`${mods.map((m) => m.title).join(' · ')} — ${done ? 'validé par le candidat · voir ses réponses' : 'en attente'}${mods.length > 1 ? ` (+${mods.length - 1})` : ''}`}
-                                    onClick={done ? (e) => { e.stopPropagation(); void openAnswers(c.name, c.email ?? '', fid) } : undefined}
-                                    style={{ width: 24, height: 24, borderRadius: 7, background: done ? '#E7F2EA' : '#F1EFEA', border: '1px solid ' + (done ? 'rgba(26,102,41,.25)' : 'rgba(35,34,32,.1)'), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: done ? 'pointer' : 'default' }}>
-                                    {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 12, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(m0.moduleKey).icon}</span>}
-                                  </span>
-                                )}
-                              </span>
-                              <span title={stg.name} style={{ width: 46, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', fontSize: '11px', fontWeight: 700, color: '#5C5950', background: '#F1EFEA', border: '1px solid rgba(35,34,32,.08)', borderRadius: 999, padding: '3px 0' }}>{sidx + 1}/{N}</span>
-                            </div>
-                          )
-                        })}
-                        {z.list.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 10px' }}>Aucun candidat positionné.</div>}
-                      </div>
-                      {/* Informer tout l'emplacement d'un coup : c'est le geste
-                          qu'on vient faire ici (une ouverture, une séance
-                          d'information), et il n'existait nulle part. */}
-                      {(() => {
-                        // Le bouton annonce le nombre qu'il va RÉELLEMENT
-                        // toucher : les dossiers arrêtés sont écartés par
-                        // défaut dans le composeur (une case les ramène).
-                        const actifs = z.list.filter((x) => !x.c.closed)
-                        if (actifs.length === 0) return null
-                        return (
-                          <button onClick={() => setGroupe({ titre: z.name, fiches: z.list.map((x) => x.c) })}
-                            title={`Écrire aux ${actifs.length} candidats en cours de ${z.name} — e-mail ou SMS. Les dossiers arrêtés sont écartés par défaut.`}
-                            style={{ marginTop: 14, width: '100%', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                            ✉ Écrire aux {actifs.length} candidat{actifs.length > 1 ? 's' : ''}
-                          </button>
-                        )
-                      })()}
-                    </div>
-                  ))
-                })()}
+              {/* Deux lectures, une bascule (décision client, oct. 2026, parmi
+                  cinq maquettes) : le TABLEAU pour comparer les lieux d'un
+                  coup d'œil, la CARTE pour les voir à leur place. Le choix est
+                  retenu sur ce poste (préférence d'affichage, pas une donnée). */}
+              <div role="group" aria-label="Présentation" style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 999, padding: 3, marginBottom: 16 }}>
+                {([['tableau', '▤ Tableau'], ['carte', '🗺 Carte']] as const).map(([k, lbl]) => (
+                  <button key={k} type="button" onClick={() => choisirVueLieux(k)} aria-pressed={vueLieux === k}
+                    style={{ border: 'none', borderRadius: 999, padding: '7px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: vueLieux === k ? '#fff' : 'transparent', color: vueLieux === k ? '#232220' : '#8A847C', boxShadow: vueLieux === k ? '0 1px 3px rgba(35,34,32,.12)' : 'none' }}>{lbl}</button>
+                ))}
               </div>
+              {(() => {
+                const KMAP: Record<string, { label: string; bg: string; fg: string }> = {
+                  avail: { label: 'Disponible', bg: '#F7EFE6', fg: '#6b4420' },
+                  prospect: { label: 'Prospection', bg: '#EFEDF6', fg: '#4B3F7A' },
+                  signed: { label: 'Bail signé', bg: '#E7F2EA', fg: '#1A6629' },
+                  works: { label: 'Travaux en cours', bg: '#F9EEF0', fg: ACCENT },
+                }
+                const withIdx = s.candidates.map((c, i) => ({ c, i }))
+                // Un emplacement attribué est archivé pour les propositions, mais il
+                // reste ICI : c'est là qu'on suit le candidat retenu. Les fiches
+                // sans emplacement ne s'affichent pas (demande client) : l'écran
+                // répond à « qui vise quel lieu ? », pas à « qui reste à placer ? ».
+                // Rattachement par identifiant d'abord (opp_id), puis libellé, puis ville.
+                const lieux: Lieu[] = s.opportunities.filter((o) => !o.archived || o.assignedCandidateId).map((o) => {
+                  const k = o.assignedCandidateId ? { label: `★ retenu(e) : ${o.assignedName || '—'}`, bg: '#E7F2EA', fg: '#1A6629' } : (KMAP[o.kind] ?? { label: o.kind, bg: '#F1ECE4', fg: '#8A847C' })
+                  return { id: o.id, name: oppName(o), city: o.city, type: k.label, bg: k.bg, fg: k.fg, assigned: !!o.assignedCandidateId, meta: [o.surface, o.completion].filter(Boolean).join(' · '), lat: o.lat, lng: o.lng, list: withIdx.filter((x) => memeLieu(x.c, o)) }
+                })
+                if (!lieux.length) return <div style={{ fontSize: '13.5px', color: '#B8B2A8', padding: '8px 2px' }}>Aucun emplacement. Ajoutez-en dans « Gérer les emplacements ».</div>
+                // Micro-modules demandés à l'étape courante : une seule pastille
+                // (la première, « +n » en info-bulle), cliquable quand le
+                // questionnaire est rempli — même logique que les lignes du Suivi.
+                const pastilleModule = (c: Candidate) => {
+                  const sidx = clamp(c.stageIdx, N)
+                  const mods = stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled)
+                  const m0 = mods[0]
+                  if (!m0 || c.closed) return null
+                  const fid = Number((m0.config as { formId?: number } | null)?.formId ?? 0)
+                  const done = m0.moduleKey === 'questionnaire' && fid > 0 && !!c.email && answeredForms.has(`${c.email!.toLowerCase()}|${fid}`)
+                  return (
+                    <span title={`${mods.map((m) => m.title).join(' · ')} — ${done ? 'validé par le candidat · voir ses réponses' : 'en attente'}${mods.length > 1 ? ` (+${mods.length - 1})` : ''}`}
+                      onClick={done ? (e) => { e.stopPropagation(); void openAnswers(c.name, c.email ?? '', fid) } : undefined}
+                      style={{ width: 24, height: 24, borderRadius: 7, background: done ? '#E7F2EA' : '#F1EFEA', border: '1px solid ' + (done ? 'rgba(26,102,41,.25)' : 'rgba(35,34,32,.1)'), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: done ? 'pointer' : 'default' }}>
+                      {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 12, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(m0.moduleKey).icon}</span>}
+                    </span>
+                  )
+                }
+                // Archiver / Libérer depuis ICI : l'emplacement se ferme là où l'on
+                // constate qu'il n'a plus de candidat.
+                const petitBtn: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 8, padding: '6px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+                const actionsLieu = (z: Lieu) => z.id <= 0 ? null : z.assigned ? (
+                  <button type="button" style={petitBtn} title="Libérer cet emplacement — il redevient proposable aux candidats. Le dossier du candidat retenu n'est pas modifié."
+                    onClick={async (e) => {
+                      e.stopPropagation()
+                      if (!window.confirm(`Libérer l'emplacement « ${z.name} » ?\n\nIl redevient proposable à tous les candidats. Le dossier du candidat retenu n'est pas modifié : à vous de décider de sa suite.`)) return
+                      const ok = await libererOpportunity(z.id)
+                      if (!ok) { showFlash(false, `L'emplacement « ${z.name} » n'a pas pu être libéré.`); return }
+                      listOpportunities().then((o) => set({ opportunities: o }))
+                      showFlash(true, `Emplacement « ${z.name} » libéré — de nouveau proposé aux candidats.`)
+                    }}>Libérer</button>
+                ) : (
+                  <button type="button" style={petitBtn} title="Archiver cet emplacement — il disparaît de cet écran et des listes de choix, sans rien supprimer."
+                    onClick={async (e) => {
+                      e.stopPropagation()
+                      if (!window.confirm(`Archiver l'emplacement « ${z.name} » ?\n\nIl disparaît de cet écran et des listes de choix. Les ${z.list.length} candidat(s) qui y sont rattachés ne sont pas modifiés. Réversible depuis l'onglet Emplacements.`)) return
+                      const ok = await archiveOpportunity(z.id, true)
+                      if (!ok) { showFlash(false, `L'emplacement « ${z.name} » n'a pas pu être archivé.`); return }
+                      listOpportunities().then((o) => set({ opportunities: o }))
+                      showFlash(true, `Emplacement « ${z.name} » archivé. Vous pouvez le rouvrir dans « Gérer les emplacements ».`)
+                    }}>Archiver</button>
+                )
+                const pp = {
+                  lieux, stages: s.stages, phases,
+                  onOuvrir: (i: number) => ouvrirParcours(i),
+                  onEcrire: (l: Lieu) => setGroupe({ titre: l.name, fiches: l.list.map((x) => x.c) }),
+                  fresh: (c: Candidate) => <FreshBadge c={c} />,
+                  module: pastilleModule,
+                  actions: actionsLieu,
+                }
+                return vueLieux === 'carte' ? <VueCarte {...pp} /> : <VueTableau {...pp} />
+              })()}
             </div>
           )}
 

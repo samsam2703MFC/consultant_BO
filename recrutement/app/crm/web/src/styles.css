@@ -324,3 +324,23 @@ button, input, select, textarea { font-family: inherit; }
   body.dos-open .dos-page:last-child { break-after: auto; page-break-after: auto; }
   body.dos-open { background: #fff !important; }
 }
+
+/* « Candidats par emplacement » — tableau (LieuxVues.tsx). Sous 900 px la
+   ligne d'un lieu se replie : nom, nombre, ✉ et chevron en haut ; statut et
+   mouvement ; la barre des phases et le plus avancé en pleine largeur. */
+@media (max-width: 900px) {
+  .crm-ltab-tete { display: none !important; }
+  .crm-ltab-row { flex-wrap: wrap; row-gap: 8px; padding: 12px 14px !important; }
+  .crm-ltab-nom { flex: 1 1 calc(100% - 140px) !important; }
+  .crm-ltab-nb { order: 1; width: 40px !important; }
+  .crm-ltab-row > button { order: 2; }
+  .crm-ltab-chev { order: 3; }
+  .crm-ltab-statut { order: 4; }
+  .crm-ltab-mvt { order: 5; width: auto !important; }
+  .crm-ltab-phases { order: 6; flex: 1 1 100% !important; }
+  .crm-ltab-tetec { order: 7; flex: 1 1 100% !important; width: auto !important; }
+  .crm-ltab-detail { padding: 2px 10px 12px !important; }
+  .crm-ltab-cand { flex-wrap: wrap; row-gap: 6px; column-gap: 8px !important; }
+  .crm-ltab-cnom { width: auto !important; flex: 1 1 calc(100% - 72px) !important; }
+  .crm-ltab-cligne { order: 3; flex: 1 1 100% !important; }
+}
