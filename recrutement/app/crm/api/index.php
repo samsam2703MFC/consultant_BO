@@ -1244,6 +1244,11 @@ function opp_ensure_market_columns(): void
         // parce que pris » de « fermé parce que plus disponible ».
         $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'assigned_candidate_id'")->fetch();
         if (!$has) db()->exec('ALTER TABLE cd_opportunities ADD COLUMN assigned_candidate_id INT NULL, ADD COLUMN assigned_at DATETIME NULL');
+        // Coordonnées (cartes du CRM et de la page franchise) : la migration
+        // landing-map.sql n'a pas toujours été passée — sans elles, la carte de
+        // « Candidats par emplacement » ne peut rien placer.
+        $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'lat'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE cd_opportunities ADD COLUMN lat DECIMAL(9,6) NULL, ADD COLUMN lng DECIMAL(9,6) NULL');
     } catch (Throwable $e) { /* privilèges/absence : dégradation propre */ }
 }
 
@@ -1415,6 +1420,7 @@ function opp_has_landing_flag(): bool
 /** Les colonnes lat/lng existent-elles ? (migration landing-map.sql passée) */
 function opp_has_map_columns(): bool
 {
+    opp_ensure_market_columns();                    // les crée au besoin
     static $has = null;
     if ($has === null) {
         try { $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'lat'")->fetch(); }
@@ -7988,10 +7994,11 @@ function geo_ensure_cache(): void
  * ['lat','lng'] ou null. $live autorise (ou non) l'appel réseau : les vues
  * passent un budget de géocodages neufs par requête pour rester réactives.
  */
-function geo_lookup(string $q, bool $live, ?bool &$wasLive = null): ?array
+function geo_lookup(string $q, bool $live, ?bool &$wasLive = null, ?bool &$panne = null): ?array
 {
     static $lastLive = 0.0;
     $wasLive = false;
+    $panne = false;
     $q = mb_substr(trim(preg_replace('/\s+/', ' ', $q)), 0, 190);
     if ($q === '') return null;
     geo_ensure_cache();
@@ -8008,14 +8015,18 @@ function geo_lookup(string $q, bool $live, ?bool &$wasLive = null): ?array
     $wait = 1.05 - (microtime(true) - $lastLive);
     if ($wait > 0) usleep((int) ($wait * 1000000));
     $lastLive = microtime(true);
-    $url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=be&q=' . rawurlencode($q);
+    // NOMINATIM_BASE : faux serveur pour les tests locaux (comme META_GRAPH_BASE).
+    $url = rtrim(getenv('NOMINATIM_BASE') ?: 'https://nominatim.openstreetmap.org', '/') . '/search?format=json&limit=1&countrycodes=be&q=' . rawurlencode($q);
     $ctx = stream_context_create(['http' => ['timeout' => 6, 'header' => "User-Agent: AtelierBy-CRM/1.0 (recrutement@atelierby.be)\r\n"]]);
     $lat = null; $lng = null; $ok = 0;
     try {
         $raw = @file_get_contents($url, false, $ctx);
         $d = $raw ? json_decode($raw, true) : null;
-        if (is_array($d) && isset($d[0]['lat'], $d[0]['lon'])) { $lat = (float) $d[0]['lat']; $lng = (float) $d[0]['lon']; $ok = 1; }
-    } catch (Throwable $e) { /* réseau : on mettra ok=0 en cache */ }
+        // Réseau coupé ou réponse illisible : RIEN en cache — mémoriser « pas
+        // trouvé » ici rendrait l'adresse introuvable pour toujours.
+        if (!is_array($d)) { $panne = true; return null; }
+        if (isset($d[0]['lat'], $d[0]['lon'])) { $lat = (float) $d[0]['lat']; $lng = (float) $d[0]['lon']; $ok = 1; }
+    } catch (Throwable $e) { $panne = true; return null; }
     try {
         db()->prepare('INSERT IGNORE INTO crm_geo_cache (query, lat, lng, ok) VALUES (?,?,?,?)')->execute([$q, $lat, $lng, $ok]);
     } catch (Throwable $e) { /* cache best-effort */ }
@@ -8047,6 +8058,95 @@ function geo_distance_km(float $lat1, float $lng1, float $lat2, float $lng2): fl
     $dLat = deg2rad($lat2 - $lat1); $dLng = deg2rad($lng2 - $lng1);
     $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
     return $R * 2 * atan2(sqrt($a), sqrt(1 - $a));
+}
+
+/**
+ * Les requêtes à essayer pour situer un emplacement — PAR LE CODE POSTAL
+ * d'abord (demande client, oct. 2026) : « 1480, Belgique », la requête même qui
+ * situe les candidats dans l'analyse de campagne (cache partagé). Puis code
+ * postal + ville ; et seulement sans résultat : la ville (qui peut être une
+ * province : « VLAAMS BRABANT », « Province d'Anvers », écrite aussi avec des
+ * traits d'union), enfin l'adresse.
+ */
+function opp_geo_requetes(string $city, string $zip, string $spot): array
+{
+    $city = trim(preg_replace('/^\s*province\s+d[eu\'’]?\s*/iu', '', $city));
+    $zip = trim(preg_replace('/\s+/', '', $zip)); $spot = trim($spot);
+    $q = [];
+    if ($zip !== '') $q[] = $zip . ', Belgique';
+    if ($zip !== '' && $city !== '') $q[] = $zip . ' ' . $city . ', Belgique';
+    if ($city !== '') $q[] = $city . ', Belgique';
+    if (preg_match('/\s/', $city)) $q[] = preg_replace('/\s+/', '-', $city) . ', Belgique';
+    if ($spot !== '') $q[] = implode(', ', array_filter([$spot, trim($zip . ' ' . $city)])) . ', Belgique';
+    return array_values(array_unique($q));
+}
+
+/**
+ * Position d'un emplacement (cache d'abord) ; $budget = appels réseau encore
+ * permis. $complet = toutes les requêtes ont été tranchées (cache ou réseau) :
+ * faux quand le budget a manqué — « pas trouvé » ne veut alors rien dire.
+ */
+function opp_geo_trouver(string $city, string $zip, string $spot, int &$budget, ?bool &$complet = null, ?bool &$panne = null): ?array
+{
+    $complet = true;
+    $panne = false;
+    foreach (opp_geo_requetes($city, $zip, $spot) as $q) {
+        $vivant = false; $coupe = false;
+        $pos = geo_lookup($q, $budget > 0, $vivant, $coupe);
+        if ($vivant) $budget--;
+        if ($pos) return $pos;
+        // Réseau coupé : on ne sait rien, et inutile d'insister sur ce passage.
+        if ($coupe) { $complet = false; $panne = true; return null; }
+        // Ni en cache ni appelée (budget épuisé) : la question reste ouverte.
+        if (!$vivant && $budget <= 0 && !geo_en_cache($q)) $complet = false;
+    }
+    return null;
+}
+
+/** Cette requête a-t-elle déjà une réponse en cache (trouvée ou non) ? */
+function geo_en_cache(string $q): bool
+{
+    $q = mb_substr(trim(preg_replace('/\s+/', ' ', $q)), 0, 190);
+    try {
+        $st = db()->prepare('SELECT 1 FROM crm_geo_cache WHERE query = ?');
+        $st->execute([$q]);
+        return (bool) $st->fetchColumn();
+    } catch (Throwable $e) { return false; }
+}
+
+/**
+ * Situe sur la carte les emplacements sans coordonnées (OpenStreetMap /
+ * Nominatim, sans clé — la recherche Google de « Gérer les emplacements »
+ * demande une clé que tout le monde n'a pas) et ENREGISTRE lat/lng : la carte
+ * du CRM et celle de la page franchise en profitent. Jamais par-dessus des
+ * coordonnées saisies. Budgeté (Nominatim : 1 requête/s) : `pending` > 0 → le
+ * navigateur rappelle.
+ */
+function opp_geocoder(int $budget = 8): array
+{
+    if (!opp_has_map_columns()) return ['ok' => false, 'error' => 'no_columns', 'trouves' => [], 'introuvables' => [], 'pending' => 0];
+    $rows = db()->query('SELECT id, city, spot, postal_code FROM cd_opportunities WHERE (lat IS NULL OR lng IS NULL) AND (archived = 0 OR assigned_candidate_id IS NOT NULL) ORDER BY id')->fetchAll();
+    $trouves = []; $introuvables = []; $pending = 0; $pannes = 0;
+    foreach ($rows as $o) {
+        $nom = trim((string) $o['city'] . ((string) $o['spot'] !== '' ? ' — ' . $o['spot'] : ''));
+        $complet = true; $panne = false;
+        $pos = opp_geo_trouver((string) $o['city'], (string) ($o['postal_code'] ?? ''), (string) $o['spot'], $budget, $complet, $panne);
+        if ($panne) { $pannes++; break; }               // le service ne répond pas : on s'arrête là
+        if ($pos) {
+            db()->prepare('UPDATE cd_opportunities SET lat = ?, lng = ? WHERE id = ? AND (lat IS NULL OR lng IS NULL)')
+                ->execute([round($pos['lat'], 6), round($pos['lng'], 6), (int) $o['id']]);
+            $trouves[] = ['id' => (int) $o['id'], 'name' => $nom, 'lat' => $pos['lat'], 'lng' => $pos['lng']];
+        } elseif (!$complet) {
+            $pending++;                                  // budget épuisé avant d'avoir tout essayé
+        } else {
+            $introuvables[] = $nom;
+        }
+    }
+    if ($trouves) audit_log('opportunities_geocoded', 'opportunity', '', ['n' => count($trouves)]);
+    // Service muet : dit comme tel (le navigateur ne relance pas, et personne ne
+    // croit à des codes postaux faux).
+    if ($pannes && !$trouves) return ['ok' => false, 'error' => 'reseau', 'trouves' => [], 'introuvables' => [], 'pending' => 0];
+    return ['ok' => true, 'trouves' => $trouves, 'introuvables' => $introuvables, 'pending' => $pannes ? 1 : $pending];
 }
 
 function campaign_row(array $r): array
@@ -10824,6 +10924,18 @@ try {
     }
 
     /* --- emplacements / opportunités d'ouverture (cd_opportunities) --- */
+    // Situer les emplacements sans coordonnées (carte « Candidats par
+    // emplacement ») — et une adresse précise pour le bouton « 📍 Localiser ».
+    if ($method === 'POST' && $path === '/opportunities/geocode') {
+        out(opp_geocoder());
+    }
+    if ($method === 'POST' && $path === '/geo/lieu') {
+        $b = body();
+        $budget = 4;
+        $pos = opp_geo_trouver((string) ($b['city'] ?? ''), (string) ($b['postalCode'] ?? ''), (string) ($b['spot'] ?? ''), $budget);
+        if (!$pos) out(['ok' => false, 'error' => 'introuvable'], 404);
+        out(['ok' => true, 'lat' => round($pos['lat'], 6), 'lng' => round($pos['lng'], 6)]);
+    }
     if ($method === 'GET' && $path === '/opportunities') {
         out(['opportunities' => opps_all()]);
     }

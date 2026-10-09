@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   listOpportunities, saveOpportunity, archiveOpportunity, libererOpportunity, deleteOpportunity,
   uploadOpportunityPhoto, uploadOpportunityMarketFile, clearOpportunityMarketFile,
-  getSettings, listImplantations, getImplantation, type Opportunity, type OppKind, type ImplListItem, type Implantation,
+  getSettings, listImplantations, getImplantation, localiserLieu, type Opportunity, type OppKind, type ImplListItem, type Implantation,
 } from './api'
 import AddressAutocomplete from './AddressAutocomplete'
 import DossierImpl from './DossierImpl'
@@ -60,6 +60,9 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
   const [fullFile, setFullFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [mapsKey, setMapsKey] = useState<string>('')
+  // « 📍 Localiser » : coordonnées tirées du code postal (OpenStreetMap, sans clé).
+  const [locMsg, setLocMsg] = useState<{ ok: boolean; t: string } | null>(null)
+  const [locBusy, setLocBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   // Les deux listes se rechargent ENSEMBLE : après une création, la fiche
@@ -72,8 +75,8 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
 
   const set = (patch: Partial<Opportunity>) => setEditing((e) => (e ? { ...e, ...patch } : e))
   const resetFiles = () => { setPhotoFile(null); setPreFile(null); setFullFile(null) }
-  const openNew = () => { setEditing(emptyOpp()); resetFiles() }
-  const openEdit = (o: Opportunity) => { setEditing({ ...o }); resetFiles() }
+  const openNew = () => { setEditing(emptyOpp()); resetFiles(); setLocMsg(null) }
+  const openEdit = (o: Opportunity) => { setEditing({ ...o }); resetFiles(); setLocMsg(null) }
   const close = () => { setEditing(null); resetFiles() }
 
   const save = async () => {
@@ -285,8 +288,24 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
               <Field label="Latitude (carte du site)"><input type="number" step="any" style={input} value={editing.lat ?? ''} onChange={(e) => set({ lat: e.target.value === '' ? null : parseFloat(e.target.value) })} placeholder="ex. 50.5981" /></Field>
               <Field label="Longitude (carte du site)"><input type="number" step="any" style={input} value={editing.lng ?? ''} onChange={(e) => set({ lng: e.target.value === '' ? null : parseFloat(e.target.value) })} placeholder="ex. 4.3285" /></Field>
             </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
+              <button type="button" disabled={locBusy || !((editing.postalCode ?? '').trim() || (editing.city ?? '').trim())}
+                title="Remplit la latitude et la longitude à partir du code postal (à défaut, de la ville) — OpenStreetMap, sans clé Google."
+                onClick={async () => {
+                  setLocBusy(true); setLocMsg(null)
+                  const p = await localiserLieu({ city: editing.city ?? '', postalCode: editing.postalCode ?? '', spot: editing.spot ?? '' })
+                  setLocBusy(false)
+                  if (!p) { setLocMsg({ ok: false, t: 'Introuvable : vérifiez le code postal (ou la ville).' }); return }
+                  setEditing((e) => e && { ...e, lat: p.lat, lng: p.lng })
+                  setLocMsg({ ok: true, t: `Situé : ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)} — enregistrez pour le garder.` })
+                }}
+                style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: locBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: locBusy ? 0.6 : 1 }}>
+                {locBusy ? 'Localisation…' : '📍 Localiser par le code postal'}
+              </button>
+              {locMsg && <span style={{ fontSize: '12px', fontWeight: 500, color: locMsg.ok ? '#1A6629' : '#9B2C2C' }}>{locMsg.t}</span>}
+            </div>
             <p style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 0 0', lineHeight: 1.5 }}>
-              Recherchez l'adresse ci-dessus via Google pour remplir automatiquement la latitude et la longitude — l'emplacement apparaît alors en épingle sur la carte de la page franchise. Vous pouvez aussi les saisir à la main.
+              « 📍 Localiser par le code postal » remplit la latitude et la longitude (sans clé Google) ; la recherche d'adresse Google ci-dessus le fait aussi quand une clé est configurée. L'emplacement apparaît alors sur la carte « Candidats par emplacement » et sur celle de la page franchise. Vous pouvez aussi les saisir à la main.
               {editing.lat != null && editing.lng != null && (
                 <> <a href={`https://www.google.com/maps/search/?api=1&query=${editing.lat},${editing.lng}`} target="_blank" rel="noreferrer" style={{ color: ACCENT, fontWeight: 600 }}>Voir sur Google Maps ↗</a></>
               )}

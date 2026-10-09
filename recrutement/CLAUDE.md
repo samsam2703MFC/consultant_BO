@@ -216,7 +216,25 @@
   Leaflet + OSM, une pastille par lieu (`cd_opportunities.lat/lng`) — chiffre =
   en cours, couleur = phase du plus avancé ; panneau du lieu choisi (ouvert
   d'office sur le plus fourni) et liste de tous les lieux ; les lieux sans
-  coordonnées sont NOMMÉS sous la carte. Même source pour les deux : lieux
+  coordonnées sont NOMMÉS sous la carte.
+- **Coordonnées des emplacements PAR LE CODE POSTAL** (client : « le faire via
+  le code postal » — la recherche Google de « Gérer les emplacements » exige une
+  clé Maps, absente en production : aucun lieu n'avait de lat/lng). Ouvrir la
+  Carte appelle `POST /opportunities/geocode` (`opp_geocoder`) : chaque lieu
+  sans lat/lng est cherché chez OpenStreetMap/Nominatim (`geo_lookup`, cache
+  `crm_geo_cache`, 1 requête/s, budget 8 par appel, `pending` → le navigateur
+  rappelle) par `opp_geo_requetes` : « 1480, Belgique » (la requête qui situe
+  déjà les candidats de l'analyse de campagne — cache partagé), puis code
+  postal + ville, puis ville (province comprise, « VLAAMS BRABANT » →
+  « VLAAMS-BRABANT »), puis l'adresse. Les coordonnées trouvées sont
+  ENREGISTRÉES (carte de la page franchise comprise), jamais par-dessus une
+  saisie. Introuvables : nommés (« ajoutez ou corrigez le code postal ») ;
+  service muet : `error: 'reseau'`, et rien n'est mis en cache (un échec
+  réseau mémorisé rendait l'adresse introuvable pour toujours). Fiche d'un
+  emplacement : « 📍 Localiser par le code postal » (`POST /geo/lieu`, même
+  règle) remplit lat/lng avant « Enregistrer ». Colonnes lat/lng créées par
+  `opp_ensure_market_columns` si la migration landing-map.sql manque. Tests :
+  `NOMINATIM_BASE` vers un faux serveur. Même source pour les deux : lieux
   calculés dans App.tsx (`memeLieu`), gestes du lieu et pastille module passés
   en props.
 - **Analyse** s'ouvre sur les six indicateurs (`Indicateurs`, seul contenu

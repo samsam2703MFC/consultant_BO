@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { Candidate, Phase, Stage } from './data'
+import type { GeocodeBilan } from './api'
 import { AV, bouge, clamp, initials, phaseInk } from './data'
 import { ParcoursLigne } from './ParcoursLigne'
 
@@ -207,7 +208,10 @@ export function VueTableau({ lieux, stages, phases, onOuvrir, onEcrire, fresh, m
 
 /* ---------- Carte + panneau ---------- */
 
-export function VueCarte({ lieux, stages, phases, onOuvrir, onEcrire, fresh, module, actions }: P) {
+export function VueCarte({ lieux, stages, phases, onOuvrir, onEcrire, fresh, module, actions, onLocaliser }: P & {
+  /** Situe (et enregistre) les emplacements sans coordonnées, puis rafraîchit les lieux. */
+  onLocaliser?: () => Promise<GeocodeBilan | null>
+}) {
   const N = stages.length
   const ref = useRef<HTMLDivElement>(null)
   const carte = useRef<L.Map | null>(null)
@@ -217,6 +221,30 @@ export function VueCarte({ lieux, stages, phases, onOuvrir, onEcrire, fresh, mod
   // Ouvert d'office sur le lieu le plus fourni : un panneau vide n'apprend rien.
   const [sel, setSel] = useState<number | null>(() => [...lieux].sort((a, b) => ouverts(b).length - ouverts(a).length)[0]?.id ?? null)
   const cadre = places.map((l) => `${l.id}:${l.lat}:${l.lng}`).join('|')
+  // Les emplacements sans coordonnées sont situés d'office à l'ouverture de la
+  // carte, PAR LEUR CODE POSTAL (demande client), à défaut leur ville —
+  // OpenStreetMap, sans clé : la recherche Google de « Gérer les emplacements »
+  // exige une clé que le CRM n'a pas toujours. Une fois par ouverture ;
+  // passages enchaînés tant que le serveur en a encore à situer.
+  const [loc, setLoc] = useState<{ enCours: boolean; trouves: number; introuvables: string[]; erreur?: boolean } | null>(null)
+  const lance = useRef(false)
+  useEffect(() => {
+    if (lance.current || !onLocaliser || !sansGps.length) return
+    lance.current = true
+    void (async () => {
+      setLoc({ enCours: true, trouves: 0, introuvables: [] })
+      let trouves = 0; let introuvables: string[] = []
+      for (let passe = 0; passe < 8; passe++) {
+        const r = await onLocaliser()
+        if (!r || !r.ok) { setLoc({ enCours: false, trouves, introuvables, erreur: true }); return }
+        trouves += r.trouves.length; introuvables = r.introuvables
+        setLoc({ enCours: r.pending > 0, trouves, introuvables })
+        if (r.pending <= 0) return
+      }
+      setLoc((x) => x && { ...x, enCours: false })
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   useEffect(() => {
     if (!ref.current || carte.current) return
     carte.current = L.map(ref.current, { scrollWheelZoom: false })
@@ -258,7 +286,9 @@ export function VueCarte({ lieux, stages, phases, onOuvrir, onEcrire, fresh, mod
         <div style={{ position: 'absolute', left: 12, bottom: 12, right: 12, zIndex: 500, display: 'flex', justifyContent: 'flex-start', pointerEvents: 'none' }}>
           <div style={{ background: 'rgba(255,255,255,.94)', borderRadius: 10, padding: '7px 10px', fontSize: 11.5, color: MUT, lineHeight: 1.5 }}>
             Chiffre = candidats en cours · couleur = phase du plus avancé{phases.length > 0 && <> · <LegendePhases phases={phases} /></>}
-            {sansGps.length > 0 && <div style={{ color: '#B4690E' }}>Pas sur la carte (coordonnées manquantes) : {sansGps.map((l) => l.name).join(', ')} — à compléter dans « Gérer les emplacements ».</div>}
+            {loc?.enCours && <div style={{ color: INK, fontWeight: 600 }}>📍 Localisation des emplacements sur la carte…{loc.trouves ? ` ${loc.trouves} placé${loc.trouves > 1 ? 's' : ''}` : ''}</div>}
+            {!loc?.enCours && loc?.erreur && <div style={{ color: '#9B2C2C' }}>La localisation automatique n'a pas répondu — réessayez plus tard.</div>}
+            {!loc?.enCours && sansGps.length > 0 && <div style={{ color: '#B4690E' }}>Pas sur la carte : {sansGps.map((l) => l.name).join(', ')} — {loc && !loc.erreur ? 'introuvables : ajoutez ou corrigez le code postal' : 'coordonnées manquantes'} dans « Gérer les emplacements » (« 📍 Localiser par le code postal »).</div>}
           </div>
         </div>
       </div>

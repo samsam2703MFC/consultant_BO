@@ -792,6 +792,20 @@ export async function deleteSiteVideo(id: number): Promise<{ ok: boolean; error?
 }
 
 // ---- Emplacements / opportunités (cd_opportunities) ----
+/** Bilan de `POST /opportunities/geocode` : emplacements situés (et enregistrés), introuvables, restants. */
+export type GeocodeBilan = { ok: boolean; trouves: { id: number; name: string; lat: number; lng: number }[]; introuvables: string[]; pending: number; error?: string }
+/** Situe les emplacements sans coordonnées (OpenStreetMap, sans clé) et les enregistre. */
+export async function geocodeOpportunities(): Promise<GeocodeBilan | null> {
+  try { const r = await apiFetch('/opportunities/geocode', { method: 'POST' }); return r.ok ? await r.json() : null } catch { return null }
+}
+/** Coordonnées d'une adresse (ville, code postal, rue) — bouton « 📍 Localiser ». null = introuvable. */
+export async function localiserLieu(p: { city: string; postalCode?: string; spot?: string }): Promise<{ lat: number; lng: number } | null> {
+  try {
+    const r = await apiFetch('/geo/lieu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) })
+    const d = r.ok ? await r.json() : null
+    return d?.ok ? { lat: Number(d.lat), lng: Number(d.lng) } : null
+  } catch { return null }
+}
 export async function listOpportunities(): Promise<Opportunity[]> {
   try {
     const r = await apiFetch('/opportunities')
