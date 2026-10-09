@@ -2067,39 +2067,49 @@ export async function metaLierLead(leadId: string, email: string): Promise<boole
   } catch { return false }
 }
 
-/* --- monday.com : le tableau où les leads Facebook ont été recueillis ------ */
-/** Rôles qu'une colonne du tableau peut tenir (une colonne = un rôle). */
-export const MONDAY_ROLES = [
-  ['email', 'E-mail'], ['phone', 'Téléphone'], ['prenom', 'Prénom'], ['nom', 'Nom'], ['cp', 'Code postal'], ['ville', 'Ville'],
-  ['emplacement', 'Emplacement souhaité'], ['formulaire', 'Formulaire'], ['campagne', 'Campagne'], ['plateforme', 'Plateforme / source'],
-  ['leadId', 'N° de lead Facebook'], ['date', 'Date de la demande'],
-] as const
-export type MondayRole = typeof MONDAY_ROLES[number][0]
-export type MondayBilan = {
-  ok: boolean; error?: string | null; at?: string; tableau?: string; elements?: number; lus?: number
-  crees?: number; completes?: number; dejaSuivis?: number; sansEmail?: number; effaces?: number; erreurs?: number; tronque?: boolean
+/* --- Fichier de leads exporté de Meta (plus de 90 jours) ------------------- */
+export type MetaFichierBilan = {
+  ok: boolean; error?: string | null
+  lus?: number; crees?: number; existants?: number; sansEmail?: number; deja?: number; erreurs?: number; sansId?: number
 }
-/** État de la connexion — jamais le jeton. */
-export type MondayEtat = {
-  ok: boolean; error?: string; configured?: boolean; boardId?: string; boardName?: string
-  map?: Partial<Record<MondayRole, string>> | null; last?: MondayBilan | null
-  compte?: string; boards?: { id: string; name: string; items: number }[]
-  columns?: { id: string; title: string; type: string }[]
-  exemples?: { nom: string; email: string; emailLu: string; emailOu?: string; phone: string; lieu: string; arrivee: string | null; reponses: number }[]
-}
-async function mondayAppel(chemin: string, corps?: unknown): Promise<MondayEtat> {
+/** Lignes du fichier (en-tête → valeur), 500 au plus par appel. */
+export async function metaFichier(lignes: Record<string, string>[], silencieux: boolean): Promise<MetaFichierBilan> {
   try {
-    const r = corps === undefined ? await apiFetch(chemin)
-      : await apiFetch(chemin, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
+    const r = await apiFetch('/meta/fichier', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lignes, silencieux }) })
     const d = await r.json().catch(() => null)
     return d && typeof d.ok === 'boolean' ? d : { ok: false, error: `Réponse illisible (HTTP ${r.status}).` }
   } catch { return { ok: false, error: 'Connexion impossible.' } }
 }
-export const mondayEtat = () => mondayAppel('/monday')
-/** Jeton vide = celui enregistré (relit les tableaux). */
-export const mondayConnect = (token: string) => mondayAppel('/monday/connect', { token })
-export const mondayBoard = (boardId: string, map?: Partial<Record<MondayRole, string>>) => mondayAppel('/monday/board', map ? { boardId, map } : { boardId })
-export const mondayDisconnect = () => mondayAppel('/monday/disconnect', {})
-export async function mondayRecuperer(): Promise<MondayBilan & { last?: MondayBilan | null }> {
-  return (await mondayAppel('/monday/recuperer', {})) as MondayBilan & { last?: MondayBilan | null }
+/**
+ * Lit un fichier de leads exporté de Meta. Meta le donne en UTF-16 séparé par
+ * des tabulations (Gestionnaire de publicités), parfois en UTF-8 à virgules ou
+ * points-virgules (Espace Prospects, ou réenregistré par Excel) : l'encodage
+ * se lit à la marque d'ordre (BOM), le séparateur à l'en-tête.
+ */
+export function lireFichierLeads(buf: ArrayBuffer): { colonnes: string[]; lignes: Record<string, string>[] } {
+  const o = new Uint8Array(buf)
+  const enc = o[0] === 0xff && o[1] === 0xfe ? 'utf-16le' : o[0] === 0xfe && o[1] === 0xff ? 'utf-16be'
+    // UTF-16 sans marque : un octet nul sur deux.
+    : o.length > 3 && o[1] === 0 && o[3] === 0 ? 'utf-16le' : 'utf-8'
+  const texte = new TextDecoder(enc).decode(buf).replace(/^﻿/, '')
+  const premiere = texte.split(/\r?\n/, 1)[0] ?? ''
+  const sep = [('\t'), ';', ','].map((c) => [c, premiere.split(c).length] as const).sort((a, b) => b[1] - a[1])[0][0]
+  // Découpage RFC 4180 : guillemets, guillemets doublés, retours à la ligne cités.
+  const rangs: string[][] = []
+  let champ = '', rang: string[] = [], cite = false
+  for (let i = 0; i < texte.length; i++) {
+    const ch = texte[i]
+    if (cite) {
+      if (ch === '"') { if (texte[i + 1] === '"') { champ += '"'; i++ } else cite = false } else champ += ch
+    } else if (ch === '"' && champ === '') cite = true
+    else if (ch === sep) { rang.push(champ); champ = '' }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && texte[i + 1] === '\n') i++
+      rang.push(champ); champ = ''; if (rang.some((x) => x.trim() !== '')) rangs.push(rang); rang = []
+    } else champ += ch
+  }
+  rang.push(champ); if (rang.some((x) => x.trim() !== '')) rangs.push(rang)
+  const colonnes = (rangs.shift() ?? []).map((c) => c.trim())
+  const lignes = rangs.map((r) => Object.fromEntries(colonnes.map((c, i) => [c, (r[i] ?? '').trim()])))
+  return { colonnes, lignes }
 }

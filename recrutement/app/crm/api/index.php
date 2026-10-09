@@ -2645,186 +2645,6 @@ function meta_appel_franchise(string $route, array $corps): array
     return $d;
 }
 
-/* =====================================================================
- * monday.com — le tableau où le client a recueilli ses leads Facebook
- * (intégration Facebook Lead Ads → monday) avant le CRM. C'est là que se
- * trouvent les e-mails des leads arrivés ici « sans e-mail », et ceux de plus
- * de 90 jours que Meta ne rend plus. Le CRM LIT le tableau avec le jeton API
- * personnel du client (crm_settings.monday_token, jamais renvoyé au
- * navigateur) ; les fiches s'écrivent dans l'API franchise
- * (fl_monday_importer → fl_enregistrer_lead, silencieux) : un seul chemin de
- * création pour un lead, aucun e-mail envoyé.
- * Tests locaux : variable d'environnement MONDAY_API_BASE vers un faux serveur.
- * =================================================================== */
-const MONDAY_ROLES = ['email', 'phone', 'prenom', 'nom', 'cp', 'ville', 'emplacement', 'formulaire', 'campagne', 'plateforme', 'leadId', 'date'];
-
-function monday_base(): string
-{
-    $b = getenv('MONDAY_API_BASE');
-    return is_string($b) && $b !== '' ? $b : 'https://api.monday.com/v2';
-}
-
-/** Une requête GraphQL à monday.com. `$jeton` null = le jeton enregistré. */
-function monday_gql(string $query, array $vars = [], ?string $jeton = null): array
-{
-    $jeton = trim($jeton ?? (string) setting('monday_token'));
-    if ($jeton === '') return ['ok' => false, 'error' => 'Jeton monday.com absent — Paramètres → Intégrations → monday.com.'];
-    if (!function_exists('curl_init')) return ['ok' => false, 'error' => 'Extension cURL absente du serveur.'];
-    $ch = curl_init(monday_base());
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_CONNECTTIMEOUT => 10,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: ' . $jeton],
-        CURLOPT_POSTFIELDS => json_encode(['query' => $query, 'variables' => (object) $vars]),
-    ]);
-    $raw = curl_exec($ch);
-    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $cerr = curl_error($ch);
-    curl_close($ch);
-    if ($raw === false) return ['ok' => false, 'error' => "monday.com injoignable : $cerr"];
-    if ($code === 401 || $code === 403) {
-        return ['ok' => false, 'error' => "monday.com refuse le jeton (HTTP $code) — recréez-le : votre avatar (en haut à droite) → Développeurs → Mes jetons d'accès → Afficher, puis copiez-le."];
-    }
-    $d = json_decode((string) $raw, true);
-    if (!is_array($d)) return ['ok' => false, 'error' => "Réponse illisible de monday.com (HTTP $code)."];
-    if (!empty($d['errors']) || !empty($d['error_message'])) {
-        $m = !empty($d['errors'])
-            ? implode(' ; ', array_map(fn ($e) => is_array($e) ? (string) ($e['message'] ?? json_encode($e)) : (string) $e, (array) $d['errors']))
-            : (string) $d['error_message'];
-        return ['ok' => false, 'error' => 'monday.com : ' . mb_substr($m, 0, 300)];
-    }
-    return ['ok' => true, 'data' => (array) ($d['data'] ?? [])];
-}
-
-/**
- * Quelle colonne porte quoi, d'après son TYPE puis son titre. Une colonne ne
- * sert qu'à un rôle. Le nom du lead est le nom de l'élément, sauf colonnes
- * Prénom / Nom.
- */
-function monday_roles_auto(array $cols): array
-{
-    $map = array_fill_keys(MONDAY_ROLES, '');
-    $prendre = function (string $role, callable $ok) use (&$map, $cols): void {
-        if ($map[$role] !== '') return;
-        foreach ($cols as $c) {
-            $id = (string) ($c['id'] ?? '');
-            if ($id === '' || ($c['type'] ?? '') === 'name' || in_array($id, $map, true)) continue;
-            if ($ok((string) ($c['type'] ?? ''), mb_strtolower(trim((string) ($c['title'] ?? ''))))) { $map[$role] = $id; return; }
-        }
-    };
-    $prendre('email', fn ($ty, $t) => $ty === 'email');
-    $prendre('email', fn ($ty, $t) => (bool) preg_match('/mail|courriel/u', $t));
-    $prendre('phone', fn ($ty, $t) => $ty === 'phone');
-    $prendre('phone', fn ($ty, $t) => (bool) preg_match('/t[ée]l|phone|gsm|mobile|portable/u', $t));
-    $prendre('prenom', fn ($ty, $t) => (bool) preg_match('/pr[ée]nom|first.?name|voornaam/u', $t));
-    $prendre('nom', fn ($ty, $t) => (bool) preg_match('/^(nom|nom de famille|last.?name|surname|achternaam)$/u', $t));
-    $prendre('cp', fn ($ty, $t) => (bool) preg_match('/code.?postal|postcode|zip/u', $t));
-    $prendre('emplacement', fn ($ty, $t) => (bool) preg_match('/emplacement|magasin|boutique|implantation|localisation|locatie/u', $t));
-    $prendre('ville', fn ($ty, $t) => (bool) preg_match('/ville|city|commune|localit|gemeente|stad/u', $t));
-    $prendre('formulaire', fn ($ty, $t) => (bool) preg_match('/formulaire|form/u', $t));
-    $prendre('campagne', fn ($ty, $t) => (bool) preg_match('/campagne|campaign|publicit|annonce/u', $t));
-    $prendre('plateforme', fn ($ty, $t) => (bool) preg_match('/plate.?forme|platform|source|r[ée]seau/u', $t));
-    $prendre('leadId', fn ($ty, $t) => (bool) preg_match('/lead.?id|id.?(du )?lead|leadgen/u', $t));
-    $prendre('date', fn ($ty, $t) => in_array($ty, ['date', 'creation_log'], true));
-    return $map;
-}
-
-/** Le réglage des colonnes : enregistré s'il y en a un, sinon déduit. */
-function monday_map(array $cols, ?array $voulu = null): array
-{
-    $ids = array_map(fn ($c) => (string) ($c['id'] ?? ''), $cols);
-    $voulu = $voulu ?? (json_decode((string) setting('monday_map'), true) ?: null);
-    if (!is_array($voulu)) return monday_roles_auto($cols);
-    $map = array_fill_keys(MONDAY_ROLES, '');
-    foreach (MONDAY_ROLES as $r) {
-        $v = (string) ($voulu[$r] ?? '');
-        if ($v !== '' && in_array($v, $ids, true)) $map[$r] = $v;
-    }
-    return $map;
-}
-
-/** Valeur lisible d'une cellule (e-mail et téléphone lus dans leur valeur brute). */
-function monday_valeur(array $cv): string
-{
-    $type = (string) ($cv['type'] ?? '');
-    $v = json_decode((string) ($cv['value'] ?? ''), true);
-    if ($type === 'email' && is_array($v) && !empty($v['email'])) return trim((string) $v['email']);
-    if ($type === 'phone' && is_array($v) && !empty($v['phone'])) return trim((string) $v['phone']);
-    return trim((string) ($cv['text'] ?? ''));
-}
-
-/** Un élément du tableau → un lead, avec TOUTES ses colonnes renseignées en réponses. */
-function monday_lead(array $item, array $cols, array $map): array
-{
-    $vals = [];
-    foreach ((array) ($item['column_values'] ?? []) as $cv) if (is_array($cv)) $vals[(string) ($cv['id'] ?? '')] = $cv;
-    $get = fn (string $r): string => $map[$r] !== '' && isset($vals[$map[$r]]) ? monday_valeur($vals[$map[$r]]) : '';
-    $nomItem = trim((string) ($item['name'] ?? ''));
-    $prenom = $get('prenom');
-    $nom = $get('nom');
-    if ($prenom === '' && $nom === '') {
-        $p = preg_split('/\s+/u', $nomItem, 2) ?: [];
-        $prenom = trim((string) ($p[0] ?? ''));
-        $nom = trim((string) ($p[1] ?? ''));
-    }
-    $titres = [];
-    foreach ($cols as $c) $titres[(string) ($c['id'] ?? '')] = (string) ($c['title'] ?? '');
-    // Ce qui n'est pas une réponse du lead : personnes, liens, boutons, formules…
-    $pasReponse = ['name', 'subtasks', 'subitems', 'people', 'person', 'board_relation', 'mirror', 'lookup', 'button', 'dependency', 'item_id', 'last_updated', 'auto_number', 'formula', 'creation_log'];
-    $reponses = [];
-    foreach ($vals as $id => $cv) {
-        $t = monday_valeur($cv);
-        if ($t === '' || in_array((string) ($cv['type'] ?? ''), $pasReponse, true)) continue;
-        $reponses[] = ['label' => $titres[$id] !== '' ? $titres[$id] : $id, 'valeur' => mb_substr($t, 0, 1000)];
-    }
-    // Date de la demande : la colonne Date réglée, sinon la création de l'élément.
-    $quand = $get('date') !== '' ? $get('date') : (string) ($item['created_at'] ?? '');
-    $arrivee = null;
-    if ($quand !== '') {
-        try {
-            $dt = new DateTime($quand);
-            $dt->setTimezone(new DateTimeZone(date_default_timezone_get()));
-            if ($dt->getTimestamp() <= time()) $arrivee = $dt->format('Y-m-d H:i:s');
-        } catch (Throwable $e) { /* date illisible : maintenant */ }
-    }
-    return ['ref' => (string) ($item['id'] ?? ''), 'first' => $prenom, 'last' => $nom,
-        'email' => $get('email'), 'phone' => $get('phone'), 'cp' => $get('cp'), 'ville' => $get('ville'),
-        'emplacement' => $get('emplacement'), 'formulaire' => $get('formulaire'), 'campagne' => $get('campagne'),
-        'plateforme' => $get('plateforme'), 'leadId' => (string) preg_replace('/\D/', '', $get('leadId')),
-        'arrivee' => $arrivee, 'reponses' => $reponses];
-}
-
-/** Tous les éléments d'un tableau (500 par page, $max au plus). */
-function monday_elements(string $boardId, int $max = 10000): array
-{
-    $champs = 'cursor items { id name created_at column_values { id type text value } }';
-    $r = monday_gql('query ($b: [ID!]) { boards(ids: $b) { id name columns { id title type } items_page(limit: 500) { ' . $champs . ' } } }', ['b' => [$boardId]]);
-    if (!$r['ok']) return $r;
-    $board = $r['data']['boards'][0] ?? null;
-    if (!is_array($board)) return ['ok' => false, 'error' => "Tableau monday.com introuvable (supprimé, ou le jeton n'y a pas accès)."];
-    $items = (array) ($board['items_page']['items'] ?? []);
-    $cursor = $board['items_page']['cursor'] ?? null;
-    while ($cursor && count($items) < $max) {
-        $p = monday_gql('query ($c: String!) { next_items_page(limit: 500, cursor: $c) { ' . $champs . ' } }', ['c' => (string) $cursor]);
-        if (!$p['ok']) return $p + ['partiel' => count($items)];
-        $items = array_merge($items, (array) ($p['data']['next_items_page']['items'] ?? []));
-        $cursor = $p['data']['next_items_page']['cursor'] ?? null;
-    }
-    return ['ok' => true, 'board' => ['id' => (string) $board['id'], 'name' => (string) $board['name'], 'columns' => (array) ($board['columns'] ?? [])],
-        'items' => $items, 'tronque' => (bool) $cursor];
-}
-
-/** Ce que l'écran peut savoir (jamais le jeton). */
-function monday_etat(): array
-{
-    return [
-        'configured' => trim((string) setting('monday_token')) !== '',
-        'boardId' => (string) setting('monday_board_id'),
-        'boardName' => (string) setting('monday_board_name'),
-        'map' => json_decode((string) setting('monday_map'), true) ?: null,
-        'last' => json_decode((string) setting('monday_last'), true) ?: null,
-    ];
-}
-
 /**
  * Le rattrapage horaire repêche des webhooks PERDUS : il prévient comme un
  * lead en direct (accusé, alerte à l'équipe). Il ne démarre donc qu'une fois
@@ -6892,7 +6712,6 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
         'SMSAPI : historique des SMS envoyés à ce candidat (panneau SMSAPI).',
         "DocuSign : enveloppes envoyées à ce candidat, s'il y en a.",
         "Meta : le prospect dans l'Espace Prospects de la Page, s'il venait d'un formulaire Facebook / Instagram.",
-        "monday.com : son élément dans le tableau des leads (le CRM ne le réimportera plus, mais il y reste).",
         'Confirmer l’effacement au demandeur par e-mail (30 jours maximum).',
     ];
     foreach ($partages as $n) {
@@ -6923,7 +6742,8 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
         } catch (Throwable $e) { /* pas de documents */ }
     }
     // Pierre tombale des adresses (empreinte, pas l'adresse) : un import
-    // (monday.com…) ne recrée jamais la personne. Table créée hors transaction
+    // silencieux de leads Meta (historique, fichier) ne recrée jamais la
+    // personne (fl_efface, API franchise). Table créée hors transaction
     // (un CREATE la validerait).
     try { $pdo->exec('CREATE TABLE IF NOT EXISTS crm_erased (email_sha CHAR(64) NOT NULL PRIMARY KEY, erased_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'); }
     catch (Throwable $e) { error_log('crm_erased: ' . $e->getMessage()); }
@@ -11143,86 +10963,23 @@ try {
         $r['silencieux'] = $silencieux;
         out($r + ['settings' => settings_public()]);
     }
-    /* ---- monday.com (Paramètres → Intégrations, écran Leads) : ouvert à
-     *      tout compte connecté, comme le bloc Meta. ---- */
-    if ($method === 'GET' && $path === '/monday') out(['ok' => true] + monday_etat());
-    // Jeton (nouveau, ou celui enregistré) → compte et tableaux. Un jeton
-    // refusé n'est jamais enregistré.
-    if ($method === 'POST' && $path === '/monday/connect') {
+    // Fichier de leads exporté de Meta (plus de 90 jours : l'API ne les rend
+    // plus) : l'écran lit le fichier et envoie ses lignes par lots ; l'API
+    // franchise les traite comme des leads Meta (fl_meta_fichier). Silencieux
+    // sauf demande.
+    if ($method === 'POST' && $path === '/meta/fichier') {
         $b = body();
-        $tok = trim((string) ($b['token'] ?? ''));
-        $r = monday_gql('query { me { name } boards(limit: 200) { id name items_count state } }', [], $tok !== '' ? $tok : null);
-        if (!$r['ok']) out($r);
-        if ($tok !== '') setting_put('monday_token', $tok);
-        $boards = [];
-        foreach ((array) ($r['data']['boards'] ?? []) as $bd) {
-            if (!is_array($bd) || (($bd['state'] ?? 'active') !== 'active')) continue;
-            $boards[] = ['id' => (string) $bd['id'], 'name' => (string) $bd['name'], 'items' => (int) ($bd['items_count'] ?? 0)];
-        }
-        usort($boards, fn ($a, $c) => strcasecmp($a['name'], $c['name']));
-        out(['ok' => true, 'compte' => (string) ($r['data']['me']['name'] ?? ''), 'boards' => $boards] + monday_etat());
-    }
-    // Choisir le tableau (et, au besoin, corriger les colonnes) : enregistré,
-    // avec cinq éléments lus comme ils le seront — l'écran montre ce que
-    // donnera la récupération AVANT qu'elle écrive quoi que ce soit.
-    if ($method === 'POST' && $path === '/monday/board') {
-        $b = body();
-        $id = (string) preg_replace('/\D/', '', (string) ($b['boardId'] ?? ''));
-        if ($id === '') out(['ok' => false, 'error' => 'Choisissez un tableau.'], 400);
-        $r = monday_gql('query ($b: [ID!]) { boards(ids: $b) { id name columns { id title type } items_page(limit: 5) { items { id name created_at column_values { id type text value } } } } }', ['b' => [$id]]);
-        if (!$r['ok']) out($r);
-        $board = $r['data']['boards'][0] ?? null;
-        if (!is_array($board)) out(['ok' => false, 'error' => "Tableau introuvable (supprimé, ou le jeton n'y a pas accès)."]);
-        $cols = (array) ($board['columns'] ?? []);
-        // Un autre tableau qu'avant : ses colonnes se redéduisent.
-        $memeTableau = (string) setting('monday_board_id') === $id;
-        $map = monday_map($cols, is_array($b['map'] ?? null) ? $b['map'] : ($memeTableau ? null : monday_roles_auto($cols)));
-        setting_put('monday_board_id', $id);
-        setting_put('monday_board_name', mb_substr((string) $board['name'], 0, 190));
-        setting_put('monday_map', json_encode($map));
-        $exemples = array_map(function ($it) use ($cols, $map) {
-            $l = monday_lead((array) $it, $cols, $map);
-            // Même recherche que la récupération : la colonne e-mail, sinon
-            // n'importe quelle colonne qui en contient une (dite).
-            $lu = meta_email_propre($l['email']); $ou = '';
-            if ($lu === '') foreach ($l['reponses'] as $r) { $x = meta_email_propre((string) $r['valeur']); if ($x !== '') { $lu = $x; $ou = (string) $r['label']; break; } }
-            return ['nom' => trim($l['first'] . ' ' . $l['last']), 'email' => $l['email'], 'emailLu' => $lu, 'emailOu' => $ou, 'phone' => $l['phone'],
-                'lieu' => $l['emplacement'] !== '' ? $l['emplacement'] : trim($l['cp'] . ' ' . $l['ville']), 'arrivee' => $l['arrivee'], 'reponses' => count($l['reponses'])];
-        }, (array) ($board['items_page']['items'] ?? []));
-        out(['ok' => true, 'columns' => array_map(fn ($c) => ['id' => (string) $c['id'], 'title' => (string) $c['title'], 'type' => (string) $c['type']], $cols),
-            'exemples' => $exemples] + monday_etat());
-    }
-    if ($method === 'POST' && $path === '/monday/disconnect') {
-        foreach (['monday_token', 'monday_board_id', 'monday_board_name', 'monday_map'] as $k) setting_put($k, '');
-        out(['ok' => true] + monday_etat());
-    }
-    // « ↻ Récupérer depuis monday.com » : tout le tableau, par lots de 100
-    // vers l'API franchise. Les leads « sans e-mail » du journal reçoivent leur
-    // adresse ; ceux qui manquent deviennent des fiches ; les adresses déjà
-    // suivies ne bougent pas. Silencieux : aucun e-mail ne part.
-    if ($method === 'POST' && $path === '/monday/recuperer') {
+        $lignes = array_values(array_filter((array) ($b['lignes'] ?? []), 'is_array'));
+        if (!$lignes) out(['ok' => false, 'error' => 'Aucune ligne reçue.'], 400);
         @set_time_limit(300);
-        $board = (string) setting('monday_board_id');
-        if ($board === '') out(['ok' => false, 'error' => 'Aucun tableau choisi — Paramètres → Intégrations → monday.com.']);
-        $r = monday_elements($board);
-        if (!$r['ok']) out($r);
-        $map = monday_map($r['board']['columns']);
-        if ($map['email'] === '') {
-            // Sans colonne e-mail, l'adresse peut encore être dans une autre
-            // colonne (fl_monday_importer la cherche partout) : on continue.
-            error_log('monday : aucune colonne e-mail réglée, recherche dans toutes les colonnes');
+        $total = ['ok' => true, 'lus' => 0, 'crees' => 0, 'existants' => 0, 'sansEmail' => 0, 'deja' => 0, 'erreurs' => 0, 'sansId' => 0, 'error' => null];
+        foreach (array_chunk(array_slice($lignes, 0, 500), 100) as $lot) {
+            $d = meta_appel_franchise('/meta/fichier', ['lignes' => $lot, 'silencieux' => !array_key_exists('silencieux', $b) || !empty($b['silencieux'])]);
+            if (empty($d['ok'])) { $total['ok'] = $total['lus'] > 0; $total['error'] = (string) ($d['error'] ?? 'échec'); break; }
+            foreach (['lus', 'crees', 'existants', 'sansEmail', 'deja', 'erreurs', 'sansId'] as $k) $total[$k] += (int) ($d[$k] ?? 0);
         }
-        $leads = array_map(fn ($it) => monday_lead((array) $it, $r['board']['columns'], $map), $r['items']);
-        $bilan = ['ok' => true, 'elements' => count($leads), 'lus' => 0, 'crees' => 0, 'completes' => 0, 'dejaSuivis' => 0, 'sansEmail' => 0, 'effaces' => 0, 'erreurs' => 0,
-            'error' => null, 'tronque' => !empty($r['tronque']), 'tableau' => $r['board']['name']];
-        foreach (array_chunk($leads, 100) as $lot) {
-            $d = meta_appel_franchise('/monday/importer', ['leads' => $lot, 'tableau' => $r['board']['name']]);
-            if (empty($d['ok'])) { $bilan['ok'] = $bilan['lus'] > 0; $bilan['error'] = (string) ($d['error'] ?? 'échec'); break; }
-            foreach (['lus', 'crees', 'completes', 'dejaSuivis', 'sansEmail', 'effaces', 'erreurs'] as $k) $bilan[$k] += (int) ($d[$k] ?? 0);
-        }
-        setting_put('monday_last', json_encode(['at' => date('Y-m-d H:i:s')] + $bilan, JSON_UNESCAPED_UNICODE));
-        if ($bilan['crees'] + $bilan['completes'] > 0) audit_log('monday_import', 'lead', (string) $r['board']['name'], ['crees' => $bilan['crees'], 'completes' => $bilan['completes']]);
-        out($bilan + ['last' => monday_etat()['last']]);
+        if ($total['crees'] > 0) audit_log('meta_fichier', 'lead', 'fichier Meta', ['crees' => $total['crees'], 'lus' => $total['lus']]);
+        out($total);
     }
     // « Récupérer e-mails et réponses » (écran Leads) : relit chez Meta les
     // leads dont les réponses n'ont jamais été gardées ; un lead « sans

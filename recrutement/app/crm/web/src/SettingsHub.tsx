@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { metaConnect, getSettings, type MetaEtape, mondayEtat, mondayConnect, mondayBoard, mondayDisconnect, MONDAY_ROLES, type MondayEtat, type MondayRole, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse } from './api'
+import { metaConnect, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
@@ -142,8 +142,6 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
             leads : ouverts à tout compte connecté (décision client). Les
             leads eux-mêmes ont leur onglet (Leads). */}
         <MetaLeadsBlock settings={settings} onSaved={onSaved} onVoirLeads={onVoirLeads} />
-        {/* Le tableau monday.com où les leads ont été recueillis avant le CRM. */}
-        <MondayBlock onVoirLeads={onVoirLeads} />
         <GoogleBlock settings={settings} onSaved={onSaved} />
         <AiBlock settings={settings} onSaved={onSaved} />
         <DocusignBlock settings={settings} onSaved={onSaved} />
@@ -1791,135 +1789,6 @@ function lireDestinataires(v: string): { liste: string; refus: string | null } {
   if (faute) return { liste: v, refus: `« ${faute} » n'est pas une adresse e-mail valide (Prévenir à chaque nouveau lead).` }
   return { liste: adresses.join(', '), refus: null }
 }
-/* ---------------- monday.com ---------------- */
-/**
- * Connexion au tableau monday.com où les leads Facebook ont été recueillis
- * avant le CRM : jeton API (jamais renvoyé), tableau, rôle de chaque colonne,
- * et cinq éléments lus comme ils le seront — on voit ce que donnera la
- * récupération avant qu'elle écrive quoi que ce soit. La récupération
- * elle-même se lance de l'écran Leads.
- */
-function MondayBlock({ onVoirLeads }: { onVoirLeads?: () => void }) {
-  const [etat, setEtat] = useState<MondayEtat | null>(null)
-  const [jeton, setJeton] = useState('')
-  const [choix, setChoix] = useState('')
-  const [map, setMap] = useState<Partial<Record<MondayRole, string>>>({})
-  const [busy, setBusy] = useState<string | null>(null)
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  const fusion = (r: MondayEtat) => setEtat((e) => ({ ...(e ?? { ok: true }), ...r, boards: r.boards ?? e?.boards, columns: r.columns ?? e?.columns, exemples: r.exemples ?? e?.exemples }))
-  const lireTableau = async (id: string, m?: Partial<Record<MondayRole, string>>) => {
-    setBusy('tableau'); setMsg(null)
-    const r = await mondayBoard(id, m)
-    setBusy(null)
-    if (!r.ok) { setMsg({ ok: false, text: r.error || 'Lecture impossible.' }); return }
-    fusion(r); setMap(r.map ?? {}); setChoix(id)
-    if (m) setMsg({ ok: true, text: 'Colonnes enregistrées.' })
-  }
-  useEffect(() => {
-    void mondayEtat().then((e) => {
-      setEtat(e); setChoix(e.boardId ?? ''); setMap(e.map ?? {})
-      // Déjà branché : on relit le tableau pour montrer ce qu'il donne.
-      if (e.configured && e.boardId) void lireTableau(e.boardId)
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  const connecter = async () => {
-    setBusy('connexion'); setMsg(null)
-    const r = await mondayConnect(jeton.trim())
-    setBusy(null)
-    if (!r.ok) { setMsg({ ok: false, text: r.error || 'Connexion refusée.' }); return }
-    fusion(r); setJeton('')
-    setMsg({ ok: true, text: `Connecté${r.compte ? ` (compte ${r.compte})` : ''} — ${r.boards?.length ?? 0} tableau${(r.boards?.length ?? 0) > 1 ? 'x' : ''}. Choisissez celui des leads.` })
-  }
-  const deconnecter = async () => {
-    if (!window.confirm('Déconnecter monday.com ? Le jeton et le réglage des colonnes sont oubliés ; les fiches déjà récupérées restent.')) return
-    const r = await mondayDisconnect()
-    setEtat(r); setChoix(''); setMap({}); setMsg({ ok: true, text: 'monday.com déconnecté.' })
-  }
-  const branche = !!(etat?.configured && etat.boardId)
-  const cols = etat?.columns ?? []
-  const modifie = JSON.stringify(MONDAY_ROLES.map(([r]) => map[r] ?? '')) !== JSON.stringify(MONDAY_ROLES.map(([r]) => etat?.map?.[r] ?? ''))
-  return (
-    <Section icon="🗂" title="monday.com" subtitle="Relire le tableau où vos leads Facebook ont été recueillis : e-mails, téléphones, réponses." status={<Dot on={branche} />}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 12 }}>
-        <div>
-          <label style={label}>Jeton API monday.com</label>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <input type="password" autoComplete="off" style={{ ...input, flex: '1 1 260px' }} value={jeton} onChange={(e) => setJeton(e.target.value)}
-              placeholder={etat?.configured ? '•••••• enregistré — collez-en un nouveau pour le remplacer' : 'Collez ici le jeton'} />
-            <button type="button" style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={!!busy || (!jeton.trim() && !etat?.configured)} onClick={() => void connecter()}>
-              {busy === 'connexion' ? 'Connexion…' : etat?.configured && !jeton.trim() ? 'Relire les tableaux' : 'Connecter'}
-            </button>
-          </div>
-          <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5, lineHeight: 1.5 }}>
-            Dans monday.com : votre avatar (en haut à droite) → <b>Développeurs</b> → <b>Mes jetons d'accès</b> → Afficher → Copier. Le jeton n'est jamais réaffiché ici.
-          </div>
-        </div>
-        {etat?.boards && etat.boards.length > 0 && (
-          <div>
-            <label style={label}>Tableau des leads</label>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <select style={{ ...input, flex: '1 1 260px' }} value={choix} onChange={(e) => setChoix(e.target.value)}>
-                <option value="">— Choisir un tableau —</option>
-                {etat.boards.map((b) => <option key={b.id} value={b.id}>{b.name} · {b.items} élément{b.items > 1 ? 's' : ''}</option>)}
-              </select>
-              <button type="button" style={btn} disabled={!choix || !!busy} onClick={() => void lireTableau(choix)}>{busy === 'tableau' ? 'Lecture…' : 'Choisir ce tableau'}</button>
-            </div>
-          </div>
-        )}
-        {branche && cols.length > 0 && (
-          <div>
-            <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220', marginBottom: 4 }}>Tableau « {etat?.boardName} » — ce que contient chaque colonne</div>
-            <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 8, lineHeight: 1.5 }}>Déduit du type et du titre des colonnes ; corrigez si besoin. Toutes les colonnes remplies partent aussi en note sur la fiche. Sans colonne e-mail, l'adresse est cherchée dans toutes les colonnes.</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 8 }}>
-              {MONDAY_ROLES.map(([r, lib]) => (
-                <label key={r} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '12px', color: '#5C5950' }}>
-                  {lib}
-                  <select style={{ ...input, padding: '7px 9px', fontSize: '12.5px' }} value={map[r] ?? ''} onChange={(e) => setMap((m) => ({ ...m, [r]: e.target.value }))}>
-                    <option value="">{r === 'prenom' || r === 'nom' ? '— (nom de l’élément) —' : r === 'date' ? '— (création de l’élément) —' : '— aucune —'}</option>
-                    {cols.filter((c) => c.type !== 'name').map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-                  </select>
-                </label>
-              ))}
-            </div>
-            {modifie && (
-              <div style={{ marginTop: 10 }}>
-                <button type="button" style={primary} disabled={!!busy} onClick={() => void lireTableau(choix || etat!.boardId!, map)}>Enregistrer les colonnes</button>
-              </div>
-            )}
-          </div>
-        )}
-        {branche && etat?.exemples && (
-          <div>
-            <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220', marginBottom: 6 }}>Aperçu : les {etat.exemples.length} premiers éléments, lus comme ils le seront</div>
-            {etat.exemples.length === 0 ? <div style={{ fontSize: '12.5px', color: '#8A847C' }}>Tableau vide.</div> : (
-              <div style={{ border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, overflow: 'hidden', fontSize: '12px' }}>
-                {etat.exemples.map((x, i) => (
-                  <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '7px 10px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : undefined, flexWrap: 'wrap' }}>
-                    <span style={{ flex: '1 1 140px', fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.nom || '—'}</span>
-                    <span style={{ flex: '1 1 190px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: x.emailLu ? '#1A6629' : '#9B2C2C' }}>
-                      {x.emailLu ? `✓ ${x.emailLu}${x.emailOu ? ` (dans « ${x.emailOu} »)` : ''}` : x.email ? `⚠ illisible : ${x.email}` : '⚠ aucune adresse dans ses colonnes'}
-                    </span>
-                    <span style={{ flex: '0 0 120px', color: '#5C5950' }}>{x.phone || '—'}</span>
-                    <span style={{ flex: '0 0 130px', color: '#5C5950', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.lieu || '—'}</span>
-                    <span style={{ flex: '0 0 90px', color: '#8A847C' }}>{x.arrivee ? x.arrivee.slice(0, 10).split('-').reverse().join('/') : '—'}</span>
-                    <span style={{ flex: '0 0 80px', color: '#8A847C', textAlign: 'right' }}>{x.reponses} rép.</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-        <Saved msg={msg} />
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          {etat?.configured && <button type="button" style={{ ...btn, color: '#9B2C2C' }} onClick={() => void deconnecter()}>Déconnecter</button>}
-          {branche && onVoirLeads && <button type="button" style={{ ...btn, marginLeft: 'auto', color: ACCENT }} onClick={onVoirLeads}>Récupérer les leads (écran Leads) →</button>}
-        </div>
-      </div>
-    </Section>
-  )
-}
-
 function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettings; onSaved: (s: AiSettings) => void; onVoirLeads?: () => void }) {
   const [appId, setAppId] = useState(settings.metaAppId ?? '')
   const [secret, setSecret] = useState('')

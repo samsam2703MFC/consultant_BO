@@ -20,14 +20,15 @@
  *    TOUTES ses réponses (journal `reponses`) ; « Récupérer e-mails et
  *    réponses » les relit chez Meta pour les leads arrivés avant, et
  *    « Exporter » sort la liste affichée en tableau (une colonne par question) ;
- *  · « Récupérer depuis monday.com » : le tableau où les leads ont été
- *    recueillis avant le CRM (connexion : Paramètres → Intégrations) ;
- *  · « Importer l'historique » : une fois, au branchement.
+ *  · « Récupérer tous mes leads chez Meta » : tous les formulaires (actifs et
+ *    archivés), tout ce que Meta garde (≈ 90 jours), passages enchaînés
+ *    jusqu'au bout, puis les réponses des leads déjà là ; et, pour les leads
+ *    plus anciens, un FICHIER exporté de Meta (CSV / UTF-16).
  * La CONNEXION (jetons, adresse de rappel, destinataires) reste dans
  * Paramètres → Intégrations : un réglage, un seul endroit.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { metaRefresh, metaSync, metaJournalComplet, metaRelire, metaForms, mondayEtat, mondayRecuperer, type MondayEtat, type MondayBilan, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement, type MetaRelecture } from './api'
+import { metaRefresh, metaSync, metaJournalComplet, metaRelire, metaForms, metaFichier, lireFichierLeads, type MetaFichierBilan, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement, type MetaRelecture } from './api'
 import { PENDING_ZONE, type Candidate } from './data'
 
 /** Emplacement qu'on peut donner à un lead : actif (ni archivé ni attribué). */
@@ -131,7 +132,12 @@ const cellule = (v: string) => {
   return `"${sur.replace(/"/g, '""')}"`
 }
 /** Champs déjà en colonnes fixes dans l'export : pas une seconde fois. */
-const COORD_EXPORT = new Set(['Nom complet', 'Prénom', 'Nom', 'E-mail', 'Téléphone'])
+const COORD_EXPORT = new Set(['Nom complet', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Code postal'])
+/** Code postal d'après ses réponses (« Code postal », « Postcode », « Zip »…). */
+const cpDesReponses = (rs: { label: string; valeur: string }[] | null | undefined) =>
+  (rs ?? []).find((r) => /code.?postal|postcode|postnummer|zip/i.test(r.label) && /^\s*\d{4,5}\s*$/.test(r.valeur))?.valeur.trim() ?? ''
+/** Largeurs des colonnes du tableau des leads (fixes : les lignes restent alignées). */
+const COL = { tel: 132, mail: 220, cp: 52, lieu: 140 }
 
 /**
  * Où en est un formulaire :
@@ -186,21 +192,6 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   const [deplie, setDeplie] = useState<string | null>(null)
   const rechargerJournal = () => { void metaJournalComplet().then((d) => { setJournal(d.leads); setSansReponses(d.sansReponses) }) }
 
-  /* ---------- monday.com ---------- */
-  const [monday, setMonday] = useState<MondayEtat | null>(null)
-  const [mondayEnCours, setMondayEnCours] = useState(false)
-  const [bilanMonday, setBilanMonday] = useState<MondayBilan | null>(null)
-  useEffect(() => { void mondayEtat().then(setMonday) }, [])
-  const recupererMonday = async () => {
-    if (mondayEnCours) return
-    setMondayEnCours(true); setBilanMonday(null)
-    const r = await mondayRecuperer()
-    setMondayEnCours(false); setBilanMonday(r)
-    if (r.last) setMonday((m) => (m ? { ...m, last: r.last } : m))
-    rechargerJournal()
-    if ((r.crees ?? 0) + (r.completes ?? 0) > 0) onFichesChangees()
-  }
-
   /* ---------- Récupérer e-mails et réponses (leads arrivés avant) ---------- */
   const [relit, setRelit] = useState<string | null>(null)
   const [bilanRelu, setBilanRelu] = useState<(MetaRelecture & { fini: boolean }) | null>(null)
@@ -224,6 +215,8 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
       avant = total.restants
     }
     setRelit(null)
+    // Rien à relire : pas de bilan « 0 lead complété ».
+    if (total.ok && !total.relus && !total.restants) { setBilanRelu(null); return }
     setBilanRelu({ ...total, fini: !total.restants })
     rechargerJournal()
     if ((total.crees ?? 0) + (total.existants ?? 0) > 0) onFichesChangees()
@@ -389,21 +382,72 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
     rechargerJournal(); onFichesChangees()
   }
 
-  /* ---------- Importer l'historique ---------- */
-  const [jours, setJours] = useState(7)
-  // Import d'historique silencieux par défaut (décision client) : des leads
-  // vieux de plusieurs semaines ne doivent pas recevoir un « Dossier reçu »
-  // aujourd'hui, ni l'équipe une alerte par fiche.
+  /* ---------- Récupérer tous mes leads chez Meta ---------- */
+  // Silencieux par défaut (décision client) : des leads vieux de plusieurs
+  // semaines ne doivent pas recevoir un « Dossier reçu » aujourd'hui, ni
+  // l'équipe une alerte par fiche.
   const [prevenir, setPrevenir] = useState(false)
-  const [importe, setImporte] = useState(false)
+  const [importe, setImporte] = useState<string | null>(null)
   const [bilanImport, setBilanImport] = useState<MetaBilan | null>(null)
-  const importer = async () => {
+  /**
+   * Tout ce que Meta garde (90 jours), de tous les formulaires, en
+   * enchaînant les passages (150 fiches chacun) jusqu'à ce qu'il ne reste
+   * rien — puis les réponses des leads déjà là (« Récupérer e-mails et
+   * réponses »). Un lead déjà reçu n'est jamais recréé.
+   */
+  const toutRecuperer = async () => {
     if (importe || !avertirNonValides('importés')) return
-    setImporte(true); setBilanImport(null)
-    const r = await metaSync(jours, !prevenir)
-    setImporte(false); setBilanImport(r)
-    // Un import complet peut avoir démarré le rattrapage horaire : l'écran le dit.
-    if (r.settings && r.settings.metaVerifyToken !== undefined) onSettings(r.settings)
+    setBilanImport(null)
+    const total: MetaBilan = { ok: true, formulaires: 0, vus: 0, crees: 0, existants: 0, sansEmail: 0, deja: 0, erreurs: 0, restants: 0, error: null, silencieux: !prevenir }
+    let avant = Infinity
+    for (let tour = 0; tour < 15; tour++) {
+      setImporte(`Lecture chez Meta… ${total.crees} fiche${(total.crees ?? 0) > 1 ? 's' : ''} créée${(total.crees ?? 0) > 1 ? 's' : ''} jusqu'ici`)
+      const r = await metaSync(90, !prevenir)
+      if (r.settings && r.settings.metaVerifyToken !== undefined) onSettings(r.settings)
+      if (!r.ok) { total.ok = total.crees! > 0; total.error = r.error ?? 'échec'; break }
+      total.formulaires = r.formulaires; total.vus = r.vus
+      for (const k of ['crees', 'existants', 'sansEmail', 'erreurs'] as const) total[k] = (total[k] ?? 0) + (r[k] ?? 0)
+      if (r.error && !total.error) total.error = r.error
+      total.restants = r.restants ?? 0
+      // `deja` : au dernier passage, tout ce qui était déjà là.
+      total.deja = r.deja
+      if (!total.restants || total.restants >= avant) break
+      avant = total.restants
+    }
+    setImporte(null); setBilanImport(total)
+    rechargerJournal(); onFichesChangees()
+    // Puis les réponses (et l'e-mail retrouvé) des leads arrivés avant.
+    if (total.ok) void recuperer()
+  }
+
+  /* ---------- Fichier exporté de Meta (leads de plus de 90 jours) ---------- */
+  const [fichier, setFichier] = useState<{ nom: string; colonnes: string[]; lignes: Record<string, string>[] } | null>(null)
+  const [erreurFichier, setErreurFichier] = useState<string | null>(null)
+  const [enCoursFichier, setEnCoursFichier] = useState<string | null>(null)
+  const [bilanFichier, setBilanFichier] = useState<MetaFichierBilan | null>(null)
+  const choisirFichier = async (f: File | null) => {
+    setFichier(null); setErreurFichier(null); setBilanFichier(null)
+    if (!f) return
+    try {
+      const { colonnes, lignes } = lireFichierLeads(await f.arrayBuffer())
+      const cols = colonnes.map((c) => c.toLowerCase())
+      // Un export de Meta a toujours la colonne « id » du lead : sans elle, le
+      // même lead pourrait être créé deux fois.
+      if (!cols.includes('id')) { setErreurFichier(`Ce n'est pas un export de leads Meta : pas de colonne « id » (colonnes : ${colonnes.slice(0, 8).join(', ')}${colonnes.length > 8 ? '…' : ''}).`); return }
+      if (!lignes.length) { setErreurFichier('Le fichier ne contient aucun lead.'); return }
+      setFichier({ nom: f.name, colonnes, lignes })
+    } catch { setErreurFichier('Fichier illisible.') }
+  }
+  const importerFichier = async () => {
+    if (!fichier || enCoursFichier) return
+    const total: MetaFichierBilan = { ok: true, lus: 0, crees: 0, existants: 0, sansEmail: 0, deja: 0, erreurs: 0, sansId: 0, error: null }
+    for (let i = 0; i < fichier.lignes.length; i += 100) {
+      setEnCoursFichier(`Import… ${i} / ${fichier.lignes.length}`)
+      const r = await metaFichier(fichier.lignes.slice(i, i + 100), !prevenir)
+      if (!r.ok) { total.ok = (total.lus ?? 0) > 0; total.error = r.error ?? 'échec'; break }
+      for (const k of ['lus', 'crees', 'existants', 'sansEmail', 'deja', 'erreurs', 'sansId'] as const) total[k] = (total[k] ?? 0) + (r[k] ?? 0)
+    }
+    setEnCoursFichier(null); setBilanFichier(total)
     rechargerJournal(); onFichesChangees()
   }
 
@@ -437,26 +481,40 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   const ferme = (c: Candidate) => !!c.closed || !!c.autoArchived
   /** Fiche ouverte sans emplacement : à rattacher avant de commencer. */
   const aRattacher = (l: MetaLeadLog) => { const c = ficheDe(l); return !!c && !ferme(c) && c.oppId == null }
-  const tous = journal ?? []
+  // Les pierres tombales RGPD (« effacé ») n'ont plus aucune donnée : elles
+  // restent au journal contre la réimportation, pas à l'écran.
+  const tous = (journal ?? []).filter((l) => l.status !== 'efface')
   const nRattacher = tous.filter(aRattacher).length
   const nRappeler = tous.filter((l) => l.status === 'sans_email').length
   const nErreurs = tous.filter((l) => l.status === 'erreur').length
   const filtre = filtreChoisi ?? (nRattacher > 0 ? 'rattacher' : 'tous')
   const affiches = filtre === 'rattacher' ? tous.filter(aRattacher) : filtre === 'rappeler' ? tous.filter((l) => l.status === 'sans_email') : filtre === 'erreurs' ? tous.filter((l) => l.status === 'erreur') : tous
   const lieuDe = (id: number | null | undefined) => (id == null ? null : lieux.find((o) => o.id === id) ?? null)
+  /** Les leads affichés, par campagne (à défaut par formulaire), comme le
+   *  tableau monday.com du client ; les groupes dans l'ordre de leur lead le
+   *  plus récent (la liste arrive déjà du plus récent au plus ancien). */
+  const groupes = (() => {
+    const m = new Map<string, { cle: string; titre: string; leads: MetaLeadLog[] }>()
+    for (const l of affiches) {
+      const titre = l.campaign.trim() || (l.form.trim() ? `Formulaire « ${l.form.trim()} »` : 'Sans campagne')
+      const g = m.get(titre) ?? { cle: titre, titre, leads: [] }
+      g.leads.push(l); m.set(titre, g)
+    }
+    return [...m.values()]
+  })()
 
   /** La liste AFFICHÉE en tableau Excel : coordonnées, fiche, puis une colonne par question. */
   const exporter = () => {
     const questions: string[] = []
     for (const l of affiches) for (const r of l.reponses ?? []) if (!COORD_EXPORT.has(r.label) && !questions.includes(r.label)) questions.push(r.label)
-    const tete = ['Rempli le', 'Reçu le', 'Plateforme', 'Formulaire', 'Campagne', 'Nom', 'E-mail', 'Téléphone', 'Statut', 'Fiche', 'Emplacement', ...questions]
+    const tete = ['Rempli le', 'Reçu le', 'Plateforme', 'Formulaire', 'Campagne', 'Nom', 'E-mail', 'Téléphone', 'Code postal', 'Statut', 'Fiche', 'Emplacement', ...questions]
     const lignes = affiches.map((l) => {
       const c = ficheDe(l)
       const rep = new Map((l.reponses ?? []).map((r) => [r.label, r.valeur]))
       const lieu = c ? lieuDe(c.oppId)?.label ?? (c.zone && c.zone !== PENDING_ZONE ? c.zone : '') : l.fiche?.zone ?? ''
       return [(l.createdTime || '').slice(0, 16), (l.receivedAt || '').slice(0, 16),
         /insta/i.test(l.platform) ? 'Instagram' : /face|fb/i.test(l.platform) ? 'Facebook' : l.platform,
-        l.form, l.campaign, c?.name || l.name, l.email || c?.email || '', l.phone || c?.phone || '',
+        l.form, l.campaign, c?.name || l.name, l.email || c?.email || '', l.phone || c?.phone || '', (c?.postalCode || '').trim() || cpDesReponses(l.reponses),
         (META_STATUT[l.status] ?? [l.status])[0], c?.name ?? l.fiche?.name ?? '', lieu,
         ...questions.map((q) => rep.get(q) ?? '')]
     })
@@ -611,6 +669,11 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
     return (
       <div className="crm-lrow-detail" style={{ display: 'flex', alignItems: 'flex-start', gap: 18, flexWrap: 'wrap', padding: '4px 12px 16px 106px', background: '#FBF8F3' }}>
         <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+          {/* Pourquoi pas de fiche (sans e-mail, erreur de lecture) : dit ici,
+              pas sur la ligne, où il noyait le tableau. */}
+          {(l.status === 'erreur' || l.status === 'sans_email') && l.error && (
+            <div style={{ fontSize: '12px', color: '#9B2C2C', lineHeight: 1.5, marginBottom: 10 }}>{l.error}</div>
+          )}
           <div style={{ ...groupe, marginBottom: 6 }}>Ses réponses</div>
           {corps}
         </div>
@@ -735,6 +798,62 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
         </div>
       )}
 
+      {/* ---------- Récupérer tous mes leads chez Meta ---------- */}
+      {configure && (
+        <div style={card}>
+          <h2 style={titre}>Récupérer tous mes leads chez Meta</h2>
+          <p style={sousTitre}>
+            Tous les formulaires (actifs et archivés), tous les leads que Meta garde — environ 90 jours —, avec toutes leurs réponses : e-mail, téléphone, code postal et chaque question.
+            Un lead déjà reçu n'est jamais recréé. Validez d'abord les formulaires ci-dessus : chaque fiche prend leur langue et leur emplacement.
+          </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
+            <button style={{ ...primary, opacity: importe ? 0.6 : 1 }} disabled={!!importe} onClick={() => void toutRecuperer()}>{importe ? 'Récupération…' : '↻ Tout récupérer chez Meta'}</button>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: '12.5px', color: '#5C5950' }}>
+              <input type="checkbox" checked={prevenir} onChange={(e) => setPrevenir(e.target.checked)} />
+              Envoyer l'accusé et prévenir l'équipe
+            </label>
+          </div>
+          <div style={{ fontSize: '11.5px', color: '#8A847C', margin: '6px 0 0', lineHeight: 1.5 }}>
+            {prevenir
+              ? "Chaque nouvelle fiche reçoit l'accusé de réception et l'équipe est prévenue, comme pour un lead en direct."
+              : "Silencieux : aucun e-mail (ni accusé au candidat, ni alerte à l'équipe) ; fiches datées du jour où la personne a rempli le formulaire, avec une note qui le dit."}
+          </div>
+          {importe && <div style={{ marginTop: 10, fontSize: '12.5px', color: '#5C5950' }}>{importe}</div>}
+          {bilanImport && !importe && (
+            <div style={{ marginTop: 10, fontSize: '12.5px', color: bilanImport.ok && !bilanImport.error ? (bilanImport.restants ? '#B4690E' : '#1A6629') : '#9B2C2C', lineHeight: 1.55 }}>
+              {bilanImport.ok
+                ? <>✓ {bilanImport.formulaires} formulaire{(bilanImport.formulaires ?? 0) > 1 ? 's' : ''} lu{(bilanImport.formulaires ?? 0) > 1 ? 's' : ''}, {bilanImport.vus} lead{(bilanImport.vus ?? 0) > 1 ? 's' : ''} chez Meta : <b>{bilanImport.crees} fiche{(bilanImport.crees ?? 0) > 1 ? 's' : ''} créée{(bilanImport.crees ?? 0) > 1 ? 's' : ''}</b>{bilanImport.existants ? <>, {bilanImport.existants} déjà suivi{bilanImport.existants > 1 ? 's' : ''} (note ajoutée)</> : null}{bilanImport.deja ? <>, {bilanImport.deja} déjà dans le CRM</> : null}{bilanImport.sansEmail ? <>, <b>{bilanImport.sansEmail} sans e-mail</b> (filtre « À rappeler »)</> : null}{bilanImport.erreurs ? <>, <b>{bilanImport.erreurs} en erreur</b> (filtre « Erreurs »)</> : null}{bilanImport.restants ? <>, <b>{bilanImport.restants} pas encore traité{bilanImport.restants > 1 ? 's' : ''}</b> — relancez</> : null}{bilanImport.silencieux ? <> — aucun e-mail n'est parti</> : null}.{bilanImport.error ? <> — {bilanImport.error}</> : null}</>
+                : <>Récupération impossible : {bilanImport.error}</>}
+            </div>
+          )}
+          {/* Au-delà de 90 jours, Meta ne rend plus les leads par son API :
+              seul un fichier téléchargé chez Meta (à l'époque) les contient. */}
+          <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid rgba(35,34,32,.08)' }}>
+            <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220' }}>Leads de plus de 90 jours</div>
+            <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, marginTop: 3 }}>
+              Meta ne les rend plus par son API. Si vous avez un fichier de leads téléchargé chez Meta (Gestionnaire de publicités → formulaire → Télécharger, ou Espace Prospects → Télécharger, format CSV), déposez-le ici : chaque lead devient une fiche avec toutes ses réponses, comme ci-dessus.
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
+              <input type="file" accept=".csv,.tsv,.txt,text/csv" onChange={(e) => void choisirFichier(e.target.files?.[0] ?? null)} style={{ fontSize: '12.5px', fontFamily: FONT }} />
+              {fichier && (
+                <button style={{ ...btn, opacity: enCoursFichier ? 0.6 : 1 }} disabled={!!enCoursFichier} onClick={() => void importerFichier()}>
+                  {enCoursFichier ?? `Importer les ${fichier.lignes.length} lead${fichier.lignes.length > 1 ? 's' : ''} du fichier`}
+                </button>
+              )}
+            </div>
+            {fichier && !bilanFichier && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 6 }}>« {fichier.nom} » : {fichier.lignes.length} lead{fichier.lignes.length > 1 ? 's' : ''}, {fichier.colonnes.length} colonnes ({fichier.colonnes.filter((c) => !/^(id|created_time|ad_id|adset_id|campaign_id|form_id|is_organic)$/i.test(c)).slice(0, 6).join(', ')}…).</div>}
+            {erreurFichier && <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginTop: 6 }}>⚠ {erreurFichier}</div>}
+            {bilanFichier && (
+              <div style={{ marginTop: 8, fontSize: '12.5px', color: bilanFichier.ok ? '#1A6629' : '#9B2C2C', lineHeight: 1.55 }}>
+                {bilanFichier.ok
+                  ? <>✓ {bilanFichier.lus} lead{(bilanFichier.lus ?? 0) > 1 ? 's' : ''} lu{(bilanFichier.lus ?? 0) > 1 ? 's' : ''} : <b>{bilanFichier.crees} fiche{(bilanFichier.crees ?? 0) > 1 ? 's' : ''} créée{(bilanFichier.crees ?? 0) > 1 ? 's' : ''}</b>{bilanFichier.existants ? <>, {bilanFichier.existants} déjà suivi{bilanFichier.existants > 1 ? 's' : ''}</> : null}{bilanFichier.deja ? <>, {bilanFichier.deja} déjà dans le CRM</> : null}{bilanFichier.sansEmail ? <>, <b>{bilanFichier.sansEmail} sans e-mail</b></> : null}{bilanFichier.erreurs ? <>, <b>{bilanFichier.erreurs} en erreur</b></> : null}{bilanFichier.sansId ? <>, {bilanFichier.sansId} ligne{bilanFichier.sansId > 1 ? 's' : ''} sans n° de lead (ignorée{bilanFichier.sansId > 1 ? 's' : ''})</> : null}{prevenir ? null : <> — aucun e-mail n'est parti</>}.{bilanFichier.error ? <> — interrompu : {bilanFichier.error}</> : null}</>
+                  : <>Import impossible : {bilanFichier.error}</>}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ---------- Derniers leads reçus ---------- */}
       <div style={card}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>
@@ -748,36 +867,6 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
               onClick={exporter}>⬇ Exporter ({affiches.length})</button>
             <button type="button" style={mini} onClick={() => { rechargerJournal(); onFichesChangees() }}>Actualiser</button>
           </div>
-        </div>
-        {/* monday.com : le tableau où les leads ont été recueillis avant le
-            CRM — leurs e-mails, et ceux que Meta ne rend plus (90 jours). */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#F6F3FB', border: '1px solid rgba(91,62,150,.16)', borderRadius: 10, padding: '10px 13px', marginBottom: 12, fontSize: '12.5px', lineHeight: 1.55 }}>
-          <span style={{ flex: '1 1 260px', color: '#4B3B78' }}>
-            <b>monday.com</b>{monday?.configured && monday.boardId
-              ? <> — tableau « {monday.boardName} »{monday.last?.at ? <span style={{ color: '#8A847C' }}> · dernière récupération le {quand(monday.last.at)}</span> : null}</>
-              : <> — vos leads y ont été recueillis ? <button type="button" style={lien} onClick={() => onReglages('integrations')}>Branchez-le : Paramètres → Intégrations</button></>}
-          </span>
-          {monday?.configured && monday.boardId && (
-            <button type="button" style={{ ...primary, padding: '7px 15px', fontSize: '12.5px', opacity: mondayEnCours ? 0.6 : 1 }} disabled={mondayEnCours}
-              title="Lit tout le tableau : les leads « sans e-mail » reçoivent leur adresse, ceux qui manquent deviennent des fiches. Aucun e-mail n'est envoyé."
-              onClick={() => void recupererMonday()}>{mondayEnCours ? 'Lecture du tableau…' : '↻ Récupérer depuis monday.com'}</button>
-          )}
-          {bilanMonday && (
-            <div style={{ flex: '1 1 100%', color: bilanMonday.ok ? '#1A6629' : '#9B2C2C' }}>
-              {bilanMonday.ok ? <>
-                ✓ {bilanMonday.elements ?? 0} élément{(bilanMonday.elements ?? 0) > 1 ? 's' : ''} lu{(bilanMonday.elements ?? 0) > 1 ? 's' : ''} :
-                {' '}<b>{bilanMonday.crees ?? 0} {pl(bilanMonday.crees ?? 0, 'fiche créée', 'fiches créées')}</b>
-                {bilanMonday.completes ? <> · <b>{bilanMonday.completes} {pl(bilanMonday.completes, 'lead sans e-mail complété', 'leads sans e-mail complétés')}</b></> : null}
-                {' '}· {bilanMonday.dejaSuivis ?? 0} déjà {pl(bilanMonday.dejaSuivis ?? 0, 'suivi', 'suivis')}
-                {bilanMonday.sansEmail ? <> · {bilanMonday.sansEmail} sans adresse dans monday</> : null}
-                {bilanMonday.effaces ? <> · {bilanMonday.effaces} effacé{bilanMonday.effaces > 1 ? 's' : ''} (RGPD), non recréé{bilanMonday.effaces > 1 ? 's' : ''}</> : null}
-                {bilanMonday.erreurs ? <span style={{ color: '#9B2C2C' }}> · {bilanMonday.erreurs} en erreur</span> : null}
-                {bilanMonday.error ? <span style={{ color: '#9B2C2C' }}> · interrompu : {bilanMonday.error}</span> : null}
-                {bilanMonday.tronque ? <span style={{ color: '#B4690E' }}> · tableau de plus de 10 000 éléments : seuls les 10 000 premiers ont été lus</span> : null}
-                <span style={{ color: '#5C5950' }}> — aucun e-mail envoyé.</span>
-              </> : <>Récupération impossible : {bilanMonday.error}</>}
-            </div>
-          )}
         </div>
         {/* Leads arrivés avant que le CRM garde leurs réponses : on les relit
             chez Meta — et un « sans e-mail » dont l'adresse était sous une
@@ -829,7 +918,28 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           : affiches.length === 0 ? <div style={{ fontSize: '12.5px', color: '#8A847C' }}>{filtre === 'tous' ? "Aucun lead reçu pour l'instant." : filtre === 'rattacher' ? '✓ Tous les leads ont un emplacement.' : 'Aucun lead dans ce filtre.'}</div>
           : (
             <div style={{ border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, overflow: 'hidden' }}>
-              {affiches.map((l) => {
+              {/* En-tête des colonnes — les mêmes que le tableau monday.com du
+                  client : nom complet, téléphone, mail, code postal. */}
+              <div className="crm-lrow crm-lrow-tete" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', fontSize: '10.5px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 700, background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)' }}>
+                <span style={{ flex: '0 0 auto', width: 84 }}>Rempli le</span>
+                <span className="crm-lrow-qui" style={{ flex: '1 1 0', minWidth: 0 }}>Nom complet</span>
+                <span className="crm-lrow-cols" style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '0 0 auto' }}>
+                  <span style={{ flex: '0 0 auto', width: COL.tel }}>Téléphone</span>
+                  <span style={{ flex: '0 0 auto', width: COL.mail }}>Mail</span>
+                  <span style={{ flex: '0 0 auto', width: COL.cp }}>CP</span>
+                  <span style={{ flex: '0 0 auto', width: COL.lieu }}>Emplacement</span>
+                </span>
+                <span style={{ flex: '0 0 auto', width: 104, textAlign: 'center' }}>Statut</span>
+                <span style={{ flex: '0 0 auto', width: 14 }} />
+              </div>
+              {groupes.map((g) => (
+                <div key={g.cle}>
+                  {/* Un groupe par campagne (à défaut, par formulaire). */}
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '12px 12px 6px', borderBottom: '1px solid rgba(35,34,32,.06)', background: '#fff' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: ACCENT }}>{g.titre}</span>
+                    <span style={{ fontSize: '12px', color: '#8A847C' }}>{g.leads.length} lead{g.leads.length > 1 ? 's' : ''}</span>
+                  </div>
+                  {g.leads.map((l) => {
                 const st = META_STATUT[l.status] ?? [l.status, '#F1ECE4', '#5C5950']
                 const sansEmail = l.status === 'sans_email'
                 // La fiche dans l'état du CRM (à jour dès qu'on rattache) ; à
@@ -842,51 +952,45 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
                 const ouvert = deplie === l.id
                 const basculer = () => setDeplie(ouvert ? null : l.id)
                 const plateforme = /insta/i.test(l.platform) ? 'Instagram' : /face|fb/i.test(l.platform) ? 'Facebook' : l.platform
+                // Les coordonnées : le journal (ce que Meta a donné), sinon la fiche.
+                const mail = (l.email || c?.email || '').trim()
+                const tel = (l.phone || c?.phone || '').trim()
+                const cp = (c?.postalCode || '').trim() || cpDesReponses(l.reponses)
+                const cel: React.CSSProperties = { flex: '0 0 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
                 return (
                   <div key={l.id} style={{ borderBottom: '1px solid rgba(35,34,32,.05)' }}>
                   <div className="crm-lrow" role="button" tabIndex={0} aria-expanded={ouvert}
-                    title={ouvert ? 'Replier' : 'Voir ses réponses et son emplacement'}
+                    title={ouvert ? 'Replier' : 'Voir toutes ses réponses et sa fiche'}
                     onClick={basculer}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculer() } }}
-                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', fontSize: '12px', cursor: 'pointer', background: ouvert ? '#FBF8F3' : '#fff' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', fontSize: '12.5px', cursor: 'pointer', background: ouvert ? '#FBF8F3' : '#fff' }}
                     onMouseEnter={(e) => { e.currentTarget.style.background = '#FBF8F3' }}
                     onMouseLeave={(e) => { if (!ouvert) e.currentTarget.style.background = '#fff' }}>
                     <span title={[l.createdTime ? `Rempli le ${quand(l.createdTime)}` : '', `reçu le ${quand(l.receivedAt)}`].filter(Boolean).join(' · ')}
-                      style={{ flex: '0 0 auto', width: 84, whiteSpace: 'nowrap', color: '#8A847C', fontVariantNumeric: 'tabular-nums' }}>{quand(l.createdTime || l.receivedAt)}</span>
+                      style={{ flex: '0 0 auto', width: 84, whiteSpace: 'nowrap', color: '#8A847C', fontSize: '12px', fontVariantNumeric: 'tabular-nums' }}>{quand(l.createdTime || l.receivedAt)}</span>
                     <span className="crm-lrow-qui" style={{ flex: '1 1 0', minWidth: 0 }}>
-                      <span style={{ display: 'block', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.name || l.email || l.phone || `lead ${l.id}`}</span>
-                      {(l.email && l.name) || l.via === 'rattrapage' ? (
-                        <span style={{ display: 'block', color: '#8A847C', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {l.email && l.name ? l.email : null}
-                          {l.via === 'rattrapage' && <span style={{ color: '#B8B2A8' }}>{l.email && l.name ? ' · ' : ''}récupéré au rattrapage</span>}
-                        </span>
-                      ) : null}
-                      {/* Le numéro sur sa propre ligne : derrière l'e-mail, il
-                          tombait dans les points de suspension. Sans e-mail, pas
-                          de fiche : c'est le seul moyen de joindre ce lead — en gras. */}
-                      {l.phone && l.phone !== l.name && (
-                        <span style={{ display: 'block', whiteSpace: 'nowrap', color: sansEmail ? '#232220' : '#8A847C', fontWeight: sansEmail ? 700 : 400 }}>
-                          📞 <a href={`tel:${l.phone}`} onClick={(e) => e.stopPropagation()} style={{ color: 'inherit' }}>{l.phone}</a>
-                        </span>
-                      )}
-                      {(l.status === 'erreur' || sansEmail) && l.error && <span style={{ display: 'block', color: '#9B2C2C', lineHeight: 1.45 }}>{l.error}</span>}
+                      <span style={{ display: 'block', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.name || c?.name || mail || tel || `lead ${l.id}`}</span>
+                      <span style={{ display: 'block', color: '#8A847C', fontSize: '11.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {[plateforme, l.form ? `« ${l.form} »` : '', l.via === 'rattrapage' ? 'récupéré au rattrapage' : l.via === 'fichier' ? 'importé d’un fichier Meta' : ''].filter(Boolean).join(' · ')}
+                      </span>
                     </span>
-                    {/* Colonnes de largeur fixe, rendues même vides : une ligne
-                        en erreur (pas encore lue chez Meta) n'a ni plateforme ni
-                        formulaire, et son statut doit rester dans l'alignement. */}
+                    {/* Colonnes de largeur fixe, rendues même vides (règle
+                        d'interface) : les lignes restent alignées. */}
                     <span className="crm-lrow-cols" style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '0 0 auto' }}>
-                      {plateforme
-                        ? <span style={pill(84, plateforme === 'Instagram' ? '#F6E8F1' : '#E8F0FB', plateforme === 'Instagram' ? '#8A2D6B' : '#1F4E8C')}>{plateforme}</span>
-                        : <span style={vide(84)}>—</span>}
-                      <span className="crm-hidecol" title={l.form || undefined} style={{ flex: '0 0 auto', width: 160, color: l.form ? '#5C5950' : '#CFC8BC', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.form || '—'}</span>
-                      <span className="crm-hidecol" title={l.campaign ? `Campagne « ${l.campaign} »` : undefined} style={{ flex: '0 0 auto', width: 140, color: l.campaign ? '#5C5950' : '#CFC8BC', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.campaign || '—'}</span>
+                      <span style={{ ...cel, width: COL.tel, color: tel ? '#232220' : '#CFC8BC', fontVariantNumeric: 'tabular-nums', fontWeight: sansEmail && tel ? 700 : 400 }}>
+                        {tel ? <a href={`tel:${tel}`} onClick={(e) => e.stopPropagation()} style={{ color: 'inherit', textDecoration: 'none' }}>{tel}</a> : '—'}
+                      </span>
+                      <span title={mail || undefined} style={{ ...cel, width: COL.mail, color: mail ? '#2E5E8C' : sansEmail ? '#9B2C2C' : '#CFC8BC' }}>
+                        {mail ? <a href={`mailto:${mail}`} onClick={(e) => e.stopPropagation()} style={{ color: 'inherit', textDecoration: 'none' }}>{mail}</a> : sansEmail ? 'sans e-mail' : '—'}
+                      </span>
+                      <span style={{ ...cel, width: COL.cp, color: cp ? '#232220' : '#CFC8BC', fontVariantNumeric: 'tabular-nums' }}>{cp || '—'}</span>
                       {/* Emplacement de la fiche — « À rattacher » dans la même
                           colonne fixe, pour que les lignes restent alignées. */}
                       {aLier
-                        ? <span title={libelle ? `Fiche : « ${libelle} », sans emplacement relié — à rattacher` : 'Fiche sans emplacement — à rattacher'} style={pill(140, '#FFF4E0', '#9A5B00')}>À rattacher</span>
+                        ? <span title={libelle ? `Fiche : « ${libelle} », sans emplacement relié — à rattacher` : 'Fiche sans emplacement — à rattacher'} style={pill(COL.lieu, '#FFF4E0', '#9A5B00')}>À rattacher</span>
                         : (
                           <span title={fiche ? `Fiche : ${fiche.name}${fiche.closed ? ' (dossier arrêté)' : ''}` : 'Aucune fiche pour cette adresse'}
-                            style={{ flex: '0 0 auto', width: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: !fiche ? '#CFC8BC' : fiche.closed ? '#8A847C' : '#232220', fontWeight: fiche && !fiche.closed ? 600 : 400 }}>
+                            style={{ ...cel, width: COL.lieu, color: !fiche ? '#CFC8BC' : fiche.closed ? '#8A847C' : '#232220', fontWeight: fiche && !fiche.closed ? 600 : 400 }}>
                             {fiche ? <>📍 {libelle || PENDING_ZONE}{fiche.closed ? <span style={{ fontWeight: 400 }}> · arrêté</span> : null}</> : '—'}
                           </span>
                         )}
@@ -898,43 +1002,13 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
                   {ouvert && detailLead(l, c)}
                   </div>
                 )
-              })}
+                  })}
+                </div>
+              ))}
             </div>
           )}
       </div>
 
-      {/* ---------- Importer l'historique ---------- */}
-      {configure && (
-        <details style={{ ...card, padding: '14px 20px' }}>
-          <summary style={{ cursor: 'pointer', fontSize: '14px', fontWeight: 600, color: '#232220' }}>Importer l'historique</summary>
-          {/* APRÈS les formulaires : chaque fiche prend l'emplacement et la
-              langue de son formulaire au moment de l'import. */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: '12.5px', color: '#5C5950', marginTop: 12 }}>
-            Importer les leads des
-            <select style={{ ...sel, width: 'auto' }} value={jours} onChange={(e) => setJours(Number(e.target.value))}>
-              {[1, 3, 7, 30, 90].map((n) => <option key={n} value={n}>{n} dernier{n > 1 ? 's' : ''} jour{n > 1 ? 's' : ''}</option>)}
-            </select>
-            <button style={btn} disabled={importe} onClick={() => void importer()}>{importe ? 'Récupération…' : '↻ Importer'}</button>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-              <input type="checkbox" checked={prevenir} onChange={(e) => setPrevenir(e.target.checked)} />
-              Envoyer l'accusé et prévenir l'équipe
-            </label>
-          </div>
-          <div style={{ fontSize: '11.5px', color: '#8A847C', margin: '6px 0 0', lineHeight: 1.5 }}>
-            {prevenir
-              ? "Chaque nouvelle fiche reçoit l'accusé de réception et l'équipe est prévenue, comme pour un lead en direct."
-              : "Import silencieux : les fiches sont créées sans aucun e-mail (ni accusé au candidat, ni alerte à l'équipe), datées du jour où la personne a rempli le formulaire, avec une note qui dit qu'elles ont été importées."}
-            {' '}Un lead déjà reçu n'est jamais recréé. Validez d'abord les formulaires : chaque fiche prend leur langue et leur emplacement. Un import complet d'au moins 3 jours démarre le rattrapage automatique (toutes les heures, sur trois jours), qui prévient, lui, comme un lead en direct.
-          </div>
-          {bilanImport && (
-            <div style={{ marginTop: 12, fontSize: '12.5px', color: bilanImport.ok && !bilanImport.error ? (bilanImport.restants ? '#B4690E' : '#1A6629') : '#9B2C2C', lineHeight: 1.55 }}>
-              {bilanImport.ok
-                ? <>{bilanImport.formulaires} formulaire{(bilanImport.formulaires ?? 0) > 1 ? 's' : ''} lu{(bilanImport.formulaires ?? 0) > 1 ? 's' : ''}, {bilanImport.vus} lead{(bilanImport.vus ?? 0) > 1 ? 's' : ''} vu{(bilanImport.vus ?? 0) > 1 ? 's' : ''} : <b>{bilanImport.crees} fiche{(bilanImport.crees ?? 0) > 1 ? 's' : ''} créée{(bilanImport.crees ?? 0) > 1 ? 's' : ''}</b>, {bilanImport.existants} déjà suivi{(bilanImport.existants ?? 0) > 1 ? 's' : ''}, {bilanImport.deja} déjà traité{(bilanImport.deja ?? 0) > 1 ? 's' : ''}{bilanImport.sansEmail ? <>, <b>{bilanImport.sansEmail} sans e-mail</b> (à rappeler, voir la liste)</> : null}{bilanImport.erreurs ? <>, <b>{bilanImport.erreurs} en erreur</b> (voir la liste)</> : null}{bilanImport.restants ? <>, <b>{bilanImport.restants} pas encore examiné{bilanImport.restants > 1 ? 's' : ''}</b> (plafond de 150 fiches par passage) — relancez l'import pour les traiter</> : null}{bilanImport.silencieux ? <> — import silencieux : aucun e-mail n'est parti</> : null}.{bilanImport.error ? <> — {bilanImport.error}</> : null}</>
-                : <>Récupération impossible : {bilanImport.error}</>}
-            </div>
-          )}
-        </details>
-      )}
     </div>
   )
 }

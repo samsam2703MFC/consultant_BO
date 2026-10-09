@@ -199,11 +199,13 @@ button, input, select, textarea { font-family: inherit; }
   /* Réponses et emplacement d'un lead déplié : pleine largeur, sans le
      décalage sous la personne (84 + 10 + 12) qui n'a plus de sens ici. */
   .crm-lrow-detail { padding-left: 12px !important; }
+  /* L'en-tête des colonnes n'a plus de sens quand la ligne se replie. */
+  .crm-lrow-tete { display: none !important; }
 }
 @media (max-width: 640px) {
   .crm-lrow-qui { order: 1; flex: 1 1 100% !important; }
   .crm-lrow-statut { margin-left: auto; }
-  .crm-lrow-cols { order: 2; padding-left: 0; }
+  .crm-lrow-cols { order: 2; padding-left: 0; flex-wrap: wrap; row-gap: 4px !important; }
 }
 
 .crm-print { display: none; }
