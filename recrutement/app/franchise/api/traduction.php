@@ -336,6 +336,19 @@ function tr_date(int $ts, $lang, bool $heure = true): string
 }
 
 /**
+ * Contexte donné à l'IA pour un lot de libellés (`tr_ai_lot`). Le même mot
+ * doit produire la même phrase, que la traduction parte du CRM (« Traduire les
+ * textes manquants ») ou de la page lue par le candidat : sinon la première
+ * des deux fixe la traduction avec un contexte différent de l'autre.
+ */
+function tr_contexte(string $cle): string
+{
+    return [
+        'questionnaire' => "questionnaire de candidature à une franchise de boulangerie (L'Atelier By) : titre, introduction, questions, aides et choix de réponse lus par le candidat ; vouvoiement",
+    ][$cle] ?? '';
+}
+
+/**
  * Annexes d'une étape (crm_stage_files) gardées pour un candidat selon SA
  * langue — la SEULE règle, lue par le CRM (aperçu et envoi), l'accusé
  * automatique de la page franchise et l'espace candidat.

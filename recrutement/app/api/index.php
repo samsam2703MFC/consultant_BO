@@ -167,6 +167,35 @@ function tx($fr): string
 }
 
 /**
+ * Prépare d'un coup la traduction d'une LISTE de textes (un questionnaire : nom,
+ * introduction, questions, aides, choix, lieux des créneaux).
+ *
+ * `tx` traduit texte par texte sous un plafond de 12 appels : un questionnaire
+ * de quinze questions avec leurs aides et leurs choix dépasse cent textes, et
+ * le candidat qui basculait en néerlandais lisait une page à moitié française.
+ * Ici, tout ce que le cache ne connaît pas part en lots de 40 dans UN appel IA
+ * chacun (`tr_ai_lot`, même cache, une traduction relue l'emporte toujours) ;
+ * `tx` relit ensuite le cache. Au plus TX_LOTS_MAX lots par requête ; ce qui
+ * reste (lot refusé, IA absente) retombe sur `tx` et son plafond.
+ */
+const TX_LOTS_MAX = 4;
+function tx_lot(array $textes, string $contexte): void
+{
+    $lang = portal_lang();
+    if ($lang === 'fr') return;
+    $manque = [];
+    foreach ($textes as $t) {
+        $t = (string) $t;
+        if (trim($t) === '' || isset($manque[$t])) continue;
+        if (!tr_lookup(db(), $t, $lang)) $manque[$t] = true;
+    }
+    if (!$manque) return;
+    foreach (array_slice(array_chunk(array_keys($manque), 40), 0, TX_LOTS_MAX) as $lot) {
+        tr_ai_lot(db(), $lot, $lang, $contexte);
+    }
+}
+
+/**
  * Textes FIXES de l'espace candidat (messages d'erreur, libellés d'état,
  * e-mail de mot de passe, réponses automatiques de la messagerie). Relus,
  * jamais traduits par l'IA. Dictionnaire local : traduction.php est partagé à
@@ -344,6 +373,14 @@ function form_definition(int $formId): ?array
 function form_for_display(array $def): array
 {
     if (portal_lang() === 'fr') return $def;
+    // Tout le questionnaire en un lot : sans ça, au-delà de douze textes non
+    // encore traduits, la suite de la page restait en français.
+    $textes = [$def['name'], $def['intro']];
+    foreach ($def['fields'] as $f) {
+        $textes[] = $f['label']; $textes[] = $f['help'];
+        foreach ($f['options'] as $o) $textes[] = $o;
+    }
+    tx_lot($textes, tr_contexte('questionnaire'));
     $def['name'] = tx($def['name']);
     $def['intro'] = tx($def['intro']);
     foreach ($def['fields'] as &$f) {
@@ -403,6 +440,20 @@ function form_is_open_for(int $cid, int $formId): bool
 /* ---- Rendez-vous choisi dans un questionnaire ---------------------------- */
 
 /** Les créneaux encore libres, à venir — ce que le candidat peut choisir. */
+/**
+ * Créneaux tels que le candidat les lit : le lieu (« Visioconférence »,
+ * « Sur place — bureau de Namur ») dans sa langue. Jour et heure sont recomposés
+ * dans sa langue par le navigateur, depuis `startsAt`.
+ */
+function slots_for_display(array $slots): array
+{
+    if (portal_lang() === 'fr' || !$slots) return $slots;
+    tx_lot(array_column($slots, 'location'), "lieu d'un rendez-vous de recrutement (ne pas traduire les noms de rue ni de ville)");
+    foreach ($slots as &$sl) $sl['location'] = tx($sl['location']);
+    unset($sl);
+    return $slots;
+}
+
 function rdv_free_slots(): array
 {
     try {
@@ -1245,7 +1296,7 @@ try {
                 'firstName' => $first, 'done' => $tok['used_at'] !== null,
                 'lang' => portal_lang(),
                 // Créneaux à proposer : seulement si une question en demande un.
-                'slots' => rdv_field_id($def) ? rdv_free_slots() : [],
+                'slots' => rdv_field_id($def) ? slots_for_display(rdv_free_slots()) : [],
             ]);
         }
 
@@ -1349,7 +1400,7 @@ try {
             $mail = strtolower(trim((string) (candidate_row($cid)['email'] ?? '')));
             json_out(form_for_display($def) + [
                 'answers' => form_answers($fid, $mail), 'submittedAt' => form_submitted_at($fid, $mail),
-                'slots' => rdv_field_id($def) ? rdv_free_slots() : [],
+                'slots' => rdv_field_id($def) ? slots_for_display(rdv_free_slots()) : [],
             ]);
         }
         if ($method === 'POST') {

@@ -11,17 +11,21 @@
  * erreur avec un sens qui n'est plus le bon).
  */
 import { useEffect, useState } from 'react'
-import { enregistrerTraduction, lireTraductions, traduire, type Lang, type LigneTraduction } from './langue'
+import { enregistrerTraduction, lireTraductions, traduire, traduireLot, type Lang, type LigneTraduction } from './langue'
 
 const ACCENT = '#8D1D2C'
 const BLEU = '#2E5E8C'
 
-export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial = false, intro }: {
+export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial = false, intro, contexte }: {
   textes: { label: string; fr: string; lignes?: number }[]
   langInitiale?: Exclude<Lang, 'fr'>
   ouvertInitial?: boolean
   /** Remplace la phrase d'aide sous le titre (le dossier n'est pas un e-mail). */
   intro?: string
+  /** Libellés courts nombreux (questionnaire) : « Traduire les manquants » part
+   *  par lots de 40 en UN appel IA chacun, avec le contexte de la page lue par
+   *  le candidat (`tr_contexte` côté serveur). */
+  contexte?: 'questionnaire'
 }) {
   const [ouvert, setOuvert] = useState(ouvertInitial)
   const [lang, setLang] = useState<Exclude<Lang, 'fr'>>(langInitiale)
@@ -47,7 +51,9 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
   const generer = async (i: number | 'tout') => {
     setBusy(i); setMsg(null)
     const cibles = i === 'tout' ? textes.map((_, k) => k).filter((k) => textes[k].fr.trim() && lignes?.[k]?.origine === 'aucune') : [i]
-    const r = await traduire(cibles.map((k) => textes[k].fr), lang)
+    const r = contexte
+      ? await traduireLot(cibles.map((k) => textes[k].fr), lang, undefined, contexte)
+      : await traduire(cibles.map((k) => textes[k].fr), lang)
     setBusy(null)
     if (!r.ok) setMsg({ ok: false, t: "Traduction impossible : l'IA n'est pas configurée (Paramètres → IA) ou ne répond pas. Vous pouvez écrire la traduction vous-même." })
     await charger()

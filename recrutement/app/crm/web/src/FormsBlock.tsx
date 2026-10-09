@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { listForms, saveForm, deleteForm, saveSettings, formPublicLink, FORM_FIELD_TYPES, type AiSettings, type CrmForm, type FormField, type FormFieldType } from './api'
+import { TraductionsModele } from './Traductions'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -328,6 +329,23 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
             )
           })()}
           <button style={{ ...btn, marginTop: 12 }} onClick={() => setFields((l) => [...l, NEW_FIELD()])}>+ Ajouter une question</button>
+
+          {/* Versions NL / EN du questionnaire, à relire (demande client :
+              « bien vérifier que tout est traduit »). Elles suivent le texte
+              ENREGISTRÉ (`form`, pas la saisie en cours) : c'est lui que lit le
+              candidat, et la traduction est indexée sur son français. Les
+              valeurs restent françaises — seul l'affichage est traduit. */}
+          <TraductionsModele contexte="questionnaire"
+            intro="Le candidat lit ce questionnaire dans sa langue (bascule FR · NL · EN). Relisez chaque question, aide et choix — après avoir enregistré le français."
+            textes={[
+              { label: 'Nom du formulaire', fr: form.name },
+              { label: 'Introduction', fr: form.intro, lignes: 2 },
+              ...form.fields.flatMap((f, i) => [
+                { label: `Question ${i + 1}`, fr: f.label },
+                { label: `Question ${i + 1} — aide`, fr: f.help, lignes: 2 },
+                ...f.options.map((o, k) => ({ label: `Question ${i + 1} — choix ${k + 1}`, fr: o })),
+              ]),
+            ].filter((t) => t.fr.trim() !== '')} />
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 18, flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>

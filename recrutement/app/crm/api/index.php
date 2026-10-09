@@ -11437,7 +11437,8 @@ try {
         $textes = array_values(array_map('strval', array_slice((array) ($b['textes'] ?? []), 0, 60)));
         $contexte = ($b['contexte'] ?? '') === 'dossier'
             ? "libellés d'un dossier d'implantation d'un point de vente de boulangerie-pâtisserie (réseau de franchise belge L'Atelier By), destiné à une banque : postes d'investissement, équipements de laboratoire et de magasin, rubriques d'un compte de résultat, corps de métier, légendes de photos."
-            : '';
+            // Questionnaire : le contexte de la page que lit le candidat.
+            : tr_contexte((string) ($b['contexte'] ?? ''));
         $out = []; $aFaire = [];
         foreach ($textes as $i => $t) {
             if ($lang === 'fr' || trim($t) === '') { $out[$i] = $t; continue; }

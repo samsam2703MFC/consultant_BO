@@ -586,6 +586,22 @@
   `fl_leads`, `crm_candidates`, `cd_candidates`. Une fiche CRM existante ne
   change de langue que sur un choix EXPLICITE. Contenus éditables : les
   champs NL saisis dans le CRM l'emportent ; EN = traduction du français.
+- **Questionnaire (page `#q=` et espace candidat) : TOUT dans la langue
+  choisie** (demande client, oct. 2026 : « bien vérifier si tout est traduit en
+  fonction du toggle »). `form_for_display` passe d'abord TOUS ses textes (nom,
+  intro, questions, aides, choix) par **`tx_lot`** (`app/api/index.php`) : ce
+  que le cache ignore part en lots de 40, UN appel IA par lot
+  (`tr_ai_lot`, au plus `TX_LOTS_MAX` = 4 lots), avec le contexte
+  `tr_contexte('questionnaire')` (`traduction.php`, partagé avec le CRM). Avant,
+  `tx` texte par texte sous plafond de 12 appels : mesuré sur un questionnaire de
+  43 textes, **31 restaient en français** au premier affichage NL. Le lieu des
+  créneaux suit (`slots_for_display`) ; jour et heure sont recomposés par le
+  navigateur. Les VALEURS restent françaises (score). Bascule FR · NL · EN :
+  relance `/public/form?lang=` ; les réponses déjà saisies sont gardées.
+- **Relire les traductions d'un questionnaire** : Paramètres → Formulaires →
+  le formulaire → « 🌐 Traductions » (`TraductionsModele contexte="questionnaire"`,
+  sur le texte ENREGISTRÉ) — chaque question, aide et choix, NL et EN ;
+  « Traduire les manquants » passe par `/translate/lot` (même contexte).
 - **Non traduits volontairement** : les documents générés (DIP, contrats —
   des pièces juridiques ne se traduisent pas par IA) et Mr Pierre (dormant).
   Le dossier d'implantation, lui, se traduit (voir « Dossier d'implantation »).
