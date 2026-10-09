@@ -2053,51 +2053,6 @@ export default function App() {
                       </div>
                     )
                   })()}
-                  {/* Filtrer par lieu : trier rassemble, filtrer isole. Sur une
-                      liste longue, « qui travaille sur Tubize ? » ne doit pas
-                      obliger à faire défiler jusqu'au bon bloc. Une liste
-                      déroulante et non des pastilles : le nombre d'emplacements
-                      grandit, la rangée de pastilles, elle, ne grandit pas bien. */}
-                  {(() => {
-                    const ouverts = s.candidates.filter((c, i) => dansPortee(c, i))
-                    // Un compte par CLÉ, pas par libellé, et on affiche le nom
-                    // canonique de l'emplacement quand il en existe un : sinon
-                    // « Tubize » et « Tubize — » feraient deux lignes.
-                    const par = new Map<string, { label: string; n: number }>()
-                    let sans = 0
-                    for (const c of ouverts) {
-                      const k = zoneKey(c.zone)
-                      if (!k) { sans++; continue }
-                      const prev = par.get(k)
-                      const canon = activeOppNames.find((n) => zoneKey(n) === k)
-                      par.set(k, { label: canon ?? prev?.label ?? (c.zone || '').trim().replace(/\s*[—–-]\s*$/, ''), n: (prev?.n ?? 0) + 1 })
-                    }
-                    const liste = [...par.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label, 'fr'))
-                    // Un lieu choisi qui n'a plus personne dans ce périmètre reste
-                    // dans la liste : sinon le filtre se viderait en silence et on
-                    // croirait à un bug plutôt qu'à un « zéro » légitime.
-                    const orphelin = lieuFiltre && lieuFiltre !== SANS_LIEU && !par.has(lieuFiltre)
-                    const actif = lieuFiltre !== ''
-                    return (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Lieu</span>
-                        <select value={lieuFiltre} onChange={(e) => setLieuFiltre(e.target.value)}
-                          title="N'afficher que les dossiers qui visent cet emplacement."
-                          style={{ border: '1px solid ' + (actif ? ACCENT : 'rgba(35,34,32,.16)'), background: actif ? ACCENT : '#fff', color: actif ? '#fff' : '#5C5950', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', maxWidth: 260 }}>
-                          <option value="">Tous les lieux ({ouverts.length})</option>
-                          {liste.map(([k, v]) => <option key={k} value={k}>{v.label} ({v.n})</option>)}
-                          {orphelin && <option value={lieuFiltre}>Ce lieu (0)</option>}
-                          {(sans > 0 || lieuFiltre === SANS_LIEU) && <option value={SANS_LIEU}>Sans lieu ({sans})</option>}
-                        </select>
-                        {actif && (
-                          <button onClick={() => setLieuFiltre('')} title="Retirer le filtre de lieu"
-                            style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '5px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                            ✕ Tous les lieux
-                          </button>
-                        )}
-                      </div>
-                    )
-                  })()}
                   {portee === 'atraiter' && (
                     <p style={{ fontSize: '12px', color: '#8A847C', margin: '9px 0 0', lineHeight: 1.55, maxWidth: '62ch' }}>
                       Ce qui attend un geste de votre part. Pas de croix pour écarter un dossier : il sort d'ici par ce qu'il attend — appel consigné, note, e-mail, étape validée, rappel posé ou arrêt du parcours.
@@ -2146,6 +2101,55 @@ export default function App() {
                   </button>
                 </div>
               </div>
+              {/* Filtrer par lieu : trier rassemble, filtrer isole. Sur une
+                  liste longue, « qui travaille sur Tubize ? » ne doit pas
+                  obliger à faire défiler jusqu'au bon bloc. Des badges
+                  (demande client, oct. 2026 — c'était une liste déroulante)
+                  en GRILLE sur toute la largeur : les colonnes sont égales,
+                  les badges restent alignés, et la grille ajoute des rangées
+                  quand le nombre d'emplacements grandit. */}
+              {(() => {
+                const ouverts = s.candidates.filter((c, i) => dansPortee(c, i))
+                // Un compte par CLÉ, pas par libellé, et on affiche le nom
+                // canonique de l'emplacement quand il en existe un : sinon
+                // « Tubize » et « Tubize — » feraient deux lignes.
+                const par = new Map<string, { label: string; n: number }>()
+                let sans = 0
+                for (const c of ouverts) {
+                  const k = zoneKey(c.zone)
+                  if (!k) { sans++; continue }
+                  const prev = par.get(k)
+                  const canon = activeOppNames.find((n) => zoneKey(n) === k)
+                  par.set(k, { label: canon ?? prev?.label ?? (c.zone || '').trim().replace(/\s*[—–-]\s*$/, ''), n: (prev?.n ?? 0) + 1 })
+                }
+                const liste = [...par.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label, 'fr'))
+                // Un lieu choisi qui n'a plus personne dans ce périmètre reste
+                // dans la liste : sinon le filtre se viderait en silence et on
+                // croirait à un bug plutôt qu'à un « zéro » légitime.
+                const orphelin = lieuFiltre && lieuFiltre !== SANS_LIEU && !par.has(lieuFiltre)
+                return (
+                  <div style={{ margin: '-8px 0 16px' }}>
+                    <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 700, marginBottom: 6 }}>Lieu</div>
+                    <div role="group" aria-label="Filtrer par lieu" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 6 }}>
+                      {([
+                        ['', 'Tous les lieux', ouverts.length, "Tous les dossiers de ce périmètre, quel que soit l'emplacement."],
+                        ...liste.map(([k, v]) => [k, v.label, v.n, `N'afficher que les dossiers qui visent ${v.label}.`] as const),
+                        ...(orphelin ? [[lieuFiltre, 'Ce lieu', 0, "Plus personne de ce périmètre ne vise ce lieu."] as const] : []),
+                        ...(sans > 0 || lieuFiltre === SANS_LIEU ? [[SANS_LIEU, 'Sans lieu', sans, "Dossiers sans emplacement visé."] as const] : []),
+                      ] as const).map(([k, lbl, n, aide]) => {
+                        const on = lieuFiltre === k
+                        return (
+                          <button key={k || '*'} onClick={() => setLieuFiltre(on && k !== '' ? '' : k)} title={aide} aria-pressed={on}
+                            style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.14)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : '#3A3833', borderRadius: 9, padding: '6px 9px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+                            <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontStyle: k === SANS_LIEU ? 'italic' : undefined }}>{lbl}</span>
+                            <span style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: '11px', fontWeight: 700, background: on ? 'rgba(255,255,255,.22)' : '#F1ECE4', color: on ? '#fff' : '#8A847C', borderRadius: 6, padding: '1px 6px' }}>{n}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })()}
               {lignes.length === 0 && (
                 <div style={{ fontSize: '13px', color: '#8A847C' }}>{cherche.trim() ? `Aucun dossier ne correspond à « ${cherche.trim()} » dans cette liste.` : portee === 'atraiter' ? 'Rien à traiter — tout est à jour.' : portee === 'arretes' ? 'Aucun dossier arrêté.' : 'Aucun parcours en cours.'}</div>
               )}

@@ -230,6 +230,12 @@
 - Parcours : deux tris seulement (Immobilité, Prochain rappel), chacun dans
   son sens naturel ; le filtre Lieu remplace l'ancien tri par lieu. « À
   traiter » n'a pas de tri : son ordre est celui des motifs.
+- **Filtre Lieu = badges** (demande client, oct. 2026 — c'était une liste
+  déroulante) : rectangles arrondis en GRILLE sous l'en-tête du Parcours, sur
+  toute la largeur de la liste (`auto-fit, minmax(160px, 1fr)` : colonnes
+  égales, badges alignés, nouvelles rangées quand les emplacements augmentent),
+  compteur dans sa propre case ; « Tous les lieux » en premier, « Sans lieu » en
+  dernier ; recliquer le lieu actif revient à « Tous les lieux ».
 
 ## Une seule liste de campagnes
 
