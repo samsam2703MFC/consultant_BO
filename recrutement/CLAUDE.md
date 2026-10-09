@@ -452,6 +452,20 @@
   question. Numéros écrits `="…"` (Excel mangeait le 0 et le +) ; une valeur
   commençant par `= + - @` est neutralisée par une apostrophe (réponses venues
   de l'extérieur : pas de formule exécutée).
+  · **« 🔍 Pourquoi des e-mails manquent ? »** (client : « pourquoi je ne sais
+  pas récupérer les mails ») : `GET /meta/diagnostic` (`meta_diagnostic()`,
+  LECTURE SEULE) interroge Meta avec les vrais réglages et répond en clair —
+  le jeton (valide ? `leads_retrieval` ?, `debug_token`) ; les formulaires
+  (`leadgen_forms` avec `questions{key,label,type}` : lesquels ne posent PAS
+  de question e-mail — Meta n'a alors aucune adresse, aucune application ne
+  peut la récupérer ; un formulaire publié ne se modifie pas : le dupliquer) ;
+  puis les 8 derniers leads `sans_email` et 4 en `erreur`, relus un par un
+  (champs réellement rendus, adresse devenue lisible, adresse mal tapée,
+  formulaire sans e-mail…). `meta_cause_erreur()` traduit les erreurs de Meta :
+  accès aux prospects (Business Suite → Paramètres de l'entreprise →
+  Intégrations → Accès aux prospects ; un outil comme monday.com seul autorisé
+  bloque les autres), jeton expiré (190), permission (10/200), lead disparu
+  (100, > 90 jours), limite d'appels.
   · **« Récupérer tous mes leads chez Meta »** (client : « je veux récupérer
   la totalité de mes leads et toutes les données du formulaire via Meta » —
   PAS monday.com, essayé puis retiré à sa demande) : carte ouverte au-dessus

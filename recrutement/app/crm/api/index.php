@@ -2646,6 +2646,138 @@ function meta_appel_franchise(string $route, array $corps): array
 }
 
 /**
+ * « 🔍 Pourquoi des e-mails manquent ? » (écran Leads) : interroge Meta avec les
+ * vrais réglages et dit, en clair, d'où vient chaque lead sans adresse :
+ *  · le jeton (valide ? permission leads_retrieval ?) ;
+ *  · les formulaires (posent-ils une question e-mail ? — Meta rend `questions`) ;
+ *  · les derniers leads « sans e-mail » et en erreur, relus un par un : les
+ *    champs que Meta renvoie réellement, et la raison.
+ * Lecture seule : rien n'est modifié.
+ */
+function meta_cause_erreur(string $m): string
+{
+    if (preg_match('/lead.?access|leads.?access|crm access|acc[eè]s aux prospects/i', $m)) {
+        return "Meta bloque l'accès aux prospects pour l'application du CRM : dans Business Suite → Paramètres de l'entreprise → Intégrations → Accès aux prospects, ouvrez la Page et donnez l'accès à votre application. (Quand un outil comme monday.com y est seul autorisé, toutes les autres applications sont bloquées.)";
+    }
+    if (preg_match('/\(190\)/', $m)) return "Jeton expiré ou révoqué : générez-en un nouveau, puis « Connecter et tester » (Paramètres → Intégrations).";
+    if (preg_match('/\((10|200|283|3)\)/', $m)) return "Permission refusée : le jeton doit porter leads_retrieval et l'application doit avoir l'accès aux prospects de la Page (Business Suite → Paramètres de l'entreprise → Intégrations → Accès aux prospects).";
+    if (preg_match('/\(100\)/', $m)) return "Meta ne rend plus ce lead (supprimé, lead de test, ou plus de 90 jours).";
+    if (preg_match('/\((4|17|32|613)\)/', $m)) return "Limite d'appels Meta atteinte : réessayez dans une heure.";
+    return $m;
+}
+
+function meta_diagnostic(): array
+{
+    $page = (string) preg_replace('/[^0-9]/', '', (string) setting('meta_page_id'));
+    $jeton = trim((string) setting('meta_page_token'));
+    $appId = trim((string) setting('meta_app_id'));
+    $secret = trim((string) setting('meta_app_secret'));
+    $constats = [];
+    $dire = function (string $niveau, string $titre, string $detail) use (&$constats): void { $constats[] = ['niveau' => $niveau, 'titre' => $titre, 'detail' => $detail]; };
+    if ($page === '' || $jeton === '') {
+        $dire('erreur', 'Connexion Meta', "Pas de Page ou pas de jeton : Paramètres → Intégrations → Formulaires Facebook / Instagram.");
+        return ['ok' => true, 'constats' => $constats, 'leads' => [], 'formulaires' => []];
+    }
+
+    // 1. Le jeton.
+    if ($appId !== '' && $secret !== '') {
+        $dbg = meta_graph('GET', 'debug_token', ['input_token' => $jeton], "$appId|$secret");
+        if (!$dbg['ok']) $dire('alerte', 'Jeton', 'Vérification impossible : ' . $dbg['error']);
+        else {
+            $info = (array) ($dbg['data']['data'] ?? []);
+            $scopes = array_map('strval', (array) ($info['scopes'] ?? []));
+            if (empty($info['is_valid'])) $dire('erreur', 'Jeton', "Jeton invalide ou expiré : générez-en un nouveau, puis « Connecter et tester ».");
+            elseif (!in_array('leads_retrieval', $scopes, true)) $dire('erreur', 'Jeton', "Le jeton n'a pas la permission leads_retrieval : Meta ne rend aucune réponse de formulaire. Régénérez-le en cochant leads_retrieval.");
+            else {
+                $exp = (int) ($info['expires_at'] ?? 0);
+                $dire('ok', 'Jeton', 'Valide, permission leads_retrieval présente' . ($exp > 0 ? ', expire le ' . date('d/m/Y', $exp) : ', sans expiration') . '.');
+            }
+        }
+    }
+
+    // 2. Les formulaires : demandent-ils l'e-mail ?
+    $forms = [];
+    $avecQuestions = true;
+    $r = meta_graph('GET', "$page/leadgen_forms", ['fields' => 'id,name,status,questions{key,label,type}', 'limit' => 100], $jeton);
+    if (!$r['ok']) { $avecQuestions = false; $r = meta_graph('GET', "$page/leadgen_forms", ['fields' => 'id,name,status', 'limit' => 100], $jeton); }
+    for ($n = 0; $r['ok'] && $n < 5; $n++) {
+        foreach ((array) ($r['data']['data'] ?? []) as $f) if (!empty($f['id'])) $forms[(string) $f['id']] = $f;
+        $next = (string) ($r['data']['paging']['next'] ?? '');
+        if ($next === '') break;
+        $r = meta_graph('GET', $next);
+    }
+    if (!$r['ok'] && !$forms) $dire('erreur', 'Formulaires', meta_cause_erreur((string) $r['error']));
+    $demandeEmail = function (array $f): ?bool {
+        if (!array_key_exists('questions', $f)) return null;
+        foreach ((array) ($f['questions']['data'] ?? $f['questions'] ?? []) as $q) {
+            if (!is_array($q)) continue;
+            if (strtoupper((string) ($q['type'] ?? '')) === 'EMAIL' || preg_match('/mail|courriel/i', (string) ($q['key'] ?? '') . ' ' . (string) ($q['label'] ?? ''))) return true;
+        }
+        return false;
+    };
+    $listeForms = [];
+    $sansQuestionEmail = [];
+    $inconnus = 0;
+    foreach ($forms as $id => $f) {
+        $d = $demandeEmail($f);
+        $listeForms[] = ['id' => $id, 'nom' => (string) ($f['name'] ?? ''), 'statut' => (string) ($f['status'] ?? ''), 'email' => $d];
+        if ($d === false) $sansQuestionEmail[] = '« ' . ((string) ($f['name'] ?? $id)) . ' »';
+        if ($d === null) $inconnus++;
+    }
+    if ($forms) {
+        if (!$avecQuestions || $inconnus === count($forms)) $dire('alerte', 'Formulaires', count($forms) . " formulaire(s) lus, mais Meta ne dit pas leurs questions à ce jeton : impossible de vérifier qu'ils demandent l'e-mail.");
+        elseif ($sansQuestionEmail) $dire('erreur', 'Formulaires sans question e-mail', implode(', ', $sansQuestionEmail) . " ne demande(nt) PAS d'adresse e-mail : Meta n'en a donc aucune pour leurs leads, aucune application ne peut la récupérer. Ajoutez la question « E-mail » (préremplie par Facebook) à ces formulaires — dans Meta, un formulaire publié ne se modifie pas : dupliquez-le, ajoutez la question, et mettez la copie dans la publicité.");
+        elseif ($inconnus === 0) $dire('ok', 'Formulaires', count($forms) . ' formulaire(s) : tous demandent une adresse e-mail.');
+        else $dire('ok', 'Formulaires', (count($forms) - $inconnus) . ' formulaire(s) demandent une adresse e-mail ; ' . $inconnus . " dont Meta ne dit pas les questions.");
+    }
+
+    // 3. Les leads sans e-mail et en erreur, relus un par un.
+    $lignes = [];
+    try {
+        $lignes = db()->query("(SELECT leadgen_id, status, name, form_id, form_name, error FROM fl_meta_leads WHERE status = 'sans_email' ORDER BY COALESCE(created_time, received_at) DESC LIMIT 8)
+            UNION ALL (SELECT leadgen_id, status, name, form_id, form_name, error FROM fl_meta_leads WHERE status = 'erreur' ORDER BY received_at DESC LIMIT 4)")->fetchAll();
+    } catch (Throwable $e) { /* journal absent */ }
+    $leads = [];
+    $causes = [];
+    foreach ($lignes as $l) {
+        $id = (string) $l['leadgen_id'];
+        $form = (string) ($l['form_id'] ?? '');
+        $nomForm = (string) ($l['form_name'] ?? '') ?: (string) ($forms[$form]['name'] ?? $form);
+        $g = meta_graph('GET', $id, ['fields' => 'field_data,form_id,created_time'], $jeton);
+        if (!$g['ok']) {
+            $cause = meta_cause_erreur((string) $g['error']);
+            $leads[] = ['id' => $id, 'nom' => (string) ($l['name'] ?? ''), 'formulaire' => $nomForm, 'champs' => [], 'cause' => $cause, 'niveau' => 'erreur'];
+            $causes[$cause] = ($causes[$cause] ?? 0) + 1;
+            continue;
+        }
+        [$flat] = meta_lead_fields((array) ($g['data']['field_data'] ?? []));
+        $co = meta_lead_coord($flat);
+        $champs = array_keys($flat);
+        $d = isset($forms[$form]) ? $demandeEmail($forms[$form]) : null;
+        if ($co['email'] !== '') {
+            $cause = "Adresse lisible maintenant ({$co['email']}) : cliquez « ↻ Récupérer e-mails et réponses », la fiche sera créée.";
+            $niveau = 'ok';
+        } elseif ($co['emailBrut'] !== '') {
+            $cause = "La personne a tapé « {$co['emailBrut']} », qui n'est pas une adresse valide : corrigez-la avec « Créer le candidat » (ou appelez-la).";
+            $niveau = 'alerte';
+        } elseif ($d === false) {
+            $cause = "Le formulaire « $nomForm » ne demande pas l'e-mail : Meta n'en a pas. À rappeler au téléphone.";
+            $niveau = 'erreur';
+        } elseif ($d === true) {
+            $cause = "Le formulaire demande l'e-mail, mais Meta rend ce lead SANS lui (question ajoutée après ce lead, ou laissée vide). Champs rendus : " . (implode(', ', $champs) ?: 'aucun') . '.';
+            $niveau = 'erreur';
+        } else {
+            $cause = "Meta ne rend aucune adresse pour ce lead. Champs rendus : " . (implode(', ', $champs) ?: 'aucun') . '.';
+            $niveau = 'erreur';
+        }
+        $leads[] = ['id' => $id, 'nom' => (string) ($l['name'] ?? ''), 'formulaire' => $nomForm, 'champs' => $champs, 'cause' => $cause, 'niveau' => $niveau];
+    }
+    foreach ($causes as $cause => $n) $dire('erreur', "$n lead(s) illisible(s) chez Meta", $cause);
+    if (!$lignes) $dire('ok', 'Journal', "Aucun lead « sans e-mail » ni en erreur dans le journal.");
+    return ['ok' => true, 'constats' => $constats, 'leads' => $leads, 'formulaires' => $listeForms];
+}
+
+/**
  * Le rattrapage horaire repêche des webhooks PERDUS : il prévient comme un
  * lead en direct (accusé, alerte à l'équipe). Il ne démarre donc qu'une fois
  * l'historique réglé. Sans cette attente, le premier passage après
@@ -10980,6 +11112,11 @@ try {
         }
         if ($total['crees'] > 0) audit_log('meta_fichier', 'lead', 'fichier Meta', ['crees' => $total['crees'], 'lus' => $total['lus']]);
         out($total);
+    }
+    // « 🔍 Pourquoi des e-mails manquent ? » (écran Leads) : lecture seule.
+    if ($method === 'GET' && $path === '/meta/diagnostic') {
+        @set_time_limit(120);
+        try { out(meta_diagnostic()); } catch (Throwable $e) { out(['ok' => false, 'error' => $e->getMessage()]); }
     }
     // « Récupérer e-mails et réponses » (écran Leads) : relit chez Meta les
     // leads dont les réponses n'ont jamais été gardées ; un lead « sans

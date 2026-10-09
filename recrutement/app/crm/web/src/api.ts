@@ -2113,3 +2113,17 @@ export function lireFichierLeads(buf: ArrayBuffer): { colonnes: string[]; lignes
   const lignes = rangs.map((r) => Object.fromEntries(colonnes.map((c, i) => [c, (r[i] ?? '').trim()])))
   return { colonnes, lignes }
 }
+/* --- « Pourquoi des e-mails manquent ? » : diagnostic Meta, lecture seule -- */
+export type MetaDiagnostic = {
+  ok: boolean; error?: string
+  constats?: { niveau: 'ok' | 'alerte' | 'erreur'; titre: string; detail: string }[]
+  leads?: { id: string; nom: string; formulaire: string; champs: string[]; cause: string; niveau: 'ok' | 'alerte' | 'erreur' }[]
+  formulaires?: { id: string; nom: string; statut: string; email: boolean | null }[]
+}
+export async function metaDiagnostic(): Promise<MetaDiagnostic> {
+  try {
+    const r = await apiFetch('/meta/diagnostic')
+    const d = await r.json().catch(() => null)
+    return d && typeof d.ok === 'boolean' ? d : { ok: false, error: `Réponse illisible (HTTP ${r.status}).` }
+  } catch { return { ok: false, error: 'Connexion impossible.' } }
+}

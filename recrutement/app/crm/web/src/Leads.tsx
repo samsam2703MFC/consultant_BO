@@ -28,7 +28,7 @@
  * Paramètres → Intégrations : un réglage, un seul endroit.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { metaRefresh, metaSync, metaJournalComplet, metaRelire, metaForms, metaFichier, lireFichierLeads, type MetaFichierBilan, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement, type MetaRelecture } from './api'
+import { metaRefresh, metaSync, metaJournalComplet, metaRelire, metaForms, metaFichier, metaDiagnostic, type MetaDiagnostic, lireFichierLeads, type MetaFichierBilan, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement, type MetaRelecture } from './api'
 import { PENDING_ZONE, type Candidate } from './data'
 
 /** Emplacement qu'on peut donner à un lead : actif (ni archivé ni attribué). */
@@ -191,6 +191,16 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   /** Ligne dépliée (réponses + fiche). */
   const [deplie, setDeplie] = useState<string | null>(null)
   const rechargerJournal = () => { void metaJournalComplet().then((d) => { setJournal(d.leads); setSansReponses(d.sansReponses) }) }
+
+  /* ---------- Pourquoi des e-mails manquent ? (diagnostic, lecture seule) ---------- */
+  const [diag, setDiag] = useState<MetaDiagnostic | null>(null)
+  const [diagEnCours, setDiagEnCours] = useState(false)
+  const diagnostiquer = async () => {
+    if (diagEnCours) return
+    setDiagEnCours(true); setDiag(null)
+    setDiag(await metaDiagnostic())
+    setDiagEnCours(false)
+  }
 
   /* ---------- Récupérer e-mails et réponses (leads arrivés avant) ---------- */
   const [relit, setRelit] = useState<string | null>(null)
@@ -868,6 +878,40 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             <button type="button" style={mini} onClick={() => { rechargerJournal(); onFichesChangees() }}>Actualiser</button>
           </div>
         </div>
+        {/* Pourquoi des leads arrivent sans adresse : Meta interrogé avec les
+            vrais réglages, réponse en clair. Lecture seule. */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+          <button type="button" style={{ ...btn, opacity: diagEnCours ? 0.6 : 1 }} disabled={!configure || diagEnCours} onClick={() => void diagnostiquer()}>
+            {diagEnCours ? 'Interrogation de Meta…' : '🔍 Pourquoi des e-mails manquent ?'}
+          </button>
+          {diag && <button type="button" style={mini} onClick={() => setDiag(null)}>Fermer le diagnostic</button>}
+        </div>
+        {diag && (
+          <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '12px 14px', marginBottom: 12, fontSize: '12.5px', lineHeight: 1.55 }}>
+            {!diag.ok ? <div style={{ color: '#9B2C2C' }}>Diagnostic impossible : {diag.error}</div> : <>
+              {(diag.constats ?? []).map((c, i) => (
+                <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
+                  <span style={{ flex: '0 0 auto', width: 18 }}>{c.niveau === 'ok' ? '✅' : c.niveau === 'alerte' ? '⚠️' : '❌'}</span>
+                  <span><b>{c.titre}</b> — <span style={{ color: c.niveau === 'erreur' ? '#9B2C2C' : '#5C5950' }}>{c.detail}</span></span>
+                </div>
+              ))}
+              {(diag.leads ?? []).length > 0 && (
+                <div style={{ marginTop: 8, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 8 }}>
+                  <div style={{ ...groupe, marginBottom: 6 }}>Leads sans e-mail ou en erreur, relus chez Meta à l'instant</div>
+                  {(diag.leads ?? []).map((l) => (
+                    <div key={l.id} style={{ display: 'flex', gap: 8, padding: '5px 0', borderTop: '1px solid rgba(35,34,32,.05)' }}>
+                      <span style={{ flex: '0 0 auto', width: 18 }}>{l.niveau === 'ok' ? '✅' : l.niveau === 'alerte' ? '⚠️' : '❌'}</span>
+                      <span style={{ minWidth: 0 }}>
+                        <b>{l.nom || `lead ${l.id}`}</b>{l.formulaire ? <span style={{ color: '#8A847C' }}> · « {l.formulaire} »</span> : null}
+                        <span style={{ display: 'block', color: l.niveau === 'erreur' ? '#9B2C2C' : '#5C5950' }}>{l.cause}</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>}
+          </div>
+        )}
         {/* Leads arrivés avant que le CRM garde leurs réponses : on les relit
             chez Meta — et un « sans e-mail » dont l'adresse était sous une
             question à lui devient une fiche. */}
