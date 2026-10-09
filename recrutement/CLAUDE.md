@@ -210,13 +210,21 @@
   retenu sur le poste (`localStorage` `crm.lieux.vue`). **Tableau** : une ligne
   par lieu, colonnes FIXES (statut, en cours, barre « candidats par phase »,
   le plus avancé, dernier mouvement, ✉, chevron), triée par nombre en cours ;
-  un clic la déplie sur ses candidats (`ParcoursLigne` + pastille module +
-  fraîcheur ; arrêtés barrés en fin) avec « Écrire aux N » et Archiver/Libérer.
-  Sous 900 px la ligne se replie (`.crm-ltab-*`, `styles.css`). **Carte** :
-  Leaflet + OSM, une pastille par lieu (`cd_opportunities.lat/lng`) — chiffre =
-  en cours, couleur = phase du plus avancé ; panneau du lieu choisi (ouvert
-  d'office sur le plus fourni) et liste de tous les lieux ; les lieux sans
-  coordonnées sont NOMMÉS sous la carte.
+  ses candidats sont **dépliés d'office** dessous (client : « je n'ai plus de
+  candidats » — repliés, l'écran ne montrait plus personne) : `ParcoursLigne` +
+  pastille module + fraîcheur, arrêtés barrés en fin, « Écrire aux N » et
+  Archiver/Libérer. Un clic replie une ligne ; « Replier les candidats / Voir
+  tous les candidats » pour toutes. Sous 900 px la ligne se replie
+  (`.crm-ltab-*`, `styles.css`). **Carte = une VUE seule** (client : « pas
+  d'édition de candidat, seulement une vue de la carte avec badges distribués,
+  emplacement filtre ») : aucun candidat ni geste dessus — on les suit dans le
+  Tableau. Leaflet + OSM, une pastille par lieu (`cd_opportunities.lat/lng`) —
+  chiffre = en cours, couleur = phase du plus avancé, nom et répartition au
+  survol. Au-dessus, filtre par emplacement en **badges en grille** (comme le
+  filtre Lieu du Parcours : `auto-fit, minmax(160px, 1fr)`, compteur dans sa
+  case, « Tous les lieux » en premier) ; un badge ou une pastille isole le lieu
+  et zoome dessus, le recliquer revient à tous. Lieux sans coordonnées : badge
+  en pointillés, inactif, et NOMMÉS sous la carte.
 - **Coordonnées des emplacements PAR LE CODE POSTAL** (client : « le faire via
   le code postal » — la recherche Google de « Gérer les emplacements » exige une
   clé Maps, absente en production : aucun lieu n'avait de lat/lng). Ouvrir la

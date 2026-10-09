@@ -3,11 +3,11 @@
  * par une bascule (décision client, oct. 2026, parmi cinq maquettes : « toggle
  * avec tableau et carte ») :
  *  - TABLEAU : une ligne par emplacement (statut, candidats en cours, leur
- *    répartition par phase, le plus avancé, dernier mouvement), dépliable sur
- *    ses candidats et leur parcours ;
- *  - CARTE : les emplacements à leur place (`lat`/`lng`), pastille = nombre de
- *    candidats en cours, couleur = phase du plus avancé ; un clic ouvre le lieu
- *    dans le panneau.
+ *    répartition par phase, le plus avancé, dernier mouvement) et, dessous,
+ *    ses candidats et leur parcours — dépliés d'office, un clic replie ;
+ *  - CARTE : une VUE seule (aucun geste sur les candidats) — les emplacements
+ *    à leur place (`lat`/`lng`), pastille = nombre de candidats en cours,
+ *    couleur = phase du plus avancé, filtre par emplacement en badges.
  * Les lieux sont calculés dans App.tsx (`memeLieu` : opp_id, puis libellé,
  * puis ville) ; les gestes du lieu (Écrire, Archiver, Libérer) et la pastille
  * du questionnaire viennent d'App.tsx en props — un seul endroit pour chacun.
@@ -17,7 +17,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { Candidate, Phase, Stage } from './data'
 import type { GeocodeBilan } from './api'
-import { AV, bouge, clamp, initials, phaseInk } from './data'
+import { bouge, clamp, phaseInk } from './data'
 import { ParcoursLigne } from './ParcoursLigne'
 
 const ACCENT = '#8D1D2C'
@@ -57,28 +57,6 @@ const ordre = (l: Lieu) => [...l.list].sort((a, b) => Number(!!a.c.closed) - Num
 const sousTitre = (c: Candidate, stages: Stage[]) => c.closed
   ? `Arrêté${c.closureReason ? ' — ' + c.closureReason : ''}${c.closedDate ? ' · ' + c.closedDate : ''}`
   : stages[clamp(c.stageIdx, stages.length)]?.name ?? ''
-
-function Avatar({ c, i, size = 26 }: { c: Candidate; i: number; size?: number }) {
-  return (
-    <span style={{
-      width: size, height: size, flex: '0 0 auto', borderRadius: '50%', background: AV[i % AV.length], color: '#fff',
-      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: size * 0.38, fontWeight: 700,
-      opacity: c.closed ? 0.4 : 1,
-    }}>{initials(c.name)}</span>
-  )
-}
-
-/** Barre segmentée : une case par étape, colorée par phase jusqu'à l'étape en cours. */
-function MiniProgression({ idx, N, phases, h = 6 }: { idx: number; N: number; phases: Phase[]; h?: number }) {
-  return (
-    <div style={{ display: 'flex', gap: 2 }}>
-      {Array.from({ length: N }, (_, k) => {
-        const col = phaseDe(k, phases)?.color ?? '#1A6629'
-        return <span key={k} style={{ flex: 1, height: h, borderRadius: 2, background: k <= idx ? col : '#ECE7DF', outline: k === idx ? `1.5px solid ${INK}` : undefined, outlineOffset: 1 }} />
-      })}
-    </div>
-  )
-}
 
 /** Répartition des candidats en cours d'un lieu, par phase. */
 function BarrePhases({ l, phases }: { l: Lieu; phases: Phase[] }) {
@@ -140,15 +118,27 @@ function LigneCandidat({ c, i, stages, phases, onOuvrir, fresh, module }: { c: C
 /* ---------- Tableau : une ligne par emplacement, dépliable ---------- */
 
 export function VueTableau({ lieux, stages, phases, onOuvrir, onEcrire, fresh, module, actions }: P) {
-  const [ouverts_, setOuverts] = useState<Set<number>>(new Set())
+  // Dépliés D'OFFICE dès qu'un lieu a des candidats (client : « je n'ai plus de
+  // candidats » — repliés, le tableau ne montrait plus personne) ; un clic replie.
+  // Seul l'écart au défaut est retenu : un lieu qui gagne son premier candidat
+  // s'ouvre de lui-même.
+  const [bascules, setBascules] = useState<Record<number, boolean>>({})
+  const estOuvert = (l: Lieu) => bascules[l.id] ?? l.list.length > 0
   const N = stages.length
   const th: React.CSSProperties = { fontSize: 10.5, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, fontWeight: 700 }
   // Les lieux où il se passe le plus en tête : c'est là qu'on vient regarder.
   const tries = [...lieux].sort((a, b) => ouverts(b).length - ouverts(a).length || a.name.localeCompare(b.name, 'fr'))
-  const basculer = (id: number) => setOuverts((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const basculer = (l: Lieu) => setBascules((b) => ({ ...b, [l.id]: !estOuvert(l) }))
+  const avecCandidats = tries.filter((l) => l.list.length > 0)
+  const toutOuvert = avecCandidats.length > 0 && avecCandidats.every(estOuvert)
+  const toutBasculer = () => setBascules(Object.fromEntries(tries.map((l) => [l.id, !toutOuvert && l.list.length > 0])))
   return (
     <div>
-      {phases.length > 0 && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}><LegendePhases phases={phases} /></div>}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
+        {avecCandidats.length > 0 && <button type="button" onClick={toutBasculer} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{toutOuvert ? '▴ Replier les candidats' : '▾ Voir tous les candidats'}</button>}
+        <span style={{ flex: 1 }} />
+        {phases.length > 0 && <LegendePhases phases={phases} />}
+      </div>
       <div style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 16, overflow: 'hidden' }}>
         {/* Colonnes de largeur FIXE (règle client) : statut, nombre, « plus
             avancé », mouvement et boutons restent alignés d'une ligne à l'autre. */}
@@ -164,11 +154,11 @@ export function VueTableau({ lieux, stages, phases, onOuvrir, onEcrire, fresh, m
         {tries.map((l) => {
           const tete = enTete(l)
           const dernier = l.list.filter((x) => !x.c.closed).map((x) => jours(x.c)).filter((j): j is number => j != null).sort((a, b) => a - b)[0] ?? null
-          const ouvert = ouverts_.has(l.id)
+          const ouvert = estOuvert(l)
           return (
             <div key={l.id} style={{ borderBottom: `1px solid ${LIGNE}` }}>
-              <div className="crm-ltab-row" onClick={() => basculer(l.id)} role="button" tabIndex={0} aria-expanded={ouvert}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculer(l.id) } }}
+              <div className="crm-ltab-row" onClick={() => basculer(l)} role="button" tabIndex={0} aria-expanded={ouvert}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculer(l) } }}
                 style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', cursor: 'pointer', background: ouvert ? '#FBF6F7' : undefined }}>
                 <span className="crm-ltab-nom" style={{ flex: '1 1 220px', minWidth: 0 }}>
                   <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.name}</span>
@@ -206,21 +196,36 @@ export function VueTableau({ lieux, stages, phases, onOuvrir, onEcrire, fresh, m
   )
 }
 
-/* ---------- Carte + panneau ---------- */
+/* ---------- Carte : une vue, filtrée par emplacement ---------- */
 
-export function VueCarte({ lieux, stages, phases, onOuvrir, onEcrire, fresh, module, actions, onLocaliser }: P & {
+/** « 4 en cours · Précontrat 3 · Contrat 1 » — ce que dit une pastille au survol. */
+const resumeLieu = (l: Lieu, phases: Phase[]) => {
+  const o = ouverts(l)
+  const parts = phases.map((ph) => ({ ph, n: o.filter((x) => phaseDe(x.c.stageIdx, phases) === ph).length })).filter((x) => x.n > 0)
+  return `${o.length} en cours${parts.length ? ' · ' + parts.map((x) => `${x.ph.name} ${x.n}`).join(' · ') : ''}`
+}
+const echappe = (t: string) => t.replace(/[<>&"]/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[ch] as string)
+
+/**
+ * Carte SEULE (demande client : « pas d'édition de candidat, seulement une vue
+ * de la carte, avec badges distribués, emplacement filtre ») : les candidats se
+ * suivent dans le Tableau ; ici on voit OÙ ils sont. Au-dessus, le filtre par
+ * emplacement en badges répartis sur toute la largeur (comme le filtre Lieu du
+ * Parcours) ; un badge — ou une pastille — isole l'emplacement et zoome dessus,
+ * le recliquer revient à tous.
+ */
+export function VueCarte({ lieux, phases, onLocaliser }: Pick<P, 'lieux' | 'phases'> & {
   /** Situe (et enregistre) les emplacements sans coordonnées, puis rafraîchit les lieux. */
   onLocaliser?: () => Promise<GeocodeBilan | null>
 }) {
-  const N = stages.length
   const ref = useRef<HTMLDivElement>(null)
   const carte = useRef<L.Map | null>(null)
   const calque = useRef<L.LayerGroup | null>(null)
+  const [sel, setSel] = useState<number | null>(null)
   const places = useMemo(() => lieux.filter((l) => l.lat != null && l.lng != null), [lieux])
   const sansGps = lieux.filter((l) => l.lat == null || l.lng == null)
-  // Ouvert d'office sur le lieu le plus fourni : un panneau vide n'apprend rien.
-  const [sel, setSel] = useState<number | null>(() => [...lieux].sort((a, b) => ouverts(b).length - ouverts(a).length)[0]?.id ?? null)
-  const cadre = places.map((l) => `${l.id}:${l.lat}:${l.lng}`).join('|')
+  const visibles = sel == null ? places : places.filter((l) => l.id === sel)
+  const cadre = `${sel ?? '*'}|` + visibles.map((l) => `${l.id}:${l.lat}:${l.lng}`).join('|')
   // Les emplacements sans coordonnées sont situés d'office à l'ouverture de la
   // carte, PAR LEUR CODE POSTAL (demande client), à défaut leur ville —
   // OpenStreetMap, sans clé : la recherche Google de « Gérer les emplacements »
@@ -252,37 +257,60 @@ export function VueCarte({ lieux, stages, phases, onOuvrir, onEcrire, fresh, mod
     calque.current = L.layerGroup().addTo(carte.current)
     return () => { carte.current?.remove(); carte.current = null; calque.current = null }
   }, [])
-  // Cadrage : seulement quand la liste des lieux change, pas à chaque clic.
+  // Cadrage : tous les lieux, ou le lieu filtré (zoom sur sa commune).
   useEffect(() => {
     if (!carte.current) return
-    if (places.length) carte.current.fitBounds(L.latLngBounds(places.map((l) => [Number(l.lat), Number(l.lng)] as [number, number])).pad(0.04))
+    if (sel != null && visibles.length === 1) carte.current.setView([Number(visibles[0].lat), Number(visibles[0].lng)], 12)
+    else if (visibles.length) carte.current.fitBounds(L.latLngBounds(visibles.map((l) => [Number(l.lat), Number(l.lng)] as [number, number])).pad(0.04))
     else carte.current.setView([50.6, 4.6], 8)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cadre])
   useEffect(() => {
     if (!calque.current) return
     calque.current.clearLayers()
-    for (const l of places) {
+    for (const l of visibles) {
       const n = ouverts(l).length
       const tete = enTete(l)
       const col = tete ? (phaseDe(tete.c.stageIdx, phases)?.color ?? ACCENT) : '#B8B2A8'
       const t = 30 + Math.min(n, 8) * 3
-      const on = l.id === sel
       const icon = L.divIcon({
         className: '', iconSize: [t, t], iconAnchor: [t / 2, t / 2],
-        html: `<div style="width:${t}px;height:${t}px;border-radius:50%;background:${col};color:${phaseInk(col)};display:flex;align-items:center;justify-content:center;font:700 13px Gotham,system-ui,sans-serif;border:3px solid #fff;box-shadow:0 0 0 ${on ? 3 : 0}px ${INK},0 2px 6px rgba(0,0,0,.25)">${n}</div>`,
+        html: `<div style="width:${t}px;height:${t}px;border-radius:50%;background:${col};color:${phaseInk(col)};display:flex;align-items:center;justify-content:center;font:700 13px Gotham,system-ui,sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer">${n}</div>`,
       })
-      L.marker([Number(l.lat), Number(l.lng)], { icon, zIndexOffset: on ? 1000 : 0 })
-        .on('click', () => setSel(l.id))
-        .bindTooltip(l.name.replace(/[<>&]/g, ''), { direction: 'top', offset: [0, -t / 2] })
+      // Lieu filtré : son nom reste affiché ; sinon au survol.
+      L.marker([Number(l.lat), Number(l.lng)], { icon })
+        .on('click', () => setSel((s) => (s === l.id ? null : l.id)))
+        .bindTooltip(`<b>${echappe(l.name)}</b><br>${echappe(resumeLieu(l, phases))}`, { direction: 'top', offset: [0, -t / 2], permanent: sel === l.id })
         .addTo(calque.current)
     }
-  }, [places, sel, phases])
-  const lieu = lieux.find((l) => l.id === sel) ?? null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cadre, phases, lieux])
+
+  const total = lieux.reduce((n, l) => n + ouverts(l).length, 0)
+  const badges: { id: number | null; nom: string; n: number; horsCarte: boolean }[] = [
+    { id: null, nom: 'Tous les lieux', n: total, horsCarte: false },
+    ...[...lieux].sort((a, b) => a.name.localeCompare(b.name, 'fr')).map((l) => ({ id: l.id, nom: l.name, n: ouverts(l).length, horsCarte: l.lat == null || l.lng == null })),
+  ]
   return (
-    <div style={{ display: 'flex', gap: 14, alignItems: 'stretch', flexWrap: 'wrap' }}>
-      <div style={{ flex: '1 1 520px', minWidth: 0, borderRadius: 16, overflow: 'hidden', border: `1px solid ${LIGNE}`, position: 'relative' }}>
-        <div ref={ref} style={{ height: 560, width: '100%' }} />
+    <div>
+      {/* Filtre par emplacement : badges en grille sur toute la largeur —
+          colonnes égales, compteur dans sa propre case (règle des badges). */}
+      <div role="group" aria-label="Filtrer par emplacement" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 6, marginBottom: 12 }}>
+        {badges.map((b) => {
+          const on = sel === b.id
+          return (
+            <button key={b.id ?? '*'} type="button" aria-pressed={on} disabled={b.horsCarte}
+              onClick={() => setSel(on && b.id != null ? null : b.id)}
+              title={b.horsCarte ? `${b.nom} — pas encore sur la carte (code postal à compléter dans « Gérer les emplacements »)` : b.id == null ? 'Voir tous les emplacements' : `Voir ${b.nom} sur la carte`}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, border: `1px ${b.horsCarte ? 'dashed' : 'solid'} ` + (on ? ACCENT : 'rgba(35,34,32,.14)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : b.horsCarte ? '#B8B2A8' : '#3A3833', borderRadius: 9, padding: '6px 9px', fontSize: 12, fontWeight: 600, cursor: b.horsCarte ? 'default' : 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+              <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.nom}</span>
+              <span style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: 11, fontWeight: 700, background: on ? 'rgba(255,255,255,.22)' : '#F1ECE4', color: on ? '#fff' : '#8A847C', borderRadius: 6, padding: '1px 6px' }}>{b.n}</span>
+            </button>
+          )
+        })}
+      </div>
+      <div style={{ borderRadius: 16, overflow: 'hidden', border: `1px solid ${LIGNE}`, position: 'relative' }}>
+        <div ref={ref} style={{ height: 600, width: '100%' }} />
         <div style={{ position: 'absolute', left: 12, bottom: 12, right: 12, zIndex: 500, display: 'flex', justifyContent: 'flex-start', pointerEvents: 'none' }}>
           <div style={{ background: 'rgba(255,255,255,.94)', borderRadius: 10, padding: '7px 10px', fontSize: 11.5, color: MUT, lineHeight: 1.5 }}>
             Chiffre = candidats en cours · couleur = phase du plus avancé{phases.length > 0 && <> · <LegendePhases phases={phases} /></>}
@@ -291,39 +319,6 @@ export function VueCarte({ lieux, stages, phases, onOuvrir, onEcrire, fresh, mod
             {!loc?.enCours && sansGps.length > 0 && <div style={{ color: '#B4690E' }}>Pas sur la carte : {sansGps.map((l) => l.name).join(', ')} — {loc && !loc.erreur ? 'introuvables : ajoutez ou corrigez le code postal' : 'coordonnées manquantes'} dans « Gérer les emplacements » (« 📍 Localiser par le code postal »).</div>}
           </div>
         </div>
-      </div>
-      <div style={{ flex: '0 1 360px', minWidth: 280, background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 16, padding: 14, maxHeight: 560, overflowY: 'auto', boxSizing: 'border-box' }}>
-        {lieu ? <>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 600, color: INK }}>{lieu.name}</span>
-            <span title="Candidats en cours" style={{ flex: '0 0 auto', width: 32, height: 32, borderRadius: 9, background: INK, color: '#fff', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{ouverts(lieu).length}</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0 6px', flexWrap: 'wrap' }}><Statut l={lieu} w={150} /><span style={{ flex: 1 }} />{actions(lieu)}</div>
-          <div style={{ margin: '4px 0 10px' }}><BoutonEcrire l={lieu} onEcrire={onEcrire} /></div>
-          {ordre(lieu).map(({ c, i }) => {
-            const k = clamp(c.stageIdx, N)
-            return (
-              <div key={i} onClick={() => onOuvrir(i)} style={{ padding: '9px 2px', borderTop: `1px solid ${LIGNE}`, cursor: 'pointer' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <Avatar c={c} i={i} size={24} />
-                  <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.closed ? ACCENT : INK, textDecoration: c.closed ? 'line-through' : undefined }}>{c.name}</span>
-                  <span style={{ width: 24, flex: '0 0 auto', display: 'inline-flex', justifyContent: 'center' }}>{module(c)}</span>
-                  <span style={{ width: 26, flex: '0 0 auto', display: 'inline-flex', justifyContent: 'center' }}>{fresh(c)}</span>
-                </div>
-                <MiniProgression idx={c.closed ? -1 : k} N={N} phases={phases} h={5} />
-                <div style={{ fontSize: 11.5, color: c.closed ? ACCENT : MUT, marginTop: 5 }}>{c.closed ? sousTitre(c, stages) : `${k + 1}/${N} · ${stages[k]?.name}`}</div>
-              </div>
-            )
-          })}
-          {lieu.list.length === 0 && <div style={{ fontSize: 12.5, color: '#B8B2A8', padding: '6px 2px' }}>Aucun candidat positionné.</div>}
-        </> : <div style={{ fontSize: 13, color: MUT }}>Cliquez un emplacement sur la carte.</div>}
-        <div style={{ borderTop: `1px solid ${LIGNE}`, marginTop: 10, paddingTop: 10, fontSize: 10.5, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, fontWeight: 700 }}>Tous les emplacements</div>
-        {[...lieux].sort((a, b) => ouverts(b).length - ouverts(a).length || a.name.localeCompare(b.name, 'fr')).map((l) => (
-          <button key={l.id} type="button" onClick={() => setSel(l.id)} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', border: 'none', background: l.id === sel ? '#F9EEF0' : 'transparent', borderRadius: 8, padding: '6px 6px', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.name}</span>
-            <span style={{ flex: '0 0 auto', width: 24, textAlign: 'center', fontSize: 11.5, fontWeight: 700, color: MUT, background: '#F1ECE4', borderRadius: 6 }}>{ouverts(l).length}</span>
-          </button>
-        ))}
       </div>
     </div>
   )

@@ -2337,7 +2337,7 @@ export default function App() {
                   actions: actionsLieu,
                 }
                 return vueLieux === 'carte'
-                  ? <VueCarte {...pp} onLocaliser={async () => { const r = await geocodeOpportunities(); if (r?.trouves.length) set({ opportunities: await listOpportunities() }); return r }} />
+                  ? <VueCarte lieux={lieux} phases={phases} onLocaliser={async () => { const r = await geocodeOpportunities(); if (r?.trouves.length) set({ opportunities: await listOpportunities() }); return r }} />
                   : <VueTableau {...pp} />
               })()}
             </div>
