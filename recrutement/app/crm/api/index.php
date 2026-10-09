@@ -2656,10 +2656,16 @@ function meta_appel_franchise(string $route, array $corps): array
  */
 function meta_cause_erreur(string $m): string
 {
+    // L'APPLICATION elle-même est bloquée par Meta (restriction, vérification
+    // demandée, examen d'utilisation des données en retard…) : aucun jeton ne
+    // marchera tant que ce n'est pas levé.
+    if (preg_match('/api access blocked/i', $m)) {
+        return "Meta a BLOQUÉ l'accès API de votre application : ouvrez developers.facebook.com → Mes apps → votre application ; un bandeau en haut du tableau de bord dit pourquoi (vérification de l'entreprise, contrôle d'utilisation des données, restriction) et quoi faire. Tant qu'il est là, aucun jeton ne fonctionne.";
+    }
     if (preg_match('/lead.?access|leads.?access|crm access|acc[eè]s aux prospects/i', $m)) {
         return "Meta bloque l'accès aux prospects pour l'application du CRM : dans Business Suite → Paramètres de l'entreprise → Intégrations → Accès aux prospects, ouvrez la Page et donnez l'accès à votre application. (Quand un outil comme monday.com y est seul autorisé, toutes les autres applications sont bloquées.)";
     }
-    if (preg_match('/\(190\)/', $m)) return "Jeton expiré ou révoqué : générez-en un nouveau, puis « Connecter et tester » (Paramètres → Intégrations).";
+    if (preg_match('/\(190\)/', $m)) return "Le jeton de la Page a expiré ou a été révoqué (mot de passe Facebook changé, déconnexion, ou jeton de l'Explorateur de l'API Graph non prolongé). Générez-en un nouveau POUR VOTRE APPLICATION, collez-le dans Paramètres → Intégrations → Formulaires Facebook / Instagram → Jeton, puis « Connecter et tester » : le CRM le prolonge et garde un jeton de Page sans expiration.";
     if (preg_match('/\((10|200|283|3)\)/', $m)) return "Permission refusée : le jeton doit porter leads_retrieval et l'application doit avoir l'accès aux prospects de la Page (Business Suite → Paramètres de l'entreprise → Intégrations → Accès aux prospects).";
     if (preg_match('/\(100\)/', $m)) return "Meta ne rend plus ce lead (supprimé, lead de test, ou plus de 90 jours).";
     if (preg_match('/\((4|17|32|613)\)/', $m)) return "Limite d'appels Meta atteinte : réessayez dans une heure.";
@@ -2682,7 +2688,7 @@ function meta_diagnostic(): array
     // 1. Le jeton.
     if ($appId !== '' && $secret !== '') {
         $dbg = meta_graph('GET', 'debug_token', ['input_token' => $jeton], "$appId|$secret");
-        if (!$dbg['ok']) $dire('alerte', 'Jeton', 'Vérification impossible : ' . $dbg['error']);
+        if (!$dbg['ok']) $dire(preg_match('/api access blocked/i', (string) $dbg['error']) ? 'erreur' : 'alerte', 'Application Meta', meta_cause_erreur((string) $dbg['error']));
         else {
             $info = (array) ($dbg['data']['data'] ?? []);
             $scopes = array_map('strval', (array) ($info['scopes'] ?? []));

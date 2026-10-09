@@ -58,7 +58,9 @@ function meta_error_text(array $d): string
     $msg = (string) ($e['message'] ?? 'réponse inattendue');
     $code = (int) ($e['code'] ?? 0);
     $aide = '';
-    if ($code === 190) $aide = "jeton invalide ou expiré — utilisez le jeton d'un utilisateur système du Business Manager, qui n'expire pas";
+    // L'application elle-même bloquée par Meta : aucun jeton n'y changera rien.
+    if (stripos($msg, 'api access blocked') !== false) $aide = "Meta a bloqué l'accès API de l'application — developers.facebook.com → Mes apps → votre application : le bandeau en haut du tableau de bord dit pourquoi et quoi faire";
+    elseif ($code === 190) $aide = "jeton invalide ou expiré — utilisez le jeton d'un utilisateur système du Business Manager, qui n'expire pas";
     elseif (in_array($code, [10, 200, 283, 3], true)) $aide = "permission manquante — le jeton doit porter leads_retrieval, pages_manage_metadata, pages_manage_ads, pages_show_list, pages_read_engagement et ads_management, être demandé par une personne qui peut faire de la publicité sur la Page, et l'application doit avoir l'accès aux prospects (Business Manager → Page → Accès aux prospects)";
     elseif ($code === 100) $aide = "identifiant ou champ refusé — vérifiez l'ID de la Page et celui de l'application";
     elseif (in_array($code, [4, 17, 32, 613], true)) $aide = 'limite d’appels Meta atteinte — réessayez plus tard';
