@@ -222,6 +222,55 @@ function first_stage_email(PDO $pdo): ?array
 }
 
 /**
+ * Annexes de la 1re étape (Paramètres → Étapes du parcours → « Dossier reçu »
+ * → annexes : la présentation de L'Atelier by, par exemple), jointes à
+ * l'accusé par la MÊME règle que l'e-mail d'étape envoyé depuis la fiche :
+ * interrupteur `attach_stage_files`, fichier en base (colonne `data`) ou dans
+ * les uploads du CRM, sur le même serveur. Sans elles, une présentation posée
+ * sur l'étape partait depuis la fiche mais jamais avec l'accusé automatique.
+ * Ce qui ne peut pas partir (illisible, trop lourd) est rendu dans $manque :
+ * l'accusé part quand même, et le journal le dit.
+ */
+function first_stage_annexes(PDO $pdo, array &$manque): array
+{
+    $out = [];
+    $manque = [];
+    try {
+        $r = $pdo->query('SELECT * FROM crm_stages ORDER BY position LIMIT 1')->fetch();
+        if (!$r || (int) ($r['attach_stage_files'] ?? 1) !== 1) return [];
+        $st = $pdo->prepare('SELECT * FROM crm_stage_files WHERE stage_idx = ? ORDER BY id');
+        $st->execute([(int) $r['position']]);
+        $rows = $st->fetchAll();
+    } catch (Throwable $e) { return []; }       // table absente : aucune annexe
+    // Uploads du CRM : production (/var/www/franchise-landing/public/api →
+    // /var/www/crm/public/uploads), puis l'arborescence du dépôt (app/crm/uploads).
+    $bases = array_values(array_filter([
+        getenv('CRM_UPLOADS_DIR') ?: null,
+        dirname(__DIR__, 3) . '/crm/public/uploads',
+        dirname(__DIR__, 2) . '/crm/uploads',
+    ]));
+    $total = 0;
+    foreach ($rows as $f) {
+        $name = trim((string) ($f['name'] ?? '')) ?: 'annexe';
+        $data = (string) ($f['data'] ?? '');
+        if ($data === '' && ($fp = (string) ($f['file_path'] ?? '')) !== '') {
+            foreach ($bases as $b) {
+                $p = $b . '/stage-files/' . basename($fp);
+                if (is_file($p)) { $data = (string) @file_get_contents($p); break; }
+            }
+        }
+        if ($data === '') { $manque[] = $name . ' (fichier introuvable)'; continue; }
+        // Même plafond que l'aperçu du CRM : au-delà, la plupart des serveurs refusent.
+        if ($total + strlen($data) > 18 * 1024 * 1024) { $manque[] = $name . ' (trop lourd pour un e-mail)'; continue; }
+        $total += strlen($data);
+        $ext = pathinfo((string) (($f['file_path'] ?? '') ?: $name), PATHINFO_EXTENSION);
+        if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
+        $out[] = ['filename' => $name, 'mime' => (string) (($f['mime'] ?? '') ?: 'application/octet-stream'), 'data' => $data];
+    }
+    return $out;
+}
+
+/**
  * Trace un échange dans la messagerie du CRM (table crm_messages, liée au
  * prospect par son nom). Best-effort : table absente = aucun effet.
  */
@@ -316,6 +365,13 @@ function lead_mails(PDO $pdo, array $v): array
         // Version journalisée : le mot de passe temporaire est masqué.
         $logBody = !empty($v['accountPassword'])
             ? str_replace($v['accountPassword'], '••••••••', $body) : $body;
+        // Annexes de l'étape 1 (présentation…) : seulement avec le modèle de
+        // l'étape, dont elles font partie. Le journal dit ce qui est parti — et
+        // ce qui n'a pas pu partir.
+        $manque = [];
+        $annexes = $stage0 ? first_stage_annexes($pdo, $manque) : [];
+        if ($annexes) $logBody .= "\n\n— Pièces jointes : " . implode(', ', array_column($annexes, 'filename'));
+        if ($manque) $logBody .= "\n\n— Non jointe" . (count($manque) > 1 ? 's' : '') . ' : ' . implode(', ', $manque);
 
         if (!smtp_configured()) {
             lead_log($pdo, [
@@ -327,7 +383,7 @@ function lead_mails(PDO $pdo, array $v): array
         }
 
         $err = null;
-        $sent['candidate'] = smtp_send($v['email'], $subject, $body, $err, [], mail_html_for($body, $lang));
+        $sent['candidate'] = smtp_send($v['email'], $subject, $body, $err, $annexes, mail_html_for($body, $lang));
         lead_log($pdo, [
             'prospect' => $prospect, 'direction' => 'sortant', 'to' => $v['email'],
             'from' => setting('smtp_from'), 'subject' => $subject, 'body' => $logBody,

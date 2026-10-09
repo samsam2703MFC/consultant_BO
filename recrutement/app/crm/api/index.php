@@ -6534,6 +6534,7 @@ function ensure_crm_marketing_schema(): void
         if (!$has) db()->exec('ALTER TABLE crm_campaigns ADD COLUMN meta_campaign_id VARCHAR(40) NULL');
     } catch (Throwable $e) { /* dégradation propre */ }
     campaigns_absorb_ad();
+    crm_etape1_accuse_2026_10();
 
     // Colonnes candidat — ajout guardé (compatible MySQL 8 et MariaDB, qui
     // n'ont pas tous « ADD COLUMN IF NOT EXISTS »).
@@ -7450,6 +7451,106 @@ function campaign_emplacement_ids(int $campaignId): array
         $st->execute([$campaignId]);
         return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
     } catch (Throwable $e) { return []; }
+}
+
+/**
+ * E-mail de l'étape 1 « Dossier reçu », réécrit par Pierre Boseret (oct.
+ * 2026) : remerciements, six questions auxquelles le candidat répond PAR
+ * RETOUR D'E-MAIL avant le premier appel, lien vers la page franchise.
+ * C'est aussi l'accusé automatique de la page franchise et des leads Meta
+ * (`first_stage_email`, API franchise) : un seul texte pour les deux.
+ *
+ * Trois versions, une seule source : le français va dans l'étape ; le
+ * néerlandais fourni par le client est enregistré comme traduction RELUE
+ * (`manuel`) ; l'anglais comme traduction automatique (`ia`, à relire dans
+ * Étapes du parcours → « 🌐 Traductions ») — il existe ainsi même sans clé IA.
+ * Mêmes variables et même lien dans les trois (`tr_invariants`).
+ */
+const ETAPE1_2026_10_FR = "Bonjour {prenom},\n\n"
+    . "Nous vous remercions pour l’intérêt que vous portez à notre concept de boulangerie « L’Atelier by… ». Nous sommes ravis d’apprendre que vous envisagez d’ouvrir votre propre boulangerie avec notre concept.\n\n"
+    . "Comme nous envisageons de partager votre projet, et avant de vous contacter, nous vous demandons de répondre aux questions suivantes qui nous permettront de cerner vos ambitions :\n"
+    . "1. Quel âge avez-vous ?\n"
+    . "2. Quelle est votre situation professionnelle actuelle ?\n"
+    . "3. Êtes-vous ou avez-vous été indépendant ?\n"
+    . "4. Envisagez-vous d’exploiter votre business en famille ?\n"
+    . "5. Avez-vous une expérience managériale ?\n"
+    . "6. Quels sont les fonds propres dont vous disposez pour investir dans votre business ?\n\n"
+    . "Lors de notre entretien, nous aurons l’occasion de parler de toutes les étapes et de préparer la suite de votre projet.\n\n"
+    . "Dès votre retour de mail, nous vous rappelons.\n"
+    . "Nous serons ravis de vous rencontrer par la suite.\n\n"
+    . "{{acces}}"
+    . "👉 Découvrir notre concept : https://franchise.atelierby.be/\n\n"
+    . "Bien cordialement\n\n"
+    . "Pierre Boseret\n"
+    . "Chercheur de Franchisés talentueux pour L’Atelier by…";
+
+const ETAPE1_2026_10_NL = "Hallo {prenom},\n\n"
+    . "Hartelijk dank voor uw interesse in ons bakkerijconcept „L’Atelier by…“. We zijn blij te horen dat u overweegt om met ons concept uw eigen bakkerij te openen.\n\n"
+    . "Aangezien wij overwegen om uw project te ondersteunen, en voordat wij contact met u opnemen, vragen wij u de volgende vragen te beantwoorden, zodat wij een beeld kunnen krijgen van uw ambities:\n"
+    . "1. Hoe oud bent u?\n"
+    . "2. Wat is uw huidige beroepssituatie?\n"
+    . "3. Bent u zelfstandig ondernemer of bent u dat ooit geweest?\n"
+    . "4. Bent u van plan om uw bedrijf samen met uw partner te runnen?\n"
+    . "5. Heeft u leidinggevende ervaring?\n"
+    . "6. Over hoeveel eigen vermogen beschikt u om in uw bedrijf te investeren?\n\n"
+    . "Tijdens ons gesprek zullen we de gelegenheid hebben om alle stappen te bespreken en de verdere uitwerking van uw project voor te bereiden.\n\n"
+    . "Zodra we uw e-mail hebben ontvangen, bellen we u terug.\n"
+    . "We kijken ernaar uit om u daarna te ontmoeten.\n\n"
+    . "{{acces}}"
+    . "👉 Ontdek ons concept: https://franchise.atelierby.be/\n\n"
+    . "Met vriendelijke groeten\n\n"
+    . "Pierre Boseret\n"
+    . "Op zoek naar getalenteerde franchisenemers voor L’Atelier by…";
+
+const ETAPE1_2026_10_EN = "Hello {prenom},\n\n"
+    . "Thank you for your interest in our bakery concept “L’Atelier by…”. We are delighted to hear that you are considering opening your own bakery with our concept.\n\n"
+    . "As we are considering supporting your project, and before contacting you, we kindly ask you to answer the following questions, which will help us understand your ambitions:\n"
+    . "1. How old are you?\n"
+    . "2. What is your current professional situation?\n"
+    . "3. Are you, or have you ever been, self-employed?\n"
+    . "4. Do you plan to run your business as a family?\n"
+    . "5. Do you have management experience?\n"
+    . "6. How much equity do you have available to invest in your business?\n\n"
+    . "During our meeting, we will have the opportunity to discuss all the steps and prepare the next stages of your project.\n\n"
+    . "As soon as we receive your reply by e-mail, we will call you back.\n"
+    . "We look forward to meeting you afterwards.\n\n"
+    . "{{acces}}"
+    . "👉 Discover our concept: https://franchise.atelierby.be/\n\n"
+    . "Kind regards\n\n"
+    . "Pierre Boseret\n"
+    . "Seeking talented franchisees for L’Atelier by…";
+
+/**
+ * Reprise UNIQUE (drapeau `etape1_accuse_2026_10`) : pose le texte ci-dessus
+ * dans l'étape 1 et ses traductions. L'objet de l'étape n'est pas touché (le
+ * client n'en a pas donné). L'ancien corps est gardé en sauvegarde
+ * (`etape1_corps_avant_2026_10`) ; s'il donnait l'accès à l'espace candidat
+ * ({acces_portail} — le mot de passe d'un compte tout juste ouvert ne voyage
+ * QUE dans cet e-mail), le bloc est gardé, juste avant le lien. Avance
+ * `state_rev` : un onglet ouvert recharge au lieu de réécrire l'ancien texte
+ * (write_state réécrit les étapes d'un bloc). On ne repasse jamais derrière
+ * une correction faite ensuite par le client.
+ */
+function crm_etape1_accuse_2026_10(): void
+{
+    try {
+        if (setting('etape1_accuse_2026_10') === '1') return;
+        $r = db()->query('SELECT id, email_body FROM crm_stages ORDER BY position LIMIT 1')->fetch();
+        if (!$r) return;                                   // pas encore d'étapes : on repassera
+        $avant = (string) ($r['email_body'] ?? '');
+        $acces = strpos($avant, '{acces_portail}') !== false ? "{acces_portail}\n\n" : '';
+        $fr = str_replace('{{acces}}', $acces, ETAPE1_2026_10_FR);
+        if (trim($avant) !== $fr) {
+            if (setting('etape1_corps_avant_2026_10') === null) setting_put('etape1_corps_avant_2026_10', $avant);
+            db()->prepare('UPDATE crm_stages SET email_body = ? WHERE id = ?')->execute([$fr, (int) $r['id']]);
+            crm_bump_state_rev();
+        }
+        $pdo = db();
+        tr_store($pdo, $fr, 'nl', str_replace('{{acces}}', $acces, ETAPE1_2026_10_NL), 'manuel', 'Pierre Boseret (texte fourni)');
+        if (!tr_lookup($pdo, $fr, 'en')) tr_store($pdo, $fr, 'en', str_replace('{{acces}}', $acces, ETAPE1_2026_10_EN), 'ia');
+        setting_put('etape1_accuse_2026_10', '1');
+        audit_log('stage1_email_2026_10', 'settings', 'Dossier reçu', ['acces_portail' => $acces !== '']);
+    } catch (Throwable $e) { error_log('etape1_accuse_2026_10: ' . $e->getMessage()); }
 }
 
 /**

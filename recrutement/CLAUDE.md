@@ -1006,3 +1006,29 @@
 - L'aperçu liste les liens réellement présents dans le corps (bloc « Liens de ce
   message ») et signale un questionnaire relié à l'étape dont le lien ne
   voyage pas.
+
+## E-mail « Dossier reçu » (étape 1) — texte de Pierre Boseret (oct. 2026)
+
+- Corps : remerciements, **six questions** auxquelles le candidat répond PAR
+  RETOUR D'E-MAIL avant le premier appel (âge, situation, indépendant, en
+  famille, management, fonds propres), « Dès votre retour de mail, nous vous
+  rappelons », bouton « 👉 Découvrir notre concept : https://franchise.atelierby.be/ »
+  (écrit DANS le modèle, comme le veut la règle des liens), signature Pierre
+  Boseret. C'est aussi l'accusé automatique de la page franchise et des leads
+  Meta (`first_stage_email`).
+- Posé UNE fois par `crm_etape1_accuse_2026_10()` (drapeau
+  `etape1_accuse_2026_10`, appelée par `ensure_crm_marketing_schema`) : le NL
+  fourni par le client = traduction **relue** (`manuel`), l'EN = `ia` (à relire
+  dans « 🌐 Traductions »), ancien corps gardé dans `etape1_corps_avant_2026_10`,
+  `{acces_portail}` conservé s'il y était, `state_rev` avancé (un onglet ouvert
+  recharge au lieu de réécrire l'ancien texte). L'objet de l'étape n'est pas
+  touché. On ne repasse jamais derrière une correction du client.
+- **Annexes de l'étape 1 jointes à l'accusé automatique** :
+  `first_stage_annexes()` (API franchise), même règle que l'e-mail d'étape du
+  CRM (interrupteur `attach_stage_files`, fichier en base ou dans
+  `/var/www/crm/public/uploads/stage-files`, `CRM_UPLOADS_DIR` pour un autre
+  chemin, 18 Mo au plus). Le journal de la messagerie dit « Pièces jointes : … »
+  et « Non jointe : … (fichier introuvable / trop lourd) » ; l'accusé part
+  quand même. La présentation se dépose dans Paramètres → Étapes du parcours →
+  Dossier reçu → Attendus → « Annexes PDF de l'étape ». La relance « Leads sans
+  réponse » renvoie le texte, sans les annexes.
