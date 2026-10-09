@@ -101,6 +101,36 @@ function meta_pick(array $flat, array $keys): string
 }
 
 /**
+ * Version de la lecture des coordonnées (meta_lead_coord). À AUGMENTER à
+ * chaque fois qu'elle apprend à trouver ce qu'elle ratait : les leads
+ * « sans e-mail » lus par une version plus ancienne sont relus d'office
+ * (fl_meta_relire, cron et « Récupérer e-mails et réponses »).
+ * 2 : adresse prise dans n'importe quelle réponse qui EN EST une, nettoyée.
+ */
+const META_LECTEUR_V = 2;
+
+/**
+ * Une réponse → adresse e-mail propre, ou '' si ce n'en est pas une.
+ * Les fautes de frappe qui ne changent pas l'adresse sont réparées : espaces
+ * (« jean @ gmail.com », correcteur du téléphone), majuscules, « mailto: »,
+ * point ou virgule final, virgule à la place d'un point APRÈS l'arobase
+ * (« gmail,com »), adresse au milieu d'une phrase (« c'est jean@x.be merci »).
+ * Accents permis avant l'arobase (FILTER_FLAG_EMAIL_UNICODE) : « josé@… ».
+ */
+function meta_email_propre(string $v): string
+{
+    $v = mb_strtolower(trim($v));
+    if ($v === '' || !str_contains($v, '@')) return '';
+    $v = (string) preg_replace('/^mailto:/u', '', $v);
+    if (preg_match('/[^\s<>"\'(),;:]+\s*@\s*[^\s<>"\'();:]+/u', $v, $m)) $v = $m[0];
+    $v = (string) preg_replace('/\s+/u', '', $v);
+    $v = rtrim($v, '.,;:!?');
+    $at = strrpos($v, '@');
+    if ($at !== false) $v = substr($v, 0, $at + 1) . str_replace(',', '.', substr($v, $at + 1));
+    return filter_var($v, FILTER_VALIDATE_EMAIL, FILTER_FLAG_EMAIL_UNICODE) ? $v : '';
+}
+
+/**
  * Coordonnées d'un lead : e-mail, prénom, nom, téléphone, ville, code postal.
  *
  * D'abord les champs standard de Meta ; à défaut, une question PERSONNALISÉE
@@ -111,11 +141,17 @@ function meta_pick(array $flat, array $keys): string
  * de l'écran Leads (CRM) : sinon l'un trouverait ce que l'autre rate.
  *
  * @param array<string,string> $flat clé normalisée => valeur (meta_lead_fields)
- * @return array{email:string,first:string,last:string,phone:string,ville:string,cp:string}
+ * L'e-mail, dans cet ordre : le champ standard ; une question qui parle
+ * d'e-mail ; à défaut, N'IMPORTE QUELLE réponse qui est une adresse (« Comment
+ * vous joindre ? »). `emailBrut` = ce que la personne a tapé quand rien n'a pu
+ * en faire une adresse — dit au journal, pour la corriger à la main.
+ *
+ * @return array{email:string,emailBrut:string,first:string,last:string,phone:string,ville:string,cp:string}
  */
 function meta_lead_coord(array $flat): array
 {
-    $email = strtolower(meta_pick($flat, ['email', 'e-mail', 'e_mail', 'work_email', 'adresse_e-mail']));
+    $email = meta_email_propre(meta_pick($flat, ['email', 'e-mail', 'e_mail', 'work_email', 'adresse_e-mail']));
+    $emailBrut = '';
     $first = meta_pick($flat, ['first_name', 'prénom', 'prenom', 'voornaam']);
     $last = meta_pick($flat, ['last_name', 'nom', 'nom_de_famille', 'achternaam']);
     if ($first === '' && $last === '') {
@@ -136,9 +172,16 @@ function meta_lead_coord(array $flat): array
         }
         return '';
     };
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $x = $repli('/mail|courriel|lectronique/u', fn (string $v): bool => (bool) filter_var($v, FILTER_VALIDATE_EMAIL));
-        if ($x !== '') $email = strtolower($x);
+    if ($email === '') {
+        $x = $repli('/mail|courriel|lectronique/u', fn (string $v): bool => meta_email_propre($v) !== '');
+        if ($x === '') $x = $repli('/./u', fn (string $v): bool => meta_email_propre($v) !== '');
+        $email = meta_email_propre($x);
+        if ($email === '') {
+            // Rien d'exploitable : ce que la personne a tapé, s'il y a quelque chose.
+            $emailBrut = meta_pick($flat, ['email', 'e-mail', 'e_mail', 'work_email', 'adresse_e-mail']);
+            if ($emailBrut === '') $emailBrut = $repli('/mail|courriel|lectronique/u', fn (string $v): bool => true);
+            if ($emailBrut === '') $emailBrut = $repli('/./u', fn (string $v): bool => str_contains($v, '@'));
+        }
     }
     if ($phone === '') {
         $tel = fn (string $v): bool => preg_match_all('/\d/', $v) >= 8 && preg_match('/^[\d\s+().\/-]+$/', $v) === 1;
@@ -146,7 +189,7 @@ function meta_lead_coord(array $flat): array
         if ($phone === '') $phone = $repli('/num[ée]ro|nummer/u', $tel);
     }
     if ($cp === '') $cp = $repli('/code.?postal|postcode|postnummer|zip/u', fn (string $v): bool => preg_match('/^\d{4,5}$/', $v) === 1);
-    return ['email' => $email, 'first' => $first, 'last' => $last, 'phone' => $phone, 'ville' => $ville, 'cp' => $cp];
+    return ['email' => $email, 'emailBrut' => mb_substr($emailBrut, 0, 120), 'first' => $first, 'last' => $last, 'phone' => $phone, 'ville' => $ville, 'cp' => $cp];
 }
 
 /**

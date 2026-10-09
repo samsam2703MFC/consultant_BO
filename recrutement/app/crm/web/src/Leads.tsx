@@ -740,7 +740,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             {sansReponses > 0 && !relit && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <span style={{ flex: '1 1 260px', color: '#9A5B00' }}>
-                  <b>{sansReponses} {pl(sansReponses, 'lead arrivé', 'leads arrivés')} avant</b> {pl(sansReponses, "n'a", "n'ont")} pas encore {pl(sansReponses, 'son e-mail et ses réponses', 'leur e-mail et leurs réponses')} dans le CRM.
+                  <b>{sansReponses} {pl(sansReponses, 'lead', 'leads')} à relire chez Meta</b> : e-mail pas encore trouvé ou réponses pas encore gardées. (Le serveur le fait aussi seul, une fois par heure.)
                 </span>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: '#5C5950', fontSize: '12px' }}>
                   <input type="checkbox" checked={accuseRelu} onChange={(e) => setAccuseRelu(e.target.checked)} />

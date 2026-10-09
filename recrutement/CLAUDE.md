@@ -419,6 +419,24 @@
   AVANT de retraiter : un lead illisible chez Meta garde son statut (sinon
   « erreur », repris avec accusé) et reçoit `reponses = '[]'` pour sortir de la
   file. Effacement RGPD : `reponses` vidé avec le reste.
+  · **Retrouver l'e-mail coûte que coûte** (client : « je dois absolument
+  récupérer les mails dans les formulaires ») : `meta_lead_coord` cherche
+  l'adresse dans le champ standard, puis une question qui parle d'e-mail,
+  puis N'IMPORTE QUELLE réponse qui en est une (« Comment vous joindre ? ») ;
+  `meta_email_propre()` répare ce qui ne change pas l'adresse (espaces,
+  majuscules, `mailto:`, point final, virgule après l'arobase, adresse dans
+  une phrase ; accents permis avant l'arobase). Sinon `emailBrut` = ce que la
+  personne a tapé : dit au journal (« Adresse donnée mais illisible : « … » »)
+  et posé dans le formulaire « Créer le candidat », en rouge, à corriger.
+  **`META_LECTEUR_V`** (`meta_graph.php`) : version de cette lecture, à
+  AUGMENTER quand elle apprend quelque chose ; colonne
+  `fl_meta_leads.lecteur_v`. Un `sans_email` lu par une version plus ancienne
+  est « à relire » (`fl_meta_a_relire` / `meta_a_relire`, même règle des deux
+  côtés) : bandeau de l'écran Leads ET un passage silencieux par heure dans
+  `/cron/fetch` (`meta_relire_last`) — une adresse retrouvée devient une
+  fiche sans qu'on clique. Le CRM crée lui-même les colonnes `reponses` /
+  `lecteur_v` (`meta_journal_colonnes`) : sans elles le compteur restait à 0 et
+  la relecture qui les crée ne partait jamais.
   · **« ⬇ Exporter (N) »** : la liste AFFICHÉE (filtre compris) en CSV pour
   Excel (`;`, BOM UTF-8) — dates, plateforme, formulaire, campagne, nom,
   e-mail, téléphone, statut, fiche, emplacement, puis une colonne par

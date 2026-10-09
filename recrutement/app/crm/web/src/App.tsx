@@ -4468,6 +4468,9 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
       const remplir = (cle: keyof typeof v, val: string, fixer: (x: string) => void) => { if (!v[cle].trim() && val.trim()) { fixer(val.trim()); pris.add(cle) } }
       if (!v.firstName.trim() && !v.lastName.trim()) { remplir('firstName', co.first, setFirstName); remplir('lastName', co.last, setLastName) }
       remplir('email', co.email, setEmail)
+      // Adresse tapée de travers (« marie@exemple ») : posée telle quelle, à
+      // corriger d'un geste plutôt qu'à redemander.
+      if (!co.email && co.emailBrut && !v.email.trim()) { setEmail(co.emailBrut); pris.add('emailBrut') }
       remplir('phone', co.phone, setPhone)
       remplir('postalCode', co.cp, setPostalCode)
       setRepris(pris)
@@ -4586,7 +4589,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
             <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Nom</label><input className="crm-in" style={field} value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Dupont" /><Repris champ="lastName" /></div>
           </div>
           <div style={{ display: step === 0 ? 'flex' : 'none', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>E-mail</label><input className="crm-in" type="email" style={field} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="marie.dupont@email.be" /><Repris champ="email" />{lead && !lead.fiche && !email.trim() && <span style={{ display: 'block', fontSize: '11px', color: '#9A5B00', marginTop: 4 }}>À demander au téléphone : sans e-mail, aucune étape ne peut lui être envoyée.</span>}</div>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>E-mail</label><input className="crm-in" type="email" style={field} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="marie.dupont@email.be" /><Repris champ="email" />{repris.has('emailBrut') && <span style={{ display: 'block', fontSize: '11px', color: '#9B2C2C', marginTop: 4 }}>Tapée ainsi dans le formulaire {lead?.plateforme} : ce n'est pas une adresse valide — corrigez-la.</span>}{lead && !lead.fiche && !email.trim() && <span style={{ display: 'block', fontSize: '11px', color: '#9A5B00', marginTop: 4 }}>À demander au téléphone : sans e-mail, aucune étape ne peut lui être envoyée.</span>}</div>
             <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Téléphone</label><input className="crm-in" style={field} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+32 4 …" /><Repris champ="phone" /></div>
             <div style={{ flex: '0 1 130px', minWidth: 110 }}><label style={lbl}>Code postal</label><input className="crm-in" inputMode="numeric" maxLength={12} style={field} value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="1435" /><Repris champ="postalCode" /></div>
           </div>

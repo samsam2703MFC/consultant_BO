@@ -1155,8 +1155,10 @@ function fl_meta_ensure(PDO $pdo): void
     //    « périmé », donc repris une seconde fois en parallèle ;
     //  · reponses : TOUTES les réponses du lead (JSON [{label, valeur}],
     //    meta_lead_reponses) — l'écran Leads les montre pour chaque lead, même
-    //    sans fiche, et les exporte. NULL = pas encore lues (lead d'avant).
-    foreach (['phone' => 'VARCHAR(40) NULL', 'locked_at' => 'DATETIME NULL', 'reponses' => 'MEDIUMTEXT NULL'] as $col => $def) {
+    //    sans fiche, et les exporte. NULL = pas encore lues (lead d'avant) ;
+    //  · lecteur_v : version de meta_lead_coord qui a lu le lead — un « sans
+    //    e-mail » lu par une version plus ancienne est relu (META_LECTEUR_V).
+    foreach (['phone' => 'VARCHAR(40) NULL', 'locked_at' => 'DATETIME NULL', 'reponses' => 'MEDIUMTEXT NULL', 'lecteur_v' => 'TINYINT UNSIGNED NULL'] as $col => $def) {
         try {
             if (!$pdo->query("SHOW COLUMNS FROM fl_meta_leads LIKE '$col'")->fetch()) {
                 $pdo->exec("ALTER TABLE fl_meta_leads ADD COLUMN $col $def");
@@ -1375,7 +1377,7 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
             // Colonne « reponses » refusée (droits) : le statut passe quand
             // même — un lead resté « encours » serait repris en double.
             error_log('meta journal: ' . $e->getMessage());
-            unset($cols['reponses']);
+            unset($cols['reponses'], $cols['lecteur_v']);
             try { $ecrire($cols); } catch (Throwable $e2) { error_log('meta journal: ' . $e2->getMessage()); }
         }
         return $status;
@@ -1454,7 +1456,7 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
     [$flat, $qa] = meta_lead_fields((array) ($lead['field_data'] ?? []));
     // Champs standard, puis questions personnalisées (« Votre e-mail ») :
     // même lecture que le formulaire de l'écran Leads du CRM (meta_graph.php).
-    ['email' => $email, 'first' => $first, 'last' => $last, 'phone' => $phone, 'ville' => $ville, 'cp' => $cp] = meta_lead_coord($flat);
+    ['email' => $email, 'emailBrut' => $emailBrut, 'first' => $first, 'last' => $last, 'phone' => $phone, 'ville' => $ville, 'cp' => $cp] = meta_lead_coord($flat);
     $standard = ['email', 'e-mail', 'e_mail', 'work_email', 'adresse_e-mail', 'first_name', 'prénom', 'prenom', 'voornaam', 'last_name', 'nom', 'nom_de_famille', 'achternaam',
         'full_name', 'nom_complet', 'volledige_naam', 'name', 'phone_number', 'phone', 'téléphone', 'telephone', 'work_phone_number', 'gsm'];
     // L'emplacement visé : une question qui en parle, sinon la ville du profil.
@@ -1490,12 +1492,15 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
         // Même fuseau que received_at (CURRENT_TIMESTAMP de la base).
         'created_time' => $arrivee,
         // Toutes ses réponses, pour l'écran Leads (avec ou sans fiche).
-        'reponses' => json_encode(meta_lead_reponses($lead), JSON_UNESCAPED_UNICODE)];
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        'reponses' => json_encode(meta_lead_reponses($lead), JSON_UNESCAPED_UNICODE), 'lecteur_v' => META_LECTEUR_V];
+    if ($email === '') {
         // Statut TERMINAL, pas « erreur » : le relire ne fera pas apparaître
         // d'e-mail. En « erreur », il était retenté à chaque rattrapage et
-        // mangeait le budget du passage sans jamais aboutir.
-        $texte = "Lead sans e-mail valide : pas de fiche créée (l'e-mail est la clé du CRM)."
+        // mangeait le budget du passage sans jamais aboutir. (Une lecture
+        // améliorée le reprend : META_LECTEUR_V, fl_meta_relire.)
+        $texte = ($emailBrut !== ''
+            ? "Adresse donnée mais illisible : « $emailBrut » — pas de fiche créée. Corrigez-la avec « Créer le candidat » (écran Leads)."
+            : "Lead sans e-mail : aucune réponse du formulaire n'est une adresse — pas de fiche créée (l'e-mail est la clé du CRM).")
             . ($phone !== '' ? " À rappeler au $phone." : " Pas de téléphone non plus : le retrouver dans le gestionnaire de prospects de Meta.")
             . " Rendez la question « E-mail » obligatoire dans le formulaire Meta.";
         $fin('sans_email', $journal + ['error' => $texte]);
@@ -1736,13 +1741,29 @@ function fl_meta_rattrapage(PDO $pdo, int $jours, bool $silencieux = false): arr
  * « erreur », que le rattrapage reprendrait avec accusé. `$max` leads par
  * passage ; `restants` dit ce qui attend le suivant.
  */
+/**
+ * Les leads à relire chez Meta : réponses jamais gardées, ou « sans e-mail »
+ * lu par une lecture plus ancienne que META_LECTEUR_V. Base sans la colonne
+ * `lecteur_v` (droits) : seulement les premiers.
+ */
+function fl_meta_a_relire(PDO $pdo): string
+{
+    $base = "(reponses IS NULL AND status IN ('sans_email', 'ok', 'existant'))";
+    try {
+        if ($pdo->query("SHOW COLUMNS FROM fl_meta_leads LIKE 'lecteur_v'")->fetch()) {
+            return "($base OR (status = 'sans_email' AND COALESCE(lecteur_v, 0) < " . (int) META_LECTEUR_V . '))';
+        }
+    } catch (Throwable $e) { /* colonne absente */ }
+    return $base;
+}
+
 function fl_meta_relire(PDO $pdo, bool $silencieux = true, int $max = 40): array
 {
     fl_meta_ensure($pdo);
     $jeton = (string) setting('meta_page_token');
     $bilan = ['ok' => true, 'relus' => 0, 'reponses' => 0, 'crees' => 0, 'existants' => 0, 'sansEmail' => 0, 'illisibles' => 0, 'restants' => 0, 'error' => null];
     if ($jeton === '') return ['ok' => false, 'error' => 'Jeton de la Page absent (CRM → Paramètres → Intégrations → Facebook).'] + $bilan;
-    $ou = "reponses IS NULL AND status IN ('sans_email', 'ok', 'existant')";
+    $ou = fl_meta_a_relire($pdo);
     try {
         $ids = $pdo->query("SELECT leadgen_id, status FROM fl_meta_leads WHERE $ou ORDER BY COALESCE(created_time, received_at) DESC LIMIT " . max(1, min(100, $max)))->fetchAll();
     } catch (Throwable $e) { return ['ok' => false, 'error' => 'Journal illisible : ' . $e->getMessage()] + $bilan; }
@@ -1755,13 +1776,16 @@ function fl_meta_relire(PDO $pdo, bool $silencieux = true, int $max = 40): array
             // chaque passage le relirait sans fin) ; l'erreur est dite.
             $bilan['illisibles']++;
             if ($bilan['error'] === null) $bilan['error'] = mb_substr((string) $r['error'], 0, 300);
-            try { $pdo->prepare("UPDATE fl_meta_leads SET reponses = '[]' WHERE leadgen_id = ?")->execute([$id]); } catch (Throwable $e) { /* compté */ }
+            try { $pdo->prepare("UPDATE fl_meta_leads SET reponses = COALESCE(reponses, '[]'), lecteur_v = ? WHERE leadgen_id = ?")->execute([META_LECTEUR_V, $id]); }
+            catch (Throwable $e) {
+                try { $pdo->prepare("UPDATE fl_meta_leads SET reponses = COALESCE(reponses, '[]') WHERE leadgen_id = ?")->execute([$id]); } catch (Throwable $e2) { /* compté */ }
+            }
             continue;
         }
         $reponses = json_encode(meta_lead_reponses((array) $r['data']), JSON_UNESCAPED_UNICODE);
         [$flat] = meta_lead_fields((array) ($r['data']['field_data'] ?? []));
         $co = meta_lead_coord($flat);
-        if ($row['status'] === 'sans_email' && filter_var($co['email'], FILTER_VALIDATE_EMAIL)) {
+        if ($row['status'] === 'sans_email' && $co['email'] !== '') {
             // L'adresse était là, sous une question à lui : le lead repasse
             // par le chemin commun (le verrou ne prend que « recu »/« erreur »).
             try { $pdo->prepare("UPDATE fl_meta_leads SET status = 'recu', error = NULL WHERE leadgen_id = ? AND status = 'sans_email'")->execute([$id]); }
@@ -1770,9 +1794,20 @@ function fl_meta_relire(PDO $pdo, bool $silencieux = true, int $max = 40): array
             $bilan[['ok' => 'crees', 'existant' => 'existants', 'sans_email' => 'sansEmail'][$res] ?? 'illisibles']++;
             continue;
         }
+        // Toujours sans adresse : la raison est redite avec ce que la personne
+        // a tapé, s'il y a quelque chose à corriger à la main.
+        $raison = $row['status'] === 'sans_email'
+            ? ($co['emailBrut'] !== '' ? "Adresse donnée mais illisible : « {$co['emailBrut']} » — corrigez-la avec « Créer le candidat »."
+                : "Lead sans e-mail : aucune réponse du formulaire n'est une adresse — à rappeler au téléphone.")
+            : null;
         try {
-            $pdo->prepare('UPDATE fl_meta_leads SET reponses = ?, phone = COALESCE(NULLIF(phone, \'\'), ?) WHERE leadgen_id = ?')
-                ->execute([$reponses, $co['phone'] !== '' ? mb_substr($co['phone'], 0, 40) : null, $id]);
+            $tel = $co['phone'] !== '' ? mb_substr($co['phone'], 0, 40) : null;
+            try {
+                $pdo->prepare('UPDATE fl_meta_leads SET reponses = ?, phone = COALESCE(NULLIF(phone, \'\'), ?), lecteur_v = ?, error = COALESCE(?, error) WHERE leadgen_id = ?')
+                    ->execute([$reponses, $tel, META_LECTEUR_V, $raison, $id]);
+            } catch (Throwable $e) {
+                $pdo->prepare('UPDATE fl_meta_leads SET reponses = ?, phone = COALESCE(NULLIF(phone, \'\'), ?) WHERE leadgen_id = ?')->execute([$reponses, $tel, $id]);
+            }
             $bilan['reponses']++;
             if ($row['status'] === 'sans_email') $bilan['sansEmail']++;
         } catch (Throwable $e) { $bilan['illisibles']++; }

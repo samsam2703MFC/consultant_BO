@@ -2550,6 +2550,39 @@ function crm_retenir_url_publique(): void
     if (setting('crm_public_url') === $url) return;
     try { setting_put('crm_public_url', $url); } catch (Throwable $e) { /* sans gravité */ }
 }
+/**
+ * Colonnes du journal venues avec la relecture (`reponses`, `lecteur_v`).
+ * L'API franchise les crée à son premier lead ; le CRM aussi, sinon la
+ * relecture ne voyait rien à faire — et ne se lançait donc jamais pour les
+ * créer. Table absente (Meta jamais branché) : rien.
+ */
+function meta_journal_colonnes(): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $fait = true;
+    try {
+        if (!db()->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) return;
+        foreach (['reponses' => 'MEDIUMTEXT NULL', 'lecteur_v' => 'TINYINT UNSIGNED NULL'] as $col => $def) {
+            if (!db()->query("SHOW COLUMNS FROM fl_meta_leads LIKE '$col'")->fetch()) db()->exec("ALTER TABLE fl_meta_leads ADD COLUMN $col $def");
+        }
+    } catch (Throwable $e) { error_log('fl_meta_leads colonnes: ' . $e->getMessage()); }
+}
+/**
+ * Leads à relire chez Meta (réponses jamais gardées, ou « sans e-mail » lu
+ * par une lecture plus ancienne que META_LECTEUR_V) — même règle que
+ * fl_meta_a_relire() côté API franchise. 0 si le journal n'a pas les colonnes.
+ */
+function meta_a_relire(): int
+{
+    meta_journal_colonnes();
+    $base = "(reponses IS NULL AND status IN ('sans_email', 'ok', 'existant'))";
+    try {
+        return (int) db()->query("SELECT COUNT(*) FROM fl_meta_leads WHERE ($base OR (status = 'sans_email' AND COALESCE(lecteur_v, 0) < " . (int) META_LECTEUR_V . '))')->fetchColumn();
+    } catch (Throwable $e) {
+        try { return (int) db()->query("SELECT COUNT(*) FROM fl_meta_leads WHERE $base")->fetchColumn(); } catch (Throwable $e2) { return 0; }
+    }
+}
 function meta_configured(): bool
 {
     return trim((string) setting('meta_page_id')) !== '' && trim((string) setting('meta_page_token')) !== ''
@@ -8257,6 +8290,16 @@ try {
                 ], JSON_UNESCAPED_UNICODE));
             }
         } catch (Throwable $e) { /* jamais bloquant */ }
+        // Leads à relire (sans e-mail lus par une lecture plus ancienne,
+        // réponses jamais gardées) : un passage SILENCIEUX par heure — une
+        // adresse retrouvée devient une fiche sans attendre qu'on clique.
+        try {
+            $der = strtotime((string) setting('meta_relire_last')) ?: 0;
+            if (meta_configured() && time() - $der >= 3600 && meta_a_relire() > 0) {
+                setting_put('meta_relire_last', date('Y-m-d H:i:s'));
+                meta_appel_franchise('/meta/relire', ['silencieux' => true]);
+            }
+        } catch (Throwable $e) { /* jamais bloquant */ }
         if (!imap_configured()) out(['ok' => true, 'reminders' => $reminders, 'followup' => $followup, 'immersion' => $immersion, 'leads' => $leads, 'imap' => 'not_configured']);
         $r = imap_fetch();
         if (is_array($r)) { $r['reminders'] = $reminders; $r['followup'] = $followup; $r['immersion'] = $immersion; $r['leads'] = $leads; }
@@ -10939,9 +10982,7 @@ try {
         } catch (Throwable $e) { $rows = []; }
         // Leads dont les réponses n'ont jamais été gardées (arrivés avant) :
         // l'écran propose de les récupérer.
-        $sansReponses = 0;
-        try { $sansReponses = (int) db()->query("SELECT COUNT(*) FROM fl_meta_leads WHERE reponses IS NULL AND status IN ('sans_email', 'ok', 'existant')")->fetchColumn(); }
-        catch (Throwable $e) { /* colonne pas encore là : 0 */ }
+        $sansReponses = meta_a_relire();
         // La fiche CRM de chaque lead, trouvée par e-mail : son emplacement à
         // l'écran, et le clic qui l'ouvre. Plusieurs fiches pour une adresse :
         // la première OUVERTE (ni arrêtée ni auto-archivée), sinon la première

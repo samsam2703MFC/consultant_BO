@@ -2045,7 +2045,8 @@ export async function metaRelire(silencieux: boolean): Promise<MetaRelecture> {
  *  toutes ses réponses — pour préremplir le formulaire « Nouveau candidat ». */
 export type MetaLeadDetail = {
   ok: boolean; error?: string
-  coord?: { email: string; first: string; last: string; phone: string; ville: string; cp: string }
+  /** `emailBrut` : ce que la personne a tapé quand ce n'est pas une adresse lisible. */
+  coord?: { email: string; emailBrut?: string; first: string; last: string; phone: string; ville: string; cp: string }
   reponses?: { label: string; valeur: string }[]
 }
 export async function metaLead(id: string): Promise<MetaLeadDetail> {
