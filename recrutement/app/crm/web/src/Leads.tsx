@@ -20,12 +20,14 @@
  *    TOUTES ses réponses (journal `reponses`) ; « Récupérer e-mails et
  *    réponses » les relit chez Meta pour les leads arrivés avant, et
  *    « Exporter » sort la liste affichée en tableau (une colonne par question) ;
+ *  · « Récupérer depuis monday.com » : le tableau où les leads ont été
+ *    recueillis avant le CRM (connexion : Paramètres → Intégrations) ;
  *  · « Importer l'historique » : une fois, au branchement.
  * La CONNEXION (jetons, adresse de rappel, destinataires) reste dans
  * Paramètres → Intégrations : un réglage, un seul endroit.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { metaRefresh, metaSync, metaJournalComplet, metaRelire, metaForms, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement, type MetaRelecture } from './api'
+import { metaRefresh, metaSync, metaJournalComplet, metaRelire, metaForms, mondayEtat, mondayRecuperer, type MondayEtat, type MondayBilan, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement, type MetaRelecture } from './api'
 import { PENDING_ZONE, type Candidate } from './data'
 
 /** Emplacement qu'on peut donner à un lead : actif (ni archivé ni attribué). */
@@ -183,6 +185,21 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   /** Ligne dépliée (réponses + fiche). */
   const [deplie, setDeplie] = useState<string | null>(null)
   const rechargerJournal = () => { void metaJournalComplet().then((d) => { setJournal(d.leads); setSansReponses(d.sansReponses) }) }
+
+  /* ---------- monday.com ---------- */
+  const [monday, setMonday] = useState<MondayEtat | null>(null)
+  const [mondayEnCours, setMondayEnCours] = useState(false)
+  const [bilanMonday, setBilanMonday] = useState<MondayBilan | null>(null)
+  useEffect(() => { void mondayEtat().then(setMonday) }, [])
+  const recupererMonday = async () => {
+    if (mondayEnCours) return
+    setMondayEnCours(true); setBilanMonday(null)
+    const r = await mondayRecuperer()
+    setMondayEnCours(false); setBilanMonday(r)
+    if (r.last) setMonday((m) => (m ? { ...m, last: r.last } : m))
+    rechargerJournal()
+    if ((r.crees ?? 0) + (r.completes ?? 0) > 0) onFichesChangees()
+  }
 
   /* ---------- Récupérer e-mails et réponses (leads arrivés avant) ---------- */
   const [relit, setRelit] = useState<string | null>(null)
@@ -731,6 +748,36 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
               onClick={exporter}>⬇ Exporter ({affiches.length})</button>
             <button type="button" style={mini} onClick={() => { rechargerJournal(); onFichesChangees() }}>Actualiser</button>
           </div>
+        </div>
+        {/* monday.com : le tableau où les leads ont été recueillis avant le
+            CRM — leurs e-mails, et ceux que Meta ne rend plus (90 jours). */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#F6F3FB', border: '1px solid rgba(91,62,150,.16)', borderRadius: 10, padding: '10px 13px', marginBottom: 12, fontSize: '12.5px', lineHeight: 1.55 }}>
+          <span style={{ flex: '1 1 260px', color: '#4B3B78' }}>
+            <b>monday.com</b>{monday?.configured && monday.boardId
+              ? <> — tableau « {monday.boardName} »{monday.last?.at ? <span style={{ color: '#8A847C' }}> · dernière récupération le {quand(monday.last.at)}</span> : null}</>
+              : <> — vos leads y ont été recueillis ? <button type="button" style={lien} onClick={() => onReglages('integrations')}>Branchez-le : Paramètres → Intégrations</button></>}
+          </span>
+          {monday?.configured && monday.boardId && (
+            <button type="button" style={{ ...primary, padding: '7px 15px', fontSize: '12.5px', opacity: mondayEnCours ? 0.6 : 1 }} disabled={mondayEnCours}
+              title="Lit tout le tableau : les leads « sans e-mail » reçoivent leur adresse, ceux qui manquent deviennent des fiches. Aucun e-mail n'est envoyé."
+              onClick={() => void recupererMonday()}>{mondayEnCours ? 'Lecture du tableau…' : '↻ Récupérer depuis monday.com'}</button>
+          )}
+          {bilanMonday && (
+            <div style={{ flex: '1 1 100%', color: bilanMonday.ok ? '#1A6629' : '#9B2C2C' }}>
+              {bilanMonday.ok ? <>
+                ✓ {bilanMonday.elements ?? 0} élément{(bilanMonday.elements ?? 0) > 1 ? 's' : ''} lu{(bilanMonday.elements ?? 0) > 1 ? 's' : ''} :
+                {' '}<b>{bilanMonday.crees ?? 0} {pl(bilanMonday.crees ?? 0, 'fiche créée', 'fiches créées')}</b>
+                {bilanMonday.completes ? <> · <b>{bilanMonday.completes} {pl(bilanMonday.completes, 'lead sans e-mail complété', 'leads sans e-mail complétés')}</b></> : null}
+                {' '}· {bilanMonday.dejaSuivis ?? 0} déjà {pl(bilanMonday.dejaSuivis ?? 0, 'suivi', 'suivis')}
+                {bilanMonday.sansEmail ? <> · {bilanMonday.sansEmail} sans adresse dans monday</> : null}
+                {bilanMonday.effaces ? <> · {bilanMonday.effaces} effacé{bilanMonday.effaces > 1 ? 's' : ''} (RGPD), non recréé{bilanMonday.effaces > 1 ? 's' : ''}</> : null}
+                {bilanMonday.erreurs ? <span style={{ color: '#9B2C2C' }}> · {bilanMonday.erreurs} en erreur</span> : null}
+                {bilanMonday.error ? <span style={{ color: '#9B2C2C' }}> · interrompu : {bilanMonday.error}</span> : null}
+                {bilanMonday.tronque ? <span style={{ color: '#B4690E' }}> · tableau de plus de 10 000 éléments : seuls les 10 000 premiers ont été lus</span> : null}
+                <span style={{ color: '#5C5950' }}> — aucun e-mail envoyé.</span>
+              </> : <>Récupération impossible : {bilanMonday.error}</>}
+            </div>
+          )}
         </div>
         {/* Leads arrivés avant que le CRM garde leurs réponses : on les relit
             chez Meta — et un « sans e-mail » dont l'adresse était sous une

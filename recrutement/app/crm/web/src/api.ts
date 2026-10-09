@@ -2066,3 +2066,40 @@ export async function metaLierLead(leadId: string, email: string): Promise<boole
     return !!d?.ok
   } catch { return false }
 }
+
+/* --- monday.com : le tableau où les leads Facebook ont été recueillis ------ */
+/** Rôles qu'une colonne du tableau peut tenir (une colonne = un rôle). */
+export const MONDAY_ROLES = [
+  ['email', 'E-mail'], ['phone', 'Téléphone'], ['prenom', 'Prénom'], ['nom', 'Nom'], ['cp', 'Code postal'], ['ville', 'Ville'],
+  ['emplacement', 'Emplacement souhaité'], ['formulaire', 'Formulaire'], ['campagne', 'Campagne'], ['plateforme', 'Plateforme / source'],
+  ['leadId', 'N° de lead Facebook'], ['date', 'Date de la demande'],
+] as const
+export type MondayRole = typeof MONDAY_ROLES[number][0]
+export type MondayBilan = {
+  ok: boolean; error?: string | null; at?: string; tableau?: string; elements?: number; lus?: number
+  crees?: number; completes?: number; dejaSuivis?: number; sansEmail?: number; effaces?: number; erreurs?: number; tronque?: boolean
+}
+/** État de la connexion — jamais le jeton. */
+export type MondayEtat = {
+  ok: boolean; error?: string; configured?: boolean; boardId?: string; boardName?: string
+  map?: Partial<Record<MondayRole, string>> | null; last?: MondayBilan | null
+  compte?: string; boards?: { id: string; name: string; items: number }[]
+  columns?: { id: string; title: string; type: string }[]
+  exemples?: { nom: string; email: string; emailLu: string; emailOu?: string; phone: string; lieu: string; arrivee: string | null; reponses: number }[]
+}
+async function mondayAppel(chemin: string, corps?: unknown): Promise<MondayEtat> {
+  try {
+    const r = corps === undefined ? await apiFetch(chemin)
+      : await apiFetch(chemin, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
+    const d = await r.json().catch(() => null)
+    return d && typeof d.ok === 'boolean' ? d : { ok: false, error: `Réponse illisible (HTTP ${r.status}).` }
+  } catch { return { ok: false, error: 'Connexion impossible.' } }
+}
+export const mondayEtat = () => mondayAppel('/monday')
+/** Jeton vide = celui enregistré (relit les tableaux). */
+export const mondayConnect = (token: string) => mondayAppel('/monday/connect', { token })
+export const mondayBoard = (boardId: string, map?: Partial<Record<MondayRole, string>>) => mondayAppel('/monday/board', map ? { boardId, map } : { boardId })
+export const mondayDisconnect = () => mondayAppel('/monday/disconnect', {})
+export async function mondayRecuperer(): Promise<MondayBilan & { last?: MondayBilan | null }> {
+  return (await mondayAppel('/monday/recuperer', {})) as MondayBilan & { last?: MondayBilan | null }
+}

@@ -448,6 +448,39 @@
   AUCUN e-mail ni compte espace candidat, datées du jour où le formulaire a
   été rempli (`created_time` → `created_at`/`lead_at`), note « Importé depuis
   Facebook le … ». Le direct (webhook) garde accusé + alerte équipe.
+- **monday.com** (client : « les mails ont été récupérés dans monday.com, je
+  dois aussi pouvoir les récupérer ») : le tableau où les leads Facebook ont
+  été recueillis avant le CRM — leurs e-mails, et les leads de plus de 90
+  jours que Meta ne rend plus.
+  · **Connexion** : Paramètres → Intégrations → « monday.com » (`MondayBlock`,
+  `SettingsHub.tsx`) — jeton API personnel (`crm_settings.monday_token`,
+  jamais renvoyé ; un jeton refusé n'est pas enregistré), choix du tableau,
+  rôle de chaque colonne (`MONDAY_ROLES` : e-mail, téléphone, prénom, nom, CP,
+  ville, emplacement, formulaire, campagne, plateforme, n° de lead, date ;
+  déduit du TYPE puis du titre par `monday_roles_auto`, corrigeable,
+  `monday_map`), et aperçu des cinq premiers éléments lus comme ils le seront.
+  Routes `GET /monday`, `POST /monday/connect` (jeton vide = celui enregistré),
+  `/monday/board`, `/monday/disconnect` — ouvertes à tout compte connecté.
+  · **Récupération** : écran Leads → « ↻ Récupérer depuis monday.com » →
+  `POST /monday/recuperer` (CRM : lit TOUT le tableau, GraphQL `items_page` /
+  `next_items_page`, 500 par page, 10 000 au plus) → lots de 100 vers
+  `POST /monday/importer` (API franchise, `X-Sync-Token`) →
+  `fl_monday_importer()` : l'adresse est la colonne e-mail, sinon n'importe
+  quelle colonne qui en contient une (`meta_email_propre`) ; adresse déjà
+  suivie (ou vue plus haut) → rien ; **effacée (RGPD)** → jamais recréée ;
+  lead du journal resté `sans_email` rapproché par n° de lead, sinon
+  téléphone (9 derniers chiffres), sinon nom — chaque fois s'il n'y en a
+  qu'UN — et relié à la fiche ; la fiche naît par `fl_enregistrer_lead`
+  **silencieux** (ni accusé, ni alerte, ni compte portail), datée de la
+  demande (colonne Date ou création de l'élément), emplacement publié
+  désigné sans ambiguïté sinon « En attente » + emplacement souhaité, campagne
+  par nom (`fl_meta_campagne`), note « Importé depuis monday.com … » avec
+  TOUTES les colonnes remplies. Idempotent : relancer ne crée rien de plus.
+  Bilan gardé (`monday_last`), journal d'audit `monday_import`.
+  · **Pierre tombale RGPD** : l'effacement d'un candidat inscrit
+  l'empreinte sha256 de son adresse dans `crm_erased` (`fl_efface`) ; la liste
+  manuelle de l'effacement rappelle de supprimer l'élément monday.com.
+  · Tests locaux : `MONDAY_API_BASE` vers un faux serveur GraphQL.
 - **Page de confidentialité** : `app/franchise/web/public/confidentialite/`
   (FR/NL/EN, https://franchise.atelierby.be/confidentialite/, suppression :
   `#suppression` — URLs déclarées chez Meta, ne pas renommer). Hébergeur

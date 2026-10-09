@@ -1816,6 +1816,123 @@ function fl_meta_relire(PDO $pdo, bool $silencieux = true, int $max = 40): array
     return $bilan;
 }
 
+/**
+ * Adresse effacée à la demande de la personne (RGPD, table crm_erased tenue
+ * par le CRM : empreinte sha256, jamais l'adresse) : un import ne la recrée pas.
+ */
+function fl_efface(PDO $pdo, string $email): bool
+{
+    try {
+        $st = $pdo->prepare('SELECT 1 FROM crm_erased WHERE email_sha = ?');
+        $st->execute([hash('sha256', strtolower(trim($email)))]);
+        return (bool) $st->fetchColumn();
+    } catch (Throwable $e) { return false; }
+}
+
+/**
+ * Leads lus dans le tableau monday.com du client (le CRM les lit et les
+ * envoie par lots, voir monday_lead) : chacun devient une fiche par le chemin
+ * commun, fl_enregistrer_lead, SILENCIEUX — ni accusé, ni alerte, ni compte
+ * espace candidat, daté du jour de la demande, note « Importé depuis
+ * monday.com ».
+ *  · l'adresse : la colonne e-mail, sinon n'importe quelle colonne qui en est
+ *    une (meta_email_propre) ; sans adresse, rien n'est créé ;
+ *  · adresse déjà suivie (ou vue plus haut dans le lot) : rien ne bouge ;
+ *  · adresse effacée (RGPD) : jamais recréée ;
+ *  · lead du journal Meta resté « sans e-mail » : rapproché par son n° de lead,
+ *    sinon son téléphone (9 derniers chiffres), sinon son nom — chaque fois
+ *    seulement s'il n'y en a qu'UN — et relié à la fiche (il quitte
+ *    « À rappeler »).
+ */
+function fl_monday_importer(PDO $pdo, array $leads, string $tableau): array
+{
+    fl_meta_ensure($pdo);
+    $bilan = ['ok' => true, 'lus' => 0, 'crees' => 0, 'completes' => 0, 'dejaSuivis' => 0, 'sansEmail' => 0, 'effaces' => 0, 'erreurs' => 0];
+    $zones = landing_zones($pdo, true);
+    $orphelins = [];
+    try { $orphelins = $pdo->query("SELECT leadgen_id, name, phone FROM fl_meta_leads WHERE status = 'sans_email'")->fetchAll(); }
+    catch (Throwable $e) { /* journal absent */ }
+    $neuf = fn (string $t): string => substr((string) preg_replace('/\D/', '', $t), -9);
+    $tz = new DateTimeZone('Europe/Brussels');
+    $aujourdhui = (new DateTime('now', $tz))->format('d/m/Y');
+    $vus = [];
+    foreach ($leads as $l) {
+        if (!is_array($l)) continue;
+        $bilan['lus']++;
+        $reponses = array_values(array_filter((array) ($l['reponses'] ?? []), fn ($r) => is_array($r) && trim((string) ($r['valeur'] ?? '')) !== ''));
+        $email = meta_email_propre((string) ($l['email'] ?? ''));
+        foreach ($reponses as $r) { if ($email !== '') break; $email = meta_email_propre((string) $r['valeur']); }
+        if ($email === '') { $bilan['sansEmail']++; continue; }
+        if (isset($vus[$email])) { $bilan['dejaSuivis']++; continue; }
+        $vus[$email] = true;
+        if (fl_efface($pdo, $email)) { $bilan['effaces']++; continue; }
+
+        $first = trim((string) ($l['first'] ?? ''));
+        $last = trim((string) ($l['last'] ?? ''));
+        $phone = mb_substr(trim((string) ($l['phone'] ?? '')), 0, 40);
+        $nom = trim("$first $last");
+        // Le lead du journal Meta qui attendait cette adresse.
+        $orph = null;
+        $lid = (string) preg_replace('/\D/', '', (string) ($l['leadId'] ?? ''));
+        foreach ($orphelins as $o) if ($lid !== '' && (string) $o['leadgen_id'] === $lid) { $orph = $o; break; }
+        if (!$orph && strlen($neuf($phone)) === 9) {
+            $c = array_values(array_filter($orphelins, fn ($o) => $neuf((string) $o['phone']) === $neuf($phone)));
+            if (count($c) === 1) $orph = $c[0];
+        }
+        if (!$orph && $nom !== '') {
+            $c = array_values(array_filter($orphelins, fn ($o) => mb_strtolower(trim((string) $o['name'])) === mb_strtolower($nom)));
+            if (count($c) === 1) $orph = $c[0];
+        }
+        $lier = function () use ($pdo, &$orph, &$orphelins, $email): void {
+            if (!$orph) return;
+            try {
+                $pdo->prepare("UPDATE fl_meta_leads SET email = ?, error = NULL, status = 'ok' WHERE leadgen_id = ? AND status = 'sans_email'")
+                    ->execute([mb_substr($email, 0, 190), $orph['leadgen_id']]);
+            } catch (Throwable $e) { error_log('monday lier: ' . $e->getMessage()); }
+            $id = $orph['leadgen_id'];
+            $orphelins = array_values(array_filter($orphelins, fn ($o) => $o['leadgen_id'] !== $id));
+        };
+        try {
+            $st = $pdo->prepare('SELECT 1 FROM crm_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1');
+            $st->execute([$email]);
+            if ($st->fetchColumn()) { $lier(); $bilan['dejaSuivis']++; continue; }
+        } catch (Throwable $e) { $bilan['erreurs']++; continue; }
+
+        // Date de la demande : jamais dans le futur, sinon « maintenant ».
+        $arrivee = is_string($l['arrivee'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $l['arrivee']) && strtotime($l['arrivee']) <= time() ? $l['arrivee'] : null;
+        $cp = mb_substr(trim((string) ($l['cp'] ?? '')), 0, 12);
+        $voeu = trim((string) ($l['emplacement'] ?? ''));
+        if ($voeu === '') $voeu = trim($cp . ' ' . trim((string) ($l['ville'] ?? '')));
+        // Un emplacement publié désigné sans ambiguïté, sinon « En attente »
+        // et l'emplacement souhaité en note (fl_enregistrer_lead).
+        $z = $voeu !== '' ? fl_meta_zone($zones, $voeu) : null;
+        $pf = trim((string) ($l['plateforme'] ?? ''));
+        $plateforme = $pf === '' || preg_match('/face|\bfb\b/i', $pf) ? 'Facebook' : (preg_match('/insta|\big\b/i', $pf) ? 'Instagram' : mb_substr($pf, 0, 40));
+        $campagne = mb_substr(trim((string) ($l['campagne'] ?? '')), 0, 190);
+        $campId = $campagne !== '' ? fl_meta_campagne($pdo, '', $campagne, $plateforme) : null;
+        $form = trim((string) ($l['formulaire'] ?? ''));
+        $lignes = array_map(fn ($r) => trim((string) ($r['label'] ?? '')) . ' : ' . trim((string) $r['valeur']), $reponses);
+        $demande = $arrivee ? (new DateTime($arrivee))->format('d/m/Y') : '';
+        $note = "Importé depuis monday.com le $aujourdhui (tableau « $tableau »)" . ($demande !== '' ? " — demande du $demande" : '') . ". Aucun e-mail n'est parti.\n"
+            . "Lead $plateforme" . ($form !== '' ? " — formulaire « $form »" : '') . ($campagne !== '' ? "\nCampagne : $campagne" : '')
+            . ($lignes ? "\n\n" . implode("\n", $lignes) : '');
+        if ($first === '') $first = $nom !== '' ? $nom : (string) strstr($email, '@', true);
+        $res = fl_enregistrer_lead($pdo, [
+            'first' => $first, 'last' => $last, 'email' => $email, 'phone' => $phone,
+            'message' => implode("\n", $lignes), 'zone' => $z ? (string) $z['name'] : '', 'zoneWish' => mb_substr($voeu, 0, 160),
+            'arriveeLe' => $arrivee, 'silencieux' => true, 'lang' => 'fr', 'langExplicit' => false,
+            'source' => 'monday', 'auteur' => 'Import monday.com', 'note' => $note, 'origine' => 'monday.com',
+            'crm' => ['phone' => $phone, 'first_name' => $first, 'last_name' => $last, 'source' => $plateforme, 'campaign_id' => $campId,
+                'opp_id' => null, 'postal_code' => $cp !== '' ? $cp : null],
+        ]);
+        if ($res === null) { $bilan['erreurs']++; continue; }
+        $complete = (bool) $orph;
+        $lier();
+        $bilan[$complete ? 'completes' : 'crees']++;
+    }
+    return $bilan;
+}
+
 // Meta vérifie l'adresse de rappel par un GET (hub.challenge, rendu tel quel
 // si le jeton de vérification est le bon). PHP lit « hub.mode » en hub_mode.
 if ($method === 'GET' && $path === '/meta/leads') {
@@ -1895,6 +2012,18 @@ if ($method === 'POST' && $path === '/meta/relire') {
     // Silencieux par défaut : ces leads ont attendu, un accusé ne part que
     // si l'équipe le demande (case de l'écran Leads).
     out(fl_meta_relire(db(), !array_key_exists('silencieux', $b) || filter_var($b['silencieux'], FILTER_VALIDATE_BOOLEAN)));
+}
+
+// Leads du tableau monday.com, lus par le CRM (« Récupérer depuis
+// monday.com ») : même garde que le rattrapage, le jeton du cron.
+if ($method === 'POST' && $path === '/monday/importer') {
+    $jeton = (string) ($_SERVER['HTTP_X_SYNC_TOKEN'] ?? '');
+    $attendu = (string) setting('cron_token');
+    if ($attendu === '' || !hash_equals($attendu, $jeton)) out(['error' => 'forbidden'], 403);
+    @set_time_limit(240);
+    $b = json_decode(file_get_contents('php://input') ?: '[]', true);
+    if (!is_array($b)) $b = [];
+    out(fl_monday_importer(db(), array_slice((array) ($b['leads'] ?? []), 0, 200), mb_substr(trim((string) ($b['tableau'] ?? 'monday.com')), 0, 120)));
 }
 
 if (!($method === 'POST' && $path === '/lead')) {
