@@ -369,8 +369,24 @@
   (`metaFormsRefus`). Ordre de rattachement : réponse du candidat > formulaire >
   campagne > ville.
   · **Derniers leads reçus** (`GET /meta/journal`, 200, plus récents d'abord,
-  avec la fiche trouvée par e-mail : nom, emplacement, close) ; un clic ouvre
-  la fiche ; filtres Tous · À rappeler (sans e-mail) · Erreurs.
+  avec la fiche trouvée par e-mail : nom, emplacement, close) ; filtres Tous ·
+  **À rattacher** · À rappeler (sans e-mail) · Erreurs.
+  · **Rattacher un lead à son emplacement** (demande client : « je dois les
+  mapper avec leurs données vers un emplacement pour commencer le process ») :
+  un clic DÉPLIE la ligne — à gauche ses réponses (les notes « Formulaire
+  Facebook / Instagram » de la fiche, routage compris), à droite l'emplacement
+  (actifs seulement) et **« Rattacher et ouvrir la fiche → »** (ou « Rattacher
+  sans ouvrir »). « À rattacher » = fiche OUVERTE sans `oppId` (un libellé
+  `zone` sans emplacement relié compte) ; ce filtre s'ouvre d'office quand il
+  n'est pas vide. La fiche est lue dans l'état du CRM (`candidates`, même
+  règle que `indexParEmail` : la première ouverte, sinon la première), le
+  journal du serveur ne sert qu'à défaut. Le geste (`rattacherLead`,
+  `App.tsx`) est celui de Profil → Emplacement visé : `zone` ET `oppId`
+  ensemble, sauvegarde automatique ; il ne touche PAS `lastActivityAt` — le
+  lead reste « Nouveau » dans « À traiter » jusqu'à l'appel. Suggestions
+  (« Nommé dans ses réponses ») : ville en mot entier, d'abord dans ce que la
+  personne a écrit, l'en-tête (formulaire, magasins de la campagne) seulement
+  à défaut ; jamais présélectionnées.
   · **Importer l'historique** (≤ 90 jours) : **silencieux par défaut** (case
   « Envoyer l'accusé et prévenir l'équipe » décochée) — fiches créées sans
   AUCUN e-mail ni compte espace candidat, datées du jour où le formulaire a

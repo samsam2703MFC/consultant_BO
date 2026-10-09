@@ -301,6 +301,24 @@ const oppName = (o: { city: string; spot: string }) => ((o.spot || '').trim() ? 
 // Comparaison tolérante des zones : espaces, casse et tiret final ignorés —
 // répare aussi les fiches déjà enregistrées avec l'ancien « Ville — ».
 const zoneKey = (z: string) => (z || '').trim().replace(/\s*[—–-]\s*$/, '').toLowerCase()
+/**
+ * Fiche d'une adresse e-mail (minuscules, sans espaces, comme le lien
+ * #candidat=). Plusieurs fiches pour une adresse : la première OUVERTE (ni
+ * arrêtée ni auto-archivée), sinon la première — la règle du serveur pour le
+ * journal des leads, sinon une ligne montrerait une fiche et le clic en
+ * ouvrirait une autre. -1 si aucune.
+ */
+const indexParEmail = (liste: Candidate[], email: string): number => {
+  const cle = email.trim().toLowerCase()
+  if (!cle) return -1
+  let premiere = -1
+  for (let i = 0; i < liste.length; i++) {
+    if ((liste[i].email || '').trim().toLowerCase() !== cle) continue
+    if (!liste[i].closed && !liste[i].autoArchived) return i
+    if (premiere < 0) premiere = i
+  }
+  return premiere
+}
 /** Clé réservée au filtre « lieu » : les dossiers sans emplacement choisi. */
 const SANS_LIEU = '\u0000sans-lieu'
 
@@ -1041,22 +1059,36 @@ export default function App() {
   const ouvrirFicheParEmail = async (email: string) => {
     const cle = email.trim().toLowerCase()
     if (!cle) return
-    const chercher = (liste: Candidate[]) => {
-      let premiere = -1
-      for (let i = 0; i < liste.length; i++) {
-        if ((liste[i].email || '').trim().toLowerCase() !== cle) continue
-        if (!liste[i].closed && !liste[i].autoArchived) return i
-        if (premiere < 0) premiere = i
-      }
-      return premiere
-    }
-    let idx = chercher(s.candidates)
+    let idx = indexParEmail(s.candidates, cle)
     if (idx < 0) {
       const d = await getState()
-      if (d && d !== STATE_UNCHANGED && applyServerState(d)) idx = chercher(d.candidates)
+      if (d && d !== STATE_UNCHANGED && applyServerState(d)) idx = indexParEmail(d.candidates, cle)
     }
     if (idx < 0) { showFlash(false, `Aucune fiche avec l'adresse ${cle} — rechargez la page (Ctrl+Maj+R) si elle vient d'être créée.`); return }
     ouvrirParcours(idx)
+  }
+  /**
+   * Écran Leads : donne son emplacement à la fiche d'un lead (trouvée par
+   * e-mail, même règle que ouvrirFicheParEmail). Même geste que Profil →
+   * Emplacement visé : le libellé et opp_id bougent ENSEMBLE. Ce n'est pas un
+   * contact avec la personne : lastActivityAt ne bouge pas, le lead reste
+   * « Nouveau » dans « À traiter » jusqu'à l'appel.
+   * @returns une raison lisible quand rien n'a été fait, sinon null.
+   */
+  const rattacherLead = (email: string, oppId: number | null): string | null => {
+    const idx = indexParEmail(s.candidates, email)
+    if (idx < 0) return "Fiche introuvable — cliquez sur « Actualiser » (elle vient peut-être d'arriver)."
+    const c = s.candidates[idx]
+    if (c.closed || c.autoArchived) return 'Dossier arrêté : rouvrez-le depuis sa fiche avant de lui donner un emplacement.'
+    const o = oppId == null ? null : s.opportunities.find((x) => x.id === oppId && !x.archived) ?? null
+    if (oppId != null && !o) return "Cet emplacement n'est plus actif (archivé ou attribué) — choisissez-en un autre."
+    // Retrouvée DANS le setter : l'index lu au rendu peut avoir bougé entre-temps.
+    set((st) => {
+      const i = indexParEmail(st.candidates, email)
+      if (i < 0) return {}
+      return { candidates: st.candidates.map((x, j) => (j === i ? { ...x, zone: o ? oppName(o) : PENDING_ZONE, oppId: o ? o.id : null } : x)) }
+    })
+    return null
   }
   const fermerParcours = () => { setResendIdx(null); setRdvForm(null); setEffacer(null); setWizCand(null); setFicheVue(null); set({ openCand: null, showClosure: false, closureNote: '', closureReason: '' }) }
   /** Arrêter (ou clôturer) : une seule fenêtre, ouverte depuis la fiche. */
@@ -2246,6 +2278,9 @@ export default function App() {
               surface d'action (ouvrirParcours). */}
           {s.view === 'leads' && settings && (
             <Leads settings={settings} onSettings={setSettings}
+              candidates={s.candidates}
+              lieux={s.opportunities.filter((o) => !o.archived).map((o) => ({ id: o.id, label: oppName(o), city: o.city, spot: o.spot })).sort((a, b) => a.label.localeCompare(b.label, 'fr'))}
+              onRattacher={rattacherLead}
               onOuvrirFiche={(email) => { void ouvrirFicheParEmail(email) }}
               onReglages={(t) => allerReglages(t)}
               onFichesChangees={rafraichirATraiter} />

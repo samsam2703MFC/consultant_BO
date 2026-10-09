@@ -10,14 +10,21 @@
  *  · « Formulaires à valider » : la langue et l'emplacement de chaque
  *    formulaire, ligne par ligne. Une suggestion n'est jamais enregistrée
  *    d'office : elle attend « Valider » ;
- *  · « Derniers leads reçus » : le journal, avec la fiche de chacun (clic =
- *    la fiche, seule surface où l'on agit sur un candidat) ;
+ *  · « Derniers leads reçus » : le journal. Un clic déplie ce que la personne
+ *    a répondu et l'emplacement de sa fiche : on le choisit d'après ses
+ *    réponses, puis « Rattacher et ouvrir la fiche » — la fiche reste la seule
+ *    surface où l'on fait avancer un candidat. Filtre « À rattacher » (fiches
+ *    ouvertes sans emplacement), ouvert d'office quand il n'est pas vide ;
  *  · « Importer l'historique » : une fois, au branchement.
  * La CONNEXION (jetons, adresse de rappel, destinataires) reste dans
  * Paramètres → Intégrations : un réglage, un seul endroit.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { metaRefresh, metaSync, metaJournal, metaForms, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement } from './api'
+import { PENDING_ZONE, type Candidate } from './data'
+
+/** Emplacement qu'on peut donner à un lead : actif (ni archivé ni attribué). */
+export type LieuActif = { id: number; label: string; city: string; spot: string }
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
@@ -46,6 +53,9 @@ const META_STATUT: Record<string, [string, string, string]> = {
   // Terminal : pas d'adresse valide, donc pas de fiche, et jamais retenté.
   // L'équipe a reçu le numéro par e-mail ; il est aussi rappelé ici.
   sans_email: ['sans e-mail', '#FBEEEF', '#9B2C2C'],
+  // Effacé à la demande de la personne (RGPD) : la ligne reste, vidée, pour
+  // que le rattrapage ne la réimporte pas.
+  efface: ['effacé (RGPD)', '#F1ECE4', '#8A847C'],
   recu: ['en cours', '#EEF3FA', '#2E5E8C'],
   encours: ['en cours', '#EEF3FA', '#2E5E8C'],
 }
@@ -55,6 +65,46 @@ const META_LANGUES: [Exclude<MetaFormCfg['lang'], ''>, string][] = [['fr', 'Fran
 /** « AAAA-MM-JJ HH:MM:SS » → « JJ/MM HH:MM ». */
 const quand = (v: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(v); return m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}` : v }
 const pl = (n: number, un: string, plusieurs: string) => (n > 1 ? plusieurs : un)
+
+/** Minuscules sans accents : « Liège » et « liege » sont le même mot. */
+const sansAccent = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+/** Mot entier, comme côté serveur : « Ath » n'est pas « Athus ». */
+const contientMot = (texte: string, mot: string) => {
+  const m = sansAccent(mot).trim()
+  if (m.length < 2) return false
+  return new RegExp(`(^|[^a-z0-9])${m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(texte)
+}
+/** Emplacements qu'un texte nomme (ville en mot entier ; la ville et le
+ *  quartier l'emportent sur la ville seule). */
+const nommes = (texte: string, lieux: LieuActif[]): LieuActif[] => {
+  const t = sansAccent(texte)
+  const notes = lieux.map((l) => ({ l, n: contientMot(t, l.city) ? 1 + (l.spot.trim() && contientMot(t, l.spot) ? 1 : 0) : 0 })).filter((x) => x.n > 0)
+  const max = Math.max(0, ...notes.map((x) => x.n))
+  return notes.filter((x) => x.n === max).map((x) => x.l)
+}
+/**
+ * Emplacements suggérés pour un lead. D'abord ce que la PERSONNE a écrit (ses
+ * réponses, sous la ligne vide de la note, et « Emplacement souhaité ») ; à
+ * défaut seulement, l'en-tête (formulaire, campagne et ses magasins) — sinon
+ * « Campagne liée à : Namur, Wavre » proposait Wavre à qui avait répondu
+ * « Namur ». Une suggestion, jamais un choix : rien n'est présélectionné, on
+ * clique pour la prendre — le serveur n'a pas su trancher, ce n'est pas au
+ * navigateur de le faire en silence.
+ */
+const suggestions = (l: MetaLeadLog, notes: { text: string }[], lieux: LieuActif[]): LieuActif[] => {
+  const dit: string[] = []
+  const entete: string[] = [l.form, l.campaign]
+  for (const n of notes) {
+    if (/^Emplacement souhaité/i.test(n.text.trim())) { dit.push(n.text); continue }
+    const i = n.text.indexOf('\n\n')
+    if (i < 0) entete.push(n.text)
+    else { entete.push(n.text.slice(0, i)); dit.push(n.text.slice(i + 2)) }
+  }
+  const parLui = nommes(dit.join('\n'), lieux)
+  return parLui.length ? parLui : nommes(entete.join('\n'), lieux)
+}
+/** Notes posées par l'arrivée du lead (réponses, emplacement souhaité). */
+const notesDuLead = (c: Candidate) => c.notes.filter((n) => /^Formulaire (Facebook|Instagram)$/i.test((n.author || '').trim()))
 
 /**
  * Où en est un formulaire :
@@ -75,9 +125,17 @@ const STATUT_PILL: Record<Statut, [string, string, string, string]> = {
   valide: ['✓ validé', '#E7F2EA', '#1A6629', 'Enregistré : ses prochains leads prennent ce réglage.'],
 }
 
-export default function Leads({ settings, onSettings, onOuvrirFiche, onReglages, onFichesChangees }: {
+export default function Leads({ settings, onSettings, candidates, lieux, onRattacher, onOuvrirFiche, onReglages, onFichesChangees }: {
   settings: AiSettings
   onSettings: (s: AiSettings) => void
+  /** Les fiches chargées : emplacement et réponses se lisent ici, à jour dès
+   *  qu'on rattache (le journal du serveur ne sert qu'à défaut). */
+  candidates: Candidate[]
+  /** Emplacements actifs, triés : ceux qu'on peut donner à un lead. */
+  lieux: LieuActif[]
+  /** Pose l'emplacement de la fiche (même geste que Profil → Emplacement visé).
+   *  @returns une raison lisible quand rien n'a été fait, sinon null. */
+  onRattacher: (email: string, oppId: number | null) => string | null
   /** Ouvre la fiche du candidat (e-mail) — la fiche reste la seule surface d'action. */
   onOuvrirFiche: (email: string) => void
   onReglages: (t: 'integrations' | 'general') => void
@@ -89,7 +147,15 @@ export default function Leads({ settings, onSettings, onOuvrirFiche, onReglages,
 
   /* ---------- Derniers leads reçus ---------- */
   const [journal, setJournal] = useState<MetaLeadLog[] | null>(null)
-  const [filtre, setFiltre] = useState<'tous' | 'rappeler' | 'erreurs'>('tous')
+  /** null = pas encore choisi : « À rattacher » s'il n'est pas vide, sinon « Tous ». */
+  const [filtreChoisi, setFiltre] = useState<'tous' | 'rattacher' | 'rappeler' | 'erreurs' | null>(null)
+  /** Ligne dépliée (réponses + emplacement). */
+  const [deplie, setDeplie] = useState<string | null>(null)
+  /** Emplacement choisi sur une ligne, pas encore enregistré ('' = En attente). */
+  const [choixLead, setChoixLead] = useState<Record<string, number | ''>>({})
+  const [msgLead, setMsgLead] = useState<Record<string, string>>({})
+  /** Dit au-dessus de la liste : la ligne rattachée quitte « À rattacher ». */
+  const [annonce, setAnnonce] = useState<string | null>(null)
   const rechargerJournal = () => { void metaJournal().then(setJournal) }
   useEffect(() => { rechargerJournal() }, [])
 
@@ -284,10 +350,39 @@ export default function Leads({ settings, onSettings, onOuvrirFiche, onReglages,
   const cronOuvreLe = Number.isFinite(connecteT) ? new Date(connecteT + 3 * 86400 * 1000).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long' }) : null
 
   /* ---------- Journal filtré ---------- */
+  // La fiche de chaque adresse, lue dans l'état du CRM — même règle que le
+  // serveur et que l'ouverture : la première OUVERTE, sinon la première.
+  const fiches = useMemo(() => {
+    const m = new Map<string, Candidate>()
+    for (const c of candidates) {
+      const cle = (c.email || '').trim().toLowerCase()
+      if (!cle) continue
+      const deja = m.get(cle)
+      if (!deja || ((deja.closed || deja.autoArchived) && !(c.closed || c.autoArchived))) m.set(cle, c)
+    }
+    return m
+  }, [candidates])
+  const ficheDe = (l: MetaLeadLog) => (l.email ? fiches.get(l.email.trim().toLowerCase()) ?? null : null)
+  const ferme = (c: Candidate) => !!c.closed || !!c.autoArchived
+  /** Fiche ouverte sans emplacement : à rattacher avant de commencer. */
+  const aRattacher = (l: MetaLeadLog) => { const c = ficheDe(l); return !!c && !ferme(c) && c.oppId == null }
   const tous = journal ?? []
+  const nRattacher = tous.filter(aRattacher).length
   const nRappeler = tous.filter((l) => l.status === 'sans_email').length
   const nErreurs = tous.filter((l) => l.status === 'erreur').length
-  const affiches = filtre === 'rappeler' ? tous.filter((l) => l.status === 'sans_email') : filtre === 'erreurs' ? tous.filter((l) => l.status === 'erreur') : tous
+  const filtre = filtreChoisi ?? (nRattacher > 0 ? 'rattacher' : 'tous')
+  const affiches = filtre === 'rattacher' ? tous.filter(aRattacher) : filtre === 'rappeler' ? tous.filter((l) => l.status === 'sans_email') : filtre === 'erreurs' ? tous.filter((l) => l.status === 'erreur') : tous
+  const lieuDe = (id: number | null | undefined) => (id == null ? null : lieux.find((o) => o.id === id) ?? null)
+
+  const rattacher = (l: MetaLeadLog, c: Candidate, v: number | '', ouvrir: boolean) => {
+    const err = onRattacher(l.email, v === '' ? null : v)
+    if (err) { setMsgLead((m) => ({ ...m, [l.id]: err })); return }
+    setMsgLead((m) => { const n = { ...m }; delete n[l.id]; return n })
+    setChoixLead((m) => { const n = { ...m }; delete n[l.id]; return n })
+    const lieu = v === '' ? null : lieuDe(v)
+    setAnnonce(`✓ Fiche de ${c.name} ${lieu ? `rattachée à « ${lieu.label} »` : 'remise « En attente »'}${ouvrir ? ' — elle est ouverte pour l’appel.' : '.'}`)
+    if (ouvrir) onOuvrirFiche(l.email)
+  }
 
   const ligneFormulaire = (f: MetaForm) => {
     const c = choix[f.id] ?? { lang: '', oppId: null }
@@ -338,6 +433,93 @@ export default function Leads({ settings, onSettings, onOuvrirFiche, onReglages,
     if (b.erreurs) parts.push(`${b.erreurs} en erreur`)
     if (b.restants) parts.push(`${b.restants} pas encore ${pl(b.restants, 'examiné', 'examinés')} — relancez`)
     return parts
+  }
+
+  /**
+   * Ligne dépliée : ce que la personne a répondu (les notes posées à son
+   * arrivée, routage compris — « emplacement à trancher » y dit pourquoi le
+   * serveur n'a pas choisi) et l'emplacement à donner à sa fiche.
+   */
+  const detailLead = (l: MetaLeadLog, c: Candidate | null) => {
+    const notes = c ? notesDuLead(c) : []
+    const petit: React.CSSProperties = { fontSize: '11.5px', lineHeight: 1.5, marginTop: 8 }
+    let corps: React.ReactNode
+    if (notes.length) {
+      corps = notes.map((n, i) => (
+        <div key={i} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '12.5px', color: '#232220', lineHeight: 1.55, background: '#fff', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px', marginBottom: 6 }}>
+          {n.text}
+          {n.date ? <span style={{ display: 'block', color: '#B8B2A8', fontSize: '11px', marginTop: 4 }}>{n.date}</span> : null}
+        </div>
+      ))
+    } else {
+      const pourquoi = c ? "Aucune réponse sur la fiche (formulaire sans question, ou note retirée du fil)."
+        : l.fiche ? <>Sa fiche n'est pas encore chargée dans cet onglet — <button type="button" style={lien} onClick={() => { rechargerJournal(); onFichesChangees() }}>Actualiser</button>.</>
+        : l.status === 'sans_email' ? "Pas de fiche : sans adresse e-mail, ce lead se rappelle au téléphone. Ses réponses se lisent dans l'Espace Prospects de Meta (Business Suite)."
+        : l.status === 'erreur' || l.status === 'recu' || l.status === 'encours' ? "Pas encore de fiche : le lead sera relu au prochain rattrapage (« ↻ Rafraîchir »)."
+        : 'Aucune fiche pour cette adresse.'
+      corps = <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.5 }}>{pourquoi}</div>
+    }
+    let lieuBloc: React.ReactNode = null
+    if (c) {
+      const arrete = ferme(c)
+      const actuel: number | '' = c.oppId ?? ''
+      const v = choixLead[l.id] ?? actuel
+      const change = v !== actuel
+      const perdu = c.oppId != null && !lieuDe(c.oppId)
+      const sugg = arrete ? [] : suggestions(l, notes, lieux)
+      lieuBloc = (
+        <div style={{ flex: '0 1 300px', minWidth: 240 }}>
+          <div style={{ ...groupe, marginBottom: 6 }}>Emplacement</div>
+          <select aria-label={`Emplacement de ${c.name}`} style={{ ...sel, width: '100%', opacity: arrete ? 0.6 : 1 }} value={v} disabled={arrete}
+            onChange={(e) => {
+              const x = e.target.value
+              setChoixLead((m) => ({ ...m, [l.id]: x === '' ? '' : Number(x) }))
+              setMsgLead((m) => { const n = { ...m }; delete n[l.id]; return n })
+            }}>
+            <option value="">{PENDING_ZONE} — à choisir</option>
+            {lieux.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+            {perdu && <option value={c.oppId!} disabled>{c.zone || `n° ${c.oppId}`} (plus actif)</option>}
+          </select>
+          {c.oppId == null && c.zone.trim() && c.zone !== PENDING_ZONE && (
+            <div style={{ ...petit, color: '#8A847C' }}>Sur la fiche : « {c.zone} », un libellé relié à aucun emplacement.</div>
+          )}
+          {perdu && <div style={{ ...petit, color: '#9B2C2C' }}>« {c.zone} » n'est plus actif (archivé ou attribué).</div>}
+          {/* Une suggestion se prend d'un clic, jamais d'office. */}
+          {sugg.length > 0 && !sugg.some((o) => o.id === v) && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8, fontSize: '11.5px', color: '#9A5B00' }}>
+              Nommé dans ses réponses :
+              {sugg.map((o) => (
+                <button key={o.id} type="button" style={{ ...mini, background: '#FFF4E0', color: '#9A5B00', fontWeight: 600 }}
+                  onClick={() => setChoixLead((m) => ({ ...m, [l.id]: o.id }))}>{o.label}</button>
+              ))}
+            </div>
+          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+            <button type="button" style={{ ...primary, padding: '8px 16px', fontSize: '12.5px' }}
+              onClick={() => (change && !arrete ? rattacher(l, c, v, true) : onOuvrirFiche(l.email))}>
+              {arrete || !change ? 'Ouvrir la fiche →' : v === '' ? 'Remettre en attente et ouvrir →' : 'Rattacher et ouvrir la fiche →'}
+            </button>
+            {change && !arrete && (
+              <button type="button" style={mini} onClick={() => rattacher(l, c, v, false)}>{v === '' ? 'Remettre en attente' : 'Rattacher sans ouvrir'}</button>
+            )}
+          </div>
+          {arrete && <div style={{ ...petit, color: '#8A847C' }}>Dossier arrêté : rouvrez-le depuis sa fiche pour lui donner un emplacement.</div>}
+          {!arrete && !change && v === '' && (
+            <div style={{ ...petit, color: '#9A5B00' }}>Choisissez l'emplacement d'après ses réponses — ou ouvrez la fiche et posez la question à l'appel.</div>
+          )}
+          {msgLead[l.id] && <div style={{ ...petit, color: '#9B2C2C' }}>⚠ {msgLead[l.id]}</div>}
+        </div>
+      )
+    }
+    return (
+      <div className="crm-lrow-detail" style={{ display: 'flex', alignItems: 'flex-start', gap: 18, flexWrap: 'wrap', padding: '4px 12px 16px 106px', background: '#FBF8F3' }}>
+        <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+          <div style={{ ...groupe, marginBottom: 6 }}>Ses réponses</div>
+          {corps}
+        </div>
+        {lieuBloc}
+      </div>
+    )
   }
 
   return (
@@ -461,41 +643,51 @@ export default function Leads({ settings, onSettings, onOuvrirFiche, onReglages,
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>
           <div style={{ flex: '1 1 320px', minWidth: 0 }}>
             <h2 style={titre}>Derniers leads reçus</h2>
-            <p style={sousTitre}>Les 200 plus récents. Un clic sur une ligne ouvre la fiche du candidat.</p>
+            <p style={sousTitre}>Les 200 plus récents. Un clic sur une ligne montre ce que la personne a répondu : choisissez son emplacement, puis « Rattacher et ouvrir la fiche » pour commencer le parcours.</p>
           </div>
-          <button type="button" style={{ ...mini, flex: '0 0 auto' }} onClick={rechargerJournal}>Actualiser</button>
+          <button type="button" style={{ ...mini, flex: '0 0 auto' }} onClick={() => { rechargerJournal(); onFichesChangees() }}>Actualiser</button>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', marginBottom: 10 }}>
           {([
             ['tous', 'Tous', tous.length, 'Tous les leads du journal.'],
+            ['rattacher', 'À rattacher', nRattacher, "Fiches ouvertes sans emplacement : dépliez la ligne, choisissez l'emplacement d'après ses réponses, puis ouvrez la fiche."],
             ['rappeler', 'À rappeler — sans e-mail', nRappeler, "Pas d'adresse valide, donc pas de fiche : le téléphone est le seul moyen de les joindre."],
             ['erreurs', 'Erreurs', nErreurs, 'Retentés au prochain rattrapage ; la raison est sur la ligne.'],
           ] as const).map(([k, lbl, n, aide]) => (
-            <button key={k} onClick={() => setFiltre(k)} title={aide}
+            <button key={k} onClick={() => { setFiltre(k); setAnnonce(null) }} title={aide}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (filtre === k ? ACCENT : 'rgba(35,34,32,.16)'), background: filtre === k ? ACCENT : '#fff', color: filtre === k ? '#fff' : '#5C5950', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
               {lbl}
-              <span style={{ fontSize: '11px', fontWeight: 700, background: filtre === k ? 'rgba(255,255,255,.22)' : k !== 'tous' && n > 0 ? '#FBEEEF' : '#F1ECE4', color: filtre === k ? '#fff' : k !== 'tous' && n > 0 ? '#9B2C2C' : '#8A847C', borderRadius: 999, padding: '1px 7px' }}>{n}</span>
+              <span style={{ fontSize: '11px', fontWeight: 700, background: filtre === k ? 'rgba(255,255,255,.22)' : k === 'rattacher' && n > 0 ? '#FFF4E0' : k !== 'tous' && n > 0 ? '#FBEEEF' : '#F1ECE4', color: filtre === k ? '#fff' : k === 'rattacher' && n > 0 ? '#9A5B00' : k !== 'tous' && n > 0 ? '#9B2C2C' : '#8A847C', borderRadius: 999, padding: '1px 7px' }}>{n}</span>
             </button>
           ))}
         </div>
+        {annonce && <div style={{ fontSize: '12.5px', fontWeight: 500, color: '#1A6629', marginBottom: 10, lineHeight: 1.5 }}>{annonce}</div>}
         {journal === null ? <div style={{ fontSize: '12.5px', color: '#8A847C' }}>Chargement…</div>
-          : affiches.length === 0 ? <div style={{ fontSize: '12.5px', color: '#8A847C' }}>{filtre === 'tous' ? "Aucun lead reçu pour l'instant." : 'Aucun lead dans ce filtre.'}</div>
+          : affiches.length === 0 ? <div style={{ fontSize: '12.5px', color: '#8A847C' }}>{filtre === 'tous' ? "Aucun lead reçu pour l'instant." : filtre === 'rattacher' ? '✓ Tous les leads ont un emplacement.' : 'Aucun lead dans ce filtre.'}</div>
           : (
             <div style={{ border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, overflow: 'hidden' }}>
               {affiches.map((l) => {
                 const st = META_STATUT[l.status] ?? [l.status, '#F1ECE4', '#5C5950']
                 const sansEmail = l.status === 'sans_email'
-                const fiche = l.fiche ?? null
-                const ouvrir = fiche && l.email ? () => onOuvrirFiche(l.email) : null
+                // La fiche dans l'état du CRM (à jour dès qu'on rattache) ; à
+                // défaut, celle que le serveur a trouvée (fiche toute neuve).
+                const c = ficheDe(l)
+                const fiche = c ? { name: c.name, zone: c.zone, closed: ferme(c) } : l.fiche ?? null
+                const lieu = c ? lieuDe(c.oppId) : null
+                const libelle = lieu?.label ?? (fiche?.zone.trim() && fiche.zone !== PENDING_ZONE ? fiche.zone.trim() : '')
+                const aLier = aRattacher(l)
+                const ouvert = deplie === l.id
+                const basculer = () => setDeplie(ouvert ? null : l.id)
                 const plateforme = /insta/i.test(l.platform) ? 'Instagram' : /face|fb/i.test(l.platform) ? 'Facebook' : l.platform
                 return (
-                  <div key={l.id} className="crm-lrow" role={ouvrir ? 'button' : undefined} tabIndex={ouvrir ? 0 : undefined}
-                    title={ouvrir ? `Ouvrir la fiche de ${fiche!.name}` : undefined}
-                    onClick={ouvrir ?? undefined}
-                    onKeyDown={ouvrir ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ouvrir() } } : undefined}
-                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderBottom: '1px solid rgba(35,34,32,.05)', fontSize: '12px', cursor: ouvrir ? 'pointer' : 'default', background: '#fff' }}
-                    onMouseEnter={ouvrir ? (e) => { e.currentTarget.style.background = '#FBF8F3' } : undefined}
-                    onMouseLeave={ouvrir ? (e) => { e.currentTarget.style.background = '#fff' } : undefined}>
+                  <div key={l.id} style={{ borderBottom: '1px solid rgba(35,34,32,.05)' }}>
+                  <div className="crm-lrow" role="button" tabIndex={0} aria-expanded={ouvert}
+                    title={ouvert ? 'Replier' : 'Voir ses réponses et son emplacement'}
+                    onClick={basculer}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculer() } }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', fontSize: '12px', cursor: 'pointer', background: ouvert ? '#FBF8F3' : '#fff' }}
+                    onMouseEnter={(e) => { e.currentTarget.style.background = '#FBF8F3' }}
+                    onMouseLeave={(e) => { if (!ouvert) e.currentTarget.style.background = '#fff' }}>
                     <span title={[l.createdTime ? `Rempli le ${quand(l.createdTime)}` : '', `reçu le ${quand(l.receivedAt)}`].filter(Boolean).join(' · ')}
                       style={{ flex: '0 0 auto', width: 84, whiteSpace: 'nowrap', color: '#8A847C', fontVariantNumeric: 'tabular-nums' }}>{quand(l.createdTime || l.receivedAt)}</span>
                     <span className="crm-lrow-qui" style={{ flex: '1 1 0', minWidth: 0 }}>
@@ -525,13 +717,22 @@ export default function Leads({ settings, onSettings, onOuvrirFiche, onReglages,
                         : <span style={vide(84)}>—</span>}
                       <span className="crm-hidecol" title={l.form || undefined} style={{ flex: '0 0 auto', width: 160, color: l.form ? '#5C5950' : '#CFC8BC', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.form || '—'}</span>
                       <span className="crm-hidecol" title={l.campaign ? `Campagne « ${l.campaign} »` : undefined} style={{ flex: '0 0 auto', width: 140, color: l.campaign ? '#5C5950' : '#CFC8BC', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.campaign || '—'}</span>
-                      <span title={fiche ? `Fiche : ${fiche.name}${fiche.closed ? ' (dossier arrêté)' : ''}` : 'Aucune fiche pour cette adresse'}
-                        style={{ flex: '0 0 auto', width: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: !fiche ? '#CFC8BC' : fiche.closed ? '#8A847C' : '#232220', fontWeight: fiche && !fiche.closed ? 600 : 400 }}>
-                        {fiche ? <>📍 {fiche.zone.trim() || 'En attente'}{fiche.closed ? <span style={{ fontWeight: 400 }}> · arrêté</span> : null}</> : '—'}
-                      </span>
+                      {/* Emplacement de la fiche — « À rattacher » dans la même
+                          colonne fixe, pour que les lignes restent alignées. */}
+                      {aLier
+                        ? <span title={libelle ? `Fiche : « ${libelle} », sans emplacement relié — à rattacher` : 'Fiche sans emplacement — à rattacher'} style={pill(140, '#FFF4E0', '#9A5B00')}>À rattacher</span>
+                        : (
+                          <span title={fiche ? `Fiche : ${fiche.name}${fiche.closed ? ' (dossier arrêté)' : ''}` : 'Aucune fiche pour cette adresse'}
+                            style={{ flex: '0 0 auto', width: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: !fiche ? '#CFC8BC' : fiche.closed ? '#8A847C' : '#232220', fontWeight: fiche && !fiche.closed ? 600 : 400 }}>
+                            {fiche ? <>📍 {libelle || PENDING_ZONE}{fiche.closed ? <span style={{ fontWeight: 400 }}> · arrêté</span> : null}</> : '—'}
+                          </span>
+                        )}
                     </span>
                     {/* Statut dans SA colonne de largeur fixe (règle d'interface). */}
                     <span className="crm-lrow-statut" style={pill(104, st[1], st[2])}>{st[0]}</span>
+                    <span aria-hidden style={{ flex: '0 0 auto', width: 14, color: '#B8B2A8', fontSize: '11px', transform: ouvert ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }}>▸</span>
+                  </div>
+                  {ouvert && detailLead(l, c)}
                   </div>
                 )
               })}
