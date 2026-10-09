@@ -1152,8 +1152,11 @@ function fl_meta_ensure(PDO $pdo): void
     //  · locked_at : heure de la prise du verrou. Sans elle, le délai de reprise
     //    d'un traitement interrompu se comptait depuis la RÉCEPTION : un lead
     //    reçu il y a trois jours et repris par le rattrapage était aussitôt
-    //    « périmé », donc repris une seconde fois en parallèle.
-    foreach (['phone' => 'VARCHAR(40) NULL', 'locked_at' => 'DATETIME NULL'] as $col => $def) {
+    //    « périmé », donc repris une seconde fois en parallèle ;
+    //  · reponses : TOUTES les réponses du lead (JSON [{label, valeur}],
+    //    meta_lead_reponses) — l'écran Leads les montre pour chaque lead, même
+    //    sans fiche, et les exporte. NULL = pas encore lues (lead d'avant).
+    foreach (['phone' => 'VARCHAR(40) NULL', 'locked_at' => 'DATETIME NULL', 'reponses' => 'MEDIUMTEXT NULL'] as $col => $def) {
         try {
             if (!$pdo->query("SHOW COLUMNS FROM fl_meta_leads LIKE '$col'")->fetch()) {
                 $pdo->exec("ALTER TABLE fl_meta_leads ADD COLUMN $col $def");
@@ -1363,9 +1366,18 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
 
     $fin = function (string $status, array $f = []) use ($pdo, $leadId): string {
         $cols = ['status' => $status, 'processed_at' => date('Y-m-d H:i:s')] + $f;
-        $set = implode(', ', array_map(fn ($k) => "$k = ?", array_keys($cols)));
-        try { $pdo->prepare("UPDATE fl_meta_leads SET $set WHERE leadgen_id = ?")->execute([...array_values($cols), $leadId]); }
-        catch (Throwable $e) { error_log('meta journal: ' . $e->getMessage()); }
+        $ecrire = function (array $cols) use ($pdo, $leadId): void {
+            $set = implode(', ', array_map(fn ($k) => "$k = ?", array_keys($cols)));
+            $pdo->prepare("UPDATE fl_meta_leads SET $set WHERE leadgen_id = ?")->execute([...array_values($cols), $leadId]);
+        };
+        try { $ecrire($cols); }
+        catch (Throwable $e) {
+            // Colonne « reponses » refusée (droits) : le statut passe quand
+            // même — un lead resté « encours » serait repris en double.
+            error_log('meta journal: ' . $e->getMessage());
+            unset($cols['reponses']);
+            try { $ecrire($cols); } catch (Throwable $e2) { error_log('meta journal: ' . $e2->getMessage()); }
+        }
         return $status;
     };
 
@@ -1476,7 +1488,9 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
         // n'a pas laissé d'e-mail, et il se lit au journal du CRM.
         'phone' => $phone !== '' ? mb_substr($phone, 0, 40) : null,
         // Même fuseau que received_at (CURRENT_TIMESTAMP de la base).
-        'created_time' => $arrivee];
+        'created_time' => $arrivee,
+        // Toutes ses réponses, pour l'écran Leads (avec ou sans fiche).
+        'reponses' => json_encode(meta_lead_reponses($lead), JSON_UNESCAPED_UNICODE)];
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         // Statut TERMINAL, pas « erreur » : le relire ne fera pas apparaître
         // d'e-mail. En « erreur », il était retenté à chaque rattrapage et
@@ -1706,6 +1720,67 @@ function fl_meta_rattrapage(PDO $pdo, int $jours, bool $silencieux = false): arr
     return $bilan;
 }
 
+/**
+ * « Récupérer e-mails et réponses » (écran Leads) : les leads du journal dont
+ * les réponses n'ont jamais été gardées (arrivés avant la colonne `reponses`)
+ * sont relus chez Meta.
+ *  · Lead « sans e-mail » : relu avec la lecture d'aujourd'hui
+ *    (meta_lead_coord : « Votre adresse mail » est reconnue). Une adresse
+ *    trouvée → il repasse par fl_meta_traiter (fiche créée, ou note sur la
+ *    fiche suivie), silencieux par défaut comme un import d'historique. Sinon
+ *    il reste « sans e-mail », ses réponses et son téléphone gardés.
+ *  · Lead qui a déjà sa fiche : seules ses réponses sont gardées — rien n'est
+ *    retraité, aucune fiche ne bouge.
+ * On relit d'abord, on ne retraite qu'ensuite : un lead illisible chez Meta
+ * (plus de 90 jours, supprimé) garde son statut au lieu de passer en
+ * « erreur », que le rattrapage reprendrait avec accusé. `$max` leads par
+ * passage ; `restants` dit ce qui attend le suivant.
+ */
+function fl_meta_relire(PDO $pdo, bool $silencieux = true, int $max = 40): array
+{
+    fl_meta_ensure($pdo);
+    $jeton = (string) setting('meta_page_token');
+    $bilan = ['ok' => true, 'relus' => 0, 'reponses' => 0, 'crees' => 0, 'existants' => 0, 'sansEmail' => 0, 'illisibles' => 0, 'restants' => 0, 'error' => null];
+    if ($jeton === '') return ['ok' => false, 'error' => 'Jeton de la Page absent (CRM → Paramètres → Intégrations → Facebook).'] + $bilan;
+    $ou = "reponses IS NULL AND status IN ('sans_email', 'ok', 'existant')";
+    try {
+        $ids = $pdo->query("SELECT leadgen_id, status FROM fl_meta_leads WHERE $ou ORDER BY COALESCE(created_time, received_at) DESC LIMIT " . max(1, min(100, $max)))->fetchAll();
+    } catch (Throwable $e) { return ['ok' => false, 'error' => 'Journal illisible : ' . $e->getMessage()] + $bilan; }
+    foreach ($ids as $row) {
+        $id = (string) $row['leadgen_id'];
+        $r = meta_graph('GET', $id, ['fields' => 'created_time,field_data,custom_disclaimer_responses'], $jeton);
+        $bilan['relus']++;
+        if (!$r['ok']) {
+            // Gardé tel quel, et compté : « [] » le sort de la file (sinon
+            // chaque passage le relirait sans fin) ; l'erreur est dite.
+            $bilan['illisibles']++;
+            if ($bilan['error'] === null) $bilan['error'] = mb_substr((string) $r['error'], 0, 300);
+            try { $pdo->prepare("UPDATE fl_meta_leads SET reponses = '[]' WHERE leadgen_id = ?")->execute([$id]); } catch (Throwable $e) { /* compté */ }
+            continue;
+        }
+        $reponses = json_encode(meta_lead_reponses((array) $r['data']), JSON_UNESCAPED_UNICODE);
+        [$flat] = meta_lead_fields((array) ($r['data']['field_data'] ?? []));
+        $co = meta_lead_coord($flat);
+        if ($row['status'] === 'sans_email' && filter_var($co['email'], FILTER_VALIDATE_EMAIL)) {
+            // L'adresse était là, sous une question à lui : le lead repasse
+            // par le chemin commun (le verrou ne prend que « recu »/« erreur »).
+            try { $pdo->prepare("UPDATE fl_meta_leads SET status = 'recu', error = NULL WHERE leadgen_id = ? AND status = 'sans_email'")->execute([$id]); }
+            catch (Throwable $e) { $bilan['illisibles']++; continue; }
+            $res = fl_meta_traiter($pdo, $id, 'relecture', $silencieux);
+            $bilan[['ok' => 'crees', 'existant' => 'existants', 'sans_email' => 'sansEmail'][$res] ?? 'illisibles']++;
+            continue;
+        }
+        try {
+            $pdo->prepare('UPDATE fl_meta_leads SET reponses = ?, phone = COALESCE(NULLIF(phone, \'\'), ?) WHERE leadgen_id = ?')
+                ->execute([$reponses, $co['phone'] !== '' ? mb_substr($co['phone'], 0, 40) : null, $id]);
+            $bilan['reponses']++;
+            if ($row['status'] === 'sans_email') $bilan['sansEmail']++;
+        } catch (Throwable $e) { $bilan['illisibles']++; }
+    }
+    try { $bilan['restants'] = (int) $pdo->query("SELECT COUNT(*) FROM fl_meta_leads WHERE $ou")->fetchColumn(); } catch (Throwable $e) { /* 0 */ }
+    return $bilan;
+}
+
 // Meta vérifie l'adresse de rappel par un GET (hub.challenge, rendu tel quel
 // si le jeton de vérification est le bon). PHP lit « hub.mode » en hub_mode.
 if ($method === 'GET' && $path === '/meta/leads') {
@@ -1771,6 +1846,20 @@ if ($method === 'POST' && $path === '/meta/sync') {
     // `silencieux` absent = comme avant (accusé au candidat, équipe prévenue) :
     // c'est ce qu'envoie le cron du CRM.
     out(fl_meta_rattrapage(db(), (int) ($b['jours'] ?? 3), filter_var($b['silencieux'] ?? false, FILTER_VALIDATE_BOOLEAN)));
+}
+
+// « Récupérer e-mails et réponses » de l'écran Leads (CRM), même garde que
+// le rattrapage : le jeton du cron.
+if ($method === 'POST' && $path === '/meta/relire') {
+    $jeton = (string) ($_SERVER['HTTP_X_SYNC_TOKEN'] ?? '');
+    $attendu = (string) setting('cron_token');
+    if ($attendu === '' || !hash_equals($attendu, $jeton)) out(['error' => 'forbidden'], 403);
+    @set_time_limit(240);
+    $b = json_decode(file_get_contents('php://input') ?: '[]', true);
+    if (!is_array($b)) $b = [];
+    // Silencieux par défaut : ces leads ont attendu, un accusé ne part que
+    // si l'équipe le demande (case de l'écran Leads).
+    out(fl_meta_relire(db(), !array_key_exists('silencieux', $b) || filter_var($b['silencieux'], FILTER_VALIDATE_BOOLEAN)));
 }
 
 if (!($method === 'POST' && $path === '/lead')) {

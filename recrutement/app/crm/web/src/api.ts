@@ -2009,16 +2009,36 @@ export type MetaLeadLog = {
   createdTime: string; receivedAt: string
   /** Formulaire Meta (id) : relie la ligne au réglage de son formulaire. */
   formId?: string
+  /** Toutes ses réponses, dans l'ordre du formulaire ; null = jamais gardées
+   *  (lead arrivé avant) — « Récupérer e-mails et réponses » les relit. */
+  reponses?: { label: string; valeur: string }[] | null
   /** Fiche CRM trouvée par e-mail (la première ouverte, sinon la première) ;
    *  null = aucune. `closed` : arrêtée ou auto-archivée. */
   fiche?: { name: string; zone: string; oppId: number | null; closed: boolean } | null
 }
 export async function metaJournal(): Promise<MetaLeadLog[]> {
+  return (await metaJournalComplet()).leads
+}
+/** Le journal et le nombre de leads (tout le journal, pas seulement les 200
+ *  affichés) dont les réponses n'ont jamais été gardées. */
+export async function metaJournalComplet(): Promise<{ leads: MetaLeadLog[]; sansReponses: number }> {
   try {
     const r = await apiFetch('/meta/journal')
     const d = await r.json().catch(() => null)
-    return Array.isArray(d?.leads) ? d.leads : []
-  } catch { return [] }
+    return { leads: Array.isArray(d?.leads) ? d.leads : [], sansReponses: Number(d?.sansReponses ?? 0) || 0 }
+  } catch { return { leads: [], sansReponses: 0 } }
+}
+/** Bilan d'un passage de « Récupérer e-mails et réponses » (40 leads au plus). */
+export type MetaRelecture = {
+  ok: boolean; error?: string | null
+  relus?: number; reponses?: number; crees?: number; existants?: number; sansEmail?: number; illisibles?: number; restants?: number
+}
+export async function metaRelire(silencieux: boolean): Promise<MetaRelecture> {
+  try {
+    const r = await apiFetch('/meta/relire', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ silencieux }) })
+    const d = await r.json().catch(() => null)
+    return d && typeof d.ok === 'boolean' ? d : { ok: false, error: `Réponse illisible (HTTP ${r.status}).` }
+  } catch { return { ok: false, error: 'Connexion impossible.' } }
 }
 
 /** Un lead relu chez Meta : coordonnées (même lecture que son arrivée) et

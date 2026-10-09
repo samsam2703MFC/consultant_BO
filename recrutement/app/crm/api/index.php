@@ -2563,18 +2563,35 @@ function meta_configured(): bool
  */
 function meta_rattrapage(int $jours, bool $silencieux = false): array
 {
+    // Silencieux = import d'historique : fiches créées sans accusé ni
+    // alerte à l'équipe (décision client). Le rattrapage horaire, lui,
+    // reprend des webhooks perdus : il prévient comme un lead en direct.
+    $d = meta_appel_franchise('/meta/sync', ['jours' => $jours, 'silencieux' => $silencieux]);
+    // Leads vus mais pas examinés : au-delà de 150 fiches par passage, l'API
+    // franchise les compte dans `vus` sans les traiter. Sans ce compte, un
+    // import de 90 jours coupé à mi-chemin passait pour complet — et le cron
+    // ne remonte que trois jours.
+    if ($d['ok'] && isset($d['vus'])) {
+        $d['restants'] = max(0, (int) $d['vus'] - array_sum(array_map(fn ($k) => (int) ($d[$k] ?? 0), ['crees', 'existants', 'deja', 'sansEmail', 'erreurs'])));
+    }
+    return $d;
+}
+
+/**
+ * Appel à l'API de la page franchise (rattrapage, relecture des leads).
+ * Uniquement vers l'adresse ENREGISTRÉE : la requête porte le jeton du cron.
+ */
+function meta_appel_franchise(string $route, array $corps): array
+{
     $cb = meta_callback_stored();
     if ($cb === '') return ['ok' => false, 'error' => "Cliquez d'abord « Connecter et tester » : l'adresse de l'API de la page franchise y est vérifiée puis retenue."];
     if (!function_exists('curl_init')) return ['ok' => false, 'error' => 'Extension cURL absente du serveur.'];
-    $url = preg_replace('#/meta/leads$#', '', $cb) . '/meta/sync';
+    $url = preg_replace('#/meta/leads$#', '', $cb) . $route;
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 250, CURLOPT_CONNECTTIMEOUT => 8,
         CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Sync-Token: ' . push_cron_token()],
-        // Silencieux = import d'historique : fiches créées sans accusé ni
-        // alerte à l'équipe (décision client). Le rattrapage horaire, lui,
-        // reprend des webhooks perdus : il prévient comme un lead en direct.
-        CURLOPT_POSTFIELDS => json_encode(['jours' => $jours, 'silencieux' => $silencieux]),
+        CURLOPT_POSTFIELDS => json_encode($corps),
     ]);
     $raw = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -2589,14 +2606,8 @@ function meta_rattrapage(int $jours, bool $silencieux = false): array
         $raison = trim((string) ($d['error'] ?? ''));
         return ['ok' => false, 'error' => $raison === 'forbidden'
             ? "L'API de la page franchise refuse le jeton du cron ($url, HTTP $code) — les deux API doivent lire la même base."
-            : "Réponse inattendue de l'API de la page franchise ($url, HTTP $code" . ($raison !== '' ? ", $raison" : '') . ').'];
-    }
-    // Leads vus mais pas examinés : au-delà de 150 fiches par passage, l'API
-    // franchise les compte dans `vus` sans les traiter. Sans ce compte, un
-    // import de 90 jours coupé à mi-chemin passait pour complet — et le cron
-    // ne remonte que trois jours.
-    if ($d['ok'] && isset($d['vus'])) {
-        $d['restants'] = max(0, (int) $d['vus'] - array_sum(array_map(fn ($k) => (int) ($d[$k] ?? 0), ['crees', 'existants', 'deja', 'sansEmail', 'erreurs'])));
+            : ($code === 404 ? "L'API de la page franchise n'a pas encore cette fonction ($url) — attendez la fin du déploiement."
+            : "Réponse inattendue de l'API de la page franchise ($url, HTTP $code" . ($raison !== '' ? ", $raison" : '') . ').')];
     }
     return $d;
 }
@@ -6622,7 +6633,8 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
         $ajoute('Conversation de l\'espace candidat', 'crm_chat_messages', "LOWER(TRIM(chat_email)) IN ($eIn)", $emails);
         $ajoute('Demandes de la page franchise', 'fl_leads', "LOWER(TRIM(email)) IN ($eIn)", $emails);
         $ajoute('Journal des leads Facebook (gardé contre la réimportation)', 'fl_meta_leads', "LOWER(TRIM(email)) IN ($eIn) AND status <> 'efface'", $emails, 'redact',
-            "status = 'efface', name = NULL, email = NULL, error = NULL" . ($aCol('fl_meta_leads', 'phone') ? ', phone = NULL' : ''));
+            "status = 'efface', name = NULL, email = NULL, error = NULL" . ($aCol('fl_meta_leads', 'phone') ? ', phone = NULL' : '')
+            . ($aCol('fl_meta_leads', 'reponses') ? ', reponses = NULL' : ''));
     }
     if ($pids) {
         $pIn = $in($pids);
@@ -10898,6 +10910,17 @@ try {
         $r['silencieux'] = $silencieux;
         out($r + ['settings' => settings_public()]);
     }
+    // « Récupérer e-mails et réponses » (écran Leads) : relit chez Meta les
+    // leads dont les réponses n'ont jamais été gardées ; un lead « sans
+    // e-mail » dont l'adresse se trouve devient une fiche. Silencieux sauf
+    // demande (`silencieux: false`). Un passage = 40 leads ; l'écran enchaîne.
+    if ($method === 'POST' && $path === '/meta/relire') {
+        if (!meta_configured()) out(['ok' => false, 'error' => 'Connexion Meta non réglée — Paramètres → Intégrations.']);
+        $b = body();
+        $silencieux = !array_key_exists('silencieux', $b) || !empty($b['silencieux']);
+        try { $r = meta_appel_franchise('/meta/relire', ['silencieux' => $silencieux]); } catch (Throwable $e) { $r = ['ok' => false, 'error' => $e->getMessage()]; }
+        out($r);
+    }
     // Formulaires de la Page (lus chez Meta) avec leur langue et leur
     // emplacement (écran Leads) : ouvert à tout compte connecté.
     if ($method === 'GET' && $path === '/meta/forms') {
@@ -10908,17 +10931,17 @@ try {
     // sinon reçu le) : trié à la réception, un import de 90 jours poussait
     // les leads d'hier hors de la fenêtre.
     if ($method === 'GET' && $path === '/meta/journal') {
-        $cols = 'leadgen_id, status, via, form_id, form_name, campaign_name, ad_name, platform, name, email, error, created_time, received_at';
-        $ordre = 'ORDER BY COALESCE(created_time, received_at) DESC, received_at DESC LIMIT 200';
+        // SELECT * : « phone » et « reponses » sont venues après coup (l'API
+        // franchise les ajoute d'elle-même) — une base plus ancienne
+        // s'affiche quand même, sans elles.
         try {
-            $rows = db()->query("SELECT $cols, phone FROM fl_meta_leads $ordre")->fetchAll();
-        } catch (Throwable $e) {
-            // Base d'avant la colonne « phone » (l'API franchise l'ajoute
-            // d'elle-même) : le journal s'affiche quand même, sans numéro.
-            try {
-                $rows = db()->query("SELECT $cols FROM fl_meta_leads $ordre")->fetchAll();
-            } catch (Throwable $e) { $rows = []; }
-        }
+            $rows = db()->query('SELECT * FROM fl_meta_leads ORDER BY COALESCE(created_time, received_at) DESC, received_at DESC LIMIT 200')->fetchAll();
+        } catch (Throwable $e) { $rows = []; }
+        // Leads dont les réponses n'ont jamais été gardées (arrivés avant) :
+        // l'écran propose de les récupérer.
+        $sansReponses = 0;
+        try { $sansReponses = (int) db()->query("SELECT COUNT(*) FROM fl_meta_leads WHERE reponses IS NULL AND status IN ('sans_email', 'ok', 'existant')")->fetchColumn(); }
+        catch (Throwable $e) { /* colonne pas encore là : 0 */ }
         // La fiche CRM de chaque lead, trouvée par e-mail : son emplacement à
         // l'écran, et le clic qui l'ouvre. Plusieurs fiches pour une adresse :
         // la première OUVERTE (ni arrêtée ni auto-archivée), sinon la première
@@ -10954,7 +10977,9 @@ try {
             'phone' => (string) ($r['phone'] ?? ''),
             'error' => (string) ($r['error'] ?? ''), 'createdTime' => (string) ($r['created_time'] ?? ''), 'receivedAt' => (string) $r['received_at'],
             'fiche' => $fiches[strtolower(trim((string) ($r['email'] ?? '')))] ?? null,
-        ], $rows)]);
+            // Toutes ses réponses (null = jamais gardées, à récupérer).
+            'reponses' => isset($r['reponses']) && $r['reponses'] !== null ? (array) (json_decode((string) $r['reponses'], true) ?: []) : null,
+        ], $rows), 'sansReponses' => $sansReponses]);
     }
     /*
      * Un lead relu chez Meta, pour le formulaire « Nouveau candidat » de
@@ -10978,14 +11003,8 @@ try {
         if ($jeton === '') out(['ok' => false, 'error' => 'Jeton de la Page absent (Paramètres → Intégrations → Facebook).']);
         $r = meta_graph('GET', $id, ['fields' => 'created_time,field_data,custom_disclaimer_responses'], $jeton);
         if (!$r['ok']) out(['ok' => false, 'error' => mb_substr((string) $r['error'], 0, 400)]);
-        [$flat, $qa] = meta_lead_fields((array) ($r['data']['field_data'] ?? []));
-        $reponses = [];
-        foreach ($qa as [$k, $v]) if ($v !== '') $reponses[] = ['label' => meta_question_label($k), 'valeur' => $v];
-        foreach ((array) ($r['data']['custom_disclaimer_responses'] ?? []) as $cb) {
-            if (!is_array($cb) || empty($cb['checkbox_key'])) continue;
-            $reponses[] = ['label' => 'Case « ' . meta_question_label((string) $cb['checkbox_key']) . ' »', 'valeur' => !empty($cb['is_checked']) ? 'cochée' : 'non cochée'];
-        }
-        out(['ok' => true, 'coord' => meta_lead_coord($flat), 'reponses' => $reponses]);
+        [$flat] = meta_lead_fields((array) ($r['data']['field_data'] ?? []));
+        out(['ok' => true, 'coord' => meta_lead_coord($flat), 'reponses' => meta_lead_reponses((array) $r['data'])]);
     }
     /*
      * Le journal suit la fiche quand son adresse vient d'ailleurs que de Meta :

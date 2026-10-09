@@ -402,6 +402,29 @@
   d'emplacement (« Nommé dans ses réponses », `suggererLieux`) : ville en mot
   entier, d'abord ce que la personne a écrit, l'en-tête (formulaire, magasins
   de la campagne) seulement à défaut ; jamais présélectionnées.
+  · **E-mail et réponses de CHAQUE lead** (demande client : « récupérer le
+  mail et les réponses aux questions pour chaque lead ») : `fl_meta_traiter`
+  garde TOUTES les réponses au journal (`fl_meta_leads.reponses`, JSON
+  `[{label, valeur}]`, `meta_lead_reponses()` dans `meta_graph.php`,
+  coordonnées et cases de consentement comprises), fiche ou pas. La ligne
+  dépliée les montre en grille (la note d'arrivée de la fiche en dessous,
+  repliée). `reponses IS NULL` = lead arrivé avant : bandeau « N leads arrivés
+  avant… » + **« ↻ Récupérer e-mails et réponses »** → `POST /meta/relire`
+  (CRM) → `POST /meta/relire` (API franchise, `X-Sync-Token`) →
+  `fl_meta_relire()` : relit chez Meta 40 leads par passage (l'écran enchaîne
+  tant que ça avance) ; un `sans_email` dont l'adresse est retrouvée
+  (`meta_lead_coord`) repasse par `fl_meta_traiter` (via `relecture`,
+  **silencieux** sauf case « Envoyer l'accusé ») ; les autres ne gardent que
+  leurs réponses (et le téléphone manquant) — aucune fiche ne bouge. On relit
+  AVANT de retraiter : un lead illisible chez Meta garde son statut (sinon
+  « erreur », repris avec accusé) et reçoit `reponses = '[]'` pour sortir de la
+  file. Effacement RGPD : `reponses` vidé avec le reste.
+  · **« ⬇ Exporter (N) »** : la liste AFFICHÉE (filtre compris) en CSV pour
+  Excel (`;`, BOM UTF-8) — dates, plateforme, formulaire, campagne, nom,
+  e-mail, téléphone, statut, fiche, emplacement, puis une colonne par
+  question. Numéros écrits `="…"` (Excel mangeait le 0 et le +) ; une valeur
+  commençant par `= + - @` est neutralisée par une apostrophe (réponses venues
+  de l'extérieur : pas de formule exécutée).
   · **Importer l'historique** (≤ 90 jours) : **silencieux par défaut** (case
   « Envoyer l'accusé et prévenir l'équipe » décochée) — fiches créées sans
   AUCUN e-mail ni compte espace candidat, datées du jour où le formulaire a

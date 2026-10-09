@@ -16,13 +16,16 @@
  *    PLACE, prérempli — il complète la fiche existante au lieu d'en créer une
  *    seconde, ou crée celle d'un lead « sans e-mail » une fois l'adresse
  *    obtenue au téléphone. Filtre « À rattacher » (fiches ouvertes sans
- *    emplacement), ouvert d'office quand il n'est pas vide ;
+ *    emplacement), ouvert d'office quand il n'est pas vide. Chaque lead garde
+ *    TOUTES ses réponses (journal `reponses`) ; « Récupérer e-mails et
+ *    réponses » les relit chez Meta pour les leads arrivés avant, et
+ *    « Exporter » sort la liste affichée en tableau (une colonne par question) ;
  *  · « Importer l'historique » : une fois, au branchement.
  * La CONNEXION (jetons, adresse de rappel, destinataires) reste dans
  * Paramètres → Intégrations : un réglage, un seul endroit.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { metaRefresh, metaSync, metaJournal, metaForms, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement } from './api'
+import { metaRefresh, metaSync, metaJournalComplet, metaRelire, metaForms, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement, type MetaRelecture } from './api'
 import { PENDING_ZONE, type Candidate } from './data'
 
 /** Emplacement qu'on peut donner à un lead : actif (ni archivé ni attribué). */
@@ -99,7 +102,7 @@ export const suggererLieux = (dit: string[], entete: string[], lieux: LieuActif[
 /** Même chose d'après les notes de la fiche : les réponses sont sous la ligne
  *  vide de la note d'arrivée, et « Emplacement souhaité » est dit par elle. */
 const suggestions = (l: MetaLeadLog, notes: { text: string }[], lieux: LieuActif[]): LieuActif[] => {
-  const dit: string[] = []
+  const dit: string[] = (l.reponses ?? []).map((r) => `${r.label} : ${r.valeur}`)
   const entete: string[] = [l.form, l.campaign]
   for (const n of notes) {
     if (/^Emplacement souhaité/i.test(n.text.trim())) { dit.push(n.text); continue }
@@ -111,6 +114,22 @@ const suggestions = (l: MetaLeadLog, notes: { text: string }[], lieux: LieuActif
 }
 /** Notes posées par l'arrivée du lead (réponses, emplacement souhaité). */
 const notesDuLead = (c: Candidate) => c.notes.filter((n) => /^Formulaire (Facebook|Instagram)$/i.test((n.author || '').trim()))
+
+/**
+ * Cellule d'export CSV (Excel). Un numéro (« +32 470… », « 0470… ») est écrit
+ * ="…" : sinon Excel le prend pour un nombre (le 0 et le + disparaissent) ou
+ * une formule. Toute autre valeur qui commencerait par = + - @ est neutralisée
+ * par une apostrophe : ce sont des réponses venues de l'extérieur, une
+ * « formule » glissée dans un formulaire ne doit rien exécuter.
+ */
+const cellule = (v: string) => {
+  const t = (v ?? '').replace(/\r?\n/g, ' ').trim()
+  if (/^[+0][\d\s().\/-]{6,}$/.test(t)) return `"=""${t}"""`
+  const sur = /^[=+\-@\t]/.test(t) ? `'${t}` : t
+  return `"${sur.replace(/"/g, '""')}"`
+}
+/** Champs déjà en colonnes fixes dans l'export : pas une seconde fois. */
+const COORD_EXPORT = new Set(['Nom complet', 'Prénom', 'Nom', 'E-mail', 'Téléphone'])
 
 /**
  * Où en est un formulaire :
@@ -157,12 +176,42 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
 
   /* ---------- Derniers leads reçus ---------- */
   const [journal, setJournal] = useState<MetaLeadLog[] | null>(null)
+  /** Leads du journal (tous, pas seulement les 200 affichés) sans réponses gardées. */
+  const [sansReponses, setSansReponses] = useState(0)
   /** null = pas encore choisi : « À rattacher » s'il n'est pas vide, sinon « Tous ». */
   const [filtreChoisi, setFiltre] = useState<'tous' | 'rattacher' | 'rappeler' | 'erreurs' | null>(null)
   /** Ligne dépliée (réponses + fiche). */
   const [deplie, setDeplie] = useState<string | null>(null)
-  const rechargerJournal = () => { void metaJournal().then(setJournal) }
-  useEffect(() => { rechargerJournal() }, [version])
+  const rechargerJournal = () => { void metaJournalComplet().then((d) => { setJournal(d.leads); setSansReponses(d.sansReponses) }) }
+
+  /* ---------- Récupérer e-mails et réponses (leads arrivés avant) ---------- */
+  const [relit, setRelit] = useState<string | null>(null)
+  const [bilanRelu, setBilanRelu] = useState<(MetaRelecture & { fini: boolean }) | null>(null)
+  // Silencieux par défaut, comme l'import de l'historique : ces leads ont
+  // attendu, l'accusé ne part que si l'équipe le demande.
+  const [accuseRelu, setAccuseRelu] = useState(false)
+  const recuperer = async () => {
+    if (relit) return
+    setBilanRelu(null)
+    const total: MetaRelecture = { ok: true, relus: 0, reponses: 0, crees: 0, existants: 0, sansEmail: 0, illisibles: 0, restants: 0, error: null }
+    let avant = Infinity
+    // Passages de 40 leads, enchaînés tant qu'il en reste et que ça avance.
+    for (let tour = 0; tour < 25; tour++) {
+      setRelit(`Lecture chez Meta… ${total.relus} lead${(total.relus ?? 0) > 1 ? 's' : ''} relu${(total.relus ?? 0) > 1 ? 's' : ''}`)
+      const r = await metaRelire(!accuseRelu)
+      if (!r.ok) { total.ok = false; total.error = r.error ?? 'échec'; break }
+      for (const k of ['relus', 'reponses', 'crees', 'existants', 'sansEmail', 'illisibles'] as const) total[k] = (total[k] ?? 0) + (r[k] ?? 0)
+      if (r.error && !total.error) total.error = r.error
+      total.restants = r.restants ?? 0
+      if (!total.restants || (r.relus ?? 0) === 0 || total.restants >= avant) break
+      avant = total.restants
+    }
+    setRelit(null)
+    setBilanRelu({ ...total, fini: !total.restants })
+    rechargerJournal()
+    if ((total.crees ?? 0) + (total.existants ?? 0) > 0) onFichesChangees()
+  }
+  useEffect(() => { rechargerJournal() }, [version])  // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- Rafraîchir ---------- */
   const [rafraichit, setRafraichit] = useState(false)
@@ -379,6 +428,31 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   const affiches = filtre === 'rattacher' ? tous.filter(aRattacher) : filtre === 'rappeler' ? tous.filter((l) => l.status === 'sans_email') : filtre === 'erreurs' ? tous.filter((l) => l.status === 'erreur') : tous
   const lieuDe = (id: number | null | undefined) => (id == null ? null : lieux.find((o) => o.id === id) ?? null)
 
+  /** La liste AFFICHÉE en tableau Excel : coordonnées, fiche, puis une colonne par question. */
+  const exporter = () => {
+    const questions: string[] = []
+    for (const l of affiches) for (const r of l.reponses ?? []) if (!COORD_EXPORT.has(r.label) && !questions.includes(r.label)) questions.push(r.label)
+    const tete = ['Rempli le', 'Reçu le', 'Plateforme', 'Formulaire', 'Campagne', 'Nom', 'E-mail', 'Téléphone', 'Statut', 'Fiche', 'Emplacement', ...questions]
+    const lignes = affiches.map((l) => {
+      const c = ficheDe(l)
+      const rep = new Map((l.reponses ?? []).map((r) => [r.label, r.valeur]))
+      const lieu = c ? lieuDe(c.oppId)?.label ?? (c.zone && c.zone !== PENDING_ZONE ? c.zone : '') : l.fiche?.zone ?? ''
+      return [(l.createdTime || '').slice(0, 16), (l.receivedAt || '').slice(0, 16),
+        /insta/i.test(l.platform) ? 'Instagram' : /face|fb/i.test(l.platform) ? 'Facebook' : l.platform,
+        l.form, l.campaign, c?.name || l.name, l.email || c?.email || '', l.phone || c?.phone || '',
+        (META_STATUT[l.status] ?? [l.status])[0], c?.name ?? l.fiche?.name ?? '', lieu,
+        ...questions.map((q) => rep.get(q) ?? '')]
+    })
+    const csv = [tete, ...lignes].map((r) => r.map((v) => cellule(String(v ?? ''))).join(';')).join('\r\n')
+    // BOM : sans lui, Excel lit l'UTF-8 en Windows-1252 (« RÃ©ponse »).
+    const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }))
+    const a = document.createElement('a')
+    const j = new Date()
+    a.href = url; a.download = `leads-facebook-${j.getFullYear()}-${String(j.getMonth() + 1).padStart(2, '0')}-${String(j.getDate()).padStart(2, '0')}.csv`
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 2000)
+  }
+
 
   const ligneFormulaire = (f: MetaForm) => {
     const c = choix[f.id] ?? { lang: '', oppId: null }
@@ -440,7 +514,28 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
     const notes = c ? notesDuLead(c) : []
     const petit: React.CSSProperties = { fontSize: '11.5px', lineHeight: 1.5, marginTop: 8 }
     let corps: React.ReactNode
-    if (notes.length) {
+    if (l.reponses && l.reponses.length) {
+      // Ses réponses telles qu'elle les a données, une par ligne ; la note
+      // d'arrivée (campagne, routage : « emplacement à trancher ») en dessous.
+      corps = (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 36%) 1fr', columnGap: 12, rowGap: 5, background: '#fff', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5 }}>
+            {l.reponses.map((r, i) => (
+              <div key={i} style={{ display: 'contents' }}>
+                <span style={{ color: '#8A847C', overflowWrap: 'anywhere' }}>{r.label}</span>
+                <span style={{ color: '#232220', fontWeight: 600, overflowWrap: 'anywhere' }}>{r.valeur}</span>
+              </div>
+            ))}
+          </div>
+          {notes.length > 0 && (
+            <details style={{ marginTop: 6, fontSize: '12px' }}>
+              <summary style={{ cursor: 'pointer', color: '#8A847C' }}>Note posée sur sa fiche à l'arrivée</summary>
+              {notes.map((n, i) => <div key={i} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: '#5C5950', lineHeight: 1.5, marginTop: 6 }}>{n.text}</div>)}
+            </details>
+          )}
+        </>
+      )
+    } else if (notes.length) {
       corps = notes.map((n, i) => (
         <div key={i} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '12.5px', color: '#232220', lineHeight: 1.55, background: '#fff', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px', marginBottom: 6 }}>
           {n.text}
@@ -450,7 +545,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
     } else {
       const pourquoi = c ? "Aucune réponse sur la fiche (formulaire sans question, ou note retirée du fil)."
         : l.fiche ? <>Sa fiche n'est pas encore chargée dans cet onglet — <button type="button" style={lien} onClick={() => { rechargerJournal(); onFichesChangees() }}>Actualiser</button>.</>
-        : l.status === 'sans_email' ? "Pas de fiche : sans adresse e-mail, ce lead se rappelle au téléphone. Ses réponses s'affichent dans « Créer le candidat », relues chez Meta."
+        : l.status === 'sans_email' ? "Pas de fiche : sans adresse e-mail, ce lead se rappelle au téléphone. Ses réponses : « ↻ Récupérer e-mails et réponses » au-dessus de la liste, ou « Créer le candidat »."
         : l.status === 'erreur' || l.status === 'recu' || l.status === 'encours' ? "Pas encore de fiche : le lead sera relu au prochain rattrapage (« ↻ Rafraîchir »)."
         : 'Aucune fiche pour cette adresse.'
       corps = <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.5 }}>{pourquoi}</div>
@@ -630,8 +725,45 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             <h2 style={titre}>Derniers leads reçus</h2>
             <p style={sousTitre}>Les 200 plus récents. Un clic sur une ligne montre ce que la personne a répondu ; « Compléter la fiche » ouvre le formulaire « Nouveau candidat », prérempli (e-mail, téléphone, emplacement), puis sa fiche pour commencer le parcours.</p>
           </div>
-          <button type="button" style={{ ...mini, flex: '0 0 auto' }} onClick={() => { rechargerJournal(); onFichesChangees() }}>Actualiser</button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
+            <button type="button" style={{ ...mini, opacity: affiches.length ? 1 : 0.5 }} disabled={!affiches.length}
+              title="La liste affichée en tableau (Excel) : e-mail, téléphone, fiche, emplacement et une colonne par question"
+              onClick={exporter}>⬇ Exporter ({affiches.length})</button>
+            <button type="button" style={mini} onClick={() => { rechargerJournal(); onFichesChangees() }}>Actualiser</button>
+          </div>
         </div>
+        {/* Leads arrivés avant que le CRM garde leurs réponses : on les relit
+            chez Meta — et un « sans e-mail » dont l'adresse était sous une
+            question à lui devient une fiche. */}
+        {configure && (sansReponses > 0 || relit || bilanRelu) && (
+          <div style={{ background: '#FFF8EC', border: '1px solid rgba(154,91,0,.18)', borderRadius: 10, padding: '10px 13px', marginBottom: 12, fontSize: '12.5px', lineHeight: 1.55 }}>
+            {sansReponses > 0 && !relit && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span style={{ flex: '1 1 260px', color: '#9A5B00' }}>
+                  <b>{sansReponses} {pl(sansReponses, 'lead arrivé', 'leads arrivés')} avant</b> {pl(sansReponses, "n'a", "n'ont")} pas encore {pl(sansReponses, 'son e-mail et ses réponses', 'leur e-mail et leurs réponses')} dans le CRM.
+                </span>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: '#5C5950', fontSize: '12px' }}>
+                  <input type="checkbox" checked={accuseRelu} onChange={(e) => setAccuseRelu(e.target.checked)} />
+                  Envoyer l'accusé aux fiches créées
+                </label>
+                <button type="button" style={{ ...primary, padding: '7px 15px', fontSize: '12.5px' }} onClick={() => void recuperer()}>↻ Récupérer e-mails et réponses</button>
+              </div>
+            )}
+            {relit && <div style={{ color: '#5C5950' }}>{relit}</div>}
+            {bilanRelu && !relit && (
+              <div style={{ color: bilanRelu.ok ? '#1A6629' : '#9B2C2C', marginTop: sansReponses > 0 ? 6 : 0 }}>
+                {bilanRelu.ok ? <>
+                  ✓ {bilanRelu.reponses ?? 0} {pl(bilanRelu.reponses ?? 0, 'lead complété', 'leads complétés')} (réponses gardées)
+                  {bilanRelu.crees ? <> · <b>{bilanRelu.crees} {pl(bilanRelu.crees, 'fiche créée', 'fiches créées')}</b> (e-mail retrouvé{accuseRelu ? '' : ', aucun e-mail envoyé'})</> : null}
+                  {bilanRelu.existants ? <> · {bilanRelu.existants} déjà {pl(bilanRelu.existants, 'suivi', 'suivis')} (note ajoutée)</> : null}
+                  {bilanRelu.sansEmail ? <> · {bilanRelu.sansEmail} toujours sans e-mail (à rappeler)</> : null}
+                  {bilanRelu.illisibles ? <span style={{ color: '#B4690E' }}> · {bilanRelu.illisibles} illisible{bilanRelu.illisibles > 1 ? 's' : ''} chez Meta{bilanRelu.error ? ` (${bilanRelu.error})` : ''}</span> : null}
+                  {!bilanRelu.fini ? <span style={{ color: '#B4690E' }}> · {bilanRelu.restants} restent : relancez</span> : null}
+                </> : <>Récupération impossible : {bilanRelu.error}</>}
+              </div>
+            )}
+          </div>
+        )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', marginBottom: 10 }}>
           {([
             ['tous', 'Tous', tous.length, 'Tous les leads du journal.'],

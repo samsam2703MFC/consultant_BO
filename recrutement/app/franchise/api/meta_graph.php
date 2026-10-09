@@ -149,6 +149,28 @@ function meta_lead_coord(array $flat): array
     return ['email' => $email, 'first' => $first, 'last' => $last, 'phone' => $phone, 'ville' => $ville, 'cp' => $cp];
 }
 
+/**
+ * Toutes les réponses d'un lead, dans l'ordre du formulaire, libellées en
+ * clair — coordonnées comprises (c'est ce que la personne a écrit) — puis les
+ * cases de consentement. Gardées au journal (fl_meta_leads.reponses) : c'est
+ * là qu'on les relit pour CHAQUE lead, y compris celui qui n'a pas de fiche.
+ *
+ * @param array $lead objet lead de la Graph API (field_data,
+ *                    custom_disclaimer_responses)
+ * @return list<array{label:string,valeur:string}>
+ */
+function meta_lead_reponses(array $lead): array
+{
+    [, $qa] = meta_lead_fields((array) ($lead['field_data'] ?? []));
+    $out = [];
+    foreach ($qa as [$k, $v]) if ($v !== '') $out[] = ['label' => meta_question_label($k), 'valeur' => $v];
+    foreach ((array) ($lead['custom_disclaimer_responses'] ?? []) as $cb) {
+        if (!is_array($cb) || empty($cb['checkbox_key'])) continue;
+        $out[] = ['label' => 'Case « ' . meta_question_label((string) $cb['checkbox_key']) . ' »', 'valeur' => !empty($cb['is_checked']) ? 'cochée' : 'non cochée'];
+    }
+    return $out;
+}
+
 /** Locale d'un formulaire Meta (nl_BE, en_GB, fr_FR…) → langue du CRM. */
 function meta_lang(?string $locale): string
 {
