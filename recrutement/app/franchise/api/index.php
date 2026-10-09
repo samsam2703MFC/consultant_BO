@@ -229,9 +229,12 @@ function first_stage_email(PDO $pdo): ?array
  * les uploads du CRM, sur le même serveur. Sans elles, une présentation posée
  * sur l'étape partait depuis la fiche mais jamais avec l'accusé automatique.
  * Ce qui ne peut pas partir (illisible, trop lourd) est rendu dans $manque :
- * l'accusé part quand même, et le journal le dit.
+ * l'accusé part quand même, et le journal le dit. Seules les annexes de la
+ * langue du candidat partent (`tr_annexes_langue`, la règle du CRM) ; une
+ * version française envoyée faute de version dans sa langue est rendue dans
+ * $repli, pour le journal.
  */
-function first_stage_annexes(PDO $pdo, array &$manque): array
+function first_stage_annexes(PDO $pdo, array &$manque, string $lang = 'fr', array &$repli = []): array
 {
     $out = [];
     $manque = [];
@@ -240,8 +243,9 @@ function first_stage_annexes(PDO $pdo, array &$manque): array
         if (!$r || (int) ($r['attach_stage_files'] ?? 1) !== 1) return [];
         $st = $pdo->prepare('SELECT * FROM crm_stage_files WHERE stage_idx = ? ORDER BY id');
         $st->execute([(int) $r['position']]);
-        $rows = $st->fetchAll();
+        $rows = tr_annexes_langue($st->fetchAll(), $lang);
     } catch (Throwable $e) { return []; }       // table absente : aucune annexe
+    $repli = [];
     // Uploads du CRM : production (/var/www/franchise-landing/public/api →
     // /var/www/crm/public/uploads), puis l'arborescence du dépôt (app/crm/uploads).
     $bases = array_values(array_filter([
@@ -265,6 +269,7 @@ function first_stage_annexes(PDO $pdo, array &$manque): array
         $total += strlen($data);
         $ext = pathinfo((string) (($f['file_path'] ?? '') ?: $name), PATHINFO_EXTENSION);
         if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
+        if (!empty($f['repli'])) $repli[] = $name;
         $out[] = ['filename' => $name, 'mime' => (string) (($f['mime'] ?? '') ?: 'application/octet-stream'), 'data' => $data];
     }
     return $out;
@@ -368,9 +373,10 @@ function lead_mails(PDO $pdo, array $v): array
         // Annexes de l'étape 1 (présentation…) : seulement avec le modèle de
         // l'étape, dont elles font partie. Le journal dit ce qui est parti — et
         // ce qui n'a pas pu partir.
-        $manque = [];
-        $annexes = $stage0 ? first_stage_annexes($pdo, $manque) : [];
+        $manque = []; $repli = [];
+        $annexes = $stage0 ? first_stage_annexes($pdo, $manque, $lang, $repli) : [];
         if ($annexes) $logBody .= "\n\n— Pièces jointes : " . implode(', ', array_column($annexes, 'filename'));
+        if ($repli) $logBody .= "\n\n— Version française jointe faute de version en " . tr_lang_label($lang) . ' : ' . implode(', ', $repli);
         if ($manque) $logBody .= "\n\n— Non jointe" . (count($manque) > 1 ? 's' : '') . ' : ' . implode(', ', $manque);
 
         if (!smtp_configured()) {

@@ -335,4 +335,42 @@ function tr_date(int $ts, $lang, bool $heure = true): string
     return "$j $d $m $y" . ($heure ? " à $h" : '');
 }
 
+/**
+ * Annexes d'une étape (crm_stage_files) gardées pour un candidat selon SA
+ * langue — la SEULE règle, lue par le CRM (aperçu et envoi), l'accusé
+ * automatique de la page franchise et l'espace candidat.
+ *
+ * Chaque annexe porte `lang` : vide = toutes les langues, sinon fr / nl / en.
+ * Le candidat reçoit les annexes « toutes langues » et celles de sa langue.
+ * Si l'étape a des annexes réservées à une langue mais AUCUNE dans la sienne,
+ * il reçoit la version française (la source, comme pour les textes) et chacune
+ * est marquée `repli` = 'fr' : l'aperçu et le journal le disent — jamais de
+ * français en silence, jamais une pièce perdue en silence non plus. L'ordre
+ * des lignes est conservé.
+ */
+function tr_annexes_langue(array $rows, $lang): array
+{
+    $lang = tr_lang($lang);
+    $de = static function (array $r): string {
+        $l = strtolower(trim((string) ($r['lang'] ?? '')));
+        return in_array($l, ['fr', 'nl', 'en'], true) ? $l : '';
+    };
+    $cible = $lang;
+    $aLaSienne = false; $aFr = false;
+    foreach ($rows as $r) {
+        if ($de($r) === $lang) $aLaSienne = true;
+        if ($de($r) === 'fr') $aFr = true;
+    }
+    if (!$aLaSienne && $lang !== 'fr' && $aFr) $cible = 'fr';
+    $out = [];
+    foreach ($rows as $r) {
+        $l = $de($r);
+        if ($l === '') { $out[] = $r; continue; }
+        if ($l !== $cible) continue;
+        if ($cible !== $lang) $r['repli'] = 'fr';
+        $out[] = $r;
+    }
+    return $out;
+}
+
 }

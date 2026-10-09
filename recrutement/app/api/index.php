@@ -1892,11 +1892,20 @@ function parcours(int $cid): array
         } catch (Throwable $e) { /* sans état de dépôt */ }
     }
 
-    // Annexes téléversées par étape (documents mis à disposition du candidat).
+    // Annexes téléversées par étape (documents mis à disposition du candidat),
+    // dans SA langue : même règle que les e-mails du CRM (`tr_annexes_langue`).
     $filesByStage = [];
     try {
-        foreach (db()->query('SELECT id, stage_idx, name FROM crm_stage_files ORDER BY stage_idx, id')->fetchAll() as $r) {
-            $filesByStage[(int) $r['stage_idx']][] = ['id' => (int) $r['id'], 'name' => (string) $r['name']];
+        $parEtape = [];
+        // Pas de SELECT * : la colonne `data` peut porter des Mo par fichier.
+        $lg = db()->query("SHOW COLUMNS FROM crm_stage_files LIKE 'lang'")->fetch() ? 'lang' : 'NULL AS lang';
+        foreach (db()->query("SELECT id, stage_idx, name, $lg FROM crm_stage_files ORDER BY stage_idx, id")->fetchAll() as $r) {
+            $parEtape[(int) $r['stage_idx']][] = $r;
+        }
+        foreach ($parEtape as $idx => $rows) {
+            foreach (tr_annexes_langue($rows, portal_lang()) as $r) {
+                $filesByStage[$idx][] = ['id' => (int) $r['id'], 'name' => (string) $r['name']];
+            }
         }
     } catch (Throwable $e) { /* sans annexes */ }
 

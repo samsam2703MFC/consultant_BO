@@ -1567,7 +1567,8 @@ export async function sendToDocuSign(data: { documentId?: number; stageFileId?: 
   } catch { return { ok: false, error: 'network' } }
 }
 
-export type StageFile = { id: number; stageIdx: number; name: string; fileUrl: string; mime: string | null; createdAt: string }
+/** `lang` : '' = toutes les langues, sinon la seule langue de candidat qui la reçoit. */
+export type StageFile = { id: number; stageIdx: number; name: string; fileUrl: string; mime: string | null; createdAt: string; lang?: '' | 'fr' | 'nl' | 'en' }
 /** Modèles de message réutilisables — un modèle appartient à UN canal. */
 export type MsgTemplate = { id: number; canal: 'email' | 'sms'; name: string; subject: string; body: string; createdBy: string; updatedAt: string }
 export async function listMsgTemplates(): Promise<MsgTemplate[]> {
@@ -1611,10 +1612,13 @@ export async function sendNewsletter(p: { subject: string; body: string; to: str
 /** Pièces jointes que porterait l'e-mail d'étape — métadonnées seulement. */
 export type MailAttachment = { name: string; size: number; origine: 'candidat' | 'etape' | 'suivante'
   /** Identité stable de la pièce (`doc:<id>`, `sf:<id>`, `tf:<id>`) : c'est elle qu'on renvoie dans `attachKeys` pour la garder. */
-  key: string }
-export async function stageAttachments(q: { prospect?: string; stage?: string; stageIdx?: number; nextIdx?: number }): Promise<{ attachments: MailAttachment[]; total: number; limit: number }> {
+  key: string
+  /** Langue réservée de l'annexe d'étape ('' = toutes) ; `repli` = 'fr' : version française envoyée faute de version dans la langue du candidat. */
+  lang?: string; repli?: string }
+export async function stageAttachments(q: { prospect?: string; stage?: string; stageIdx?: number; nextIdx?: number; lang?: string }): Promise<{ attachments: MailAttachment[]; total: number; limit: number }> {
   const p = new URLSearchParams()
   if (q.prospect) p.set('prospect', q.prospect)
+  if (q.lang) p.set('lang', q.lang)
   if (q.stage) p.set('stage', q.stage)
   if (q.stageIdx !== undefined) p.set('stageIdx', String(q.stageIdx))
   if (q.nextIdx !== undefined) p.set('nextIdx', String(q.nextIdx))
@@ -1635,9 +1639,9 @@ export async function listStageFiles(): Promise<StageFile[]> {
   try { const r = await apiFetch('/stage-files'); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.files) ? d.files : [] } catch { return [] }
 }
 export type UploadResult = { id: number | null; error?: string }
-export async function uploadStageFile(stageIdx: number, file: File, name?: string): Promise<UploadResult> {
+export async function uploadStageFile(stageIdx: number, file: File, name?: string, lang?: string): Promise<UploadResult> {
   try {
-    const fd = new FormData(); fd.append('file', file); fd.append('stageIdx', String(stageIdx)); if (name) fd.append('name', name)
+    const fd = new FormData(); fd.append('file', file); fd.append('stageIdx', String(stageIdx)); if (name) fd.append('name', name); if (lang) fd.append('lang', lang)
     const r = await apiFetch('/stage-files', { method: 'POST', body: fd })
     const d = await r.json().catch(() => null)
     if (!r.ok) {
@@ -1646,6 +1650,10 @@ export async function uploadStageFile(stageIdx: number, file: File, name?: strin
     }
     return { id: (d && d.id) ?? null }
   } catch (e) { return { id: null, error: 'Réseau indisponible.' } }
+}
+/** Réserve une annexe d'étape à une langue de candidat ('' = toutes les langues). */
+export async function setStageFileLang(id: number, lang: string): Promise<boolean> {
+  try { const r = await apiFetch(`/stage-files/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang }) }); return r.ok } catch { return false }
 }
 export async function deleteStageFile(id: number): Promise<boolean> {
   try { const r = await apiFetch(`/stage-files/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }

@@ -1036,3 +1036,26 @@
   quand même. La présentation se dépose dans Paramètres → Étapes du parcours →
   Dossier reçu → Attendus → « Annexes PDF de l'étape ». La relance « Leads sans
   réponse » renvoie le texte, sans les annexes.
+
+## Annexes d'étape selon la langue du candidat
+
+- Chaque annexe d'étape (`crm_stage_files.lang`, créée par
+  `stage_files_lang_col()`) est **« Toutes les langues »** (vide, le défaut —
+  les annexes d'avant ne changent pas de comportement) ou réservée à
+  **Français / Néerlandais / Anglais** : sélecteur sur chaque ligne (colonne
+  fixe de 150 px, `PUT /stage-files/{id}`) et à l'ajout (`lang` du POST),
+  Paramètres → Étapes du parcours → étape → Attendus → « Annexes PDF de
+  l'étape ». Sous la liste, en ambre, la langue qui n'a pas de version.
+- **Une seule règle**, `tr_annexes_langue()` dans `traduction.php` (trois
+  copies) : le candidat reçoit les annexes « toutes langues » + celles de SA
+  langue ; s'il existe des annexes réservées mais aucune dans sa langue, il
+  reçoit la version **française** (marquée `repli`). Lue par l'aperçu
+  (`GET /messages/attachments`, `lang` de la fiche ou transmis), l'envoi
+  (`msg_create`, étape ET préparation de la suivante), l'accusé automatique
+  (`first_stage_annexes`, journal « Version française jointe faute de version
+  en … ») et l'espace candidat (`parcours()`, `portal_lang()`).
+- L'aperçu de l'e-mail dit « version NL » à côté de la pièce, ou en ambre
+  « version française — pas de version en néerlandais ». Jamais de français en
+  silence.
+- Ne jamais `SELECT *` une liste d'annexes pour l'affichage : la colonne
+  `data` (repli en base) peut porter des Mo par fichier.

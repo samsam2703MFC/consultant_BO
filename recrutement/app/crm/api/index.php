@@ -6243,21 +6243,25 @@ function stage_pos_by_name(string $name): ?int
  * l'envoi — c'est ce qui permet à l'aperçu de ne pas mentir. Renvoie les
  * métadonnées seulement (nom, taille, origine), jamais le binaire.
  */
-function stage_attachments_list(?string $prospect, ?string $stageLabel, ?int $stageIdx, ?int $nextIdx): array
+function stage_attachments_list(?string $prospect, ?string $stageLabel, ?int $stageIdx, ?int $nextIdx, ?string $lang = null): array
 {
     $pos = $stageIdx ?? ($stageLabel !== null ? stage_pos_by_name($stageLabel) : null);
     $f = stage_attach_flags($pos);
+    // Même langue que l'envoi (msg_create) : celle transmise, sinon celle de
+    // la fiche — l'aperçu ne doit pas promettre une annexe qui ne partira pas.
+    if ($lang === null && $prospect !== null) $lang = candidate_lang($prospect);
     $out = [];
     $add = function (array $items, string $origine) use (&$out) {
         foreach ($items as $a) {
-            $out[] = ['name' => (string) $a['filename'], 'size' => strlen((string) $a['data']), 'origine' => $origine, 'key' => (string) ($a['key'] ?? '')];
+            $out[] = ['name' => (string) $a['filename'], 'size' => strlen((string) $a['data']), 'origine' => $origine, 'key' => (string) ($a['key'] ?? ''),
+                      'lang' => (string) ($a['lang'] ?? ''), 'repli' => (string) ($a['repli'] ?? '')];
         }
     };
     if ($f['docs'] && $prospect !== null && $stageLabel !== null && $stageLabel !== '') {
         $add(stage_document_attachments($prospect, $stageLabel), 'candidat');
     }
-    if ($f['files'] && $stageIdx !== null) $add(stage_annex_files($stageIdx), 'etape');
-    if ($f['prep'] && $nextIdx !== null && $nextIdx !== $stageIdx) $add(stage_annex_files($nextIdx, 'Préparation'), 'suivante');
+    if ($f['files'] && $stageIdx !== null) $add(stage_annex_files($stageIdx, '', $lang), 'etape');
+    if ($f['prep'] && $nextIdx !== null && $nextIdx !== $stageIdx) $add(stage_annex_files($nextIdx, 'Préparation', $lang), 'suivante');
     return $out;
 }
 
@@ -6297,6 +6301,34 @@ function ensure_upload_fallback_schema(): void
 {
     upload_data_col('crm_stage_files');
     upload_data_col('crm_template_files');
+    stage_files_lang_col();
+}
+
+/**
+ * Langue d'une annexe d'étape (`crm_stage_files.lang`) : vide = toutes les
+ * langues, sinon fr / nl / en — la présentation en néerlandais ne part qu'aux
+ * candidats néerlandophones. Règle d'envoi : `tr_annexes_langue()`
+ * (traduction.php, trois copies). Colonne créée ici, une fois.
+ */
+function stage_files_lang_col(): bool
+{
+    static $ok = null;
+    if ($ok !== null) return $ok;
+    try {
+        $ok = (bool) db()->query("SHOW COLUMNS FROM crm_stage_files LIKE 'lang'")->fetch();
+        if (!$ok) {
+            db()->exec('ALTER TABLE crm_stage_files ADD COLUMN lang CHAR(2) NULL');
+            $ok = true;
+        }
+    } catch (Throwable $e) { $ok = false; }
+    return $ok;
+}
+
+/** Langue saisie pour une annexe : '' (toutes) ou fr / nl / en. */
+function stage_file_lang_clean($v): string
+{
+    $v = strtolower(trim((string) $v));
+    return in_array($v, ['fr', 'nl', 'en'], true) ? $v : '';
 }
 
 /** Ce que le serveur permet vraiment — pour diagnostiquer un upload qui refuse. */
@@ -6360,20 +6392,27 @@ function contenu_annexe(array $r, string $sousDossier): string
     return is_file($path) ? (string) @file_get_contents($path) : '';
 }
 
-function stage_annex_files(int $stageIdx, string $prefix = ''): array
+/**
+ * $lang : langue du candidat destinataire — seules ses annexes partent
+ * (`tr_annexes_langue`). null = toutes, sans filtre (appelants sans candidat).
+ */
+function stage_annex_files(int $stageIdx, string $prefix = '', ?string $lang = null): array
 {
     ensure_upload_fallback_schema();
     $out = [];
-    $st = db()->prepare('SELECT id, name, file_path, mime, data FROM crm_stage_files WHERE stage_idx = ? ORDER BY id');
+    $st = db()->prepare('SELECT * FROM crm_stage_files WHERE stage_idx = ? ORDER BY id');
     $st->execute([$stageIdx]);
-    foreach ($st->fetchAll() as $f) {
+    $rows = $st->fetchAll();
+    if ($lang !== null) $rows = tr_annexes_langue($rows, $lang);
+    foreach ($rows as $f) {
         $data = contenu_annexe($f, 'stage-files');
         if ($data === '') continue;
         $name = trim((string) ($f['name'] ?? '')) ?: 'annexe';
         // Le nom d'origine porte l'extension quand le fichier vit en base.
         $ext = pathinfo((string) ($f['file_path'] ?: $name), PATHINFO_EXTENSION);
         if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
-        $out[] = ['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data, 'key' => 'sf:' . (int) $f['id']];
+        $out[] = ['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data, 'key' => 'sf:' . (int) $f['id'],
+                  'lang' => stage_file_lang_clean($f['lang'] ?? ''), 'repli' => (string) ($f['repli'] ?? '')];
     }
     return $out;
 }
@@ -6382,9 +6421,12 @@ function stage_annex_files(int $stageIdx, string $prefix = ''): array
 function stage_files_all(): array
 {
     ensure_upload_fallback_schema();
-    $rows = db()->query('SELECT id, stage_idx, name, file_path, mime, created_at FROM crm_stage_files ORDER BY stage_idx, id')->fetchAll();
+    // Jamais SELECT * : la colonne `data` peut porter des Mo par fichier.
+    $lg = stage_files_lang_col() ? 'lang' : 'NULL AS lang';
+    $rows = db()->query("SELECT id, stage_idx, name, file_path, mime, created_at, $lg FROM crm_stage_files ORDER BY stage_idx, id")->fetchAll();
     return array_map(fn ($r) => [
         'id' => (int) $r['id'], 'stageIdx' => (int) $r['stage_idx'], 'name' => $r['name'],
+        'lang' => stage_file_lang_clean($r['lang'] ?? ''),
         // Rangé en base : pas d'URL sur le disque, c'est la route qui sert.
         'fileUrl' => ((string) $r['file_path'] !== '' ? $r['file_path'] : '/crm/api/stage-files/' . (int) $r['id'] . '/raw'),
         'mime' => $r['mime'], 'createdAt' => $r['created_at'],
@@ -6445,6 +6487,10 @@ function stage_file_upload(array $b): int
     // Le nom garde son extension quand le contenu vit en base : c'est elle qui
     // nomme la pièce jointe et qui dit au candidat ce qu'il ouvre.
     if ($enBase && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $label)) $label .= '.' . $ext;
+    // Colonne de langue vérifiée AVANT l'INSERT : un ALTER fait après remet
+    // lastInsertId à zéro — la route répondait id 0 et la langue se perdait.
+    $lg = stage_file_lang_clean($b['lang'] ?? '');
+    $avecLang = stage_files_lang_col();
     try {
         if ($enBase) {
             db()->prepare('INSERT INTO crm_stage_files (stage_idx, name, file_path, mime, data) VALUES (?,?,?,?,?)')
@@ -6453,12 +6499,16 @@ function stage_file_upload(array $b): int
             db()->prepare('INSERT INTO crm_stage_files (stage_idx, name, file_path, mime) VALUES (?,?,?,?)')
                 ->execute([(int) ($b['stageIdx'] ?? 0), $label, $range['path'], $allowed[$ext]]);
         }
+        $id = (int) db()->lastInsertId();
+        if ($lg !== '' && $avecLang) {
+            db()->prepare('UPDATE crm_stage_files SET lang = ? WHERE id = ?')->execute([$lg, $id]);
+        }
     } catch (Throwable $e) {
         // Cause la plus fréquente ici : le paquet MySQL est plus petit que le
         // fichier. On la nomme, elle se règle en une ligne de configuration.
         out(['error' => 'db_failed', 'detail' => "Enregistrement en base refusé : " . $e->getMessage()], 500);
     }
-    return (int) db()->lastInsertId();
+    return $id;
 }
 
 /* ---- Annexes attachées à un modèle de document (ex. annexes d'un DIP) ---- */
@@ -8183,10 +8233,10 @@ function msg_create(array $b, ?string $user): array
             ? stage_document_attachments($prospect, (string) $b['annexesStage'])
             : [];
         if ($att['files'] && isset($b['stageFileIdx']) && is_numeric($b['stageFileIdx'])) {
-            $auto = array_merge($auto, stage_annex_files((int) $b['stageFileIdx']));
+            $auto = array_merge($auto, stage_annex_files((int) $b['stageFileIdx'], '', $lang));
         }
         if ($att['prep'] && isset($b['nextStageFileIdx']) && is_numeric($b['nextStageFileIdx'])) {
-            $auto = array_merge($auto, stage_annex_files((int) $b['nextStageFileIdx'], rtrim(tr_ui('pj.preparation', $lang), ' —')));
+            $auto = array_merge($auto, stage_annex_files((int) $b['nextStageFileIdx'], rtrim(tr_ui('pj.preparation', $lang), ' —'), $lang));
         }
         // Validation des pièces dans l'aperçu (demande client, oct. 2026) :
         // `attachKeys` = les clés que le consultant a laissées cochées ; une
@@ -10832,6 +10882,13 @@ try {
     if ($method === 'POST' && $path === '/stage-files') {
         out(['id' => stage_file_upload($_POST)], 201);
     }
+    // Langue d'une annexe déjà déposée (vide = toutes les langues).
+    if ($method === 'PUT' && preg_match('#^/stage-files/(\d+)$#', $path, $m)) {
+        if (!stage_files_lang_col()) out(['error' => 'schema', 'detail' => "La colonne de langue n'a pas pu être créée (privilège ALTER manquant)."], 500);
+        $lg = stage_file_lang_clean(body()['lang'] ?? '');
+        db()->prepare('UPDATE crm_stage_files SET lang = ? WHERE id = ?')->execute([$lg !== '' ? $lg : null, (int) $m[1]]);
+        out(['ok' => true, 'lang' => $lg]);
+    }
     if ($method === 'DELETE' && preg_match('#^/stage-files/(\d+)$#', $path, $m)) {
         $row = db()->prepare('SELECT file_path FROM crm_stage_files WHERE id = ?');
         $row->execute([(int) $m[1]]);
@@ -11820,8 +11877,9 @@ try {
         $stageLbl  = isset($_GET['stage']) && trim((string) $_GET['stage']) !== '' ? (string) $_GET['stage'] : null;
         $stageIdx  = isset($_GET['stageIdx']) && is_numeric($_GET['stageIdx']) ? (int) $_GET['stageIdx'] : null;
         $nextIdx   = isset($_GET['nextIdx']) && is_numeric($_GET['nextIdx']) ? (int) $_GET['nextIdx'] : null;
+        $langQ     = isset($_GET['lang']) && trim((string) $_GET['lang']) !== '' ? tr_lang($_GET['lang']) : null;
         try {
-            $list = stage_attachments_list($prospect, $stageLbl, $stageIdx, $nextIdx);
+            $list = stage_attachments_list($prospect, $stageLbl, $stageIdx, $nextIdx, $langQ);
         } catch (Throwable $e) {
             // Best-effort : un aperçu de pièces jointes ne doit jamais empêcher
             // de composer l'e-mail.

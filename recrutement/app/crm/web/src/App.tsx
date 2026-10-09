@@ -7,7 +7,7 @@ import {
   normalizePhases, DEFAULT_PHASES, lireCreneau, STATUTS_GARDER, GARDER_AUCUN, bouge,
   motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, ilYa, type MotifATraiter } from './data'
 import { dueLabel } from './Priority'
-import { ChoixLangue, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
+import { ChoixLangue, LANGS, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
 import { TraductionsModele } from './Traductions'
 import { ParcoursLigne } from './ParcoursLigne'
 import { FicheCandidat } from './FicheCandidat'
@@ -21,7 +21,7 @@ import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, archiveOpportunity, libererOpportunity, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, archiveOpportunity, libererOpportunity, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -1408,7 +1408,7 @@ export default function App() {
     // et l'aperçu n'avait rien à annoncer.
     await autoGenStageDocs(c, stage.name)
     const nextIdx = Math.min(N - 1, stageIdx + 1)
-    void stageAttachments({ prospect: c.name, stage: stage.name, stageIdx, nextIdx: nextIdx > stageIdx ? nextIdx : undefined })
+    void stageAttachments({ prospect: c.name, stage: stage.name, stageIdx, nextIdx: nextIdx > stageIdx ? nextIdx : undefined, lang: langOf(c.lang) })
       .then((r) => setPreviewAnnexes({ items: r.attachments, total: r.total, limit: r.limit }))
     setStagePreview({ c, stage, stageIdx, subject, body, secret, origine: msg?.origine, manques: { vides, brutes, rdvPasse, questionnaireAbsent }, liens, lang, trad })   // aperçu avant envoi
     return true
@@ -3109,6 +3109,12 @@ export default function App() {
                             <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', wordBreak: 'break-word', textDecoration: ok ? 'none' : 'line-through' }}>📄 {f.name}</span>
                             <span style={{ fontSize: '11px', color: '#8A847C' }}>{ko(f.size)}</span>
                             <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#5C5950', background: '#F1ECE4', borderRadius: 999, padding: '2px 8px' }}>{source(f.origine)}</span>
+                            {/* Annexe réservée à une langue : celle du candidat, ou
+                                la française faute de version dans la sienne — dit,
+                                jamais en silence. */}
+                            {f.repli
+                              ? <span style={{ fontSize: '11px', fontWeight: 600, color: '#B4690E' }}>version française — pas de version en {nomLangue(stagePreview?.lang)}</span>
+                              : f.lang ? <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '2px 8px' }}>version {f.lang.toUpperCase()}</span> : null}
                           </label>
                         )
                       })}
@@ -4893,21 +4899,41 @@ function timelineItems(messages: Message[], appointments: Appointment[], notes: 
   return items
 }
 
+/** Choix de langue d'une annexe d'étape ('' = toutes les langues). */
+const LANGUES_ANNEXE: [string, string][] = [['', 'Toutes les langues'], ['fr', 'Français'], ['nl', 'Néerlandais'], ['en', 'Anglais']]
+
 function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: StageFile[]; onChange: () => void }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   // Label personnalisé du document ; à défaut, le nom du fichier téléversé.
   const [docLabel, setDocLabel] = useState('')
+  // Langue du candidat qui la reçoit ('' = toutes) : la présentation NL ne
+  // part qu'aux néerlandophones (règle serveur : tr_annexes_langue).
+  const [docLang, setDocLang] = useState('')
   const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]; e.target.value = ''
     if (!f) return
     setBusy(true); setErr('')
     const name = docLabel.trim() || f.name.replace(/\.[^.]+$/, '')
-    const res = await uploadStageFile(stageIdx, f, name)
+    const res = await uploadStageFile(stageIdx, f, name, docLang)
     setBusy(false)
     if (res.id == null) { setErr(res.error || 'Échec de l\'envoi (PDF/JPG/PNG/DOCX, max 25 Mo).'); return }
-    setDocLabel(''); onChange()
+    setDocLabel(''); setDocLang(''); onChange()
   }
+  const changerLangue = async (id: number, nom: string, lang: string) => {
+    setBusy(true); setErr('')
+    const ok = await setStageFileLang(id, lang)
+    setBusy(false)
+    if (!ok) { setErr(`La langue de « ${nom} » n'a pas pu être enregistrée. Rechargez la page (Ctrl+Maj+R) : votre session a peut-être expiré.`); return }
+    onChange()
+  }
+  // Annexes réservées à une langue : qui reçoit quoi, dit en clair.
+  const reservees = new Set(files.map((f) => f.lang || '').filter(Boolean))
+  const manques = reservees.size === 0 ? [] : LANGS.filter((l) => !reservees.has(l.v)).map((l) => (
+    reservees.has('fr') && l.v !== 'fr'
+      ? `${l.nom} : pas de version — la française partira`
+      : `${l.nom} : aucune version, aucune annexe réservée ne partira`
+  ))
   /**
    * Retirer une annexe.
    *
@@ -4933,9 +4959,16 @@ function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: 
       <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 12, lineHeight: 1.5 }}>Ces fichiers sont joints automatiquement à l'e-mail de cette étape. Ceux de l'étape suivante partent aussi, en « préparation ».</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {files.map((f) => (
-          <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 11, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 11, padding: '9px 10px 9px 13px' }}>
+          // Sur téléphone, la langue et la corbeille passent sous le nom (wrap) :
+          // le nom reste lisible, les colonnes restent alignées entre elles.
+          <div key={f.id} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 11, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 11, padding: '9px 10px 9px 13px' }}>
             <span style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, background: '#F4EFE8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FileSm stroke="#6b4420" big /></span>
-            <a href={f.fileUrl} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: '13.5px', fontWeight: 600, color: '#232220', textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</a>
+            <a href={f.fileUrl} target="_blank" rel="noreferrer" style={{ flex: '1 1 160px', minWidth: 0, fontSize: '13.5px', fontWeight: 600, color: '#232220', textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</a>
+            {/* Colonne de largeur fixe : la langue reste alignée d'une ligne à l'autre. */}
+            <select aria-label={`Langue de ${f.name}`} title="Candidats qui reçoivent cette annexe" disabled={busy} value={f.lang || ''} onChange={(e) => void changerLangue(f.id, f.name, e.target.value)}
+              style={{ width: 150, flex: '0 0 auto', marginLeft: 'auto', fontFamily: 'inherit', fontSize: '12px', color: f.lang ? '#1A6629' : '#5C5950', fontWeight: f.lang ? 600 : 400, background: '#fff', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '5px 6px' }}>
+              {LANGUES_ANNEXE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
             <button className="crm-trash" disabled={busy} onClick={() => remove(f.id, f.name)} aria-label={`Supprimer ${f.name}`} title="Retirer cette annexe" style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#F9F8F5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash /></button>
           </div>
         ))}
@@ -4944,12 +4977,20 @@ function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: 
         <div style={{ display: 'flex', gap: 8, alignItems: 'stretch', flexWrap: 'wrap' }}>
           <input className="crm-in" value={docLabel} onChange={(e) => setDocLabel(e.target.value)} placeholder="Nom du document (ex. Étude de marché)"
             style={{ flex: '1 1 220px', minWidth: 0, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', color: '#232220', background: '#fff', border: '1px solid rgba(35,34,32,.16)', borderRadius: 12, padding: '11px 13px' }} />
+          <select aria-label="Langue du document à ajouter" value={docLang} onChange={(e) => setDocLang(e.target.value)} disabled={busy}
+            style={{ flex: '0 0 auto', width: 170, fontFamily: 'inherit', fontSize: '13px', color: '#232220', background: '#fff', border: '1px solid rgba(35,34,32,.16)', borderRadius: 12, padding: '0 10px' }}>
+            {LANGUES_ANNEXE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
           <label className="crm-add" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
             <Plus />{busy ? 'Envoi…' : 'Upload PDF'}
             <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx" onChange={onPick} disabled={busy} style={{ display: 'none' }} />
           </label>
         </div>
-        <div style={{ fontSize: '11px', color: '#B8B2A8' }}>Donnez un nom au document puis choisissez le fichier. Sans nom, le nom du fichier est utilisé. PDF/JPG/PNG/DOCX, 25 Mo max.</div>
+        <div style={{ fontSize: '11px', color: '#B8B2A8' }}>Donnez un nom au document, choisissez sa langue, puis le fichier. Sans nom, le nom du fichier est utilisé. PDF/JPG/PNG/DOCX, 25 Mo max.</div>
+        <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5 }}>
+          <b>Langue</b> : « Toutes les langues » part à chaque candidat ; une annexe réservée (ex. la présentation en néerlandais) ne part qu'aux candidats de cette langue — e-mails d'étape, accusé automatique et espace candidat. Sans version dans sa langue, le candidat reçoit la version française, et l'aperçu de l'e-mail le dit.
+        </div>
+        {manques.length > 0 && <div style={{ fontSize: '11.5px', color: '#B4690E', lineHeight: 1.5 }}>{manques.join(' · ')}.</div>}
         {err && <div style={{ fontSize: '12px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
       </div>
     </section>
