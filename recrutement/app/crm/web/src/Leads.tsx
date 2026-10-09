@@ -11,10 +11,12 @@
  *    formulaire, ligne par ligne. Une suggestion n'est jamais enregistrée
  *    d'office : elle attend « Valider » ;
  *  · « Derniers leads reçus » : le journal. Un clic déplie ce que la personne
- *    a répondu et l'emplacement de sa fiche : on le choisit d'après ses
- *    réponses, puis « Rattacher et ouvrir la fiche » — la fiche reste la seule
- *    surface où l'on fait avancer un candidat. Filtre « À rattacher » (fiches
- *    ouvertes sans emplacement), ouvert d'office quand il n'est pas vide ;
+ *    a répondu et ce que porte sa fiche (emplacement, e-mail, téléphone) ;
+ *    « Compléter la fiche » ouvre le formulaire « Nouveau candidat » DÉJÀ EN
+ *    PLACE, prérempli — il complète la fiche existante au lieu d'en créer une
+ *    seconde, ou crée celle d'un lead « sans e-mail » une fois l'adresse
+ *    obtenue au téléphone. Filtre « À rattacher » (fiches ouvertes sans
+ *    emplacement), ouvert d'office quand il n'est pas vide ;
  *  · « Importer l'historique » : une fois, au branchement.
  * La CONNEXION (jetons, adresse de rappel, destinataires) reste dans
  * Paramètres → Intégrations : un réglage, un seul endroit.
@@ -83,14 +85,19 @@ const nommes = (texte: string, lieux: LieuActif[]): LieuActif[] => {
   return notes.filter((x) => x.n === max).map((x) => x.l)
 }
 /**
- * Emplacements suggérés pour un lead. D'abord ce que la PERSONNE a écrit (ses
- * réponses, sous la ligne vide de la note, et « Emplacement souhaité ») ; à
- * défaut seulement, l'en-tête (formulaire, campagne et ses magasins) — sinon
- * « Campagne liée à : Namur, Wavre » proposait Wavre à qui avait répondu
- * « Namur ». Une suggestion, jamais un choix : rien n'est présélectionné, on
- * clique pour la prendre — le serveur n'a pas su trancher, ce n'est pas au
- * navigateur de le faire en silence.
+ * Emplacements suggérés pour un lead. D'abord ce que la PERSONNE a écrit
+ * (`dit`) ; à défaut seulement, l'en-tête (`entete` : formulaire, campagne et
+ * ses magasins) — sinon « Campagne liée à : Namur, Wavre » proposait Wavre à
+ * qui avait répondu « Namur ». Une suggestion, jamais un choix : rien n'est
+ * présélectionné, on clique pour la prendre — le serveur n'a pas su trancher,
+ * ce n'est pas au navigateur de le faire en silence.
  */
+export const suggererLieux = (dit: string[], entete: string[], lieux: LieuActif[]): LieuActif[] => {
+  const parLui = nommes(dit.join('\n'), lieux)
+  return parLui.length ? parLui : nommes(entete.join('\n'), lieux)
+}
+/** Même chose d'après les notes de la fiche : les réponses sont sous la ligne
+ *  vide de la note d'arrivée, et « Emplacement souhaité » est dit par elle. */
 const suggestions = (l: MetaLeadLog, notes: { text: string }[], lieux: LieuActif[]): LieuActif[] => {
   const dit: string[] = []
   const entete: string[] = [l.form, l.campaign]
@@ -100,8 +107,7 @@ const suggestions = (l: MetaLeadLog, notes: { text: string }[], lieux: LieuActif
     if (i < 0) entete.push(n.text)
     else { entete.push(n.text.slice(0, i)); dit.push(n.text.slice(i + 2)) }
   }
-  const parLui = nommes(dit.join('\n'), lieux)
-  return parLui.length ? parLui : nommes(entete.join('\n'), lieux)
+  return suggererLieux(dit, entete, lieux)
 }
 /** Notes posées par l'arrivée du lead (réponses, emplacement souhaité). */
 const notesDuLead = (c: Candidate) => c.notes.filter((n) => /^Formulaire (Facebook|Instagram)$/i.test((n.author || '').trim()))
@@ -125,7 +131,7 @@ const STATUT_PILL: Record<Statut, [string, string, string, string]> = {
   valide: ['✓ validé', '#E7F2EA', '#1A6629', 'Enregistré : ses prochains leads prennent ce réglage.'],
 }
 
-export default function Leads({ settings, onSettings, candidates, lieux, onRattacher, onOuvrirFiche, onReglages, onFichesChangees }: {
+export default function Leads({ settings, onSettings, candidates, lieux, onFormulaire, onOuvrirFiche, onReglages, onFichesChangees, version }: {
   settings: AiSettings
   onSettings: (s: AiSettings) => void
   /** Les fiches chargées : emplacement et réponses se lisent ici, à jour dès
@@ -133,14 +139,18 @@ export default function Leads({ settings, onSettings, candidates, lieux, onRatta
   candidates: Candidate[]
   /** Emplacements actifs, triés : ceux qu'on peut donner à un lead. */
   lieux: LieuActif[]
-  /** Pose l'emplacement de la fiche (même geste que Profil → Emplacement visé).
-   *  @returns une raison lisible quand rien n'a été fait, sinon null. */
-  onRattacher: (email: string, oppId: number | null) => string | null
+  /** Ouvre le formulaire « Nouveau candidat » prérempli : il complète `fiche`
+   *  quand elle existe, sinon il la crée (lead sans e-mail). `notes` = ses
+   *  réponses déjà sur la fiche ; `suggestions` = emplacements qu'elles nomment. */
+  onFormulaire: (l: MetaLeadLog, fiche: Candidate | null, notes: { text: string; date?: string }[], suggestions: string[]) => void
   /** Ouvre la fiche du candidat (e-mail) — la fiche reste la seule surface d'action. */
   onOuvrirFiche: (email: string) => void
   onReglages: (t: 'integrations' | 'general') => void
   /** Des fiches ont pu être créées côté serveur : relire l'état du CRM. */
   onFichesChangees: () => void
+  /** Change quand une fiche a été créée ou son adresse corrigée ailleurs :
+   *  le journal se relit (la ligne retrouve sa fiche). */
+  version?: number
 }) {
   const configure = !!settings.metaConfigured
   const rattrapageOuvert = !!settings.metaCronOuvert
@@ -149,15 +159,10 @@ export default function Leads({ settings, onSettings, candidates, lieux, onRatta
   const [journal, setJournal] = useState<MetaLeadLog[] | null>(null)
   /** null = pas encore choisi : « À rattacher » s'il n'est pas vide, sinon « Tous ». */
   const [filtreChoisi, setFiltre] = useState<'tous' | 'rattacher' | 'rappeler' | 'erreurs' | null>(null)
-  /** Ligne dépliée (réponses + emplacement). */
+  /** Ligne dépliée (réponses + fiche). */
   const [deplie, setDeplie] = useState<string | null>(null)
-  /** Emplacement choisi sur une ligne, pas encore enregistré ('' = En attente). */
-  const [choixLead, setChoixLead] = useState<Record<string, number | ''>>({})
-  const [msgLead, setMsgLead] = useState<Record<string, string>>({})
-  /** Dit au-dessus de la liste : la ligne rattachée quitte « À rattacher ». */
-  const [annonce, setAnnonce] = useState<string | null>(null)
   const rechargerJournal = () => { void metaJournal().then(setJournal) }
-  useEffect(() => { rechargerJournal() }, [])
+  useEffect(() => { rechargerJournal() }, [version])
 
   /* ---------- Rafraîchir ---------- */
   const [rafraichit, setRafraichit] = useState(false)
@@ -374,15 +379,6 @@ export default function Leads({ settings, onSettings, candidates, lieux, onRatta
   const affiches = filtre === 'rattacher' ? tous.filter(aRattacher) : filtre === 'rappeler' ? tous.filter((l) => l.status === 'sans_email') : filtre === 'erreurs' ? tous.filter((l) => l.status === 'erreur') : tous
   const lieuDe = (id: number | null | undefined) => (id == null ? null : lieux.find((o) => o.id === id) ?? null)
 
-  const rattacher = (l: MetaLeadLog, c: Candidate, v: number | '', ouvrir: boolean) => {
-    const err = onRattacher(l.email, v === '' ? null : v)
-    if (err) { setMsgLead((m) => ({ ...m, [l.id]: err })); return }
-    setMsgLead((m) => { const n = { ...m }; delete n[l.id]; return n })
-    setChoixLead((m) => { const n = { ...m }; delete n[l.id]; return n })
-    const lieu = v === '' ? null : lieuDe(v)
-    setAnnonce(`✓ Fiche de ${c.name} ${lieu ? `rattachée à « ${lieu.label} »` : 'remise « En attente »'}${ouvrir ? ' — elle est ouverte pour l’appel.' : '.'}`)
-    if (ouvrir) onOuvrirFiche(l.email)
-  }
 
   const ligneFormulaire = (f: MetaForm) => {
     const c = choix[f.id] ?? { lang: '', oppId: null }
@@ -454,60 +450,49 @@ export default function Leads({ settings, onSettings, candidates, lieux, onRatta
     } else {
       const pourquoi = c ? "Aucune réponse sur la fiche (formulaire sans question, ou note retirée du fil)."
         : l.fiche ? <>Sa fiche n'est pas encore chargée dans cet onglet — <button type="button" style={lien} onClick={() => { rechargerJournal(); onFichesChangees() }}>Actualiser</button>.</>
-        : l.status === 'sans_email' ? "Pas de fiche : sans adresse e-mail, ce lead se rappelle au téléphone. Ses réponses se lisent dans l'Espace Prospects de Meta (Business Suite)."
+        : l.status === 'sans_email' ? "Pas de fiche : sans adresse e-mail, ce lead se rappelle au téléphone. Ses réponses s'affichent dans « Créer le candidat », relues chez Meta."
         : l.status === 'erreur' || l.status === 'recu' || l.status === 'encours' ? "Pas encore de fiche : le lead sera relu au prochain rattrapage (« ↻ Rafraîchir »)."
         : 'Aucune fiche pour cette adresse.'
       corps = <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.5 }}>{pourquoi}</div>
     }
-    let lieuBloc: React.ReactNode = null
+    // À droite : ce que porte la fiche, et le formulaire « Nouveau candidat »
+    // pour le compléter — ou, sans fiche (lead sans e-mail), pour la créer.
+    const ligne = (icone: string, valeur: string, manque: string) => (
+      <div style={{ display: 'flex', gap: 8, fontSize: '12.5px', lineHeight: 1.6, minWidth: 0 }}>
+        <span style={{ flex: '0 0 auto', width: 18, textAlign: 'center' }}>{icone}</span>
+        {valeur ? <span style={{ color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{valeur}</span>
+          : <span style={{ color: '#9A5B00', fontWeight: 600 }}>{manque}</span>}
+      </div>
+    )
+    let ficheBloc: React.ReactNode = null
     if (c) {
-      const arrete = ferme(c)
-      const actuel: number | '' = c.oppId ?? ''
-      const v = choixLead[l.id] ?? actuel
-      const change = v !== actuel
-      const perdu = c.oppId != null && !lieuDe(c.oppId)
-      const sugg = arrete ? [] : suggestions(l, notes, lieux)
-      lieuBloc = (
+      const lieu = lieuDe(c.oppId)
+      const libelle = lieu?.label ?? (c.zone.trim() && c.zone !== PENDING_ZONE ? `${c.zone} (sans emplacement relié)` : '')
+      ficheBloc = (
         <div style={{ flex: '0 1 300px', minWidth: 240 }}>
-          <div style={{ ...groupe, marginBottom: 6 }}>Emplacement</div>
-          <select aria-label={`Emplacement de ${c.name}`} style={{ ...sel, width: '100%', opacity: arrete ? 0.6 : 1 }} value={v} disabled={arrete}
-            onChange={(e) => {
-              const x = e.target.value
-              setChoixLead((m) => ({ ...m, [l.id]: x === '' ? '' : Number(x) }))
-              setMsgLead((m) => { const n = { ...m }; delete n[l.id]; return n })
-            }}>
-            <option value="">{PENDING_ZONE} — à choisir</option>
-            {lieux.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-            {perdu && <option value={c.oppId!} disabled>{c.zone || `n° ${c.oppId}`} (plus actif)</option>}
-          </select>
-          {c.oppId == null && c.zone.trim() && c.zone !== PENDING_ZONE && (
-            <div style={{ ...petit, color: '#8A847C' }}>Sur la fiche : « {c.zone} », un libellé relié à aucun emplacement.</div>
-          )}
-          {perdu && <div style={{ ...petit, color: '#9B2C2C' }}>« {c.zone} » n'est plus actif (archivé ou attribué).</div>}
-          {/* Une suggestion se prend d'un clic, jamais d'office. */}
-          {sugg.length > 0 && !sugg.some((o) => o.id === v) && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8, fontSize: '11.5px', color: '#9A5B00' }}>
-              Nommé dans ses réponses :
-              {sugg.map((o) => (
-                <button key={o.id} type="button" style={{ ...mini, background: '#FFF4E0', color: '#9A5B00', fontWeight: 600 }}
-                  onClick={() => setChoixLead((m) => ({ ...m, [l.id]: o.id }))}>{o.label}</button>
-              ))}
-            </div>
-          )}
+          <div style={{ ...groupe, marginBottom: 6 }}>Sa fiche</div>
+          {ligne('📍', c.oppId != null ? libelle : '', c.oppId != null ? 'emplacement plus actif' : libelle ? `À rattacher — ${libelle}` : 'À rattacher')}
+          {ligne('✉️', (c.email || '').trim(), 'e-mail manquant')}
+          {ligne('📞', (c.phone || '').trim(), 'téléphone manquant')}
+          {ligne('🏷', (c.postalCode || '').trim() ? `CP ${c.postalCode}` : '', 'code postal manquant')}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
             <button type="button" style={{ ...primary, padding: '8px 16px', fontSize: '12.5px' }}
-              onClick={() => (change && !arrete ? rattacher(l, c, v, true) : onOuvrirFiche(l.email))}>
-              {arrete || !change ? 'Ouvrir la fiche →' : v === '' ? 'Remettre en attente et ouvrir →' : 'Rattacher et ouvrir la fiche →'}
-            </button>
-            {change && !arrete && (
-              <button type="button" style={mini} onClick={() => rattacher(l, c, v, false)}>{v === '' ? 'Remettre en attente' : 'Rattacher sans ouvrir'}</button>
-            )}
+              onClick={() => onFormulaire(l, c, notes, suggestions(l, notes, lieux).map((o) => o.label))}>Compléter la fiche →</button>
+            <button type="button" style={mini} onClick={() => onOuvrirFiche(l.email)}>Ouvrir la fiche</button>
           </div>
-          {arrete && <div style={{ ...petit, color: '#8A847C' }}>Dossier arrêté : rouvrez-le depuis sa fiche pour lui donner un emplacement.</div>}
-          {!arrete && !change && v === '' && (
-            <div style={{ ...petit, color: '#9A5B00' }}>Choisissez l'emplacement d'après ses réponses — ou ouvrez la fiche et posez la question à l'appel.</div>
-          )}
-          {msgLead[l.id] && <div style={{ ...petit, color: '#9B2C2C' }}>⚠ {msgLead[l.id]}</div>}
+          <div style={{ ...petit, color: '#8A847C' }}>Le formulaire « Nouveau candidat », prérempli avec ses réponses : vérifiez l'e-mail, le téléphone et l'emplacement, puis sa fiche s'ouvre.</div>
+        </div>
+      )
+    } else if (l.status === 'sans_email' && !l.fiche) {
+      ficheBloc = (
+        <div style={{ flex: '0 1 300px', minWidth: 240 }}>
+          <div style={{ ...groupe, marginBottom: 6 }}>Pas encore de fiche</div>
+          {ligne('📞', l.phone || '', 'pas de téléphone')}
+          <div style={{ marginTop: 12 }}>
+            <button type="button" style={{ ...primary, padding: '8px 16px', fontSize: '12.5px' }}
+              onClick={() => onFormulaire(l, null, [], [])}>Créer le candidat →</button>
+          </div>
+          <div style={{ ...petit, color: '#8A847C' }}>Appelez{l.phone ? ` le ${l.phone}` : ''}, demandez son adresse e-mail, puis créez sa fiche : le formulaire « Nouveau candidat » est prérempli avec ses réponses.</div>
         </div>
       )
     }
@@ -517,7 +502,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onRatta
           <div style={{ ...groupe, marginBottom: 6 }}>Ses réponses</div>
           {corps}
         </div>
-        {lieuBloc}
+        {ficheBloc}
       </div>
     )
   }
@@ -643,25 +628,24 @@ export default function Leads({ settings, onSettings, candidates, lieux, onRatta
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>
           <div style={{ flex: '1 1 320px', minWidth: 0 }}>
             <h2 style={titre}>Derniers leads reçus</h2>
-            <p style={sousTitre}>Les 200 plus récents. Un clic sur une ligne montre ce que la personne a répondu : choisissez son emplacement, puis « Rattacher et ouvrir la fiche » pour commencer le parcours.</p>
+            <p style={sousTitre}>Les 200 plus récents. Un clic sur une ligne montre ce que la personne a répondu ; « Compléter la fiche » ouvre le formulaire « Nouveau candidat », prérempli (e-mail, téléphone, emplacement), puis sa fiche pour commencer le parcours.</p>
           </div>
           <button type="button" style={{ ...mini, flex: '0 0 auto' }} onClick={() => { rechargerJournal(); onFichesChangees() }}>Actualiser</button>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', marginBottom: 10 }}>
           {([
             ['tous', 'Tous', tous.length, 'Tous les leads du journal.'],
-            ['rattacher', 'À rattacher', nRattacher, "Fiches ouvertes sans emplacement : dépliez la ligne, choisissez l'emplacement d'après ses réponses, puis ouvrez la fiche."],
+            ['rattacher', 'À rattacher', nRattacher, "Fiches ouvertes sans emplacement : dépliez la ligne, puis « Compléter la fiche » — le formulaire est prérempli avec ses réponses."],
             ['rappeler', 'À rappeler — sans e-mail', nRappeler, "Pas d'adresse valide, donc pas de fiche : le téléphone est le seul moyen de les joindre."],
             ['erreurs', 'Erreurs', nErreurs, 'Retentés au prochain rattrapage ; la raison est sur la ligne.'],
           ] as const).map(([k, lbl, n, aide]) => (
-            <button key={k} onClick={() => { setFiltre(k); setAnnonce(null) }} title={aide}
+            <button key={k} onClick={() => setFiltre(k)} title={aide}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (filtre === k ? ACCENT : 'rgba(35,34,32,.16)'), background: filtre === k ? ACCENT : '#fff', color: filtre === k ? '#fff' : '#5C5950', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
               {lbl}
               <span style={{ fontSize: '11px', fontWeight: 700, background: filtre === k ? 'rgba(255,255,255,.22)' : k === 'rattacher' && n > 0 ? '#FFF4E0' : k !== 'tous' && n > 0 ? '#FBEEEF' : '#F1ECE4', color: filtre === k ? '#fff' : k === 'rattacher' && n > 0 ? '#9A5B00' : k !== 'tous' && n > 0 ? '#9B2C2C' : '#8A847C', borderRadius: 999, padding: '1px 7px' }}>{n}</span>
             </button>
           ))}
         </div>
-        {annonce && <div style={{ fontSize: '12.5px', fontWeight: 500, color: '#1A6629', marginBottom: 10, lineHeight: 1.5 }}>{annonce}</div>}
         {journal === null ? <div style={{ fontSize: '12.5px', color: '#8A847C' }}>Chargement…</div>
           : affiches.length === 0 ? <div style={{ fontSize: '12.5px', color: '#8A847C' }}>{filtre === 'tous' ? "Aucun lead reçu pour l'instant." : filtre === 'rattacher' ? '✓ Tous les leads ont un emplacement.' : 'Aucun lead dans ce filtre.'}</div>
           : (

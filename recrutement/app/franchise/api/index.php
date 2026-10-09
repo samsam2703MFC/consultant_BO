@@ -1440,17 +1440,9 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
     $annonce = trim((string) ($lead['ad_name'] ?? ''));
 
     [$flat, $qa] = meta_lead_fields((array) ($lead['field_data'] ?? []));
-    $email = strtolower(meta_pick($flat, ['email', 'e-mail', 'e_mail', 'work_email', 'adresse_e-mail']));
-    $first = meta_pick($flat, ['first_name', 'prénom', 'prenom', 'voornaam']);
-    $last = meta_pick($flat, ['last_name', 'nom', 'nom_de_famille', 'achternaam']);
-    if ($first === '' && $last === '') {
-        $full = preg_split('/\s+/u', meta_pick($flat, ['full_name', 'nom_complet', 'volledige_naam', 'name']), 2) ?: [];
-        $first = trim((string) ($full[0] ?? ''));
-        $last = trim((string) ($full[1] ?? ''));
-    }
-    $phone = meta_pick($flat, ['phone_number', 'phone', 'téléphone', 'telephone', 'work_phone_number', 'gsm']);
-    $ville = meta_pick($flat, ['city', 'ville', 'gemeente', 'stad']);
-    $cp = meta_pick($flat, ['zip', 'zip_code', 'post_code', 'postal_code', 'code_postal', 'postcode']);
+    // Champs standard, puis questions personnalisées (« Votre e-mail ») :
+    // même lecture que le formulaire de l'écran Leads du CRM (meta_graph.php).
+    ['email' => $email, 'first' => $first, 'last' => $last, 'phone' => $phone, 'ville' => $ville, 'cp' => $cp] = meta_lead_coord($flat);
     $standard = ['email', 'e-mail', 'e_mail', 'work_email', 'adresse_e-mail', 'first_name', 'prénom', 'prenom', 'voornaam', 'last_name', 'nom', 'nom_de_famille', 'achternaam',
         'full_name', 'nom_complet', 'volledige_naam', 'name', 'phone_number', 'phone', 'téléphone', 'telephone', 'work_phone_number', 'gsm'];
     // L'emplacement visé : une question qui en parle, sinon la ville du profil.

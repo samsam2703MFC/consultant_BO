@@ -21,7 +21,7 @@ import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, archiveOpportunity, libererOpportunity, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, archiveOpportunity, libererOpportunity, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -32,7 +32,7 @@ import { Indicateurs } from './Dashboard'
 import GuideCenter from './Guide'
 import Messagerie from './Messagerie'
 import Analytics from './Analytics'
-import Leads from './Leads'
+import Leads, { suggererLieux, type LieuActif } from './Leads'
 import SettingsHub, { type SettingsHubTab } from './SettingsHub'
 import SettingsGuide from './SettingsGuide'
 import FormFillModal from './FormFill'
@@ -301,6 +301,26 @@ const oppName = (o: { city: string; spot: string }) => ((o.spot || '').trim() ? 
 // Comparaison tolérante des zones : espaces, casse et tiret final ignorés —
 // répare aussi les fiches déjà enregistrées avec l'ancien « Ville — ».
 const zoneKey = (z: string) => (z || '').trim().replace(/\s*[—–-]\s*$/, '').toLowerCase()
+/** Ce que saisit le formulaire « Nouveau candidat » (création ou complément). */
+type ValeursCandidat = {
+  firstName: string; lastName: string; email: string; phone: string; postalCode: string
+  zone: string; source: string; campaignId: number | null; gender: string; ageBracket: string; lang: Lang; notes: string
+}
+/**
+ * Lead Facebook / Instagram à transformer en candidat, depuis l'écran Leads :
+ * le formulaire « Nouveau candidat » s'ouvre prérempli. Avec `fiche` (créée
+ * à l'arrivée du lead), il la COMPLÈTE — jamais une seconde fiche pour la
+ * même personne ; sans (lead « sans e-mail »), il la crée.
+ */
+type LeadPourFormulaire = {
+  leadId: string; plateforme: string; form: string; campaign: string
+  fiche: Candidate | null
+  initial: Partial<ValeursCandidat>
+  /** Ses réponses déjà sur la fiche (notes d'arrivée) — à défaut de Meta. */
+  notes: { text: string; date?: string }[]
+  /** Emplacements que ces notes nomment. */
+  suggestions: string[]
+}
 /**
  * Fiche d'une adresse e-mail (minuscules, sans espaces, comme le lien
  * #candidat=). Plusieurs fiches pour une adresse : la première OUVERTE (ni
@@ -389,6 +409,10 @@ export default function App() {
   const [ficheVue, setFicheVue] = useState<number | null>(null)
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [addOpen, setAddOpen] = useState(false)
+  /** Formulaire « Nouveau candidat » ouvert depuis l'écran Leads (prérempli). */
+  const [formLead, setFormLead] = useState<LeadPourFormulaire | null>(null)
+  /** Fait relire le journal de l'écran Leads (fiche créée ou adresse changée). */
+  const [journalTick, setJournalTick] = useState(0)
   /** Bascule contact → candidat qui vient d'avoir lieu : annonce le changement
    *  de contexte (fin de la qualification, début du parcours guidé). */
   const [bascule, setBascule] = useState<{ name: string; stage: string } | null>(null)
@@ -1068,26 +1092,123 @@ export default function App() {
     ouvrirParcours(idx)
   }
   /**
-   * Écran Leads : donne son emplacement à la fiche d'un lead (trouvée par
-   * e-mail, même règle que ouvrirFicheParEmail). Même geste que Profil →
-   * Emplacement visé : le libellé et opp_id bougent ENSEMBLE. Ce n'est pas un
-   * contact avec la personne : lastActivityAt ne bouge pas, le lead reste
-   * « Nouveau » dans « À traiter » jusqu'à l'appel.
+   * Après « Nouveau candidat » : la fiche rejoint l'état et s'ouvre ; l'e-mail
+   * de son étape est proposé si on l'a demandé. `resterIci` : créée depuis
+   * l'écran Leads, la fiche s'ouvre par-dessus sans quitter l'écran.
+   */
+  const apresCreation = (c: Candidate, envoyerMail: boolean, resterIci = false) => {
+    // Une fiche neuve rejoint le Parcours, l'unique écran des
+    // personnes : « Contacts » et « Candidats » n'existent plus, y
+    // envoyer la vue laissait un écran vide après l'encodage.
+    // Sa fiche s'ouvre aussitôt — la même que partout ailleurs, et non
+    // l'ancien tiroir : un encodage se termine sur le dossier, prêt à
+    // valider la première étape.
+    setWizCand(s.candidates.length)
+    set((st) => ({ candidates: [...st.candidates, c], view: resterIci ? st.view : 'parcours', openCand: st.candidates.length, stageModalOpen: false, viewStage: null }))
+    showFlash(true, `Candidat « ${c.name} » ajouté${c.campaignId ? ' et relié à sa campagne' : ''}. ${resterIci ? 'Sa fiche est ouverte.' : 'Sa ligne s\'ouvre dans le Parcours.'}`)
+    // Une fiche qui naît est à l'étape 1 : l'e-mail proposé est celui
+    // de l'étape 1, et aucun autre. Le modèle de la priorité (« le
+    // dossier à compléter ») partait ici en guise de premier contact
+    // alors qu'il suppose l'appel déjà passé — il reste proposé au bon
+    // moment, quand le rappel de premier contact est marqué traité.
+    // « Créer sans e-mail » n'en envoie aucun : le bouton le disait
+    // déjà, le code envoyait quand même celui de l'étape 1.
+    if (!envoyerMail) return
+    // L'e-mail proposé est celui de l'étape où la fiche se trouve
+    // VRAIMENT, telle que le serveur vient de la renvoyer — et non
+    // « la première du parcours » supposée. Les deux coïncident pour
+    // un encodage normal ; elles divergent dès qu'une fiche naît plus
+    // loin (reprise d'un dossier déjà avancé), et c'est alors l'étape
+    // réelle qui a raison.
+    const idx = clamp(c.stageIdx, s.stages.length)
+    const etapeArrivee = s.stages[idx]
+    if (etapeArrivee) void sendStageEmail(c, etapeArrivee, idx, {
+      origine: 'encodage',
+      noEmail: `Candidat « ${c.name} » ajouté. Renseignez son e-mail pour lui envoyer l'e-mail de l'étape ${idx + 1} « ${etapeArrivee.name} ».`,
+      noSmtp: `Candidat « ${c.name} » ajouté. Connectez l'e-mail (Paramètres → Intégrations → E-mail) pour envoyer l'e-mail de l'étape ${idx + 1} « ${etapeArrivee.name} ».`,
+    })
+  }
+  /** Emplacements actifs (ni archivés ni attribués), triés : ceux qu'on peut donner à un lead. */
+  const lieuxActifs: LieuActif[] = s.opportunities.filter((o) => !o.archived)
+    .map((o) => ({ id: o.id, label: oppName(o), city: o.city, spot: o.spot }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'fr'))
+  /**
+   * Écran Leads → formulaire « Nouveau candidat », prérempli avec ce que la
+   * fiche porte déjà, à défaut ce que le journal sait du lead (le formulaire
+   * complète ensuite les champs restés vides avec la lecture chez Meta).
+   */
+  const ouvrirFormulaireLead = (l: MetaLeadLog, fiche: Candidate | null, notes: { text: string; date?: string }[], suggestions: string[]) => {
+    const plateforme = /insta/i.test(l.platform) ? 'Instagram' : 'Facebook'
+    const [p0 = '', ...reste] = (fiche?.name || l.name || '').trim().split(/\s+/)
+    const aNoms = !!((fiche?.firstName || '').trim() || (fiche?.lastName || '').trim())
+    const lieu = fiche?.oppId != null ? s.opportunities.find((o) => o.id === fiche.oppId && !o.archived) ?? null : null
+    // Langue : celle de la fiche ; sans fiche, celle réglée sur le formulaire Meta.
+    const langForm = l.formId ? settings?.metaForms?.[l.formId]?.lang : undefined
+    setFormLead({
+      leadId: l.id, plateforme, form: l.form, campaign: l.campaign, fiche, notes, suggestions,
+      initial: {
+        firstName: aNoms ? (fiche?.firstName || '').trim() : p0,
+        lastName: aNoms ? (fiche?.lastName || '').trim() : reste.join(' '),
+        email: (fiche?.email || l.email || '').trim(),
+        phone: (fiche?.phone || l.phone || '').trim(),
+        postalCode: (fiche?.postalCode || '').trim(),
+        zone: lieu ? oppName(lieu) : fiche && fiche.zone.trim() && fiche.zone !== PENDING_ZONE ? fiche.zone.trim() : '',
+        source: (fiche?.source || '').trim() || plateforme,
+        campaignId: fiche ? fiche.campaignId ?? null : (l.campaign.trim() ? campaigns.find((k) => k.name.trim() === l.campaign.trim())?.id ?? null : null),
+        gender: fiche?.gender || '', ageBracket: fiche?.ageBracket || '',
+        lang: fiche?.lang || (langForm === 'fr' || langForm === 'nl' || langForm === 'en' ? langForm : 'fr'),
+        notes: '',
+      },
+    })
+  }
+  /**
+   * « Compléter la fiche » (formulaire ouvert depuis l'écran Leads) : écrit sur
+   * la fiche EXISTANTE — mêmes règles que l'onglet Profil : renommage par le
+   * serveur (rendez-vous, rappels, messages, documents suivent), `zone` et
+   * `oppId` ensemble, note privée. Ne compte comme un mouvement que si une
+   * note est posée : compléter des coordonnées n'est pas avoir appelé.
    * @returns une raison lisible quand rien n'a été fait, sinon null.
    */
-  const rattacherLead = (email: string, oppId: number | null): string | null => {
-    const idx = indexParEmail(s.candidates, email)
-    if (idx < 0) return "Fiche introuvable — cliquez sur « Actualiser » (elle vient peut-être d'arriver)."
-    const c = s.candidates[idx]
-    if (c.closed || c.autoArchived) return 'Dossier arrêté : rouvrez-le depuis sa fiche avant de lui donner un emplacement.'
-    const o = oppId == null ? null : s.opportunities.find((x) => x.id === oppId && !x.archived) ?? null
-    if (oppId != null && !o) return "Cet emplacement n'est plus actif (archivé ou attribué) — choisissez-en un autre."
-    // Retrouvée DANS le setter : l'index lu au rendu peut avoir bougé entre-temps.
+  const completerLead = async (fl: LeadPourFormulaire, v: ValeursCandidat): Promise<string | null> => {
+    const ancienEmail = (fl.fiche?.email || '').trim().toLowerCase()
+    const idx = indexParEmail(s.candidates, ancienEmail)
+    if (idx < 0) return 'Fiche introuvable — rechargez la page.'
+    const ancienNom = s.candidates[idx].name
+    const prenom = v.firstName.trim(); const nomFam = v.lastName.trim()
+    const nom = `${prenom} ${nomFam}`.trim()
+    if (!nom) return 'Renseignez au moins un prénom ou un nom.'
+    const em = v.email.trim().toLowerCase()
+    if (!em) return "L'e-mail est la clé de la fiche (étapes, espace candidat, journal des leads) : il ne peut pas être vidé."
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return "Cette adresse e-mail n'est pas valide."
+    if (em !== ancienEmail && s.candidates.some((x, i) => i !== idx && (x.email || '').trim().toLowerCase() === em)) return `Une autre fiche porte déjà l'adresse ${em}.`
+    if (nom !== ancienNom) {
+      const ok = await renameCandidate({ oldName: ancienNom, newName: nom, firstName: prenom, lastName: nomFam })
+      if (!ok) return 'Renommage impossible — vérifiez la connexion.'
+      setReminders((rs) => rs.map((r) => (r.candidate === ancienNom ? { ...r, candidate: nom } : r)))
+    }
+    const o = v.zone ? s.opportunities.find((x) => !x.archived && oppName(x) === v.zone) ?? null : null
+    const note = v.notes.trim()
+    const author = user?.name || user?.email || 'Consultant'
     set((st) => {
-      const i = indexParEmail(st.candidates, email)
+      // Par l'ANCIENNE adresse, relue dans le setter : l'index du rendu a pu bouger.
+      const i = indexParEmail(st.candidates, ancienEmail)
       if (i < 0) return {}
-      return { candidates: st.candidates.map((x, j) => (j === i ? { ...x, zone: o ? oppName(o) : PENDING_ZONE, oppId: o ? o.id : null } : x)) }
+      return {
+        candidates: st.candidates.map((x, j) => (j !== i ? x : {
+          ...x, name: nom, firstName: prenom, lastName: nomFam, email: em, phone: v.phone.trim(), postalCode: v.postalCode.trim(),
+          source: v.source.trim(), campaignId: v.campaignId, gender: v.gender as Candidate['gender'], ageBracket: v.ageBracket, lang: v.lang,
+          // Vide = « En attente » ; un emplacement actif = libellé ET opp_id ;
+          // un ancien libellé gardé tel quel = rien ne bouge.
+          ...(!v.zone ? { zone: PENDING_ZONE, oppId: null } : o ? { zone: oppName(o), oppId: o.id } : {}),
+          ...(note ? { notes: [{ text: note, private: true, author, date: "à l'instant" } as Note, ...x.notes], lastActivityAt: nowDb() } : {}),
+        })),
+      }
     })
+    // Adresse corrigée : la ligne du journal la suit, sinon elle perdrait sa fiche.
+    if (em !== ancienEmail) void metaLierLead(fl.leadId, em).then(() => setJournalTick((t) => t + 1))
+    setFormLead(null)
+    ouvrirParcours(idx)
+    showFlash(true, `Fiche de ${nom} complétée${o ? ` — ${oppName(o)}` : !v.zone ? ' — emplacement en attente' : ''}. Elle est ouverte : appelez, puis validez l'étape.`)
     return null
   }
   const fermerParcours = () => { setResendIdx(null); setRdvForm(null); setEffacer(null); setWizCand(null); setFicheVue(null); set({ openCand: null, showClosure: false, closureNote: '', closureReason: '' }) }
@@ -2279,8 +2400,9 @@ export default function App() {
           {s.view === 'leads' && settings && (
             <Leads settings={settings} onSettings={setSettings}
               candidates={s.candidates}
-              lieux={s.opportunities.filter((o) => !o.archived).map((o) => ({ id: o.id, label: oppName(o), city: o.city, spot: o.spot })).sort((a, b) => a.label.localeCompare(b.label, 'fr'))}
-              onRattacher={rattacherLead}
+              lieux={lieuxActifs}
+              version={journalTick}
+              onFormulaire={ouvrirFormulaireLead}
               onOuvrirFiche={(email) => { void ouvrirFicheParEmail(email) }}
               onReglages={(t) => allerReglages(t)}
               onFichesChangees={rafraichirATraiter} />
@@ -3677,39 +3799,29 @@ export default function App() {
          
           zones={[...new Set(s.opportunities.filter((o) => !o.archived).map(oppName))]}
           onClose={() => setAddOpen(false)}
+          onCreated={(c, envoyerMail) => { setAddOpen(false); apresCreation(c, envoyerMail) }}
+        />
+      )}
+      {/* Le même formulaire, ouvert depuis l'écran Leads : prérempli, il
+          complète la fiche du lead ou crée celle d'un lead sans e-mail. */}
+      {formLead && (
+        <AddCandidateModal
+          key={formLead.leadId}
+          campaigns={campaigns}
+          stages={s.stages}
+          zones={[...new Set([...lieuxActifs.map((o) => o.label), ...(formLead.initial.zone ? [formLead.initial.zone] : [])])]}
+          lead={formLead}
+          lieux={lieuxActifs}
+          existe={(em) => { const i = indexParEmail(s.candidates, em); return i >= 0 ? s.candidates[i].name : null }}
+          onClose={() => setFormLead(null)}
           onCreated={(c, envoyerMail) => {
-            setAddOpen(false)
-            // Une fiche neuve rejoint le Parcours, l'unique écran des
-            // personnes : « Contacts » et « Candidats » n'existent plus, y
-            // envoyer la vue laissait un écran vide après l'encodage.
-            // Sa fiche s'ouvre aussitôt — la même que partout ailleurs, et non
-            // l'ancien tiroir : un encodage se termine sur le dossier, prêt à
-            // valider la première étape.
-            setWizCand(s.candidates.length)
-            set((st) => ({ candidates: [...st.candidates, c], view: 'parcours', openCand: st.candidates.length, stageModalOpen: false, viewStage: null }))
-            showFlash(true, `Candidat « ${c.name} » ajouté${c.campaignId ? ' et relié à sa campagne' : ''}. Sa ligne s'ouvre dans le Parcours.`)
-            // Une fiche qui naît est à l'étape 1 : l'e-mail proposé est celui
-            // de l'étape 1, et aucun autre. Le modèle de la priorité (« le
-            // dossier à compléter ») partait ici en guise de premier contact
-            // alors qu'il suppose l'appel déjà passé — il reste proposé au bon
-            // moment, quand le rappel de premier contact est marqué traité.
-            // « Créer sans e-mail » n'en envoie aucun : le bouton le disait
-            // déjà, le code envoyait quand même celui de l'étape 1.
-            if (!envoyerMail) return
-            // L'e-mail proposé est celui de l'étape où la fiche se trouve
-            // VRAIMENT, telle que le serveur vient de la renvoyer — et non
-            // « la première du parcours » supposée. Les deux coïncident pour
-            // un encodage normal ; elles divergent dès qu'une fiche naît plus
-            // loin (reprise d'un dossier déjà avancé), et c'est alors l'étape
-            // réelle qui a raison.
-            const idx = clamp(c.stageIdx, s.stages.length)
-            const etapeArrivee = s.stages[idx]
-            if (etapeArrivee) void sendStageEmail(c, etapeArrivee, idx, {
-              origine: 'encodage',
-              noEmail: `Candidat « ${c.name} » ajouté. Renseignez son e-mail pour lui envoyer l'e-mail de l'étape ${idx + 1} « ${etapeArrivee.name} ».`,
-              noSmtp: `Candidat « ${c.name} » ajouté. Connectez l'e-mail (Paramètres → Intégrations → E-mail) pour envoyer l'e-mail de l'étape ${idx + 1} « ${etapeArrivee.name} ».`,
-            })
+            const id = formLead.leadId
+            setFormLead(null)
+            apresCreation(c, envoyerMail, true)
+            // Le lead « sans e-mail » a maintenant sa fiche : il quitte « À rappeler ».
+            if (c.email) void metaLierLead(id, c.email).then(() => setJournalTick((t) => t + 1))
           }}
+          onCompleted={(v) => completerLead(formLead, v)}
         />
       )}
       {/* Dépouillement pondéré d'un contact + arbitrage de sa priorité.
@@ -4302,29 +4414,84 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
  *
  * Les écrans sont masqués, pas démontés : revenir en arrière ne perd rien.
  */
-function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated }: {
+function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead, lieux, existe, onCompleted }: {
   campaigns: Campaign[]; stages: Stage[]
   /** Emplacements actifs — mêmes intitulés que la fiche et que la landing. */
   zones: string[]
   /** `envoyerMail` : proposer l'e-mail de la 1re étape après création. */
   onClose: () => void; onCreated: (c: Candidate, envoyerMail: boolean) => void
+  /** Ouvert depuis l'écran Leads : prérempli, avec les réponses du lead. Avec
+   *  `lead.fiche`, le formulaire COMPLÈTE cette fiche (onCompleted). */
+  lead?: LeadPourFormulaire
+  /** Emplacements actifs (ville, quartier) : suggestions tirées des réponses. */
+  lieux?: LieuActif[]
+  /** Nom de la fiche qui porte déjà cette adresse, sinon null. */
+  existe?: (email: string) => string | null
+  /** « Compléter la fiche » : renvoie une raison lisible, ou null si c'est fait. */
+  onCompleted?: (v: ValeursCandidat) => Promise<string | null>
 }) {
+  const ini = lead?.initial ?? {}
+  const completer = !!(lead?.fiche && onCompleted)
   const [step, setStep] = useState<0 | 1 | 2>(0)
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
-  const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('')
-  const [postalCode, setPostalCode] = useState('')
-  const [zone, setZone] = useState('')
-  const [source, setSource] = useState('')
-  const [campaignId, setCampaignId] = useState<string>('')
-  const [gender, setGender] = useState('')
-  const [ageBracket, setAgeBracket] = useState('')
+  const [firstName, setFirstName] = useState(ini.firstName ?? '')
+  const [lastName, setLastName] = useState(ini.lastName ?? '')
+  const [email, setEmail] = useState(ini.email ?? '')
+  const [phone, setPhone] = useState(ini.phone ?? '')
+  const [postalCode, setPostalCode] = useState(ini.postalCode ?? '')
+  const [zone, setZone] = useState(ini.zone ?? '')
+  const [source, setSource] = useState(ini.source ?? '')
+  const [campaignId, setCampaignId] = useState<string>(ini.campaignId != null ? String(ini.campaignId) : '')
+  const [gender, setGender] = useState(ini.gender ?? '')
+  const [ageBracket, setAgeBracket] = useState(ini.ageBracket ?? '')
   // Langue du candidat : tout ce qu'on lui enverra, dès le premier e-mail.
-  const [lang, setLang] = useState<Lang>('fr')
+  const [lang, setLang] = useState<Lang>(ini.lang ?? 'fr')
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  /*
+   * Lead : ses réponses relues chez Meta (toutes, y compris celles d'un lead
+   * « sans e-mail », qui n'a pas de fiche). Elles ne remplissent que les
+   * champs restés VIDES — ce que la fiche porte, ou ce qu'on vient de taper,
+   * l'emporte — et chaque champ ainsi rempli le dit.
+   */
+  const [meta, setMeta] = useState<MetaLeadDetail | null>(null)
+  const [repris, setRepris] = useState<Set<string>>(new Set())
+  const valeurs = useRef({ firstName, lastName, email, phone, postalCode }); valeurs.current = { firstName, lastName, email, phone, postalCode }
+  useEffect(() => {
+    if (!lead) return
+    let vivant = true
+    void metaLead(lead.leadId).then((d) => {
+      if (!vivant) return
+      setMeta(d)
+      if (!d.ok || !d.coord) return
+      const co = d.coord; const v = valeurs.current; const pris = new Set<string>()
+      const remplir = (cle: keyof typeof v, val: string, fixer: (x: string) => void) => { if (!v[cle].trim() && val.trim()) { fixer(val.trim()); pris.add(cle) } }
+      if (!v.firstName.trim() && !v.lastName.trim()) { remplir('firstName', co.first, setFirstName); remplir('lastName', co.last, setLastName) }
+      remplir('email', co.email, setEmail)
+      remplir('phone', co.phone, setPhone)
+      remplir('postalCode', co.cp, setPostalCode)
+      setRepris(pris)
+      // Fiche CRÉÉE ici (lead sans e-mail) : ses réponses n'existent nulle part
+      // dans le CRM — elles partent dans la note de la fiche, comme à l'arrivée
+      // d'un lead. Une fiche complétée les a déjà dans son fil.
+      if (!lead.fiche && d.reponses?.length) {
+        setNotes((n) => n.trim() ? n : `Lead ${lead.plateforme}${lead.form ? ` — formulaire « ${lead.form} »` : ''}${lead.campaign ? `\nCampagne : ${lead.campaign}` : ''}\n\n${d.reponses!.map((r) => `${r.label} : ${r.valeur}`).join('\n')}`)
+      }
+    })
+    return () => { vivant = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lead?.leadId])
+  // Emplacements que nomme ce que la personne a écrit — relu chez Meta s'il a
+  // répondu, sinon d'après les notes de la fiche. Jamais présélectionnés.
+  const suggestions = useMemo(() => {
+    if (!lead) return []
+    if (meta?.ok && meta.reponses?.length && lieux) {
+      return suggererLieux(meta.reponses.map((r) => `${r.label} : ${r.valeur}`), [lead.form, lead.campaign], lieux).map((o) => o.label)
+    }
+    return lead.suggestions
+  }, [lead, meta, lieux])
+  const Repris = ({ champ }: { champ: string }) => repris.has(champ)
+    ? <span style={{ display: 'block', fontSize: '11px', color: '#1F4E8C', marginTop: 4 }}>↙ repris du formulaire {lead?.plateforme}</span> : null
   /** L'étape où la fiche va naître — celle dont l'e-mail sera proposé. */
   const firstStage = stages[0]?.name ?? 'Première étape'
   // Champs alignés sur la fiche candidat : mêmes drawerInput + classe crm-in, mêmes intitulés.
@@ -4339,6 +4506,20 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated }: {
   const submit = async (envoyerMail = false) => {
     if (busy) return
     if (!firstName.trim() && !lastName.trim()) { setStep(0); setErr('Renseignez au moins un prénom ou un nom.'); return }
+    if (completer && onCompleted) {
+      setBusy(true); setErr('')
+      const raison = await onCompleted({
+        firstName, lastName, email, phone, postalCode, zone, source,
+        campaignId: campaignId ? Number(campaignId) : null, gender, ageBracket, lang, notes,
+      })
+      setBusy(false)
+      if (raison) setErr(raison)
+      return
+    }
+    // Lead sans e-mail devenu candidat : une adresse déjà suivie ne donne pas
+    // une seconde fiche — c'est la même personne, à reprendre sur sa fiche.
+    const deja = lead && email.trim() && existe ? existe(email.trim()) : null
+    if (deja) { setStep(0); setErr(`Une fiche existe déjà pour ${email.trim()} : « ${deja} ». Ouvrez-la depuis le Parcours plutôt que d'en créer une seconde.`); return }
     setBusy(true); setErr('')
     // Étape 0 imposée + date d'encodage côté serveur (createdAt non transmis).
     const c = await createCandidate({
@@ -4357,7 +4538,10 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated }: {
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />
       <div style={{ position: 'relative', width: 'min(600px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, padding: '22px 22px 24px', boxShadow: '0 24px 60px rgba(28,25,22,.34)', animation: 'crmUp .22s ease', fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', WebkitFontSmoothing: 'antialiased' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-          <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', color: '#232220' }}>Nouveau candidat</div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', color: '#232220' }}>{completer ? 'Compléter la fiche' : 'Nouveau candidat'}</div>
+            {lead && <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2 }}>Lead {lead.plateforme}{lead.form ? ` — formulaire « ${lead.form} »` : ''}</div>}
+          </div>
           <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', margin: '14px 0 18px' }}>
@@ -4373,14 +4557,38 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated }: {
           ))}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {/* Ce que la personne a répondu : la source des champs à vérifier. */}
+          {lead && step < 2 && (
+            <details key={step} open={step === 0} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '10px 13px' }}>
+              <summary style={{ cursor: 'pointer', fontSize: '12.5px', fontWeight: 700, color: '#232220' }}>Ses réponses au formulaire {lead.plateforme}</summary>
+              <div style={{ maxHeight: 190, overflowY: 'auto', marginTop: 8, fontSize: '12.5px', lineHeight: 1.5 }}>
+                {meta === null ? <span style={{ color: '#8A847C' }}>Lecture chez Meta…</span>
+                  : meta.ok && meta.reponses?.length ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(110px, 38%) 1fr', columnGap: 10, rowGap: 4 }}>
+                      {meta.reponses.map((r, i) => (
+                        <div key={i} style={{ display: 'contents' }}>
+                          <span style={{ color: '#8A847C', overflowWrap: 'anywhere' }}>{r.label}</span>
+                          <span style={{ color: '#232220', fontWeight: 600, overflowWrap: 'anywhere' }}>{r.valeur}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : lead.notes.length ? (
+                    <>
+                      {lead.notes.map((n, i) => <div key={i} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: '#232220', marginBottom: 6 }}>{n.text}</div>)}
+                      {!meta.ok && meta.error && <div style={{ fontSize: '11px', color: '#B8B2A8' }}>Relues sur la fiche — Meta : {meta.error}</div>}
+                    </>
+                  ) : <span style={{ color: '#8A847C' }}>Aucune réponse lisible{!meta.ok && meta.error ? ` — Meta : ${meta.error}` : ''}.</span>}
+              </div>
+            </details>
+          )}
           <div style={{ display: step === 0 ? 'flex' : 'none', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Prénom</label><input className="crm-in" autoFocus style={field} value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Marie" /></div>
-            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Nom</label><input className="crm-in" style={field} value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Dupont" /></div>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Prénom</label><input className="crm-in" autoFocus style={field} value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Marie" /><Repris champ="firstName" /></div>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Nom</label><input className="crm-in" style={field} value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Dupont" /><Repris champ="lastName" /></div>
           </div>
           <div style={{ display: step === 0 ? 'flex' : 'none', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>E-mail</label><input className="crm-in" type="email" style={field} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="marie.dupont@email.be" /></div>
-            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Téléphone</label><input className="crm-in" style={field} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+32 4 …" /></div>
-            <div style={{ flex: '0 1 130px', minWidth: 110 }}><label style={lbl}>Code postal</label><input className="crm-in" inputMode="numeric" maxLength={12} style={field} value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="1435" /></div>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>E-mail</label><input className="crm-in" type="email" style={field} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="marie.dupont@email.be" /><Repris champ="email" />{lead && !lead.fiche && !email.trim() && <span style={{ display: 'block', fontSize: '11px', color: '#9A5B00', marginTop: 4 }}>À demander au téléphone : sans e-mail, aucune étape ne peut lui être envoyée.</span>}</div>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Téléphone</label><input className="crm-in" style={field} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+32 4 …" /><Repris champ="phone" /></div>
+            <div style={{ flex: '0 1 130px', minWidth: 110 }}><label style={lbl}>Code postal</label><input className="crm-in" inputMode="numeric" maxLength={12} style={field} value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="1435" /><Repris champ="postalCode" /></div>
           </div>
           <div style={{ display: step === 0 ? 'block' : 'none' }}>
             <label style={lbl}>Langue du candidat</label>
@@ -4425,16 +4633,31 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated }: {
             </div>
             <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 15px' }}>
               <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: 5 }}>Ce qui va se passer</div>
-              <div style={{ display: 'flex', gap: 11, padding: '5px 0', fontSize: '12.5px', color: '#5C5950', lineHeight: 1.55 }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: ACCENT, marginTop: 6, flex: '0 0 auto' }} />
-                <div>Sa ligne démarre à l'étape 1 <b>« {firstStage} »</b> — visible dans <b>Parcours</b>.</div>
-              </div>
-              <div style={{ display: 'flex', gap: 11, padding: '5px 0', fontSize: '12.5px', color: '#5C5950', lineHeight: 1.55 }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#B8B2A8', marginTop: 6, flex: '0 0 auto' }} />
-                <div>{email
-                  ? <>L'e-mail de cette étape vous est <b>proposé à la relecture</b> — rien ne part sans vous.</>
-                  : <>Sans e-mail, aucun message ne peut partir. Vous pourrez l'ajouter depuis sa ligne.</>}</div>
-              </div>
+              {completer ? (
+                <>
+                  <div style={{ display: 'flex', gap: 11, padding: '5px 0', fontSize: '12.5px', color: '#5C5950', lineHeight: 1.55 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: ACCENT, marginTop: 6, flex: '0 0 auto' }} />
+                    <div>Sa fiche, déjà dans le <b>Parcours</b>, est mise à jour — aucune seconde fiche n'est créée.</div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 11, padding: '5px 0', fontSize: '12.5px', color: '#5C5950', lineHeight: 1.55 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#B8B2A8', marginTop: 6, flex: '0 0 auto' }} />
+                    <div>Elle s'ouvre aussitôt : appelez, puis <b>validez l'étape</b>. Aucun e-mail ne part d'ici.</div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', gap: 11, padding: '5px 0', fontSize: '12.5px', color: '#5C5950', lineHeight: 1.55 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: ACCENT, marginTop: 6, flex: '0 0 auto' }} />
+                    <div>Sa ligne démarre à l'étape 1 <b>« {firstStage} »</b> — visible dans <b>Parcours</b>.</div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 11, padding: '5px 0', fontSize: '12.5px', color: '#5C5950', lineHeight: 1.55 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#B8B2A8', marginTop: 6, flex: '0 0 auto' }} />
+                    <div>{email
+                      ? <>L'e-mail de cette étape vous est <b>proposé à la relecture</b> — rien ne part sans vous.</>
+                      : <>Sans e-mail, aucun message ne peut partir. Vous pourrez l'ajouter depuis sa ligne.</>}</div>
+                  </div>
+                </>
+              )}
             </div>
           </div>
           <div style={{ display: step === 1 ? 'flex' : 'none', gap: 12, flexWrap: 'wrap' }}>
@@ -4463,6 +4686,16 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated }: {
               {zones.map((z) => <option key={z} value={z}>{z}</option>)}
             </select>
             {zones.length === 0 && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5 }}>Aucun emplacement actif — créez-en dans l'écran Emplacements.</div>}
+            {/* Une suggestion se prend d'un clic, jamais d'office. */}
+            {suggestions.length > 0 && !suggestions.includes(zone) && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8, fontSize: '11.5px', color: '#9A5B00' }}>
+                Nommé dans ses réponses :
+                {suggestions.map((z) => (
+                  <button key={z} type="button" onClick={() => setZone(z)}
+                    style={{ border: 'none', background: '#FFF4E0', color: '#9A5B00', borderRadius: 7, padding: '3px 9px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', fontWeight: 600 }}>{z}</button>
+                ))}
+              </div>
+            )}
           </div>
           <div style={{ display: step === 1 ? undefined : 'none' }}>
             <label style={lbl}>Notes</label>
@@ -4484,7 +4717,12 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated }: {
                 {step > 0 && <button onClick={() => setStep((step - 1) as 0 | 1)} style={ghost}>‹ Retour</button>}
                 {step === 0 && <button className="crm-cta" onClick={() => { setErr(''); if (!firstName.trim() && !lastName.trim()) { setErr('Renseignez au moins un prénom ou un nom.'); return } setStep(1) }} style={cta(true)}>Continuer →</button>}
                 {step === 1 && <button className="crm-cta" onClick={() => { setErr(''); setStep(2) }} style={cta(true)}>Continuer →</button>}
-                {step === 2 && (
+                {step === 2 && completer && (
+                  <button className="crm-cta" onClick={() => submit(false)} disabled={busy} style={cta(!busy)}>
+                    {busy ? 'Enregistrement…' : 'Enregistrer et ouvrir la fiche →'}
+                  </button>
+                )}
+                {step === 2 && !completer && (
                   <>
                     <button className="crm-cta" onClick={() => submit(canMail)} disabled={busy} style={cta(!busy)}>
                       {busy ? 'Enregistrement…' : canMail ? `Créer & relire l'e-mail « ${firstStage} » →` : 'Créer le candidat'}

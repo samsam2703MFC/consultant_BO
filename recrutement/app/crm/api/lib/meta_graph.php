@@ -100,6 +100,55 @@ function meta_pick(array $flat, array $keys): string
     return '';
 }
 
+/**
+ * Coordonnées d'un lead : e-mail, prénom, nom, téléphone, ville, code postal.
+ *
+ * D'abord les champs standard de Meta ; à défaut, une question PERSONNALISÉE
+ * qui les porte (« Votre adresse e-mail », « Numéro de GSM », « Code postal »).
+ * Sans ce repli, un formulaire qui posait sa propre question e-mail donnait un
+ * lead « sans e-mail », donc sans fiche, alors que l'adresse était là. Une
+ * seule lecture pour l'arrivée du lead (API franchise) et pour le formulaire
+ * de l'écran Leads (CRM) : sinon l'un trouverait ce que l'autre rate.
+ *
+ * @param array<string,string> $flat clé normalisée => valeur (meta_lead_fields)
+ * @return array{email:string,first:string,last:string,phone:string,ville:string,cp:string}
+ */
+function meta_lead_coord(array $flat): array
+{
+    $email = strtolower(meta_pick($flat, ['email', 'e-mail', 'e_mail', 'work_email', 'adresse_e-mail']));
+    $first = meta_pick($flat, ['first_name', 'prénom', 'prenom', 'voornaam']);
+    $last = meta_pick($flat, ['last_name', 'nom', 'nom_de_famille', 'achternaam']);
+    if ($first === '' && $last === '') {
+        $full = preg_split('/\s+/u', meta_pick($flat, ['full_name', 'nom_complet', 'volledige_naam', 'name']), 2) ?: [];
+        $first = trim((string) ($full[0] ?? ''));
+        $last = trim((string) ($full[1] ?? ''));
+    }
+    $phone = meta_pick($flat, ['phone_number', 'phone', 'téléphone', 'telephone', 'work_phone_number', 'gsm']);
+    $ville = meta_pick($flat, ['city', 'ville', 'gemeente', 'stad']);
+    $cp = meta_pick($flat, ['zip', 'zip_code', 'post_code', 'postal_code', 'code_postal', 'postcode']);
+    // Questions personnalisées : la question doit PARLER du champ, et la
+    // réponse en avoir la forme — « Avez-vous un apport ? 50 000 » n'est pas
+    // un numéro de téléphone.
+    $repli = function (string $motifCle, callable $forme) use ($flat): string {
+        foreach ($flat as $k => $v) {
+            $v = trim((string) $v);
+            if ($v !== '' && preg_match($motifCle, (string) $k) && $forme($v)) return $v;
+        }
+        return '';
+    };
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $x = $repli('/mail|courriel|lectronique/u', fn (string $v): bool => (bool) filter_var($v, FILTER_VALIDATE_EMAIL));
+        if ($x !== '') $email = strtolower($x);
+    }
+    if ($phone === '') {
+        $tel = fn (string $v): bool => preg_match_all('/\d/', $v) >= 8 && preg_match('/^[\d\s+().\/-]+$/', $v) === 1;
+        $phone = $repli('/t[ée]l[ée]phone|phone|gsm|portable|mobile|telefoon/u', $tel);
+        if ($phone === '') $phone = $repli('/num[ée]ro|nummer/u', $tel);
+    }
+    if ($cp === '') $cp = $repli('/code.?postal|postcode|postnummer|zip/u', fn (string $v): bool => preg_match('/^\d{4,5}$/', $v) === 1);
+    return ['email' => $email, 'first' => $first, 'last' => $last, 'phone' => $phone, 'ville' => $ville, 'cp' => $cp];
+}
+
 /** Locale d'un formulaire Meta (nl_BE, en_GB, fr_FR…) → langue du CRM. */
 function meta_lang(?string $locale): string
 {
@@ -111,7 +160,8 @@ function meta_lang(?string $locale): string
 function meta_question_label(string $key): string
 {
     // Les champs standard de Meta ont un nom anglais : on les dit en français.
-    $std = ['city' => 'Ville', 'zip' => 'Code postal', 'zip_code' => 'Code postal', 'post_code' => 'Code postal', 'postal_code' => 'Code postal',
+    $std = ['full_name' => 'Nom complet', 'first_name' => 'Prénom', 'last_name' => 'Nom', 'email' => 'E-mail', 'phone_number' => 'Téléphone',
+        'city' => 'Ville', 'zip' => 'Code postal', 'zip_code' => 'Code postal', 'post_code' => 'Code postal', 'postal_code' => 'Code postal',
         'street_address' => 'Adresse', 'state' => 'Région', 'province' => 'Province', 'country' => 'Pays', 'date_of_birth' => 'Date de naissance',
         'gender' => 'Genre', 'job_title' => 'Fonction', 'company_name' => 'Entreprise', 'marital_status' => 'État civil', 'military_status' => 'Statut militaire',
         'relationship_status' => 'Situation familiale', 'work_email' => 'E-mail professionnel', 'work_phone_number' => 'Téléphone professionnel'];

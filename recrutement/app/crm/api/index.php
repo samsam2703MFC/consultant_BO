@@ -10956,6 +10956,63 @@ try {
             'fiche' => $fiches[strtolower(trim((string) ($r['email'] ?? '')))] ?? null,
         ], $rows)]);
     }
+    /*
+     * Un lead relu chez Meta, pour le formulaire « Nouveau candidat » de
+     * l'écran Leads : ses coordonnées (même lecture que l'arrivée du lead,
+     * meta_lead_coord) et TOUTES ses réponses. C'est le seul endroit où se
+     * retrouvent les réponses d'un lead « sans e-mail » (pas de fiche, donc pas
+     * de note) — et l'adresse d'un formulaire qui la demandait par une question
+     * à lui. Ouvert à tout compte connecté, comme le reste du bloc Meta.
+     */
+    if ($method === 'GET' && $path === '/meta/lead') {
+        $id = preg_replace('/[^0-9]/', '', (string) ($_GET['id'] ?? ''));
+        if ($id === '') out(['ok' => false, 'error' => 'Lead inconnu.'], 400);
+        // Effacé à la demande de la personne (RGPD) : on ne va pas relire chez
+        // Meta ce que le CRM a promis d'oublier.
+        try {
+            $st = db()->prepare('SELECT status FROM fl_meta_leads WHERE leadgen_id = ?');
+            $st->execute([$id]);
+            if ((string) $st->fetchColumn() === 'efface') out(['ok' => false, 'error' => 'Lead effacé à la demande de la personne (RGPD).']);
+        } catch (Throwable $e) { /* journal absent : la lecture chez Meta décide */ }
+        $jeton = trim((string) setting('meta_page_token'));
+        if ($jeton === '') out(['ok' => false, 'error' => 'Jeton de la Page absent (Paramètres → Intégrations → Facebook).']);
+        $r = meta_graph('GET', $id, ['fields' => 'created_time,field_data,custom_disclaimer_responses'], $jeton);
+        if (!$r['ok']) out(['ok' => false, 'error' => mb_substr((string) $r['error'], 0, 400)]);
+        [$flat, $qa] = meta_lead_fields((array) ($r['data']['field_data'] ?? []));
+        $reponses = [];
+        foreach ($qa as [$k, $v]) if ($v !== '') $reponses[] = ['label' => meta_question_label($k), 'valeur' => $v];
+        foreach ((array) ($r['data']['custom_disclaimer_responses'] ?? []) as $cb) {
+            if (!is_array($cb) || empty($cb['checkbox_key'])) continue;
+            $reponses[] = ['label' => 'Case « ' . meta_question_label((string) $cb['checkbox_key']) . ' »', 'valeur' => !empty($cb['is_checked']) ? 'cochée' : 'non cochée'];
+        }
+        out(['ok' => true, 'coord' => meta_lead_coord($flat), 'reponses' => $reponses]);
+    }
+    /*
+     * Le journal suit la fiche quand son adresse vient d'ailleurs que de Meta :
+     * lead « sans e-mail » devenu candidat par le formulaire de l'écran Leads
+     * (il quitte « À rappeler »), adresse corrigée sur la fiche (la ligne la
+     * retrouve encore). Jamais sur une ligne effacée (RGPD).
+     */
+    if ($method === 'POST' && $path === '/meta/journal/lier') {
+        $b = body();
+        $id = preg_replace('/[^0-9]/', '', (string) ($b['leadId'] ?? ''));
+        $email = strtolower(trim((string) ($b['email'] ?? '')));
+        if ($id === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) out(['ok' => false, 'error' => 'Lead ou adresse invalide.'], 400);
+        try {
+            // `error` AVANT `status` : MySQL évalue les affectations dans
+            // l'ordre, la seconde lirait le statut déjà changé.
+            $st = db()->prepare("UPDATE fl_meta_leads
+                                    SET email = ?,
+                                        error = IF(status = 'sans_email', NULL, error),
+                                        status = IF(status = 'sans_email', 'ok', status)
+                                  WHERE leadgen_id = ? AND status <> 'efface'");
+            $st->execute([mb_substr($email, 0, 190), $id]);
+            out(['ok' => true, 'lie' => $st->rowCount() > 0]);
+        } catch (Throwable $e) {
+            error_log('meta journal lier: ' . $e->getMessage());
+            out(['ok' => false, 'error' => 'Journal illisible (base de données).'], 500);
+        }
+    }
     if ($method === 'POST' && $path === '/translate/lot') {
         $b = body();
         $lang = tr_lang($b['lang'] ?? 'fr');

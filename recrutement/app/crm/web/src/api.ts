@@ -2020,3 +2020,28 @@ export async function metaJournal(): Promise<MetaLeadLog[]> {
     return Array.isArray(d?.leads) ? d.leads : []
   } catch { return [] }
 }
+
+/** Un lead relu chez Meta : coordonnées (même lecture que son arrivée) et
+ *  toutes ses réponses — pour préremplir le formulaire « Nouveau candidat ». */
+export type MetaLeadDetail = {
+  ok: boolean; error?: string
+  coord?: { email: string; first: string; last: string; phone: string; ville: string; cp: string }
+  reponses?: { label: string; valeur: string }[]
+}
+export async function metaLead(id: string): Promise<MetaLeadDetail> {
+  try {
+    const r = await apiFetch('/meta/lead?' + new URLSearchParams({ id }).toString())
+    const d = await r.json().catch(() => null)
+    if (!d) return { ok: false, error: `Réponse illisible (HTTP ${r.status}).` }
+    return d as MetaLeadDetail
+  } catch { return { ok: false, error: 'Connexion impossible.' } }
+}
+/** Le journal suit l'adresse de la fiche (lead sans e-mail devenu candidat,
+ *  adresse corrigée). Sans effet sur une ligne effacée (RGPD). */
+export async function metaLierLead(leadId: string, email: string): Promise<boolean> {
+  try {
+    const r = await apiFetch('/meta/journal/lier', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ leadId, email }) })
+    const d = await r.json().catch(() => null)
+    return !!d?.ok
+  } catch { return false }
+}
