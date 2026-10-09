@@ -360,7 +360,8 @@
   jours après la connexion), pour ne jamais écrire à d'anciens leads avant que
   les formulaires soient validés. Il ne touche pas `meta_cron_last/_result`.
   · **Formulaires à valider** (`GET /meta/forms`, réglage `meta_forms` =
-  `{formId: {lang, oppId}}`) : par formulaire Meta, la **langue** (FR/NL/EN,
+  `{formId: {lang, oppId}}`) — section **repliée d'office** (client : « en
+  drop list ») ; son en-tête dit « N à valider » ou « ✓ tous validés » : par formulaire Meta, la **langue** (FR/NL/EN,
   « Langue de Meta » par défaut) et l'**emplacement** ; suggestion d'après le
   nom du formulaire (ville en mot entier), jamais retenue avant « Valider ».
   Pastilles « à valider » / « ✓ validé » / « modifié » ; « Tout valider »
@@ -1022,7 +1023,10 @@
   dans « 🌐 Traductions »), ancien corps gardé dans `etape1_corps_avant_2026_10`,
   `{acces_portail}` conservé s'il y était, `state_rev` avancé (un onglet ouvert
   recharge au lieu de réécrire l'ancien texte). L'objet de l'étape n'est pas
-  touché. On ne repasse jamais derrière une correction du client.
+  touché par cette reprise. On ne repasse jamais derrière une correction du client.
+- **Objet** choisi par le client : « Votre projet de boulangerie L’Atelier by… »
+  (`crm_etape1_objet_2026_10()`, drapeau `etape1_objet_2026_10`, ancien objet dans
+  `etape1_objet_avant_2026_10`, NL/EN en `ia` à relire).
 - **Annexes de l'étape 1 jointes à l'accusé automatique** :
   `first_stage_annexes()` (API franchise), même règle que l'e-mail d'étape du
   CRM (interrupteur `attach_stage_files`, fichier en base ou dans

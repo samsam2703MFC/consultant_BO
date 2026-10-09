@@ -6535,6 +6535,7 @@ function ensure_crm_marketing_schema(): void
     } catch (Throwable $e) { /* dégradation propre */ }
     campaigns_absorb_ad();
     crm_etape1_accuse_2026_10();
+    crm_etape1_objet_2026_10();
 
     // Colonnes candidat — ajout guardé (compatible MySQL 8 et MariaDB, qui
     // n'ont pas tous « ADD COLUMN IF NOT EXISTS »).
@@ -7551,6 +7552,34 @@ function crm_etape1_accuse_2026_10(): void
         setting_put('etape1_accuse_2026_10', '1');
         audit_log('stage1_email_2026_10', 'settings', 'Dossier reçu', ['acces_portail' => $acces !== '']);
     } catch (Throwable $e) { error_log('etape1_accuse_2026_10: ' . $e->getMessage()); }
+}
+
+/**
+ * Objet de l'e-mail « Dossier reçu », choisi par le client (oct. 2026) : il
+ * suit le texte de Pierre Boseret (intérêt pour le concept) au lieu de
+ * « Bonne réception de votre candidature ». Reprise UNIQUE (drapeau
+ * `etape1_objet_2026_10`), ancien objet gardé (`etape1_objet_avant_2026_10`),
+ * NL et EN en traduction automatique (`ia`, à relire), `state_rev` avancé.
+ */
+function crm_etape1_objet_2026_10(): void
+{
+    try {
+        if (setting('etape1_objet_2026_10') === '1') return;
+        $r = db()->query('SELECT id, email_subject FROM crm_stages ORDER BY position LIMIT 1')->fetch();
+        if (!$r) return;
+        $fr = 'Votre projet de boulangerie L’Atelier by…';
+        $avant = (string) ($r['email_subject'] ?? '');
+        if (trim($avant) !== $fr) {
+            if (setting('etape1_objet_avant_2026_10') === null) setting_put('etape1_objet_avant_2026_10', $avant);
+            db()->prepare('UPDATE crm_stages SET email_subject = ? WHERE id = ?')->execute([$fr, (int) $r['id']]);
+            crm_bump_state_rev();
+        }
+        $pdo = db();
+        if (!tr_lookup($pdo, $fr, 'nl')) tr_store($pdo, $fr, 'nl', 'Uw bakkerijproject met L’Atelier by…', 'ia');
+        if (!tr_lookup($pdo, $fr, 'en')) tr_store($pdo, $fr, 'en', 'Your bakery project with L’Atelier by…', 'ia');
+        setting_put('etape1_objet_2026_10', '1');
+        audit_log('stage1_subject_2026_10', 'settings', 'Dossier reçu', null);
+    } catch (Throwable $e) { error_log('etape1_objet_2026_10: ' . $e->getMessage()); }
 }
 
 /**

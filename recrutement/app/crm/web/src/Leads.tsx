@@ -7,8 +7,8 @@
  * Quatre blocs, du geste quotidien au geste unique :
  *  · « ↻ Rafraîchir » : le rattrapage horaire du cron, tout de suite (trois
  *    jours) — silencieux tant que le rattrapage automatique n'a pas démarré ;
- *  · « Formulaires à valider » : la langue et l'emplacement de chaque
- *    formulaire, ligne par ligne. Une suggestion n'est jamais enregistrée
+ *  · « Formulaires à valider » (repliée d'office, son en-tête dit combien
+ *    attendent) : la langue et l'emplacement de chaque formulaire, ligne par ligne. Une suggestion n'est jamais enregistrée
  *    d'office : elle attend « Valider » ;
  *  · « Derniers leads reçus » : le journal. Un clic déplie ce que la personne
  *    a répondu et ce que porte sa fiche (emplacement, e-mail, téléphone) ;
@@ -255,6 +255,9 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   // réglage) ; deux « Valider » en vol, le second pouvait effacer le premier.
   const [valide, setValide] = useState(false)
   const [msgForms, setMsgForms] = useState<{ ok: boolean; text: string } | null>(null)
+  // Section repliée d'office (demande client) : son en-tête dit seul s'il
+  // reste des formulaires à valider ; le tableau des leads remonte d'autant.
+  const [formsOuverts, setFormsOuverts] = useState(false)
   const choixRef = useRef(choix); choixRef.current = choix
   const toucheRef = useRef(touche); toucheRef.current = touche
 
@@ -753,10 +756,23 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
       {/* ---------- Formulaires à valider ---------- */}
       {configure && (
         <div style={card}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+          <button type="button" aria-expanded={formsOuverts} onClick={() => setFormsOuverts((o) => !o)}
+            style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+            <span aria-hidden style={{ flex: '0 0 auto', width: 14, color: '#8A847C', fontSize: '12px', transform: formsOuverts ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }}>▸</span>
+            <h2 style={{ ...titre, flex: '1 1 auto', minWidth: 0 }}>Formulaires à valider</h2>
+            {(() => {
+              if (erreurForms) return <span style={pill(120, '#FBEAEA', '#9B2C2C')}>lecture impossible</span>
+              if (!data || !lignes) return <span style={pill(120, '#F1ECE4', '#8A847C')}>lecture…</span>
+              const n = lignes.aValider.length
+              return n > 0
+                ? <span style={pill(120, STATUT_PILL.nouveau[1], STATUT_PILL.nouveau[2])}>{n} à valider</span>
+                : <span style={pill(120, STATUT_PILL.valide[1], STATUT_PILL.valide[2])}>✓ {data.forms.length ? 'tous validés' : 'aucun'}</span>
+            })()}
+          </button>
+          {formsOuverts && (<>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginTop: 10 }}>
             <div style={{ flex: '1 1 320px', minWidth: 0 }}>
-              <h2 style={titre}>Formulaires à valider</h2>
-              <p style={sousTitre}>Chaque lead prend la langue et l'emplacement de son formulaire. Une réponse du candidat à la question « Quel emplacement ? » l'emporte toujours. Rien n'est retenu avant « Valider ».</p>
+              <p style={{ ...sousTitre, margin: 0 }}>Chaque lead prend la langue et l'emplacement de son formulaire. Une réponse du candidat à la question « Quel emplacement ? » l'emporte toujours. Rien n'est retenu avant « Valider ».</p>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '0 0 auto' }}>
               <button type="button" style={mini} disabled={lecture || valide} onClick={() => void chargerFormulaires()}>{lecture ? 'Lecture chez Meta…' : 'Actualiser la liste'}</button>
@@ -805,6 +821,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
               )}
             </div>
           ))}
+          </>)}
         </div>
       )}
 

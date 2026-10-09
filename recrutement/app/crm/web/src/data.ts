@@ -213,7 +213,7 @@ export const PENDING_ZONE = 'En attente'
 export const AV = ['#8D1D2C', '#232220', '#7A2E4A', '#6b4420', '#3F5B4C']
 
 export const STAGES: Stage[] = [
-  { name: 'Dossier reçu', blocking: false, subject: 'Bonne réception de votre candidature',
+  { name: 'Dossier reçu', blocking: false, subject: 'Votre projet de boulangerie L’Atelier by…',
     body: "Bonjour {prenom},\n\nNous vous remercions pour l’intérêt que vous portez à notre concept de boulangerie « L’Atelier by… ». Nous sommes ravis d’apprendre que vous envisagez d’ouvrir votre propre boulangerie avec notre concept.\n\nComme nous envisageons de partager votre projet, et avant de vous contacter, nous vous demandons de répondre aux questions suivantes qui nous permettront de cerner vos ambitions :\n1. Quel âge avez-vous ?\n2. Quelle est votre situation professionnelle actuelle ?\n3. Êtes-vous ou avez-vous été indépendant ?\n4. Envisagez-vous d’exploiter votre business en famille ?\n5. Avez-vous une expérience managériale ?\n6. Quels sont les fonds propres dont vous disposez pour investir dans votre business ?\n\nLors de notre entretien, nous aurons l’occasion de parler de toutes les étapes et de préparer la suite de votre projet.\n\nDès votre retour de mail, nous vous rappelons.\nNous serons ravis de vous rencontrer par la suite.\n\n👉 Découvrir notre concept : https://franchise.atelierby.be/\n\nBien cordialement\n\nPierre Boseret\nChercheur de Franchisés talentueux pour L’Atelier by…",
     docs: [{ name: 'CV', required: true }, { name: 'Lettre de motivation', required: true }] },
   { name: 'Analyse & validation du dossier', blocking: true, subject: 'Votre dossier est validé',
