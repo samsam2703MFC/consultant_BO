@@ -567,7 +567,7 @@ export const simulerEffacement = (email: string, name: string) => effacementAppe
 export const effacerCandidat = (email: string, name: string) => effacementAppel('POST', email, name)
 
 export async function createCandidate(data: {
-  firstName: string; lastName: string; email?: string; phone?: string; postalCode?: string
+  firstName: string; lastName: string; email?: string; phone?: string; postalCode?: string; localite?: string
   leadStatus?: string; source?: string; campaignId?: number | null
   zone?: string; stageIdx?: number; notes?: string; createdAt?: string
   gender?: string; ageBracket?: string; priority?: string; lang?: 'fr' | 'nl' | 'en'

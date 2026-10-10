@@ -24,6 +24,36 @@
   la pastille de questionnaire). Il vivait dans l'ancien tableau « Candidats
   par emplacement » ; retiré avec lui, il serait sorti du CRM sans bruit.
 
+## Localité et province (à côté du code postal)
+
+- Demande client (oct. 2026) : « en plus du code postal, la localité et la
+  province ». Table **bpost** (liste officielle « Localités par code postal »,
+  2025) mise en forme par `tools/cp-belgique.py` → `cpBelgique.data.ts`
+  (GÉNÉRÉ, ne pas éditer ; ~46 Ko, **chargé à la demande** : morceau séparé,
+  `useTableCp()`). Règles dans `cpBelgique.ts` : `lieuDeVie`, `localiteDuCp`,
+  `localiteAEnregistrer`.
+- **Province = déduite du code postal, jamais saisie ni stockée.** Côté
+  serveur `be_province()` (tranches) dit la même chose — seule exception dans
+  la liste bpost : 2070 (Zwijndrecht/Burcht, Flandre-Orientale depuis la
+  fusion de 2025), traitée des deux côtés.
+- **Localité** : `crm_candidates.localite` (VARCHAR 80, auto-migration),
+  choisie parmi celles du code (1480 = Clabecq, Oisquercq, Saintes, Tubize ;
+  liste « Localité — Commune »). Vide = celle que le code désigne seul (la
+  commune quand il en couvre plusieurs) : une fiche qui n'a qu'un CP affiche
+  déjà « 1480 Tubize · Brabant wallon ». Code inconnu ou étranger : saisie
+  libre, pas de province. Changer le CP efface une localité qui n'en est pas.
+  Aller-retour `read_state`/`write_state` : **clé absente = conservée**.
+- Un seul jeu de champs, `ChampLocalite` / `ChampProvince`
+  (`ChampLocalite.tsx`) : formulaire « Nouveau candidat / Compléter la fiche »
+  (sous E-mail · Téléphone · CP ; prérempli par la ville du formulaire Meta,
+  « ↙ repris ») et onglet Profil de la fiche. Lead Meta : la ville du profil
+  (`meta_lead_coord` → `ville`) devient la localité d'une fiche NOUVELLE
+  (`fl_enregistrer_lead`, colonne `localite`).
+- Noms : bpost nomme Bruxelles et les communes wallonnes à facilités ou
+  germanophones en néerlandais/allemand (Moeskroen, Edingen, Weismes,
+  Sankt-Vith…) — le script les remet en français ; la Flandre garde ses noms
+  officiels. Relancer le script quand bpost publie une nouvelle liste.
+
 ## Emplacement d'un candidat (socle du wizard)
 
 - Un candidat ne vise **qu'un seul** emplacement (décision client) : une colonne
@@ -466,9 +496,11 @@
   tableau monday.com du client** (capture, oct. 2026) : un groupe par
   CAMPAGNE (à défaut « Formulaire « … » », sinon « Sans campagne »), en-tête
   de colonnes, puis des colonnes FIXES (`COL`) Rempli le · Nom complet
-  (plateforme et formulaire en petit) · **Téléphone · Mail · CP** ·
-  Emplacement · Statut. Coordonnées = le journal (ce que Meta a donné), sinon
-  la fiche ; CP = la fiche, sinon la réponse « Code postal » (`cpDesReponses`).
+  (plateforme et formulaire en petit) · **Téléphone · Mail · CP · Localité**
+  (province en petit dessous, 150 px) · Emplacement · Statut. Coordonnées = le
+  journal (ce que Meta a donné), sinon la fiche ; CP = la fiche, sinon la
+  réponse « Code postal » (`cpDesReponses`) ; localité/province : voir
+  « Localité et province ». L'export CSV a les colonnes Localité et Province.
   La raison d'un « sans e-mail » / d'une erreur est dans la ligne DÉPLIÉE (elle
   noyait le tableau). Les pierres tombales RGPD (`efface`) ne s'affichent pas.
   Sous 900 px : en-tête masqué, colonnes repliées sous le nom.

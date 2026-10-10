@@ -32,6 +32,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { metaSync, metaJournalComplet, metaRelire, metaForms, metaFichier, metaDiagnostic, type MetaDiagnostic, lireFichierLeads, type MetaFichierBilan, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement, type MetaRelecture } from './api'
 import { PENDING_ZONE, type Candidate } from './data'
+import { useTableCp, lieuDeVie, lieuDeVieTexte } from './cpBelgique'
 
 /** Emplacement qu'on peut donner à un lead : actif (ni archivé ni attribué). */
 export type LieuActif = { id: number; label: string; city: string; spot: string }
@@ -139,7 +140,7 @@ const COORD_EXPORT = new Set(['Nom complet', 'Prénom', 'Nom', 'E-mail', 'Télé
 const cpDesReponses = (rs: { label: string; valeur: string }[] | null | undefined) =>
   (rs ?? []).find((r) => /code.?postal|postcode|postnummer|zip/i.test(r.label) && /^\s*\d{4,5}\s*$/.test(r.valeur))?.valeur.trim() ?? ''
 /** Largeurs des colonnes du tableau des leads (fixes : les lignes restent alignées). */
-const COL = { tel: 132, mail: 220, cp: 52, lieu: 140 }
+const COL = { tel: 132, mail: 200, cp: 150, lieu: 140 }
 
 /**
  * Où en est un formulaire :
@@ -181,6 +182,8 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
    *  le journal se relit (la ligne retrouve sa fiche). */
   version?: number
 }) {
+  // Code postal → localité et province (liste bpost, chargée à la demande).
+  const tableCp = useTableCp()
   const configure = !!settings.metaConfigured
   const rattrapageOuvert = !!settings.metaCronOuvert
 
@@ -510,14 +513,16 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   const exporter = () => {
     const questions: string[] = []
     for (const l of affiches) for (const r of l.reponses ?? []) if (!COORD_EXPORT.has(r.label) && !questions.includes(r.label)) questions.push(r.label)
-    const tete = ['Rempli le', 'Reçu le', 'Plateforme', 'Formulaire', 'Campagne', 'Nom', 'E-mail', 'Téléphone', 'Code postal', 'Statut', 'Fiche', 'Emplacement', ...questions]
+    const tete = ['Rempli le', 'Reçu le', 'Plateforme', 'Formulaire', 'Campagne', 'Nom', 'E-mail', 'Téléphone', 'Code postal', 'Localité', 'Province', 'Statut', 'Fiche', 'Emplacement', ...questions]
     const lignes = affiches.map((l) => {
       const c = ficheDe(l)
       const rep = new Map((l.reponses ?? []).map((r) => [r.label, r.valeur]))
       const lieu = c ? lieuDe(c.oppId)?.label ?? (c.zone && c.zone !== PENDING_ZONE ? c.zone : '') : l.fiche?.zone ?? ''
+      const cp = (c?.postalCode || '').trim() || cpDesReponses(l.reponses)
+      const vie = lieuDeVie(tableCp, cp, c?.localite)
       return [(l.createdTime || '').slice(0, 16), (l.receivedAt || '').slice(0, 16),
         /insta/i.test(l.platform) ? 'Instagram' : /face|fb/i.test(l.platform) ? 'Facebook' : l.platform,
-        l.form, l.campaign, c?.name || l.name, l.email || c?.email || '', l.phone || c?.phone || '', (c?.postalCode || '').trim() || cpDesReponses(l.reponses),
+        l.form, l.campaign, c?.name || l.name, l.email || c?.email || '', l.phone || c?.phone || '', cp, vie.localite, vie.province,
         (META_STATUT[l.status] ?? [l.status])[0], c?.name ?? l.fiche?.name ?? '', lieu,
         ...questions.map((q) => rep.get(q) ?? '')]
     })
@@ -637,7 +642,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           {ligne('📍', c.oppId != null ? libelle : '', c.oppId != null ? 'emplacement plus actif' : libelle ? `À rattacher — ${libelle}` : 'À rattacher')}
           {ligne('✉️', (c.email || '').trim(), 'e-mail manquant')}
           {ligne('📞', (c.phone || '').trim(), 'téléphone manquant')}
-          {ligne('🏷', (c.postalCode || '').trim() ? `CP ${c.postalCode}` : '', 'code postal manquant')}
+          {ligne('🏷', (c.postalCode || '').trim() ? lieuDeVieTexte(tableCp, c.postalCode, c.localite) : '', 'code postal manquant')}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
             <button type="button" style={{ ...primary, padding: '8px 16px', fontSize: '12.5px' }}
               onClick={() => onFormulaire(l, c, notes, suggestions(l, notes, lieux).map((o) => o.label))}>Compléter la fiche →</button>
@@ -970,7 +975,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
                 <span className="crm-lrow-cols" style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '0 0 auto' }}>
                   <span style={{ flex: '0 0 auto', width: COL.tel }}>Téléphone</span>
                   <span style={{ flex: '0 0 auto', width: COL.mail }}>Mail</span>
-                  <span style={{ flex: '0 0 auto', width: COL.cp }}>CP</span>
+                  <span style={{ flex: '0 0 auto', width: COL.cp }}>CP · Localité</span>
                   <span style={{ flex: '0 0 auto', width: COL.lieu }}>Emplacement</span>
                 </span>
                 <span style={{ flex: '0 0 auto', width: 104, textAlign: 'center' }}>Statut</span>
@@ -1000,6 +1005,8 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
                 const mail = (l.email || c?.email || '').trim()
                 const tel = (l.phone || c?.phone || '').trim()
                 const cp = (c?.postalCode || '').trim() || cpDesReponses(l.reponses)
+                // Localité choisie sur la fiche, sinon celle du code postal ; province déduite.
+                const vie = lieuDeVie(tableCp, cp, c?.localite)
                 const cel: React.CSSProperties = { flex: '0 0 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
                 return (
                   <div key={l.id} style={{ borderBottom: '1px solid rgba(35,34,32,.05)' }}>
@@ -1027,7 +1034,13 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
                       <span title={mail || undefined} style={{ ...cel, width: COL.mail, color: mail ? '#2E5E8C' : sansEmail ? '#9B2C2C' : '#CFC8BC' }}>
                         {mail ? <a href={`mailto:${mail}`} onClick={(e) => e.stopPropagation()} style={{ color: 'inherit', textDecoration: 'none' }}>{mail}</a> : sansEmail ? 'sans e-mail' : '—'}
                       </span>
-                      <span style={{ ...cel, width: COL.cp, color: cp ? '#232220' : '#CFC8BC', fontVariantNumeric: 'tabular-nums' }}>{cp || '—'}</span>
+                      <span title={[cp, vie.localite, vie.commune ? `(commune de ${vie.commune})` : '', vie.province].filter(Boolean).join(' · ') || undefined}
+                        style={{ ...cel, width: COL.cp, color: cp || vie.localite ? '#232220' : '#CFC8BC' }}>
+                        <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {cp ? <span style={{ fontVariantNumeric: 'tabular-nums' }}>{cp}</span> : null}{cp && vie.localite ? ' ' : ''}{vie.localite}{!cp && !vie.localite ? '—' : ''}
+                        </span>
+                        {vie.province ? <span style={{ display: 'block', fontSize: '11px', color: '#8A847C', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vie.province}</span> : null}
+                      </span>
                       {/* Emplacement de la fiche — « À rattacher » dans la même
                           colonne fixe, pour que les lignes restent alignées. */}
                       {aLier

@@ -72,6 +72,10 @@ export type Candidate = {
   portal?: PortalProfile | null
   // Saisie manuelle & rattachement marketing (module Analyse).
   firstName?: string; lastName?: string; phone?: string; postalCode?: string
+  /** Localité (commune ou section) choisie parmi celles du code postal —
+   *  la province, elle, se déduit du code (cpBelgique.ts). Absente = le
+   *  serveur conserve celle qu'il a. */
+  localite?: string
   leadStatus?: string; source?: string; campaignId?: number | null
   manual?: boolean; notesText?: string; createdBy?: string; createdAt?: string
   // Badges de fraîcheur : date de la dernière validation d'étape (absente = jamais).

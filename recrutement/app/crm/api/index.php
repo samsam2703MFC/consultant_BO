@@ -6612,6 +6612,10 @@ function ensure_crm_marketing_schema(): void
         'last_name'   => "ADD COLUMN last_name   VARCHAR(120) NOT NULL DEFAULT ''",
         'phone'       => "ADD COLUMN phone       VARCHAR(60)  NOT NULL DEFAULT ''",
         'postal_code' => "ADD COLUMN postal_code VARCHAR(12) NOT NULL DEFAULT ''",
+        // Localité choisie parmi celles du code postal (fiche, formulaire
+        // « Nouveau candidat ») ou ville d'un formulaire Meta. La province ne
+        // se stocke pas : elle se déduit du code postal (be_province).
+        'localite'    => "ADD COLUMN localite    VARCHAR(80)  NOT NULL DEFAULT ''",
         'lead_status' => "ADD COLUMN lead_status VARCHAR(60)  NOT NULL DEFAULT ''",
         'source'      => "ADD COLUMN source      VARCHAR(120) NOT NULL DEFAULT ''",
         'campaign_id' => 'ADD COLUMN campaign_id INT UNSIGNED NULL',
@@ -7427,8 +7431,8 @@ function create_manual_candidate($b): array
     $st = db()->prepare('INSERT INTO crm_candidates
         (position,name,email,zone,opp_id,stage_idx,waiting,updated_label,closed,closure_note,closure_reason,closed_date,
          first_name,last_name,phone,postal_code,lead_status,source,campaign_id,is_manual,notes_text,created_by,created_at,
-         gender,age_bracket,priority,person_status,converted_at,converted_by,lang)
-        VALUES (?,?,?,?,?,?,0,?,0,\'\',NULL,\'\',?,?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?)');
+         gender,age_bracket,priority,person_status,converted_at,converted_by,lang,localite)
+        VALUES (?,?,?,?,?,?,0,?,0,\'\',NULL,\'\',?,?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?,?)');
     $createdAt = crm_datetime_or_now($b['createdAt'] ?? null);
     $zoneSaisie = mb_substr(trim((string) ($b['zone'] ?? '')), 0, 160);
     $st->execute([
@@ -7458,6 +7462,7 @@ function create_manual_candidate($b): array
         $bornCandidat ? $createdAt : null,
         $bornCandidat ? mb_substr((string) ($u['name'] ?? ''), 0, 160) : '',
         tr_lang($b['lang'] ?? 'fr'),
+        mb_substr(trim((string) ($b['localite'] ?? '')), 0, 80),
     ]);
     $id = (int) db()->lastInsertId();
     $r = db()->query('SELECT * FROM crm_candidates WHERE id = ' . $id)->fetch();
@@ -7479,7 +7484,7 @@ function create_manual_candidate($b): array
         'docState' => (object) [], 'notes' => [],
         'closed' => false, 'closureNote' => '', 'closureReason' => '', 'closedDate' => '',
         'firstName' => (string) $r['first_name'], 'lastName' => (string) $r['last_name'],
-        'phone' => (string) $r['phone'], 'postalCode' => (string) ($r['postal_code'] ?? ''), 'leadStatus' => (string) $r['lead_status'],
+        'phone' => (string) $r['phone'], 'postalCode' => (string) ($r['postal_code'] ?? ''), 'localite' => (string) ($r['localite'] ?? ''), 'leadStatus' => (string) $r['lead_status'],
         'source' => (string) $r['source'],
         'campaignId' => $r['campaign_id'] !== null ? (int) $r['campaign_id'] : null,
         'manual' => true, 'notesText' => (string) ($r['notes_text'] ?? ''),
@@ -8049,6 +8054,10 @@ function geo_lookup(string $q, bool $live, ?bool &$wasLive = null, ?bool &$panne
 function be_province(string $zip): string
 {
     $n = (int) preg_replace('/\D/', '', $zip);
+    // Fusion de 2025 : Zwijndrecht/Burcht (2070) rejoint Beveren-Kruibeke-
+    // Zwijndrecht, en Flandre-Orientale. Seule exception aux tranches dans la
+    // liste bpost — la même que lit le CRM (cpBelgique.data.ts).
+    if ($n === 2070) return 'Flandre-Orientale';
     if ($n >= 1000 && $n <= 1299) return 'Bruxelles-Capitale';
     if ($n >= 1300 && $n <= 1499) return 'Brabant wallon';
     if (($n >= 1500 && $n <= 1999) || ($n >= 3000 && $n <= 3499)) return 'Brabant flamand';
@@ -12746,6 +12755,7 @@ function read_state(): array
             'manual'     => (bool) ($c['is_manual'] ?? 0),
             'notesText'  => (string) ($c['notes_text'] ?? ''),
             'postalCode' => (string) ($c['postal_code'] ?? ''),
+            'localite'   => (string) ($c['localite'] ?? ''),
             'createdBy'  => (string) ($c['created_by'] ?? ''),
             'createdAt'  => (string) ($c['created_at'] ?? ''),
             // Badges de fraîcheur : dernière validation d'étape (vide = jamais).
@@ -12830,7 +12840,7 @@ function write_state(array $st): int
         }
         $bascIdx = crm_bascule_idx();
         $statusBefore = [];   // clé d'identité (e-mail sinon nom) → ligne d'avant
-        foreach ($pdo->query('SELECT email,name,stage_idx,person_status,converted_at,converted_by,opp_id,lang FROM crm_candidates')->fetchAll() as $r) {
+        foreach ($pdo->query('SELECT email,name,stage_idx,person_status,converted_at,converted_by,opp_id,lang,localite FROM crm_candidates')->fetchAll() as $r) {
             $statusBefore[crm_person_key($r['email'] ?? '', $r['name'] ?? '')] = $r;
         }
 
@@ -12907,7 +12917,7 @@ function write_state(array $st): int
         // compteur « nouveaux candidats » de la PWA propriétaire.
         // Colonnes des fiches, dans l'ordre : sert à la fois à insérer, à
         // mettre à jour, et à comparer l'entrant à l'existant.
-        $CC = ['position','name','email','zone','opp_id','stage_idx','waiting','updated_label','closed','closure_note','closure_reason','closed_date','first_name','last_name','phone','postal_code','lead_status','source','campaign_id','is_manual','notes_text','created_by','closed_stage_idx','closed_by','created_at','stage_changed_at','gender','age_bracket','priority','last_activity_at','auto_archived','person_status','converted_at','converted_by','lang'];
+        $CC = ['position','name','email','zone','opp_id','stage_idx','waiting','updated_label','closed','closure_note','closure_reason','closed_date','first_name','last_name','phone','postal_code','lead_status','source','campaign_id','is_manual','notes_text','created_by','closed_stage_idx','closed_by','created_at','stage_changed_at','gender','age_bracket','priority','last_activity_at','auto_archived','person_status','converted_at','converted_by','lang','localite'];
         $insCand = $pdo->prepare('INSERT INTO crm_candidates (' . implode(',', $CC) . ') VALUES (' . implode(',', array_fill(0, count($CC), '?')) . ')');
         $updCand = $pdo->prepare('UPDATE crm_candidates SET ' . implode(', ', array_map(fn ($c) => $c . ' = ?', $CC)) . ' WHERE id = ?');
         // NULL et '' se ressemblent trop pour être comparés tels quels : on
@@ -12999,6 +13009,9 @@ function write_state(array $st): int
                 // celle d'avant (posée peut-être par l'espace candidat ou la page
                 // franchise), jamais un retour silencieux au français.
                 array_key_exists('lang', $c) ? tr_lang($c['lang']) : tr_lang($prev['lang'] ?? 'fr'),
+                // Localité : clé absente = celle d'avant (un onglet chargé avant
+                // la colonne, ou la ville posée par un formulaire Meta).
+                mb_substr(trim((string) (array_key_exists('localite', $c) ? ($c['localite'] ?? '') : ($prev['localite'] ?? ''))), 0, 80),
             ];
 
             // Les annotations et documents entrants, mis en forme une fois :

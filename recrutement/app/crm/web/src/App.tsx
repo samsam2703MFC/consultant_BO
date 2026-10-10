@@ -42,6 +42,8 @@ import Consultants from './Consultants'
 import Implantations from './Implantations'
 import EcrireGroupe from './EcrireGroupe'
 import EffacerCandidat from './EffacerCandidat'
+import { ChampLocalite, ChampProvince } from './ChampLocalite'
+import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } from './cpBelgique'
 import RetenirCandidat from './RetenirCandidat'
 
 const ACCENT = '#8D1D2C'
@@ -304,7 +306,7 @@ const oppName = (o: { city: string; spot: string }) => ((o.spot || '').trim() ? 
 const zoneKey = (z: string) => (z || '').trim().replace(/\s*[—–-]\s*$/, '').toLowerCase()
 /** Ce que saisit le formulaire « Nouveau candidat » (création ou complément). */
 type ValeursCandidat = {
-  firstName: string; lastName: string; email: string; phone: string; postalCode: string
+  firstName: string; lastName: string; email: string; phone: string; postalCode: string; localite: string
   zone: string; source: string; campaignId: number | null; gender: string; ageBracket: string; lang: Lang; notes: string
 }
 /**
@@ -425,6 +427,8 @@ export default function App() {
   const [addOpen, setAddOpen] = useState(false)
   /** Formulaire « Nouveau candidat » ouvert depuis l'écran Leads (prérempli). */
   const [formLead, setFormLead] = useState<LeadPourFormulaire | null>(null)
+  // Codes postaux belges (localité, province) : chargés à la première fiche ou au premier formulaire.
+  const tableCp = useTableCp()
   /** Fait relire le journal de l'écran Leads (fiche créée ou adresse changée). */
   const [journalTick, setJournalTick] = useState(0)
   /** Bascule contact → candidat qui vient d'avoir lieu : annonce le changement
@@ -1166,6 +1170,7 @@ export default function App() {
         email: (fiche?.email || l.email || '').trim(),
         phone: (fiche?.phone || l.phone || '').trim(),
         postalCode: (fiche?.postalCode || '').trim(),
+        localite: (fiche?.localite || '').trim(),
         zone: lieu ? oppName(lieu) : fiche && fiche.zone.trim() && fiche.zone !== PENDING_ZONE ? fiche.zone.trim() : '',
         source: (fiche?.source || '').trim() || plateforme,
         campaignId: fiche ? fiche.campaignId ?? null : (l.campaign.trim() ? campaigns.find((k) => k.name.trim() === l.campaign.trim())?.id ?? null : null),
@@ -1210,6 +1215,7 @@ export default function App() {
       return {
         candidates: st.candidates.map((x, j) => (j !== i ? x : {
           ...x, name: nom, firstName: prenom, lastName: nomFam, email: em, phone: v.phone.trim(), postalCode: v.postalCode.trim(),
+          localite: v.localite.trim(),
           source: v.source.trim(), campaignId: v.campaignId, gender: v.gender as Candidate['gender'], ageBracket: v.ageBracket, lang: v.lang,
           // Vide = « En attente » ; un emplacement actif = libellé ET opp_id ;
           // un ancien libellé gardé tel quel = rien ne bouge.
@@ -3281,7 +3287,23 @@ export default function App() {
                           </div>
                           <div>
                             <label style={coordLbl}><Pin sm />Code postal</label>
-                            <input className="crm-in" style={coordIn} value={w.postalCode ?? ''} onChange={(e) => patchCand((c) => { c.postalCode = e.target.value })} placeholder="1435" inputMode="numeric" maxLength={12} />
+                            <input className="crm-in" style={coordIn} value={w.postalCode ?? ''} placeholder="1435" inputMode="numeric" maxLength={12}
+                              onChange={(e) => patchCand((c) => {
+                                c.postalCode = e.target.value
+                                // Une localité qui n'est pas de ce code postal laisse place à la sienne.
+                                const i = infoCp(tableCp, c.postalCode)
+                                if (i && (c.localite || '').trim() && !localiteDuCp(i, c.localite)) c.localite = ''
+                              })} />
+                          </div>
+                          {/* Localité (parmi celles du code postal) et province (déduite). */}
+                          <div>
+                            <label style={coordLbl}>Localité</label>
+                            <ChampLocalite table={tableCp} cp={w.postalCode ?? ''} value={w.localite ?? ''} style={coordIn}
+                              onChange={(v) => patchCand((c) => { c.localite = v })} />
+                          </div>
+                          <div>
+                            <label style={coordLbl}>Province</label>
+                            <ChampProvince cp={w.postalCode ?? ''} province={lieuDeVie(tableCp, w.postalCode, w.localite).province} style={coordIn} />
                           </div>
                           {/* Profil : sexe + tranche d'âge — badges à sélection unique
                               (re-cliquer désélectionne), alignés sur leur propre ligne. */}
@@ -4310,6 +4332,14 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
   const [email, setEmail] = useState(ini.email ?? '')
   const [phone, setPhone] = useState(ini.phone ?? '')
   const [postalCode, setPostalCode] = useState(ini.postalCode ?? '')
+  const [localite, setLocalite] = useState(ini.localite ?? '')
+  const tableCp = useTableCp()
+  // Une localité qui n'est pas de ce code postal laisse place à la sienne.
+  const changerCp = (v: string) => {
+    setPostalCode(v)
+    const i = infoCp(tableCp, v)
+    if (i && localite.trim() && !localiteDuCp(i, localite)) setLocalite('')
+  }
   const [zone, setZone] = useState(ini.zone ?? '')
   const [source, setSource] = useState(ini.source ?? '')
   const [campaignId, setCampaignId] = useState<string>(ini.campaignId != null ? String(ini.campaignId) : '')
@@ -4328,7 +4358,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
    */
   const [meta, setMeta] = useState<MetaLeadDetail | null>(null)
   const [repris, setRepris] = useState<Set<string>>(new Set())
-  const valeurs = useRef({ firstName, lastName, email, phone, postalCode }); valeurs.current = { firstName, lastName, email, phone, postalCode }
+  const valeurs = useRef({ firstName, lastName, email, phone, postalCode, localite }); valeurs.current = { firstName, lastName, email, phone, postalCode, localite }
   useEffect(() => {
     if (!lead) return
     let vivant = true
@@ -4345,6 +4375,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
       if (!co.email && co.emailBrut && !v.email.trim()) { setEmail(co.emailBrut); pris.add('emailBrut') }
       remplir('phone', co.phone, setPhone)
       remplir('postalCode', co.cp, setPostalCode)
+      remplir('localite', co.ville, setLocalite)
       setRepris(pris)
       // Fiche CRÉÉE ici (lead sans e-mail) : ses réponses n'existent nulle part
       // dans le CRM — elles partent dans la note de la fiche, comme à l'arrivée
@@ -4384,7 +4415,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
     if (completer && onCompleted) {
       setBusy(true); setErr('')
       const raison = await onCompleted({
-        firstName, lastName, email, phone, postalCode, zone, source,
+        firstName, lastName, email, phone, postalCode, localite: localiteAEnregistrer(tableCp, postalCode, localite), zone, source,
         campaignId: campaignId ? Number(campaignId) : null, gender, ageBracket, lang, notes,
       })
       setBusy(false)
@@ -4399,7 +4430,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
     // Étape 0 imposée + date d'encodage côté serveur (createdAt non transmis).
     const c = await createCandidate({
       firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim(), phone: phone.trim(),
-      postalCode: postalCode.trim(),
+      postalCode: postalCode.trim(), localite: localiteAEnregistrer(tableCp, postalCode, localite),
       source: source.trim(), campaignId: campaignId ? Number(campaignId) : null,
       // Localisation facultative : « En attente » tant qu'elle n'est pas décidée.
       zone: zone.trim(), stageIdx: 0, notes: notes.trim(),
@@ -4463,7 +4494,12 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
           <div style={{ display: step === 0 ? 'flex' : 'none', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>E-mail</label><input className="crm-in" type="email" style={field} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="marie.dupont@email.be" /><Repris champ="email" />{repris.has('emailBrut') && <span style={{ display: 'block', fontSize: '11px', color: '#9B2C2C', marginTop: 4 }}>Tapée ainsi dans le formulaire {lead?.plateforme} : ce n'est pas une adresse valide — corrigez-la.</span>}{lead && !lead.fiche && !email.trim() && <span style={{ display: 'block', fontSize: '11px', color: '#9A5B00', marginTop: 4 }}>À demander au téléphone : sans e-mail, aucune étape ne peut lui être envoyée.</span>}</div>
             <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Téléphone</label><input className="crm-in" style={field} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+32 4 …" /><Repris champ="phone" /></div>
-            <div style={{ flex: '0 1 130px', minWidth: 110 }}><label style={lbl}>Code postal</label><input className="crm-in" inputMode="numeric" maxLength={12} style={field} value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="1435" /><Repris champ="postalCode" /></div>
+            <div style={{ flex: '0 1 130px', minWidth: 110 }}><label style={lbl}>Code postal</label><input className="crm-in" inputMode="numeric" maxLength={12} style={field} value={postalCode} onChange={(e) => changerCp(e.target.value)} placeholder="1435" /><Repris champ="postalCode" /></div>
+          </div>
+          {/* Localité (parmi celles du code postal) et province (déduite du code). */}
+          <div style={{ display: step === 0 ? 'flex' : 'none', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Localité</label><ChampLocalite table={tableCp} cp={postalCode} value={localite} onChange={setLocalite} style={field} /><Repris champ="localite" /></div>
+            <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Province</label><ChampProvince cp={postalCode} province={lieuDeVie(tableCp, postalCode, localite).province} style={field} /></div>
           </div>
           <div style={{ display: step === 0 ? 'block' : 'none' }}>
             <label style={lbl}>Langue du candidat</label>

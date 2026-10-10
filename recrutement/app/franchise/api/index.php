@@ -1741,7 +1741,9 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
         // posé par fl_enregistrer_lead() s'il est encore libre, jamais d'ici
         // (il a pu être attribué entre-temps).
         'crm' => ['phone' => $phone, 'first_name' => $first, 'last_name' => $last, 'source' => $plateforme, 'campaign_id' => $campId,
-            'opp_id' => $deCampagne || $deFormulaire ? null : $oppId, 'postal_code' => $cp !== '' ? mb_substr($cp, 0, 12) : null],
+            'opp_id' => $deCampagne || $deFormulaire ? null : $oppId, 'postal_code' => $cp !== '' ? mb_substr($cp, 0, 12) : null,
+            // Ville du profil Meta → localité de la fiche (le CRM en déduit la province).
+            'localite' => $ville !== '' ? mb_substr($ville, 0, 80) : null],
     ]);
     if ($res === null) return $fin('erreur', $journal + ['error' => "Enregistrement impossible (base de données) — sera retenté au prochain rattrapage."]);
     return $fin($res['crmExisting'] ? 'existant' : 'ok', $journal + ['error' => null]);
@@ -2217,7 +2219,7 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
             // suivie par l'équipe garde ses réglages. Chaque colonne pour son
             // compte : une colonne absente (refusée dès la préparation) ne fait
             // rien perdre et n'annule pas la transaction.
-            foreach (['phone', 'first_name', 'last_name', 'source', 'campaign_id', 'opp_id', 'postal_code'] as $col) {
+            foreach (['phone', 'first_name', 'last_name', 'source', 'campaign_id', 'opp_id', 'postal_code', 'localite'] as $col) {
                 if (!array_key_exists($col, $colonnes) || $colonnes[$col] === null || $colonnes[$col] === '') continue;
                 try { $pdo->prepare("UPDATE crm_candidates SET $col = ? WHERE id = ?")->execute([$colonnes[$col], $cid]); }
                 catch (Throwable $e) { error_log("lead crm $col: " . $e->getMessage()); }
