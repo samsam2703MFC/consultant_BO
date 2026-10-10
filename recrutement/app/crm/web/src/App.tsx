@@ -10,7 +10,7 @@ import { dueLabel } from './Priority'
 import { ChoixLangue, LANGS, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
 import { TraductionsModele } from './Traductions'
 import { VueCarte, type Lieu } from './LieuxVues'
-import { ParcoursLigne } from './ParcoursLigne'
+import { ListeParcours } from './ParcoursListe'
 import { FicheCandidat } from './FicheCandidat'
 import { ReconcileBlock } from './ReconcileBlock'
 import { PhasesBlock } from './PhasesBlock'
@@ -2030,7 +2030,7 @@ export default function App() {
                   <p style={eyebrow}>Candidats</p>
                   <h1 style={h1}>{lignes.length} {portee === 'atraiter' ? (lignes.length > 1 ? 'dossiers à traiter' : 'dossier à traiter') : portee === 'dormants' ? (lignes.length > 1 ? 'dossiers dormants' : 'dossier dormant') : portee === 'arretes' ? (lignes.length > 1 ? 'dossiers arrêtés' : 'dossier arrêté') : portee === 'tous' ? 'parcours' : 'parcours en cours'}</h1>
                   <p style={{ fontSize: '13px', color: '#8A847C', margin: '6px 0 0', lineHeight: 1.6 }}>
-                    Une ligne = un parcours. Le point plein dit où on en est ; cliquez n'importe où sur la ligne.
+                    Une ligne = un parcours, rangés par emplacement. Cliquez une ligne pour ouvrir la fiche.
                   </p>
                   {/* Le périmètre AVANT le tri : sur dix contacts, huit ne
                       donnent jamais suite. Les garder dans la même liste que
@@ -2168,98 +2168,52 @@ export default function App() {
               {lignes.length === 0 && (
                 <div style={{ fontSize: '13px', color: '#8A847C' }}>{cherche.trim() ? `Aucun dossier ne correspond à « ${cherche.trim()} » dans cette liste.` : portee === 'atraiter' ? 'Rien à traiter — tout est à jour.' : portee === 'arretes' ? 'Aucun dossier arrêté.' : 'Aucun parcours en cours.'}</div>
               )}
-              {lignes.map(({ c, idx, motif }) => (
-                <button key={idx} onClick={() => ouvrirParcours(idx)} className="crm-prow"
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 20, width: '100%', textAlign: 'left',
-                    background: '#fff', border: '1px solid rgba(35,34,32,.11)', borderRadius: 14,
-                    padding: '14px 18px', marginBottom: 9, cursor: 'pointer', fontFamily: 'inherit', color: 'inherit',
-                  }}>
-                  <span className="crm-prow-nom" style={{ flex: '0 0 190px', minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: '14.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
-                    <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.zone || 'En attente'}</span>
-                  </span>
-                  {/* Pourquoi ce dossier attend un geste (« À traiter ») : UN
-                      badge, dans SA colonne de largeur fixe, présente sur
-                      toutes les lignes et dans tous les périmètres — vide
-                      quand il n'y a rien à faire — pour que noms, badges et
-                      pastilles restent alignés d'une ligne à l'autre. */}
-                  <span style={{ flex: '0 0 auto', width: MOTIF_COL, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {motif && (() => {
-                      const b = MOTIF_BADGE[motif]
-                      const r = prochainRappel.get(c.name)
-                      const st = s.stages[clamp(c.stageIdx, s.stages.length)]
-                      // « Rappel » couvre l'échu ET celui de ce soir. Un rappel
-                      // de 17 h vu à 9 h n'est pas « échu » : la colonne Rappel
-                      // de la même ligne le dit à l'heure, pas « en retard ».
-                      // Le badge dit donc l'heure tant qu'elle n'est pas passée
-                      // — même horloge que la colonne et que la file.
-                      const du = r ? new Date(r.dueAt.replace(' ', 'T')) : null
-                      const echu = !!du && du.getTime() < horloge
-                      const label = motif === 'rappel' && du && !echu
-                        ? `Rappel ${du.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}`
-                        : b.label
-                      const aide = motif === 'nouveau' ? `Nouveau lead à appeler — ${origineLead(c)}, arrivé ${ilYa(arriveeLead(c), horloge)}. Un appel consigné, une note, un e-mail ou un rappel le fait sortir d'ici.`
-                        : motif === 'rappel' && r ? `Rappel ${echu ? 'échu' : 'du jour'} : ${r.reason} · ${dueLabel(r.dueAt)}.`
-                        : motif === 'bloque' ? `En attente à l'étape bloquante « ${st?.name ?? ''} » : elle ne se valide pas tant que ce qu'elle attend n'est pas là.`
-                        : "Pas d'adresse e-mail : aucun message d'étape ne peut partir. Renseignez-la dans l'onglet Profil de la fiche."
-                      return (
-                        <span title={aide} style={{ width: '100%', boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 700, whiteSpace: 'nowrap', background: b.bg, color: b.fg, borderRadius: 999, padding: '3px 0' }}>{label}</span>
-                      )
-                    })()}
-                  </span>
-                  {/* Colonne dédiée, largeur fixe : une pastille accolée à un
-                      nom de longueur variable ne s'aligne plus d'une ligne à
-                      l'autre et devient illisible. */}
-                  <span style={{ flex: '0 0 26px', width: 26, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {(() => {
-                      const q = etatQuestionnaire(c)
-                      if (!q) return null
-                      const ok = q === 'repondu'
-                      return (
-                        <span title={ok ? 'Questionnaire de l\'étape : répondu' : "Questionnaire de l'étape : en attente de sa réponse"}
-                          style={{ width: 11, height: 11, borderRadius: '50%', background: ok ? '#1A6629' : 'transparent', border: ok ? 'none' : '2px solid #D8D2C8' }} />
-                      )
-                    })()}
-                  </span>
-                  {/* Badge de fraîcheur (règle client, data.ts) : sa colonne
-                      fixe de 26 px. Il vivait dans l'ancien tableau des
-                      emplacements ; le Parcours est la seule liste. */}
-                  <span style={{ flex: '0 0 26px', width: 26, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><FreshBadge c={c} /></span>
-                  <span className="crm-prow-ligne" style={{ flex: 1, minWidth: 0 }}>
-                    <ParcoursLigne c={c} stages={s.stages} phases={phases} nomsPhases="courante" />
-                    {/* Un nouveau lead n'a encore rien vécu : « 3 jours sans
-                        mouvement » ne dirait rien. On dit d'où il vient et
-                        depuis quand il attend son premier appel. */}
-                    <span style={{ display: 'block', fontSize: '11.5px', color: '#5C5950', marginTop: 7 }}>
-                      {motif === 'nouveau'
-                        ? `${s.stages[clamp(c.stageIdx, s.stages.length)]?.name ?? ''} · ${origineLead(c)} · arrivé ${ilYa(arriveeLead(c), horloge)}`
-                        : ouLigne(c, s.stages)}
-                    </span>
-                  </span>
-                  {/* Colonne dédiée, largeur fixe : la date de rappel doit
-                      s'aligner d'une ligne à l'autre pour se comparer d'un
-                      coup d'œil. */}
-                  <span className="crm-prow-rappel" style={{ flex: '0 0 132px', width: 132, textAlign: 'right' }}>
-                    {(() => {
-                      const r = prochainRappel.get(c.name)
-                      if (!r) return <span style={{ fontSize: '11.5px', color: '#C7C1B6' }}>aucun rappel</span>
-                      const t = new Date(r.dueAt.replace(' ', 'T'))
-                      // Même horloge que le badge « À traiter » de la ligne.
-                      const retard = t.getTime() < horloge
-                      return (
-                        <span title={`${r.reason} · ${dueLabel(r.dueAt)}`}>
-                          <span style={{ display: 'block', fontSize: '10px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }}>Rappel</span>
-                          <span style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: retard ? '#9B2C2C' : '#232220', marginTop: 2 }}>
-                            {t.toLocaleDateString('fr-BE', { day: '2-digit', month: 'short' })}
-                          </span>
-                          <span style={{ display: 'block', fontSize: '10.5px', color: retard ? '#9B2C2C' : '#8A847C' }}>{retard ? 'en retard' : t.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}</span>
-                        </span>
-                      )
-                    })()}
-                  </span>
-                </button>
-              ))}
+              {/* Une ligne par candidat, rangées par emplacement dans des
+                  sections dépliables (client, oct. 2026 : « comme le A, avec
+                  des drop lists par emplacement et une sélection rapide en
+                  badges au-dessus »). Les cellules gardent leurs règles
+                  d'ici : motif « À traiter » (même horloge), questionnaire,
+                  fraîcheur. « À traiter » reste une file, sans sections. */}
+              <ListeParcours lignes={lignes} grouper={portee !== 'atraiter'} lieuDe={lieuDe}
+                stages={s.stages} phases={phases} horloge={horloge}
+                onOuvrir={(i) => ouvrirParcours(i)}
+                onEcrire={(titre, fiches) => setGroupe({ titre, fiches })}
+                motif={({ c, motif }) => {
+                  if (!motif) return null
+                  const b = MOTIF_BADGE[motif]
+                  const r = prochainRappel.get(c.name)
+                  const st = s.stages[clamp(c.stageIdx, s.stages.length)]
+                  // « Rappel » couvre l'échu ET celui de ce soir. Un rappel
+                  // de 17 h vu à 9 h n'est pas « échu » : la colonne Rappel
+                  // de la même ligne le dit à l'heure, pas « en retard ».
+                  // Le badge dit donc l'heure tant qu'elle n'est pas passée
+                  // — même horloge que la colonne et que la file.
+                  const du = r ? new Date(r.dueAt.replace(' ', 'T')) : null
+                  const echu = !!du && du.getTime() < horloge
+                  const label = motif === 'rappel' && du && !echu
+                    ? `Rappel ${du.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}`
+                    : b.label
+                  const aide = motif === 'nouveau' ? `Nouveau lead à appeler — ${origineLead(c)}, arrivé ${ilYa(arriveeLead(c), horloge)}. Un appel consigné, une note, un e-mail ou un rappel le fait sortir d'ici.`
+                    : motif === 'rappel' && r ? `Rappel ${echu ? 'échu' : 'du jour'} : ${r.reason} · ${dueLabel(r.dueAt)}.`
+                    : motif === 'bloque' ? `En attente à l'étape bloquante « ${st?.name ?? ''} » : elle ne se valide pas tant que ce qu'elle attend n'est pas là.`
+                    : "Pas d'adresse e-mail : aucun message d'étape ne peut partir. Renseignez-la dans l'onglet Profil de la fiche."
+                  return <span title={aide} style={{ width: '100%', boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 700, whiteSpace: 'nowrap', background: b.bg, color: b.fg, borderRadius: 999, padding: '3px 0' }}>{label}</span>
+                }}
+                quest={(c) => {
+                  const q = etatQuestionnaire(c)
+                  if (!q) return null
+                  const ok = q === 'repondu'
+                  return <span title={ok ? 'Questionnaire de l\'étape : répondu' : "Questionnaire de l'étape : en attente de sa réponse"}
+                    style={{ width: 11, height: 11, borderRadius: '50%', background: ok ? '#1A6629' : 'transparent', border: ok ? 'none' : '2px solid #D8D2C8' }} />
+                }}
+                fresh={(c) => <FreshBadge c={c} />}
+                rappel={(c) => prochainRappel.get(c.name)}
+                // Un nouveau lead n'a encore rien vécu : on dit d'où il vient
+                // et depuis quand il attend son premier appel. Un dossier
+                // arrêté dit pourquoi. Sinon, le lieu tel qu'il a été saisi.
+                sousTitre={({ c, motif }) => motif === 'nouveau'
+                  ? `${origineLead(c)} · arrivé ${ilYa(arriveeLead(c), horloge)}`
+                  : c.closed ? ouLigne(c, s.stages) : (c.zone || 'En attente')} />
             </div>
           )}
           {/* ---- PAR LOCALISATION ---- */}

@@ -200,9 +200,26 @@
   l'heure (« Rappel 17:00 »), comme la colonne Rappel de la même ligne, et
   « Rappel échu » une fois l'heure passée. Un
   nouveau lead dit sous ses pastilles d'où il vient et depuis quand il attend
-  (« Facebook · arrivé il y a 3 h », `origineLead`, `ilYa`). Sous 900 px la
-  ligne se replie (`.crm-prow`, `styles.css`) : nom, motif, questionnaire,
-  fraîcheur et rappel en haut, pastilles dessous.
+  (« Facebook · arrivé il y a 3 h », `origineLead`, `ilYa`).
+- **Liste du Parcours = une ligne par candidat, rangée par emplacement**
+  (`ParcoursListe.tsx`, `ListeParcours` ; client, oct. 2026, parmi trois
+  maquettes : « comme le A, avec des drop lists par emplacement et une
+  sélection rapide en badges au-dessus »). Avant : une carte haute par
+  candidat (bande de phase + 14 pastilles + phrase), six dossiers par écran.
+  Colonnes FIXES : nom (sous-titre : origine d'un nouveau lead, motif d'arrêt,
+  sinon le lieu saisi) · motif 84 · questionnaire 26 · fraîcheur 26 · étape
+  (badge « 3/14 » à la couleur de la phase + nom) · avancement 126 (14
+  segments : vert franchi · ruby en cours · gris à venir) · immobile 56
+  (`bouge`) · rappel 118. Une section DÉPLIABLE par lieu (`lieuDe`, même ordre
+  que les badges : alphabétique, « Sans lieu » en dernier) : en-tête = nom,
+  nombre, barre des phases, « ✉ Écrire aux N » (dossiers ouverts) ; ouvertes
+  par défaut, « Tout replier / Tout déplier ». Les badges de lieu au-dessus
+  restent le filtre (sélection rapide : un clic = cette section seule).
+  **« À traiter » n'a pas de sections** : c'est une file, l'ordre des motifs
+  passe avant le lieu. Sous 900 px (`.crm-pl-*`, `styles.css`) : en-tête de
+  colonnes masqué, ligne sur deux rangs — nom, motif, questionnaire,
+  fraîcheur en haut ; étape, immobile, rappel dessous ; barre d'avancement
+  masquée (le badge « 3/14 » dit la même chose).
 - **Emplacements** = un onglet, deux vues (`VuesLieux`) : « Carte des
   emplacements » (vue `locations`, ex-« Candidats par emplacement ») et « Gérer
   les emplacements » (vue `emplacements`).
@@ -671,9 +688,11 @@
 ## Phases du parcours (bandes colorées)
 
 - Quatorze étapes alignées se lisent mal. Une **phase** groupe des étapes
-  contiguës sous un nom et une couleur ; la bande coiffe la ligne du candidat
-  (liste + fiche), **au-dessus** des pastilles — jamais à leur place : le vert
+  contiguës sous un nom et une couleur ; sur la fiche, la bande coiffe la
+  ligne du candidat **au-dessus** des pastilles — jamais à leur place : le vert
   franchi / ruby en cours / gris à venir reste le seul langage de l'avancement.
+  Dans la liste du Parcours, la phase est la couleur du badge « 3/14 » et de
+  la barre des phases de chaque section de lieu.
 - Une phase ne se règle que par son **début** (`start`, index d'étape) ; sa fin
   est le début de la suivante. Les intervalles saisis à la main finissent
   toujours par se chevaucher ou laisser un trou quand on réorganise les
