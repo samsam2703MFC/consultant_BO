@@ -9,7 +9,7 @@ import {
 import { dueLabel } from './Priority'
 import { ChoixLangue, LANGS, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
 import { TraductionsModele } from './Traductions'
-import { VueTableau, VueCarte, type Lieu } from './LieuxVues'
+import { VueCarte, type Lieu } from './LieuxVues'
 import { ParcoursLigne } from './ParcoursLigne'
 import { FicheCandidat } from './FicheCandidat'
 import { ReconcileBlock } from './ReconcileBlock'
@@ -22,7 +22,7 @@ import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, archiveOpportunity, libererOpportunity, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -404,6 +404,19 @@ export default function App() {
     ?? s.opportunities.find((o) => zoneKey(c.zone) !== '' && zoneKey(oppName(o)) === zoneKey(c.zone))
     ?? s.opportunities.find((o) => zoneKey(c.zone) !== '' && zoneKey(o.city) === zoneKey(c.zone))
     ?? null
+  /**
+   * Le LIEU d'une fiche, une seule clé pour le filtre Lieu du Parcours ET la
+   * Carte des emplacements (sinon les deux écrans annonçaient des nombres
+   * différents) : l'emplacement (`oppDe` — identifiant, libellé, ville) →
+   * `o:<id>` ; à défaut le libellé saisi, normalisé (`zoneKey`) → `z:<clé>` ;
+   * sinon « sans lieu ».
+   */
+  const lieuDe = (c: Candidate): { k: string; label: string } => {
+    const o = oppDe(c)
+    if (o) return { k: `o:${o.id}`, label: oppName(o) }
+    const z = zoneKey(c.zone)
+    return z ? { k: `z:${z}`, label: (c.zone || '').trim().replace(/\s*[—–-]\s*$/, '') } : { k: SANS_LIEU, label: 'Sans lieu' }
+  }
   /** Le parcours ouvert dans la modale unique (index dans s.candidates). */
   const [wizCand, setWizCand] = useState<number | null>(null)
   /** Étape passée consultée dans la fiche (null = l'étape en cours). */
@@ -1753,8 +1766,10 @@ export default function App() {
     return (portee === 'vivants') === estVivant(c, prochainRappel.has(c.name))
   }
   /**
-   * Filtre par lieu. On stocke la CLÉ (zoneKey), jamais le libellé : « Tubize »
-   * et « Tubize — » sont le même endroit et doivent tomber dans le même filtre.
+   * Filtre par lieu. On stocke la CLÉ (`lieuDe` : l'emplacement, à défaut le
+   * libellé normalisé), jamais le libellé : « Tubize », « Tubize — » et une
+   * fiche rattachée à l'emplacement de Tubize sont le même endroit. C'est la
+   * clé de la Carte des emplacements : mêmes lieux, mêmes nombres.
    * '' = tous les lieux ; SANS_LIEU = les dossiers dont l'emplacement n'est pas
    * encore choisi, qui méritent d'être isolables (c'est une file de travail).
    */
@@ -1765,7 +1780,7 @@ export default function App() {
       // lignes alignées dans chaque périmètre, pas seulement dans « À traiter ».
       .map((c, idx) => ({ c, idx, motif: motifs[idx] ?? null }))
       .filter(({ c, idx }) => dansPortee(c, idx))
-      .filter(({ c }) => !lieuFiltre || (lieuFiltre === SANS_LIEU ? !zoneKey(c.zone) : zoneKey(c.zone) === lieuFiltre))
+      .filter(({ c }) => !lieuFiltre || lieuDe(c).k === lieuFiltre)
       .filter(({ c }) => {
         const t = cherche.trim().toLowerCase()
         if (!t) return true
@@ -1802,18 +1817,13 @@ export default function App() {
       return a - b
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.candidates, motifs, triCle, prochainRappel, portee, lieuFiltre, cherche])
+  }, [s.candidates, s.opportunities, motifs, triCle, prochainRappel, portee, lieuFiltre, cherche])
   /**
    * Phases effectives. Tant que les réglages ne sont pas chargés on prend le
    * découpage proposé : sinon la bande apparaîtrait une seconde après la
    * liste, ce qui donne l'impression que l'écran se répare tout seul.
    * Une liste vide ENREGISTRÉE reste vide — c'est ainsi qu'on les éteint.
    */
-  // « Candidats par emplacement » : Tableau ou Carte, retenu sur ce poste.
-  const [vueLieux, setVueLieux] = useState<'tableau' | 'carte'>(() => {
-    try { return localStorage.getItem('crm.lieux.vue') === 'carte' ? 'carte' : 'tableau' } catch { return 'tableau' }
-  })
-  const choisirVueLieux = (v: 'tableau' | 'carte') => { setVueLieux(v); try { localStorage.setItem('crm.lieux.vue', v) } catch { /* navigation privée */ } }
   const phases = useMemo(
     () => normalizePhases(settings ? (settings.phases ?? []) : DEFAULT_PHASES, s.stages.length),
     [settings, s.stages.length],
@@ -2029,7 +2039,7 @@ export default function App() {
                     // Les compteurs obéissent au filtre de lieu : afficher
                     // « En cours 40 » au-dessus d'une liste de 3 dossiers
                     // tubiziens ferait douter du filtre, pas du compteur.
-                    const dansLeLieu = (c: Candidate) => !lieuFiltre || (lieuFiltre === SANS_LIEU ? !zoneKey(c.zone) : zoneKey(c.zone) === lieuFiltre)
+                    const dansLeLieu = (c: Candidate) => !lieuFiltre || lieuDe(c).k === lieuFiltre
                     const vivants = s.candidates.filter((c) => !c.closed && !c.autoArchived && dansLeLieu(c) && estVivant(c, prochainRappel.has(c.name))).length
                     const dormants = s.candidates.filter((c) => !c.closed && !c.autoArchived && dansLeLieu(c) && !estVivant(c, prochainRappel.has(c.name))).length
                     const arretes = s.candidates.filter((c) => (c.closed || c.autoArchived) && dansLeLieu(c)).length
@@ -2095,7 +2105,7 @@ export default function App() {
                   {/* Écrire à la liste AFFICHÉE (périmètre, lieu, recherche) :
                       c'est ce que faisait le Répertoire, depuis un autre écran. */}
                   {lignes.length > 0 && (
-                    <button onClick={() => setGroupe({ titre: lieuFiltre && lieuFiltre !== SANS_LIEU ? (activeOppNames.find((n) => zoneKey(n) === lieuFiltre) ?? 'la sélection') : 'la sélection', fiches: lignes.map((x) => x.c) })}
+                    <button onClick={() => setGroupe({ titre: lieuFiltre && lieuFiltre !== SANS_LIEU ? (lignes.length ? lieuDe(lignes[0].c).label : 'la sélection') : 'la sélection', fiches: lignes.map((x) => x.c) })}
                       title="E-mail ou SMS à tous les dossiers de la liste affichée — les sans-adresse sont nommés avant l'envoi."
                       style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                       ✉ Écrire à ces {lignes.length}
@@ -2117,16 +2127,15 @@ export default function App() {
               {(() => {
                 const ouverts = s.candidates.filter((c, i) => dansPortee(c, i))
                 // Un compte par CLÉ, pas par libellé, et on affiche le nom
-                // canonique de l'emplacement quand il en existe un : sinon
-                // « Tubize » et « Tubize — » feraient deux lignes.
+                // de l'emplacement quand la fiche y est rattachée (`lieuDe`) :
+                // sinon « Tubize » et « Tubize — » feraient deux lignes, et la
+                // carte des emplacements ne dirait pas les mêmes nombres.
                 const par = new Map<string, { label: string; n: number }>()
                 let sans = 0
                 for (const c of ouverts) {
-                  const k = zoneKey(c.zone)
-                  if (!k) { sans++; continue }
-                  const prev = par.get(k)
-                  const canon = activeOppNames.find((n) => zoneKey(n) === k)
-                  par.set(k, { label: canon ?? prev?.label ?? (c.zone || '').trim().replace(/\s*[—–-]\s*$/, ''), n: (prev?.n ?? 0) + 1 })
+                  const { k, label } = lieuDe(c)
+                  if (k === SANS_LIEU) { sans++; continue }
+                  par.set(k, { label: par.get(k)?.label ?? label, n: (par.get(k)?.n ?? 0) + 1 })
                 }
                 const liste = [...par.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label, 'fr'))
                 // Un lieu choisi qui n'a plus personne dans ce périmètre reste
@@ -2140,7 +2149,7 @@ export default function App() {
                       {([
                         ['', 'Tous les lieux', ouverts.length, "Tous les dossiers de ce périmètre, quel que soit l'emplacement."],
                         ...liste.map(([k, v]) => [k, v.label, v.n, `N'afficher que les dossiers qui visent ${v.label}.`] as const),
-                        ...(orphelin ? [[lieuFiltre, 'Ce lieu', 0, "Plus personne de ce périmètre ne vise ce lieu."] as const] : []),
+                        ...(orphelin ? [[lieuFiltre, s.opportunities.find((o) => `o:${o.id}` === lieuFiltre) ? oppName(s.opportunities.find((o) => `o:${o.id}` === lieuFiltre)!) : 'Ce lieu', 0, "Plus personne de ce périmètre ne vise ce lieu."] as const] : []),
                         ...(sans > 0 || lieuFiltre === SANS_LIEU ? [[SANS_LIEU, 'Sans lieu', sans, "Dossiers sans emplacement visé."] as const] : []),
                       ] as const).map(([k, lbl, n, aide]) => {
                         const on = lieuFiltre === k
@@ -2213,6 +2222,10 @@ export default function App() {
                       )
                     })()}
                   </span>
+                  {/* Badge de fraîcheur (règle client, data.ts) : sa colonne
+                      fixe de 26 px. Il vivait dans l'ancien tableau des
+                      emplacements ; le Parcours est la seule liste. */}
+                  <span style={{ flex: '0 0 26px', width: 26, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><FreshBadge c={c} /></span>
                   <span className="crm-prow-ligne" style={{ flex: 1, minWidth: 0 }}>
                     <ParcoursLigne c={c} stages={s.stages} phases={phases} nomsPhases="courante" />
                     {/* Un nouveau lead n'a encore rien vécu : « 3 jours sans
@@ -2253,96 +2266,31 @@ export default function App() {
           {s.view === 'locations' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
               <VuesLieux vue="locations" onVue={(v) => set({ view: v, openIdx: null, openCand: null })} />
-              <div style={{ marginBottom: 24 }}>
+              <div style={{ marginBottom: 20 }}>
                 <p style={eyebrow}>Répartition géographique</p>
-                <h1 style={{ ...h1, marginBottom: 10 }}>Candidats par emplacement</h1>
-                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '58ch' }}>Qui vise quel lieu, où en est chacun, et « Écrire aux N candidats » d'un emplacement. Les lieux eux-mêmes se gèrent dans « Gérer les emplacements ».</p>
-              </div>
-              {/* Deux lectures, une bascule (décision client, oct. 2026, parmi
-                  cinq maquettes) : le TABLEAU pour comparer les lieux d'un
-                  coup d'œil, la CARTE pour les voir à leur place. Le choix est
-                  retenu sur ce poste (préférence d'affichage, pas une donnée). */}
-              <div role="group" aria-label="Présentation" style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 999, padding: 3, marginBottom: 16 }}>
-                {([['tableau', '▤ Tableau'], ['carte', '🗺 Carte']] as const).map(([k, lbl]) => (
-                  <button key={k} type="button" onClick={() => choisirVueLieux(k)} aria-pressed={vueLieux === k}
-                    style={{ border: 'none', borderRadius: 999, padding: '7px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: vueLieux === k ? '#fff' : 'transparent', color: vueLieux === k ? '#232220' : '#8A847C', boxShadow: vueLieux === k ? '0 1px 3px rgba(35,34,32,.12)' : 'none' }}>{lbl}</button>
-                ))}
+                <h1 style={{ ...h1, marginBottom: 10 }}>Carte des emplacements</h1>
+                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '62ch' }}>Où sont les lieux, et combien de parcours y sont en cours. Les candidats d'un lieu se suivent dans le Parcours (badge du lieu) ; les lieux eux-mêmes se gèrent dans « Gérer les emplacements ».</p>
               </div>
               {(() => {
-                const KMAP: Record<string, { label: string; bg: string; fg: string }> = {
-                  avail: { label: 'Disponible', bg: '#F7EFE6', fg: '#6b4420' },
-                  prospect: { label: 'Prospection', bg: '#EFEDF6', fg: '#4B3F7A' },
-                  signed: { label: 'Bail signé', bg: '#E7F2EA', fg: '#1A6629' },
-                  works: { label: 'Travaux en cours', bg: '#F9EEF0', fg: ACCENT },
-                }
-                const withIdx = s.candidates.map((c, i) => ({ c, i }))
-                // Un emplacement attribué est archivé pour les propositions, mais il
-                // reste ICI : c'est là qu'on suit le candidat retenu. Les fiches
-                // sans emplacement ne s'affichent pas (demande client) : l'écran
-                // répond à « qui vise quel lieu ? », pas à « qui reste à placer ? ».
-                // Rattachement par identifiant d'abord (opp_id), puis libellé, puis ville.
-                const lieux: Lieu[] = s.opportunities.filter((o) => !o.archived || o.assignedCandidateId).map((o) => {
-                  const k = o.assignedCandidateId ? { label: `★ retenu(e) : ${o.assignedName || '—'}`, bg: '#E7F2EA', fg: '#1A6629' } : (KMAP[o.kind] ?? { label: o.kind, bg: '#F1ECE4', fg: '#8A847C' })
-                  return { id: o.id, name: oppName(o), city: o.city, type: k.label, bg: k.bg, fg: k.fg, assigned: !!o.assignedCandidateId, meta: [o.surface, o.completion].filter(Boolean).join(' · '), lat: o.lat, lng: o.lng, list: withIdx.filter((x) => memeLieu(x.c, o)) }
-                })
+                // UNE seule liste de candidats dans le CRM, le Parcours
+                // (décision client, oct. 2026, proposition A) : l'ancien
+                // tableau qui les listait une seconde fois a été retiré. Ici,
+                // la carte seule. Un emplacement attribué est archivé pour les
+                // propositions mais reste sur la carte (★ son candidat retenu).
+                // Mêmes lieux, même clé (`lieuDe`) et même « en cours » que le
+                // Parcours : les deux écrans disent les mêmes nombres.
+                const enCours = s.candidates.map((c, i) => ({ c, i })).filter(({ c }) => !c.closed && !c.autoArchived && estVivant(c, prochainRappel.has(c.name)))
+                const lieux: Lieu[] = s.opportunities.filter((o) => !o.archived || o.assignedCandidateId).map((o) => ({
+                  id: o.id, name: oppName(o), lat: o.lat, lng: o.lng,
+                  list: enCours.filter(({ c }) => lieuDe(c).k === `o:${o.id}`),
+                }))
                 if (!lieux.length) return <div style={{ fontSize: '13.5px', color: '#B8B2A8', padding: '8px 2px' }}>Aucun emplacement. Ajoutez-en dans « Gérer les emplacements ».</div>
-                // Micro-modules demandés à l'étape courante : une seule pastille
-                // (la première, « +n » en info-bulle), cliquable quand le
-                // questionnaire est rempli — même logique que les lignes du Suivi.
-                const pastilleModule = (c: Candidate) => {
-                  const sidx = clamp(c.stageIdx, N)
-                  const mods = stageModules.filter((sm) => sm.stageIdx === sidx && sm.enabled)
-                  const m0 = mods[0]
-                  if (!m0 || c.closed) return null
-                  const fid = Number((m0.config as { formId?: number } | null)?.formId ?? 0)
-                  const done = m0.moduleKey === 'questionnaire' && fid > 0 && !!c.email && answeredForms.has(`${c.email!.toLowerCase()}|${fid}`)
-                  return (
-                    <span title={`${mods.map((m) => m.title).join(' · ')} — ${done ? 'validé par le candidat · voir ses réponses' : 'en attente'}${mods.length > 1 ? ` (+${mods.length - 1})` : ''}`}
-                      onClick={done ? (e) => { e.stopPropagation(); void openAnswers(c.name, c.email ?? '', fid) } : undefined}
-                      style={{ width: 24, height: 24, borderRadius: 7, background: done ? '#E7F2EA' : '#F1EFEA', border: '1px solid ' + (done ? 'rgba(26,102,41,.25)' : 'rgba(35,34,32,.1)'), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: done ? 'pointer' : 'default' }}>
-                      {done ? <Check stroke="#1A6629" /> : <span style={{ fontSize: 12, filter: 'grayscale(1)', opacity: .55 }}>{stageModuleKind(m0.moduleKey).icon}</span>}
-                    </span>
-                  )
-                }
-                // Archiver / Libérer depuis ICI : l'emplacement se ferme là où l'on
-                // constate qu'il n'a plus de candidat.
-                const petitBtn: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 8, padding: '6px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
-                const actionsLieu = (z: Lieu) => z.id <= 0 ? null : z.assigned ? (
-                  <button type="button" style={petitBtn} title="Libérer cet emplacement — il redevient proposable aux candidats. Le dossier du candidat retenu n'est pas modifié."
-                    onClick={async (e) => {
-                      e.stopPropagation()
-                      if (!window.confirm(`Libérer l'emplacement « ${z.name} » ?\n\nIl redevient proposable à tous les candidats. Le dossier du candidat retenu n'est pas modifié : à vous de décider de sa suite.`)) return
-                      const ok = await libererOpportunity(z.id)
-                      if (!ok) { showFlash(false, `L'emplacement « ${z.name} » n'a pas pu être libéré.`); return }
-                      listOpportunities().then((o) => set({ opportunities: o }))
-                      showFlash(true, `Emplacement « ${z.name} » libéré — de nouveau proposé aux candidats.`)
-                    }}>Libérer</button>
-                ) : (
-                  <button type="button" style={petitBtn} title="Archiver cet emplacement — il disparaît de cet écran et des listes de choix, sans rien supprimer."
-                    onClick={async (e) => {
-                      e.stopPropagation()
-                      if (!window.confirm(`Archiver l'emplacement « ${z.name} » ?\n\nIl disparaît de cet écran et des listes de choix. Les ${z.list.length} candidat(s) qui y sont rattachés ne sont pas modifiés. Réversible depuis l'onglet Emplacements.`)) return
-                      const ok = await archiveOpportunity(z.id, true)
-                      if (!ok) { showFlash(false, `L'emplacement « ${z.name} » n'a pas pu être archivé.`); return }
-                      listOpportunities().then((o) => set({ opportunities: o }))
-                      showFlash(true, `Emplacement « ${z.name} » archivé. Vous pouvez le rouvrir dans « Gérer les emplacements ».`)
-                    }}>Archiver</button>
-                )
-                const pp = {
-                  lieux, stages: s.stages, phases,
-                  onOuvrir: (i: number) => ouvrirParcours(i),
-                  onEcrire: (l: Lieu) => setGroupe({ titre: l.name, fiches: l.list.map((x) => x.c) }),
-                  fresh: (c: Candidate) => <FreshBadge c={c} />,
-                  module: pastilleModule,
-                  actions: actionsLieu,
-                }
-                return vueLieux === 'carte'
-                  ? <VueCarte lieux={lieux} phases={phases} onLocaliser={async () => { const r = await geocodeOpportunities(); if (r?.trouves.length) set({ opportunities: await listOpportunities() }); return r }} />
-                  : <VueTableau {...pp} />
+                return <VueCarte lieux={lieux} phases={phases}
+                  onLocaliser={async () => { const r = await geocodeOpportunities(); if (r?.trouves.length) set({ opportunities: await listOpportunities() }); return r }}
+                  onVoir={(l) => { setPortee('vivants'); setCherche(''); setLieuFiltre(`o:${l.id}`); set({ view: 'parcours', openIdx: null, openCand: null }) }} />
               })()}
             </div>
           )}
-
           {s.view === 'emplacements' && <VuesLieux vue="emplacements" onVue={(v) => set({ view: v, openIdx: null, openCand: null })} />}
           {s.view === 'emplacements' && <Emplacements onOpenImplantation={(implId) => { setImplFocus(implId); set({ view: 'implantations', openIdx: null, openCand: null }) }} />}
 
@@ -4100,7 +4048,7 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
 function VuesLieux({ vue, onVue }: { vue: 'locations' | 'emplacements'; onVue: (v: 'locations' | 'emplacements') => void }) {
   return (
     <div role="tablist" style={{ display: 'inline-flex', gap: 4, background: '#F1ECE4', borderRadius: 999, padding: 4, marginBottom: 18 }}>
-      {([['locations', 'Candidats par emplacement'], ['emplacements', 'Gérer les emplacements']] as const).map(([k, lbl]) => (
+      {([['locations', 'Carte des emplacements'], ['emplacements', 'Gérer les emplacements']] as const).map(([k, lbl]) => (
         <button key={k} role="tab" aria-selected={vue === k} onClick={() => onVue(k)}
           style={{ border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', fontWeight: 600, borderRadius: 999, padding: '7px 16px', background: vue === k ? '#fff' : 'transparent', color: vue === k ? '#232220' : '#8A847C', boxShadow: vue === k ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>
           {lbl}

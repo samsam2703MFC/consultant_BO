@@ -3,7 +3,7 @@
 ## Règles d'UI (demandes explicites du client)
 
 - **Badges toujours alignés en colonnes** : tout badge ou pastille affiché dans une
-  liste (pipeline « Candidats en suivi », tuiles « Candidats par emplacement », etc.) doit
+  liste (lignes du Parcours, badges de lieu, etc.) doit
   vivre dans sa **propre colonne de largeur fixe** (`width` fixe + `flex: '0 0 auto'`),
   jamais accolé à un texte de longueur variable — les badges doivent rester alignés
   verticalement d'une ligne à l'autre. Voir les colonnes existantes (badge de
@@ -20,6 +20,9 @@
   Info-bulle : « Encodé le … par … · dernière étape validée le … ».
 - Colonne `crm_candidates.stage_changed_at` (DATETIME NULL, auto-migration dans
   `ensure_crm_marketing_schema`), aller-retour via `read_state`/`write_state`.
+- Où : sur CHAQUE ligne du Parcours (`FreshBadge`, colonne fixe de 26 px après
+  la pastille de questionnaire). Il vivait dans l'ancien tableau « Candidats
+  par emplacement » ; retiré avec lui, il serait sorti du CRM sans bruit.
 
 ## Emplacement d'un candidat (socle du wizard)
 
@@ -42,7 +45,7 @@
 
 - **`FicheCandidat.tsx` est l'UNIQUE endroit** où l'on suit et fait avancer un
   candidat. Tous les écrans l'ouvrent via `ouvrirParcours(idx)` : Parcours
-  (« À traiter » compris), Candidats par emplacement, recherche, barre de
+  (« À traiter » et filtre Lieu compris), recherche, barre de
   commande, lien `#candidat=`. L'ancien tiroir, l'ancienne modale d'étape (`stageModalOpen`,
   `stageStep`), `StageWizard`, `Requalify` ont été **supprimés** : trois
   chemins pour le même geste, et l'arrêt s'y perdait (« je ne sais plus
@@ -198,33 +201,38 @@
   « Rappel échu » une fois l'heure passée. Un
   nouveau lead dit sous ses pastilles d'où il vient et depuis quand il attend
   (« Facebook · arrivé il y a 3 h », `origineLead`, `ilYa`). Sous 900 px la
-  ligne se replie (`.crm-prow`, `styles.css`) : nom, motif, questionnaire et
-  rappel en haut, pastilles dessous.
-- **Emplacements** = un onglet, deux vues (`VuesLieux`) : « Candidats par
-  emplacement » (vue `locations`, ex-« Par localisation ») et « Gérer les
-  emplacements » (vue `emplacements`).
-- **« Candidats par emplacement » = bascule ▤ Tableau · 🗺 Carte**
-  (`LieuxVues.tsx` ; décision client, oct. 2026, parmi cinq maquettes : tuiles,
-  tableau, matrice lieux × étapes, colonnes, carte, liste — « toggle avec
-  tableau et carte ». Les tuiles ont été retirées ; ne pas les recréer). Choix
-  retenu sur le poste (`localStorage` `crm.lieux.vue`). **Tableau** : une ligne
-  par lieu, colonnes FIXES (statut, en cours, barre « candidats par phase »,
-  le plus avancé, dernier mouvement, ✉, chevron), triée par nombre en cours ;
-  ses candidats sont **dépliés d'office** dessous (client : « je n'ai plus de
-  candidats » — repliés, l'écran ne montrait plus personne) : `ParcoursLigne` +
-  pastille module + fraîcheur, arrêtés barrés en fin, « Écrire aux N » et
-  Archiver/Libérer. Un clic replie une ligne ; « Replier les candidats / Voir
-  tous les candidats » pour toutes. Sous 900 px la ligne se replie
-  (`.crm-ltab-*`, `styles.css`). **Carte = une VUE seule** (client : « pas
-  d'édition de candidat, seulement une vue de la carte avec badges distribués,
-  emplacement filtre ») : aucun candidat ni geste dessus — on les suit dans le
-  Tableau. Leaflet + OSM, une pastille par lieu (`cd_opportunities.lat/lng`) —
-  chiffre = en cours, couleur = phase du plus avancé, nom et répartition au
-  survol. Au-dessus, filtre par emplacement en **badges en grille** (comme le
+  ligne se replie (`.crm-prow`, `styles.css`) : nom, motif, questionnaire,
+  fraîcheur et rappel en haut, pastilles dessous.
+- **Emplacements** = un onglet, deux vues (`VuesLieux`) : « Carte des
+  emplacements » (vue `locations`, ex-« Candidats par emplacement ») et « Gérer
+  les emplacements » (vue `emplacements`).
+- **UNE seule liste de candidats : le Parcours** (client, oct. 2026 :
+  « Candidats par emplacement et Parcours offrent-ils la même chose ? » —
+  proposition A retenue parmi quatre maquettes). Les tuiles puis le tableau
+  « Candidats par emplacement » listaient les mêmes personnes une seconde fois :
+  **retirés, ne pas les recréer**. Les candidats d'un lieu = Parcours + badge du
+  lieu ; « ✉ Écrire à ces N » leur écrit ; Archiver / Libérer un lieu =
+  « Gérer les emplacements ».
+- **Carte des emplacements = une VUE seule** (`LieuxVues.tsx`, `VueCarte` ;
+  client : « pas d'édition de candidat, seulement une vue de la carte avec
+  badges distribués, emplacement filtre ») : aucun candidat ni geste dessus.
+  Leaflet + OSM, une pastille par lieu (`cd_opportunities.lat/lng`, emplacements
+  actifs + attribués) — chiffre = parcours **en cours** au sens du Parcours
+  (ni clos, ni auto-archivé, `estVivant`), couleur = phase du plus avancé, nom
+  et répartition au survol. Au-dessus, filtre en **badges en grille** (comme le
   filtre Lieu du Parcours : `auto-fit, minmax(160px, 1fr)`, compteur dans sa
   case, « Tous les lieux » en premier) ; un badge ou une pastille isole le lieu
-  et zoome dessus, le recliquer revient à tous. Lieux sans coordonnées : badge
-  en pointillés, inactif, et NOMMÉS sous la carte.
+  et zoome dessus, le recliquer revient à tous ; un lieu isolé propose « Voir
+  ces N candidats dans le Parcours → » (périmètre En cours, filtre Lieu posé,
+  recherche vidée). Lieux sans coordonnées : badge en pointillés, inactif, et
+  NOMMÉS sous la carte.
+- **Une clé de lieu, deux écrans** : `lieuDe(c)` (`App.tsx`) = l'emplacement de
+  la fiche (`oppDe` : `opp_id`, puis libellé complet, puis ville) → `o:<id>` ;
+  à défaut le libellé saisi normalisé → `z:<zoneKey>` ; sinon « Sans lieu ». Le
+  filtre Lieu du Parcours (badges, compteurs des périmètres, « Écrire à ces N »)
+  ET la carte l'utilisent : mêmes lieux, mêmes nombres. Avant, le Parcours
+  groupait par libellé et l'écran des emplacements par rattachement — l'un
+  disait « Louvain-la-Neuve », l'autre « VLAAMS BRABANT » pour les mêmes fiches.
 - **Coordonnées des emplacements PAR LE CODE POSTAL** (client : « le faire via
   le code postal » — la recherche Google de « Gérer les emplacements » exige une
   clé Maps, absente en production : aucun lieu n'avait de lat/lng). Ouvrir la
@@ -242,9 +250,7 @@
   emplacement : « 📍 Localiser par le code postal » (`POST /geo/lieu`, même
   règle) remplit lat/lng avant « Enregistrer ». Colonnes lat/lng créées par
   `opp_ensure_market_columns` si la migration landing-map.sql manque. Tests :
-  `NOMINATIM_BASE` vers un faux serveur. Même source pour les deux : lieux
-  calculés dans App.tsx (`memeLieu`), gestes du lieu et pastille module passés
-  en props.
+  `NOMINATIM_BASE` vers un faux serveur.
 - **Analyse** s'ouvre sur les six indicateurs (`Indicateurs`, seul contenu
   restant de `Dashboard.tsx`), route de tuile `#analyse/<tuile>`.
 - **Documents** : on y génère et on y classe ; les modèles se créent et se
@@ -277,7 +283,8 @@
   toute la largeur de la liste (`auto-fit, minmax(160px, 1fr)` : colonnes
   égales, badges alignés, nouvelles rangées quand les emplacements augmentent),
   compteur dans sa propre case ; « Tous les lieux » en premier, « Sans lieu » en
-  dernier ; recliquer le lieu actif revient à « Tous les lieux ».
+  dernier ; recliquer le lieu actif revient à « Tous les lieux ». Clé = `lieuDe`
+  (l'emplacement rattaché d'abord), la même que la Carte des emplacements.
 
 ## Une seule liste de campagnes
 
@@ -845,10 +852,11 @@
 
 ## Informer tout un emplacement (e-mail et SMS groupés)
 
-- Point d'entrée : **Emplacements → « Candidats par emplacement » → « ✉ Écrire
-  aux N candidats »** sur la tuile, et **Parcours → « ✉ Écrire à ces N »** qui
-  écrit à la liste affichée (périmètre, filtre *Lieu* par clé `zoneKey` —
-  jamais le libellé —, recherche).
+- Point d'entrée : **Parcours → badge du lieu → « ✉ Écrire à ces N »**, qui
+  écrit à la liste affichée (périmètre, filtre *Lieu* par clé `lieuDe` —
+  jamais le libellé —, recherche). La Carte des emplacements y mène (« Voir
+  dans le Parcours »). L'ancien bouton de la tuile / du tableau a disparu avec
+  eux.
 - **Un seul composeur, deux canaux** (`EcrireGroupe.tsx`), utilisé par les deux
   écrans : écrire la même annonce dans deux modales différentes, c'est se
   garantir que les deux versions divergeront.
@@ -1014,8 +1022,8 @@
   `RetenirCandidat.tsx`. Rien ne part avant le clic final.
 - **L'emplacement est attribué ET archivé** (`cd_opportunities.assigned_candidate_id`,
   `assigned_at`, `archived = 1`) : plus proposé à personne — ni à l'espace
-  candidat, ni à la page franchise. Il reste visible dans « Candidats par emplacement »
-  et « Emplacements » avec le badge « ★ Attribué à … » ; **« Libérer »** le
+  candidat, ni à la page franchise. Il reste sur la Carte des emplacements et
+  dans « Gérer les emplacements » avec le badge « ★ Attribué à … » ; **« Libérer »** le
   rouvre sans toucher au dossier du candidat. Routes
   `POST /opportunities/{id}/retenir` (refuse un dossier arrêté ou un
   emplacement déjà attribué à un autre) et `/liberer`.
@@ -1032,7 +1040,8 @@
   `oppId: null` et effacerait le rattachement.
 - **Même lieu** = `memeLieu()` dans `App.tsx` : par `opp_id` d'abord, puis
   libellé complet, puis ville seule (les fiches anciennes ne portent que la
-  ville). Les tuiles « Candidats par emplacement » l'utilisent aussi.
+  ville). `oppDe` / `lieuDe` (filtre Lieu du Parcours, Carte des
+  emplacements) suivent le même ordre.
 - Espace candidat : `opportunities($cid)` renvoie l'emplacement attribué
   **au seul candidat retenu** (`retained: true`) — il voit « Votre boutique »
   sans « Changer d'emplacement » ; les autres ne le voient plus.

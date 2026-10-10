@@ -422,7 +422,7 @@ function bilanCampagne(res: CampaignSave, repriseDe?: string): string {
  * App relit /state (et les campagnes) quand l'onglet reprend le focus : même
  * relecture, tout de suite. Rattacher, reprendre ou détacher des leads fait
  * avancer state_rev côté serveur ; sans elle, les leads rattachés
- * n'apparaissaient dans « Candidats par emplacement » qu'au cycle suivant
+ * n'apparaissaient sous leur emplacement (Parcours, carte) qu'au cycle suivant
  * (60 s), et la sauvegarde suivante de CET onglet prenait un 409 « un autre
  * consultant… » causé par lui-même. Relire, pas adopter la révision : l'état
  * en mémoire porte encore `oppId: null` et le réécrirait.

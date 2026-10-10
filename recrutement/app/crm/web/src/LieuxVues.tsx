@@ -1,47 +1,33 @@
 /**
- * « Candidats par emplacement » — deux lectures de la même source, au choix
- * par une bascule (décision client, oct. 2026, parmi cinq maquettes : « toggle
- * avec tableau et carte ») :
- *  - TABLEAU : une ligne par emplacement (statut, candidats en cours, leur
- *    répartition par phase, le plus avancé, dernier mouvement) et, dessous,
- *    ses candidats et leur parcours — dépliés d'office, un clic replie ;
- *  - CARTE : une VUE seule (aucun geste sur les candidats) — les emplacements
- *    à leur place (`lat`/`lng`), pastille = nombre de candidats en cours,
- *    couleur = phase du plus avancé, filtre par emplacement en badges.
- * Les lieux sont calculés dans App.tsx (`memeLieu` : opp_id, puis libellé,
- * puis ville) ; les gestes du lieu (Écrire, Archiver, Libérer) et la pastille
- * du questionnaire viennent d'App.tsx en props — un seul endroit pour chacun.
+ * « Carte des emplacements » (Emplacements → première vue) — une VUE seule :
+ * les emplacements à leur place (`lat`/`lng`), pastille = nombre de parcours
+ * en cours, couleur = phase du plus avancé, filtre par emplacement en badges.
+ *
+ * Décision client (oct. 2026, proposition A parmi quatre) : UNE seule liste de
+ * candidats dans le CRM, le Parcours. L'ancien tableau « Candidats par
+ * emplacement » (et avant lui les tuiles) listait les mêmes personnes une
+ * seconde fois ; il a été retiré — ne pas le recréer. Les candidats d'un lieu
+ * se voient dans le Parcours, badge du lieu ; « Voir dans le Parcours » y mène.
+ * Les lieux sont calculés dans App.tsx avec la MÊME clé que le filtre Lieu du
+ * Parcours (`lieuDe`) : les deux écrans annoncent les mêmes nombres.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import type { Candidate, Phase, Stage } from './data'
+import type { Candidate, Phase } from './data'
 import type { GeocodeBilan } from './api'
-import { bouge, clamp, phaseInk } from './data'
-import { ParcoursLigne } from './ParcoursLigne'
+import { phaseInk } from './data'
 
 const ACCENT = '#8D1D2C'
 const INK = '#232220'
 const MUT = '#8A847C'
 const LIGNE = 'rgba(35,34,32,.1)'
 
+/** Un emplacement et ses parcours EN COURS (même règle que le Parcours). */
 export type Lieu = {
-  id: number; name: string; city: string; type: string; bg: string; fg: string
-  assigned: boolean; meta: string; lat?: number | null; lng?: number | null
+  id: number; name: string; lat?: number | null; lng?: number | null
   list: { c: Candidate; i: number }[]
 }
-type P = {
-  lieux: Lieu[]; stages: Stage[]; phases: Phase[]
-  onOuvrir: (i: number) => void; onEcrire: (l: Lieu) => void
-  /** Badge de fraîcheur (colonne fixe de 26 px). */
-  fresh: (c: Candidate) => React.ReactNode
-  /** Pastille du micro-module de l'étape (colonne fixe de 24 px). */
-  module: (c: Candidate) => React.ReactNode
-  /** Gestes sur le lieu lui-même (Archiver / Libérer). */
-  actions: (l: Lieu) => React.ReactNode
-}
-
-/* ---------- briques communes ---------- */
 
 const phaseDe = (idx: number, phases: Phase[]): Phase | null => {
   let p: Phase | null = null
@@ -50,149 +36,12 @@ const phaseDe = (idx: number, phases: Phase[]): Phase | null => {
 }
 const ouverts = (l: Lieu) => l.list.filter((x) => !x.c.closed)
 const enTete = (l: Lieu) => [...ouverts(l)].sort((a, b) => b.c.stageIdx - a.c.stageIdx)[0] ?? null
-const jours = (c: Candidate) => { const t = bouge(c); return t ? Math.max(0, Math.floor((Date.now() - t) / 86400000)) : null }
-const ilYaJ = (j: number | null) => j == null ? '—' : j <= 1 ? "aujourd'hui" : `il y a ${j} j`
-/** En cours d'abord, du plus avancé au moins avancé ; les dossiers arrêtés ferment la liste. */
-const ordre = (l: Lieu) => [...l.list].sort((a, b) => Number(!!a.c.closed) - Number(!!b.c.closed) || b.c.stageIdx - a.c.stageIdx)
-const sousTitre = (c: Candidate, stages: Stage[]) => c.closed
-  ? `Arrêté${c.closureReason ? ' — ' + c.closureReason : ''}${c.closedDate ? ' · ' + c.closedDate : ''}`
-  : stages[clamp(c.stageIdx, stages.length)]?.name ?? ''
-
-/** Répartition des candidats en cours d'un lieu, par phase. */
-function BarrePhases({ l, phases }: { l: Lieu; phases: Phase[] }) {
-  const o = ouverts(l)
-  if (!o.length) return <span style={{ fontSize: 12, color: '#C7C1B6' }}>aucun candidat en cours</span>
-  if (!phases.length) return <span style={{ fontSize: 12, color: MUT }}>{o.length} en cours</span>
-  const parts = phases.map((ph) => ({ ph, n: o.filter((x) => phaseDe(x.c.stageIdx, phases) === ph).length })).filter((x) => x.n > 0)
-  return (
-    <div style={{ display: 'flex', height: 22, borderRadius: 6, overflow: 'hidden', gap: 2 }}>
-      {parts.map(({ ph, n }) => (
-        <span key={ph.name} title={`${ph.name} : ${n}`} style={{ flex: n, background: ph.color, color: phaseInk(ph.color), fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 24 }}>{n}</span>
-      ))}
-    </div>
-  )
-}
-
-function Statut({ l, w = 130, className }: { l: Lieu; w?: number; className?: string }) {
-  return <span title={l.type} className={className} style={{ flex: '0 0 auto', width: w, boxSizing: 'border-box', textAlign: 'center', fontSize: 11, fontWeight: 600, color: l.fg, background: l.bg, borderRadius: 6, padding: '3px 6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.type}</span>
-}
-
-/** « Écrire aux N » — N = dossiers EN COURS (le composeur écarte les arrêtés par défaut). */
-function BoutonEcrire({ l, onEcrire, compact }: { l: Lieu; onEcrire: (l: Lieu) => void; compact?: boolean }) {
-  const n = ouverts(l).length
-  if (!n) return compact ? <span style={{ width: 34, flex: '0 0 auto' }} /> : null
-  return (
-    <button type="button" onClick={(e) => { e.stopPropagation(); onEcrire(l) }} title={`Écrire aux ${n} candidats en cours de ${l.name} — e-mail ou SMS. Les dossiers arrêtés sont écartés par défaut.`}
-      style={compact
-        ? { width: 34, height: 34, flex: '0 0 auto', border: '1px solid rgba(141,29,44,.25)', background: '#fff', color: ACCENT, borderRadius: 10, cursor: 'pointer', fontSize: 15 }
-        : { border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '8px 14px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
-      {compact ? '✉' : `✉ Écrire aux ${n} candidat${n > 1 ? 's' : ''}`}
-    </button>
-  )
-}
 
 export function LegendePhases({ phases }: { phases: Phase[] }) {
   return (
     <span style={{ display: 'inline-flex', gap: 12, flexWrap: 'wrap' }}>
       {phases.map((ph) => <span key={ph.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: MUT }}><span style={{ width: 10, height: 10, borderRadius: 3, background: ph.color }} />{ph.name}</span>)}
     </span>
-  )
-}
-
-/** Un candidat dans un lieu : nom, parcours, pastille module, fraîcheur — colonnes fixes. */
-function LigneCandidat({ c, i, stages, phases, onOuvrir, fresh, module }: { c: Candidate; i: number } & Pick<P, 'stages' | 'phases' | 'onOuvrir' | 'fresh' | 'module'>) {
-  return (
-    <div onClick={() => onOuvrir(i)} className="crm-ltab-cand"
-      style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '10px 12px', background: c.closed ? '#FBF1F2' : '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, marginTop: 7, cursor: 'pointer', boxShadow: c.closed ? `inset 3px 0 0 ${ACCENT}` : undefined }}>
-      <span className="crm-ltab-cnom" style={{ width: 190, flex: '0 0 auto', minWidth: 0 }}>
-        <span style={{ display: 'block', fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.closed ? ACCENT : INK, textDecoration: c.closed ? 'line-through' : undefined }}>{c.name}</span>
-        <span style={{ display: 'block', fontSize: 11.5, color: c.closed ? ACCENT : MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sousTitre(c, stages)}</span>
-      </span>
-      <span className="crm-ltab-cligne" style={{ flex: 1, minWidth: 0, opacity: c.closed ? 0.5 : 1 }}><ParcoursLigne c={c} stages={stages} phases={phases} /></span>
-      <span style={{ width: 24, flex: '0 0 auto', display: 'inline-flex', justifyContent: 'center' }}>{module(c)}</span>
-      <span style={{ width: 26, flex: '0 0 auto', display: 'inline-flex', justifyContent: 'center' }}>{fresh(c)}</span>
-    </div>
-  )
-}
-
-/* ---------- Tableau : une ligne par emplacement, dépliable ---------- */
-
-export function VueTableau({ lieux, stages, phases, onOuvrir, onEcrire, fresh, module, actions }: P) {
-  // Dépliés D'OFFICE dès qu'un lieu a des candidats (client : « je n'ai plus de
-  // candidats » — repliés, le tableau ne montrait plus personne) ; un clic replie.
-  // Seul l'écart au défaut est retenu : un lieu qui gagne son premier candidat
-  // s'ouvre de lui-même.
-  const [bascules, setBascules] = useState<Record<number, boolean>>({})
-  const estOuvert = (l: Lieu) => bascules[l.id] ?? l.list.length > 0
-  const N = stages.length
-  const th: React.CSSProperties = { fontSize: 10.5, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, fontWeight: 700 }
-  // Les lieux où il se passe le plus en tête : c'est là qu'on vient regarder.
-  const tries = [...lieux].sort((a, b) => ouverts(b).length - ouverts(a).length || a.name.localeCompare(b.name, 'fr'))
-  const basculer = (l: Lieu) => setBascules((b) => ({ ...b, [l.id]: !estOuvert(l) }))
-  const avecCandidats = tries.filter((l) => l.list.length > 0)
-  const toutOuvert = avecCandidats.length > 0 && avecCandidats.every(estOuvert)
-  const toutBasculer = () => setBascules(Object.fromEntries(tries.map((l) => [l.id, !toutOuvert && l.list.length > 0])))
-  return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
-        {avecCandidats.length > 0 && <button type="button" onClick={toutBasculer} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{toutOuvert ? '▴ Replier les candidats' : '▾ Voir tous les candidats'}</button>}
-        <span style={{ flex: 1 }} />
-        {phases.length > 0 && <LegendePhases phases={phases} />}
-      </div>
-      <div style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 16, overflow: 'hidden' }}>
-        {/* Colonnes de largeur FIXE (règle client) : statut, nombre, « plus
-            avancé », mouvement et boutons restent alignés d'une ligne à l'autre. */}
-        <div className="crm-ltab-tete" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '11px 18px', borderBottom: `1px solid ${LIGNE}`, background: '#FBF9F5' }}>
-          <span style={{ ...th, flex: '1 1 220px' }}>Emplacement</span>
-          <span style={{ ...th, width: 130 }}>Statut</span>
-          <span style={{ ...th, width: 70, textAlign: 'center' }}>En cours</span>
-          <span style={{ ...th, flex: '1 1 220px' }}>Candidats par phase</span>
-          <span style={{ ...th, width: 200 }}>Le plus avancé</span>
-          <span style={{ ...th, width: 96 }}>Mouvement</span>
-          <span style={{ width: 34 + 20 + 14 }} />
-        </div>
-        {tries.map((l) => {
-          const tete = enTete(l)
-          const dernier = l.list.filter((x) => !x.c.closed).map((x) => jours(x.c)).filter((j): j is number => j != null).sort((a, b) => a - b)[0] ?? null
-          const ouvert = estOuvert(l)
-          return (
-            <div key={l.id} style={{ borderBottom: `1px solid ${LIGNE}` }}>
-              <div className="crm-ltab-row" onClick={() => basculer(l)} role="button" tabIndex={0} aria-expanded={ouvert}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculer(l) } }}
-                style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', cursor: 'pointer', background: ouvert ? '#FBF6F7' : undefined }}>
-                <span className="crm-ltab-nom" style={{ flex: '1 1 220px', minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.name}</span>
-                  {l.meta && !l.assigned && <span style={{ display: 'block', fontSize: 11.5, color: '#B8B2A8', marginTop: 2 }}>{l.meta}</span>}
-                </span>
-                <Statut l={l} className="crm-ltab-statut" />
-                <span title="Candidats en cours" className="crm-ltab-nb" style={{ width: 70, flex: '0 0 auto', textAlign: 'center', fontSize: 20, fontWeight: 600, color: INK }}>{ouverts(l).length}</span>
-                <span className="crm-ltab-phases" style={{ flex: '1 1 220px', minWidth: 0 }}><BarrePhases l={l} phases={phases} /></span>
-                <span className="crm-ltab-tetec" style={{ width: 200, flex: '0 0 auto', minWidth: 0 }}>
-                  {tete ? <>
-                    <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tete.c.name}</span>
-                    <span style={{ display: 'block', fontSize: 11.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Étape {clamp(tete.c.stageIdx, N) + 1}/{N} · {stages[clamp(tete.c.stageIdx, N)]?.name}</span>
-                  </> : <span style={{ fontSize: 12, color: '#C7C1B6' }}>—</span>}
-                </span>
-                <span className="crm-ltab-mvt" title="Dernier mouvement d'un candidat en cours" style={{ width: 96, flex: '0 0 auto', fontSize: 12, color: dernier != null && dernier > 14 ? '#B4690E' : '#5C5950' }}>{ilYaJ(dernier)}</span>
-                <BoutonEcrire l={l} onEcrire={onEcrire} compact />
-                <span aria-hidden className="crm-ltab-chev" style={{ width: 20, flex: '0 0 auto', color: '#B8B2A8', transform: ouvert ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }}>▸</span>
-              </div>
-              {ouvert && (
-                <div className="crm-ltab-detail" style={{ padding: '2px 18px 14px 34px', background: '#FBF6F7' }}>
-                  {ordre(l).map(({ c, i }) => <LigneCandidat key={i} c={c} i={i} stages={stages} phases={phases} onOuvrir={onOuvrir} fresh={fresh} module={module} />)}
-                  {l.list.length === 0 && <div style={{ fontSize: 12.5, color: '#B8B2A8', padding: '10px 2px 2px' }}>Aucun candidat positionné.</div>}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
-                    <BoutonEcrire l={l} onEcrire={onEcrire} />
-                    <span style={{ flex: 1 }} />
-                    {actions(l)}
-                  </div>
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
-    </div>
   )
 }
 
@@ -208,15 +57,18 @@ const echappe = (t: string) => t.replace(/[<>&"]/g, (ch) => ({ '<': '&lt;', '>':
 
 /**
  * Carte SEULE (demande client : « pas d'édition de candidat, seulement une vue
- * de la carte, avec badges distribués, emplacement filtre ») : les candidats se
- * suivent dans le Tableau ; ici on voit OÙ ils sont. Au-dessus, le filtre par
+ * de la carte, avec badges distribués, emplacement filtre ») : ici on voit OÙ
+ * sont les candidats ; on les suit dans le Parcours. Au-dessus, le filtre par
  * emplacement en badges répartis sur toute la largeur (comme le filtre Lieu du
  * Parcours) ; un badge — ou une pastille — isole l'emplacement et zoome dessus,
- * le recliquer revient à tous.
+ * le recliquer revient à tous. Un lieu isolé propose « Voir dans le Parcours ».
  */
-export function VueCarte({ lieux, phases, onLocaliser }: Pick<P, 'lieux' | 'phases'> & {
+export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
+  lieux: Lieu[]; phases: Phase[]
   /** Situe (et enregistre) les emplacements sans coordonnées, puis rafraîchit les lieux. */
   onLocaliser?: () => Promise<GeocodeBilan | null>
+  /** Ouvre le Parcours filtré sur ce lieu (même clé, mêmes nombres). */
+  onVoir?: (l: Lieu) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const carte = useRef<L.Map | null>(null)
@@ -309,11 +161,23 @@ export function VueCarte({ lieux, phases, onLocaliser }: Pick<P, 'lieux' | 'phas
           )
         })}
       </div>
+      {(() => {
+        const l = sel == null ? null : lieux.find((x) => x.id === sel)
+        if (!l || !onVoir) return null
+        const n = ouverts(l).length
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '-2px 0 12px' }}>
+            <span style={{ fontSize: 13, color: MUT }}>{l.name} · {n ? `${n} parcours en cours` : 'aucun parcours en cours'}</span>
+            {n > 0 && <button type="button" onClick={() => onVoir(l)}
+              style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Voir {n > 1 ? `ces ${n} candidats` : 'ce candidat'} dans le Parcours →</button>}
+          </div>
+        )
+      })()}
       <div style={{ borderRadius: 16, overflow: 'hidden', border: `1px solid ${LIGNE}`, position: 'relative' }}>
         <div ref={ref} style={{ height: 600, width: '100%' }} />
         <div style={{ position: 'absolute', left: 12, bottom: 12, right: 12, zIndex: 500, display: 'flex', justifyContent: 'flex-start', pointerEvents: 'none' }}>
           <div style={{ background: 'rgba(255,255,255,.94)', borderRadius: 10, padding: '7px 10px', fontSize: 11.5, color: MUT, lineHeight: 1.5 }}>
-            Chiffre = candidats en cours · couleur = phase du plus avancé{phases.length > 0 && <> · <LegendePhases phases={phases} /></>}
+            Chiffre = parcours en cours (comme le Parcours) · couleur = phase du plus avancé{phases.length > 0 && <> · <LegendePhases phases={phases} /></>}
             {loc?.enCours && <div style={{ color: INK, fontWeight: 600 }}>📍 Localisation des emplacements sur la carte…{loc.trouves ? ` ${loc.trouves} placé${loc.trouves > 1 ? 's' : ''}` : ''}</div>}
             {!loc?.enCours && loc?.erreur && <div style={{ color: '#9B2C2C' }}>La localisation automatique n'a pas répondu — réessayez plus tard.</div>}
             {!loc?.enCours && sansGps.length > 0 && <div style={{ color: '#B4690E' }}>Pas sur la carte : {sansGps.map((l) => l.name).join(', ')} — {loc && !loc.erreur ? 'introuvables : ajoutez ou corrigez le code postal' : 'coordonnées manquantes'} dans « Gérer les emplacements » (« 📍 Localiser par le code postal »).</div>}

@@ -305,7 +305,7 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
               {locMsg && <span style={{ fontSize: '12px', fontWeight: 500, color: locMsg.ok ? '#1A6629' : '#9B2C2C' }}>{locMsg.t}</span>}
             </div>
             <p style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 0 0', lineHeight: 1.5 }}>
-              « 📍 Localiser par le code postal » remplit la latitude et la longitude (sans clé Google) ; la recherche d'adresse Google ci-dessus le fait aussi quand une clé est configurée. L'emplacement apparaît alors sur la carte « Candidats par emplacement » et sur celle de la page franchise. Vous pouvez aussi les saisir à la main.
+              « 📍 Localiser par le code postal » remplit la latitude et la longitude (sans clé Google) ; la recherche d'adresse Google ci-dessus le fait aussi quand une clé est configurée. L'emplacement apparaît alors sur la « Carte des emplacements » et sur celle de la page franchise. Vous pouvez aussi les saisir à la main.
               {editing.lat != null && editing.lng != null && (
                 <> <a href={`https://www.google.com/maps/search/?api=1&query=${editing.lat},${editing.lng}`} target="_blank" rel="noreferrer" style={{ color: ACCENT, fontWeight: 600 }}>Voir sur Google Maps ↗</a></>
               )}

@@ -72,7 +72,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
     { kind: 'goto-leads', label: 'Leads', icon: '📣', hint: 'Facebook / Instagram : rafraîchir, formulaires à valider, derniers leads' },
     { kind: 'goto-rendezvous', label: 'Rendez-vous', icon: '📅' },
     { kind: 'goto-messagerie', label: 'Messagerie', icon: '✉' },
-    { kind: 'goto-locations', label: 'Par localisation', icon: '📍' },
+    { kind: 'goto-locations', label: 'Carte des emplacements', icon: '📍' },
     { kind: 'goto-analyse', label: 'Analyse', icon: '📊' },
   ], [reminders])
 
