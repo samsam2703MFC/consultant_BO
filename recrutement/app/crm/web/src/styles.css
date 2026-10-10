@@ -163,18 +163,18 @@ button, input, select, textarea { font-family: inherit; }
 @media (max-width: 560px) { .crm-loc-grid { grid-template-columns: 1fr !important; } }
 
 /* Liste du Parcours (ParcoursListe.tsx) : une ligne par candidat, colonnes
-   fixes — motif 84 · questionnaire 26 · fraîcheur 26 · étape · avancement 126 ·
-   immobile 56 · rappel 118. Sous 900 px l'en-tête de colonnes disparaît et la
-   ligne se replie en deux rangs : nom, motif, questionnaire et fraîcheur en
-   haut (toujours dans leurs colonnes fixes, donc alignés d'une ligne à
-   l'autre) ; l'étape, l'immobilité et le rappel dessous. La barre d'avancement
-   cède la place (le badge « 3/14 » dit la même chose). */
+   fixes — motif 84 · questionnaire 26 · fraîcheur 26 · étape · parcours 252
+   (les trois phases) · immobile 56 · rappel 118. Sous 900 px l'en-tête de
+   colonnes disparaît et la ligne se replie : nom, motif, questionnaire et
+   fraîcheur en haut (toujours dans leurs colonnes fixes, donc alignés d'une
+   ligne à l'autre) ; l'étape, l'immobilité et le rappel dessous ; les trois
+   phases en dernier, pleine largeur (client : « je dois voir les 3 »). */
 @media (max-width: 900px) {
   .crm-pl-tete { display: none !important; }
   .crm-pl-row { flex-wrap: wrap; row-gap: 6px; column-gap: 10px !important; padding: 10px 14px !important; }
   .crm-pl-nom { flex: 1 1 calc(100% - 170px) !important; }
   .crm-pl-etape { flex: 1 1 calc(100% - 190px) !important; }
-  .crm-pl-barre { display: none !important; }
+  .crm-pl-barre { order: 9; flex: 1 1 100% !important; width: auto !important; }
   .crm-pl-imm { width: 44px !important; }
 }
 @media (max-width: 640px) {

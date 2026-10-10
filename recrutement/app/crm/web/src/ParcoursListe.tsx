@@ -6,19 +6,21 @@
  * un clic n'affiche plus que la section de ce lieu.
  *
  * Avant : une carte haute par candidat (bande de phase + 14 pastilles + phrase)
- * — six dossiers par écran. Ici, une ligne de ~46 px. L'avancement garde son
- * langage (vert franchi · ruby en cours · gris à venir) dans une barre de 14
- * segments ; la phase se lit à la couleur du badge « 3/14 ».
+ * — six dossiers par écran. Ici, une ligne de ~50 px. Les TROIS phases restent
+ * lisibles sur chaque ligne (client : « je dois voir les 3 étapes — précontrat,
+ * contrat, formation ») : trois bandes nommées, la phase du dossier pleine, les
+ * autres pâles (même habit que la fiche), et sous chacune ses étapes en
+ * segments — vert franchi · ruby en cours · gris à venir.
  *
  * « À traiter » n'est PAS rangé par lieu : c'est une file de travail, son ordre
  * (nouveaux, rappels, blocages, e-mails manquants) passe avant le lieu.
  * Colonnes de largeur FIXE (règle client) : motif 84 · questionnaire 26 ·
- * fraîcheur 26 · étape 46 · avancement 126 · immobile 56 · rappel 118.
- * Sous 900 px la ligne se replie sur deux rangs (`.crm-pl-*`, styles.css).
+ * fraîcheur 26 · étape 46 · parcours 252 · immobile 56 · rappel 118.
+ * Sous 900 px la ligne se replie (`.crm-pl-*`, styles.css).
  */
 import { useState } from 'react'
 import type { Candidate, MotifATraiter, Phase, Stage } from './data'
-import { bouge, clamp, phaseInk } from './data'
+import { bouge, clamp, isSuccessClosure, phaseInk } from './data'
 
 const ACCENT = '#8D1D2C'
 const INK = '#232220'
@@ -65,6 +67,45 @@ function BarrePhases({ cands, phases }: { cands: Candidate[]; phases: Phase[] })
   )
 }
 
+const VERT = '#1A6629'
+const GRIS = '#E9E4DB'
+
+/**
+ * Le parcours en trois phases : une bande nommée par phase (pleine pour celle
+ * du dossier, pâle sinon — l'habit de la fiche), ses étapes en segments
+ * dessous. Une bande couvre exactement ses étapes. Sans phases réglées : les
+ * segments seuls.
+ */
+function Avancement({ c, stages, phases }: { c: Candidate; stages: Stage[]; phases: Phase[] }) {
+  const N = stages.length
+  const ici = clamp(c.stageIdx, N)
+  const abouti = isSuccessClosure(c.closureReason)
+  const teinte = (k: number) => abouti ? VERT : c.closed ? GRIS : k < ici ? VERT : k === ici ? ACCENT : GRIS
+  const segments = (de: number, a: number) => (
+    <span style={{ display: 'flex', gap: 2 }}>
+      {Array.from({ length: a - de }, (_, j) => <span key={j} title={stages[de + j]?.name} style={{ flex: 1, height: 7, borderRadius: 2, background: teinte(de + j) }} />)}
+    </span>
+  )
+  const blocs = phases.map((ph, k) => ({ ph, de: ph.start, a: Math.min(k + 1 < phases.length ? phases[k + 1].start : N, N) })).filter((b) => b.a > b.de)
+  if (!blocs.length) return segments(0, N)
+  return (
+    <span style={{ display: 'flex', gap: 4 }}>
+      {blocs.map((b, k) => {
+        const dedans = abouti ? k === blocs.length - 1 : ici >= b.de && ici < b.a
+        return (
+          <span key={b.ph.name} style={{ flex: b.a - b.de, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <span style={{ position: 'relative', height: 15, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+              <span style={{ position: 'absolute', inset: 0, background: b.ph.color, opacity: dedans ? 1 : 0.22 }} />
+              <span style={{ position: 'relative', fontSize: 8.5, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: dedans ? phaseInk(b.ph.color) : '#6B665E', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', padding: '0 4px' }}>{b.ph.name}</span>
+            </span>
+            {segments(b.de, b.a)}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
 function Ligne({ l, p }: { l: LigneParcours; p: Props }) {
   const { c } = l
   const N = p.stages.length
@@ -89,9 +130,8 @@ function Ligne({ l, p }: { l: LigneParcours; p: Props }) {
         <span style={{ flex: '0 0 auto', width: 46, textAlign: 'center', fontSize: 11, fontWeight: 700, background: col, color: phaseInk(col), borderRadius: 6, padding: '3px 0' }}>{i + 1}/{N}</span>
         <span style={{ fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.stages[i]?.name}</span>
       </span>
-      {/* Même langage que les pastilles de la fiche : vert franchi, ruby en cours, gris à venir. */}
-      <span className="crm-pl-barre" title={`Étape ${i + 1} sur ${N}`} style={{ flex: '0 0 auto', width: 126, display: 'flex', gap: 2 }}>
-        {p.stages.map((_, k) => <span key={k} style={{ flex: 1, height: 8, borderRadius: 2, background: c.closed ? '#E9E4DB' : k < i ? '#1A6629' : k === i ? ACCENT : '#E9E4DB' }} />)}
+      <span className="crm-pl-barre" title={`Étape ${i + 1} sur ${N} — ${p.stages[i]?.name ?? ''}`} style={{ flex: '0 0 auto', width: 252 }}>
+        <Avancement c={c} stages={p.stages} phases={p.phases} />
       </span>
       <span className="crm-pl-imm" title="Jours sans mouvement" style={{ flex: '0 0 auto', width: 56, textAlign: 'right', fontSize: 12, color: j != null && j > 14 && !c.closed ? '#B4690E' : '#5C5950' }}>{c.closed || j == null ? '—' : j <= 1 ? "auj." : `${j} j`}</span>
       <span className="crm-pl-rappel" title={r ? r.reason : undefined} style={{ flex: '0 0 auto', width: 118, textAlign: 'right', fontSize: 11.5, whiteSpace: 'nowrap', fontWeight: r ? 600 : 400, color: !r ? '#C7C1B6' : retard ? '#9B2C2C' : '#5C5950' }}>
@@ -113,7 +153,7 @@ export function ListeParcours(p: Props) {
       <span style={{ ...th, width: 26 }} />
       <span style={{ ...th, width: 26 }} />
       <span style={{ ...th, flex: '1 1 190px' }}>Étape</span>
-      <span style={{ ...th, width: 126 }}>Avancement</span>
+      <span style={{ ...th, width: 252 }}>Parcours</span>
       <span style={{ ...th, width: 56, textAlign: 'right' }}>Immobile</span>
       <span style={{ ...th, width: 118, textAlign: 'right' }}>Rappel</span>
     </div>

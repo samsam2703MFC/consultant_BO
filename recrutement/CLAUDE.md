@@ -208,18 +208,21 @@
   candidat (bande de phase + 14 pastilles + phrase), six dossiers par écran.
   Colonnes FIXES : nom (sous-titre : origine d'un nouveau lead, motif d'arrêt,
   sinon le lieu saisi) · motif 84 · questionnaire 26 · fraîcheur 26 · étape
-  (badge « 3/14 » à la couleur de la phase + nom) · avancement 126 (14
-  segments : vert franchi · ruby en cours · gris à venir) · immobile 56
-  (`bouge`) · rappel 118. Une section DÉPLIABLE par lieu (`lieuDe`, même ordre
+  (badge « 3/14 » à la couleur de la phase + nom) · **parcours 252 = les TROIS
+  phases nommées sur chaque ligne** (client : « je dois voir les 3 étapes —
+  précontrat, contrat, formation » ; `Avancement`) : une bande par phase,
+  pleine pour celle du dossier, pâle sinon (habit de la fiche), et sous chacune
+  ses étapes en segments — vert franchi · ruby en cours · gris à venir ;
+  parcours abouti tout vert · immobile 56 (`bouge`) · rappel 118. Une section DÉPLIABLE par lieu (`lieuDe`, même ordre
   que les badges : alphabétique, « Sans lieu » en dernier) : en-tête = nom,
   nombre, barre des phases, « ✉ Écrire aux N » (dossiers ouverts) ; ouvertes
   par défaut, « Tout replier / Tout déplier ». Les badges de lieu au-dessus
   restent le filtre (sélection rapide : un clic = cette section seule).
   **« À traiter » n'a pas de sections** : c'est une file, l'ordre des motifs
   passe avant le lieu. Sous 900 px (`.crm-pl-*`, `styles.css`) : en-tête de
-  colonnes masqué, ligne sur deux rangs — nom, motif, questionnaire,
-  fraîcheur en haut ; étape, immobile, rappel dessous ; barre d'avancement
-  masquée (le badge « 3/14 » dit la même chose).
+  colonnes masqué, ligne repliée — nom, motif, questionnaire, fraîcheur en
+  haut ; étape, immobile, rappel dessous ; les trois phases en dernier, pleine
+  largeur.
 - **Emplacements** = un onglet, deux vues (`VuesLieux`) : « Carte des
   emplacements » (vue `locations`, ex-« Candidats par emplacement ») et « Gérer
   les emplacements » (vue `emplacements`).
@@ -691,8 +694,9 @@
   contiguës sous un nom et une couleur ; sur la fiche, la bande coiffe la
   ligne du candidat **au-dessus** des pastilles — jamais à leur place : le vert
   franchi / ruby en cours / gris à venir reste le seul langage de l'avancement.
-  Dans la liste du Parcours, la phase est la couleur du badge « 3/14 » et de
-  la barre des phases de chaque section de lieu.
+  Dans la liste du Parcours, chaque ligne porte les trois bandes nommées (la
+  phase du dossier pleine) au-dessus de ses segments d'étapes ; la phase colore
+  aussi le badge « 3/14 » et la barre de chaque section de lieu.
 - Une phase ne se règle que par son **début** (`start`, index d'étape) ; sa fin
   est le début de la suivante. Les intervalles saisis à la main finissent
   toujours par se chevaucher ou laisser un trou quand on réorganise les
