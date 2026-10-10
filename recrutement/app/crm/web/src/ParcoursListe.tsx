@@ -142,8 +142,10 @@ function Ligne({ l, p }: { l: LigneParcours; p: Props }) {
 }
 
 export function ListeParcours(p: Props) {
-  // Sections repliées (les autres sont ouvertes : c'est la liste qu'on vient lire).
-  const [replies, setReplies] = useState<Set<string>>(new Set())
+  // Sections REPLIÉES par défaut (client, oct. 2026) : on lit d'abord la liste
+  // des lieux, on ouvre celui qu'on vient travailler. Un lieu choisi par son
+  // badge (section seule) s'ouvre de lui-même.
+  const [deplies, setDeplies] = useState<Set<string>>(new Set())
   if (!p.lignes.length) return null
   const th: React.CSSProperties = { fontSize: 10, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, fontWeight: 700, flex: '0 0 auto' }
   const tete = (
@@ -172,13 +174,13 @@ export function ListeParcours(p: Props) {
   }
   const liste = [...groupes.entries()].sort(([ka, a], [kb, b]) => Number(ka === SANS_LIEU) - Number(kb === SANS_LIEU) || a.label.localeCompare(b.label, 'fr'))
   const seul = liste.length === 1
-  const toutReplie = !seul && liste.every(([k]) => replies.has(k))
-  const basculer = (k: string) => setReplies((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
+  const toutReplie = !seul && !liste.some(([k]) => deplies.has(k))
+  const basculer = (k: string) => setDeplies((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
   return (
     <div>
       {!seul && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-          <button type="button" onClick={() => setReplies(toutReplie ? new Set() : new Set(liste.map(([k]) => k)))}
+          <button type="button" onClick={() => setDeplies(toutReplie ? new Set(liste.map(([k]) => k)) : new Set())}
             style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
             {toutReplie ? '▾ Tout déplier' : '▴ Tout replier'}
           </button>
@@ -187,7 +189,7 @@ export function ListeParcours(p: Props) {
       <div style={carte}>
         {tete}
         {liste.map(([k, g]) => {
-          const ouvert = seul || !replies.has(k)
+          const ouvert = seul || deplies.has(k)
           const ouvertes = g.lignes.filter((l) => !l.c.closed).map((l) => l.c)
           return (
             <div key={k}>

@@ -215,8 +215,10 @@
   ses étapes en segments — vert franchi · ruby en cours · gris à venir ;
   parcours abouti tout vert · immobile 56 (`bouge`) · rappel 118. Une section DÉPLIABLE par lieu (`lieuDe`, même ordre
   que les badges : alphabétique, « Sans lieu » en dernier) : en-tête = nom,
-  nombre, barre des phases, « ✉ Écrire aux N » (dossiers ouverts) ; ouvertes
-  par défaut, « Tout replier / Tout déplier ». Les badges de lieu au-dessus
+  nombre, barre des phases, « ✉ Écrire aux N » (dossiers ouverts) ;
+  **repliées par défaut** (client, oct. 2026 : on lit la liste des lieux, on
+  ouvre celui qu'on travaille), « Tout déplier / Tout replier » ; un lieu choisi
+  par son badge (section seule) s'ouvre de lui-même. Les badges de lieu au-dessus
   restent le filtre (sélection rapide : un clic = cette section seule).
   **« À traiter » n'a pas de sections** : c'est une file, l'ordre des motifs
   passe avant le lieu. Sous 900 px (`.crm-pl-*`, `styles.css`) : en-tête de
