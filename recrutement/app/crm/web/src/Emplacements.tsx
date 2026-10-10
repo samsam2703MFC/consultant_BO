@@ -70,8 +70,11 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
   // suite dans le tiroir — pas au prochain passage sur l'écran.
   // Lecture ratée ≠ liste vide : l'écran disait « Aucun emplacement » quand le
   // serveur ne répondait pas, et on cherchait des lieux qui existaient.
+  // Et tant que la PREMIÈRE lecture n'est pas revenue, on le dit : la liste
+  // vide de départ affichait « Aucun emplacement » le temps de la requête.
   const [lectureKo, setLectureKo] = useState(false)
-  const load = () => Promise.all([lireOpportunites().then((o) => { setLectureKo(o === null); if (o) setItems(o) }), listImplantations().then(setImpls)])
+  const [lu, setLu] = useState(false)
+  const load = () => Promise.all([lireOpportunites().then((o) => { setLu(true); setLectureKo(o === null); if (o) setItems(o) }), listImplantations().then(setImpls)])
   useEffect(() => { void load() }, [])
   // Clé Google Maps (Paramètres) → active la recherche d'adresse géolocalisée.
   useEffect(() => { getSettings().then((s) => setMapsKey(s.mapsApiKey || '')) }, [])
@@ -157,7 +160,8 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
             <button type="button" onClick={() => void load()} style={{ border: 'none', background: 'none', padding: 0, color: '#8D1D2C', fontWeight: 600, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit' }}>Réessayer</button>
           </div>
         )}
-        {!lectureKo && visible.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun emplacement. Cliquez sur « Ajouter un emplacement ».</div>}
+        {!lu && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#8A847C', fontSize: '13.5px' }}>Lecture des emplacements…</div>}
+        {lu && !lectureKo && visible.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun emplacement. Cliquez sur « Ajouter un emplacement ».</div>}
         {visible.map((o, i) => (
           <div key={o.id} className="crm-emp-row" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none', opacity: o.archived && !o.assignedCandidateId ? 0.55 : 1 }}>
             <span className="crm-emp-photo" style={{ width: 52, height: 52, flex: '0 0 auto', borderRadius: 10, background: o.photo ? `center/cover no-repeat url("${o.photo}")` : '#F1ECE4', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#B8B2A8', fontSize: '10px' }}>{o.photo ? '' : 'photo'}</span>

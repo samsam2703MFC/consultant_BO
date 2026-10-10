@@ -231,7 +231,10 @@
 - **Une lecture ratée n'est jamais une liste vide** (client : « Aucun
   emplacement… ne vois pas les emplacements dans la liste ») : « Gérer les
   emplacements » lit par `lireOpportunites` (null = échec) et dit « n'ont pas
-  pu être lus — Réessayer ». Côté serveur, `out()` (`app/crm/api/index.php`)
+  pu être lus — Réessayer » ; tant que la première lecture n'est pas revenue,
+  « Lecture des emplacements… » (la liste vide de départ disait « Aucun
+  emplacement » pendant la requête — cause la plus probable du signalement :
+  le diagnostic de production ne montrait ni erreur ni donnée manquante). Côté serveur, `out()` (`app/crm/api/index.php`)
   répare un octet hors UTF-8 (« � », `JSON_INVALID_UTF8_SUBSTITUTE`) au lieu de
   renvoyer un corps vide, et l'écrit au journal (`crm api: réponse JSON
   réparée …`). Le diagnostic (`diagnostic-donnees.yml`) vérifie que la liste
