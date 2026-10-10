@@ -4,9 +4,9 @@
  * Lead, là un bouton rafraîchir et mettre le mapping formulaire sous forme de
  * liste à valider ».
  *
- * Quatre blocs, du geste quotidien au geste unique :
- *  · « ↻ Rafraîchir » : le rattrapage horaire du cron, tout de suite (trois
- *    jours) — silencieux tant que le rattrapage automatique n'a pas démarré ;
+ * Trois blocs, du réglage au geste (l'ancien « ↻ Rafraîchir » d'en-tête,
+ * trois jours, a été retiré — client : un seul Rafraîchir, celui de
+ * « Récupérer tous mes leads chez Meta » ; le cron fait le rattrapage horaire) :
  *  · « Formulaires à valider » (repliée d'office, son en-tête dit combien
  *    attendent) : la langue et l'emplacement de chaque formulaire, ligne par ligne. Une suggestion n'est jamais enregistrée
  *    d'office : elle attend « Valider » ;
@@ -30,7 +30,7 @@
  * Paramètres → Intégrations : un réglage, un seul endroit.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { metaRefresh, metaSync, metaJournalComplet, metaRelire, metaForms, metaFichier, metaDiagnostic, type MetaDiagnostic, lireFichierLeads, type MetaFichierBilan, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement, type MetaRelecture } from './api'
+import { metaSync, metaJournalComplet, metaRelire, metaForms, metaFichier, metaDiagnostic, type MetaDiagnostic, lireFichierLeads, type MetaFichierBilan, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement, type MetaRelecture } from './api'
 import { PENDING_ZONE, type Candidate } from './data'
 
 /** Emplacement qu'on peut donner à un lead : actif (ni archivé ni attribué). */
@@ -235,10 +235,6 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   }
   useEffect(() => { rechargerJournal() }, [version])  // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* ---------- Rafraîchir ---------- */
-  const [rafraichit, setRafraichit] = useState(false)
-  const [bilan, setBilan] = useState<(MetaBilan & { a: string }) | null>(null)
-
   /* ---------- Formulaires à valider ---------- */
   const [data, setData] = useState<{ forms: MetaForm[]; emplacements: MetaEmplacement[] } | null>(null)
   const [lecture, setLecture] = useState(false)
@@ -381,21 +377,6 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   const actifsNonValides = data ? data.forms.filter((f) => !archive(f) && statuts[f.id] !== 'valide').length : 0
   const avertirNonValides = (geste: string) => actifsNonValides === 0 || window.confirm(
     `${actifsNonValides} ${pl(actifsNonValides, 'formulaire actif n’est pas validé', 'formulaires actifs ne sont pas validés')} : les leads ${geste} maintenant prendront la langue déclarée chez Meta et n'auront pas l'emplacement de leur formulaire.\n\nContinuer quand même ?`)
-
-  const rafraichir = async () => {
-    if (rafraichit) return
-    // Tant que le rattrapage automatique n'a pas démarré, Rafraîchir est
-    // silencieux : rien ne part, mais la fiche garde la langue et l'emplacement
-    // du moment.
-    if (!rattrapageOuvert && !avertirNonValides('récupérés')) return
-    setRafraichit(true); setBilan(null)
-    const r = await metaRefresh()
-    const t = new Date()
-    setRafraichit(false)
-    setBilan({ ...r, a: `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` })
-    if (r.settings && r.settings.metaVerifyToken !== undefined) onSettings(r.settings)
-    rechargerJournal(); onFichesChangees()
-  }
 
   /* ---------- Récupérer tous mes leads chez Meta ---------- */
   // Silencieux par défaut (décision client) : des leads vieux de plusieurs
@@ -592,16 +573,6 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
     )
   }
 
-  const resume = (b: MetaBilan) => {
-    const parts: string[] = []
-    if (b.crees) parts.push(`${b.crees} ${pl(b.crees, 'nouveau lead', 'nouveaux leads')}`)
-    if (b.existants) parts.push(`${b.existants} déjà ${pl(b.existants, 'suivi', 'suivis')}`)
-    if (b.sansEmail) parts.push(`${b.sansEmail} sans e-mail (à rappeler)`)
-    if (b.erreurs) parts.push(`${b.erreurs} en erreur`)
-    if (b.restants) parts.push(`${b.restants} pas encore ${pl(b.restants, 'examiné', 'examinés')} — relancez`)
-    return parts
-  }
-
   /**
    * Ligne dépliée : ce que la personne a répondu (les notes posées à son
    * arrivée, routage compris — « emplacement à trancher » y dit pourquoi le
@@ -706,7 +677,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
 
   return (
     <div style={{ animation: 'crmUp .3s ease', fontFamily: FONT }}>
-      {/* ---------- En-tête : Rafraîchir et santé de la réception ---------- */}
+      {/* ---------- En-tête : santé de la réception ---------- */}
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 14 }}>
         <div>
           <p style={eyebrow}>Prospection</p>
@@ -715,10 +686,6 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             Chaque formulaire rempli sur une publicité Meta devient une fiche, avec la langue et l'emplacement de son formulaire.
           </p>
         </div>
-        <button style={{ ...primary, opacity: !configure || rafraichit ? 0.6 : 1, cursor: !configure || rafraichit ? 'default' : 'pointer' }} disabled={!configure || rafraichit}
-          title="Relire chez Meta les leads des trois derniers jours qui ne seraient pas arrivés (webhook perdu)" onClick={() => void rafraichir()}>
-          {rafraichit ? 'Lecture chez Meta…' : '↻ Rafraîchir'}
-        </button>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginBottom: 20, fontSize: '12.5px', lineHeight: 1.55 }}>
         {!configure && (
@@ -726,28 +693,14 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             Connexion Meta non réglée — <button type="button" style={lien} onClick={() => onReglages('integrations')}>Paramètres → Intégrations</button>.
           </div>
         )}
-        {bilan && (bilan.ok ? (
-          <div style={{ color: bilan.error || bilan.restants ? '#B4690E' : resume(bilan).length ? '#1A6629' : '#5C5950' }}>
-            {(() => {
-              const parts = resume(bilan)
-              const recus = (bilan.crees ?? 0) + (bilan.existants ?? 0) + (bilan.sansEmail ?? 0)
-              return <>
-                {parts.length ? parts.join(' · ') : <>Rien de nouveau{bilan.vus ? <> — {bilan.vus} {pl(bilan.vus, 'lead des trois derniers jours, déjà reçu', 'leads des trois derniers jours, tous déjà reçus')}</> : null}</>}
-                {bilan.silencieux && recus > 0 ? <> — rattrapage silencieux : aucun e-mail n'est parti (le rattrapage automatique n'a pas encore démarré)</> : null}
-                {bilan.error ? <> — {bilan.error}</> : null}
-                <span style={{ color: '#B8B2A8' }}> · à {bilan.a}</span>
-              </>
-            })()}
-          </div>
-        ) : <div style={{ color: '#9B2C2C' }}>Rafraîchissement impossible : {bilan.error}</div>)}
         {configure && !rattrapageOuvert && (
           <div style={{ color: '#B4690E' }}>
-            Rattrapage automatique pas encore démarré : « Rafraîchir » est silencieux (aucun e-mail) jusqu'à l'import de l'historique (au moins 3 jours, en bas de page){cronOuvreLe ? <> ou jusqu'au {cronOuvreLe}, trois jours après la première connexion</> : null}.
+            Rattrapage automatique pas encore démarré : il démarre après l'import de l'historique (« Récupérer tous mes leads chez Meta » ci-dessous){cronOuvreLe ? <> ou le {cronOuvreLe}, trois jours après la première connexion</> : null} — d'ici là, aucun e-mail ne part à un lead récupéré.
           </div>
         )}
         {cronArrete && (
           <div style={{ color: '#9B2C2C' }}>
-            ⚠ Le cron du serveur ne tourne pas (dernier passage : {cronDernier ? `le ${quand(cronDernier)}` : 'jamais'}) — le rattrapage automatique des leads perdus est arrêté ; « Rafraîchir » le fait à la main. Adresse à appeler toutes les 5 minutes : <button type="button" style={lien} onClick={() => onReglages('general')}>Paramètres généraux → Notifications</button>.
+            ⚠ Le cron du serveur ne tourne pas (dernier passage : {cronDernier ? `le ${quand(cronDernier)}` : 'jamais'}) — le rattrapage automatique des leads perdus est arrêté ; « ↻ Rafraîchir » de « Récupérer tous mes leads chez Meta » le fait à la main. Adresse à appeler toutes les 5 minutes : <button type="button" style={lien} onClick={() => onReglages('general')}>Paramètres généraux → Notifications</button>.
           </div>
         )}
         {cronEchec && (

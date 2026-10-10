@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  listOpportunities, saveOpportunity, archiveOpportunity, libererOpportunity, deleteOpportunity,
+  listOpportunities, lireOpportunites, saveOpportunity, archiveOpportunity, libererOpportunity, deleteOpportunity,
   uploadOpportunityPhoto, uploadOpportunityMarketFile, clearOpportunityMarketFile,
   getSettings, listImplantations, getImplantation, localiserLieu, type Opportunity, type OppKind, type ImplListItem, type Implantation,
 } from './api'
@@ -68,7 +68,10 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
   // Les deux listes se rechargent ENSEMBLE : après une création, la fiche
   // d'implantation vient de naître côté serveur et doit apparaître tout de
   // suite dans le tiroir — pas au prochain passage sur l'écran.
-  const load = () => Promise.all([listOpportunities().then(setItems), listImplantations().then(setImpls)])
+  // Lecture ratée ≠ liste vide : l'écran disait « Aucun emplacement » quand le
+  // serveur ne répondait pas, et on cherchait des lieux qui existaient.
+  const [lectureKo, setLectureKo] = useState(false)
+  const load = () => Promise.all([lireOpportunites().then((o) => { setLectureKo(o === null); if (o) setItems(o) }), listImplantations().then(setImpls)])
   useEffect(() => { void load() }, [])
   // Clé Google Maps (Paramètres) → active la recherche d'adresse géolocalisée.
   useEffect(() => { getSettings().then((s) => setMapsKey(s.mapsApiKey || '')) }, [])
@@ -148,7 +151,13 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
             <b style={{ color: ACCENT, fontWeight: 600 }}>Migration à passer.</b> Importez <code style={{ fontSize: '11.5px', background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>app/db/landing-zones.sql</code> dans phpMyAdmin pour proposer des emplacements sur la page franchise.
           </div>
         )}
-        {visible.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun emplacement. Cliquez sur « Ajouter un emplacement ».</div>}
+        {lectureKo && (
+          <div style={{ padding: '18px 22px', textAlign: 'center', color: '#9B2C2C', fontSize: '13.5px' }}>
+            Les emplacements n'ont pas pu être lus (le serveur n'a pas répondu correctement) — rien n'est perdu.{' '}
+            <button type="button" onClick={() => void load()} style={{ border: 'none', background: 'none', padding: 0, color: '#8D1D2C', fontWeight: 600, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit' }}>Réessayer</button>
+          </div>
+        )}
+        {!lectureKo && visible.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun emplacement. Cliquez sur « Ajouter un emplacement ».</div>}
         {visible.map((o, i) => (
           <div key={o.id} className="crm-emp-row" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none', opacity: o.archived && !o.assignedCandidateId ? 0.55 : 1 }}>
             <span className="crm-emp-photo" style={{ width: 52, height: 52, flex: '0 0 auto', borderRadius: 10, background: o.photo ? `center/cover no-repeat url("${o.photo}")` : '#F1ECE4', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#B8B2A8', fontSize: '10px' }}>{o.photo ? '' : 'photo'}</span>

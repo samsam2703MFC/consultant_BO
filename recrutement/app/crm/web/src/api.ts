@@ -815,6 +815,17 @@ export async function listOpportunities(): Promise<Opportunity[]> {
   } catch { return [] }
 }
 
+/** Comme listOpportunities, mais null quand la lecture ÉCHOUE — pour que
+ *  l'écran dise « lecture impossible » au lieu de « aucun emplacement ». */
+export async function lireOpportunites(): Promise<Opportunity[] | null> {
+  try {
+    const r = await apiFetch('/opportunities')
+    if (!r.ok) return null
+    const d = await r.json()
+    return (d && Array.isArray(d.opportunities)) ? d.opportunities : null
+  } catch { return null }
+}
+
 /** Create (id null) or update an opportunity. Returns its id, or null on error. */
 export async function saveOpportunity(id: number | null, data: Partial<Opportunity>): Promise<number | null> {
   try {

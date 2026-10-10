@@ -228,6 +228,14 @@
 - **Emplacements** = un onglet, deux vues (`VuesLieux`) : « Carte des
   emplacements » (vue `locations`, ex-« Candidats par emplacement ») et « Gérer
   les emplacements » (vue `emplacements`).
+- **Une lecture ratée n'est jamais une liste vide** (client : « Aucun
+  emplacement… ne vois pas les emplacements dans la liste ») : « Gérer les
+  emplacements » lit par `lireOpportunites` (null = échec) et dit « n'ont pas
+  pu être lus — Réessayer ». Côté serveur, `out()` (`app/crm/api/index.php`)
+  répare un octet hors UTF-8 (« � », `JSON_INVALID_UTF8_SUBSTITUTE`) au lieu de
+  renvoyer un corps vide, et l'écrit au journal (`crm api: réponse JSON
+  réparée …`). Le diagnostic (`diagnostic-donnees.yml`) vérifie que la liste
+  des emplacements s'encode et montre les lignes `crm api:` du journal.
 - **UNE seule liste de candidats : le Parcours** (client, oct. 2026 :
   « Candidats par emplacement et Parcours offrent-ils la même chose ? » —
   proposition A retenue parmi quatre maquettes). Les tuiles puis le tableau
@@ -431,7 +439,10 @@
   barre de commande « Leads ») = l'exploitation des leads Meta ; Paramètres →
   Intégrations ne garde que la CONNEXION (champs, « Prévenir à chaque nouveau
   lead », « Connecter et tester ») et renvoie vers l'écran (« Voir les leads → »).
-  · **↻ Rafraîchir** (`POST /meta/refresh`) = le rattrapage horaire à la main
+  · Le bouton d'en-tête **« ↻ Rafraîchir » (3 jours) a été RETIRÉ** (client,
+  oct. 2026 : « retire le rafraîchir du haut » — un seul Rafraîchir, celui de
+  « Récupérer tous mes leads chez Meta ») ; le cron fait le rattrapage horaire.
+  La route `POST /meta/refresh` reste : le rattrapage horaire à la main
   (3 jours) ; SILENCIEUX tant que la porte du cron est fermée
   (`meta_cron_ouvert()` : avant le premier import d'historique / les premiers
   jours après la connexion), pour ne jamais écrire à d'anciens leads avant que

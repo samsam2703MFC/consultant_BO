@@ -76,6 +76,23 @@ foreach (['assigned_candidate_id', 'assigned_at', 'market_pre_file', 'postal_cod
     try { $ok = (bool) $pdo->query("SHOW COLUMNS FROM cd_opportunities LIKE " . $pdo->quote($col))->fetch(); printf("  colonne %-22s : %s\n", $col, $ok ? 'présente' : 'MANQUANTE'); } catch (Throwable $e) {}
 }
 
+// La liste des emplacements arrive-t-elle à l'écran ? Un octet hors UTF-8
+// dans un seul champ faisait échouer tout json_encode : liste VIDE à l'écran.
+echo "\n— Réponse de GET /opportunities : encodable en JSON ? —\n";
+try {
+    $rows = $pdo->query("SELECT o.*, c.name AS assigned_name FROM cd_opportunities o LEFT JOIN crm_candidates c ON c.id = o.assigned_candidate_id ORDER BY o.archived, o.position, o.id")->fetchAll(PDO::FETCH_ASSOC);
+    $j = json_encode($rows, JSON_UNESCAPED_UNICODE);
+    echo $j === false
+        ? '  ÉCHEC : ' . json_last_error_msg() . " — la liste des emplacements arrive VIDE à l'écran\n"
+        : '  OK : ' . count($rows) . ' emplacements, ' . strlen($j) . " octets\n";
+    foreach ($rows as $r) {
+        foreach ($r as $k => $v) {
+            if (is_string($v) && !mb_check_encoding($v, 'UTF-8')) printf("  #%s champ « %s » hors UTF-8 : %s\n", $r['id'], $k, bin2hex(substr($v, 0, 48)));
+            if (is_float($v) && !is_finite($v)) printf("  #%s champ « %s » non fini\n", $r['id'], $k);
+        }
+    }
+} catch (Throwable $e) { echo '  ERREUR (la requête de l’API échouerait aussi) : ' . $e->getMessage() . "\n"; }
+
 echo "\n— Fichiers des emplacements (études) : présents sur le disque ? —\n";
 try {
     foreach ($pdo->query("SELECT id, city, photo, market_pre_file, market_full_file FROM cd_opportunities") as $r) {

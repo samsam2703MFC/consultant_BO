@@ -43,7 +43,19 @@ if ($origin && in_array($origin, $allowed, true)) {
 header('Content-Type: application/json; charset=utf-8');
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') { http_response_code(204); exit; }
 
-function out($d, int $c = 200): void { http_response_code($c); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
+function out($d, int $c = 200): void
+{
+    $j = json_encode($d, JSON_UNESCAPED_UNICODE);
+    if ($j === false) {
+        // Un seul octet hors UTF-8 (un nom importé en latin1…) faisait échouer
+        // TOUTE la réponse : corps vide, et l'écran concluait « Aucun
+        // emplacement ». On remplace l'octet fautif (« � ») et on le dit au journal.
+        error_log('crm api: réponse JSON réparée (' . json_last_error_msg() . ') ' . ($_SERVER['REQUEST_METHOD'] ?? '') . ' ' . ($_SERVER['REQUEST_URI'] ?? ''));
+        $j = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        if ($j === false) { $c = 500; $j = '{"error":"encodage"}'; }
+    }
+    http_response_code($c); echo $j; exit;
+}
 
 /**
  * Corps JSON de la requête, toujours un tableau.

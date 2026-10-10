@@ -44,6 +44,10 @@ jobs:
           $SSH 'grep -hE "crm/public|PHP (Fatal|Parse|Warning)" /var/log/apache2/*error*.log 2>/dev/null | grep -v "/var/www/html/" | tail -20' \
             || echo "  (aucune / journal illisible)"
           echo
+          echo "— Erreurs de l'API du CRM (« crm api: ») —"
+          $SSH 'grep -h "crm api:" /var/log/apache2/*error*.log 2>/dev/null | tail -15' \
+            || echo "  (aucune / journal illisible)"
+          echo
           echo "— PHP actif sous Apache —"
           $SSH 'ls /etc/apache2/mods-enabled/ 2>/dev/null | grep -i php; ls /run/php/ 2>/dev/null' || echo "  (illisible)"
           echo
