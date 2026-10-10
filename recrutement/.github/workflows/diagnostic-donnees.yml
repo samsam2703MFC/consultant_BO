@@ -48,6 +48,10 @@ jobs:
           $SSH 'grep -h "crm api:" /var/log/apache2/*error*.log 2>/dev/null | tail -15' \
             || echo "  (aucune / journal illisible)"
           echo
+          echo "— Lectures de la liste des emplacements (journal d'accès, sans adresse IP) —"
+          $SSH 'grep -h "GET /crm/api/opportunities" /var/log/apache2/*access*.log 2>/dev/null | awk "{print \$4, \$5, \$7, \$9, \$10}" | tail -25' \
+            || echo "  (journal illisible)"
+          echo
           echo "— PHP actif sous Apache —"
           $SSH 'ls /etc/apache2/mods-enabled/ 2>/dev/null | grep -i php; ls /run/php/ 2>/dev/null' || echo "  (illisible)"
           echo
