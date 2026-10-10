@@ -20,10 +20,12 @@
  *    TOUTES ses réponses (journal `reponses`) ; « Récupérer e-mails et
  *    réponses » les relit chez Meta pour les leads arrivés avant, et
  *    « Exporter » sort la liste affichée en tableau (une colonne par question) ;
- *  · « Récupérer tous mes leads chez Meta » : tous les formulaires (actifs et
- *    archivés), tout ce que Meta garde (≈ 90 jours), passages enchaînés
- *    jusqu'au bout, puis les réponses des leads déjà là ; et, pour les leads
- *    plus anciens, un FICHIER exporté de Meta (CSV / UTF-16).
+ *  · « Récupérer tous mes leads chez Meta » (section repliée, « ↻ Rafraîchir »
+ *    sur sa ligne de titre, ouverte d'elle-même quand un passage rapporte du
+ *    nouveau) : tous les formulaires (actifs et archivés), tout ce que Meta
+ *    garde (≈ 90 jours), passages enchaînés jusqu'au bout, puis les réponses
+ *    des leads déjà là ; et, pour les leads plus anciens, un FICHIER exporté
+ *    de Meta (CSV / UTF-16).
  * La CONNEXION (jetons, adresse de rappel, destinataires) reste dans
  * Paramètres → Intégrations : un réglage, un seul endroit.
  */
@@ -402,6 +404,12 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   const [prevenir, setPrevenir] = useState(false)
   const [importe, setImporte] = useState<string | null>(null)
   const [bilanImport, setBilanImport] = useState<MetaBilan | null>(null)
+  // Section repliée d'office (client : « en drop list, avec seulement un
+  // bouton Rafraîchir sur la ligne de titre ») ; elle s'ouvre d'elle-même
+  // quand un passage rapporte du NOUVEAU (fiches, sans e-mail, erreurs) ou
+  // qu'il reste quelque chose à voir — « rien de nouveau » la laisse fermée.
+  const [recupOuvert, setRecupOuvert] = useState(false)
+  const nouveauxImport = (b: MetaBilan | null) => b ? (b.crees ?? 0) + (b.existants ?? 0) + (b.sansEmail ?? 0) + (b.erreurs ?? 0) : 0
   /**
    * Tout ce que Meta garde (90 jours), de tous les formulaires, en
    * enchaînant les passages (150 fiches chacun) jusqu'à ce qu'il ne reste
@@ -428,6 +436,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
       avant = total.restants
     }
     setImporte(null); setBilanImport(total)
+    if (nouveauxImport(total) > 0 || !total.ok || total.error || total.restants) setRecupOuvert(true)
     rechargerJournal(); onFichesChangees()
     // Puis les réponses (et l'e-mail retrouvé) des leads arrivés avant.
     if (total.ok) void recuperer()
@@ -828,13 +837,33 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
       {/* ---------- Récupérer tous mes leads chez Meta ---------- */}
       {configure && (
         <div style={card}>
-          <h2 style={titre}>Récupérer tous mes leads chez Meta</h2>
-          <p style={sousTitre}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button type="button" aria-expanded={recupOuvert} onClick={() => setRecupOuvert((o) => !o)}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '1 1 auto', minWidth: 0, border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+              <span aria-hidden style={{ flex: '0 0 auto', width: 14, color: '#8A847C', fontSize: '12px', transform: recupOuvert ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }}>▸</span>
+              <h2 style={{ ...titre, flex: '1 1 auto', minWidth: 0 }}>Récupérer tous mes leads chez Meta</h2>
+              {(() => {
+                // Ce que le dernier passage a rapporté, lisible section fermée.
+                if (importe) return <span style={pill(150, '#F1ECE4', '#8A847C')}>lecture chez Meta…</span>
+                if (!bilanImport) return null
+                if (!bilanImport.ok) return <span style={pill(150, '#FBEAEA', '#9B2C2C')}>échec</span>
+                const n = nouveauxImport(bilanImport)
+                return n > 0
+                  ? <span style={pill(150, STATUT_PILL.nouveau[1], STATUT_PILL.nouveau[2])}>{n} {pl(n, 'nouveau', 'nouveaux')}</span>
+                  : <span style={pill(150, STATUT_PILL.valide[1], STATUT_PILL.valide[2])}>✓ rien de nouveau</span>
+              })()}
+            </button>
+            <button style={{ ...primary, flex: '0 0 auto', opacity: importe ? 0.6 : 1 }} disabled={!!importe} onClick={() => void toutRecuperer()}
+              title="Relire chez Meta tous les leads qu'il garde (≈ 90 jours), de tous les formulaires — un lead déjà reçu n'est jamais recréé. Silencieux sauf case cochée dans la section.">
+              {importe ? 'Récupération…' : '↻ Rafraîchir'}
+            </button>
+          </div>
+          {recupOuvert && (<>
+          <p style={{ ...sousTitre, marginTop: 10 }}>
             Tous les formulaires (actifs et archivés), tous les leads que Meta garde — environ 90 jours —, avec toutes leurs réponses : e-mail, téléphone, code postal et chaque question.
             Un lead déjà reçu n'est jamais recréé. Validez d'abord les formulaires ci-dessus : chaque fiche prend leur langue et leur emplacement.
           </p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
-            <button style={{ ...primary, opacity: importe ? 0.6 : 1 }} disabled={!!importe} onClick={() => void toutRecuperer()}>{importe ? 'Récupération…' : '↻ Tout récupérer chez Meta'}</button>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: '12.5px', color: '#5C5950' }}>
               <input type="checkbox" checked={prevenir} onChange={(e) => setPrevenir(e.target.checked)} />
               Envoyer l'accusé et prévenir l'équipe
@@ -878,6 +907,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
               </div>
             )}
           </div>
+          </>)}
         </div>
       )}
 

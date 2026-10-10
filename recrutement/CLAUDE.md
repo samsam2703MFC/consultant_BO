@@ -546,8 +546,15 @@
   (100, > 90 jours), limite d'appels.
   · **« Récupérer tous mes leads chez Meta »** (client : « je veux récupérer
   la totalité de mes leads et toutes les données du formulaire via Meta » —
-  PAS monday.com, essayé puis retiré à sa demande) : carte ouverte au-dessus
-  du tableau. **« ↻ Tout récupérer chez Meta »** = `metaSync(90)` sur TOUS
+  PAS monday.com, essayé puis retiré à sa demande) : section **repliée
+  d'office** au-dessus du tableau (client : « en drop list, avec seulement un
+  bouton Rafraîchir sur la ligne de titre ») — la ligne de titre porte la
+  pastille du dernier passage (« N nouveaux » / « ✓ rien de nouveau » /
+  « échec ») et **« ↻ Rafraîchir »** ; la section **s'ouvre d'elle-même** quand
+  un passage rapporte du nouveau (fiches, déjà suivis, sans e-mail, erreurs)
+  ou qu'il en reste à traiter, et reste fermée sur « rien de nouveau ». Dedans :
+  l'explication, la case « Envoyer l'accusé… », le bilan, les leads de plus de
+  90 jours. Ce « ↻ Rafraîchir » = `metaSync(90)` sur TOUS
   les formulaires (actifs et archivés), passages enchaînés tant qu'il reste
   des leads (`restants`, 150 fiches par passage), puis « Récupérer e-mails et
   réponses » pour les leads déjà là. **Silencieux par défaut** (case
