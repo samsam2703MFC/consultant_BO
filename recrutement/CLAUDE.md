@@ -710,6 +710,12 @@
 - Un refus de l'API Anthropic est journalisé AVEC son message
   (`tr_ai_erreur` : « not_found_error: model… », crédit épuisé…) — un
   « HTTP 400 » seul ne permettait pas de savoir pourquoi rien n'était traduit.
+- **Oct. 2026 : crédit Anthropic épuisé en production** (« credit balance is
+  too low », relevé par « Traduire les SMS d'étape ») — aucune traduction
+  automatique ne se produit tant qu'il n'est pas rechargé ; seules les
+  traductions déjà en cache partent. Le SMS « Dossier reçu » a reçu son NL
+  FOURNI (`crm_sms_nl_2026_10`, drapeau `sms_nl_2026_10`, origine « ia » à
+  relire, posé seulement si le français en base dit encore la même chose).
 - Routes : `POST /translate` (textes → traduits, `ok`/`manquants`),
   `POST /translations/lire`, `PUT /translations` (txt vide = effacer).
 - **Espace candidat** (`app/web`, `app/api`) : interface FR/NL/EN

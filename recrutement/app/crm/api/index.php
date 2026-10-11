@@ -6604,6 +6604,7 @@ function ensure_crm_marketing_schema(): void
     campaigns_absorb_ad();
     crm_etape1_accuse_2026_10();
     crm_etape1_objet_2026_10();
+    crm_sms_nl_2026_10();
 
     // Colonnes candidat — ajout guardé (compatible MySQL 8 et MariaDB, qui
     // n'ont pas tous « ADD COLUMN IF NOT EXISTS »).
@@ -7653,6 +7654,39 @@ function crm_etape1_objet_2026_10(): void
         setting_put('etape1_objet_2026_10', '1');
         audit_log('stage1_subject_2026_10', 'settings', 'Dossier reçu', null);
     } catch (Throwable $e) { error_log('etape1_objet_2026_10: ' . $e->getMessage()); }
+}
+
+/**
+ * SMS « Dossier reçu » en néerlandais (client, oct. 2026 : « traduis déjà les
+ * SMS en néerlandais »). L'IA du serveur n'a pas pu le produire (crédit
+ * Anthropic épuisé) : traduction FOURNIE, posée en « automatique » — à relire
+ * dans Paramètres → Étapes du parcours → 2. Envois → SMS → « 🌐 Traductions ».
+ * Rattachée au français TEL QU'IL EST en base (la même entrée de cache que
+ * l'envoi), et seulement s'il dit encore la même chose (espaces, espaces
+ * insécables et apostrophes près) ; une traduction existante n'est jamais
+ * remplacée. Reprise UNIQUE (drapeau `sms_nl_2026_10`).
+ */
+const SMS_ETAPE1_2026_10 = [
+    'fr' => "Bonjour {prenom}, votre candidature nous intéresse ! Indiquez-nous quand vous appeler : {formulaire} — Pierre & Loïc de l'Atelier by",
+    'nl' => "Dag {prenom}, uw kandidatuur spreekt ons aan! Laat ons weten wanneer we u mogen bellen: {formulaire} — Pierre & Loïc van L'Atelier by",
+];
+
+function crm_sms_nl_2026_10(): void
+{
+    try {
+        if (setting('sms_nl_2026_10') === '1') return;
+        $plat = fn (string $t): string => mb_strtolower((string) preg_replace('/\s+/u', ' ', str_replace(["\u{00A0}", "\u{202F}", '’'], [' ', ' ', "'"], trim($t))));
+        $pdo = db();
+        foreach ($pdo->query('SELECT name, sms_body FROM crm_stages')->fetchAll() as $r) {
+            $fr = trim((string) ($r['sms_body'] ?? ''));
+            if ($fr === '' || $plat($fr) !== $plat(SMS_ETAPE1_2026_10['fr'])) continue;
+            if (!tr_lookup($pdo, $fr, 'nl')) {
+                tr_store($pdo, $fr, 'nl', SMS_ETAPE1_2026_10['nl'], 'ia', 'traduction fournie (oct. 2026)');
+                audit_log('sms_nl_2026_10', 'settings', (string) $r['name'], null);
+            }
+        }
+        setting_put('sms_nl_2026_10', '1');
+    } catch (Throwable $e) { error_log('sms_nl_2026_10: ' . $e->getMessage()); }
 }
 
 /**
