@@ -707,6 +707,9 @@
   `tools/traduire-sms.php` par SSH/stdin : n'écrit QUE les manquantes
   (origine « automatique », à relire), ne touche jamais une existante, affiche
   chaque SMS FR → traduit. Essai local : `CRM_API_DIR`.
+- Un refus de l'API Anthropic est journalisé AVEC son message
+  (`tr_ai_erreur` : « not_found_error: model… », crédit épuisé…) — un
+  « HTTP 400 » seul ne permettait pas de savoir pourquoi rien n'était traduit.
 - Routes : `POST /translate` (textes → traduits, `ok`/`manquants`),
   `POST /translations/lire`, `PUT /translations` (txt vide = effacer).
 - **Espace candidat** (`app/web`, `app/api`) : interface FR/NL/EN

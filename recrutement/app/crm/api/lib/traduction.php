@@ -128,6 +128,18 @@ function tr_ai_model(PDO $pdo): string
 }
 
 /**
+ * Ce que l'API a répondu en refusant (« not_found_error: model: … ») — pour le
+ * journal : un « HTTP 400 » seul ne dit ni le modèle inconnu, ni le crédit
+ * épuisé. Jamais la clé : elle n'est pas dans la réponse.
+ */
+function tr_ai_erreur($resp): string
+{
+    $e = is_string($resp) ? (json_decode($resp, true)['error'] ?? null) : null;
+    if (!is_array($e)) return '';
+    return ' — ' . mb_substr(trim(($e['type'] ?? '') . ': ' . ($e['message'] ?? ''), ' :'), 0, 240);
+}
+
+/**
  * Traduction IA brute. null = pas d'IA configurée, ou réponse inutilisable.
  * $genre = 'sms' : le texte part en SMS, facturé par tranche de 160
  * caractères — la traduction doit rester aussi brève que le français.
@@ -163,7 +175,7 @@ function tr_ai(PDO $pdo, string $fr, string $lang, string $genre = ''): ?string
         $resp = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
-        if ($resp === false || $code >= 400) { error_log("tr_ai $lang: HTTP $code"); return null; }
+        if ($resp === false || $code >= 400) { error_log("tr_ai $lang: HTTP $code" . tr_ai_erreur($resp)); return null; }
         $data = json_decode((string) $resp, true);
         $out = '';
         foreach (($data['content'] ?? []) as $blk) if (($blk['type'] ?? '') === 'text') $out .= $blk['text'];
@@ -215,7 +227,7 @@ function tr_ai_lot(PDO $pdo, array $frs, string $lang, string $contexte = ''): a
     $resp = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
-    if ($resp === false || $code >= 400) { error_log("tr_ai_lot $lang: HTTP $code"); return $out; }
+    if ($resp === false || $code >= 400) { error_log("tr_ai_lot $lang: HTTP $code" . tr_ai_erreur($resp)); return $out; }
     $data = json_decode((string) $resp, true);
     $txt = '';
     foreach (($data['content'] ?? []) as $blk) if (($blk['type'] ?? '') === 'text') $txt .= $blk['text'];
