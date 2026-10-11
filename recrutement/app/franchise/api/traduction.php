@@ -127,8 +127,12 @@ function tr_ai_model(PDO $pdo): string
     return tr_setting($pdo, 'ai_model') ?: 'claude-opus-5';
 }
 
-/** Traduction IA brute. null = pas d'IA configurée, ou réponse inutilisable. */
-function tr_ai(PDO $pdo, string $fr, string $lang): ?string
+/**
+ * Traduction IA brute. null = pas d'IA configurée, ou réponse inutilisable.
+ * $genre = 'sms' : le texte part en SMS, facturé par tranche de 160
+ * caractères — la traduction doit rester aussi brève que le français.
+ */
+function tr_ai(PDO $pdo, string $fr, string $lang, string $genre = ''): ?string
 {
     $key = tr_ai_key($pdo);
     if (!$key || !function_exists('curl_init')) return null;
@@ -141,6 +145,9 @@ function tr_ai(PDO $pdo, string $fr, string $lang): ?string
         . "- Conserve à l'identique les adresses web, les adresses e-mail, les emojis, les chiffres, les sauts de ligne et les balises HTML éventuelles.\n"
         . "- Sur une ligne de la forme « 👉 Libellé : URL », traduis seulement le libellé.\n"
         . "- Ne traduis pas les noms propres (L'Atelier By, noms de personnes, de villes, de rues).\n"
+        . ($genre === 'sms'
+            ? "- C'est un SMS, facturé par tranche de 160 caractères : formule-le aussi brièvement que le français (jamais plus long), sans formule de politesse ajoutée.\n"
+            : '')
         . "- N'ajoute, ne retire et n'explique rien. Réponds UNIQUEMENT avec la traduction, sans guillemets.\n\n"
         . "Texte :\n" . mb_substr($fr, 0, 12000);
     $attendus = tr_invariants($fr);
@@ -230,14 +237,14 @@ function tr_ai_lot(PDO $pdo, array $frs, string $lang, string $contexte = ''): a
  * impossible : le texte français, tel quel. $ia = false : cache seulement
  * (pour un écran qui ne doit pas attendre l'IA).
  */
-function tr_text(PDO $pdo, string $fr, $lang, bool $ia = true): string
+function tr_text(PDO $pdo, string $fr, $lang, bool $ia = true, string $genre = ''): string
 {
     $lang = tr_lang($lang);
     if ($lang === 'fr' || trim($fr) === '') return $fr;
     $r = tr_lookup($pdo, $fr, $lang);
     if ($r) return (string) $r['txt'];
     if (!$ia) return $fr;
-    $out = tr_ai($pdo, $fr, $lang);
+    $out = tr_ai($pdo, $fr, $lang, $genre);
     if ($out === null) return $fr;
     tr_store($pdo, $fr, $lang, $out, 'ia');
     return $out;

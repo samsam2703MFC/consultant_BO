@@ -49,19 +49,20 @@ export type Traduits = { textes: string[]; ok: boolean; manquants: number; ia: b
 /**
  * Traduit des textes français. `ok` = tout est réellement dans la langue
  * (sinon certains sont restés en français : IA indisponible). En français,
- * rien n'est demandé au serveur.
+ * rien n'est demandé au serveur. `genre: 'sms'` : un texte de SMS, que l'IA
+ * garde aussi bref que le français (facturé par tranche de 160 caractères).
  */
-export async function traduire(textes: string[], lang?: string | null): Promise<Traduits> {
+export async function traduire(textes: string[], lang?: string | null, genre?: 'sms'): Promise<Traduits> {
   const l = langOf(lang)
   if (l === 'fr' || textes.every((t) => !t.trim())) return { textes, ok: true, manquants: 0, ia: false }
   // Le serveur traduit 20 textes par appel : au-delà, on enchaîne.
   if (textes.length > 20) {
     const parts: Traduits[] = []
-    for (let i = 0; i < textes.length; i += 20) parts.push(await traduire(textes.slice(i, i + 20), l))
+    for (let i = 0; i < textes.length; i += 20) parts.push(await traduire(textes.slice(i, i + 20), l, genre))
     return { textes: parts.flatMap((p) => p.textes), ok: parts.every((p) => p.ok), manquants: parts.reduce((n, p) => n + p.manquants, 0), ia: parts.some((p) => p.ia) }
   }
   try {
-    const r = await apiFetch('/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ textes, lang: l }) })
+    const r = await apiFetch('/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ textes, lang: l, ...(genre ? { genre } : {}) }) })
     const d = await r.json().catch(() => null)
     if (!r.ok || !d || !Array.isArray(d.textes)) return { textes, ok: false, manquants: textes.length, ia: false }
     return { textes: d.textes as string[], ok: !!d.ok, manquants: Number(d.manquants ?? 0), ia: !!d.ia }

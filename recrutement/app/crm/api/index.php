@@ -11181,10 +11181,12 @@ try {
         $b = body();
         $lang = tr_lang($b['lang'] ?? 'fr');
         $textes = array_values(array_map('strval', array_slice((array) ($b['textes'] ?? []), 0, 20)));
+        // Un SMS se paie par tranche de 160 caractères : l'IA le sait.
+        $genre = ($b['genre'] ?? '') === 'sms' ? 'sms' : '';
         $out = []; $manquants = 0; $ia = false;
         foreach ($textes as $t) {
             $avant = tr_available(db(), $t, $lang);
-            $tr = tr_text(db(), $t, $lang);
+            $tr = tr_text(db(), $t, $lang, true, $genre);
             if (!$avant && tr_available(db(), $t, $lang)) $ia = true;
             if ($lang !== 'fr' && trim($t) !== '' && !tr_available(db(), $t, $lang)) $manquants++;
             $out[] = $tr;

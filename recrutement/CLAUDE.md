@@ -691,8 +691,22 @@
   « leads sans réponse » ne partent PAS à ce candidat et il est nommé.
 - Messages LIBRES (Écrire, Messagerie) : jamais traduits d'office — bandeau
   « lit le néerlandais » + bouton « ✨ Traduire ».
-- Relire/corriger : Paramètres → Étapes du parcours → 2. Envois →
-  « 🌐 Traductions » (nom de l'étape, objet, corps, SMS ; NL et EN).
+- Relire/corriger : Paramètres → Étapes du parcours → 2. Envois → DEUX blocs
+  « 🌐 Traductions » (NL et EN), chacun sous son texte : sous le **SMS**
+  (le SMS + le nom de l'étape s'il cite `{etape}` ; compteur caractères/SMS
+  sous chaque traduction, `coutSms` — le compteur du français aussi) et sous
+  l'**e-mail** (nom de l'étape, objet, corps). Les deux lisent le texte TEL
+  QUE L'ENVOI LE TRADUIT (sans blancs autour) : sinon bloc et envoi ne
+  tombaient pas sur la même entrée du cache.
+- **SMS = `genre: 'sms'`** (`traduire(…, 'sms')` → `POST /translate`
+  `genre` → `tr_text`/`tr_ai` `$genre`) : l'IA le garde aussi bref que le
+  français (160 caractères par SMS). L'envoi d'un SMS d'étape ne demande la
+  traduction du nom de l'étape que si le texte cite `{etape}`.
+- **Traductions manquantes des SMS d'étape d'un coup** : workflow « Traduire
+  les SMS d'étape » (`traduire-sms.yml`, langues `nl`/`en`) →
+  `tools/traduire-sms.php` par SSH/stdin : n'écrit QUE les manquantes
+  (origine « automatique », à relire), ne touche jamais une existante, affiche
+  chaque SMS FR → traduit. Essai local : `CRM_API_DIR`.
 - Routes : `POST /translate` (textes → traduits, `ok`/`manquants`),
   `POST /translations/lire`, `PUT /translations` (txt vide = effacer).
 - **Espace candidat** (`app/web`, `app/api`) : interface FR/NL/EN

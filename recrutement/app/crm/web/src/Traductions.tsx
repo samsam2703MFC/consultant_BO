@@ -12,12 +12,14 @@
  */
 import { useEffect, useState } from 'react'
 import { enregistrerTraduction, lireTraductions, traduire, traduireLot, type Lang, type LigneTraduction } from './langue'
+import { coutSms } from './EcrireGroupe'
 
 const ACCENT = '#8D1D2C'
 const BLEU = '#2E5E8C'
 
-export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial = false, intro, contexte }: {
-  textes: { label: string; fr: string; lignes?: number }[]
+export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial = false, intro, contexte, genre }: {
+  /** `sms` : ce texte part en SMS — compteur de caractères sous sa traduction. */
+  textes: { label: string; fr: string; lignes?: number; sms?: boolean }[]
   langInitiale?: Exclude<Lang, 'fr'>
   ouvertInitial?: boolean
   /** Remplace la phrase d'aide sous le titre (le dossier n'est pas un e-mail). */
@@ -26,6 +28,8 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
    *  par lots de 40 en UN appel IA chacun, avec le contexte de la page lue par
    *  le candidat (`tr_contexte` côté serveur). */
   contexte?: 'questionnaire'
+  /** Textes de SMS : l'IA les garde aussi brefs que le français (160 caractères par SMS). */
+  genre?: 'sms'
 }) {
   const [ouvert, setOuvert] = useState(ouvertInitial)
   const [lang, setLang] = useState<Exclude<Lang, 'fr'>>(langInitiale)
@@ -53,7 +57,7 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
     const cibles = i === 'tout' ? textes.map((_, k) => k).filter((k) => textes[k].fr.trim() && lignes?.[k]?.origine === 'aucune') : [i]
     const r = contexte
       ? await traduireLot(cibles.map((k) => textes[k].fr), lang, undefined, contexte)
-      : await traduire(cibles.map((k) => textes[k].fr), lang)
+      : await traduire(cibles.map((k) => textes[k].fr), lang, genre)
     setBusy(null)
     if (!r.ok) setMsg({ ok: false, t: "Traduction impossible : l'IA n'est pas configurée (Paramètres → IA) ou ne répond pas. Vous pouvez écrire la traduction vous-même." })
     await charger()
@@ -125,6 +129,16 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
                 <textarea className="crm-in" rows={t.lignes ?? 2} value={val} placeholder={l?.origine === 'aucune' ? 'Pas encore traduit — « ✨ Traduire », ou écrivez la traduction vous-même.' : ''}
                   onChange={(e) => setBrouillons((b) => ({ ...b, [i]: e.target.value }))}
                   style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.16)', borderRadius: 9, padding: '8px 10px', fontSize: '13px', lineHeight: 1.5, fontFamily: 'inherit', resize: 'vertical', background: '#fff' }} />
+                {/* SMS : ce que coûte la traduction, comme sous le français. */}
+                {t.sms && val.trim() && (() => {
+                  const k = coutSms(val), kFr = coutSms(t.fr)
+                  return (
+                    <div style={{ fontSize: '11px', color: k.parts > kFr.parts ? '#8A6215' : '#B8B2A8', marginTop: 4 }}>
+                      {val.length} caractères · {k.parts} SMS{k.unicode ? ' (caractère accentué : 70 par SMS)' : ''}
+                      {k.parts > kFr.parts ? ` — le français tient en ${kFr.parts}` : ''}
+                    </div>
+                  )
+                })()}
                 <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                   {l?.origine === 'aucune' && !modifie && (
                     <button type="button" onClick={() => void generer(i)} disabled={busy !== null} style={btn(BLEU, true)}>✨ {busy === i ? 'Traduction…' : 'Traduire'}</button>

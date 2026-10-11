@@ -1,0 +1,41 @@
+name: Traduire les SMS d'étape
+
+# Produit les traductions MANQUANTES des SMS des étapes du parcours (origine
+# « automatique », à relire dans le CRM : Paramètres → Étapes du parcours →
+# 2. Envois → SMS → « 🌐 Traductions »). Une traduction existante n'est
+# jamais touchée. Le script (tools/traduire-sms.php) part par stdin — aucun
+# fichier déposé sur le serveur — et affiche chaque SMS traduit.
+# À lancer à la main : Actions → « Traduire les SMS d'étape » → Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      langues:
+        description: "Langues, séparées par des espaces (nl, en)"
+        default: "nl"
+
+jobs:
+  traduire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Traduire les SMS manquants
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          LANGUES: ${{ inputs.langues }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # Seuls « nl » et « en » passent : rien d'autre n'atteint la ligne de commande distante.
+          L=$(printf '%s' "$LANGUES" | tr -c 'a-z ' ' ' | tr ' ' '\n' | grep -xE 'nl|en' | sort -u | tr '\n' ' ')
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "php /dev/stdin ${L:-nl}" < tools/traduire-sms.php

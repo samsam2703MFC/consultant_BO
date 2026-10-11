@@ -40,7 +40,7 @@ import FormFillModal from './FormFill'
 import { listImmersions, type ImmersionDay } from './api'
 import Consultants from './Consultants'
 import Implantations from './Implantations'
-import EcrireGroupe from './EcrireGroupe'
+import EcrireGroupe, { coutSms } from './EcrireGroupe'
 import EffacerCandidat from './EffacerCandidat'
 import { ChampLocalite, ChampProvince } from './ChampLocalite'
 import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } from './cpBelgique'
@@ -1556,9 +1556,13 @@ export default function App() {
     const langSms = langOf(c.lang)
     let etapeSms = stage.name
     if (langSms !== 'fr') {
-      const t = await traduire([tpl, stage.name], langSms)
-      if (!t.ok) { showFlash(false, `SMS non envoyé à ${c.name} : sa langue est le ${nomLangue(langSms)} et la traduction du modèle n'a pas pu être produite. Traduisez-le dans Paramètres → Étapes du parcours → « Traductions ».`); return }
-      ;[tpl, etapeSms] = t.textes
+      // Le texte en SMS (bref) ; le nom de l'étape seulement s'il y figure
+      // ({etape}), traduit comme pour l'e-mail — même cache.
+      const avecEtape = varsUsed(tpl).has('etape')
+      const [tSms, tNom] = await Promise.all([traduire([tpl], langSms, 'sms'), avecEtape ? traduire([stage.name], langSms) : Promise.resolve(null)])
+      if (!tSms.ok || (tNom && !tNom.ok)) { showFlash(false, `SMS non envoyé à ${c.name} : sa langue est le ${nomLangue(langSms)} et la traduction du modèle n'a pas pu être produite. Traduisez-le dans Paramètres → Étapes du parcours → 2. Envois → SMS → « Traductions ».`); return }
+      tpl = tSms.textes[0]
+      if (tNom) etapeSms = tNom.textes[0]
     }
     // Mêmes variables que l'e-mail, résolues de la même façon. Le SMS n'en
     // connaissait que quatre : un modèle citant {rdv_date} partait avec les
@@ -2497,9 +2501,16 @@ export default function App() {
                   <textarea className="crm-in" rows={3} value={cur.smsBody ?? ''} onChange={(e) => patchCur({ smsBody: e.target.value })}
                     placeholder="Bonjour {prenom}, votre dossier avance — nous revenons vers vous très vite."
                     style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
-                  <div style={{ fontSize: '11px', color: (cur.smsBody ?? '').length > 160 ? '#8A6215' : '#B8B2A8', marginTop: 6 }}>
-                    {(cur.smsBody ?? '').length}/160 caractères — au-delà, l'opérateur découpe en plusieurs SMS facturés.
-                  </div>
+                  {/* Même calcul que la diffusion groupée et que les traductions :
+                      un seul accent fait passer la limite de 160 à 70 caractères. */}
+                  {(() => {
+                    const k = coutSms((cur.smsBody ?? '').trim())
+                    return (
+                      <div style={{ fontSize: '11px', color: k.parts > 1 ? '#8A6215' : '#B8B2A8', marginTop: 6 }}>
+                        {(cur.smsBody ?? '').trim().length}/{k.limite} caractères{k.unicode ? ' (caractère accentué : 70 par SMS)' : ''}{k.parts > 1 ? ` — ${k.parts} SMS facturés` : " — au-delà, l'opérateur découpe en plusieurs SMS facturés"}.
+                      </div>
+                    )
+                  })()}
                   {(() => {
                     const fautes = [...varsUsed(cur.smsBody ?? '')].filter((k) => !STAGE_VARS.some((v) => v.key === k)).sort()
                     if (!fautes.length) return null
@@ -2509,6 +2520,14 @@ export default function App() {
                       </div>
                     )
                   })()}
+                  {/* Versions NL / EN du SMS, comme pour l'e-mail : à relire ici.
+                      Le nom de l'étape n'y figure que si le SMS le cite. */}
+                  <TraductionsModele genre="sms"
+                    intro="Néerlandais et anglais — le SMS part dans la langue du candidat, ou ne part pas."
+                    textes={[
+                      { label: 'Message court (SMS)', fr: (cur.smsBody ?? '').trim(), lignes: 3, sms: true },
+                      ...(varsUsed(cur.smsBody ?? '').has('etape') ? [{ label: "Nom de l'étape ({etape})", fr: cur.name ?? '' }] : []),
+                    ]} />
                 </div>
               )}
             </section>
@@ -2551,12 +2570,13 @@ export default function App() {
                   Les e-mails « recruteur » et « représentant de la marque » se règlent dans <b>Paramètres → Contacts</b>. L'e-mail du candidat se saisit dans sa fiche.
                 </div>
                 {/* Versions NL / EN du modèle, à relire. Le français reste la
-                    seule source ; la traduction suit le texte ENREGISTRÉ. */}
+                    seule source ; la traduction suit le texte ENREGISTRÉ —
+                    tel que l'envoi le traduit (sans blancs autour), sinon le
+                    bloc et l'envoi ne liraient pas la même traduction. */}
                 <TraductionsModele textes={[
                   { label: "Nom de l'étape ({etape})", fr: cur.name ?? '' },
-                  { label: 'Objet', fr: cur.subject ?? '' },
-                  { label: 'Corps du message', fr: cur.body ?? '', lignes: 8 },
-                  { label: 'Message court (SMS)', fr: cur.smsBody ?? '', lignes: 3 },
+                  { label: 'Objet', fr: (cur.subject ?? '').trim() },
+                  { label: 'Corps du message', fr: (cur.body ?? '').trim(), lignes: 8 },
                 ]} />
                 {/* Deux liens, deux cases, une seule question : qu'est-ce que
                     le message emporte ? Les explications longues (jeton, durée,
