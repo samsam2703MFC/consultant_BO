@@ -67,3 +67,29 @@ if ($appJeton) {
 $montre("La Page ($page)", $get($page, ['fields' => 'name', 'access_token' => $jeton]));
 $montre('Formulaires de la Page (leadgen_forms)', $get($page . '/leadgen_forms', ['fields' => 'id,name,status', 'limit' => 2, 'access_token' => $jeton]));
 $montre("Abonnement de la Page à l'application (subscribed_apps)", $get($page . '/subscribed_apps', ['access_token' => $jeton]));
+
+/* ---- Les derniers leads : sont-ils devenus des fiches ? (aucune donnée
+   personnelle : ni nom, ni e-mail, ni téléphone) ---- */
+echo "\n  ▸ Derniers leads Meta (fl_meta_leads) — reçu le · par · statut · plateforme · formulaire · fiche CRM\n";
+try {
+    $rows = $pdo->query("SELECT l.received_at, l.created_time, l.via, l.status, l.platform, l.form_name,
+                                (SELECT c.id FROM crm_candidates c WHERE l.email IS NOT NULL AND l.email <> '' AND CONVERT(LOWER(c.email) USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(LOWER(l.email) USING utf8mb4) COLLATE utf8mb4_unicode_ci LIMIT 1) AS fiche
+                         FROM fl_meta_leads l ORDER BY l.received_at DESC LIMIT 15")->fetchAll(PDO::FETCH_ASSOC);
+    if (!$rows) echo "      (aucun lead Meta reçu à ce jour)\n";
+    foreach ($rows as $l) printf("      %s · %-8s · %-10s · %-9s · %-28s · %s\n", $l['received_at'], $l['via'], $l['status'], $l['platform'] ?: '—',
+        mb_substr((string) ($l['form_name'] ?: '—'), 0, 28), $l['fiche'] ? 'fiche #' . $l['fiche'] : 'pas de fiche');
+    foreach ($pdo->query("SELECT status, via, COUNT(*) n, MAX(received_at) dernier FROM fl_meta_leads GROUP BY status, via ORDER BY dernier DESC") as $s)
+        printf("      total %-10s par %-8s : %4d (dernier le %s)\n", $s['status'], $s['via'], $s['n'], $s['dernier']);
+} catch (Throwable $e) { echo '      ERREUR ' . $e->getMessage() . "\n"; }
+echo "\n  ▸ Dernières demandes de la page franchise (fl_leads) — le · source · fiche CRM\n";
+try {
+    foreach ($pdo->query("SELECT f.created_at, f.source,
+                                 (SELECT c.id FROM crm_candidates c WHERE CONVERT(LOWER(c.email) USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(LOWER(f.email) USING utf8mb4) COLLATE utf8mb4_unicode_ci LIMIT 1) AS fiche
+                          FROM fl_leads f ORDER BY f.id DESC LIMIT 10") as $f)
+        printf("      %s · %-22s · %s\n", $f['created_at'], mb_substr((string) $f['source'], 0, 22), $f['fiche'] ? 'fiche #' . $f['fiche'] : 'PAS DE FICHE');
+} catch (Throwable $e) { echo '      ERREUR ' . $e->getMessage() . "\n"; }
+echo "\n  ▸ Fiches nées d'un lead (lead_at), par mois\n";
+try {
+    foreach ($pdo->query("SELECT DATE_FORMAT(lead_at, '%Y-%m') m, COUNT(*) n FROM crm_candidates WHERE lead_at IS NOT NULL GROUP BY m ORDER BY m DESC LIMIT 6") as $m)
+        printf("      %s : %d\n", $m['m'], $m['n']);
+} catch (Throwable $e) { echo '      ERREUR ' . $e->getMessage() . "\n"; }

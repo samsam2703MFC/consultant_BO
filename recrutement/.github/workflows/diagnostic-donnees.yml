@@ -39,6 +39,9 @@ jobs:
           echo "— Meta (Facebook / Instagram) : réponse complète de Meta, GET seulement —"
           $SSH 'php -f /dev/stdin' < tools/diag-meta.php || echo "  (diagnostic Meta impossible)"
           echo
+          echo "— Dossier d'implantation : textes saisis et leurs traductions (NL / EN) —"
+          $SSH 'php -f /dev/stdin' < tools/diag-dossier-textes.php || echo "  (lecture impossible)"
+          echo
           echo "— Dernières erreurs PHP —"
           $SSH 'tail -n 200 /var/log/apache2/ip-catchall-ssl-error.log 2>/dev/null | grep -iE "php|fatal" | tail -12' \
             || echo "  (journal illisible)"
