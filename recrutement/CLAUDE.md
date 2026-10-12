@@ -652,6 +652,14 @@
   OVHcloud ; conservation 3 ans après le dernier contact (validé) ; newsletter
   seulement avec l'accord du candidat noté dans le fil (règle d'équipe).
   Reste au client : dénomination légale, adresse, n° BCE (`#responsable`).
+- **Oct. 2026 : « (200) API access blocked »** — Meta a bloqué l'APPLICATION
+  (le diagnostic des données, `tools/diag-meta.php`, GET seulement, montre que
+  même le jeton d'application et `debug_token` sont refusés : ni le jeton de
+  Page ni les permissions ne sont en cause). Le déblocage se fait chez Meta
+  (developers.facebook.com → l'app → bandeau / Alertes). En attendant, l'import
+  par fichier (« Leads de plus de 90 jours ») marche : avec `$fourni`,
+  `fl_meta_traiter` ne lit rien chez Meta (nom du formulaire repris du
+  fichier) ; le message de `meta_cause_erreur` le dit.
 - `meta_graph.php` existe en **deux copies identiques** (CRM `lib/` et API
   franchise) : `tools/check-traduction.sh` le vérifie. Tests locaux : variable
   d'environnement `META_GRAPH_BASE` vers un faux serveur Graph.

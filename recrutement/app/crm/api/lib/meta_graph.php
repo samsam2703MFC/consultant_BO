@@ -59,7 +59,10 @@ function meta_error_text(array $d): string
     $code = (int) ($e['code'] ?? 0);
     $aide = '';
     // L'application elle-même bloquée par Meta : aucun jeton n'y changera rien.
-    if (stripos($msg, 'api access blocked') !== false) $aide = "Meta a bloqué l'accès API de l'application — developers.facebook.com → Mes apps → votre application : le bandeau en haut du tableau de bord dit pourquoi et quoi faire";
+    // Toute l'APPLICATION est bloquée (son propre jeton aussi, oct. 2026) : ni
+    // le jeton ni les permissions n'y sont pour rien. L'import par fichier ne
+    // passe pas par l'API : il reste ouvert en attendant.
+    if (stripos($msg, 'api access blocked') !== false) $aide = "Meta a bloqué l'application elle-même (pas le jeton) — developers.facebook.com → Mes apps → votre application : le bandeau en haut du tableau de bord et les Alertes disent pourquoi et quoi faire. En attendant, téléchargez les prospects chez Meta et déposez le fichier dans « Leads de plus de 90 jours » : l'import par fichier n'a pas besoin de l'API";
     elseif ($code === 190) $aide = "jeton invalide ou expiré — utilisez le jeton d'un utilisateur système du Business Manager, qui n'expire pas";
     elseif (in_array($code, [10, 200, 283, 3], true)) $aide = "permission manquante — le jeton doit porter leads_retrieval, pages_manage_metadata, pages_manage_ads, pages_show_list, pages_read_engagement et ads_management, être demandé par une personne qui peut faire de la publicité sur la Page, et l'application doit avoir l'accès aux prospects (Business Manager → Page → Accès aux prospects)";
     elseif ($code === 100) $aide = "identifiant ou champ refusé — vérifiez l'ID de la Page et celui de l'application";
