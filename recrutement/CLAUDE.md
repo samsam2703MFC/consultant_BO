@@ -349,6 +349,29 @@
   dernier ; recliquer le lieu actif revient à « Tous les lieux ». Clé = `lieuDe`
   (l'emplacement rattaché d'abord), la même que la Carte des emplacements.
 
+## Qui fait quoi (consultant par étape)
+
+- Demande client (oct. 2026) : « dans les étapes, quel consultant fait quoi ».
+  Chaque étape porte **un ou plusieurs consultants** :
+  `crm_stages.owner_ids` (JSON d'ids `crm_users`, nettoyé par
+  `crm_stage_owner_ids` : entiers, uniques, dix au plus) — **par id, jamais par
+  nom** : un renommage ne détache personne. Aller-retour `ownerIds` dans
+  `read_state`/`write_state` ; **clé absente = conservée** (`$flagsBefore`,
+  comme les autres réglages d'étape), `[]` = personne. Nouvelle étape :
+  `ownerIds: []`.
+- L'équipe vient de `GET /consultants` → `equipe` (`{id, name, active}` de
+  chaque compte, désactivés compris, ni e-mail ni rôle — ouvert à tout compte
+  connecté) ; `listEquipe()`, état `equipe` d'`App.tsx`, `quiEtape(i)`
+  (« Pierre · Loïc », un compte désactivé resté sur l'étape est nommé
+  « (inactif) »).
+- Où : Paramètres → Étapes du parcours → engrenage → 1. L'étape → **« Qui s'en
+  occupe »** (badges des comptes actifs, re-cliquer retire) ; bloc **« 👤 Qui
+  fait quoi »** au-dessus de la liste (par consultant, ses étapes cliquables ;
+  « Personne de désigné » en ambre) ; sur chaque carte d'étape, colonne FIXE
+  de 170 px (`crm-etape-qui`, repliée parmi les pastilles sous 760 px) ; sur
+  la fiche, sous le nom de l'étape affichée en haut à droite (prop `qui` de
+  `FicheCandidat`, suit l'étape consultée sur le rail).
+
 ## Une seule liste de campagnes
 
 - **`crm_campaigns`** (Paramètres → Paramètres généraux → « 🎯 Campagnes »,

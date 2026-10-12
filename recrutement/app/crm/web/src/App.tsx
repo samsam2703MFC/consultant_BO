@@ -22,7 +22,7 @@ import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -374,6 +374,8 @@ export default function App() {
   const [annexDocs, setAnnexDocs] = useState<DocItem[]>([])
   const [settings, setSettings] = useState<AiSettings | null>(null)
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
+  // L'équipe (id, nom) : « qui s'occupe de quelle étape » se règle par id.
+  const [equipe, setEquipe] = useState<Membre[]>([])
   // file des rappels internes ouverts.
   /** Étape dont on renvoie le message depuis le fil (index), null = fermé. */
   const [resendIdx, setResendIdx] = useState<number | null>(null)
@@ -748,6 +750,7 @@ export default function App() {
     listOpportunities().then((o) => set({ opportunities: o }))
     getSettings().then(setSettings)
     listCampaigns().then(setCampaigns)
+    listEquipe().then(setEquipe)
     listReminders().then(setReminders)
     reloadStageFiles()
     reloadStageModules()
@@ -858,6 +861,7 @@ export default function App() {
       // jusqu'au prochain rechargement complet du navigateur.
       getSettings().then((v) => { if (v) setSettings(v) })
       listCampaigns().then(setCampaigns)
+      listEquipe().then((e) => { if (e.length) setEquipe(e) })
       reloadStageFiles()
       reloadStageModules()
       listAnsweredForms().then(setAnsweredForms)
@@ -919,13 +923,18 @@ export default function App() {
     Object.assign(cur, typeof patch === 'function' ? patch(cur) : patch); stages[st.openIdx] = cur
     return { stages }
   })
+  /** « Pierre · Loïc » : qui s'occupe de l'étape i ('' = personne). Un compte
+   *  désactivé resté sur l'étape est nommé, marqué « (inactif) ». */
+  const quiEtape = (i: number) => (s.stages[i]?.ownerIds ?? [])
+    .map((id) => { const m = equipe.find((x) => x.id === id); return m ? m.name + (m.active ? '' : ' (inactif)') : '' })
+    .filter(Boolean).join(' · ')
   const patchDocs = (fn: (d: Stage['docs']) => Stage['docs']) => set((st) => {
     if (st.openIdx == null) return {}
     const stages = st.stages.slice(); const cur = { ...stages[st.openIdx] }
     cur.docs = fn(cur.docs.slice()); stages[st.openIdx] = cur; return { stages }
   })
   const addStage = () => set((st) => {
-    const stages = st.stages.concat([{ name: 'Nouvelle étape', blocking: false, subject: "Objet de l'e-mail", body: 'Bonjour {prenom},\n\n', docs: [] }])
+    const stages = st.stages.concat([{ name: 'Nouvelle étape', blocking: false, subject: "Objet de l'e-mail", body: 'Bonjour {prenom},\n\n', docs: [], ownerIds: [] }])
     return { stages, view: 'settings', openIdx: stages.length - 1 }
   })
   // Les documents reçus sont indexés « étape|nom » : déplacer ou supprimer une
@@ -2326,6 +2335,38 @@ export default function App() {
                       les deux écrans continueraient d'afficher l'ancien partage. */}
                   {user?.role === 'admin' && <ReconcileBlock onFixed={() => { void getState().then(applyIfChanged) }} />}
                   <PhasesBlock stages={s.stages} settings={settings} onSaved={setSettings} />
+                  {/* Qui fait quoi : la répartition des étapes entre consultants,
+                      lisible d'un coup d'œil (réglée dans chaque étape). */}
+                  {(() => {
+                    const parMembre = equipe.map((m) => ({ m, etapes: s.stages.map((st, i) => ({ st, i })).filter(({ st }) => (st.ownerIds ?? []).includes(m.id)) })).filter((x) => x.etapes.length)
+                    const sans = s.stages.map((st, i) => ({ st, i })).filter(({ st }) => !(st.ownerIds ?? []).some((id) => equipe.some((m) => m.id === id)))
+                    const puce = (i: number, nom: string) => (
+                      <button key={i} type="button" onClick={() => set({ openIdx: i })} title="Ouvrir l'étape"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(35,34,32,.12)', background: '#fff', borderRadius: 8, padding: '4px 10px', fontSize: '12px', color: '#232220', cursor: 'pointer', fontFamily: 'inherit' }}>
+                        <span style={{ fontWeight: 700, color: '#8A847C', fontVariantNumeric: 'tabular-nums' }}>{i + 1}</span>{nom}
+                      </button>
+                    )
+                    return (
+                      <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '16px 18px', marginBottom: 14 }}>
+                        <div style={{ fontSize: '14.5px', fontWeight: 700, marginBottom: 4 }}>👤 Qui fait quoi</div>
+                        <div style={{ fontSize: '12px', color: '#8A847C', marginBottom: 12 }}>Chaque étape se confie à un ou plusieurs consultants : engrenage de l'étape → « Qui s'en occupe ». La fiche du candidat dit qui fait l'étape où il se trouve.</div>
+                        {parMembre.map(({ m, etapes }) => (
+                          <div key={m.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px 0', borderTop: '1px solid rgba(35,34,32,.07)' }}>
+                            <span style={{ flex: '0 0 auto', width: 170, fontSize: '13px', fontWeight: 700, paddingTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: m.active ? '#232220' : '#8A847C' }}>{m.name}{m.active ? '' : ' (inactif)'}</span>
+                            <span style={{ flex: '0 0 auto', width: 64, fontSize: '11.5px', color: '#8A847C', paddingTop: 5 }}>{etapes.length} étape{etapes.length > 1 ? 's' : ''}</span>
+                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 6 }}>{etapes.map(({ st, i }) => puce(i, st.name))}</div>
+                          </div>
+                        ))}
+                        {sans.length > 0 && (
+                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px 0', borderTop: '1px solid rgba(35,34,32,.07)' }}>
+                            <span style={{ flex: '0 0 auto', width: 170, fontSize: '13px', fontWeight: 700, paddingTop: 4, color: '#8A6215' }}>Personne de désigné</span>
+                            <span style={{ flex: '0 0 auto', width: 64, fontSize: '11.5px', color: '#8A847C', paddingTop: 5 }}>{sans.length} étape{sans.length > 1 ? 's' : ''}</span>
+                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 6 }}>{sans.map(({ st, i }) => puce(i, st.name))}</div>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })()}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {s.stages.map((stg, i) => (
                       /* L'étape de bascule contact → candidat se repère à sa
@@ -2348,7 +2389,14 @@ export default function App() {
                             {stg.blocking
                               ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 8, padding: '5px 11px', fontSize: '12px', fontWeight: 600, color: ACCENT }}><LockSm />Bloquant</span>
                               : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, borderRadius: 8, padding: '5px 4px', fontSize: '12px', color: '#B8B2A8' }}>Non bloquant</span>}
+                            {/* Sur téléphone, la colonne « qui » passe ici. */}
+                            <span className="crm-etape-qui-m" style={{ fontSize: '12px', color: quiEtape(i) ? '#5C5950' : '#B8B2A8' }}>👤 {quiEtape(i) || 'Personne'}</span>
                           </div>
+                        </div>
+                        {/* Qui s'en occupe — colonne de largeur fixe (règle d'interface). */}
+                        <div className="crm-etape-qui" title={quiEtape(i) ? `S'en occupe : ${quiEtape(i)}` : "Personne de désigné — engrenage → « Qui s'en occupe »"}
+                          style={{ flex: '0 0 auto', width: 170, fontSize: '12.5px', fontWeight: quiEtape(i) ? 600 : 400, color: quiEtape(i) ? '#232220' : '#B8B2A8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          👤 {quiEtape(i) || 'Personne'}
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '0 0 auto' }}>
                           <button onClick={() => moveStage(i, -1)} aria-label="Monter" style={arrowBtn(i === 0)}><ChevUp /></button>
@@ -2401,6 +2449,31 @@ export default function App() {
             <section style={{ marginBottom: 24 }}>
               <label style={drawerLabel}>Nom de l'étape</label>
               <input className="crm-in" value={cur.name} onChange={(e) => patchCur({ name: e.target.value })} style={{ ...drawerInput, fontSize: '15px', fontWeight: 600 }} />
+            </section>
+            {/* Qui fait cette étape : un ou plusieurs consultants (par id). Lu
+                par la fiche du candidat et par « Qui fait quoi ». */}
+            <section style={{ marginBottom: 24 }}>
+              <label style={drawerLabel}>Qui s'en occupe</label>
+              <div style={{ fontSize: '11.5px', color: '#8A847C', margin: '-2px 0 9px', lineHeight: 1.5 }}>Le ou les consultants qui font cette étape — affiché sur la fiche du candidat et dans « Qui fait quoi ». Re-cliquer retire.</div>
+              {(() => {
+                const ids = cur.ownerIds ?? []
+                const proposes = equipe.filter((m) => m.active || ids.includes(m.id))
+                if (!proposes.length) return <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>{equipe.length ? 'Aucun compte actif.' : 'Liste des consultants en cours de lecture…'} Les comptes se créent dans Paramètres → Consultants (administrateur).</div>
+                return (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {proposes.map((m) => {
+                      const on = ids.includes(m.id)
+                      return (
+                        <button key={m.id} type="button" aria-pressed={on}
+                          onClick={() => patchCur((c) => ({ ownerIds: on ? (c.ownerIds ?? []).filter((x) => x !== m.id) : [...(c.ownerIds ?? []), m.id] }))}
+                          style={{ border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.15)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : '#5C5950', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                          {on ? '✓ ' : ''}{m.name}{m.active ? '' : ' (inactif)'}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )
+              })()}
             </section>
             {/* Rétro-agenda : durée indicative de l'étape, reprise sur le parcours
                 du candidat (« Semaine 2-3 », total du voyage). Vide = non annoncée. */}
@@ -3234,6 +3307,7 @@ export default function App() {
             })()}
             stages={s.stages}
             phases={phases}
+            qui={quiEtape}
             immersionCount={candImmersions.length}
             agendaAction={(r) => actionAgenda(w.name, r)}
             immersion={(

@@ -180,6 +180,14 @@ button, input, select, textarea { font-family: inherit; }
 @media (max-width: 640px) {
   .crm-pl-gbarre { display: none !important; }
 }
+/* Paramètres → Étapes : « qui s'en occupe » en colonne fixe sur ordinateur,
+   parmi les pastilles de la carte sur téléphone (la colonne y prendrait la
+   place du nom de l'étape). */
+.crm-etape-qui-m { display: none; }
+@media (max-width: 760px) {
+  .crm-etape-qui { display: none !important; }
+  .crm-etape-qui-m { display: inline-flex; }
+}
 /* Écran Leads, même repli que le Parcours. Ligne du journal : date 78 ·
    plateforme 84 · formulaire 160 · campagne 140 · emplacement 140 · statut
    104 = près de 800 px de colonnes fixes ; à 860 px il ne restait qu'une

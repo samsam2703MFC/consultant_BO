@@ -1310,6 +1310,9 @@ function crm_ensure_stage_appt_date(): void
             'remind_whatsapp' => 'ADD COLUMN remind_whatsapp TINYINT(1) NOT NULL DEFAULT 0',
             'remind_subject'  => 'ADD COLUMN remind_subject VARCHAR(255) NOT NULL DEFAULT \'\'',
             'remind_body'     => 'ADD COLUMN remind_body TEXT NULL',
+            // Qui s'en occupe : consultants (crm_users.id, JSON) — par id, pas
+            // par nom, pour qu'un renommage ne détache personne de ses étapes.
+            'owner_ids'       => 'ADD COLUMN owner_ids VARCHAR(255) NULL',
         ] as $col => $ddl) {
             $h = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE " . db()->quote($col))->fetch();
             if (!$h) db()->exec("ALTER TABLE crm_stages $ddl");
@@ -8084,6 +8087,23 @@ function geo_lookup(string $q, bool $live, ?bool &$wasLive = null, ?bool &$panne
     return $ok ? ['lat' => $lat, 'lng' => $lng] : null;
 }
 
+/**
+ * Consultants d'une étape (crm_stages.owner_ids) : JSON ou tableau → ids
+ * entiers positifs, uniques, dix au plus. Tout le reste est ignoré.
+ */
+function crm_stage_owner_ids($v): array
+{
+    if (is_string($v)) $v = json_decode($v, true);
+    if (!is_array($v)) return [];
+    $ids = [];
+    foreach ($v as $x) {
+        $n = is_numeric($x) ? (int) $x : 0;
+        if ($n > 0 && !in_array($n, $ids, true)) $ids[] = $n;
+        if (count($ids) >= 10) break;
+    }
+    return $ids;
+}
+
 /** Province belge d'après le code postal (déterministe, aucune API). */
 function be_province(string $zip): string
 {
@@ -9159,7 +9179,14 @@ try {
         // Noms des consultants actifs — pour la drop-liste « Responsable réseau »
         // (accessible à tout utilisateur connecté, contrairement à GET /users).
         $rows = db()->query('SELECT name FROM crm_users WHERE active = 1 ORDER BY name')->fetchAll(PDO::FETCH_COLUMN);
-        out(['consultants' => array_values(array_filter(array_map('strval', $rows)))]);
+        // `equipe` : id + nom de CHAQUE compte (désactivés compris, marqués) —
+        // « qui s'occupe de quelle étape » se règle par id et doit pouvoir
+        // nommer un compte désactivé resté sur une étape. Ni e-mail ni rôle.
+        $equipe = [];
+        foreach (db()->query('SELECT id, name, active FROM crm_users ORDER BY active DESC, name')->fetchAll() as $u) {
+            $equipe[] = ['id' => (int) $u['id'], 'name' => (string) $u['name'], 'active' => (int) $u['active'] === 1];
+        }
+        out(['consultants' => array_values(array_filter(array_map('strval', $rows))), 'equipe' => $equipe]);
     }
     if ($method === 'GET' && $path === '/implantations') {
         ensure_crm_loc_schema();
@@ -12708,6 +12735,8 @@ function read_state(): array
             'isBascule'        => (int) ($s['is_bascule'] ?? 0) === 1,
             'awaitsCandidate'  => (int) ($s['awaits_candidate'] ?? 0) === 1,
             'triggersDossierNotify' => (int) ($s['triggers_dossier_notify'] ?? 0) === 1,
+            // Consultants qui s'occupent de l'étape (ids crm_users ; [] = personne).
+            'ownerIds'         => crm_stage_owner_ids($s['owner_ids'] ?? null),
             // Relance & inactivité : surcharges de l'étape (null/absent = hérité).
             'fu'               => !empty($s['fu_config']) ? (json_decode((string) $s['fu_config'], true) ?: null) : null,
             'docs' => $docsByStage[$s['id']] ?? [],
@@ -12871,7 +12900,7 @@ function write_state(array $st): int
         // Photo d'avant l'écriture : conserver les drapeaux d'étape qu'un vieux
         // navigateur n'enverrait pas, et repérer qui franchit la bascule.
         $flagsBefore = [];
-        foreach ($pdo->query('SELECT position,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body,attach_candidate_docs,attach_stage_files,attach_next_prep FROM crm_stages')->fetchAll() as $r) {
+        foreach ($pdo->query('SELECT position,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body,attach_candidate_docs,attach_stage_files,attach_next_prep,owner_ids FROM crm_stages')->fetchAll() as $r) {
             $flagsBefore[(int) $r['position']] = $r;
         }
         $bascIdx = crm_bascule_idx();
@@ -12892,7 +12921,7 @@ function write_state(array $st): int
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
-        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,direct_link,attach_candidate_docs,attach_stage_files,attach_next_prep,fu_config,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,direct_link,attach_candidate_docs,attach_stage_files,attach_next_prep,fu_config,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body,owner_ids) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $insDoc = $pdo->prepare('INSERT INTO crm_stage_docs (stage_id,position,name,required) VALUES (?,?,?,?)');
         foreach (($st['stages'] ?? []) as $i => $s) {
             $dur = (int) ($s['apptDurationMin'] ?? 60);
@@ -12934,6 +12963,11 @@ function write_state(array $st): int
                 !empty($s['remindWhatsapp']) ? 1 : (array_key_exists('remindWhatsapp', $s) ? 0 : (int) ($flagsBefore[$i]['remind_whatsapp'] ?? 0)),
                 array_key_exists('remindSubject', $s) ? mb_substr((string) $s['remindSubject'], 0, 255) : (string) ($flagsBefore[$i]['remind_subject'] ?? ''),
                 array_key_exists('remindBody', $s) ? mb_substr((string) $s['remindBody'], 0, 4000) : (string) ($flagsBefore[$i]['remind_body'] ?? ''),
+                // Qui s'en occupe : clé absente (onglet d'avant ce réglage) = on
+                // garde l'existant ; [] = personne.
+                array_key_exists('ownerIds', $s)
+                    ? (($ids = crm_stage_owner_ids($s['ownerIds'])) ? json_encode($ids) : null)
+                    : ($flagsBefore[$i]['owner_ids'] ?? null),
             ]);
             $sid = (int) $pdo->lastInsertId();
             foreach (($s['docs'] ?? []) as $di => $d) {

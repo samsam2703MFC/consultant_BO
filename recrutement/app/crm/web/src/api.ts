@@ -1098,6 +1098,11 @@ export type Implantation = {
   oppMarket?: { pre: string | null; full: string | null }
 }
 
+/** Un compte de l'équipe, pour « qui s'occupe de quelle étape » (désactivés compris). */
+export type Membre = { id: number; name: string; active: boolean }
+export async function listEquipe(): Promise<Membre[]> {
+  try { const r = await apiFetch('/consultants'); const d = r.ok ? await r.json() : null; return Array.isArray(d?.equipe) ? d.equipe : [] } catch { return [] }
+}
 export async function listConsultantNames(): Promise<string[]> {
   try { const r = await apiFetch('/consultants'); const d = r.ok ? await r.json() : null; return Array.isArray(d?.consultants) ? d.consultants : [] } catch { return [] }
 }

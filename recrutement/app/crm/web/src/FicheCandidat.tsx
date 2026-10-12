@@ -56,8 +56,10 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
   onEncore, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
-  retenir = null,
+  retenir = null, qui,
 }: {
+  /** « Pierre · Loïc » : qui s'occupe de l'étape i (Paramètres → Étapes) ; '' = personne. */
+  qui?: (i: number) => string
   /** « ★ Retenir pour <lieu> » : proposé quand la fiche vise un emplacement encore
    *  ouvert ; `deja` = ce candidat est déjà le retenu (on affiche le fait, pas le bouton). */
   retenir?: { lieu: string; deja: boolean; onRetenir: () => void } | null
@@ -282,6 +284,13 @@ export function FicheCandidat({
             {clos
               ? <b style={{ color: abouti ? VERT : ACCENT }}>{abouti ? 'Parcours abouti' : (c.closureReason || 'Parcours arrêté')}</b>
               : <><b style={{ fontWeight: 600 }}>{etape?.name ?? ''}</b>{immobile(c) ? <> · <span style={{ color: ACCENT, fontWeight: 600 }}>{immobile(c)}</span></> : null}</>}
+            {/* Qui fait cette étape — réglé dans Paramètres → Étapes du parcours. */}
+            {!clos && qui && (
+              <div title="Qui s'occupe de cette étape — Paramètres → Étapes du parcours → l'étape → « Qui s'en occupe »"
+                style={{ marginTop: 3, fontSize: '11.5px', color: qui(vueIdx) ? '#5C5950' : '#B8B2A8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                👤 {qui(vueIdx) || 'personne de désigné'}
+              </div>
+            )}
           </div>
         </div>
 

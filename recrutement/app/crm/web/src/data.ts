@@ -38,6 +38,9 @@ export type Stage = {
   fu?: Record<string, unknown> | null
   /** Étape dont la validation transforme le contact en candidat (une seule). */
   isBascule?: boolean
+  /** Qui s'en occupe : consultants (crm_users.id) ; [] = personne. Absent =
+   *  le serveur garde ce qu'il a (onglet d'avant ce réglage). */
+  ownerIds?: number[]
   /** Étape en attente du CANDIDAT (dossier à remettre, formulaire à remplir) :
    *  l'équipe n'a rien à y faire qu'attendre — rendue en contour dans la barre. */
   awaitsCandidate?: boolean
