@@ -6,7 +6,7 @@ import {
 } from './api'
 import type { Candidate } from './data'
 import { OPT, SECTIONS, fmtE, posteBrut, calculerDossier, SOURCE_LABEL, pnlLabels, type Champ } from './implref'
-import DossierImpl from './DossierImpl'
+import DossierImpl, { ChoixLangueDossier, useLangueDossier } from './DossierImpl'
 import PnlEditor from './PnlEditor'
 
 /* Back-office des implantations — maquette v4 validée (livraison-implantations.zip).
@@ -68,6 +68,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
   const [tab, setTab] = useState<'impl' | 'invest' | 'exploit' | 'reseau' | 'catalogue'>('impl')
   const [pubBusy, setPubBusy] = useState(false)
   const [dossier, setDossier] = useState<false | 'complet' | 'synthese' | 'type'>(false)   // aperçu A4 + enregistrement PDF
+  const [langDos, setLangDos] = useLangueDossier()   // FR · NL · EN : la langue d'ouverture du dossier, la même qu'Emplacements
 
   const [consultants, setConsultants] = useState<string[]>([])
   useEffect(() => { void listImplantations().then((l) => { setList(l); if (l.length && !id) setId(l[0].id) }); void listConsultantNames().then(setConsultants) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -249,6 +250,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             {msg && <span style={{ fontSize: '12px', fontWeight: 600, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
             {/* Le dossier complet : les cinq volets de l'écran mis en pages A4,
                 avec un bouton d'enregistrement PDF. Rien n'y est ressaisi. */}
+            <ChoixLangueDossier lang={langDos} onChange={setLangDos} />
             <button onClick={() => setDossier('complet')} disabled={!d || !c} title="Le dossier complet en A4 (toutes les pages + annexes) — aperçu et enregistrement PDF"
               style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#fff', border: '1px solid rgba(35,34,32,.18)', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
               <Ic d={IC_DOC} size={14} />Dossier complet
@@ -701,7 +703,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
       })()}
       {tab === 'exploit' && (!d || !c) && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement de l'implantation…</div>}
 
-      {dossier && d && c && <DossierImpl d={d} c={c} mode={dossier} candidats={candidates} stages={stages} editePar={userName} onClose={() => setDossier(false)} />}
+      {dossier && d && c && <DossierImpl d={d} c={c} mode={dossier} langInitiale={langDos} onLang={setLangDos} candidats={candidates} stages={stages} editePar={userName} onClose={() => setDossier(false)} />}
     </div>
   )
 }

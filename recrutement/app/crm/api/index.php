@@ -6788,6 +6788,7 @@ function ensure_crm_marketing_schema(): void
     crm_etape1_accuse_2026_10();
     crm_etape1_objet_2026_10();
     crm_sms_nl_2026_10();
+    crm_dossier_trad_2026_10();
 
     // Colonnes candidat — ajout guardé (compatible MySQL 8 et MariaDB, qui
     // n'ont pas tous « ADD COLUMN IF NOT EXISTS »).
@@ -7870,6 +7871,147 @@ function crm_sms_nl_2026_10(): void
         }
         setting_put('sms_nl_2026_10', '1');
     } catch (Throwable $e) { error_log('sms_nl_2026_10: ' . $e->getMessage()); }
+}
+
+/**
+ * Dossier d'implantation en néerlandais (et en anglais) SANS dépendre de l'IA
+ * (demande client, oct. 2026 : « une version néerlandophone des dossiers »).
+ *
+ * Les textes FIXES du dossier sont dans dossierLangue.ts ; les textes SAISIS
+ * (postes du référentiel, lignes du catalogue, corps de métier, compte de
+ * résultat, légendes de photos) passent par le cache crm_translations, que
+ * l'IA remplit d'ordinaire — or le crédit Anthropic est épuisé en production :
+ * le dossier « NL » sortait avec ses postes en français.
+ *
+ * Voici leur traduction, fournie une fois : les 82 textes relevés en
+ * production le 12 oct. 2026 (diag-dossier-textes.php), plus ceux du
+ * référentiel de départ. Origine « ia » (à relire dans « 🌐 Relire les
+ * traductions » du dossier) ; on n'écrit QUE là où rien n'existe — une
+ * traduction relue ou déjà produite n'est jamais touchée. La clé est le texte
+ * français exact : un libellé renommé ensuite repassera par l'IA.
+ * Vocabulaire aligné sur dossierLangue.ts (Belgique : omzet, MAR…).
+ */
+const DOSSIER_TRAD_2026_10 = [
+    // Postes du référentiel
+    'Honoraires & études' => ['Erelonen & studies', 'Fees & studies'],
+    'Gros œuvre & second œuvre' => ['Ruwbouw & afwerking', 'Structural & finishing works'],
+    'Électricité & éclairage' => ['Elektriciteit & verlichting', 'Electrical & lighting'],
+    'Froid & conservation' => ['Koeling & bewaring', 'Refrigeration & storage'],
+    'Matériel de production' => ['Productiemateriaal', 'Production equipment'],
+    'Agencement & POS' => ['Winkelinrichting & kassasysteem', 'Shop fitting & POS'],
+    'Enseigne & signalétique' => ['Uithangbord & signalisatie', 'Shop sign & signage'],
+    "Droits de marque, d'entrée" => ['Merkrechten, instapvergoeding', 'Brand rights, entry fee'],
+    'Droits de marque' => ['Merkrechten', 'Brand rights'],
+    'Formation' => ['Opleiding', 'Training'],
+    'Petit matériel & consommables' => ['Klein materiaal & verbruiksgoederen', 'Small equipment & consumables'],
+    'Module AtelierCafé' => ['Module AtelierCafé', 'AtelierCafé module'],
+    'Module Producteur Franchisé' => ['Module Producent-franchisenemer', 'Franchisee Producer module'],
+    'Provision pour imprévus' => ['Provisie voor onvoorziene kosten', 'Contingency provision'],
+    // Catalogue des postes
+    'CashDro' => ['CashDro', 'CashDro'],
+    'Comptoir & caisse' => ['Toonbank & kassa', 'Counter & till'],
+    'Mobilier & présentation' => ['Meubilair & presentatie', 'Furniture & display'],
+    'Système de caisse & POS' => ['Kassasysteem & POS', 'Till system & POS'],
+    'Droit d’entrée' => ['Instapvergoeding', 'Entry fee'],
+    "Droit d'entrée" => ['Instapvergoeding', 'Entry fee'],
+    'Licence de marque & savoir-faire' => ['Merklicentie & knowhow', 'Brand licence & know-how'],
+    'Assistance à l’ouverture' => ['Begeleiding bij de opening', 'Opening assistance'],
+    'Tableau & alimentation 60 kVA' => ['Verdeelbord & aansluiting 60 kVA', 'Switchboard & 60 kVA supply'],
+    'Câblage & prises' => ['Bekabeling & stopcontacten', 'Wiring & sockets'],
+    'Éclairage boutique' => ['Winkelverlichting', 'Shop lighting'],
+    'Courants faibles & réseau' => ['Zwakstroom & netwerk', 'Low-voltage systems & network'],
+    'Enseigne de façade' => ['Gevelreclame', 'Façade sign'],
+    'Signalétique intérieure' => ['Binnensignalisatie', 'Interior signage'],
+    'Habillage de vitrine' => ['Etalagebekleding', 'Window dressing'],
+    'Parcours de formation (option A)' => ['Opleidingstraject (optie A)', 'Training programme (option A)'],
+    'Chambre froide positive' => ['Koelcel', 'Cold room'],
+    'Chambre froide négative' => ['Vriescel', 'Freezer room'],
+    'Vitrines réfrigérées' => ['Koeltoonbanken', 'Refrigerated display cases'],
+    'Cellule de refroidissement' => ['Snelkoelcel', 'Blast chiller'],
+    'Démolition & évacuation' => ['Afbraak & afvoer', 'Demolition & removal'],
+    'Maçonnerie & percements' => ['Metselwerk & doorbraken', 'Masonry & openings'],
+    'Chape & sols' => ['Chape & vloeren', 'Screed & floors'],
+    'Cloisons & faux plafonds' => ['Scheidingswanden & valse plafonds', 'Partitions & suspended ceilings'],
+    'Carrelage & faïence' => ['Vloer- & wandtegels', 'Floor & wall tiling'],
+    'Plomberie & sanitaire' => ['Loodgieterij & sanitair', 'Plumbing & sanitary'],
+    'HVAC & extraction' => ['HVAC & afzuiging', 'HVAC & extraction'],
+    'Peinture & finitions' => ['Schilderwerken & afwerking', 'Painting & finishes'],
+    'Architecte & permis' => ['Architect & vergunning', 'Architect & permit'],
+    'Bureau d’études techniques' => ['Technisch studiebureau', 'Engineering consultancy'],
+    'Coordination sécurité' => ['Veiligheidscoördinatie', 'Safety coordination'],
+    'Études de sol & mesurage' => ['Bodemonderzoek & opmeting', 'Soil survey & measurement'],
+    'Aménagement de la salle' => ['Inrichting van de zitruimte', 'Seating area fit-out'],
+    'Machine espresso & moulins' => ['Espressomachine & molens', 'Espresso machine & grinders'],
+    'Mobilier café' => ['Cafémeubilair', 'Café furniture'],
+    'Vaisselle & petit équipement' => ['Servies & klein materiaal', 'Tableware & small equipment'],
+    'Four supplémentaire' => ['Extra oven', 'Additional oven'],
+    'Ligne de production complète' => ['Volledige productielijn', 'Complete production line'],
+    'Armoires de pousse supplémentaires' => ['Extra rijskasten', 'Additional proofing cabinets'],
+    'Aménagement labo étendu' => ['Uitgebreide inrichting van het atelier', 'Extended bakehouse fit-out'],
+    'Petit matériel de vente' => ['Klein verkoopmateriaal', 'Small sales equipment'],
+    'Consommables d’ouverture' => ['Verbruiksgoederen voor de opening', 'Opening consumables'],
+    'Tenues & EPI' => ['Werkkledij & PBM', 'Uniforms & PPE'],
+    'Four' => ['Oven', 'Oven'],
+    'Four à soles' => ['Vloeroven', 'Deck oven'],
+    'Pétrin & batteur' => ['Kneedmachine & mixer', 'Dough mixer & beater'],
+    'Armoire de Fermentation' => ['Gistingskast', 'Fermentation cabinet'],
+    'Armoires de pousse' => ['Rijskasten', 'Proofing cabinets'],
+    'Laminoir' => ['Uitrolmachine', 'Dough sheeter'],
+    'Tables inox & bacs' => ['Inox werktafels & bakken', 'Stainless steel tables & tubs'],
+    'Petit équipement labo' => ['Klein ateliermateriaal', 'Small bakehouse equipment'],
+    // Corps de métier
+    'Agenceur & fournisseur POS' => ['Winkelinrichter & kassaleverancier', 'Shop fitter & POS supplier'],
+    'Bureau d’études / architecte' => ['Studiebureau / architect', 'Engineering consultancy / architect'],
+    'Électricien agréé' => ['Erkend elektricien', 'Certified electrician'],
+    'Enseigniste' => ['Reclamebouwer', 'Sign maker'],
+    'Entreprise générale' => ['Algemene aannemer', 'General contractor'],
+    'Frigoriste' => ['Koeltechnicus', 'Refrigeration engineer'],
+    // Légendes de photos
+    'Visualisation Intérieur' => ['Visualisatie interieur', 'Interior visualisation'],
+    // Compte de résultat
+    'Matière première & Emballage' => ['Grondstoffen & verpakking', 'Raw materials & packaging'],
+    'Matière première' => ['Grondstoffen', 'Raw materials'],
+    'Emballage' => ['Verpakking', 'Packaging'],
+    'Marge brute' => ['Brutomarge', 'Gross margin'],
+    'Occupation' => ['Huisvesting', 'Occupancy'],
+    'Loyer + charges locatives' => ['Huur + huurlasten', 'Rent + service charges'],
+    'Fixe' => ['Vast', 'Fixed'],
+    'Énergie (eau, gaz, électricité)' => ['Energie (water, gas, elektriciteit)', 'Energy (water, gas, electricity)'],
+    "Groupement d'achat" => ['Aankoopgroepering', 'Purchasing group'],
+    'Maintenance & nettoyage' => ['Onderhoud & schoonmaak', 'Maintenance & cleaning'],
+    'Préventif et régulier' => ['Preventief en regelmatig', 'Preventive and regular'],
+    'Assurances, licences, etc.' => ['Verzekeringen, vergunningen, enz.', 'Insurance, licences, etc.'],
+    'Suivi des échéances' => ['Opvolging van de vervaldagen', 'Renewal dates monitored'],
+    'Redevances de marque' => ['Merkvergoedingen', 'Brand fees'],
+    'Royalties franchise & assistance' => ['Franchiseroyalty’s & begeleiding', 'Franchise royalties & support'],
+    'Marketing national' => ['Nationale marketing', 'National marketing'],
+    'Investissement' => ['Investering', 'Investment'],
+    'Amortissements / leasing' => ['Afschrijvingen / leasing', 'Depreciation / leasing'],
+    'Frais généraux' => ['Algemene kosten', 'Overheads'],
+    'Autres (comptabilité, banque…)' => ['Overige (boekhouding, bank…)', 'Other (accounting, bank…)'],
+    'Optimisation des prestataires' => ['Optimalisatie van de dienstverleners', 'Supplier optimisation'],
+    'Disponible pour le gérant' => ['Beschikbaar voor de zaakvoerder', 'Available to the manager'],
+    'Disponible pour rémunération' => ['Beschikbaar voor bezoldiging', 'Available for remuneration'],
+    'Disponible pour rémunartion' => ['Beschikbaar voor bezoldiging', 'Available for remuneration'],
+    'Résultat avant impôt' => ['Resultaat vóór belastingen', 'Profit before tax'],
+];
+
+function crm_dossier_trad_2026_10(): void
+{
+    try {
+        if (setting('dossier_trad_2026_10') === '1') return;
+        $pdo = db();
+        $n = 0;
+        foreach (DOSSIER_TRAD_2026_10 as $fr => [$nl, $en]) {
+            foreach (['nl' => $nl, 'en' => $en] as $l => $txt) {
+                if (tr_lookup($pdo, $fr, $l)) continue;
+                tr_store($pdo, $fr, $l, $txt, 'ia', 'traduction fournie (oct. 2026)');
+                $n++;
+            }
+        }
+        if ($n) audit_log('dossier_trad_2026_10', 'settings', "$n traductions du dossier d'implantation", null);
+        setting_put('dossier_trad_2026_10', '1');
+    } catch (Throwable $e) { error_log('dossier_trad_2026_10: ' . $e->getMessage()); }
 }
 
 /**

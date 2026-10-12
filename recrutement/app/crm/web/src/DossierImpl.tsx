@@ -4,7 +4,7 @@ import type { Implantation, ImplFile } from './api'
 import type { Candidate } from './data'
 import { OPT, SECTIONS, exploitLibelles, pnlLabels, SOURCE_LABEL, type Champ, type DossierCalc, type PnlCalcItem } from './implref'
 import { useAnnexes } from './annexes'
-import { LANGS, traduireLot, type Lang } from './langue'
+import { LANGS, langOf, traduireLot, type Lang } from './langue'
 import { TraductionsModele } from './Traductions'
 import { dicoDossier, enDico, manquesDico } from './dossierLangue'
 
@@ -138,8 +138,40 @@ function Page({ n, np = NP, titre, nom, pied, flow, annexe, nue, children }: { n
 }
 
 
-export default function DossierImpl({ d, c, candidats, stages: _stages, editePar, onClose, mode = 'complet' }: {
+/* La langue des dossiers, choisie AVANT d'ouvrir l'aperçu (Emplacements,
+ * Implantations) et retenue sur ce poste : un consultant qui prépare les
+ * dossiers d'un bailleur flamand les veut tous en néerlandais, sans repasser
+ * par la barre de chaque aperçu. Une préférence d'affichage, rien de plus. */
+const CLE_LANG_DOSSIER = 'atelierby.crm.dossierLang'
+export function useLangueDossier(): [Lang, (l: Lang) => void] {
+  const [l, setL] = useState<Lang>(() => { try { return langOf(localStorage.getItem(CLE_LANG_DOSSIER)) } catch { return 'fr' } })
+  const choisir = (x: Lang) => { setL(x); try { localStorage.setItem(CLE_LANG_DOSSIER, x) } catch { /* stockage indisponible : la langue vaut pour cet écran */ } }
+  return [l, choisir]
+}
+
+/** « Dossiers en FR · NL · EN » — à côté des boutons qui ouvrent un dossier. */
+export function ChoixLangueDossier({ lang, onChange }: { lang: Lang; onChange: (l: Lang) => void }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, flex: '0 0 auto' }}>
+      <span style={{ fontSize: '12px', color: '#5C5950', fontWeight: 500, whiteSpace: 'nowrap' }}>Dossiers en</span>
+      <span role="radiogroup" aria-label="Langue des dossiers" style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 999, padding: 3, gap: 2 }}>
+        {LANGS.map((l) => (
+          <button key={l.v} type="button" role="radio" aria-checked={lang === l.v} title={`Ouvrir les dossiers en ${l.nom.toLowerCase()}`} onClick={() => onChange(l.v)}
+            style={{ width: 38, border: 'none', borderRadius: 999, padding: '5px 0', fontSize: '11.5px', fontWeight: 700, fontFamily: FONT, cursor: 'pointer', background: lang === l.v ? ACCENT : 'transparent', color: lang === l.v ? '#fff' : '#5C5950' }}>
+            {l.court}
+          </button>
+        ))}
+      </span>
+    </span>
+  )
+}
+
+export default function DossierImpl({ d, c, candidats, stages: _stages, editePar, onClose, mode = 'complet', langInitiale = 'fr', onLang }: {
   d: Implantation; c: DossierCalc; candidats: Candidate[]; stages: string[]; editePar: string; onClose: () => void
+  /** La langue d'ouverture (choisie sur l'écran d'où l'on vient) ; la barre de l'aperçu permet d'en changer. */
+  langInitiale?: Lang
+  /** Prévenu quand la langue change dans la barre : l'écran d'origine la retient. */
+  onLang?: (l: Lang) => void
   /** « complet » = toutes les pages + annexes ; « synthese » = UNE page : la couverture, avec les chiffres clés à la place du sommaire ;
    *  « type » = le dossier type de première présentation (sans lieu, sans Implantation, catalogue, annexes ni fournisseurs). */
   mode?: 'complet' | 'synthese' | 'type'
@@ -148,7 +180,7 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
   const typeDoss = mode === 'type'
   const [imprime, setImprime] = useState(false)
   /* ---- Langue du document : choisie ici, au moment d'imprimer ---- */
-  const [lang, setLang] = useState<Lang>('fr')
+  const [lang, setLang] = useState<Lang>(langInitiale)
   const [trad, setTrad] = useState<Record<string, string>>({})
   const [etatTrad, setEtatTrad] = useState<{ faits: number; total: number; fini: boolean; manquants: number } | null>(null)
   const [relire, setRelire] = useState(false)
@@ -369,7 +401,7 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
             flamand, ou chez un investisseur anglophone. */}
         <span role="radiogroup" aria-label="Langue du dossier" style={{ marginLeft: 'auto', display: 'inline-flex', background: 'rgba(255,255,255,.12)', borderRadius: 999, padding: 3, gap: 2 }}>
           {LANGS.map((l) => (
-            <button key={l.v} type="button" role="radio" aria-checked={lang === l.v} title={l.nom} onClick={() => { setRelire(false); setLang(l.v) }}
+            <button key={l.v} type="button" role="radio" aria-checked={lang === l.v} title={l.nom} onClick={() => { setRelire(false); setLang(l.v); onLang?.(l.v) }}
               style={{ border: 'none', borderRadius: 999, padding: '6px 12px', fontSize: '12px', fontWeight: 700, fontFamily: FONT, cursor: 'pointer', background: lang === l.v ? '#fff' : 'transparent', color: lang === l.v ? ACCENT : '#fff' }}>
               {l.court}
             </button>

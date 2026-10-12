@@ -952,6 +952,23 @@
   DIT dans la barre et le bouton PDF attend la fin de la traduction.
   Ne se traduisent pas : noms propres (projet, adresse, entreprises, modèles,
   n° de devis) et les annexes, reproduites telles quelles.
+- **Choisie AVANT d'ouvrir** (client, oct. 2026 : « une version néerlandophone
+  des dossiers, à générer dans Emplacements ») : « Dossiers en FR · NL · EN »
+  (`ChoixLangueDossier` + `useLangueDossier`, `DossierImpl.tsx`) au-dessus de la
+  liste de « Gérer les emplacements » et à côté des boutons d'Implantations ;
+  les boutons 🖨 de chaque ligne ouvrent l'aperçu dans cette langue
+  (`langInitiale`). Préférence du poste (`localStorage`
+  `atelierby.crm.dossierLang`), changer de langue dans la barre de l'aperçu la
+  met à jour (`onLang`).
+- **Textes saisis traduits sans l'IA** : crédit Anthropic épuisé, le dossier
+  « NL » sortait avec ses postes en français. `crm_dossier_trad_2026_10()`
+  (drapeau `dossier_trad_2026_10`, liste `DOSSIER_TRAD_2026_10`) a posé une
+  fois NL + EN des 82 textes relevés en production (postes, catalogue, corps de
+  métier, compte de résultat, légende de photo) et du référentiel de départ —
+  origine « ia » (à relire), jamais par-dessus une traduction existante. Un
+  libellé ajouté ou renommé ensuite repasse par l'IA. Relevé : workflow
+  « Diagnostic des données » → `tools/diag-dossier-textes.php` (lecture seule,
+  une ligne `TXT` par texte avec ses traductions).
 - Montants, % et dates suivent la langue (`outils()` dans `DossierImpl`) :
   « 1 234 € » · « € 1.234 » · « €1,234 ». Les renvois du texte (« voir page
   6 ») sont calculés depuis `pg`, comme le sommaire.

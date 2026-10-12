@@ -5,7 +5,7 @@ import {
   getSettings, listImplantations, getImplantation, localiserLieu, type Opportunity, type OppKind, type ImplListItem, type Implantation,
 } from './api'
 import AddressAutocomplete from './AddressAutocomplete'
-import DossierImpl from './DossierImpl'
+import DossierImpl, { ChoixLangueDossier, useLangueDossier } from './DossierImpl'
 import { calculerDossier } from './implref'
 
 const ACCENT = '#8D1D2C'
@@ -44,6 +44,8 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
      Implantations — un seul document, deux entrées. */
   const [print, setPrint] = useState<{ d: Implantation; mode: 'complet' | 'synthese' | 'type' } | null>(null)
   const [printBusy, setPrintBusy] = useState<string | null>(null)
+  // FR · NL · EN : la langue dans laquelle les boutons de chaque ligne ouvrent le dossier.
+  const [langDos, setLangDos] = useLangueDossier()
   const imprimer = async (implId: string, mode: 'complet' | 'synthese' | 'type') => {
     if (printBusy) return
     setPrintBusy(implId + mode)
@@ -140,7 +142,8 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
           <h1 style={h1}>Emplacements & opportunités</h1>
           <p style={{ fontSize: '14px', color: '#8A847C', margin: '8px 0 0', maxWidth: '60ch', lineHeight: 1.5 }}>Les emplacements libres ou en voie de l'être, affichés aux candidats. Ajoutez, éditez, archivez et illustrez-les d'une photo.</p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <ChoixLangueDossier lang={langDos} onChange={setLangDos} />
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', color: '#5C5950', cursor: 'pointer' }}>
             <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Voir les archivés
           </label>
@@ -175,8 +178,9 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
               // Colonne de largeur FIXE, présente même sans dossier : le badge de
               // statut qui suit reste aligné d'une ligne à l'autre (règle client).
               if (!impl) return <span style={{ width: 290, flex: '0 0 auto' }} />
+              const enLangue = langDos === 'fr' ? '' : langDos === 'nl' ? ' — en néerlandais' : ' — en anglais'
               const b = (mode: 'complet' | 'synthese' | 'type', lbl: string, tip: string) => (
-                <button onClick={() => void imprimer(impl.id, mode)} disabled={!!printBusy} title={tip}
+                <button onClick={() => void imprimer(impl.id, mode)} disabled={!!printBusy} title={tip + enLangue}
                   style={{ ...btn(), padding: '6px 10px', fontSize: '11.5px', whiteSpace: 'nowrap', opacity: printBusy === impl.id + mode ? 0.6 : 1 }}>{printBusy === impl.id + mode ? '…' : lbl}</button>
               )
               return (
@@ -341,7 +345,7 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
           </div>
         </div>
       )}
-      {print && <DossierImpl d={print.d} c={calculerDossier(print.d)} mode={print.mode} candidats={[]} stages={[]} editePar="" onClose={() => setPrint(null)} />}
+      {print && <DossierImpl d={print.d} c={calculerDossier(print.d)} mode={print.mode} langInitiale={langDos} onLang={setLangDos} candidats={[]} stages={[]} editePar="" onClose={() => setPrint(null)} />}
     </div>
   )
 }
