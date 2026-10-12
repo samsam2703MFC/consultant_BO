@@ -95,6 +95,8 @@ export type Candidate = {
   leadAt?: string
   /** Premier e-mail réellement parti vers lui (serveur, lecture seule) : il n'est plus « Nouveau ». */
   premierMailAt?: string
+  /** Réponses SMS pas encore lues (serveur, lecture seule) : nombre, dernier texte, date. */
+  smsNonLu?: { n: number; texte: string; at: string } | null
   autoArchived?: boolean
   /** Contact tant que l'appel n'a pas eu lieu, candidat une fois l'étape de
    *  bascule franchie. **Décidé par le serveur** (write_state) : le navigateur
@@ -538,9 +540,10 @@ export const ilYa = (t: number, now = Date.now()): string => {
  * aucun rappel ouvert, et un rappel échu dit déjà qu'il faut ouvrir la fiche
  * — y ajouter « bloqué » ne changerait rien au geste.
  */
-export type MotifATraiter = 'nouveau' | 'rappel' | 'bloque' | 'sans_email'
-/** L'ordre de la file : celui qui attend un premier appel d'abord. */
-export const RANG_A_TRAITER: Record<MotifATraiter, number> = { nouveau: 0, rappel: 1, bloque: 2, sans_email: 3 }
+export type MotifATraiter = 'nouveau' | 'sms' | 'rappel' | 'bloque' | 'sans_email'
+/** L'ordre de la file : celui qui attend un premier appel d'abord, puis celui
+ *  qui vient de répondre par SMS (maquette validée, oct. 2026). */
+export const RANG_A_TRAITER: Record<MotifATraiter, number> = { nouveau: 0, sms: 1, rappel: 2, bloque: 3, sans_email: 4 }
 /** Fin de la journée en cours : un rappel du jour est à traiter dès le matin. */
 const finDuJour = (now: number): number => { const d = new Date(now); d.setHours(23, 59, 59, 999); return d.getTime() }
 /** Le rappel ouvert qui tombe le plus tôt — échu, ou dû avant ce soir ? */
@@ -554,6 +557,8 @@ export const rappelEchu = (rappel: { dueAt: string } | null | undefined, now = D
 export function motifATraiter(c: Candidate, stages: Stage[], rappel: { dueAt: string } | null | undefined, now = Date.now()): MotifATraiter | null {
   if (c.closed || c.autoArchived) return null
   if (estNouveauLead(c, !!rappel, now)) return 'nouveau'
+  // Il a répondu par SMS et personne n'a encore ouvert sa fiche.
+  if ((c.smsNonLu?.n ?? 0) > 0) return 'sms'
   if (rappelEchu(rappel, now)) return 'rappel'
   if (c.waiting && stages[clamp(c.stageIdx, stages.length)]?.blocking) return 'bloque'
   if (!(c.email ?? '').trim()) return 'sans_email'

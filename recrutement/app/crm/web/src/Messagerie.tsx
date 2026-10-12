@@ -459,6 +459,8 @@ function MailRow({ m, onOpen, hiddenView, onHide }: { m: Message; onOpen: () => 
       </span>
       {(m.status === 'echec' || m.status === 'brouillon') && <span style={statusStyle(m.status)}>{STATUS[m.status].label}</span>}
       {m.channel === 'note' && <span style={{ fontSize: '10px', fontWeight: 600, background: '#EFEDF6', color: '#4B3F7A', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>Note</span>}
+      {/* Réponse SMS d'un candidat : on y répond depuis sa fiche (onglet Fil). */}
+      {m.channel === 'sms' && <span title={m.prospect ? 'Réponse par SMS — répondez depuis sa fiche, onglet Fil' : 'SMS d’un numéro qui ne correspond à aucune fiche'} style={{ fontSize: '10px', fontWeight: 600, background: '#EEF3FA', color: '#2E5E8C', borderRadius: 5, padding: '2px 8px', whiteSpace: 'nowrap' }}>💬 SMS</span>}
       <span className="crm-rowact" onClick={(e) => { e.stopPropagation(); onHide(!hiddenView) }} title={hiddenView ? 'Réafficher' : 'Masquer'}
         style={{ fontSize: '13px', color: '#8A847C', cursor: 'pointer', flex: '0 0 auto', padding: '2px 4px' }}>
         {hiddenView ? '↩' : '🙈'}

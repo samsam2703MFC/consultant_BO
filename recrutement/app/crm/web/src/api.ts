@@ -1254,6 +1254,8 @@ export type AiSettings = {
   /** Plateforme SMSAPI : 'com' (international) ou 'pl' (Pologne). */
   smsRegion?: string
   smsDossierBody?: string; smsDossierDefault?: string; smsBcc?: string
+  /** Réponses SMS (numéro 2-way SMSAPI) : case, numéro d'envoi, adresse à coller chez SMSAPI, dernière réponse reçue. */
+  smsReponses?: boolean; smsReponseFrom?: string; smsReponseUrl?: string; smsReponseDernier?: string
   // e-mails automatiques du formulaire de la page franchise
   leadMailEnabled?: boolean; leadMailTo?: string | null
   leadAckSubject?: string; leadAckBody?: string
@@ -1338,7 +1340,7 @@ export async function saveSettings(data: {
   googleServiceAccount?: string; googleCalendarId?: string; googleCalendarId2?: string; mapsApiKey?: string; apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
   mailLayout?: string; mailHtml?: boolean; siteUrl?: string; mailBcc?: string
-  smsToken?: string; smsFrom?: string; smsDossierBody?: string; smsBcc?: string; smsRegion?: string
+  smsToken?: string; smsFrom?: string; smsDossierBody?: string; smsBcc?: string; smsRegion?: string; smsReponses?: boolean; smsReponseFrom?: string
   smtpHost?: string; smtpPort?: string; smtpUser?: string; smtpPass?: string
   smtpFrom?: string; smtpFromName?: string; smtpSecure?: string
   recruiterEmail?: string; brandRepEmail?: string; brandRepName?: string
@@ -1491,7 +1493,7 @@ export async function deleteAppointment(id: number): Promise<boolean> {
 
 // ---- Messagerie (Module 6) ----
 export type MsgDirection = 'sortant' | 'entrant'
-export type MsgChannel = 'email' | 'note'
+export type MsgChannel = 'email' | 'note' | 'sms'
 export type MsgStatus = 'brouillon' | 'envoye' | 'echec' | 'recu'
 export type Message = {
   id: number; prospect: string | null; direction: MsgDirection; channel: MsgChannel
@@ -1613,6 +1615,10 @@ export async function saveMsgTemplate(p: { canal: 'email' | 'sms'; name: string;
     const d = await r.json().catch(() => null)
     return r.ok && d?.template ? (d.template as MsgTemplate) : null
   } catch { return null }
+}
+/** Les SMS reçus d'un candidat sont lus : il quitte « À traiter ». */
+export async function marquerSmsLu(candidate: string): Promise<void> {
+  try { await apiFetch('/sms/lu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ candidate }) }) } catch { /* relu au prochain passage */ }
 }
 /** Un modèle vient de servir : il remonte en tête de la liste. */
 export async function utiliserMsgTemplate(id: number): Promise<void> {

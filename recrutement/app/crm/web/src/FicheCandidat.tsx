@@ -17,7 +17,7 @@
  * d'étape et la fenêtre « Requalifier » ont été retirés — ils faisaient la
  * même chose par trois chemins différents, et l'arrêt s'y perdait.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Candidate, Stage, Phase } from './data'
 import { bouge, clamp, isSuccessClosure } from './data'
 import { ParcoursLigne } from './ParcoursLigne'
@@ -30,7 +30,11 @@ const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 
 /** Une ligne du fil. `note` : c'est une annotation (index dans c.notes) —
  *  elle peut alors être épinglée en tête du fil, ou désépinglée. */
-export type FilItem = { icon: string; title: string; sub: string; when: string; note?: { idx: number; private?: boolean; starred?: boolean } }
+export type FilItem = {
+  icon: string; title: string; sub: string; when: string; note?: { idx: number; private?: boolean; starred?: boolean }
+  /** Un SMS (envoyé ou reçu) : il se lit en bulle, comme sur un téléphone ; `nouveau` = reçu pas encore lu. */
+  sms?: { sens: 'out' | 'in'; texte: string; nouveau?: boolean; par?: string }
+}
 /** Une pièce attendue à l'étape en cours. */
 export type PieceDoc = { nom: string; requis: boolean; recu: boolean; quand?: string }
 /**
@@ -56,8 +60,13 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
   onEncore, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
-  retenir = null, qui,
+  retenir = null, qui, composeurSms, smsEnAttente = false,
 }: {
+  /** La réponse par SMS sous les bulles du Fil (rendue par le parent : le même
+   *  composeur que « Écrire → SMS ») ; absente sans mobile ou sans SMS connecté. */
+  composeurSms?: (fermer: () => void) => React.ReactNode
+  /** Il a répondu par SMS et c'est encore non lu : la réponse s'ouvre d'office. */
+  smsEnAttente?: boolean
   /** « Pierre · Loïc » : qui s'occupe de l'étape i (Paramètres → Étapes) ; '' = personne. */
   qui?: (i: number) => string
   /** « ★ Retenir pour <lieu> » : proposé quand la fiche vise un emplacement encore
@@ -141,6 +150,9 @@ export function FicheCandidat({
   const [formOuvert, setFormOuvert] = useState<number | null>(null)
   const rappelEnRetard = !!rappel?.retard
   const [traiteOuvert, setTraiteOuvert] = useState(false)
+  // Réponse SMS : ouverte d'office quand une réponse attend, à chaque fiche.
+  const [smsOuvert, setSmsOuvert] = useState(false)
+  useEffect(() => { setSmsOuvert(smsEnAttente && !!composeurSms) }, [c.name])   // eslint-disable-line react-hooks/exhaustive-deps
   const [issue, setIssue] = useState<'repondu' | 'attente' | 'sans_reponse' | null>(null)
   const [quandSuite, setQuandSuite] = useState('')
   /** Une date à J+n, au format attendu par <input type="datetime-local">. */
@@ -418,7 +430,13 @@ export function FicheCandidat({
                         qui vivait ici n'envoyait rien au candidat. */}
                     <button onClick={onRdv} style={chip}>📅 Rendez-vous</button>
                     <button onClick={() => setNoteOuverte((v) => !v)} style={chip}>✎ Note</button>
+                    {composeurSms && <button onClick={() => setSmsOuvert((v) => !v)} style={smsOuvert ? { ...chip, borderColor: '#2E5E8C', color: '#2E5E8C' } : chip}>💬 SMS</button>}
                   </div>
+                  {smsOuvert && composeurSms && (
+                    <div style={{ border: '1px solid rgba(46,94,140,.25)', borderRadius: 10, background: '#fff', padding: 10, marginBottom: 12 }}>
+                      {composeurSms(() => setSmsOuvert(false))}
+                    </div>
+                  )}
                   {noteOuverte && (
                     <div style={{ border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff', padding: 10, marginBottom: 12 }}>
                       <textarea autoFocus rows={2} value={note} onChange={(e) => setNote(e.target.value)}
@@ -455,7 +473,27 @@ export function FicheCandidat({
                   )}
                   {fil.length === 0
                     ? <Vide texte="Rien d'échangé pour l'instant." />
-                    : fil.map((f, i) => (
+                    : fil.map((f, i) => f.sms ? (
+                      /* Un SMS se lit en bulle : envoyé à droite, reçu à gauche
+                         (maquette validée). La date reste dans la colonne de gauche. */
+                      <div key={i} style={{ display: 'flex', gap: 13, padding: '8px 0', fontSize: '13px', borderTop: i === 0 ? 'none' : '1px solid rgba(35,34,32,.07)' }}>
+                        <span style={{ flex: '0 0 88px', color: '#8A847C', fontSize: '12px' }}>{f.when}</span>
+                        <div style={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: f.sms.sens === 'out' ? 'flex-end' : 'flex-start' }}>
+                          <div style={{ maxWidth: '82%', padding: '8px 11px', borderRadius: 12, lineHeight: 1.45, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap',
+                            ...(f.sms.sens === 'out'
+                              ? { background: '#F9EEF0', borderBottomRightRadius: 4 }
+                              : { background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderBottomLeftRadius: 4, boxShadow: f.sms.nouveau ? '0 0 0 2px #2E5E8C' : undefined }) }}>
+                            {f.sms.texte}
+                            <div style={{ fontSize: '10.5px', color: '#8A847C', marginTop: 3 }}>
+                              {f.sms.sens === 'out' ? `SMS envoyé${f.sms.par ? ` · ${f.sms.par}` : ''}` : 'SMS reçu'}
+                              {f.sms.nouveau && <b style={{ color: '#2E5E8C' }}> · nouveau</b>}
+                              {f.sms.sens === 'in' && composeurSms && !smsOuvert && <> · <button onClick={() => setSmsOuvert(true)} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, fontSize: '10.5px', cursor: 'pointer', fontFamily: FONT }}>Répondre</button></>}
+                            </div>
+                          </div>
+                        </div>
+                        <span style={{ flex: '0 0 auto', width: 30 }} />
+                      </div>
+                    ) : (
                       <div key={i} style={{ display: 'flex', gap: 13, padding: '10px 0', fontSize: '13px', borderTop: i === 0 ? 'none' : '1px solid rgba(35,34,32,.07)', background: f.note?.starred ? '#FEFBF4' : undefined }}>
                         <span style={{ flex: '0 0 88px', color: '#8A847C', fontSize: '12px' }}>{f.note?.starred ? <b style={{ color: AMBRE }}>★ Épinglée</b> : f.when}</span>
                         <div style={{ flex: 1, minWidth: 0 }}>

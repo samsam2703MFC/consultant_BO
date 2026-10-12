@@ -51,6 +51,8 @@ type Props = {
   estNouveau: (c: Candidate) => boolean
   /** Formulaire tout juste rempli (« 📝 Nouveau ») — compté aussi sur l'en-tête. */
   formulaireNouveau: (c: Candidate) => boolean
+  /** Réponse SMS non lue (« 💬 Réponse SMS ») — comptée aussi sur l'en-tête. */
+  smsNonLu: (c: Candidate) => boolean
   /** Petite ligne sous le nom (origine d'un nouveau lead, motif d'arrêt, lieu). */
   sousTitre: (l: LigneParcours) => string
 }
@@ -204,6 +206,7 @@ export function ListeParcours(p: Props) {
           // emplacements sont repliés ») : l'en-tête les compte.
           const nouveaux = g.lignes.filter((l) => p.estNouveau(l.c)).length
           const formsNeufs = g.lignes.filter((l) => p.formulaireNouveau(l.c)).length
+          const smsNeufs = g.lignes.filter((l) => p.smsNonLu(l.c)).length
           return (
             <div key={k}>
               <div className="crm-pl-groupe" role="button" tabIndex={0} aria-expanded={ouvert}
@@ -219,6 +222,10 @@ export function ListeParcours(p: Props) {
                 <span className={formsNeufs ? 'crm-pl-gform' : 'crm-pl-vide'} style={{ flex: '0 0 auto', width: 56, display: 'inline-flex', justifyContent: 'center' }}>
                   {formsNeufs > 0 && <span title={`${formsNeufs} formulaire${formsNeufs > 1 ? 's' : ''} tout juste rempli${formsNeufs > 1 ? 's' : ''} — rien n'a bougé sur le dossier depuis`}
                     style={{ width: '100%', height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 5, background: '#1A6629', color: '#fff', fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap' }}>📝 {formsNeufs}</span>}
+                </span>
+                <span className={smsNeufs ? 'crm-pl-gform' : 'crm-pl-vide'} style={{ flex: '0 0 auto', width: 56, display: 'inline-flex', justifyContent: 'center' }}>
+                  {smsNeufs > 0 && <span title={`${smsNeufs} réponse${smsNeufs > 1 ? 's' : ''} SMS pas encore lue${smsNeufs > 1 ? 's' : ''}`}
+                    style={{ width: '100%', height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 5, background: '#2E5E8C', color: '#fff', fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap' }}>💬 {smsNeufs}</span>}
                 </span>
                 <span style={{ flex: '0 0 auto', width: 34, textAlign: 'center', fontSize: 11.5, fontWeight: 700, background: '#fff', color: INK, borderRadius: 6, padding: '2px 0' }}>{g.lignes.length}</span>
                 <span className="crm-pl-gbarre" style={{ flex: '0 0 auto', width: 140 }}><BarrePhases cands={g.lignes.map((l) => l.c)} phases={p.phases} /></span>

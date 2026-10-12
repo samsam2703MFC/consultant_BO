@@ -996,6 +996,10 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
   const [region, setRegion] = useState(settings.smsRegion === 'pl' ? 'pl' : 'com')
   const [body, setBody] = useState(settings.smsDossierBody || settings.smsDossierDefault || '')
   const [bcc, setBcc] = useState(settings.smsBcc ?? '')
+  // Réponses des candidats (numéro 2-way SMSAPI) — maquette validée, oct. 2026.
+  const [reponses, setReponses] = useState(!!settings.smsReponses)
+  const [reponseFrom, setReponseFrom] = useState(settings.smsReponseFrom ?? '')
+  const [copie, setCopie] = useState(false)
   const [testTo, setTestTo] = useState('')
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
@@ -1004,7 +1008,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
 
   const save = async () => {
     setSaving(true); setMsg(null)
-    const p: Record<string, string> = { smsFrom: from.trim(), smsDossierBody: body, smsBcc: bcc.trim(), smsRegion: region }
+    const p: Record<string, string | boolean> = { smsFrom: from.trim(), smsDossierBody: body, smsBcc: bcc.trim(), smsRegion: region, smsReponses: reponses, smsReponseFrom: reponseFrom.trim() }
     if (token.trim()) p.smsToken = token.trim()
     const r = await saveSettings(p as Parameters<typeof saveSettings>[0])
     setSaving(false)
@@ -1020,6 +1024,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
   // on cherche la panne ailleurs — alors qu'il manquait juste un clic.
   const enAttente = region !== (settings.smsRegion === 'pl' ? 'pl' : 'com')
     || from.trim() !== (settings.smsFrom ?? '').trim()
+    || reponses !== !!settings.smsReponses || reponseFrom.trim() !== (settings.smsReponseFrom ?? '').trim()
     || token.trim() !== ''
 
   const test = async () => {
@@ -1080,6 +1085,39 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
         <label style={label}>Copie de chaque SMS <span style={{ fontWeight: 400, color: '#B8B2A8' }}>— supervision</span></label>
         <input style={input} value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="+32470000000" autoComplete="off" />
         <div style={lcHint}>Chaque SMS envoyé à un candidat est répété à ce numéro, précédé du nom et du numéro du destinataire. <b>Videz le champ</b> pour ne plus recevoir de copie. Attention : la copie est facturée comme un second SMS.</div>
+      </div>
+      {/* Réponses des candidats : un NOM d'expéditeur ne peut pas recevoir de
+          réponse — il faut un numéro « 2-way » activé par SMSAPI, puis
+          l'adresse ci-dessous collée dans leur panneau (Callback « 2Way SMS »). */}
+      <div style={{ border: '1px solid rgba(46,94,140,.22)', background: '#F6F9FD', borderRadius: 12, padding: '12px 14px', marginBottom: 14 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', fontWeight: 600, color: '#232220', cursor: 'pointer', marginBottom: 8 }}>
+          <input type="checkbox" checked={reponses} onChange={(e) => setReponses(e.target.checked)} style={{ accentColor: '#2E5E8C' }} />
+          💬 Recevoir les réponses des candidats
+        </label>
+        <div style={{ ...lcHint, marginTop: 0, marginBottom: 10 }}>
+          SMSAPI ne permet pas de répondre à un nom (« {from || 'AtelierBy'} ») : demandez-leur un <b>numéro 2-way</b>. Case cochée, les SMS partent de ce numéro ;
+          chaque réponse arrive dans le Fil du candidat, le met dans « À traiter » (💬 Réponse SMS) et prévient l'équipe (adresses de « Prévenir à chaque nouveau lead »).
+        </div>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <div style={{ flex: '1 1 200px', minWidth: 180 }}>
+            <label style={label}>Numéro 2-way (fourni par SMSAPI)</label>
+            <input style={input} value={reponseFrom} onChange={(e) => setReponseFrom(e.target.value)} maxLength={20} placeholder="ex. 32460200000" autoComplete="off" />
+          </div>
+          <div style={{ flex: '2 1 320px', minWidth: 220 }}>
+            <label style={label}>Adresse à coller chez SMSAPI → Callback « 2Way SMS »</label>
+            {settings.smsReponseUrl
+              ? <div style={{ display: 'flex', gap: 8 }}>
+                  <input style={{ ...input, fontFamily: 'ui-monospace,monospace', fontSize: '11.5px' }} readOnly value={settings.smsReponseUrl} onFocus={(e) => e.currentTarget.select()} />
+                  <button type="button" onClick={() => { void navigator.clipboard?.writeText(settings.smsReponseUrl ?? '').then(() => { setCopie(true); setTimeout(() => setCopie(false), 1800) }) }}
+                    style={{ ...btn, flex: '0 0 auto' }}>{copie ? '✓ Copiée' : 'Copier'}</button>
+                </div>
+              : <div style={{ ...lcHint, marginTop: 0 }}>Ouvrez le CRM par son adresse https (pas en local) : il apprend alors son adresse publique et l'affiche ici.</div>}
+          </div>
+        </div>
+        <div style={{ fontSize: '12px', fontWeight: 600, marginTop: 10, color: settings.smsReponseDernier ? '#1A6629' : '#8A847C' }}>
+          {settings.smsReponseDernier ? `● Dernière réponse reçue le ${new Date(settings.smsReponseDernier.replace(' ', 'T')).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(' ', ' à ')}` : '○ Aucune réponse reçue pour l’instant.'}
+          {reponses && !reponseFrom.trim() && <span style={{ color: '#9B2C2C' }}> — indiquez le numéro 2-way : sans lui, les SMS partent encore sous « {from || 'AtelierBy'} ».</span>}
+        </div>
       </div>
       {/* Numéro de test + bouton : vérifier sans écrire à un candidat. */}
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: 10 }}>

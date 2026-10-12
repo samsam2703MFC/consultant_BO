@@ -7,6 +7,7 @@ import {
   normalizePhases, DEFAULT_PHASES, lireCreneau, STATUTS_GARDER, GARDER_AUCUN, bouge,
   motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, ilYa, estNouveauDossier, arriveeDossier, quandMs, NOUVEAU_DOSSIER_JOURS, type MotifATraiter } from './data'
 import { dueLabel } from './Priority'
+import { ComposeurSms } from './ComposeurSms'
 import { ChoixLangue, LANGS, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
 import { TraductionsModele } from './Traductions'
 import { VueCarte, type Lieu } from './LieuxVues'
@@ -22,7 +23,7 @@ import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -901,7 +902,12 @@ export default function App() {
     setOpenStageEmail(null)
     const c = s.openCand != null ? s.candidates[s.openCand] : null
     if (c?.name) {
-      listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))
+      listMessages({ prospect: c.name }).then((r) => {
+        setCandMsgs(r.messages)
+        // Ouvrir la fiche, c'est lire ses réponses SMS : il quitte « À traiter ».
+        // La liste chargée garde « nouveau » sur la bulle le temps de la lecture.
+        if (r.messages.some((m) => m.direction === 'entrant' && m.channel === 'sms' && m.read === false)) smsLu(c.name)
+      })
       listAppointments(c.name).then((r) => setCandAppts(r.appointments))
       // Réponses aux questionnaires : colorent l'état des micro-modules de l'étape.
       if (c.email) listFormAnswers(c.email).then(setCandFormAnswers); else setCandFormAnswers([])
@@ -1026,6 +1032,12 @@ export default function App() {
   /** Un e-mail vient de PARTIR vers lui : il n'est plus « Nouveau » — tout de
    *  suite, sans attendre la prochaine lecture de l'état (l'envoi d'un e-mail
    *  ne fait pas avancer la révision). Le serveur dit la même chose ensuite. */
+  /** Ses réponses SMS sont lues (fiche ouverte, réponse envoyée) : il quitte
+   *  « À traiter » tout de suite ; `serveur` = le dire aussi à la base. */
+  const smsLu = (nom: string, serveur = true) => {
+    if (serveur) void marquerSmsLu(nom)
+    set((st) => ({ candidates: st.candidates.map((c) => (c.name === nom && c.smsNonLu ? { ...c, smsNonLu: null } : c)) }))
+  }
   const marquerMailParti = (nom: string) => set((st) => ({
     candidates: st.candidates.map((c) => (c.name === nom && !(c.premierMailAt ?? '').trim() ? { ...c, premierMailAt: nowDb() } : c)),
   }))
@@ -1858,6 +1870,7 @@ export default function App() {
     if (portee === 'atraiter') {
       const dans = ({ c, motif }: { c: Candidate; motif: MotifATraiter | null }): number => {
         if (motif === 'nouveau') return arriveeLead(c) || 0
+        if (motif === 'sms') return quandMs(c.smsNonLu?.at) || 0
         const r = prochainRappel.get(c.name)
         if (motif === 'rappel' && r) return new Date(r.dueAt.replace(' ', 'T')).getTime() || 0
         return bouge(c)
@@ -2152,7 +2165,7 @@ export default function App() {
                     {/* « À traiter » a son ordre fixe : des boutons de tri
                         qui ne trient rien seraient un piège. On dit l'ordre. */}
                     {portee === 'atraiter'
-                      ? <span style={{ fontSize: '11.5px', color: '#8A847C' }}>Ordre : nouveaux leads (le plus ancien d'abord), rappels (le plus en retard d'abord), blocages, e-mails manquants.</span>
+                      ? <span style={{ fontSize: '11.5px', color: '#8A847C' }}>Ordre : nouveaux leads (le plus ancien d'abord), réponses SMS, rappels (le plus en retard d'abord), blocages, e-mails manquants.</span>
                       : <>
                         <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Trier par</span>
                         {([
@@ -2266,6 +2279,7 @@ export default function App() {
                     ? `Rappel ${du.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}`
                     : b.label
                   const aide = motif === 'nouveau' ? `Nouveau lead à appeler — ${origineLead(c)}, arrivé ${ilYa(arriveeLead(c), horloge)}. Un appel consigné, une note, un e-mail ou un rappel le fait sortir d'ici.`
+                    : motif === 'sms' ? `Il a répondu par SMS : « ${c.smsNonLu?.texte ?? ''} »${(c.smsNonLu?.n ?? 0) > 1 ? ` (${c.smsNonLu!.n} SMS non lus)` : ''}. Ouvrir sa fiche le marque comme lu ; répondez sous la bulle, onglet Fil.`
                     : motif === 'rappel' && r ? `Rappel ${echu ? 'échu' : 'du jour'} : ${r.reason} · ${dueLabel(r.dueAt)}.`
                     : motif === 'bloque' ? `En attente à l'étape bloquante « ${st?.name ?? ''} » : elle ne se valide pas tant que ce qu'elle attend n'est pas là.`
                     : "Pas d'adresse e-mail : aucun message d'étape ne peut partir. Renseignez-la dans l'onglet Profil de la fiche."
@@ -2280,6 +2294,7 @@ export default function App() {
                 }}
                 fresh={(c) => <FreshBadge c={c} now={horloge} />}
                 estNouveau={(c) => estNouveauDossier(c, horloge)}
+                smsNonLu={(c) => !c.closed && (c.smsNonLu?.n ?? 0) > 0}
                 formulaireNouveau={(c) => formulaireBadge(c)?.etat === 'nouveau'}
                 rappel={(c) => prochainRappel.get(c.name)}
                 // Un nouveau lead n'a encore rien vécu : on dit d'où il vient
@@ -2287,6 +2302,7 @@ export default function App() {
                 // arrêté dit pourquoi. Sinon, le lieu tel qu'il a été saisi.
                 sousTitre={({ c, motif }) => motif === 'nouveau'
                   ? `${origineLead(c)} · arrivé ${ilYa(arriveeLead(c), horloge)}`
+                  : motif === 'sms' && c.smsNonLu ? `« ${c.smsNonLu.texte} » · ${ilYa(quandMs(c.smsNonLu.at) || horloge, horloge)}`
                   : c.closed ? ouLigne(c, s.stages) : (c.zone || 'En attente')} />
             </div>
           )}
@@ -3285,7 +3301,7 @@ export default function App() {
         onClose={() => setCompose(null)} onFlash={showFlash}
         // Écrire au candidat est un mouvement : le dossier perd son motif
         // « Nouveau » (Parcours → À traiter) et ne glisse pas vers « Dormants ».
-        onSent={(nom, parti) => { marquerActivite(nom); if (parti) marquerMailParti(nom) }}
+        onSent={(nom, parti, canal) => { marquerActivite(nom); if (parti) marquerMailParti(nom); if (canal === 'sms') { smsLu(nom, false); rafraichirFil(nom) } }}
         smsPret={!!settings?.smsConfigured}
         onPick={(c: ComposeChoice) => {
           setCompose(null)
@@ -3353,6 +3369,13 @@ export default function App() {
         return (
           <FicheCandidat
             c={w}
+            // Répondre par SMS sous les bulles du Fil : le même composeur que
+            // « Écrire → SMS » (modèles qui apprennent).
+            composeurSms={settings?.smsConfigured && (w.phone ?? '').trim() ? (fermer) => (
+              <ComposeurSms compact cand={w} onFlash={showFlash} onAnnuler={fermer}
+                onSent={(n) => { marquerActivite(n); smsLu(n, false); rafraichirFil(n); fermer() }} />
+            ) : undefined}
+            smsEnAttente={(w.smsNonLu?.n ?? 0) > 0}
             retenir={(() => {
               const o = oppDe(w)
               if (!o || w.closed) return null
@@ -4208,6 +4231,8 @@ const MOTIF_BADGE: Record<MotifATraiter, { label: string; bg: string; fg: string
   // « À appeler » (c'était « Nouveau ») : le mot « Nouveau » est le badge
   // abricot de la colonne Fraîcheur, qui dure jusqu'à la 2e étape.
   nouveau: { label: 'À appeler', bg: '#FBEEEF', fg: '#9B2C2C' },
+  // Il a répondu par SMS (maquette validée, oct. 2026) — bleu, comme la bulle.
+  sms: { label: '💬 Réponse SMS', bg: '#EEF3FA', fg: '#2E5E8C' },
   rappel: { label: 'Rappel échu', bg: '#FBF1E4', fg: '#8A5A12' },
   bloque: { label: 'Bloqué', bg: '#EFEDF6', fg: '#4B3F7A' },
   sans_email: { label: 'Sans e-mail', bg: '#F1ECE4', fg: '#5C5950' },
@@ -4899,7 +4924,7 @@ function ApptColorPicker({ name, settings, onSettings }: { name: string; setting
 /** Élément du fil d'activité. Un e-mail est rattaché à l'étape dont il porte
  *  le nom en tag (les e-mails d'étape le portent) ; sinon -1 (« Hors étape »).
  *  Les rendez-vous suivent l'étape du candidat au moment où on l'ouvre. */
-type TimelineItem = { icon: string; title: string; sub: string; when: string; sort: number; stage: number; note?: { idx: number; private: boolean; starred?: boolean }; call?: boolean }
+type TimelineItem = { icon: string; title: string; sub: string; when: string; sort: number; stage: number; note?: { idx: number; private: boolean; starred?: boolean }; call?: boolean; sms?: { sens: 'out' | 'in'; texte: string; nouveau?: boolean; par?: string } }
 
 /** Le fil d'un dossier, à plat et trié du plus récent au plus ancien. */
 function timelineItems(messages: Message[], appointments: Appointment[], notes: Note[], stages: Stage[], currentStage: number): TimelineItem[] {
@@ -4919,7 +4944,7 @@ function timelineItems(messages: Message[], appointments: Appointment[], notes: 
     // Un SMS n'est pas un e-mail : il est consigné par la route /sms avec
     // l'étiquette « SMS ». Le dire, sinon il se lit « E-mail envoyé » et
     // personne ne sait plus par quel canal le candidat a été touché.
-    const isSms = (m.tags ?? []).includes('SMS')
+    const isSms = (m.tags ?? []).includes('SMS') || m.channel === 'sms'
     // Une note interne (appel consigné, arrêt du parcours) n'est pas un e-mail
     // reçu : elle se lisait « E-mail reçu » dans le fil. On montre son texte.
     const isNote = m.channel === 'note'
@@ -4930,6 +4955,8 @@ function timelineItems(messages: Message[], appointments: Appointment[], notes: 
       sub: isNote ? (texteNote && texteNote !== m.subject ? (texteNote.length > 160 ? texteNote.slice(0, 157) + '…' : texteNote) : 'Note interne')
         : isSms ? 'SMS envoyé' : inb ? 'E-mail reçu' : prio ? `E-mail envoyé · modèle ${prio}` : 'E-mail envoyé',
       when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0, stage: stageOf(m.tags),
+      // Un SMS se lit en bulle (envoyé à droite, reçu à gauche) — réponses SMS.
+      ...(isSms && (m.body || '').trim() ? { sms: { sens: inb ? 'in' as const : 'out' as const, texte: (m.body || '').trim(), nouveau: inb && m.read === false, par: inb ? undefined : (m.createdBy || undefined) } } : {}),
     })
   }
   for (const a of appointments) {

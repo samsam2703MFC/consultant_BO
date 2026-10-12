@@ -2413,6 +2413,10 @@ function settings_public(): array
         'smsRegion'        => strtolower(trim((string) (setting('smsapi_region') ?: 'com'))),
         'smsDossierBody'   => (string) (setting('sms_dossier_body') ?? ''),
         'smsBcc'           => sms_bcc(),
+        'smsReponses'      => setting('sms_reponses') === '1',
+        'smsReponseFrom'   => (string) (setting('sms_reponse_from') ?? ''),
+        'smsReponseUrl'    => sms_reponse_url(),
+        'smsReponseDernier' => (string) (setting('sms_reponse_dernier') ?? ''),
         'smsDossierDefault' => SMS_DOSSIER_DEFAULT,
         'smtpHost'       => setting('smtp_host'),
         'smtpPort'       => setting('smtp_port'),
@@ -5702,6 +5706,110 @@ function sms_bcc(): string
  * La région se règle (Paramètres → SMS) parce que .com et .pl sont deux
  * plateformes séparées : un compte créé sur l'une n'existe pas sur l'autre.
  */
+/* ---------------------------------------------------------------------------
+ * Réponses SMS (SMSAPI « 2-way », client oct. 2026 — maquette validée).
+ * Un NOM d'expéditeur (« AtelierBy ») ne peut pas recevoir de réponse : il faut
+ * un numéro activé par SMSAPI. Case cochée + numéro saisi = les SMS partent de
+ * ce numéro ; SMSAPI renvoie chaque réponse à /sms/recu?k=<clé> (Callback
+ * « 2Way SMS » de son panneau), qui la range dans le fil du candidat retrouvé
+ * par son numéro, la met « à traiter » et prévient l'équipe.
+ * ------------------------------------------------------------------------- */
+function sms_reponses_on(): bool
+{
+    return setting('sms_reponses') === '1' && trim((string) setting('sms_reponse_from')) !== '';
+}
+/** La clé de l'adresse de rappel : créée une fois, jamais devinable. */
+function sms_reponse_cle(): string
+{
+    $k = trim((string) setting('sms_reponse_cle'));
+    if ($k === '') { $k = bin2hex(random_bytes(16)); setting_put('sms_reponse_cle', $k); }
+    return $k;
+}
+/** L'adresse à coller chez SMSAPI (vide tant que le CRM ne connaît pas son adresse publique). */
+function sms_reponse_url(): string
+{
+    $base = rtrim((string) setting('crm_public_url'), '/');
+    return $base === '' ? '' : $base . '/api/sms/recu?k=' . sms_reponse_cle();
+}
+/**
+ * Une réponse arrive : le candidat est retrouvé par son numéro (dossier ouvert
+ * d'abord, puis le plus récemment actif), le SMS rejoint son fil en non lu
+ * (« 💬 Réponse SMS » dans « À traiter »), son activité avance, l'équipe est
+ * prévenue. Numéro inconnu : rangé sans fiche (Messagerie), l'équipe prévenue.
+ * `$id` (MsgId de SMSAPI) évite d'enregistrer deux fois un envoi rejoué.
+ */
+/** `crm_messages.channel` est un ENUM('email','note') : on y ajoute 'sms' (une fois). */
+function msgs_canal_sms(): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $fait = true;
+    try {
+        $col = db()->query("SHOW COLUMNS FROM crm_messages LIKE 'channel'")->fetch();
+        if ($col && stripos((string) $col['Type'], 'enum') === 0 && stripos((string) $col['Type'], "'sms'") === false)
+            db()->exec("ALTER TABLE crm_messages MODIFY channel ENUM('email','note','sms') NOT NULL DEFAULT 'email'");
+    } catch (Throwable $e) { error_log('crm_messages.channel sms : ' . $e->getMessage()); }
+}
+
+function sms_recu_enregistrer(string $de, string $texte, string $vers = '', string $quand = '', string $id = ''): array
+{
+    msgs_canal_sms();
+    $num = sms_e164('+' . preg_replace('/\D/', '', $de));
+    $uid = $id !== '' ? 'sms:' . mb_substr($id, 0, 80) : '';
+    if ($uid !== '') {
+        try {
+            $st = db()->prepare('SELECT id FROM crm_messages WHERE ext_uid = ? LIMIT 1');
+            $st->execute([$uid]);
+            if ($st->fetchColumn()) return ['ok' => true, 'deja' => true];
+        } catch (Throwable $e) { /* colonne absente : pas de dédoublonnage */ }
+    }
+    $cand = null;
+    if ($num !== '') {
+        try {
+            $l = [];
+            foreach (db()->query("SELECT name, email, phone, zone, stage_idx, closed, last_activity_at FROM crm_candidates WHERE phone IS NOT NULL AND phone <> ''") as $c)
+                if (sms_e164((string) $c['phone']) === $num) $l[] = $c;
+            usort($l, fn ($a, $b) => ((int) $a['closed'] <=> (int) $b['closed']) ?: strcmp((string) $b['last_activity_at'], (string) $a['last_activity_at']));
+            $cand = $l[0] ?? null;
+        } catch (Throwable $e) { error_log('sms recu : ' . $e->getMessage()); }
+    }
+    $t = ctype_digit($quand) && (int) $quand > 1000000000 ? date('Y-m-d H:i:s', (int) $quand) : date('Y-m-d H:i:s');
+    $nom = $cand ? (string) $cand['name'] : null;
+    $vals = [$nom, 'entrant', 'sms', $vers !== '' ? '+' . preg_replace('/\D/', '', $vers) : null, $num !== '' ? $num : $de,
+        'SMS reçu', mb_substr($texte, 0, 2000), 'recu', 'SMS,SMS reçu', $t];
+    try {
+        db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, tags, created_at, ext_uid) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+            ->execute([...$vals, $uid !== '' ? $uid : null]);
+    } catch (Throwable $e) {
+        db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, tags, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')->execute($vals);
+    }
+    if ($nom !== null) {
+        try { db()->prepare('UPDATE crm_candidates SET last_activity_at = NOW() WHERE name = ?')->execute([$nom]); } catch (Throwable $e) {}
+        crm_bump_state_rev();
+    }
+    setting_put('sms_reponse_dernier', date('Y-m-d H:i:s'));
+    audit_log('sms_recu', 'candidate', $nom ?? $num, ['car' => mb_strlen($texte)]);
+    // L'équipe : aux adresses de « Prévenir à chaque nouveau lead ».
+    if (smtp_configured()) {
+        $url = rtrim((string) setting('crm_public_url'), '/');
+        if ($cand) {
+            $etapes = db()->query('SELECT name FROM crm_stages ORDER BY position')->fetchAll(PDO::FETCH_COLUMN);
+            $i = max(0, min((int) $cand['stage_idx'], max(0, count($etapes) - 1)));
+            $titre = "💬 $nom a répondu par SMS";
+            $corps = "« $texte »\n\nÉtape " . ($i + 1) . '/' . count($etapes) . ' · ' . ($etapes[$i] ?? '') . ((string) $cand['zone'] !== '' ? ' · ' . $cand['zone'] : '')
+                . ($url !== '' && (string) $cand['email'] !== '' ? "\n\n👉 Ouvrir sa fiche : $url/#candidat=" . rawurlencode((string) $cand['email']) : '');
+        } else {
+            $titre = '💬 SMS reçu d’un numéro inconnu';
+            $corps = "Du $num : « $texte »\n\nAucune fiche ne porte ce numéro : le message est rangé dans la Messagerie du CRM.";
+        }
+        foreach (array_filter(array_map('trim', explode(',', (string) (setting('lead_mail_to') ?: 'franchise@atelierby.be'))), fn ($a) => filter_var($a, FILTER_VALIDATE_EMAIL)) as $dest) {
+            $err = null;
+            if (!smtp_send($dest, "[CRM] $titre", $corps, $err, [], mail_html_for($corps))) error_log("sms recu e-mail $dest : $err");
+        }
+    }
+    return ['ok' => true, 'candidat' => $nom];
+}
+
 /** « Hannut — Place Henri Hallet » → « Hannut » : la variable {ville} des messages. */
 function lieu_ville(string $lieu): string
 {
@@ -5768,7 +5876,8 @@ function sms_api_send(string $to, string $text, bool $whatsapp = false): array
     // SMSAPI attend le numéro international SANS le « + ».
     $payload = [
         'to' => ltrim($num, '+'),
-        'from' => trim((string) setting('smsapi_from')),
+        // Réponses activées : le numéro 2-way, sans quoi le candidat ne peut pas répondre.
+        'from' => sms_reponses_on() ? trim((string) setting('sms_reponse_from')) : trim((string) setting('smsapi_from')),
         'message' => $text,
         'format' => 'json',
         // Sans ce paramètre, SMSAPI encode en windows-1250 : les accents
@@ -6807,6 +6916,7 @@ function ensure_crm_marketing_schema(): void
     crm_etape1_objet_2026_10();
     crm_sms_nl_2026_10();
     crm_dossier_trad_2026_10();
+    msgs_canal_sms();
 
     // Colonnes candidat — ajout guardé (compatible MySQL 8 et MariaDB, qui
     // n'ont pas tous « ADD COLUMN IF NOT EXISTS »).
@@ -9317,6 +9427,26 @@ try {
         // implémentation, sinon le classement dépendrait du canal).
         $r = form_score_apply($def, $values, $email, (string) $tok['candidate'], 'Questionnaire public');
         out(['ok' => true, 'score' => $r['score'], 'tier' => $r['tier'], 'applied' => $r['applied']]);
+    }
+
+    /* --- Réponse SMS (SMSAPI, Callback « 2Way SMS ») ---
+     * Publique (SMSAPI n'a pas de session), protégée par la clé de l'adresse.
+     * SMSAPI exige la réponse « OK » en texte : un simple 200 ne suffit pas.
+     * Champs : sms_from, sms_to, sms_text, sms_date (+ MsgId) ; GET accepté
+     * pour le bouton de test du panneau. */
+    if (($method === 'POST' || $method === 'GET') && $path === '/sms/recu') {
+        $cle = trim((string) setting('sms_reponse_cle'));
+        if ($cle === '' || !hash_equals($cle, (string) ($_GET['k'] ?? ''))) { http_response_code(403); header('Content-Type: text/plain'); echo 'forbidden'; exit; }
+        $src = $method === 'POST' ? ($_POST ?: (json_decode(file_get_contents('php://input') ?: 'null', true) ?: [])) : $_GET;
+        $de = (string) ($src['sms_from'] ?? $src['from'] ?? '');
+        $texte = trim((string) ($src['sms_text'] ?? $src['message'] ?? $src['text'] ?? ''));
+        if (preg_replace('/\D/', '', $de) !== '' && $texte !== '') {
+            try { sms_recu_enregistrer($de, $texte, (string) ($src['sms_to'] ?? $src['to'] ?? ''), (string) ($src['sms_date'] ?? ''), (string) ($src['MsgId'] ?? $src['msg_id'] ?? '')); }
+            catch (Throwable $e) { error_log('sms recu : ' . $e->getMessage()); }
+        }
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'OK';
+        exit;
     }
 
     /* --- everything below requires an authenticated consultant --- */
@@ -12234,6 +12364,17 @@ try {
         } catch (Throwable $e) { out(['error' => 'save_failed', 'message' => "Le modèle n'a pas pu être enregistré."], 500); }
     }
 
+    // Les SMS reçus d'un candidat sont lus (fiche ouverte, réponse envoyée) :
+    // il quitte « À traiter ».
+    if ($method === 'POST' && $path === '/sms/lu') {
+        $b = body();
+        $nom = trim((string) ($b['candidate'] ?? ''));
+        if ($nom === '') out(['error' => 'candidate_required'], 422);
+        $st = db()->prepare("UPDATE crm_messages SET read_at = NOW() WHERE prospect = ? AND direction = 'entrant' AND channel = 'sms' AND read_at IS NULL");
+        $st->execute([$nom]);
+        out(['ok' => true, 'lus' => $st->rowCount()]);
+    }
+
     // Un modèle vient de servir : il remonte en tête de la liste.
     if ($method === 'POST' && preg_match('#^/msg-templates/(\d+)/utilise$#', $path, $m)) {
         ensure_msg_templates_schema();
@@ -12690,6 +12831,8 @@ try {
         // Copie de supervision : une chaîne vide DÉSACTIVE la copie — on
         // enregistre donc la valeur telle quelle, sans retomber sur le défaut.
         if (array_key_exists('smsBcc', $b)) setting_put('sms_bcc', trim((string) $b['smsBcc']));
+        if (array_key_exists('smsReponses', $b)) setting_put('sms_reponses', !empty($b['smsReponses']) ? '1' : '0');
+        if (array_key_exists('smsReponseFrom', $b)) setting_put('sms_reponse_from', mb_substr(trim((string) $b['smsReponseFrom']), 0, 20));
         if (array_key_exists('smsDossierBody', $b)) {
             setting_put('sms_dossier_body', mb_substr(trim((string) $b['smsDossierBody']), 0, 600));
         }
@@ -13176,6 +13319,16 @@ function read_state(): array
             $premierMail[(string) $m['prospect']] = (string) $m['t'];
     } catch (Throwable $e) { /* messagerie pas encore installée */ }
 
+    // Réponses SMS non lues, par fiche : le motif « 💬 Réponse SMS » du Parcours.
+    $smsNonLu = [];
+    try {
+        foreach ($pdo->query("SELECT prospect, body, created_at FROM crm_messages WHERE direction = 'entrant' AND channel = 'sms'
+                              AND read_at IS NULL AND hidden = 0 AND prospect IS NOT NULL AND prospect <> '' ORDER BY created_at") as $m) {
+            $k = (string) $m['prospect'];
+            $smsNonLu[$k] = ['n' => ($smsNonLu[$k]['n'] ?? 0) + 1, 'texte' => mb_substr((string) $m['body'], 0, 160), 'at' => (string) $m['created_at']];
+        }
+    } catch (Throwable $e) { /* messagerie pas encore installée */ }
+
     $candidates = [];
     foreach ($pdo->query('SELECT * FROM crm_candidates ORDER BY position')->fetchAll() as $c) {
         $em = strtolower(trim((string) ($c['email'] ?? '')));
@@ -13219,6 +13372,8 @@ function read_state(): array
             'leadAt'         => (string) ($c['lead_at'] ?? ''),
             // Premier e-mail parti vers lui (vide = aucun) — lu, jamais écrit.
             'premierMailAt'  => $premierMail[(string) $c['name']] ?? '',
+            // Réponses SMS pas encore lues (null = aucune) — lu, jamais écrit.
+            'smsNonLu'       => $smsNonLu[(string) $c['name']] ?? null,
             'autoArchived'   => (int) ($c['auto_archived'] ?? 0) === 1,
             // Contact tant que l'appel n'a pas eu lieu, candidat ensuite. Le
             // serveur est seul juge de ce champ (voir write_state) : le

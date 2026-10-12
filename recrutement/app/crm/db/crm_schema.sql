@@ -313,7 +313,7 @@ CREATE TABLE crm_messages (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   prospect    VARCHAR(200) NULL,
   direction   ENUM('sortant','entrant') NOT NULL DEFAULT 'sortant',
-  channel     ENUM('email','note') NOT NULL DEFAULT 'email',
+  channel     ENUM('email','note','sms') NOT NULL DEFAULT 'email',
   to_addr     VARCHAR(255) NULL,
   from_addr   VARCHAR(255) NULL,
   subject     VARCHAR(255) NULL,

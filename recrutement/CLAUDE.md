@@ -156,7 +156,8 @@
   (`generaliser` : son nom, son lieu, sa ville, son prénom redeviennent des
   variables) ; un texte identique à un modèle ne crée pas de doublon (il le fait
   remonter). 🗑 retire un modèle (pour l'équipe). Compteur `coutSms`, bandeau de
-  langue en `genre: 'sms'`. Envoi `POST /sms` (tags SMS + Message libre, fil +
+  langue en `genre: 'sms'`. Composeur : `ComposeurSms.tsx` (partagé avec la
+  réponse sous les bulles du Fil — voir « Réponses SMS »). Envoi `POST /sms` (tags SMS + Message libre, fil +
   copie de supervision). `{ville}` = `lieu_ville()` (« Hannut — Place … » →
   « Hannut »), compris aussi par `/sms-broadcast` et `/newsletter`. Essais
   locaux : `SMSAPI_BASE` vers un faux serveur.
@@ -243,7 +244,8 @@
   cours »), compteur à la couleur d'accent dès qu'il n'est pas vide. Dossiers
   ouverts (ni clos ni auto-archivés) ayant au moins un motif, **déduit,
   jamais saisi** (`motifATraiter`, `data.ts`) : **À appeler** (nouveau lead,
-  `estNouveauLead` ; badge « À appeler ») · **Rappel échu** (rappel ouvert dû avant ce soir) ·
+  `estNouveauLead` ; badge « À appeler ») · **💬 Réponse SMS** (réponse SMS
+  non lue, `smsNonLu` — voir « Réponses SMS ») · **Rappel échu** (rappel ouvert dû avant ce soir) ·
   **Bloqué** (`waiting` sur une étape bloquante) · **Sans e-mail**. Ordre fixe,
   quel que soit le tri : nouveaux (le plus ancien d'abord), rappels (le plus
   en retard d'abord), blocages, sans e-mail — les boutons de tri y cèdent la
@@ -941,6 +943,37 @@
 - Le bouton de test interroge le SERVEUR : il refuse de partir tant qu'une
   saisie n'est pas enregistrée, sinon on teste les anciens réglages sans le
   savoir.
+- **Réponses SMS** (maquette validée par le client, oct. 2026) : un NOM
+  d'expéditeur (« AtelierBy ») ne peut PAS recevoir de réponse chez SMSAPI —
+  il faut un **numéro 2-way** activé par leur service client. Paramètres →
+  Intégrations → SMS → « 💬 Recevoir les réponses des candidats » : case
+  (`sms_reponses`) + numéro (`sms_reponse_from`) → `sms_reponses_on()` ; tous
+  les SMS partent alors de ce numéro (`from` de `sms_api_send`). L'adresse à
+  coller chez SMSAPI (Callback « 2Way SMS ») = `crm_public_url` +
+  `/api/sms/recu?k=<sms_reponse_cle>` (`sms_reponse_url()`, bouton Copier) ;
+  « Dernière réponse reçue » = `sms_reponse_dernier`.
+  · `POST|GET /sms/recu` est PUBLIQUE (avant `require_crm_auth`), protégée par
+  la clé (`hash_equals`, 403 sinon), répond le texte **« OK »** (SMSAPI
+  l'exige, un 200 ne suffit pas) ; champs `sms_from`, `sms_to`, `sms_text`,
+  `sms_date`, `MsgId` (un `MsgId` déjà reçu n'est pas réenregistré : `ext_uid`
+  = `sms:<MsgId>`). `sms_recu_enregistrer()` : le candidat retrouvé par son
+  numéro (`sms_e164`, dossier ouvert d'abord puis le plus récemment actif),
+  ligne `crm_messages` entrante `channel = 'sms'` NON LUE (l'ENUM reçoit
+  'sms' : `msgs_canal_sms()`), `last_activity_at` + `state_rev` avancés, e-mail
+  « 💬 X a répondu par SMS » (texte, étape, lien `#candidat=`) aux adresses de
+  « Prévenir à chaque nouveau lead ». Numéro inconnu : rangé sans fiche
+  (Messagerie, pastille « 💬 SMS »), l'équipe prévenue.
+  · `read_state` rend `smsNonLu` ({n, texte, at}) → motif **« 💬 Réponse
+  SMS »** de « À traiter » (bleu, juste après « À appeler » ; sous-titre = la
+  réponse elle-même et son âge ; en-tête du lieu « 💬 N »). Ouvrir la fiche la
+  marque lue (`POST /sms/lu`, une fois le fil chargé : la bulle garde
+  « nouveau » le temps de la lecture), répondre aussi.
+  · Fiche → Fil : les SMS (envoyés : étiquette « SMS » ; reçus : canal sms) se
+  lisent en **bulles** (envoyé à droite, reçu à gauche, « nouveau » cerclé de
+  bleu, « Répondre ») ; bouton « 💬 SMS » et réponse ouverte d'office quand une
+  réponse attend. Le composeur est **`ComposeurSms.tsx`**, le MÊME que
+  « Écrire → SMS » (modèles qui apprennent) — ne pas en recréer un.
+  Essais locaux : POST sur `/api/sms/recu?k=…` + `SMSAPI_BASE`.
 - **Mode flash écarté** (client) : le message ne reste pas dans la boîte de
   réception, or ce CRM envoie surtout des choses à relire. Code dans
   l'historique (`cedda8d`) si un jour une alerte ponctuelle le justifie.
