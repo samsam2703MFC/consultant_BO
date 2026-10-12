@@ -39,6 +39,10 @@ jobs:
           echo "— Meta (Facebook / Instagram) : réponse complète de Meta, GET seulement —"
           $SSH 'php -f /dev/stdin' < tools/diag-meta.php || echo "  (diagnostic Meta impossible)"
           echo
+          echo "— Webhook Meta : appels reçus sur /meta/leads (journal d'accès, sans adresse IP) —"
+          $SSH 'grep -h "meta/leads" /var/log/apache2/*access*.log 2>/dev/null | awk "{split(\$7, a, \"?\"); print \$4, \$5, \$6, a[1], \$9}" | tail -15; echo "  total : $(grep -h "meta/leads" /var/log/apache2/*access*.log 2>/dev/null | wc -l) appel(s) dans les journaux courants"' \
+            || echo "  (journal illisible)"
+          echo
           echo "— Dossier d'implantation : textes saisis et leurs traductions (NL / EN) —"
           $SSH 'php -f /dev/stdin' < tools/diag-dossier-textes.php || echo "  (lecture impossible)"
           echo

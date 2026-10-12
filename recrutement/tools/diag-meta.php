@@ -65,6 +65,8 @@ if ($appJeton) {
     $montre("L'application ($app)", $get($app, ['fields' => 'name,link,category', 'access_token' => $appJeton]));
 }
 $montre("La Page ($page)", $get($page, ['fields' => 'name', 'access_token' => $jeton]));
+printf("\n  ▸ Adresse de rappel figée (meta_callback_url) : %s\n", $r('meta_callback_url') ?: '(aucune — « Connecter et tester » jamais réussi)');
+if ($appJeton) $montre("Abonnement de l'APPLICATION à l'adresse de rappel (/{app}/subscriptions)", $get($app . '/subscriptions', ['access_token' => $appJeton]));
 $montre('Formulaires de la Page (leadgen_forms)', $get($page . '/leadgen_forms', ['fields' => 'id,name,status', 'limit' => 2, 'access_token' => $jeton]));
 $montre("Abonnement de la Page à l'application (subscribed_apps)", $get($page . '/subscribed_apps', ['access_token' => $jeton]));
 
