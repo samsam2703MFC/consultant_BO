@@ -984,6 +984,17 @@
 - **Un seul composeur, deux canaux** (`EcrireGroupe.tsx`), utilisé par les deux
   écrans : écrire la même annonce dans deux modales différentes, c'est se
   garantir que les deux versions divergeront.
+- **Destinataires à cocher** (client, oct. 2026 : « cocher ou décocher des
+  candidats pour le mail groupé, cochés par défaut ») : bloc « Destinataires »
+  sous les onglets E-mail / SMS — une ligne par fiche, colonnes FIXES (case ·
+  nom · e-mail ou mobile selon le canal · langue · état « arrêté » /
+  « sans e-mail » / « sans mobile »), « N cochés sur M », « Tout cocher /
+  Tout décocher » (sur la liste affichée), recherche au-delà de 8 fiches.
+  Tout est coché d'office SAUF les dossiers arrêtés (décision client
+  d'avant : ils sont dans la liste, décochés — l'ancienne case « Inclure les
+  N dossiers arrêtés » est absorbée). Les mêmes cases valent pour les deux
+  canaux ; titre, compteurs et « Envoyer à N » ne comptent que les cochés
+  (clé `cleDest` : e-mail, sinon nom).
 - **Personne n'est écarté en silence** : les candidats sans e-mail (ou sans
   mobile) sont comptés ET nommés dans le bandeau. Une diffusion qui oublie
   discrètement un tiers de la liste est pire qu'une qui échoue franchement.

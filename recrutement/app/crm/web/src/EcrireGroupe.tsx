@@ -24,6 +24,8 @@ import type { Candidate } from './data'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
+/** Clé d'un destinataire dans la liste à cocher : son adresse, à défaut son nom. */
+const cleDest = (c: Candidate) => (c.email ?? '').trim().toLowerCase() || 'n:' + c.name
 
 /** Un SMS sans accent tient sur 160 caractères ; avec, sur 70 (GSM-7 → UCS-2). */
 export function coutSms(texte: string): { unicode: boolean; parts: number; limite: number } {
@@ -59,11 +61,13 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
   const [formId, setFormId] = useState<number | ''>('')
   const [modeles, setModeles] = useState<MsgTemplate[]>([])
   const [modeleId, setModeleId] = useState<number | ''>('')
-  /* Les dossiers arrêtés sont écartés PAR DÉFAUT (décision client) : informer
-     d'une ouverture quelqu'un dont on a clos le parcours se lit comme une
-     maladresse. La case les rend visibles et les ramène en un clic — écarter
-     en silence serait le vrai défaut. */
-  const [inclureClos, setInclureClos] = useState(false)
+  /* Qui reçoit : chaque fiche se coche ou se décoche (client, oct. 2026 :
+     « cocher ou décocher des candidats pour le mail groupé, cochés par
+     défaut »). Les dossiers arrêtés restent DÉCOCHÉS d'office (décision
+     client) : informer d'une ouverture quelqu'un dont on a clos le parcours se
+     lit comme une maladresse — ils sont dans la liste, un clic les ramène. */
+  const [coches, setCoches] = useState<Set<string>>(() => new Set(destinataires.filter((c) => !c.closed).map(cleDest)))
+  const [chercheDest, setChercheDest] = useState('')
   const corpsRef = useRef<HTMLTextAreaElement | null>(null)
   const smsRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -73,9 +77,11 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
     listMsgTemplates().then(setModeles)
   }, [])
 
-  const clos = useMemo(() => destinataires.filter((c) => !!c.closed), [destinataires])
-  /** Les fiches réellement visées, une fois les dossiers arrêtés écartés. */
-  const vises = useMemo(() => (inclureClos ? destinataires : destinataires.filter((c) => !c.closed)), [destinataires, inclureClos])
+  /** Les fiches réellement visées : celles qui sont cochées. */
+  const vises = useMemo(() => destinataires.filter((c) => coches.has(cleDest(c))), [destinataires, coches])
+  /** La liste à cocher : dossiers ouverts d'abord, arrêtés ensuite, chacun par nom. */
+  const liste = useMemo(() => [...destinataires].sort((a, b) => Number(!!a.closed) - Number(!!b.closed) || a.name.localeCompare(b.name, 'fr')), [destinataires])
+  const basculer = (c: Candidate) => setCoches((xs) => { const n = new Set(xs); const k = cleDest(c); if (n.has(k)) n.delete(k); else n.add(k); return n })
 
   // Qui est joignable, et par quoi. Les deux nombres sont affichés côte à côte :
   // le consultant choisit son canal en connaissance de cause.
@@ -199,6 +205,60 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
           <button onClick={() => { setCanal('email'); setModeleId('') }} style={onglet(canal === 'email')}>✉ E-mail ({avecMail.length})</button>
           <button onClick={() => { setCanal('sms'); setModeleId('') }} style={onglet(canal === 'sms')}>💬 SMS ({avecTel.length})</button>
         </div>
+
+        {/* Destinataires : une ligne par fiche, cochée d'office (sauf dossier
+            arrêté). Colonnes de largeur fixe : case · nom · e-mail ou mobile ·
+            langue · état — les lignes restent alignées. */}
+        {(() => {
+          const q = chercheDest.trim().toLowerCase()
+          const montres = q ? liste.filter((c) => [c.name, c.email, c.phone].some((v) => (v ?? '').toLowerCase().includes(q))) : liste
+          const contact = (c: Candidate) => (canal === 'email' ? (c.email ?? '') : (c.phone ?? '')).trim()
+          const tous = (on: boolean) => setCoches((xs) => { const n = new Set(xs); for (const c of montres) { if (on) n.add(cleDest(c)); else n.delete(cleDest(c)) } return n })
+          const col: React.CSSProperties = { flex: '0 0 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
+          const pastille = (t: string, fond: string, fg: string): React.ReactNode => (
+            <span style={{ ...col, width: 92, textAlign: 'center', fontSize: '10.5px', fontWeight: 700, background: fond, color: fg, borderRadius: 999, padding: '2px 0' }}>{t}</span>
+          )
+          const lien: React.CSSProperties = { border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, fontSize: '12px', cursor: 'pointer', fontFamily: 'inherit' }
+          return (
+            <div style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, marginTop: 12, overflow: 'hidden' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '9px 12px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)' }}>
+                <span style={{ fontSize: '12.5px', fontWeight: 700 }}>Destinataires</span>
+                <span style={{ fontSize: '12px', color: '#8A847C' }}><b style={{ color: '#232220' }}>{vises.length}</b> coché{vises.length > 1 ? 's' : ''} sur {destinataires.length}</span>
+                <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 12 }}>
+                  <button type="button" style={lien} onClick={() => tous(true)}>Tout cocher</button>
+                  <button type="button" style={lien} onClick={() => tous(false)}>Tout décocher</button>
+                </span>
+              </div>
+              {liste.length > 8 && (
+                <div style={{ padding: '8px 12px 0' }}>
+                  <input value={chercheDest} onChange={(e) => setChercheDest(e.target.value)} placeholder="🔍 Chercher un nom, une adresse, un numéro…"
+                    style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.14)', borderRadius: 8, padding: '7px 10px', fontSize: '12.5px', fontFamily: 'inherit' }} />
+                </div>
+              )}
+              <div style={{ maxHeight: 232, overflowY: 'auto', padding: '4px 0' }}>
+                {montres.map((c) => {
+                  const on = coches.has(cleDest(c))
+                  const joignable = !!contact(c)
+                  return (
+                    <label key={cleDest(c)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', cursor: 'pointer', opacity: on ? 1 : 0.55 }}>
+                      <input type="checkbox" checked={on} onChange={() => basculer(c)} style={{ flex: '0 0 auto', width: 16, height: 16, margin: 0, accentColor: ACCENT }} />
+                      <span style={{ flex: '1 1 0', minWidth: 0, fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
+                      <span title={contact(c) || undefined} style={{ ...col, width: 200, fontSize: '12px', color: joignable ? '#5C5950' : '#B8B2A8' }}>{contact(c) || (canal === 'email' ? 'pas d’adresse e-mail' : 'pas de mobile')}</span>
+                      <span style={{ ...col, width: 26, fontSize: '10.5px', fontWeight: 700, color: '#2E5E8C' }}>{c.lang && c.lang !== 'fr' ? c.lang.toUpperCase() : ''}</span>
+                      {c.closed ? pastille('arrêté', '#F1ECE4', '#8A847C')
+                        : !joignable ? pastille(canal === 'email' ? 'sans e-mail' : 'sans mobile', '#FBF6EC', '#8A6215')
+                        : <span style={{ ...col, width: 92 }} />}
+                    </label>
+                  )
+                })}
+                {montres.length === 0 && <div style={{ padding: '10px 12px', fontSize: '12px', color: '#B8B2A8' }}>Personne ne correspond à « {chercheDest} ».</div>}
+              </div>
+              {liste.some((c) => c.closed) && (
+                <div style={{ padding: '7px 12px', borderTop: '1px solid rgba(35,34,32,.07)', fontSize: '11px', color: '#B8B2A8' }}>Les dossiers arrêtés sont décochés d’office — cochez-les pour les inclure.</div>
+              )}
+            </div>
+          )
+        })()}
         {/* Les laissés-pour-compte, NOMMÉS : c'est le seul moyen de les
             rattraper autrement (un appel, un courrier). */}
         {(canal === 'email' ? sansMail : sansTel) > 0 && (
@@ -221,14 +281,6 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
             </div>
           )
         })()}
-        {clos.length > 0 && (
-          <label title={clos.map((c) => c.name).slice(0, 12).join(', ')}
-            style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: '12px', color: '#5C5950', cursor: 'pointer' }}>
-            <input type="checkbox" checked={inclureClos} onChange={(e) => setInclureClos(e.target.checked)} style={{ accentColor: ACCENT }} />
-            Inclure les <b>{clos.length}</b> dossier{clos.length > 1 ? 's' : ''} arrêté{clos.length > 1 ? 's' : ''}
-            <span style={{ color: '#B8B2A8' }}>— écarté{clos.length > 1 ? 's' : ''} par défaut</span>
-          </label>
-        )}
 
         <label style={lbl}>Partir d’un modèle</label>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
