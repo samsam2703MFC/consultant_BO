@@ -176,6 +176,7 @@ button, input, select, textarea { font-family: inherit; }
   .crm-pl-etape { flex: 1 1 calc(100% - 190px) !important; }
   .crm-pl-barre { order: 9; flex: 1 1 100% !important; width: auto !important; }
   .crm-pl-imm { width: 44px !important; }
+  .crm-pl-vide { display: none !important; }
 }
 @media (max-width: 640px) {
   .crm-pl-gbarre { display: none !important; }
@@ -246,18 +247,17 @@ button, input, select, textarea { font-family: inherit; }
 @keyframes crmShimmer { 0% { background-position: -400px 0 } 100% { background-position: 400px 0 } }
 .crm-skel { background: linear-gradient(90deg, #F1ECE4 25%, #FAF7F2 50%, #F1ECE4 75%); background-size: 800px 100%; animation: crmShimmer 1.3s infinite linear; border-radius: 8px; }
 
-/* Badges de fraîcheur — pastille ronde de TAILLE UNIQUE pour tous les états
-   (règle client : jamais de largeur variable, alignement en colonne).
-   Tout se règle ici : taille via --crm-fresh-size, couleurs par palier. */
-.crm-fresh { --crm-fresh-size: 10px; width: var(--crm-fresh-size); height: var(--crm-fresh-size); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 0; flex: 0 0 auto; box-sizing: border-box; }
-/* À 10 px, le chiffre n'est plus lisible : point plein, couleur = palier
-   (le nombre de jours reste dans l'info-bulle au survol). */
-.crm-fresh--new { background: #1A6629; }
-.crm-fresh--t0  { background: #E2DCD1; }   /* état par défaut « tout va bien », toujours visible */
-.crm-fresh--t2  { background: #C9C2B6; }
-.crm-fresh--t4  { background: #E38A3C; }
-.crm-fresh--t7  { background: #8D1D2C; }
-.crm-fresh--t10 { background: #232220; }
+/* Badge de fraîcheur du Parcours — rectangle aux coins arrondis, de la
+   largeur de sa colonne (client, oct. 2026 : « refaire les badges en
+   rectangle avec coin arrondi »). « Nouveau » en abricot plein ; sinon les
+   jours depuis la dernière étape validée, couleur = palier. */
+.crm-fresh { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 20px; box-sizing: border-box; border-radius: 5px; font-size: 10.5px; font-weight: 700; white-space: nowrap; overflow: hidden; padding: 0 4px; }
+.crm-fresh--new { background: #E38A3C; color: #fff; }
+.crm-fresh--t0  { background: #F4F0EA; color: #8A847C; }   /* « tout va bien », toujours visible */
+.crm-fresh--t2  { background: #E7E1D7; color: #5C5950; }
+.crm-fresh--t4  { background: #FBEBD9; color: #A4520F; }   /* ambre pâle : l'abricot plein est réservé à « Nouveau » */
+.crm-fresh--t7  { background: #8D1D2C; color: #fff; }
+.crm-fresh--t10 { background: #232220; color: #fff; }
 
 /* « Candidats par localisation » : 3 tuiles par ligne (~30 % plus larges que
    l'ancien auto-fill 320 px), 2 puis 1 colonne sur écrans étroits. */

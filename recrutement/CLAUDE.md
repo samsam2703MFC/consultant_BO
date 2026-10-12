@@ -15,13 +15,23 @@
   après l'encodage, puis le nombre de jours selon l'**inactivité** (le compteur repart à
   zéro à chaque validation d'étape via `stageChangedAt`, sinon il court depuis `createdAt`).
   Paliers : 2 j neutre · 4 j ambre · 7 j bordeaux · 10 j piste morte (💀).
-- Rendu : pastille ronde de **taille unique 26 px** pour tous les états (choix client) —
-  jamais de pill de largeur variable.
+- Rendu (client, oct. 2026 : « refaire les badges en rectangle avec coin arrondi ») :
+  **rectangle aux coins arrondis** (5 px) de la largeur de sa colonne (70 px), même
+  hauteur (20 px) que les autres badges de la ligne (`BADGE_LIGNE`, `App.tsx` ;
+  `.crm-fresh*`, `styles.css`) — jamais de largeur variable. Texte : les jours
+  (« 4 j », « 💀 12 j ») à la couleur du palier ; l'ambre du palier 4 j est PÂLE,
+  l'abricot plein étant réservé à « Nouveau ».
   Info-bulle : « Encodé le … par … · dernière étape validée le … ».
+- **« Nouveau » en abricot** (client : « rajouter badges abricot si nouveau »),
+  dans la même colonne, à la place des jours : `estNouveauDossier` (`data.ts`) —
+  dossier ouvert encore à la 1re étape, arrivé (`lead_at`, sinon `created_at`)
+  depuis moins de `NOUVEAU_DOSSIER_JOURS` (7), OU encodé depuis moins de 24 h
+  (l'ancien point vert). Il dure même après le premier contact : ce n'est pas
+  le motif « À appeler » de « À traiter ».
 - Colonne `crm_candidates.stage_changed_at` (DATETIME NULL, auto-migration dans
   `ensure_crm_marketing_schema`), aller-retour via `read_state`/`write_state`.
-- Où : sur CHAQUE ligne du Parcours (`FreshBadge`, colonne fixe de 26 px après
-  la pastille de questionnaire). Il vivait dans l'ancien tableau « Candidats
+- Où : sur CHAQUE ligne du Parcours (`FreshBadge`, colonne « Fraîcheur » de
+  70 px après le badge « Formulaire »). Il vivait dans l'ancien tableau « Candidats
   par emplacement » ; retiré avec lui, il serait sorti du CRM sans bruit.
 
 ## Localité et province (à côté du code postal)
@@ -202,8 +212,8 @@
 - **« À traiter »** : premier filtre du Parcours (le défaut reste « En
   cours »), compteur à la couleur d'accent dès qu'il n'est pas vide. Dossiers
   ouverts (ni clos ni auto-archivés) ayant au moins un motif, **déduit,
-  jamais saisi** (`motifATraiter`, `data.ts`) : **Nouveau** (lead à appeler,
-  `estNouveauLead`) · **Rappel échu** (rappel ouvert dû avant ce soir) ·
+  jamais saisi** (`motifATraiter`, `data.ts`) : **À appeler** (nouveau lead,
+  `estNouveauLead` ; badge « À appeler ») · **Rappel échu** (rappel ouvert dû avant ce soir) ·
   **Bloqué** (`waiting` sur une étape bloquante) · **Sans e-mail**. Ordre fixe,
   quel que soit le tri : nouveaux (le plus ancien d'abord), rappels (le plus
   en retard d'abord), blocages, sans e-mail — les boutons de tri y cèdent la
@@ -222,8 +232,23 @@
   « 5 » au-dessus de « 4 dossiers à traiter » après minuit.
 - Quitter l'Analyse retire `#analyse/<tuile>` de l'adresse (`replaceState`) :
   sinon chaque rechargement rouvrait la tuile au lieu du Parcours.
+- **Badges de la ligne = rectangles aux coins arrondis** (client, oct. 2026),
+  hauteur 20 px, largeur de leur colonne (`BADGE_LIGNE`) ; les filtres
+  (périmètres, tri, lieux), le compteur d'une section et les bandes de phase
+  aussi (coins de 9 / 6 / 4 px). Sous 900 px une case de badge VIDE est masquée
+  (`.crm-pl-vide`) : la ligne repliée ne garde pas de trou.
+- **Badge « Formulaire »** (colonne 80 px, client : « un badge si un nouveau
+  formulaire a été rempli ») : **📝 Nouveau** (vert plein) = un formulaire
+  rempli et RIEN n'a bougé sur le dossier depuis (la réponse avance elle-même
+  `last_activity_at` : comparaison à 2 min près ; 30 jours au plus) — le
+  premier geste du consultant le fait passer à **✓ Rempli** (vert pâle) ;
+  **En attente** (contour gris) = le questionnaire de l'étape en cours n'est
+  pas rempli. `formulaireBadge` (`App.tsx`) ; `GET /forms/answered` rend, par
+  adresse et formulaire, `at` (dernière réponse) et `nom`
+  (`listAnsweredForms` → `Map`, clé « email|formId »).
 - **Badge de motif** sur CHAQUE ligne du Parcours, tous périmètres : UN badge
-  (Nouveau > Rappel échu > Bloqué > Sans e-mail) dans sa colonne de 84 px
+  (À appeler > Rappel échu > Bloqué > Sans e-mail ; « À appeler » s'appelait
+  « Nouveau » — le mot est passé au badge abricot) dans sa colonne de 84 px
   (`MOTIF_COL`, `flex: '0 0 auto'`) entre le nom et la pastille de
   questionnaire, vide quand il n'y a rien — les lignes restent alignées. Un
   rappel dû plus tard dans la journée n'est pas « échu » : son badge dit
@@ -237,7 +262,7 @@
   sélection rapide en badges au-dessus »). Avant : une carte haute par
   candidat (bande de phase + 14 pastilles + phrase), six dossiers par écran.
   Colonnes FIXES : nom (sous-titre : origine d'un nouveau lead, motif d'arrêt,
-  sinon le lieu saisi) · motif 84 · questionnaire 26 · fraîcheur 26 · étape
+  sinon le lieu saisi) · à faire 84 · formulaire 80 · fraîcheur 70 · étape
   (badge « 3/14 » à la couleur de la phase + nom) · **parcours 252 = les TROIS
   phases nommées sur chaque ligne** (client : « je dois voir les 3 étapes —
   précontrat, contrat, formation » ; `Avancement`) : une bande par phase,

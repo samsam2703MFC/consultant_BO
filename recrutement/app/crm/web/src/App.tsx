@@ -5,7 +5,7 @@ import {
   freshness, freshTip, nowDb,
   isContact, basculeIdx,
   normalizePhases, DEFAULT_PHASES, lireCreneau, STATUTS_GARDER, GARDER_AUCUN, bouge,
-  motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, ilYa, type MotifATraiter } from './data'
+  motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, ilYa, estNouveauDossier, arriveeDossier, quandMs, NOUVEAU_DOSSIER_JOURS, type MotifATraiter } from './data'
 import { dueLabel } from './Priority'
 import { ChoixLangue, LANGS, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
 import { TraductionsModele } from './Traductions'
@@ -22,7 +22,7 @@ import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -499,7 +499,7 @@ export default function App() {
     if (set) setAnswersView({ cand: candName, set })
   }
   // Couples « email|formId » déjà remplis, tous candidats — pastilles du Suivi.
-  const [answeredForms, setAnsweredForms] = useState<Set<string>>(new Set())
+  const [answeredForms, setAnsweredForms] = useState<Map<string, ReponseForm>>(new Map())
   // Saisie d'un questionnaire PAR LE CONSULTANT (entretien téléphonique) :
   // le candidat n'a pas répondu en ligne, on remplit le formulaire à sa place
   // depuis la modale de validation d'étape.
@@ -1071,6 +1071,44 @@ export default function App() {
     const fid = Number((sm.config as { formId?: number }).formId)
     if (!c.email) return 'attente'
     return answeredForms.has(`${c.email.toLowerCase()}|${fid}`) ? 'repondu' : 'attente'
+  }
+
+  /** Les formulaires remplis par chaque adresse, le plus récent d'abord. */
+  const formulairesDe = useMemo(() => {
+    const m = new Map<string, ReponseForm[]>()
+    for (const [k, r] of answeredForms) {
+      const e = k.slice(0, k.lastIndexOf('|'))
+      const l = m.get(e) ?? []
+      l.push(r)
+      m.set(e, l)
+    }
+    for (const l of m.values()) l.sort((a, b) => (quandMs(b.at) || 0) - (quandMs(a.at) || 0))
+    return m
+  }, [answeredForms])
+  /**
+   * Le badge « Formulaire » d'une ligne du Parcours (client, oct. 2026 :
+   * « un badge si un nouveau formulaire a été rempli ») :
+   *  · 📝 Nouveau — un formulaire rempli, et RIEN n'a bougé sur le dossier
+   *    depuis (la réponse elle-même avance la date d'activité : on compare à
+   *    deux minutes près). Le premier geste du consultant — note, e-mail,
+   *    appel, étape — le fait passer à « Rempli ». 30 jours au plus.
+   *  · En attente — le questionnaire de l'étape en cours n'est pas rempli.
+   *  · ✓ Rempli — au moins un formulaire rempli, déjà vu passer.
+   */
+  const formulaireBadge = (c: Candidate): { etat: 'nouveau' | 'attente' | 'rempli'; titre: string } | null => {
+    const reps = c.email ? formulairesDe.get(c.email.toLowerCase()) ?? [] : []
+    const le = (r: ReponseForm) => { const t = quandMs(r.at); return Number.isFinite(t) ? new Date(t).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(' ', ' à ') : '' }
+    const nom = (r: ReponseForm) => `« ${r.nom || `Formulaire n° ${r.formId}`} »`
+    const der = reps[0]
+    if (der && !c.closed) {
+      const t = quandMs(der.at)
+      const depuis = Math.max(quandMs(c.lastActivityAt) || 0, quandMs(c.stageChangedAt) || 0)
+      if (Number.isFinite(t) && horloge - t < 30 * 86400000 && t >= depuis - 2 * 60000)
+        return { etat: 'nouveau', titre: `Nouveau formulaire rempli : ${nom(der)}, le ${le(der)} — rien n'a bougé sur le dossier depuis. Ouvrez la fiche pour lire ses réponses.` }
+    }
+    if (etatQuestionnaire(c) === 'attente') return { etat: 'attente', titre: "Questionnaire de l'étape en cours : en attente de sa réponse." }
+    if (reps.length) return { etat: 'rempli', titre: `Formulaire${reps.length > 1 ? 's' : ''} rempli${reps.length > 1 ? 's' : ''} : ${reps.map((r) => `${nom(r)} (${le(r)})`).join(', ')}.` }
+    return null
   }
 
   // Changer de fiche, c'est repartir à blanc : la fenêtre d'arrêt et celle de
@@ -2077,12 +2115,12 @@ export default function App() {
                           ['arretes', 'Arrêtés', arretes, 'Les parcours arrêtés ou aboutis — ce qu’étaient les Archives. La fiche se rouvre d’un clic.'],
                         ] as const).map(([k, lbl, n, aide]) => (
                           <button key={k} onClick={() => setPortee(k)} title={aide}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (portee === k ? ACCENT : 'rgba(35,34,32,.16)'), background: portee === k ? ACCENT : '#fff', color: portee === k ? '#fff' : '#5C5950', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (portee === k ? ACCENT : 'rgba(35,34,32,.16)'), background: portee === k ? ACCENT : '#fff', color: portee === k ? '#fff' : '#5C5950', borderRadius: 9, padding: '6px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                             {lbl}
                             {/* « À traiter » non vide : son compteur passe à la
                                 couleur d'accent, il doit accrocher l'œil sans
                                 être ouvert. */}
-                            <span style={{ fontSize: '11px', fontWeight: 700, background: portee === k ? 'rgba(255,255,255,.22)' : k === 'atraiter' && n > 0 ? ACCENT : '#F1ECE4', color: portee === k || (k === 'atraiter' && n > 0) ? '#fff' : '#8A847C', borderRadius: 999, padding: '1px 7px' }}>{n}</span>
+                            <span style={{ fontSize: '11px', fontWeight: 700, background: portee === k ? 'rgba(255,255,255,.22)' : k === 'atraiter' && n > 0 ? ACCENT : '#F1ECE4', color: portee === k || (k === 'atraiter' && n > 0) ? '#fff' : '#8A847C', borderRadius: 6, padding: '1px 6px', minWidth: 22, textAlign: 'center', boxSizing: 'border-box' }}>{n}</span>
                           </button>
                         ))}
                       </div>
@@ -2115,7 +2153,7 @@ export default function App() {
                           ['rappel', 'Prochain rappel', "Par date de rappel ; les dossiers sans rappel ferment la liste."],
                         ] as const).map(([k, lbl, aide]) => (
                           <button key={k} onClick={() => setTriCle(k)} title={aide}
-                            style={{ border: '1px solid ' + (triCle === k ? ACCENT : 'rgba(35,34,32,.16)'), background: triCle === k ? ACCENT : '#fff', color: triCle === k ? '#fff' : '#5C5950', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{lbl}</button>
+                            style={{ border: '1px solid ' + (triCle === k ? ACCENT : 'rgba(35,34,32,.16)'), background: triCle === k ? ACCENT : '#fff', color: triCle === k ? '#fff' : '#5C5950', borderRadius: 9, padding: '5px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{lbl}</button>
                         ))}
                       </>}
                   </div>
@@ -2216,16 +2254,16 @@ export default function App() {
                     : motif === 'rappel' && r ? `Rappel ${echu ? 'échu' : 'du jour'} : ${r.reason} · ${dueLabel(r.dueAt)}.`
                     : motif === 'bloque' ? `En attente à l'étape bloquante « ${st?.name ?? ''} » : elle ne se valide pas tant que ce qu'elle attend n'est pas là.`
                     : "Pas d'adresse e-mail : aucun message d'étape ne peut partir. Renseignez-la dans l'onglet Profil de la fiche."
-                  return <span title={aide} style={{ width: '100%', boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 700, whiteSpace: 'nowrap', background: b.bg, color: b.fg, borderRadius: 999, padding: '3px 0' }}>{label}</span>
+                  return <span title={aide} style={{ ...BADGE_LIGNE, background: b.bg, color: b.fg }}>{label}</span>
                 }}
                 quest={(c) => {
-                  const q = etatQuestionnaire(c)
-                  if (!q) return null
-                  const ok = q === 'repondu'
-                  return <span title={ok ? 'Questionnaire de l\'étape : répondu' : "Questionnaire de l'étape : en attente de sa réponse"}
-                    style={{ width: 11, height: 11, borderRadius: '50%', background: ok ? '#1A6629' : 'transparent', border: ok ? 'none' : '2px solid #D8D2C8' }} />
+                  const f = formulaireBadge(c)
+                  if (!f) return null
+                  return f.etat === 'nouveau' ? <span title={f.titre} style={{ ...BADGE_LIGNE, background: '#1A6629', color: '#fff' }}>📝 Nouveau</span>
+                    : f.etat === 'rempli' ? <span title={f.titre} style={{ ...BADGE_LIGNE, background: '#E7F2EA', color: '#1A6629' }}>✓ Rempli</span>
+                    : <span title={f.titre} style={{ ...BADGE_LIGNE, background: '#fff', color: '#8A847C', border: '1px solid #D8D2C8' }}>En attente</span>
                 }}
-                fresh={(c) => <FreshBadge c={c} />}
+                fresh={(c) => <FreshBadge c={c} now={horloge} />}
                 rappel={(c) => prochainRappel.get(c.name)}
                 // Un nouveau lead n'a encore rien vécu : on dit d'où il vient
                 // et depuis quand il attend son premier appel. Un dossier
@@ -4140,8 +4178,18 @@ const JOURS_DORMANT = 30
  *  long : un rappel dû plus tard dans la journée affiche son heure à la place
  *  de « Rappel échu », qu'il n'est pas encore. */
 const MOTIF_COL = 84
+/** Habit commun des badges d'une ligne du Parcours (client, oct. 2026 :
+ *  « en rectangle avec coins arrondis ») : même hauteur, même coin, la largeur
+ *  de sa colonne — les badges restent alignés d'une ligne à l'autre. */
+const BADGE_LIGNE: React.CSSProperties = {
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 20, boxSizing: 'border-box',
+  borderRadius: 5, fontSize: '10.5px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', padding: '0 4px',
+}
+
 const MOTIF_BADGE: Record<MotifATraiter, { label: string; bg: string; fg: string }> = {
-  nouveau: { label: 'Nouveau', bg: '#FBEEEF', fg: '#9B2C2C' },
+  // « À appeler » (c'était « Nouveau ») : le mot « Nouveau » est le badge
+  // abricot de la colonne Fraîcheur, qui dure jusqu'à la 2e étape.
+  nouveau: { label: 'À appeler', bg: '#FBEEEF', fg: '#9B2C2C' },
   rappel: { label: 'Rappel échu', bg: '#FBF1E4', fg: '#8A5A12' },
   bloque: { label: 'Bloqué', bg: '#EFEDF6', fg: '#4B3F7A' },
   sans_email: { label: 'Sans e-mail', bg: '#F1ECE4', fg: '#5C5950' },
@@ -5158,11 +5206,18 @@ function SectionHead({ icon, children, noMargin }: { icon: React.ReactNode; chil
  *  jours d'inactivité coloré par palier, crâne dès 10 j. Toujours rendue dans
  *  une colonne de largeur FIXE pour rester alignée verticalement. Toute
  *  l'apparence (taille, couleurs) se règle dans styles.css (.crm-fresh…). */
-function FreshBadge({ c }: { c: Candidate }) {
-  const f = freshness(c)
+function FreshBadge({ c, now = Date.now() }: { c: Candidate; now?: number }) {
+  // « Nouveau » en abricot (client, oct. 2026) : tant que le dossier n'a pas
+  // quitté la 1re étape, NOUVEAU_DOSSIER_JOURS après son arrivée — et toute
+  // fiche encodée depuis moins de 24 h (l'ancien point vert).
+  if (estNouveauDossier(c, now)) {
+    const t = arriveeDossier(c)
+    return <span className="crm-fresh crm-fresh--new" title={`Nouveau dossier — arrivé ${Number.isFinite(t) ? ilYa(t, now) : 'récemment'}${c.stageIdx === 0 ? `, encore à la 1re étape (badge pendant ${NOUVEAU_DOSSIER_JOURS} jours)` : ''}. ${freshTip(c)}`}>Nouveau</span>
+  }
+  const f = freshness(c, now)
   if (!f) return null
-  if (f.kind === 'new') return <span className="crm-fresh crm-fresh--new" title={freshTip(c)} />
-  return <span className={`crm-fresh crm-fresh--t${f.tier}`} title={freshTip(c)}>{f.tier === 10 ? '💀' : Math.min(f.days, 99)}</span>
+  const j = f.kind === 'age' ? Math.min(f.days, 99) : 0
+  return <span className={`crm-fresh crm-fresh--t${f.kind === 'age' ? f.tier : 0}`} title={`${j} jour${j > 1 ? 's' : ''} depuis la dernière étape validée (ou l'encodage). ${freshTip(c)}`}>{f.kind === 'age' && f.tier === 10 ? `💀 ${j} j` : `${j} j`}</span>
 }
 
 /* icons */

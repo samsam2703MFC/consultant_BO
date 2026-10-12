@@ -391,15 +391,18 @@ export async function fillFormAnswers(formId: number, email: string, answers: Re
 }
 
 /** Couples (email, formulaire) déjà remplis — pastilles du Suivi candidats. */
-export async function listAnsweredForms(): Promise<Set<string>> {
+/** Un formulaire rempli : quand (dernière réponse) et lequel. Clé de la table : « email|formId ». */
+export type ReponseForm = { formId: number; at: string; nom: string }
+export async function listAnsweredForms(): Promise<Map<string, ReponseForm>> {
   try {
     const r = await apiFetch('/forms/answered')
-    if (!r.ok) return new Set()
+    if (!r.ok) return new Map()
     const d = await r.json()
-    const out = new Set<string>()
-    if (Array.isArray(d?.answered)) d.answered.forEach((a: { email: string; formId: number }) => out.add(`${String(a.email).toLowerCase()}|${a.formId}`))
+    const out = new Map<string, ReponseForm>()
+    if (Array.isArray(d?.answered)) d.answered.forEach((a: { email: string; formId: number; at?: string; nom?: string }) =>
+      out.set(`${String(a.email).toLowerCase()}|${a.formId}`, { formId: Number(a.formId), at: String(a.at ?? ''), nom: String(a.nom ?? '') }))
     return out
-  } catch { return new Set() }
+  } catch { return new Map() }
 }
 
 // ---- Vidéothèque de l'espace candidat (cd_videos) ----

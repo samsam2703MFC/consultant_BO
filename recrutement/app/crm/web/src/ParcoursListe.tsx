@@ -14,8 +14,10 @@
  *
  * « À traiter » n'est PAS rangé par lieu : c'est une file de travail, son ordre
  * (nouveaux, rappels, blocages, e-mails manquants) passe avant le lieu.
- * Colonnes de largeur FIXE (règle client) : motif 84 · questionnaire 26 ·
- * fraîcheur 26 · étape 46 · parcours 252 · immobile 56 · rappel 118.
+ * Colonnes de largeur FIXE (règle client) : à faire 84 · formulaire 80 ·
+ * fraîcheur 70 · étape 46 · parcours 252 · immobile 56 · rappel 118. Les
+ * badges sont des rectangles aux coins arrondis (client, oct. 2026), de la
+ * largeur de leur colonne.
  * Sous 900 px la ligne se replie (`.crm-pl-*`, styles.css).
  */
 import { useState } from 'react'
@@ -40,9 +42,9 @@ type Props = {
   onEcrire: (titre: string, fiches: Candidate[]) => void
   /** Badge « À traiter » (colonne de 84 px), vide sans motif. */
   motif: (l: LigneParcours) => React.ReactNode
-  /** Pastille du questionnaire de l'étape (26 px). */
+  /** Badge « Formulaire » (80 px) : 📝 Nouveau · ✓ Rempli · En attente. */
   quest: (c: Candidate) => React.ReactNode
-  /** Badge de fraîcheur (26 px). */
+  /** Badge de fraîcheur (70 px) : « Nouveau » en abricot, sinon les jours. */
   fresh: (c: Candidate) => React.ReactNode
   rappel: (c: Candidate) => { dueAt: string; reason: string } | undefined
   /** Petite ligne sous le nom (origine d'un nouveau lead, motif d'arrêt, lieu). */
@@ -94,7 +96,7 @@ function Avancement({ c, stages, phases }: { c: Candidate; stages: Stage[]; phas
         const dedans = abouti ? k === blocs.length - 1 : ici >= b.de && ici < b.a
         return (
           <span key={b.ph.name} style={{ flex: b.a - b.de, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <span style={{ position: 'relative', height: 15, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+            <span style={{ position: 'relative', height: 15, borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
               <span style={{ position: 'absolute', inset: 0, background: b.ph.color, opacity: dedans ? 1 : 0.22 }} />
               <span style={{ position: 'relative', fontSize: 8.5, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: dedans ? phaseInk(b.ph.color) : '#6B665E', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', padding: '0 4px' }}>{b.ph.name}</span>
             </span>
@@ -123,9 +125,11 @@ function Ligne({ l, p }: { l: LigneParcours; p: Props }) {
         <span style={{ display: 'block', fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.closed ? MUT : INK }}>{c.name}</span>
         <span style={{ display: 'block', fontSize: 11, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.sousTitre(l)}</span>
       </span>
-      <span style={{ flex: '0 0 auto', width: 84, display: 'inline-flex', justifyContent: 'center' }}>{p.motif(l)}</span>
-      <span style={{ flex: '0 0 auto', width: 26, display: 'inline-flex', justifyContent: 'center' }}>{p.quest(c)}</span>
-      <span style={{ flex: '0 0 auto', width: 26, display: 'inline-flex', justifyContent: 'center' }}>{p.fresh(c)}</span>
+      {/* Colonne vide : présente (alignement) sauf sous 900 px, où la ligne se
+          replie et une case vide décalerait les badges suivants. */}
+      {([[p.motif(l), 84], [p.quest(c), 80], [p.fresh(c), 70]] as const).map(([b, w], k) => (
+        <span key={k} className={b ? undefined : 'crm-pl-vide'} style={{ flex: '0 0 auto', width: w, display: 'inline-flex', justifyContent: 'center' }}>{b}</span>
+      ))}
       <span className="crm-pl-etape" style={{ flex: '1 1 190px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ flex: '0 0 auto', width: 46, textAlign: 'center', fontSize: 11, fontWeight: 700, background: col, color: phaseInk(col), borderRadius: 6, padding: '3px 0' }}>{i + 1}/{N}</span>
         <span style={{ fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.stages[i]?.name}</span>
@@ -152,8 +156,8 @@ export function ListeParcours(p: Props) {
     <div className="crm-pl-tete" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 16px', background: '#FBF9F5' }}>
       <span style={{ ...th, flex: '1 1 180px' }}>Candidat</span>
       <span style={{ ...th, width: 84, textAlign: 'center' }}>À faire</span>
-      <span style={{ ...th, width: 26 }} />
-      <span style={{ ...th, width: 26 }} />
+      <span style={{ ...th, width: 80, textAlign: 'center' }}>Formulaire</span>
+      <span style={{ ...th, width: 70, textAlign: 'center' }}>Fraîcheur</span>
       <span style={{ ...th, flex: '1 1 190px' }}>Étape</span>
       <span style={{ ...th, width: 252 }}>Parcours</span>
       <span style={{ ...th, width: 56, textAlign: 'right' }}>Immobile</span>
@@ -198,7 +202,7 @@ export function ListeParcours(p: Props) {
                 style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderTop: `1px solid ${LIGNE}`, background: ouvert ? '#F6F3EE' : '#FBF9F5', cursor: seul ? 'default' : 'pointer' }}>
                 <span aria-hidden style={{ flex: '0 0 auto', width: 14, color: MUT, transform: ouvert ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }}>▸</span>
                 <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 13.5, fontWeight: 700, color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: k === SANS_LIEU ? 'italic' : undefined }}>{g.label}</span>
-                <span style={{ flex: '0 0 auto', width: 34, textAlign: 'center', fontSize: 11.5, fontWeight: 700, background: '#fff', color: INK, borderRadius: 999, padding: '2px 0' }}>{g.lignes.length}</span>
+                <span style={{ flex: '0 0 auto', width: 34, textAlign: 'center', fontSize: 11.5, fontWeight: 700, background: '#fff', color: INK, borderRadius: 6, padding: '2px 0' }}>{g.lignes.length}</span>
                 <span className="crm-pl-gbarre" style={{ flex: '0 0 auto', width: 140 }}><BarrePhases cands={g.lignes.map((l) => l.c)} phases={p.phases} /></span>
                 <span style={{ flex: '0 0 auto', width: 118, textAlign: 'right' }}>
                   {ouvertes.length > 0 && k !== SANS_LIEU && (

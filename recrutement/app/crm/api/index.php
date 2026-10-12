@@ -10249,8 +10249,13 @@ try {
      * par premier envoi. Léger : deux colonnes, une ligne par couple. */
     if ($method === 'GET' && $path === '/forms/answered') {
         try {
-            $rows = db()->query('SELECT DISTINCT email, form_id FROM crm_form_answers')->fetchAll();
-            out(['answered' => array_map(fn ($r) => ['email' => (string) $r['email'], 'formId' => (int) $r['form_id']], $rows)]);
+            // `at` (dernière réponse) et `nom` : le badge « 📝 Nouveau » du
+            // Parcours dit qu'un formulaire vient d'être rempli et lequel.
+            $rows = db()->query('SELECT a.email, a.form_id, MAX(a.submitted_at) AS at, MAX(f.name) AS nom
+                                 FROM crm_form_answers a LEFT JOIN crm_forms f ON f.id = a.form_id
+                                 GROUP BY a.email, a.form_id')->fetchAll();
+            out(['answered' => array_map(fn ($r) => ['email' => (string) $r['email'], 'formId' => (int) $r['form_id'],
+                'at' => (string) ($r['at'] ?? ''), 'nom' => (string) ($r['nom'] ?? '')], $rows)]);
         } catch (Throwable $e) { out(['answered' => []]); }   // table pas encore créée
     }
 

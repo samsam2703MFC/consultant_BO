@@ -450,7 +450,7 @@ export function bouge(c: Candidate): number {
 }
 
 /** Horodatage de la base (« 2026-10-08 14:03:00 ») en millisecondes ; NaN si absent. */
-const quandMs = (v?: string | null): number => {
+export const quandMs = (v?: string | null): number => {
   const brut = (v ?? '').trim()
   if (!brut) return NaN
   return new Date(brut.replace(' ', 'T')).getTime()
@@ -490,6 +490,24 @@ export function estNouveauLead(c: Candidate, aUnRappel: boolean, now = Date.now(
   const bouge = Math.max(quandMs(c.lastActivityAt) || 0, quandMs(c.stageChangedAt) || 0)
   return !(bouge > arrive + MARGE_ARRIVEE_MS)
 }
+/* --- Nouveau dossier (badge abricot du Parcours) ----------------------------
+ * Client, oct. 2026 : « rajouter un badge abricot si nouveau ». Ce n'est PAS
+ * le motif « À appeler » (qui sort de la file au premier geste) : un dossier
+ * reste « Nouveau » tant qu'il n'a pas quitté la 1re étape, pendant
+ * NOUVEAU_DOSSIER_JOURS après son arrivée — même déjà contacté. Une fiche
+ * encodée depuis moins de 24 h est nouvelle quelle que soit son étape (c'était
+ * le point vert du badge de fraîcheur). Déduit, jamais saisi. */
+export const NOUVEAU_DOSSIER_JOURS = 7
+/** Son arrivée : la dernière demande venue d'elle-même, sinon la création. */
+export const arriveeDossier = (c: Candidate): number => quandMs(c.leadAt) || quandMs(c.createdAt)
+export function estNouveauDossier(c: Candidate, now = Date.now()): boolean {
+  if (c.closed || c.autoArchived) return false
+  const cree = quandMs(c.createdAt)
+  if (Number.isFinite(cree) && now - cree < 24 * 3600_000) return true
+  const arrive = arriveeDossier(c)
+  return c.stageIdx === 0 && Number.isFinite(arrive) && now - arrive < NOUVEAU_DOSSIER_JOURS * 86400000
+}
+
 /** D'où il vient : la plateforme Meta, sinon la page franchise (qui ne pose pas de source). */
 export const origineLead = (c: Candidate): string => (c.source ?? '').trim() || 'Page franchise'
 /** « il y a 3 h » — la durée d'attente d'un lead, en clair. */
