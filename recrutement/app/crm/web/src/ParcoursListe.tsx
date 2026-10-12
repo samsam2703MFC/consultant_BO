@@ -47,6 +47,10 @@ type Props = {
   /** Badge de fraîcheur (70 px) : « Nouveau » en abricot, sinon les jours. */
   fresh: (c: Candidate) => React.ReactNode
   rappel: (c: Candidate) => { dueAt: string; reason: string } | undefined
+  /** Dossier « Nouveau » (badge abricot) — compté sur l'en-tête de chaque lieu. */
+  estNouveau: (c: Candidate) => boolean
+  /** Formulaire tout juste rempli (« 📝 Nouveau ») — compté aussi sur l'en-tête. */
+  formulaireNouveau: (c: Candidate) => boolean
   /** Petite ligne sous le nom (origine d'un nouveau lead, motif d'arrêt, lieu). */
   sousTitre: (l: LigneParcours) => string
 }
@@ -195,6 +199,11 @@ export function ListeParcours(p: Props) {
         {liste.map(([k, g]) => {
           const ouvert = seul || deplies.has(k)
           const ouvertes = g.lignes.filter((l) => !l.c.closed).map((l) => l.c)
+          // Repliée, une section cachait ses badges (client : « je dois avoir le
+          // badge Nouveau au-dessus, sinon il est invisible quand les
+          // emplacements sont repliés ») : l'en-tête les compte.
+          const nouveaux = g.lignes.filter((l) => p.estNouveau(l.c)).length
+          const formsNeufs = g.lignes.filter((l) => p.formulaireNouveau(l.c)).length
           return (
             <div key={k}>
               <div className="crm-pl-groupe" role="button" tabIndex={0} aria-expanded={ouvert}
@@ -202,13 +211,22 @@ export function ListeParcours(p: Props) {
                 style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderTop: `1px solid ${LIGNE}`, background: ouvert ? '#F6F3EE' : '#FBF9F5', cursor: seul ? 'default' : 'pointer' }}>
                 <span aria-hidden style={{ flex: '0 0 auto', width: 14, color: MUT, transform: ouvert ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }}>▸</span>
                 <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 13.5, fontWeight: 700, color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: k === SANS_LIEU ? 'italic' : undefined }}>{g.label}</span>
+                {/* Colonnes FIXES, vides quand il n'y a rien : les compteurs restent alignés d'un lieu à l'autre. */}
+                <span className={nouveaux ? 'crm-pl-gnouv' : 'crm-pl-vide'} style={{ flex: '0 0 auto', width: 96, display: 'inline-flex', justifyContent: 'center' }}>
+                  {nouveaux > 0 && <span title={`${nouveaux} dossier${nouveaux > 1 ? 's' : ''} nouveau${nouveaux > 1 ? 'x' : ''} dans ce lieu (encore à la 1re étape, arrivé${nouveaux > 1 ? 's' : ''} il y a moins de 7 jours)`}
+                    style={{ width: '100%', height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 5, background: '#E38A3C', color: '#fff', fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap' }}><span className="crm-pl-long">{nouveaux} nouveau{nouveaux > 1 ? 'x' : ''}</span><span className="crm-pl-court">+{nouveaux}</span></span>}
+                </span>
+                <span className={formsNeufs ? 'crm-pl-gform' : 'crm-pl-vide'} style={{ flex: '0 0 auto', width: 56, display: 'inline-flex', justifyContent: 'center' }}>
+                  {formsNeufs > 0 && <span title={`${formsNeufs} formulaire${formsNeufs > 1 ? 's' : ''} tout juste rempli${formsNeufs > 1 ? 's' : ''} — rien n'a bougé sur le dossier depuis`}
+                    style={{ width: '100%', height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 5, background: '#1A6629', color: '#fff', fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap' }}>📝 {formsNeufs}</span>}
+                </span>
                 <span style={{ flex: '0 0 auto', width: 34, textAlign: 'center', fontSize: 11.5, fontWeight: 700, background: '#fff', color: INK, borderRadius: 6, padding: '2px 0' }}>{g.lignes.length}</span>
                 <span className="crm-pl-gbarre" style={{ flex: '0 0 auto', width: 140 }}><BarrePhases cands={g.lignes.map((l) => l.c)} phases={p.phases} /></span>
-                <span style={{ flex: '0 0 auto', width: 118, textAlign: 'right' }}>
+                <span className="crm-pl-gecr" style={{ flex: '0 0 auto', width: 118, textAlign: 'right' }}>
                   {ouvertes.length > 0 && k !== SANS_LIEU && (
                     <button type="button" onClick={(e) => { e.stopPropagation(); p.onEcrire(g.label, ouvertes) }}
                       title={`E-mail ou SMS aux ${ouvertes.length} dossiers ouverts de ${g.label} affichés ici — les sans-adresse sont nommés avant l'envoi.`}
-                      style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>✉ Écrire aux {ouvertes.length}</button>
+                      style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>✉ <span className="crm-pl-long">Écrire aux </span>{ouvertes.length}</button>
                   )}
                 </span>
               </div>

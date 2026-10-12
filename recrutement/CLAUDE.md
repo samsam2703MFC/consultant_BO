@@ -28,6 +28,14 @@
   depuis moins de `NOUVEAU_DOSSIER_JOURS` (7), OU encodé depuis moins de 24 h
   (l'ancien point vert). Il dure même après le premier contact : ce n'est pas
   le motif « À appeler » de « À traiter ».
+- **Visible sections repliées** (client : « je dois avoir le badge Nouveau
+  au-dessus, sinon il est invisible quand les emplacements sont repliés ») :
+  l'en-tête de chaque lieu compte ses dossiers « N nouveaux » (abricot, colonne
+  fixe de 96 px) et ses formulaires tout juste remplis « 📝 N » (vert, 56 px),
+  vides sinon (props `estNouveau` / `formulaireNouveau` de `ListeParcours`) ;
+  le badge de lieu du filtre porte un « +N » abricot avant son compteur
+  (« Tous les lieux » compris). Sous 900 px l'en-tête passe en texte court
+  (`.crm-pl-long` / `.crm-pl-court` : « +3 », « ✉ 3 »).
 - Colonne `crm_candidates.stage_changed_at` (DATETIME NULL, auto-migration dans
   `ensure_crm_marketing_schema`), aller-retour via `read_state`/`write_state`.
 - Où : sur CHAQUE ligne du Parcours (`FreshBadge`, colonne « Fraîcheur » de

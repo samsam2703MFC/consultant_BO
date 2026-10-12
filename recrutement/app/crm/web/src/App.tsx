@@ -2189,8 +2189,12 @@ export default function App() {
                 // carte des emplacements ne dirait pas les mêmes nombres.
                 const par = new Map<string, { label: string; n: number }>()
                 let sans = 0
+                // Les « Nouveau » par lieu : visibles AVANT d'ouvrir quoi que ce
+                // soit (client : sinon invisibles, les sections étant repliées).
+                const neufs = new Map<string, number>()
                 for (const c of ouverts) {
                   const { k, label } = lieuDe(c)
+                  if (estNouveauDossier(c, horloge)) { neufs.set(k, (neufs.get(k) ?? 0) + 1); neufs.set('', (neufs.get('') ?? 0) + 1) }
                   if (k === SANS_LIEU) { sans++; continue }
                   par.set(k, { label: par.get(k)?.label ?? label, n: (par.get(k)?.n ?? 0) + 1 })
                 }
@@ -2214,6 +2218,10 @@ export default function App() {
                           <button key={k || '*'} onClick={() => setLieuFiltre(on && k !== '' ? '' : k)} title={aide} aria-pressed={on}
                             style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.14)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : '#3A3833', borderRadius: 9, padding: '6px 9px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
                             <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontStyle: k === SANS_LIEU ? 'italic' : undefined }}>{lbl}</span>
+                            {(neufs.get(k) ?? 0) > 0 && (
+                              <span title={`${neufs.get(k)} nouveau${neufs.get(k)! > 1 ? 'x' : ''} (encore à la 1re étape, arrivé${neufs.get(k)! > 1 ? 's' : ''} il y a moins de ${NOUVEAU_DOSSIER_JOURS} jours)`}
+                                style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: '11px', fontWeight: 700, background: '#E38A3C', color: '#fff', borderRadius: 6, padding: '1px 6px', boxShadow: on ? '0 0 0 1px rgba(255,255,255,.6)' : undefined }}>+{neufs.get(k)}</span>
+                            )}
                             <span style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: '11px', fontWeight: 700, background: on ? 'rgba(255,255,255,.22)' : '#F1ECE4', color: on ? '#fff' : '#8A847C', borderRadius: 6, padding: '1px 6px' }}>{n}</span>
                           </button>
                         )
@@ -2264,6 +2272,8 @@ export default function App() {
                     : <span title={f.titre} style={{ ...BADGE_LIGNE, background: '#fff', color: '#8A847C', border: '1px solid #D8D2C8' }}>En attente</span>
                 }}
                 fresh={(c) => <FreshBadge c={c} now={horloge} />}
+                estNouveau={(c) => estNouveauDossier(c, horloge)}
+                formulaireNouveau={(c) => formulaireBadge(c)?.etat === 'nouveau'}
                 rappel={(c) => prochainRappel.get(c.name)}
                 // Un nouveau lead n'a encore rien vécu : on dit d'où il vient
                 // et depuis quand il attend son premier appel. Un dossier

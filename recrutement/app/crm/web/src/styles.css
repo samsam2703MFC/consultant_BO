@@ -162,8 +162,12 @@ button, input, select, textarea { font-family: inherit; }
 @media (max-width: 640px) { .crm-main { padding-left: 12px !important; padding-right: 12px !important; } }
 @media (max-width: 560px) { .crm-loc-grid { grid-template-columns: 1fr !important; } }
 
+/* En-tête d'un lieu : texte long sur ordinateur (« 3 nouveaux », « ✉ Écrire
+   aux 3 »), court sur téléphone (« +3 », « ✉ 3 ») — sinon le nom du lieu
+   disparaissait derrière les compteurs. */
+.crm-pl-court { display: none; }
 /* Liste du Parcours (ParcoursListe.tsx) : une ligne par candidat, colonnes
-   fixes — motif 84 · questionnaire 26 · fraîcheur 26 · étape · parcours 252
+   fixes — à faire 84 · formulaire 80 · fraîcheur 70 · étape · parcours 252
    (les trois phases) · immobile 56 · rappel 118. Sous 900 px l'en-tête de
    colonnes disparaît et la ligne se replie : nom, motif, questionnaire et
    fraîcheur en haut (toujours dans leurs colonnes fixes, donc alignés d'une
@@ -177,6 +181,12 @@ button, input, select, textarea { font-family: inherit; }
   .crm-pl-barre { order: 9; flex: 1 1 100% !important; width: auto !important; }
   .crm-pl-imm { width: 44px !important; }
   .crm-pl-vide { display: none !important; }
+  .crm-pl-court { display: inline; }
+  .crm-pl-long { display: none; }
+  .crm-pl-groupe { gap: 8px !important; padding: 10px 12px !important; }
+  .crm-pl-gnouv { width: 36px !important; }
+  .crm-pl-gform { width: 42px !important; }
+  .crm-pl-gecr { width: 46px !important; }
 }
 @media (max-width: 640px) {
   .crm-pl-gbarre { display: none !important; }
