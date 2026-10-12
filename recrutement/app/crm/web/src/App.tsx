@@ -3286,6 +3286,7 @@ export default function App() {
         // Écrire au candidat est un mouvement : le dossier perd son motif
         // « Nouveau » (Parcours → À traiter) et ne glisse pas vers « Dormants ».
         onSent={(nom, parti) => { marquerActivite(nom); if (parti) marquerMailParti(nom) }}
+        smsPret={!!settings?.smsConfigured}
         onPick={(c: ComposeChoice) => {
           setCompose(null)
           const idx = s.candidates.findIndex((x) => x.name === c.candidate)

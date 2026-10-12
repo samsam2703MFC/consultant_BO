@@ -2008,6 +2008,13 @@ function ensure_msg_templates_schema(): void
             INDEX idx_msgtpl_canal (canal)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     } catch (Throwable $e) { /* la liste restera vide, l'envoi reste possible */ }
+    // Liste « intelligente » de la fenêtre Écrire → SMS : le modèle servi le
+    // plus récemment en tête (`used_at`), le nombre d'usages pour départager.
+    foreach (['uses' => 'ADD COLUMN uses INT UNSIGNED NOT NULL DEFAULT 0', 'used_at' => 'ADD COLUMN used_at DATETIME NULL'] as $col => $ddl) {
+        try {
+            if (!db()->query("SHOW COLUMNS FROM crm_msg_templates LIKE '$col'")->fetch()) db()->exec("ALTER TABLE crm_msg_templates $ddl");
+        } catch (Throwable $e) { /* sans la colonne, la liste reste triée par nom */ }
+    }
 }
 
 /** Une ligne de modèle telle que la lit le navigateur. */
@@ -2017,6 +2024,7 @@ function msg_template_row(array $r): array
         'id' => (int) $r['id'], 'canal' => (string) $r['canal'], 'name' => (string) $r['name'],
         'subject' => (string) $r['subject'], 'body' => (string) $r['body'],
         'createdBy' => (string) $r['created_by'], 'updatedAt' => (string) $r['updated_at'],
+        'uses' => (int) ($r['uses'] ?? 0), 'usedAt' => (string) ($r['used_at'] ?? ''),
     ];
 }
 
@@ -5694,8 +5702,18 @@ function sms_bcc(): string
  * La région se règle (Paramètres → SMS) parce que .com et .pl sont deux
  * plateformes séparées : un compte créé sur l'une n'existe pas sur l'autre.
  */
+/** « Hannut — Place Henri Hallet » → « Hannut » : la variable {ville} des messages. */
+function lieu_ville(string $lieu): string
+{
+    $v = trim((string) preg_split('/\s+[—–-]\s+/u', $lieu)[0]);
+    return mb_strtolower($v) === 'en attente' ? '' : $v;
+}
+
 function sms_api_hosts(): array
 {
+    // Essais locaux : SMSAPI_BASE vers un faux serveur (comme META_GRAPH_BASE).
+    $base = getenv('SMSAPI_BASE');
+    if (is_string($base) && trim($base) !== '') return [rtrim(trim($base), '/')];
     $r = strtolower(trim((string) (setting('smsapi_region') ?: 'com')));
     return $r === 'pl'
         ? ['https://api.smsapi.pl', 'https://api2.smsapi.pl']
@@ -12178,7 +12196,8 @@ try {
     if ($method === 'GET' && $path === '/msg-templates') {
         ensure_msg_templates_schema();
         try {
-            $rows = db()->query('SELECT * FROM crm_msg_templates ORDER BY canal, name')->fetchAll();
+            try { $rows = db()->query('SELECT * FROM crm_msg_templates ORDER BY canal, used_at IS NULL, used_at DESC, uses DESC, name')->fetchAll(); }
+            catch (Throwable $e) { $rows = db()->query('SELECT * FROM crm_msg_templates ORDER BY canal, name')->fetchAll(); }
             out(['templates' => array_map('msg_template_row', $rows)]);
         } catch (Throwable $e) { out(['templates' => []]); }
     }
@@ -12213,6 +12232,14 @@ try {
             $row = $st->fetch();
             out(['ok' => true, 'template' => $row ? msg_template_row($row) : null]);
         } catch (Throwable $e) { out(['error' => 'save_failed', 'message' => "Le modèle n'a pas pu être enregistré."], 500); }
+    }
+
+    // Un modèle vient de servir : il remonte en tête de la liste.
+    if ($method === 'POST' && preg_match('#^/msg-templates/(\d+)/utilise$#', $path, $m)) {
+        ensure_msg_templates_schema();
+        try { db()->prepare('UPDATE crm_msg_templates SET uses = uses + 1, used_at = NOW() WHERE id = ?')->execute([(int) $m[1]]); }
+        catch (Throwable $e) { /* colonnes absentes : l'ordre reste alphabétique */ }
+        out(['ok' => true]);
     }
 
     if ($method === 'DELETE' && preg_match('#^/msg-templates/(\d+)$#', $path, $m)) {
@@ -12271,7 +12298,7 @@ try {
             }
             if ($parLangue[$lg] === null) { $nonTraduits[] = $nom; continue; }
             $prenom = (preg_split('/\s+/', trim($nom))[0] ?? '');
-            $t = strtr($parLangue[$lg], ['{prenom}' => $prenom, '{nom}' => $nom, '{lieu}' => (string) ($f['zone'] ?? '')]);
+            $t = strtr($parLangue[$lg], ['{prenom}' => $prenom, '{nom}' => $nom, '{lieu}' => (string) ($f['zone'] ?? ''), '{ville}' => lieu_ville((string) ($f['zone'] ?? ''))]);
             $r = sms_api_send($num, $t, false);
             if ($r['ok']) {
                 $envoyes++;
@@ -12362,7 +12389,7 @@ try {
             if ($formId > 0) {
                 try { $lienForm = form_mail_link($formId, $a, $nom); } catch (Throwable $e) { $lienForm = ''; }
             }
-            $vars = ['{prenom}' => $prenom, '{nom}' => $nom, '{email}' => $a, '{lieu}' => $lieu, '{formulaire}' => $lienForm];
+            $vars = ['{prenom}' => $prenom, '{nom}' => $nom, '{email}' => $a, '{lieu}' => $lieu, '{ville}' => lieu_ville($lieu), '{formulaire}' => $lienForm];
             $suj = strtr($subjectL, $vars);
             $corps = strtr($bodyL, $vars);
             // Modèle qui ne place pas {formulaire} : le lien rejoint le pied,

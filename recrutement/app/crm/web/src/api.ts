@@ -1603,7 +1603,7 @@ export async function sendToDocuSign(data: { documentId?: number; stageFileId?: 
 /** `lang` : '' = toutes les langues, sinon la seule langue de candidat qui la reçoit. */
 export type StageFile = { id: number; stageIdx: number; name: string; fileUrl: string; mime: string | null; createdAt: string; lang?: '' | 'fr' | 'nl' | 'en' }
 /** Modèles de message réutilisables — un modèle appartient à UN canal. */
-export type MsgTemplate = { id: number; canal: 'email' | 'sms'; name: string; subject: string; body: string; createdBy: string; updatedAt: string }
+export type MsgTemplate = { id: number; canal: 'email' | 'sms'; name: string; subject: string; body: string; createdBy: string; updatedAt: string; uses?: number; usedAt?: string }
 export async function listMsgTemplates(): Promise<MsgTemplate[]> {
   try { const r = await apiFetch('/msg-templates'); const d = r.ok ? await r.json() : null; return Array.isArray(d?.templates) ? d.templates : [] } catch { return [] }
 }
@@ -1613,6 +1613,10 @@ export async function saveMsgTemplate(p: { canal: 'email' | 'sms'; name: string;
     const d = await r.json().catch(() => null)
     return r.ok && d?.template ? (d.template as MsgTemplate) : null
   } catch { return null }
+}
+/** Un modèle vient de servir : il remonte en tête de la liste. */
+export async function utiliserMsgTemplate(id: number): Promise<void> {
+  try { await apiFetch(`/msg-templates/${id}/utilise`, { method: 'POST' }) } catch { /* l'ordre attendra */ }
 }
 export async function deleteMsgTemplate(id: number): Promise<boolean> {
   try { const r = await apiFetch('/msg-templates/' + id, { method: 'DELETE' }); return r.ok } catch { return false }

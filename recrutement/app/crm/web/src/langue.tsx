@@ -150,8 +150,10 @@ export function fixe(cle: CleFixe, lang?: string | null, vars: Record<string, st
  * rédigé dans la langue du candidat. On rappelle la langue, et on propose
  * de traduire le brouillon français d'un clic (relisible avant envoi).
  */
-export function BandeauLangue({ lang, nom, textes, onTraduit }: {
+export function BandeauLangue({ lang, nom, textes, onTraduit, genre }: {
   lang?: string | null; nom: string
+  /** 'sms' : la traduction reste aussi brève que le français. */
+  genre?: 'sms'
   /** Objet et corps actuels (en français). */
   textes: string[]
   onTraduit: (t: string[]) => void
@@ -163,7 +165,7 @@ export function BandeauLangue({ lang, nom, textes, onTraduit }: {
   const go = async () => {
     if (busy || textes.every((t) => !t.trim())) return
     setBusy(true); setErr('')
-    const r = await traduire(textes, l)
+    const r = await traduire(textes, l, genre)
     setBusy(false)
     if (!r.ok) { setErr('Traduction indisponible (IA non configurée ?) — écrivez directement dans sa langue.'); return }
     onTraduit(r.textes)

@@ -333,8 +333,8 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
           <div style={{ fontSize: '11px', color: '#B8B2A8', marginBottom: 6 }}>Variables — cliquez pour insérer au curseur :</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {(canal === 'email'
-              ? [['prenom', 'Prénom du candidat'], ['nom', 'Nom complet'], ['email', 'Son adresse e-mail'], ['lieu', 'Emplacement visé, tel qu’il est sur sa fiche'], ['formulaire', 'Lien vers le questionnaire choisi ci-dessous — propre à chaque destinataire']]
-              : [['prenom', 'Prénom du candidat'], ['nom', 'Nom complet'], ['lieu', 'Emplacement visé, tel qu’il est sur sa fiche']]
+              ? [['prenom', 'Prénom du candidat'], ['nom', 'Nom complet'], ['email', 'Son adresse e-mail'], ['lieu', 'Emplacement visé, tel qu’il est sur sa fiche'], ['ville', 'Ville de l’emplacement (« Hannut »)'], ['formulaire', 'Lien vers le questionnaire choisi ci-dessous — propre à chaque destinataire']]
+              : [['prenom', 'Prénom du candidat'], ['nom', 'Nom complet'], ['lieu', 'Emplacement visé, tel qu’il est sur sa fiche'], ['ville', 'Ville de l’emplacement (« Hannut »)']]
             ).map(([k, aide]) => (
               <button key={k} type="button" title={aide} onClick={() => inserer(`{${k}}`)}
                 style={{ fontSize: '11px', background: '#F4EFE8', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontFamily: 'ui-monospace,Menlo,monospace' }}>{`{${k}}`}</button>
@@ -396,7 +396,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
               <div style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, overflow: 'hidden', marginTop: 12 }}>
                 <div style={{ padding: '11px 14px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.1)', fontSize: '14px', fontWeight: 600 }}>{sujet.trim() || <span style={{ color: '#B8B2A8' }}>(sans objet)</span>}</div>
                 <iframe title="aperçu-lettre" sandbox=""
-                  srcDoc={applyMailLayout(settings?.mailLayout, textToEmailHtml(corps.replace(/\{prenom\}/g, 'Marie').replace(/\{nom\}/g, 'Marie Dupont').replace(/\{lieu\}/g, titre)))}
+                  srcDoc={applyMailLayout(settings?.mailLayout, textToEmailHtml(corps.replace(/\{prenom\}/g, 'Marie').replace(/\{nom\}/g, 'Marie Dupont').replace(/\{lieu\}/g, titre).replace(/\{ville\}/g, titre.split(/\s+[—–-]\s+/)[0])))}
                   style={{ width: '100%', height: '38vh', border: 'none', background: '#fff', display: 'block' }} />
               </div>
             )}

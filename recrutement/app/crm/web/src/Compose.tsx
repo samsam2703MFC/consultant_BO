@@ -6,6 +6,14 @@
  * aperçu et ses variables. On ne savait plus laquelle prendre, ni si le
  * message était déjà parti.
  *
+ * SMS (client, oct. 2026 : « rajouter envoyer un SMS, avec une drop list de
+ * templates intelligente, qui s'enregistre quand on en fait un nouveau ») :
+ * la liste des modèles SMS (`crm_msg_templates`, canal sms — les mêmes que la
+ * diffusion groupée), le dernier servi en tête ; choisir un modèle le remplit
+ * pour CE candidat ({prenom}, {nom}, {ville}, {lieu}). Un texte nouveau s'enregistre en
+ * partant, rendu générique (son prénom redevient {prenom}…) et nommé de ses
+ * premiers mots ; un texte identique à un modèle ne crée pas de doublon.
+ *
  * Ce composant fournit l'entrée unique et la DÉCISION : à qui · quel message.
  * La relecture, elle, reste confiée aux aperçus existants — celui de la
  * priorité et celui de l'étape sont déjà éprouvés (variables résolues, annexes,
@@ -14,7 +22,8 @@
  * écran, obtient le sien ici.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, sendMessage, type DocItem, type Reminder } from './api'
+import { listDocuments, sendMessage, sendSms, listMsgTemplates, saveMsgTemplate, deleteMsgTemplate, utiliserMsgTemplate, type DocItem, type MsgTemplate, type Reminder } from './api'
+import { coutSms } from './EcrireGroupe'
 import { BandeauLangue, langOf } from './langue'
 import { clamp, isAbandoned, type Candidate, type Stage } from './data'
 
@@ -34,8 +43,35 @@ const input: React.CSSProperties = {
 }
 const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 700, marginBottom: 5 }
 
-export default function Compose({ open, candidates, stages, reminders, initial, onClose, onPick, onFlash, onSent }: {
+const echapRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** « Hannut — Place Henri Hallet » → « Hannut » (variable {ville}, même règle que `lieu_ville` côté serveur). */
+const villeDe = (lieu: string) => { const v = lieu.split(/\s+[—–-]\s+/)[0].trim(); return v.toLowerCase() === 'en attente' ? '' : v }
+/** Les valeurs du candidat redeviennent des variables : le modèle enregistré sert à tous. */
+function generaliser(t: string, c: Candidate): string {
+  const nom = c.name.trim()
+  const prenom = nom.split(/\s+/)[0] ?? ''
+  const lieu = (c.zone ?? '').trim()
+  let s = t
+  if (nom.includes(' ')) s = s.replace(new RegExp(echapRe(nom), 'g'), '{nom}')
+  if (lieu.length >= 3 && lieu.toLowerCase() !== 'en attente') s = s.replace(new RegExp(echapRe(lieu), 'g'), '{lieu}')
+  const ville = villeDe(lieu)
+  if (ville.length >= 3 && ville !== lieu) s = s.replace(new RegExp(`(^|[^\\p{L}])${echapRe(ville)}(?=[^\\p{L}]|$)`, 'gu'), '$1{ville}')
+  if (prenom.length >= 2) s = s.replace(new RegExp(`(^|[^\\p{L}])${echapRe(prenom)}(?=[^\\p{L}]|$)`, 'gu'), '$1{prenom}')
+  return s
+}
+/** …et un modèle se remplit pour CE candidat. */
+function remplir(t: string, c: Candidate): string {
+  const nom = c.name.trim()
+  return t.replace(/\{prenom\}/g, nom.split(/\s+/)[0] ?? '').replace(/\{nom\}/g, nom).replace(/\{lieu\}/g, (c.zone ?? '').trim()).replace(/\{ville\}/g, villeDe((c.zone ?? '').trim()))
+}
+const memeTexte = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
+/** Le nom d'un nouveau modèle : ses premiers mots, sur une ligne. */
+const nomAuto = (t: string) => { const l = t.replace(/\s+/g, ' ').trim(); return l.length > 46 ? l.slice(0, 44).trimEnd() + '…' : l }
+
+export default function Compose({ open, candidates, stages, reminders, initial, onClose, onPick, onFlash, onSent, smsPret = true }: {
   open: boolean
+  /** Le SMS est-il connecté (Paramètres → Intégrations) ? */
+  smsPret?: boolean
   candidates: Candidate[]
   stages: Stage[]
   reminders: Reminder[]
@@ -59,11 +95,19 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
+  // Étape 3 : e-mail libre ou SMS.
+  const [mode, setMode] = useState<'email' | 'sms'>('email')
+  const [modeles, setModeles] = useState<MsgTemplate[]>([])
+  const [modeleId, setModeleId] = useState(0)
+  const [sms, setSms] = useState('')
+  const [garder, setGarder] = useState(true)
+  const [nomModele, setNomModele] = useState('')
 
   useEffect(() => {
     if (!open) return
     setWho(initial ?? ''); setStep(initial ? 1 : 0); setQ('')
     setDocIds([]); setSubject(''); setBody(''); setBusy(false)
+    setMode('email'); setModeleId(0); setSms(''); setGarder(true); setNomModele('')
     // Documents GÉNÉRIQUES et ceux DU candidat choisi : joindre le document
     // personnalisé d'un autre candidat serait une fuite de données.
     void listDocuments().then(setDocs)
@@ -83,7 +127,57 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
       .slice(0, 8)
   }, [q, candidates])
 
+  const modelesSms = useMemo(() => modeles.filter((m) => m.canal === 'sms'), [modeles])
   if (!open) return null
+
+  const ouvrirSms = () => {
+    setMode('sms'); setStep(2); setModeleId(0); setSms(''); setGarder(true); setNomModele('')
+    void listMsgTemplates().then(setModeles)
+  }
+  const choisirModele = (id: number) => {
+    setModeleId(id)
+    const m = modelesSms.find((x) => x.id === id)
+    if (m && cand) setSms(remplir(m.body, cand))
+    else setSms('')
+  }
+  // Le texte tel qu'il serait enregistré, et le modèle qu'il reprend déjà.
+  const generique = cand ? generaliser(sms, cand) : sms
+  const dejaModele = modelesSms.find((m) => memeTexte(m.body, generique))
+  const nouveau = !!sms.trim() && !dejaModele
+  const cout = coutSms(sms)
+
+  const sendSmsLibre = async () => {
+    if (!cand || busy || !sms.trim()) return
+    if (!(cand.phone ?? '').trim()) { onFlash(false, `Renseignez le mobile de ${cand.name} dans sa fiche.`); return }
+    setBusy(true)
+    const r = await sendSms(cand.name, sms.trim(), 'sms', ['Message libre'])
+    if (!r.ok) {
+      setBusy(false)
+      onFlash(false, r.error === 'sms_not_configured' ? 'Le SMS n’est pas connecté (Paramètres → Intégrations).' : r.error === 'no_phone' ? `Aucun numéro exploitable pour ${cand.name}.` : `Échec de l'envoi du SMS : ${r.error || 'erreur'}.`)
+      return
+    }
+    // La liste apprend : un texte nouveau devient un modèle (générique), un
+    // modèle repris remonte en tête.
+    let note = ''
+    if (dejaModele) void utiliserMsgTemplate(dejaModele.id)
+    else if (garder) {
+      const base = (nomModele.trim() || nomAuto(generique)).slice(0, 150)
+      const pris = new Set(modelesSms.map((m) => m.name))
+      let nom = base, k = 2
+      while (pris.has(nom)) nom = `${base} (${k++})`
+      const t = await saveMsgTemplate({ canal: 'sms', name: nom, body: generique })
+      if (t) { void utiliserMsgTemplate(t.id); note = ` Ajouté à vos modèles : « ${nom} ».` }
+    }
+    setBusy(false)
+    onFlash(true, `SMS envoyé à ${cand.name} (${r.to ?? cand.phone}).${note}`)
+    onSent?.(cand.name, false)
+    onClose()
+  }
+  const retirerModele = async () => {
+    const m = modelesSms.find((x) => x.id === modeleId)
+    if (!m || !window.confirm(`Retirer le modèle « ${m.name} » de la liste ? (Pour toute l'équipe.)`)) return
+    if (await deleteMsgTemplate(m.id)) { setModeles((l) => l.filter((x) => x.id !== m.id)); setModeleId(0) }
+  }
 
   const sendFree = async () => {
     if (!cand || busy) return
@@ -123,7 +217,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
       <div style={{ position: 'relative', width: 'min(620px,96vw)', maxHeight: '88vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, boxShadow: '0 24px 60px rgba(28,59,46,.26)', animation: 'crmUp .22s ease', fontFamily: FONT, color: '#232220' }}>
         <div style={{ padding: '20px 22px 0' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em' }}>{step === 0 ? 'Écrire à…' : step === 1 ? `Écrire à ${who}` : 'Message libre'}</div>
+            <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em' }}>{step === 0 ? 'Écrire à…' : step === 1 ? `Écrire à ${who}` : mode === 'sms' ? `SMS à ${who}` : 'Message libre'}</div>
             <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }}>✕</button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', margin: '14px 0 16px' }}>
@@ -164,7 +258,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
             <>
               {!cand.email && (
                 <div style={{ background: '#FBEEEF', border: '1px solid rgba(155,44,44,.24)', color: '#9B2C2C', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, marginBottom: 12 }}>
-                  {cand.name} n'a pas d'adresse e-mail : renseignez-la dans sa fiche avant d'écrire.
+                  {cand.name} n'a pas d'adresse e-mail : renseignez-la dans sa fiche pour lui écrire{(cand.phone ?? '').trim() ? ' — le SMS, lui, est possible' : ''}.
                 </div>
               )}
 
@@ -176,12 +270,58 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
                 on={() => onPick({ kind: 'document', candidate: cand.name, documentId: 0 })} />
               <Choice icon="✍" title="Message libre"
                 sub="Page blanche, avec pièce jointe facultative."
-                on={() => setStep(2)} />
+                on={() => { setMode('email'); setStep(2) }} />
+              <Choice icon="💬" bg="#E7F2EA" title="Envoyer un SMS"
+                sub={!smsPret ? 'Le SMS n’est pas connecté (Paramètres → Intégrations).'
+                  : (cand.phone ?? '').trim() ? <>Sur son mobile ({cand.phone}) — vos modèles en un clic, un texte nouveau s'y ajoute en partant.</>
+                  : <span style={{ color: '#9B2C2C' }}>Pas de numéro de mobile : renseignez-le dans sa fiche.</span>}
+                dim={!smsPret || !(cand.phone ?? '').trim()}
+                on={ouvrirSms} />
             </>
           )}
 
           {/* ---------- 3 · message libre (les autres modèles ont leur aperçu) ---------- */}
-          {step === 2 && cand && (
+          {step === 2 && cand && mode === 'sms' && (
+            <>
+              <div style={{ fontSize: '12px', color: '#8A847C', marginBottom: 12 }}>À : <b style={{ color: '#232220' }}>{cand.phone || '—'}</b></div>
+              <BandeauLangue lang={cand.lang} nom={cand.name} genre="sms" textes={[sms]} onTraduit={([a]) => setSms(a)} />
+              <div style={{ marginBottom: 12 }}>
+                <label style={lbl}>Modèle</label>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <select value={modeleId} onChange={(e) => choisirModele(Number(e.target.value))} style={{ ...input, flex: 1, minWidth: 0, appearance: 'auto', cursor: 'pointer' }}>
+                    <option value={0}>✍ Nouveau message</option>
+                    {modelesSms.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  </select>
+                  {modeleId > 0 && (
+                    <button type="button" onClick={() => void retirerModele()} title="Retirer ce modèle de la liste"
+                      style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 10, width: 40, height: 40, cursor: 'pointer', fontFamily: FONT }}>🗑</button>
+                  )}
+                </div>
+                {modelesSms.length === 0 && <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginTop: 5 }}>Aucun modèle encore : le premier SMS que vous écrivez ici en deviendra un.</div>}
+              </div>
+              <div style={{ marginBottom: 6 }}>
+                <label style={lbl}>Message</label>
+                <textarea autoFocus rows={5} value={sms} onChange={(e) => setSms(e.target.value)} placeholder={`Bonjour ${cand.name.split(' ')[0]}, …`} style={{ ...input, lineHeight: 1.55, resize: 'vertical' }} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: '11.5px', color: cout.parts > 1 ? '#8A6215' : '#8A847C', marginBottom: 12 }}>
+                <span>{sms.length} caractère{sms.length > 1 ? 's' : ''} · {cout.parts} SMS{cout.unicode ? ` (accents : ${cout.limite} caractères par SMS)` : ''}</span>
+                <span style={{ color: '#B8B2A8' }}>Variables d'un modèle : {'{prenom}'} {'{nom}'} {'{ville}'} {'{lieu}'}</span>
+              </div>
+              {nouveau && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: '#F4F0EA', borderRadius: 10, padding: '9px 11px', marginBottom: 14, fontSize: '12.5px' }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer', flex: '0 0 auto' }}>
+                    <input type="checkbox" checked={garder} onChange={(e) => setGarder(e.target.checked)} style={{ accentColor: ACCENT }} />
+                    Ajouter à mes modèles
+                  </label>
+                  {garder && <input value={nomModele} onChange={(e) => setNomModele(e.target.value)} placeholder={nomAuto(generique)} aria-label="Nom du modèle"
+                    style={{ ...input, flex: '1 1 200px', padding: '6px 10px', fontSize: '12.5px' }} />}
+                  {garder && generique !== sms.trim() && <span style={{ flexBasis: '100%', fontSize: '11.5px', color: '#8A847C' }}>Enregistré pour tous : « {generique.length > 90 ? generique.slice(0, 88) + '…' : generique} »</span>}
+                </div>
+              )}
+            </>
+          )}
+
+          {step === 2 && cand && mode === 'email' && (
             <>
               <div style={{ fontSize: '12px', color: '#8A847C', marginBottom: 12 }}>À : <b style={{ color: '#232220' }}>{cand.email || '—'}</b></div>
               <div style={{ marginBottom: 12 }}>
@@ -217,7 +357,13 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
             {step > 0 && <button onClick={() => setStep((step - 1) as 0 | 1)} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>‹ Retour</button>}
-            {step === 2 && (
+            {step === 2 && mode === 'sms' && (
+              <button className="crm-cta" onClick={() => void sendSmsLibre()} disabled={busy || !sms.trim() || !(cand?.phone ?? '').trim()}
+                style={{ flex: 1, border: 'none', background: busy || !sms.trim() || !(cand?.phone ?? '').trim() ? '#C7C1B6' : ACCENT, color: '#fff', borderRadius: 999, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                {busy ? 'Envoi…' : `Envoyer le SMS${cout.parts > 1 ? ` (${cout.parts} SMS)` : ''}`}
+              </button>
+            )}
+            {step === 2 && mode === 'email' && (
               <button className="crm-cta" onClick={sendFree} disabled={busy || !cand?.email || !subject.trim() || !body.trim()}
                 style={{ flex: 1, border: 'none', background: busy || !cand?.email || !subject.trim() || !body.trim() ? '#C7C1B6' : ACCENT, color: '#fff', borderRadius: 999, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                 {busy ? 'Envoi…' : 'Envoyer'}

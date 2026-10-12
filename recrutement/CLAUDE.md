@@ -144,7 +144,23 @@
   disponible. Les notes internes du fil partent en `direction: 'sortant'` et
   `channel: 'note'` n'est jamais compté comme e-mail non lu.
 - **Un seul geste par intention** sur la fiche : « ✉️ Écrire » (en-tête) =
-  message libre (`Compose`) ; « ↻ Renvoyer l'e-mail » (Fil) = le message de
+  message libre (`Compose`) — e-mail OU **SMS** (client, oct. 2026 :
+  « rajouter envoyer un SMS, avec une drop list de templates intelligente qui
+  s'enregistre quand on en fait un nouveau ») : choix « 💬 Envoyer un SMS »
+  (grisé sans mobile ou sans SMS connecté, prop `smsPret`) → liste des modèles
+  SMS (`crm_msg_templates`, canal sms, LES MÊMES que la diffusion groupée), le
+  dernier servi en tête (`used_at`, `uses`, `POST /msg-templates/{id}/utilise`) ;
+  choisir un modèle le remplit pour CE candidat ({prenom} {nom} {ville}
+  {lieu}) ; un texte NOUVEAU s'enregistre en partant (case « Ajouter à mes
+  modèles » cochée, nom = ses premiers mots, modifiable), rendu GÉNÉRIQUE
+  (`generaliser` : son nom, son lieu, sa ville, son prénom redeviennent des
+  variables) ; un texte identique à un modèle ne crée pas de doublon (il le fait
+  remonter). 🗑 retire un modèle (pour l'équipe). Compteur `coutSms`, bandeau de
+  langue en `genre: 'sms'`. Envoi `POST /sms` (tags SMS + Message libre, fil +
+  copie de supervision). `{ville}` = `lieu_ville()` (« Hannut — Place … » →
+  « Hannut »), compris aussi par `/sms-broadcast` et `/newsletter`. Essais
+  locaux : `SMSAPI_BASE` vers un faux serveur.
+  Ailleurs sur la fiche : « ↻ Renvoyer l'e-mail » (Fil) = le message de
   l'étape ; « 📞 Appel » (Fil) ouvre « Que s'est-il passé ? » dans la carte
   Prochaine étape — l'issue est consignée ET la relance posée. Les anciens
   boutons « Répondu / Sans réponse » (une note, pas de suite) ont disparu.
