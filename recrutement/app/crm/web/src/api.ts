@@ -1993,6 +1993,28 @@ export type MetaBilan = {
 }
 /** Relit les leads des `jours` derniers jours. `silencieux` (import
  *  d'historique) : aucun e-mail ne part, ni au candidat ni à l'équipe. */
+/** Un maillon vérifié par la sonde Meta (GET seulement) et ce que Meta y a répondu. */
+export type SondeEtape = {
+  titre: string; http: number; ok: boolean; message?: string; type?: string; code?: string; error_subcode?: string
+  error_user_title?: string; error_user_msg?: string; fbtrace_id?: string; reseau?: string; nom?: string; nombre?: number
+  jeton?: { valide: boolean; type: string; app: string; expire: string | null; permissions: string[]; erreur: string | null }
+  entetes?: Record<string, string>
+}
+export type SondeEtat = 'ok' | 'bloquee' | 'secret' | 'jeton' | 'permission' | 'limite' | 'reseau' | 'erreur' | 'non_configure'
+/** Dernier passage de la sonde Meta : verdict, cause, conseil, détail, historique des changements. */
+export type SondeMeta = {
+  at?: string; etat: SondeEtat; depuis?: string; raison?: string; meta?: string[]; conseil?: string; usage?: number | null
+  app?: string; lien?: string; etapes?: SondeEtape[]
+  historique?: { at: string; etat: SondeEtat; raison: string; meta?: string[] }[]
+}
+/** Lit la sonde (un nouveau passage si le dernier a plus de 15 min) ; `maintenant` = passage immédiat. */
+export async function lireSonde(maintenant = false): Promise<SondeMeta | null> {
+  try {
+    const r = await apiFetch('/meta/sonde', { method: maintenant ? 'POST' : 'GET' })
+    const d = r.ok ? await r.json() : null
+    return d && typeof d.etat === 'string' ? d as SondeMeta : null
+  } catch { return null }
+}
 export async function metaSync(jours: number, silencieux = false): Promise<MetaBilan> {
   try {
     const r = await apiFetch('/meta/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jours, silencieux }) })

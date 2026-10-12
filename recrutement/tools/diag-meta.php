@@ -22,6 +22,10 @@ $r = function (string $k) use ($pdo): string {
 };
 $app = $r('meta_app_id'); $secret = $r('meta_app_secret'); $page = $r('meta_page_id'); $jeton = $r('meta_page_token');
 printf("  app : %s · page : %s · clé secrète : %s · jeton de page : %s\n", $app ?: '(vide)', $page ?: '(vide)', $secret ? 'présente' : 'ABSENTE', $jeton ? 'présent (' . strlen($jeton) . ' car.)' : 'ABSENT');
+printf("  cron (dernier passage) : %s\n", $r('cron_last_run') ?: 'jamais');
+$sd = json_decode($r('meta_sonde'), true);
+if (is_array($sd)) printf("  sonde du CRM : %s depuis le %s · dernier passage %s\n", $sd['etat'] ?? '?', $sd['depuis'] ?? '?', $sd['at'] ?? '?');
+else echo "  sonde du CRM : pas encore passée (cron horaire, ou à l'ouverture de l'écran Leads)\n";
 if (!$app || !$page || !$jeton) { echo "  Réglages Meta incomplets : rien à interroger.\n"; exit; }
 
 $base = 'https://graph.facebook.com/v25.0/';

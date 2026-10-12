@@ -33,6 +33,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { metaSync, metaJournalComplet, metaRelire, metaForms, metaFichier, metaDiagnostic, type MetaDiagnostic, lireFichierLeads, type MetaFichierBilan, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement, type MetaRelecture } from './api'
 import { PENDING_ZONE, type Candidate } from './data'
 import { useTableCp, lieuDeVie, lieuDeVieTexte } from './cpBelgique'
+import SondeMeta from './SondeMeta'
 
 /** Emplacement qu'on peut donner à un lead : actif (ni archivé ni attribué). */
 export type LieuActif = { id: number; label: string; city: string; spot: string }
@@ -692,6 +693,8 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           </p>
         </div>
       </div>
+      {/* Sonde Meta : l'état de l'accès, sa cause, depuis quand (serveur). */}
+      {configure && <SondeMeta />}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginBottom: 20, fontSize: '12.5px', lineHeight: 1.55 }}>
         {!configure && (
           <div style={{ color: '#9B2C2C' }}>

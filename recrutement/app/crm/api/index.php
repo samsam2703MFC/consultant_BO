@@ -2609,6 +2609,186 @@ function meta_configured(): bool
     return trim((string) setting('meta_page_id')) !== '' && trim((string) setting('meta_page_token')) !== ''
         && trim((string) setting('meta_app_secret')) !== '';
 }
+/* ---- Sonde Meta ---------------------------------------------------------
+ * Client, oct. 2026 : « Récupération impossible : (200) API access blocked » —
+ * « mettre une sonde pour la raison ». Meta ne dit pas POURQUOI dans ses
+ * réponses (ni sous-code ni message « utilisateur » sur ce refus) : la sonde
+ * rejoue, en GET seulement (rien n'est écrit, ni chez nous ni chez Meta),
+ * chaque maillon de l'accès — la clé de l'application, l'application, le jeton
+ * de la Page, la Page, ses formulaires — garde TOUT ce que Meta répond (code,
+ * sous-code, messages, en-têtes d'usage x-app-usage…), en tire un verdict et sa
+ * cause, note depuis quand l'état dure et prévient l'équipe à chaque
+ * changement (bloqué → rétabli). Une heure au plus entre deux passages (cron),
+ * à la demande sur l'écran Leads. Jamais un jeton ni la clé dans ce qu'elle
+ * garde ou affiche.
+ * ---------------------------------------------------------------------- */
+
+/** Un appel GET de la sonde : code HTTP, erreur Meta détaillée, en-têtes d'usage. */
+function meta_sonde_appel(string $chemin, array $q): array
+{
+    if (!function_exists('curl_init')) return ['http' => 0, 'ok' => false, 'reseau' => 'cURL absent'];
+    $entetes = [];
+    $ch = curl_init(meta_graph_base() . '/' . ltrim($chemin, '/') . '?' . http_build_query($q));
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 8,
+        CURLOPT_HEADERFUNCTION => function ($c, $ligne) use (&$entetes) {
+            $p = strpos($ligne, ':');
+            if ($p !== false) {
+                $k = strtolower(trim(substr($ligne, 0, $p)));
+                if (in_array($k, ['www-authenticate', 'x-app-usage', 'x-business-use-case-usage', 'x-page-usage'], true)) $entetes[$k] = mb_substr(trim(substr($ligne, $p + 1)), 0, 600);
+            }
+            return strlen($ligne);
+        },
+    ]);
+    $brut = curl_exec($ch);
+    $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $cerr = curl_error($ch);
+    curl_close($ch);
+    if ($brut === false) return ['http' => 0, 'ok' => false, 'reseau' => mb_substr($cerr, 0, 200), 'entetes' => $entetes];
+    $d = json_decode((string) $brut, true);
+    if (!is_array($d)) $d = [];
+    $e = is_array($d['error'] ?? null) ? $d['error'] : null;
+    $out = ['http' => $http, 'ok' => $http < 400 && $e === null, 'entetes' => $entetes];
+    if ($e) {
+        foreach (['message', 'type', 'code', 'error_subcode', 'error_user_title', 'error_user_msg', 'fbtrace_id'] as $k) {
+            if (isset($e[$k]) && $e[$k] !== '') $out[$k] = is_scalar($e[$k]) ? mb_substr((string) $e[$k], 0, 400) : '';
+        }
+    }
+    // Ce que la réponse apprend sans rien révéler (jamais le jeton rendu par
+    // oauth/access_token, jamais le contenu d'un formulaire).
+    if (isset($d['data']['is_valid'])) {
+        $dt = $d['data'];
+        $out['jeton'] = ['valide' => !empty($dt['is_valid']), 'type' => (string) ($dt['type'] ?? ''), 'app' => (string) ($dt['app_id'] ?? ''),
+            'expire' => empty($dt['expires_at']) ? null : date('Y-m-d H:i', (int) $dt['expires_at']),
+            'permissions' => array_values(array_map('strval', (array) ($dt['scopes'] ?? []))),
+            'erreur' => isset($dt['error']['message']) ? mb_substr((string) $dt['error']['message'], 0, 300) : null];
+        if (empty($dt['is_valid'])) $out['ok'] = false;
+    }
+    if (isset($d['name']) && is_string($d['name'])) $out['nom'] = mb_substr($d['name'], 0, 120);
+    if (isset($d['data']) && is_array($d['data']) && array_is_list($d['data'])) $out['nombre'] = count($d['data']);
+    return $out;
+}
+
+/** Les usages (%) annoncés par Meta dans ses en-têtes, le plus haut. */
+function meta_sonde_usage(array $etapes): ?int
+{
+    $max = null;
+    foreach ($etapes as $e) {
+        foreach (['x-app-usage', 'x-business-use-case-usage', 'x-page-usage'] as $k) {
+            if (empty($e['entetes'][$k])) continue;
+            if (preg_match_all('/"(?:call_count|total_cputime|total_time)"\s*:\s*(\d+)/', $e['entetes'][$k], $m)) {
+                foreach ($m[1] as $v) $max = max((int) $max, (int) $v);
+            }
+        }
+    }
+    return $max;
+}
+
+/** Un passage de la sonde : verdict, cause, conseil, détail par maillon. */
+function meta_sonde(): array
+{
+    $app = trim((string) setting('meta_app_id'));
+    $secret = trim((string) setting('meta_app_secret'));
+    $page = trim((string) setting('meta_page_id'));
+    $jeton = trim((string) setting('meta_page_token'));
+    $at = (new DateTime('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i:s');
+    if ($app === '' || $secret === '' || $page === '' || $jeton === '') {
+        return ['at' => $at, 'etat' => 'non_configure', 'raison' => "Connexion Facebook / Instagram incomplète (Paramètres → Intégrations).", 'conseil' => '', 'etapes' => [], 'app' => $app];
+    }
+    $appJeton = $app . '|' . $secret;
+    $etapes = [];
+    $etapes[] = ['titre' => "Clé de l'application"] + meta_sonde_appel('oauth/access_token', ['client_id' => $app, 'client_secret' => $secret, 'grant_type' => 'client_credentials']);
+    $etapes[] = ["titre" => "L'application"] + meta_sonde_appel($app, ['fields' => 'name', 'access_token' => $appJeton]);
+    $etapes[] = ['titre' => 'Jeton de la Page'] + meta_sonde_appel('debug_token', ['input_token' => $jeton, 'access_token' => $appJeton]);
+    $etapes[] = ['titre' => 'La Page'] + meta_sonde_appel($page, ['fields' => 'name', 'access_token' => $jeton]);
+    $etapes[] = ['titre' => 'Formulaires de la Page'] + meta_sonde_appel($page . '/leadgen_forms', ['fields' => 'id', 'limit' => 1, 'access_token' => $jeton]);
+
+    $ko = array_values(array_filter($etapes, fn ($e) => empty($e['ok'])));
+    $msg = fn ($e) => strtolower((string) ($e['message'] ?? ''));
+    $codes = array_map(fn ($e) => (int) ($e['code'] ?? 0), $ko);
+    $usage = meta_sonde_usage($etapes);
+    $lien = 'https://developers.facebook.com/apps/' . rawurlencode($app) . '/dashboard/';
+    if (!$ko) $etat = 'ok';
+    elseif (count(array_filter($ko, fn ($e) => !empty($e['reseau']))) === count($ko)) $etat = 'reseau';
+    elseif (array_filter($ko, fn ($e) => str_contains($msg($e), 'api access blocked'))) $etat = 'bloquee';
+    elseif (array_filter($ko, fn ($e) => str_contains($msg($e), 'client secret') || (int) ($e['code'] ?? 0) === 101)) $etat = 'secret';
+    elseif (array_intersect($codes, [4, 17, 32, 613, 80001, 80004]) || ($usage !== null && $usage >= 100)) $etat = 'limite';
+    elseif (in_array(190, $codes, true) || array_filter($ko, fn ($e) => isset($e['jeton']) && empty($e['jeton']['valide']))) $etat = 'jeton';
+    elseif (array_intersect($codes, [10, 200, 283, 3])) $etat = 'permission';
+    else $etat = 'erreur';
+
+    // Ce que Meta a dit, mot pour mot, sans doublon.
+    $dits = [];
+    foreach ($ko as $e) {
+        foreach (['error_user_title', 'error_user_msg', 'message'] as $k) if (!empty($e[$k])) $dits[] = $e[$k];
+        if (!empty($e['jeton']['erreur'])) $dits[] = $e['jeton']['erreur'];
+        if (!empty($e['reseau'])) $dits[] = 'injoignable : ' . $e['reseau'];
+    }
+    $dits = array_values(array_unique($dits));
+    $quels = implode(', ', array_map(fn ($e) => mb_strtolower($e['titre']), $ko));
+    $raison = [
+        'ok' => 'Tout répond : clé, application, jeton de la Page, Page et formulaires.',
+        'bloquee' => "Meta a bloqué l'APPLICATION elle-même : " . count($ko) . ' maillon(s) sur ' . count($etapes) . " refusé(s) ($quels), sa propre clé comprise. Ni le jeton ni les permissions ne sont en cause.",
+        'secret' => "La clé secrète de l'application est refusée par Meta.",
+        'jeton' => 'Le jeton de la Page est expiré, révoqué ou invalide.',
+        'permission' => "Une permission manque, ou l'accès aux prospects n'est pas donné à l'application.",
+        'limite' => "Meta limite temporairement les appels de l'application" . ($usage !== null ? " (usage annoncé : $usage %)" : '') . '.',
+        'reseau' => 'Meta est injoignable depuis le serveur.',
+        'erreur' => "Meta refuse : $quels.",
+    ][$etat];
+    $conseil = [
+        'ok' => '',
+        'bloquee' => "Le motif n'est donné que chez Meta : $lien — bandeau rouge en haut du tableau de bord, Alertes (cloche) et e-mail du propriétaire de l'application. Causes fréquentes : contrôle annuel de l'utilisation des données à certifier, vérification de l'entreprise, vérification du compte développeur, restriction pour non-respect des règles (« Demander un examen »). En attendant : téléchargez les prospects chez Meta et déposez le fichier dans « Leads de plus de 90 jours ». Une fois débloqué : Leads → « ↻ Rafraîchir ».",
+        'secret' => "Recopiez la clé secrète ($lien → Paramètres → Général → Clé secrète) dans Paramètres → Intégrations → Formulaires Facebook / Instagram, puis « Connecter et tester ».",
+        'jeton' => "Collez un nouveau jeton (utilisateur système du Business Manager, qui n'expire pas) dans Paramètres → Intégrations, puis « Connecter et tester ».",
+        'permission' => "Business Suite → Paramètres de l'entreprise → Intégrations → Accès aux prospects : autorisez l'application ; le jeton doit porter leads_retrieval et pages_manage_metadata.",
+        'limite' => 'Rien à faire : la limite se lève seule, la sonde le dira.',
+        'reseau' => "Réessayez plus tard ; si cela dure, l'hébergeur bloque peut-être graph.facebook.com.",
+        'erreur' => "Le détail ci-dessous dit ce que Meta répond à chaque maillon.",
+    ][$etat];
+    return ['at' => $at, 'etat' => $etat, 'raison' => $raison, 'meta' => $dits, 'conseil' => $conseil, 'usage' => $usage,
+        'app' => $app, 'lien' => $lien, 'etapes' => array_map(fn ($e) => array_diff_key($e, ['entetes' => 1]) + (empty($e['entetes']) ? [] : ['entetes' => $e['entetes']]), $etapes)];
+}
+
+/**
+ * Passe la sonde, garde le résultat (`meta_sonde`) et l'historique des
+ * changements d'état (`meta_sonde_hist`, 30 derniers), et prévient l'équipe
+ * (« Prévenir à chaque nouveau lead ») quand l'état CHANGE — pas à chaque
+ * passage : un blocage qui dure trois jours n'envoie qu'un e-mail.
+ */
+function meta_sonde_passer(): array
+{
+    $avant = json_decode((string) setting('meta_sonde'), true);
+    $r = meta_sonde();
+    $change = !is_array($avant) || ($avant['etat'] ?? '') !== $r['etat'];
+    $r['depuis'] = !$change && !empty($avant['depuis']) ? (string) $avant['depuis'] : $r['at'];
+    setting_put('meta_sonde', json_encode($r, JSON_UNESCAPED_UNICODE));
+    if ($change) {
+        $hist = json_decode((string) setting('meta_sonde_hist'), true);
+        $hist = is_array($hist) ? $hist : [];
+        array_unshift($hist, ['at' => $r['at'], 'etat' => $r['etat'], 'raison' => $r['raison'], 'meta' => array_slice($r['meta'] ?? [], 0, 3)]);
+        setting_put('meta_sonde_hist', json_encode(array_slice($hist, 0, 30), JSON_UNESCAPED_UNICODE));
+        // Premier passage sans souci : rien à annoncer.
+        $annoncer = $r['etat'] !== 'non_configure' && (is_array($avant) || $r['etat'] !== 'ok');
+        if ($annoncer && smtp_configured()) {
+            $titre = $r['etat'] === 'ok' ? 'Accès Meta rétabli' : 'Accès Meta : ' . ['bloquee' => 'application bloquée', 'secret' => 'clé refusée', 'jeton' => 'jeton expiré', 'permission' => 'permission manquante', 'limite' => 'limite atteinte', 'reseau' => 'injoignable', 'erreur' => 'erreur'][$r['etat']];
+            $url = (string) setting('crm_public_url');
+            $corps = "$titre — constaté le {$r['at']}.\n\n{$r['raison']}\n"
+                . (!empty($r['meta']) ? "\nCe que Meta répond : « " . implode(' » · « ', $r['meta']) . " »\n" : '')
+                . ($r['conseil'] !== '' ? "\nQue faire : {$r['conseil']}\n" : '')
+                . ($r['etat'] === 'ok' ? "\nLes leads arrivés pendant l'interruption : CRM → Leads → « Récupérer tous mes leads chez Meta » → « ↻ Rafraîchir ».\n" : '')
+                . ($url !== '' ? "\nCRM : " . rtrim($url, '/') . "/\n" : '')
+                . "\n— la sonde Meta du CRM (un e-mail à chaque changement d'état, pas plus).";
+            foreach (array_filter(array_map('trim', explode(',', (string) (setting('lead_mail_to') ?: 'franchise@atelierby.be'))), fn ($a) => filter_var($a, FILTER_VALIDATE_EMAIL)) as $dest) {
+                $err = null;
+                if (!smtp_send($dest, "[CRM] $titre", $corps, $err, [], mail_html_for($corps))) error_log("meta sonde e-mail $dest : $err");
+            }
+        }
+        audit_log('meta_sonde', 'settings', $r['etat'], ['raison' => $r['raison']]);
+    }
+    return $r + ['historique' => json_decode((string) setting('meta_sonde_hist'), true) ?: []];
+}
+
 /**
  * Rattrapage : demande à l'API franchise de relire les leads des derniers jours.
  * Uniquement vers l'adresse ENREGISTRÉE (saisie, ou figée par « Connecter et
@@ -8793,6 +8973,13 @@ try {
                 ], JSON_UNESCAPED_UNICODE));
             }
         } catch (Throwable $e) { /* jamais bloquant */ }
+        // Sonde Meta : au plus un passage par heure (meta_sonde.at) ; e-mail à
+        // l'équipe seulement quand l'état change.
+        try {
+            $sd = json_decode((string) setting('meta_sonde'), true);
+            $der = is_array($sd) ? (strtotime((string) ($sd['at'] ?? '')) ?: 0) : 0;
+            if (trim((string) setting('meta_app_id')) !== '' && time() - $der >= 3600) meta_sonde_passer();
+        } catch (Throwable $e) { error_log('meta sonde : ' . $e->getMessage()); }
         // Leads à relire (sans e-mail lus par une lecture plus ancienne,
         // réponses jamais gardées) : un passage SILENCIEUX par heure — une
         // adresse retrouvée devient une fiche sans attendre qu'on clique.
@@ -11626,6 +11813,15 @@ try {
             error_log('meta journal lier: ' . $e->getMessage());
             out(['ok' => false, 'error' => 'Journal illisible (base de données).'], 500);
         }
+    }
+    /* Sonde Meta : GET = le dernier passage (un nouveau s'il date de plus de
+       15 minutes), POST = un passage tout de suite (« ↻ Sonder maintenant »). */
+    if (($method === 'GET' || $method === 'POST') && $path === '/meta/sonde') {
+        if (trim((string) setting('meta_app_id')) === '') out(['etat' => 'non_configure', 'historique' => []]);
+        $sd = json_decode((string) setting('meta_sonde'), true);
+        $vieux = !is_array($sd) || time() - (strtotime((string) ($sd['at'] ?? '')) ?: 0) >= 900;
+        if ($method === 'POST' || $vieux) out(meta_sonde_passer());
+        out($sd + ['historique' => json_decode((string) setting('meta_sonde_hist'), true) ?: []]);
     }
     if ($method === 'POST' && $path === '/translate/lot') {
         $b = body();

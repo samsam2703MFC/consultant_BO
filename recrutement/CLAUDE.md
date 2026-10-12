@@ -660,6 +660,28 @@
   par fichier (« Leads de plus de 90 jours ») marche : avec `$fourni`,
   `fl_meta_traiter` ne lit rien chez Meta (nom du formulaire repris du
   fichier) ; le message de `meta_cause_erreur` le dit.
+- **Sonde Meta** (client : « mettre une sonde pour la raison ») :
+  `meta_sonde()` (`app/crm/api/index.php`) vérifie en **GET seulement** chaque
+  maillon — clé de l'application (`oauth/access_token` client_credentials ;
+  le jeton rendu n'est jamais gardé), l'application, `debug_token` du jeton de
+  Page, la Page, `leadgen_forms` — et garde tout ce que Meta répond (code,
+  sous-code, `error_user_*`, `fbtrace_id` pour le support, en-têtes
+  `x-app-usage`/`x-business-use-case-usage`/`www-authenticate`). Verdict
+  (`ok` · `bloquee` · `secret` · `jeton` · `permission` · `limite` · `reseau` ·
+  `erreur`), cause, conseil (lien direct vers le tableau de bord de l'app).
+  `meta_sonde_passer()` : réglage `meta_sonde` (+ `depuis`, qui ne bouge pas
+  tant que l'état dure) et `meta_sonde_hist` (30 derniers changements) ;
+  **e-mail à l'équipe (« Prévenir à chaque nouveau lead ») seulement quand
+  l'état CHANGE** (premier passage OK : rien). Passages : `/cron/fetch` au plus
+  une fois par heure, `GET /meta/sonde` (nouveau passage si > 15 min), `POST`
+  = tout de suite. Écran Leads : `SondeMeta.tsx` — bandeau rouge (verdict,
+  depuis, mot pour mot, que faire, « ↻ Sonder maintenant », « Ouvrir
+  l'application chez Meta ↗ », détail par maillon en colonnes fixes,
+  historique), une ligne verte quand tout répond. Meta ne donne PAS le motif
+  d'un « API access blocked » par l'API : la sonde le dit et renvoie au
+  bandeau de son tableau de bord. Le diagnostic des données affiche aussi le
+  dernier passage du cron et l'état de la sonde. Tests : faux Graph avec
+  `bloque.flag`.
 - `meta_graph.php` existe en **deux copies identiques** (CRM `lib/` et API
   franchise) : `tools/check-traduction.sh` le vérifie. Tests locaux : variable
   d'environnement `META_GRAPH_BASE` vers un faux serveur Graph.
