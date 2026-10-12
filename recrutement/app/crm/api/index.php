@@ -13136,6 +13136,19 @@ function read_state(): array
         }
     } catch (Throwable $e) { /* portail non joignable — pas de profil */ }
 
+    // Premier e-mail réellement PARTI vers chaque fiche (la messagerie la lie
+    // par le nom) : le badge abricot « Nouveau » du Parcours s'éteint dès
+    // qu'il est parti (client, oct. 2026 : « une fois que le premier mail a
+    // été envoyé — étape 1, Dossier reçu — il n'est plus nouveau »). Un
+    // brouillon ou un échec ne compte pas.
+    $premierMail = [];
+    try {
+        foreach ($pdo->query("SELECT prospect, MIN(created_at) AS t FROM crm_messages
+                              WHERE direction = 'sortant' AND channel = 'email' AND status IN ('envoye', 'sent')
+                                AND prospect IS NOT NULL AND prospect <> '' GROUP BY prospect") as $m)
+            $premierMail[(string) $m['prospect']] = (string) $m['t'];
+    } catch (Throwable $e) { /* messagerie pas encore installée */ }
+
     $candidates = [];
     foreach ($pdo->query('SELECT * FROM crm_candidates ORDER BY position')->fetchAll() as $c) {
         $em = strtolower(trim((string) ($c['email'] ?? '')));
@@ -13177,6 +13190,8 @@ function read_state(): array
             'lastActivityAt' => (string) ($c['last_activity_at'] ?? ''),
             // Dernière arrivée du lead par lui-même (voir la colonne lead_at).
             'leadAt'         => (string) ($c['lead_at'] ?? ''),
+            // Premier e-mail parti vers lui (vide = aucun) — lu, jamais écrit.
+            'premierMailAt'  => $premierMail[(string) $c['name']] ?? '',
             'autoArchived'   => (int) ($c['auto_archived'] ?? 0) === 1,
             // Contact tant que l'appel n'a pas eu lieu, candidat ensuite. Le
             // serveur est seul juge de ce champ (voir write_state) : le

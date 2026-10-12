@@ -1023,6 +1023,12 @@ export default function App() {
   const marquerActivite = (nom: string) => set((st) => ({
     candidates: st.candidates.map((c) => (c.name === nom ? { ...c, lastActivityAt: nowDb() } : c)),
   }))
+  /** Un e-mail vient de PARTIR vers lui : il n'est plus « Nouveau » — tout de
+   *  suite, sans attendre la prochaine lecture de l'état (l'envoi d'un e-mail
+   *  ne fait pas avancer la révision). Le serveur dit la même chose ensuite. */
+  const marquerMailParti = (nom: string) => set((st) => ({
+    candidates: st.candidates.map((c) => (c.name === nom && !(c.premierMailAt ?? '').trim() ? { ...c, premierMailAt: nowDb() } : c)),
+  }))
 
   /**
    * Une relance solde le rappel qu'elle honore.
@@ -1496,6 +1502,7 @@ export default function App() {
     // Un e-mail parti, c'est du mouvement sur le dossier — c'est même le
     // mouvement le plus fréquent. Il ne comptait pas.
     if (res.ok) marquerActivite(c.name)
+    if (res.ok && res.status === 'envoye') marquerMailParti(c.name)
     // Un e-mail parti solde le rappel qui réclamait ce contact — échu ou
     // pas : c'est la consigne, « le rappel se ferme quand on relance ».
     const suffixe = res.ok ? await soldeRappels(c.name) : ''
@@ -3278,7 +3285,7 @@ export default function App() {
         onClose={() => setCompose(null)} onFlash={showFlash}
         // Écrire au candidat est un mouvement : le dossier perd son motif
         // « Nouveau » (Parcours → À traiter) et ne glisse pas vers « Dormants ».
-        onSent={marquerActivite}
+        onSent={(nom, parti) => { marquerActivite(nom); if (parti) marquerMailParti(nom) }}
         onPick={(c: ComposeChoice) => {
           setCompose(null)
           const idx = s.candidates.findIndex((x) => x.name === c.candidate)

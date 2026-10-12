@@ -93,6 +93,8 @@ export type Candidate = {
   lastActivityAt?: string
   /** Dernière arrivée du lead par lui-même (page franchise, Meta) — serveur seul. */
   leadAt?: string
+  /** Premier e-mail réellement parti vers lui (serveur, lecture seule) : il n'est plus « Nouveau ». */
+  premierMailAt?: string
   autoArchived?: boolean
   /** Contact tant que l'appel n'a pas eu lieu, candidat une fois l'étape de
    *  bascule franchie. **Décidé par le serveur** (write_state) : le navigateur
@@ -491,17 +493,21 @@ export function estNouveauLead(c: Candidate, aUnRappel: boolean, now = Date.now(
   return !(bouge > arrive + MARGE_ARRIVEE_MS)
 }
 /* --- Nouveau dossier (badge abricot du Parcours) ----------------------------
- * Client, oct. 2026 : « rajouter un badge abricot si nouveau ». Ce n'est PAS
- * le motif « À appeler » (qui sort de la file au premier geste) : un dossier
- * reste « Nouveau » tant qu'il n'a pas quitté la 1re étape, pendant
- * NOUVEAU_DOSSIER_JOURS après son arrivée — même déjà contacté. Une fiche
- * encodée depuis moins de 24 h est nouvelle quelle que soit son étape (c'était
- * le point vert du badge de fraîcheur). Déduit, jamais saisi. */
+ * Client, oct. 2026 : « rajouter un badge abricot si nouveau », puis « une
+ * fois que le premier mail a été envoyé, il n'est plus nouveau ». Un dossier
+ * est « Nouveau » tant qu'AUCUN e-mail ne lui est parti (`premierMailAt`) —
+ * et, au plus, s'il n'a pas quitté la 1re étape, NOUVEAU_DOSSIER_JOURS après
+ * son arrivée ; une fiche encodée depuis moins de 24 h l'est quelle que soit
+ * son étape (l'ancien point vert). Ce n'est pas le motif « À appeler », qui
+ * sort de la file au premier geste. Déduit, jamais saisi. */
 export const NOUVEAU_DOSSIER_JOURS = 7
 /** Son arrivée : la dernière demande venue d'elle-même, sinon la création. */
 export const arriveeDossier = (c: Candidate): number => quandMs(c.leadAt) || quandMs(c.createdAt)
 export function estNouveauDossier(c: Candidate, now = Date.now()): boolean {
   if (c.closed || c.autoArchived) return false
+  // Client : « une fois que le premier mail a été envoyé (étape 1 — Dossier
+  // reçu), il n'est plus nouveau ». L'accusé automatique compte aussi.
+  if ((c.premierMailAt ?? '').trim()) return false
   const cree = quandMs(c.createdAt)
   if (Number.isFinite(cree) && now - cree < 24 * 3600_000) return true
   const arrive = arriveeDossier(c)

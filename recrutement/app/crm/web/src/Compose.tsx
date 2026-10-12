@@ -46,7 +46,8 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
   onPick: (c: ComposeChoice) => void
   onFlash: (ok: boolean, msg: string) => void
   /** Un message libre est parti : c'est un mouvement du dossier (par le nom). */
-  onSent?: (candidat: string) => void
+  /** `parti` : l'e-mail est réellement parti (pas un brouillon). */
+  onSent?: (candidat: string, parti: boolean) => void
 }) {
   const [step, setStep] = useState<0 | 1 | 2>(0)
   const [who, setWho] = useState('')
@@ -98,7 +99,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
     if (r.ok && r.status === 'envoye') onFlash(true, `Message envoyé à ${cand.name}.`)
     else if (r.ok) onFlash(false, `Message enregistré en ${r.status ?? 'brouillon'} — à vérifier dans Messagerie.`)
     else { onFlash(false, `Échec de l'envoi : ${r.error || 'erreur'}.`); return }
-    onSent?.(cand.name)
+    onSent?.(cand.name, r.status === 'envoye')
     onClose()
   }
 

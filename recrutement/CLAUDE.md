@@ -24,10 +24,16 @@
   Info-bulle : « Encodé le … par … · dernière étape validée le … ».
 - **« Nouveau » en abricot** (client : « rajouter badges abricot si nouveau »),
   dans la même colonne, à la place des jours : `estNouveauDossier` (`data.ts`) —
-  dossier ouvert encore à la 1re étape, arrivé (`lead_at`, sinon `created_at`)
-  depuis moins de `NOUVEAU_DOSSIER_JOURS` (7), OU encodé depuis moins de 24 h
-  (l'ancien point vert). Il dure même après le premier contact : ce n'est pas
-  le motif « À appeler » de « À traiter ».
+  dossier ouvert à qui **aucun e-mail n'est encore PARTI** (client : « une fois
+  que le premier mail a été envoyé — étape 1, Dossier reçu — il n'est plus
+  nouveau » ; l'accusé automatique compte, un brouillon ou un échec non), et au
+  plus : encore à la 1re étape, arrivé (`lead_at`, sinon `created_at`) depuis
+  moins de `NOUVEAU_DOSSIER_JOURS` (7), OU encodé depuis moins de 24 h (l'ancien
+  point vert). `premierMailAt` = `read_state` (MIN `crm_messages.created_at`,
+  sortant, e-mail, statut `envoye`/`sent`, par NOM ; lu, jamais écrit) ; le CRM
+  le pose aussi lui-même dès qu'un e-mail d'étape ou un message libre part
+  (`marquerMailParti`) — l'envoi n'avance pas la révision de l'état. Ce n'est
+  pas le motif « À appeler » de « À traiter ».
 - **Visible sections repliées** (client : « je dois avoir le badge Nouveau
   au-dessus, sinon il est invisible quand les emplacements sont repliés ») :
   l'en-tête de chaque lieu compte ses dossiers « N nouveaux » (abricot, colonne
