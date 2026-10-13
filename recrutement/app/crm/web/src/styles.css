@@ -166,6 +166,9 @@ button, input, select, textarea { font-family: inherit; }
    aux 3 »), court sur téléphone (« +3 », « ✉ 3 ») — sinon le nom du lieu
    disparaissait derrière les compteurs. */
 .crm-pl-court { display: none; }
+/* Grille du lieu : le numéro dans la case ne sert qu'au téléphone, où
+   l'en-tête de colonnes (phases + numéros) est masqué. */
+.crm-pl-sqn { display: none; }
 /* Liste du Parcours (ParcoursListe.tsx) : une ligne par candidat, colonnes
    fixes — à faire 84 · formulaire 80 · fraîcheur 70 · étape · parcours 252
    (les trois phases) · immobile 56 · rappel 118. Sous 900 px l'en-tête de
@@ -175,6 +178,8 @@ button, input, select, textarea { font-family: inherit; }
    phases en dernier, pleine largeur (client : « je dois voir les 3 »). */
 @media (max-width: 900px) {
   .crm-pl-tete { display: none !important; }
+  .crm-pl-gtete { display: none !important; }
+  .crm-pl-sqn { display: inline; }
   .crm-pl-row { flex-wrap: wrap; row-gap: 6px; column-gap: 10px !important; padding: 10px 14px !important; }
   .crm-pl-nom { flex: 1 1 calc(100% - 170px) !important; }
   .crm-pl-etape { flex: 1 1 calc(100% - 190px) !important; }

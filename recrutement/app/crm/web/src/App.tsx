@@ -5,14 +5,15 @@ import {
   freshness, freshTip, nowDb,
   isContact, basculeIdx,
   normalizePhases, DEFAULT_PHASES, lireCreneau, STATUTS_GARDER, GARDER_AUCUN, bouge,
-  motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, ilYa, estNouveauDossier, arriveeDossier, quandMs, NOUVEAU_DOSSIER_JOURS, type MotifATraiter } from './data'
+  motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, ilYa, estNouveauDossier, arriveeDossier, quandMs, NOUVEAU_DOSSIER_JOURS, type MotifATraiter,
+  remapEtapes, delaiEtape, jjmm, enDb, JALON_TYPES, type Jalon, type JalonEtat } from './data'
 import { dueLabel } from './Priority'
 import { ComposeurSms } from './ComposeurSms'
 import { ChoixLangue, LANGS, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
 import { TraductionsModele } from './Traductions'
 import { VueCarte, type Lieu } from './LieuxVues'
 import { ListeParcours } from './ParcoursListe'
-import { FicheCandidat } from './FicheCandidat'
+import { FicheCandidat, type CaseEtape, type ActionCase, type DelaiEtape } from './FicheCandidat'
 import { ReconcileBlock } from './ReconcileBlock'
 import { PhasesBlock } from './PhasesBlock'
 import { ImmersionTab } from './Immersion'
@@ -23,7 +24,7 @@ import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -82,6 +83,9 @@ const STAGE_TABS = [
   { t: 'Envois', d: 'Canaux de notification et modèle d’e-mail' },
   { t: 'Attendus', d: 'Documents à fournir, annexes, micro-modules' },
   { t: 'Rendez-vous', d: 'Rendez-vous requis à cette étape' },
+  // La feuille du parcours (client, oct. 2026) : ce qu'il faut avoir fait à
+  // l'étape, coché sur la fiche, et le délai minimum avant de la valider.
+  { t: 'À cocher', d: 'Cases à cocher sur la fiche, délai minimum avant validation' },
   // « Relances » retirée : le moteur qui lisait ses réglages (rappel avant
   // l'échéance) est éteint depuis longtemps — on réglait des envois qui ne
   // partaient jamais. Une relance = un rappel posé sur la fiche.
@@ -940,7 +944,7 @@ export default function App() {
     cur.docs = fn(cur.docs.slice()); stages[st.openIdx] = cur; return { stages }
   })
   const addStage = () => set((st) => {
-    const stages = st.stages.concat([{ name: 'Nouvelle étape', blocking: false, subject: "Objet de l'e-mail", body: 'Bonjour {prenom},\n\n', docs: [], ownerIds: [] }])
+    const stages = st.stages.concat([{ name: 'Nouvelle étape', blocking: false, subject: "Objet de l'e-mail", body: 'Bonjour {prenom},\n\n', docs: [], ownerIds: [], jalons: [], delaiMin: null, delaiUnite: 'jours' }])
     return { stages, view: 'settings', openIdx: stages.length - 1 }
   })
   // Les documents reçus sont indexés « étape|nom » : déplacer ou supprimer une
@@ -979,6 +983,8 @@ export default function App() {
         stageIdx: clamp(c.stageIdx > idx ? c.stageIdx - 1 : c.stageIdx, stages.length),
         closedStageIdx: c.closedStageIdx == null ? c.closedStageIdx : (shift(c.closedStageIdx) ?? clamp(c.closedStageIdx, stages.length)),
         docState: remapDocState(c.docState, shift),
+        stageDates: remapEtapes(c.stageDates, shift),
+        jalons: remapEtapes(c.jalons, shift),
         // Les annotations suivent leur étape : celles de l'étape supprimée
         // deviennent générales (null), les suivantes se décalent d'un cran.
         notes: c.notes.map((n) => (n.stageIdx == null ? n : { ...n, stageIdx: shift(n.stageIdx) })),
@@ -999,6 +1005,8 @@ export default function App() {
         stageIdx: swap(c.stageIdx),
         closedStageIdx: c.closedStageIdx == null ? c.closedStageIdx : swap(c.closedStageIdx),
         docState: remapDocState(c.docState, swap),
+        stageDates: remapEtapes(c.stageDates, swap),
+        jalons: remapEtapes(c.jalons, swap),
         // Les annotations restent rattachées à LEUR étape quand elle bouge.
         notes: c.notes.map((n) => (n.stageIdx == null ? n : { ...n, stageIdx: swap(n.stageIdx) })),
       }))
@@ -1585,7 +1593,18 @@ export default function App() {
     const bIdx = basculeIdx(s.stages)
     const franchitBascule = bIdx >= 0 && c.stageIdx <= bIdx && nextIdx > bIdx && isContact(c, s.stages)
     // Badge de fraîcheur : la validation d'étape remet le compteur d'inactivité à zéro.
-    patchCand((x) => { x.stageIdx = Math.min(N - 1, x.stageIdx + 1); x.stageChangedAt = nowDb() }); set({ stageModalOpen: false, viewStage: null })
+    // La feuille du parcours : chaque étape franchie garde SA date (le rail de
+    // la fiche, la grille du lieu, le délai qui court depuis elle).
+    patchCand((x) => {
+      const maintenant = nowDb()
+      const dates = { ...(x.stageDates ?? {}) }
+      // Dossier d'avant la feuille : la date de l'étape précédente n'était que
+      // déduite de stageChangedAt, qu'on va écraser — on la fige d'abord.
+      if (x.stageIdx > 0 && !dates[String(x.stageIdx - 1)] && x.stageChangedAt) dates[String(x.stageIdx - 1)] = x.stageChangedAt
+      dates[String(x.stageIdx)] = maintenant
+      x.stageDates = dates
+      x.stageIdx = Math.min(N - 1, x.stageIdx + 1); x.stageChangedAt = maintenant
+    }); set({ stageModalOpen: false, viewStage: null })
     if (franchitBascule) setBascule({ name: c.name, stage: nextStage.name })
     // Chatbox : si la nouvelle étape a des questions configurées, Mr Pierre les
     // pose tout seul dans la bulle du candidat (silencieux s'il n'y en a pas).
@@ -1980,6 +1999,126 @@ export default function App() {
   const candClosed = cd?.closed ?? false
   // Étape bloquante : ni document ni module requis ne doit manquer pour avancer.
   const blockedByReq = !!(cd && mStage && mStage.blocking && (missingReq + missingReqMods) > 0)
+
+  /* ---- La feuille du parcours (client, oct. 2026) ----------------------------
+   * Les cases de l'étape i, prêtes à afficher. Ce que le CRM sait déjà se coche
+   * tout seul (e-mail de l'étape parti, rendez-vous posé, questionnaire rempli,
+   * évaluations d'immersion rendues) ; le reste vient de c.jalons (coché à la
+   * main : date et auteur gardés). Les messages, rendez-vous, réponses et
+   * journées d'immersion lus ici sont ceux du candidat OUVERT : la fonction
+   * n'est appelée que pour lui. */
+  const normTxt = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+  const quandRdv = (v: string) => {
+    const d = new Date(v.replace(' ', 'T'))
+    if (!Number.isFinite(d.getTime())) return v
+    return `${d.toLocaleDateString('fr-BE', { weekday: 'short' })} ${jjmm(v)} · ${d.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}`
+  }
+  /** Le rendez-vous de l'étape : celui dont le titre porte le nom de l'étape
+   *  (le formulaire de rendez-vous le titre « <étape> — <candidat> »). Le plus
+   *  récent qui n'est pas annulé, sinon le plus récent. */
+  const rdvDeLEtape = (c: Candidate, i: number): Appointment | null => {
+    const nomEtape = normTxt(s.stages[i]?.name ?? '')
+    if (!nomEtape) return null
+    const tri = candAppts.filter((a) => a.prospect === c.name && normTxt(a.title).includes(nomEtape))
+      .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
+    return tri.find((a) => a.status !== 'annule') ?? tri[0] ?? null
+  }
+  const casesEtape = (c: Candidate, i: number): CaseEtape[] => {
+    const st = s.stages[i]
+    if (!st?.jalons?.length) return []
+    const etat = (c.jalons ?? {})[String(i)] ?? {}
+    const a = rdvDeLEtape(c, i)
+    return st.jalons.map((j): CaseEtape => {
+      const m = etat[j.k]
+      const base = { k: j.k, label: j.label, type: j.type, requis: !!j.requis, mot: m?.mot, valeur: m?.valeur }
+      const main: CaseEtape | null = m ? { ...base, fait: true, auto: false, detail: `coché le ${jjmm(m.at)}${m.par ? ' par ' + m.par : ''}` } : null
+      const reste = (detail: string): CaseEtape => main ?? { ...base, fait: false, auto: false, detail }
+      switch (j.type) {
+        case 'mail': {
+          const parti = candMsgs.filter((x) => x.direction === 'sortant' && x.channel === 'email' && (x.status === 'envoye' || (x.status as string) === 'sent') && (x.tags ?? []).includes(st.name))
+            .sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0]
+          const at = parti?.createdAt || (i === 0 ? (c.premierMailAt ?? '') : '')
+          return at ? { ...base, fait: true, auto: true, detail: `envoyé le ${jjmm(at)} à ${at.slice(11, 16)}` } : reste("pas encore parti")
+        }
+        case 'rdv': {
+          if (/immersion/i.test(st.name)) {
+            const d = candImmersions.slice().sort((x, y) => y.date.localeCompare(x.date))[0]
+            if (d) return { ...base, fait: true, auto: true, detail: `journée du ${jjmm(d.date)}${d.spot ? ' · ' + d.spot : ''}` }
+          }
+          if (a && a.status !== 'annule') return { ...base, fait: true, auto: true, detail: [quandRdv(a.startsAt), a.location].filter(Boolean).join(' · ') }
+          return reste('aucun rendez-vous posé pour cette étape')
+        }
+        case 'presence': {
+          if (m?.valeur === 'present' || m?.valeur === 'absent') return { ...base, fait: true, auto: false, detail: `${m.valeur === 'present' ? 'présent' : 'annulé / absent'} — noté le ${jjmm(m.at)}${m.par ? ' par ' + m.par : ''}` }
+          if (a?.status === 'termine') return { ...base, fait: true, auto: true, valeur: 'present', detail: `présent — rendez-vous du ${jjmm(a.startsAt)} terminé` }
+          if (a?.status === 'annule') return { ...base, fait: true, auto: true, valeur: 'absent', detail: `annulé — rendez-vous du ${jjmm(a.startsAt)}` }
+          const passe = !!a && new Date(a.startsAt.replace(' ', 'T')).getTime() < Date.now()
+          return { ...base, fait: false, auto: false, detail: a ? (passe ? 'le rendez-vous est passé' : `après le rendez-vous du ${jjmm(a.startsAt)}`) : 'après le rendez-vous' }
+        }
+        case 'resume': {
+          const n = c.notes.find((x) => x.type === 'resume' && x.subType === j.k && x.stageIdx === i)
+          return n ? { ...base, fait: true, auto: false, mot: n.text.startsWith(j.label + ' — ') ? n.text.slice(j.label.length + 3) : n.text, detail: `rédigé par ${n.author}${n.date ? ' · ' + n.date : ''}` }
+            : { ...base, fait: false, auto: false, detail: 'rangé dans le fil du candidat' }
+        }
+        case 'formulaire': {
+          const f = candFormAnswers.slice().sort((x, y) => y.submittedAt.localeCompare(x.submittedAt))[0]
+          return f ? { ...base, fait: true, auto: true, detail: `« ${f.formName} » rempli le ${jjmm(f.submittedAt)}` } : reste('pas encore rempli')
+        }
+        case 'immersion': {
+          const d = candImmersions.find((x) => x.decision !== 'partiel')
+          if (d) return { ...base, fait: true, auto: true, detail: `évaluations rendues — ${d.decision === 'GO' ? 'GO' : d.decision === 'NOGO' ? 'NO GO' : 'avis partagés'}` }
+          return reste(candImmersions.length ? "un accompagnant n'a pas encore rendu" : "pas encore de journée d'immersion")
+        }
+        case 'montant':
+          return m ? { ...base, fait: true, auto: false, detail: `le ${jjmm(m.at)}${m.valeur ? ' · ' + m.valeur : ''}${m.par ? ' · ' + m.par : ''}` } : { ...base, fait: false, auto: false, detail: 'date et montant' }
+        case 'remis':
+          return reste('envoyé ou remis en main propre')
+        default:
+          return reste('')
+      }
+    })
+  }
+  /** Le délai minimum de l'étape i, mis en forme pour la fiche. */
+  const delaiPourFiche = (c: Candidate, i: number): DelaiEtape | null => {
+    const d = delaiEtape(s.stages[i], c, i)
+    if (!d) return null
+    const prev = i > 0 ? s.stages[i - 1]?.name ?? '' : ''
+    const regle = `${d.n} ${d.unite === 'mois' ? 'mois' : d.n > 1 ? 'jours' : 'jour'} après ${prev ? `« ${prev} »` : "l'arrivée"}`
+    const onDepuis = i > 0 ? (jour: string) => {
+      const nom = c.name
+      set((st) => ({ candidates: st.candidates.map((x) => (x.name === nom ? { ...x, stageDates: { ...(x.stageDates ?? {}), [String(i - 1)]: `${jour} 12:00:00` } } : x)) }))
+      showFlash(true, `Date de départ du délai : ${jjmm(jour)}.`)
+    } : undefined
+    if (!d.des || !d.depuis) return { regle, depuis: '', des: '', restant: null, ecoule: 0, total: 0, onDepuis }
+    const jour0 = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+    const debut = jour0(new Date(d.depuis.replace(' ', 'T')))
+    const auj = jour0(new Date())
+    const fin = d.des.getTime()
+    return { regle, depuis: jjmm(d.depuis), des: jjmm(enDb(d.des)), restant: Math.round((fin - auj) / 86400000), ecoule: Math.max(0, Math.round((auj - debut) / 86400000)), total: Math.max(1, Math.round((fin - debut) / 86400000)), onDepuis }
+  }
+  /** Ce qui empêche de valider l'étape EN COURS du candidat ouvert : cases
+   *  requises non cochées, délai pas écoulé. '' = rien. */
+  const bloqueFeuille = (() => {
+    if (!cd || cd.closed || !mStage) return ''
+    const manque = casesEtape(cd, csidx).filter((x) => x.requis && !x.fait).map((x) => `« ${x.label} »`)
+    const d = delaiPourFiche(cd, csidx)
+    const raisons: string[] = []
+    if (manque.length) raisons.push(`À cocher : ${manque.join(', ')}.`)
+    if (d && d.restant == null) raisons.push(`Délai (${d.regle}) : date de départ inconnue — saisissez-la dans « À cocher ».`)
+    else if (d && d.restant != null && d.restant > 0) raisons.push(`Délai : validation possible à partir du ${d.des}.`)
+    return raisons.join(' ')
+  })()
+  /** Coche / décoche une case, PAR LE NOM (la fiche a pu changer entre-temps). */
+  const majJalon = (nom: string, i: number, k: string, val: JalonEtat | null) => set((st) => ({
+    candidates: st.candidates.map((c) => {
+      if (c.name !== nom) return c
+      const parEtape = { ...((c.jalons ?? {})[String(i)] ?? {}) }
+      if (val) parEtape[k] = val; else delete parEtape[k]
+      const jalons = { ...(c.jalons ?? {}), [String(i)]: parEtape }
+      if (!Object.keys(parEtape).length) delete jalons[String(i)]
+      return { ...c, jalons, lastActivityAt: nowDb() }
+    }),
+  }))
   // Localisations proposées dans la fiche candidat : emplacements réels
   // (cd_opportunities) et zones du CRM. « En attente » couvre les candidats
   // venus du formulaire sans emplacement choisi.
@@ -2853,6 +2992,72 @@ export default function App() {
               )}
             </section>
             </>)}
+            {stageTab === 4 && (() => {
+              const cases = cur.jalons ?? []
+              const majCases = (fn: (l: Jalon[]) => Jalon[]) => patchCur((c) => ({ jalons: fn((c.jalons ?? []).slice()) }))
+              const nouvelleCle = () => {
+                const prises = new Set(cases.map((x) => x.k))
+                for (let n = cases.length + 1; ; n++) { const k = 'c' + n; if (!prises.has(k)) return k }
+              }
+              const prev = s.openIdx != null && s.openIdx > 0 ? s.stages[s.openIdx - 1]?.name ?? '' : ''
+              return (<>
+                <section style={{ marginBottom: 26 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
+                    <SectionHead icon={<><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>} noMargin>Cases à cocher sur la fiche</SectionHead>
+                    <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{cases.length ? `${cases.length} case${cases.length > 1 ? 's' : ''}` : 'aucune'}</span>
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.5, marginBottom: 12 }}>
+                    Ce qu'il faut avoir fait à cette étape — affiché sur la fiche du candidat, dans « À cocher ». Les cases <b>auto</b> se cochent toutes seules (e-mail parti, rendez-vous posé, questionnaire rempli…) ; les autres se cochent à la main, avec la date et le nom. Une case <b>requise</b> grise « Valider l'étape » tant qu'elle ne l'est pas.
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {cases.map((x, n) => (
+                      <div key={x.k} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '9px 10px', flexWrap: 'wrap' }}>
+                        <input className="crm-in" value={x.label} onChange={(e) => majCases((l) => { l[n] = { ...l[n], label: e.target.value }; return l })}
+                          style={{ flex: '1 1 200px', minWidth: 0, boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.12)', background: '#F9F8F5', borderRadius: 8, fontSize: '13px', fontWeight: 600, color: '#232220', outline: 'none', padding: '7px 9px', fontFamily: 'inherit' }} />
+                        <select className="crm-in" value={x.type} onChange={(e) => majCases((l) => { l[n] = { ...l[n], type: e.target.value as Jalon['type'] }; return l })}
+                          title={JALON_TYPES.find((y) => y.type === x.type)?.aide}
+                          style={{ flex: '0 0 212px', width: 212, boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.12)', background: '#fff', borderRadius: 8, fontSize: '12px', color: '#5C5950', padding: '7px 8px', fontFamily: 'inherit' }}>
+                          {JALON_TYPES.map((y) => <option key={y.type} value={y.type}>{y.label}{y.auto ? ' (auto)' : ''}</option>)}
+                        </select>
+                        <button type="button" aria-pressed={!!x.requis} onClick={() => majCases((l) => { l[n] = { ...l[n], requis: !l[n].requis }; return l })}
+                          title={x.requis ? 'Requise : « Valider l’étape » attend cette case' : 'Facultative : affichée, ne bloque pas'}
+                          style={{ flex: '0 0 92px', width: 92, border: x.requis ? 'none' : '1px solid rgba(35,34,32,.14)', background: x.requis ? '#F9EEF0' : '#fff', color: x.requis ? ACCENT : '#8A847C', borderRadius: 999, padding: '5px 0', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                          {x.requis ? '● Requise' : '○ Facultative'}
+                        </button>
+                        <span style={{ flex: '0 0 auto', display: 'inline-flex', gap: 2 }}>
+                          <button type="button" aria-label="Monter" disabled={n === 0} onClick={() => majCases((l) => { [l[n - 1], l[n]] = [l[n], l[n - 1]]; return l })} style={arrowBtn(n === 0)}><ChevUp /></button>
+                          <button type="button" aria-label="Descendre" disabled={n === cases.length - 1} onClick={() => majCases((l) => { [l[n + 1], l[n]] = [l[n], l[n + 1]]; return l })} style={arrowBtn(n === cases.length - 1)}><ChevDown /></button>
+                        </span>
+                        <button type="button" className="crm-trash" aria-label="Retirer la case" onClick={() => majCases((l) => { l.splice(n, 1); return l })}
+                          style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#F9F8F5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash /></button>
+                      </div>
+                    ))}
+                    {cases.length === 0 && <div style={{ textAlign: 'center', padding: 14, fontSize: '13px', color: '#B8B2A8', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 12 }}>Aucune case : la fiche n'affiche rien à cocher pour cette étape.</div>}
+                    <button className="crm-add" onClick={() => majCases((l) => { l.push({ k: nouvelleCle(), label: 'Nouvelle case', type: 'case', requis: false }); return l })}
+                      style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: 12, fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}><Plus />Ajouter une case</button>
+                  </div>
+                </section>
+                <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', flexWrap: 'wrap' }}>
+                    <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#FBF1DE', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>⏳</span>
+                    <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                      <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Délai minimum avant de valider</div>
+                      <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>
+                        Compté depuis {prev ? <>la validation de « {prev} »</> : "l'arrivée du dossier"}. « Valider l'étape » reste grisé jusqu'à la date — ex. un mois entre la remise du DIP et la signature (délai légal). Vide = aucun.
+                      </div>
+                    </div>
+                    <input className="crm-in" type="number" min={1} max={365} placeholder="—" value={cur.delaiMin ?? ''}
+                      onChange={(e) => { const v = parseInt(e.target.value, 10); patchCur({ delaiMin: isFinite(v) && v > 0 ? Math.min(365, v) : null }) }}
+                      style={{ ...drawerInput, width: 70, textAlign: 'center', flex: '0 0 auto' }} />
+                    <select className="crm-in" value={cur.delaiUnite === 'mois' ? 'mois' : 'jours'} onChange={(e) => patchCur({ delaiUnite: e.target.value === 'mois' ? 'mois' : 'jours' })}
+                      style={{ ...drawerInput, width: 92, flex: '0 0 auto' }}>
+                      <option value="jours">jours</option>
+                      <option value="mois">mois</option>
+                    </select>
+                  </div>
+                </section>
+              </>)
+            })()}
             {/* Pied du wizard : on avance de halte en halte plutôt que de
                 deviner qu'il reste des réglages plus bas. La dernière halte
                 referme le panneau — tout est déjà enregistré au fil de la saisie. */}
@@ -3672,7 +3877,39 @@ export default function App() {
             onEncore={() => { void advanceStage() }}
             onStop={() => ouvrirArret('stop')}
             onCloturer={() => ouvrirArret('abouti')}
-            bloque={blockedByReq ? `${missingReq + missingReqMods} élément${missingReq + missingReqMods > 1 ? 's' : ''} requis manquant${missingReq + missingReqMods > 1 ? 's' : ''} à cette étape (documents ou questionnaire).` : ''}
+            bloque={[blockedByReq ? `${missingReq + missingReqMods} élément${missingReq + missingReqMods > 1 ? 's' : ''} requis manquant${missingReq + missingReqMods > 1 ? 's' : ''} à cette étape (documents ou questionnaire).` : '', bloqueFeuille].filter(Boolean).join(' ')}
+            /* La feuille du parcours : les cases de l'étape consultée et son délai. */
+            cases={casesEtape(w, wi)}
+            delai={delaiPourFiche(w, wi)}
+            onCase={async (k: string, act: ActionCase) => {
+              const par = user?.name || user?.email || 'Consultant'
+              const j = wst?.jalons?.find((x) => x.k === k)
+              if (!j) return
+              if (act.type === 'decocher') { majJalon(w.name, wi, k, null); return }
+              if (act.type === 'resume') {
+                // Le résumé est une NOTE du fil (privée) : imprimée avec le
+                // dossier, cherchable, épinglable — la case le retrouve par
+                // son type et sa clé.
+                const nom = w.name
+                set((st) => ({ candidates: st.candidates.map((x) => (x.name === nom ? { ...x, lastActivityAt: nowDb(), notes: [{ text: `${j.label} — ${act.texte}`, private: true, author: par, date: frDateTime(nowDb()), stageIdx: wi, type: 'resume', subType: k } as Note, ...x.notes] } : x)) }))
+                showFlash(true, `« ${j.label} » rangé dans le fil de ${nom}.`)
+                return
+              }
+              if (act.type === 'presence') {
+                majJalon(w.name, wi, k, { at: nowDb(), par, valeur: act.valeur })
+                // Le rendez-vous de l'agenda suit (suivi interne : le candidat
+                // n'est PAS prévenu — « Annulé » de l'agenda le propose, lui).
+                const a = rdvDeLEtape(w, wi)
+                const statut = act.valeur === 'present' ? 'termine' : 'annule'
+                if (a && a.status !== statut) {
+                  const r = await saveAppointmentNotify(a.id, { ...a, status: statut, notifyCandidate: false })
+                  if (r.id != null) listAppointments(w.name).then((x) => setCandAppts(x.appointments))
+                  else showFlash(false, `Présence notée, mais le rendez-vous de l'agenda n'a pas pu être mis à jour.`)
+                }
+                return
+              }
+              majJalon(w.name, wi, k, { at: act.at || nowDb(), par, ...(act.mot ? { mot: act.mot } : {}), ...(act.valeur ? { valeur: act.valeur } : {}) })
+            }}
             onEcrire={() => setCompose(w.name)}
             /* Le rendez-vous se prend pour l'étape qui le demande : la suivante
                si elle exige un rendez-vous (c'est elle qu'on prépare), sinon
@@ -4995,7 +5232,7 @@ function timelineItems(messages: Message[], appointments: Appointment[], notes: 
       icon: isCall ? '' : '📝',
       // Appel : libellé court sur une ligne (le détail complet reste dans la note).
       title: isCall ? (n.subType === 'repondu' ? 'Appel — réponse obtenue' : 'Appel — pas de réponse') : n.text,
-      sub: `${isCall ? 'Appel' : 'Note'} · ${n.author}${n.private ? ' · privée' : ''} · ${n.date}`,
+      sub: `${isCall ? 'Appel' : n.type === 'resume' ? 'Résumé' : 'Note'} · ${n.author}${n.private ? ' · privée' : ''} · ${n.date}`,
       when: '', sort: (n.starred ? 9.5e15 : 9e15) - gi, stage, note: { idx: gi, private: n.private, starred: !!n.starred }, call: isCall ? n.subType === 'repondu' : undefined,
     })
   })

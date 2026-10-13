@@ -1313,6 +1313,11 @@ function crm_ensure_stage_appt_date(): void
             // Qui s'en occupe : consultants (crm_users.id, JSON) — par id, pas
             // par nom, pour qu'un renommage ne détache personne de ses étapes.
             'owner_ids'       => 'ADD COLUMN owner_ids VARCHAR(255) NULL',
+            // La feuille du parcours : cases à cocher de l'étape (JSON) et
+            // délai minimum avant sa validation (le mois légal DIP → signature).
+            'jalons'          => 'ADD COLUMN jalons TEXT NULL',
+            'delai_min'       => 'ADD COLUMN delai_min SMALLINT NULL',
+            'delai_unite'     => "ADD COLUMN delai_unite VARCHAR(6) NOT NULL DEFAULT 'jours'",
         ] as $col => $ddl) {
             $h = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE " . db()->quote($col))->fetch();
             if (!$h) db()->exec("ALTER TABLE crm_stages $ddl");
@@ -6959,6 +6964,10 @@ function ensure_crm_marketing_schema(): void
         // part dans cette langue (lib/traduction.php). Posée par la page
         // franchise, l'espace candidat ou la fiche.
         'lang'        => "ADD COLUMN lang        CHAR(2)     NOT NULL DEFAULT 'fr'",
+        // La feuille du parcours : date de validation de chaque étape (JSON
+        // {idx: date}) et cases cochées à la main ({idx: {clé: {at, par…}}}).
+        'stage_dates' => 'ADD COLUMN stage_dates TEXT NULL',
+        'jalons_etat' => 'ADD COLUMN jalons_etat MEDIUMTEXT NULL',
     ];
     foreach ($cols as $name => $ddl) {
         try {
@@ -8552,6 +8561,172 @@ function crm_stage_owner_ids($v): array
         if (count($ids) >= 10) break;
     }
     return $ids;
+}
+
+/* ---- La feuille du parcours (client, oct. 2026 : « LE SITE ») -------------
+ * Chaque étape porte ses CASES À COCHER (« jalons ») — mail d'invitation,
+ * date de la visite, présent ou annulé, résumé, documents remis, verrou… —
+ * et peut imposer un DÉLAI MINIMUM avant sa validation (le mois légal entre
+ * la remise du DIP et la signature). La fiche coche d'elle-même ce que le CRM
+ * sait déjà (e-mail parti, rendez-vous posé, questionnaire rempli) ; le reste
+ * se coche à la main, avec la date et le nom de qui l'a coché. */
+const JALON_TYPES = ['case', 'mail', 'rdv', 'presence', 'resume', 'remis', 'montant', 'formulaire', 'immersion'];
+
+/** Clé d'une case : [a-z0-9], 12 caractères au plus (stable : l'état coché s'y rattache). */
+function crm_jalon_cle($v): string
+{
+    return substr(preg_replace('/[^a-z0-9]/', '', strtolower((string) $v)) ?? '', 0, 12);
+}
+
+/** Cases d'une étape (crm_stages.jalons) : [{k, label, type, requis}], vingt au plus. */
+function crm_stage_jalons($v): array
+{
+    if (is_string($v)) $v = json_decode($v, true);
+    if (!is_array($v)) return [];
+    $out = []; $vus = [];
+    foreach ($v as $j) {
+        if (!is_array($j) || count($out) >= 20) continue;
+        $k = crm_jalon_cle($j['k'] ?? '');
+        $label = trim(mb_substr((string) ($j['label'] ?? ''), 0, 120));
+        if ($k === '' || $label === '' || isset($vus[$k])) continue;
+        $vus[$k] = true;
+        $out[] = ['k' => $k, 'label' => $label,
+                  'type' => in_array($j['type'] ?? '', JALON_TYPES, true) ? (string) $j['type'] : 'case',
+                  'requis' => !empty($j['requis'])];
+    }
+    return $out;
+}
+
+/** Délai minimum avant validation : nombre (null = aucun) et unité (jours | mois). */
+function crm_stage_delai($n, $unite): array
+{
+    $n = is_numeric($n) ? (int) $n : 0;
+    return [$n > 0 ? min(365, $n) : null, $unite === 'mois' ? 'mois' : 'jours'];
+}
+
+/** JSON d'une table indexée par étape : objet forcé, clés triées — deux états
+ *  identiques s'écrivent à l'identique (write_state compare les fiches). */
+function crm_json_etapes(array $a): ?string
+{
+    if (!$a) return null;
+    ksort($a, SORT_NUMERIC);
+    return json_encode($a, JSON_UNESCAPED_UNICODE | JSON_FORCE_OBJECT) ?: null;
+}
+
+/** Date de validation de chaque étape franchie : {idx: 'Y-m-d H:i:s'}. */
+function crm_cand_stage_dates($v): array
+{
+    if (is_string($v)) $v = json_decode($v, true);
+    if (!is_array($v)) return [];
+    $out = [];
+    foreach ($v as $i => $d) {
+        if (!is_numeric($i) || (int) $i < 0 || (int) $i > 99) continue;
+        $d = crm_datetime_or_null(is_string($d) ? $d : '');
+        if ($d !== null) $out[(int) $i] = strlen($d) === 16 ? $d . ':00' : $d;
+    }
+    return $out;
+}
+
+/** Cases cochées à la main : {idx: {k: {at, par?, mot?, valeur?}}}. */
+function crm_cand_jalons($v): array
+{
+    if (is_string($v)) $v = json_decode($v, true);
+    if (!is_array($v)) return [];
+    $out = [];
+    foreach ($v as $i => $parEtape) {
+        if (!is_numeric($i) || (int) $i < 0 || (int) $i > 99 || !is_array($parEtape)) continue;
+        $e = [];
+        foreach ($parEtape as $k => $j) {
+            $k = crm_jalon_cle($k);
+            if ($k === '' || !is_array($j) || count($e) >= 20) continue;
+            $at = crm_datetime_or_null(is_string($j['at'] ?? null) ? $j['at'] : '');
+            if ($at === null) continue;
+            $x = ['at' => strlen($at) === 16 ? $at . ':00' : $at];
+            foreach (['par' => 160, 'mot' => 1000, 'valeur' => 60] as $f => $max) {
+                $s = trim(mb_substr((string) ($j[$f] ?? ''), 0, $max));
+                if ($s !== '') $x[$f] = $s;
+            }
+            ksort($x);
+            $e[$k] = $x;
+        }
+        if ($e) { ksort($e); $out[(int) $i] = $e; }
+    }
+    return $out;
+}
+
+/** Lecture pour le navigateur : toujours un OBJET (jamais une liste JSON). */
+function crm_json_objet(?string $raw): object
+{
+    $d = $raw ? json_decode($raw) : null;
+    return is_object($d) ? $d : new stdClass();
+}
+
+/**
+ * Pose UNE fois les cases de la feuille du client sur les étapes existantes,
+ * reconnues à leur NOM — les étapes elles-mêmes ne changent pas (client :
+ * « ne pas changer les étapes, celles qui sont encodées restent »). Une étape
+ * qui a déjà des cases n'est pas touchée ; un délai déjà réglé non plus.
+ * Seul le verrou (finances, capacité terrain) bloque la validation : c'est le
+ * sens de « à ce point, on a verrouillé ». Tout se modifie ensuite dans
+ * Paramètres → Étapes du parcours → l'étape → « À cocher ».
+ */
+function crm_jalons_feuille_2026_10(): void
+{
+    try {
+        if (setting('jalons_feuille_2026_10') === '1') return;
+        $pdo = db();
+        $rows = $pdo->query('SELECT id, position, name, jalons, delai_min FROM crm_stages ORDER BY position')->fetchAll();
+        $j = static fn(string $label, string $type = 'case', bool $requis = false): array => ['label' => $label, 'type' => $type, 'requis' => $requis];
+        $verrou = [$j('Les finances du franchisé — verrouillées', 'case', true), $j("Sa capacité / volonté d'affronter le terrain", 'case', true)];
+        $regles = [
+            ['/\bdossier recu\b/', [$j('Premier mail envoyé (avec la checklist à remplir)', 'mail')]],
+            ['/\banalyse\b/', [$j('Checklist remplie — document complété renvoyé', 'formulaire'), $j('Il nous a rappelés — conversation')]],
+            ['/\bquestionnaire\b/', [$j('Questionnaire rempli', 'formulaire')]],
+            ['/\b(decouverte|visite)\b/', [$j("Mail d'invitation", 'mail'), $j('Date de la visite', 'rdv'), $j('Présent / annulé', 'presence'),
+                                            $j("Résumé de l'entretien", 'resume'), $j("Documents remis par l'Atelier : BP", 'remis')]],
+            ['/\bimmersion\b/', [$j("Mail d'invitation", 'mail'), $j("Date de l'immersion", 'rdv'), $j("Résumé de l'immersion", 'resume'),
+                                 $j('Feedback avec le candidat'), $j('Feedback des formateurs', 'immersion')]],
+            ['/\bconjoint\b/', $verrou],
+            ['/\bdip\b/', [$j('Rendez-vous pour parcourir le DIP ensemble', 'rdv'), $j('DIP remis', 'remis')]],
+            ['/\bsignature\b/', [$j("Droit d'entrée versé", 'montant')]],
+            ['/\b(montage|financ\w*)\b/', [$j('Rencontre avec le comptable'), $j('Banque — accord')]],
+            ['/\bbail\b/', [$j('Local trouvé ou attribué'), $j('Bail signé'), $j('Accords')]],
+            ['/\bformation\b/', [$j('Check-list de formation')]],
+        ];
+        $plan = []; $nom = []; $verrouPose = false;
+        foreach ($rows as $r) {
+            $p = (int) $r['position'];
+            $nom[$p] = zone_key((string) $r['name']);
+            foreach ($regles as [$re, $cases]) {
+                if (!preg_match($re, $nom[$p])) continue;
+                $plan[$p] = $cases;
+                if ($cases === $verrou) $verrouPose = true;
+                break;
+            }
+        }
+        // Pas d'« entretien conjoint » : le verrou va sur l'étape qui précède le DIP.
+        if (!$verrouPose) {
+            foreach ($nom as $p => $n) {
+                if (!preg_match('/\bdip\b/', $n)) continue;
+                if (isset($nom[$p - 1])) $plan[$p - 1] = array_merge($plan[$p - 1] ?? [], $verrou);
+                break;
+            }
+        }
+        $upd = $pdo->prepare('UPDATE crm_stages SET jalons = ? WHERE id = ?');
+        $delai = $pdo->prepare("UPDATE crm_stages SET delai_min = 1, delai_unite = 'mois' WHERE id = ? AND delai_min IS NULL");
+        $n = 0;
+        foreach ($rows as $r) {
+            $p = (int) $r['position'];
+            if (preg_match('/\bsignature\b/', $nom[$p] ?? '')) { $delai->execute([(int) $r['id']]); $n += $delai->rowCount(); }
+            if (empty($plan[$p]) || crm_stage_jalons($r['jalons'] ?? null)) continue;
+            $cases = [];
+            foreach ($plan[$p] as $i => $c) $cases[] = ['k' => 'f' . ($i + 1)] + $c;
+            $upd->execute([json_encode(crm_stage_jalons($cases), JSON_UNESCAPED_UNICODE), (int) $r['id']]);
+            $n++;
+        }
+        if ($n) { audit_log('jalons_feuille_2026_10', 'stage', "$n étape(s) : cases de la feuille du parcours", null); crm_bump_state_rev(); }
+        setting_put('jalons_feuille_2026_10', '1');
+    } catch (Throwable $e) { error_log('jalons_feuille_2026_10: ' . $e->getMessage()); }
 }
 
 /** Province belge d'après le code postal (déterministe, aucune API). */
@@ -13206,6 +13381,10 @@ function read_state(): array
     // fiche arrivée pendant la lecture repartait avec un compteur « à jour »
     // sans être dans la liste — et l'onglet ne la redemandait jamais. Lus au
     // début, le pire est un rechargement de trop.
+    // Les cases de la feuille du parcours se posent AVANT la lecture de la
+    // révision : la reprise l'avance, la réponse doit porter la nouvelle.
+    crm_ensure_stage_appt_date();
+    crm_jalons_feuille_2026_10();
     $rev = (int) (setting('state_rev') ?? 0);
     $seen = (int) (setting('state_seen') ?? 0);
     $pdo = db();
@@ -13250,6 +13429,10 @@ function read_state(): array
             'triggersDossierNotify' => (int) ($s['triggers_dossier_notify'] ?? 0) === 1,
             // Consultants qui s'occupent de l'étape (ids crm_users ; [] = personne).
             'ownerIds'         => crm_stage_owner_ids($s['owner_ids'] ?? null),
+            // Cases à cocher de l'étape + délai minimum avant validation.
+            'jalons'           => crm_stage_jalons($s['jalons'] ?? null),
+            'delaiMin'         => isset($s['delai_min']) && (int) $s['delai_min'] > 0 ? (int) $s['delai_min'] : null,
+            'delaiUnite'       => ($s['delai_unite'] ?? '') === 'mois' ? 'mois' : 'jours',
             // Relance & inactivité : surcharges de l'étape (null/absent = hérité).
             'fu'               => !empty($s['fu_config']) ? (json_decode((string) $s['fu_config'], true) ?: null) : null,
             'docs' => $docsByStage[$s['id']] ?? [],
@@ -13361,6 +13544,10 @@ function read_state(): array
             'createdAt'  => (string) ($c['created_at'] ?? ''),
             // Badges de fraîcheur : dernière validation d'étape (vide = jamais).
             'stageChangedAt' => (string) ($c['stage_changed_at'] ?? ''),
+            // Date de validation de chaque étape franchie, et cases cochées à
+            // la main (la feuille du parcours) — toujours des objets.
+            'stageDates'     => crm_json_objet($c['stage_dates'] ?? null),
+            'jalons'         => crm_json_objet($c['jalons_etat'] ?? null),
             // Profil : sexe + tranche d'âge (badges de la fiche).
             'gender'     => (string) ($c['gender'] ?? ''),
             'ageBracket' => (string) ($c['age_bracket'] ?? ''),
@@ -13440,12 +13627,12 @@ function write_state(array $st): int
         // Photo d'avant l'écriture : conserver les drapeaux d'étape qu'un vieux
         // navigateur n'enverrait pas, et repérer qui franchit la bascule.
         $flagsBefore = [];
-        foreach ($pdo->query('SELECT position,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body,attach_candidate_docs,attach_stage_files,attach_next_prep,owner_ids FROM crm_stages')->fetchAll() as $r) {
+        foreach ($pdo->query('SELECT position,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body,attach_candidate_docs,attach_stage_files,attach_next_prep,owner_ids,jalons,delai_min,delai_unite FROM crm_stages')->fetchAll() as $r) {
             $flagsBefore[(int) $r['position']] = $r;
         }
         $bascIdx = crm_bascule_idx();
         $statusBefore = [];   // clé d'identité (e-mail sinon nom) → ligne d'avant
-        foreach ($pdo->query('SELECT email,name,stage_idx,person_status,converted_at,converted_by,opp_id,lang,localite FROM crm_candidates')->fetchAll() as $r) {
+        foreach ($pdo->query('SELECT email,name,stage_idx,person_status,converted_at,converted_by,opp_id,lang,localite,stage_dates,jalons_etat FROM crm_candidates')->fetchAll() as $r) {
             $statusBefore[crm_person_key($r['email'] ?? '', $r['name'] ?? '')] = $r;
         }
 
@@ -13461,7 +13648,7 @@ function write_state(array $st): int
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
-        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,direct_link,attach_candidate_docs,attach_stage_files,attach_next_prep,fu_config,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body,owner_ids) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,direct_link,attach_candidate_docs,attach_stage_files,attach_next_prep,fu_config,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body,owner_ids,jalons,delai_min,delai_unite) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $insDoc = $pdo->prepare('INSERT INTO crm_stage_docs (stage_id,position,name,required) VALUES (?,?,?,?)');
         foreach (($st['stages'] ?? []) as $i => $s) {
             $dur = (int) ($s['apptDurationMin'] ?? 60);
@@ -13508,6 +13695,13 @@ function write_state(array $st): int
                 array_key_exists('ownerIds', $s)
                     ? (($ids = crm_stage_owner_ids($s['ownerIds'])) ? json_encode($ids) : null)
                     : ($flagsBefore[$i]['owner_ids'] ?? null),
+                // Cases à cocher et délai : clé absente = on garde l'existant.
+                array_key_exists('jalons', $s)
+                    ? (($jl = crm_stage_jalons($s['jalons'])) ? json_encode($jl, JSON_UNESCAPED_UNICODE) : null)
+                    : ($flagsBefore[$i]['jalons'] ?? null),
+                ...(array_key_exists('delaiMin', $s)
+                    ? crm_stage_delai($s['delaiMin'], $s['delaiUnite'] ?? 'jours')
+                    : [$flagsBefore[$i]['delai_min'] ?? null, (string) ($flagsBefore[$i]['delai_unite'] ?? 'jours')]),
             ]);
             $sid = (int) $pdo->lastInsertId();
             foreach (($s['docs'] ?? []) as $di => $d) {
@@ -13527,7 +13721,7 @@ function write_state(array $st): int
         // compteur « nouveaux candidats » de la PWA propriétaire.
         // Colonnes des fiches, dans l'ordre : sert à la fois à insérer, à
         // mettre à jour, et à comparer l'entrant à l'existant.
-        $CC = ['position','name','email','zone','opp_id','stage_idx','waiting','updated_label','closed','closure_note','closure_reason','closed_date','first_name','last_name','phone','postal_code','lead_status','source','campaign_id','is_manual','notes_text','created_by','closed_stage_idx','closed_by','created_at','stage_changed_at','gender','age_bracket','priority','last_activity_at','auto_archived','person_status','converted_at','converted_by','lang','localite'];
+        $CC = ['position','name','email','zone','opp_id','stage_idx','waiting','updated_label','closed','closure_note','closure_reason','closed_date','first_name','last_name','phone','postal_code','lead_status','source','campaign_id','is_manual','notes_text','created_by','closed_stage_idx','closed_by','created_at','stage_changed_at','gender','age_bracket','priority','last_activity_at','auto_archived','person_status','converted_at','converted_by','lang','localite','stage_dates','jalons_etat'];
         $insCand = $pdo->prepare('INSERT INTO crm_candidates (' . implode(',', $CC) . ') VALUES (' . implode(',', array_fill(0, count($CC), '?')) . ')');
         $updCand = $pdo->prepare('UPDATE crm_candidates SET ' . implode(', ', array_map(fn ($c) => $c . ' = ?', $CC)) . ' WHERE id = ?');
         // NULL et '' se ressemblent trop pour être comparés tels quels : on
@@ -13622,6 +13816,10 @@ function write_state(array $st): int
                 // Localité : clé absente = celle d'avant (un onglet chargé avant
                 // la colonne, ou la ville posée par un formulaire Meta).
                 mb_substr(trim((string) (array_key_exists('localite', $c) ? ($c['localite'] ?? '') : ($prev['localite'] ?? ''))), 0, 80),
+                // Dates des étapes et cases cochées : clé absente = on garde
+                // l'existant (un onglet d'avant la feuille du parcours).
+                array_key_exists('stageDates', $c) ? crm_json_etapes(crm_cand_stage_dates($c['stageDates'])) : ($prev['stage_dates'] ?? null),
+                array_key_exists('jalons', $c) ? crm_json_etapes(crm_cand_jalons($c['jalons'])) : ($prev['jalons_etat'] ?? null),
             ];
 
             // Les annotations et documents entrants, mis en forme une fois :

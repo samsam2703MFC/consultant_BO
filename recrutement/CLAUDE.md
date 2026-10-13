@@ -295,12 +295,16 @@
   candidat (bande de phase + 14 pastilles + phrase), six dossiers par écran.
   Colonnes FIXES : nom (sous-titre : origine d'un nouveau lead, motif d'arrêt,
   sinon le lieu saisi) · à faire 84 · formulaire 80 · fraîcheur 70 · étape
-  (badge « 3/14 » à la couleur de la phase + nom) · **parcours 252 = les TROIS
-  phases nommées sur chaque ligne** (client : « je dois voir les 3 étapes —
-  précontrat, contrat, formation » ; `Avancement`) : une bande par phase,
-  pleine pour celle du dossier, pâle sinon (habit de la fiche), et sous chacune
-  ses étapes en segments — vert franchi · ruby en cours · gris à venir ;
-  parcours abouti tout vert · immobile 56 (`bouge`) · rappel 118. Une section DÉPLIABLE par lieu (`lieuDe`, même ordre
+  (badge « 3/14 » à la couleur de la phase + nom) · **parcours 252 = la
+  GRILLE DU LIEU** (voir « La feuille du parcours » ; `Grille`, `GrilleTete`) :
+  une case par étape — ✓ vert franchie · ruby en cours · vide à venir · ✕ là
+  où le parcours s'est arrêté, date au survol ; les phases nommées et les
+  numéros d'étapes coiffent les colonnes UNE fois (en-tête de la liste ET de
+  chaque section dépliée, `.crm-pl-gtete`) ; sous les cases, un liseré à la
+  couleur de chaque phase, plein pour celle du dossier, garde les trois phases
+  lisibles sur chaque ligne (client : « je dois voir les 3 étapes ») ; au
+  téléphone le numéro passe DANS la case (`.crm-pl-sqn`) ; parcours abouti
+  tout vert · immobile 56 (`bouge`) · rappel 118. Une section DÉPLIABLE par lieu (`lieuDe`, même ordre
   que les badges : alphabétique, « Sans lieu » en dernier) : en-tête = nom,
   nombre, barre des phases, « ✉ Écrire aux N » (dossiers ouverts) ;
   **repliées par défaut** (client, oct. 2026 : on lit la liste des lieux, on
@@ -414,6 +418,61 @@
   compteur dans sa propre case ; « Tous les lieux » en premier, « Sans lieu » en
   dernier ; recliquer le lieu actif revient à « Tous les lieux ». Clé = `lieuDe`
   (l'emplacement rattaché d'abord), la même que la Carte des emplacements.
+
+## La feuille du parcours (cases à cocher, dates, délai, grille du lieu)
+
+- Demande client (oct. 2026, feuille manuscrite « LE SITE » : par étape ce
+  qu'on coche — date, mail d'invitation, présent/annulé, résumé, documents
+  remis, verrou « finances + capacité terrain », 30 j entre DIP et signature,
+  droit d'entrée — plus une carte « Candidat X — Lieu souhaité » et une grille
+  « LIEU X » candidats × étapes). Maquettes validées (variante A de la fiche) ;
+  **les étapes encodées n'ont PAS été changées** (client : « ne pas changer les
+  étapes, celles qui sont encodées restent »).
+- **Cases d'une étape** = `crm_stages.jalons` (JSON `[{k, label, type,
+  requis}]`, `crm_stage_jalons`, vingt au plus ; `k` stable, l'état s'y
+  rattache). Types (`JALON_TYPES`, `data.ts`) : `case` (à la main, + un mot) ·
+  `mail` (AUTO : e-mail tagué du nom de l'étape parti ; étape 1 :
+  `premierMailAt`) · `rdv` (AUTO : rendez-vous dont le TITRE contient le nom de
+  l'étape — le formulaire le titre « <étape> — <candidat> » ; étape
+  d'immersion : la journée d'immersion) · `presence` (Présent / Annulé : la
+  case ET le rendez-vous de l'agenda passent à terminé / annulé, SANS prévenir
+  le candidat ; un rendez-vous déjà terminé/annulé la coche) · `resume` (une
+  NOTE privée du fil, `type: 'resume'`, `subType` = clé de la case — imprimée,
+  cherchable) · `remis` · `montant` (date + montant) · `formulaire` (AUTO :
+  un questionnaire rempli) · `immersion` (AUTO : évaluations rendues). Toute
+  case auto se coche aussi « ✓ Fait » à la main. **Requise** = « Valider
+  l'étape » grisé, raison écrite (`bloqueFeuille`, `App.tsx`), indépendamment
+  du drapeau « bloquante ».
+- **Délai minimum** : `crm_stages.delai_min` + `delai_unite` (jours | mois),
+  compté depuis le DÉBUT de l'étape (= validation de la précédente,
+  `debutEtape`) ; « Valider » grisé jusqu'au jour dit (`delaiEtape`, `data.ts` :
+  un mois = même jour du mois suivant, jamais 30 jours). Début inconnu (dossier
+  d'avant) : bloqué, la carte demande la date ; « ✎ Corriger la date de départ »
+  (DIP remis en main propre un autre jour) écrit `stageDates[i-1]`.
+- **Dates d'étape** : `crm_candidates.stage_dates` (JSON `{idx: date}`),
+  posée à chaque validation (`advanceStage`) ; un dossier d'avant n'a que
+  `stageChangedAt` (= date de l'étape qui précède la courante, `dateEtape`) —
+  figée dans `stage_dates` à la validation suivante. Cases cochées à la main :
+  `crm_candidates.jalons_etat` (`{idx: {k: {at, par, mot?, valeur?}}}`,
+  `crm_cand_jalons`). Aller-retour `stageDates` / `jalons` (fiche) et
+  `jalons` / `delaiMin` / `delaiUnite` (étape) : **clé absente = conservée**,
+  objets JSON forcés (`crm_json_etapes`, `crm_json_objet`). Déplacer ou
+  supprimer une étape réécrit leurs clés (`remapEtapes`, comme `docState`).
+- **Reprise** `crm_jalons_feuille_2026_10()` (drapeau `jalons_feuille_2026_10`,
+  appelée par `read_state` AVANT la lecture de la révision) : pose UNE fois les
+  cases de la feuille sur les étapes reconnues à leur NOM (dossier reçu,
+  analyse, questionnaire, découverte/visite, immersion, conjoint = le verrou
+  REQUIS — à défaut l'étape avant le DIP —, DIP, signature = droit d'entrée +
+  délai 1 mois, montage/financ, bail, formation) ; une étape qui a déjà des
+  cases ou un délai n'est pas touchée.
+- **Fiche** (variante A) : badge « 📍 Lieu souhaité : … » à côté du nom ; date
+  sous chaque point franchi du rail (`ParcoursLigne` prop `dates`) ; colonne
+  de gauche (292 px) : carte **« À cocher — <étape consultée> »**
+  (`CarteACocher`, `FicheCandidat.tsx`) — délai en tête (jauge, « dès le … »),
+  puis chaque case (pastilles AUTO / REQUIS, date et auteur, ✕ pour décocher).
+  Réglage : Paramètres → Étapes du parcours → l'étape → **« 5. À cocher »**
+  (libellé, type, requise, ordre ; délai minimum).
+- **Grille du lieu** : voir « Liste du Parcours » (colonne parcours 252).
 
 ## Qui fait quoi (consultant par étape)
 
@@ -891,9 +950,10 @@
   contiguës sous un nom et une couleur ; sur la fiche, la bande coiffe la
   ligne du candidat **au-dessus** des pastilles — jamais à leur place : le vert
   franchi / ruby en cours / gris à venir reste le seul langage de l'avancement.
-  Dans la liste du Parcours, chaque ligne porte les trois bandes nommées (la
-  phase du dossier pleine) au-dessus de ses segments d'étapes ; la phase colore
-  aussi le badge « 3/14 » et la barre de chaque section de lieu.
+  Dans la liste du Parcours, les bandes nommées coiffent la grille du lieu
+  (en-tête et sections) et chaque ligne garde un liseré par phase sous ses
+  cases (plein pour celle du dossier) ; la phase colore aussi le badge
+  « 3/14 » et la barre de chaque section de lieu.
 - Une phase ne se règle que par son **début** (`start`, index d'étape) ; sa fin
   est le début de la suivante. Les intervalles saisis à la main finissent
   toujours par se chevaucher ou laisser un trou quand on réorganise les

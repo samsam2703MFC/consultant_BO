@@ -50,6 +50,22 @@ foreach ($compteurs as $libelle => $sql) {
     catch (Throwable $e) { printf("  %-24s : ERREUR %s\n", $libelle, $e->getMessage()); }
 }
 
+// La feuille du parcours : quelles cases et quel délai portent les étapes
+// (posés une fois par crm_jalons_feuille_2026_10, d'après le NOM de l'étape).
+echo "\n— Étapes : cases à cocher et délai (feuille du parcours) —\n";
+try {
+    $has = (bool) $pdo->query("SHOW COLUMNS FROM crm_stages LIKE 'jalons'")->fetch();
+    if (!$has) echo "  colonne jalons absente (le CRM ne s'est pas encore ouvert depuis la mise en ligne)\n";
+    else foreach ($pdo->query('SELECT position, name, jalons, delai_min, delai_unite FROM crm_stages ORDER BY position') as $r) {
+        $j = json_decode((string) ($r['jalons'] ?? ''), true) ?: [];
+        $req = count(array_filter($j, fn ($x) => !empty($x['requis'])));
+        printf("  %2d. %-32s %d case(s)%s%s\n", (int) $r['position'] + 1, mb_substr((string) $r['name'], 0, 32), count($j),
+            $req ? " · $req requise(s)" : '', $r['delai_min'] ? " · délai {$r['delai_min']} {$r['delai_unite']}" : '');
+    }
+    $f = $pdo->query("SELECT svalue FROM crm_settings WHERE skey = 'jalons_feuille_2026_10'")->fetchColumn();
+    echo '  reprise jalons_feuille_2026_10 : ' . ($f === '1' ? 'faite' : 'pas encore') . "\n";
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+
 echo "\n— Les 12 dernières fiches (par id) —\n";
 try {
     $rows = $pdo->query('SELECT id, name, closed, closure_reason, closed_date, closed_by

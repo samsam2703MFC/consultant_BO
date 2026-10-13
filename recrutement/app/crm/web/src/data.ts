@@ -46,7 +46,38 @@ export type Stage = {
   awaitsCandidate?: boolean
   /** Étape qui déclenche la notification « dossier remis » (WhatsApp/SMS). */
   triggersDossierNotify?: boolean
+  /** Cases à cocher de l'étape (la feuille du parcours, oct. 2026). Absent =
+   *  le serveur garde ce qu'il a ; [] = aucune. */
+  jalons?: Jalon[]
+  /** Délai minimum avant de pouvoir VALIDER l'étape, compté depuis son début
+   *  (= la validation de l'étape précédente) — le mois légal entre la remise
+   *  du DIP et la signature. null/0 = aucun. */
+  delaiMin?: number | null
+  delaiUnite?: 'jours' | 'mois'
 }
+
+/* ---- La feuille du parcours (client, oct. 2026) ----------------------------
+ * Une étape porte ses cases à cocher. Certaines se cochent toutes seules à
+ * partir de ce que le CRM sait déjà (e-mail de l'étape parti, rendez-vous
+ * posé, questionnaire rempli, évaluations d'immersion rendues) ; les autres
+ * se cochent à la main, et gardent la date et le nom de qui l'a fait. Une case
+ * « requise » grise « Valider l'étape » tant qu'elle n'est pas cochée. */
+export type JalonType = 'case' | 'mail' | 'rdv' | 'presence' | 'resume' | 'remis' | 'montant' | 'formulaire' | 'immersion'
+export type Jalon = { k: string; label: string; type: JalonType; requis?: boolean }
+/** Une case cochée à la main : quand, par qui, un mot, une valeur
+ *  (présence : 'present' | 'absent' ; montant : le montant saisi). */
+export type JalonEtat = { at: string; par?: string; mot?: string; valeur?: string }
+export const JALON_TYPES: { type: JalonType; label: string; aide: string; auto?: boolean }[] = [
+  { type: 'case', label: 'Case à cocher', aide: 'Cochée à la main (date et nom gardés), avec un mot si besoin.' },
+  { type: 'mail', label: "E-mail de l'étape parti", aide: "Coché tout seul quand l'e-mail de l'étape est parti.", auto: true },
+  { type: 'rdv', label: 'Rendez-vous posé', aide: "Coché tout seul quand un rendez-vous au nom de l'étape est posé (ou une journée d'immersion).", auto: true },
+  { type: 'presence', label: 'Présent / annulé', aide: 'Après le rendez-vous : présent ou annulé (le rendez-vous de l’agenda suit).' },
+  { type: 'resume', label: 'Résumé à rédiger', aide: 'Un résumé écrit, rangé dans le fil du candidat.' },
+  { type: 'remis', label: 'Document remis', aide: 'Coché quand le document est remis (envoyé ou en main propre).' },
+  { type: 'montant', label: 'Date + montant', aide: 'Une date et un montant (ex. droit d’entrée versé).' },
+  { type: 'formulaire', label: 'Questionnaire rempli', aide: 'Coché tout seul quand le candidat a rempli un questionnaire.', auto: true },
+  { type: 'immersion', label: 'Évaluations d’immersion', aide: 'Coché tout seul quand tous les accompagnants ont rendu leur évaluation.', auto: true },
+]
 /** `type`/`subType` : notes générées par une action (ex. type 'appel',
  *  sous-type 'repondu' | 'sans_reponse') — rendues avec leur pictogramme
  *  au code couleur, sinon note libre classique. */
@@ -83,6 +114,12 @@ export type Candidate = {
   manual?: boolean; notesText?: string; createdBy?: string; createdAt?: string
   // Badges de fraîcheur : date de la dernière validation d'étape (absente = jamais).
   stageChangedAt?: string
+  /** Date de validation de chaque étape franchie, par index d'étape. Absent =
+   *  le serveur garde ce qu'il a. Les dossiers d'avant n'ont que la dernière
+   *  (stageChangedAt) : voir `dateEtape`. */
+  stageDates?: Record<string, string>
+  /** Cases cochées à la main, par index d'étape puis clé de case. */
+  jalons?: Record<string, Record<string, JalonEtat>>
   // Profil : sexe + tranche d'âge (badges de la fiche).
   gender?: 'homme' | 'femme' | ''
   ageBracket?: string
@@ -214,6 +251,65 @@ export function freshTip(c: Candidate): string {
 export const nowDb = () => {
   const d = new Date(); const p = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+}
+
+/** « 21/08 » (ou « 21/08/2025 » hors de l'année en cours) ; '' sans date. */
+export const jjmm = (s?: string | null): string => {
+  const d = parseDbDate(s ?? undefined)
+  if (!d) return ''
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}${d.getFullYear() !== new Date().getFullYear() ? '/' + d.getFullYear() : ''}`
+}
+/** Date (format base) d'un objet Date. */
+export const enDb = (d: Date) => {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+}
+
+/** Date de VALIDATION de l'étape i ('' = inconnue ou pas franchie). Un dossier
+ *  d'avant la feuille du parcours n'a que la dernière : stageChangedAt, qui est
+ *  la date de validation de l'étape qui précède celle en cours. */
+export function dateEtape(c: Candidate, i: number): string {
+  if (i < 0) return ''
+  const d = (c.stageDates ?? {})[String(i)]
+  if (d) return d
+  return i === c.stageIdx - 1 ? (c.stageChangedAt ?? '') : ''
+}
+/** Début de l'étape i : la validation de la précédente ; pour la première,
+ *  l'arrivée du dossier. */
+export function debutEtape(c: Candidate, i: number): string {
+  if (i <= 0) return c.leadAt || c.createdAt || ''
+  return dateEtape(c, i - 1)
+}
+/**
+ * Délai minimum de l'étape i : depuis quand il court, à partir de quand on
+ * peut valider. `des` null quand le début est inconnu (dossier d'avant) — la
+ * fiche le dit et propose de saisir la date. Un mois = le même jour du mois
+ * suivant (jamais 30 jours : du 1er octobre, ce serait le 31, un jour trop tôt).
+ */
+export function delaiEtape(stage: Stage | undefined, c: Candidate, i: number): { n: number; unite: 'jours' | 'mois'; depuis: string; des: Date | null } | null {
+  const n = stage?.delaiMin ?? 0
+  if (!stage || !n || n <= 0) return null
+  const unite = stage.delaiUnite === 'mois' ? 'mois' : 'jours'
+  const depuis = debutEtape(c, i)
+  const d0 = parseDbDate(depuis)
+  if (!d0) return { n, unite, depuis: '', des: null }
+  const des = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate())
+  if (unite === 'mois') {
+    const jour = des.getDate()
+    des.setDate(1); des.setMonth(des.getMonth() + n)
+    des.setDate(Math.min(jour, new Date(des.getFullYear(), des.getMonth() + 1, 0).getDate()))
+  } else des.setDate(des.getDate() + n)
+  return { n, unite, depuis, des }
+}
+
+/** Réécrit les clés d'étape d'une table {idx: …} quand une étape bouge ou
+ *  disparaît (null = étape supprimée → entrée retirée). */
+export function remapEtapes<T>(o: Record<string, T> | undefined, map: (idx: number) => number | null): Record<string, T> | undefined {
+  if (!o) return o
+  const out: Record<string, T> = {}
+  Object.entries(o).forEach(([k, v]) => { const j = map(Number(k)); if (j !== null && Number.isFinite(j)) out[String(j)] = v })
+  return out
 }
 
 export type Zone = { name: string; type: string; kind: 'available' | 'shop' | 'target'; meta: string }

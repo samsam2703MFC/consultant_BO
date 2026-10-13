@@ -13,7 +13,7 @@ const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 const GRIS = '#D8D2C6'
 
-export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, phases = [], nomsPhases = 'aucun' }: {
+export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, phases = [], nomsPhases = 'aucun', dates }: {
   c: Candidate
   stages: Stage[]
   /** Afficher le nom de chaque étape sous son point (modale uniquement). */
@@ -33,6 +33,9 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
    *  - 'toutes'   : la fiche, où il y a la place et une seule ligne.
    */
   nomsPhases?: 'aucun' | 'courante' | 'toutes'
+  /** Petite date sous chaque point (la fiche : « 21/08 » sous une étape
+   *  franchie, « en cours » sous la sienne) ; '' = rien. */
+  dates?: (i: number) => string
 }) {
   const N = stages.length
   const ici = clamp(c.stageIdx, N)
@@ -94,6 +97,9 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
               cursor: consultable ? 'pointer' : undefined,
               boxShadow: consulte ? '0 0 0 4px rgba(35,34,32,.22)' : e === 'ici' ? '0 0 0 4px rgba(141,29,44,.14)' : undefined,
             }}>{e === 'fait' ? '✓' : i + 1}</span>
+            {dates && !libelles && (
+              <div style={{ fontSize: '9.5px', fontWeight: 700, marginTop: 3, height: 12, lineHeight: '12px', whiteSpace: 'nowrap', color: e === 'fait' ? VERT : e === 'ici' ? ACCENT : '#B8B2A8' }}>{dates(i)}</div>
+            )}
             {libelles && (
               <div style={{
                 fontSize: '9.5px', lineHeight: 1.3, marginTop: 7, padding: '0 3px',

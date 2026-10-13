@@ -18,8 +18,8 @@
  * même chose par trois chemins différents, et l'arrêt s'y perdait.
  */
 import { useEffect, useState } from 'react'
-import type { Candidate, Stage, Phase } from './data'
-import { bouge, clamp, isSuccessClosure } from './data'
+import type { Candidate, Stage, Phase, JalonType } from './data'
+import { bouge, clamp, isSuccessClosure, dateEtape, jjmm } from './data'
 import { ParcoursLigne } from './ParcoursLigne'
 
 const ACCENT = '#8D1D2C'
@@ -52,6 +52,36 @@ export type Questionnaire = {
   formId?: number
 }
 
+/** Une case de la feuille du parcours (étape consultée), prête à afficher. */
+export type CaseEtape = {
+  k: string; label: string; type: JalonType; requis: boolean
+  fait: boolean
+  /** Cochée par le CRM lui-même (e-mail parti, rendez-vous posé…) : rien à faire. */
+  auto: boolean
+  /** « envoyé le 02/10 à 09:14 », « lun. 12/10 · 10:00 · Corbais »… */
+  detail: string
+  mot?: string; valeur?: string
+}
+export type ActionCase =
+  | { type: 'cocher'; mot?: string; valeur?: string; at?: string }
+  | { type: 'decocher' }
+  | { type: 'presence'; valeur: 'present' | 'absent' }
+  | { type: 'resume'; texte: string }
+/** Délai minimum avant de valider l'étape consultée (le mois DIP → signature). */
+export type DelaiEtape = {
+  /** « 1 mois après « Remise du DIP » ». */
+  regle: string
+  /** Début du délai (jj/mm) ; '' = inconnu (dossier d'avant). */
+  depuis: string
+  /** Premier jour où l'on peut valider (jj/mm) ; '' si le début est inconnu. */
+  des: string
+  /** Jours restants (≤ 0 = écoulé) ; null si le début est inconnu. */
+  restant: number | null
+  ecoule: number; total: number
+  /** Corriger le début (le DIP remis en main propre un autre jour) : 'AAAA-MM-JJ'. */
+  onDepuis?: (jour: string) => void
+}
+
 /** Un modèle de document relié à l'étape, générable pour ce candidat. */
 export type ModeleDoc = { id: number; nom: string; auto: boolean }
 
@@ -60,8 +90,13 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
   onEncore, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
-  retenir = null, qui, composeurSms, smsEnAttente = false,
+  retenir = null, qui, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null,
 }: {
+  /** La feuille du parcours : les cases de l'étape consultée. */
+  cases?: CaseEtape[]
+  onCase?: (k: string, a: ActionCase) => void
+  /** Délai minimum avant de valider l'étape consultée ; null = aucun. */
+  delai?: DelaiEtape | null
   /** La réponse par SMS sous les bulles du Fil (rendue par le parent : le même
    *  composeur que « Écrire → SMS ») ; absente sans mobile ou sans SMS connecté. */
   composeurSms?: (fermer: () => void) => React.ReactNode
@@ -263,6 +298,12 @@ export function FicheCandidat({
                   {c.lang.toUpperCase()}
                 </span>
               )}
+              {/* Le lieu souhaité à côté du nom (la carte « Candidat X — Lieu
+                  souhaité » de la feuille du client) : on le lit avant d'appeler. */}
+              <span title={`Lieu souhaité : ${c.zone || 'à définir'} — se change dans Profil → Emplacement visé`}
+                style={{ flex: '0 1 auto', minWidth: 0, maxWidth: 340, fontSize: '11.5px', fontWeight: 700, color: c.zone ? ACCENT : '#8A847C', background: c.zone ? '#F9EEF0' : '#F4F1EC', border: '1px solid ' + (c.zone ? 'rgba(141,29,44,.22)' : 'rgba(35,34,32,.12)'), borderRadius: 6, padding: '3px 9px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                📍 Lieu souhaité : {c.zone || 'à définir'}
+              </span>
               {c.leadStatus && !clos && (
                 <span title="Statut du dossier — se change par « Arrêter le parcours » → « Le garder autrement »."
                   style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 700, color: AMBRE, background: '#FBF6EC', border: '1px solid rgba(138,98,21,.22)', borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>
@@ -271,7 +312,7 @@ export function FicheCandidat({
               )}
             </div>
             <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {(c.zone || 'Emplacement en attente')}{c.createdAt ? ` · dossier ouvert le ${jour(c.createdAt)}` : ''}
+              {[c.createdAt ? `Dossier ouvert le ${jour(c.createdAt)}` : '', (c.source || '').trim()].filter(Boolean).join(' · ') || ' '}
             </div>
           </div>
           {c.phone ? <a href={`tel:${c.phone}`} style={{ ...ic, textDecoration: 'none' }}>📞 Appeler</a> : null}
@@ -282,7 +323,8 @@ export function FicheCandidat({
         {/* ---- La ligne, toujours visible : « où en est-on » ne se cherche pas ---- */}
         <div style={{ background: '#FBFAF7', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 18, flex: '0 0 auto' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <ParcoursLigne c={c} stages={stages} phases={phases} nomsPhases="toutes" onEtape={onVue ? (i) => onVue(i === ici ? null : i) : undefined} actif={vue} />
+            <ParcoursLigne c={c} stages={stages} phases={phases} nomsPhases="toutes" onEtape={onVue ? (i) => onVue(i === ici ? null : i) : undefined} actif={vue}
+              dates={(i) => (i < ici || (clos && abouti)) ? jjmm(dateEtape(c, i)) : (i === ici && !clos ? 'en cours' : '')} />
             {/* Les étapes franchies étaient cliquables depuis toujours, mais
                 rien ne le disait : l'info-bulle ne se découvre qu'en passant
                 dessus, donc jamais. On l'écrit. */}
@@ -308,7 +350,7 @@ export function FicheCandidat({
 
         {/* ---- Deux colonnes : le permanent à gauche, le travail à droite ---- */}
         <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-          <div style={{ flex: '0 0 262px', borderRight: '1px solid ' + BD, background: '#FBFAF7', padding: '18px 20px', overflowY: 'auto' }}>
+          <div style={{ flex: '0 0 292px', borderRight: '1px solid ' + BD, background: '#FBFAF7', padding: '18px 20px', overflowY: 'auto' }}>
             <p style={lb}>Coordonnées</p>
             <Ligne icone="📞" texte={c.phone || '—'} />
             <Ligne icone="✉️" texte={c.email || '—'} />
@@ -318,6 +360,14 @@ export function FicheCandidat({
                 style={{ border: 'none', background: 'none', padding: '4px 0 0', fontSize: '12px', fontWeight: 600, color: ACCENT, cursor: 'pointer', fontFamily: FONT }}>
                 Modifier le profil ›
               </button>
+            )}
+            {(cases.length > 0 || delai) && (
+              <>
+                <div style={{ height: 1, background: BD, margin: '16px 0' }} />
+                <CarteACocher key={c.name + '|' + vueIdx} cases={cases} onCase={clos ? undefined : onCase} delai={delai}
+                  no={vueIdx + 1} nom={etape?.name ?? ''} busy={busy}
+                  onRdv={onRdv} onRenvoyer={onRenvoyer} onEcrire={onEcrire} />
+              </>
             )}
             <div style={{ height: 1, background: BD, margin: '16px 0' }} />
             <p style={lb}>Arrivée</p>
@@ -694,6 +744,133 @@ export function FicheCandidat({
             )}
         </div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * « À cocher » — la feuille du parcours du client (oct. 2026) : pour l'étape
+ * consultée, ce qu'il faut avoir fait. Ce que le CRM sait déjà se coche tout
+ * seul (« auto ») ; le reste se coche ici, et garde sa date et son auteur.
+ * Une case « requise » grise « Valider l'étape » tant qu'elle ne l'est pas ;
+ * le délai minimum aussi, jusqu'à sa date.
+ */
+function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, onEcrire }: {
+  cases: CaseEtape[]; onCase?: (k: string, a: ActionCase) => void; delai: DelaiEtape | null
+  no: number; nom: string; busy?: boolean
+  onRdv: () => void; onRenvoyer: () => void; onEcrire: () => void
+}) {
+  const [ouvert, setOuvert] = useState<{ k: string; mode: 'mot' | 'resume' | 'montant' } | null>(null)
+  const [texte, setTexte] = useState('')
+  const [jourM, setJourM] = useState('')
+  const [corrige, setCorrige] = useState(false)
+  const [jourD, setJourD] = useState('')
+  const faites = cases.filter((x) => x.fait).length
+  const auj = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` }
+  const ouvrir = (k: string, mode: 'mot' | 'resume' | 'montant') => { setOuvert({ k, mode }); setTexte(''); setJourM(auj()) }
+  const fermer = () => { setOuvert(null); setTexte(''); setJourM('') }
+  const btn = (couleur?: string): React.CSSProperties => ({ border: '1px solid ' + (couleur ? couleur + '55' : 'rgba(35,34,32,.16)'), background: '#fff', color: couleur ?? '#5C5950', borderRadius: 999, padding: '4px 10px', fontSize: '11.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' })
+  const pastille = (txt: string, fond: string, encre: string) => (
+    <span style={{ fontSize: '9px', fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: encre, background: fond, borderRadius: 4, padding: '1px 5px', marginLeft: 5, verticalAlign: 1 }}>{txt}</span>
+  )
+  const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '7px 9px', background: '#fff' }
+  const saisie = (x: CaseEtape) => {
+    if (!ouvert || ouvert.k !== x.k || !onCase) return null
+    const valider = () => {
+      const v = texte.trim()
+      if (ouvert.mode === 'resume') { if (!v) return; onCase(x.k, { type: 'resume', texte: v }) }
+      else if (ouvert.mode === 'montant') { if (!jourM) return; onCase(x.k, { type: 'cocher', at: jourM + ' 12:00:00', ...(v ? { valeur: v } : {}) }) }
+      else onCase(x.k, { type: 'cocher', ...(v ? { mot: v } : {}) })
+      fermer()
+    }
+    return (
+      <div style={{ marginTop: 7, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {ouvert.mode === 'montant' && <input type="date" value={jourM} onChange={(e) => setJourM(e.target.value)} style={champ} />}
+        {ouvert.mode === 'resume'
+          ? <textarea autoFocus rows={4} value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Ce qui s'est dit, l'impression laissée, la suite…" style={{ ...champ, resize: 'vertical' }} />
+          : <input autoFocus value={texte} onChange={(e) => setTexte(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') valider() }}
+              placeholder={ouvert.mode === 'montant' ? 'Montant (facultatif) — ex. 25 000 €' : 'Un mot (facultatif)'} style={champ} />}
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button onClick={fermer} style={btn()}>Annuler</button>
+          <button onClick={valider} disabled={busy || (ouvert.mode === 'resume' && !texte.trim()) || (ouvert.mode === 'montant' && !jourM)}
+            style={{ ...btn(), flex: 1, border: 'none', background: VERT, color: '#fff' }}>{ouvert.mode === 'resume' ? 'Ranger dans le fil' : 'Cocher'}</button>
+        </div>
+      </div>
+    )
+  }
+  const actions = (x: CaseEtape) => {
+    if (!onCase || x.fait || (ouvert && ouvert.k === x.k)) return null
+    const main = <button onClick={() => onCase(x.k, { type: 'cocher' })} disabled={busy} style={btn()} title="Cocher à la main (fait autrement)">✓ Fait</button>
+    let b: React.ReactNode
+    switch (x.type) {
+      case 'mail': b = <><button onClick={onRenvoyer} disabled={busy} style={btn(ACCENT)}>↻ Envoyer l'e-mail</button>{main}</>; break
+      case 'rdv': b = <><button onClick={onRdv} disabled={busy} style={btn(ACCENT)}>📅 Planifier</button>{main}</>; break
+      case 'presence': b = <><button onClick={() => onCase(x.k, { type: 'presence', valeur: 'present' })} disabled={busy} style={btn(VERT)}>✓ Présent</button>
+        <button onClick={() => onCase(x.k, { type: 'presence', valeur: 'absent' })} disabled={busy} style={btn('#9B2C2C')}>Annulé</button></>; break
+      case 'resume': b = <button onClick={() => ouvrir(x.k, 'resume')} disabled={busy} style={btn(ACCENT)}>✎ Rédiger le résumé</button>; break
+      case 'remis': b = <><button onClick={() => onCase(x.k, { type: 'cocher' })} disabled={busy} style={btn(VERT)}>✓ Remis</button><button onClick={onEcrire} disabled={busy} style={btn()}>✉️ Envoyer</button></>; break
+      case 'montant': b = <button onClick={() => ouvrir(x.k, 'montant')} disabled={busy} style={btn(ACCENT)}>Saisir la date{' '}et le montant</button>; break
+      case 'formulaire': case 'immersion': b = main; break
+      default: b = <><button onClick={() => onCase(x.k, { type: 'cocher' })} disabled={busy} style={btn(VERT)}>✓ Cocher</button><button onClick={() => ouvrir(x.k, 'mot')} disabled={busy} style={btn()}>+ un mot</button></>
+    }
+    return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>{b}</div>
+  }
+  return (
+    <div style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, overflow: 'hidden', background: '#fff' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', background: '#F9EEF0', borderBottom: '1px solid rgba(141,29,44,.14)' }}>
+        <span style={{ flex: '0 0 auto', minWidth: 22, height: 20, borderRadius: 5, background: ACCENT, color: '#fff', fontSize: '11px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px' }}>{no}</span>
+        <b style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: ACCENT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={nom}>À cocher — {nom}</b>
+        {cases.length > 0 && <span style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 800, color: faites === cases.length ? VERT : ACCENT }}>{faites} / {cases.length}</span>}
+      </div>
+      {delai && (
+        <div style={{ padding: '10px 12px', borderBottom: cases.length ? '1px solid ' + BD : undefined, background: delai.restant != null && delai.restant <= 0 ? '#F4FAF5' : '#FFF8EC' }}>
+          <div style={{ fontSize: '12px', fontWeight: 700, color: '#232220' }}>⏳ {delai.regle}</div>
+          {delai.restant == null ? (
+            <div style={{ fontSize: '11.5px', color: '#9B2C2C', marginTop: 4, lineHeight: 1.45 }}>Date de départ inconnue (dossier d'avant) : saisissez-la pour pouvoir valider.</div>
+          ) : (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '11.5px', marginTop: 4 }}>
+                <span style={{ color: '#5C5950' }}>depuis le {delai.depuis}</span>
+                <b style={{ color: delai.restant <= 0 ? VERT : '#9A5418' }}>{delai.restant <= 0 ? '✓ écoulé' : `dès le ${delai.des}`}</b>
+              </div>
+              <div style={{ height: 7, borderRadius: 4, background: '#EEE9E1', overflow: 'hidden', margin: '6px 0 4px' }}>
+                <div style={{ height: '100%', width: `${Math.max(3, Math.min(100, delai.total > 0 ? (delai.ecoule / delai.total) * 100 : 100))}%`, background: delai.restant <= 0 ? VERT : '#E38A3C', borderRadius: 4 }} />
+              </div>
+              <div style={{ fontSize: '11px', color: '#8A847C' }}>{delai.restant <= 0 ? 'La validation est possible.' : `J+${delai.ecoule} · encore ${delai.restant} jour${delai.restant > 1 ? 's' : ''}`}</div>
+            </>
+          )}
+          {delai.onDepuis && onCase && (corrige || delai.restant == null ? (
+            <div style={{ display: 'flex', gap: 6, marginTop: 7 }}>
+              <input type="date" value={jourD} onChange={(e) => setJourD(e.target.value)} style={{ ...champ, flex: 1 }} />
+              <button disabled={!jourD} onClick={() => { delai.onDepuis!(jourD); setCorrige(false); setJourD('') }} style={{ ...btn(), border: 'none', background: jourD ? ACCENT : '#C7C1B6', color: '#fff' }}>OK</button>
+            </div>
+          ) : (
+            <button onClick={() => setCorrige(true)} style={{ border: 'none', background: 'none', padding: 0, marginTop: 5, fontSize: '11px', color: ACCENT, fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>✎ Corriger la date de départ</button>
+          ))}
+        </div>
+      )}
+      {cases.map((x, n) => (
+        <div key={x.k} style={{ display: 'grid', gridTemplateColumns: '18px 1fr auto', gap: 9, padding: '9px 12px', borderTop: n ? '1px solid ' + BD : undefined, alignItems: 'start' }}>
+          <span style={{ width: 18, height: 18, marginTop: 1, borderRadius: 5, boxSizing: 'border-box', border: '1.5px solid ' + (x.fait ? (x.valeur === 'absent' ? '#9B2C2C' : VERT) : '#CFC8BE'), background: x.fait ? (x.valeur === 'absent' ? '#9B2C2C' : VERT) : '#fff', color: '#fff', fontSize: '11px', fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {x.fait ? (x.valeur === 'absent' ? '✕' : '✓') : ''}
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '12.5px', fontWeight: 700, lineHeight: 1.35 }}>
+              {x.label}
+              {x.auto && x.fait && pastille('auto', '#E6F0E4', '#4E7A55')}
+              {x.requis && !x.fait && pastille('requis', '#F9EEF0', ACCENT)}
+            </div>
+            {x.detail && <div style={{ fontSize: '11px', marginTop: 2, lineHeight: 1.4, color: x.fait ? (x.valeur === 'absent' ? '#9B2C2C' : VERT) : '#8A847C', fontWeight: x.fait ? 600 : 400 }}>{x.detail}</div>}
+            {x.mot && <div style={{ fontSize: '11.5px', marginTop: 3, color: '#5C5950', fontStyle: 'italic', lineHeight: 1.4, overflowWrap: 'anywhere' }}>« {x.mot.length > 160 ? x.mot.slice(0, 157) + '…' : x.mot} »</div>}
+            {actions(x)}
+            {saisie(x)}
+          </div>
+          {x.fait && !x.auto && onCase && x.type !== 'resume' ? (
+            <button onClick={() => onCase(x.k, { type: 'decocher' })} disabled={busy} title="Décocher" aria-label={`Décocher « ${x.label} »`}
+              style={{ border: 'none', background: 'none', color: '#B8B2A8', fontSize: '12px', cursor: busy ? 'default' : 'pointer', padding: '0 2px', fontFamily: FONT }}>✕</button>
+          ) : <span />}
+        </div>
+      ))}
     </div>
   )
 }

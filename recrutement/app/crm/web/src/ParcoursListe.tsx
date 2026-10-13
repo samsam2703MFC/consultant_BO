@@ -6,11 +6,13 @@
  * un clic n'affiche plus que la section de ce lieu.
  *
  * Avant : une carte haute par candidat (bande de phase + 14 pastilles + phrase)
- * — six dossiers par écran. Ici, une ligne de ~50 px. Les TROIS phases restent
- * lisibles sur chaque ligne (client : « je dois voir les 3 étapes — précontrat,
- * contrat, formation ») : trois bandes nommées, la phase du dossier pleine, les
- * autres pâles (même habit que la fiche), et sous chacune ses étapes en
- * segments — vert franchi · ruby en cours · gris à venir.
+ * — six dossiers par écran. Ici, une ligne de ~50 px. La colonne Parcours est
+ * la GRILLE DU LIEU (client, oct. 2026, sa feuille « LIEU X ») : une case par
+ * étape — ✓ vert franchie · ruby en cours · vide à venir · ✕ arrêt — sous
+ * les phases nommées et les numéros d'étapes, repris en tête de chaque section
+ * dépliée. Les TROIS phases restent lisibles sur chaque ligne (client : « je
+ * dois voir les 3 étapes ») par un liseré à leur couleur, plein pour celle du
+ * dossier.
  *
  * « À traiter » n'est PAS rangé par lieu : c'est une file de travail, son ordre
  * (nouveaux, rappels, blocages, e-mails manquants) passe avant le lieu.
@@ -22,7 +24,7 @@
  */
 import { useState } from 'react'
 import type { Candidate, MotifATraiter, Phase, Stage } from './data'
-import { bouge, clamp, isSuccessClosure, phaseInk } from './data'
+import { bouge, clamp, isSuccessClosure, phaseInk, dateEtape, jjmm } from './data'
 
 const ACCENT = '#8D1D2C'
 const INK = '#232220'
@@ -81,40 +83,81 @@ function BarrePhases({ cands, phases }: { cands: Candidate[]; phases: Phase[] })
 }
 
 const VERT = '#1A6629'
-const GRIS = '#E9E4DB'
+
+/** Les phases du parcours, en blocs d'étapes contiguës [de, a[. */
+const blocsPhases = (phases: Phase[], N: number) => phases
+  .map((ph, k) => ({ ph, de: ph.start, a: Math.min(k + 1 < phases.length ? phases[k + 1].start : N, N) }))
+  .filter((b) => b.a > b.de)
+/** Une colonne par étape, même grille partout (en-tête, sections, lignes) :
+ *  les cases restent alignées sous leur numéro quelle que soit la largeur. */
+const grille = (N: number): React.CSSProperties => ({ display: 'grid', gridTemplateColumns: `repeat(${N}, minmax(0, 1fr))`, columnGap: 2 })
 
 /**
- * Le parcours en trois phases : une bande nommée par phase (pleine pour celle
- * du dossier, pâle sinon — l'habit de la fiche), ses étapes en segments
- * dessous. Une bande couvre exactement ses étapes. Sans phases réglées : les
- * segments seuls.
+ * La grille du lieu (client, oct. 2026 — sa feuille « LIEU X » : candidats en
+ * lignes, étapes en colonnes). Une case par étape : ✓ vert franchie, ruby en
+ * cours, vide à venir, ✕ là où le parcours s'est arrêté ; le survol donne la
+ * date. Les phases et les numéros coiffent les colonnes UNE fois (en-tête de
+ * la liste, et de chaque section dépliée) ; sous les cases, un liseré à la
+ * couleur de chaque phase — plein pour celle du dossier — garde les trois
+ * phases lisibles sur chaque ligne (client : « je dois voir les 3 étapes »).
  */
-function Avancement({ c, stages, phases }: { c: Candidate; stages: Stage[]; phases: Phase[] }) {
+function Grille({ c, stages, phases }: { c: Candidate; stages: Stage[]; phases: Phase[] }) {
   const N = stages.length
   const ici = clamp(c.stageIdx, N)
   const abouti = isSuccessClosure(c.closureReason)
-  const teinte = (k: number) => abouti ? VERT : c.closed ? GRIS : k < ici ? VERT : k === ici ? ACCENT : GRIS
-  const segments = (de: number, a: number) => (
-    <span style={{ display: 'flex', gap: 2 }}>
-      {Array.from({ length: a - de }, (_, j) => <span key={j} title={stages[de + j]?.name} style={{ flex: 1, height: 7, borderRadius: 2, background: teinte(de + j) }} />)}
+  const arret = c.closed && !abouti ? clamp(c.closedStageIdx ?? c.stageIdx, N) : -1
+  const etat = (k: number): 'fait' | 'ici' | 'stop' | 'reste' =>
+    abouti ? 'fait' : k === arret ? 'stop' : k < ici ? 'fait' : k === ici && !c.closed ? 'ici' : 'reste'
+  const vertCase = c.closed && !abouti ? '#9DBFA3' : VERT
+  const blocs = blocsPhases(phases, N)
+  return (
+    <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <span style={grille(N)}>
+        {stages.map((st, k) => {
+          const e = etat(k)
+          const d = e === 'fait' ? jjmm(dateEtape(c, k)) : ''
+          return (
+            <span key={k} title={`${k + 1}. ${st.name}${e === 'fait' ? (d ? ` — franchie le ${d}` : ' — franchie') : e === 'ici' ? ' — en cours' : e === 'stop' ? ' — parcours arrêté ici' : ''}`}
+              style={{ height: 16, borderRadius: 4, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 900, lineHeight: 1,
+                background: e === 'fait' ? vertCase : e === 'ici' ? ACCENT : '#fff',
+                border: '1.5px solid ' + (e === 'fait' ? vertCase : e === 'ici' ? ACCENT : e === 'stop' ? '#C9A9A9' : '#DDD6CC'),
+                color: e === 'stop' ? '#9B2C2C' : e === 'reste' ? '#B8B2A8' : '#fff' }}>
+              {e === 'fait' ? '✓' : e === 'stop' ? '✕' : <span className="crm-pl-sqn">{k + 1}</span>}
+            </span>
+          )
+        })}
+      </span>
+      {blocs.length > 0 && (
+        <span style={grille(N)}>
+          {blocs.map((b, k) => {
+            const dedans = abouti ? k === blocs.length - 1 : ici >= b.de && ici < b.a
+            return <span key={b.ph.name + k} title={b.ph.name} style={{ gridColumn: `${b.de + 1} / span ${b.a - b.de}`, height: 3, borderRadius: 2, background: b.ph.color, opacity: dedans && !c.closed ? 1 : 0.25 }} />
+          })}
+        </span>
+      )}
     </span>
   )
-  const blocs = phases.map((ph, k) => ({ ph, de: ph.start, a: Math.min(k + 1 < phases.length ? phases[k + 1].start : N, N) })).filter((b) => b.a > b.de)
-  if (!blocs.length) return segments(0, N)
+}
+
+/** En-tête de la grille : les phases nommées, puis le numéro de chaque étape. */
+function GrilleTete({ stages, phases }: { stages: Stage[]; phases: Phase[] }) {
+  const N = stages.length
+  const blocs = blocsPhases(phases, N)
   return (
-    <span style={{ display: 'flex', gap: 4 }}>
-      {blocs.map((b, k) => {
-        const dedans = abouti ? k === blocs.length - 1 : ici >= b.de && ici < b.a
-        return (
-          <span key={b.ph.name} style={{ flex: b.a - b.de, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <span style={{ position: 'relative', height: 15, borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-              <span style={{ position: 'absolute', inset: 0, background: b.ph.color, opacity: dedans ? 1 : 0.22 }} />
-              <span style={{ position: 'relative', fontSize: 8.5, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: dedans ? phaseInk(b.ph.color) : '#6B665E', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', padding: '0 4px' }}>{b.ph.name}</span>
+    <span style={{ display: 'flex', flexDirection: 'column', gap: 3, letterSpacing: 0, textTransform: 'none' }}>
+      {blocs.length > 0 && (
+        <span style={grille(N)}>
+          {blocs.map((b, k) => (
+            <span key={b.ph.name + k} title={`${b.ph.name} · étapes ${b.de + 1} à ${b.a}`}
+              style={{ gridColumn: `${b.de + 1} / span ${b.a - b.de}`, height: 14, borderRadius: 4, background: b.ph.color, color: phaseInk(b.ph.color), fontSize: 8.5, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', whiteSpace: 'nowrap', padding: '0 3px' }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.ph.name}</span>
             </span>
-            {segments(b.de, b.a)}
-          </span>
-        )
-      })}
+          ))}
+        </span>
+      )}
+      <span style={grille(N)}>
+        {stages.map((st, k) => <span key={k} title={st.name} style={{ textAlign: 'center', fontSize: 9.5, fontWeight: 800, color: MUT }}>{k + 1}</span>)}
+      </span>
     </span>
   )
 }
@@ -145,8 +188,8 @@ function Ligne({ l, p }: { l: LigneParcours; p: Props }) {
         <span style={{ flex: '0 0 auto', width: 46, textAlign: 'center', fontSize: 11, fontWeight: 700, background: col, color: phaseInk(col), borderRadius: 6, padding: '3px 0' }}>{i + 1}/{N}</span>
         <span style={{ fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.stages[i]?.name}</span>
       </span>
-      <span className="crm-pl-barre" title={`Étape ${i + 1} sur ${N} — ${p.stages[i]?.name ?? ''}`} style={{ flex: '0 0 auto', width: 252 }}>
-        <Avancement c={c} stages={p.stages} phases={p.phases} />
+      <span className="crm-pl-barre" style={{ flex: '0 0 auto', width: 252 }}>
+        <Grille c={c} stages={p.stages} phases={p.phases} />
       </span>
       <span className="crm-pl-imm" title="Jours sans mouvement" style={{ flex: '0 0 auto', width: 56, textAlign: 'right', fontSize: 12, color: j != null && j > 14 && !c.closed ? '#B4690E' : '#5C5950' }}>{c.closed || j == null ? '—' : j <= 1 ? "auj." : `${j} j`}</span>
       <span className="crm-pl-rappel" title={r ? r.reason : undefined} style={{ flex: '0 0 auto', width: 118, textAlign: 'right', fontSize: 11.5, whiteSpace: 'nowrap', fontWeight: r ? 600 : 400, color: !r ? '#C7C1B6' : retard ? '#9B2C2C' : '#5C5950' }}>
@@ -170,7 +213,7 @@ export function ListeParcours(p: Props) {
       <span style={{ ...th, width: 80, textAlign: 'center' }}>Formulaire</span>
       <span style={{ ...th, width: 70, textAlign: 'center' }}>Fraîcheur</span>
       <span style={{ ...th, flex: '1 1 190px' }}>Étape</span>
-      <span style={{ ...th, width: 252 }}>Parcours</span>
+      <span style={{ ...th, width: 252 }}><GrilleTete stages={p.stages} phases={p.phases} /></span>
       <span style={{ ...th, width: 56, textAlign: 'right' }}>Immobile</span>
       <span style={{ ...th, width: 118, textAlign: 'right' }}>Rappel</span>
     </div>
@@ -262,6 +305,18 @@ export function ListeParcours(p: Props) {
                   )}
                 </span>
               </div>
+              {/* La grille du lieu : les numéros d'étapes repris en tête de la
+                  section dépliée — l'en-tête de la liste est loin dès qu'on
+                  descend de quelques lieux. */}
+              {ouvert && !seul && (
+                <div className="crm-pl-gtete" aria-hidden style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '6px 16px 5px', borderTop: `1px solid ${LIGNE}`, background: '#FDFCFA' }}>
+                  <span style={{ flex: '1 1 180px' }} />
+                  <span style={{ flex: '0 0 auto', width: 84 + 80 + 70 + 28 }} />
+                  <span style={{ flex: '1 1 190px' }} />
+                  <span style={{ flex: '0 0 auto', width: 252 }}><GrilleTete stages={p.stages} phases={p.phases} /></span>
+                  <span style={{ flex: '0 0 auto', width: 56 + 118 + 14 }} />
+                </div>
+              )}
               {ouvert && g.lignes.map((l) => <Ligne key={l.idx} l={l} p={p} />)}
             </div>
           )
