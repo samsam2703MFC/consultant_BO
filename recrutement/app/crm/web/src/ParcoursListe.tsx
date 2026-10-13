@@ -34,8 +34,13 @@ export type LigneParcours = { c: Candidate; idx: number; motif: MotifATraiter | 
 
 type Props = {
   lignes: LigneParcours[]
-  /** Ranger par emplacement (faux pour « À traiter » : l'ordre des motifs prime). */
+  /** Ranger en sections (faux pour « À traiter » : l'ordre des motifs prime). */
   grouper: boolean
+  /** Sections par EMPLACEMENT (défaut) ou par ÉTAPE, tous magasins confondus
+   *  (client, oct. 2026 : « un toggle, un tri par étape, tout magasin confondu »). */
+  rangement?: 'lieu' | 'etape'
+  /** À gauche de « Tout déplier » : le choix « Ranger par ». */
+  outils?: React.ReactNode
   lieuDe: (c: Candidate) => { k: string; label: string }
   stages: Stage[]; phases: Phase[]; horloge: number
   onOuvrir: (idx: number) => void
@@ -173,27 +178,38 @@ export function ListeParcours(p: Props) {
   const carte: React.CSSProperties = { background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 14, overflow: 'hidden' }
   if (!p.grouper) return <div style={carte}>{tete}{p.lignes.map((l) => <Ligne key={l.idx} l={l} p={p} />)}</div>
 
-  // Mêmes lieux, même clé et même ordre que les badges du dessus : alphabétique,
-  // « Sans lieu » en dernier. L'ordre de tri choisi vaut à l'intérieur de chaque lieu.
-  const groupes = new Map<string, { label: string; lignes: LigneParcours[] }>()
+  // Par EMPLACEMENT : mêmes lieux, même clé et même ordre que les badges du
+  // dessus — alphabétique, « Sans lieu » en dernier. Par ÉTAPE : une section
+  // par étape, dans l'ordre du parcours, tous magasins confondus (le lieu reste
+  // dans le sous-titre de chaque ligne). L'ordre de tri choisi vaut à
+  // l'intérieur de chaque section.
+  const parEtape = p.rangement === 'etape'
+  const N = p.stages.length
+  const groupes = new Map<string, { label: string; lignes: LigneParcours[]; etape?: number }>()
   for (const l of p.lignes) {
-    const { k, label } = p.lieuDe(l.c)
-    const g = groupes.get(k) ?? { label, lignes: [] }
+    const i = clamp(l.c.stageIdx, N)
+    const { k, label } = parEtape ? { k: `e:${i}`, label: `Étape ${i + 1} · ${p.stages[i]?.name ?? ''}` } : p.lieuDe(l.c)
+    const g = groupes.get(k) ?? { label, lignes: [], ...(parEtape ? { etape: i } : {}) }
     g.lignes.push(l)
     groupes.set(k, g)
   }
-  const liste = [...groupes.entries()].sort(([ka, a], [kb, b]) => Number(ka === SANS_LIEU) - Number(kb === SANS_LIEU) || a.label.localeCompare(b.label, 'fr'))
+  const liste = [...groupes.entries()].sort(([ka, a], [kb, b]) => parEtape
+    ? (a.etape ?? 0) - (b.etape ?? 0)
+    : Number(ka === SANS_LIEU) - Number(kb === SANS_LIEU) || a.label.localeCompare(b.label, 'fr'))
   const seul = liste.length === 1
   const toutReplie = !seul && !liste.some(([k]) => deplies.has(k))
   const basculer = (k: string) => setDeplies((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
   return (
     <div>
-      {!seul && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-          <button type="button" onClick={() => setDeplies(toutReplie ? new Set(liste.map(([k]) => k)) : new Set())}
-            style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-            {toutReplie ? '▾ Tout déplier' : '▴ Tout replier'}
-          </button>
+      {(!seul || p.outils) && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+          {p.outils ?? <span />}
+          {!seul && (
+            <button type="button" onClick={() => setDeplies(toutReplie ? new Set(liste.map(([k]) => k)) : new Set())}
+              style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              {toutReplie ? '▾ Tout déplier' : '▴ Tout replier'}
+            </button>
+          )}
         </div>
       )}
       <div style={carte}>
@@ -213,10 +229,19 @@ export function ListeParcours(p: Props) {
                 onClick={() => basculer(k)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculer(k) } }}
                 style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderTop: `1px solid ${LIGNE}`, background: ouvert ? '#F6F3EE' : '#FBF9F5', cursor: seul ? 'default' : 'pointer' }}>
                 <span aria-hidden style={{ flex: '0 0 auto', width: 14, color: MUT, transform: ouvert ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }}>▸</span>
-                <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 13.5, fontWeight: 700, color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: k === SANS_LIEU ? 'italic' : undefined }}>{g.label}</span>
+                {g.etape != null ? (() => {
+                  // Section d'étape : le badge « 3/14 » à la couleur de sa phase, puis le nom.
+                  const col = phaseDe(g.etape, p.phases)?.color ?? ACCENT
+                  return (
+                    <span style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ flex: '0 0 auto', width: 46, textAlign: 'center', fontSize: 11, fontWeight: 700, background: col, color: phaseInk(col), borderRadius: 6, padding: '3px 0' }}>{g.etape + 1}/{N}</span>
+                      <span style={{ minWidth: 0, fontSize: 13.5, fontWeight: 700, color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.stages[g.etape]?.name}</span>
+                    </span>
+                  )
+                })() : <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 13.5, fontWeight: 700, color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: k === SANS_LIEU ? 'italic' : undefined }}>{g.label}</span>}
                 {/* Colonnes FIXES, vides quand il n'y a rien : les compteurs restent alignés d'un lieu à l'autre. */}
                 <span className={nouveaux ? 'crm-pl-gnouv' : 'crm-pl-vide'} style={{ flex: '0 0 auto', width: 96, display: 'inline-flex', justifyContent: 'center' }}>
-                  {nouveaux > 0 && <span title={`${nouveaux} dossier${nouveaux > 1 ? 's' : ''} nouveau${nouveaux > 1 ? 'x' : ''} dans ce lieu (encore à la 1re étape, arrivé${nouveaux > 1 ? 's' : ''} il y a moins de 7 jours)`}
+                  {nouveaux > 0 && <span title={`${nouveaux} dossier${nouveaux > 1 ? 's' : ''} nouveau${nouveaux > 1 ? 'x' : ''} dans cette section (encore à la 1re étape, arrivé${nouveaux > 1 ? 's' : ''} il y a moins de 7 jours)`}
                     style={{ width: '100%', height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 5, background: '#E38A3C', color: '#fff', fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap' }}><span className="crm-pl-long">{nouveaux} nouveau{nouveaux > 1 ? 'x' : ''}</span><span className="crm-pl-court">+{nouveaux}</span></span>}
                 </span>
                 <span className={formsNeufs ? 'crm-pl-gform' : 'crm-pl-vide'} style={{ flex: '0 0 auto', width: 56, display: 'inline-flex', justifyContent: 'center' }}>
@@ -232,7 +257,7 @@ export function ListeParcours(p: Props) {
                 <span className="crm-pl-gecr" style={{ flex: '0 0 auto', width: 118, textAlign: 'right' }}>
                   {ouvertes.length > 0 && k !== SANS_LIEU && (
                     <button type="button" onClick={(e) => { e.stopPropagation(); p.onEcrire(g.label, ouvertes) }}
-                      title={`E-mail ou SMS aux ${ouvertes.length} dossiers ouverts de ${g.label} affichés ici — les sans-adresse sont nommés avant l'envoi.`}
+                      title={`E-mail ou SMS aux ${ouvertes.length} dossiers ouverts ${parEtape ? 'à l’' : 'de '}${g.label} affichés ici — les sans-adresse sont nommés avant l'envoi.`}
                       style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>✉ <span className="crm-pl-long">Écrire aux </span>{ouvertes.length}</button>
                   )}
                 </span>

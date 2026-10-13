@@ -1804,6 +1804,10 @@ export default function App() {
   }, [reminders])
   /** Tri de la liste : par immobilité (défaut), par date de rappel, ou par lieu. */
   const [triCle, setTriCle] = useState<'mouvement' | 'rappel'>('mouvement')
+  // Sections du Parcours : par emplacement (défaut) ou par étape, tous magasins
+  // confondus (client, oct. 2026). Retenu sur ce poste.
+  const [rangement, setRangementEtat] = useState<'lieu' | 'etape'>(() => { try { return localStorage.getItem('atelierby.crm.parcoursRangement') === 'etape' ? 'etape' : 'lieu' } catch { return 'lieu' } })
+  const setRangement = (r: 'lieu' | 'etape') => { setRangementEtat(r); try { localStorage.setItem('atelierby.crm.parcoursRangement', r) } catch { /* stockage indisponible : le choix vaut pour cette session */ } }
   /** Périmètre de la liste : ce qui attend un geste (ex-Accueil), ce qu'on
    *  travaille, ce qui dort, tout l'ouvert, ou les dossiers arrêtés
    *  (ex-Archives). */
@@ -2106,8 +2110,8 @@ export default function App() {
                 <div>
                   <p style={eyebrow}>Candidats</p>
                   <h1 style={h1}>{lignes.length} {portee === 'atraiter' ? (lignes.length > 1 ? 'dossiers à traiter' : 'dossier à traiter') : portee === 'dormants' ? (lignes.length > 1 ? 'dossiers dormants' : 'dossier dormant') : portee === 'arretes' ? (lignes.length > 1 ? 'dossiers arrêtés' : 'dossier arrêté') : portee === 'tous' ? 'parcours' : 'parcours en cours'}</h1>
-                  <p style={{ fontSize: '13px', color: '#8A847C', margin: '6px 0 0', lineHeight: 1.6 }}>
-                    Une ligne = un parcours, rangés par emplacement. Cliquez une ligne pour ouvrir la fiche.
+                  <p style={{ fontSize: '13px', color: '#8A847C', margin: '6px 0 0', lineHeight: 1.6, maxWidth: '58ch' }}>
+                    Une ligne = un parcours, rangés par {rangement === 'etape' ? 'étape, tous emplacements confondus' : 'emplacement'}. Cliquez une ligne pour ouvrir la fiche.
                   </p>
                   {/* Le périmètre AVANT le tri : sur dix contacts, huit ne
                       donnent jamais suite. Les garder dans la même liste que
@@ -2259,7 +2263,18 @@ export default function App() {
                   badges au-dessus »). Les cellules gardent leurs règles
                   d'ici : motif « À traiter » (même horloge), questionnaire,
                   fraîcheur. « À traiter » reste une file, sans sections. */}
-              <ListeParcours lignes={lignes} grouper={portee !== 'atraiter'} lieuDe={lieuDe}
+              <ListeParcours lignes={lignes} grouper={portee !== 'atraiter'} rangement={rangement} lieuDe={lieuDe}
+                // Ranger : par emplacement (sections de lieu) ou par étape, tous
+                // magasins confondus — sur la ligne de la liste, à gauche de « Tout déplier ».
+                outils={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                        <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Ranger par</span>
+                        <span role="radiogroup" aria-label="Ranger le Parcours par" style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 9, padding: 3, gap: 2, }}>
+                          {([['lieu', '📍 Lieu', 'Une section par emplacement — dépliez celui que vous travaillez.'], ['etape', '🪜 Étape', 'Une section par étape du parcours, tous magasins confondus — le lieu reste sous chaque nom.']] as const).map(([k, lbl, aide]) => (
+                            <button key={k} type="button" role="radio" aria-checked={rangement === k} onClick={() => setRangement(k)} title={aide}
+                              style={{ border: 'none', borderRadius: 7, padding: '4px 10px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: rangement === k ? '#fff' : 'transparent', color: rangement === k ? '#232220' : '#8A847C', boxShadow: rangement === k ? '0 1px 2px rgba(35,34,32,.14)' : 'none' }}>{lbl}</button>
+                          ))}
+                        </span>
+                </span>}
                 stages={s.stages} phases={phases} horloge={horloge}
                 onOuvrir={(i) => ouvrirParcours(i)}
                 onEcrire={(titre, fiches) => setGroupe({ titre, fiches })}

@@ -307,6 +307,15 @@
   ouvre celui qu'on travaille), « Tout déplier / Tout replier » ; un lieu choisi
   par son badge (section seule) s'ouvre de lui-même. Les badges de lieu au-dessus
   restent le filtre (sélection rapide : un clic = cette section seule).
+  **« Ranger par 📍 Lieu · 🪜 Étape »** (client, oct. 2026 : « un toggle, un tri
+  par étape, tout magasin confondu ») sur la ligne de « Tout déplier »
+  (prop `outils`) : en Étape, une section par étape dans l'ordre du parcours
+  (badge « 3/14 » à la couleur de la phase + nom ; mêmes compteurs nouveaux /
+  📝 / 💬, même « ✉ Écrire aux N »), tous emplacements confondus — le lieu
+  reste en sous-titre de chaque ligne ; le filtre Lieu et le tri valent
+  toujours. Prop `rangement` de `ListeParcours`, choix retenu sur le poste
+  (`localStorage` `atelierby.crm.parcoursRangement`) ; la phrase sous le titre
+  le dit.
   **« À traiter » n'a pas de sections** : c'est une file, l'ordre des motifs
   passe avant le lieu. Sous 900 px (`.crm-pl-*`, `styles.css`) : en-tête de
   colonnes masqué, ligne repliée — nom, motif, questionnaire, fraîcheur en
