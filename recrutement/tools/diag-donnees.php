@@ -64,6 +64,8 @@ try {
     }
     $f = $pdo->query("SELECT svalue FROM crm_settings WHERE skey = 'jalons_feuille_2026_10'")->fetchColumn();
     echo '  reprise jalons_feuille_2026_10 : ' . ($f === '1' ? 'faite' : 'pas encore') . "\n";
+    $f = $pdo->query("SELECT svalue FROM crm_settings WHERE skey = 'nouveau_raz_2026_10'")->fetchColumn();
+    echo '  badge « Nouveau » remis à zéro (nouveau_raz_2026_10) : ' . ($f === '1' ? 'fait' : 'pas encore') . "\n";
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
 
 echo "\n— Les 12 dernières fiches (par id) —\n";

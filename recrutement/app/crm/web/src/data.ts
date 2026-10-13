@@ -132,6 +132,9 @@ export type Candidate = {
   leadAt?: string
   /** Premier e-mail réellement parti vers lui (serveur, lecture seule) : il n'est plus « Nouveau ». */
   premierMailAt?: string
+  /** Badge « Nouveau » retiré d'un bloc à cette date (serveur, lecture seule ;
+   *  client, oct. 2026 : « retire tout le badge Nouveau, one shot »). */
+  nouveauRetire?: string
   /** Réponses SMS pas encore lues (serveur, lecture seule) : nombre, dernier texte, date. */
   smsNonLu?: { n: number; texte: string; at: string } | null
   autoArchived?: boolean
@@ -606,6 +609,10 @@ export function estNouveauDossier(c: Candidate, now = Date.now()): boolean {
   // Client : « une fois que le premier mail a été envoyé (étape 1 — Dossier
   // reçu), il n'est plus nouveau ». L'accusé automatique compte aussi.
   if ((c.premierMailAt ?? '').trim()) return false
+  // Retiré d'un bloc (une fois) : seule une arrivée POSTÉRIEURE le rallume —
+  // nouvelle fiche, ou nouvelle demande qui avance lead_at.
+  const retire = quandMs(c.nouveauRetire)
+  if (Number.isFinite(retire) && !(arriveeDossier(c) > retire)) return false
   const cree = quandMs(c.createdAt)
   if (Number.isFinite(cree) && now - cree < 24 * 3600_000) return true
   const arrive = arriveeDossier(c)

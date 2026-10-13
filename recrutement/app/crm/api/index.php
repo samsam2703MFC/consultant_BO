@@ -6966,6 +6966,10 @@ function ensure_crm_marketing_schema(): void
         'lang'        => "ADD COLUMN lang        CHAR(2)     NOT NULL DEFAULT 'fr'",
         // La feuille du parcours : date de validation de chaque étape (JSON
         // {idx: date}) et cases cochées à la main ({idx: {clé: {at, par…}}}).
+        // « Nouveau » retiré d'un bloc (client, oct. 2026) : une fiche dont
+        // l'arrivée est antérieure à cette date ne porte plus le badge abricot.
+        // Serveur seul : jamais dans write_state, donc jamais effacée.
+        'nouveau_retire' => 'ADD COLUMN nouveau_retire DATETIME NULL',
         'stage_dates' => 'ADD COLUMN stage_dates TEXT NULL',
         'jalons_etat' => 'ADD COLUMN jalons_etat MEDIUMTEXT NULL',
     ];
@@ -8727,6 +8731,29 @@ function crm_jalons_feuille_2026_10(): void
         if ($n) { audit_log('jalons_feuille_2026_10', 'stage', "$n étape(s) : cases de la feuille du parcours", null); crm_bump_state_rev(); }
         setting_put('jalons_feuille_2026_10', '1');
     } catch (Throwable $e) { error_log('jalons_feuille_2026_10: ' . $e->getMessage()); }
+}
+
+/**
+ * Badge abricot « Nouveau » retiré de TOUS les dossiers, une fois (client,
+ * oct. 2026 : « retire tout le badge Nouveau, one shot — on a moitié importé,
+ * moitié enregistré à la main ») : les fiches importées en silence et celles
+ * encodées à la main n'avaient reçu aucun e-mail et s'affichaient toutes
+ * « Nouveau ». Chaque fiche existante reçoit `nouveau_retire` ; un lead arrivé
+ * APRÈS (nouvelle fiche, ou nouvelle demande qui avance lead_at) le reprend
+ * jusqu'à son premier e-mail. Le motif « À appeler » n'est pas touché.
+ */
+function crm_nouveau_raz_2026_10(): void
+{
+    try {
+        if (setting('nouveau_raz_2026_10') === '1') return;
+        // Jamais avant l'arrivée de la fiche elle-même : une heure du navigateur
+        // en avance sur celle de la base ne doit pas laisser passer un dossier.
+        $n = db()->exec('UPDATE crm_candidates SET nouveau_retire = GREATEST(NOW(), COALESCE(lead_at, NOW()), COALESCE(created_at, NOW()))
+                         WHERE nouveau_retire IS NULL');
+        audit_log('nouveau_raz_2026_10', 'candidate', "badge « Nouveau » retiré de $n fiche(s)", null);
+        if ($n) crm_bump_state_rev();
+        setting_put('nouveau_raz_2026_10', '1');
+    } catch (Throwable $e) { error_log('nouveau_raz_2026_10: ' . $e->getMessage()); }
 }
 
 /** Province belge d'après le code postal (déterministe, aucune API). */
@@ -13385,6 +13412,7 @@ function read_state(): array
     // révision : la reprise l'avance, la réponse doit porter la nouvelle.
     crm_ensure_stage_appt_date();
     crm_jalons_feuille_2026_10();
+    crm_nouveau_raz_2026_10();
     $rev = (int) (setting('state_rev') ?? 0);
     $seen = (int) (setting('state_seen') ?? 0);
     $pdo = db();
@@ -13559,6 +13587,8 @@ function read_state(): array
             'leadAt'         => (string) ($c['lead_at'] ?? ''),
             // Premier e-mail parti vers lui (vide = aucun) — lu, jamais écrit.
             'premierMailAt'  => $premierMail[(string) $c['name']] ?? '',
+            // Badge « Nouveau » retiré d'un bloc à cette date (vide = jamais) — lu, jamais écrit.
+            'nouveauRetire'  => (string) ($c['nouveau_retire'] ?? ''),
             // Réponses SMS pas encore lues (null = aucune) — lu, jamais écrit.
             'smsNonLu'       => $smsNonLu[(string) $c['name']] ?? null,
             'autoArchived'   => (int) ($c['auto_archived'] ?? 0) === 1,

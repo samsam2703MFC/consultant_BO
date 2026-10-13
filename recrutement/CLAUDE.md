@@ -34,6 +34,16 @@
   le pose aussi lui-même dès qu'un e-mail d'étape ou un message libre part
   (`marquerMailParti`) — l'envoi n'avance pas la révision de l'état. Ce n'est
   pas le motif « À appeler » de « À traiter ».
+- **Remis à zéro UNE fois** (client, oct. 2026 : « retire tout le badge
+  Nouveau, one shot — on a moitié importé, moitié enregistré à la main ») :
+  `crm_nouveau_raz_2026_10()` (drapeau `nouveau_raz_2026_10`, appelée par
+  `read_state` avant la révision) pose `crm_candidates.nouveau_retire` sur
+  TOUTES les fiches existantes (jamais avant leur propre arrivée, `GREATEST`).
+  Colonne serveur seule (hors `write_state`), lue en `nouveauRetire` ;
+  `estNouveauDossier` : une fiche dont l'arrivée (`lead_at`, sinon
+  `created_at`) n'est pas POSTÉRIEURE à cette date n'est plus « Nouveau ». Une
+  fiche créée ensuite (NULL) ou une nouvelle demande (lead_at avancé) le
+  reprend jusqu'à son premier e-mail. « À appeler » n'est pas touché.
 - **Visible sections repliées** (client : « je dois avoir le badge Nouveau
   au-dessus, sinon il est invisible quand les emplacements sont repliés ») :
   l'en-tête de chaque lieu compte ses dossiers « N nouveaux » (abricot, colonne
