@@ -68,6 +68,43 @@ try {
     echo '  badge « Nouveau » remis à zéro (nouveau_raz_2026_10) : ' . ($f === '1' ? 'fait' : 'pas encore') . "\n";
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
 
+// « Ont-ils répondu au formulaire ? » — par étape : le questionnaire relié,
+// combien de dossiers ouverts y sont, combien l'ont rempli, combien ont
+// répondu par e-mail après le premier envoi. Comptes seulement.
+echo "\n— Questionnaires par étape et réponses (dossiers ouverts) —\n";
+try {
+    $mods = [];
+    foreach ($pdo->query("SELECT stage_idx, title, config, enabled, required FROM crm_stage_modules WHERE module_key = 'questionnaire' ORDER BY stage_idx, position") as $m) {
+        $fid = (int) ((json_decode((string) $m['config'], true) ?: [])['formId'] ?? 0);
+        $mods[(int) $m['stage_idx']][] = ['fid' => $fid, 'titre' => (string) $m['title'], 'on' => (int) $m['enabled'], 'req' => (int) $m['required']];
+    }
+    $forms = [];
+    foreach ($pdo->query('SELECT id, name FROM crm_forms') as $f) $forms[(int) $f['id']] = (string) $f['name'];
+    $rep = [];   // email|formId
+    foreach ($pdo->query('SELECT DISTINCT LOWER(email) AS e, form_id FROM crm_form_answers') as $r) $rep[$r['e'] . '|' . $r['form_id']] = true;
+    $repAny = [];
+    foreach ($rep as $k => $_) $repAny[substr($k, 0, strrpos($k, '|'))] = true;
+    $entrants = [];
+    foreach ($pdo->query("SELECT prospect, COUNT(*) n FROM crm_messages WHERE direction = 'entrant' AND channel = 'email' AND prospect IS NOT NULL GROUP BY prospect") as $r) $entrants[(string) $r['prospect']] = (int) $r['n'];
+    $parEtape = [];
+    foreach ($pdo->query('SELECT name, email, stage_idx FROM crm_candidates WHERE closed = 0') as $c) {
+        $i = (int) $c['stage_idx']; $e = strtolower(trim((string) $c['email']));
+        $parEtape[$i]['n'] = ($parEtape[$i]['n'] ?? 0) + 1;
+        if ($e !== '' && isset($repAny[$e])) $parEtape[$i]['form'] = ($parEtape[$i]['form'] ?? 0) + 1;
+        if (isset($entrants[(string) $c['name']])) $parEtape[$i]['mail'] = ($parEtape[$i]['mail'] ?? 0) + 1;
+    }
+    foreach ($pdo->query('SELECT position, name FROM crm_stages ORDER BY position') as $s) {
+        $i = (int) $s['position'];
+        $q = array_map(fn ($m) => "#{$m['fid']} « " . mb_substr($forms[$m['fid']] ?? $m['titre'], 0, 30) . ' »' . ($m['on'] ? '' : ' (éteint)') . ($m['req'] ? ' requis' : ''), $mods[$i] ?? []);
+        printf("  %2d. %-26s %3d ouverts · formulaire rempli %3d · e-mail reçu %3d · %s\n", $i + 1, mb_substr((string) $s['name'], 0, 26),
+            $parEtape[$i]['n'] ?? 0, $parEtape[$i]['form'] ?? 0, $parEtape[$i]['mail'] ?? 0, $q ? implode(', ', $q) : 'aucun questionnaire relié');
+    }
+    foreach ($forms as $id => $nom) {
+        $n = 0; foreach ($rep as $k => $_) if (str_ends_with($k, '|' . $id)) $n++;
+        printf("  formulaire #%-3d %-40s : %d répondant(s)\n", $id, mb_substr($nom, 0, 40), $n);
+    }
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+
 echo "\n— Les 12 dernières fiches (par id) —\n";
 try {
     $rows = $pdo->query('SELECT id, name, closed, closure_reason, closed_date, closed_by
