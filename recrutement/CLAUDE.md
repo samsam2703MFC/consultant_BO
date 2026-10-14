@@ -280,14 +280,22 @@
   aussi (coins de 9 / 6 / 4 px). Sous 900 px une case de badge VIDE est masquée
   (`.crm-pl-vide`) : la ligne repliée ne garde pas de trou.
 - **Badge « Formulaire »** (colonne 80 px, client : « un badge si un nouveau
-  formulaire a été rempli ») : **📝 Nouveau** (vert plein) = un formulaire
-  rempli et RIEN n'a bougé sur le dossier depuis (la réponse avance elle-même
-  `last_activity_at` : comparaison à 2 min près ; 30 jours au plus) — le
-  premier geste du consultant le fait passer à **✓ Rempli** (vert pâle) ;
-  **En attente** (contour gris) = le questionnaire de l'étape en cours n'est
-  pas rempli. `formulaireBadge` (`App.tsx`) ; `GET /forms/answered` rend, par
-  adresse et formulaire, `at` (dernière réponse) et `nom`
-  (`listAnsweredForms` → `Map`, clé « email|formId »).
+  formulaire a été rempli », puis « je dois pouvoir voir s'ils ont répondu au
+  formulaire ») : **📝 Nouveau** (vert plein) = un formulaire rempli et RIEN
+  n'a bougé sur le dossier depuis (la réponse avance elle-même
+  `last_activity_at` : comparaison à 2 min près ; 30 jours au plus) ; sinon,
+  sur les questionnaires **REÇUS** = ceux des étapes atteintes, la sienne
+  comprise (`questionnairesRecus` ; un formulaire rempli hors parcours compte
+  aussi) : **✓ Rempli** (vert pâle, tous) · **✓ 1/2** (ambre pâle, une partie)
+  · **✗ Pas rempli** (contour rouge, aucun) ; rien s'il n'en a reçu aucun.
+  Info-bulle = chaque questionnaire, rempli le … / pas encore (étape n).
+  Avant, seul celui de l'étape EN COURS comptait : celui de l'étape 1
+  (« Quand pouvons-nous vous contacter ? ») disparaissait à l'étape 2, et
+  « En attente » cachait un questionnaire déjà rempli. L'onglet
+  Questionnaires de la fiche liste aussi tous les questionnaires reçus.
+  `formulaireBadge` (`App.tsx`) ; `GET /forms/answered` rend, par adresse et
+  formulaire, `at` (dernière réponse) et `nom` (`listAnsweredForms` → `Map`,
+  clé « email|formId »).
 - **Badge de motif** sur CHAQUE ligne du Parcours, tous périmètres : UN badge
   (À appeler > Rappel échu > Bloqué > Sans e-mail ; « À appeler » s'appelait
   « Nouveau » — le mot est passé au badge abricot) dans sa colonne de 84 px
@@ -454,11 +462,14 @@
   l'étape » grisé, raison écrite (`bloqueFeuille`, `App.tsx`), indépendamment
   du drapeau « bloquante ».
 - **Délai minimum** : `crm_stages.delai_min` + `delai_unite` (jours | mois),
-  compté depuis le DÉBUT de l'étape (= validation de la précédente,
-  `debutEtape`) ; « Valider » grisé jusqu'au jour dit (`delaiEtape`, `data.ts` :
-  un mois = même jour du mois suivant, jamais 30 jours). Début inconnu (dossier
-  d'avant) : bloqué, la carte demande la date ; « ✎ Corriger la date de départ »
-  (DIP remis en main propre un autre jour) écrit `stageDates[i-1]`.
+  compté depuis la validation de l'étape `delai_depuis` (`delaiDepuis`, une
+  étape ANTÉRIEURE ; NULL = la précédente) — en production le Bail s'intercale
+  entre DIP et Signature, le mois légal part du DIP ; « Valider » grisé jusqu'au
+  jour dit (`delaiEtape`, `data.ts` : un mois = même jour du mois suivant,
+  jamais 30 jours). Début inconnu (dossier d'avant) : bloqué, la carte demande
+  la date ; « ✎ Corriger la date de départ » (DIP remis en main propre un autre
+  jour) écrit `stageDates[ref]`. Réglage : « 5. À cocher » → « Compté depuis la
+  validation de ». Déplacer / supprimer une étape suit `delaiDepuis`.
 - **Dates d'étape** : `crm_candidates.stage_dates` (JSON `{idx: date}`),
   posée à chaque validation (`advanceStage`) ; un dossier d'avant n'a que
   `stageChangedAt` (= date de l'étape qui précède la courante, `dateEtape`) —
@@ -475,6 +486,16 @@
   REQUIS — à défaut l'étape avant le DIP —, DIP, signature = droit d'entrée +
   délai 1 mois, montage/financ, bail, formation) ; une étape qui a déjà des
   cases ou un délai n'est pas touchée.
+- **Correctif** `crm_jalons_correctif_2026_10()` (drapeau, après la reprise),
+  d'après les VRAIES étapes de production (1 Dossier reçu · 2 Premier contact ·
+  3 Entretien découverte · 4 Prise de contact pour la date d'une journée
+  d'immersion · 5 Immersion · 6 Analyse & validation · 7 DIP · 8 Bail ·
+  9 Signature du contract · 10 Montage financier · 11 Formation · 12 Journée
+  Test & Examen · 13 Soft Opening · 14 Ouverture) : « Checklist remplie / Il nous
+  a rappelés » → Premier contact (le verrou reste seul sur Analyse &
+  validation) ; Prise de contact… immersion = invitation + date, Immersion =
+  résumé + retours ; délai de Signature depuis le DIP. N'agit que sur des cases
+  restées EXACTEMENT celles de la reprise.
 - **Fiche** (variante A) : badge « 📍 Lieu souhaité : … » à côté du nom ; date
   sous chaque point franchi du rail (`ParcoursLigne` prop `dates`) ; colonne
   de gauche (292 px) : carte **« À cocher — <étape consultée> »**

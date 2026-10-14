@@ -1318,6 +1318,10 @@ function crm_ensure_stage_appt_date(): void
             'jalons'          => 'ADD COLUMN jalons TEXT NULL',
             'delai_min'       => 'ADD COLUMN delai_min SMALLINT NULL',
             'delai_unite'     => "ADD COLUMN delai_unite VARCHAR(6) NOT NULL DEFAULT 'jours'",
+            // Le délai court depuis la validation de CETTE étape (position) ;
+            // NULL = l'étape précédente. Le mois légal part du DIP, même quand
+            // une autre étape (Bail) s'intercale avant la signature.
+            'delai_depuis'    => 'ADD COLUMN delai_depuis SMALLINT NULL',
         ] as $col => $ddl) {
             $h = (bool) db()->query("SHOW COLUMNS FROM crm_stages LIKE " . db()->quote($col))->fetch();
             if (!$h) db()->exec("ALTER TABLE crm_stages $ddl");
@@ -8734,6 +8738,62 @@ function crm_jalons_feuille_2026_10(): void
 }
 
 /**
+ * Correctif UNIQUE de la reprise des cases (constaté en production le
+ * 14/10/2026, étapes réelles : 1 Dossier reçu · 2 Premier contact ·
+ * 3 Entretien découverte · 4 Prise de contact pour la date d'une journée
+ * d'immersion · 5 Immersion · 6 Analyse & validation · 7 DIP · 8 Bail ·
+ * 9 Signature…) :
+ *  - le délai d'un mois de la signature partait de l'étape précédente (Bail) :
+ *    il part désormais du DIP (`delai_depuis`) ;
+ *  - « Checklist remplie / Il nous a rappelés » (la feuille : le candidat
+ *    renvoie son document et rappelle) étaient tombées sur « Analyse &
+ *    validation » : elles vont à « Premier contact », le verrou reste ;
+ *  - « Prise de contact … immersion » ne garde que l'invitation et la date,
+ *    « Immersion en boutique » le résumé et les retours.
+ * Une étape n'est touchée que si ses cases sont EXACTEMENT celles de la
+ * reprise (jamais par-dessus une modification du client).
+ */
+function crm_jalons_correctif_2026_10(): void
+{
+    try {
+        if (setting('jalons_correctif_2026_10') === '1') return;
+        $pdo = db();
+        $rows = $pdo->query('SELECT id, position, name, jalons, delai_min, delai_depuis FROM crm_stages ORDER BY position')->fetchAll();
+        $sig = static fn(array $j): string => implode('|', array_map(fn ($x) => $x['type'] . ':' . $x['label'], $j));
+        $j = static fn(string $label, string $type = 'case', bool $requis = false): array => ['label' => $label, 'type' => $type, 'requis' => $requis];
+        $avecCles = static function (array $cases): array { $o = []; foreach ($cases as $i => $c) $o[] = ['k' => 'f' . ($i + 1)] + $c; return crm_stage_jalons($o); };
+        $ana = [$j('Checklist remplie — document complété renvoyé', 'formulaire'), $j('Il nous a rappelés — conversation')];
+        $imm = [$j("Mail d'invitation", 'mail'), $j("Date de l'immersion", 'rdv'), $j("Résumé de l'immersion", 'resume'),
+                $j('Feedback avec le candidat'), $j('Feedback des formateurs', 'immersion')];
+        $sigAna = $sig($ana); $sigImm = $sig($imm);
+        $upd = $pdo->prepare('UPDATE crm_stages SET jalons = ? WHERE id = ?');
+        $n = 0; $premier = null; $priseImm = null; $dip = null;
+        foreach ($rows as $r) {
+            $p = (int) $r['position']; $nom = zone_key((string) $r['name']);
+            $cases = crm_stage_jalons($r['jalons'] ?? null);
+            if ($premier === null && preg_match('/\bpremier contact\b/', $nom) && !$cases) {
+                $upd->execute([json_encode($avecCles($ana), JSON_UNESCAPED_UNICODE), (int) $r['id']]); $n++; $premier = $p;
+            }
+            if (preg_match('/\bprise de contact\b/', $nom) && preg_match('/\bimmersion\b/', $nom) && $sig($cases) === $sigImm) {
+                $upd->execute([json_encode($avecCles([$j("Mail d'invitation à la journée d'immersion", 'mail'), $j("Date de la journée d'immersion", 'rdv')]), JSON_UNESCAPED_UNICODE), (int) $r['id']]); $n++; $priseImm = $p;
+            } elseif ($priseImm !== null && $p === $priseImm + 1 && $sig($cases) === $sigImm) {
+                $upd->execute([json_encode(array_slice($cases, 2), JSON_UNESCAPED_UNICODE), (int) $r['id']]); $n++;
+            }
+            if ($premier !== null && $p > $premier && preg_match('/\banalyse\b/', $nom) && count($cases) > 2 && $sig(array_slice($cases, 0, 2)) === $sigAna) {
+                $upd->execute([json_encode(array_values(array_slice($cases, 2)), JSON_UNESCAPED_UNICODE), (int) $r['id']]); $n++;
+            }
+            if (preg_match('/\bdip\b/', $nom)) $dip = $p;
+            // Signature : le délai part du DIP quand une autre étape s'intercale.
+            if (preg_match('/\bsignature\b/', $nom) && $r['delai_min'] !== null && $r['delai_depuis'] === null && $dip !== null && $dip < $p - 1) {
+                $pdo->prepare('UPDATE crm_stages SET delai_depuis = ? WHERE id = ?')->execute([$dip, (int) $r['id']]); $n++;
+            }
+        }
+        if ($n) { audit_log('jalons_correctif_2026_10', 'stage', "$n correction(s) des cases / du délai", null); crm_bump_state_rev(); }
+        setting_put('jalons_correctif_2026_10', '1');
+    } catch (Throwable $e) { error_log('jalons_correctif_2026_10: ' . $e->getMessage()); }
+}
+
+/**
  * Badge abricot « Nouveau » retiré de TOUS les dossiers, une fois (client,
  * oct. 2026 : « retire tout le badge Nouveau, one shot — on a moitié importé,
  * moitié enregistré à la main ») : les fiches importées en silence et celles
@@ -13412,6 +13472,7 @@ function read_state(): array
     // révision : la reprise l'avance, la réponse doit porter la nouvelle.
     crm_ensure_stage_appt_date();
     crm_jalons_feuille_2026_10();
+    crm_jalons_correctif_2026_10();
     crm_nouveau_raz_2026_10();
     $rev = (int) (setting('state_rev') ?? 0);
     $seen = (int) (setting('state_seen') ?? 0);
@@ -13461,6 +13522,7 @@ function read_state(): array
             'jalons'           => crm_stage_jalons($s['jalons'] ?? null),
             'delaiMin'         => isset($s['delai_min']) && (int) $s['delai_min'] > 0 ? (int) $s['delai_min'] : null,
             'delaiUnite'       => ($s['delai_unite'] ?? '') === 'mois' ? 'mois' : 'jours',
+            'delaiDepuis'      => isset($s['delai_depuis']) && $s['delai_depuis'] !== null ? (int) $s['delai_depuis'] : null,
             // Relance & inactivité : surcharges de l'étape (null/absent = hérité).
             'fu'               => !empty($s['fu_config']) ? (json_decode((string) $s['fu_config'], true) ?: null) : null,
             'docs' => $docsByStage[$s['id']] ?? [],
@@ -13657,7 +13719,7 @@ function write_state(array $st): int
         // Photo d'avant l'écriture : conserver les drapeaux d'étape qu'un vieux
         // navigateur n'enverrait pas, et repérer qui franchit la bascule.
         $flagsBefore = [];
-        foreach ($pdo->query('SELECT position,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body,attach_candidate_docs,attach_stage_files,attach_next_prep,owner_ids,jalons,delai_min,delai_unite FROM crm_stages')->fetchAll() as $r) {
+        foreach ($pdo->query('SELECT position,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body,attach_candidate_docs,attach_stage_files,attach_next_prep,owner_ids,jalons,delai_min,delai_unite,delai_depuis FROM crm_stages')->fetchAll() as $r) {
             $flagsBefore[(int) $r['position']] = $r;
         }
         $bascIdx = crm_bascule_idx();
@@ -13678,7 +13740,7 @@ function write_state(array $st): int
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
-        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,direct_link,attach_candidate_docs,attach_stage_files,attach_next_prep,fu_config,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body,owner_ids,jalons,delai_min,delai_unite) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $insStage = $pdo->prepare('INSERT INTO crm_stages (position,name,blocking,email_subject,email_body,needs_appointment,appt_duration_min,appt_location,appt_date,duration_days,form_button,direct_link,attach_candidate_docs,attach_stage_files,attach_next_prep,fu_config,is_bascule,awaits_candidate,triggers_dossier_notify,notify_email,notify_sms,notify_whatsapp,sms_body,remind_days,remind_email,remind_sms,remind_whatsapp,remind_subject,remind_body,owner_ids,jalons,delai_min,delai_unite,delai_depuis) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $insDoc = $pdo->prepare('INSERT INTO crm_stage_docs (stage_id,position,name,required) VALUES (?,?,?,?)');
         foreach (($st['stages'] ?? []) as $i => $s) {
             $dur = (int) ($s['apptDurationMin'] ?? 60);
@@ -13732,6 +13794,10 @@ function write_state(array $st): int
                 ...(array_key_exists('delaiMin', $s)
                     ? crm_stage_delai($s['delaiMin'], $s['delaiUnite'] ?? 'jours')
                     : [$flagsBefore[$i]['delai_min'] ?? null, (string) ($flagsBefore[$i]['delai_unite'] ?? 'jours')]),
+                // Étape de départ du délai : une étape ANTÉRIEURE, sinon NULL (la précédente).
+                array_key_exists('delaiDepuis', $s)
+                    ? ((is_numeric($s['delaiDepuis']) && (int) $s['delaiDepuis'] >= 0 && (int) $s['delaiDepuis'] < $i) ? (int) $s['delaiDepuis'] : null)
+                    : (isset($flagsBefore[$i]['delai_depuis']) && $flagsBefore[$i]['delai_depuis'] !== null ? (int) $flagsBefore[$i]['delai_depuis'] : null),
             ]);
             $sid = (int) $pdo->lastInsertId();
             foreach (($s['docs'] ?? []) as $di => $d) {

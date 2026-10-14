@@ -976,8 +976,9 @@ export default function App() {
   const deleteStageAt = (idx: number) => {
     if (s.stages.length <= 1) return
     set((st) => {
-      const stages = st.stages.slice(); stages.splice(idx, 1)
       const shift = (k: number) => (k === idx ? null : k > idx ? k - 1 : k)
+      // Le départ d'un délai pointe une étape : il la suit (supprimée → l'étape précédente).
+      const stages = st.stages.filter((_, j) => j !== idx).map((sg) => (sg.delaiDepuis == null ? sg : { ...sg, delaiDepuis: shift(sg.delaiDepuis) }))
       const candidates = st.candidates.map((c) => ({
         ...c,
         stageIdx: clamp(c.stageIdx > idx ? c.stageIdx - 1 : c.stageIdx, stages.length),
@@ -1000,6 +1001,7 @@ export default function App() {
     const swap = (k: number) => (k === i ? j : k === j ? i : k)
     set((st) => {
       const stages = st.stages.slice(); const tmp = stages[i]; stages[i] = stages[j]; stages[j] = tmp
+      for (let k = 0; k < stages.length; k++) if (stages[k].delaiDepuis != null) stages[k] = { ...stages[k], delaiDepuis: swap(stages[k].delaiDepuis!) }
       const candidates = st.candidates.map((c) => ({
         ...c,
         stageIdx: swap(c.stageIdx),
@@ -1089,14 +1091,23 @@ export default function App() {
    * ou aucun. C'est le seul signe qui manquait dans la liste — on apprenait
    * qu'un candidat avait répondu en ouvrant sa fiche, ou pas du tout.
    */
-  const etatQuestionnaire = (c: Candidate): 'repondu' | 'attente' | null => {
-    const wi = clamp(c.stageIdx, s.stages.length)
-    const sm = stageModules.find((m) => m.stageIdx === wi && m.enabled && m.moduleKey === 'questionnaire'
-      && Number((m.config as { formId?: number } | null)?.formId ?? 0) > 0)
-    if (!sm) return null
-    const fid = Number((sm.config as { formId?: number }).formId)
-    if (!c.email) return 'attente'
-    return answeredForms.has(`${c.email.toLowerCase()}|${fid}`) ? 'repondu' : 'attente'
+  /** Les questionnaires que le candidat a REÇUS : ceux des étapes qu'il a
+   *  atteintes (la sienne comprise), un par formulaire. Ne regarder que l'étape
+   *  en cours rendait la colonne vide dès l'étape suivante — le formulaire de
+   *  l'étape 1 n'était plus suivi nulle part (client : « je dois pouvoir voir
+   *  s'ils ont répondu au formulaire »). */
+  const questionnairesRecus = (c: Candidate): { fid: number; nom: string; etape: number }[] => {
+    const ici = clamp(c.stageIdx, s.stages.length)
+    const vus = new Set<number>()
+    const out: { fid: number; nom: string; etape: number }[] = []
+    for (const m of stageModules.slice().sort((a, b) => a.stageIdx - b.stageIdx)) {
+      if (!m.enabled || m.moduleKey !== 'questionnaire' || m.stageIdx > ici) continue
+      const fid = Number((m.config as { formId?: number } | null)?.formId ?? 0)
+      if (fid <= 0 || vus.has(fid)) continue
+      vus.add(fid)
+      out.push({ fid, nom: m.title || `Questionnaire n° ${fid}`, etape: m.stageIdx })
+    }
+    return out
   }
 
   /** Les formulaires remplis par chaque adresse, le plus récent d'abord. */
@@ -1113,28 +1124,44 @@ export default function App() {
   }, [answeredForms])
   /**
    * Le badge « Formulaire » d'une ligne du Parcours (client, oct. 2026 :
-   * « un badge si un nouveau formulaire a été rempli ») :
+   * « un badge si un nouveau formulaire a été rempli », puis « je dois pouvoir
+   * voir s'ils ont répondu au formulaire ») :
    *  · 📝 Nouveau — un formulaire rempli, et RIEN n'a bougé sur le dossier
    *    depuis (la réponse elle-même avance la date d'activité : on compare à
    *    deux minutes près). Le premier geste du consultant — note, e-mail,
-   *    appel, étape — le fait passer à « Rempli ». 30 jours au plus.
-   *  · En attente — le questionnaire de l'étape en cours n'est pas rempli.
-   *  · ✓ Rempli — au moins un formulaire rempli, déjà vu passer.
+   *    appel, étape — le fait passer à la suite. 30 jours au plus.
+   *  · ✓ Rempli — tous les questionnaires reçus sont remplis.
+   *  · ✓ 1/2 — une partie seulement (lesquels : info-bulle).
+   *  · Pas rempli — il en a reçu, il n'en a rempli aucun.
+   * « Reçus » = ceux des étapes qu'il a atteintes (`questionnairesRecus`) ;
+   * un formulaire rempli hors parcours compte aussi.
    */
-  const formulaireBadge = (c: Candidate): { etat: 'nouveau' | 'attente' | 'rempli'; titre: string } | null => {
-    const reps = c.email ? formulairesDe.get(c.email.toLowerCase()) ?? [] : []
+  const formulaireBadge = (c: Candidate): { etat: 'nouveau' | 'attente' | 'partiel' | 'rempli'; titre: string; fait: number; total: number } | null => {
+    const em = (c.email ?? '').trim().toLowerCase()
+    const reps = em ? formulairesDe.get(em) ?? [] : []
     const le = (r: ReponseForm) => { const t = quandMs(r.at); return Number.isFinite(t) ? new Date(t).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(' ', ' à ') : '' }
     const nom = (r: ReponseForm) => `« ${r.nom || `Formulaire n° ${r.formId}`} »`
+    const recus = questionnairesRecus(c)
+    const parFid = new Map(reps.map((r) => [r.formId, r]))
+    const horsParcours = reps.filter((r) => !recus.some((q) => q.fid === r.formId))
+    const lignes = [
+      ...recus.map((q) => { const r = parFid.get(q.fid); return r ? `✓ ${nom(r)} — rempli le ${le(r)}` : `✗ « ${q.nom} » (étape ${q.etape + 1}) — pas encore rempli` }),
+      ...horsParcours.map((r) => `✓ ${nom(r)} — rempli le ${le(r)}`),
+    ]
+    const total = recus.length + horsParcours.length
+    const fait = recus.filter((q) => parFid.has(q.fid)).length + horsParcours.length
+    if (!total) return null
     const der = reps[0]
     if (der && !c.closed) {
       const t = quandMs(der.at)
       const depuis = Math.max(quandMs(c.lastActivityAt) || 0, quandMs(c.stageChangedAt) || 0)
       if (Number.isFinite(t) && horloge - t < 30 * 86400000 && t >= depuis - 2 * 60000)
-        return { etat: 'nouveau', titre: `Nouveau formulaire rempli : ${nom(der)}, le ${le(der)} — rien n'a bougé sur le dossier depuis. Ouvrez la fiche pour lire ses réponses.` }
+        return { etat: 'nouveau', fait, total, titre: `Nouveau formulaire rempli : ${nom(der)}, le ${le(der)} — rien n'a bougé sur le dossier depuis. Ouvrez la fiche pour lire ses réponses.\n${lignes.join('\n')}` }
     }
-    if (etatQuestionnaire(c) === 'attente') return { etat: 'attente', titre: "Questionnaire de l'étape en cours : en attente de sa réponse." }
-    if (reps.length) return { etat: 'rempli', titre: `Formulaire${reps.length > 1 ? 's' : ''} rempli${reps.length > 1 ? 's' : ''} : ${reps.map((r) => `${nom(r)} (${le(r)})`).join(', ')}.` }
-    return null
+    const sansMail = em ? '' : '\nPas d’adresse e-mail sur la fiche : ses réponses ne peuvent pas lui être rattachées.'
+    if (!fait) return { etat: 'attente', fait, total, titre: `Pas encore rempli.\n${lignes.join('\n')}${sansMail}` }
+    if (fait < total) return { etat: 'partiel', fait, total, titre: `${fait} questionnaire${fait > 1 ? 's' : ''} rempli${fait > 1 ? 's' : ''} sur ${total}.\n${lignes.join('\n')}` }
+    return { etat: 'rempli', fait, total, titre: `Rempli.\n${lignes.join('\n')}` }
   }
 
   // Changer de fiche, c'est repartir à blanc : la fenêtre d'arrêt et celle de
@@ -2082,11 +2109,11 @@ export default function App() {
   const delaiPourFiche = (c: Candidate, i: number): DelaiEtape | null => {
     const d = delaiEtape(s.stages[i], c, i)
     if (!d) return null
-    const prev = i > 0 ? s.stages[i - 1]?.name ?? '' : ''
+    const prev = d.ref >= 0 ? s.stages[d.ref]?.name ?? '' : ''
     const regle = `${d.n} ${d.unite === 'mois' ? 'mois' : d.n > 1 ? 'jours' : 'jour'} après ${prev ? `« ${prev} »` : "l'arrivée"}`
-    const onDepuis = i > 0 ? (jour: string) => {
+    const onDepuis = d.ref >= 0 ? (jour: string) => {
       const nom = c.name
-      set((st) => ({ candidates: st.candidates.map((x) => (x.name === nom ? { ...x, stageDates: { ...(x.stageDates ?? {}), [String(i - 1)]: `${jour} 12:00:00` } } : x)) }))
+      set((st) => ({ candidates: st.candidates.map((x) => (x.name === nom ? { ...x, stageDates: { ...(x.stageDates ?? {}), [String(d.ref)]: `${jour} 12:00:00` } } : x)) }))
       showFlash(true, `Date de départ du délai : ${jjmm(jour)}.`)
     } : undefined
     if (!d.des || !d.depuis) return { regle, depuis: '', des: '', restant: null, ecoule: 0, total: 0, onDepuis }
@@ -2444,7 +2471,8 @@ export default function App() {
                   if (!f) return null
                   return f.etat === 'nouveau' ? <span title={f.titre} style={{ ...BADGE_LIGNE, background: '#1A6629', color: '#fff' }}>📝 Nouveau</span>
                     : f.etat === 'rempli' ? <span title={f.titre} style={{ ...BADGE_LIGNE, background: '#E7F2EA', color: '#1A6629' }}>✓ Rempli</span>
-                    : <span title={f.titre} style={{ ...BADGE_LIGNE, background: '#fff', color: '#8A847C', border: '1px solid #D8D2C8' }}>En attente</span>
+                    : f.etat === 'partiel' ? <span title={f.titre} style={{ ...BADGE_LIGNE, background: '#FBF1DE', color: '#8A5A12' }}>✓ {f.fait}/{f.total}</span>
+                    : <span title={f.titre} style={{ ...BADGE_LIGNE, background: '#fff', color: '#9B2C2C', border: '1px solid #E5C9C9' }}>✗ Pas rempli</span>
                 }}
                 fresh={(c) => <FreshBadge c={c} now={horloge} />}
                 estNouveau={(c) => estNouveauDossier(c, horloge)}
@@ -3043,7 +3071,7 @@ export default function App() {
                     <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                       <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Délai minimum avant de valider</div>
                       <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>
-                        Compté depuis {prev ? <>la validation de « {prev} »</> : "l'arrivée du dossier"}. « Valider l'étape » reste grisé jusqu'à la date — ex. un mois entre la remise du DIP et la signature (délai légal). Vide = aucun.
+                        Compté depuis la validation de l'étape choisie dessous ({cur.delaiDepuis != null && s.openIdx != null && cur.delaiDepuis < s.openIdx ? `« ${s.stages[cur.delaiDepuis]?.name ?? ''} »` : prev ? `« ${prev} »` : "l'arrivée du dossier"}). « Valider l'étape » reste grisé jusqu'à la date — ex. un mois entre la remise du DIP et la signature (délai légal). Vide = aucun.
                       </div>
                     </div>
                     <input className="crm-in" type="number" min={1} max={365} placeholder="—" value={cur.delaiMin ?? ''}
@@ -3054,6 +3082,19 @@ export default function App() {
                       <option value="jours">jours</option>
                       <option value="mois">mois</option>
                     </select>
+                    {/* Depuis QUELLE étape : le mois légal part du DIP, même si
+                        le Bail s'intercale avant la signature. */}
+                    {s.openIdx != null && s.openIdx > 0 && (
+                      <div style={{ flex: '1 1 100%', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '12px', color: '#5C5950', fontWeight: 600 }}>Compté depuis la validation de</span>
+                        <select className="crm-in" value={cur.delaiDepuis != null && cur.delaiDepuis < s.openIdx ? String(cur.delaiDepuis) : ''}
+                          onChange={(e) => patchCur({ delaiDepuis: e.target.value === '' ? null : Number(e.target.value) })}
+                          style={{ ...drawerInput, flex: '1 1 220px', minWidth: 0 }}>
+                          <option value="">l'étape précédente{prev ? ` (« ${prev} »)` : ''}</option>
+                          {s.stages.slice(0, s.openIdx - 1).map((sg, k) => <option key={k} value={k}>{k + 1}. {sg.name}</option>)}
+                        </select>
+                      </div>
+                    )}
                   </div>
                 </section>
               </>)
@@ -3798,11 +3839,16 @@ export default function App() {
                 formId: a.formId,
               }))
               const dejaLa = new Set(repondus.map((r) => r.formId))
-              const attendus = stageModules
-                .filter((sm) => sm.stageIdx === wi && sm.enabled && sm.moduleKey === 'questionnaire')
-                .map((sm) => ({ sm, fid: Number((sm.config as { formId?: number } | null)?.formId ?? 0) }))
+              // À l'étape en cours : TOUS les questionnaires reçus jusque-là (celui
+              // de l'étape 1 ne disparaît plus à l'étape 2) ; une autre étape
+              // consultée : les siens.
+              const attendus = (wi === wIci
+                ? questionnairesRecus(w).map((q) => ({ nom: q.nom, fid: q.fid }))
+                : stageModules
+                  .filter((sm) => sm.stageIdx === wi && sm.enabled && sm.moduleKey === 'questionnaire')
+                  .map((sm) => ({ nom: sm.title, fid: Number((sm.config as { formId?: number } | null)?.formId ?? 0) })))
                 .filter(({ fid }) => fid > 0 && !dejaLa.has(fid))
-                .map(({ sm, fid }) => ({ nom: sm.title || `Questionnaire #${fid}`, attendu: true, formId: fid }))
+                .map(({ nom, fid }) => ({ nom: nom || `Questionnaire #${fid}`, attendu: true, formId: fid }))
               return [...attendus, ...repondus]
             })()}
             onRemplir={async (fid) => {

@@ -54,6 +54,10 @@ export type Stage = {
    *  du DIP et la signature. null/0 = aucun. */
   delaiMin?: number | null
   delaiUnite?: 'jours' | 'mois'
+  /** Le délai court depuis la validation de CETTE étape (index, antérieure) ;
+   *  null/absent = l'étape précédente. Le mois légal part du DIP même quand
+   *  une autre étape (Bail) s'intercale avant la signature. */
+  delaiDepuis?: number | null
 }
 
 /* ---- La feuille du parcours (client, oct. 2026) ----------------------------
@@ -290,20 +294,23 @@ export function debutEtape(c: Candidate, i: number): string {
  * fiche le dit et propose de saisir la date. Un mois = le même jour du mois
  * suivant (jamais 30 jours : du 1er octobre, ce serait le 31, un jour trop tôt).
  */
-export function delaiEtape(stage: Stage | undefined, c: Candidate, i: number): { n: number; unite: 'jours' | 'mois'; depuis: string; des: Date | null } | null {
+export function delaiEtape(stage: Stage | undefined, c: Candidate, i: number): { n: number; unite: 'jours' | 'mois'; depuis: string; des: Date | null; ref: number } | null {
   const n = stage?.delaiMin ?? 0
   if (!stage || !n || n <= 0) return null
   const unite = stage.delaiUnite === 'mois' ? 'mois' : 'jours'
-  const depuis = debutEtape(c, i)
+  // L'étape dont la validation fait partir le délai : celle réglée (antérieure),
+  // sinon la précédente ; -1 = l'arrivée du dossier.
+  const ref = stage.delaiDepuis != null && stage.delaiDepuis >= 0 && stage.delaiDepuis < i ? stage.delaiDepuis : i - 1
+  const depuis = ref >= 0 ? dateEtape(c, ref) : debutEtape(c, 0)
   const d0 = parseDbDate(depuis)
-  if (!d0) return { n, unite, depuis: '', des: null }
+  if (!d0) return { n, unite, depuis: '', des: null, ref }
   const des = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate())
   if (unite === 'mois') {
     const jour = des.getDate()
     des.setDate(1); des.setMonth(des.getMonth() + n)
     des.setDate(Math.min(jour, new Date(des.getFullYear(), des.getMonth() + 1, 0).getDate()))
   } else des.setDate(des.getDate() + n)
-  return { n, unite, depuis, des }
+  return { n, unite, depuis, des, ref }
 }
 
 /** Réécrit les clés d'étape d'une table {idx: …} quand une étape bouge ou
