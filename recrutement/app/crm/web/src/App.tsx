@@ -24,7 +24,7 @@ import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, urlPiece, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -39,6 +39,7 @@ import Leads, { suggererLieux, type LieuActif } from './Leads'
 import SettingsHub, { type SettingsHubTab } from './SettingsHub'
 import SettingsGuide from './SettingsGuide'
 import FormFillModal from './FormFill'
+import ApercuAccuse from './ApercuAccuse'
 import { listImmersions, type ImmersionDay } from './api'
 import Consultants from './Consultants'
 import Implantations from './Implantations'
@@ -535,6 +536,8 @@ export default function App() {
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   /** Pièces jointes réelles de l'aperçu en cours (calculées par le serveur). */
   const [previewAnnexes, setPreviewAnnexes] = useState<{ items: MailAttachment[]; total: number; limit: number } | null>(null)
+  // « 👁 Voir l'e-mail automatique » (étape 1) : l'accusé tel qu'il part.
+  const [apercuAccuseOuvert, setApercuAccuseOuvert] = useState(false)
   /* Validation des pièces dans l'aperçu (demande client) : ce que le consultant
      a DÉCOCHÉ (clés), et ce qu'il a AJOUTÉ (documents de la bibliothèque :
      ceux du candidat et les génériques). Remis à zéro à chaque aperçu. */
@@ -2864,6 +2867,19 @@ export default function App() {
             </section>
             <section style={{ marginBottom: 28 }}>
               <SectionHead icon={<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>}>Modèle d'e-mail</SectionHead>
+              {/* L'étape 1 part TOUTE SEULE à chaque nouvelle demande : personne
+                  ne relit l'accusé avant qu'il parte. On le montre tel quel. */}
+              {s.openIdx === 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#F4EFE8', border: '1px solid rgba(107,68,32,.18)', borderRadius: 10, padding: '10px 13px', marginBottom: 14 }}>
+                  <span style={{ flex: '1 1 260px', fontSize: '12.5px', color: '#6b4420', lineHeight: 1.5 }}>
+                    Ce message part <b>tout seul</b> à chaque nouvelle demande (page franchise, Facebook / Instagram). Voyez exactement ce que reçoit le candidat, dans sa langue, annexes comprises.
+                  </span>
+                  <button onClick={() => setApercuAccuseOuvert(true)}
+                    style={{ flex: '0 0 auto', border: '1px solid ' + ACCENT, background: '#fff', color: ACCENT, borderRadius: 999, padding: '8px 16px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    👁 Voir l'e-mail automatique
+                  </button>
+                </div>
+              )}
               {/* Le modèle reste modifiable même canal décoché : il sert encore
                   au bouton « Renvoyer l'e-mail d'étape » de la fiche. On dit
                   simplement qu'il ne part plus tout seul. */}
@@ -3408,6 +3424,8 @@ export default function App() {
                         return (
                           <label key={f.key || i} style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', cursor: f.key ? 'pointer' : 'default', opacity: ok ? 1 : 0.55 }}>
                             <input type="checkbox" checked={ok} disabled={!f.key} onChange={() => f.key && basculer(f.key)} style={{ accentColor: ACCENT, alignSelf: 'center' }} />
+                            {/* Lire la pièce AVANT qu'elle parte (client, oct. 2026). */}
+                            {f.key ? <OuvrirPiece cle={f.key} /> : <span style={{ width: 82, flex: '0 0 auto' }} />}
                             <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', wordBreak: 'break-word', textDecoration: ok ? 'none' : 'line-through' }}>📄 {f.name}</span>
                             <span style={{ fontSize: '11px', color: '#8A847C' }}>{ko(f.size)}</span>
                             <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#5C5950', background: '#F1ECE4', borderRadius: 999, padding: '2px 8px' }}>{source(f.origine)}</span>
@@ -3428,6 +3446,7 @@ export default function App() {
                       {annexesAjout.map((d) => (
                         <div key={d.id} style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                           <button onClick={() => setAnnexesAjout((prev) => prev.filter((x) => x.id !== d.id))} title="Retirer cette pièce" aria-label="Retirer" style={{ border: 'none', background: 'none', color: ACCENT, cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', padding: 0, alignSelf: 'center' }}>✕</button>
+                          <OuvrirPiece cle={'doc:' + d.id} />
                           <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', wordBreak: 'break-word' }}>📎 {d.name}</span>
                           <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '2px 8px' }}>{d.prospect ? 'document du candidat' : 'bibliothèque'} · ajouté</span>
                         </div>
@@ -3489,6 +3508,7 @@ export default function App() {
       {/* Réponses d'un formulaire — ouverte d'un clic sur une pastille verte. */}
       {/* 255 : au-dessus de la fiche (240), qu'ouvre aussi le lien
           #candidat=…&form=… des e-mails « micro-module validé ». */}
+      {apercuAccuseOuvert && <ApercuAccuse onClose={() => setApercuAccuseOuvert(false)} />}
       {answersView && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 255, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div onClick={() => setAnswersView(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
@@ -5188,6 +5208,16 @@ function CandidateFormAnswers({ email }: { email: string }) {
         ))}
       </div>
     </section>
+  )
+}
+/** « 👁 Ouvrir » une pièce jointe par sa clé, dans un nouvel onglet — colonne
+ *  fixe de 82 px, pour que les noms restent alignés d'une ligne à l'autre. */
+function OuvrirPiece({ cle }: { cle: string }) {
+  return (
+    <a href={urlPiece(cle)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title="Ouvrir la pièce telle qu'elle partira"
+      style={{ width: 82, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', textDecoration: 'none', border: '1px solid rgba(141,29,44,.3)', color: ACCENT, background: '#fff', borderRadius: 6, padding: '2px 0', fontSize: '11.5px', fontWeight: 700, alignSelf: 'center' }}>
+      👁 Ouvrir
+    </a>
   )
 }
 const frDateTime = (v: string) => {

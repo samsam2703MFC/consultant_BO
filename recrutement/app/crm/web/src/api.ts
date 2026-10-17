@@ -1662,6 +1662,32 @@ export type MailAttachment = { name: string; size: number; origine: 'candidat' |
   key: string
   /** Langue réservée de l'annexe d'étape ('' = toutes) ; `repli` = 'fr' : version française envoyée faute de version dans la langue du candidat. */
   lang?: string; repli?: string }
+/** Adresse qui OUVRE une pièce jointe par sa clé (`sf:` annexe d'étape, `tf:`
+ *  annexe de modèle, `doc:` document) — le contenu qui partira avec l'e-mail. */
+export const urlPiece = (key: string) => `${BASE}/pieces/voir?key=${encodeURIComponent(key)}`
+
+/** L'accusé automatique d'une nouvelle demande, tel que l'API de la page
+ *  franchise le compose (candidat d'exemple, rien n'est envoyé ni écrit). */
+export type ApercuAccuse = {
+  ok: boolean; error?: string; lang?: string; subject?: string; text?: string; html?: string | null
+  annexes?: { name: string; size: number; key: string; lang?: string; repli?: string }[]
+  /** Annexes qui ne partiraient pas (fichier introuvable, trop lourd). */
+  manque?: string[]
+  /** false : pas de traduction en cache — il partirait en français. */
+  traduit?: boolean
+  /** false : l'étape 1 n'a pas de modèle, l'ancien accusé générique part. */
+  etape?: boolean
+  smtp?: boolean
+  exemple?: { nom: string; email: string }
+}
+export async function apercuAccuse(lang: string): Promise<ApercuAccuse> {
+  try {
+    const r = await apiFetch('/accuse/apercu?lang=' + encodeURIComponent(lang))
+    const d = await r.json().catch(() => null)
+    return d && typeof d === 'object' ? d as ApercuAccuse : { ok: false, error: `Réponse illisible (HTTP ${r.status}).` }
+  } catch { return { ok: false, error: 'Le serveur ne répond pas.' } }
+}
+
 export async function stageAttachments(q: { prospect?: string; stage?: string; stageIdx?: number; nextIdx?: number; lang?: string }): Promise<{ attachments: MailAttachment[]; total: number; limit: number }> {
   const p = new URLSearchParams()
   if (q.prospect) p.set('prospect', q.prospect)

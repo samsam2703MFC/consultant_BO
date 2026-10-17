@@ -6577,6 +6577,33 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
     return $out;
 }
 
+/**
+ * Une pièce jointe par sa clé (`sf:<id>` annexe d'étape, `tf:<id>` annexe de
+ * modèle, `doc:<id>` document) : ['filename', 'mime', 'data'] — lue par les
+ * MÊMES fonctions que l'envoi. Null si introuvable ou vide.
+ */
+function piece_par_cle(string $cle): ?array
+{
+    if (!preg_match('/^(sf|tf|doc):(\d+)$/', $cle, $m)) return null;
+    $id = (int) $m[2];
+    if ($m[1] === 'doc') return single_document_attachment($id)[0] ?? null;
+    ensure_upload_fallback_schema();
+    $table = $m[1] === 'sf' ? 'crm_stage_files' : 'crm_template_files';
+    $dossier = $m[1] === 'sf' ? 'stage-files' : 'template-files';
+    try {
+        $st = db()->prepare("SELECT name, file_path, mime, data FROM $table WHERE id = ? LIMIT 1");
+        $st->execute([$id]);
+        $r = $st->fetch();
+    } catch (Throwable $e) { return null; }
+    if (!$r) return null;
+    $data = contenu_annexe($r, $dossier);
+    if ($data === '') return null;
+    $name = trim((string) ($r['name'] ?? '')) ?: 'annexe';
+    $ext = pathinfo((string) (($r['file_path'] ?? '') ?: $name), PATHINFO_EXTENSION);
+    if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
+    return ['filename' => $name, 'mime' => (string) ($r['mime'] ?: 'application/octet-stream'), 'data' => $data];
+}
+
 /** Un document précis (par id), prêt à joindre à un e-mail — + annexes de son modèle. */
 function single_document_attachment(int $id): array
 {
@@ -13195,6 +13222,33 @@ try {
         header('Content-Disposition: inline; filename="' . str_replace('"', '', (string) $r['name']) . '"');
         echo $data;
         exit;
+    }
+    /* Ouvrir une pièce jointe AVANT l'envoi (client, oct. 2026 : « avant
+     * l'envoi, donner la possibilité de visualiser le mail et les annexes ») :
+     * par sa clé, celle que l'aperçu affiche — `sf:` annexe d'étape, `tf:`
+     * annexe de modèle, `doc:` document. Le contenu est celui qui partira
+     * (mêmes lecteurs que l'envoi). Un document HTML s'ouvre en bac à sable :
+     * il vient d'un modèle rempli de données du candidat. */
+    if ($method === 'GET' && $path === '/pieces/voir') {
+        $p = piece_par_cle(trim((string) ($_GET['key'] ?? '')));
+        if (!$p) out(['error' => 'not_found'], 404);
+        $mime = (string) ($p['mime'] ?: 'application/octet-stream');
+        header('Content-Type: ' . $mime);
+        header('Content-Length: ' . strlen((string) $p['data']));
+        header("Content-Disposition: inline; filename*=UTF-8''" . rawurlencode((string) $p['filename']));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
+        if (stripos($mime, 'html') !== false) header('Content-Security-Policy: sandbox');
+        echo $p['data'];
+        exit;
+    }
+    /* Aperçu de l'accusé automatique (Paramètres → Étapes du parcours →
+     * Dossier reçu → « 👁 Voir l'e-mail automatique ») : composé PAR L'API DE
+     * LA PAGE FRANCHISE, qui l'envoie — sa fonction fl_accuse_composer, sur un
+     * candidat d'exemple. Les annexes s'ouvrent ensuite par /pieces/voir. */
+    if ($method === 'GET' && $path === '/accuse/apercu') {
+        $lang = tr_lang((string) ($_GET['lang'] ?? 'fr'));
+        out(meta_appel_franchise('/accuse/apercu', ['lang' => $lang]));
     }
     if ($method === 'GET' && $path === '/messages/attachments') {
         $prospect  = isset($_GET['prospect']) && trim((string) $_GET['prospect']) !== '' ? (string) $_GET['prospect'] : null;

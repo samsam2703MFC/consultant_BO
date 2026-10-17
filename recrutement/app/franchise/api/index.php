@@ -223,7 +223,7 @@ function lead_fill(string $tpl, array $v): string
  * ligne qui portait {formulaire} disparaît plutôt que de partir vide.
  * Avant : {formulaire} n'était pas connu ici et partait tel quel.
  */
-function fl_lien_questionnaire(PDO $pdo, string $corps, array &$v, string $prospect, string $lang): string
+function fl_lien_questionnaire(PDO $pdo, string $corps, array &$v, string $prospect, string $lang, bool $apercu = false): string
 {
     $formId = form_de_etape($pdo, 0);
     $cite = strpos($corps, '{formulaire}') !== false;
@@ -233,12 +233,46 @@ function fl_lien_questionnaire(PDO $pdo, string $corps, array &$v, string $prosp
         $bouton = $fb === false || $fb === null || (int) $fb !== 0;
     } catch (Throwable $e) { /* colonne absente : réglage par défaut (coché) */ }
     $lien = ($formId > 0 && ($cite || $bouton))
-        ? form_lien_public($pdo, $formId, (string) $v['email'], $prospect, portal_url(), 'Accusé automatique')
+        // Aperçu : l'adresse telle qu'elle partira, avec un jeton d'exemple —
+        // on ne crée pas de lien valable pour un candidat qui n'existe pas.
+        ? ($apercu ? rtrim(portal_url(), '/') . '/#q=exemple'
+            : form_lien_public($pdo, $formId, (string) $v['email'], $prospect, portal_url(), 'Accusé automatique'))
         : '';
     $v['formulaire'] = $lien;
     if ($cite && $lien === '') return (string) preg_replace('/^.*\{formulaire\}.*\R?/mu', '', $corps);
     if (!$cite && $lien !== '') return rtrim($corps) . "\n\n" . fl_t('lien_questionnaire', $lang) . ' : {formulaire}';
     return $corps;
+}
+
+/**
+ * L'accusé de réception d'une nouvelle demande, composé : objet, corps et
+ * annexes de l'étape 1 « Dossier reçu » dans la langue du candidat. Le
+ * modèle (français) est traduit AVANT d'y poser les variables — tr_text garde
+ * {prenom}, {acces_portail}… intacts, ou rend le français tel quel si la
+ * traduction manque (`traduit` le dit). Les annexes ne partent qu'avec le
+ * modèle de l'étape, dont elles font partie.
+ *
+ * UNE fonction pour l'envoi réel ET l'aperçu du CRM (`$apercu` : lien de
+ * questionnaire d'exemple, aucun jeton créé) — sinon l'aperçu finirait par
+ * montrer autre chose que ce qui part.
+ */
+function fl_accuse_composer(PDO $pdo, array &$v, string $prospect, bool $apercu = false): array
+{
+    $lang = tr_lang($v['lang'] ?? 'fr');
+    $stage0 = first_stage_email($pdo);
+    $sujetFr = $stage0 ? $stage0['subject'] : lead_tpl('lead_ack_subject', LEAD_ACK_SUBJECT);
+    $corpsFr = $stage0 ? $stage0['body'] : lead_tpl('lead_ack_body', LEAD_ACK_BODY);
+    $sujet = tr_text($pdo, $sujetFr, $lang);
+    $corps = tr_text($pdo, $corpsFr, $lang);
+    if ($stage0) $corps = fl_lien_questionnaire($pdo, $corps, $v, $prospect, $lang, $apercu);
+    $manque = []; $repli = [];
+    $annexes = $stage0 ? first_stage_annexes($pdo, $manque, $lang, $repli) : [];
+    return [
+        'subject' => lead_fill($sujet, $v), 'body' => lead_fill($corps, $v),
+        'annexes' => $annexes, 'manque' => $manque, 'repli' => $repli,
+        'etape' => (bool) $stage0, 'lang' => $lang,
+        'traduit' => $lang === 'fr' || (tr_available($pdo, $sujetFr, $lang) && tr_available($pdo, $corpsFr, $lang)),
+    ];
 }
 
 /** E-mail de la 1re étape du parcours CRM (« Dossier reçu ») — source unique de
@@ -310,7 +344,9 @@ function first_stage_annexes(PDO $pdo, array &$manque, string $lang = 'fr', arra
         $ext = pathinfo((string) (($f['file_path'] ?? '') ?: $name), PATHINFO_EXTENSION);
         if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
         if (!empty($f['repli'])) $repli[] = $name;
-        $out[] = ['filename' => $name, 'mime' => (string) (($f['mime'] ?? '') ?: 'application/octet-stream'), 'data' => $data];
+        $out[] = ['filename' => $name, 'mime' => (string) (($f['mime'] ?? '') ?: 'application/octet-stream'), 'data' => $data,
+                  // Pour l'aperçu du CRM : la clé ouvre la pièce (`/pieces/voir`).
+                  'key' => 'sf:' . (int) ($f['id'] ?? 0), 'lang' => (string) ($f['lang'] ?? ''), 'repli' => (string) ($f['repli'] ?? '')];
     }
     return $out;
 }
@@ -395,28 +431,18 @@ function lead_mails(PDO $pdo, array $v): array
         // est plus accroché d'office : le modèle de l'étape décide seul de ce qu'il
         // contient, en posant {acces_portail} ou {portail} s'il le veut. C'était le
         // dernier endroit où l'accès partait sans qu'aucun réglage ne le demande.
-        $stage0 = first_stage_email($pdo);
-        $ackSubject = $stage0 ? $stage0['subject'] : lead_tpl('lead_ack_subject', LEAD_ACK_SUBJECT);
-        $ackBody    = $stage0 ? $stage0['body'] : lead_tpl('lead_ack_body', LEAD_ACK_BODY);
-        // Accusé dans la langue de la page : le modèle (français) est traduit
-        // AVANT d'y poser les variables — tr_text garde {prenom}, {acces_portail}…
-        // intacts, ou rend le français tel quel si la traduction échoue. Seule la
-        // première demande en néerlandais ou en anglais attend l'IA (quelques
-        // secondes) ; les suivantes lisent le cache.
-        $ackSubject = tr_text($pdo, $ackSubject, $lang);
-        $ackBody    = tr_text($pdo, $ackBody, $lang);
-        // Questionnaire de l'étape 1 : seulement avec le modèle de l'étape.
-        if ($stage0) $ackBody = fl_lien_questionnaire($pdo, $ackBody, $v, $prospect, $lang);
-        $subject = lead_fill($ackSubject, $v);
-        $body    = lead_fill($ackBody, $v);
+        // Composé par fl_accuse_composer — la MÊME fonction que l'aperçu du CRM
+        // (« 👁 Voir l'e-mail automatique ») : ce qu'on y voit est ce qui part.
+        $c = fl_accuse_composer($pdo, $v, $prospect);
+        $subject = $c['subject'];
+        $body    = $c['body'];
+        $annexes = $c['annexes'];
+        $manque  = $c['manque'];
+        $repli   = $c['repli'];
         // Version journalisée : le mot de passe temporaire est masqué.
         $logBody = !empty($v['accountPassword'])
             ? str_replace($v['accountPassword'], '••••••••', $body) : $body;
-        // Annexes de l'étape 1 (présentation…) : seulement avec le modèle de
-        // l'étape, dont elles font partie. Le journal dit ce qui est parti — et
-        // ce qui n'a pas pu partir.
-        $manque = []; $repli = [];
-        $annexes = $stage0 ? first_stage_annexes($pdo, $manque, $lang, $repli) : [];
+        // Le journal dit ce qui est parti — et ce qui n'a pas pu partir.
         if ($annexes) $logBody .= "\n\n— Pièces jointes : " . implode(', ', array_column($annexes, 'filename'));
         if ($repli) $logBody .= "\n\n— Version française jointe faute de version en " . tr_lang_label($lang) . ' : ' . implode(', ', $repli);
         if ($manque) $logBody .= "\n\n— Non jointe" . (count($manque) > 1 ? 's' : '') . ' : ' . implode(', ', $manque);
@@ -2065,6 +2091,33 @@ if ($method === 'POST' && $path === '/meta/sync') {
 
 // « Récupérer e-mails et réponses » de l'écran Leads (CRM), même garde que
 // le rattrapage : le jeton du cron.
+/* Aperçu de l'accusé automatique (CRM → Paramètres → Étapes du parcours →
+ * Dossier reçu → « 👁 Voir l'e-mail automatique ») : EXACTEMENT ce que reçoit
+ * un nouveau candidat — même composition que l'envoi (fl_accuse_composer), sur
+ * un candidat d'exemple. Rien n'est écrit : ni jeton de questionnaire, ni
+ * compte, ni message. Même garde que le rattrapage (jeton du cron). */
+if ($method === 'POST' && $path === '/accuse/apercu') {
+    $jeton = (string) ($_SERVER['HTTP_X_SYNC_TOKEN'] ?? '');
+    $attendu = (string) setting('cron_token');
+    if ($attendu === '' || !hash_equals($attendu, $jeton)) out(['error' => 'forbidden'], 403);
+    $b = json_decode(file_get_contents('php://input') ?: '[]', true);
+    $lang = tr_lang(is_array($b) ? ($b['lang'] ?? 'fr') : 'fr');
+    $v = ['first' => 'Marie', 'last' => 'Dupont', 'email' => 'marie.dupont@exemple.be', 'phone' => '0470 12 34 56',
+          'message' => '', 'zone' => 'Tubize', 'lang' => $lang,
+          // Un nouveau candidat reçoit son compte d'espace candidat : le bloc
+          // {acces_portail} s'affiche tel quel, mot de passe masqué.
+          'accountCreated' => true, 'accountPassword' => '••••••••'];
+    $c = fl_accuse_composer(db(), $v, 'Marie Dupont', true);
+    out([
+        'ok' => true, 'lang' => $c['lang'], 'subject' => $c['subject'], 'text' => $c['body'],
+        'html' => mail_html_for($c['body'], $c['lang']),
+        'annexes' => array_map(fn ($a) => ['name' => (string) $a['filename'], 'size' => strlen((string) $a['data']),
+            'key' => (string) ($a['key'] ?? ''), 'lang' => (string) ($a['lang'] ?? ''), 'repli' => (string) ($a['repli'] ?? '')], $c['annexes']),
+        'manque' => $c['manque'], 'traduit' => $c['traduit'], 'etape' => $c['etape'], 'smtp' => smtp_configured(),
+        'exemple' => ['nom' => 'Marie Dupont', 'email' => 'marie.dupont@exemple.be'],
+    ]);
+}
+
 if ($method === 'POST' && $path === '/meta/relire') {
     $jeton = (string) ($_SERVER['HTTP_X_SYNC_TOKEN'] ?? '');
     $attendu = (string) setting('cron_token');

@@ -197,6 +197,26 @@
   même clé ne part qu'une fois.
 - « Message libre » (`Compose.tsx`) : plusieurs pièces (dix au plus, limite
   serveur), documents du candidat ET génériques.
+- **Chaque pièce s'OUVRE avant l'envoi** (client, oct. 2026 : « avant l'envoi,
+  donner la possibilité de visualiser le mail et les annexes ») : « 👁 Ouvrir »
+  dans sa colonne fixe de 82 px (`OuvrirPiece`, `App.tsx`) sur les pièces
+  automatiques ET ajoutées → `GET /pieces/voir?key=` (`piece_par_cle` : `sf:`
+  annexe d'étape, `tf:` annexe de modèle, `doc:` document — les MÊMES lecteurs
+  que l'envoi ; session exigée ; HTML servi en `Content-Security-Policy:
+  sandbox`). Nouvel onglet, `inline`.
+- **« 👁 Voir l'e-mail automatique »** (Paramètres → Étapes du parcours →
+  étape 1 → 2. Envois, au-dessus du modèle) : l'accusé d'une nouvelle demande
+  part TOUT SEUL, personne ne le relisait. `ApercuAccuse.tsx` (z-index 270,
+  Échap = elle seule) montre en FR · NL · EN objet, rendu/texte et annexes
+  ouvrables, avec alertes (traduction incomplète → français, pas de modèle,
+  e-mail non connecté, annexe qui ne partirait pas). Composé PAR L'API DE LA
+  PAGE FRANCHISE : `GET /accuse/apercu` (CRM) → `meta_appel_franchise` →
+  `POST /accuse/apercu` (API franchise, `X-Sync-Token`) → **`fl_accuse_composer`**
+  — la fonction de l'envoi réel (objet, corps traduit, {formulaire}, annexes
+  de la langue), sur un candidat d'exemple (« Marie Dupont », compte ouvert,
+  mot de passe masqué), lien de questionnaire d'exemple (`#q=exemple`, aucun
+  jeton créé). Rien n'est envoyé ni écrit. Exige l'adresse de l'API franchise
+  figée (`meta_callback_url`, « Connecter et tester »).
 
 ## Un seul formulaire de rendez-vous
 
