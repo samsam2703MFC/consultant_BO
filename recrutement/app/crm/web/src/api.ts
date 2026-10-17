@@ -269,7 +269,7 @@ export async function issuePortalAccess(email: string, fallback?: { name?: strin
 // ---- Formulaires du parcours (crm_forms / crm_form_fields) ----
 // Un formulaire = une liste de questions, rattachable à une étape via le
 // micro-module « Questionnaire ». Enregistré en bloc, comme les étapes.
-export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date' | 'datetime' | 'periode' | 'trimestre' | 'experience' | 'rendezvous'
+export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date' | 'datetime' | 'periode' | 'trimestre' | 'experience' | 'rendezvous' | 'dispo' | 'section'
 export const FORM_FIELD_TYPES: { value: FormFieldType; label: string; hint: string }[] = [
   { value: 'text', label: 'Texte court', hint: 'une ligne' },
   { value: 'textarea', label: 'Texte long', hint: 'plusieurs lignes' },
@@ -283,7 +283,11 @@ export const FORM_FIELD_TYPES: { value: FormFieldType; label: string; hint: stri
   { value: 'trimestre', label: 'Trimestre', hint: 'disponibilité : T1 2026, T2 2026…' },
   { value: 'experience', label: 'Parcours professionnel', hint: 'expériences : période, poste, responsabilités — 3 max' },
   { value: 'rendezvous', label: 'Rendez-vous', hint: 'le candidat choisit un de vos créneaux ouverts' },
+  { value: 'dispo', label: 'Disponibilités (calendrier + moments)', hint: "jusqu'à 3 jours, et pour chacun les moments proposés — un rappel est posé au premier" },
+  { value: 'section', label: 'Titre de section', hint: "découpe le questionnaire — ce n'est pas une question" },
 ]
+/** Moments proposés d'office à une question « Disponibilités » (modifiables). */
+export const DISPO_MOMENTS = ['Matin (9 h – 12 h)', 'Midi (12 h – 14 h)', 'Après-midi (14 h – 17 h)', 'Soir (17 h – 20 h)']
 
 export type FormField = {
   id?: number; label: string; ftype: FormFieldType; options: string[]; required: boolean; help: string

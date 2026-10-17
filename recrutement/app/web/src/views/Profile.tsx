@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import type { Candidate } from '../lib/types'
 import type { FormDef, FormField } from '../lib/api'
 import FormModal from '../components/FormModal'
+import { lireDispo, jourLong } from '../components/FormFields'
 import { t, useLang, useT, type Lang } from '../lib/i18n'
 
 /** « 2026-07-30 » → « 30 juillet 2026 » (« 30 juli 2026 », « 30 July 2026 »). */
@@ -39,6 +40,12 @@ const shownAnswer = (f: FormField, v: string, lang: Lang): string => {
   }
   if (f.ftype === 'experience') {
     return v.split('\n').map((l) => l.replace(" → aujourd'hui", ` → ${L.today}`).replace(' · Responsabilités : ', ' · ' + L.respPrefix)).join('\n')
+  }
+  if (f.ftype === 'dispo') {
+    // « Mercredi 21/10/2026 : Matin (9 h – 12 h) » → « Woensdag 21 oktober : Ochtend (9 u – 12 u) ».
+    const one = (x: string) => { const i = f.options.indexOf(x); return i >= 0 ? (f.optionLabels?.[i] || x) : x }
+    const jours = lireDispo(v)
+    return jours.length ? jours.map((j) => jourLong(j.date, lang) + (j.moments.length ? ' : ' + j.moments.map(one).join(', ') : '')).join('\n') : v
   }
   return v
 }
@@ -111,7 +118,7 @@ export default function Profile({ candidate }: { candidate: Candidate }) {
                   </button>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {d.fields.map((f) => {
+                  {d.fields.filter((f) => f.ftype !== 'section').map((f) => {
                     const v = (d.answers[String(f.id)] ?? '').trim()
                     return (
                       <div key={f.id}>

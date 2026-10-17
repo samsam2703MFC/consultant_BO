@@ -103,6 +103,19 @@ try {
         $n = 0; foreach ($rep as $k => $_) if (str_ends_with($k, '|' . $id)) $n++;
         printf("  formulaire #%-3d %-40s : %d répondant(s)\n", $id, mb_substr($nom, 0, 40), $n);
     }
+    // Questionnaire candidat franchise (oct. 2026) : reprises et adresse des
+    // liens #q= (portal_url, sinon site_url + /espace-candidat/). Des adresses
+    // de pages, pas des secrets.
+    $reg = [];
+    foreach ($pdo->query("SELECT skey, svalue FROM crm_settings WHERE skey IN ('questionnaire_franchise_2026_10','etape1_formulaire_2026_10','questionnaire_etape1_avant_2026_10','portal_url','site_url')") as $r) $reg[$r['skey']] = (string) $r['svalue'];
+    echo '  reprise questionnaire_franchise_2026_10 : ' . (($reg['questionnaire_franchise_2026_10'] ?? '') === '1' ? 'faite' : 'pas encore')
+        . (isset($reg['questionnaire_etape1_avant_2026_10']) ? ' · étape 1 avant : ' . $reg['questionnaire_etape1_avant_2026_10'] : '') . "\n";
+    echo '  reprise etape1_formulaire_2026_10 (e-mail Dossier reçu) : ' . (($reg['etape1_formulaire_2026_10'] ?? '') === '1' ? 'faite' : 'pas encore') . "\n";
+    $base = trim($reg['portal_url'] ?? '') !== '' ? trim($reg['portal_url']) : (trim($reg['site_url'] ?? '') !== '' ? rtrim(trim($reg['site_url']), '/') . '/espace-candidat/' : '(déduite de la requête)');
+    echo '  liens des questionnaires : ' . preg_replace('/[?#].*$/', '', $base) . "#q=…\n";
+    $c1 = (string) $pdo->query('SELECT email_body FROM crm_stages ORDER BY position LIMIT 1')->fetchColumn();
+    echo '  e-mail étape 1 : ' . (strpos($c1, '{formulaire}') !== false ? 'cite {formulaire}' : 'ne cite PAS {formulaire}')
+        . (strpos($c1, 'Quel âge avez-vous') !== false ? ' · encore les six questions' : '') . "\n";
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
 
 echo "\n— Les 12 dernières fiches (par id) —\n";

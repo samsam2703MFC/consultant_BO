@@ -4,7 +4,7 @@ import {
   initials, docLabel, clamp, avatar, isSuccessClosure, stopStage,
   freshness, freshTip, nowDb,
   isContact, basculeIdx,
-  normalizePhases, DEFAULT_PHASES, lireCreneau, STATUTS_GARDER, GARDER_AUCUN, bouge,
+  normalizePhases, DEFAULT_PHASES, lireCreneau, reponseLisible, STATUTS_GARDER, GARDER_AUCUN, bouge,
   motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, ilYa, estNouveauDossier, arriveeDossier, quandMs, NOUVEAU_DOSSIER_JOURS, type MotifATraiter,
   remapEtapes, delaiEtape, jjmm, enDb, JALON_TYPES, type Jalon, type JalonEtat } from './data'
 import { dueLabel } from './Priority'
@@ -1459,6 +1459,11 @@ export default function App() {
         showFlash(false, `Le lien direct pour ${c.name} n'a pas pu être créé — l'e-mail part sans lui.`)
       }
     }
+    // Pas de lien de questionnaire (renvoi « simple rappel », ou aucun
+    // questionnaire relié) : la ligne qui le portait disparaît plutôt que de
+    // partir vide (« 👉 Compléter le formulaire : ») — la règle de l'accusé
+    // automatique de la page franchise.
+    if (!vars.formulaire && used.has('formulaire')) bodyTpl = bodyTpl.replace(/^.*\{formulaire\}.*(\r?\n)?/gm, '')
     const subject = applyVars(subjTpl, vars)
     let body = applyVars(bodyTpl, vars)
     // Questionnaire de l'étape : si le modèle ne place pas {formulaire} lui-même,
@@ -3502,7 +3507,7 @@ export default function App() {
                     <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 3 }}>{a.label}</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                       <div style={{ fontSize: '13.5px', color: '#232220', lineHeight: 1.55, whiteSpace: 'pre-wrap', flex: 1, minWidth: 150 }}>
-                        {a.value.trim() !== '' ? a.value : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
+                        {a.value.trim() !== '' ? reponseLisible(a) : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
                       </div>
                       {action}
                     </div>
@@ -5174,7 +5179,7 @@ function CandidateFormAnswers({ email }: { email: string }) {
                 <div key={i}>
                   <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 2 }}>{a.label}</div>
                   <div style={{ fontSize: '13px', color: '#232220', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-                    {a.value.trim() !== '' ? a.value : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
+                    {a.value.trim() !== '' ? reponseLisible(a) : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
                   </div>
                 </div>
               ))}

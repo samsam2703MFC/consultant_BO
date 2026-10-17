@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { listForms, saveForm, deleteForm, saveSettings, formPublicLink, FORM_FIELD_TYPES, type AiSettings, type CrmForm, type FormField, type FormFieldType } from './api'
+import { listForms, saveForm, deleteForm, saveSettings, formPublicLink, FORM_FIELD_TYPES, DISPO_MOMENTS, type AiSettings, type CrmForm, type FormField, type FormFieldType } from './api'
 import { TraductionsModele } from './Traductions'
 
 const ACCENT = '#8D1D2C'
@@ -11,7 +11,7 @@ const btn: React.CSSProperties = { background: '#fff', border: '1px solid rgba(3
 const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
 const NEW_FIELD = (): FormField => ({ label: '', ftype: 'text', options: [], required: false, help: '' })
-const hasOptions = (t: FormFieldType) => t === 'choice' || t === 'multi'
+const hasOptions = (t: FormFieldType) => t === 'choice' || t === 'multi' || t === 'dispo'
 /** Types dont une réponse peut valoir des points (voir form_field_scorable côté API). */
 const scorable = (t: FormFieldType) => t === 'choice' || t === 'multi' || t === 'bool'
 /** Réponses pondérables d'un champ : ses options, ou Oui/Non pour un booléen. */
@@ -181,7 +181,8 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
             </div>
             <div>
               <label style={label}>Introduction <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(affichée au candidat, facultative)</span></label>
-              <input style={input} value={intro} onChange={(e) => setIntro(e.target.value)} placeholder="Quelques mots pour situer le questionnaire" />
+              <textarea style={{ ...input, minHeight: 60, resize: 'vertical', lineHeight: 1.5 }} value={intro} maxLength={500}
+                onChange={(e) => setIntro(e.target.value)} placeholder="Quelques mots pour situer le questionnaire" />
             </div>
           </div>
 
@@ -229,26 +230,34 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
             {fields.map((f, i) => (
               <div key={i} style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '12px 13px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                  <span style={{ width: 22, height: 22, flex: '0 0 auto', borderRadius: '50%', background: ACCENT, color: '#fff', fontSize: '11.5px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
-                  <input style={{ ...input, flex: 1, background: '#fff' }} value={f.label} onChange={(e) => patch(i, { label: e.target.value })} placeholder="Intitulé de la question" />
+                  <span style={{ width: 22, height: 22, flex: '0 0 auto', borderRadius: '50%', background: ACCENT, color: '#fff', fontSize: '11.5px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{f.ftype === 'section' ? '§' : fields.slice(0, i + 1).filter((x) => x.ftype !== 'section').length}</span>
+                  <input style={{ ...input, flex: 1, background: '#fff', ...(f.ftype === 'section' ? { fontWeight: 700, color: ACCENT } : {}) }} value={f.label} onChange={(e) => patch(i, { label: e.target.value })}
+                    placeholder={f.ftype === 'section' ? 'Titre de la section — ex. Projet et moyens financiers' : 'Intitulé de la question'} />
                   <button style={btn} title="Monter" onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
                   <button style={btn} title="Descendre" onClick={() => move(i, 1)} disabled={i === fields.length - 1}>↓</button>
                   <button style={{ ...btn, color: ACCENT }} title="Supprimer la question" onClick={() => setFields((l) => l.filter((_, fi) => fi !== i))}>✕</button>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '180px 1fr auto', gap: 10, alignItems: 'center' }} className="crm-contacts-grid">
                   <select style={{ ...input, background: '#fff' }} value={f.ftype}
-                    onChange={(e) => patch(i, { ftype: e.target.value as FormFieldType, options: hasOptions(e.target.value as FormFieldType) ? f.options : [] })}>
+                    onChange={(e) => {
+                      const t = e.target.value as FormFieldType
+                      // « Disponibilités » arrive avec ses quatre moments, à ajuster ;
+                      // un titre de section n'est jamais obligatoire.
+                      const options = t === 'dispo' && !f.options.some((o) => o.trim()) ? DISPO_MOMENTS : hasOptions(t) ? f.options : []
+                      patch(i, { ftype: t, options, ...(t === 'section' ? { required: false } : {}) })
+                    }}>
                     {FORM_FIELD_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                   </select>
-                  <input style={{ ...input, background: '#fff' }} value={f.help} onChange={(e) => patch(i, { help: e.target.value })} placeholder="Précision affichée sous la question (facultative)" />
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', color: '#5C5950', whiteSpace: 'nowrap', cursor: 'pointer' }}>
+                  <input style={{ ...input, background: '#fff' }} value={f.help} onChange={(e) => patch(i, { help: e.target.value })}
+                    placeholder={f.ftype === 'section' ? 'Texte sous le titre (facultatif)' : 'Précision affichée sous la question (facultative)'} />
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', color: '#5C5950', whiteSpace: 'nowrap', cursor: 'pointer', visibility: f.ftype === 'section' ? 'hidden' : 'visible' }}>
                     <input type="checkbox" checked={f.required} onChange={(e) => patch(i, { required: e.target.checked })} style={{ width: 15, height: 15, accentColor: ACCENT }} />
                     Obligatoire
                   </label>
                 </div>
                 {hasOptions(f.ftype) && (
                   <div style={{ marginTop: 10 }}>
-                    <label style={label}>Réponses proposées <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(une par ligne)</span></label>
+                    <label style={label}>{f.ftype === 'dispo' ? 'Moments proposés pour chaque jour' : 'Réponses proposées'} <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(une par ligne{f.ftype === 'dispo' ? ' — l’heure entre parenthèses fixe celle du rappel : « Matin (9 h – 12 h) »' : ''})</span></label>
                     <textarea style={{ ...input, background: '#fff', minHeight: 74, resize: 'vertical', lineHeight: 1.5 }}
                       value={f.options.join('\n')}
                       onChange={(e) => patch(i, { options: e.target.value.split('\n').map((o) => o.replace(/\r/g, '')) })}
@@ -261,7 +270,7 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
                 {/* Type non pondérable : on le DIT ici. Ne rien afficher laissait
                     croire que la pondération n'existait pas, alors qu'elle
                     attendait simplement un type de réponse fermé. */}
-                {!scorable(f.ftype) && (
+                {!scorable(f.ftype) && f.ftype !== 'section' && f.ftype !== 'dispo' && (
                   <div style={{ marginTop: 10, fontSize: '12px', color: '#8A847C', lineHeight: 1.55 }}>
                     Pas de points sur ce type de réponse. Pour pondérer cette question, choisissez
                     <b> Choix unique</b>, <b>Choix multiple</b> ou <b>Oui / Non</b> — le texte libre

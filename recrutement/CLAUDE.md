@@ -1453,6 +1453,10 @@
 
 ## E-mail « Dossier reçu » (étape 1) — texte de Pierre Boseret (oct. 2026)
 
+- **Remplacé ensuite** par le texte du client qui renvoie au questionnaire
+  (voir « Questionnaire candidat à la franchise ») ; ce qui suit décrit la
+  version précédente, gardée en sauvegarde.
+
 - Corps : remerciements, **six questions** auxquelles le candidat répond PAR
   RETOUR D'E-MAIL avant le premier appel (âge, situation, indépendant, en
   famille, management, fonds propres), « Dès votre retour de mail, nous vous
@@ -1479,6 +1483,80 @@
   quand même. La présentation se dépose dans Paramètres → Étapes du parcours →
   Dossier reçu → Attendus → « Annexes PDF de l'étape ». La relance « Leads sans
   réponse » renvoie le texte, sans les annexes.
+
+## Questionnaire candidat à la franchise (étape 1) et nouveaux types de question
+
+- Document Word du client (oct. 2026, « rajouter un formulaire dans le CRM »,
+  maquette validée « ok pour tout ») : `QUESTIONNAIRE_FRANCHISE_2026_10`
+  (`app/crm/api/index.php`), 9 sections, 45 questions, chaque texte en
+  [FR, NL, EN]. Prénom, nom, e-mail NON redemandés (lien nominatif) ; âge
+  calculé depuis la date de naissance (`form_age`, `reponseLisible` côté CRM :
+  « 12/03/1985 (41 ans) », e-mail à l'équipe compris) ; « Signature » = case
+  « Je certifie… » (date de remplissage enregistrée d'office). Obligatoires :
+  fonds propres, échéance, activité principale, « pourquoi franchisé », quand
+  vous contacter, certification.
+- Reprise UNIQUE `crm_questionnaire_franchise_2026_10()` (drapeau
+  `questionnaire_franchise_2026_10`, appelée par
+  `ensure_crm_marketing_schema`) : crée le formulaire (jamais en double : même
+  nom actif = repris), pose NL/EN FOURNIS (« ia », à relire ; crédit IA
+  épuisé), et le relie à l'étape 1 À LA PLACE de l'ancien « Quand pouvons-nous
+  vous contacter ? » (client : un seul lien, un seul formulaire). L'ancien
+  formulaire n'est ni supprimé ni archivé ; rattachement d'avant gardé dans
+  `questionnaire_etape1_avant_2026_10`. Effet sur la colonne Formulaire : un
+  dossier qui avait rempli l'ancien affiche « ✓ 1/2 » (l'ancien compte « hors
+  parcours »), sinon « ✗ Pas rempli ».
+- **Type « Titre de section »** (`section`) : découpe le questionnaire
+  (« Section 2 sur 9 », `SectionTitre` / `reperes` dans `FormFields.tsx`) ;
+  jamais obligatoire, jamais de réponse stockée (sauté par les QUATRE chemins
+  d'enregistrement : espace candidat, page publique, page publique du CRM,
+  saisie par le consultant), ne compte pas dans la numérotation.
+- **Type « Disponibilités »** (`dispo`, client : « un date picker et plusieurs
+  options ») : calendrier, jusqu'à 3 jours (`FORM_DISPO_MAX_JOURS` /
+  `DISPO_MAX`), dimanches et jours passés éteints, et pour chaque jour un ou
+  plusieurs moments = les OPTIONS de la question (défaut `DISPO_MOMENTS` :
+  Matin (9 h – 12 h) · Midi · Après-midi · Soir ; l'heure entre parenthèses
+  fixe celle du rappel). Valeur FRANÇAISE, une ligne par jour : « Mercredi
+  21/10/2026 : Matin (9 h – 12 h) · Soir (17 h – 20 h) » — remise d'aplomb par
+  le serveur (`form_dispo_normaliser` : jours à venir, triés, 3 au plus,
+  moments proposés). Consultant : saisie sobre (champ date + moments, `FormFill`).
+- **Rappel au premier moment choisi** (client, point ⑦) : à la relecture de
+  la réponse (`form_score_drain` → `form_score_apply` → `form_rappel_dispo`),
+  rappel « 📞 Appeler — joignable mer. 21/10 matin, après-midi · ven. 23/10
+  soir » au premier jour/moment, même pour un questionnaire non pondéré ; il
+  remplace le rappel « Questionnaire reçu » du palier et les autres rappels
+  ouverts (`reminders_supersede`) ; la même réponse relue ne l'empile pas. La
+  dernière activité du dossier = l'heure de SA réponse
+  (`form_activite_reponse`), pas celle de la relecture (sinon « 📝 Nouveau »
+  s'éteignait tout seul).
+- **Brouillon** gardé sur l'appareil (`lireBrouillon`/`ecrireBrouillon`,
+  `localStorage` `atelierby.brouillon.*`, 60 jours, effacé à l'envoi) : page
+  publique (clé = le jeton) et fenêtre de l'espace candidat (clé = le
+  formulaire) ; bandeau « 💾 Vos réponses sont gardées… » au-delà de 8 champs.
+- **Règles partagées** : `lib/formulaires.php` — TROIS copies identiques
+  (`app/crm/api/lib`, `app/api`, `app/franchise/api`, vérifiées par
+  `tools/check-traduction.sh`) : sections, disponibilités, âge,
+  `form_de_etape` (questionnaire d'une étape), `form_lien_public` (jeton
+  `#q=`, la même fabrique que `form_mail_link` du CRM).
+- **{formulaire} dans l'accusé automatique** de la page franchise
+  (`fl_lien_questionnaire`) : lien nominatif du questionnaire de l'étape 1 ;
+  sans {formulaire} dans le modèle, le bouton part en pied sauf case « Lien
+  vers le questionnaire » décochée (la règle du CRM) ; sans lien possible, la
+  LIGNE qui portait {formulaire} disparaît (aussi dans le CRM — renvoi
+  « simple rappel » — et dans la relance « Leads sans réponse »). Adresse de
+  l'espace candidat côté page franchise = `portal_url`, sinon `site_url` +
+  /espace-candidat/ (la règle de `crm_portal_url`).
+- **Nouveau texte de l'e-mail « Dossier reçu »** (client, oct. 2026) :
+  `ETAPE1_FORM_2026_10` posé par `crm_etape1_formulaire_2026_10()` (drapeau
+  `etape1_formulaire_2026_10`, ancien corps dans
+  `etape1_corps_avant_formulaire_2026_10`, NL/EN « ia » à relire,
+  {acces_portail} gardé s'il y était). Plus les six questions ni « Découvrir
+  notre concept » ; « 👉 Compléter le formulaire : {formulaire} » après le
+  paragraphe qui l'annonce ; « Bonjour {prenom} » et signature de Pierre
+  Boseret gardés. L'objet ne change pas. ATTENTION : le SMS de l'étape 1
+  (« Indiquez-nous quand vous appeler : {formulaire} ») mène désormais à ce
+  questionnaire complet.
+- Diagnostic des données : reprises, adresse des liens `#q=`, et si l'e-mail
+  de l'étape 1 cite {formulaire}.
 
 ## Annexes d'étape selon la langue du candidat
 

@@ -477,6 +477,23 @@ function anneeProbable(mois: number, jour: number, aujourdhui = new Date()): num
   return cetteAnnee >= veille ? an : an + 1
 }
 
+/**
+ * Une réponse telle que la fiche l'affiche. Le questionnaire demande la date
+ * de naissance, jamais l'âge (il se calcule, et reste juste l'an prochain) :
+ * « 12/03/1985 (41 ans) ». Le reste est montré tel quel.
+ */
+export function reponseLisible(a: { label: string; value: string; ftype?: string }, maintenant = new Date()): string {
+  if (a.ftype === 'date' && /naissance|geboorte|birth/i.test(a.label)) {
+    const m = a.value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/)
+    if (m) {
+      const mo = maintenant.getMonth() + 1
+      const age = maintenant.getFullYear() - +m[1] - (mo < +m[2] || (mo === +m[2] && maintenant.getDate() < +m[3]) ? 1 : 0)
+      if (age >= 0 && age < 120) return `${m[3]}/${m[2]}/${m[1]} (${age} ans)`
+    }
+  }
+  return a.value
+}
+
 export function lireCreneau(valeur: string, ftype?: string): CreneauLu | null {
   const v = (valeur ?? '').trim()
   if (!v) return null
@@ -484,7 +501,9 @@ export function lireCreneau(valeur: string, ftype?: string): CreneauLu | null {
   // libre reste « probable », même quand la lecture paraît nette : c'est le
   // contexte qui manque, pas les chiffres — « le 24/08 » peut être une date
   // de disponibilité comme la date d'un courrier reçu.
-  const typeSur = ftype === 'datetime' || ftype === 'rendezvous'
+  // « Disponibilités » : la première ligne porte le premier jour choisi, et son
+  // premier moment l'heure (« Mercredi 21/10/2026 : Matin (9 h – 12 h) »).
+  const typeSur = ftype === 'datetime' || ftype === 'rendezvous' || ftype === 'dispo'
   const degre = (heure: string): 'certain' | 'probable' => (typeSur && heure ? 'certain' : 'probable')
 
   // 1. « 2026-08-24 11:00 » / « 2026-08-24T11:00 » — la forme que nous

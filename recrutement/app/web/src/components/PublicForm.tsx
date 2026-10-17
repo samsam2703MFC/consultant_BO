@@ -11,7 +11,7 @@
  */
 import { useEffect, useState } from 'react'
 import { API_BASE } from '../lib/api'
-import { Field, type Slot } from './FormFields'
+import { Field, SectionTitre, reperes, lireBrouillon, ecrireBrouillon, effacerBrouillon, brouillonUtile, type Slot } from './FormFields'
 import { asLang, rememberedLang, setLang, t, useLang, type Lang } from '../lib/i18n'
 import LangSwitch from './LangSwitch'
 
@@ -46,6 +46,18 @@ export default function PublicForm({ token }: { token: string }) {
   const [asked, setAsked] = useState<Lang | null>(rememberedLang)
   // Choix fait d'un clic ici : il sera enregistré sur la fiche à l'envoi.
   const [chosen, setChosen] = useState(false)
+  // Brouillon gardé sur l'appareil, propre à CE lien (le jeton est nominatif).
+  const cleBrouillon = 'q.' + token.slice(0, 32)
+  const [repris, setRepris] = useState(false)
+  useEffect(() => {
+    const b = lireBrouillon(cleBrouillon)
+    if (brouillonUtile(b)) { setAnswers(b as Record<number, string | string[]>); setRepris(true) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
+  useEffect(() => {
+    if (!sent && brouillonUtile(answers as Record<string, string | string[]>)) ecrireBrouillon(cleBrouillon, answers as Record<string, string | string[]>)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answers, sent])
 
   useEffect(() => {
     // Une réponse qui n'est pas du JSON signale presque toujours une adresse
@@ -84,7 +96,7 @@ export default function PublicForm({ token }: { token: string }) {
       // un questionnaire de rendez-vous. Deux dépôts vides le 3 septembre
       // venaient de ce champ laissé facultatif.
       if (f.ftype === 'rendezvous') return slotId <= 0
-      if (!f.required) return false
+      if (f.ftype === 'section' || !f.required) return false
       const v = answers[f.id]
       return Array.isArray(v) ? v.length === 0 : !String(v ?? '').trim()
     })
@@ -100,7 +112,7 @@ export default function PublicForm({ token }: { token: string }) {
         body: JSON.stringify({ t: token, answers, ...(slotId ? { slot: slotId } : {}), lang, ...(chosen ? { langChosen: true } : {}) }),
       })
       const d = await r.json().catch(() => null)
-      if (d?.ok) setSent(true)
+      if (d?.ok) { effacerBrouillon(cleBrouillon); setSent(true) }
       else { setBusy(false); setErr(d?.message || L.sendFailed(r.status)) }
     } catch { setBusy(false); setErr(L.offline) }
   }
@@ -162,13 +174,23 @@ export default function PublicForm({ token }: { token: string }) {
       <h1 style={{ fontSize: 22, fontWeight: 400, letterSpacing: '-.01em', margin: '0 0 5px' }}>
         {L.hello}{def.firstName ? ` ${def.firstName}` : ''} 👋
       </h1>
-      <p style={{ fontSize: 13, color: '#8A847C', lineHeight: 1.6, margin: '0 0 22px' }}>
+      <p style={{ fontSize: 13, color: '#8A847C', lineHeight: 1.6, margin: '0 0 22px', whiteSpace: 'pre-line' }}>
         {def.intro || L.introDefault}
       </p>
+      {/* Long questionnaire : on dit qu'il peut se remplir en plusieurs fois. */}
+      {(repris || def.fields.length > 8) && (
+        <div style={{ background: '#E6F0E4', color: '#1A6629', borderRadius: 9, padding: '8px 12px', fontSize: 12, fontWeight: 600, lineHeight: 1.5, margin: '-8px 0 22px' }}>
+          {repris ? L.draftRestored + ' ' : ''}{L.draftKept}
+        </div>
+      )}
 
-      {def.fields.map((f) => {
+      {def.fields.map((f, i) => {
         const v = answers[f.id]
         const bad = missing === f.id
+        if (f.ftype === 'section') {
+          const r = reperes(def.fields)
+          return <SectionTitre key={f.id} label={f.label} help={f.help} n={r.par[i].section ?? 0} total={r.total} premier={i === 0} L={L} />
+        }
         return (
           <div key={f.id} id={'q-' + f.id} style={{ marginBottom: 20, scrollMarginTop: 24 }}>
             <div style={lbl}>{f.label}{f.required && <span style={{ color: ACCENT }}> *</span>}</div>

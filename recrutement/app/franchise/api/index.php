@@ -25,6 +25,7 @@ require __DIR__ . '/db.php';
 require __DIR__ . '/mailer.php';
 require_once __DIR__ . '/traduction.php';
 require_once __DIR__ . '/meta_graph.php';
+require_once __DIR__ . '/formulaires.php';
 $config = require __DIR__ . '/config.php';
 
 const PENDING_ZONE = 'En attente';
@@ -127,6 +128,8 @@ function fl_t(string $key, string $lang, array $vars = []): string
         'acces_mdp' => ['fr' => '· Mot de passe temporaire : {x}', 'nl' => '· Tijdelijk wachtwoord: {x}', 'en' => '· Temporary password: {x}'],
         'acces_garder' => ['fr' => 'Conservez ce message : vous y suivrez chaque étape de votre parcours.', 'nl' => 'Bewaar dit bericht: u volgt er elke stap van uw traject.', 'en' => 'Keep this message: you will follow every step of your journey there.'],
         'acces_existant' => ['fr' => 'Retrouvez votre dossier à tout moment dans votre espace candidat : {portail} (identifiant : {login}).', 'nl' => 'Raadpleeg uw dossier op elk moment in uw kandidatenruimte: {portail} (gebruikersnaam: {login}).', 'en' => 'You can view your file at any time in your candidate area: {portail} (username: {login}).'],
+        // Même libellé que le CRM (langue.tsx, « lien.questionnaire »).
+        'lien_questionnaire' => ['fr' => "👉 Remplir le questionnaire de l'étape", 'nl' => '👉 De vragenlijst van deze stap invullen', 'en' => '👉 Fill in the questionnaire for this step'],
         'vide' => ['fr' => '—', 'nl' => '—', 'en' => '—'],
         'invalid' => ['fr' => 'Prénom, nom et e-mail valides requis.', 'nl' => 'Geldige voornaam, naam en e-mailadres vereist.', 'en' => 'A valid first name, last name and e-mail address are required.'],
     ];
@@ -143,11 +146,18 @@ function lead_tpl(string $key, string $default): string
     return $v !== null && trim($v) !== '' ? $v : $default;
 }
 
-/** URL publique de l'espace candidat : réglage CRM, sinon déduite de la requête. */
+/**
+ * URL publique de l'espace candidat — la MÊME règle que crm_portal_url() du
+ * CRM : réglage `portal_url`, sinon `site_url` + /espace-candidat/, sinon
+ * déduite de la requête. Sans le deuxième cas, le lien du questionnaire de
+ * l'accusé ({formulaire}) aurait visé la page franchise.
+ */
 function portal_url(): string
 {
     $v = setting('portal_url');
     if ($v !== null && trim($v) !== '') return trim($v);
+    $v = setting('site_url');
+    if ($v !== null && trim($v) !== '') return rtrim(trim($v), '/') . '/espace-candidat/';
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
@@ -170,8 +180,9 @@ function fl_lien_fiche(string $email): string
 /**
  * Remplace {prenom}, {nom}, {email}, {telephone}, {emplacement}, {message},
  * {portail}, {login}, {acces_portail} (bloc d'accès complet, avec le mot de
- * passe temporaire quand le compte vient d'être créé) et {lien_fiche} (lien
- * CRM de la fiche — rempli pour l'équipe seulement, vide pour le candidat).
+ * passe temporaire quand le compte vient d'être créé), {formulaire} (lien du
+ * questionnaire de l'étape 1) et {lien_fiche} (lien CRM de la fiche — rempli
+ * pour l'équipe seulement, vide pour le candidat).
  */
 function lead_fill(string $tpl, array $v): string
 {
@@ -198,7 +209,36 @@ function lead_fill(string $tpl, array $v): string
         '{mdp}' => (string) ($v['accountPassword'] ?? ''),
         '{acces_portail}' => $acces,
         '{lien_fiche}' => (string) ($v['lienFiche'] ?? ''),
+        // Lien nominatif du questionnaire de l'étape 1 (fl_lien_questionnaire).
+        '{formulaire}' => (string) ($v['formulaire'] ?? ''),
     ]);
+}
+
+/**
+ * Le questionnaire de l'étape 1 dans l'accusé, par les MÊMES règles que
+ * l'e-mail d'étape du CRM : {formulaire} placé dans le modèle reçoit un lien
+ * nominatif (#q=…, sans compte ni mot de passe) ; un modèle qui ne le place
+ * pas reçoit le bouton en pied, sauf si la case « Lien vers le questionnaire »
+ * de l'étape est décochée. Sans questionnaire relié ou sans lien possible, la
+ * ligne qui portait {formulaire} disparaît plutôt que de partir vide.
+ * Avant : {formulaire} n'était pas connu ici et partait tel quel.
+ */
+function fl_lien_questionnaire(PDO $pdo, string $corps, array &$v, string $prospect, string $lang): string
+{
+    $formId = form_de_etape($pdo, 0);
+    $cite = strpos($corps, '{formulaire}') !== false;
+    $bouton = true;
+    try {
+        $fb = $pdo->query('SELECT form_button FROM crm_stages ORDER BY position LIMIT 1')->fetchColumn();
+        $bouton = $fb === false || $fb === null || (int) $fb !== 0;
+    } catch (Throwable $e) { /* colonne absente : réglage par défaut (coché) */ }
+    $lien = ($formId > 0 && ($cite || $bouton))
+        ? form_lien_public($pdo, $formId, (string) $v['email'], $prospect, portal_url(), 'Accusé automatique')
+        : '';
+    $v['formulaire'] = $lien;
+    if ($cite && $lien === '') return (string) preg_replace('/^.*\{formulaire\}.*\R?/mu', '', $corps);
+    if (!$cite && $lien !== '') return rtrim($corps) . "\n\n" . fl_t('lien_questionnaire', $lang) . ' : {formulaire}';
+    return $corps;
 }
 
 /** E-mail de la 1re étape du parcours CRM (« Dossier reçu ») — source unique de
@@ -365,6 +405,8 @@ function lead_mails(PDO $pdo, array $v): array
         // secondes) ; les suivantes lisent le cache.
         $ackSubject = tr_text($pdo, $ackSubject, $lang);
         $ackBody    = tr_text($pdo, $ackBody, $lang);
+        // Questionnaire de l'étape 1 : seulement avec le modèle de l'étape.
+        if ($stage0) $ackBody = fl_lien_questionnaire($pdo, $ackBody, $v, $prospect, $lang);
         $subject = lead_fill($ackSubject, $v);
         $body    = lead_fill($ackBody, $v);
         // Version journalisée : le mot de passe temporaire est masqué.

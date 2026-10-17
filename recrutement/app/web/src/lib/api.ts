@@ -46,6 +46,10 @@ export type ParcoursModule = {
 
 /* Formulaire d'étape composé dans le CRM (Paramètres → Formulaires). */
 export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date' | 'datetime' | 'periode' | 'trimestre' | 'experience' | 'rendezvous'
+  /** Calendrier : jusqu'à 3 jours, et pour chacun les moments proposés (les options). */
+  | 'dispo'
+  /** Titre de section : découpe le questionnaire, n'attend pas de réponse. */
+  | 'section'
 export type FormField = {
   id: number; label: string; ftype: FormFieldType
   /** Valeurs des options, TOUJOURS en français : c'est elles qu'on renvoie (score). */

@@ -13,3 +13,8 @@ if ! cmp -s app/crm/api/lib/meta_graph.php app/franchise/api/meta_graph.php; the
   echo "DIVERGENCE : app/franchise/api/meta_graph.php diffère de app/crm/api/lib/meta_graph.php — recopiez-le." >&2; exit 1
 fi
 echo "meta_graph.php : 2 copies identiques."
+# Questionnaires (titre de section, disponibilités, lien public) : trois copies.
+for c in app/api/formulaires.php app/franchise/api/formulaires.php; do
+  if ! cmp -s app/crm/api/lib/formulaires.php "$c"; then echo "DIVERGENCE : $c diffère de app/crm/api/lib/formulaires.php — recopiez-le." >&2; exit 1; fi
+done
+echo "formulaires.php : 3 copies identiques."

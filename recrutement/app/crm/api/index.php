@@ -18,6 +18,7 @@ require __DIR__ . '/db.php';
 // Langue du candidat : traduction des messages (copie partagée, voir le fichier).
 require_once __DIR__ . '/lib/traduction.php';
 require_once __DIR__ . '/lib/meta_graph.php';
+require_once __DIR__ . '/lib/formulaires.php';
 $config = require __DIR__ . '/config.php';
 
 // Dedicated session name so the consultant login never collides with the
@@ -202,7 +203,7 @@ function portal_doc_row(array $r): array
  * en changer une demandait un déploiement. Elles vivent maintenant en base,
  * regroupées en formulaires que l'on rattache à une étape (micro-module
  * « Questionnaire », config.formId). */
-const FORM_FIELD_TYPES = ['text', 'textarea', 'choice', 'multi', 'bool', 'number', 'date', 'datetime', 'periode', 'trimestre', 'experience', 'rendezvous'];
+const FORM_FIELD_TYPES = ['text', 'textarea', 'choice', 'multi', 'bool', 'number', 'date', 'datetime', 'periode', 'trimestre', 'experience', 'rendezvous', 'dispo', 'section'];
 
 function ensure_forms_schema(): void
 {
@@ -783,14 +784,81 @@ function form_score_tier(int $score): string
     return '';
 }
 
+/**
+ * Le premier moment où le candidat se dit joignable (question
+ * « Disponibilités »), null s'il n'en a pas donné.
+ */
+function form_dispo_du_jeu(array $def, array $values): ?array
+{
+    foreach ($def['fields'] as $f) {
+        if (($f['ftype'] ?? '') !== 'dispo') continue;
+        $r = form_dispo_resume((string) ($values[(int) $f['id']] ?? ''));
+        if ($r) return $r;
+    }
+    return null;
+}
+
+/**
+ * La dernière activité du dossier = l'heure de SA réponse, pas celle où le CRM
+ * l'a relue : la file se vide à la lecture d'état suivante, parfois des heures
+ * plus tard, et le badge « 📝 Nouveau » (réponse ≥ dernière activité) se
+ * serait éteint tout seul.
+ */
+function form_activite_reponse(int $formId, string $email): void
+{
+    try {
+        db()->prepare('UPDATE crm_candidates SET last_activity_at = GREATEST(COALESCE(last_activity_at, \'1970-01-01\'),
+                         COALESCE((SELECT MAX(submitted_at) FROM crm_form_answers WHERE form_id = ? AND email = ?), NOW()))
+                        WHERE email = ?')->execute([$formId, $email, $email]);
+    } catch (Throwable $e) { /* sans gravité : le dossier garde sa date */ }
+}
+
+/**
+ * Rappel « 📞 Appeler » au premier moment où le candidat se dit joignable
+ * (client, oct. 2026 : « poser tout seul un rappel au premier moment
+ * choisi »). Le jour venu, le dossier remonte dans Parcours → « À traiter ».
+ * Un seul rappel ouvert par candidat (reminders_supersede) ; la même réponse
+ * relue ne l'empile pas.
+ */
+function form_rappel_dispo(array $dispo, string $email, string $name, int $formId, ?string $prio = null): void
+{
+    try {
+        if ($name === '' || $prio === null) {
+            $q = db()->prepare('SELECT name, priority FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
+            $q->execute([$email]);
+            $row = $q->fetch() ?: [];
+            if ($name === '') $name = (string) ($row['name'] ?? '');
+            if ($prio === null) $prio = (string) ($row['priority'] ?? '');
+        }
+        if ($name === '') return;                        // pas de fiche : personne à rappeler
+        ensure_reminders_schema();
+        $motif = mb_substr('📞 Appeler — joignable ' . $dispo['resume'], 0, 160);
+        $st = db()->prepare("SELECT id FROM crm_reminders WHERE candidate = ? AND status = 'ouvert' AND due_at = ? AND reason = ? LIMIT 1");
+        $st->execute([$name, $dispo['debut'], $motif]);
+        if (!$st->fetch()) {
+            db()->prepare('INSERT INTO crm_reminders (candidate, due_at, reason, priority, zone, created_by) VALUES (?,?,?,?,?,?)')
+                ->execute([$name, $dispo['debut'], $motif, (string) $prio, candidate_zone($name), 'Questionnaire']);
+            reminders_supersede($name, (int) db()->lastInsertId());
+            reminders_gcal_sync();
+        }
+        form_activite_reponse($formId, $email);
+        crm_bump_state_rev();
+    } catch (Throwable $e) { error_log('form_rappel_dispo: ' . $e->getMessage()); }
+}
+
 function form_score_apply(array $def, array $values, string $email, string $name = '', string $source = 'Questionnaire'): array
 {
     $lines = form_score_lines($def, $values);
     $score = (int) $lines['score'];
     $detail = $lines['detail'];
+    $dispo = form_dispo_du_jeu($def, $values);
     // Aucune question pondérée : il n'y a pas de score, donc rien à classer —
-    // et surtout pas un « 0 » qui rangerait le candidat en D.
-    if (!$detail) return ['score' => 0, 'tier' => '', 'applied' => false, 'detail' => []];
+    // et surtout pas un « 0 » qui rangerait le candidat en D. Le rappel du
+    // moment choisi, lui, part quand même.
+    if (!$detail) {
+        if ($dispo) form_rappel_dispo($dispo, $email, $name, (int) $def['id']);
+        return ['score' => 0, 'tier' => '', 'applied' => false, 'detail' => []];
+    }
 
     $code = form_score_tier($score);
     $current = '';
@@ -823,7 +891,11 @@ function form_score_apply(array $def, array $values, string $email, string $name
     // n'a lieu que si personne n'avait tranché — sans cette ligne, un candidat
     // déjà classé répondait dans le vide. Le délai du palier s'applique quand il
     // y en a un, sinon la ligne est pour aujourd'hui.
-    if ($name !== '') {
+    if ($name !== '' && $dispo) {
+        // Il a dit quand l'appeler : le rappel se pose à ce moment-là, pas au
+        // délai du palier.
+        form_rappel_dispo($dispo, $email, $name, (int) $def['id'], $code !== '' ? $code : $current);
+    } elseif ($name !== '') {
         try {
             ensure_reminders_schema();
             $motif = 'Questionnaire « ' . mb_substr((string) $def['name'], 0, 80) . ' » reçu — à rappeler';
@@ -836,7 +908,7 @@ function form_score_apply(array $def, array $values, string $email, string $name
             reminders_supersede($name, (int) db()->lastInsertId());
             // Le contact remonte en tête de liste : sa dernière activité, c'est
             // sa réponse, pas notre dernier envoi.
-            db()->prepare('UPDATE crm_candidates SET last_activity_at = NOW() WHERE email = ?')->execute([$email]);
+            form_activite_reponse((int) $def['id'], $email);
             crm_bump_state_rev();
             reminders_gcal_sync();
         } catch (Throwable $e) { /* agenda indisponible : la réponse est enregistrée */ }
@@ -918,7 +990,8 @@ function form_replace_fields(int $formId, array $fields): void
         if ($label === '') continue;                       // une question sans intitulé n'existe pas
         $type = in_array($f['ftype'] ?? '', FORM_FIELD_TYPES, true) ? (string) $f['ftype'] : 'text';
         $opts = [];
-        if (in_array($type, ['choice', 'multi'], true) && isset($f['options']) && is_array($f['options'])) {
+        // « Disponibilités » : ses options sont les moments proposés pour chaque jour.
+        if (in_array($type, ['choice', 'multi', 'dispo'], true) && isset($f['options']) && is_array($f['options'])) {
             foreach ($f['options'] as $o) {
                 $o = mb_substr(trim((string) $o), 0, 160);
                 if ($o !== '' && !in_array($o, $opts, true)) $opts[] = $o;
@@ -938,7 +1011,8 @@ function form_replace_fields(int $formId, array $fields): void
         $ins->execute([
             $formId, $pos++, $label, $type,
             $opts ? json_encode($opts, JSON_UNESCAPED_UNICODE) : null,
-            !empty($f['required']) ? 1 : 0,
+            // Un titre de section n'attend aucune réponse : jamais obligatoire.
+            !empty($f['required']) && $type !== 'section' ? 1 : 0,
             mb_substr(trim((string) ($f['help'] ?? '')), 0, 255),
             $pts ? json_encode($pts, JSON_UNESCAPED_UNICODE) : null,
         ]);
@@ -2245,6 +2319,14 @@ function lead_silence_relancer(array $c): bool
         }
     }
     $vars = ['{prenom}' => $first, '{nom}' => $nom, '{etape}' => $etapeNom, '{zone}' => (string) ($c['zone'] ?? '')];
+    // Le lien du questionnaire de l'étape, si le modèle le cite : un jeton
+    // neuf, comme au premier envoi (sans lui, « {formulaire} » partait tel quel).
+    if (strpos($corpsFr, '{formulaire}') !== false) {
+        $vars['{formulaire}'] = form_mail_link(form_de_etape(db(), 0), (string) $c['email'], $nom);
+        // Pas de lien possible : la ligne qui le portait disparaît plutôt que
+        // de partir vide (« 👉 Compléter le formulaire : »).
+        if ($vars['{formulaire}'] === '') $corpsFr = (string) preg_replace('/^.*\{formulaire\}.*\R?/mu', '', $corpsFr);
+    }
     $sujet = strtr($sujetFr, $vars);
     $corps = strtr($corpsFr, $vars);
     if (trim($corps) === '') return false;
@@ -4767,19 +4849,9 @@ function followup_portal_password(string $email, array $c): string
  */
 function form_mail_link(int $formId, string $email, string $candidate, int $days = 60): string
 {
-    $email = strtolower(trim($email));
-    if ($formId <= 0 || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return '';
-    try {
-        ensure_forms_schema();
-        $tok = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-        db()->prepare('INSERT INTO crm_form_tokens (form_id, email, candidate, token_hash, expires_at, created_by)
-                       VALUES (?,?,?,?,(NOW() + INTERVAL ? DAY),?)')
-            ->execute([$formId, $email, mb_substr(trim($candidate), 0, 190), form_token_hash($tok), max(1, min(365, $days)), 'E-mail automatique']);
-        return rtrim(crm_portal_url(), '/') . '/#q=' . $tok;
-    } catch (Throwable $e) {
-        error_log('form_mail_link: ' . $e->getMessage());
-        return '';
-    }
+    ensure_forms_schema();
+    // Même fabrique que l'accusé automatique de la page franchise (lib/formulaires.php).
+    return form_lien_public(db(), $formId, $email, $candidate, crm_portal_url(), 'E-mail automatique', $days);
 }
 
 /** Envoie UNE relance (unicité garantie en base) + journal Messagerie + log. */
@@ -6923,6 +6995,8 @@ function ensure_crm_marketing_schema(): void
     campaigns_absorb_ad();
     crm_etape1_accuse_2026_10();
     crm_etape1_objet_2026_10();
+    crm_questionnaire_franchise_2026_10();
+    crm_etape1_formulaire_2026_10();
     crm_sms_nl_2026_10();
     crm_dossier_trad_2026_10();
     msgs_canal_sms();
@@ -7983,6 +8057,282 @@ function crm_etape1_objet_2026_10(): void
         setting_put('etape1_objet_2026_10', '1');
         audit_log('stage1_subject_2026_10', 'settings', 'Dossier reçu', null);
     } catch (Throwable $e) { error_log('etape1_objet_2026_10: ' . $e->getMessage()); }
+}
+
+/**
+ * « Questionnaire candidat à la franchise » (document Word du client, oct.
+ * 2026 : « rajouter un formulaire dans le CRM », maquette validée « ok pour
+ * tout »). Neuf sections ; prénom, nom et e-mail ne sont pas redemandés (le
+ * lien est nominatif), l'âge se calcule depuis la date de naissance, la
+ * « Signature » devient une case de certification (la date de remplissage
+ * est enregistrée d'office). Obligatoires : fonds propres, échéance, activité
+ * principale, « pourquoi franchisé », quand vous contacter, certification.
+ * « Quand pouvons-nous vous contacter ? » = calendrier + moments (client :
+ * « un date picker et plusieurs options »), qui pose le rappel.
+ *
+ * Chaque texte : [français, néerlandais, anglais]. NL et EN FOURNIS (crédit
+ * Anthropic épuisé), posés en « automatique » à relire dans Paramètres →
+ * Formulaires → « 🌐 Traductions » ; jamais par-dessus une traduction déjà là.
+ */
+const QUESTIONNAIRE_FRANCHISE_2026_10 = [
+    'nom' => ['Questionnaire candidat à la franchise', 'Vragenlijst voor kandidaat-franchisenemers', 'Franchise candidate questionnaire'],
+    'intro' => [
+        "Mieux vous connaître et évaluer votre projet d’entreprise.\nCe questionnaire a pour objectif de mieux comprendre votre parcours, vos motivations, vos objectifs et les moyens dont vous disposez pour envisager une activité de franchisé indépendant. Répondez aussi précisément que possible. Toutes les informations financières et personnelles fournies resteront strictement confidentielles et respectueuses des normes RGPD. Toutefois, elles sont nécessaires à l’évaluation du projet.",
+        "Beter kennismaken en uw ondernemingsproject beoordelen.\nMet deze vragenlijst willen we uw loopbaan, uw motivatie, uw doelstellingen en de middelen waarover u beschikt om een activiteit als zelfstandig franchisenemer te overwegen, beter begrijpen. Antwoord zo nauwkeurig mogelijk. Alle financiële en persoonlijke informatie die u verstrekt, blijft strikt vertrouwelijk en wordt behandeld volgens de AVG-normen. Ze is echter noodzakelijk om het project te beoordelen.",
+        "Getting to know you better and assessing your business project.\nThis questionnaire aims to better understand your background, your motivations, your objectives and the resources available to you to consider a business as an independent franchisee. Please answer as precisely as possible. All financial and personal information you provide will remain strictly confidential and will be handled in accordance with GDPR standards. It is, however, necessary to assess the project.",
+    ],
+    // Sous-titre du micro-module de l'étape 1 (espace candidat).
+    'module' => ['Mieux vous connaître et évaluer votre projet d’entreprise', 'Beter kennismaken en uw ondernemingsproject beoordelen', 'Getting to know you better and assessing your business project'],
+    'champs' => [
+        ['t' => 'section', 'l' => ['Informations générales', 'Algemene informatie', 'General information'],
+         'h' => ['Prénom, nom et e-mail : repris de votre dossier — pas besoin de les ressaisir. Votre âge est calculé à partir de votre date de naissance.',
+                 'Voornaam, naam en e-mailadres: overgenomen uit uw dossier — u hoeft ze niet opnieuw in te vullen. Uw leeftijd wordt berekend op basis van uw geboortedatum.',
+                 'First name, last name and e-mail: taken from your file — no need to enter them again. Your age is calculated from your date of birth.']],
+        ['t' => 'date', 'l' => ['Date de naissance', 'Geboortedatum', 'Date of birth']],
+        ['t' => 'text', 'l' => ['Lieu de naissance', 'Geboorteplaats', 'Place of birth']],
+        ['t' => 'text', 'l' => ['Nationalité', 'Nationaliteit', 'Nationality']],
+        ['t' => 'text', 'l' => ['Adresse', 'Adres', 'Address']],
+        ['t' => 'text', 'l' => ['Code postal et ville', 'Postcode en gemeente', 'Postcode and town']],
+        ['t' => 'text', 'l' => ['Téléphone', 'Telefoon', 'Telephone']],
+        ['t' => 'choice', 'l' => ['Situation familiale (facultatif)', 'Gezinssituatie (facultatief)', 'Family situation (optional)'],
+         'o' => [['Célibataire', 'Alleenstaand', 'Single'], ['Marié(e)', 'Gehuwd', 'Married'], ['Cohabitant(e)', 'Samenwonend', 'Cohabiting'],
+                 ['Autre', 'Andere', 'Other'], ['Je préfère ne pas répondre', 'Ik antwoord liever niet', 'I prefer not to say']]],
+        ['t' => 'textarea', 'l' => ['Avez-vous des personnes à charge dont il faudrait tenir compte dans l’organisation du projet ?',
+                                    'Heeft u personen ten laste met wie rekening moet worden gehouden bij de organisatie van het project?',
+                                    'Do you have dependants who should be taken into account when organising the project?']],
+        ['t' => 'text', 'l' => ['Si vous souhaitez les mentionner, indiquez le nombre d’enfants et leur âge (facultatif).',
+                                'Als u dat wenst, vermeld dan het aantal kinderen en hun leeftijd (facultatief).',
+                                'If you wish to mention them, state the number of children and their ages (optional).']],
+
+        ['t' => 'section', 'l' => ['Situation professionnelle et parcours', 'Beroepssituatie en loopbaan', 'Professional situation and background']],
+        ['t' => 'text', 'l' => ['Quelle est votre activité professionnelle actuelle ?', 'Wat is uw huidige beroepsactiviteit?', 'What is your current professional activity?']],
+        ['t' => 'experience', 'l' => ['Décrivez vos expériences professionnelles précédentes (fonction, entreprise/secteur, période) et vos principales responsabilités.',
+                                      'Beschrijf uw eerdere werkervaringen (functie, bedrijf/sector, periode) en uw belangrijkste verantwoordelijkheden.',
+                                      'Describe your previous work experience (position, company/sector, period) and your main responsibilities.']],
+        ['t' => 'textarea', 'l' => ['Avez-vous déjà exercé une fonction de gestion, de direction ou d’encadrement d’équipe ? Si oui, précisez.',
+                                    'Heeft u al een beheers-, directie- of leidinggevende functie uitgeoefend? Zo ja, licht toe.',
+                                    'Have you ever held a management, executive or team leadership position? If so, please specify.']],
+        ['t' => 'textarea', 'l' => ['Avez-vous une expérience dans la vente, le commerce, la relation client ou le développement commercial ?',
+                                    'Heeft u ervaring in verkoop, handel, klantenrelaties of commerciële ontwikkeling?',
+                                    'Do you have experience in sales, retail, customer relations or business development?']],
+        ['t' => 'textarea', 'l' => ['Avez-vous déjà été indépendant, entrepreneur ou franchisé ? Décrivez cette expérience, le cas échéant.',
+                                    'Bent u al zelfstandige, ondernemer of franchisenemer geweest? Beschrijf die ervaring, indien van toepassing.',
+                                    'Have you ever been self-employed, an entrepreneur or a franchisee? If so, describe this experience.']],
+
+        ['t' => 'section', 'l' => ['Formation et compétences', 'Opleiding en vaardigheden', 'Education and skills']],
+        ['t' => 'choice', 'l' => ['Niveau d’études', 'Opleidingsniveau', 'Level of education'],
+         'o' => [['Secondaire', 'Secundair', 'Secondary'], ['Supérieur non universitaire', 'Hoger niet-universitair', 'Higher education (non-university)'],
+                 ['Universitaire', 'Universitair', 'University'], ['Autre', 'Andere', 'Other']]],
+        ['t' => 'textarea', 'l' => ['Diplômes obtenus et domaines d’études', 'Behaalde diploma’s en studierichtingen', 'Qualifications obtained and fields of study']],
+        ['t' => 'textarea', 'l' => ['Formations complémentaires, certifications ou compétences spécifiques', 'Aanvullende opleidingen, certificaten of specifieke vaardigheden', 'Additional training, certifications or specific skills']],
+        ['t' => 'textarea', 'l' => ['Quelles sont, selon vous, vos trois principales forces professionnelles ?', 'Wat zijn volgens u uw drie belangrijkste professionele sterktes?', 'What do you consider to be your three main professional strengths?']],
+        ['t' => 'textarea', 'l' => ['Quelles compétences souhaiteriez-vous encore développer avant de lancer votre activité ?', 'Welke vaardigheden wilt u nog ontwikkelen voordat u uw activiteit opstart?', 'Which skills would you still like to develop before launching your business?']],
+
+        ['t' => 'section', 'l' => ['Projet et moyens financiers', 'Project en financiële middelen', 'Project and financial resources']],
+        ['t' => 'choice', 'r' => true, 'l' => ['Quels fonds propres pourriez-vous consacrer au projet ?', 'Hoeveel eigen middelen zou u in het project kunnen investeren?', 'How much of your own capital could you put into the project?'],
+         'h' => ['À préciser selon le budget d’investissement, sans communiquer de détails non nécessaires.', 'Te bepalen volgens het investeringsbudget, zonder onnodige details mee te delen.', 'To be specified according to the investment budget, without sharing unnecessary details.'],
+         'o' => [['0 à 10 000 €', '0 tot 10.000 €', '€0 to €10,000'], ['10 000 à 40 000 €', '10.000 tot 40.000 €', '€10,000 to €40,000'], ['40 000 à 70 000 €', '40.000 tot 70.000 €', '€40,000 to €70,000'],
+                 ['Plus de 70 000 €', 'Meer dan 70.000 €', 'More than €70,000'], ['À déterminer', 'Nog te bepalen', 'To be determined']]],
+        ['t' => 'choice', 'l' => ['Êtes-vous propriétaire de votre logement ?', 'Bent u eigenaar van uw woning?', 'Do you own your home?'],
+         'o' => [['Oui', 'Ja', 'Yes'], ['Non', 'Nee', 'No'], ['Je préfère ne pas répondre', 'Ik antwoord liever niet', 'I prefer not to say']]],
+        ['t' => 'choice', 'l' => ['Avez-vous déjà établi un budget prévisionnel pour votre projet ?', 'Heeft u al een begroting voor uw project opgesteld?', 'Have you already drawn up a projected budget for your project?'],
+         'o' => [['Oui', 'Ja', 'Yes'], ['Non', 'Nee', 'No'], ['En cours', 'Ermee bezig', 'In progress']]],
+        ['t' => 'textarea', 'l' => ['Envisagez-vous un financement complémentaire (prêt bancaire, associé, autre) ?', 'Overweegt u bijkomende financiering (banklening, vennoot, andere)?', 'Are you considering additional financing (bank loan, partner, other)?']],
+        ['t' => 'text', 'l' => ['Quel montant d’investissement global avez-vous en tête, si vous le connaissez ?', 'Welk totaal investeringsbedrag heeft u in gedachten, als u het al kent?', 'What overall investment amount do you have in mind, if you know it?']],
+
+        ['t' => 'section', 'l' => ['Motivations et connaissance de la franchise', 'Motivatie en kennis van franchising', 'Motivation and knowledge of franchising']],
+        ['t' => 'textarea', 'r' => true, 'l' => ['Pourquoi souhaitez-vous devenir franchisé indépendant ?', 'Waarom wilt u zelfstandig franchisenemer worden?', 'Why do you want to become an independent franchisee?']],
+        ['t' => 'textarea', 'l' => ['Pourquoi ce secteur d’activité vous intéresse-t-il ?', 'Waarom spreekt deze sector u aan?', 'Why does this business sector interest you?']],
+        ['t' => 'textarea', 'l' => ['Qu’attendez-vous du franchiseur (formation, accompagnement, outils, notoriété, soutien commercial, etc.) ?',
+                                    'Wat verwacht u van de franchisegever (opleiding, begeleiding, tools, bekendheid, commerciële ondersteuning, enz.)?',
+                                    'What do you expect from the franchisor (training, support, tools, brand awareness, sales support, etc.)?']],
+        ['t' => 'textarea', 'l' => ['Quelles sont, selon vous, les principales responsabilités d’un franchisé ?', 'Wat zijn volgens u de belangrijkste verantwoordelijkheden van een franchisenemer?', 'In your view, what are the main responsibilities of a franchisee?']],
+        ['t' => 'textarea', 'l' => ['Qu’est-ce qui vous attire dans le fait d’entreprendre tout en rejoignant un réseau ?', 'Wat spreekt u aan in ondernemen binnen een netwerk?', 'What attracts you to running your own business while joining a network?']],
+        ['t' => 'textarea', 'l' => ['Avez-vous identifié des contraintes ou des risques liés à ce projet ? Lesquels ?', 'Heeft u beperkingen of risico’s rond dit project vastgesteld? Welke?', 'Have you identified any constraints or risks related to this project? Which ones?']],
+
+        ['t' => 'section', 'l' => ['Disponibilité et organisation', 'Beschikbaarheid en organisatie', 'Availability and organisation']],
+        ['t' => 'choice', 'r' => true, 'l' => ['À quelle échéance souhaiteriez-vous démarrer votre activité ?', 'Wanneer zou u uw activiteit willen opstarten?', 'When would you like to start your business?'],
+         'o' => [['Dès que possible', 'Zo snel mogelijk', 'As soon as possible'], ['Dans les 3 à 6 mois', 'Binnen 3 tot 6 maanden', 'Within 3 to 6 months'],
+                 ['Dans 6 à 12 mois', 'Binnen 6 tot 12 maanden', 'Within 6 to 12 months'], ['Plus tard', 'Later', 'Later']]],
+        ['t' => 'choice', 'r' => true, 'l' => ['Le projet serait-il votre activité principale ?', 'Zou het project uw hoofdactiviteit zijn?', 'Would the project be your main activity?'],
+         'o' => [['Oui', 'Ja', 'Yes'], ['Non', 'Nee', 'No'], ['À déterminer', 'Nog te bepalen', 'To be determined']]],
+        ['t' => 'textarea', 'l' => ['Combien de temps pourriez-vous consacrer au lancement puis à la gestion quotidienne de l’activité ?',
+                                    'Hoeveel tijd zou u kunnen besteden aan de opstart en daarna aan het dagelijkse beheer van de activiteit?',
+                                    'How much time could you devote to the launch and then to the day-to-day running of the business?']],
+        ['t' => 'textarea', 'l' => ['Quelles contraintes personnelles ou professionnelles pourraient influencer votre disponibilité ? (facultatif)',
+                                    'Welke persoonlijke of professionele beperkingen kunnen uw beschikbaarheid beïnvloeden? (facultatief)',
+                                    'What personal or professional constraints could affect your availability? (optional)']],
+        ['t' => 'choice', 'l' => ['Êtes-vous prêt(e) à suivre une formation initiale et à respecter les procédures du réseau ?',
+                                  'Bent u bereid een initiële opleiding te volgen en de procedures van het netwerk na te leven?',
+                                  'Are you prepared to follow initial training and to comply with the network’s procedures?'],
+         'o' => [['Oui', 'Ja', 'Yes'], ['Non', 'Nee', 'No'], ['J’aimerais en discuter', 'Ik bespreek dit graag', 'I would like to discuss it']]],
+
+        ['t' => 'section', 'l' => ['Intérêts personnels et ambitions', 'Persoonlijke interesses en ambities', 'Personal interests and ambitions']],
+        ['t' => 'textarea', 'l' => ['Quels sont vos hobbies, centres d’intérêt ou activités en dehors du travail ?', 'Wat zijn uw hobby’s, interesses of activiteiten buiten het werk?', 'What are your hobbies, interests or activities outside work?']],
+        ['t' => 'textarea', 'l' => ['Quelles sont vos ambitions professionnelles à 3 à 5 ans ?', 'Wat zijn uw professionele ambities voor de komende 3 tot 5 jaar?', 'What are your professional ambitions over the next 3 to 5 years?']],
+        ['t' => 'textarea', 'l' => ['Quelles sont vos ambitions personnelles à 3 à 5 ans ?', 'Wat zijn uw persoonlijke ambities voor de komende 3 tot 5 jaar?', 'What are your personal ambitions over the next 3 to 5 years?']],
+        ['t' => 'textarea', 'l' => ['Qu’est-ce qui vous motive au quotidien et vous donne envie de vous lever le matin ?', 'Wat motiveert u dagelijks en zorgt ervoor dat u ’s ochtends graag opstaat?', 'What motivates you every day and makes you want to get up in the morning?']],
+        ['t' => 'textarea', 'l' => ['Comment définiriez-vous la réussite de votre projet ?', 'Hoe zou u het succes van uw project omschrijven?', 'How would you define the success of your project?']],
+
+        ['t' => 'section', 'l' => ['Dernières questions', 'Laatste vragen', 'Final questions']],
+        ['t' => 'textarea', 'l' => ['Quels sont les principaux points sur lesquels vous souhaiteriez être accompagné(e) ?', 'Op welke punten zou u vooral begeleid willen worden?', 'On which main points would you like to receive support?']],
+        ['t' => 'textarea', 'l' => ['Quelles questions souhaitez-vous poser au franchiseur avant de prendre votre décision ?', 'Welke vragen wilt u de franchisegever stellen voordat u uw beslissing neemt?', 'What questions would you like to ask the franchisor before making your decision?']],
+        ['t' => 'textarea', 'l' => ['Y a-t-il un élément important de votre parcours ou de votre projet que vous souhaitez ajouter ?', 'Is er nog een belangrijk element uit uw loopbaan of uw project dat u wilt toevoegen?', 'Is there anything important about your background or your project that you would like to add?']],
+        ['t' => 'dispo', 'r' => true, 'l' => ['Quand pouvons-nous vous contacter ?', 'Wanneer mogen we u contacteren?', 'When can we contact you?'],
+         'h' => ['Choisissez un ou plusieurs jours dans le calendrier, puis les moments où vous êtes joignable.', 'Kies een of meer dagen in de kalender en daarna de momenten waarop u bereikbaar bent.', 'Choose one or more days in the calendar, then the times when you can be reached.'],
+         'o' => [['Matin (9 h – 12 h)', 'Ochtend (9 u – 12 u)', 'Morning (9 am – 12 pm)'], ['Midi (12 h – 14 h)', 'Middag (12 u – 14 u)', 'Midday (12 pm – 2 pm)'],
+                 ['Après-midi (14 h – 17 h)', 'Namiddag (14 u – 17 u)', 'Afternoon (2 pm – 5 pm)'], ['Soir (17 h – 20 h)', 'Avond (17 u – 20 u)', 'Evening (5 pm – 8 pm)']]],
+
+        ['t' => 'section', 'l' => ['Validation', 'Bevestiging', 'Confirmation']],
+        ['t' => 'multi', 'r' => true, 'l' => ['Certification', 'Verklaring', 'Declaration'],
+         'h' => ['La date de remplissage est enregistrée automatiquement.', 'De datum van invulling wordt automatisch geregistreerd.', 'The date of completion is recorded automatically.'],
+         'o' => [['Je certifie que les informations fournies dans ce questionnaire sont exactes.', 'Ik verklaar dat de informatie in deze vragenlijst juist is.', 'I certify that the information provided in this questionnaire is accurate.']]],
+    ],
+];
+
+/**
+ * Reprise UNIQUE (drapeau `questionnaire_franchise_2026_10`) : crée le
+ * questionnaire ci-dessus (jamais en double : un formulaire actif du même nom
+ * est repris tel quel), pose ses traductions NL/EN là où il n'y en a pas, et
+ * le relie à l'étape 1 « Dossier reçu » À LA PLACE du questionnaire qu'elle
+ * portait (« Quand pouvons-nous vous contacter ? » — client : un seul lien, un
+ * seul formulaire). L'ancien formulaire n'est ni supprimé ni archivé, ses
+ * réponses restent lisibles ; le rattachement d'avant est gardé dans
+ * `questionnaire_etape1_avant_2026_10`. Avance `state_rev`.
+ */
+function crm_questionnaire_franchise_2026_10(): void
+{
+    try {
+        if (setting('questionnaire_franchise_2026_10') === '1') return;
+        $pdo = db();
+        if ((int) $pdo->query('SELECT COUNT(*) FROM crm_stages')->fetchColumn() === 0) return;   // pas encore d'étapes
+        ensure_forms_schema();
+        ensure_stage_modules_schema();
+        $Q = QUESTIONNAIRE_FRANCHISE_2026_10;
+        $nom = $Q['nom'][0];
+        $st = $pdo->prepare('SELECT id FROM crm_forms WHERE name = ? AND archived = 0 ORDER BY id LIMIT 1');
+        $st->execute([$nom]);
+        $id = (int) ($st->fetchColumn() ?: 0);
+        if ($id === 0) {
+            $pos = (int) $pdo->query('SELECT COALESCE(MAX(position), -1) + 1 FROM crm_forms')->fetchColumn();
+            $pdo->prepare('INSERT INTO crm_forms (position, name, intro, created_by) VALUES (?,?,?,?)')
+                ->execute([$pos, $nom, mb_substr($Q['intro'][0], 0, 500), 'Reprise (oct. 2026)']);
+            $id = (int) $pdo->lastInsertId();
+            form_replace_fields($id, array_map(fn ($c) => [
+                'label' => $c['l'][0], 'ftype' => $c['t'], 'required' => !empty($c['r']),
+                'help' => $c['h'][0] ?? '', 'options' => array_map(fn ($o) => $o[0], $c['o'] ?? []),
+            ], $Q['champs']));
+        }
+        // Traductions fournies, à relire ; une traduction déjà là reste.
+        $textes = [$Q['nom'], $Q['intro'], $Q['module']];
+        foreach ($Q['champs'] as $c) {
+            $textes[] = $c['l'];
+            if (isset($c['h'])) $textes[] = $c['h'];
+            foreach ($c['o'] ?? [] as $o) $textes[] = $o;
+        }
+        foreach ($textes as $t) {
+            foreach (['nl' => 1, 'en' => 2] as $lang => $k) {
+                if (!tr_lookup($pdo, $t[0], $lang)) tr_store($pdo, $t[0], $lang, $t[$k], 'ia', 'traduction fournie (oct. 2026)');
+            }
+        }
+        // Étape 1 : son questionnaire devient celui-ci.
+        $mods = $pdo->query("SELECT id, config FROM crm_stage_modules WHERE stage_idx = 0 AND module_key = 'questionnaire' ORDER BY position, id")->fetchAll();
+        if ($mods) {
+            $cfg = json_decode((string) ($mods[0]['config'] ?? ''), true);
+            if (!is_array($cfg)) $cfg = [];
+            if ((int) ($cfg['formId'] ?? 0) !== $id) {
+                if (setting('questionnaire_etape1_avant_2026_10') === null) {
+                    setting_put('questionnaire_etape1_avant_2026_10', json_encode(['moduleId' => (int) $mods[0]['id'], 'formId' => (int) ($cfg['formId'] ?? 0)]));
+                }
+                $cfg['formId'] = $id;
+                $pdo->prepare('UPDATE crm_stage_modules SET config = ?, title = ?, subtitle = ?, enabled = 1 WHERE id = ?')
+                    ->execute([json_encode($cfg, JSON_UNESCAPED_UNICODE), $nom, $Q['module'][0], (int) $mods[0]['id']]);
+            }
+        } else {
+            $pdo->prepare('INSERT INTO crm_stage_modules (stage_idx, position, module_key, title, subtitle, config, required, enabled, created_by)
+                           VALUES (0, 0, \'questionnaire\', ?, ?, ?, 0, 1, ?)')
+                ->execute([$nom, $Q['module'][0], json_encode(['formId' => $id]), 'Reprise (oct. 2026)']);
+        }
+        crm_bump_state_rev();
+        setting_put('questionnaire_franchise_2026_10', '1');
+        audit_log('questionnaire_franchise_2026_10', 'form', $nom, ['formId' => $id]);
+    } catch (Throwable $e) { error_log('questionnaire_franchise_2026_10: ' . $e->getMessage()); }
+}
+
+/**
+ * E-mail « Dossier reçu » : texte du client (oct. 2026, « ceci dans le mail
+ * lors de la réception de la candidature »), qui remplace les six questions
+ * — le questionnaire les pose. Le bouton « 👉 Compléter le formulaire » suit
+ * le paragraphe qui l'annonce ({formulaire} = lien nominatif du questionnaire
+ * de l'étape 1, dans l'e-mail du CRM comme dans l'accusé automatique de la
+ * page franchise). « Bonjour {prenom} » et la signature de Pierre Boseret
+ * gardés (validé sur maquette) ; plus de lien « Découvrir notre concept ».
+ */
+const ETAPE1_FORM_2026_10 = [
+    'fr' => "Bonjour {prenom},\n\n"
+        . "Nous vous remercions pour l’intérêt que vous portez à notre enseigne de boulangerie L’Atelier by….\n\n"
+        . "Nous serions ravis de faire plus ample connaissance avec vous et d’échanger sur la possibilité de construire ensemble un projet entrepreneurial dans lequel vous seriez l’acteur principal, en tant que franchisé indépendant.\n\n"
+        . "Notre ambition est de vous présenter notre concept, de répondre à vos questions et de vous accompagner à chaque étape de votre projet. Vous trouverez en pièces jointes quelques documents qui vous permettront de mieux découvrir notre enseigne et notre approche de la franchise.\n\n"
+        . "Si le projet suscite votre intérêt et que vous souhaitez approfondir cette opportunité, nous vous invitons à compléter le formulaire ci-joint. Dès réception de celui-ci, nous reprendrons contact avec vous afin de convenir d’un premier échange.\n\n"
+        . "👉 Compléter le formulaire : {formulaire}\n\n"
+        . "{{acces}}"
+        . "Nous vous remercions encore pour votre intérêt et nous réjouissons de pouvoir échanger prochainement avec vous.\n\n"
+        . "Bien cordialement,\n\n"
+        . "Pierre Boseret\n"
+        . "Chercheur de Franchisés talentueux pour L’Atelier by…",
+    'nl' => "Hallo {prenom},\n\n"
+        . "Hartelijk dank voor uw interesse in onze bakkerijketen L’Atelier by….\n\n"
+        . "We zouden u graag beter leren kennen en met u bespreken hoe we samen een ondernemersproject kunnen uitbouwen waarin u de hoofdrol speelt, als zelfstandig franchisenemer.\n\n"
+        . "We willen u ons concept voorstellen, uw vragen beantwoorden en u bij elke stap van uw project begeleiden. In bijlage vindt u enkele documenten waarmee u onze keten en onze aanpak van franchising beter leert kennen.\n\n"
+        . "Spreekt het project u aan en wilt u deze opportuniteit verder verkennen, dan nodigen we u uit om het bijgevoegde formulier in te vullen. Zodra we het ontvangen hebben, nemen we opnieuw contact met u op om een eerste gesprek in te plannen.\n\n"
+        . "👉 Het formulier invullen: {formulaire}\n\n"
+        . "{{acces}}"
+        . "Nogmaals bedankt voor uw interesse. We kijken ernaar uit om binnenkort met u in gesprek te gaan.\n\n"
+        . "Met vriendelijke groeten,\n\n"
+        . "Pierre Boseret\n"
+        . "Op zoek naar getalenteerde franchisenemers voor L’Atelier by…",
+    'en' => "Hello {prenom},\n\n"
+        . "Thank you for your interest in our bakery brand L’Atelier by….\n\n"
+        . "We would be delighted to get to know you better and to discuss the possibility of building, together, an entrepreneurial project in which you would play the leading role, as an independent franchisee.\n\n"
+        . "Our aim is to present our concept to you, answer your questions and support you at every stage of your project. Attached you will find a few documents to help you discover our brand and our approach to franchising.\n\n"
+        . "If the project appeals to you and you would like to explore this opportunity further, we invite you to complete the enclosed form. As soon as we receive it, we will get back in touch with you to arrange a first conversation.\n\n"
+        . "👉 Complete the form: {formulaire}\n\n"
+        . "{{acces}}"
+        . "Thank you once again for your interest; we look forward to speaking with you soon.\n\n"
+        . "Kind regards,\n\n"
+        . "Pierre Boseret\n"
+        . "Seeking talented franchisees for L’Atelier by…",
+];
+
+/**
+ * Reprise UNIQUE (drapeau `etape1_formulaire_2026_10`) : pose le texte
+ * ci-dessus dans l'étape 1 (ancien corps gardé dans
+ * `etape1_corps_avant_formulaire_2026_10`) et ses traductions (« ia », à
+ * relire dans « 🌐 Traductions »). {acces_portail} gardé s'il y était. L'objet
+ * ne change pas. Avance `state_rev` (write_state réécrit les étapes d'un bloc :
+ * un onglet ouvert remettrait l'ancien texte).
+ */
+function crm_etape1_formulaire_2026_10(): void
+{
+    try {
+        if (setting('etape1_formulaire_2026_10') === '1') return;
+        $r = db()->query('SELECT id, email_body FROM crm_stages ORDER BY position LIMIT 1')->fetch();
+        if (!$r) return;
+        $avant = (string) ($r['email_body'] ?? '');
+        $acces = strpos($avant, '{acces_portail}') !== false ? "{acces_portail}\n\n" : '';
+        $fr = str_replace('{{acces}}', $acces, ETAPE1_FORM_2026_10['fr']);
+        if (trim($avant) !== $fr) {
+            if (setting('etape1_corps_avant_formulaire_2026_10') === null) setting_put('etape1_corps_avant_formulaire_2026_10', $avant);
+            db()->prepare('UPDATE crm_stages SET email_body = ? WHERE id = ?')->execute([$fr, (int) $r['id']]);
+            crm_bump_state_rev();
+        }
+        $pdo = db();
+        foreach (['nl', 'en'] as $lang) {
+            if (!tr_lookup($pdo, $fr, $lang)) tr_store($pdo, $fr, $lang, str_replace('{{acces}}', $acces, ETAPE1_FORM_2026_10[$lang]), 'ia', 'traduction fournie (oct. 2026)');
+        }
+        setting_put('etape1_formulaire_2026_10', '1');
+        audit_log('stage1_email_form_2026_10', 'settings', 'Dossier reçu', ['acces_portail' => $acces !== '']);
+    } catch (Throwable $e) { error_log('etape1_formulaire_2026_10: ' . $e->getMessage()); }
 }
 
 /**
@@ -9656,10 +10006,12 @@ try {
         $in = (isset($b['answers']) && is_array($b['answers'])) ? $b['answers'] : [];
         $values = [];
         foreach ($def['fields'] as $f) {
+            if (form_est_section($f)) continue;             // un titre n'attend pas de réponse
             $raw = $in[(string) $f['id']] ?? null;
             $list = is_array($raw) ? array_map(fn ($x) => trim((string) $x), $raw) : [trim((string) ($raw ?? ''))];
             $list = array_values(array_filter($list, fn ($x) => $x !== ''));
             $v = implode(' · ', $list);
+            if (($f['ftype'] ?? '') === 'dispo') $v = form_dispo_normaliser($v, $f['options'] ?? []);
             // Champs obligatoires : imposés côté serveur, pas seulement à
             // l'écran — un navigateur peut toujours contourner le formulaire.
             if (!empty($f['required']) && $v === '') {
@@ -10691,11 +11043,13 @@ try {
         $in = (isset($b['answers']) && is_array($b['answers'])) ? $b['answers'] : [];
         $values = [];
         foreach ($def['fields'] as $f) {
+            if (form_est_section($f)) continue;             // un titre n'attend pas de réponse
             $raw = $in[(string) $f['id']] ?? null;
             $v = is_array($raw) ? implode(' · ', array_map(fn ($x) => trim((string) $x), $raw)) : trim((string) ($raw ?? ''));
             if (($f['ftype'] ?? '') === 'experience' && $v !== '') {
                 $v = implode("\n", array_slice(preg_split('/\r?\n/', $v) ?: [], 0, 3));
             }
+            if (($f['ftype'] ?? '') === 'dispo') $v = form_dispo_normaliser($v, $f['options'] ?? []);
             if (!empty($f['required']) && $v === '') {
                 out(['error' => 'incomplete', 'message' => 'La question « ' . $f['label'] . ' » est obligatoire.'], 422);
             }

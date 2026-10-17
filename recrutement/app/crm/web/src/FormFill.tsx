@@ -44,6 +44,7 @@ export default function FormFillModal({ form, candName, email, onClose, onSaved 
   const submit = async () => {
     if (busy) return
     const missing = form.fields.find((f) => {
+      if (f.ftype === 'section') return false
       const v = values[String(f.id)]
       return f.required && (Array.isArray(v) ? v.length === 0 : !String(v ?? '').trim())
     })
@@ -83,10 +84,16 @@ export default function FormFillModal({ form, candName, email, onClose, onSaved 
         )}
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24, marginTop: 24 }}>
-          {form.fields.map((f, i) => (
+          {form.fields.map((f, i) => f.ftype === 'section' ? (
+            // Titre de section : il découpe le questionnaire, il n'attend rien.
+            <div key={f.id ?? i} style={{ borderTop: i === 0 ? 'none' : '2px solid rgba(141,29,44,.18)', paddingTop: i === 0 ? 0 : 14, marginBottom: -8 }}>
+              <div style={{ fontSize: 16, fontWeight: 700, color: ACCENT }}>{f.label}</div>
+              {f.help && <div style={{ fontSize: 12, color: MUT, marginTop: 6, lineHeight: 1.5 }}>{f.help}</div>}
+            </div>
+          ) : (
             <div key={f.id ?? i}>
               <label style={{ display: 'flex', alignItems: 'baseline', gap: 9, fontSize: 14.5, color: INK, fontWeight: 600, marginBottom: 9, lineHeight: 1.4, letterSpacing: '-.01em' }}>
-                <span style={{ color: ACCENT, fontWeight: 600, flex: '0 0 auto', fontVariantNumeric: 'tabular-nums' }}>{i + 1}.</span>
+                <span style={{ color: ACCENT, fontWeight: 600, flex: '0 0 auto', fontVariantNumeric: 'tabular-nums' }}>{form.fields.slice(0, i + 1).filter((x) => x.ftype !== 'section').length}.</span>
                 <span style={{ minWidth: 0 }}>
                   {f.label}
                   {f.required && <span style={{ color: ACCENT, marginLeft: 4 }}>*</span>}
@@ -171,6 +178,10 @@ function Field({ f, value, onChange, onToggle, style }: {
   if (f.ftype === 'experience') {
     return <ExperienceField value={s} onChange={onChange} style={style} />
   }
+  if (f.ftype === 'dispo') {
+    return <DispoSaisie options={f.options} value={s} onChange={onChange} style={style} />
+  }
+  if (f.ftype === 'section') return null
   if (f.ftype === 'multi') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -184,6 +195,67 @@ function Field({ f, value, onChange, onToggle, style }: {
     )
   }
   return <input value={s} onChange={(e) => onChange(e.target.value)} style={style} />
+}
+
+/**
+ * « Disponibilités », saisies par le consultant au téléphone : jusqu'à trois
+ * jours (champ date) et leurs moments. Plus sobre que le calendrier du
+ * candidat — on y écrit ce qu'il dicte, on ne lui fait pas choisir —, mais la
+ * MÊME valeur : « Mercredi 21/10/2026 : Matin (9 h – 12 h) · Soir (17 h – 20 h) »,
+ * une ligne par jour, que le serveur remet d'aplomb (lib/formulaires.php) et
+ * dont le CRM tire le rappel « 📞 Appeler ».
+ */
+const DISPO_MAX = 3
+const JOURS_LONGS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
+type JourDispo = { date: string; moments: string[] }
+const lireDispo = (v: string): JourDispo[] => (v || '').split('\n').flatMap((l) => {
+  const m = l.trim().match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s*(?::\s*(.*))?$/)
+  return m ? [{ date: `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, moments: (m[4] ?? '').split(' · ').map((x) => x.trim()).filter(Boolean) }] : []
+})
+const ecrireDispo = (jours: JourDispo[]) => jours.filter((j) => /^\d{4}-\d{2}-\d{2}$/.test(j.date)).map((j) => {
+  const [y, mo, d] = j.date.split('-').map(Number)
+  return `${JOURS_LONGS[new Date(y, mo - 1, d).getDay()]} ${String(d).padStart(2, '0')}/${String(mo).padStart(2, '0')}/${y}${j.moments.length ? ' : ' + j.moments.join(' · ') : ''}`
+}).join('\n')
+
+function DispoSaisie({ options, value, onChange, style }: { options: string[]; value: string; onChange: (v: string) => void; style: React.CSSProperties }) {
+  const [jours, setJours] = useState<JourDispo[]>(() => { const l = lireDispo(value); return l.length ? l : [{ date: '', moments: [] }] })
+  const emit = (l: JourDispo[]) => {
+    setJours(l)
+    onChange(ecrireDispo(options.length ? l.filter((j) => j.moments.length > 0) : l))
+  }
+  const patch = (i: number, p: Partial<JourDispo>) => emit(jours.map((j, k) => (k === i ? { ...j, ...p } : j)))
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+      {jours.map((j, i) => (
+        <div key={i} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 12, padding: '10px 12px' }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: options.length ? 8 : 0 }}>
+            <input type="date" value={j.date} onChange={(e) => patch(i, { date: e.target.value })} style={{ ...style, width: 'auto', flex: '0 0 auto' }} />
+            {jours.length > 1 && (
+              <button type="button" onClick={() => emit(jours.filter((_, k) => k !== i))}
+                style={{ border: 'none', background: 'transparent', color: MUT, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>✕ retirer</button>
+            )}
+          </div>
+          {options.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {options.map((o) => {
+                const on = j.moments.includes(o)
+                return (
+                  <button key={o} type="button" style={{ ...pill(on), padding: '6px 11px', fontSize: 12 }}
+                    onClick={() => patch(i, { moments: options.filter((x) => (x === o ? !on : j.moments.includes(x))) })}>{o}</button>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      ))}
+      {jours.length < DISPO_MAX && (
+        <button type="button" onClick={() => setJours([...jours, { date: '', moments: [] }])}
+          style={{ alignSelf: 'flex-start', border: 'none', background: 'transparent', color: ACCENT, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>
+          + Ajouter un jour ({jours.length}/{DISPO_MAX})
+        </button>
+      )}
+    </div>
+  )
 }
 
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']

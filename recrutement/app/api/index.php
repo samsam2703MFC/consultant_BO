@@ -31,6 +31,7 @@ error_reporting(E_ALL);
 require __DIR__ . '/db.php';
 require __DIR__ . '/mailer.php';
 require_once __DIR__ . '/traduction.php';
+require_once __DIR__ . '/formulaires.php';
 $config = require __DIR__ . '/config.php';
 $GLOBALS['app_config'] = $config;
 
@@ -766,6 +767,7 @@ function form_submit(int $cid, int $formId, array $b): array
     // cocher multiples sous forme de tableau, recomposées en une seule ligne.
     $values = [];
     foreach ($def['fields'] as $f) {
+        if (form_est_section($f)) continue;                 // un titre n'attend pas de réponse
         $raw = $in[(string) $f['id']] ?? ($in[$f['id']] ?? null);
         $v = is_array($raw) ? implode(' · ', array_map(fn ($x) => trim((string) $x), $raw)) : trim((string) ($raw ?? ''));
         // Parcours professionnel : 3 expériences au maximum (une par ligne),
@@ -773,6 +775,8 @@ function form_submit(int $cid, int $formId, array $b): array
         if (($f['ftype'] ?? '') === 'experience' && $v !== '') {
             $v = implode("\n", array_slice(preg_split('/\r?\n/', $v) ?: [], 0, 3));
         }
+        // Disponibilités : jours à venir, trois au plus, moments proposés.
+        if (($f['ftype'] ?? '') === 'dispo') $v = form_dispo_normaliser($v, $f['options'] ?? []);
         // Le rendez-vous voyage à part (« slot »), sa présence se vérifie plus bas.
         if ($f['required'] && $v === '' && ($f['ftype'] ?? '') !== 'rendezvous') {
             json_out(['error' => 'incomplete', 'field' => $f['id'], 'label' => tx($f['label']),
@@ -950,22 +954,38 @@ function form_notify(string $name, string $zone, array $def, string $email, bool
          * aller-retour pour, la plupart du temps, trois lignes. */
         $lignes = [];
         $creneau = '';
+        $creneauDate = false;
+        $dispo = false;
         foreach (($def['fields'] ?? []) as $f) {
             $v = trim((string) ($values[(int) $f['id']] ?? ''));
             if ($v === '') continue;
             $lib = trim((string) ($f['label'] ?? ''));
             // Une date ou un créneau proposé : on le remonte en tête, c'est
             // sur lui que porte l'action (poser le rendez-vous).
-            if (in_array((string) ($f['ftype'] ?? ''), ['rendezvous', 'datetime', 'date'], true) && $creneau === '') $creneau = $v;
+            // Une date de naissance n'est pas un créneau ; une simple date ne
+            // l'emporte jamais sur une question faite pour ça.
+            $ft = (string) ($f['ftype'] ?? '');
+            if ((in_array($ft, ['rendezvous', 'datetime', 'dispo'], true) && ($creneau === '' || $creneauDate))
+                || ($ft === 'date' && $creneau === '' && !form_est_naissance($f))) {
+                $creneau = $v;
+                $creneauDate = $ft === 'date';
+                $dispo = $ft === 'dispo';
+            }
             // « Quand êtes-vous disponible ? : 19h » se lit mal : une étiquette
             // qui pose déjà une question n'a pas besoin des deux-points.
             $sep = $lib === '' ? '' : (preg_match('/[?:]$/u', $lib) ? ' ' : ' : ');
+            if (form_est_naissance($f) && ($age = form_age($v)) !== null) $v .= " ($age ans)";
             $lignes[] = '• ' . $lib . $sep . str_replace("\n", ' / ', mb_substr($v, 0, 400));
         }
         if ($lignes) {
             $body .= "\n\nSes réponses :\n" . implode("\n", $lignes);
         }
-        if ($creneau !== '') {
+        if ($creneau !== '' && !empty($dispo)) {
+            // Disponibilités : le CRM pose lui-même le rappel « 📞 Appeler »
+            // au premier moment choisi (form_rappel_dispo).
+            $body .= "\n\n📞 Joignable : " . str_replace("\n", ' / ', $creneau)
+                . "\nUn rappel est posé au premier moment choisi ; il remontera dans Parcours → « À traiter » le jour venu.";
+        } elseif ($creneau !== '') {
             $body .= "\n\n📅 Il propose : " . $creneau
                 . "\nLe lien ci-dessous ouvre ses réponses ; le bouton « Mettre à l'agenda » y crée le rendez-vous.";
         }
@@ -1304,10 +1324,16 @@ try {
         $in = (isset($b['answers']) && is_array($b['answers'])) ? $b['answers'] : [];
         $values = [];
         foreach ($def['fields'] as $f) {
+            if (form_est_section($f)) continue;             // un titre n'attend pas de réponse
             $raw = $in[(string) $f['id']] ?? ($in[$f['id']] ?? null);
             $list = is_array($raw) ? array_map(fn ($x) => trim((string) $x), $raw) : [trim((string) ($raw ?? ''))];
             $list = array_values(array_filter($list, fn ($x) => $x !== ''));
             $v = implode(' · ', $list);
+            if (($f['ftype'] ?? '') === 'experience' && $v !== '') {
+                $v = implode("\n", array_slice(preg_split('/\r?\n/', $v) ?: [], 0, 3));
+            }
+            // Disponibilités : jours à venir, trois au plus, moments proposés.
+            if (($f['ftype'] ?? '') === 'dispo') $v = form_dispo_normaliser($v, $f['options'] ?? []);
             // Champs obligatoires : imposés ici aussi, pas seulement à l'écran —
             // un formulaire se contourne toujours depuis un navigateur.
             // Le rendez-vous n'arrive pas dans « answers » mais dans « slot » :
