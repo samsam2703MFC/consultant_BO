@@ -68,6 +68,75 @@ try {
     echo '  badge « Nouveau » remis à zéro (nouveau_raz_2026_10) : ' . ($f === '1' ? 'fait' : 'pas encore') . "\n";
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
 
+// « Qui a reçu le premier e-mail ? » (client, oct. 2026) — comptes seulement,
+// aucun nom : dossiers ouverts, selon ce que la messagerie du CRM a tracé
+// (e-mails sortants rattachés par nom ou par adresse).
+echo "\n— Premier e-mail de contact : qui l'a reçu ? (dossiers ouverts, comptes) —\n";
+try {
+    $sortants = [];   // clé nom|email → ['ok' => n, 'ko' => n, 'premier' => date]
+    foreach ($pdo->query("SELECT prospect, LOWER(TRIM(to_addr)) AS a, status, created_by, created_at FROM crm_messages
+                           WHERE direction = 'sortant' AND channel = 'email'") as $m) {
+        foreach (['n:' . (string) $m['prospect'], 'e:' . (string) $m['a']] as $k) {
+            if ($k === 'n:' || $k === 'e:') continue;
+            $ok = in_array((string) $m['status'], ['envoye', 'sent'], true);
+            $sortants[$k]['ok'] = ($sortants[$k]['ok'] ?? 0) + ($ok ? 1 : 0);
+            $sortants[$k]['ko'] = ($sortants[$k]['ko'] ?? 0) + ($ok ? 0 : 1);
+            if ($ok && (!isset($sortants[$k]['par']) || (string) $m['created_at'] < $sortants[$k]['t'])) {
+                $sortants[$k]['t'] = (string) $m['created_at'];
+                $sortants[$k]['par'] = (string) $m['created_by'];
+            }
+        }
+    }
+    $entrants = [];
+    foreach ($pdo->query("SELECT DISTINCT prospect FROM crm_messages WHERE direction = 'entrant' AND channel = 'email' AND prospect IS NOT NULL") as $r) $entrants[(string) $r['prospect']] = true;
+    $repondu = [];
+    foreach ($pdo->query('SELECT DISTINCT LOWER(email) e FROM crm_form_answers') as $r) $repondu[(string) $r['e']] = true;
+    $notes = [];
+    foreach ($pdo->query("SELECT DISTINCT c.name FROM crm_notes n JOIN crm_candidates c ON c.id = n.candidate_id WHERE n.body LIKE '%Importé depuis %'") as $r) $notes[(string) $r['name']] = true;
+    $t = ['ouverts' => 0, 'sans_email' => 0, 'parti' => 0, 'echec_seul' => 0, 'jamais' => 0, 'jamais_import' => 0, 'jamais_etape1' => 0,
+          'parti_auto' => 0, 'parti_crm' => 0, 'parti_repondu' => 0, 'parti_questionnaire' => 0];
+    $parMois = [];
+    foreach ($pdo->query('SELECT name, email, stage_idx, lead_at, created_at FROM crm_candidates WHERE closed = 0') as $c) {
+        $t['ouverts']++;
+        $e = strtolower(trim((string) $c['email']));
+        $n = (string) $c['name'];
+        if ($e === '') { $t['sans_email']++; continue; }
+        $a = $sortants['n:' . $n] ?? null; $b = $sortants['e:' . $e] ?? null;
+        $ok = ($a['ok'] ?? 0) + ($b['ok'] ?? 0); $ko = ($a['ko'] ?? 0) + ($b['ko'] ?? 0);
+        $mois = substr((string) ($c['lead_at'] ?: $c['created_at']), 0, 7);
+        if ($ok > 0) {
+            $t['parti']++;
+            $par = (string) (($a['par'] ?? '') ?: ($b['par'] ?? ''));
+            $t[$par === 'Formulaire site' ? 'parti_auto' : 'parti_crm']++;
+            if (isset($entrants[$n])) $t['parti_repondu']++;
+            if (isset($repondu[$e])) $t['parti_questionnaire']++;
+            $parMois[$mois]['ok'] = ($parMois[$mois]['ok'] ?? 0) + 1;
+        } elseif ($ko > 0) {
+            $t['echec_seul']++;
+            $parMois[$mois]['ko'] = ($parMois[$mois]['ko'] ?? 0) + 1;
+        } else {
+            $t['jamais']++;
+            if (isset($notes[$n])) $t['jamais_import']++;
+            if ((int) $c['stage_idx'] === 0) $t['jamais_etape1']++;
+            $parMois[$mois]['jamais'] = ($parMois[$mois]['jamais'] ?? 0) + 1;
+        }
+    }
+    printf("  %d dossiers ouverts · %d sans adresse e-mail\n", $t['ouverts'], $t['sans_email']);
+    printf("  1er e-mail PARTI      : %3d  (accusé automatique %d · depuis le CRM %d) — dont %d ont répondu par e-mail, %d ont rempli un questionnaire\n",
+        $t['parti'], $t['parti_auto'], $t['parti_crm'], $t['parti_repondu'], $t['parti_questionnaire']);
+    printf("  seulement des ÉCHECS  : %3d\n", $t['echec_seul']);
+    printf("  JAMAIS d'e-mail       : %3d  (dont %d importés en silence, %d encore à l'étape 1)\n", $t['jamais'], $t['jamais_import'], $t['jamais_etape1']);
+    ksort($parMois);
+    foreach ($parMois as $m => $v) printf("    arrivés %s : parti %3d · échec %2d · jamais %3d\n", $m ?: '????-??', $v['ok'] ?? 0, $v['ko'] ?? 0, $v['jamais'] ?? 0);
+    $rebonds = (int) $pdo->query("SELECT COUNT(*) FROM crm_messages WHERE direction = 'entrant'
+                                   AND (from_addr LIKE 'mailer-daemon@%' OR from_addr LIKE 'postmaster@%'
+                                        OR subject LIKE '%Undeliver%' OR subject LIKE '%Delivery Status%' OR subject LIKE '%Non remis%' OR subject LIKE '%non distribu%')")->fetchColumn();
+    echo "  e-mails revenus (rebonds lus dans la boîte de l'équipe) : $rebonds\n";
+    $raisons = $pdo->query("SELECT LEFT(COALESCE(error, '?'), 60) r, COUNT(*) n FROM crm_messages WHERE direction = 'sortant' AND channel = 'email' AND status NOT IN ('envoye', 'sent')
+                             GROUP BY r ORDER BY n DESC LIMIT 5")->fetchAll();
+    foreach ($raisons as $r) printf("    échec : %3d × %s\n", (int) $r['n'], preg_replace('/[\w.+-]+@[\w.-]+/', '<adresse>', (string) $r['r']));
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+
 // « Ont-ils répondu au formulaire ? » — par étape : le questionnaire relié,
 // combien de dossiers ouverts y sont, combien l'ont rempli, combien ont
 // répondu par e-mail après le premier envoi. Comptes seulement.
