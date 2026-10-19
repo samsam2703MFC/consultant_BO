@@ -88,7 +88,8 @@ try {
         }
     }
     $entrants = [];
-    foreach ($pdo->query("SELECT DISTINCT prospect FROM crm_messages WHERE direction = 'entrant' AND channel = 'email' AND prospect IS NOT NULL") as $r) $entrants[(string) $r['prospect']] = true;
+    foreach ($pdo->query("SELECT DISTINCT prospect FROM crm_messages WHERE direction = 'entrant' AND channel = 'email' AND prospect IS NOT NULL
+                           AND (tags IS NULL OR tags NOT IN ('Rebond', 'Retard'))") as $r) $entrants[(string) $r['prospect']] = true;
     $repondu = [];
     foreach ($pdo->query('SELECT DISTINCT LOWER(email) e FROM crm_form_answers') as $r) $repondu[(string) $r['e']] = true;
     $notes = [];
@@ -136,6 +137,18 @@ try {
     try {
         $rb = $pdo->query("SELECT SUM(prospect IS NOT NULL AND prospect <> '') AS lies, COUNT(*) AS n FROM crm_messages WHERE direction = 'entrant' AND tags = 'Rebond'")->fetch();
         printf("    rangés « Rebond » : %d, dont %d rattachés à une fiche\n", (int) $rb['n'], (int) $rb['lies']);
+        // Pourquoi un rebond n'a pas de fiche : adresse lue ou non, son domaine,
+        // une fiche (même close) à cette adresse ? Jamais l'adresse elle-même.
+        $fiches = [];
+        foreach ($pdo->query("SELECT LOWER(TRIM(email)) e, closed FROM crm_candidates WHERE email <> ''") as $c) $fiches[(string) $c['e']] = (int) $c['closed'];
+        foreach ($pdo->query("SELECT created_at, LOWER(TRIM(to_addr)) a, LEFT(COALESCE(error, ''), 70) m, LENGTH(body) lb FROM crm_messages
+                               WHERE direction = 'entrant' AND tags = 'Rebond' AND (prospect IS NULL OR prospect = '') ORDER BY created_at") as $r) {
+            $a = (string) $r['a'];
+            printf("      sans fiche · %s · adresse %s%s · corps %d car. · %s\n", substr((string) $r['created_at'], 0, 10),
+                $a === '' ? 'NON LUE' : 'lue (@' . substr(strrchr($a, '@'), 1) . ')',
+                $a === '' ? '' : (isset($fiches[$a]) ? ' — une fiche l\'a (' . ($fiches[$a] ? 'close' : 'ouverte') . ')' : ' — aucune fiche à cette adresse'),
+                (int) $r['lb'], preg_replace('/[\w.+-]+@[\w.-]+/', '<adresse>', (string) $r['m']) ?: '(raison non lue)');
+        }
     } catch (Throwable $e) { echo "    rangement des rebonds : pas encore passé\n"; }
     try {
         $ov = (int) $pdo->query('SELECT COUNT(DISTINCT LOWER(email)) FROM crm_form_tokens WHERE opened_at IS NOT NULL')->fetchColumn();
