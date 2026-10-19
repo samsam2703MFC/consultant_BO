@@ -90,8 +90,11 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
   onEncore, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
-  retenir = null, qui, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null,
+  retenir = null, qui, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false,
 }: {
+  /** Rendue dans le volet de droite de l'écran Candidats (refonte « visuel 3 »)
+   *  au lieu d'une modale : mêmes onglets, mêmes gestes, sans voile ni cadre. */
+  inline?: boolean
   /** La feuille du parcours : les cases de l'étape consultée. */
   cases?: CaseEtape[]
   onCase?: (k: string, a: ActionCase) => void
@@ -277,9 +280,9 @@ export function FicheCandidat({
   )
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />
-      <div style={{ position: 'relative', width: 'min(1080px, 97vw)', height: 'min(760px, 94vh)', display: 'flex', flexDirection: 'column', background: '#FCFBF8', borderRadius: 16, overflow: 'hidden', boxShadow: '0 24px 60px rgba(28,25,22,.34)', animation: 'crmUp .22s ease', fontFamily: FONT, color: '#232220', WebkitFontSmoothing: 'antialiased' }}>
+    <div style={inline ? { position: 'relative', height: '100%', display: 'flex' } : { position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+      {!inline && <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />}
+      <div style={{ position: 'relative', width: inline ? '100%' : 'min(1080px, 97vw)', height: inline ? '100%' : 'min(760px, 94vh)', display: 'flex', flexDirection: 'column', background: '#FCFBF8', borderRadius: inline ? 0 : 16, overflow: 'hidden', boxShadow: inline ? 'none' : '0 24px 60px rgba(28,25,22,.34)', animation: inline ? undefined : 'crmUp .22s ease', fontFamily: FONT, color: '#232220', WebkitFontSmoothing: 'antialiased' }}>
 
         {/* ---- Barre de titre : qui, et les deux gestes de contact ---- */}
         <div style={{ background: '#fff', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 14, flex: '0 0 auto' }}>
@@ -728,7 +731,7 @@ export function FicheCandidat({
                 {retenir && retenir.deja && (
                   <span style={{ fontSize: '12px', fontWeight: 700, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '6px 12px' }}>★ Retenu(e) pour {retenir.lieu}</span>
                 )}
-                <span style={{ flex: '1 1 0', minWidth: 0, fontSize: '12px', lineHeight: 1.4, color: bloque || manquants > 0 ? AMBRE : '#8A847C' }}>
+                <span style={{ flex: '1 1 160px', minWidth: 0, fontSize: '12px', lineHeight: 1.4, color: bloque || manquants > 0 ? AMBRE : '#8A847C' }}>
                   {bloque
                     || (manquants > 0
                       ? `${manquants} document${manquants > 1 ? 's' : ''} encore attendu${manquants > 1 ? 's' : ''}.`

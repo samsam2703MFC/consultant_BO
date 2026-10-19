@@ -108,7 +108,8 @@
 
 ## Une seule surface pour le parcours : la fiche candidat
 
-- **`FicheCandidat.tsx` est l'UNIQUE endroit** où l'on suit et fait avancer un
+- **`FicheCandidat.tsx` est l'UNIQUE endroit** (en modale, ou dans le volet de
+  droite de l'écran Candidats — prop `inline`, voir « Refonte visuel 3 ») où l'on suit et fait avancer un
   candidat. Tous les écrans l'ouvrent via `ouvrirParcours(idx)` : Parcours
   (« À traiter » et filtre Lieu compris), recherche, barre de
   commande, lien `#candidat=`. L'ancien tiroir, l'ancienne modale d'étape (`stageModalOpen`,
@@ -255,12 +256,66 @@
   un effet ferme la fiche dès que `openCand` repasse à null (Échap,
   navigation), sinon ses boutons ne faisaient plus rien.
 
+## Refonte « visuel 3 » : menu · liste · détail (oct. 2026)
+
+- Demande client : « rendre le CRM plus facile, il y a beaucoup d'info partout
+  — travailler en entonnoir » ; quatre visuels proposés, **le 3 retenu** (menu
+  à gauche, liste au milieu, détail à droite) ; « Candidats ou Localisations à
+  l'arrivée ? — **les deux** » ; « le plus avancé = **l'étape la plus haute** »
+  (à étape égale : le mouvement le plus récent, `bouge`).
+- **`Navigation.tsx`** (`NavLaterale`) remplace la barre du haut : logo,
+  recherche globale (mêmes résultats qu'avant, liste élargie), entrées avec
+  pastilles (Candidats = dossiers « À traiter », Messagerie = non lus), entrées
+  du bas, compte. Sous 1000 px : une barre en haut, entrées sur une ligne qui
+  défile (`.crm-nav*`, `styles.css`). Classes `.crm-shell` / `.crm-corps`.
+- **Candidats** (`VueCandidats.tsx`, vue `parcours`) : au milieu la liste
+  CLASSÉE (étape la plus haute d'abord, séparateurs par étape ; « À traiter »
+  garde l'ordre de ses motifs), avec recherche, « Afficher » (À traiter · En
+  cours · Dormants · Tous · Arrêtés — les anciens périmètres), « 📍 Lieu »
+  (liste déroulante, même clé `lieuDe`), « ✉ Écrire à ces N », le bandeau du
+  1er e-mail en une ligne, et une colonne FIXE de 50 px par ligne (badge
+  d'étape, « Nouveau » abricot dessous). À droite : **la fiche du candidat
+  choisi — `FicheCandidat` elle-même, prop `inline`** (même composant, mêmes
+  gestes : la règle « une seule surface » tient ; `ficheEl(inline)` dans
+  `App.tsx`), seulement à partir de **1280 px** (`ficheInline`) ; en dessous,
+  la fiche s'ouvre en modale comme avant. Sans candidat choisi : **vue
+  d'ensemble** (`VueEnsemble`) = l'entonnoir des 14 étapes (un clic filtre la
+  liste : `etapeFiltre`, puce « Étape n ✕ ») ET les localisations classées
+  par leur candidat le plus avancé (un clic ouvre le lieu) — « les deux ».
+- **« ⊞ Tableau »** : l'ancienne liste du Parcours (`ListeParcours`, colonnes,
+  grille du lieu, sections, « Ranger par ») reste à un clic — une autre
+  présentation de la MÊME liste, pas une seconde liste ; « ◧ Vue en volets »
+  pour revenir. Choix retenu sur le poste (`localStorage`
+  `atelierby.crm.vueTableau`). `LARGEUR_PARCOURS` ne vaut plus que pour elle.
+- **Localisations** (`VueLieux.tsx`, vue `lieux`) : au milieu les lieux
+  (`lieuxVue`, `App.tsx`) — chaque emplacement actif MÊME sans candidat (il est
+  à développer), puis les libellés saisis sans emplacement, « Sans lieu », les
+  attribués — classés par leur candidat le plus avancé ; badge d'étape et
+  pastille « à faire » en colonnes fixes. À droite le lieu choisi : chiffres
+  (en cours, le plus avancé, arrivés en 30 j, à faire), **« Pour développer »**
+  (gestes déduits, du plus urgent au plus lointain : chaque motif « À traiter »
+  `gesteDe`, faire passer le plus avancé à l'étape suivante, relancer les
+  dormants, aucun candidat → campagne, pré-étude à déposer, étude complète dès
+  l'immersion — elle part avec le DIP —, dossier d'implantation dès l'étape 6,
+  lieu non créé dans le CRM), **« Ses candidats »** (classés ; un clic ouvre la
+  fiche en modale, on revient au lieu) et **« Le lieu lui-même »** (pré-étude,
+  étude complète, photo, page franchise, carte, campagne active — par
+  `emplacementIds` —, dossier d'implantation — `listImplantations`, `oppId`).
+  Libellés de statut = ceux de « Gérer les emplacements » (`KINDS`). Sous
+  1000 px le détail remplace la liste (« ‹ Toutes les localisations »).
+- Ce qui a changé de place : Emplacements (carte et gestion) en bas du menu et
+  depuis Localisations (« 🗺 Carte », « ✎ Gérer ») ; Implantations, Paramètres,
+  Aide et Déconnexion dans le menu (plus de menu du compte).
+
 ## Écrans (après la simplification d'octobre 2026)
 
-- Barre : **Parcours · Leads · Emplacements · Documents · Rendez-vous · Messagerie ·
-  Analyse** ; menu du compte : Implantations, Paramètres. **Le Parcours est
-  l'écran d'arrivée** (état initial, après connexion ; `#analyse/<tuile>`
-  ouvre l'Analyse).
+- **Menu latéral** (refonte « visuel 3 », voir la section suivante) :
+  **Candidats · Localisations · Leads · Rendez-vous · Messagerie · Documents ·
+  Analyse** ; en bas : Emplacements, Implantations, Paramètres, Aide, puis le
+  compte et la déconnexion. (Avant : une barre d'onglets en haut et un menu du
+  compte.) **Candidats (vue `parcours`, l'ancien Parcours) est l'écran
+  d'arrivée** (état initial, après connexion ; `#analyse/<tuile>` ouvre
+  l'Analyse).
 - **L'Accueil a été retiré** (oct. 2026, client : « elle ne sert à rien »).
   Salutation, quatre compteurs et panneau Rendez-vous sont abandonnés pour de
   bon : les e-mails non lus sont la pastille de l'onglet Messagerie, les
@@ -332,7 +387,8 @@
   nouveau lead dit sous ses pastilles d'où il vient et depuis quand il attend
   (« Facebook · arrivé il y a 3 h », `origineLead`, `ilYa`).
 - **Liste du Parcours = une ligne par candidat, rangée par emplacement**
-  (`ParcoursListe.tsx`, `ListeParcours` ; client, oct. 2026, parmi trois
+  — depuis la refonte « visuel 3 », c'est la vue « ⊞ Tableau » de l'écran
+  Candidats (`ParcoursListe.tsx`, `ListeParcours` ; client, oct. 2026, parmi trois
   maquettes : « comme le A, avec des drop lists par emplacement et une
   sélection rapide en badges au-dessus »). Avant : une carte haute par
   candidat (bande de phase + 14 pastilles + phrase), six dossiers par écran.

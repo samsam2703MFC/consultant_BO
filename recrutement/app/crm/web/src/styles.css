@@ -361,3 +361,61 @@ button, input, select, textarea { font-family: inherit; }
   body.dos-open .dos-page:last-child { break-after: auto; page-break-after: auto; }
   body.dos-open { background: #fff !important; }
 }
+
+/* ===================================================================
+   Refonte « visuel 3 » (client, oct. 2026) : menu latéral sombre, liste au
+   milieu, détail à droite. Navigation.tsx (menu), VueCandidats / VueLieux.
+   =================================================================== */
+.crm-shell { display: flex; align-items: stretch; min-height: 100vh; }
+.crm-corps { flex: 1 1 auto; min-width: 0; }
+.crm-nav { position: sticky; top: 0; height: 100vh; width: 212px; flex: 0 0 212px; box-sizing: border-box; background: #1F1D1B; color: #C9C3BA; display: flex; flex-direction: column; padding: 16px 10px 12px; z-index: 50; }
+.crm-nav-tete { padding: 2px 6px 10px; }
+.crm-nav-marque { display: flex; flex-direction: column; gap: 3px; margin-bottom: 14px; }
+.crm-nav-sous { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: #9C958C; font-weight: 600; }
+.crm-nav-cherche input { width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.07); color: #fff; border-radius: 9px; padding: 7px 10px; font-size: 12px; font-family: inherit; outline: none; }
+.crm-nav-cherche input::placeholder { color: #9C958C; }
+.crm-nav-liste { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; overflow-y: auto; }
+.crm-nav-it { display: flex; align-items: center; gap: 10px; width: 100%; border: none; background: transparent; color: #C9C3BA; font: inherit; font-size: 13px; font-weight: 600; padding: 8px 10px; border-radius: 9px; cursor: pointer; text-align: left; white-space: nowrap; }
+.crm-nav-it:hover { background: rgba(255,255,255,.07); color: #fff; }
+.crm-nav-on, .crm-nav-on:hover { background: #8D1D2C; color: #fff; }
+.crm-nav-lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.crm-nav-badge { flex: 0 0 auto; min-width: 20px; height: 18px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #C2414F; color: #fff; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.crm-nav-on .crm-nav-badge { background: #fff; color: #8D1D2C; }
+.crm-nav-sep { flex: 1 1 auto; min-height: 14px; }
+.crm-nav-pied { display: flex; align-items: center; gap: 9px; border-top: 1px solid rgba(255,255,255,.1); padding: 10px 6px 0; margin-top: 8px; }
+/* Trois volets : la liste et le détail défilent chacun pour soi, la page non. */
+.crm-volets { display: flex; height: 100vh; min-height: 0; }
+.crm-vliste { width: 372px; flex: 0 0 372px; border-right: 1px solid rgba(35,34,32,.1); background: #fff; display: flex; flex-direction: column; min-height: 0; }
+.crm-vliste-corps { flex: 1 1 auto; overflow-y: auto; min-height: 0; }
+.crm-vdetail { flex: 1 1 auto; min-width: 0; overflow-y: auto; background: #FAF8F5; }
+.crm-vdetail-fiche { overflow: hidden; display: flex; flex-direction: column; }
+.crm-vit { display: flex; align-items: center; gap: 10px; width: 100%; border: none; border-bottom: 1px solid rgba(35,34,32,.07); background: #fff; padding: 8px 14px; text-align: left; cursor: pointer; font: inherit; color: #232220; }
+.crm-vit:hover { background: #FBF9F5; }
+.crm-vit-on, .crm-vit-on:hover { background: #F6EEEE; box-shadow: inset 3px 0 0 #8D1D2C; }
+.crm-vsep { padding: 6px 14px; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #8A847C; background: #F6F3EE; border-bottom: 1px solid rgba(35,34,32,.07); display: flex; gap: 8px; align-items: center; }
+.crm-vretour { display: none; }
+/* Sous 1000 px : le menu redevient une barre en haut (entrées sur une ligne
+   qui défile), la liste prend toute la largeur ; la fiche s'ouvre en modale
+   et le détail d'un lieu remplace la liste (bouton « ‹ Retour »). */
+@media (max-width: 1000px) {
+  .crm-shell { display: block; }
+  .crm-nav { position: sticky; top: 0; height: auto; width: 100%; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; }
+  .crm-nav-tete { display: flex; align-items: center; gap: 10px; padding: 0; flex: 1 1 100%; }
+  .crm-nav-marque { margin: 0; }
+  .crm-nav-sous { display: none; }
+  .crm-nav-cherche { flex: 1 1 auto; }
+  .crm-nav-liste { flex-direction: row; overflow-x: auto; overflow-y: hidden; flex: 1 1 0; min-width: 0; gap: 4px; scrollbar-width: none; }
+  .crm-nav-liste::-webkit-scrollbar { height: 0; }
+  .crm-nav-it { width: auto; padding: 7px 10px; font-size: 12.5px; }
+  .crm-nav-sep { display: none; }
+  .crm-nav-pied { border: none; margin: 0; padding: 0; flex: 0 0 auto; }
+  .crm-nav-qui { display: none; }
+  .crm-volets { height: auto; display: block; }
+  .crm-vliste { width: auto; border-right: none; }
+  .crm-vliste-corps { overflow: visible; }
+  .crm-vdetail { overflow: visible; }
+  .crm-vdetail-large { display: none; }
+  .crm-volets-detail .crm-vliste { display: none; }
+  .crm-volets-detail .crm-vdetail { display: block; }
+  .crm-vretour { display: inline-flex; }
+}

@@ -42,7 +42,10 @@ import SettingsGuide from './SettingsGuide'
 import FormFillModal from './FormFill'
 import ApercuAccuse from './ApercuAccuse'
 import PremierMailGroupe from './PremierMailGroupe'
-import { listImmersions, type ImmersionDay } from './api'
+import { NavLaterale, type EntreeNav } from './Navigation'
+import { VueCandidats, VueEnsemble, type LigneCand, type Portee, type ResumeLieu } from './VueCandidats'
+import { VueLieux, type LieuVue } from './VueLieux'
+import { listImmersions, listImplantations, type ImmersionDay, type ImplListItem } from './api'
 import Consultants from './Consultants'
 import Implantations from './Implantations'
 import EcrireGroupe, { coutSms } from './EcrireGroupe'
@@ -64,7 +67,7 @@ const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; 
   implantation: { label: 'Implant.', color: '#8A6215', bg: '#F4EFE8' },
   rdv: { label: 'RDV', color: '#2E5FA6', bg: '#EFEDF6' },
 }
-type View = 'parcours' | 'leads' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations'
+type View = 'parcours' | 'lieux' | 'leads' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
@@ -1979,6 +1982,127 @@ export default function App() {
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.candidates, s.opportunities, motifs, triCle, prochainRappel, portee, lieuFiltre, cherche, filtreMail])
+
+  /* ---- Refonte « visuel 3 » (client, oct. 2026) : menu à gauche, liste au
+     milieu, détail à droite ; « le plus avancé = l'étape la plus haute » ; à
+     l'arrivée, les candidats ET les localisations. ---- */
+  /** L'ancienne liste en tableau (colonnes, grille du lieu) reste à un clic ; choix retenu sur ce poste. */
+  const [vueTableau, setVueTableauEtat] = useState(() => { try { return localStorage.getItem('atelierby.crm.vueTableau') === '1' } catch { return false } })
+  const setVueTableau = (v: boolean) => { setVueTableauEtat(v); try { localStorage.setItem('atelierby.crm.vueTableau', v ? '1' : '0') } catch { /* stockage indisponible : le choix vaut pour la session */ } }
+  /** Étape choisie dans l'entonnoir de la vue d'ensemble (null = toutes). */
+  const [etapeFiltre, setEtapeFiltre] = useState<number | null>(null)
+  /** Lieu montré par l'écran Localisations ; sous 1000 px, son détail remplace la liste. */
+  const [lieuSel, setLieuSel] = useState<string | null>(null)
+  const [lieuDetailMobile, setLieuDetailMobile] = useState(false)
+  const [chercheLieu, setChercheLieu] = useState('')
+  const [implList, setImplList] = useState<ImplListItem[]>([])
+  useEffect(() => { if (s.view === 'lieux' && auth === 'in') void listImplantations().then(setImplList) }, [s.view, auth])
+  const [largeur, setLargeur] = useState(() => window.innerWidth)
+  useEffect(() => { const f = () => setLargeur(window.innerWidth); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
+  /** La fiche s'ouvre DANS le volet de droite quand la place le permet ; sinon en modale, comme avant. */
+  const ficheInline = s.view === 'parcours' && !vueTableau && largeur >= 1280
+  /** La liste du milieu : la plus haute étape d'abord, puis le mouvement le plus
+   *  récent — « À traiter » garde l'ordre de ses motifs. */
+  const lignesClassees = useMemo((): LigneCand[] => {
+    const N = s.stages.length
+    const base = lignes.filter(({ c }) => etapeFiltre == null || clamp(c.stageIdx, N) === etapeFiltre)
+    if (portee === 'atraiter') return base
+    return [...base].sort((a, b) => (clamp(b.c.stageIdx, N) - clamp(a.c.stageIdx, N)) || ((bouge(b.c) || 0) - (bouge(a.c) || 0)))
+  }, [lignes, etapeFiltre, portee, s.stages.length])
+  /** Compteurs des périmètres — ils obéissent au filtre de lieu, comme la liste. */
+  const compteurs = useMemo((): Record<Portee, number> => {
+    let atraiter = 0, vivants = 0, dormants = 0, arretes = 0
+    s.candidates.forEach((c, i) => {
+      if (lieuFiltre && lieuDe(c).k !== lieuFiltre) return
+      if (motifs[i] != null) atraiter++
+      if (c.closed || c.autoArchived) { arretes++; return }
+      if (estVivant(c, prochainRappel.has(c.name))) vivants++; else dormants++
+    })
+    return { atraiter, vivants, dormants, tous: vivants + dormants, arretes }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.candidates, s.opportunities, motifs, prochainRappel, lieuFiltre])
+  /** Les lieux du périmètre choisi, pour la liste déroulante « 📍 Lieu ». */
+  const lieuxOptions = useMemo(() => {
+    const m = new Map<string, { k: string; label: string; n: number }>()
+    s.candidates.forEach((c, i) => {
+      if (!dansPortee(c, i)) return
+      const { k, label } = lieuDe(c)
+      const v = m.get(k) ?? { k, label, n: 0 }
+      v.n++
+      m.set(k, v)
+    })
+    if (lieuFiltre && !m.has(lieuFiltre)) m.set(lieuFiltre, { k: lieuFiltre, label: lieuFiltre === SANS_LIEU ? 'Sans lieu' : (s.opportunities.find((o) => `o:${o.id}` === lieuFiltre) ? oppName(s.opportunities.find((o) => `o:${o.id}` === lieuFiltre)!) : 'Ce lieu'), n: 0 })
+    return [...m.values()].sort((a, b) => Number(a.k === SANS_LIEU) - Number(b.k === SANS_LIEU) || a.label.localeCompare(b.label, 'fr'))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.candidates, s.opportunities, motifs, portee, filtreMail, prochainRappel, lieuFiltre])
+  /** L'entonnoir : dossiers OUVERTS par étape, et combien attendent un geste. */
+  const parEtape = useMemo(() => {
+    const t = s.stages.map(() => ({ n: 0, aFaire: 0 }))
+    s.candidates.forEach((c, i) => {
+      if (c.closed || c.autoArchived) return
+      const e = t[clamp(c.stageIdx, s.stages.length)]
+      if (!e) return
+      e.n++
+      if (motifs[i] != null) e.aFaire++
+    })
+    return t
+  }, [s.candidates, s.stages, motifs])
+  /** Les lieux : chaque emplacement actif (même sans candidat — il est à
+   *  développer), chaque libellé saisi, « Sans lieu », puis les attribués.
+   *  Même clé que partout (`lieuDe`). Classés par leur candidat le plus avancé. */
+  const lieuxVue = useMemo((): LieuVue[] => {
+    const N = s.stages.length
+    const m = new Map<string, LieuVue>()
+    const campsDe = (id: number) => campaigns.filter((cp) => (cp.emplacementIds?.length ? cp.emplacementIds : cp.emplacementId ? [cp.emplacementId] : []).includes(id))
+    for (const o of s.opportunities) {
+      if (o.archived && !o.assignedCandidateId) continue
+      m.set(`o:${o.id}`, { k: `o:${o.id}`, label: oppName(o), opp: o, sansLieu: false, ouverts: [], arretes: 0, aFaire: 0, recents: 0, campagnes: campsDe(o.id), implantation: implList.find((x) => x.oppId === o.id) ?? null })
+    }
+    s.candidates.forEach((c, idx) => {
+      const { k, label } = lieuDe(c)
+      let L = m.get(k)
+      if (!L) { L = { k, label, opp: null, sansLieu: k === SANS_LIEU, ouverts: [], arretes: 0, aFaire: 0, recents: 0, campagnes: [], implantation: null }; m.set(k, L) }
+      if (c.closed || c.autoArchived) { L.arretes++; return }
+      const motif = motifs[idx] ?? null
+      L.ouverts.push({ c, idx, motif })
+      if (motif) L.aFaire++
+      const a = arriveeDossier(c)
+      if (Number.isFinite(a) && horloge - a < 30 * 86400000) L.recents++
+    })
+    const best = (L: LieuVue) => L.ouverts.length ? clamp(L.ouverts[0].c.stageIdx, N) : -1
+    // Emplacements actifs, puis libellés saisis, puis « Sans lieu », puis attribués.
+    const groupe = (L: LieuVue) => L.sansLieu ? 2 : L.opp?.archived ? 3 : L.opp ? 0 : 1
+    for (const L of m.values()) L.ouverts.sort((a, b) => (clamp(b.c.stageIdx, N) - clamp(a.c.stageIdx, N)) || ((bouge(b.c) || 0) - (bouge(a.c) || 0)))
+    return [...m.values()].sort((a, b) => groupe(a) - groupe(b) || best(b) - best(a) || b.ouverts.length - a.ouverts.length || a.label.localeCompare(b.label, 'fr'))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.candidates, s.opportunities, s.stages, motifs, campaigns, implList, horloge])
+  /** Le motif « À traiter » en clair, pour la liste du milieu et les lieux. */
+  const motifTexte = (l: LigneCand): { label: string; fg: string } | null => {
+    if (!l.motif) return null
+    const b = MOTIF_BADGE[l.motif]
+    const fg = b.bg === '#9B2C2C' ? '#9B2C2C' : b.fg
+    if (l.motif === 'rappel') {
+      const r = prochainRappel.get(l.c.name)
+      const du = r ? new Date(r.dueAt.replace(' ', 'T')) : null
+      if (du && du.getTime() >= horloge) return { label: `Rappel ${du.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}`, fg }
+    }
+    return { label: b.label, fg }
+  }
+  /** Le geste qu'attend un dossier, en clair (« Pour développer » d'un lieu). */
+  const gesteDe = (l: LigneCand): string => {
+    const { c } = l
+    const r = prochainRappel.get(c.name)
+    switch (l.motif) {
+      case 'nouveau': return `nouveau lead (${origineLead(c)}, arrivé ${ilYa(arriveeLead(c), horloge)}) : l'appeler`
+      case 'sms': return `a répondu par SMS : « ${c.smsNonLu?.texte ?? ''} »`
+      case 'revenu': return "son e-mail est revenu : corriger l'adresse"
+      case 'rien_recu': return "n'a jamais reçu le 1er e-mail : l'envoyer"
+      case 'rappel': return r ? `rappel ${new Date(r.dueAt.replace(' ', 'T')).getTime() < horloge ? 'échu' : 'du jour'} : ${r.reason}` : 'rappel du jour'
+      case 'bloque': return `bloqué à l'étape « ${s.stages[clamp(c.stageIdx, s.stages.length)]?.name ?? ''} » : il manque une pièce`
+      case 'sans_email': return "pas d'adresse e-mail : la demander"
+      default: return ''
+    }
+  }
   /**
    * Phases effectives. Tant que les réglages ne sont pas chargés on prend le
    * découpage proposé : sinon la bande apparaîtrait une seconde après la
@@ -2206,6 +2330,422 @@ export default function App() {
    * le jour de l'immersion serait le meilleur moyen de ne jamais recevoir sa
    * fiche. C'est le jeton qui autorise, et il n'ouvre que cette évaluation.
    */
+  /** Les écrans en trois volets (menu · liste · détail) prennent toute la hauteur. */
+  const volets = (s.view === 'parcours' && !vueTableau) || s.view === 'lieux'
+  const aller = (v: View) => set({ view: v, openIdx: null, openCand: null })
+  const navEntrees: EntreeNav[] = [
+    { k: 'parcours', label: 'Candidats', actif: s.view === 'parcours', onClick: () => aller('parcours'), badge: motifs.filter((m) => m != null).length,
+      titre: 'Les candidats, le plus avancé en haut — la pastille compte ceux qui attendent un geste',
+      icone: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" /></> },
+    { k: 'lieux', label: 'Localisations', actif: s.view === 'lieux', onClick: () => aller('lieux'),
+      titre: 'Chaque lieu : ses candidats et ce qu’il faut faire pour le développer',
+      icone: <><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></> },
+    { k: 'leads', label: 'Leads', actif: s.view === 'leads', onClick: allerLeads, icone: <path d="M3 4h18l-7 8.5V19l-4 2v-8.5L3 4z" /> },
+    { k: 'rendezvous', label: 'Rendez-vous', actif: s.view === 'rendezvous', onClick: () => aller('rendezvous'), icone: <><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></> },
+    { k: 'messagerie', label: 'Messagerie', actif: s.view === 'messagerie', onClick: () => { setMsgFocus(null); aller('messagerie') }, badge: unread,
+      icone: <><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m22 6-10 7L2 6" /></> },
+    { k: 'documents', label: 'Documents', actif: s.view === 'documents', onClick: () => aller('documents'), icone: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></> },
+    { k: 'analyse', label: 'Analyse', actif: s.view === 'analyse', onClick: () => aller('analyse'), icone: <><path d="M3 3v18h18" /><rect x="7" y="12" width="3" height="5" /><rect x="12" y="8" width="3" height="9" /><rect x="17" y="5" width="3" height="12" /></> },
+  ]
+  const navBas: EntreeNav[] = [
+    { k: 'emplacements', label: 'Emplacements', actif: s.view === 'locations' || s.view === 'emplacements', onClick: () => aller('emplacements'),
+      titre: 'Gérer les emplacements et leur carte', icone: <path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /> },
+    { k: 'implantations', label: 'Implantations', actif: s.view === 'implantations', onClick: () => aller('implantations'), icone: <><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></> },
+    { k: 'settings', label: 'Paramètres', actif: s.view === 'settings', onClick: () => aller('settings'),
+      icone: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></> },
+    { k: 'aide', label: 'Aide', actif: false, onClick: () => setGuideOpen(true), icone: <><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></> },
+  ]
+
+  /** La fiche du candidat ouvert — LA surface du parcours. En modale, ou dans le
+   *  volet de droite de l'écran Candidats (refonte « visuel 3 », oct. 2026) :
+   *  la même fiche, elle change seulement de place. */
+  const ficheEl = (inline: boolean): React.ReactNode => {
+    if (wizCand == null || !s.candidates[wizCand]) return null
+    return (() => {
+          const w = s.candidates[wizCand]
+          const wIci = clamp(w.stageIdx, N)
+          // L'étape que la fiche MONTRE : celle en cours, ou une autre (passée ou
+          // à venir) qu'on consulte en cliquant sa pastille sur le rail. Tout ce
+          // que les onglets affichent en découle — sinon la consultation
+          // mentirait, en montrant les pièces de l'étape en cours sous le nom
+          // d'une autre.
+          const wi = ficheVue != null && ficheVue >= 0 && ficheVue < N ? ficheVue : wIci
+          const wst = s.stages[wi]
+          return (
+            <FicheCandidat
+              inline={inline}
+              c={w}
+              // Répondre par SMS sous les bulles du Fil : le même composeur que
+              // « Écrire → SMS » (modèles qui apprennent).
+              composeurSms={settings?.smsConfigured && (w.phone ?? '').trim() ? (fermer) => (
+                <ComposeurSms compact cand={w} onFlash={showFlash} onAnnuler={fermer}
+                  onSent={(n) => { marquerActivite(n); smsLu(n, false); rafraichirFil(n); fermer() }} />
+              ) : undefined}
+              smsEnAttente={(w.smsNonLu?.n ?? 0) > 0}
+              retenir={(() => {
+                const o = oppDe(w)
+                if (!o || w.closed) return null
+                const deja = !!o.assignedCandidateId && o.assignedName === w.name
+                // Attribué à quelqu'un d'autre : rien à proposer ici (Libérer se fait dans Emplacements).
+                if (o.assignedCandidateId && !deja) return null
+                return { lieu: oppName(o), deja, onRetenir: () => setRetenir({ cand: w, opp: o }) }
+              })()}
+              stages={s.stages}
+              phases={phases}
+              qui={quiEtape}
+              immersionCount={candImmersions.length}
+              agendaAction={(r) => actionAgenda(w.name, r)}
+              immersion={(
+                <ImmersionTab
+                  candidate={w.name}
+                  days={candImmersions}
+                  emplacements={s.opportunities.filter((o) => !o.archived).map((o) => ({ id: o.id, label: oppName(o) }))}
+                  onDays={setCandImmersions}
+                  onFlash={showFlash}
+                />
+              )}
+              profil={(
+                <div>
+                  {/* Tout ce qui se réglait dans l'ancien tiroir « voir la fiche »,
+                      désormais ici : un seul endroit pour le candidat. */}
+                    <div style={{ animation: 'crmUp .2s ease', marginBottom: 20 }}>
+                      {/* Langue en tête du profil : elle décide de la langue de TOUT
+                          ce qui part vers le candidat — e-mails, SMS, rendez-vous,
+                          espace candidat. */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '11px 14px', marginBottom: 16 }}>
+                        <span style={{ fontSize: '12px', color: '#5C5950', fontWeight: 600 }}>Langue du candidat</span>
+                        <ChoixLangue value={w.lang} onChange={(l) => { patchCand((c) => { c.lang = l }); showFlash(true, `${w.name} : tout lui sera désormais envoyé en ${nomLangue(l)}.`) }} />
+                        <span style={{ fontSize: '11.5px', color: '#8A847C', flex: '1 1 220px' }}>E-mails, SMS, rendez-vous et espace candidat partent dans cette langue.</span>
+                      </div>
+                      {/* Identité éditable : le renommage re-pointe côté serveur les
+                          rendez-vous, rappels, messages et documents rattachés au nom. */}
+                      <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+                        {([['Prénom', 'firstName'], ['Nom', 'lastName']] as const).map(([lab, key]) => (
+                          <div key={key} style={{ flex: 1, minWidth: 150 }}>
+                            <label style={{ display: 'block', fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 4 }}>{lab}</label>
+                            <input className="crm-in" defaultValue={(w[key] as string) ?? ''} key={w.name + key}
+                              onBlur={async (e) => {
+                                const v = e.target.value.trim()
+                                if (v === ((w[key] as string) ?? '').trim()) return
+                                const first = key === 'firstName' ? v : (w.firstName ?? '').trim()
+                                const last = key === 'lastName' ? v : (w.lastName ?? '').trim()
+                                const newName = `${first} ${last}`.trim()
+                                if (!newName) { showFlash(false, 'Le candidat doit garder au moins un prénom ou un nom.'); return }
+                                const ancien = w.name
+                                const ok = await renameCandidate({ oldName: ancien, newName, firstName: first, lastName: last })
+                                if (!ok) { showFlash(false, 'Renommage impossible — vérifiez la connexion.'); return }
+                                // Par l'ANCIEN nom, pas par la fiche ouverte : si la fiche a été
+                                // fermée (ou une autre ouverte) pendant la requête, patchCand
+                                // n'écrivait rien — ou renommait le mauvais candidat — et la
+                                // sauvegarde suivante réécrivait l'ancien nom côté serveur.
+                                set((st) => ({ candidates: st.candidates.map((c) => (c.name === ancien ? { ...c, firstName: first, lastName: last, name: newName } : c)) }))
+                                // Les rappels se rattachent au NOM : le serveur les a
+                                // suivis, l'écran aussi — sinon « À traiter », la
+                                // colonne Rappel et la fiche le perdaient de vue.
+                                setReminders((rs) => rs.map((r) => (r.candidate === ancien ? { ...r, candidate: newName } : r)))
+                                showFlash(true, `Fiche renommée : ${newName} (rendez-vous, rappels, messages et documents suivent).`)
+                              }}
+                              style={{ width: '100%', boxSizing: 'border-box', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }} />
+                          </div>
+                        ))}
+                      </div>
+                      {/* Coordonnées : champs étiquetés sur une grille fixe (même style que
+                          Prénom/Nom) — fini le repli hasardeux e-mail/téléphone/CP. */}
+                      {(() => {
+                        const coordLbl: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 5, fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 4 }
+                        const coordIn: React.CSSProperties = { width: '100%', boxSizing: 'border-box', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }
+                        return (
+                          <div className="crm-rgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
+                            <div style={{ gridColumn: '1 / -1' }}>
+                              <label style={coordLbl}><MailSm />E-mail <span style={{ fontWeight: 400 }}>· envoi automatique des étapes</span></label>
+                              <input type="email" className="crm-in" style={coordIn} value={w.email ?? ''} onChange={(e) => patchCand((c) => { c.email = e.target.value })} placeholder="prenom.nom@exemple.be" />
+                            </div>
+                            <div>
+                              <label style={coordLbl}><PhoneSm />Téléphone</label>
+                              <input type="tel" className="crm-in" style={coordIn} value={w.phone ?? ''} onChange={(e) => patchCand((c) => { c.phone = e.target.value })} placeholder="+32 470 12 34 56" />
+                            </div>
+                            <div>
+                              <label style={coordLbl}><Pin sm />Code postal</label>
+                              <input className="crm-in" style={coordIn} value={w.postalCode ?? ''} placeholder="1435" inputMode="numeric" maxLength={12}
+                                onChange={(e) => patchCand((c) => {
+                                  c.postalCode = e.target.value
+                                  // Une localité qui n'est pas de ce code postal laisse place à la sienne.
+                                  const i = infoCp(tableCp, c.postalCode)
+                                  if (i && (c.localite || '').trim() && !localiteDuCp(i, c.localite)) c.localite = ''
+                                })} />
+                            </div>
+                            {/* Localité (parmi celles du code postal) et province (déduite). */}
+                            <div>
+                              <label style={coordLbl}>Localité</label>
+                              <ChampLocalite table={tableCp} cp={w.postalCode ?? ''} value={w.localite ?? ''} style={coordIn}
+                                onChange={(v) => patchCand((c) => { c.localite = v })} />
+                            </div>
+                            <div>
+                              <label style={coordLbl}>Province</label>
+                              <ChampProvince cp={w.postalCode ?? ''} province={lieuDeVie(tableCp, w.postalCode, w.localite).province} style={coordIn} />
+                            </div>
+                            {/* Profil : sexe + tranche d'âge — badges à sélection unique
+                                (re-cliquer désélectionne), alignés sur leur propre ligne. */}
+                            {(() => {
+                              const chipStyle = (on: boolean): React.CSSProperties => ({
+                                border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.15)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : '#5C5950',
+                                borderRadius: 999, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto',
+                              })
+                              return (
+                                <>
+                                  <div>
+                                    <label style={coordLbl}>Sexe</label>
+                                    <div style={{ display: 'flex', gap: 6 }}>
+                                      {([['homme', 'Homme'], ['femme', 'Femme']] as const).map(([v, lbl]) => (
+                                        <button key={v} onClick={() => patchCand((c) => { c.gender = c.gender === v ? '' : v })} style={chipStyle(w.gender === v)}>{lbl}</button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <label style={coordLbl}>Tranche d'âge</label>
+                                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                      {AGE_BRACKETS.map((b) => (
+                                        <button key={b} onClick={() => patchCand((c) => { c.ageBracket = c.ageBracket === b ? '' : b })} style={chipStyle(w.ageBracket === b)}>{b}</button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                </>
+                              )
+                            })()}
+                          </div>
+                        )
+                      })()}
+                      <ApptColorPicker name={w.name} settings={settings} onSettings={setSettings} />
+                      {/* Les données du portail (expérience, financement, motivation…)
+                          faisaient double emploi avec les réponses aux questionnaires,
+                          qui sont désormais la source unique affichée ici. */}
+                      <CandidateFormAnswers email={w.email ?? ''} />
+                      {/* Journal des ACTES du dossier — qui a fait quoi, et quand.
+                          Le fil au-dessus dit ce qu'on s'est écrit ; celui-ci dit
+                          ce qui a été fait. La réponse n'existait que dans l'écran
+                          d'administration, donc pour les seuls administrateurs. */}
+                      <section style={{ marginTop: 22 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
+                          <CheckCircle stroke={ACCENT} /><span style={sectionLabel}>Journal d'activité</span>
+                        </div>
+                        <ActivityLog candidate={w.name} />
+                      </section>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 9, margin: '6px 0 12px', color: ACCENT }}><Pin /><span style={sectionLabel}>Emplacement visé</span></div>
+                  <select className="crm-in" value={cdZoneCanonical || PENDING_ZONE} onChange={(e) => {
+                    const v = e.target.value
+                    // Le libellé et l'identifiant bougent ENSEMBLE : « qui travaille
+                    // sur X ? » se lit par opp_id. Ne changer que le libellé laissait
+                    // le candidat rattaché à l'ancien emplacement (tuiles, Retenir).
+                    const actives = s.opportunities.filter((o) => !o.archived)
+                    const o = v === PENDING_ZONE ? null
+                      : actives.find((x) => oppName(x) === v) ?? actives.find((x) => zoneKey(oppName(x)) === zoneKey(v)) ?? null
+                    patchCand((c) => { c.zone = v; c.oppId = o ? o.id : null })
+                  }} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>
+                    <option value={PENDING_ZONE}>{PENDING_ZONE}</option>
+                    {zoneOptions.map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                  <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 22, lineHeight: 1.45 }}>« {PENDING_ZONE} » tant que le candidat n'a pas d'emplacement attribué — c'est le cas des demandes venues du formulaire de la page franchise.</div>
+                  <button className="crm-add" onClick={() => void doPrintSuivi()} title="Imprimer le document de suivi (étapes, annotations, e-mails + annexes PDF)"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginTop: 4 }}>
+                    <Printer sm />Imprimer le document de suivi
+                  </button>
+                  {/* Effacement RGPD : administrateur seulement, tout en bas —
+                      irréversible, il ne doit pas se trouver sur le chemin. */}
+                  {user?.role === 'admin' && (
+                    <div style={{ marginTop: 26, paddingTop: 14, borderTop: '1px solid rgba(155,44,44,.18)' }}>
+                      <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#9B2C2C', fontWeight: 700, marginBottom: 6 }}>Zone sensible</div>
+                      <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.45, marginBottom: 8 }}>À la demande de la personne (RGPD) : efface définitivement sa fiche, son fil, ses rendez-vous, son espace candidat et ses demandes reçues.</div>
+                      <button onClick={() => setEffacer({ nom: w.name, email: (w.email || '').trim().toLowerCase() })}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                        🗑 Effacer ce candidat (RGPD)
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+              busy={callBusy}
+              fil={timelineItems(candMsgs, candAppts, w.notes, s.stages, wi)}
+              // Les pièces attendues à l'étape EN COURS : celles des autres
+              // étapes ne se travaillent pas maintenant.
+              docs={(wst?.docs ?? []).map((d) => {
+                const ds = w.docState[wi + '|' + d.name]
+                return { nom: d.name, requis: !!d.required, recu: !!(ds && ds.received) }
+              })}
+              /* Les questionnaires de l'étape : ceux auxquels il a répondu (avec
+                 leurs réponses) ET ceux encore attendus, qu'on peut remplir avec
+                 lui au téléphone. Les deux vivaient dans deux écrans séparés. */
+              forms={(() => {
+                const repondus = candFormAnswers.map((a) => ({
+                  nom: a.formName,
+                  quand: frDateTime(a.submittedAt),
+                  reponses: a.answers.length,
+                  detail: a.answers.map((r) => ({ label: r.label, value: r.value, ftype: r.ftype })),
+                  formId: a.formId,
+                }))
+                const dejaLa = new Set(repondus.map((r) => r.formId))
+                // À l'étape en cours : TOUS les questionnaires reçus jusque-là (celui
+                // de l'étape 1 ne disparaît plus à l'étape 2) ; une autre étape
+                // consultée : les siens.
+                const attendus = (wi === wIci
+                  ? questionnairesRecus(w).map((q) => ({ nom: q.nom, fid: q.fid }))
+                  : stageModules
+                    .filter((sm) => sm.stageIdx === wi && sm.enabled && sm.moduleKey === 'questionnaire')
+                    .map((sm) => ({ nom: sm.title, fid: Number((sm.config as { formId?: number } | null)?.formId ?? 0) })))
+                  .filter(({ fid }) => fid > 0 && !dejaLa.has(fid))
+                  .map(({ nom, fid }) => ({ nom: nom || `Questionnaire #${fid}`, attendu: true, formId: fid }))
+                return [...attendus, ...repondus]
+              })()}
+              onRemplir={async (fid) => {
+                if (!w.email) { showFlash(false, `Renseignez l'e-mail de ${w.name} dans sa fiche pour saisir ses réponses.`); return }
+                const f = (await listForms(true)).find((x) => x.id === fid)
+                if (!f) { showFlash(false, 'Questionnaire introuvable — vérifiez Paramètres → Formulaires.'); return }
+                setFormFill({ form: f, email: w.email, cand: w.name })
+              }}
+              /* Renvoyer : e-mail, SMS ou WhatsApp, avec ou sans questionnaire —
+                 la fenêtre de choix que seul l'ancien tiroir savait ouvrir. */
+              onRenvoyer={() => setResendIdx(wi)}
+              /* Les modèles reliés à cette étape — générer un DIP ou une
+                 convention est quotidien, ça n'a pas à vivre dans un autre écran. */
+              modeles={wst ? templates
+                .filter((t) => t.active !== false && tplStageLinks(t).some((l) => l.stageLabel === wst.name))
+                .map((t) => ({ id: t.id, nom: t.name, auto: tplStageLinks(t).some((l) => l.stageLabel === wst.name && l.trigger === 'entree_etape') }))
+                : []}
+              onGenerer={(id, signer) => {
+                const t = templates.find((x) => x.id === id)
+                if (t && wst) void genStageDoc(w, wst.name, t, signer)
+              }}
+              rappel={(() => {
+                const r = prochainRappel.get(w.name)
+                if (!r) return null
+                return { quand: dueLabel(r.dueAt), motif: r.reason, retard: new Date(r.dueAt.replace(' ', 'T')).getTime() < Date.now() }
+              })()}
+              /* Traiter l'appel : on consigne CE QUI S'EST PASSÉ dans le fil,
+                 on referme le rappel, et on pose le suivant. Les trois gestes
+                 allaient de pair et n'en formaient aucun. */
+              onRappelTraite={async (issue, quand) => {
+                // Anti double-clic : un appel = une note, un rappel.
+                if (callBusy) return
+                setCallBusy(true)
+                window.setTimeout(() => setCallBusy(false), 900)
+                const r = prochainRappel.get(w.name)
+                // L'appel est un mouvement, posé tout de suite et PAR LE NOM : après
+                // les attentes réseau, la fiche ouverte peut être une autre (ou
+                // aucune), et un « a répondu » sans rappel laissait le lead en
+                // « Nouveau » dans « À traiter » du Parcours.
+                marquerActivite(w.name)
+                const texte = issue === 'repondu' ? 'Appel — le candidat a répondu.'
+                  : issue === 'attente' ? "Appel passé — en attente de sa réponse."
+                  : 'Appel — pas de réponse.'
+                await sendMessage({
+                  prospect: w.name, direction: 'sortant', channel: 'note',
+                  subject: texte, body: texte, tags: ['Appel'],
+                })
+                listMessages({ prospect: w.name }).then((x) => setCandMsgs(x.messages))
+                if (r) onReminderDone(r.id)
+                if (quand) {
+                  const motif = issue === 'attente' ? 'Relancer — sans réponse de sa part'
+                    : issue === 'sans_reponse' ? 'Rappeler — injoignable'
+                    : 'Prochain point'
+                  const rest = await createReminder(w.name, quand.replace('T', ' ') + ':00', motif)
+                  if (rest) setReminders(rest)
+                  else showFlash(false, `L'appel est consigné, mais le rappel suivant de ${w.name} n'a pas pu être enregistré.`)
+                }
+                showFlash(true, quand ? `Appel consigné — ${w.name} revient dans la file au prochain rappel.` : `Appel consigné pour ${w.name}.`)
+              }}
+              vue={ficheVue}
+              onVue={setFicheVue}
+              onRouvrir={async () => {
+                // Le serveur sait où le candidat s'était arrêté ; on ne le
+                // devine pas ici. Un échec est dit, pas avalé.
+                const n = await followupReactivate([w.name])
+                if (n > 0) { showFlash(true, `Parcours de ${w.name} rouvert — il reprend là où il s'était arrêté.`); setTimeout(() => window.location.reload(), 900) }
+                else showFlash(false, `Le parcours de ${w.name} n'a pas pu être rouvert. Vérifiez la connexion et réessayez.`)
+              }}
+              /* Valider ne referme plus la fiche : c'est une boucle — on valide,
+                 la fiche montre l'étape suivante, on recommence. La fermer
+                 laissait réapparaître l'ancien tiroir resté ouvert dessous. */
+              onEncore={() => { void advanceStage() }}
+              onStop={() => ouvrirArret('stop')}
+              onCloturer={() => ouvrirArret('abouti')}
+              bloque={[blockedByReq ? `${missingReq + missingReqMods} élément${missingReq + missingReqMods > 1 ? 's' : ''} requis manquant${missingReq + missingReqMods > 1 ? 's' : ''} à cette étape (documents ou questionnaire).` : '', bloqueFeuille].filter(Boolean).join(' ')}
+              /* La feuille du parcours : les cases de l'étape consultée et son délai. */
+              cases={casesEtape(w, wi)}
+              delai={delaiPourFiche(w, wi)}
+              onCase={async (k: string, act: ActionCase) => {
+                const par = user?.name || user?.email || 'Consultant'
+                const j = wst?.jalons?.find((x) => x.k === k)
+                if (!j) return
+                if (act.type === 'decocher') { majJalon(w.name, wi, k, null); return }
+                if (act.type === 'resume') {
+                  // Le résumé est une NOTE du fil (privée) : imprimée avec le
+                  // dossier, cherchable, épinglable — la case le retrouve par
+                  // son type et sa clé.
+                  const nom = w.name
+                  set((st) => ({ candidates: st.candidates.map((x) => (x.name === nom ? { ...x, lastActivityAt: nowDb(), notes: [{ text: `${j.label} — ${act.texte}`, private: true, author: par, date: frDateTime(nowDb()), stageIdx: wi, type: 'resume', subType: k } as Note, ...x.notes] } : x)) }))
+                  showFlash(true, `« ${j.label} » rangé dans le fil de ${nom}.`)
+                  return
+                }
+                if (act.type === 'presence') {
+                  majJalon(w.name, wi, k, { at: nowDb(), par, valeur: act.valeur })
+                  // Le rendez-vous de l'agenda suit (suivi interne : le candidat
+                  // n'est PAS prévenu — « Annulé » de l'agenda le propose, lui).
+                  const a = rdvDeLEtape(w, wi)
+                  const statut = act.valeur === 'present' ? 'termine' : 'annule'
+                  if (a && a.status !== statut) {
+                    const r = await saveAppointmentNotify(a.id, { ...a, status: statut, notifyCandidate: false })
+                    if (r.id != null) listAppointments(w.name).then((x) => setCandAppts(x.appointments))
+                    else showFlash(false, `Présence notée, mais le rendez-vous de l'agenda n'a pas pu être mis à jour.`)
+                  }
+                  return
+                }
+                majJalon(w.name, wi, k, { at: act.at || nowDb(), par, ...(act.mot ? { mot: act.mot } : {}), ...(act.valeur ? { valeur: act.valeur } : {}) })
+              }}
+              onEcrire={() => setCompose(w.name)}
+              /* Le rendez-vous se prend pour l'étape qui le demande : la suivante
+                 si elle exige un rendez-vous (c'est elle qu'on prépare), sinon
+                 l'étape affichée. */
+              onRdv={() => setRdvForm(rdvPourEtape(w, etapeRdv(w, wi)))}
+              /* Une note est PRIVÉE par défaut, comme dans l'ancien panneau
+                 d'étape : la publier est un choix, pas un oubli. */
+              onNote={(texte, prive) => {
+                const author = user?.name || user?.email || 'Consultant'
+                patchCand((x) => { x.notes = [{ text: texte, private: prive, author, date: "à l'instant", stageIdx: wi } as Note, ...x.notes]; x.lastActivityAt = nowDb() })
+              }}
+              onPolir={polishNote}
+              etapeArret={w.closed ? s.stages[clamp(stopStage(w), N)]?.name ?? '' : ''}
+              /* Le dossier complet (PrintDossier) ne s'imprimait plus qu'à
+                 l'aveugle (Ctrl+P) : l'ancien tiroir portait son bouton. */
+              onImprimerDossier={() => { setPrintSuivi(false); window.setTimeout(() => window.print(), 60) }}
+              onEpingler={toggleNoteStar}
+              onPlanifier={async (quand, motif) => {
+                // Le rappel se pose SANS quitter la fiche : c'était la dernière
+                // action qui la refermait pour ouvrir l'ancienne modale.
+                const rest = await createReminder(w.name, quand.replace('T', ' ') + ':00', motif)
+                if (rest) { setReminders(rest); showFlash(true, `Rappel posé pour ${w.name} — ${motif}.`) }
+                else showFlash(false, `Le rappel de ${w.name} n'a pas pu être enregistré. Vérifiez la connexion et réessayez.`)
+              }}
+              /* Recevoir une pièce sans quitter la fiche — même écriture que
+                 l'ancienne fiche détaillée, au même endroit que la décision. */
+              onDoc={(nom, recu, fichier) => {
+                const cle = wi + '|' + nom
+                patchCand((x) => {
+                  const o = { ...x.docState }
+                  if (recu) o[cle] = { received: true, file: fichier ?? '' }
+                  else delete o[cle]
+                  x.docState = o
+                  x.lastActivityAt = nowDb()
+                })
+                showFlash(true, recu
+                  ? `« ${nom} » marqué reçu pour ${w.name}${fichier ? ` · ${fichier}` : ''}.`
+                  : `« ${nom} » repasse en attente pour ${w.name}.`)
+              }}
+              onClose={fermerParcours}
+            />
+          )
+    })()
+  }
+
   if (jetonImmersion) return <ImmersionForm token={jetonImmersion} />
 
   if (auth === 'checking') return <div style={{ minHeight: '100vh', background: '#FCFBF8' }} />
@@ -2214,20 +2754,15 @@ export default function App() {
   return (
     <>
       <div className="crm-app" style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', background: '#FCFBF8', minHeight: '100vh', WebkitFontSmoothing: 'antialiased' }}>
-        {/* HEADER */}
-        <header style={{ position: 'sticky', top: 0, zIndex: 50, background: 'rgba(252,251,248,.92)', backdropFilter: 'blur(12px)', borderBottom: '1px solid rgba(35,34,32,.07)' }}>
-          <div className="crm-topbar" style={{ maxWidth: s.view === 'parcours' ? LARGEUR_PARCOURS : 1120, margin: '0 auto', padding: '13px 28px 11px' }}>
-            {/* top row : logo + compte */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 18, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
-                <img src="img/logo.png" alt="L'Atelier By" style={{ height: 19, width: 'auto', display: 'block' }} />
-                <span style={{ width: 1, height: 20, background: 'rgba(35,34,32,.14)' }} />
-                <span style={{ fontSize: '10.5px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, whiteSpace: 'nowrap' }}>CRM · Recrutement</span>
-              </div>
-              <div className="crm-search" style={{ position: 'relative', flex: '1 1 auto', maxWidth: 320, margin: '0 10px' }}>
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔎 Rechercher : candidat, note, mail, contrat, emplacement…" style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.12)', background: '#fff', borderRadius: 999, padding: '8px 15px', fontSize: '12.5px', fontFamily: 'inherit', color: '#232220', outline: 'none' }} />
-                {search.trim().length >= 2 && (
-                  <div style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, boxShadow: '0 12px 32px rgba(28,26,24,.14)', padding: 6, zIndex: 70, maxHeight: 380, overflowY: 'auto' }}>
+        {/* MENU LATÉRAL (refonte « visuel 3 », oct. 2026) — il remplace la barre
+            du haut : logo, recherche, écrans, compte. Sous 1000 px, une barre. */}
+        <div className="crm-shell">
+        <NavLaterale
+          recherche={(
+            <div style={{ position: 'relative' }}>
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔎 Rechercher…" aria-label="Rechercher : candidat, note, e-mail, contrat, emplacement" title="Candidat, note, e-mail, contrat, emplacement — Ctrl+K pour la barre de commande" />
+              {search.trim().length >= 2 && (
+                  <div style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, width: 'min(380px, 92vw)', background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, boxShadow: '0 12px 32px rgba(28,26,24,.14)', padding: 6, zIndex: 70, maxHeight: 380, overflowY: 'auto' }}>
                     {searchResults.length === 0
                       ? <div style={{ padding: '10px 12px', fontSize: '12.5px', color: '#B8B2A8' }}>Aucun résultat.</div>
                       : searchResults.map((res, k) => {
@@ -2244,68 +2779,84 @@ export default function App() {
                       })}
                   </div>
                 )}
-              </div>
-              <div ref={acctRef} style={{ position: 'relative', flex: '0 0 auto' }}>
-                <button className="crm-acct-btn" onClick={() => setAcctOpen((o) => !o)} aria-haspopup="menu" aria-expanded={acctOpen} title="Mon compte" style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '5px 9px 5px 6px', borderRadius: 999, border: '1px solid ' + (acctOpen || s.view === 'settings' ? 'rgba(141,29,44,.25)' : 'rgba(35,34,32,.12)'), background: acctOpen ? '#F9EEF0' : '#fff', cursor: 'pointer', fontFamily: 'inherit', transition: 'all .2s' }}>
-                  <span className="crm-acct-avatar" style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11.5px', fontWeight: 600, letterSpacing: '.02em' }}>{initials(user?.name || user?.email || '?')}</span>
-                  <span className="crm-hidecol" style={{ fontSize: '12.5px', fontWeight: 600, color: '#3A3833', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name || user?.email}</span>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8A847C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto', transform: acctOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}><polyline points="6 9 12 15 18 9" /></svg>
-                </button>
-                {acctOpen && (
-                  <div role="menu" className="crm-acct-menu" style={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0, minWidth: 232, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, boxShadow: '0 12px 32px rgba(28,26,24,.14)', padding: 7, zIndex: 60, animation: 'crmUp .16s ease' }}>
-                    <div style={{ padding: '9px 11px 11px', borderBottom: '1px solid rgba(35,34,32,.07)', marginBottom: 6 }}>
-                      <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name || '—'}</div>
-                      {user?.email && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.email}</div>}
-                    </div>
-                    <button role="menuitem" onClick={() => { setAcctOpen(false); set({ view: 'implantations', openIdx: null, openCand: null }) }} className="crm-menuitem" style={acctItem(s.view === 'implantations')}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={s.view === 'implantations' ? ACCENT : '#5C5950'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></svg>
-                      <span>Implantations</span>
-                    </button>
-                    <button role="menuitem" onClick={() => { setAcctOpen(false); set({ view: 'settings', openIdx: null, openCand: null }) }} className="crm-menuitem" style={acctItem(s.view === 'settings')}>
-                      <Gear stroke={s.view === 'settings' ? ACCENT : '#5C5950'} />
-                      <span>Paramètres</span>
-                    </button>
-                    <button role="menuitem" onClick={() => { setAcctOpen(false); setGuideOpen(true) }} className="crm-menuitem" style={acctItem(false)}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
-                      <span>Prise en main / Aide</span>
-                    </button>
-                    <button role="menuitem" onClick={() => { setAcctOpen(false); doLogout() }} className="crm-menuitem" style={acctItem(false)}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
-                      <span>Déconnexion</span>
-                    </button>
-                  </div>
-                )}
-              </div>
             </div>
-            {/* nav toggle : les vignettes sur une ligne, style segmenté */}
-            <nav style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
-              <div ref={navRef} className="crm-navtoggle" style={{ display: 'inline-flex', gap: 3, background: '#F1ECE4', border: '1px solid rgba(35,34,32,.07)', borderRadius: 13, padding: 4, maxWidth: '100%', overflowX: 'auto' }}>
-                {/* Une ligne par candidat, et une seule modale pour agir.
-                    Premier onglet, et l'écran où l'on arrive. */}
-                <Tab active={s.view === 'parcours'} onClick={() => set({ view: 'parcours', openIdx: null, openCand: null })} icon={<><path d="M3 12h18" /><circle cx="6" cy="12" r="2.5" /><circle cx="12" cy="12" r="2.5" /><circle cx="18" cy="12" r="2.5" /></>}>Parcours</Tab>
-                {/* Leads Facebook / Instagram (demande client : « dans le menu
-                    mettre Lead ») : Rafraîchir, formulaires à valider, journal.
-                    Ouvert à tout compte connecté, comme le bloc Meta. */}
-                <Tab active={s.view === 'leads'} onClick={allerLeads} icon={<><path d="M3 4h18l-7 8.5V19l-4 2v-8.5L3 4z" /></>}>Leads</Tab>
-                {/* « Par localisation » et « Emplacements » parlaient des mêmes
-                    lieux depuis deux onglets : un seul, avec deux vues. */}
-                <Tab active={s.view === 'locations' || s.view === 'emplacements'} onClick={() => set({ view: 'locations', openIdx: null, openCand: null })} icon={<><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /></>}>Emplacements</Tab>
-                <Tab active={s.view === 'documents'} onClick={() => set({ view: 'documents', openIdx: null, openCand: null })} icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></>}>Documents</Tab>
-                <Tab active={s.view === 'rendezvous'} onClick={() => set({ view: 'rendezvous', openIdx: null, openCand: null })} icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>Rendez-vous</Tab>
-                <Tab active={s.view === 'messagerie'} notify={unread > 0} onClick={() => { setMsgFocus(null); set({ view: 'messagerie', openIdx: null, openCand: null }) }} icon={<><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m22 6-10 7L2 6" /></>}>Messagerie</Tab>
-                <Tab active={s.view === 'analyse'} onClick={() => set({ view: 'analyse', openIdx: null, openCand: null })} icon={<><path d="M3 3v18h18" /><rect x="7" y="12" width="3" height="5" /><rect x="12" y="8" width="3" height="9" /><rect x="17" y="5" width="3" height="12" /></>}>Analyse</Tab>
-              </div>
-            </nav>
-          </div>
-        </header>
+          )}
+          entrees={navEntrees}
+          bas={navBas}
+          utilisateur={{ nom: user?.name || user?.email || '—', email: user?.email, initiales: initials(user?.name || user?.email || '?') }}
+          onDeconnexion={doLogout}
+        />
+        <div className="crm-corps">
 
-        <main className="crm-main" style={{ maxWidth: s.view === 'parcours' ? LARGEUR_PARCOURS : 1120, margin: '0 auto' }}>
+        <main className={volets ? 'crm-main-volets' : 'crm-main'} style={volets ? undefined : { maxWidth: s.view === 'parcours' ? LARGEUR_PARCOURS : 1120, margin: '0 auto' }}>
           {/* ---- PARCOURS : une ligne par candidat ----
               Le CRM ne pose qu'une question — où en est chacun, et qu'est-ce
               qu'on en fait. Une ligne y répond d'un coup d'œil ; le clic ouvre
               la modale, toujours la même, où l'on agit. */}
-          {s.view === 'parcours' && (
+          {/* ---- CANDIDATS (refonte « visuel 3 ») : liste classée au milieu,
+              fiche ou vue d'ensemble à droite. ---- */}
+          {s.view === 'parcours' && !vueTableau && (() => {
+            const dansLeLieu = (c: Candidate) => !lieuFiltre || lieuDe(c).k === lieuFiltre
+            const rien = s.candidates.filter((c) => dansLeLieu(c) && rienRecu(c))
+            const revenus = s.candidates.filter((c) => dansLeLieu(c) && mailRevenu(c)).length
+            const resume: ResumeLieu[] = lieuxVue.filter((l) => !l.opp?.archived && (l.ouverts.length || l.opp))
+              .map((l) => ({ k: l.k, label: l.label, n: l.ouverts.length, meilleur: l.ouverts.length ? clamp(l.ouverts[0].c.stageIdx, s.stages.length) : null, aFaire: l.aFaire }))
+            return (
+              <VueCandidats
+                lignes={lignesClassees}
+                selection={ficheInline ? wizCand : null}
+                onOuvrir={(i) => ouvrirParcours(i)}
+                stages={s.stages} phases={phases}
+                portee={portee} onPortee={setPortee} compteurs={compteurs}
+                lieux={lieuxOptions} lieuFiltre={lieuFiltre} onLieu={setLieuFiltre}
+                cherche={cherche} onCherche={setCherche}
+                etapeFiltre={etapeFiltre} onEtape={setEtapeFiltre}
+                onNouveau={() => setAddOpen(true)}
+                onEcrire={(fiches) => setGroupe({ titre: lieuFiltre && lieuFiltre !== SANS_LIEU && fiches.length ? lieuDe(fiches[0]).label : 'la sélection', fiches })}
+                onTableau={() => { fermerParcours(); setVueTableau(true) }}
+                bandeau={rien.length || revenus ? { rien: rien.length, revenus, onVoir: () => { setPortee('atraiter'); setFiltreMail(true) }, onEnvoyer: () => setPremierGroupe(rien) } : null}
+                filtreMail={portee === 'atraiter' && filtreMail} onFiltreMail={setFiltreMail}
+                motif={motifTexte}
+                sousTitre={({ c, motif }) => motif === 'nouveau'
+                  ? `${origineLead(c)} · arrivé ${ilYa(arriveeLead(c), horloge)}`
+                  : c.closed ? ouLigne(c, s.stages) : `${lieuDe(c).label} · ${s.stages[clamp(c.stageIdx, s.stages.length)]?.name ?? ''}`}
+                estNouveau={(c) => estNouveauDossier(c, horloge)}
+                detailFiche={ficheInline && wizCand != null}
+                detail={ficheInline && wizCand != null ? ficheEl(true) : (
+                  <VueEnsemble stages={s.stages} phases={phases} parEtape={parEtape} lieux={resume}
+                    onEtape={(i) => { setPortee('tous'); setEtapeFiltre(i) }}
+                    onLieu={(k) => { setLieuSel(k); setLieuDetailMobile(true); aller('lieux') }}
+                    onTousLieux={() => aller('lieux')} />
+                )}
+              />
+            )
+          })()}
+          {/* ---- LOCALISATIONS : chaque lieu et ce qu'il faut faire pour le développer ---- */}
+          {s.view === 'lieux' && (
+            <VueLieux
+              lieux={lieuxVue}
+              selection={lieuSel && lieuxVue.some((l) => l.k === lieuSel) ? lieuSel : lieuxVue[0]?.k ?? null}
+              onChoisir={(k) => { setLieuSel(k); setLieuDetailMobile(true) }}
+              detailMobile={lieuDetailMobile} onRetour={() => setLieuDetailMobile(false)}
+              stages={s.stages} phases={phases}
+              cherche={chercheLieu} onCherche={setChercheLieu}
+              onOuvrirCandidat={(i) => ouvrirParcours(i)}
+              onEcrire={(titre, fiches) => setGroupe({ titre, fiches })}
+              onCarte={() => aller('locations')}
+              onGerer={() => aller('emplacements')}
+              onImplantation={(id) => { if (id) setImplFocus(id); aller('implantations') }}
+              onCampagnes={() => allerReglages('general')}
+              geste={gesteDe}
+              motif={motifTexte}
+              vivant={(c) => estVivant(c, prochainRappel.has(c.name))}
+            />
+          )}
+          {s.view === 'parcours' && vueTableau && (
             <div style={{ animation: 'crmUp .3s ease' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+                <button type="button" onClick={() => setVueTableau(false)} title="Revenir à la liste classée et à la fiche dans le volet de droite"
+                  style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>◧ Vue en volets</button>
+              </div>
               {/* Premier e-mail de contact (maquette B, oct. 2026 : « je ne
                   sais pas qui a reçu le premier et qui ne l'a pas reçu ») :
                   rouge tant qu'un dossier de la 1re étape n'a rien reçu ou
@@ -2759,6 +3310,8 @@ export default function App() {
             </div>
           )}
         </main>
+        </div>
+        </div>
 
         {/* STAGE CONFIG DRAWER */}
         {cur && (
@@ -3736,388 +4289,7 @@ export default function App() {
       {/* La fiche candidat — le seul endroit où l'on regarde ET où l'on agit.
           Elle remplace la modale du parcours : deux objets qui répondaient à la
           même question, c'était un de trop. */}
-      {wizCand != null && s.candidates[wizCand] && (() => {
-        const w = s.candidates[wizCand]
-        const wIci = clamp(w.stageIdx, N)
-        // L'étape que la fiche MONTRE : celle en cours, ou une autre (passée ou
-        // à venir) qu'on consulte en cliquant sa pastille sur le rail. Tout ce
-        // que les onglets affichent en découle — sinon la consultation
-        // mentirait, en montrant les pièces de l'étape en cours sous le nom
-        // d'une autre.
-        const wi = ficheVue != null && ficheVue >= 0 && ficheVue < N ? ficheVue : wIci
-        const wst = s.stages[wi]
-        return (
-          <FicheCandidat
-            c={w}
-            // Répondre par SMS sous les bulles du Fil : le même composeur que
-            // « Écrire → SMS » (modèles qui apprennent).
-            composeurSms={settings?.smsConfigured && (w.phone ?? '').trim() ? (fermer) => (
-              <ComposeurSms compact cand={w} onFlash={showFlash} onAnnuler={fermer}
-                onSent={(n) => { marquerActivite(n); smsLu(n, false); rafraichirFil(n); fermer() }} />
-            ) : undefined}
-            smsEnAttente={(w.smsNonLu?.n ?? 0) > 0}
-            retenir={(() => {
-              const o = oppDe(w)
-              if (!o || w.closed) return null
-              const deja = !!o.assignedCandidateId && o.assignedName === w.name
-              // Attribué à quelqu'un d'autre : rien à proposer ici (Libérer se fait dans Emplacements).
-              if (o.assignedCandidateId && !deja) return null
-              return { lieu: oppName(o), deja, onRetenir: () => setRetenir({ cand: w, opp: o }) }
-            })()}
-            stages={s.stages}
-            phases={phases}
-            qui={quiEtape}
-            immersionCount={candImmersions.length}
-            agendaAction={(r) => actionAgenda(w.name, r)}
-            immersion={(
-              <ImmersionTab
-                candidate={w.name}
-                days={candImmersions}
-                emplacements={s.opportunities.filter((o) => !o.archived).map((o) => ({ id: o.id, label: oppName(o) }))}
-                onDays={setCandImmersions}
-                onFlash={showFlash}
-              />
-            )}
-            profil={(
-              <div>
-                {/* Tout ce qui se réglait dans l'ancien tiroir « voir la fiche »,
-                    désormais ici : un seul endroit pour le candidat. */}
-                  <div style={{ animation: 'crmUp .2s ease', marginBottom: 20 }}>
-                    {/* Langue en tête du profil : elle décide de la langue de TOUT
-                        ce qui part vers le candidat — e-mails, SMS, rendez-vous,
-                        espace candidat. */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '11px 14px', marginBottom: 16 }}>
-                      <span style={{ fontSize: '12px', color: '#5C5950', fontWeight: 600 }}>Langue du candidat</span>
-                      <ChoixLangue value={w.lang} onChange={(l) => { patchCand((c) => { c.lang = l }); showFlash(true, `${w.name} : tout lui sera désormais envoyé en ${nomLangue(l)}.`) }} />
-                      <span style={{ fontSize: '11.5px', color: '#8A847C', flex: '1 1 220px' }}>E-mails, SMS, rendez-vous et espace candidat partent dans cette langue.</span>
-                    </div>
-                    {/* Identité éditable : le renommage re-pointe côté serveur les
-                        rendez-vous, rappels, messages et documents rattachés au nom. */}
-                    <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
-                      {([['Prénom', 'firstName'], ['Nom', 'lastName']] as const).map(([lab, key]) => (
-                        <div key={key} style={{ flex: 1, minWidth: 150 }}>
-                          <label style={{ display: 'block', fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 4 }}>{lab}</label>
-                          <input className="crm-in" defaultValue={(w[key] as string) ?? ''} key={w.name + key}
-                            onBlur={async (e) => {
-                              const v = e.target.value.trim()
-                              if (v === ((w[key] as string) ?? '').trim()) return
-                              const first = key === 'firstName' ? v : (w.firstName ?? '').trim()
-                              const last = key === 'lastName' ? v : (w.lastName ?? '').trim()
-                              const newName = `${first} ${last}`.trim()
-                              if (!newName) { showFlash(false, 'Le candidat doit garder au moins un prénom ou un nom.'); return }
-                              const ancien = w.name
-                              const ok = await renameCandidate({ oldName: ancien, newName, firstName: first, lastName: last })
-                              if (!ok) { showFlash(false, 'Renommage impossible — vérifiez la connexion.'); return }
-                              // Par l'ANCIEN nom, pas par la fiche ouverte : si la fiche a été
-                              // fermée (ou une autre ouverte) pendant la requête, patchCand
-                              // n'écrivait rien — ou renommait le mauvais candidat — et la
-                              // sauvegarde suivante réécrivait l'ancien nom côté serveur.
-                              set((st) => ({ candidates: st.candidates.map((c) => (c.name === ancien ? { ...c, firstName: first, lastName: last, name: newName } : c)) }))
-                              // Les rappels se rattachent au NOM : le serveur les a
-                              // suivis, l'écran aussi — sinon « À traiter », la
-                              // colonne Rappel et la fiche le perdaient de vue.
-                              setReminders((rs) => rs.map((r) => (r.candidate === ancien ? { ...r, candidate: newName } : r)))
-                              showFlash(true, `Fiche renommée : ${newName} (rendez-vous, rappels, messages et documents suivent).`)
-                            }}
-                            style={{ width: '100%', boxSizing: 'border-box', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }} />
-                        </div>
-                      ))}
-                    </div>
-                    {/* Coordonnées : champs étiquetés sur une grille fixe (même style que
-                        Prénom/Nom) — fini le repli hasardeux e-mail/téléphone/CP. */}
-                    {(() => {
-                      const coordLbl: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 5, fontSize: '11px', color: '#8A847C', fontWeight: 600, marginBottom: 4 }
-                      const coordIn: React.CSSProperties = { width: '100%', boxSizing: 'border-box', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, fontSize: '13.5px', color: '#232220', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }
-                      return (
-                        <div className="crm-rgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
-                          <div style={{ gridColumn: '1 / -1' }}>
-                            <label style={coordLbl}><MailSm />E-mail <span style={{ fontWeight: 400 }}>· envoi automatique des étapes</span></label>
-                            <input type="email" className="crm-in" style={coordIn} value={w.email ?? ''} onChange={(e) => patchCand((c) => { c.email = e.target.value })} placeholder="prenom.nom@exemple.be" />
-                          </div>
-                          <div>
-                            <label style={coordLbl}><PhoneSm />Téléphone</label>
-                            <input type="tel" className="crm-in" style={coordIn} value={w.phone ?? ''} onChange={(e) => patchCand((c) => { c.phone = e.target.value })} placeholder="+32 470 12 34 56" />
-                          </div>
-                          <div>
-                            <label style={coordLbl}><Pin sm />Code postal</label>
-                            <input className="crm-in" style={coordIn} value={w.postalCode ?? ''} placeholder="1435" inputMode="numeric" maxLength={12}
-                              onChange={(e) => patchCand((c) => {
-                                c.postalCode = e.target.value
-                                // Une localité qui n'est pas de ce code postal laisse place à la sienne.
-                                const i = infoCp(tableCp, c.postalCode)
-                                if (i && (c.localite || '').trim() && !localiteDuCp(i, c.localite)) c.localite = ''
-                              })} />
-                          </div>
-                          {/* Localité (parmi celles du code postal) et province (déduite). */}
-                          <div>
-                            <label style={coordLbl}>Localité</label>
-                            <ChampLocalite table={tableCp} cp={w.postalCode ?? ''} value={w.localite ?? ''} style={coordIn}
-                              onChange={(v) => patchCand((c) => { c.localite = v })} />
-                          </div>
-                          <div>
-                            <label style={coordLbl}>Province</label>
-                            <ChampProvince cp={w.postalCode ?? ''} province={lieuDeVie(tableCp, w.postalCode, w.localite).province} style={coordIn} />
-                          </div>
-                          {/* Profil : sexe + tranche d'âge — badges à sélection unique
-                              (re-cliquer désélectionne), alignés sur leur propre ligne. */}
-                          {(() => {
-                            const chipStyle = (on: boolean): React.CSSProperties => ({
-                              border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.15)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : '#5C5950',
-                              borderRadius: 999, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto',
-                            })
-                            return (
-                              <>
-                                <div>
-                                  <label style={coordLbl}>Sexe</label>
-                                  <div style={{ display: 'flex', gap: 6 }}>
-                                    {([['homme', 'Homme'], ['femme', 'Femme']] as const).map(([v, lbl]) => (
-                                      <button key={v} onClick={() => patchCand((c) => { c.gender = c.gender === v ? '' : v })} style={chipStyle(w.gender === v)}>{lbl}</button>
-                                    ))}
-                                  </div>
-                                </div>
-                                <div>
-                                  <label style={coordLbl}>Tranche d'âge</label>
-                                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                                    {AGE_BRACKETS.map((b) => (
-                                      <button key={b} onClick={() => patchCand((c) => { c.ageBracket = c.ageBracket === b ? '' : b })} style={chipStyle(w.ageBracket === b)}>{b}</button>
-                                    ))}
-                                  </div>
-                                </div>
-                              </>
-                            )
-                          })()}
-                        </div>
-                      )
-                    })()}
-                    <ApptColorPicker name={w.name} settings={settings} onSettings={setSettings} />
-                    {/* Les données du portail (expérience, financement, motivation…)
-                        faisaient double emploi avec les réponses aux questionnaires,
-                        qui sont désormais la source unique affichée ici. */}
-                    <CandidateFormAnswers email={w.email ?? ''} />
-                    {/* Journal des ACTES du dossier — qui a fait quoi, et quand.
-                        Le fil au-dessus dit ce qu'on s'est écrit ; celui-ci dit
-                        ce qui a été fait. La réponse n'existait que dans l'écran
-                        d'administration, donc pour les seuls administrateurs. */}
-                    <section style={{ marginTop: 22 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
-                        <CheckCircle stroke={ACCENT} /><span style={sectionLabel}>Journal d'activité</span>
-                      </div>
-                      <ActivityLog candidate={w.name} />
-                    </section>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9, margin: '6px 0 12px', color: ACCENT }}><Pin /><span style={sectionLabel}>Emplacement visé</span></div>
-                <select className="crm-in" value={cdZoneCanonical || PENDING_ZONE} onChange={(e) => {
-                  const v = e.target.value
-                  // Le libellé et l'identifiant bougent ENSEMBLE : « qui travaille
-                  // sur X ? » se lit par opp_id. Ne changer que le libellé laissait
-                  // le candidat rattaché à l'ancien emplacement (tuiles, Retenir).
-                  const actives = s.opportunities.filter((o) => !o.archived)
-                  const o = v === PENDING_ZONE ? null
-                    : actives.find((x) => oppName(x) === v) ?? actives.find((x) => zoneKey(oppName(x)) === zoneKey(v)) ?? null
-                  patchCand((c) => { c.zone = v; c.oppId = o ? o.id : null })
-                }} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>
-                  <option value={PENDING_ZONE}>{PENDING_ZONE}</option>
-                  {zoneOptions.map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
-                <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 22, lineHeight: 1.45 }}>« {PENDING_ZONE} » tant que le candidat n'a pas d'emplacement attribué — c'est le cas des demandes venues du formulaire de la page franchise.</div>
-                <button className="crm-add" onClick={() => void doPrintSuivi()} title="Imprimer le document de suivi (étapes, annotations, e-mails + annexes PDF)"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginTop: 4 }}>
-                  <Printer sm />Imprimer le document de suivi
-                </button>
-                {/* Effacement RGPD : administrateur seulement, tout en bas —
-                    irréversible, il ne doit pas se trouver sur le chemin. */}
-                {user?.role === 'admin' && (
-                  <div style={{ marginTop: 26, paddingTop: 14, borderTop: '1px solid rgba(155,44,44,.18)' }}>
-                    <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#9B2C2C', fontWeight: 700, marginBottom: 6 }}>Zone sensible</div>
-                    <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.45, marginBottom: 8 }}>À la demande de la personne (RGPD) : efface définitivement sa fiche, son fil, ses rendez-vous, son espace candidat et ses demandes reçues.</div>
-                    <button onClick={() => setEffacer({ nom: w.name, email: (w.email || '').trim().toLowerCase() })}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                      🗑 Effacer ce candidat (RGPD)
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-            busy={callBusy}
-            fil={timelineItems(candMsgs, candAppts, w.notes, s.stages, wi)}
-            // Les pièces attendues à l'étape EN COURS : celles des autres
-            // étapes ne se travaillent pas maintenant.
-            docs={(wst?.docs ?? []).map((d) => {
-              const ds = w.docState[wi + '|' + d.name]
-              return { nom: d.name, requis: !!d.required, recu: !!(ds && ds.received) }
-            })}
-            /* Les questionnaires de l'étape : ceux auxquels il a répondu (avec
-               leurs réponses) ET ceux encore attendus, qu'on peut remplir avec
-               lui au téléphone. Les deux vivaient dans deux écrans séparés. */
-            forms={(() => {
-              const repondus = candFormAnswers.map((a) => ({
-                nom: a.formName,
-                quand: frDateTime(a.submittedAt),
-                reponses: a.answers.length,
-                detail: a.answers.map((r) => ({ label: r.label, value: r.value, ftype: r.ftype })),
-                formId: a.formId,
-              }))
-              const dejaLa = new Set(repondus.map((r) => r.formId))
-              // À l'étape en cours : TOUS les questionnaires reçus jusque-là (celui
-              // de l'étape 1 ne disparaît plus à l'étape 2) ; une autre étape
-              // consultée : les siens.
-              const attendus = (wi === wIci
-                ? questionnairesRecus(w).map((q) => ({ nom: q.nom, fid: q.fid }))
-                : stageModules
-                  .filter((sm) => sm.stageIdx === wi && sm.enabled && sm.moduleKey === 'questionnaire')
-                  .map((sm) => ({ nom: sm.title, fid: Number((sm.config as { formId?: number } | null)?.formId ?? 0) })))
-                .filter(({ fid }) => fid > 0 && !dejaLa.has(fid))
-                .map(({ nom, fid }) => ({ nom: nom || `Questionnaire #${fid}`, attendu: true, formId: fid }))
-              return [...attendus, ...repondus]
-            })()}
-            onRemplir={async (fid) => {
-              if (!w.email) { showFlash(false, `Renseignez l'e-mail de ${w.name} dans sa fiche pour saisir ses réponses.`); return }
-              const f = (await listForms(true)).find((x) => x.id === fid)
-              if (!f) { showFlash(false, 'Questionnaire introuvable — vérifiez Paramètres → Formulaires.'); return }
-              setFormFill({ form: f, email: w.email, cand: w.name })
-            }}
-            /* Renvoyer : e-mail, SMS ou WhatsApp, avec ou sans questionnaire —
-               la fenêtre de choix que seul l'ancien tiroir savait ouvrir. */
-            onRenvoyer={() => setResendIdx(wi)}
-            /* Les modèles reliés à cette étape — générer un DIP ou une
-               convention est quotidien, ça n'a pas à vivre dans un autre écran. */
-            modeles={wst ? templates
-              .filter((t) => t.active !== false && tplStageLinks(t).some((l) => l.stageLabel === wst.name))
-              .map((t) => ({ id: t.id, nom: t.name, auto: tplStageLinks(t).some((l) => l.stageLabel === wst.name && l.trigger === 'entree_etape') }))
-              : []}
-            onGenerer={(id, signer) => {
-              const t = templates.find((x) => x.id === id)
-              if (t && wst) void genStageDoc(w, wst.name, t, signer)
-            }}
-            rappel={(() => {
-              const r = prochainRappel.get(w.name)
-              if (!r) return null
-              return { quand: dueLabel(r.dueAt), motif: r.reason, retard: new Date(r.dueAt.replace(' ', 'T')).getTime() < Date.now() }
-            })()}
-            /* Traiter l'appel : on consigne CE QUI S'EST PASSÉ dans le fil,
-               on referme le rappel, et on pose le suivant. Les trois gestes
-               allaient de pair et n'en formaient aucun. */
-            onRappelTraite={async (issue, quand) => {
-              // Anti double-clic : un appel = une note, un rappel.
-              if (callBusy) return
-              setCallBusy(true)
-              window.setTimeout(() => setCallBusy(false), 900)
-              const r = prochainRappel.get(w.name)
-              // L'appel est un mouvement, posé tout de suite et PAR LE NOM : après
-              // les attentes réseau, la fiche ouverte peut être une autre (ou
-              // aucune), et un « a répondu » sans rappel laissait le lead en
-              // « Nouveau » dans « À traiter » du Parcours.
-              marquerActivite(w.name)
-              const texte = issue === 'repondu' ? 'Appel — le candidat a répondu.'
-                : issue === 'attente' ? "Appel passé — en attente de sa réponse."
-                : 'Appel — pas de réponse.'
-              await sendMessage({
-                prospect: w.name, direction: 'sortant', channel: 'note',
-                subject: texte, body: texte, tags: ['Appel'],
-              })
-              listMessages({ prospect: w.name }).then((x) => setCandMsgs(x.messages))
-              if (r) onReminderDone(r.id)
-              if (quand) {
-                const motif = issue === 'attente' ? 'Relancer — sans réponse de sa part'
-                  : issue === 'sans_reponse' ? 'Rappeler — injoignable'
-                  : 'Prochain point'
-                const rest = await createReminder(w.name, quand.replace('T', ' ') + ':00', motif)
-                if (rest) setReminders(rest)
-                else showFlash(false, `L'appel est consigné, mais le rappel suivant de ${w.name} n'a pas pu être enregistré.`)
-              }
-              showFlash(true, quand ? `Appel consigné — ${w.name} revient dans la file au prochain rappel.` : `Appel consigné pour ${w.name}.`)
-            }}
-            vue={ficheVue}
-            onVue={setFicheVue}
-            onRouvrir={async () => {
-              // Le serveur sait où le candidat s'était arrêté ; on ne le
-              // devine pas ici. Un échec est dit, pas avalé.
-              const n = await followupReactivate([w.name])
-              if (n > 0) { showFlash(true, `Parcours de ${w.name} rouvert — il reprend là où il s'était arrêté.`); setTimeout(() => window.location.reload(), 900) }
-              else showFlash(false, `Le parcours de ${w.name} n'a pas pu être rouvert. Vérifiez la connexion et réessayez.`)
-            }}
-            /* Valider ne referme plus la fiche : c'est une boucle — on valide,
-               la fiche montre l'étape suivante, on recommence. La fermer
-               laissait réapparaître l'ancien tiroir resté ouvert dessous. */
-            onEncore={() => { void advanceStage() }}
-            onStop={() => ouvrirArret('stop')}
-            onCloturer={() => ouvrirArret('abouti')}
-            bloque={[blockedByReq ? `${missingReq + missingReqMods} élément${missingReq + missingReqMods > 1 ? 's' : ''} requis manquant${missingReq + missingReqMods > 1 ? 's' : ''} à cette étape (documents ou questionnaire).` : '', bloqueFeuille].filter(Boolean).join(' ')}
-            /* La feuille du parcours : les cases de l'étape consultée et son délai. */
-            cases={casesEtape(w, wi)}
-            delai={delaiPourFiche(w, wi)}
-            onCase={async (k: string, act: ActionCase) => {
-              const par = user?.name || user?.email || 'Consultant'
-              const j = wst?.jalons?.find((x) => x.k === k)
-              if (!j) return
-              if (act.type === 'decocher') { majJalon(w.name, wi, k, null); return }
-              if (act.type === 'resume') {
-                // Le résumé est une NOTE du fil (privée) : imprimée avec le
-                // dossier, cherchable, épinglable — la case le retrouve par
-                // son type et sa clé.
-                const nom = w.name
-                set((st) => ({ candidates: st.candidates.map((x) => (x.name === nom ? { ...x, lastActivityAt: nowDb(), notes: [{ text: `${j.label} — ${act.texte}`, private: true, author: par, date: frDateTime(nowDb()), stageIdx: wi, type: 'resume', subType: k } as Note, ...x.notes] } : x)) }))
-                showFlash(true, `« ${j.label} » rangé dans le fil de ${nom}.`)
-                return
-              }
-              if (act.type === 'presence') {
-                majJalon(w.name, wi, k, { at: nowDb(), par, valeur: act.valeur })
-                // Le rendez-vous de l'agenda suit (suivi interne : le candidat
-                // n'est PAS prévenu — « Annulé » de l'agenda le propose, lui).
-                const a = rdvDeLEtape(w, wi)
-                const statut = act.valeur === 'present' ? 'termine' : 'annule'
-                if (a && a.status !== statut) {
-                  const r = await saveAppointmentNotify(a.id, { ...a, status: statut, notifyCandidate: false })
-                  if (r.id != null) listAppointments(w.name).then((x) => setCandAppts(x.appointments))
-                  else showFlash(false, `Présence notée, mais le rendez-vous de l'agenda n'a pas pu être mis à jour.`)
-                }
-                return
-              }
-              majJalon(w.name, wi, k, { at: act.at || nowDb(), par, ...(act.mot ? { mot: act.mot } : {}), ...(act.valeur ? { valeur: act.valeur } : {}) })
-            }}
-            onEcrire={() => setCompose(w.name)}
-            /* Le rendez-vous se prend pour l'étape qui le demande : la suivante
-               si elle exige un rendez-vous (c'est elle qu'on prépare), sinon
-               l'étape affichée. */
-            onRdv={() => setRdvForm(rdvPourEtape(w, etapeRdv(w, wi)))}
-            /* Une note est PRIVÉE par défaut, comme dans l'ancien panneau
-               d'étape : la publier est un choix, pas un oubli. */
-            onNote={(texte, prive) => {
-              const author = user?.name || user?.email || 'Consultant'
-              patchCand((x) => { x.notes = [{ text: texte, private: prive, author, date: "à l'instant", stageIdx: wi } as Note, ...x.notes]; x.lastActivityAt = nowDb() })
-            }}
-            onPolir={polishNote}
-            etapeArret={w.closed ? s.stages[clamp(stopStage(w), N)]?.name ?? '' : ''}
-            /* Le dossier complet (PrintDossier) ne s'imprimait plus qu'à
-               l'aveugle (Ctrl+P) : l'ancien tiroir portait son bouton. */
-            onImprimerDossier={() => { setPrintSuivi(false); window.setTimeout(() => window.print(), 60) }}
-            onEpingler={toggleNoteStar}
-            onPlanifier={async (quand, motif) => {
-              // Le rappel se pose SANS quitter la fiche : c'était la dernière
-              // action qui la refermait pour ouvrir l'ancienne modale.
-              const rest = await createReminder(w.name, quand.replace('T', ' ') + ':00', motif)
-              if (rest) { setReminders(rest); showFlash(true, `Rappel posé pour ${w.name} — ${motif}.`) }
-              else showFlash(false, `Le rappel de ${w.name} n'a pas pu être enregistré. Vérifiez la connexion et réessayez.`)
-            }}
-            /* Recevoir une pièce sans quitter la fiche — même écriture que
-               l'ancienne fiche détaillée, au même endroit que la décision. */
-            onDoc={(nom, recu, fichier) => {
-              const cle = wi + '|' + nom
-              patchCand((x) => {
-                const o = { ...x.docState }
-                if (recu) o[cle] = { received: true, file: fichier ?? '' }
-                else delete o[cle]
-                x.docState = o
-                x.lastActivityAt = nowDb()
-              })
-              showFlash(true, recu
-                ? `« ${nom} » marqué reçu pour ${w.name}${fichier ? ` · ${fichier}` : ''}.`
-                : `« ${nom} » repasse en attente pour ${w.name}.`)
-            }}
-            onClose={fermerParcours}
-          />
-        )
-      })()}
+      {!ficheInline && ficheEl(false)}
       {/* RENDEZ-VOUS — LE formulaire, d'où qu'on l'ouvre (258 : au-dessus de la
           fiche, de l'aperçu d'e-mail et des réponses au questionnaire). */}
       {rdvForm && (() => {
