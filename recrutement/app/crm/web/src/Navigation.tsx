@@ -17,6 +17,8 @@ export type EntreeNav = {
   /** Pastille chiffrée (à traiter, messages non lus) ; 0 = rien. */
   badge?: number
   titre?: string
+  /** Entrée dorée (« Nouveaux », client oct. 2026). */
+  or?: boolean
 }
 
 const Icone = ({ children }: { children: React.ReactNode }) => (
@@ -26,7 +28,7 @@ const Icone = ({ children }: { children: React.ReactNode }) => (
 function Entree({ e }: { e: EntreeNav }) {
   return (
     <button type="button" onClick={e.onClick} title={e.titre} aria-current={e.actif ? 'page' : undefined}
-      className={'crm-nav-it' + (e.actif ? ' crm-nav-on' : '')}>
+      className={'crm-nav-it' + (e.or ? ' crm-nav-or' : '') + (e.actif ? ' crm-nav-on' : '')}>
       <Icone>{e.icone}</Icone>
       <span className="crm-nav-lbl">{e.label}</span>
       {!!e.badge && e.badge > 0 && <span className="crm-nav-badge">{e.badge > 99 ? '99+' : e.badge}</span>}

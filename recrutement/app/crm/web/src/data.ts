@@ -697,6 +697,25 @@ export const rienRecu = (c: Candidate): boolean =>
   && (c.premierMail?.statut === 'jamais' || c.premierMail?.statut === 'echec')
 /** Son dernier e-mail est revenu (adresse refusée) — à corriger, à toute étape. */
 export const mailRevenu = (c: Candidate): boolean => !c.closed && !c.autoArchived && c.premierMail?.statut === 'revenu'
+/**
+ * Onglet doré « Nouveaux » du menu (client, oct. 2026 : « les nouveaux — ceux
+ * à qui on doit envoyer le premier mail ») : les dossiers OUVERTS, encore à la
+ * 1re étape, que le premier e-mail n'a pas atteints. Trois cas, trois gestes :
+ * l'envoyer (`rienRecu`), corriger l'adresse (revenu), la demander (aucune).
+ */
+export type GroupeNouveau = 'envoyer' | 'revenu' | 'adresse'
+export const GROUPES_NOUVEAU: Record<GroupeNouveau, { rang: number; label: string }> = {
+  envoyer: { rang: 0, label: 'Premier e-mail à envoyer' },
+  revenu: { rang: 1, label: 'E-mail revenu · adresse à corriger' },
+  adresse: { rang: 2, label: 'Sans adresse e-mail · à demander' },
+}
+export function groupeNouveau(c: Candidate): GroupeNouveau | null {
+  if (c.closed || c.autoArchived || c.stageIdx !== 0) return null
+  if (rienRecu(c)) return 'envoyer'
+  if (c.premierMail?.statut === 'revenu') return 'revenu'
+  if (!(c.email ?? '').trim()) return 'adresse'
+  return null
+}
 
 /* --- À traiter --------------------------------------------------------------
  * Ce qui attend un geste du consultant, et pourquoi. C'était le panneau

@@ -455,3 +455,11 @@ button, input, select, textarea { font-family: inherit; }
   /* Détail d'un lieu : gestes · candidats · le lieu lui-même. */
   .crm-lieu-droite { display: contents; }
 }
+
+/* Onglet doré « Nouveaux » du menu (client, oct. 2026 : « un onglet gold avec
+   les nouveaux — ceux à qui on doit envoyer le premier mail »). */
+.crm-nav-or { color: #E6BE6A; }
+.crm-nav-or:hover { background: rgba(230,190,106,.12); color: #F2D28E; }
+.crm-nav-or .crm-nav-badge { background: #D9A441; color: #1F1D1B; }
+.crm-nav-or.crm-nav-on, .crm-nav-or.crm-nav-on:hover { background: linear-gradient(135deg, #E2B65C, #B8862B); color: #1F1D1B; }
+.crm-nav-or.crm-nav-on .crm-nav-badge { background: #1F1D1B; color: #E6BE6A; }

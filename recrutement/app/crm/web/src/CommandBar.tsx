@@ -19,7 +19,7 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 
 export type CommandKind =
   | 'fiche' | 'etape' | 'mail' | 'compose' | 'rendezvous' | 'reminderDone' | 'stop'
-  | 'goto-atraiter' | 'goto-parcours' | 'goto-leads' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse'
+  | 'goto-atraiter' | 'goto-nouveaux' | 'goto-parcours' | 'goto-leads' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse'
 
 export type Command = { kind: CommandKind; candidate?: string; label: string; icon: string; hint?: string }
 
@@ -68,6 +68,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
     // L'Accueil a été retiré : sa file vit dans le Parcours, filtre
     // « À traiter ». L'entrée y mène directement, filtre posé.
     { kind: 'goto-atraiter', label: 'À traiter', icon: '🚨', hint: 'Nouveaux leads, rappels échus, blocages, e-mails manquants' },
+    { kind: 'goto-nouveaux', label: 'Nouveaux', icon: '✦', hint: 'Les nouveaux dossiers à qui envoyer le premier e-mail' },
     { kind: 'goto-parcours', label: 'Parcours des candidats', icon: '👥' },
     { kind: 'goto-leads', label: 'Leads', icon: '📣', hint: 'Facebook / Instagram : rafraîchir, formulaires à valider, derniers leads' },
     { kind: 'goto-rendezvous', label: 'Rendez-vous', icon: '📅' },

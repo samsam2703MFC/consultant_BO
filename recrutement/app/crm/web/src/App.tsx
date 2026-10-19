@@ -6,7 +6,7 @@ import {
   isContact, basculeIdx,
   normalizePhases, DEFAULT_PHASES, lireCreneau, reponseLisible, STATUTS_GARDER, GARDER_AUCUN, bouge,
   motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, ilYa, estNouveauDossier, arriveeDossier, quandMs, NOUVEAU_DOSSIER_JOURS, type MotifATraiter,
-  rienRecu, mailRevenu, importeEnSilence,
+  rienRecu, mailRevenu, importeEnSilence, groupeNouveau, GROUPES_NOUVEAU,
   remapEtapes, delaiEtape, jjmm, enDb, JALON_TYPES, type Jalon, type JalonEtat } from './data'
 import { dueLabel } from './Priority'
 import { ComposeurSms } from './ComposeurSms'
@@ -46,6 +46,7 @@ import { NavLaterale, type EntreeNav } from './Navigation'
 import { VueCandidats, VueEnsemble, type LigneCand, type Portee, type ProchainGeste, type ResumeLieu } from './VueCandidats'
 import { VueLieux, type LieuVue } from './VueLieux'
 import { VueEtape, type DossierEtape } from './VueEtape'
+import { VueNouveaux } from './VueNouveaux'
 import { listImmersions, listImplantations, mailsEtapes, type ImmersionDay, type ImplListItem } from './api'
 import Consultants from './Consultants'
 import Implantations from './Implantations'
@@ -1894,7 +1895,7 @@ export default function App() {
   /** Périmètre de la liste : ce qui attend un geste (ex-Accueil), ce qu'on
    *  travaille, ce qui dort, tout l'ouvert, ou les dossiers arrêtés
    *  (ex-Archives). */
-  const [portee, setPorteeEtat] = useState<'atraiter' | 'vivants' | 'dormants' | 'tous' | 'arretes'>('vivants')
+  const [portee, setPorteeEtat] = useState<Portee>('vivants')
   /** « Voir les N » du bandeau du 1er e-mail : la file « À traiter » réduite
    *  aux dossiers qui n'ont rien reçu ou dont l'e-mail est revenu. Changer de
    *  périmètre l'enlève. */
@@ -1927,6 +1928,8 @@ export default function App() {
   )
   const dansPortee = (c: Candidate, idx: number) => {
     if (portee === 'atraiter') return motifs[idx] != null && (!filtreMail || rienRecu(c) || mailRevenu(c))
+    // Onglet doré « Nouveaux » : la 1re étape, sans premier e-mail reçu.
+    if (portee === 'nouveaux') return groupeNouveau(c) != null
     const arrete = !!c.closed || !!c.autoArchived
     if (portee === 'arretes') return arrete
     if (arrete) return false
@@ -1975,6 +1978,12 @@ export default function App() {
     // plus immobile au plus récent). C'est l'ordre dans lequel on les traite.
     if (portee === 'atraiter') {
       return base.sort(ordreUrgence)
+    }
+    // « Nouveaux » : par geste (envoyer, corriger, demander), puis celui qui
+    // attend depuis le plus longtemps — l'ordre de « À traiter ».
+    if (portee === 'nouveaux') {
+      const rang = (c: Candidate) => GROUPES_NOUVEAU[groupeNouveau(c) ?? 'adresse'].rang
+      return base.sort((x, y) => (rang(x.c) - rang(y.c)) || ((arriveeDossier(x.c) || 0) - (arriveeDossier(y.c) || 0)))
     }
     // Deux tris, chacun dans son sens naturel : ce qui dort le plus en tête,
     // ou le rappel le plus proche en tête. Le tri « par lieu » et le bouton
@@ -2028,19 +2037,20 @@ export default function App() {
   const lignesClassees = useMemo((): LigneCand[] => {
     const N = s.stages.length
     const base = lignes.filter(({ c }) => etapeFiltre == null || clamp(c.stageIdx, N) === etapeFiltre)
-    if (portee === 'atraiter') return base
+    if (portee === 'atraiter' || portee === 'nouveaux') return base
     return [...base].sort((a, b) => (clamp(b.c.stageIdx, N) - clamp(a.c.stageIdx, N)) || ((bouge(b.c) || 0) - (bouge(a.c) || 0)))
   }, [lignes, etapeFiltre, portee, s.stages.length])
   /** Compteurs des périmètres — ils obéissent au filtre de lieu, comme la liste. */
   const compteurs = useMemo((): Record<Portee, number> => {
-    let atraiter = 0, vivants = 0, dormants = 0, arretes = 0
+    let atraiter = 0, nouveaux = 0, vivants = 0, dormants = 0, arretes = 0
     s.candidates.forEach((c, i) => {
       if (lieuFiltre && lieuDe(c).k !== lieuFiltre) return
       if (motifs[i] != null) atraiter++
+      if (groupeNouveau(c)) nouveaux++
       if (c.closed || c.autoArchived) { arretes++; return }
       if (estVivant(c, prochainRappel.has(c.name))) vivants++; else dormants++
     })
-    return { atraiter, vivants, dormants, tous: vivants + dormants, arretes }
+    return { atraiter, nouveaux, vivants, dormants, tous: vivants + dormants, arretes }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.candidates, s.opportunities, motifs, prochainRappel, lieuFiltre])
   /** Les lieux du périmètre choisi, pour la liste déroulante « 📍 Lieu ». */
@@ -2136,6 +2146,18 @@ export default function App() {
     const t = bouge(c)
     const j = t ? Math.max(0, Math.floor((horloge - t) / 86400000)) : null
     return { texte: `Rien de prévu${j == null ? '' : j === 0 ? " · a bougé aujourd'hui" : j === 1 ? ' · a bougé hier' : ` · ${j} j sans mouvement`}`, ton: j != null && j >= 14 ? 'attente' : 'calme' }
+  }
+  /** Onglet « Nouveaux » : le geste du premier e-mail, et depuis quand il attend. */
+  const gesteNouveau = (l: LigneCand): ProchainGeste => {
+    const { c } = l
+    const depuis = arriveeDossier(c) ? ` · ${ilYa(arriveeDossier(c), horloge).replace(/^il y a /, '')}` : ''
+    switch (groupeNouveau(c)) {
+      // Court : l'essentiel tient avant la coupure (« · 9 jours » = depuis l'arrivée).
+      case 'envoyer': return { texte: `${c.premierMail?.statut === 'echec' ? 'Renvoyer le 1er e-mail (échec)' : 'Envoyer le 1er e-mail'}${depuis}`, ton: 'urgent' }
+      case 'revenu': return { texte: "Corriger l'adresse (e-mail revenu)", ton: 'urgent' }
+      case 'adresse': return { texte: `Demander son adresse e-mail${depuis}`, ton: 'attente' }
+      default: return gesteLigne(l)
+    }
   }
   /** Le lieu, court : « Tubize » plutôt que « Tubize — Rue de Mons 12 ». */
   const lieuCourt = (c: Candidate): string => {
@@ -2399,10 +2421,17 @@ export default function App() {
   /** Les écrans en trois volets (menu · liste · détail) prennent toute la hauteur. */
   const volets = (s.view === 'parcours' && !vueTableau) || s.view === 'lieux'
   const aller = (v: View) => set({ view: v, openIdx: null, openCand: null })
+  /** Tous lieux confondus, comme la pastille de Candidats. */
+  const nouveauxTotal = useMemo(() => s.candidates.filter((c) => groupeNouveau(c) != null).length, [s.candidates])
+  const allerNouveaux = () => { setPortee('nouveaux'); setEtapeFiltre(null); setCherche(''); aller('parcours') }
   const navEntrees: EntreeNav[] = [
-    { k: 'parcours', label: 'Candidats', actif: s.view === 'parcours', onClick: () => aller('parcours'), badge: motifs.filter((m) => m != null).length,
+    { k: 'parcours', label: 'Candidats', actif: s.view === 'parcours' && portee !== 'nouveaux', onClick: () => { if (portee === 'nouveaux') setPortee('vivants'); aller('parcours') }, badge: motifs.filter((m) => m != null).length,
       titre: 'Les candidats, le plus avancé en haut — la pastille compte ceux qui attendent un geste',
       icone: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" /></> },
+    // Onglet doré (client, oct. 2026) : les nouveaux à qui envoyer le premier e-mail.
+    { k: 'nouveaux', label: 'Nouveaux', or: true, actif: s.view === 'parcours' && portee === 'nouveaux', onClick: allerNouveaux, badge: nouveauxTotal,
+      titre: 'Les nouveaux dossiers à qui le premier e-mail n’est pas encore parti (ou est revenu)',
+      icone: <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9L12 2.5z" /> },
     { k: 'lieux', label: 'Localisations', actif: s.view === 'lieux', onClick: () => aller('lieux'),
       titre: 'Chaque lieu : ses candidats et ce qu’il faut faire pour le développer',
       icone: <><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></> },
@@ -2882,13 +2911,19 @@ export default function App() {
                 onNouveau={() => setAddOpen(true)}
                 onEcrire={(fiches) => setGroupe({ titre: lieuFiltre && lieuFiltre !== SANS_LIEU && fiches.length ? lieuDe(fiches[0]).label : 'la sélection', fiches })}
                 onTableau={() => { fermerParcours(); setVueTableau(true) }}
-                bandeau={rien.length || revenus ? { rien: rien.length, revenus, onVoir: () => { setPortee('atraiter'); setFiltreMail(true) }, onEnvoyer: () => setPremierGroupe(rien) } : null}
+                bandeau={portee !== 'nouveaux' && (rien.length || revenus) ? { rien: rien.length, revenus, onVoir: () => { setPortee('atraiter'); setFiltreMail(true) }, onEnvoyer: () => setPremierGroupe(rien) } : null}
+                barreNouveaux={portee === 'nouveaux' ? { envoyer: rien.length, onEnvoyer: () => setPremierGroupe(rien) } : null}
                 filtreMail={portee === 'atraiter' && filtreMail} onFiltreMail={setFiltreMail}
-                geste={gesteLigne}
+                geste={portee === 'nouveaux' ? gesteNouveau : gesteLigne}
                 lieuCourt={lieuCourt}
                 estNouveau={(c) => estNouveauDossier(c, horloge)}
                 detailFiche={ficheInline && wizCand != null}
-                detail={ficheInline && wizCand != null ? ficheEl(true) : etapeFiltre != null && s.stages[etapeFiltre] ? (() => {
+                detail={ficheInline && wizCand != null ? ficheEl(true) : portee === 'nouveaux' ? (
+                  <VueNouveaux etape={s.stages[0]?.name ?? 'Dossier reçu'} horloge={horloge}
+                    dossiers={lignesClassees.map(({ c, idx }) => ({ c, idx, groupe: groupeNouveau(c)! })).filter((d) => d.groupe)}
+                    onOuvrir={(i) => ouvrirParcours(i)}
+                    onEnvoyer={(fiches) => setPremierGroupe(fiches)} />
+                ) : etapeFiltre != null && s.stages[etapeFiltre] ? (() => {
                   const ei = etapeFiltre
                   // Les réponses aux questionnaires, par adresse (« email|formId »).
                   const formsPar = new Map<string, { formName: string; submittedAt: string }[]>()
@@ -3001,7 +3036,7 @@ export default function App() {
               <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 22 }}>
                 <div>
                   <p style={eyebrow}>Candidats</p>
-                  <h1 style={h1}>{lignes.length} {portee === 'atraiter' ? (lignes.length > 1 ? 'dossiers à traiter' : 'dossier à traiter') : portee === 'dormants' ? (lignes.length > 1 ? 'dossiers dormants' : 'dossier dormant') : portee === 'arretes' ? (lignes.length > 1 ? 'dossiers arrêtés' : 'dossier arrêté') : portee === 'tous' ? 'parcours' : 'parcours en cours'}</h1>
+                  <h1 style={h1}>{lignes.length} {portee === 'nouveaux' ? (lignes.length > 1 ? 'nouveaux sans 1er e-mail' : 'nouveau sans 1er e-mail') : portee === 'atraiter' ? (lignes.length > 1 ? 'dossiers à traiter' : 'dossier à traiter') : portee === 'dormants' ? (lignes.length > 1 ? 'dossiers dormants' : 'dossier dormant') : portee === 'arretes' ? (lignes.length > 1 ? 'dossiers arrêtés' : 'dossier arrêté') : portee === 'tous' ? 'parcours' : 'parcours en cours'}</h1>
                   <p style={{ fontSize: '13px', color: '#8A847C', margin: '6px 0 0', lineHeight: 1.6, maxWidth: '58ch' }}>
                     Une ligne = un parcours, rangés par {rangement === 'etape' ? 'étape, tous emplacements confondus' : 'emplacement'}. Cliquez une ligne pour ouvrir la fiche.
                   </p>
@@ -3156,7 +3191,7 @@ export default function App() {
                 )
               })()}
               {lignes.length === 0 && (
-                <div style={{ fontSize: '13px', color: '#8A847C' }}>{cherche.trim() ? `Aucun dossier ne correspond à « ${cherche.trim()} » dans cette liste.` : portee === 'atraiter' ? 'Rien à traiter — tout est à jour.' : portee === 'arretes' ? 'Aucun dossier arrêté.' : 'Aucun parcours en cours.'}</div>
+                <div style={{ fontSize: '13px', color: '#8A847C' }}>{cherche.trim() ? `Aucun dossier ne correspond à « ${cherche.trim()} » dans cette liste.` : portee === 'atraiter' ? 'Rien à traiter — tout est à jour.' : portee === 'nouveaux' ? '✓ Le premier e-mail est parti à tous les nouveaux.' : portee === 'arretes' ? 'Aucun dossier arrêté.' : 'Aucun parcours en cours.'}</div>
               )}
               {/* Une ligne par candidat, rangées par emplacement dans des
                   sections dépliables (client, oct. 2026 : « comme le A, avec
@@ -4383,6 +4418,7 @@ export default function App() {
               break
             }
             case 'goto-atraiter': setPortee('atraiter'); set({ view: 'parcours', openIdx: null, openCand: null }); break
+            case 'goto-nouveaux': allerNouveaux(); break
             case 'goto-parcours': set({ view: 'parcours', openIdx: null, openCand: null }); break
             case 'goto-leads': allerLeads(); break
             case 'goto-rendezvous': set({ view: 'rendezvous', openIdx: null, openCand: null }); break
@@ -5661,7 +5697,11 @@ function timelineItems(messages: Message[], appointments: Appointment[], notes: 
       icon: isNote ? '✎' : isSms ? '📱' : inb ? '📥' : prio ? '🎯' : '📤',
       title: m.subject || '(sans objet)',
       sub: isNote ? (texteNote && texteNote !== m.subject ? (texteNote.length > 160 ? texteNote.slice(0, 157) + '…' : texteNote) : 'Note interne')
-        : isSms ? 'SMS envoyé' : inb ? 'E-mail reçu' : prio ? `E-mail envoyé · modèle ${prio}` : 'E-mail envoyé',
+        : isSms ? (m.status === 'echec' ? '⚠ SMS non parti (échec)' : 'SMS envoyé') : inb ? 'E-mail reçu'
+          // Un échec ou un brouillon n'est PAS parti : « E-mail envoyé » faisait
+          // croire au consultant que le candidat l'avait reçu.
+          : m.status === 'echec' ? `⚠ E-mail non parti (échec${m.error ? ` : ${m.error.length > 90 ? m.error.slice(0, 87) + '…' : m.error}` : ''})` : m.status === 'brouillon' ? '⚠ Brouillon — non envoyé'
+          : prio ? `E-mail envoyé · modèle ${prio}` : 'E-mail envoyé',
       when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0, stage: stageOf(m.tags),
       // Un SMS se lit en bulle (envoyé à droite, reçu à gauche) — réponses SMS.
       ...(isSms && (m.body || '').trim() ? { sms: { sens: inb ? 'in' as const : 'out' as const, texte: (m.body || '').trim(), nouveau: inb && m.read === false, par: inb ? undefined : (m.createdBy || undefined) } } : {}),

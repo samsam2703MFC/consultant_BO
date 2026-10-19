@@ -356,7 +356,7 @@
 ## Écrans (après la simplification d'octobre 2026)
 
 - **Menu latéral** (refonte « visuel 3 », voir la section suivante) :
-  **Candidats · Localisations · Leads · Rendez-vous · Messagerie · Documents ·
+  **Candidats · ✦ Nouveaux (doré) · Localisations · Leads · Rendez-vous · Messagerie · Documents ·
   Analyse** ; en bas : Emplacements, Implantations, Paramètres, Aide, puis le
   compte et la déconnexion. (Avant : une barre d'onglets en haut et un menu du
   compte.) **Candidats (vue `parcours`, l'ancien Parcours) est l'écran
@@ -1072,6 +1072,22 @@
   à jour tout de suite puis relit (`marquerMailParti` en fait autant pour un
   e-mail envoyé depuis la fiche, « Revenu » compris).
 - Diagnostic des données : rebonds rangés / rattachés, liens ouverts.
+- **Onglet doré « ✦ Nouveaux »** du menu (client, oct. 2026 : « un onglet gold
+  avec les nouveaux — ceux à qui on doit envoyer le premier mail »), juste
+  sous Candidats, pastille = leur nombre (tous lieux) ; `.crm-nav-or`
+  (`Navigation.tsx`, prop `or`). C'est le périmètre `nouveaux` de l'écran
+  Candidats (même liste, même fiche dans le volet) : dossiers OUVERTS encore à
+  la 1re étape que le premier e-mail n'a pas atteints — `groupeNouveau`
+  (`data.ts`) : **à envoyer** (`rienRecu`), **revenu** (adresse à corriger),
+  **sans adresse** (à demander) ; séparateurs par groupe, le plus ancien
+  d'abord, ligne « Envoyer le 1er e-mail · 9 jours ». Barre dorée « N sans 1er
+  e-mail — Envoyer, aperçu d'abord » et volet `VueNouveaux.tsx` (une carte par
+  groupe, « Ouvrir », envoi groupé = `PremierMailGroupe`). Un dossier en sort
+  dès que l'e-mail part. Barre de commande : « Nouveaux ». Le bandeau rouge et
+  « À traiter » restent (mails revenus à toute étape).
+- Fil de la fiche : un e-mail en échec ou en brouillon dit « ⚠ E-mail non
+  parti (échec : raison) » / « ⚠ Brouillon — non envoyé » — il se lisait
+  « E-mail envoyé ».
 
 ## Langue du candidat (FR · NL · EN) — tout contact dans SA langue
 
