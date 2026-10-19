@@ -419,3 +419,39 @@ button, input, select, textarea { font-family: inherit; }
   .crm-volets-detail .crm-vdetail { display: block; }
   .crm-vretour { display: inline-flex; }
 }
+
+/* ===================================================================
+   Grand écran (client, oct. 2026 : « optimaliser toutes les pages pour
+   desktop view »). Chaque écran a sa largeur utile (`LARGEUR_VUE`, App.tsx) ;
+   ici, ce qui se réorganise en colonnes quand la place le permet.
+   =================================================================== */
+/* Vue d'ensemble des candidats et détail d'un lieu : cartes en grille. */
+.crm-ens { max-width: 1560px; }
+.crm-ens-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+.crm-ens-urg { grid-column: 1 / -1; }
+.crm-lieu-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; align-items: start; }
+.crm-lieu-droite { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+/* Six indicateurs de l'Analyse : trois par ligne. */
+@media (min-width: 1500px) { .crm-tiles-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Messagerie : la colonne des noms et le fil s'élargissent. */
+@media (min-width: 1500px) {
+  .crm-mail-grid { grid-template-columns: 236px minmax(0, 1fr) minmax(340px, .8fr); }
+  .crm-mailrow-who { flex-basis: 190px !important; }
+}
+/* Écran haut : les listes de la Messagerie prennent la hauteur de la
+   fenêtre au lieu de s'arrêter à 560-620 px. */
+@media (min-width: 1181px) and (min-height: 820px) {
+  .crm-mail-list { max-height: calc(100vh - 250px) !important; }
+  .crm-msg-side-scroll { max-height: calc(100vh - 270px) !important; }
+  .crm-mail-thread-scroll { max-height: calc(100vh - 240px) !important; }
+  .crm-mail-open { max-height: calc(100vh - 260px) !important; }
+}
+@media (min-width: 1700px) {
+  /* La liste des candidats / des lieux : les phrases « quoi faire » ne se coupent plus. */
+  .crm-vliste { width: 420px; flex-basis: 420px; }
+  /* Commencer ici · l'entonnoir · les lieux, côte à côte. */
+  .crm-ens-grille { grid-template-columns: 1.15fr 1fr 1fr; }
+  .crm-ens-urg { grid-column: auto; }
+  /* Détail d'un lieu : gestes · candidats · le lieu lui-même. */
+  .crm-lieu-droite { display: contents; }
+}

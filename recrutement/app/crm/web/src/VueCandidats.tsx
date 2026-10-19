@@ -113,7 +113,7 @@ export function VueCandidats(p: {
               style={{ ...champ, flex: '1 1 0', fontWeight: 700, color: p.portee === 'atraiter' || p.portee === 'vivants' ? MUT : ACCENT, borderColor: p.portee === 'atraiter' || p.portee === 'vivants' ? 'rgba(35,34,32,.16)' : ACCENT }}>
               <option value="">Plus…</option>
               <option value="dormants">Dormants · sans nouvelles ({p.compteurs.dormants})</option>
-              <option value="tous">Tous les ouverts ({p.compteurs.tous})</option>
+              <option value="tous">Tous ({p.compteurs.tous})</option>
               <option value="arretes">Arrêtés ({p.compteurs.arretes})</option>
             </select>
           </div>
@@ -213,11 +213,12 @@ export function VueEnsemble({ stages, phases, parEtape, lieux, onEtape, onLieu, 
   const carte: React.CSSProperties = { background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 14, padding: '14px 16px' }
   const kick: React.CSSProperties = { fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 700, margin: '0 0 10px' }
   return (
-    <div style={{ padding: '22px 24px 40px', maxWidth: 980 }}>
+    <div className="crm-ens" style={{ padding: '22px 24px 40px' }}>
       <h2 style={{ margin: 0, fontSize: 20 }}>Vue d'ensemble</h2>
       <p style={{ margin: '4px 0 18px', fontSize: '12.5px', color: MUT }}>Commencez par ce qui attend un geste ; ou choisissez une étape, un lieu, un candidat.</p>
       {/* Commencer ici : le premier geste de la journée, sans chercher. */}
-      <div style={{ ...carte, marginBottom: 16, borderColor: totalUrgents ? 'rgba(155,44,44,.3)' : 'rgba(26,102,41,.3)' }}>
+      <div className="crm-ens-grille">
+      <div className="crm-ens-urg" style={{ ...carte, borderColor: totalUrgents ? 'rgba(155,44,44,.3)' : 'rgba(26,102,41,.3)' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: totalUrgents ? 6 : 0 }}>
           <span style={{ fontSize: 15, fontWeight: 800, color: totalUrgents ? '#9B2C2C' : '#1A6629' }}>{totalUrgents ? `Commencer ici · ${totalUrgents} dossier${totalUrgents > 1 ? 's attendent' : ' attend'} un geste` : '✓ Rien en attente — tout est à jour'}</span>
           {totalUrgents > urgents.length && <button type="button" onClick={onVoirUrgents} style={{ ...lien, marginLeft: 'auto' }}>Voir les {totalUrgents} →</button>}
@@ -233,7 +234,6 @@ export function VueEnsemble({ stages, phases, parEtape, lieux, onEtape, onLieu, 
           </div>
         ))}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))', gap: 16 }}>
         <div style={carte}>
           <p style={kick}>Où en sont les {total} dossiers ouverts</p>
           {stages.map((st, i) => {

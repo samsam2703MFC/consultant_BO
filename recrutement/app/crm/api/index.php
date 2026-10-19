@@ -13478,6 +13478,21 @@ try {
         if ($n > 0) audit_log('premier_mail_groupe', 'candidate', '', ['envoyes' => $n]);
         out($r);
     }
+    // Les e-mails d'étape PARTIS, sans leur corps (prospect, étiquettes, date) :
+    // l'entonnoir d'une étape coche « e-mail envoyé » pour tous ses dossiers
+    // d'un coup, par la même règle que la fiche (étiquette = nom de l'étape).
+    if ($method === 'GET' && $path === '/messages/etapes') {
+        $mails = [];
+        try {
+            foreach (db()->query("SELECT prospect, tags, created_at FROM crm_messages
+                                   WHERE direction = 'sortant' AND channel = 'email' AND status IN ('envoye', 'sent')
+                                     AND tags IS NOT NULL AND tags <> '' AND prospect IS NOT NULL AND prospect <> ''
+                                   ORDER BY created_at") as $r) {
+                $mails[] = ['p' => (string) $r['prospect'], 'tags' => array_values(array_filter(array_map('trim', explode(',', (string) $r['tags'])))), 'at' => (string) $r['created_at']];
+            }
+        } catch (Throwable $e) { /* messagerie absente : aucune case cochée par l'e-mail */ }
+        out(['mails' => $mails]);
+    }
     if ($method === 'GET' && $path === '/messages/attachments') {
         $prospect  = isset($_GET['prospect']) && trim((string) $_GET['prospect']) !== '' ? (string) $_GET['prospect'] : null;
         $stageLbl  = isset($_GET['stage']) && trim((string) $_GET['stage']) !== '' ? (string) $_GET['stage'] : null;

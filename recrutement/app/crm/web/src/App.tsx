@@ -45,7 +45,8 @@ import PremierMailGroupe from './PremierMailGroupe'
 import { NavLaterale, type EntreeNav } from './Navigation'
 import { VueCandidats, VueEnsemble, type LigneCand, type Portee, type ProchainGeste, type ResumeLieu } from './VueCandidats'
 import { VueLieux, type LieuVue } from './VueLieux'
-import { listImmersions, listImplantations, type ImmersionDay, type ImplListItem } from './api'
+import { VueEtape, type DossierEtape } from './VueEtape'
+import { listImmersions, listImplantations, mailsEtapes, type ImmersionDay, type ImplListItem } from './api'
 import Consultants from './Consultants'
 import Implantations from './Implantations'
 import EcrireGroupe, { coutSms } from './EcrireGroupe'
@@ -66,6 +67,13 @@ const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; 
   emplacement: { label: 'Emplac.', color: '#8A6215', bg: '#FBF6EC' },
   implantation: { label: 'Implant.', color: '#8A6215', bg: '#F4EFE8' },
   rdv: { label: 'RDV', color: '#2E5FA6', bg: '#EFEDF6' },
+}
+/** Ce qui coche les cases automatiques d'une étape (`casesPour`). */
+type SourcesCases = {
+  mails: { tags: string[]; at: string }[]
+  appts: Appointment[]
+  forms: { formName: string; submittedAt: string }[]
+  immersions: ImmersionDay[]
 }
 type View = 'parcours' | 'lieux' | 'leads' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations'
 
@@ -2003,6 +2011,16 @@ export default function App() {
   useEffect(() => { if (s.view === 'lieux' && auth === 'in') void listImplantations().then(setImplList) }, [s.view, auth])
   const [largeur, setLargeur] = useState(() => window.innerWidth)
   useEffect(() => { const f = () => setLargeur(window.innerWidth); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
+  /** Ce qui coche les cases automatiques, pour TOUS les dossiers (entonnoir d'une
+   *  étape) : e-mails d'étape partis, rendez-vous, immersions. Relu à chaque
+   *  étape choisie et au retour d'une fiche. */
+  const [sourcesEtape, setSourcesEtape] = useState<{ mails: Map<string, { tags: string[]; at: string }[]>; appts: Appointment[]; immersions: ImmersionDay[] } | null>(null)
+  useEffect(() => {
+    if (s.view !== 'parcours' || etapeFiltre == null || auth !== 'in' || wizCand != null) return
+    let vivant = true
+    void Promise.all([mailsEtapes(), listAppointments(), listImmersions()]).then(([m, a, im]) => { if (vivant) setSourcesEtape({ mails: m, appts: a.appointments, immersions: im }) })
+    return () => { vivant = false }
+  }, [s.view, etapeFiltre, auth, wizCand])
   /** La fiche s'ouvre DANS le volet de droite quand la place le permet ; sinon en modale, comme avant. */
   const ficheInline = s.view === 'parcours' && !vueTableau && largeur >= 1280
   /** La liste du milieu : la plus haute étape d'abord, puis le mouvement le plus
@@ -2237,18 +2255,24 @@ export default function App() {
   /** Le rendez-vous de l'étape : celui dont le titre porte le nom de l'étape
    *  (le formulaire de rendez-vous le titre « <étape> — <candidat> »). Le plus
    *  récent qui n'est pas annulé, sinon le plus récent. */
-  const rdvDeLEtape = (c: Candidate, i: number): Appointment | null => {
+  const rdvPour = (c: Candidate, i: number, appts: Appointment[]): Appointment | null => {
     const nomEtape = normTxt(s.stages[i]?.name ?? '')
     if (!nomEtape) return null
-    const tri = candAppts.filter((a) => a.prospect === c.name && normTxt(a.title).includes(nomEtape))
+    const tri = appts.filter((a) => a.prospect === c.name && normTxt(a.title).includes(nomEtape))
       .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
     return tri.find((a) => a.status !== 'annule') ?? tri[0] ?? null
   }
-  const casesEtape = (c: Candidate, i: number): CaseEtape[] => {
+  const rdvDeLEtape = (c: Candidate, i: number): Appointment | null => rdvPour(c, i, candAppts)
+  /**
+   * Les cases de l'étape i pour un candidat — UNE règle, pour la fiche (données
+   * du candidat ouvert) ET pour l'entonnoir d'une étape (données de tous ses
+   * dossiers, `sourcesEtape`) : deux calculs finiraient par se contredire.
+   */
+  const casesPour = (c: Candidate, i: number, src: SourcesCases): CaseEtape[] => {
     const st = s.stages[i]
     if (!st?.jalons?.length) return []
     const etat = (c.jalons ?? {})[String(i)] ?? {}
-    const a = rdvDeLEtape(c, i)
+    const a = rdvPour(c, i, src.appts)
     return st.jalons.map((j): CaseEtape => {
       const m = etat[j.k]
       const base = { k: j.k, label: j.label, type: j.type, requis: !!j.requis, mot: m?.mot, valeur: m?.valeur }
@@ -2256,16 +2280,15 @@ export default function App() {
       const reste = (detail: string): CaseEtape => main ?? { ...base, fait: false, auto: false, detail }
       switch (j.type) {
         case 'mail': {
-          const parti = candMsgs.filter((x) => x.direction === 'sortant' && x.channel === 'email' && (x.status === 'envoye' || (x.status as string) === 'sent') && (x.tags ?? []).includes(st.name))
-            .sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0]
-          const at = parti?.createdAt || (i === 0 ? (c.premierMailAt ?? '') : '')
+          const parti = src.mails.filter((x) => x.tags.includes(st.name)).sort((x, y) => y.at.localeCompare(x.at))[0]
+          const at = parti?.at || (i === 0 ? (c.premierMailAt ?? '') : '')
           // Le premier e-mail est revenu (adresse refusée) : parti n'est pas reçu.
           if (i === 0 && c.premierMail?.statut === 'revenu') return reste(`↩ revenu le ${jjmm(c.premierMail.revenuAt ?? '')} — adresse refusée${c.premierMail.motif ? ` (« ${c.premierMail.motif} »)` : ''} : corrigez-la, puis renvoyez`)
           return at ? { ...base, fait: true, auto: true, detail: `envoyé le ${jjmm(at)} à ${at.slice(11, 16)}` } : reste("pas encore parti")
         }
         case 'rdv': {
           if (/immersion/i.test(st.name)) {
-            const d = candImmersions.slice().sort((x, y) => y.date.localeCompare(x.date))[0]
+            const d = src.immersions.slice().sort((x, y) => y.date.localeCompare(x.date))[0]
             if (d) return { ...base, fait: true, auto: true, detail: `journée du ${jjmm(d.date)}${d.spot ? ' · ' + d.spot : ''}` }
           }
           if (a && a.status !== 'annule') return { ...base, fait: true, auto: true, detail: [quandRdv(a.startsAt), a.location].filter(Boolean).join(' · ') }
@@ -2284,13 +2307,13 @@ export default function App() {
             : { ...base, fait: false, auto: false, detail: 'rangé dans le fil du candidat' }
         }
         case 'formulaire': {
-          const f = candFormAnswers.slice().sort((x, y) => y.submittedAt.localeCompare(x.submittedAt))[0]
+          const f = src.forms.slice().sort((x, y) => y.submittedAt.localeCompare(x.submittedAt))[0]
           return f ? { ...base, fait: true, auto: true, detail: `« ${f.formName} » rempli le ${jjmm(f.submittedAt)}` } : reste('pas encore rempli')
         }
         case 'immersion': {
-          const d = candImmersions.find((x) => x.decision !== 'partiel')
+          const d = src.immersions.find((x) => x.decision !== 'partiel')
           if (d) return { ...base, fait: true, auto: true, detail: `évaluations rendues — ${d.decision === 'GO' ? 'GO' : d.decision === 'NOGO' ? 'NO GO' : 'avis partagés'}` }
-          return reste(candImmersions.length ? "un accompagnant n'a pas encore rendu" : "pas encore de journée d'immersion")
+          return reste(src.immersions.length ? "un accompagnant n'a pas encore rendu" : "pas encore de journée d'immersion")
         }
         case 'montant':
           return m ? { ...base, fait: true, auto: false, detail: `le ${jjmm(m.at)}${m.valeur ? ' · ' + m.valeur : ''}${m.par ? ' · ' + m.par : ''}` } : { ...base, fait: false, auto: false, detail: 'date et montant' }
@@ -2301,6 +2324,13 @@ export default function App() {
       }
     })
   }
+  /** Les cases du candidat OUVERT, avec ses données chargées par la fiche. */
+  const casesEtape = (c: Candidate, i: number): CaseEtape[] => casesPour(c, i, {
+    mails: candMsgs.filter((x) => x.direction === 'sortant' && x.channel === 'email' && (x.status === 'envoye' || (x.status as string) === 'sent')).map((x) => ({ tags: x.tags ?? [], at: x.createdAt })),
+    appts: candAppts,
+    forms: candFormAnswers.map((f) => ({ formName: f.formName, submittedAt: f.submittedAt })),
+    immersions: candImmersions,
+  })
   /** Le délai minimum de l'étape i, mis en forme pour la fiche. */
   const delaiPourFiche = (c: Candidate, i: number): DelaiEtape | null => {
     const d = delaiEtape(s.stages[i], c, i)
@@ -2824,7 +2854,7 @@ export default function App() {
         />
         <div className="crm-corps">
 
-        <main className={volets ? 'crm-main-volets' : 'crm-main'} style={volets ? undefined : { maxWidth: s.view === 'parcours' ? LARGEUR_PARCOURS : 1120, margin: '0 auto' }}>
+        <main className={volets ? 'crm-main-volets' : 'crm-main'} style={volets ? undefined : { maxWidth: LARGEUR_VUE[s.view] ?? 1120, margin: '0 auto' }}>
           {/* ---- PARCOURS : une ligne par candidat ----
               Le CRM ne pose qu'une question — où en est chacun, et qu'est-ce
               qu'on en fait. Une ligne y répond d'un coup d'œil ; le clic ouvre
@@ -2858,7 +2888,43 @@ export default function App() {
                 lieuCourt={lieuCourt}
                 estNouveau={(c) => estNouveauDossier(c, horloge)}
                 detailFiche={ficheInline && wizCand != null}
-                detail={ficheInline && wizCand != null ? ficheEl(true) : (
+                detail={ficheInline && wizCand != null ? ficheEl(true) : etapeFiltre != null && s.stages[etapeFiltre] ? (() => {
+                  const ei = etapeFiltre
+                  // Les réponses aux questionnaires, par adresse (« email|formId »).
+                  const formsPar = new Map<string, { formName: string; submittedAt: string }[]>()
+                  for (const [cle, r] of answeredForms) {
+                    const e = cle.slice(0, cle.lastIndexOf('|'))
+                    formsPar.set(e, [...(formsPar.get(e) ?? []), { formName: r.nom, submittedAt: r.at }])
+                  }
+                  const dossiers: DossierEtape[] = s.candidates.map((c, idx) => ({ c, idx }))
+                    .filter(({ c }) => !c.closed && !c.autoArchived && clamp(c.stageIdx, s.stages.length) === ei && (!lieuFiltre || lieuDe(c).k === lieuFiltre))
+                    .map(({ c, idx }) => {
+                      const d = delaiEtape(s.stages[ei], c, ei)
+                      const delai = d ? (!d.des ? 'délai : départ inconnu' : d.des.getTime() > horloge ? `dès le ${jjmm(enDb(d.des))}` : null) : null
+                      return {
+                        c, idx, delai,
+                        cases: sourcesEtape ? casesPour(c, ei, {
+                          mails: sourcesEtape.mails.get(c.name) ?? [],
+                          appts: sourcesEtape.appts,
+                          forms: formsPar.get((c.email ?? '').trim().toLowerCase()) ?? [],
+                          immersions: sourcesEtape.immersions.filter((x) => x.candidate === c.name),
+                        }) : null,
+                      }
+                    })
+                  return (
+                    <VueEtape i={ei} stage={s.stages[ei]} N={s.stages.length} phases={phases} dossiers={dossiers} chargement={!sourcesEtape}
+                      onOuvrir={(i) => ouvrirParcours(i)}
+                      onEcrire={(titre, fiches) => setGroupe({ titre, fiches })}
+                      onPremierMail={(fiches) => {
+                        // Seulement ceux qui n'ont rien reçu : une adresse revenue se corrige d'abord.
+                        const r = fiches.filter(rienRecu)
+                        if (r.length) setPremierGroupe(r)
+                        else showFlash(false, 'Ces dossiers ont déjà reçu un e-mail, ou leur adresse est revenue : ouvrez leur fiche.')
+                      }}
+                      onRetour={() => setEtapeFiltre(null)}
+                      onReglages={() => allerReglages('etapes')} />
+                  )
+                })() : (
                   <VueEnsemble stages={s.stages} phases={phases} parEtape={parEtape} lieux={resume}
                     urgents={urgents.slice(0, 5).map((l) => ({ idx: l.idx, nom: l.c.name, geste: gesteLigne(l), lieu: lieuCourt(l.c) }))}
                     totalUrgents={urgents.length}
@@ -5911,6 +5977,22 @@ function FreshBadge({ c, now = Date.now() }: { c: Candidate; now?: number }) {
  *  e-mail » (oct. 2026) s'est ajoutée aux colonnes fixes de la ligne, le nom
  *  et l'étape gardent ainsi leur place. */
 const LARGEUR_PARCOURS = 1240
+/** Largeur utile de chaque écran sur un grand moniteur (client, oct. 2026 :
+ *  « optimaliser toutes les pages pour desktop view »). Les tableaux (Leads,
+ *  Messagerie, Emplacements) gagnent des colonnes lisibles ; les réglages,
+ *  faits de phrases et de champs, restent plus étroits pour se lire. */
+const LARGEUR_VUE: Partial<Record<View, number>> = {
+  parcours: LARGEUR_PARCOURS,
+  leads: 1680,
+  messagerie: 1680,
+  rendezvous: 1440,
+  documents: 1440,
+  analyse: 1480,
+  locations: 1600,
+  emplacements: 1480,
+  implantations: 1520,
+  settings: 1320,
+}
 const PREUVE: Record<'formulaire' | 'reponse' | 'lien', string> = {
   formulaire: 'il a rempli le questionnaire', reponse: 'il a répondu par e-mail', lien: 'il a ouvert le lien de son questionnaire',
 }

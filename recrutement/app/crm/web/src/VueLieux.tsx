@@ -161,7 +161,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
     <div style={ligne}><span style={{ width: 14, flex: '0 0 auto', fontWeight: 800, color: ok ? VERT : ROUGE }}>{ok ? '✓' : '✗'}</span><span style={{ flex: 1 }}>{texte}</span></div>
   )
   return (
-    <div style={{ padding: '20px 24px 40px', maxWidth: 1000 }}>
+    <div className="crm-ens" style={{ padding: '20px 24px 40px' }}>
       <button type="button" className="crm-vretour" onClick={p.onRetour} style={{ ...lien, marginBottom: 10 }}>‹ Toutes les localisations</button>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 280px', minWidth: 0 }}>
@@ -182,7 +182,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
         {tuile(L.aFaire, L.aFaire > 1 ? 'attendent un geste' : 'attend un geste', L.aFaire > 0)}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14, alignItems: 'start' }}>
+      <div className="crm-lieu-grille">
         <div style={carte}>
           <p style={kick}>Pour développer {L.sansLieu ? 'ces dossiers' : L.label}</p>
           {gestes.length === 0 && <div style={{ fontSize: '12.5px', color: MUT }}>Rien en attente : tout est à jour.</div>}
@@ -196,7 +196,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
           {gestes.length > 12 && <div style={{ fontSize: '11.5px', color: MUT, marginTop: 6 }}>+ {gestes.length - 12} autres — voir les candidats à côté.</div>}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="crm-lieu-droite">
           <div style={carte}>
             <p style={kick}>Ses candidats · le plus avancé d'abord</p>
             {L.ouverts.length === 0 && <div style={{ fontSize: '12.5px', color: MUT }}>Aucun dossier en cours{L.arretes ? ` (${L.arretes} arrêté${L.arretes > 1 ? 's' : ''})` : ''}.</div>}

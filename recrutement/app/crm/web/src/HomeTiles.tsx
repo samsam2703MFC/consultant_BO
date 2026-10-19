@@ -207,7 +207,7 @@ export function HomeTileGrid({ stats, ready, periodDays, onOpen }: {
   const t = tileSummaries(stats, periodDays)
   if (!ready) {
     return (
-      <div className="crm-tiles">
+      <div className="crm-tiles crm-tiles-6">
         {TILE_ORDER.map((k) => (
           <div key={k} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px', minHeight: 148 }}>
             <div className="crm-skel" style={{ width: 130, height: 12, marginBottom: 14 }} />
@@ -219,7 +219,7 @@ export function HomeTileGrid({ stats, ready, periodDays, onOpen }: {
     )
   }
   return (
-    <div className="crm-tiles">
+    <div className="crm-tiles crm-tiles-6">
       {TILE_ORDER.map((k) => {
         const s = t[k]
         return (

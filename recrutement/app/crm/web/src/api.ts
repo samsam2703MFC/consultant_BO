@@ -1690,6 +1690,21 @@ export async function apercuAccuse(lang: string, email?: string): Promise<Apercu
   } catch { return { ok: false, error: 'Le serveur ne répond pas.' } }
 }
 
+/** Les e-mails d'étape partis (prospect, étiquettes, date), par fiche — l'entonnoir d'une étape. */
+export async function mailsEtapes(): Promise<Map<string, { tags: string[]; at: string }[]>> {
+  const m = new Map<string, { tags: string[]; at: string }[]>()
+  try {
+    const r = await apiFetch('/messages/etapes')
+    const d = r.ok ? await r.json() : null
+    for (const x of Array.isArray(d?.mails) ? d.mails : []) {
+      const l = m.get(String(x.p)) ?? []
+      l.push({ tags: Array.isArray(x.tags) ? x.tags.map(String) : [], at: String(x.at ?? '') })
+      m.set(String(x.p), l)
+    }
+  } catch { /* sans e-mails : les cases « e-mail » restent à cocher */ }
+  return m
+}
+
 /** Résultat de l'envoi du 1er e-mail à UN candidat (fl_premier_mail, API franchise). */
 export type PremierMailEnvoi = {
   email: string; nom?: string

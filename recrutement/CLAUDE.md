@@ -323,6 +323,35 @@
 - Ce qui a changé de place : Emplacements (carte et gestion) en bas du menu et
   depuis Localisations (« 🗺 Carte », « ✎ Gérer ») ; Implantations, Paramètres,
   Aide et Déconnexion dans le menu (plus de menu du compte).
+- **L'entonnoir DANS une étape** (client : « l'entonnoir dans chaque étape ») :
+  cliquer une étape de la vue d'ensemble filtre la liste ET ouvre à droite
+  `VueEtape.tsx` — les paliers sont les **cases « À cocher » de l'étape**
+  (`stage.jalons`, dans leur ordre) en chevrons : « à l'étape » → chaque case
+  (combien l'ont franchie, cumulé) → « prêts à valider ». Modèle séquentiel :
+  un dossier est bloqué à sa PREMIÈRE case non faite. Une carte par palier
+  bloquant (qui, pourquoi selon le type de case, noms cliquables, délai
+  « dès le … ») et UN geste de groupe : case `mail` de l'étape 1 → l'envoi
+  groupé du 1er e-mail (`PremierMailGroupe`, seulement les `rienRecu`) ; case
+  `formulaire` → « ✉ Relancer les N » ; sinon « Ouvrir le premier » ; partout
+  « ✉ Écrire aux N ». La VALIDATION reste dans la fiche (e-mail relu, pièces,
+  délai). Étape sans cases : on le dit, lien vers les réglages.
+  · **Une seule règle des cases** : `casesPour(c, i, sources)` (`App.tsx`),
+  lue par la fiche (`casesEtape`, sources = fil, rendez-vous, questionnaires
+  et immersions du candidat ouvert) ET par l'entonnoir (sources de TOUS :
+  `GET /messages/etapes` → `mailsEtapes()` — e-mails sortants partis, tags et
+  date, sans corps —, `listAppointments()`, `listImmersions()`, réponses aux
+  questionnaires). Ne pas en écrire une seconde.
+- **Grand écran** (client : « optimaliser toutes les pages pour desktop
+  view ») : chaque écran a sa largeur utile (`LARGEUR_VUE`, `App.tsx` — Leads
+  et Messagerie 1680, Emplacements 1480-1600, Implantations 1520, Analyse
+  1480, Rendez-vous et Documents 1440, Paramètres 1320 : des phrases et des
+  champs, plus étroits pour se lire ; 1120 par défaut). À partir de 1500 px :
+  six indicateurs de l'Analyse sur trois colonnes (`.crm-tiles-6`),
+  Messagerie avec colonne des noms et fil élargis ; écran haut : les listes de
+  la Messagerie prennent la hauteur de la fenêtre. À partir de 1700 px : liste
+  des volets à 420 px, vue d'ensemble en trois colonnes (Commencer ici ·
+  étapes · lieux, `.crm-ens-grille`), détail d'un lieu en trois colonnes
+  (`.crm-lieu-grille`, `.crm-lieu-droite` en `display: contents`).
 
 ## Écrans (après la simplification d'octobre 2026)
 
