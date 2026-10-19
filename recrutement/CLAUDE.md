@@ -282,6 +282,23 @@
   d'ensemble** (`VueEnsemble`) = l'entonnoir des 14 étapes (un clic filtre la
   liste : `etapeFiltre`, puce « Étape n ✕ ») ET les localisations classées
   par leur candidat le plus avancé (un clic ouvre le lieu) — « les deux ».
+- **Encore plus simple** (client : « encore faciliter la compréhension ») :
+  · chaque ligne dit **ce qu'il faut faire** (`gesteLigne`, `ProchainGeste`) :
+  le motif « À traiter » en phrase courte et en ROUGE (« Appeler · nouveau
+  lead (2 jours) », « Envoyer le 1er e-mail (rien reçu) », « Rappel en retard :
+  … »), sinon le prochain rappel, sinon « Rien de prévu · n j sans mouvement »
+  — en ORANGE dès 14 jours (il ne reviendra pas de lui-même) ; puis le lieu,
+  court (`lieuCourt`). Court : l'essentiel tient avant la coupure ;
+  · avatars NEUTRES : une seule couleur porte un sens sur la ligne, celle de
+  l'étape (badge « 3/14 ») ;
+  · filtres : deux puces **À traiter · En cours** (les listes qu'on travaille)
+  et « Plus… » (Dormants · sans nouvelles, Tous, Arrêtés) ; « 📍 Lieu »,
+  « ✉ » (écrire à la liste) et « ⊞ » (vue tableau) sur une ligne ;
+  · **« ? »** à côté du titre : comment lire la liste (couleurs, badges,
+  périmètres), sans paragraphe permanent ;
+  · vue d'ensemble : carte **« Commencer ici »** en tête — les 5 premiers
+  dossiers de « À traiter » (même ordre, `ordreUrgence`, tous lieux), leur
+  geste et « Ouvrir » ; « ✓ Rien en attente » quand la file est vide.
 - **« ⊞ Tableau »** : l'ancienne liste du Parcours (`ListeParcours`, colonnes,
   grille du lieu, sections, « Ranger par ») reste à un clic — une autre
   présentation de la MÊME liste, pas une seconde liste ; « ◧ Vue en volets »

@@ -11,6 +11,7 @@
  * La règle « une seule surface pour le parcours » tient : la fiche est la
  * même, elle change seulement de place.
  */
+import { useState } from 'react'
 import type { Candidate, MotifATraiter, Phase, Stage } from './data'
 import { clamp, phaseInk } from './data'
 
@@ -21,6 +22,9 @@ const LIGNE = 'rgba(35,34,32,.1)'
 export type LigneCand = { c: Candidate; idx: number; motif: MotifATraiter | null }
 export type Portee = 'atraiter' | 'vivants' | 'dormants' | 'tous' | 'arretes'
 export type ResumeLieu = { k: string; label: string; n: number; meilleur: number | null; aFaire: number }
+/** Ce qu'il faut faire avec ce dossier, en clair — la 2e ligne de chaque candidat. */
+export type ProchainGeste = { texte: string; ton: 'urgent' | 'prevu' | 'attente' | 'calme' }
+const TON: Record<ProchainGeste['ton'], string> = { urgent: '#9B2C2C', prevu: '#3A3833', attente: '#B4690E', calme: '#8A847C' }
 
 const PORTEES: [Portee, string][] = [['atraiter', 'À traiter'], ['vivants', 'En cours'], ['dormants', 'Dormants'], ['tous', 'Tous les ouverts'], ['arretes', 'Arrêtés']]
 
@@ -33,6 +37,7 @@ export const initialesDe = (nom: string) => nom.split(/\s+/).filter(Boolean).sli
 
 const champ: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', borderRadius: 9, padding: '6px 9px', fontSize: '12.5px', fontFamily: 'inherit', background: '#fff', color: '#232220', minWidth: 0 }
 const lien: React.CSSProperties = { border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const icone: React.CSSProperties = { flex: '0 0 auto', width: 32, height: 31, border: '1px solid rgba(35,34,32,.16)', borderRadius: 9, background: '#fff', color: '#5C5950', fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }
 
 /** Pastille d'étape « 3/14 » à la couleur de la phase — largeur fixe (règle client). */
 export function BadgeEtape({ i, N, phases, gris }: { i: number; N: number; phases: Phase[]; gris?: boolean }) {
@@ -55,14 +60,16 @@ export function VueCandidats(p: {
   /** Bandeau du 1er e-mail (dossiers de la 1re étape sans rien reçu, e-mails revenus). */
   bandeau: { rien: number; revenus: number; onVoir: () => void; onEnvoyer: () => void } | null
   filtreMail: boolean; onFiltreMail: (v: boolean) => void
-  /** Le motif « À traiter » en clair (« À appeler », « Rappel 16:00 »…) et sa couleur. */
-  motif: (l: LigneCand) => { label: string; fg: string } | null
-  sousTitre: (l: LigneCand) => string
+  /** Le prochain geste, en clair (« Appeler — nouveau lead », « Rappel jeu. 10:00 : … »). */
+  geste: (l: LigneCand) => ProchainGeste
+  /** Le lieu, court (« Tubize »). */
+  lieuCourt: (c: Candidate) => string
   estNouveau: (c: Candidate) => boolean
   detail: React.ReactNode
   /** Le volet de droite porte la fiche (pas de marge, pas de défilement à lui). */
   detailFiche: boolean
 }) {
+  const [aide, setAide] = useState(false)
   const N = p.stages.length
   const groupes = p.portee !== 'atraiter'
   const parEtape = new Map<number, number>()
@@ -75,38 +82,65 @@ export function VueCandidats(p: {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Candidats</h1>
             <span style={{ fontSize: '12px', color: MUT }}>{p.lignes.length}</span>
+            <button type="button" onClick={() => setAide((v) => !v)} aria-expanded={aide} title="Comment lire cette liste ?"
+              style={{ width: 22, height: 22, borderRadius: '50%', border: '1px solid rgba(35,34,32,.2)', background: aide ? '#232220' : '#fff', color: aide ? '#fff' : MUT, fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>?</button>
             <button type="button" onClick={p.onNouveau} style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '7px 13px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>+ Candidat</button>
           </div>
+          {aide && (
+            <div style={{ background: '#FBF9F5', border: `1px solid ${LIGNE}`, borderRadius: 10, padding: '10px 12px', marginBottom: 10, fontSize: '12px', lineHeight: 1.55, color: '#3A3833' }}>
+              <b>Chaque ligne</b> : le candidat, puis <b>ce qu'il faut faire</b> — <span style={{ color: TON.urgent, fontWeight: 700 }}>en rouge</span> s'il attend un geste de votre part, <span style={{ color: TON.attente, fontWeight: 700 }}>en orange</span> s'il n'a rien de prévu depuis longtemps — et son lieu.<br />
+              <b>À droite</b> : son étape (« 3/14 »), à la couleur de la phase (Précontrat, Contrat, Formation). <span style={{ background: '#E38A3C', color: '#fff', borderRadius: 4, padding: '0 5px', fontWeight: 800, fontSize: '10.5px' }}>Nouveau</span> : arrivé il y a moins de 7 jours, aucun e-mail encore parti.<br />
+              <b>À traiter</b> : ceux qui attendent un geste. <b>En cours</b> : tous les autres dossiers vivants, le plus avancé en haut.
+            </div>
+          )}
           <input value={p.cherche} onChange={(e) => p.onCherche(e.target.value)} placeholder="🔍 Nom, e-mail, téléphone, note…" aria-label="Chercher un candidat"
             style={{ ...champ, width: '100%', boxSizing: 'border-box', marginBottom: 8, background: '#FAF8F5' }} />
-          <div style={{ display: 'flex', gap: 6 }}>
-            <select value={p.portee} onChange={(e) => p.onPortee(e.target.value as Portee)} aria-label="Afficher" style={{ ...champ, flex: '1 1 0' }}>
-              {PORTEES.map(([k, l]) => <option key={k} value={k}>{l} ({p.compteurs[k]})</option>)}
+          {/* Les deux listes qu'on travaille, en puces ; les autres derrière « Plus ». */}
+          <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+            {(['atraiter', 'vivants'] as const).map((k) => {
+              const on = p.portee === k
+              const rouge = k === 'atraiter' && p.compteurs.atraiter > 0
+              return (
+                <button key={k} type="button" onClick={() => p.onPortee(k)} aria-pressed={on}
+                  title={k === 'atraiter' ? 'Ceux qui attendent un geste de votre part, le plus urgent en haut' : 'Les dossiers vivants, le plus avancé en haut'}
+                  style={{ flex: '1 1 0', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.16)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : '#3A3833', borderRadius: 9, padding: '6px 8px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                  {k === 'atraiter' ? 'À traiter' : 'En cours'}
+                  <span style={{ fontSize: '11px', fontWeight: 800, borderRadius: 6, padding: '0 6px', background: on ? 'rgba(255,255,255,.22)' : rouge ? '#9B2C2C' : '#F1ECE4', color: on || rouge ? '#fff' : MUT }}>{p.compteurs[k]}</span>
+                </button>
+              )
+            })}
+            <select value={p.portee === 'atraiter' || p.portee === 'vivants' ? '' : p.portee} onChange={(e) => { if (e.target.value) p.onPortee(e.target.value as Portee) }} aria-label="Autres listes"
+              style={{ ...champ, flex: '1 1 0', fontWeight: 700, color: p.portee === 'atraiter' || p.portee === 'vivants' ? MUT : ACCENT, borderColor: p.portee === 'atraiter' || p.portee === 'vivants' ? 'rgba(35,34,32,.16)' : ACCENT }}>
+              <option value="">Plus…</option>
+              <option value="dormants">Dormants · sans nouvelles ({p.compteurs.dormants})</option>
+              <option value="tous">Tous les ouverts ({p.compteurs.tous})</option>
+              <option value="arretes">Arrêtés ({p.compteurs.arretes})</option>
             </select>
-            <select value={p.lieuFiltre} onChange={(e) => p.onLieu(e.target.value)} aria-label="Lieu" style={{ ...champ, flex: '1 1 0' }}>
+          </div>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <select value={p.lieuFiltre} onChange={(e) => p.onLieu(e.target.value)} aria-label="Lieu" style={{ ...champ, flex: '1 1 auto' }}>
               <option value="">📍 Tous les lieux</option>
               {p.lieux.map((l) => <option key={l.k} value={l.k}>{l.label} ({l.n})</option>)}
             </select>
+            {p.lignes.length > 0 && <button type="button" style={icone} onClick={() => p.onEcrire(p.lignes.map((l) => l.c))} title={`Écrire (e-mail ou SMS) aux ${p.lignes.length} de la liste affichée — les sans-adresse sont nommés avant l'envoi`} aria-label={`Écrire aux ${p.lignes.length}`}>✉</button>}
+            <button type="button" style={icone} onClick={p.onTableau} title="Vue tableau : l'ancienne liste avec toutes ses colonnes" aria-label="Vue tableau">⊞</button>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
-            {p.etapeFiltre != null && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#F6EEEE', color: ACCENT, borderRadius: 7, padding: '2px 4px 2px 8px', fontSize: '11.5px', fontWeight: 700 }}>
-                Étape {p.etapeFiltre + 1} · {p.stages[p.etapeFiltre]?.name}
-                <button type="button" onClick={() => p.onEtape(null)} aria-label="Toutes les étapes" style={{ border: 'none', background: 'none', color: ACCENT, cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '0 2px' }}>×</button>
-              </span>
-            )}
-            {p.filtreMail && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#FBEEEF', color: '#9B2C2C', borderRadius: 7, padding: '2px 4px 2px 8px', fontSize: '11.5px', fontWeight: 700 }}>
-                1er e-mail jamais parti ou revenu
-                <button type="button" onClick={() => p.onFiltreMail(false)} aria-label="Retirer ce filtre" style={{ border: 'none', background: 'none', color: '#9B2C2C', cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '0 2px' }}>×</button>
-              </span>
-            )}
-            <span style={{ fontSize: '11px', color: MUT }}>{p.portee === 'atraiter' ? 'par urgence' : 'le plus avancé en haut'}</span>
-            <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 12 }}>
-              {p.lignes.length > 0 && <button type="button" style={lien} onClick={() => p.onEcrire(p.lignes.map((l) => l.c))} title="E-mail ou SMS à la liste affichée — les sans-adresse sont nommés avant l'envoi.">✉ Écrire à ces {p.lignes.length}</button>}
-              <button type="button" style={{ ...lien, color: MUT }} onClick={p.onTableau} title="L'ancienne liste en tableau : colonnes, grille du lieu, sections par lieu ou par étape.">⊞ Tableau</button>
-            </span>
-          </div>
+          {(p.etapeFiltre != null || p.filtreMail) && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+              {p.etapeFiltre != null && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#F6EEEE', color: ACCENT, borderRadius: 7, padding: '2px 4px 2px 8px', fontSize: '11.5px', fontWeight: 700 }}>
+                  Étape {p.etapeFiltre + 1} · {p.stages[p.etapeFiltre]?.name}
+                  <button type="button" onClick={() => p.onEtape(null)} aria-label="Toutes les étapes" style={{ border: 'none', background: 'none', color: ACCENT, cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '0 2px' }}>×</button>
+                </span>
+              )}
+              {p.filtreMail && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#FBEEEF', color: '#9B2C2C', borderRadius: 7, padding: '2px 4px 2px 8px', fontSize: '11.5px', fontWeight: 700 }}>
+                  1er e-mail jamais parti ou revenu
+                  <button type="button" onClick={() => p.onFiltreMail(false)} aria-label="Retirer ce filtre" style={{ border: 'none', background: 'none', color: '#9B2C2C', cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '0 2px' }}>×</button>
+                </span>
+              )}
+            </div>
+          )}
         </div>
         {p.bandeau && (p.bandeau.rien > 0 || p.bandeau.revenus > 0) && (
           <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', background: '#FBEEEF', borderBottom: '1px solid rgba(155,44,44,.2)', fontSize: '12px', color: '#9B2C2C' }}>
@@ -122,18 +156,19 @@ export function VueCandidats(p: {
             const i = clamp(c.stageIdx, N)
             const sep = groupes && i !== derniere
             derniere = i
-            const m = p.motif(l)
-            const col = c.closed ? '#B8B2A8' : phaseDe(i, p.phases)?.color ?? ACCENT
+            const g = p.geste(l)
+            const lieu = p.lieuCourt(c)
             const on = p.selection === l.idx
             return (
               <div key={l.idx}>
                 {sep && <div className="crm-vsep"><span>Étape {i + 1} · {p.stages[i]?.name}</span><span style={{ marginLeft: 'auto' }}>{parEtape.get(i)}</span></div>}
                 <button type="button" onClick={() => p.onOuvrir(l.idx)} className={'crm-vit' + (on ? ' crm-vit-on' : '')} aria-current={on || undefined}>
-                  <span style={{ width: 32, height: 32, borderRadius: '50%', background: col, color: phaseInk(col), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 800, flex: '0 0 auto' }}>{initialesDe(c.name)}</span>
+                  {/* Une seule couleur porte un sens sur la ligne : celle de l'étape, à droite. */}
+                  <span style={{ width: 32, height: 32, borderRadius: '50%', background: on ? '#8D1D2C' : '#EFEAE3', color: on ? '#fff' : '#5C5950', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 800, flex: '0 0 auto' }}>{initialesDe(c.name)}</span>
                   <span style={{ flex: '1 1 auto', minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: '13px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.closed ? MUT : '#232220' }}>{c.name}</span>
-                    <span style={{ display: 'block', fontSize: '11.5px', color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {m && <b style={{ color: m.fg }}>{m.label} · </b>}{p.sousTitre(l)}
+                    <span title={`${g.texte}${lieu ? ' · ' + lieu : ''}`} style={{ display: 'block', fontSize: '11.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: MUT }}>
+                      <span style={{ color: TON[g.ton], fontWeight: g.ton === 'calme' ? 500 : 700 }}>{g.ton === 'urgent' ? '→ ' : ''}{g.texte}</span>{lieu ? ` · ${lieu}` : ''}
                     </span>
                   </span>
                   {/* Colonne FIXE : l'étape, et « Nouveau » dessous (règle client : badges alignés). */}
@@ -158,8 +193,13 @@ export function VueCandidats(p: {
  * localisations classées par leur candidat le plus avancé (un clic ouvre le
  * lieu).
  */
-export function VueEnsemble({ stages, phases, parEtape, lieux, onEtape, onLieu, onTousLieux }: {
+export function VueEnsemble({ stages, phases, parEtape, lieux, onEtape, onLieu, onTousLieux, urgents, totalUrgents, onOuvrir, onVoirUrgents }: {
   stages: Stage[]; phases: Phase[]
+  /** « Commencer ici » : les premiers dossiers de « À traiter », dans son ordre. */
+  urgents: { idx: number; nom: string; geste: ProchainGeste; lieu: string }[]
+  totalUrgents: number
+  onOuvrir: (idx: number) => void
+  onVoirUrgents: () => void
   /** Dossiers OUVERTS par étape, et combien attendent un geste. */
   parEtape: { n: number; aFaire: number }[]
   lieux: ResumeLieu[]
@@ -175,7 +215,24 @@ export function VueEnsemble({ stages, phases, parEtape, lieux, onEtape, onLieu, 
   return (
     <div style={{ padding: '22px 24px 40px', maxWidth: 980 }}>
       <h2 style={{ margin: 0, fontSize: 20 }}>Vue d'ensemble</h2>
-      <p style={{ margin: '4px 0 18px', fontSize: '12.5px', color: MUT }}>Choisissez un candidat dans la liste, une étape de l'entonnoir ou un lieu ci-dessous.</p>
+      <p style={{ margin: '4px 0 18px', fontSize: '12.5px', color: MUT }}>Commencez par ce qui attend un geste ; ou choisissez une étape, un lieu, un candidat.</p>
+      {/* Commencer ici : le premier geste de la journée, sans chercher. */}
+      <div style={{ ...carte, marginBottom: 16, borderColor: totalUrgents ? 'rgba(155,44,44,.3)' : 'rgba(26,102,41,.3)' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: totalUrgents ? 6 : 0 }}>
+          <span style={{ fontSize: 15, fontWeight: 800, color: totalUrgents ? '#9B2C2C' : '#1A6629' }}>{totalUrgents ? `Commencer ici · ${totalUrgents} dossier${totalUrgents > 1 ? 's attendent' : ' attend'} un geste` : '✓ Rien en attente — tout est à jour'}</span>
+          {totalUrgents > urgents.length && <button type="button" onClick={onVoirUrgents} style={{ ...lien, marginLeft: 'auto' }}>Voir les {totalUrgents} →</button>}
+        </div>
+        {urgents.map((u, k) => (
+          <div key={u.idx} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: k ? `1px solid ${LIGNE}` : 'none' }}>
+            <span style={{ width: 18, flex: '0 0 auto', fontSize: '12px', fontWeight: 800, color: '#9B2C2C' }}>{k + 1}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <b style={{ fontSize: '13px' }}>{u.nom}</b>{u.lieu && <span style={{ fontSize: '11.5px', color: MUT }}> · {u.lieu}</span>}
+              <span style={{ display: 'block', fontSize: '12px', color: TON[u.geste.ton], fontWeight: 600 }}>{u.geste.texte}</span>
+            </span>
+            <button type="button" onClick={() => onOuvrir(u.idx)} style={{ flex: '0 0 auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '5px 13px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Ouvrir</button>
+          </div>
+        ))}
+      </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))', gap: 16 }}>
         <div style={carte}>
           <p style={kick}>Où en sont les {total} dossiers ouverts</p>

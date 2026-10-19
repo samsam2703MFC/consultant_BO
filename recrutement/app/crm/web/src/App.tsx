@@ -43,7 +43,7 @@ import FormFillModal from './FormFill'
 import ApercuAccuse from './ApercuAccuse'
 import PremierMailGroupe from './PremierMailGroupe'
 import { NavLaterale, type EntreeNav } from './Navigation'
-import { VueCandidats, VueEnsemble, type LigneCand, type Portee, type ResumeLieu } from './VueCandidats'
+import { VueCandidats, VueEnsemble, type LigneCand, type Portee, type ProchainGeste, type ResumeLieu } from './VueCandidats'
 import { VueLieux, type LieuVue } from './VueLieux'
 import { listImmersions, listImplantations, type ImmersionDay, type ImplListItem } from './api'
 import Consultants from './Consultants'
@@ -1934,6 +1934,20 @@ export default function App() {
    * encore choisi, qui méritent d'être isolables (c'est une file de travail).
    */
   const [lieuFiltre, setLieuFiltre] = useState('')
+  /** L'ordre de « À traiter » : par motif, puis le plus ancien (arrivée, retard) d'abord. */
+  const ordreUrgence = (x: { c: Candidate; motif: MotifATraiter | null }, y: { c: Candidate; motif: MotifATraiter | null }): number => {
+    const dans = ({ c, motif }: { c: Candidate; motif: MotifATraiter | null }): number => {
+      if (motif === 'nouveau') return arriveeLead(c) || 0
+      if (motif === 'sms') return quandMs(c.smsNonLu?.at) || 0
+      // Le plus ancien d'abord : il attend son premier e-mail depuis le plus longtemps.
+      if (motif === 'revenu') return quandMs(c.premierMail?.revenuAt) || 0
+      if (motif === 'rien_recu') return arriveeDossier(c) || 0
+      const r = prochainRappel.get(c.name)
+      if (motif === 'rappel' && r) return new Date(r.dueAt.replace(' ', 'T')).getTime() || 0
+      return bouge(c)
+    }
+    return (RANG_A_TRAITER[x.motif ?? 'sans_email'] - RANG_A_TRAITER[y.motif ?? 'sans_email']) || (dans(x) - dans(y))
+  }
   const lignes = useMemo(() => {
     const base = s.candidates
       // Le motif est calculé pour TOUTES les lignes : sa colonne garde les
@@ -1952,17 +1966,7 @@ export default function App() {
     // en retard, puis les blocages, puis les e-mails manquants (ces deux-là du
     // plus immobile au plus récent). C'est l'ordre dans lequel on les traite.
     if (portee === 'atraiter') {
-      const dans = ({ c, motif }: { c: Candidate; motif: MotifATraiter | null }): number => {
-        if (motif === 'nouveau') return arriveeLead(c) || 0
-        if (motif === 'sms') return quandMs(c.smsNonLu?.at) || 0
-        // Le plus ancien d'abord : il attend son premier e-mail depuis le plus longtemps.
-        if (motif === 'revenu') return quandMs(c.premierMail?.revenuAt) || 0
-        if (motif === 'rien_recu') return arriveeDossier(c) || 0
-        const r = prochainRappel.get(c.name)
-        if (motif === 'rappel' && r) return new Date(r.dueAt.replace(' ', 'T')).getTime() || 0
-        return bouge(c)
-      }
-      return base.sort((x, y) => (RANG_A_TRAITER[x.motif ?? 'sans_email'] - RANG_A_TRAITER[y.motif ?? 'sans_email']) || (dans(x) - dans(y)))
+      return base.sort(ordreUrgence)
     }
     // Deux tris, chacun dans son sens naturel : ce qui dort le plus en tête,
     // ou le rappel le plus proche en tête. Le tri « par lieu » et le bouton
@@ -2087,6 +2091,38 @@ export default function App() {
       if (du && du.getTime() >= horloge) return { label: `Rappel ${du.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}`, fg }
     }
     return { label: b.label, fg }
+  }
+  /** La 2e ligne de chaque candidat : CE QU'IL FAUT FAIRE, en clair — le motif
+   *  « À traiter » s'il y en a un, sinon le prochain rappel, sinon « Rien de
+   *  prévu » (en orange au-delà de 14 jours sans mouvement : il ne reviendra
+   *  pas de lui-même). */
+  const gesteLigne = (l: LigneCand): ProchainGeste => {
+    const { c, motif } = l
+    const r = prochainRappel.get(c.name)
+    const du = r ? new Date(r.dueAt.replace(' ', 'T')) : null
+    const raison = (r?.reason ?? '').trim()
+    const heure = (d: Date) => d.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
+    switch (motif) {
+      // Court : l'essentiel doit tenir avant la coupure de la ligne.
+      case 'nouveau': return { texte: `Appeler · nouveau lead (${ilYa(arriveeLead(c), horloge).replace(/^il y a /, '')})`, ton: 'urgent' }
+      case 'sms': return { texte: `Lire sa réponse SMS : « ${c.smsNonLu?.texte ?? ''} »`, ton: 'urgent' }
+      case 'revenu': return { texte: "Corriger l'adresse (e-mail revenu)", ton: 'urgent' }
+      case 'rien_recu': return { texte: 'Envoyer le 1er e-mail (rien reçu)', ton: 'urgent' }
+      case 'rappel': return { texte: `${du && du.getTime() >= horloge ? `Rappel à ${heure(du)}` : 'Rappel en retard'}${raison ? ` : ${raison}` : ''}`, ton: 'urgent' }
+      case 'bloque': return { texte: `Bloqué : pièce manquante (« ${s.stages[clamp(c.stageIdx, s.stages.length)]?.name ?? ''} »)`, ton: 'urgent' }
+      case 'sans_email': return { texte: 'Demander son adresse e-mail', ton: 'urgent' }
+    }
+    if (c.closed) return { texte: ouLigne(c, s.stages), ton: 'calme' }
+    if (c.autoArchived) return { texte: 'Archivé automatiquement (sans nouvelles)', ton: 'calme' }
+    if (du) return { texte: `Rappel ${du.toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' })} ${heure(du)}${raison ? ` : ${raison}` : ''}`, ton: 'prevu' }
+    const t = bouge(c)
+    const j = t ? Math.max(0, Math.floor((horloge - t) / 86400000)) : null
+    return { texte: `Rien de prévu${j == null ? '' : j === 0 ? " · a bougé aujourd'hui" : j === 1 ? ' · a bougé hier' : ` · ${j} j sans mouvement`}`, ton: j != null && j >= 14 ? 'attente' : 'calme' }
+  }
+  /** Le lieu, court : « Tubize » plutôt que « Tubize — Rue de Mons 12 ». */
+  const lieuCourt = (c: Candidate): string => {
+    const { k, label } = lieuDe(c)
+    return k === SANS_LIEU ? 'sans lieu' : label.split(/\s+[—–-]\s+/)[0]
   }
   /** Le geste qu'attend un dossier, en clair (« Pour développer » d'un lieu). */
   const gesteDe = (l: LigneCand): string => {
@@ -2799,6 +2835,8 @@ export default function App() {
             const dansLeLieu = (c: Candidate) => !lieuFiltre || lieuDe(c).k === lieuFiltre
             const rien = s.candidates.filter((c) => dansLeLieu(c) && rienRecu(c))
             const revenus = s.candidates.filter((c) => dansLeLieu(c) && mailRevenu(c)).length
+            // « Commencer ici » : toute la file « À traiter », dans son ordre, tous lieux confondus.
+            const urgents = s.candidates.map((c, idx) => ({ c, idx, motif: motifs[idx] ?? null })).filter((l) => l.motif != null).sort(ordreUrgence)
             const resume: ResumeLieu[] = lieuxVue.filter((l) => !l.opp?.archived && (l.ouverts.length || l.opp))
               .map((l) => ({ k: l.k, label: l.label, n: l.ouverts.length, meilleur: l.ouverts.length ? clamp(l.ouverts[0].c.stageIdx, s.stages.length) : null, aFaire: l.aFaire }))
             return (
@@ -2816,14 +2854,16 @@ export default function App() {
                 onTableau={() => { fermerParcours(); setVueTableau(true) }}
                 bandeau={rien.length || revenus ? { rien: rien.length, revenus, onVoir: () => { setPortee('atraiter'); setFiltreMail(true) }, onEnvoyer: () => setPremierGroupe(rien) } : null}
                 filtreMail={portee === 'atraiter' && filtreMail} onFiltreMail={setFiltreMail}
-                motif={motifTexte}
-                sousTitre={({ c, motif }) => motif === 'nouveau'
-                  ? `${origineLead(c)} · arrivé ${ilYa(arriveeLead(c), horloge)}`
-                  : c.closed ? ouLigne(c, s.stages) : `${lieuDe(c).label} · ${s.stages[clamp(c.stageIdx, s.stages.length)]?.name ?? ''}`}
+                geste={gesteLigne}
+                lieuCourt={lieuCourt}
                 estNouveau={(c) => estNouveauDossier(c, horloge)}
                 detailFiche={ficheInline && wizCand != null}
                 detail={ficheInline && wizCand != null ? ficheEl(true) : (
                   <VueEnsemble stages={s.stages} phases={phases} parEtape={parEtape} lieux={resume}
+                    urgents={urgents.slice(0, 5).map((l) => ({ idx: l.idx, nom: l.c.name, geste: gesteLigne(l), lieu: lieuCourt(l.c) }))}
+                    totalUrgents={urgents.length}
+                    onOuvrir={(i) => ouvrirParcours(i)}
+                    onVoirUrgents={() => setPortee('atraiter')}
                     onEtape={(i) => { setPortee('tous'); setEtapeFiltre(i) }}
                     onLieu={(k) => { setLieuSel(k); setLieuDetailMobile(true); aller('lieux') }}
                     onTousLieux={() => aller('lieux')} />
