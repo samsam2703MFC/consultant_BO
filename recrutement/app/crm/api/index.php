@@ -260,6 +260,13 @@ function ensure_forms_schema(): void
              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
         );
     } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
+    // Première ouverture du lien (page publique) : la preuve que l'e-mail qui le
+    // porte est arrivé — seul le destinataire a ce lien. Posée par les deux
+    // pages publiques (CRM et espace candidat), jamais effacée.
+    try {
+        $has = db()->query("SHOW COLUMNS FROM crm_form_tokens LIKE 'opened_at'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_form_tokens ADD COLUMN opened_at DATETIME NULL');
+    } catch (Throwable $e) { /* colonne déjà là : sans gravité */ }
     // Réponses déposées depuis l'espace candidat : le portail est une autre
     // application, sur une autre racine — il ne peut pas appeler le moteur de
     // classement du CRM. Il dépose donc une ligne ici, et le CRM la traite à sa
@@ -2163,6 +2170,11 @@ function lead_a_repondu(array $c, string $t0): bool
         //    consignés en « entrant » juste AVANT l'accusé de réception :
         //    comptés, ils faisaient passer chaque lead pour un lead qui avait
         //    répondu, et la relance ne partait jamais.
+        //    Un REBOND rattaché à la fiche (étiquette « Rebond ») compte aussi,
+        //    volontairement : relancer une adresse refusée reviendrait encore,
+        //    et clore le dossier « sans réponse » serait clore dans le doute.
+        //    Il reste ouvert, en « Mail revenu » dans À traiter : un humain
+        //    corrige l'adresse ou appelle.
         $st = db()->prepare("SELECT 1 FROM crm_messages WHERE prospect = ? AND direction = 'entrant'
                                AND created_at > DATE_ADD(?, INTERVAL 60 SECOND) LIMIT 1");
         $st->execute([$nom, $t0]);
@@ -6526,6 +6538,196 @@ function backfill_incoming_prospects(): void
     } catch (Throwable $e) { /* rattachement impossible : la liste reste lisible */ }
 }
 
+/* ==================================================================
+ * PREMIER E-MAIL DE CONTACT — qui l'a reçu, qui ne l'a pas reçu ?
+ *
+ * Client, oct. 2026 : « je ne sais pas qui a reçu le premier et qui ne l'a
+ * pas reçu ». Maquette B retenue : une colonne « 1er e-mail » sur chaque
+ * ligne du Parcours, déduite de la messagerie — jamais saisie.
+ *
+ * Un « e-mail revenu » (rebond : « Undelivered », « Non remis »…) arrive dans
+ * la boîte de l'équipe, envoyé par mailer-daemon : la relève IMAP le rangeait
+ * sans fiche. Il est maintenant lu une fois : l'adresse refusée, la raison du
+ * serveur, et la fiche qui porte cette adresse (étiquette « Rebond »).
+ * ================================================================== */
+
+/** Ce qui ressemble à un rebond — en SQL, pour ne relire que ceux-là. */
+const REBOND_SQL = "(LOWER(from_addr) LIKE 'mailer-daemon@%' OR LOWER(from_addr) LIKE 'postmaster@%'
+    OR subject LIKE '%Undeliver%' OR subject LIKE '%Delivery Status Notification%' OR subject LIKE '%Non remis%'
+    OR subject LIKE '%non distribu%' OR subject LIKE '%Mail delivery failed%' OR subject LIKE '%Returned mail%'
+    OR subject LIKE '%failure notice%' OR subject LIKE '%Unzustellbar%' OR subject LIKE '%Onbestelbaar%')";
+
+/**
+ * Lit un rebond : l'adresse refusée et la raison donnée par le serveur.
+ * null = pas un échec (« Delay », « Action: delayed » : le serveur réessaie
+ * encore). $connues = adresses des fiches : à défaut d'en-tête
+ * « Final-Recipient », c'est la première adresse de candidat citée qui est
+ * retenue — le rebond cite aussi la nôtre et celle du démon d'envoi.
+ */
+function rebond_lire(string $sujet, string $texte, array $connues): ?array
+{
+    if (preg_match('/\bdela(y|yed)\b|retard|warning|avertissement/i', $sujet) || preg_match('/^Action:\s*delayed/mi', $texte)) return null;
+    $adresse = '';
+    if (preg_match('/^(?:Final|Original)-Recipient:\s*rfc822;\s*<?([^\s<>;]+@[^\s<>;]+)>?/mi', $texte, $m)) $adresse = strtolower(rtrim($m[1], '.'));
+    if ($adresse === '' || !isset($connues[$adresse])) {
+        preg_match_all('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', $texte, $tous);
+        foreach ($tous[0] ?? [] as $a) {
+            $a = strtolower(rtrim($a, '.'));
+            if (isset($connues[$a])) { $adresse = $a; break; }
+        }
+        // Aucune fiche : l'adresse refusée telle que le serveur la nomme
+        // (« <x@y.be>: host … said: 550 … »), pour la Messagerie.
+        if ($adresse === '' && preg_match('/^<([^\s<>]+@[^\s<>]+)>:/m', $texte, $m)) $adresse = strtolower($m[1]);
+    }
+    $motif = '';
+    if (preg_match('/^Diagnostic-Code:\s*(?:smtp|x-[\w-]+);\s*(.+(?:\R[ \t]+.+)*)/mi', $texte, $m)) $motif = $m[1];
+    elseif (preg_match('/\b([45]\d\d[ -][45]\.\d{1,3}\.\d{1,3}\b.*)/', $texte, $m)) $motif = $m[1];
+    elseif (preg_match('/(address not found|adresse (?:est )?introuvable|user unknown|unknown user|does not exist|n\'existe pas|mailbox (?:unavailable|full|is full)|over quota|quota exceeded|no such user|recipient rejected|domain not found|host or domain name not found)[^\n]*/i', $texte, $m)) $motif = $m[0];
+    elseif (preg_match('/\b(5\d\d\b.*)/', $texte, $m)) $motif = $m[1];
+    $motif = mb_substr(trim((string) preg_replace('/\s+/', ' ', $motif)), 0, 160);
+    return ['adresse' => $adresse, 'motif' => $motif];
+}
+
+/**
+ * Range les rebonds pas encore lus : étiquette « Rebond », adresse refusée
+ * dans to_addr, raison dans error, fiche dans prospect (quand l'adresse est
+ * celle d'un candidat). Chacun n'est lu qu'une fois (étiquette posée même
+ * sans fiche). `$extra` : texte brut complet par id, quand la relève l'a sous
+ * la main (partie « delivery-status » comprise). Renvoie le nombre de rebonds
+ * rattachés à une fiche — leur état change : les onglets ouverts relisent.
+ */
+function rebonds_rattacher(array $extra = []): int
+{
+    try {
+        $rows = db()->query("SELECT id, subject, body FROM crm_messages
+                              WHERE direction = 'entrant' AND channel = 'email' AND (tags IS NULL OR tags = '') AND " . REBOND_SQL . "
+                              ORDER BY id LIMIT 200")->fetchAll();
+        if (!$rows) return 0;
+        $connues = [];
+        foreach (db()->query("SELECT name, LOWER(TRIM(email)) AS e FROM crm_candidates WHERE email IS NOT NULL AND email <> '' ORDER BY id") as $c) $connues[(string) $c['e']] = (string) $c['name'];
+        $up = db()->prepare('UPDATE crm_messages SET tags = ?, to_addr = ?, error = ?, prospect = COALESCE(?, prospect) WHERE id = ?');
+        $lies = 0;
+        foreach ($rows as $r) {
+            $lu = rebond_lire((string) $r['subject'], (string) $r['body'] . "\n" . (string) ($extra[(int) $r['id']] ?? ''), $connues);
+            if ($lu === null) { $up->execute(['Retard', null, null, null, (int) $r['id']]); continue; }
+            $nom = $lu['adresse'] !== '' ? ($connues[$lu['adresse']] ?? null) : null;
+            $up->execute(['Rebond', $lu['adresse'] !== '' ? mb_substr($lu['adresse'], 0, 190) : null, $lu['motif'] !== '' ? $lu['motif'] : null, $nom, (int) $r['id']]);
+            if ($nom !== null) $lies++;
+        }
+        if ($lies > 0) db()->exec("INSERT INTO crm_settings (skey, svalue) VALUES ('state_seen', '1')
+                                   ON DUPLICATE KEY UPDATE svalue = CAST(svalue AS UNSIGNED) + 1");
+        return $lies;
+    } catch (Throwable $e) {
+        error_log('rebonds: ' . $e->getMessage());
+        return 0;
+    }
+}
+
+/**
+ * Le premier e-mail de contact de chaque fiche, par nom :
+ *   ['premier' => 1er e-mail parti (n'importe quelle adresse, '' = aucun),
+ *    'etat' => ['statut' => …, …]].
+ * Statuts, du plus sûr au plus inquiétant :
+ *   recu   — preuve qu'il l'a reçu : questionnaire rempli, lien du
+ *            questionnaire ouvert, ou réponse par e-mail, APRÈS le 1er envoi ;
+ *   parti  — accepté par le serveur d'envoi, pas encore de signe ;
+ *   revenu — un rebond est arrivé APRÈS le dernier envoi à cette adresse ;
+ *   echec  — rien n'est parti à cette adresse, seulement des échecs ;
+ *   jamais — rien n'a été tenté à cette adresse (import silencieux, fiche
+ *            encodée sans e-mail d'étape, adresse corrigée depuis) ;
+ *   sans_adresse.
+ * Un message compte pour la fiche par son nom (la messagerie la lie ainsi)
+ * OU par l'adresse : un e-mail parti à une ANCIENNE adresse ne compte pas
+ * pour la nouvelle.
+ */
+function premier_mail_etats(PDO $pdo): array
+{
+    $fiches = [];
+    try {
+        foreach ($pdo->query('SELECT name, email FROM crm_candidates') as $c) $fiches[(string) $c['name']] = mb_strtolower(trim((string) $c['email']));
+    } catch (Throwable $e) { return []; }
+    $parNom = []; $parAdr = [];
+    try {
+        foreach ($pdo->query("SELECT id, prospect, LOWER(TRIM(to_addr)) AS a, status, error, subject, created_by, created_at
+                                FROM crm_messages WHERE direction = 'sortant' AND channel = 'email' ORDER BY created_at, id") as $m) {
+            $r = ['id' => (int) $m['id'], 'a' => (string) $m['a'], 'ok' => in_array((string) $m['status'], ['envoye', 'sent'], true),
+                  'brouillon' => (string) $m['status'] === 'brouillon', 'err' => (string) ($m['error'] ?? ''),
+                  'sujet' => (string) ($m['subject'] ?? ''), 'par' => (string) ($m['created_by'] ?? ''), 'at' => (string) $m['created_at']];
+            if ((string) $m['prospect'] !== '') $parNom[(string) $m['prospect']][] = $r;
+            if ($r['a'] !== '') $parAdr[$r['a']][] = $r;
+        }
+    } catch (Throwable $e) { return []; }
+    // Rebonds rangés par rebonds_rattacher (étiquette « Rebond »).
+    $rebNom = []; $rebAdr = [];
+    try {
+        foreach ($pdo->query("SELECT prospect, LOWER(TRIM(to_addr)) AS a, error, created_at FROM crm_messages
+                               WHERE direction = 'entrant' AND channel = 'email' AND tags = 'Rebond' ORDER BY created_at") as $m) {
+            $r = ['a' => (string) $m['a'], 'motif' => (string) ($m['error'] ?? ''), 'at' => (string) $m['created_at']];
+            if ((string) $m['prospect'] !== '') $rebNom[(string) $m['prospect']][] = $r;
+            if ($r['a'] !== '') $rebAdr[$r['a']][] = $r;
+        }
+    } catch (Throwable $e) { /* sans rebonds */ }
+    // Ses réponses par e-mail : relevées par IMAP ou notées à la main — pas
+    // le message laissé sur la page franchise, ni un rebond.
+    $repond = [];
+    try {
+        foreach ($pdo->query("SELECT prospect, MAX(created_at) AS t FROM crm_messages
+                               WHERE direction = 'entrant' AND channel = 'email' AND prospect IS NOT NULL AND prospect <> ''
+                                 AND (tags IS NULL OR tags NOT IN ('Rebond', 'Retard')) AND COALESCE(created_by, '') <> 'Formulaire site'
+                               GROUP BY prospect") as $m) $repond[(string) $m['prospect']] = (string) $m['t'];
+    } catch (Throwable $e) { /* messagerie absente */ }
+    $rempli = [];
+    try { foreach ($pdo->query('SELECT LOWER(TRIM(email)) AS e, MAX(submitted_at) AS t FROM crm_form_answers GROUP BY e') as $m) $rempli[(string) $m['e']] = (string) $m['t']; }
+    catch (Throwable $e) { /* aucun questionnaire */ }
+    $ouvert = [];
+    try { foreach ($pdo->query('SELECT LOWER(TRIM(email)) AS e, MAX(opened_at) AS t FROM crm_form_tokens WHERE opened_at IS NOT NULL GROUP BY e') as $m) $ouvert[(string) $m['e']] = (string) $m['t']; }
+    catch (Throwable $e) { /* colonne pas encore créée */ }
+
+    $out = [];
+    foreach ($fiches as $nom => $e) {
+        // Ses messages, sans doublon (trouvés par le nom ET par l'adresse).
+        $msgs = [];
+        foreach (array_merge($parNom[$nom] ?? [], $e !== '' ? ($parAdr[$e] ?? []) : []) as $r) $msgs[$r['id']] = $r;
+        usort($msgs, fn ($x, $y) => strcmp($x['at'], $y['at']) ?: $x['id'] <=> $y['id']);
+        $premier = '';
+        foreach ($msgs as $r) if ($r['ok']) { $premier = $r['at']; break; }
+        if ($e === '') { $out[$nom] = ['premier' => $premier, 'etat' => ['statut' => 'sans_adresse']]; continue; }
+        $ici = array_values(array_filter($msgs, fn ($r) => $r['a'] === '' || $r['a'] === $e));
+        $ok = array_values(array_filter($ici, fn ($r) => $r['ok']));
+        if (!$ok) {
+            $ko = array_values(array_filter($ici, fn ($r) => !$r['ok']));
+            if ($ko) {
+                $k = end($ko);
+                $out[$nom] = ['premier' => $premier, 'etat' => ['statut' => 'echec', 'at' => $k['at'], 'n' => count($ko), 'sujet' => $k['sujet'],
+                    'motif' => $k['brouillon'] ? "non parti : l'e-mail n'était pas connecté" : ($k['err'] !== '' ? mb_substr($k['err'], 0, 160) : "refusé par le serveur d'envoi")]];
+                continue;
+            }
+            $autre = array_values(array_filter($msgs, fn ($r) => $r['ok']));
+            $out[$nom] = ['premier' => $premier, 'etat' => ['statut' => 'jamais'] + ($autre ? ['ancienne' => $autre[0]['a'], 'at' => $autre[0]['at']] : [])];
+            continue;
+        }
+        $p = $ok[0]; $d = end($ok);
+        $base = ['at' => $p['at'], 'par' => $p['par'], 'sujet' => $p['sujet'], 'n' => count($ok), 'dernier' => $d['at']];
+        // Preuves de réception, postérieures au 1er envoi à cette adresse.
+        $preuves = [];
+        if (($rempli[$e] ?? '') >= $p['at']) $preuves[] = ['type' => 'formulaire', 'at' => $rempli[$e]];
+        if (($repond[$nom] ?? '') !== '' && strtotime($repond[$nom]) > strtotime($p['at']) + 60) $preuves[] = ['type' => 'reponse', 'at' => $repond[$nom]];
+        if (($ouvert[$e] ?? '') >= $p['at']) $preuves[] = ['type' => 'lien', 'at' => $ouvert[$e]];
+        // Rebond pour CETTE adresse, arrivé après le dernier envoi — et que
+        // rien n'a démenti depuis (il a répondu par un autre chemin…).
+        $rb = null;
+        foreach (array_merge($rebNom[$nom] ?? [], $rebAdr[$e] ?? []) as $r) {
+            if (($r['a'] === '' || $r['a'] === $e) && $r['at'] >= $d['at'] && ($rb === null || $r['at'] > $rb['at'])) $rb = $r;
+        }
+        if ($rb !== null && !array_filter($preuves, fn ($x) => $x['at'] > $rb['at'])) {
+            $out[$nom] = ['premier' => $premier, 'etat' => ['statut' => 'revenu', 'revenuAt' => $rb['at'], 'motif' => $rb['motif']] + $base];
+            continue;
+        }
+        $out[$nom] = ['premier' => $premier, 'etat' => ($preuves ? ['statut' => 'recu', 'preuve' => $preuves[0]] : ['statut' => 'parti']) + $base];
+    }
+    return $out;
+}
+
 /**
  * Documents d'une étape d'un candidat, prêts à joindre à un e-mail.
  * Fichiers téléversés joints tels quels ; documents générés joints en .html.
@@ -9692,6 +9894,7 @@ function imap_fetch(): array
 
     $ins = db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, ext_uid, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
     $added = 0;
+    $bruts = [];
     foreach ($ids as $uid) {
         $key = $c['host'] . ':' . $c['user'] . ':' . $uid;
         if (isset($seen[$key])) continue;
@@ -9705,8 +9908,15 @@ function imap_fetch(): array
         $body = imap_text_body($imap, (int) $uid);
         $ins->execute([$byEmail[$fromAddr] ?? null, 'entrant', 'email', null, $fromAddr ?: null, mb_substr($subject, 0, 255), $body, 'recu', $key, $when]);
         $added++;
+        // Un rebond (« Undelivered », « Non remis »…) : son texte BRUT, partie
+        // « delivery-status » comprise, sert à retrouver l'adresse refusée.
+        if (preg_match('/^(mailer-daemon|postmaster)@/i', $fromAddr) || preg_match('/undeliver|delivery status notification|non remis|non distribu|mail delivery failed|returned mail|failure notice|unzustellbar|onbestelbaar/i', $subject)) {
+            $bruts[(int) db()->lastInsertId()] = mb_substr((string) @imap_body($imap, (int) $uid, FT_UID | FT_PEEK), 0, 400000);
+        }
     }
     imap_close($imap);
+    // Les rebonds relevés ici rejoignent la fiche de l'adresse refusée.
+    rebonds_rattacher($bruts);
     if ($added > 0) { try { webpush_broadcast(); } catch (Throwable $e) { /* push best-effort */ } }
     return ['ok' => true, 'fetched' => count($ids), 'added' => $added];
 }
@@ -10007,6 +10217,9 @@ try {
             return $f;
         }, $def['fields']);
         $first = trim(explode(' ', trim((string) $tok['candidate']))[0] ?? '');
+        // Lien ouvert : preuve que l'e-mail qui le porte est arrivé (colonne 1er e-mail du Parcours).
+        try { db()->prepare('UPDATE crm_form_tokens SET opened_at = NOW() WHERE id = ? AND opened_at IS NULL')->execute([(int) $tok['id']]); }
+        catch (Throwable $e) { /* colonne absente : sans gravité */ }
         out([
             'ok' => true, 'name' => $def['name'], 'intro' => $def['intro'], 'fields' => $fields,
             'firstName' => $first, 'done' => $tok['used_at'] !== null,
@@ -13248,7 +13461,22 @@ try {
      * candidat d'exemple. Les annexes s'ouvrent ensuite par /pieces/voir. */
     if ($method === 'GET' && $path === '/accuse/apercu') {
         $lang = tr_lang((string) ($_GET['lang'] ?? 'fr'));
-        out(meta_appel_franchise('/accuse/apercu', ['lang' => $lang]));
+        // `email` : l'e-mail d'un candidat réel (envoi groupé du 1er e-mail).
+        $email = mb_strtolower(trim((string) ($_GET['email'] ?? '')));
+        out(meta_appel_franchise('/accuse/apercu', ['lang' => $lang] + ($email !== '' ? ['email' => $email] : [])));
+    }
+    // Envoi groupé du premier e-mail (« Dossier reçu ») aux dossiers qui n'ont
+    // jamais rien reçu : composé ET envoyé par l'API de la page franchise, la
+    // même fonction que l'accusé automatique (fl_premier_mail). Lots de 10.
+    if ($method === 'POST' && $path === '/premier-mail/envoyer') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $emails = is_array($b) ? array_values(array_filter(array_map(fn ($e) => mb_strtolower(trim((string) $e)), (array) ($b['emails'] ?? [])), fn ($e) => $e !== '')) : [];
+        if (!$emails) out(['error' => 'emails_required'], 422);
+        $u = crm_current_user();
+        $r = meta_appel_franchise('/accuse/envoyer', ['emails' => array_slice($emails, 0, 10), 'par' => (string) ($u['name'] ?? '')]);
+        $n = count(array_filter((array) ($r['resultats'] ?? []), fn ($x) => ($x['statut'] ?? '') === 'envoye'));
+        if ($n > 0) audit_log('premier_mail_groupe', 'candidate', '', ['envoyes' => $n]);
+        out($r);
     }
     if ($method === 'GET' && $path === '/messages/attachments') {
         $prospect  = isset($_GET['prospect']) && trim((string) $_GET['prospect']) !== '' ? (string) $_GET['prospect'] : null;
@@ -13882,6 +14110,11 @@ function read_state(): array
     crm_jalons_feuille_2026_10();
     crm_jalons_correctif_2026_10();
     crm_nouveau_raz_2026_10();
+    // Rebonds pas encore lus (relevés avant que la règle existe, ou par un
+    // autre chemin) : rattachés AVANT la lecture des compteurs, la réponse
+    // porte donc déjà leur effet.
+    try { ensure_forms_schema(); } catch (Throwable $e) { /* colonne opened_at : sans gravité */ }
+    rebonds_rattacher();
     $rev = (int) (setting('state_rev') ?? 0);
     $seen = (int) (setting('state_seen') ?? 0);
     $pdo = db();
@@ -13987,18 +14220,14 @@ function read_state(): array
         }
     } catch (Throwable $e) { /* portail non joignable — pas de profil */ }
 
-    // Premier e-mail réellement PARTI vers chaque fiche (la messagerie la lie
-    // par le nom) : le badge abricot « Nouveau » du Parcours s'éteint dès
+    // Premier e-mail réellement PARTI vers chaque fiche (par son nom, ou à
+    // son adresse) : le badge abricot « Nouveau » du Parcours s'éteint dès
     // qu'il est parti (client, oct. 2026 : « une fois que le premier mail a
     // été envoyé — étape 1, Dossier reçu — il n'est plus nouveau »). Un
     // brouillon ou un échec ne compte pas.
-    $premierMail = [];
-    try {
-        foreach ($pdo->query("SELECT prospect, MIN(created_at) AS t FROM crm_messages
-                              WHERE direction = 'sortant' AND channel = 'email' AND status IN ('envoye', 'sent')
-                                AND prospect IS NOT NULL AND prospect <> '' GROUP BY prospect") as $m)
-            $premierMail[(string) $m['prospect']] = (string) $m['t'];
-    } catch (Throwable $e) { /* messagerie pas encore installée */ }
+    // Et, pour la colonne « 1er e-mail » du Parcours, ce qu'il en est advenu
+    // (parti, reçu, revenu, échec, jamais) — premier_mail_etats().
+    $premierMail = premier_mail_etats($pdo);
 
     // Réponses SMS non lues, par fiche : le motif « 💬 Réponse SMS » du Parcours.
     $smsNonLu = [];
@@ -14056,7 +14285,9 @@ function read_state(): array
             // Dernière arrivée du lead par lui-même (voir la colonne lead_at).
             'leadAt'         => (string) ($c['lead_at'] ?? ''),
             // Premier e-mail parti vers lui (vide = aucun) — lu, jamais écrit.
-            'premierMailAt'  => $premierMail[(string) $c['name']] ?? '',
+            'premierMailAt'  => $premierMail[(string) $c['name']]['premier'] ?? '',
+            // Ce qu'il est advenu du premier e-mail (null = messagerie illisible) — lu, jamais écrit.
+            'premierMail'    => $premierMail[(string) $c['name']]['etat'] ?? null,
             // Badge « Nouveau » retiré d'un bloc à cette date (vide = jamais) — lu, jamais écrit.
             'nouveauRetire'  => (string) ($c['nouveau_retire'] ?? ''),
             // Réponses SMS pas encore lues (null = aucune) — lu, jamais écrit.

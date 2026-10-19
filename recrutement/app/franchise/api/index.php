@@ -275,6 +275,111 @@ function fl_accuse_composer(PDO $pdo, array &$v, string $prospect, bool $apercu 
     ];
 }
 
+/**
+ * Le texte journalisé d'un accusé : le mot de passe temporaire masqué, et ce
+ * qui est parti — ou n'a pas pu partir — en pièces jointes.
+ */
+function fl_accuse_journal(array $c, array $v): string
+{
+    $log = !empty($v['accountPassword']) ? str_replace((string) $v['accountPassword'], '••••••••', $c['body']) : $c['body'];
+    if ($c['annexes']) $log .= "\n\n— Pièces jointes : " . implode(', ', array_column($c['annexes'], 'filename'));
+    if ($c['repli']) $log .= "\n\n— Version française jointe faute de version en " . tr_lang_label($c['lang']) . ' : ' . implode(', ', $c['repli']);
+    if ($c['manque']) $log .= "\n\n— Non jointe" . (count($c['manque']) > 1 ? 's' : '') . ' : ' . implode(', ', $c['manque']);
+    return $log;
+}
+
+/** Ouvre le compte espace candidat d'une adresse ; rend son mot de passe (il ne voyage que dans l'accusé). */
+function fl_compte_creer(PDO $pdo, string $first, string $last, string $email, string $zone): string
+{
+    $password = gen_password();
+    $pdo->prepare(
+        'INSERT INTO cd_candidates
+           (first_name,last_name,email,password_hash,zone,level,current_step,completion,applied_on,interlocutor)
+         VALUES (?,?,?,?,?,1,2,20,CURDATE(),?)'
+    )->execute([$first, $last, $email, password_hash($password, PASSWORD_BCRYPT), $zone, 'Pierre Boseret']);
+    return $password;
+}
+
+/**
+ * Le premier e-mail (« Dossier reçu ») d'un candidat DÉJÀ suivi, envoyé après
+ * coup depuis le CRM (client, oct. 2026 : « je ne sais pas qui a reçu le
+ * premier et qui ne l'a pas reçu » — envoi groupé aux dossiers qui n'ont
+ * jamais rien reçu, leads Facebook importés en silence surtout). Le MÊME
+ * e-mail que l'accusé automatique : fl_accuse_composer, dans sa langue, ses
+ * annexes, le lien nominatif de son questionnaire.
+ *
+ * $apercu : composé sans rien créer (lien d'exemple, mot de passe masqué).
+ * Sinon : envoyé, journalisé dans son fil au nom de $par. Un compte espace
+ * candidat n'est ouvert que si le modèle en porte l'accès ({acces_portail},
+ * {mdp}) — son mot de passe ne voyage que là — et retiré si l'envoi échoue.
+ *
+ * Statuts : envoye · echec · deja (un e-mail est déjà parti à cette adresse —
+ * double clic, autre onglet) · non_traduit (pas de français en silence) ·
+ * arrete · introuvable · sans_smtp.
+ */
+function fl_premier_mail(PDO $pdo, string $email, string $par, bool $apercu): array
+{
+    $email = mb_strtolower(trim($email));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL, FILTER_FLAG_EMAIL_UNICODE)) return ['email' => $email, 'statut' => 'adresse_invalide'];
+    try {
+        $st = $pdo->prepare('SELECT * FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY id LIMIT 1');
+        $st->execute([$email]);
+        $f = $st->fetch();
+    } catch (Throwable $e) { $f = false; }
+    if (!$f || $email === '') return ['email' => $email, 'statut' => 'introuvable'];
+    $nom = trim((string) $f['name']);
+    $res = ['email' => $email, 'nom' => $nom];
+    if (!empty($f['closed']) || !empty($f['auto_archived'])) return $res + ['statut' => 'arrete'];
+    if (!$apercu) {
+        try {
+            $st = $pdo->prepare("SELECT 1 FROM crm_messages WHERE direction = 'sortant' AND channel = 'email' AND status IN ('envoye', 'sent')
+                                    AND (LOWER(TRIM(to_addr)) = ? OR ((to_addr IS NULL OR to_addr = '') AND prospect = ?)) LIMIT 1");
+            $st->execute([$email, $nom]);
+            if ($st->fetchColumn()) return $res + ['statut' => 'deja'];
+        } catch (Throwable $e) { return $res + ['statut' => 'echec', 'erreur' => 'messagerie illisible']; }
+        if (!smtp_configured()) return $res + ['statut' => 'sans_smtp'];
+    }
+    $mots = preg_split('/\s+/', $nom) ?: [];
+    $first = trim((string) ($f['first_name'] ?? '')) ?: (string) ($mots[0] ?? '');
+    $last = trim((string) ($f['last_name'] ?? '')) ?: trim(implode(' ', array_slice($mots, 1)));
+    $lang = tr_lang($f['lang'] ?? 'fr');
+    $stage0 = first_stage_email($pdo);
+    // Pas de français en silence : sans traduction, il ne part pas — il est nommé.
+    if (!$apercu && $stage0 && $lang !== 'fr' && !(tr_available($pdo, $stage0['subject'], $lang) && tr_available($pdo, $stage0['body'], $lang))) {
+        return $res + ['statut' => 'non_traduit', 'lang' => $lang];
+    }
+    $v = ['first' => $first, 'last' => $last, 'email' => $email, 'phone' => trim((string) ($f['phone'] ?? '')),
+          'message' => '', 'zone' => (string) ($f['zone'] ?? ''), 'lang' => $lang, 'accountCreated' => false, 'accountPassword' => ''];
+    $cree = false;
+    if ($stage0 && preg_match('/\{(acces_portail|mdp)\}/', $stage0['body'])) {
+        try {
+            $st = $pdo->prepare('SELECT 1 FROM cd_candidates WHERE email = ? LIMIT 1');
+            $st->execute([$email]);
+            if (!$st->fetchColumn()) {
+                $v['accountCreated'] = true;
+                $v['accountPassword'] = $apercu ? '••••••••' : fl_compte_creer($pdo, $first, $last, $email, (string) ($f['zone'] ?? ''));
+                $cree = !$apercu;
+            }
+        } catch (Throwable $e) { error_log('premier mail compte: ' . $e->getMessage()); }
+    }
+    $c = fl_accuse_composer($pdo, $v, $nom, $apercu);
+    if ($apercu) return $res + ['statut' => 'apercu', 'c' => $c];
+    $err = null;
+    $ok = smtp_send($email, $c['subject'], $c['body'], $err, $c['annexes'], mail_html_for($c['body'], $lang));
+    lead_log($pdo, [
+        'prospect' => $nom, 'direction' => 'sortant', 'to' => $email,
+        'from' => setting('smtp_from'), 'subject' => $c['subject'], 'body' => fl_accuse_journal($c, $v),
+        'status' => $ok ? 'envoye' : 'echec', 'error' => $ok ? null : ($err ?: 'échec SMTP'),
+        'tags' => array_filter([$stage0 ? (string) ($pdo->query('SELECT name FROM crm_stages ORDER BY position LIMIT 1')->fetchColumn() ?: '') : '', 'Envoi groupé']),
+        'par' => $par !== '' ? $par : 'CRM',
+    ]);
+    if (!$ok && $cree) {
+        try { $pdo->prepare('DELETE FROM cd_candidates WHERE email = ?')->execute([$email]); } catch (Throwable $e) { /* compte gardé */ }
+    }
+    return $res + ['statut' => $ok ? 'envoye' : 'echec', 'erreur' => $ok ? null : ($err ?: 'échec SMTP'), 'lang' => $lang,
+                   'sujet' => $c['subject'], 'annexes' => count($c['annexes'])];
+}
+
 /** E-mail de la 1re étape du parcours CRM (« Dossier reçu ») — source unique de
  *  l'accusé envoyé au candidat, pour fusionner l'ancien « demande d'information »
  *  et l'étape « Dossier reçu » en une seule et même étape. */
@@ -358,14 +463,18 @@ function first_stage_annexes(PDO $pdo, array &$manque, string $lang = 'fr', arra
 function lead_log(PDO $pdo, array $r): void
 {
     try {
+        // `par` : un envoi demandé depuis le CRM (envoi groupé du premier
+        // e-mail) porte le nom du consultant, pas « Formulaire site ».
         $pdo->prepare(
-            'INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, created_by)
-             VALUES (?,?,?,?,?,?,?,?,?,?)'
+            'INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?)'
         )->execute([
             mb_substr((string) $r['prospect'], 0, 200), $r['direction'], 'email',
             $r['to'] ?? null, $r['from'] ?? null,
             mb_substr((string) $r['subject'], 0, 255), $r['body'],
-            $r['status'], $r['error'] ?? null, 'Formulaire site',
+            $r['status'], $r['error'] ?? null,
+            !empty($r['tags']) ? mb_substr(implode(',', (array) $r['tags']), 0, 255) : null,
+            mb_substr((string) ($r['par'] ?? 'Formulaire site'), 0, 160),
         ]);
     } catch (Throwable $e) {
         // messagerie non installée sur cette base : la demande reste prioritaire
@@ -437,15 +546,7 @@ function lead_mails(PDO $pdo, array $v): array
         $subject = $c['subject'];
         $body    = $c['body'];
         $annexes = $c['annexes'];
-        $manque  = $c['manque'];
-        $repli   = $c['repli'];
-        // Version journalisée : le mot de passe temporaire est masqué.
-        $logBody = !empty($v['accountPassword'])
-            ? str_replace($v['accountPassword'], '••••••••', $body) : $body;
-        // Le journal dit ce qui est parti — et ce qui n'a pas pu partir.
-        if ($annexes) $logBody .= "\n\n— Pièces jointes : " . implode(', ', array_column($annexes, 'filename'));
-        if ($repli) $logBody .= "\n\n— Version française jointe faute de version en " . tr_lang_label($lang) . ' : ' . implode(', ', $repli);
-        if ($manque) $logBody .= "\n\n— Non jointe" . (count($manque) > 1 ? 's' : '') . ' : ' . implode(', ', $manque);
+        $logBody = fl_accuse_journal($c, $v);
 
         if (!smtp_configured()) {
             lead_log($pdo, [
@@ -2102,20 +2203,52 @@ if ($method === 'POST' && $path === '/accuse/apercu') {
     if ($attendu === '' || !hash_equals($attendu, $jeton)) out(['error' => 'forbidden'], 403);
     $b = json_decode(file_get_contents('php://input') ?: '[]', true);
     $lang = tr_lang(is_array($b) ? ($b['lang'] ?? 'fr') : 'fr');
-    $v = ['first' => 'Marie', 'last' => 'Dupont', 'email' => 'marie.dupont@exemple.be', 'phone' => '0470 12 34 56',
-          'message' => '', 'zone' => 'Tubize', 'lang' => $lang,
-          // Un nouveau candidat reçoit son compte d'espace candidat : le bloc
-          // {acces_portail} s'affiche tel quel, mot de passe masqué.
-          'accountCreated' => true, 'accountPassword' => '••••••••'];
-    $c = fl_accuse_composer(db(), $v, 'Marie Dupont', true);
+    // Un candidat RÉEL (envoi groupé du premier e-mail) : son e-mail à lui,
+    // dans sa langue — rien n'est créé (lien d'exemple, mot de passe masqué).
+    $email = is_array($b) ? mb_strtolower(trim((string) ($b['email'] ?? ''))) : '';
+    if ($email !== '') {
+        $r = fl_premier_mail(db(), $email, '', true);
+        if (($r['statut'] ?? '') !== 'apercu') out(['ok' => false, 'error' => ['arrete' => 'Dossier arrêté.', 'adresse_invalide' => 'Adresse e-mail invalide.'][$r['statut'] ?? ''] ?? 'Fiche introuvable.']);
+        $c = $r['c'];
+        $exemple = ['nom' => (string) $r['nom'], 'email' => $email, 'reel' => true];
+    } else {
+        $v = ['first' => 'Marie', 'last' => 'Dupont', 'email' => 'marie.dupont@exemple.be', 'phone' => '0470 12 34 56',
+              'message' => '', 'zone' => 'Tubize', 'lang' => $lang,
+              // Un nouveau candidat reçoit son compte d'espace candidat : le bloc
+              // {acces_portail} s'affiche tel quel, mot de passe masqué.
+              'accountCreated' => true, 'accountPassword' => '••••••••'];
+        $c = fl_accuse_composer(db(), $v, 'Marie Dupont', true);
+        $exemple = ['nom' => 'Marie Dupont', 'email' => 'marie.dupont@exemple.be'];
+    }
     out([
         'ok' => true, 'lang' => $c['lang'], 'subject' => $c['subject'], 'text' => $c['body'],
         'html' => mail_html_for($c['body'], $c['lang']),
         'annexes' => array_map(fn ($a) => ['name' => (string) $a['filename'], 'size' => strlen((string) $a['data']),
             'key' => (string) ($a['key'] ?? ''), 'lang' => (string) ($a['lang'] ?? ''), 'repli' => (string) ($a['repli'] ?? '')], $c['annexes']),
         'manque' => $c['manque'], 'traduit' => $c['traduit'], 'etape' => $c['etape'], 'smtp' => smtp_configured(),
-        'exemple' => ['nom' => 'Marie Dupont', 'email' => 'marie.dupont@exemple.be'],
+        'exemple' => $exemple,
     ]);
+}
+
+// Envoi groupé du premier e-mail depuis le CRM (Parcours → « Envoyer le 1er
+// e-mail »), par lots : au plus 10 adresses par appel.
+if ($method === 'POST' && $path === '/accuse/envoyer') {
+    $jeton = (string) ($_SERVER['HTTP_X_SYNC_TOKEN'] ?? '');
+    $attendu = (string) setting('cron_token');
+    if ($attendu === '' || !hash_equals($attendu, $jeton)) out(['error' => 'forbidden'], 403);
+    @set_time_limit(240);
+    $b = json_decode(file_get_contents('php://input') ?: '[]', true);
+    if (!is_array($b)) $b = [];
+    $par = mb_substr(trim((string) ($b['par'] ?? '')), 0, 120);
+    $res = [];
+    foreach (array_slice(array_values(array_unique(array_map(fn ($e) => mb_strtolower(trim((string) $e)), (array) ($b['emails'] ?? [])))), 0, 10) as $e) {
+        $r = fl_premier_mail(db(), $e, $par, false);
+        $res[] = $r;
+        if ($r['statut'] === 'sans_smtp') break;
+    }
+    // Leur colonne « 1er e-mail » change : les onglets CRM ouverts relisent.
+    if (array_filter($res, fn ($r) => in_array($r['statut'], ['envoye', 'echec'], true))) fl_bump(db(), 'state_seen');
+    out(['ok' => true, 'resultats' => $res]);
 }
 
 if ($method === 'POST' && $path === '/meta/relire') {
@@ -2278,13 +2411,7 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
         // compte auquel personne ne peut se connecter. Il s'ouvrira au
         // premier envoi qui le porte.
         if (!$existing && !$silencieux) {
-            $password = gen_password();
-            $pdo->prepare(
-                'INSERT INTO cd_candidates
-                   (first_name,last_name,email,password_hash,zone,level,current_step,completion,applied_on,interlocutor)
-                 VALUES (?,?,?,?,?,1,2,20,CURDATE(),?)'
-            )->execute([$first, $last, $email, password_hash($password, PASSWORD_BCRYPT), $zone, 'Pierre Boseret']);
-            $account = ['email' => $email, 'created' => true, 'password' => $password];
+            $account = ['email' => $email, 'created' => true, 'password' => fl_compte_creer($pdo, $first, $last, $email, $zone)];
         }
 
         // 3. CRM candidate at stage 0 (skip if this e-mail is already tracked)

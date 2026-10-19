@@ -132,6 +132,15 @@ try {
                                    AND (from_addr LIKE 'mailer-daemon@%' OR from_addr LIKE 'postmaster@%'
                                         OR subject LIKE '%Undeliver%' OR subject LIKE '%Delivery Status%' OR subject LIKE '%Non remis%' OR subject LIKE '%non distribu%')")->fetchColumn();
     echo "  e-mails revenus (rebonds lus dans la boîte de l'équipe) : $rebonds\n";
+    // Rangés par le CRM (étiquette « Rebond », oct. 2026) : rattachés à une fiche, ou pas.
+    try {
+        $rb = $pdo->query("SELECT SUM(prospect IS NOT NULL AND prospect <> '') AS lies, COUNT(*) AS n FROM crm_messages WHERE direction = 'entrant' AND tags = 'Rebond'")->fetch();
+        printf("    rangés « Rebond » : %d, dont %d rattachés à une fiche\n", (int) $rb['n'], (int) $rb['lies']);
+    } catch (Throwable $e) { echo "    rangement des rebonds : pas encore passé\n"; }
+    try {
+        $ov = (int) $pdo->query('SELECT COUNT(DISTINCT LOWER(email)) FROM crm_form_tokens WHERE opened_at IS NOT NULL')->fetchColumn();
+        echo "  liens de questionnaire ouverts (preuve de réception) : $ov adresse(s)\n";
+    } catch (Throwable $e) { echo "  liens de questionnaire ouverts : colonne opened_at pas encore créée\n"; }
     $raisons = $pdo->query("SELECT LEFT(COALESCE(error, '?'), 60) r, COUNT(*) n FROM crm_messages WHERE direction = 'sortant' AND channel = 'email' AND status NOT IN ('envoye', 'sent')
                              GROUP BY r ORDER BY n DESC LIMIT 5")->fetchAll();
     foreach ($raisons as $r) printf("    échec : %3d × %s\n", (int) $r['n'], preg_replace('/[\w.+-]+@[\w.-]+/', '<adresse>', (string) $r['r']));

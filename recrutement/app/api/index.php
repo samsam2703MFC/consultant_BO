@@ -1306,6 +1306,10 @@ try {
         $GLOBALS['portal_lang'] = $asked !== '' ? tr_lang($asked) : lang_for_email($email);
 
         if ($method === 'GET') {
+            // Lien ouvert : preuve, pour le CRM, que l'e-mail qui le porte est
+            // arrivé (seul le destinataire a ce lien). Colonne créée par le CRM.
+            try { db()->prepare('UPDATE crm_form_tokens SET opened_at = NOW() WHERE id = ? AND opened_at IS NULL')->execute([(int) $tok['id']]); }
+            catch (Throwable $e) { /* colonne pas encore créée : sans gravité */ }
             // `form_definition` ne renvoie jamais les pondérations : le candidat
             // n'a pas à savoir quelle réponse « rapporte » le plus.
             $first = trim((string) $tok['candidate']);

@@ -1678,13 +1678,30 @@ export type ApercuAccuse = {
   /** false : l'étape 1 n'a pas de modèle, l'ancien accusé générique part. */
   etape?: boolean
   smtp?: boolean
-  exemple?: { nom: string; email: string }
+  /** `reel` : l'e-mail d'un candidat réel (envoi groupé), pas l'exemple. */
+  exemple?: { nom: string; email: string; reel?: boolean }
 }
-export async function apercuAccuse(lang: string): Promise<ApercuAccuse> {
+/** `email` : composé pour CE candidat (sa langue, son nom), rien n'est créé. */
+export async function apercuAccuse(lang: string, email?: string): Promise<ApercuAccuse> {
   try {
-    const r = await apiFetch('/accuse/apercu?lang=' + encodeURIComponent(lang))
+    const r = await apiFetch('/accuse/apercu?lang=' + encodeURIComponent(lang) + (email ? '&email=' + encodeURIComponent(email) : ''))
     const d = await r.json().catch(() => null)
     return d && typeof d === 'object' ? d as ApercuAccuse : { ok: false, error: `Réponse illisible (HTTP ${r.status}).` }
+  } catch { return { ok: false, error: 'Le serveur ne répond pas.' } }
+}
+
+/** Résultat de l'envoi du 1er e-mail à UN candidat (fl_premier_mail, API franchise). */
+export type PremierMailEnvoi = {
+  email: string; nom?: string
+  statut: 'envoye' | 'echec' | 'deja' | 'non_traduit' | 'arrete' | 'introuvable' | 'sans_smtp' | 'adresse_invalide'
+  erreur?: string | null; lang?: string; sujet?: string
+}
+/** Envoi groupé du 1er e-mail (« Dossier reçu ») : dix adresses au plus par appel. */
+export async function envoyerPremierMail(emails: string[]): Promise<{ ok: boolean; error?: string; resultats?: PremierMailEnvoi[] }> {
+  try {
+    const r = await apiFetch('/premier-mail/envoyer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emails }) })
+    const d = await r.json().catch(() => null)
+    return d && typeof d === 'object' ? d : { ok: false, error: `Réponse illisible (HTTP ${r.status}).` }
   } catch { return { ok: false, error: 'Le serveur ne répond pas.' } }
 }
 

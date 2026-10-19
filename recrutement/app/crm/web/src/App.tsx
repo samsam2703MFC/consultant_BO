@@ -6,6 +6,7 @@ import {
   isContact, basculeIdx,
   normalizePhases, DEFAULT_PHASES, lireCreneau, reponseLisible, STATUTS_GARDER, GARDER_AUCUN, bouge,
   motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, ilYa, estNouveauDossier, arriveeDossier, quandMs, NOUVEAU_DOSSIER_JOURS, type MotifATraiter,
+  rienRecu, mailRevenu, importeEnSilence,
   remapEtapes, delaiEtape, jjmm, enDb, JALON_TYPES, type Jalon, type JalonEtat } from './data'
 import { dueLabel } from './Priority'
 import { ComposeurSms } from './ComposeurSms'
@@ -40,6 +41,7 @@ import SettingsHub, { type SettingsHubTab } from './SettingsHub'
 import SettingsGuide from './SettingsGuide'
 import FormFillModal from './FormFill'
 import ApercuAccuse from './ApercuAccuse'
+import PremierMailGroupe from './PremierMailGroupe'
 import { listImmersions, type ImmersionDay } from './api'
 import Consultants from './Consultants'
 import Implantations from './Implantations'
@@ -452,6 +454,9 @@ export default function App() {
   /* Informer tout un emplacement : la tuile porte le bouton, le composeur
      est le même que celui du Répertoire (un seul texte, deux canaux). */
   const [groupe, setGroupe] = useState<{ titre: string; fiches: Candidate[] } | null>(null)
+  /* Envoi groupé du 1er e-mail aux dossiers qui n'ont rien reçu (bandeau du
+     Parcours) : la liste, figée à l'ouverture. */
+  const [premierGroupe, setPremierGroupe] = useState<Candidate[] | null>(null)
   // Barre de commande (Ctrl/⌘ + K) : atteindre une personne ou un écran, et
   // agir dessus, sans passer par les menus ni les filtres.
   const [cmdOpen, setCmdOpen] = useState(false)
@@ -1052,7 +1057,20 @@ export default function App() {
     set((st) => ({ candidates: st.candidates.map((c) => (c.name === nom && c.smsNonLu ? { ...c, smsNonLu: null } : c)) }))
   }
   const marquerMailParti = (nom: string) => set((st) => ({
-    candidates: st.candidates.map((c) => (c.name === nom && !(c.premierMailAt ?? '').trim() ? { ...c, premierMailAt: nowDb() } : c)),
+    candidates: st.candidates.map((c) => {
+      if (c.name !== nom) return c
+      const at = nowDb()
+      const pm = c.premierMail
+      return {
+        ...c,
+        premierMailAt: (c.premierMailAt ?? '').trim() ? c.premierMailAt : at,
+        // La colonne « 1er e-mail » suit tout de suite ; la prochaine lecture
+        // de l'état dira le reste (rebond, preuve de réception).
+        premierMail: !pm || pm.statut === 'jamais' || pm.statut === 'echec' || pm.statut === 'revenu'
+          ? { statut: 'parti' as const, at: pm?.statut === 'revenu' && pm.at ? pm.at : at, par: user?.name ?? '', n: (pm?.statut === 'revenu' ? pm.n ?? 1 : 0) + 1, dernier: at }
+          : { ...pm, n: (pm.n ?? 1) + 1, dernier: at },
+      }
+    }),
   }))
 
   /**
@@ -1865,7 +1883,12 @@ export default function App() {
   /** Périmètre de la liste : ce qui attend un geste (ex-Accueil), ce qu'on
    *  travaille, ce qui dort, tout l'ouvert, ou les dossiers arrêtés
    *  (ex-Archives). */
-  const [portee, setPortee] = useState<'atraiter' | 'vivants' | 'dormants' | 'tous' | 'arretes'>('vivants')
+  const [portee, setPorteeEtat] = useState<'atraiter' | 'vivants' | 'dormants' | 'tous' | 'arretes'>('vivants')
+  /** « Voir les N » du bandeau du 1er e-mail : la file « À traiter » réduite
+   *  aux dossiers qui n'ont rien reçu ou dont l'e-mail est revenu. Changer de
+   *  périmètre l'enlève. */
+  const [filtreMail, setFiltreMail] = useState(false)
+  const setPortee = (p: typeof portee) => { setPorteeEtat(p); setFiltreMail(false) }
   /** Recherche dans la liste (ex-Répertoire) : nom, e-mail, téléphone, lieu,
    *  et les notes — souvent la seule trace de ce qu'on cherche. */
   const [cherche, setCherche] = useState('')
@@ -1892,7 +1915,7 @@ export default function App() {
     [s.candidates, s.stages, prochainRappel, horloge],
   )
   const dansPortee = (c: Candidate, idx: number) => {
-    if (portee === 'atraiter') return motifs[idx] != null
+    if (portee === 'atraiter') return motifs[idx] != null && (!filtreMail || rienRecu(c) || mailRevenu(c))
     const arrete = !!c.closed || !!c.autoArchived
     if (portee === 'arretes') return arrete
     if (arrete) return false
@@ -1929,6 +1952,9 @@ export default function App() {
       const dans = ({ c, motif }: { c: Candidate; motif: MotifATraiter | null }): number => {
         if (motif === 'nouveau') return arriveeLead(c) || 0
         if (motif === 'sms') return quandMs(c.smsNonLu?.at) || 0
+        // Le plus ancien d'abord : il attend son premier e-mail depuis le plus longtemps.
+        if (motif === 'revenu') return quandMs(c.premierMail?.revenuAt) || 0
+        if (motif === 'rien_recu') return arriveeDossier(c) || 0
         const r = prochainRappel.get(c.name)
         if (motif === 'rappel' && r) return new Date(r.dueAt.replace(' ', 'T')).getTime() || 0
         return bouge(c)
@@ -1952,7 +1978,7 @@ export default function App() {
       return a - b
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.candidates, s.opportunities, motifs, triCle, prochainRappel, portee, lieuFiltre, cherche])
+  }, [s.candidates, s.opportunities, motifs, triCle, prochainRappel, portee, lieuFiltre, cherche, filtreMail])
   /**
    * Phases effectives. Tant que les réglages ne sont pas chargés on prend le
    * découpage proposé : sinon la bande apparaîtrait une seconde après la
@@ -2073,6 +2099,8 @@ export default function App() {
           const parti = candMsgs.filter((x) => x.direction === 'sortant' && x.channel === 'email' && (x.status === 'envoye' || (x.status as string) === 'sent') && (x.tags ?? []).includes(st.name))
             .sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0]
           const at = parti?.createdAt || (i === 0 ? (c.premierMailAt ?? '') : '')
+          // Le premier e-mail est revenu (adresse refusée) : parti n'est pas reçu.
+          if (i === 0 && c.premierMail?.statut === 'revenu') return reste(`↩ revenu le ${jjmm(c.premierMail.revenuAt ?? '')} — adresse refusée${c.premierMail.motif ? ` (« ${c.premierMail.motif} »)` : ''} : corrigez-la, puis renvoyez`)
           return at ? { ...base, fait: true, auto: true, detail: `envoyé le ${jjmm(at)} à ${at.slice(11, 16)}` } : reste("pas encore parti")
         }
         case 'rdv': {
@@ -2188,7 +2216,7 @@ export default function App() {
       <div className="crm-app" style={{ fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', background: '#FCFBF8', minHeight: '100vh', WebkitFontSmoothing: 'antialiased' }}>
         {/* HEADER */}
         <header style={{ position: 'sticky', top: 0, zIndex: 50, background: 'rgba(252,251,248,.92)', backdropFilter: 'blur(12px)', borderBottom: '1px solid rgba(35,34,32,.07)' }}>
-          <div className="crm-topbar" style={{ maxWidth: 1120, margin: '0 auto', padding: '13px 28px 11px' }}>
+          <div className="crm-topbar" style={{ maxWidth: s.view === 'parcours' ? LARGEUR_PARCOURS : 1120, margin: '0 auto', padding: '13px 28px 11px' }}>
             {/* top row : logo + compte */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 18, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
@@ -2271,13 +2299,46 @@ export default function App() {
           </div>
         </header>
 
-        <main className="crm-main" style={{ maxWidth: 1120, margin: '0 auto' }}>
+        <main className="crm-main" style={{ maxWidth: s.view === 'parcours' ? LARGEUR_PARCOURS : 1120, margin: '0 auto' }}>
           {/* ---- PARCOURS : une ligne par candidat ----
               Le CRM ne pose qu'une question — où en est chacun, et qu'est-ce
               qu'on en fait. Une ligne y répond d'un coup d'œil ; le clic ouvre
               la modale, toujours la même, où l'on agit. */}
           {s.view === 'parcours' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
+              {/* Premier e-mail de contact (maquette B, oct. 2026 : « je ne
+                  sais pas qui a reçu le premier et qui ne l'a pas reçu ») :
+                  rouge tant qu'un dossier de la 1re étape n'a rien reçu ou
+                  qu'un e-mail est revenu. Il obéit au filtre de lieu, comme
+                  les compteurs. */}
+              {(() => {
+                const dansLeLieu = (c: Candidate) => !lieuFiltre || lieuDe(c).k === lieuFiltre
+                const rien = s.candidates.filter((c) => dansLeLieu(c) && rienRecu(c))
+                const revenus = s.candidates.filter((c) => dansLeLieu(c) && mailRevenu(c))
+                if (!rien.length && !revenus.length) return null
+                const importes = rien.filter(importeEnSilence).length
+                const total = rien.length + revenus.length
+                return (
+                  <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: '#FBEEEF', border: '1px solid rgba(155,44,44,.22)', borderRadius: 12, padding: '11px 14px', marginBottom: 20 }}>
+                    <span aria-hidden style={{ flex: '0 0 auto', fontSize: 18, color: '#9B2C2C' }}>✉</span>
+                    <span style={{ flex: '1 1 320px', fontSize: '13px', lineHeight: 1.5, color: '#5C2A2A' }}>
+                      {rien.length > 0 && <><b style={{ color: '#9B2C2C' }}>{rien.length} dossier{rien.length > 1 ? 's' : ''} de la 1re étape n'{rien.length > 1 ? 'ont' : 'a'} jamais reçu le premier e-mail</b>{importes > 0 ? ` (dont ${importes} importé${importes > 1 ? 's' : ''} de Facebook en silence)` : ''}</>}
+                      {rien.length > 0 && revenus.length > 0 && ' et '}
+                      {revenus.length > 0 && <><b style={{ color: '#9B2C2C' }}>{revenus.length} e-mail{revenus.length > 1 ? 's sont revenus' : ' est revenu'}</b> (adresse refusée)</>}.
+                    </span>
+                    <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap', flex: '0 0 auto' }}>
+                      <button type="button" onClick={() => { setPortee('atraiter'); setFiltreMail(true) }}
+                        title="La file « À traiter », réduite à ces dossiers. Un dossier en sort quand son e-mail part."
+                        style={{ border: '1px solid rgba(155,44,44,.4)', background: '#fff', color: '#9B2C2C', borderRadius: 999, padding: '8px 15px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>Voir {total > 1 ? `les ${total}` : 'le dossier'}</button>
+                      {rien.length > 0 && (
+                        <button type="button" onClick={() => setPremierGroupe(rien)}
+                          title="L'e-mail « Dossier reçu » de chacun, dans sa langue, avec ses annexes et son questionnaire — vous le lisez avant que rien ne parte."
+                          style={{ border: 'none', background: '#9B2C2C', color: '#fff', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>✉ Envoyer aux {rien.length} — aperçu d'abord</button>
+                      )}
+                    </span>
+                  </div>
+                )
+              })()}
               {/* Le bouton d'encodage vit ICI : c'est le seul écran des
                   personnes depuis que Contacts et Candidats ont fusionné. */}
               <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 22 }}>
@@ -2306,7 +2367,7 @@ export default function App() {
                         {([
                           // En tête : ce qui attend un geste du consultant,
                           // et seulement ça.
-                          ['atraiter', 'À traiter', aTraiter, 'Les nouveaux leads à appeler, les rappels échus ou du jour, les dossiers bloqués sur une étape et les fiches sans e-mail — chacun en sort par le geste qu’il attend, pas par une croix.'],
+                          ['atraiter', 'À traiter', aTraiter, 'Les nouveaux leads à appeler, les réponses SMS, les premiers e-mails revenus ou jamais partis, les rappels échus ou du jour, les dossiers bloqués sur une étape et les fiches sans e-mail — chacun en sort par le geste qu’il attend, pas par une croix.'],
                           ['vivants', 'En cours', vivants, "Un rappel posé, un mouvement récent, ou une étape franchie."],
                           ['dormants', 'Dormants', dormants, `Aucun rappel, aucun mouvement depuis ${JOURS_DORMANT} jours, jamais sortis de la 1re étape.`],
                           ['tous', 'Tous', vivants + dormants, 'Tous les dossiers ouverts.'],
@@ -2324,6 +2385,15 @@ export default function App() {
                       </div>
                     )
                   })()}
+                  {portee === 'atraiter' && filtreMail && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 9 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#FBEEEF', color: '#9B2C2C', border: '1px solid rgba(155,44,44,.25)', borderRadius: 8, padding: '4px 6px 4px 10px', fontSize: '12px', fontWeight: 700 }}>
+                        Seulement : 1er e-mail jamais parti ou revenu
+                        <button type="button" onClick={() => setFiltreMail(false)} aria-label="Retirer ce filtre" title="Toute la file « À traiter »"
+                          style={{ border: 'none', background: 'none', color: '#9B2C2C', cursor: 'pointer', fontSize: 15, lineHeight: 1, padding: '0 3px' }}>×</button>
+                      </span>
+                    </div>
+                  )}
                   {portee === 'atraiter' && (
                     <p style={{ fontSize: '12px', color: '#8A847C', margin: '9px 0 0', lineHeight: 1.55, maxWidth: '62ch' }}>
                       Ce qui attend un geste de votre part. Pas de croix pour écarter un dossier : il sort d'ici par ce qu'il attend — appel consigné, note, e-mail, étape validée, rappel posé ou arrêt du parcours.
@@ -2343,7 +2413,7 @@ export default function App() {
                     {/* « À traiter » a son ordre fixe : des boutons de tri
                         qui ne trient rien seraient un piège. On dit l'ordre. */}
                     {portee === 'atraiter'
-                      ? <span style={{ fontSize: '11.5px', color: '#8A847C' }}>Ordre : nouveaux leads (le plus ancien d'abord), réponses SMS, rappels (le plus en retard d'abord), blocages, e-mails manquants.</span>
+                      ? <span style={{ fontSize: '11.5px', color: '#8A847C' }}>Ordre : nouveaux leads (le plus ancien d'abord), réponses SMS, e-mails revenus, premiers e-mails jamais partis, rappels (le plus en retard d'abord), blocages, e-mails manquants.</span>
                       : <>
                         <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Trier par</span>
                         {([
@@ -2469,6 +2539,8 @@ export default function App() {
                     : b.label
                   const aide = motif === 'nouveau' ? `Nouveau lead à appeler — ${origineLead(c)}, arrivé ${ilYa(arriveeLead(c), horloge)}. Un appel consigné, une note, un e-mail ou un rappel le fait sortir d'ici.`
                     : motif === 'sms' ? `Il a répondu par SMS : « ${c.smsNonLu?.texte ?? ''} »${(c.smsNonLu?.n ?? 0) > 1 ? ` (${c.smsNonLu!.n} SMS non lus)` : ''}. Ouvrir sa fiche le marque comme lu ; répondez sous la bulle, onglet Fil.`
+                    : motif === 'revenu' ? `Son e-mail est revenu${c.premierMail?.revenuAt ? ` le ${jjmm(c.premierMail.revenuAt)}` : ''} : l'adresse ${c.email} a été refusée${c.premierMail?.motif ? ` (« ${c.premierMail.motif} »)` : ''}. Corrigez-la dans l'onglet Profil, puis renvoyez l'e-mail (Fil → ↻).`
+                    : motif === 'rien_recu' ? `Il n'a jamais reçu le premier e-mail${importeEnSilence(c) ? ' — importé de Facebook en silence, sans accusé' : ''}${c.premierMail?.statut === 'echec' ? ` — l'envoi a échoué : ${c.premierMail.motif ?? ''}` : ''}. Il sort d'ici dès qu'un e-mail lui part (bandeau rouge → « Envoyer », ou depuis sa fiche).`
                     : motif === 'rappel' && r ? `Rappel ${echu ? 'échu' : 'du jour'} : ${r.reason} · ${dueLabel(r.dueAt)}.`
                     : motif === 'bloque' ? `En attente à l'étape bloquante « ${st?.name ?? ''} » : elle ne se valide pas tant que ce qu'elle attend n'est pas là.`
                     : "Pas d'adresse e-mail : aucun message d'étape ne peut partir. Renseignez-la dans l'onglet Profil de la fiche."
@@ -2483,6 +2555,7 @@ export default function App() {
                     : <span title={f.titre} style={{ ...BADGE_LIGNE, background: '#fff', color: '#9B2C2C', border: '1px solid #E5C9C9' }}>✗ Pas rempli</span>
                 }}
                 fresh={(c) => <FreshBadge c={c} now={horloge} />}
+                mail={(c) => <PremierMailBadge c={c} />}
                 estNouveau={(c) => estNouveauDossier(c, horloge)}
                 smsNonLu={(c) => !c.closed && (c.smsNonLu?.n ?? 0) > 0}
                 formulaireNouveau={(c) => formulaireBadge(c)?.etat === 'nouveau'}
@@ -3184,6 +3257,27 @@ export default function App() {
       {groupe && (
         <EcrireGroupe destinataires={groupe.fiches} titre={groupe.titre} settings={settings} user={user?.name ?? ''}
           onClose={() => setGroupe(null)} onFlash={showFlash} />
+      )}
+      {premierGroupe && (
+        <PremierMailGroupe fiches={premierGroupe} onClose={() => setPremierGroupe(null)}
+          onTermine={(res) => {
+            // La colonne suit tout de suite ; la relecture (l'API franchise a
+            // fait avancer `state_seen`) donne la vérité du serveur.
+            const at = nowDb()
+            const parAdr = new Map(res.map((r) => [r.email, r]))
+            set((st) => ({
+              candidates: st.candidates.map((c) => {
+                const r = parAdr.get((c.email ?? '').trim().toLowerCase())
+                if (!r) return c
+                if (r.statut === 'envoye') return { ...c, premierMailAt: (c.premierMailAt ?? '').trim() ? c.premierMailAt : at, premierMail: { statut: 'parti' as const, at, par: user?.name ?? '', sujet: r.sujet, n: 1, dernier: at } }
+                if (r.statut === 'echec') return { ...c, premierMail: { statut: 'echec' as const, at, n: (c.premierMail?.n ?? 0) + 1, motif: r.erreur ?? '' } }
+                return c
+              }),
+            }))
+            const n = res.filter((r) => r.statut === 'envoye').length
+            if (n) showFlash(true, `${n} premier${n > 1 ? 's' : ''} e-mail${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''}.`)
+            rafraichirATraiter()
+          }} />
       )}
 
       {/* PRINT DOSSIER */}
@@ -4556,6 +4650,9 @@ const MOTIF_BADGE: Record<MotifATraiter, { label: string; bg: string; fg: string
   nouveau: { label: 'À appeler', bg: '#FBEEEF', fg: '#9B2C2C' },
   // Il a répondu par SMS (maquette validée, oct. 2026) — bleu, comme la bulle.
   sms: { label: '💬 Réponse SMS', bg: '#EEF3FA', fg: '#2E5E8C' },
+  // Premier e-mail (maquette B, oct. 2026) : revenu (adresse refusée) ou jamais parti.
+  revenu: { label: 'Mail revenu', bg: '#9B2C2C', fg: '#fff' },
+  rien_recu: { label: 'Rien reçu', bg: '#FBEEEF', fg: '#9B2C2C' },
   rappel: { label: 'Rappel échu', bg: '#FBF1E4', fg: '#8A5A12' },
   bloque: { label: 'Bloqué', bg: '#EFEDF6', fg: '#4B3F7A' },
   sans_email: { label: 'Sans e-mail', bg: '#F1ECE4', fg: '#5C5950' },
@@ -5596,6 +5693,42 @@ function FreshBadge({ c, now = Date.now() }: { c: Candidate; now?: number }) {
   if (!f) return null
   const j = f.kind === 'age' ? Math.min(f.days, 99) : 0
   return <span className={`crm-fresh crm-fresh--t${f.kind === 'age' ? f.tier : 0}`} title={`${j} jour${j > 1 ? 's' : ''} depuis la dernière étape validée (ou l'encodage). ${freshTip(c)}`}>{f.kind === 'age' && f.tier === 10 ? `💀 ${j} j` : `${j} j`}</span>
+}
+
+/** Le Parcours est plus large que les autres écrans : la colonne « 1er
+ *  e-mail » (oct. 2026) s'est ajoutée aux colonnes fixes de la ligne, le nom
+ *  et l'étape gardent ainsi leur place. */
+const LARGEUR_PARCOURS = 1240
+const PREUVE: Record<'formulaire' | 'reponse' | 'lien', string> = {
+  formulaire: 'il a rempli le questionnaire', reponse: 'il a répondu par e-mail', lien: 'il a ouvert le lien de son questionnaire',
+}
+const heureDe = (at?: string) => (at ?? '').slice(11, 16)
+/**
+ * Colonne « 1er e-mail » du Parcours (maquette B, oct. 2026 : « je ne sais
+ * pas qui a reçu le premier et qui ne l'a pas reçu »). L'état vient du
+ * serveur (`premier_mail_etats`) ; ici, l'habit et l'info-bulle. Du plus sûr
+ * au plus inquiétant : 📝 Reçu (preuve) · ✓ date (parti) · ↩ Revenu (adresse
+ * refusée) · ✗ Échec · ✉ Jamais · sans adresse. Largeur fixe (règle client).
+ */
+function PremierMailBadge({ c }: { c: Candidate }) {
+  const pm = c.premierMail
+  if (!pm) return null
+  const envoi = pm.at ? `« ${pm.sujet || 'e-mail'} » parti le ${jjmm(pm.at)} à ${heureDe(pm.at)}${pm.par ? ` par ${pm.par}` : ''}${(pm.n ?? 1) > 1 ? ` (${pm.n} e-mails depuis)` : ''}.` : ''
+  switch (pm.statut) {
+    case 'recu':
+      return <span title={`Reçu : ${pm.preuve ? `${PREUVE[pm.preuve.type]} le ${jjmm(pm.preuve.at)}` : 'preuve de réception'}. ${envoi}`} style={{ ...BADGE_LIGNE, background: '#1A6629', color: '#fff' }}>📝 Reçu</span>
+    case 'parti':
+      return <span title={`${envoi} Accepté par le serveur d'envoi ; pas encore de signe qu'il l'a lu (questionnaire rempli, lien ouvert ou réponse).`} style={{ ...BADGE_LIGNE, background: '#E7F2EA', color: '#1A6629' }}>✓ {jjmm(pm.at ?? '')}</span>
+    case 'revenu':
+      return <span title={`Revenu le ${jjmm(pm.revenuAt ?? '')} : l'adresse ${c.email} a été refusée${pm.motif ? ` — « ${pm.motif} »` : ''}. ${envoi} Corrigez l'adresse (onglet Profil), puis renvoyez l'e-mail.`} style={{ ...BADGE_LIGNE, background: '#9B2C2C', color: '#fff' }}>↩ Revenu</span>
+    case 'echec':
+      return <span title={`Rien n'est parti : ${pm.motif || "refusé par le serveur d'envoi"} (dernier essai le ${jjmm(pm.at ?? '')} à ${heureDe(pm.at)}).`} style={{ ...BADGE_LIGNE, background: '#FBEEEF', color: '#9B2C2C' }}>✗ Échec</span>
+    case 'jamais':
+      return <span title={pm.ancienne ? `Jamais à cette adresse : le dernier e-mail est parti à l'ancienne (${pm.ancienne}) le ${jjmm(pm.at ?? '')}.` : importeEnSilence(c) ? "Jamais envoyé : importé de Facebook en silence, sans accusé." : "Aucun e-mail ne lui est jamais parti."}
+        style={{ ...BADGE_LIGNE, background: '#fff', color: ACCENT, border: '1px solid #E5C9C9' }}>✉ Jamais</span>
+    default:
+      return <span title="Pas d'adresse e-mail sur la fiche : à appeler pour la demander." style={{ ...BADGE_LIGNE, background: '#F1ECE4', color: '#8A847C' }}>Sans adresse</span>
+  }
 }
 
 /* icons */

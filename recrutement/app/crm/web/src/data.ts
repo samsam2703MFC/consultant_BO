@@ -136,6 +136,9 @@ export type Candidate = {
   leadAt?: string
   /** Premier e-mail réellement parti vers lui (serveur, lecture seule) : il n'est plus « Nouveau ». */
   premierMailAt?: string
+  /** Ce qu'il est advenu du premier e-mail de contact (serveur, lecture seule
+   *  — `premier_mail_etats`) : colonne « 1er e-mail » du Parcours. */
+  premierMail?: PremierMail | null
   /** Badge « Nouveau » retiré d'un bloc à cette date (serveur, lecture seule ;
    *  client, oct. 2026 : « retire tout le badge Nouveau, one shot »). */
   nouveauRetire?: string
@@ -658,10 +661,47 @@ export const ilYa = (t: number, now = Date.now()): string => {
   return `il y a ${j} jour${j > 1 ? 's' : ''}`
 }
 
+/* --- Premier e-mail de contact ---------------------------------------------
+ * Client, oct. 2026 : « je ne sais pas qui a reçu le premier et qui ne l'a pas
+ * reçu ». Maquette B retenue : une colonne « 1er e-mail » sur chaque ligne du
+ * Parcours. Le serveur DÉDUIT l'état de la messagerie (`premier_mail_etats`) ;
+ * ici, seulement sa lecture. */
+export type PremierMail = {
+  statut: 'recu' | 'parti' | 'revenu' | 'echec' | 'jamais' | 'sans_adresse'
+  /** 1er envoi réussi (parti / reçu / revenu) ou dernier échec. */
+  at?: string
+  par?: string
+  sujet?: string
+  /** Nombre d'e-mails partis à cette adresse (ou d'échecs). */
+  n?: number
+  dernier?: string
+  /** Preuve de réception, postérieure au 1er envoi. */
+  preuve?: { type: 'formulaire' | 'reponse' | 'lien'; at: string }
+  /** Rebond : arrivé le…, raison donnée par le serveur. Échec : sa raison. */
+  revenuAt?: string
+  motif?: string
+  /** « Jamais » à CETTE adresse, mais parti à une ancienne (corrigée depuis). */
+  ancienne?: string
+}
+/** Importé en silence (historique Meta, fichier) : aucun accusé n'est parti. */
+export const importeEnSilence = (c: Candidate): boolean => (c.notes ?? []).some((n) => /Importé depuis /.test(n.text))
+/**
+ * « Rien reçu » : un dossier OUVERT, encore à la 1re étape, qui a une adresse
+ * et à qui rien n'est jamais parti (ou seulement des échecs). C'est la cible
+ * de l'envoi groupé du 1er e-mail. Les étapes suivantes n'en sont pas : le
+ * premier contact a eu lieu autrement, et l'accusé « Dossier reçu » y serait
+ * faux.
+ */
+export const rienRecu = (c: Candidate): boolean =>
+  !c.closed && !c.autoArchived && c.stageIdx === 0 && !!(c.email ?? '').trim()
+  && (c.premierMail?.statut === 'jamais' || c.premierMail?.statut === 'echec')
+/** Son dernier e-mail est revenu (adresse refusée) — à corriger, à toute étape. */
+export const mailRevenu = (c: Candidate): boolean => !c.closed && !c.autoArchived && c.premierMail?.statut === 'revenu'
+
 /* --- À traiter --------------------------------------------------------------
  * Ce qui attend un geste du consultant, et pourquoi. C'était le panneau
  * « Actions requises » de l'Accueil ; l'Accueil retiré (« il ne sert à
- * rien »), la file devient le premier filtre du Parcours. Quatre motifs,
+ * rien »), la file devient le premier filtre du Parcours. Des motifs
  * déduits, jamais saisis : pas de croix pour écarter un dossier, il sort
  * d'ici par le geste qu'il attend (appel, note, e-mail, étape, rappel, arrêt).
  *
@@ -669,10 +709,11 @@ export const ilYa = (t: number, now = Date.now()): string => {
  * aucun rappel ouvert, et un rappel échu dit déjà qu'il faut ouvrir la fiche
  * — y ajouter « bloqué » ne changerait rien au geste.
  */
-export type MotifATraiter = 'nouveau' | 'sms' | 'rappel' | 'bloque' | 'sans_email'
+export type MotifATraiter = 'nouveau' | 'sms' | 'revenu' | 'rien_recu' | 'rappel' | 'bloque' | 'sans_email'
 /** L'ordre de la file : celui qui attend un premier appel d'abord, puis celui
- *  qui vient de répondre par SMS (maquette validée, oct. 2026). */
-export const RANG_A_TRAITER: Record<MotifATraiter, number> = { nouveau: 0, sms: 1, rappel: 2, bloque: 3, sans_email: 4 }
+ *  qui vient de répondre par SMS (maquette validée, oct. 2026), puis le
+ *  premier e-mail revenu ou jamais parti (maquette B, oct. 2026). */
+export const RANG_A_TRAITER: Record<MotifATraiter, number> = { nouveau: 0, sms: 1, revenu: 2, rien_recu: 3, rappel: 4, bloque: 5, sans_email: 6 }
 /** Fin de la journée en cours : un rappel du jour est à traiter dès le matin. */
 const finDuJour = (now: number): number => { const d = new Date(now); d.setHours(23, 59, 59, 999); return d.getTime() }
 /** Le rappel ouvert qui tombe le plus tôt — échu, ou dû avant ce soir ? */
@@ -688,6 +729,10 @@ export function motifATraiter(c: Candidate, stages: Stage[], rappel: { dueAt: st
   if (estNouveauLead(c, !!rappel, now)) return 'nouveau'
   // Il a répondu par SMS et personne n'a encore ouvert sa fiche.
   if ((c.smsNonLu?.n ?? 0) > 0) return 'sms'
+  // Le premier e-mail : revenu (adresse refusée), ou jamais parti — le dossier
+  // sort d'ici quand il part (envoi groupé, e-mail d'étape, message libre).
+  if (mailRevenu(c)) return 'revenu'
+  if (rienRecu(c)) return 'rien_recu'
   if (rappelEchu(rappel, now)) return 'rappel'
   if (c.waiting && stages[clamp(c.stageIdx, stages.length)]?.blocking) return 'bloque'
   if (!(c.email ?? '').trim()) return 'sans_email'

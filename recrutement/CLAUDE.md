@@ -30,7 +30,8 @@
   plus : encore à la 1re étape, arrivé (`lead_at`, sinon `created_at`) depuis
   moins de `NOUVEAU_DOSSIER_JOURS` (7), OU encodé depuis moins de 24 h (l'ancien
   point vert). `premierMailAt` = `read_state` (MIN `crm_messages.created_at`,
-  sortant, e-mail, statut `envoye`/`sent`, par NOM ; lu, jamais écrit) ; le CRM
+  sortant, e-mail, statut `envoye`/`sent`, par NOM ou à son ADRESSE —
+  `premier_mail_etats` ; lu, jamais écrit) ; le CRM
   le pose aussi lui-même dès qu'un e-mail d'étape ou un message libre part
   (`marquerMailParti`) — l'envoi n'avance pas la révision de l'état. Ce n'est
   pas le motif « À appeler » de « À traiter ».
@@ -50,7 +51,7 @@
   fixe de 96 px) et ses formulaires tout juste remplis « 📝 N » (vert, 56 px),
   vides sinon (props `estNouveau` / `formulaireNouveau` de `ListeParcours`) ;
   le badge de lieu du filtre porte un « +N » abricot avant son compteur
-  (« Tous les lieux » compris). Sous 900 px l'en-tête passe en texte court
+  (« Tous les lieux » compris). Sous 1000 px l'en-tête passe en texte court
   (`.crm-pl-long` / `.crm-pl-court` : « +3 », « ✉ 3 »).
 - Colonne `crm_candidates.stage_changed_at` (DATETIME NULL, auto-migration dans
   `ensure_crm_marketing_schema`), aller-retour via `read_state`/`write_state`.
@@ -275,9 +276,12 @@
   ouverts (ni clos ni auto-archivés) ayant au moins un motif, **déduit,
   jamais saisi** (`motifATraiter`, `data.ts`) : **À appeler** (nouveau lead,
   `estNouveauLead` ; badge « À appeler ») · **💬 Réponse SMS** (réponse SMS
-  non lue, `smsNonLu` — voir « Réponses SMS ») · **Rappel échu** (rappel ouvert dû avant ce soir) ·
+  non lue, `smsNonLu` — voir « Réponses SMS ») · **Mail revenu** / **Rien
+  reçu** (premier e-mail revenu ou jamais parti — voir « Premier e-mail de
+  contact ») · **Rappel échu** (rappel ouvert dû avant ce soir) ·
   **Bloqué** (`waiting` sur une étape bloquante) · **Sans e-mail**. Ordre fixe,
-  quel que soit le tri : nouveaux (le plus ancien d'abord), rappels (le plus
+  quel que soit le tri : nouveaux (le plus ancien d'abord), réponses SMS,
+  e-mails revenus, premiers e-mails jamais partis, rappels (le plus
   en retard d'abord), blocages, sans e-mail — les boutons de tri y cèdent la
   place à cette phrase. Lieu, recherche et « ✉ Écrire à ces N » y marchent
   comme ailleurs. Pas de croix : un dossier en sort par le geste qu'il attend
@@ -297,7 +301,7 @@
 - **Badges de la ligne = rectangles aux coins arrondis** (client, oct. 2026),
   hauteur 20 px, largeur de leur colonne (`BADGE_LIGNE`) ; les filtres
   (périmètres, tri, lieux), le compteur d'une section et les bandes de phase
-  aussi (coins de 9 / 6 / 4 px). Sous 900 px une case de badge VIDE est masquée
+  aussi (coins de 9 / 6 / 4 px). Sous 1000 px une case de badge VIDE est masquée
   (`.crm-pl-vide`) : la ligne repliée ne garde pas de trou.
 - **Badge « Formulaire »** (colonne 80 px, client : « un badge si un nouveau
   formulaire a été rempli », puis « je dois pouvoir voir s'ils ont répondu au
@@ -317,7 +321,8 @@
   formulaire, `at` (dernière réponse) et `nom` (`listAnsweredForms` → `Map`,
   clé « email|formId »).
 - **Badge de motif** sur CHAQUE ligne du Parcours, tous périmètres : UN badge
-  (À appeler > Rappel échu > Bloqué > Sans e-mail ; « À appeler » s'appelait
+  (À appeler > Réponse SMS > Mail revenu > Rien reçu > Rappel échu > Bloqué >
+  Sans e-mail ; « À appeler » s'appelait
   « Nouveau » — le mot est passé au badge abricot) dans sa colonne de 84 px
   (`MOTIF_COL`, `flex: '0 0 auto'`) entre le nom et la pastille de
   questionnaire, vide quand il n'y a rien — les lignes restent alignées. Un
@@ -332,7 +337,8 @@
   sélection rapide en badges au-dessus »). Avant : une carte haute par
   candidat (bande de phase + 14 pastilles + phrase), six dossiers par écran.
   Colonnes FIXES : nom (sous-titre : origine d'un nouveau lead, motif d'arrêt,
-  sinon le lieu saisi) · à faire 84 · formulaire 80 · fraîcheur 70 · étape
+  sinon le lieu saisi) · à faire 84 · **1er e-mail 84** (voir « Premier
+  e-mail de contact ») · formulaire 80 · fraîcheur 70 · étape
   (badge « 3/14 » à la couleur de la phase + nom) · **parcours 252 = la
   GRILLE DU LIEU** (voir « La feuille du parcours » ; `Grille`, `GrilleTete`) :
   une case par étape — ✓ vert franchie · ruby en cours · vide à venir · ✕ là
@@ -359,10 +365,14 @@
   (`localStorage` `atelierby.crm.parcoursRangement`) ; la phrase sous le titre
   le dit.
   **« À traiter » n'a pas de sections** : c'est une file, l'ordre des motifs
-  passe avant le lieu. Sous 900 px (`.crm-pl-*`, `styles.css`) : en-tête de
-  colonnes masqué, ligne repliée — nom, motif, questionnaire, fraîcheur en
-  haut ; étape, immobile, rappel dessous ; les trois phases en dernier, pleine
-  largeur.
+  passe avant le lieu. Le Parcours est plus large que les autres écrans
+  (`LARGEUR_PARCOURS` = 1240 px, en-tête compris) depuis la colonne « 1er
+  e-mail ». Entre 1000 et 1200 px la ligne se COMPACTE (écarts 10 px, grille
+  196 px, nom de l'étape au survol du badge « 3/14 », `.crm-pl-etnom`) ; sous
+  1000 px (`.crm-pl-*`, `styles.css` ; 900 avant cette colonne) : en-tête de
+  colonnes masqué, ligne repliée — nom, motif, 1er e-mail, questionnaire,
+  fraîcheur en haut ; étape, immobile, rappel dessous ; les trois phases en
+  dernier, pleine largeur.
 - **Emplacements** = un onglet, deux vues (`VuesLieux`) : « Carte des
   emplacements » (vue `locations`, ex-« Candidats par emplacement ») et « Gérer
   les emplacements » (vue `emplacements`).
@@ -892,6 +902,74 @@
 - « Leads sans réponse » : ne compte comme réponse qu'un message entrant
   POSTÉRIEUR au premier e-mail (+60 s) ; et un dossier n'est clôturé qu'après
   avoir effectivement reçu sa relance.
+
+## Premier e-mail de contact — qui l'a reçu, qui ne l'a pas reçu
+
+- Client, oct. 2026 : « je ne sais pas qui a reçu le premier et qui ne l'a
+  pas reçu ». Trois maquettes ; retenue : **B (colonne sur chaque ligne du
+  Parcours) avec l'envoi groupé de A**. En production à ce moment-là : 102
+  dossiers ouverts, 30 jamais contactés (28 leads Facebook importés en
+  silence), 5 rebonds non lus dans la boîte de l'équipe.
+- **État DÉDUIT, jamais saisi** : `premier_mail_etats()` (`app/crm/api/
+  index.php`), lu par `read_state` → `premierMail` (lecture seule) ; même
+  calcul pour `premierMailAt` (1er e-mail parti par son NOM ou à son
+  ADRESSE). Un message compte pour la fiche par le nom ou par l'adresse ; un
+  e-mail parti à une ANCIENNE adresse ne compte pas pour la nouvelle
+  (« jamais », `ancienne`). Statuts : **📝 Reçu** = preuve APRÈS le 1er envoi
+  (questionnaire rempli · réponse par e-mail +60 s, hors message de la page
+  franchise et rebonds · **lien du questionnaire ouvert**) · **✓ jj/mm** =
+  parti, pas encore de signe · **↩ Revenu** = un rebond pour cette adresse
+  arrivé après le DERNIER envoi, sans preuve ultérieure · **✗ Échec** =
+  seulement des échecs (brouillon = e-mail non connecté) · **✉ Jamais** ·
+  **Sans adresse**. Pas de pixel « ouvert » (faux « lu » de Gmail/Apple,
+  traceur RGPD) — c'est dit dans la maquette validée.
+- **Lien ouvert** : `crm_form_tokens.opened_at` (créée par
+  `ensure_forms_schema`), posée à la PREMIÈRE ouverture par les deux pages
+  publiques (`GET /public/form` du CRM et de l'espace candidat).
+- **Rebonds** : `rebonds_rattacher()` lit chaque e-mail entrant qui en a la
+  forme (`REBOND_SQL` : mailer-daemon, postmaster, « Undelivered », « Non
+  remis »…) UNE fois — étiquette `tags = 'Rebond'` (ou `'Retard'` pour un
+  « Delay », qui n'est pas un échec), adresse refusée dans `to_addr`, raison
+  du serveur dans `error` (`rebond_lire` : Final-Recipient, Diagnostic-Code,
+  « 550 5.1.1 … », « Address not found »), et la FICHE qui porte cette
+  adresse dans `prospect` (il apparaît dans son Fil). Appelée par la relève
+  IMAP (texte BRUT du rebond, partie delivery-status comprise) et par
+  `read_state` avant la lecture des compteurs (rebonds relevés avant la
+  règle) ; un rebond rattaché fait avancer `state_seen`. Un rebond compte
+  comme « signe de vie » pour « Leads sans réponse » (pas de relance vers une
+  adresse refusée, pas de clôture dans le doute).
+- **Parcours** : colonne FIXE « 1er e-mail » de 84 px après « À faire »
+  (`PremierMailBadge`, `App.tsx` ; info-bulle : sujet, date, auteur, preuve,
+  raison du rebond). Motifs de « À traiter » (`data.ts`) : **Mail revenu**
+  (`mailRevenu` : dossier ouvert, toute étape) et **Rien reçu** (`rienRecu` :
+  ouvert, ENCORE À LA 1re ÉTAPE, adresse, jamais/échec — aux étapes
+  suivantes le premier contact a eu lieu autrement et l'accusé serait faux) ;
+  un nouveau lead garde « À appeler ». **Bandeau rouge** en tête du Parcours
+  tant qu'il en reste (obéit au filtre de lieu ; « dont N importés de
+  Facebook en silence » = note « Importé depuis », `importeEnSilence`) :
+  « Voir les N » = « À traiter » + puce « Seulement : 1er e-mail jamais parti
+  ou revenu ✕ » (`filtreMail`, retirée par tout changement de périmètre) ;
+  « ✉ Envoyer aux N — aperçu d'abord ». Fiche : la case « mail » de l'étape 1
+  dit « ↩ revenu le … — adresse refusée » au lieu de cochée.
+- **Envoi groupé** (`PremierMailGroupe.tsx`, z-index 250) : liste FIGÉE à
+  l'ouverture, cases (cochées sauf langue sans traduction — décochée et
+  NOMMÉE), colonnes fixes (case · nom · langue · état), et l'e-mail de CHAQUE
+  candidat tel qu'il partira (`GET /accuse/apercu?email=` → API franchise :
+  rien n'est créé, lien d'exemple), annexes ouvrables. Envoi par lots de 5 :
+  `POST /premier-mail/envoyer` (CRM) → `POST /accuse/envoyer` (API franchise,
+  `X-Sync-Token`, 10 au plus) → **`fl_premier_mail()`** = le MÊME e-mail que
+  l'accusé automatique (`fl_accuse_composer` : sa langue, annexes de sa
+  langue, lien nominatif de son questionnaire), journalisé dans son fil au nom
+  du consultant (`lead_log` : `par`, étiquettes « <étape 1> » + « Envoi
+  groupé »). Refus nommés : `deja` (un e-mail est déjà parti à CETTE adresse
+  — double clic, autre onglet), `non_traduit` (pas de français en silence),
+  `arrete`, `introuvable`, `adresse_invalide`, `sans_smtp`. Un compte espace
+  candidat n'est ouvert que si le modèle cite `{acces_portail}`/`{mdp}`
+  (`fl_compte_creer`, aussi utilisé par `fl_enregistrer_lead`), retiré si
+  l'envoi échoue. Un envoi fait avancer `state_seen` ; le CRM met la colonne
+  à jour tout de suite puis relit (`marquerMailParti` en fait autant pour un
+  e-mail envoyé depuis la fiche, « Revenu » compris).
+- Diagnostic des données : rebonds rangés / rattachés, liens ouverts.
 
 ## Langue du candidat (FR · NL · EN) — tout contact dans SA langue
 

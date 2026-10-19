@@ -16,11 +16,13 @@
  *
  * « À traiter » n'est PAS rangé par lieu : c'est une file de travail, son ordre
  * (nouveaux, rappels, blocages, e-mails manquants) passe avant le lieu.
- * Colonnes de largeur FIXE (règle client) : à faire 84 · formulaire 80 ·
- * fraîcheur 70 · étape 46 · parcours 252 · immobile 56 · rappel 118. Les
+ * Colonnes de largeur FIXE (règle client) : à faire 84 · 1er e-mail 84 ·
+ * formulaire 80 · fraîcheur 70 · étape 46 · parcours 252 · immobile 56 ·
+ * rappel 118. Les
  * badges sont des rectangles aux coins arrondis (client, oct. 2026), de la
  * largeur de leur colonne.
- * Sous 900 px la ligne se replie (`.crm-pl-*`, styles.css).
+ * Sous 1000 px la ligne se replie ; entre 1000 et 1200 px elle se compacte
+ * (`.crm-pl-*`, styles.css).
  */
 import { useState } from 'react'
 import type { Candidate, MotifATraiter, Phase, Stage } from './data'
@@ -49,6 +51,8 @@ type Props = {
   onEcrire: (titre: string, fiches: Candidate[]) => void
   /** Badge « À traiter » (colonne de 84 px), vide sans motif. */
   motif: (l: LigneParcours) => React.ReactNode
+  /** Badge « 1er e-mail » (84 px) : 📝 Reçu · ✓ date · ↩ Revenu · ✗ Échec · ✉ Jamais. */
+  mail: (c: Candidate) => React.ReactNode
   /** Badge « Formulaire » (80 px) : 📝 Nouveau · ✓ Rempli · En attente. */
   quest: (c: Candidate) => React.ReactNode
   /** Badge de fraîcheur (70 px) : « Nouveau » en abricot, sinon les jours. */
@@ -179,14 +183,14 @@ function Ligne({ l, p }: { l: LigneParcours; p: Props }) {
         <span style={{ display: 'block', fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.closed ? MUT : INK }}>{c.name}</span>
         <span style={{ display: 'block', fontSize: 11, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.sousTitre(l)}</span>
       </span>
-      {/* Colonne vide : présente (alignement) sauf sous 900 px, où la ligne se
+      {/* Colonne vide : présente (alignement) sauf sous 1000 px, où la ligne se
           replie et une case vide décalerait les badges suivants. */}
-      {([[p.motif(l), 84], [p.quest(c), 80], [p.fresh(c), 70]] as const).map(([b, w], k) => (
+      {([[p.motif(l), 84], [p.mail(c), 84], [p.quest(c), 80], [p.fresh(c), 70]] as const).map(([b, w], k) => (
         <span key={k} className={b ? undefined : 'crm-pl-vide'} style={{ flex: '0 0 auto', width: w, display: 'inline-flex', justifyContent: 'center' }}>{b}</span>
       ))}
       <span className="crm-pl-etape" style={{ flex: '1 1 190px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ flex: '0 0 auto', width: 46, textAlign: 'center', fontSize: 11, fontWeight: 700, background: col, color: phaseInk(col), borderRadius: 6, padding: '3px 0' }}>{i + 1}/{N}</span>
-        <span style={{ fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.stages[i]?.name}</span>
+        <span title={`Étape ${i + 1} · ${p.stages[i]?.name ?? ''}`} style={{ flex: '0 0 auto', width: 46, textAlign: 'center', fontSize: 11, fontWeight: 700, background: col, color: phaseInk(col), borderRadius: 6, padding: '3px 0' }}>{i + 1}/{N}</span>
+        <span className="crm-pl-etnom" style={{ fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.stages[i]?.name}</span>
       </span>
       <span className="crm-pl-barre" style={{ flex: '0 0 auto', width: 252 }}>
         <Grille c={c} stages={p.stages} phases={p.phases} />
@@ -210,11 +214,12 @@ export function ListeParcours(p: Props) {
     <div className="crm-pl-tete" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 16px', background: '#FBF9F5' }}>
       <span style={{ ...th, flex: '1 1 180px' }}>Candidat</span>
       <span style={{ ...th, width: 84, textAlign: 'center' }}>À faire</span>
+      <span style={{ ...th, width: 84, textAlign: 'center', letterSpacing: '.06em' }}>1er e-mail</span>
       <span style={{ ...th, width: 80, textAlign: 'center' }}>Formulaire</span>
       <span style={{ ...th, width: 70, textAlign: 'center' }}>Fraîcheur</span>
-      <span style={{ ...th, flex: '1 1 190px' }}>Étape</span>
-      <span style={{ ...th, width: 252 }}><GrilleTete stages={p.stages} phases={p.phases} /></span>
-      <span style={{ ...th, width: 56, textAlign: 'right' }}>Immobile</span>
+      <span className="crm-pl-etape" style={{ ...th, flex: '1 1 190px' }}>Étape</span>
+      <span className="crm-pl-barre" style={{ ...th, width: 252 }}><GrilleTete stages={p.stages} phases={p.phases} /></span>
+      <span className="crm-pl-imm" style={{ ...th, width: 56, textAlign: 'right' }}>Immobile</span>
       <span style={{ ...th, width: 118, textAlign: 'right' }}>Rappel</span>
     </div>
   )
@@ -311,9 +316,9 @@ export function ListeParcours(p: Props) {
               {ouvert && !seul && (
                 <div className="crm-pl-gtete" aria-hidden style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '6px 16px 5px', borderTop: `1px solid ${LIGNE}`, background: '#FDFCFA' }}>
                   <span style={{ flex: '1 1 180px' }} />
-                  <span style={{ flex: '0 0 auto', width: 84 + 80 + 70 + 28 }} />
-                  <span style={{ flex: '1 1 190px' }} />
-                  <span style={{ flex: '0 0 auto', width: 252 }}><GrilleTete stages={p.stages} phases={p.phases} /></span>
+                  <span className="crm-pl-gbadges" style={{ flex: '0 0 auto', width: 84 + 84 + 80 + 70 + 42 }} />
+                  <span className="crm-pl-etape" style={{ flex: '1 1 190px' }} />
+                  <span className="crm-pl-barre" style={{ flex: '0 0 auto', width: 252 }}><GrilleTete stages={p.stages} phases={p.phases} /></span>
                   <span style={{ flex: '0 0 auto', width: 56 + 118 + 14 }} />
                 </div>
               )}

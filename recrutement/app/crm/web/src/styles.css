@@ -175,8 +175,9 @@ button, input, select, textarea { font-family: inherit; }
    colonnes disparaît et la ligne se replie : nom, motif, questionnaire et
    fraîcheur en haut (toujours dans leurs colonnes fixes, donc alignés d'une
    ligne à l'autre) ; l'étape, l'immobilité et le rappel dessous ; les trois
-   phases en dernier, pleine largeur (client : « je dois voir les 3 »). */
-@media (max-width: 900px) {
+   phases en dernier, pleine largeur (client : « je dois voir les 3 »).
+   (900 px avant la colonne « 1er e-mail ».) */
+@media (max-width: 1000px) {
   .crm-pl-tete { display: none !important; }
   .crm-pl-gtete { display: none !important; }
   .crm-pl-sqn { display: inline; }
@@ -195,6 +196,18 @@ button, input, select, textarea { font-family: inherit; }
 }
 @media (max-width: 640px) {
   .crm-pl-gbarre { display: none !important; }
+}
+/* Entre 1000 et 1200 px (portable) : la colonne « 1er e-mail » (oct. 2026)
+   ne laissait plus que trois lettres au nom. Ligne compacte : écarts de
+   10 px, grille de 196 px (cases de 12 px), nom de l'étape au survol du
+   badge « 3/14 » — le candidat garde sa place. */
+@media (min-width: 1001px) and (max-width: 1199px) {
+  .crm-pl-row, .crm-pl-tete, .crm-pl-gtete { gap: 10px !important; }
+  .crm-pl-barre { width: 196px !important; }
+  .crm-pl-etape { flex: 0 0 46px !important; }
+  .crm-pl-etnom { display: none !important; }
+  .crm-pl-imm { width: 44px !important; }
+  .crm-pl-gbadges { width: 348px !important; }
 }
 /* Paramètres → Étapes : « qui s'en occupe » en colonne fixe sur ordinateur,
    parmi les pastilles de la carte sur téléphone (la colonne y prendrait la
