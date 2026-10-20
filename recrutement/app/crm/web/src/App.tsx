@@ -43,7 +43,7 @@ import FormFillModal from './FormFill'
 import ApercuAccuse from './ApercuAccuse'
 import PremierMailGroupe from './PremierMailGroupe'
 import { NavLaterale, type EntreeNav } from './Navigation'
-import { VueCandidats, VueEnsemble, type LigneCand, type Portee, type ProchainGeste, type ResumeLieu } from './VueCandidats'
+import { VueCandidats, VueEnsemble, type LigneCand, type Portee, type ResumeLieu } from './VueCandidats'
 import { VueLieux, type LieuVue } from './VueLieux'
 import { VueEtape, type DossierEtape } from './VueEtape'
 import { VueNouveaux } from './VueNouveaux'
@@ -2217,57 +2217,6 @@ export default function App() {
     return [...m.values()].sort((a, b) => groupe(a) - groupe(b) || best(b) - best(a) || b.ouverts.length - a.ouverts.length || a.label.localeCompare(b.label, 'fr'))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.candidates, s.opportunities, s.stages, motifs, campaigns, implList, horloge])
-  /** Le motif « À traiter » en clair, pour la liste du milieu et les lieux. */
-  const motifTexte = (l: LigneCand): { label: string; fg: string } | null => {
-    if (!l.motif) return null
-    const b = MOTIF_BADGE[l.motif]
-    const fg = b.bg === '#9B2C2C' ? '#9B2C2C' : b.fg
-    if (l.motif === 'rappel') {
-      const r = prochainRappel.get(l.c.name)
-      const du = r ? new Date(r.dueAt.replace(' ', 'T')) : null
-      if (du && du.getTime() >= horloge) return { label: `Rappel ${du.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}`, fg }
-    }
-    return { label: b.label, fg }
-  }
-  /** La 2e ligne de chaque candidat : CE QU'IL FAUT FAIRE, en clair — le motif
-   *  « À traiter » s'il y en a un, sinon le prochain rappel, sinon « Rien de
-   *  prévu » (en orange au-delà de 14 jours sans mouvement : il ne reviendra
-   *  pas de lui-même). */
-  const gesteLigne = (l: LigneCand): ProchainGeste => {
-    const { c, motif } = l
-    const r = prochainRappel.get(c.name)
-    const du = r ? new Date(r.dueAt.replace(' ', 'T')) : null
-    const raison = (r?.reason ?? '').trim()
-    const heure = (d: Date) => d.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })
-    switch (motif) {
-      // Court : l'essentiel doit tenir avant la coupure de la ligne.
-      case 'nouveau': return { texte: `Appeler · nouveau lead (${ilYa(arriveeLead(c), horloge).replace(/^il y a /, '')})`, ton: 'urgent' }
-      case 'sms': return { texte: `Lire sa réponse SMS : « ${c.smsNonLu?.texte ?? ''} »`, ton: 'urgent' }
-      case 'revenu': return { texte: "Corriger l'adresse (e-mail revenu)", ton: 'urgent' }
-      case 'rien_recu': return { texte: 'Envoyer le 1er e-mail (rien reçu)', ton: 'urgent' }
-      case 'rappel': return { texte: `${du && du.getTime() >= horloge ? `Rappel à ${heure(du)}` : 'Rappel en retard'}${raison ? ` : ${raison}` : ''}`, ton: 'urgent' }
-      case 'bloque': return { texte: `Bloqué : pièce manquante (« ${s.stages[clamp(c.stageIdx, s.stages.length)]?.name ?? ''} »)`, ton: 'urgent' }
-      case 'sans_email': return { texte: 'Demander son adresse e-mail', ton: 'urgent' }
-    }
-    if (c.closed) return { texte: ouLigne(c, s.stages), ton: 'calme' }
-    if (c.autoArchived) return { texte: 'Archivé automatiquement (sans nouvelles)', ton: 'calme' }
-    if (du) return { texte: `Rappel ${du.toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' })} ${heure(du)}${raison ? ` : ${raison}` : ''}`, ton: 'prevu' }
-    const t = bouge(c)
-    const j = t ? Math.max(0, Math.floor((horloge - t) / 86400000)) : null
-    return { texte: `Rien de prévu${j == null ? '' : j === 0 ? " · a bougé aujourd'hui" : j === 1 ? ' · a bougé hier' : ` · ${j} j sans mouvement`}`, ton: j != null && j >= 14 ? 'attente' : 'calme' }
-  }
-  /** Onglet « Nouveaux » : le geste du premier e-mail, et depuis quand il attend. */
-  const gesteNouveau = (l: LigneCand): ProchainGeste => {
-    const { c } = l
-    const depuis = arriveeDossier(c) ? ` · ${ilYa(arriveeDossier(c), horloge).replace(/^il y a /, '')}` : ''
-    switch (groupeNouveau(c)) {
-      // Court : l'essentiel tient avant la coupure (« · 9 jours » = depuis l'arrivée).
-      case 'envoyer': return { texte: `${c.premierMail?.statut === 'echec' ? 'Renvoyer le 1er e-mail (échec)' : 'Envoyer le 1er e-mail'}${depuis}`, ton: 'urgent' }
-      case 'revenu': return { texte: "Corriger l'adresse (e-mail revenu)", ton: 'urgent' }
-      case 'adresse': return { texte: `Demander son adresse e-mail${depuis}`, ton: 'attente' }
-      default: return gesteLigne(l)
-    }
-  }
   /** Le lieu, court : « Tubize » plutôt que « Tubize — Rue de Mons 12 ». */
   const lieuCourt = (c: Candidate): string => {
     const { k, label } = lieuDe(c)
@@ -3027,7 +2976,6 @@ export default function App() {
                 bandeau={portee !== 'nouveaux' && (rien.length || revenus) ? { rien: rien.length, revenus, onVoir: () => { setPortee('atraiter'); setFiltreMail(true) }, onEnvoyer: () => setPremierGroupe(rien) } : null}
                 barreNouveaux={portee === 'nouveaux' ? { envoyer: rien.length, onEnvoyer: () => setPremierGroupe(rien) } : null}
                 filtreMail={portee === 'atraiter' && filtreMail} onFiltreMail={setFiltreMail}
-                geste={portee === 'nouveaux' ? gesteNouveau : gesteLigne}
                 lieuCourt={lieuCourt}
                 estNouveau={(c) => estNouveauDossier(c, horloge)}
                 detailFiche={ficheInline && wizCand != null}
@@ -3074,7 +3022,7 @@ export default function App() {
                   )
                 })() : (
                   <VueEnsemble stages={s.stages} phases={phases} parEtape={parEtape} lieux={resume}
-                    urgents={urgents.slice(0, 5).map((l) => ({ idx: l.idx, nom: l.c.name, geste: gesteLigne(l), lieu: lieuCourt(l.c) }))}
+                    urgents={urgents.slice(0, 5).map((l) => ({ idx: l.idx, nom: l.c.name, lieu: lieuCourt(l.c) }))}
                     totalUrgents={urgents.length}
                     onOuvrir={(i) => ouvrirParcours(i)}
                     onVoirUrgents={() => setPortee('atraiter')}
@@ -3114,7 +3062,6 @@ export default function App() {
               onFichiers={(id) => { setProjetSel(id); aller('fichiers') }}
               onCampagnes={() => allerReglages('general')}
               geste={gesteDe}
-              motif={motifTexte}
               vivant={(c) => estVivant(c, prochainRappel.has(c.name))}
             />
           )}

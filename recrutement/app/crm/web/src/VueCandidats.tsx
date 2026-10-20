@@ -24,9 +24,6 @@ const LIGNE = 'rgba(35,34,32,.1)'
 export type LigneCand = { c: Candidate; idx: number; motif: MotifATraiter | null }
 export type Portee = 'atraiter' | 'nouveaux' | 'vivants' | 'dormants' | 'tous' | 'arretes'
 export type ResumeLieu = { k: string; label: string; n: number; meilleur: number | null; aFaire: number }
-/** Ce qu'il faut faire avec ce dossier, en clair — la 2e ligne de chaque candidat. */
-export type ProchainGeste = { texte: string; ton: 'urgent' | 'prevu' | 'attente' | 'calme' }
-const TON: Record<ProchainGeste['ton'], string> = { urgent: '#9B2C2C', prevu: '#3A3833', attente: '#B4690E', calme: '#8A847C' }
 
 const phaseDe = (i: number, phases: Phase[]): Phase | null => {
   let p: Phase | null = null
@@ -62,9 +59,7 @@ export function VueCandidats(p: {
   /** Onglet « Nouveaux » : l'envoi groupé du 1er e-mail, en tête de la liste. */
   barreNouveaux: { envoyer: number; onEnvoyer: () => void } | null
   filtreMail: boolean; onFiltreMail: (v: boolean) => void
-  /** Le prochain geste, en clair (« Appeler — nouveau lead », « Rappel jeu. 10:00 : … »). */
-  geste: (l: LigneCand) => ProchainGeste
-  /** Le lieu, court (« Tubize »). */
+  /** Le lieu, court (« Tubize ») — seule 2e ligne de chaque candidat. */
   lieuCourt: (c: Candidate) => string
   estNouveau: (c: Candidate) => boolean
   detail: React.ReactNode
@@ -97,7 +92,7 @@ export function VueCandidats(p: {
           </div>
           {aide && (
             <div style={{ background: '#FBF9F5', border: `1px solid ${LIGNE}`, borderRadius: 10, padding: '10px 12px', marginBottom: 10, fontSize: '12px', lineHeight: 1.55, color: '#3A3833' }}>
-              <b>Chaque ligne</b> : le candidat, puis <b>ce qu'il faut faire</b> — <span style={{ color: TON.urgent, fontWeight: 700 }}>en rouge</span> s'il attend un geste de votre part, <span style={{ color: TON.attente, fontWeight: 700 }}>en orange</span> s'il n'a rien de prévu depuis longtemps — et son lieu.<br />
+              <b>Chaque ligne</b> : le candidat et son lieu ; ce qu'il attend se lit sur sa fiche.<br />
               <b>À droite</b> : son étape (« 3/14 »), à la couleur de la phase (Précontrat, Contrat, Formation). <span style={{ background: '#E38A3C', color: '#fff', borderRadius: 4, padding: '0 5px', fontWeight: 800, fontSize: '10.5px' }}>Nouveau</span> : arrivé il y a moins de 7 jours, aucun e-mail encore parti.<br />
               <b>À traiter</b> : ceux qui attendent un geste. <b>En cours</b> : tous les autres dossiers vivants, le plus avancé en haut.<br />
               <b style={{ color: OR }}>✦ Nouveaux</b> (menu) : les dossiers de la 1re étape que le premier e-mail n'a pas encore atteints — à envoyer, revenu, ou sans adresse.
@@ -173,7 +168,6 @@ export function VueCandidats(p: {
             const gr = groupeDe(c)
             const sep = groupes && gr !== derniere
             derniere = gr
-            const g = p.geste(l)
             const lieu = p.lieuCourt(c)
             const on = p.selection === l.idx
             return (
@@ -184,9 +178,7 @@ export function VueCandidats(p: {
                   <span style={{ width: 32, height: 32, borderRadius: '50%', background: on ? '#8D1D2C' : '#EFEAE3', color: on ? '#fff' : '#5C5950', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 800, flex: '0 0 auto' }}>{initialesDe(c.name)}</span>
                   <span style={{ flex: '1 1 auto', minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: '13px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.closed ? MUT : '#232220' }}>{c.name}</span>
-                    <span title={`${g.texte}${lieu ? ' · ' + lieu : ''}`} style={{ display: 'block', fontSize: '11.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: MUT }}>
-                      <span style={{ color: TON[g.ton], fontWeight: g.ton === 'calme' ? 500 : 700 }}>{g.ton === 'urgent' ? '→ ' : ''}{g.texte}</span>{lieu ? ` · ${lieu}` : ''}
-                    </span>
+                    <span title={lieu} style={{ display: 'block', fontSize: '11.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: MUT }}>{lieu}</span>
                   </span>
                   {/* Colonne FIXE : l'étape, et « Nouveau » dessous (règle client : badges alignés). */}
                   <span style={{ flex: '0 0 auto', width: 50, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
@@ -213,7 +205,7 @@ export function VueCandidats(p: {
 export function VueEnsemble({ stages, phases, parEtape, lieux, onEtape, onLieu, onTousLieux, urgents, totalUrgents, onOuvrir, onVoirUrgents }: {
   stages: Stage[]; phases: Phase[]
   /** « Commencer ici » : les premiers dossiers de « À traiter », dans son ordre. */
-  urgents: { idx: number; nom: string; geste: ProchainGeste; lieu: string }[]
+  urgents: { idx: number; nom: string; lieu: string }[]
   totalUrgents: number
   onOuvrir: (idx: number) => void
   onVoirUrgents: () => void
@@ -245,7 +237,6 @@ export function VueEnsemble({ stages, phases, parEtape, lieux, onEtape, onLieu, 
             <span style={{ width: 18, flex: '0 0 auto', fontSize: '12px', fontWeight: 800, color: '#9B2C2C' }}>{k + 1}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
               <b style={{ fontSize: '13px' }}>{u.nom}</b>{u.lieu && <span style={{ fontSize: '11.5px', color: MUT }}> · {u.lieu}</span>}
-              <span style={{ display: 'block', fontSize: '12px', color: TON[u.geste.ton], fontWeight: 600 }}>{u.geste.texte}</span>
             </span>
             <button type="button" onClick={() => onOuvrir(u.idx)} style={{ flex: '0 0 auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '5px 13px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Ouvrir</button>
           </div>

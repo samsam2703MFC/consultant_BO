@@ -60,7 +60,6 @@ export function VueLieux(p: {
   onCampagnes: () => void
   /** Le geste qu'attend un dossier (texte court), d'après son motif « À traiter ». */
   geste: (l: LigneCand) => string
-  motif: (l: LigneCand) => { label: string; fg: string } | null
   /** Vivant (rappel, étape franchie, mouvement récent) — sinon dormant. */
   vivant: (c: Candidate) => boolean
 }) {
@@ -205,7 +204,6 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
             {L.ouverts.length === 0 && <div style={{ fontSize: '12.5px', color: MUT }}>Aucun dossier en cours{L.arretes ? ` (${L.arretes} arrêté${L.arretes > 1 ? 's' : ''})` : ''}.</div>}
             {L.ouverts.slice(0, 15).map((l, k) => {
               const i = clamp(l.c.stageIdx, N)
-              const m = p.motif(l)
               const col = p.phases.length ? (p.phases.filter((ph) => ph.start <= i).pop()?.color ?? ACCENT) : ACCENT
               return (
                 <button key={l.idx} type="button" onClick={() => p.onOuvrirCandidat(l.idx)}
@@ -213,7 +211,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
                   <span style={{ width: 26, height: 26, borderRadius: '50%', background: col, color: phaseInk(col), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 800, flex: '0 0 auto' }}>{initialesDe(l.c.name)}</span>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <b style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.c.name}</b>
-                    <span style={{ display: 'block', fontSize: '11px', color: m ? m.fg : MUT, fontWeight: m ? 700 : 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m ? m.label : p.stages[i]?.name}</span>
+                    <span style={{ display: 'block', fontSize: '11px', color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.stages[i]?.name}</span>
                   </span>
                   <BadgeEtape i={i} N={N} phases={p.phases} />
                 </button>

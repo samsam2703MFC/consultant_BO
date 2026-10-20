@@ -310,12 +310,15 @@
   liste : `etapeFiltre`, puce « Étape n ✕ ») ET les localisations classées
   par leur candidat le plus avancé (un clic ouvre le lieu) — « les deux ».
 - **Encore plus simple** (client : « encore faciliter la compréhension ») :
-  · chaque ligne dit **ce qu'il faut faire** (`gesteLigne`, `ProchainGeste`) :
-  le motif « À traiter » en phrase courte et en ROUGE (« Appeler · nouveau
-  lead (2 jours) », « Envoyer le 1er e-mail (rien reçu) », « Rappel en retard :
-  … »), sinon le prochain rappel, sinon « Rien de prévu · n j sans mouvement »
-  — en ORANGE dès 14 jours (il ne reviendra pas de lui-même) ; puis le lieu,
-  court (`lieuCourt`). Court : l'essentiel tient avant la coupure ;
+  · sous le nom, **le lieu seul**, court (`lieuCourt`). Les petites phrases
+  de geste (« Rien de prévu · 21 j sans mouvement », « Rappel en retard : … »,
+  « Appeler · nouveau lead… », `gesteLigne`) ont été **retirées** (client,
+  oct. 2026 : « retirer tous les petits textes type rien de prévu, 21 j sans
+  mouvement, rappel en retard… ») — de la liste, de « Commencer ici », de
+  l'onglet Nouveaux et de « Ses candidats » d'un lieu (qui montre le nom de
+  l'étape). Ne pas les remettre : ce qu'attend un dossier se lit sur sa fiche,
+  dans « À traiter » et dans « Pour développer » d'un lieu ; la vue « ⊞
+  Tableau » garde ses colonnes (motif, immobile, rappel) ;
   · avatars NEUTRES : une seule couleur porte un sens sur la ligne, celle de
   l'étape (badge « 3/14 ») ;
   · filtres : deux puces **À traiter · En cours** (les listes qu'on travaille)
@@ -325,7 +328,7 @@
   périmètres), sans paragraphe permanent ;
   · vue d'ensemble : carte **« Commencer ici »** en tête — les 5 premiers
   dossiers de « À traiter » (même ordre, `ordreUrgence`, tous lieux), leur
-  geste et « Ouvrir » ; « ✓ Rien en attente » quand la file est vide.
+  lieu et « Ouvrir » ; « ✓ Rien en attente » quand la file est vide.
 - **« ⊞ Tableau »** : l'ancienne liste du Parcours (`ListeParcours`, colonnes,
   grille du lieu, sections, « Ranger par ») reste à un clic — une autre
   présentation de la MÊME liste, pas une seconde liste ; « ◧ Vue en volets »
@@ -1107,7 +1110,7 @@
   la 1re étape que le premier e-mail n'a pas atteints — `groupeNouveau`
   (`data.ts`) : **à envoyer** (`rienRecu`), **revenu** (adresse à corriger),
   **sans adresse** (à demander) ; séparateurs par groupe, le plus ancien
-  d'abord, ligne « Envoyer le 1er e-mail · 9 jours ». Barre dorée « N sans 1er
+  d'abord, sous le nom, le lieu seul. Barre dorée « N sans 1er
   e-mail — Envoyer, aperçu d'abord » et volet `VueNouveaux.tsx` (une carte par
   groupe, « Ouvrir », envoi groupé = `PremierMailGroupe`). Un dossier en sort
   dès que l'e-mail part. Barre de commande : « Nouveaux ». Le bandeau rouge et
