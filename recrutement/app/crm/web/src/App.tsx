@@ -4133,17 +4133,22 @@ export default function App() {
                       part décochée : c'est cet e-mail-ci qui l'annoncera. */}
                   {rdvManquant && (
                     <div style={{ marginBottom: 11, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                      <span style={{ flex: '1 1 220px', fontSize: '11.5px', color: '#5C5950' }}>L'e-mail annonce un rendez-vous qui n'est pas encore à l'agenda.</span>
-                      <button onClick={() => setRdvForm({
-                        ...rdvPourEtape(p.c, p.stageIdx), prevenir: false,
+                      <span style={{ flex: '1 1 220px', fontSize: '11.5px', color: '#5C5950' }}>L'e-mail annonce un rendez-vous qui n'est pas encore à l'agenda : saisissez son <b>lieu</b>, sa <b>date</b> et son <b>heure</b> — il est mis à l'agenda et l'e-mail est recomposé avec.</span>
+                      <button onClick={() => {
+                        const base = rdvPourEtape(p.c, p.stageIdx)
+                        // L'e-mail cite un lieu : c'est une visite, pas un appel.
+                        const visite = m.vides.includes('rdv_lieu')
+                        setRdvForm({
+                        ...base, cible: visite ? { ...base.cible, type: 'physique' as const } : base.cible, prevenir: false,
                         apres: () => {
                           setStagePreview(null)
                           const cFrais = s.candidates.find((x) => x.name === p.c.name) ?? p.c
                           setTimeout(() => { void sendStageEmail(cFrais, p.stage, p.stageIdx, { origine: p.origine }) }, 350)
                         },
-                      })}
+                      })
+                      }}
                         style={{ flex: '0 0 auto', border: 'none', background: '#1A6629', color: '#fff', borderRadius: 999, padding: '8px 16px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-                        📅 Planifier le rendez-vous
+                        📅 Saisir lieu, date et heure
                       </button>
                     </div>
                   )}

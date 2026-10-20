@@ -142,7 +142,7 @@
   impression du suivi.
 - **Couches au-dessus de la fiche (240)** : toute fenêtre qu'on peut ouvrir
   pendant qu'elle est affichée doit être à **250 ou plus** — arrêt, renvoi,
-  réponses au questionnaire (255), formulaire de rendez-vous (258), « Écrire » (250), Retenir (260),
+  réponses au questionnaire (255), aperçu d'e-mail d'étape (260), formulaire de rendez-vous (265 — à 258 il s'ouvrait SOUS l'aperçu), « Écrire » (250), Retenir (260),
   bannières de conflit d'enregistrement (280), toast (300). En dessous, elle
   s'ouvre invisible. Échap ferme ces couches **une à la fois** avant la fiche,
   et Échap dans un champ de la fiche quitte le champ, pas la fiche.
@@ -231,8 +231,11 @@
   `etapeRdv` : l'étape suivante si elle exige un rendez-vous) · Rendez-vous →
   « Éditer » · « 📅 Mettre à l'agenda » (créneau lu dans la réponse, case
   « prévenir » décochée, rappel interne la veille via `apres`) · aperçu
-  d'e-mail « 📅 Planifier le rendez-vous » (case décochée : c'est l'e-mail
-  d'étape qui l'annonce ; l'e-mail est recomposé ensuite). État `rdvForm`
+  d'e-mail « 📅 Saisir lieu, date et heure » (case décochée : c'est l'e-mail
+  d'étape qui l'annonce ; l'e-mail est recomposé ensuite ; « Visite physique »
+  présélectionnée quand l'e-mail cite {rdv_lieu}). Client, oct. 2026 : « je
+  dois pouvoir insérer là le lieu, la date et l'heure » — le formulaire
+  s'ouvrait sous l'aperçu (258 < 260), le bouton semblait ne rien faire. État `rdvForm`
   dans `App.tsx`, `edition` dans `Appointments.tsx`.
 - **Une seule règle pour le candidat : la case décide.** Elle s'affiche dès
   qu'un e-mail peut partir — création, horaire ou statut changé (le serveur

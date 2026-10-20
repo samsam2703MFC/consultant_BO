@@ -135,9 +135,12 @@ export function RendezVousForm({ cible, email, lang = 'fr', lieux, prevenirParDe
     : nouveau ? 'Envoyer la confirmation au candidat' : 'Prévenir le candidat du changement'
 
   return (
-    /* 258 : elle s'ouvre depuis la fiche (240), l'aperçu d'e-mail et les
-       réponses au questionnaire (255) — elle doit passer devant chacun. */
-    <div style={{ position: 'fixed', inset: 0, zIndex: 258, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+    /* 265 : elle s'ouvre depuis la fiche (240), les réponses au
+       questionnaire (255) et l'aperçu d'e-mail (260) — elle doit passer devant
+       chacun. À 258 elle s'ouvrait SOUS l'aperçu : « Planifier le
+       rendez-vous » semblait ne rien faire (client, oct. 2026 : « je dois
+       pouvoir insérer là le lieu, la date et l'heure »). */
+    <div style={{ position: 'fixed', inset: 0, zIndex: 265, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />
       <div role="dialog" aria-label={nouveau ? 'Nouveau rendez-vous' : 'Modifier le rendez-vous'}
         style={{ position: 'relative', width: 'min(560px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, padding: '22px 22px 24px', boxShadow: '0 24px 60px rgba(28,25,22,.34)', animation: 'crmUp .22s ease', fontFamily: FONT, color: '#232220' }}>
