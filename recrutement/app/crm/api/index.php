@@ -19,6 +19,7 @@ require __DIR__ . '/db.php';
 require_once __DIR__ . '/lib/traduction.php';
 require_once __DIR__ . '/lib/meta_graph.php';
 require_once __DIR__ . '/lib/formulaires.php';
+require_once __DIR__ . '/lib/projets.php';
 $config = require __DIR__ . '/config.php';
 
 // Dedicated session name so the consultant login never collides with the
@@ -1506,6 +1507,66 @@ function opp_market_clear(int $id, string $slot): array
     $col = $slot === 'full' ? 'market_full_file' : 'market_pre_file';
     db()->prepare("UPDATE cd_opportunities SET $col = NULL WHERE id = ?")->execute([$id]);
     return ['ok' => true, 'slot' => $slot];
+}
+
+/* ---- Fichiers des projets (« 📁 Fichiers ») — règles partagées : lib/projets.php ---- */
+
+/** Le dossier uploads du CRM (devis, études, photos y vivent déjà). */
+function proj_uploads(): string { return (realpath(__DIR__ . '/..') ?: __DIR__ . '/..') . '/uploads'; }
+
+/**
+ * Racine où ÉCRIRE un fichier déposé : la privée (hors du site) si on peut la
+ * créer, sinon uploads/projets, fermé par .htaccess. Null : aucune n'est inscriptible.
+ */
+function proj_racine_ecriture(): ?string
+{
+    [$prive, $secours] = proj_racines(proj_uploads());
+    if ((is_dir($prive) || @mkdir($prive, 0770, true)) && is_writable($prive)) return $prive;
+    if ((is_dir($secours) || @mkdir($secours, 0770, true)) && is_writable($secours)) {
+        if (!is_file("$secours/.htaccess")) @file_put_contents("$secours/.htaccess", "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n");
+        if (!is_file("$secours/index.html")) @file_put_contents("$secours/index.html", '');
+        return $secours;
+    }
+    return null;
+}
+
+/** Signature du contenu : un « .pdf » renommé ne doit pas passer pour un PDF. Vide = accepté. */
+function proj_contenu_suspect(string $abs, string $ext): string
+{
+    $h = (string) @file_get_contents($abs, false, null, 0, 16);
+    $ok = [
+        'pdf' => strncmp($h, '%PDF-', 5) === 0,
+        'jpg' => strncmp($h, "\xFF\xD8\xFF", 3) === 0, 'jpeg' => strncmp($h, "\xFF\xD8\xFF", 3) === 0,
+        'png' => strncmp($h, "\x89PNG", 4) === 0, 'gif' => strncmp($h, 'GIF8', 4) === 0,
+        'webp' => substr($h, 0, 4) === 'RIFF' && substr($h, 8, 4) === 'WEBP',
+    ];
+    foreach (['xlsx', 'xlsm', 'docx', 'pptx', 'ods', 'odt', 'odp', 'zip'] as $z) $ok[$z] = strncmp($h, "PK\x03\x04", 4) === 0;
+    foreach (['xls', 'doc', 'ppt'] as $o) $ok[$o] = strncmp($h, "\xD0\xCF\x11\xE0", 4) === 0;
+    if (!array_key_exists($ext, $ok)) return '';
+    return $ok[$ext] ? '' : "Le contenu ne correspond pas à un fichier .$ext.";
+}
+
+/** Fichiers d'un projet pour l'écran (sans le chemin disque). */
+function proj_liste_ecran(int $oppId): array
+{
+    return array_map(function ($e) {
+        $e['manquant'] = $e['_disque'] === null;
+        unset($e['_disque']);
+        return $e;
+    }, proj_entrees(db(), $oppId, proj_uploads()));
+}
+
+/** Après un envoi : date de l'envoi, et un fichier resté « équipe » s'ouvre aux candidats (un plan : après signature). */
+function proj_marquer_envoye(string $ref, string $dossier, string $visible): void
+{
+    $vis = $visible === 'equipe' ? ($dossier === 'plans' ? 'signature' : 'candidats') : $visible;
+    try {
+        if (preg_match('/^pf:(\d+)$/', $ref, $m)) {
+            db()->prepare('UPDATE crm_proj_files SET envoye_le = NOW(), visible = ? WHERE id = ?')->execute([$vis, (int) $m[1]]);
+        } else {
+            db()->prepare('INSERT INTO crm_proj_meta (ref, visible, envoye_le) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE visible = VALUES(visible), envoye_le = NOW()')->execute([$ref, $vis]);
+        }
+    } catch (Throwable $e) {}
 }
 
 /** La colonne on_landing existe-t-elle ? (migration landing-zones.sql passée) */
@@ -10748,6 +10809,135 @@ try {
         out(['ok' => true, 'files' => crm_loc_files($m[1])]);
     }
 
+    /* ---- « 📁 Fichiers » : le Drive des projets (lib/projets.php) ----
+     * Un projet = un emplacement (0 = Réseau). Les devis, photos et annexes des
+     * implantations et les études de marché de l'emplacement y figurent d'office :
+     * ce sont les MÊMES fichiers que les écrans Implantations et Emplacements. */
+    if ($method === 'GET' && $path === '/projets') {
+        proj_schema(db());
+        $comptes = [];
+        $ids = [0];
+        try { $ids = array_merge($ids, array_map('intval', db()->query('SELECT id FROM cd_opportunities')->fetchAll(PDO::FETCH_COLUMN))); } catch (Throwable $e) {}
+        foreach ($ids as $id) {
+            $par = array_fill_keys(PROJ_DOSSIERS, 0); $dernierBp = '';
+            foreach (proj_entrees(db(), $id, proj_uploads()) as $e) {
+                $par[$e['dossier']]++;
+                if ($e['dossier'] === 'bp' && $e['at'] > $dernierBp) $dernierBp = (string) $e['at'];
+            }
+            $total = array_sum($par);
+            if ($total > 0 || $id === 0) $comptes[$id] = ['total' => $total, 'parDossier' => $par, 'dernierBp' => $dernierBp];
+        }
+        $sig = proj_etape_signature(db());
+        $nomSig = '';
+        if ($sig !== null) { try { $nomSig = (string) (db()->query('SELECT name FROM crm_stages ORDER BY position')->fetchAll(PDO::FETCH_COLUMN)[$sig] ?? ''); } catch (Throwable $e) {} }
+        out(['comptes' => (object) $comptes, 'signature' => ['etape' => $sig, 'nom' => $nomSig], 'stockage' => proj_racine_ecriture() === null ? 'aucun' : 'ok']);
+    }
+    if ($method === 'GET' && preg_match('#^/projets/(\d+)$#', $path, $m)) {
+        out(['fichiers' => proj_liste_ecran((int) $m[1])]);
+    }
+    /* Ouvrir / télécharger — toujours par la session : aucun fichier de projet n'a d'adresse publique. */
+    if ($method === 'GET' && preg_match('#^/projets/(\d+)/voir$#', $path, $m)) {
+        $ref = trim((string) ($_GET['ref'] ?? ''));
+        $e = proj_trouver(db(), $ref, proj_uploads());
+        if (!$e || $e['opp'] !== (int) $m[1]) out(['error' => 'not_found'], 404);
+        proj_servir($e, !empty($_GET['dl']));
+    }
+    /* Dépôt PAR MORCEAUX (4 Mo) : un dossier de plans fait 40 à 50 Mo, bien
+     * au-delà des limites PHP d'un envoi d'un seul tenant. Le dernier morceau
+     * vérifie la taille et la signature du contenu, puis range le fichier. */
+    if ($method === 'POST' && preg_match('#^/projets/(\d+)/depot$#', $path, $m)) {
+        proj_schema(db());
+        $opp = (int) $m[1];
+        if ($opp > 0) {
+            $st = db()->prepare('SELECT COUNT(*) FROM cd_opportunities WHERE id = ?'); $st->execute([$opp]);
+            if ((int) $st->fetchColumn() === 0) out(['error' => 'not_found', 'message' => 'Emplacement introuvable.'], 404);
+        }
+        $id = (string) ($_POST['id'] ?? '');
+        $n = (int) ($_POST['n'] ?? -1); $total = (int) ($_POST['total'] ?? 0); $taille = (int) ($_POST['taille'] ?? 0);
+        $nom = mb_substr(trim(str_replace(['/', '\\', "\0"], '-', (string) ($_POST['nom'] ?? ''))), 0, 190);
+        $dossier = in_array($_POST['dossier'] ?? '', PROJ_DOSSIERS, true) ? (string) $_POST['dossier'] : 'autres';
+        $ext = strtolower(pathinfo($nom, PATHINFO_EXTENSION));
+        if (!preg_match('/^[0-9a-f]{32}$/', $id) || $n < 0 || $total < 1 || $n >= $total || $nom === '') out(['error' => 'bad_body', 'message' => 'Envoi incomplet.'], 422);
+        if (proj_mime($nom) === 'application/octet-stream') out(['error' => 'bad_type', 'message' => "Type de fichier refusé (.$ext). Acceptés : PDF, Excel, Word, PowerPoint, images, CSV, ZIP, DWG/DXF."], 422);
+        if ($taille <= 0 || $taille > 200 * 1024 * 1024) out(['error' => 'too_large', 'message' => 'Fichier trop volumineux (200 Mo au plus).'], 422);
+        if (empty($_FILES['morceau']) || ($_FILES['morceau']['error'] ?? 1) !== UPLOAD_ERR_OK) {
+            $lim = ini_get('post_max_size') ?: '?';
+            out(['error' => 'no_file', 'message' => "Morceau non reçu (limite du serveur : $lim)."], 422);
+        }
+        $racine = proj_racine_ecriture();
+        if ($racine === null) out(['error' => 'storage', 'message' => "Le serveur ne peut pas ranger de fichiers (dossier non inscriptible)."], 500);
+        $tmp = "$racine/.tmp";
+        if (!is_dir($tmp)) @mkdir($tmp, 0770, true);
+        $part = "$tmp/$id.part";
+        if ($n === 0) {
+            foreach (glob("$tmp/*.part") ?: [] as $vieux) { if (filemtime($vieux) < time() - 86400) @unlink($vieux); }
+            @unlink($part);
+        } elseif (!is_file($part)) {
+            out(['error' => 'order', 'message' => "Envoi interrompu — recommencez le dépôt."], 409);
+        }
+        $morceau = (string) @file_get_contents((string) $_FILES['morceau']['tmp_name']);
+        if (@file_put_contents($part, $morceau, FILE_APPEND) === false) out(['error' => 'save_failed', 'message' => "Écriture impossible sur le serveur."], 500);
+        if ($n < $total - 1) out(['ok' => true, 'recu' => $n + 1]);
+        clearstatcache(true, $part);
+        if ((int) filesize($part) !== $taille) { @unlink($part); out(['error' => 'size', 'message' => 'Fichier incomplet à l’arrivée — recommencez.'], 422); }
+        if (($pb = proj_contenu_suspect($part, $ext)) !== '') { @unlink($part); out(['error' => 'bad_type', 'message' => $pb], 422); }
+        $dir = "$racine/$opp";
+        if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) out(['error' => 'mkdir_failed'], 500);
+        $fichier = bin2hex(random_bytes(16)) . '.' . $ext;
+        if (!@rename($part, "$dir/$fichier")) out(['error' => 'save_failed', 'message' => "Rangement impossible sur le serveur."], 500);
+        $vis = proj_visible_effectif($dossier, (string) ($_POST['visible'] ?? ''), $opp);
+        db()->prepare('INSERT INTO crm_proj_files (opp_id, dossier, nom, chemin, mime, taille, visible, cree_par) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([$opp, $dossier, $nom, "$opp/$fichier", proj_mime($nom), $taille, $vis, (string) (crm_current_user()['name'] ?? '')]);
+        $ref = 'pf:' . db()->lastInsertId();
+        audit_log('projet_fichier_depose', 'projet', (string) $opp, ['ref' => $ref, 'nom' => $nom, 'dossier' => $dossier, 'taille' => $taille]);
+        out(['ok' => true, 'ref' => $ref, 'fichiers' => proj_liste_ecran($opp)]);
+    }
+    /* Renommer, changer de dossier, régler qui le voit. Pour une pièce venue
+       d'une implantation ou de l'emplacement : dossier et visibilité seulement
+       (le nom d'une pièce d'implantation, c'est sa légende : modifiable aussi). */
+    if ($method === 'PUT' && preg_match('#^/projets/(\d+)/fichiers$#', $path, $m)) {
+        proj_schema(db());
+        $opp = (int) $m[1];
+        $b = body();
+        $ref = (string) ($b['ref'] ?? '');
+        $e = null;
+        foreach (proj_entrees(db(), $opp, proj_uploads()) as $x) { if ($x['ref'] === $ref) { $e = $x; break; } }
+        if (!$e) out(['error' => 'not_found'], 404);
+        $dossier = array_key_exists('dossier', $b) && in_array($b['dossier'], PROJ_DOSSIERS, true) ? (string) $b['dossier'] : $e['dossier'];
+        $vis = proj_visible_effectif($dossier, array_key_exists('visible', $b) ? (string) $b['visible'] : $e['visible'], $opp);
+        $nom = array_key_exists('nom', $b) ? mb_substr(trim(str_replace(['/', '\\', "\0"], '-', (string) $b['nom'])), 0, 190) : '';
+        if (preg_match('/^pf:(\d+)$/', $ref, $mm)) {
+            if ($nom !== '' && strtolower(pathinfo($nom, PATHINFO_EXTENSION)) !== strtolower(pathinfo($e['nom'], PATHINFO_EXTENSION))) $nom .= '.' . pathinfo($e['nom'], PATHINFO_EXTENSION);
+            db()->prepare('UPDATE crm_proj_files SET dossier = ?, visible = ?, nom = ? WHERE id = ?')->execute([$dossier, $vis, $nom !== '' ? $nom : $e['nom'], (int) $mm[1]]);
+        } else {
+            db()->prepare('INSERT INTO crm_proj_meta (ref, dossier, visible) VALUES (?,?,?) ON DUPLICATE KEY UPDATE dossier = VALUES(dossier), visible = VALUES(visible)')->execute([$ref, $dossier, $vis]);
+            if ($nom !== '' && preg_match('/^lf:(\d+)$/', $ref, $mm)) db()->prepare('UPDATE crm_loc_files SET crm_loc_file_name = ? WHERE crm_loc_file_id = ?')->execute([$nom, (int) $mm[1]]);
+        }
+        audit_log('projet_fichier_modifie', 'projet', (string) $opp, ['ref' => $ref, 'dossier' => $dossier, 'visible' => $vis]);
+        out(['ok' => true, 'fichiers' => proj_liste_ecran($opp)]);
+    }
+    /* Supprimer : une pièce d'implantation ou une étude disparaît AUSSI de son
+       écran d'origine — c'est le même fichier (l'écran le dit avant). */
+    if ($method === 'DELETE' && preg_match('#^/projets/(\d+)/fichiers$#', $path, $m)) {
+        $opp = (int) $m[1];
+        $ref = trim((string) ($_GET['ref'] ?? ''));
+        $e = null;
+        foreach (proj_entrees(db(), $opp, proj_uploads()) as $x) { if ($x['ref'] === $ref) { $e = $x; break; } }
+        if (!$e) out(['error' => 'not_found'], 404);
+        if (preg_match('/^pf:(\d+)$/', $ref, $mm)) {
+            db()->prepare('DELETE FROM crm_proj_files WHERE id = ?')->execute([(int) $mm[1]]);
+        } elseif (preg_match('/^lf:(\d+)$/', $ref, $mm)) {
+            db()->prepare('DELETE FROM crm_loc_files WHERE crm_loc_file_id = ?')->execute([(int) $mm[1]]);
+        } elseif (preg_match('/^om:\d+:(pre|full|photo)$/', $ref, $mm)) {
+            if ($mm[1] === 'photo') db()->prepare('UPDATE cd_opportunities SET photo = NULL WHERE id = ?')->execute([$opp]);
+            else opp_market_clear($opp, $mm[1]);
+        }
+        if ($e['_disque'] !== null) @unlink((string) $e['_disque']);
+        try { db()->prepare('DELETE FROM crm_proj_meta WHERE ref = ?')->execute([$ref]); } catch (Throwable $x) {}
+        audit_log('projet_fichier_supprime', 'projet', (string) $opp, ['ref' => $ref, 'nom' => $e['nom']]);
+        out(['ok' => true, 'fichiers' => proj_liste_ecran($opp)]);
+    }
+
     /* Surcharges du projet : le corps REMPLACE l'ensemble (clé absente ou
        null = retour au référentiel). Un seul appel, pas de diff à maintenir. */
     if ($method === 'PUT' && preg_match('#^/implantations/([0-9a-f-]{36})/overrides$#', $path, $m)) {
@@ -13459,9 +13649,9 @@ try {
         try {
             $in = implode(',', array_fill(0, count($adrs), '?'));
             ensure_crm_marketing_schema();
-            $st = db()->prepare("SELECT email, name, zone, lang FROM crm_candidates WHERE email IN ($in)");
+            $st = db()->prepare("SELECT email, name, zone, lang, stage_idx, closed, closure_reason FROM crm_candidates WHERE email IN ($in)");
             $st->execute($adrs);
-            foreach ($st->fetchAll() as $r) $noms[strtolower((string) $r['email'])] = ['nom' => (string) $r['name'], 'lieu' => (string) ($r['zone'] ?? ''), 'lang' => tr_lang($r['lang'] ?? 'fr')];
+            foreach ($st->fetchAll() as $r) $noms[strtolower((string) $r['email'])] = ['nom' => (string) $r['name'], 'lieu' => (string) ($r['zone'] ?? ''), 'lang' => tr_lang($r['lang'] ?? 'fr'), 'signe' => proj_a_signe(db(), $r)];
         } catch (Throwable $e) { /* sans nom, les variables restent vides */ }
 
         // Pièces jointes : les mêmes pour tout le monde, donc lues UNE fois.
@@ -13472,9 +13662,24 @@ try {
                 if (is_numeric($did)) $annexes = array_merge($annexes, single_document_attachment((int) $did));
             }
         }
+        /* Fichiers du projet (« 📁 Fichiers » → « Envoyer la sélection ») : un
+           PLAN — ou tout fichier réglé « après signature » — ne part QU'AUX
+           candidats qui ont signé ; les autres reçoivent le reste, et sont nommés. */
+        $libres = []; $verrou = []; $piecesEnv = [];
+        foreach (array_slice(is_array($b['pieceKeys'] ?? null) ? $b['pieceKeys'] : [], 0, 10) as $ref) {
+            $e = proj_trouver(db(), (string) $ref, proj_uploads());
+            if (!$e) out(['error' => 'piece', 'message' => 'Un fichier choisi est introuvable — rechargez l’écran Fichiers.'], 422);
+            $x = ['filename' => $e['nom'], 'mime' => $e['mime'], 'data' => (string) @file_get_contents((string) $e['_disque'])];
+            $lock = $e['dossier'] === 'plans' || $e['visible'] === 'signature';
+            if ($lock) $verrou[] = $x; else $libres[] = $x;
+            $piecesEnv[] = ['ref' => $e['ref'], 'dossier' => $e['dossier'], 'visible' => $e['visible'], 'nom' => $e['nom'], 'lock' => $lock, 'parti' => false];
+        }
+        $annexes = array_merge($annexes, $libres);
         $poids = 0;
         foreach ($annexes as $x) $poids += strlen((string) $x['data']);
-        if ($poids > 18 * 1024 * 1024) out(['error' => 'too_heavy', 'message' => 'Pièces jointes trop lourdes (' . round($poids / 1048576, 1) . ' Mo) — la limite est de 18 Mo.'], 422);
+        foreach ($verrou as $x) $poids += strlen((string) $x['data']);
+        if ($poids > 18 * 1024 * 1024) out(['error' => 'too_heavy', 'message' => 'Pièces jointes trop lourdes (' . round($poids / 1048576, 1) . ' Mo) — la limite est de 18 Mo. Un fichier lourd se partage plutôt par l’espace candidat (« Visible par »).'], 422);
+        $sansVerrou = [];
 
         // Questionnaire : le lien est NOMINATIF, donc fabriqué destinataire par
         // destinataire. Un lien unique partagé à toute la liste enregistrerait
@@ -13511,21 +13716,31 @@ try {
                 $corps .= "\n\n" . $libQuestionnaire[$lg] . ' : ' . $lienForm;
             }
             $err = null;
-            $ok = smtp_send($a, $suj, $corps, $err, $annexes, mail_html_for($corps, $lg));
-            if ($ok) $envoyes++; else $echecs[] = ['email' => $a, 'error' => $err ?: 'échec SMTP'];
+            $signe = (bool) ($noms[$a]['signe'] ?? false);
+            $pjs = $verrou && $signe ? array_merge($annexes, $verrou) : $annexes;
+            if ($verrou && !$signe) $sansVerrou[] = $nom !== '' ? $nom : $a;
+            $ok = smtp_send($a, $suj, $corps, $err, $pjs, mail_html_for($corps, $lg));
+            if ($ok) {
+                $envoyes++;
+                foreach ($piecesEnv as &$pe) { if (!$pe['lock'] || $signe) $pe['parti'] = true; }
+                unset($pe);
+            } else $echecs[] = ['email' => $a, 'error' => $err ?: 'échec SMTP'];
+            $trace = $corps;
+            if ($pjs) $trace .= "\n\n📎 " . implode(' · ', array_map(fn($x) => (string) $x['filename'], $pjs));
             // Chaque envoi laisse sa trace dans le fil du candidat : une lettre
             // partie sans trace, c'est un candidat qu'on recontacte à l'aveugle.
             try {
                 db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
                     ->execute([
                         $nom !== '' ? $nom : null, 'sortant', 'email', $a, setting('smtp_from'),
-                        $suj, $corps, $ok ? 'envoye' : 'echec', $ok ? null : ($err ?: 'échec SMTP'),
-                        'Newsletter', (string) (crm_current_user()['name'] ?? ''),
+                        $suj, $trace, $ok ? 'envoye' : 'echec', $ok ? null : ($err ?: 'échec SMTP'),
+                        $piecesEnv ? 'Newsletter,Fichiers du projet' : 'Newsletter', (string) (crm_current_user()['name'] ?? ''),
                     ]);
             } catch (Throwable $e) { /* la trace ne doit pas interrompre l'envoi */ }
         }
-        audit_log('newsletter_sent', 'newsletter', $subject, ['destinataires' => count($adrs), 'envoyes' => $envoyes, 'echecs' => count($echecs), 'annexes' => count($annexes), 'formId' => $formId]);
-        out(['ok' => true, 'sent' => $envoyes, 'failed' => count($echecs), 'errors' => array_slice($echecs, 0, 20), 'untranslated' => array_slice($nonTraduits, 0, 50)]);
+        foreach ($piecesEnv as $pe) { if ($pe['parti']) proj_marquer_envoye($pe['ref'], $pe['dossier'], $pe['visible']); }
+        audit_log('newsletter_sent', 'newsletter', $subject, ['destinataires' => count($adrs), 'envoyes' => $envoyes, 'echecs' => count($echecs), 'annexes' => count($annexes), 'fichiers' => array_column($piecesEnv, 'nom'), 'formId' => $formId]);
+        out(['ok' => true, 'sent' => $envoyes, 'failed' => count($echecs), 'errors' => array_slice($echecs, 0, 20), 'untranslated' => array_slice($nonTraduits, 0, 50), 'sansPlans' => array_slice($sansVerrou, 0, 50)]);
     }
 
     // Pourquoi un téléversement refuse : droits du dossier, colonne de secours,

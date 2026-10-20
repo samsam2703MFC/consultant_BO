@@ -77,6 +77,12 @@ export type ParcoursStep = {
 }
 export type Parcours = { ready: boolean; closed?: boolean; activeStep?: number; steps: ParcoursStep[] }
 
+/** Documents du projet du candidat : `verrous` = nombre de fichiers par dossier encore fermés (plans : jusqu'à la signature). */
+export type FichierProjet = { ref: string; dossier: string; nom: string; mime: string; taille: number; at: string; nouveau: boolean }
+export type MesFichiers = { projet: { id: number; nom: string } | null; fichiers: FichierProjet[]; verrous: Record<string, number>; signe?: boolean }
+/** Ouvrir / télécharger un fichier du projet (la session du candidat est vérifiée). */
+export const urlMonFichier = (ref: string, telecharger = false) => `${BASE}/mes-fichiers/voir?ref=${encodeURIComponent(ref)}${telecharger ? '&dl=1' : ''}`
+
 /** Scénario d'investissement PUBLIÉ de l'implantation du candidat (CRM → portail). */
 export type MonImplantation = {
   available: boolean
@@ -104,6 +110,8 @@ export const api = {
 
   /** Étape 3 — implantation du candidat : scénario publié par le CRM. */
   maImplantation: () => req<MonImplantation>('/ma-implantation'),
+  /** Documents de SON projet (« 📁 Fichiers » du CRM) : visibles, et ce qui reste verrouillé jusqu'à la signature. */
+  mesFichiers: () => req<MesFichiers>('/mes-fichiers'),
 
   /** Chatbox : le fil (l'ouvrir acquitte les messages du consultant). */
   chatList: () => req<{ available: boolean; messages: ChatMessage[] }>('/chat'),

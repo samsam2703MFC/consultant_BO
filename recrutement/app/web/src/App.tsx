@@ -13,7 +13,7 @@ import Parcours from './views/Parcours'
 import Videos from './views/Videos'
 import Emplacement from './views/Emplacement'
 import Investors from './views/Investors'
-import Documents from './views/Documents'
+import Documents, { DocumentsProjet } from './views/Documents'
 import Profile from './views/Profile'
 
 export type View =
@@ -193,6 +193,8 @@ export default function App() {
       <div id="sec-parcours" style={{ scrollMarginTop: 76 }}><Parcours rdv={data.rdv ?? null} /></div>
       <Dashboard candidate={candidate} data={data} zone="infos" />
       {sections.map && <div id="sec-map" style={{ scrollMarginTop: 76 }}><Emplacement candidate={candidate} opportunities={data.opportunities} locations={data.locations} onChosen={load} /></div>}
+      {/* Documents de SON projet (« 📁 Fichiers » du CRM) : business plan en tête, plans verrouillés jusqu'à la signature. */}
+      <div id="sec-projet" style={{ scrollMarginTop: 76 }}><DocumentsProjet cadre /></div>
       {/* Zone « Découvrir le groupe » : bande de fond légèrement plus chaude,
           pour que l'œil sépare d'instinct « mon projet » des contenus L'Atelier By. */}
       {(sections.videos || sections.investors) && (

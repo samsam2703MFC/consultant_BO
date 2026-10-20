@@ -135,6 +135,10 @@ jobs:
           spa app/public/            espace-candidat/public/
           php app/api/               espace-candidat/public/api/
 
+          # Fichiers des projets (« 📁 Fichiers ») : rangés HORS du site public,
+          # inscriptibles par PHP. Sans sudo, le CRM se rabat sur uploads/projets
+          # (fermé par .htaccess) — rien ne casse.
+          $SSH "$SSH_USER@$SSH_HOST" "sudo -n install -d -o www-data -g www-data -m 0770 $BASE/crm/prive $BASE/crm/prive/projets 2>/dev/null || true"
           spa app/crm/public/        crm/public/
           php app/crm/api/           crm/public/api/
 

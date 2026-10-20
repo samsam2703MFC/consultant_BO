@@ -463,3 +463,23 @@ button, input, select, textarea { font-family: inherit; }
 .crm-nav-or .crm-nav-badge { background: #D9A441; color: #1F1D1B; }
 .crm-nav-or.crm-nav-on, .crm-nav-or.crm-nav-on:hover { background: linear-gradient(135deg, #E2B65C, #B8862B); color: #1F1D1B; }
 .crm-nav-or.crm-nav-on .crm-nav-badge { background: #1F1D1B; color: #E6BE6A; }
+
+/* ---- « 📁 Fichiers » : projets · contenu · aperçu (Fichiers.tsx) ---- */
+.crm-fich { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; align-items: start; }
+.crm-fich-arbre { background: #fff; border: 1px solid rgba(35,34,32,.1); border-radius: 14px; padding: 12px 8px; position: sticky; top: 12px; max-height: calc(100vh - 40px); overflow-y: auto; }
+.crm-fich-choix { display: none; }
+.crm-fich-vis { width: 150px; }
+.crm-fich-apercu { background: #fff; border: 1px solid rgba(35,34,32,.1); border-radius: 14px; padding: 14px 16px; grid-column: 2; }
+@media (min-width: 1380px) {
+  .crm-fich:has(.crm-fich-apercu) { grid-template-columns: 230px minmax(0, 1fr) 320px; }
+  .crm-fich-apercu { grid-column: auto; position: sticky; top: 12px; }
+}
+@media (max-width: 900px) {
+  .crm-fich { grid-template-columns: minmax(0, 1fr); }
+  .crm-fich-arbre { display: none; }
+  .crm-fich-choix { display: block; width: 100%; }
+  .crm-fich-apercu { grid-column: auto; }
+  .crm-fich-c-et, .crm-fich-c-date { display: none; }
+  .crm-fich-dossiers { grid-template-columns: 1fr 1fr !important; }
+  .crm-fich-vis { width: 112px; }
+}

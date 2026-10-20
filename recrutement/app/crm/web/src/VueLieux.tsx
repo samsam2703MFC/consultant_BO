@@ -55,6 +55,8 @@ export function VueLieux(p: {
   onCarte: () => void
   onGerer: () => void
   onImplantation: (id: string) => void
+  /** « 📁 Fichiers » du lieu : business plans, plans, études, devis, photos. */
+  onFichiers?: (oppId: number) => void
   onCampagnes: () => void
   /** Le geste qu'attend un dossier (texte court), d'après son motif « À traiter ». */
   geste: (l: LigneCand) => string
@@ -172,6 +174,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
           </div>
         </div>
         {L.ouverts.length > 0 && <button type="button" onClick={() => p.onEcrire(L.label, L.ouverts.map((l) => l.c))} style={bouton}>✉ Écrire aux {L.ouverts.length}</button>}
+        {o && p.onFichiers && <button type="button" onClick={() => p.onFichiers!(o.id)} style={bouton} title="Business plans, plans d'implantation, études, devis, photos de ce lieu">📁 Fichiers</button>}
         {o && <button type="button" onClick={p.onCarte} style={bouton}>🗺 Carte</button>}
       </div>
 
@@ -229,7 +232,10 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
               {coche(o.lat != null && o.lng != null, 'Situé sur la carte')}
               {coche(campActives.length > 0, campActives.length ? `Campagne active : ${campActives.map((c) => c.name).join(', ')}` : 'Campagne Facebook active')}
               {coche(!!L.implantation, L.implantation ? <>Dossier d'implantation · {L.implantation.statut || 'ouvert'} <button type="button" onClick={() => p.onImplantation(L.implantation!.id)} style={{ ...lien, marginLeft: 6 }}>ouvrir</button></> : "Dossier d'implantation")}
-              <div style={{ marginTop: 10 }}><button type="button" onClick={p.onGerer} style={lien}>✎ Modifier l'emplacement</button></div>
+              <div style={{ marginTop: 10, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                {p.onFichiers && <button type="button" onClick={() => p.onFichiers!(o.id)} style={lien}>📁 Tous les fichiers du lieu</button>}
+                <button type="button" onClick={p.onGerer} style={lien}>✎ Modifier l'emplacement</button>
+              </div>
             </div>
           )}
         </div>

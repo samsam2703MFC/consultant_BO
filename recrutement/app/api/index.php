@@ -32,6 +32,7 @@ require __DIR__ . '/db.php';
 require __DIR__ . '/mailer.php';
 require_once __DIR__ . '/traduction.php';
 require_once __DIR__ . '/formulaires.php';
+require_once __DIR__ . '/projets.php';
 $config = require __DIR__ . '/config.php';
 $GLOBALS['app_config'] = $config;
 
@@ -1475,6 +1476,39 @@ try {
         json_out($outv);
     }
 
+    /* Documents de SON projet (l'emplacement de sa fiche CRM) : ce que l'équipe
+     * a rendu visible, en tête le business plan le plus récent ; les plans
+     * restent verrouillés jusqu'à la validation de l'étape « Signature ». */
+    if ($method === 'GET' && $path === '/mes-fichiers') {
+        $fiche = portail_fiche_crm($cid);
+        $opp = (int) ($fiche['opp_id'] ?? 0);
+        $stopped = $fiche && (int) $fiche['closed'] === 1 && preg_match('/abouti|ouverte/i', (string) ($fiche['closure_reason'] ?? '')) !== 1;
+        if ($opp <= 0 || $stopped) json_out(['projet' => null, 'fichiers' => [], 'verrous' => (object) []]);
+        $nomProjet = '';
+        try {
+            $st = db()->prepare('SELECT city, spot FROM cd_opportunities WHERE id = ?'); $st->execute([$opp]);
+            $o = $st->fetch();
+            if ($o) $nomProjet = trim((string) $o['city'] . ((string) ($o['spot'] ?? '') !== '' ? ' — ' . $o['spot'] : ''));
+        } catch (Throwable $e) {}
+        $r = proj_pour_candidat(db(), $opp, $fiche, portail_crm_uploads());
+        $fich = array_map(fn($e) => [
+            'ref' => $e['ref'], 'dossier' => $e['dossier'], 'nom' => $e['nom'], 'mime' => $e['mime'], 'taille' => (int) $e['taille'],
+            'at' => (string) $e['at'], 'nouveau' => $e['at'] !== '' && strtotime((string) $e['at']) > time() - 14 * 86400,
+        ], $r['fichiers']);
+        json_out(['projet' => ['id' => $opp, 'nom' => $nomProjet], 'fichiers' => $fich, 'verrous' => (object) $r['verrous'], 'signe' => $r['signe']]);
+    }
+    if ($method === 'GET' && $path === '/mes-fichiers/voir') {
+        $fiche = portail_fiche_crm($cid);
+        $opp = (int) ($fiche['opp_id'] ?? 0);
+        $ref = trim((string) ($_GET['ref'] ?? ''));
+        $stopped = $fiche && (int) $fiche['closed'] === 1 && preg_match('/abouti|ouverte/i', (string) ($fiche['closure_reason'] ?? '')) !== 1;
+        if ($opp <= 0 || $stopped) json_out(['error' => 'not_found'], 404);
+        foreach (proj_pour_candidat(db(), $opp, $fiche, portail_crm_uploads())['fichiers'] as $e) {
+            if ($e['ref'] === $ref) proj_servir($e, !empty($_GET['dl']));
+        }
+        json_out(['error' => 'not_found'], 404);
+    }
+
     // Chatbox candidat ↔ consultant : le fil vit dans crm_chat_messages (clé =
     // e-mail du candidat) et ressort dans la fiche candidat du CRM. Même DDL
     // des deux côtés (IF NOT EXISTS) — le premier arrivé pose la table.
@@ -2146,6 +2180,29 @@ function next_rdv(int $cid): ?array
     } catch (Throwable $e) {
         return null;                       // tables CRM absentes : pas de rendez-vous
     }
+}
+
+/* ---- Documents du projet (« 📁 Fichiers » du CRM, règles : projets.php) ---- */
+
+/** Le dossier uploads du CRM vu d'ici : production, puis l'arborescence du dépôt. */
+function portail_crm_uploads(): string
+{
+    foreach (array_filter([getenv('CRM_UPLOADS_DIR') ?: null, dirname(__DIR__, 3) . '/crm/public/uploads', dirname(__DIR__) . '/crm/uploads']) as $b) {
+        if (is_dir($b)) return $b;
+    }
+    return dirname(__DIR__, 3) . '/crm/public/uploads';
+}
+
+/** La fiche CRM du candidat connecté (même correspondance que derived_state) : opp_id, étape, clôture. */
+function portail_fiche_crm(int $cid): ?array
+{
+    $mail = strtolower(trim((string) (candidate_row($cid)['email'] ?? '')));
+    if ($mail === '') return null;
+    try {
+        $st = db()->prepare('SELECT id, opp_id, stage_idx, closed, closure_reason FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY id DESC LIMIT 1');
+        $st->execute([$mail]);
+        return $st->fetch() ?: null;
+    } catch (Throwable $e) { return null; }
 }
 
 function documents(int $cid): array

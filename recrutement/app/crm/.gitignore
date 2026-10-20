@@ -10,3 +10,6 @@ api/.env
 
 # pièces déposées par les utilisateurs (devis PDF des dossiers) — jamais dans le dépôt
 /uploads/
+
+# fichiers des projets (écran « Fichiers ») rangés hors du site — jamais dans le dépôt
+/prive/

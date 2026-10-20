@@ -359,7 +359,7 @@
 ## Écrans (après la simplification d'octobre 2026)
 
 - **Menu latéral** (refonte « visuel 3 », voir la section suivante) :
-  **Candidats · ✦ Nouveaux (doré) · Localisations · Leads · Rendez-vous · Messagerie · Documents ·
+  **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Documents ·
   Analyse** ; en bas : Emplacements, Implantations, Paramètres, Aide, puis le
   compte et la déconnexion. (Avant : une barre d'onglets en haut et un menu du
   compte.) **Candidats (vue `parcours`, l'ancien Parcours) est l'écran
@@ -1659,6 +1659,81 @@
 - Espace candidat : `opportunities($cid)` renvoie l'emplacement attribué
   **au seul candidat retenu** (`retained: true`) — il voit « Votre boutique »
   sans « Changer d'emplacement » ; les autres ne le voient plus.
+
+## « 📁 Fichiers » — le Drive des projets (BP, plans, études, devis, photos)
+
+- Demande client (oct. 2026) : « par projet tous les business plans à date, les
+  derniers plans d'implantation, pour envoyer le BP rectifié de Dour, Tubize et
+  Anderlues » — puis « pas dans le Google Drive, dans l'application : ça devrait
+  ressembler à un drive » ; « pour les plans, rien aux candidats franchisés avant
+  leur signature ». Maquette validée (3 écrans). Ne PAS ranger le Google Drive
+  du client (fait puis annulé à sa demande, tout remis en place).
+- **Un projet = un emplacement** (`cd_opportunities.id` ; `0` = « Réseau » :
+  modèles, dossier type — toujours « Équipe seulement »). **Six dossiers FIXES**
+  (`PROJ_DOSSIERS`) : Business plans · Plans d'implantation 🔒 · Études de marché
+  · Devis & factures · Photos · Autres pièces. Écran `Fichiers.tsx` (vue
+  `fichiers`, menu après Localisations, barre de commande « Fichiers ») : arbre
+  des projets (actifs et attribués, archivés s'ils ont des fichiers, Réseau),
+  tuiles des dossiers, liste en colonnes FIXES (case · icône · nom · « ★ Dernier »
+  84 · date 86 · visible 150 · 👁 ⬇), aperçu à droite (PDF en iframe, image ;
+  dossier, nom, suppression). Entrées : menu, Localisations → le lieu →
+  « 📁 Fichiers » (en-tête et « Le lieu lui-même »).
+- **Rien à recopier** : les pièces des implantations (`crm_loc_files` : photo →
+  Photos, `poste:`/`exploit:` → Devis, sans clé → Autres) et les études / la
+  photo de l'emplacement (`market_pre_file`, `market_full_file`, `photo`) y
+  figurent d'office — ce sont les MÊMES fichiers (supprimer ici les supprime
+  là-bas, dit à la confirmation). Clés : `pf:<id>` déposé ici (`crm_proj_files`),
+  `lf:<id>` pièce d'implantation, `om:<opp>:pre|full|photo` emplacement ; dossier
+  et visibilité des deux dernières dans `crm_proj_meta`.
+- **Visibilité** (`visible`) : `equipe` (défaut) · `candidats` (les candidats du
+  lieu le voient dans leur espace) · `signature` (seulement une fois l'étape
+  « Signature » VALIDÉE). **Un plan n'est jamais `candidats`** (défaut
+  `signature`) — imposé par le serveur (`proj_visible_effectif`). « A signé » =
+  `proj_a_signe` (PHP) / `aSigne` (`data.ts`), la MÊME règle : étape courante
+  au-delà de la première étape dont le nom contient « signature » (`stage_idx >
+  sig`), ou parcours abouti ; arrêté sans aboutir : non ; pas d'étape
+  « Signature » : personne (l'écran le dit en rouge).
+- **Règles partagées : `lib/projets.php`, DEUX copies identiques**
+  (`app/crm/api/lib/projets.php`, `app/api/projets.php` — `tools/check-traduction.sh`).
+- **Stockage privé** : les fichiers déposés vivent HORS du site public
+  (`/var/www/crm/prive/projets/<opp>/<32 hex>.<ext>`, créé par `deploy.yml` avec
+  `sudo -n install … www-data`), à défaut sous `uploads/projets` fermé par
+  `.htaccess` (`proj_racine_ecriture`) ; `CRM_PROJETS_DIR` pour un autre chemin.
+  **Tout s'ouvre par une route qui vérifie la session** (`GET
+  /projets/{opp}/voir?ref=&dl=`, `proj_servir` en flux) — jamais d'adresse
+  publique. Types acceptés (liste fermée, `proj_mime`) : PDF, Office, images,
+  CSV, TXT, ZIP, DWG/DXF ; signature du contenu vérifiée (`proj_contenu_suspect`).
+- **Dépôt PAR MORCEAUX** de 1,5 Mo (`deposerFichierProjet`, `POST
+  /projets/{opp}/depot` : `id`, `n`, `total`, `taille`, `nom`, `dossier`,
+  `morceau`) : un dossier de plans fait 40-50 Mo, au-delà des limites PHP ;
+  200 Mo au plus. Glisser-déposer sur la page ou « ＋ Déposer ».
+- Routes CRM : `GET /projets` (comptes par projet, étape « Signature », état du
+  stockage), `GET /projets/{opp}`, `PUT /projets/{opp}/fichiers` (`ref`, `nom`,
+  `dossier`, `visible`), `DELETE /projets/{opp}/fichiers?ref=`.
+- **Envoyer la sélection** : cases cochées → `EcrireGroupe` (LE composeur groupé,
+  prop `pieces`) avec les candidats du lieu (`lieuDe`), objet/corps préremplis
+  (« Votre business plan — L'Atelier By {ville} »). Bloc « Fichiers du projet » :
+  chaque pièce, 👁, et en colonne fixe « ✓ part à tous » / « 🔒 aux N signés » /
+  « 🔒 personne n'a signé » ; 18 Mo au plus (au-delà : passer par l'espace
+  candidat). `/newsletter` reçoit `pieceKeys` : un plan (ou un fichier
+  `signature`) n'est joint QU'AUX destinataires qui ont signé, les autres sont
+  nommés (`sansPlans`) ; trace dans le fil (« 📎 … », étiquette « Fichiers du
+  projet ») ; après envoi le fichier prend `envoye_le` et, s'il était « Équipe
+  seulement », passe à « Candidats du lieu » (un plan : « Après signature »).
+- **Business plan rectifié** : dossier « Business plans » → « Business plan à
+  jour du CRM » ouvre le dossier d'implantation du lieu (FR · NL · EN, « 1 page »
+  ou « Dossier complet ») ; « Enregistrer en PDF », puis glisser le PDF : il
+  devient « ★ Dernier » (le plus récent du dossier). Le dossier complet reprend
+  TOUTES les annexes de l'implantation : l'écran conseille « 1 page » pour un
+  candidat.
+- **Espace candidat** : « Documents de votre projet » (`DocumentsProjet`,
+  `views/Documents.tsx`) sur la page principale (après Emplacement, `#sec-projet`)
+  ET dans « Mes documents ». `GET /mes-fichiers` : le projet = `crm_candidates.opp_id`
+  de SA fiche (par e-mail) ; fichiers `candidats` + `signature` une fois signé ;
+  le reste verrouillé est COMPTÉ par dossier, jamais nommé (« Plans
+  d'implantation · 1 document — disponibles après la signature de votre
+  contrat ») ; rien pour un dossier arrêté. `GET /mes-fichiers/voir?ref=` sert
+  seulement ce que la liste montre. FR · NL · EN (`proj*` dans `i18n.ts`).
 
 ## Déploiement
 

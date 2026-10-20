@@ -1644,13 +1644,17 @@ export async function sendSmsBroadcast(p: { text: string; to: string[] }): Promi
 }
 
 /** Envoi groupé d'une lettre d'information aux candidats sélectionnés. */
-export type NewsletterResult = { ok: boolean; sent: number; failed: number; error?: string; errors?: { email: string; error: string }[]; untranslated?: string[] }
-export async function sendNewsletter(p: { subject: string; body: string; to: string[]; documentIds?: number[]; formId?: number | null }): Promise<NewsletterResult> {
+export type NewsletterResult = { ok: boolean; sent: number; failed: number; error?: string; errors?: { email: string; error: string }[]; untranslated?: string[]
+  /** Destinataires qui n'ont PAS reçu les plans (ou fichiers « après signature ») : pas encore signé. */
+  sansPlans?: string[] }
+export async function sendNewsletter(p: { subject: string; body: string; to: string[]; documentIds?: number[]; formId?: number | null
+  /** Fichiers du projet (« 📁 Fichiers ») : `pf:` / `lf:` / `om:` — un plan ne part qu'aux candidats qui ont signé. */
+  pieceKeys?: string[] }): Promise<NewsletterResult> {
   try {
     const r = await apiFetch('/newsletter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) })
     const d = await r.json().catch(() => null)
     if (!r.ok) return { ok: false, sent: 0, failed: 0, error: d?.message || d?.error || 'envoi refusé' }
-    return { ok: true, sent: Number(d?.sent ?? 0), failed: Number(d?.failed ?? 0), errors: d?.errors ?? [] }
+    return { ok: true, sent: Number(d?.sent ?? 0), failed: Number(d?.failed ?? 0), errors: d?.errors ?? [], untranslated: d?.untranslated ?? [], sansPlans: d?.sansPlans ?? [] }
   } catch {
     return { ok: false, sent: 0, failed: 0, error: 'connexion impossible' }
   }
@@ -2261,4 +2265,58 @@ export async function metaDiagnostic(): Promise<MetaDiagnostic> {
     const d = await r.json().catch(() => null)
     return d && typeof d.ok === 'boolean' ? d : { ok: false, error: `Réponse illisible (HTTP ${r.status}).` }
   } catch { return { ok: false, error: 'Connexion impossible.' } }
+}
+
+/* ---- « 📁 Fichiers » : le Drive des projets (un projet = un emplacement ; 0 = Réseau) ----
+ * Les devis, photos et annexes des implantations et les études de marché de
+ * l'emplacement y figurent d'office : mêmes fichiers que leurs écrans. Tout
+ * s'ouvre par la session (aucune adresse publique). */
+export type DossierProjet = 'bp' | 'plans' | 'etudes' | 'devis' | 'photos' | 'autres'
+export type VisibleProjet = 'equipe' | 'candidats' | 'signature'
+export type FichierProjet = {
+  /** `pf:<id>` déposé ici · `lf:<id>` pièce d'implantation · `om:<opp>:pre|full|photo` emplacement. */
+  ref: string; dossier: DossierProjet; nom: string; mime: string; taille: number
+  at: string; par: string; visible: VisibleProjet
+  source: 'depose' | 'implantation' | 'emplacement'; origine: string; envoyeLe: string
+  /** Référencé mais introuvable sur le disque. */
+  manquant: boolean
+}
+export type ComptesProjets = {
+  comptes: Record<string, { total: number; parDossier: Record<DossierProjet, number>; dernierBp: string }>
+  /** L'étape « Signature » du parcours (index), qui ouvre les plans aux candidats ; null = aucune. */
+  signature: { etape: number | null; nom: string }
+  stockage: 'ok' | 'aucun'
+}
+export async function listProjets(): Promise<ComptesProjets | null> {
+  try { const r = await apiFetch('/projets'); const d = await r.json().catch(() => null); return r.ok && d?.comptes ? d : null } catch { return null }
+}
+/** null = lecture ratée (jamais confondue avec un projet vide). */
+export async function listFichiersProjet(opp: number): Promise<FichierProjet[] | null> {
+  try { const r = await apiFetch('/projets/' + opp); const d = await r.json().catch(() => null); return r.ok && Array.isArray(d?.fichiers) ? d.fichiers : null } catch { return null }
+}
+export const urlFichierProjet = (opp: number, ref: string, telecharger = false) =>
+  `${BASE}/projets/${opp}/voir?ref=${encodeURIComponent(ref)}${telecharger ? '&dl=1' : ''}`
+/** Morceaux de 1,5 Mo : sous les limites PHP les plus serrées, un plan de 50 Mo passe. */
+const MORCEAU = 1536 * 1024
+export async function deposerFichierProjet(opp: number, file: File, dossier: DossierProjet, onProgres?: (pct: number) => void): Promise<{ ok: boolean; fichiers?: FichierProjet[]; ref?: string; error?: string }> {
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+  const total = Math.max(1, Math.ceil(file.size / MORCEAU))
+  for (let n = 0; n < total; n++) {
+    const fd = new FormData()
+    fd.append('id', id); fd.append('n', String(n)); fd.append('total', String(total)); fd.append('taille', String(file.size))
+    fd.append('nom', file.name); fd.append('dossier', dossier)
+    fd.append('morceau', file.slice(n * MORCEAU, (n + 1) * MORCEAU), 'morceau')
+    let d: any = null; let st = 0
+    try { const r = await apiFetch(`/projets/${opp}/depot`, { method: 'POST', body: fd }); st = r.status; d = await r.json().catch(() => null) } catch { return { ok: false, error: 'connexion impossible' } }
+    if (!d?.ok) return { ok: false, error: d?.message || d?.error || `HTTP ${st}` }
+    onProgres?.(Math.round(((n + 1) / total) * 100))
+    if (n === total - 1) return { ok: true, fichiers: d.fichiers, ref: d.ref }
+  }
+  return { ok: false, error: 'envoi incomplet' }
+}
+export async function majFichierProjet(opp: number, p: { ref: string; nom?: string; dossier?: DossierProjet; visible?: VisibleProjet }): Promise<FichierProjet[] | null> {
+  try { const r = await apiFetch(`/projets/${opp}/fichiers`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }); const d = await r.json().catch(() => null); return r.ok && d?.fichiers ? d.fichiers : null } catch { return null }
+}
+export async function supprimerFichierProjet(opp: number, ref: string): Promise<FichierProjet[] | null> {
+  try { const r = await apiFetch(`/projets/${opp}/fichiers?ref=${encodeURIComponent(ref)}`, { method: 'DELETE' }); const d = await r.json().catch(() => null); return r.ok && d?.fichiers ? d.fichiers : null } catch { return null }
 }

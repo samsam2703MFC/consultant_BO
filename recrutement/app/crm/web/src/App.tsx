@@ -47,10 +47,11 @@ import { VueCandidats, VueEnsemble, type LigneCand, type Portee, type ProchainGe
 import { VueLieux, type LieuVue } from './VueLieux'
 import { VueEtape, type DossierEtape } from './VueEtape'
 import { VueNouveaux } from './VueNouveaux'
-import { listImmersions, listImplantations, mailsEtapes, type ImmersionDay, type ImplListItem } from './api'
+import { listImmersions, listImplantations, mailsEtapes, type ImmersionDay, type ImplListItem, type FichierProjet } from './api'
 import Consultants from './Consultants'
 import Implantations from './Implantations'
 import EcrireGroupe, { coutSms } from './EcrireGroupe'
+import Fichiers from './Fichiers'
 import EffacerCandidat from './EffacerCandidat'
 import { ChampLocalite, ChampProvince } from './ChampLocalite'
 import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } from './cpBelgique'
@@ -76,7 +77,7 @@ type SourcesCases = {
   forms: { formName: string; submittedAt: string }[]
   immersions: ImmersionDay[]
 }
-type View = 'parcours' | 'lieux' | 'leads' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations'
+type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
@@ -484,7 +485,10 @@ export default function App() {
   const [implFocus, setImplFocus] = useState<string | null>(null)
   /* Informer tout un emplacement : la tuile porte le bouton, le composeur
      est le même que celui du Répertoire (un seul texte, deux canaux). */
-  const [groupe, setGroupe] = useState<{ titre: string; fiches: Candidate[] } | null>(null)
+  const [groupe, setGroupe] = useState<{ titre: string; fiches: Candidate[]; pieces?: { opp: number; fichiers: FichierProjet[]; etapeSig: number | null } } | null>(null)
+  /** « 📁 Fichiers » : le projet ouvert (id d'emplacement, 0 = Réseau) ; `fichiersTick` fait relire après un envoi. */
+  const [projetSel, setProjetSel] = useState<number | null>(null)
+  const [fichiersTick, setFichiersTick] = useState(0)
   /* Envoi groupé du 1er e-mail aux dossiers qui n'ont rien reçu (bandeau du
      Parcours) : la liste, figée à l'ouverture. */
   const [premierGroupe, setPremierGroupe] = useState<Candidate[] | null>(null)
@@ -2485,6 +2489,9 @@ export default function App() {
     { k: 'lieux', label: 'Localisations', actif: s.view === 'lieux', onClick: () => aller('lieux'),
       titre: 'Chaque lieu : ses candidats et ce qu’il faut faire pour le développer',
       icone: <><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></> },
+    { k: 'fichiers', label: 'Fichiers', actif: s.view === 'fichiers', onClick: () => aller('fichiers'),
+      titre: 'Le Drive des projets : business plans, plans d’implantation, études, devis, photos de chaque lieu',
+      icone: <path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z" /> },
     { k: 'leads', label: 'Leads', actif: s.view === 'leads', onClick: allerLeads, icone: <path d="M3 4h18l-7 8.5V19l-4 2v-8.5L3 4z" /> },
     { k: 'rendezvous', label: 'Rendez-vous', actif: s.view === 'rendezvous', onClick: () => aller('rendezvous'), icone: <><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></> },
     { k: 'messagerie', label: 'Messagerie', actif: s.view === 'messagerie', onClick: () => { setMsgFocus(null); aller('messagerie') }, badge: unread,
@@ -3022,6 +3029,18 @@ export default function App() {
               />
             )
           })()}
+          {/* ---- FICHIERS : le Drive des projets (un projet = un emplacement) ---- */}
+          {s.view === 'fichiers' && (
+            <Fichiers
+              opportunities={s.opportunities} oppName={oppName}
+              candidatsDu={(id) => s.candidates.filter((c) => lieuDe(c).k === `o:${id}`)}
+              implList={implList}
+              selection={projetSel} onSelection={setProjetSel}
+              onEnvoyer={(titre, fiches, fichiers, etapeSig, opp) => setGroupe({ titre, fiches, pieces: { opp, fichiers, etapeSig } })}
+              onFlash={showFlash}
+              tick={fichiersTick}
+            />
+          )}
           {/* ---- LOCALISATIONS : chaque lieu et ce qu'il faut faire pour le développer ---- */}
           {s.view === 'lieux' && (
             <VueLieux
@@ -3036,6 +3055,7 @@ export default function App() {
               onCarte={() => aller('locations')}
               onGerer={() => aller('emplacements')}
               onImplantation={(id) => { if (id) setImplFocus(id); aller('implantations') }}
+              onFichiers={(id) => { setProjetSel(id); aller('fichiers') }}
               onCampagnes={() => allerReglages('general')}
               geste={gesteDe}
               motif={motifTexte}
@@ -4000,6 +4020,7 @@ export default function App() {
       )}
       {groupe && (
         <EcrireGroupe destinataires={groupe.fiches} titre={groupe.titre} settings={settings} user={user?.name ?? ''}
+          pieces={groupe.pieces} onEnvoye={groupe.pieces ? () => setFichiersTick((t) => t + 1) : undefined}
           onClose={() => setGroupe(null)} onFlash={showFlash} />
       )}
       {premierGroupe && (
@@ -4475,6 +4496,7 @@ export default function App() {
             case 'goto-atraiter': setPortee('atraiter'); set({ view: 'parcours', openIdx: null, openCand: null }); break
             case 'goto-nouveaux': allerNouveaux(); break
             case 'goto-parcours': set({ view: 'parcours', openIdx: null, openCand: null }); break
+            case 'goto-fichiers': set({ view: 'fichiers', openIdx: null, openCand: null }); break
             case 'goto-leads': allerLeads(); break
             case 'goto-rendezvous': set({ view: 'rendezvous', openIdx: null, openCand: null }); break
             case 'goto-messagerie': set({ view: 'messagerie', openIdx: null, openCand: null }); break
@@ -6091,6 +6113,7 @@ const LARGEUR_PARCOURS = 1240
 const LARGEUR_VUE: Partial<Record<View, number>> = {
   parcours: LARGEUR_PARCOURS,
   leads: 1680,
+  fichiers: 1640,
   messagerie: 1680,
   rendezvous: 1440,
   documents: 1440,

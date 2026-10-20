@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   sendNewsletter, sendSmsBroadcast, listDocuments, listForms,
   listMsgTemplates, saveMsgTemplate, deleteMsgTemplate,
-  type AiSettings, type DocItem, type CrmForm, type MsgTemplate,
+  urlFichierProjet,
+  type AiSettings, type DocItem, type CrmForm, type MsgTemplate, type FichierProjet,
 } from './api'
 import { applyMailLayout, textToEmailHtml } from './docmerge'
-import type { Candidate } from './data'
+import { aSigne, type Candidate } from './data'
 
 /**
  * Écrire à un groupe de candidats — un emplacement entier, ou une sélection.
@@ -39,7 +40,11 @@ export function coutSms(texte: string): { unicode: boolean; parts: number; limit
   return { unicode, parts, limite }
 }
 
-export default function EcrireGroupe({ destinataires, titre, settings, user, onClose, onFlash }: {
+/** Un fichier qui ne part qu'aux candidats ayant signé : un plan, ou un fichier réglé « après signature ». */
+const verrouille = (f: FichierProjet) => f.dossier === 'plans' || f.visible === 'signature'
+const LIMITE_PJ = 18 * 1024 * 1024
+
+export default function EcrireGroupe({ destinataires, titre, settings, user, onClose, onFlash, pieces, onEnvoye }: {
   /** Les fiches visées — la liste complète, y compris celles sans e-mail ni mobile. */
   destinataires: Candidate[]
   /** Ce qu'on vise : « Namur — Centre », « la sélection »… */
@@ -48,10 +53,19 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
   user: string
   onClose: () => void
   onFlash: (ok: boolean, text: string) => void
+  /** Fichiers du projet à joindre (« 📁 Fichiers » → « Envoyer la sélection ») ;
+   *  `etapeSig` : l'étape « Signature » — un plan ne part qu'à qui l'a passée. */
+  pieces?: { opp: number; fichiers: FichierProjet[]; etapeSig: number | null }
+  /** Prévenu après un envoi réussi (l'écran Fichiers relit dates et visibilités). */
+  onEnvoye?: () => void
 }) {
   const [canal, setCanal] = useState<'email' | 'sms'>('email')
-  const [sujet, setSujet] = useState('')
-  const [corps, setCorps] = useState('')
+  const avecBp = !!pieces?.fichiers.some((f) => f.dossier === 'bp')
+  const [sujet, setSujet] = useState(() => pieces ? (avecBp ? 'Votre business plan — L’Atelier By {ville}' : 'Votre projet L’Atelier By à {ville}') : '')
+  const [corps, setCorps] = useState(() => pieces
+    ? `Bonjour {prenom},\n\nVous trouverez ci-joint ${avecBp ? 'le business plan mis à jour' : 'les documents'} de notre projet de {ville}.\n\nNous restons à votre disposition pour le parcourir ensemble.\n\nL’équipe L’Atelier By`
+    : '')
+  const [piecesChoisies, setPiecesChoisies] = useState<Set<string>>(() => new Set(pieces?.fichiers.map((f) => f.ref) ?? []))
   const [texteSms, setTexteSms] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const [apercu, setApercu] = useState(false)
@@ -148,14 +162,18 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
       const r = await sendNewsletter({
         subject: sujet.trim(), body: corps, to: cible.map((c) => c.email!.trim()),
         documentIds: docsChoisis, formId: formId === '' ? null : Number(formId),
+        pieceKeys: piecesJointes.map((f) => f.ref),
       })
       setEnvoi(false)
       if (!r.ok) { onFlash(false, `Envoi refusé : ${r.error}.`); return }
+      if (r.sent > 0) onEnvoye?.()
       const nt = r.untranslated ?? []
+      const sp = r.sansPlans ?? []
       onFlash(r.failed === 0 && nt.length === 0, [
         r.failed === 0 ? `Lettre envoyée à ${r.sent} candidat(s).` : `${r.sent} envoi(s) réussi(s), ${r.failed} échec(s) — détail dans la Messagerie.`,
         // Pas de français envoyé en silence à qui lit une autre langue.
         nt.length ? `Non envoyée à ${nt.length} candidat(s) faute de traduction dans leur langue : ${nt.slice(0, 6).join(', ')}${nt.length > 6 ? '…' : ''}.` : '',
+        sp.length ? `Sans les plans (pas encore signé) : ${sp.slice(0, 6).join(', ')}${sp.length > 6 ? '…' : ''}.` : '',
       ].filter(Boolean).join(' '))
       if (r.failed === 0 && nt.length === 0) onClose()
     } else {
@@ -185,7 +203,13 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
     color: on ? ACCENT : '#8A847C', boxShadow: on ? '0 1px 3px rgba(35,34,32,.12)' : 'none',
   })
 
-  const pret = canal === 'email' ? !!sujet.trim() && !!corps.trim() : !!texteSms.trim()
+  /* Fichiers du projet : ceux qui restent cochés. Un plan ne part qu'aux
+     destinataires qui ont signé — dit ICI, avant l'envoi, et revérifié par le serveur. */
+  const piecesJointes = (pieces?.fichiers ?? []).filter((f) => piecesChoisies.has(f.ref))
+  const nSignes = pieces ? cible.filter((c) => aSigne(c, pieces.etapeSig)).length : 0
+  const poidsPj = piecesJointes.reduce((t, f) => t + f.taille, 0)
+  const tropLourd = canal === 'email' && poidsPj > LIMITE_PJ
+  const pret = canal === 'email' ? !!sujet.trim() && !!corps.trim() && !tropLourd : !!texteSms.trim()
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
@@ -342,6 +366,45 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
           </div>
         </div>
 
+        {pieces && canal === 'sms' && (
+          <div style={{ fontSize: '11.5px', color: '#8A6215', background: '#FBF6EC', border: '1px solid #EAD9B8', borderRadius: 10, padding: '8px 12px', marginTop: 12, lineHeight: 1.5 }}>
+            Les fichiers ne partent pas par SMS — repassez sur l’onglet E-mail pour les joindre.
+          </div>
+        )}
+        {pieces && canal === 'email' && (
+          <>
+            <label style={lbl}>Fichiers du projet <span style={{ color: ACCENT, fontWeight: 600 }}>· {piecesJointes.length} joint{piecesJointes.length > 1 ? 's' : ''}</span></label>
+            <div style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '4px 10px' }}>
+              {pieces.fichiers.map((f) => {
+                const on = piecesChoisies.has(f.ref)
+                const lock = verrouille(f)
+                const etat = !lock ? { t: '✓ part à tous', bg: '#E7F2EA', fg: '#1A6629' }
+                  : nSignes === 0 ? { t: '🔒 personne n’a signé', bg: '#FBEEEF', fg: '#9B2C2C' }
+                  : { t: `🔒 aux ${nSignes} signé${nSignes > 1 ? 's' : ''}`, bg: '#FBF1DE', fg: '#8A5A12' }
+                return (
+                  <label key={f.ref} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: '1px solid rgba(35,34,32,.06)', cursor: 'pointer', opacity: on ? 1 : 0.55 }}>
+                    <input type="checkbox" checked={on} onChange={() => setPiecesChoisies((xs) => { const n = new Set(xs); if (n.has(f.ref)) n.delete(f.ref); else n.add(f.ref); return n })}
+                      style={{ flex: '0 0 auto', width: 16, height: 16, margin: 0, accentColor: ACCENT }} />
+                    <span style={{ flex: '1 1 0', minWidth: 0, fontSize: '12.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={f.nom}><b>{f.nom}</b> <span style={{ color: '#8A847C' }}>· {f.taille >= 1048576 ? `${(f.taille / 1048576).toFixed(1).replace('.', ',')} Mo` : `${Math.max(1, Math.round(f.taille / 1024))} Ko`}</span></span>
+                    <a href={urlFichierProjet(pieces.opp, f.ref)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()}
+                      style={{ flex: '0 0 auto', fontSize: '11.5px', fontWeight: 700, color: ACCENT, textDecoration: 'none' }}>👁 Ouvrir</a>
+                    <span style={{ flex: '0 0 auto', width: 150, textAlign: 'center', fontSize: '10.5px', fontWeight: 700, background: etat.bg, color: etat.fg, borderRadius: 5, padding: '3px 0' }}>{etat.t}</span>
+                  </label>
+                )
+              })}
+            </div>
+            {piecesJointes.some(verrouille) && (
+              <div style={{ fontSize: '11.5px', color: '#5C5950', marginTop: 6, lineHeight: 1.5 }}>
+                🔒 Un plan (ou un fichier « après signature ») ne part qu’aux candidats dont l’étape « Signature » est validée ; les autres reçoivent le message sans lui.
+              </div>
+            )}
+            {tropLourd && (
+              <div style={{ fontSize: '11.5px', color: '#9B2C2C', background: '#FBEEEF', border: '1px solid rgba(155,44,44,.25)', borderRadius: 10, padding: '8px 12px', marginTop: 8, lineHeight: 1.5 }}>
+                <b>{(poidsPj / 1048576).toFixed(1).replace('.', ',')} Mo de pièces jointes</b> : la limite d’un e-mail est de 18 Mo. Décochez un fichier lourd et rendez-le plutôt visible dans l’espace candidat (« Visible par » dans Fichiers).
+              </div>
+            )}
+          </>
+        )}
         {canal === 'email' && (
           <>
             {/* Questionnaire : un lien NOMINATIF par destinataire — un lien
