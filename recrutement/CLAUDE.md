@@ -237,6 +237,20 @@
   dois pouvoir insérer là le lieu, la date et l'heure » — le formulaire
   s'ouvrait sous l'aperçu (258 < 260), le bouton semblait ne rien faire. État `rdvForm`
   dans `App.tsx`, `edition` dans `Appointments.tsx`.
+- **Site du rendez-vous dans l'aperçu** (client, oct. 2026, capture « ⚠ Cet
+  e-mail part avec des trous — {responsable_site} {tel_responsable_site}
+  {email_responsable_site} » : « mettre un picker qui met directement les
+  bonnes données dans le mail ») : ces variables viennent du SITE (Paramètres →
+  Lieux, `apptLocations`) que désigne le lieu du rendez-vous (`siteDuRdv` :
+  « Nom — adresse » ou l'un des deux ; la même lecture que `buildVars`). Dans
+  « Compléter maintenant » : liste des sites (présélection = celui du RDV,
+  « responsable à renseigner » quand il manque, « ＋ Nouveau site… »),
+  responsable / téléphone / e-mail ENREGISTRÉS SUR LE SITE (la fois suivante il
+  se remplit seul), case « Mettre ce site sur le rendez-vous du jj/mm » quand le
+  RDV porte un autre lieu (PUT complet, `notifyCandidate: false` — c'est
+  l'e-mail qui l'annonce), puis l'e-mail est recomposé (`sendStageEmail` avec
+  `site` et `reglages` : la closure gardait les anciens réglages — le remède
+  « Paramètres → Contacts » recomposait aussi avec l'ancienne valeur).
 - **Une seule règle pour le candidat : la case décide.** Elle s'affiche dès
   qu'un e-mail peut partir — création, horaire ou statut changé (le serveur
   n'écrit que dans ces cas) — et `saveAppointmentNotify` envoie

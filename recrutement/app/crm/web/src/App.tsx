@@ -142,17 +142,22 @@ const trousDuModele = (texte: string, vars: Record<string, string>): { vides: st
   }
   return { vides: vides.sort(), brutes: brutes.sort() }
 }
-const buildVars = (c: Candidate, stage: Stage, settings: AiSettings | null, appt?: Appointment | null): Record<string, string> => {
+/** Le site (Paramètres → Lieux) du lieu d'un rendez-vous — « Nom — adresse »
+ *  ou l'un des deux seuls ; -1 s'il n'en désigne aucun. */
+const siteDuRdv = (settings: AiSettings | null, appt?: Appointment | null): number => {
+  const apptLoc = (appt?.location || '').trim().toLowerCase()
+  if (!apptLoc) return -1
+  return (settings?.apptLocations ?? []).findIndex((l) => {
+    const lab = (l.label || '').trim().toLowerCase(); const adr = (l.address || '').trim().toLowerCase()
+    return (lab !== '' && apptLoc.includes(lab)) || (adr !== '' && apptLoc.includes(adr))
+  })
+}
+const buildVars = (c: Candidate, stage: Stage, settings: AiSettings | null, appt?: Appointment | null, siteChoisi?: AppLocation): Record<string, string> => {
   const at = appt ? new Date(appt.startsAt.replace(' ', 'T')) : null
   // Responsable du site : celui du lieu du prochain rendez-vous (Paramètres →
   // Lieux). Le lieu du RDV peut être « Nom — adresse » ou l'un des deux seuls.
-  const apptLoc = (appt?.location || '').trim().toLowerCase()
-  const site = apptLoc
-    ? (settings?.apptLocations ?? []).find((l) => {
-        const lab = (l.label || '').trim().toLowerCase(); const adr = (l.address || '').trim().toLowerCase()
-        return (lab !== '' && apptLoc.includes(lab)) || (adr !== '' && apptLoc.includes(adr))
-      })
-    : undefined
+  // `siteChoisi` : le site choisi dans l'aperçu (« Compléter maintenant »).
+  const site = siteChoisi ?? (settings?.apptLocations ?? [])[siteDuRdv(settings, appt)]
   return {
     responsable_site: site?.manager || '',
     tel_responsable_site: site?.managerPhone || '',
@@ -572,7 +577,9 @@ export default function App() {
       showFlash(true, `Rappel de ${r?.candidate ?? 'ce candidat'} traité.`)
     })
   }
-  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string; origine?: 'encodage'; manques?: { vides: string[]; brutes: string[]; rdvPasse: string; questionnaireAbsent?: boolean }; liens?: { label: string; url: string; origine: string }[]; lang?: Lang; trad?: { ok: boolean; ia: boolean } }| null>(null)
+  const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string; origine?: 'encodage'; manques?: { vides: string[]; brutes: string[]; rdvPasse: string; questionnaireAbsent?: boolean }; liens?: { label: string; url: string; origine: string }[]; lang?: Lang; trad?: { ok: boolean; ia: boolean }
+    /** Le rendez-vous dont l'e-mail tire ses {rdv_*} et {responsable_site}. */
+    appt?: Appointment | null }| null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
   /** Pièces jointes réelles de l'aperçu en cours (calculées par le serveur). */
   const [previewAnnexes, setPreviewAnnexes] = useState<{ items: MailAttachment[]; total: number; limit: number } | null>(null)
@@ -586,6 +593,10 @@ export default function App() {
   const [annexesChoix, setAnnexesChoix] = useState<DocItem[]>([])
   /** Saisie en cours dans le bloc « Compléter » de l'aperçu. */
   const [complet, setComplet] = useState<Record<string, string>>({})
+  /** Choix du site dans l'aperçu (variables {responsable_site}…) : index dans Paramètres → Lieux, « nouveau », ou rien. */
+  const [siteSel, setSiteSel] = useState<string>('')
+  const [siteForm, setSiteForm] = useState<AppLocation>({ label: '', address: '' })
+  const [siteSurRdv, setSiteSurRdv] = useState(true)
   const [completBusy, setCompletBusy] = useState(false)
   const reloadStageFiles = () => { listStageFiles().then(setStageFiles) }
   // `msgFocus` = candidat vers lequel ouvrir la messagerie (null = toutes).
@@ -1429,7 +1440,12 @@ export default function App() {
    */
   /** `msg.withForm === false` : on n'attache pas le questionnaire — relancer
    *  quelqu'un qui a déjà répondu en lui redemandant de remplir agace. */
-  const sendStageEmail = async (c: Candidate, stage: Stage, stageIdx: number, msg?: { noEmail?: string; noSmtp?: string; withForm?: boolean; origine?: 'encodage' }): Promise<boolean> => {
+  const sendStageEmail = async (c: Candidate, stage: Stage, stageIdx: number, msg?: { noEmail?: string; noSmtp?: string; withForm?: boolean; origine?: 'encodage'
+    /** Réglages tout juste enregistrés depuis l'aperçu : `settings` de cette closure serait encore l'ancien. */
+    reglages?: AiSettings
+    /** Site choisi dans l'aperçu : ses coordonnées remplissent {responsable_site}… même sans rendez-vous qui le désigne. */
+    site?: AppLocation }): Promise<boolean> => {
+    const reglages = msg?.reglages ?? settings
     let subjTpl = (stage.subject || '').trim()
     let bodyTpl = (stage.body || '').trim()
     if (!subjTpl && !bodyTpl) return false                 // pas d'e-mail configuré pour cette étape
@@ -1454,7 +1470,8 @@ export default function App() {
     if (!settings?.smtpConfigured) { showFlash(false, msg?.noSmtp ?? `Étape validée. Connectez l'e-mail (Paramètres → Intégrations → E-mail) pour l'envoi automatique.`); return false }
     // Rendez-vous du candidat → alimente les variables {rdv_*} du modèle.
     const appts = (await listAppointments(c.name)).appointments
-    const vars = buildVars(c, stage, settings, nextAppointment(appts))
+    const apptVu = nextAppointment(appts)
+    const vars = buildVars(c, stage, reglages, apptVu, msg?.site)
     vars.etape = etapeLangue
     // Formulaire (micro-module « Questionnaire ») rattaché à l'étape : lien
     // direct vers l'espace candidat, qui ouvre le questionnaire en un clic.
@@ -1594,6 +1611,13 @@ export default function App() {
     // document personnalisé d'un autre candidat (fuite de données).
     void listDocuments().then((all) => setAnnexesChoix(all.filter((d) => !d.prospect || d.prospect === c.name)))
     setComplet({})
+    // Le site du rendez-vous, présélectionné dans « Compléter maintenant ».
+    const iSite = msg?.site
+      ? (reglages?.apptLocations ?? []).findIndex((l) => l.label === msg.site!.label && l.address === msg.site!.address)
+      : siteDuRdv(reglages, apptVu)
+    setSiteSel(iSite >= 0 ? String(iSite) : '')
+    setSiteForm(iSite >= 0 ? { ...(reglages?.apptLocations ?? [])[iSite] } : { label: '', address: '' })
+    setSiteSurRdv(true)
     // Les documents reliés à l'étape et cochés « joint à l'e-mail » sont
     // produits ICI, avant de compter les pièces jointes. Ils ne l'étaient qu'à
     // la validation d'étape : un simple renvoi partait donc sans la brochure,
@@ -1602,7 +1626,7 @@ export default function App() {
     const nextIdx = Math.min(N - 1, stageIdx + 1)
     void stageAttachments({ prospect: c.name, stage: stage.name, stageIdx, nextIdx: nextIdx > stageIdx ? nextIdx : undefined, lang: langOf(c.lang) })
       .then((r) => setPreviewAnnexes({ items: r.attachments, total: r.total, limit: r.limit }))
-    setStagePreview({ c, stage, stageIdx, subject, body, secret, origine: msg?.origine, manques: { vides, brutes, rdvPasse, questionnaireAbsent }, liens, lang, trad })   // aperçu avant envoi
+    setStagePreview({ c, stage, stageIdx, subject, body, secret, origine: msg?.origine, manques: { vides, brutes, rdvPasse, questionnaireAbsent }, liens, lang, trad, appt: apptVu })   // aperçu avant envoi
     return true
   }
   /** Envoi effectif de l'e-mail d'étape, après l'aperçu. */
@@ -4183,11 +4207,98 @@ export default function App() {
                         style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '8px 10px' }} />
                     </div>
                   ))}
-                  {parLieu.length > 0 && (
-                    <div style={{ fontSize: '11.5px', color: '#8A6215', lineHeight: 1.5, marginBottom: 9 }}>
-                      {parLieu.map((k) => `{${k}}`).join(' ')} dépendent du <b>lieu</b> du rendez-vous : ils se renseignent une fois pour toutes dans <b>Paramètres → Lieux de rendez-vous</b>, pas ici — sinon la même valeur partirait pour tous les sites.
-                    </div>
-                  )}
+                  {/* Le responsable d'un SITE (client, oct. 2026 : « mettre un
+                      picker qui met directement les bonnes données dans le
+                      mail ») : on choisit le site du rendez-vous dans la liste
+                      de Paramètres → Lieux ; ses coordonnées remplissent
+                      l'e-mail, ce qui manque se saisit ici et s'enregistre SUR
+                      CE SITE (la prochaine fois, il se remplit tout seul), et le
+                      rendez-vous reçoit ce lieu s'il en portait un autre. */}
+                  {parLieu.length > 0 && (() => {
+                    const lieux = settings?.apptLocations ?? []
+                    const appt = p.appt ?? null
+                    const nouveau = siteSel === 'nouveau'
+                    const i = siteSel === '' || nouveau ? -1 : Number(siteSel)
+                    const choisi: AppLocation | null = nouveau ? siteForm : i >= 0 ? lieux[i] ?? null : null
+                    const lieuRdv = (appt?.location || '').trim()
+                    const rdvAutreLieu = !!appt && !!choisi && siteDuRdv({ ...(settings as AiSettings), apptLocations: [siteForm] }, appt) !== 0
+                    const pret = !!choisi && !!(siteForm.manager ?? '').trim() && (!nouveau || !!(siteForm.label.trim() || siteForm.address.trim()))
+                    const jourRdv = appt ? new Date(appt.startsAt.replace(' ', 'T')).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit' }) : ''
+                    const champSite = (k: 'label' | 'address' | 'manager' | 'managerPhone' | 'managerEmail', label: string, type = 'text') => (
+                      <label key={k} style={{ flex: '1 1 150px', minWidth: 0, fontSize: '11px', color: '#5C5950' }}>
+                        {label}
+                        <input type={type} value={siteForm[k] ?? ''} onChange={(e) => setSiteForm((f) => ({ ...f, [k]: e.target.value }))}
+                          style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 3, fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '7px 9px' }} />
+                      </label>
+                    )
+                    const appliquerSite = async () => {
+                      if (!choisi || !pret || completBusy) return
+                      setCompletBusy(true)
+                      const site: AppLocation = {
+                        label: siteForm.label.trim(), address: siteForm.address.trim(), manager: (siteForm.manager ?? '').trim(),
+                        managerPhone: (siteForm.managerPhone ?? '').trim(), managerEmail: (siteForm.managerEmail ?? '').trim(),
+                      }
+                      let reglagesNeufs: AiSettings | undefined
+                      const avant = nouveau ? null : lieux[i]
+                      if (nouveau || JSON.stringify(avant) !== JSON.stringify({ ...avant, ...site })) {
+                        const liste = nouveau ? [...lieux, site] : lieux.map((l, k) => (k === i ? { ...l, ...site } : l))
+                        const r = await saveSettings({ apptLocations: liste })
+                        if (!r) { setCompletBusy(false); showFlash(false, "Le site n'a pas pu être enregistré — rien n'a été modifié."); return }
+                        setSettings(r); reglagesNeufs = r
+                      }
+                      if (appt && rdvAutreLieu && siteSurRdv) {
+                        // Le formulaire de rendez-vous envoie la fiche ENTIÈRE ; on fait de même.
+                        // Le candidat n'est pas prévenu : c'est cet e-mail-ci qui annonce le lieu.
+                        const res = await saveAppointmentNotify(appt.id, { ...appt, location: locationText(site), notifyCandidate: false })
+                        if (res.id == null) { setCompletBusy(false); showFlash(false, "Le rendez-vous n'a pas pu recevoir ce lieu — réessayez."); return }
+                      }
+                      setCompletBusy(false)
+                      setStagePreview(null)
+                      showFlash(true, `Site « ${locationText(site)} » appliqué — l'e-mail est recomposé avec.`)
+                      const cFrais = s.candidates.find((x) => x.name === p.c.name) ?? p.c
+                      setTimeout(() => { void sendStageEmail(cFrais, p.stage, p.stageIdx, { origine: p.origine, reglages: reglagesNeufs, site }) }, 350)
+                    }
+                    return (
+                      <div style={{ borderTop: champs.length || rdvManquant ? '1px solid rgba(26,102,41,.18)' : 'none', paddingTop: champs.length || rdvManquant ? 10 : 0, marginBottom: 9 }}>
+                        <div style={{ fontSize: '11.5px', color: '#5C5950', marginBottom: 6, lineHeight: 1.5 }}>
+                          <b>Site du rendez-vous</b> <span style={{ color: '#B8B2A8', fontFamily: 'ui-monospace,monospace' }}>{parLieu.map((k) => `{${k}}`).join(' ')}</span> — choisissez-le : son responsable, son téléphone et son e-mail partent dans le message.
+                          {appt && lieuRdv && siteDuRdv(settings, appt) < 0 && <> Le lieu du rendez-vous (« {lieuRdv} ») ne correspond à aucun site de Paramètres → Lieux.</>}
+                        </div>
+                        <select value={siteSel} onChange={(e) => {
+                          const v = e.target.value
+                          setSiteSel(v)
+                          setSiteForm(v === '' || v === 'nouveau' ? { label: '', address: '' } : { ...lieux[Number(v)] })
+                        }} style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(35,34,32,.2)', borderRadius: 8, padding: '8px 10px', background: '#fff' }}>
+                          <option value="">— Choisir le site du rendez-vous —</option>
+                          {lieux.map((l, k) => <option key={k} value={String(k)}>{locationText(l)}{l.manager ? ` · ${l.manager}` : ' · responsable à renseigner'}</option>)}
+                          <option value="nouveau">＋ Nouveau site…</option>
+                        </select>
+                        {choisi && (
+                          <>
+                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                              {nouveau && [champSite('label', 'Nom du site'), champSite('address', 'Adresse')]}
+                              {champSite('manager', 'Responsable du site')}
+                              {champSite('managerPhone', 'Téléphone', 'tel')}
+                              {champSite('managerEmail', 'E-mail', 'email')}
+                            </div>
+                            <div style={{ fontSize: '11px', color: '#8A847C', marginTop: 5 }}>Enregistré sur ce site dans Paramètres → Lieux : la prochaine fois, il se remplit tout seul.</div>
+                            {appt && rdvAutreLieu && (
+                              <label style={{ display: 'flex', gap: 7, alignItems: 'flex-start', fontSize: '11.5px', color: '#3A3833', marginTop: 8, cursor: 'pointer', lineHeight: 1.45 }}>
+                                <input type="checkbox" checked={siteSurRdv} onChange={(e) => setSiteSurRdv(e.target.checked)} style={{ marginTop: 2, accentColor: '#1A6629' }} />
+                                <span>Mettre ce site sur le rendez-vous du {jourRdv}{lieuRdv ? <> (lieu actuel : « {lieuRdv} »)</> : ''} — le candidat n'en est pas prévenu à part, c'est cet e-mail qui l'annonce.</span>
+                              </label>
+                            )}
+                            {!appt && <div style={{ fontSize: '11.5px', color: '#8A6215', marginTop: 8 }}>Aucun rendez-vous à l'agenda : le site vaut pour cet e-mail seulement.</div>}
+                          </>
+                        )}
+                        <button type="button" disabled={!pret || completBusy} onClick={() => { void appliquerSite() }}
+                          style={{ marginTop: 10, border: 'none', background: !pret || completBusy ? '#C7C1B6' : '#1A6629', color: '#fff', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 700, cursor: !pret || completBusy ? 'default' : 'pointer', fontFamily: 'inherit' }}
+                          title={!choisi ? 'Choisissez le site' : !pret ? 'Le nom du responsable est nécessaire' : undefined}>
+                          {completBusy ? 'Enregistrement…' : 'Appliquer et compléter l’e-mail'}
+                        </button>
+                      </div>
+                    )
+                  })()}
                   {champs.length > 0 && (
                     <button disabled={completBusy || !pretChamps}
                       onClick={async () => {
@@ -4202,11 +4313,12 @@ export default function App() {
                               : x) }))
                           }
                           const enReglages = champs.filter((c) => c.r.ou === 'reglage')
+                          let reglagesNeufs: AiSettings | undefined
                           if (enReglages.length) {
                             const patch: Record<string, string> = {}
                             for (const c of enReglages) patch[(c.r as Extract<Remede, { ou: 'reglage' }>).cle] = v(c.k)
                             const maj = await saveSettings(patch)
-                            if (maj) setSettings(maj)
+                            if (maj) { setSettings(maj); reglagesNeufs = maj }
                             else { showFlash(false, "Les réglages n'ont pas pu être enregistrés — rien n'a été modifié."); setCompletBusy(false); return }
                           }
                           setCompletBusy(false)
@@ -4216,7 +4328,7 @@ export default function App() {
                           // l'e-mail porte VRAIMENT les valeurs qu'on vient
                           // d'écrire, plutôt que de les recoller à la main ici.
                           const cFrais = s.candidates.find((x) => x.name === p.c.name) ?? p.c
-                          setTimeout(() => { void sendStageEmail({ ...cFrais, ...(surFiche.length ? surFiche.reduce((acc, c) => ({ ...acc, [(c.r as Extract<Remede, { ou: 'candidat' }>).champ]: v(c.k) }), {}) : {}) } as Candidate, p.stage, p.stageIdx, { origine: p.origine }) }, 350)
+                          setTimeout(() => { void sendStageEmail({ ...cFrais, ...(surFiche.length ? surFiche.reduce((acc, c) => ({ ...acc, [(c.r as Extract<Remede, { ou: 'candidat' }>).champ]: v(c.k) }), {}) : {}) } as Candidate, p.stage, p.stageIdx, { origine: p.origine, reglages: reglagesNeufs }) }, 350)
                         } catch { setCompletBusy(false); showFlash(false, 'Enregistrement impossible — réessayez.') }
                       }}
                       style={{ border: 'none', background: (!pretChamps || completBusy) ? '#C7C1B6' : '#1A6629', color: '#fff', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 700, cursor: (!pretChamps || completBusy) ? 'default' : 'pointer', fontFamily: 'inherit' }}>
