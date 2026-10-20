@@ -46,6 +46,9 @@ jobs:
           echo "— Dossier d'implantation : textes saisis et leurs traductions (NL / EN) —"
           $SSH 'php -f /dev/stdin' < tools/diag-dossier-textes.php || echo "  (lecture impossible)"
           echo
+          echo "— Messages d'étape (e-mail, SMS, relance) et leurs traductions (NL / EN) —"
+          $SSH 'php -f /dev/stdin' < tools/diag-modeles-textes.php || echo "  (lecture impossible)"
+          echo
           echo "— Dernières erreurs PHP —"
           $SSH 'tail -n 200 /var/log/apache2/ip-catchall-ssl-error.log 2>/dev/null | grep -iE "php|fatal" | tail -12' \
             || echo "  (journal illisible)"

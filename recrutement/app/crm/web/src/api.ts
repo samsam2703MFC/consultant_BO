@@ -1286,7 +1286,7 @@ export type AiSettings = {
   /** Leads sans réponse : une relance, puis une clôture. */
   leadSilence?: { on: boolean; relance: number; cloture: number; motif: string; notify: boolean }
   // Templates d'e-mails prédéfinis à l'arrêt du parcours (facultatif ; défauts front sinon).
-  closureTemplates?: { name: string; subject: string; body: string }[]
+  closureTemplates?: { name: string; subject: string; body: string; nl?: { subject: string; body: string }; en?: { subject: string; body: string } }[]
   dsConfigured?: boolean; dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string
   dsConsentUrl?: string; dsRedirectUri?: string
   pushAvailable?: boolean; cronToken?: string

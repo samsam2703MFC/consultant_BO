@@ -285,14 +285,33 @@ function nextAppointment(appts: Appointment[]): Appointment | null {
   return [...live].sort((x, y) => toTs(y.startsAt) - toTs(x.startsAt))[0]
 }
 
-/** Templates d'e-mails prédéfinis à l'arrêt du parcours (surchargables via settings.closureTemplates). */
-const CLOSURE_TEMPLATES: { name: string; subject: string; body: string }[] = [
+/**
+ * Templates d'e-mails prédéfinis à l'arrêt du parcours (surchargables via
+ * settings.closureTemplates). Textes FIXES du code : leurs versions
+ * néerlandaise et anglaise sont écrites ici, relues, jamais demandées à l'IA
+ * (client, oct. 2026 : un candidat néerlandophone recevait le français, l'IA
+ * étant à court de crédit, sous un bandeau qui le disait « traduit »).
+ */
+type ModeleArret = { name: string; subject: string; body: string; nl?: { subject: string; body: string }; en?: { subject: string; body: string } }
+const CLOSURE_TEMPLATES: ModeleArret[] = [
   { name: 'Candidature non retenue', subject: "Votre candidature — L'Atelier By",
-    body: "Bonjour {prenom},\n\nNous vous remercions pour l'intérêt que vous portez à L'Atelier By et pour le temps consacré à votre candidature.\n\nAprès étude attentive de votre dossier, nous ne sommes pas en mesure d'y donner une suite favorable à ce stade. Nous vous souhaitons beaucoup de réussite dans vos projets.\n\nBien à vous,\nL'équipe recrutement — L'Atelier By" },
+    body: "Bonjour {prenom},\n\nNous vous remercions pour l'intérêt que vous portez à L'Atelier By et pour le temps consacré à votre candidature.\n\nAprès étude attentive de votre dossier, nous ne sommes pas en mesure d'y donner une suite favorable à ce stade. Nous vous souhaitons beaucoup de réussite dans vos projets.\n\nBien à vous,\nL'équipe recrutement — L'Atelier By",
+    nl: { subject: "Uw kandidatuur — L'Atelier By",
+      body: "Hallo {prenom},\n\nWe danken u voor uw interesse in L'Atelier By en voor de tijd die u in uw kandidatuur hebt gestoken.\n\nNa een zorgvuldige analyse van uw dossier kunnen we er in dit stadium helaas geen positief gevolg aan geven. We wensen u veel succes met uw plannen.\n\nMet vriendelijke groeten,\nHet rekruteringsteam — L'Atelier By" },
+    en: { subject: "Your application — L'Atelier By",
+      body: "Hello {prenom},\n\nThank you for your interest in L'Atelier By and for the time you devoted to your application.\n\nAfter careful review of your file, we are unable to take it further at this stage. We wish you every success with your plans.\n\nKind regards,\nThe recruitment team — L'Atelier By" } },
   { name: 'Désistement du candidat', subject: "Suite à votre décision — L'Atelier By",
-    body: "Bonjour {prenom},\n\nNous prenons note de votre décision de ne pas poursuivre le parcours de franchise L'Atelier By. Nous respectons ce choix et restons à votre disposition si votre projet venait à évoluer.\n\nBien à vous,\nL'équipe L'Atelier By" },
+    body: "Bonjour {prenom},\n\nNous prenons note de votre décision de ne pas poursuivre le parcours de franchise L'Atelier By. Nous respectons ce choix et restons à votre disposition si votre projet venait à évoluer.\n\nBien à vous,\nL'équipe L'Atelier By",
+    nl: { subject: "Naar aanleiding van uw beslissing — L'Atelier By",
+      body: "Hallo {prenom},\n\nWe nemen kennis van uw beslissing om het franchisetraject bij L'Atelier By niet verder te zetten. We respecteren die keuze en blijven graag tot uw beschikking als uw project in de toekomst zou evolueren.\n\nMet vriendelijke groeten,\nHet team van L'Atelier By" },
+    en: { subject: "Following your decision — L'Atelier By",
+      body: "Hello {prenom},\n\nWe acknowledge your decision not to continue the L'Atelier By franchise process. We respect your choice and remain at your disposal should your plans change.\n\nKind regards,\nThe L'Atelier By team" } },
   { name: 'Projet reporté', subject: "Votre projet — L'Atelier By",
-    body: "Bonjour {prenom},\n\nComme convenu, nous mettons votre dossier en pause. Recontactez-nous dès que vous souhaiterez reprendre votre projet : nous serons ravis de poursuivre l'aventure avec vous.\n\nBien à vous,\nL'équipe L'Atelier By" },
+    body: "Bonjour {prenom},\n\nComme convenu, nous mettons votre dossier en pause. Recontactez-nous dès que vous souhaiterez reprendre votre projet : nous serons ravis de poursuivre l'aventure avec vous.\n\nBien à vous,\nL'équipe L'Atelier By",
+    nl: { subject: "Uw project — L'Atelier By",
+      body: "Hallo {prenom},\n\nZoals afgesproken zetten we uw dossier even on hold. Neem gerust opnieuw contact met ons op zodra u uw project wilt hervatten: we zetten het avontuur graag samen met u verder.\n\nMet vriendelijke groeten,\nHet team van L'Atelier By" },
+    en: { subject: "Your project — L'Atelier By",
+      body: "Hello {prenom},\n\nAs agreed, we are putting your file on hold. Get back in touch whenever you wish to resume your project: we will be delighted to continue the journey with you.\n\nKind regards,\nThe L'Atelier By team" } },
 ]
 
 interface State {
@@ -585,6 +604,12 @@ export default function App() {
   const [stopTpl, setStopTpl] = useState('')
   const [stopSubject, setStopSubject] = useState('')
   const [stopBody, setStopBody] = useState('')
+  /** Dans quelle langue est vraiment le message d'arrêt : 'fixe' = la version
+   *  écrite du modèle, 'ia' = traduit à la volée, 'echec' = RESTÉ EN FRANÇAIS
+   *  (le bandeau le dit en rouge), null = rien de choisi / candidat francophone. */
+  const [stopTrad, setStopTrad] = useState<null | 'encours' | 'fixe' | 'ia' | 'echec'>(null)
+  /** Le français posé faute de traduction : tant qu'il n'est pas retouché, il ne part pas. */
+  const [stopFr, setStopFr] = useState<{ s: string; b: string } | null>(null)
 
   /** Ouvre la fiche du candidat et, par-dessus, la fenêtre d'arrêt (barre de
    *  commande « Arrêter le parcours… »). */
@@ -637,7 +662,7 @@ export default function App() {
   // préparé pour le candidat précédent.
   useEffect(() => {
     if (s.showClosure) {
-      setClosureStep('why'); setStopMail(false); setStopTpl(''); setStopSubject(''); setStopBody('')
+      setClosureStep('why'); setStopMail(false); setStopTpl(''); setStopSubject(''); setStopBody(''); setStopTrad(null); setStopFr(null)
       setArretMode('arreter'); setGarderQuand('')
       setGarderStatut(STATUTS_GARDER.some((x) => x.value === cd?.leadStatus) ? (cd?.leadStatus ?? '') : '')
     }
@@ -788,7 +813,7 @@ export default function App() {
   // adresse et le SMTP est connecté ; réinitialiser le template.
   useEffect(() => {
     if (!s.showClosure) return
-    setStopTpl(''); setStopSubject(''); setStopBody('')
+    setStopTpl(''); setStopSubject(''); setStopBody(''); setStopTrad(null); setStopFr(null)
     // Seul l'arrêt prévient le candidat : une clôture « abouti » n'a pas
     // d'écran « Prévenir », la case ne doit donc pas y être cochée d'office.
     setStopMail(closureKind === 'stop' && !!(cd?.email && settings?.smtpConfigured))
@@ -1412,8 +1437,13 @@ export default function App() {
     let trad: { ok: boolean; ia: boolean } = { ok: true, ia: false }
     let etapeLangue = stage.name
     if (lang !== 'fr') {
-      const t = await traduire([subjTpl, bodyTpl, stage.name], lang)
-      ;[subjTpl, bodyTpl, etapeLangue] = t.textes
+      // Le nom de l'étape n'est demandé que si le modèle le cite : sa
+      // traduction manquante marquait tout l'e-mail « non traduit » (comme
+      // pour le SMS d'étape).
+      const avecEtape = /\{etape\}/.test(subjTpl + bodyTpl)
+      const t = await traduire(avecEtape ? [subjTpl, bodyTpl, stage.name] : [subjTpl, bodyTpl], lang)
+      ;[subjTpl, bodyTpl] = t.textes
+      if (avecEtape) etapeLangue = t.textes[2]
       trad = { ok: t.ok, ia: t.ia }
     }
     if (!c.email) { showFlash(false, msg?.noEmail ?? `Étape validée. Renseignez l'e-mail de ${c.name} dans son dossier pour l'envoi automatique.`); return false }
@@ -1781,6 +1811,12 @@ export default function App() {
       showFlash(false, "Choisissez un modèle d'e-mail (ou décochez « Prévenir le candidat ») avant de confirmer l'arrêt.")
       return
     }
+    // Pas de français en silence : un texte resté en français faute de
+    // traduction ne part pas tel quel à un candidat qui lit une autre langue.
+    if (mailPossible && stopMail && stopEnFrancais) {
+      showFlash(false, `Le texte est encore en français : réécrivez-le en ${nomLangue(cd?.lang)} (ou décochez l'e-mail).`)
+      return
+    }
     // On fige l'étape exacte où le candidat s'arrête + l'auteur de l'action (audit).
     patchCand((x) => {
       x.closed = true; x.closureNote = note; x.closureReason = reason; x.closedDate = today()
@@ -1843,17 +1879,31 @@ export default function App() {
   const closureTemplates = settings?.closureTemplates?.length ? settings.closureTemplates : CLOSURE_TEMPLATES
   const pickStopTemplate = async (name: string) => {
     setStopTpl(name)
-    const t = closureTemplates.find((x) => x.name === name)
-    if (t && cd && mStage) {
-      // Dans la langue du candidat : le modèle français est traduit avant que
-      // les variables y soient placées. Le texte reste modifiable ici.
-      const tr = await traduire([t.subject, t.body, mStage.name], cd.lang)
-      const vars = buildVars(cd, mStage, settings, nextAppointment(candAppts))
-      vars.etape = tr.textes[2]
-      setStopSubject(applyVars(tr.textes[0], vars)); setStopBody(applyVars(tr.textes[1], vars))
-      if (!tr.ok) showFlash(false, `Modèle resté en français : la traduction en ${nomLangue(cd.lang)} n'a pas pu être produite. Corrigez le texte avant l'envoi.`)
+    const t: ModeleArret | undefined = closureTemplates.find((x) => x.name === name)
+    if (!t || !cd || !mStage) return
+    const l = langOf(cd.lang)
+    const vars = buildVars(cd, mStage, settings, nextAppointment(candAppts))
+    // Dans la langue du candidat : d'abord la version ÉCRITE du modèle.
+    const ecrit = l === 'nl' ? t.nl : l === 'en' ? t.en : undefined
+    if (l === 'fr' || ecrit) {
+      const v = ecrit ?? t
+      setStopSubject(applyVars(v.subject, vars)); setStopBody(applyVars(v.body, vars))
+      setStopTrad(l === 'fr' ? null : 'fixe'); setStopFr(null)
+      return
     }
+    // Sinon (modèle personnalisé), traduit avant que les variables y soient
+    // placées. Le nom de l'étape n'est demandé que si le texte le cite : sa
+    // traduction manquante faisait échouer tout le modèle.
+    setStopTrad('encours')
+    const avecEtape = /\{etape\}/.test(t.subject + t.body)
+    const tr = await traduire(avecEtape ? [t.subject, t.body, mStage.name] : [t.subject, t.body], cd.lang)
+    if (avecEtape) vars.etape = tr.textes[2]
+    const sujet = applyVars(tr.textes[0], vars), corps = applyVars(tr.textes[1], vars)
+    setStopSubject(sujet); setStopBody(corps)
+    setStopTrad(tr.ok ? 'ia' : 'echec'); setStopFr(tr.ok ? null : { s: sujet, b: corps })
   }
+  /** Le message d'arrêt est encore le français posé faute de traduction : il ne part pas tel quel. */
+  const stopEnFrancais = !!stopFr && stopSubject === stopFr.s && stopBody === stopFr.b
   /**
    * Devine le modèle d'e-mail d'après le motif d'arrêt, à l'entrée du second
    * écran. Un rapprochement par mots communs suffit : les motifs et les
@@ -4554,11 +4604,23 @@ export default function App() {
                   <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.55, marginBottom: 12 }}>
                     Motif retenu : <b style={{ color: '#232220' }}>{s.closureReason || '—'}</b>. Un candidat qu'on arrête sans le prévenir revient tôt ou tard demander où en est son dossier.
                   </div>
-                  {langOf(cd.lang) !== 'fr' && (
-                    <div style={{ fontSize: '12px', color: '#2E5E8C', background: '#EEF3FA', border: '1px solid rgba(46,94,140,.22)', borderRadius: 10, padding: '8px 11px', marginBottom: 12 }}>
-                      Langue du candidat : <b>{nomLangue(cd.lang)}</b> — le modèle choisi est traduit dans sa langue ; relisez-le avant l'envoi.
+                  {/* Ce bandeau dit la langue RÉELLE du texte ci-dessous — il disait
+                      « traduit » même quand la traduction avait échoué. */}
+                  {langOf(cd.lang) !== 'fr' && (stopTrad === 'echec' && stopMail ? (
+                    <div role="alert" style={{ fontSize: '12px', lineHeight: 1.5, color: '#9B2C2C', background: '#FBEEEF', border: '1px solid rgba(155,44,44,.3)', borderRadius: 10, padding: '8px 11px', marginBottom: 12 }}>
+                      ⚠ Langue du candidat : <b>{nomLangue(cd.lang)}</b>. Ce modèle n'a pas de version en {nomLangue(cd.lang)} et la traduction automatique n'a pas pu être faite : <b>le texte ci-dessous est en français.</b>{' '}
+                      {stopEnFrancais ? <>Réécrivez-le en {nomLangue(cd.lang)} avant l'envoi (il ne partira pas tel quel), ou décochez l'e-mail.{' '}
+                        <button type="button" onClick={() => setStopFr(null)} style={{ border: 'none', background: 'none', padding: 0, color: '#9B2C2C', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px' }}>Il lit le français : l'envoyer tel quel</button></>
+                        : <>Vérifiez qu'il est bien dans sa langue avant l'envoi.</>}
                     </div>
-                  )}
+                  ) : (
+                    <div style={{ fontSize: '12px', color: '#2E5E8C', background: '#EEF3FA', border: '1px solid rgba(46,94,140,.22)', borderRadius: 10, padding: '8px 11px', marginBottom: 12 }}>
+                      Langue du candidat : <b>{nomLangue(cd.lang)}</b> — {stopTrad === 'encours' ? `traduction du modèle en ${nomLangue(cd.lang)}…`
+                        : stopTrad === 'fixe' ? `le modèle est proposé dans sa version en ${nomLangue(cd.lang)} ; relisez-le avant l'envoi.`
+                          : stopTrad === 'ia' ? `le modèle a été traduit automatiquement en ${nomLangue(cd.lang)} ; relisez-le avant l'envoi.`
+                            : `écrivez-lui en ${nomLangue(cd.lang)} ; un modèle choisi ci-dessous est proposé dans sa langue.`}
+                    </div>
+                  ))}
                   <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '13px', color: '#232220', fontWeight: 500, cursor: 'pointer' }}>
                     <input type="checkbox" checked={stopMail} onChange={(e) => setStopMail(e.target.checked)} style={{ width: 15, height: 15, accentColor: ACCENT }} />
                     Envoyer un e-mail d'information au candidat
@@ -4585,7 +4647,7 @@ export default function App() {
                 ? <button className="crm-cta" onClick={() => void confirmGarder()} disabled={!garderStatut} style={{ flex: 1, background: garderStatut ? ACCENT : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: garderStatut ? 'pointer' : 'default' }}>{garderQuand ? 'Enregistrer et poser le rappel' : 'Enregistrer'}</button>
                 : closureStep === 'why' && cd.email && closureKind === 'stop'
                 ? <button className="crm-cta" onClick={() => { suggestStopTemplate(s.closureReason); setClosureStep('mail') }} disabled={!s.closureReason.trim()} style={{ flex: 1, background: s.closureReason.trim() ? '#232220' : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default' }}>Continuer →</button>
-                : <button className="crm-cta" onClick={confirmClosure} disabled={!s.closureReason.trim()} style={{ flex: 1, background: s.closureReason.trim() ? (closureKind === 'abouti' ? '#1A6629' : '#9B2C2C') : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', transition: 'filter .2s' }}>{closureKind === 'abouti' ? 'Clôturer le dossier' : stopMail && cd.email ? "Arrêter & envoyer l'e-mail" : "Arrêter sans prévenir"}</button>}
+                : (() => { const bloque = !s.closureReason.trim() || (closureKind === 'stop' && stopMail && !!cd.email && (stopEnFrancais || stopTrad === 'encours')); return <button className="crm-cta" onClick={confirmClosure} disabled={bloque} title={stopEnFrancais ? `Le texte est encore en français : réécrivez-le en ${nomLangue(cd.lang)}` : undefined} style={{ flex: 1, background: !bloque ? (closureKind === 'abouti' ? '#1A6629' : '#9B2C2C') : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: !bloque ? 'pointer' : 'default', transition: 'filter .2s' }}>{closureKind === 'abouti' ? 'Clôturer le dossier' : stopMail && cd.email ? "Arrêter & envoyer l'e-mail" : "Arrêter sans prévenir"}</button> })()}
             </div>
           </div>
         </div>

@@ -1116,6 +1116,20 @@
   « leads sans réponse » ne partent PAS à ce candidat et il est nommé.
 - Messages LIBRES (Écrire, Messagerie) : jamais traduits d'office — bandeau
   « lit le néerlandais » + bouton « ✨ Traduire ».
+- **E-mail d'arrêt du parcours** (client, oct. 2026 : capture « Prévenir le
+  candidat » — néerlandophone, texte en français sous un bandeau « traduit
+  dans sa langue ») : les trois modèles (`CLOSURE_TEMPLATES`, `App.tsx`) ont
+  leur version `nl` / `en` ÉCRITE dans le code (textes fixes : jamais d'IA) ;
+  un modèle personnalisé sans version passe par `traduire`. Le bandeau dit la
+  langue RÉELLE du texte (`stopTrad` : version écrite · traduit
+  automatiquement · ⚠ resté en français) ; un français posé faute de
+  traduction ne part pas tel quel (`stopEnFrancais` : bouton grisé tant qu'il
+  n'est pas réécrit, sauf « Il lit le français : l'envoyer tel quel »).
+- Le nom de l'étape n'est demandé à la traduction QUE si le modèle cite
+  `{etape}` (e-mail d'étape, arrêt, SMS) : sa traduction manquante marquait
+  tout l'e-mail « non traduit ». Diagnostic des données →
+  `tools/diag-modeles-textes.php` : chaque nom, objet, e-mail, SMS et relance
+  d'étape avec ses versions NL / EN (lecture seule).
 - Relire/corriger : Paramètres → Étapes du parcours → 2. Envois → DEUX blocs
   « 🌐 Traductions » (NL et EN), chacun sous son texte : sous le **SMS**
   (le SMS + le nom de l'étape s'il cite `{etape}` ; compteur caractères/SMS
