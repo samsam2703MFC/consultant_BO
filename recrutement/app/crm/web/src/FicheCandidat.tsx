@@ -89,7 +89,7 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
-  onEncore, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
+  onEncore, onRamener, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
   retenir = null, qui, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false,
 }: {
   /** Rendue dans le volet de droite de l'écran Candidats (refonte « visuel 3 »)
@@ -119,6 +119,8 @@ export function FicheCandidat({
   modeles?: ModeleDoc[]
   busy?: boolean
   onEncore: () => void
+  /** Ramener le dossier à une étape antérieure (index) — confirmation et note au fil côté parent. */
+  onRamener?: (idx: number) => void
   /** Arrêter le parcours : ouvre LA fenêtre d'arrêt (motif, note, e-mail au candidat). */
   onStop: () => void
   /** Dernière étape franchie : clôturer le dossier comme abouti. */
@@ -455,6 +457,15 @@ export function FicheCandidat({
                       Revenir à l'étape en cours
                     </button>
                   )}
+                  {/* Étape déjà franchie : on peut y RAMENER le dossier (pas
+                      seulement la consulter). */}
+                  {onRamener && vueIdx < ici && !c.closed && (
+                    <button onClick={() => onRamener(vueIdx)} disabled={busy}
+                      title={`Le dossier repasse à l'étape ${vueIdx + 1} ; les étapes suivantes redeviennent à faire. Rien n'est envoyé au candidat.`}
+                      style={{ border: 'none', background: '#4B3F7A', color: '#fff', borderRadius: 999, padding: '5px 12px', fontSize: '11.5px', fontWeight: 700, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                      ↩ Ramener le dossier à cette étape
+                    </button>
+                  )}
                 </div>
               )}
               {onglet === 'fil' && (
@@ -707,6 +718,16 @@ export function FicheCandidat({
             )
             : (
               <>
+                {/* Revenir d'un cran : une étape validée trop vite. Discret, à
+                    gauche du geste du jour ; plus loin en arrière, consulter
+                    l'étape sur le rail puis « Ramener le dossier à cette étape ». */}
+                {onRamener && ici > 0 && (
+                  <button onClick={() => onRamener(ici - 1)} disabled={busy}
+                    title={`Ramener le dossier à l'étape ${ici} · ${stages[ici - 1]?.name ?? ''} — rien n'est envoyé au candidat. Plus loin en arrière : cliquez l'étape sur le rail.`}
+                    style={{ flex: '0 0 auto', borderRadius: 10, padding: '12px 14px', fontSize: '13px', fontWeight: 700, background: '#fff', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                    ↩ Étape précédente
+                  </button>
+                )}
                 {/* Le geste du jour : valider l'étape, ou — à la dernière —
                     clôturer le dossier. Un seul bouton plein, toujours à gauche. */}
                 {suivante ? (

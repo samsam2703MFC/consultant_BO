@@ -1740,6 +1740,37 @@ export default function App() {
   }
 
   /**
+   * Ramener le dossier à une étape antérieure (client, oct. 2026 : « réajouter
+   * revenir à une étape précédente » — le geste avait disparu avec l'ancienne
+   * modale d'étape). Rien ne part au candidat ; les dates de validation des
+   * étapes rouvertes sont retirées (la grille, le rail et les délais le
+   * reflètent), les cases déjà cochées restent (ce sont des faits) ; une note
+   * « Retour d'étape » dans le fil dit d'où et par qui.
+   */
+  const ramenerEtape = (k: number) => {
+    if (!cd || cd.closed) return
+    const c = cd
+    const de = clamp(c.stageIdx, N)
+    if (k < 0 || k >= de || !s.stages[k]) return
+    const rouvertes = de - k > 1 ? `Les étapes ${k + 1} à ${de} redeviennent à faire` : `L'étape ${k + 1} redevient à faire`
+    if (!window.confirm(`Ramener ${c.name} à l'étape ${k + 1} · ${s.stages[k].name} ?\n\nIl est aujourd'hui à l'étape ${de + 1} · ${s.stages[de].name}. ${rouvertes} (leurs dates de validation sont retirées ; les cases déjà cochées restent).\n\nAucun e-mail ni SMS n'est envoyé au candidat.`)) return
+    patchCand((x) => {
+      const dates = { ...(x.stageDates ?? {}) }
+      for (const key of Object.keys(dates)) { if (Number(key) >= k) delete dates[key] }
+      x.stageDates = dates
+      x.stageIdx = k; x.stageChangedAt = nowDb(); x.lastActivityAt = nowDb(); x.waiting = false
+    })
+    setFicheVue(null)
+    void sendMessage({
+      prospect: c.name, direction: 'sortant', channel: 'note',
+      subject: `Retour à l'étape ${k + 1} — ${s.stages[k].name}`,
+      body: `Le dossier était à l'étape ${de + 1} · ${s.stages[de].name}.${user?.name ? ` Ramené par ${user.name}.` : ''}`,
+      tags: ["Retour d'étape"],
+    }).then(() => rafraichirFil(c.name))
+    showFlash(true, `${c.name} est revenu(e) à l'étape ${k + 1} · ${s.stages[k].name} — rien n'a été envoyé.`)
+  }
+
+  /**
    * SMS et/ou WhatsApp de l'étape — un seul texte pour les deux canaux.
    *
    * Silencieux quand rien n'est coché ou que le texte est vide : une étape sans
@@ -2842,6 +2873,7 @@ export default function App() {
                  la fiche montre l'étape suivante, on recommence. La fermer
                  laissait réapparaître l'ancien tiroir resté ouvert dessous. */
               onEncore={() => { void advanceStage() }}
+              onRamener={ramenerEtape}
               onStop={() => ouvrirArret('stop')}
               onCloturer={() => ouvrirArret('abouti')}
               bloque={[blockedByReq ? `${missingReq + missingReqMods} élément${missingReq + missingReqMods > 1 ? 's' : ''} requis manquant${missingReq + missingReqMods > 1 ? 's' : ''} à cette étape (documents ou questionnaire).` : '', bloqueFeuille].filter(Boolean).join(' ')}

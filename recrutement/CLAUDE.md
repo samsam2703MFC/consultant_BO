@@ -120,6 +120,16 @@
   **🏁 Clôturer — parcours abouti**) · ★ Retenir pour <lieu> · **⛔ Arrêter le
   parcours**, toujours à droite. Validation grisée avec sa raison si l'étape
   est bloquante et qu'il manque une pièce (`bloque`).
+- **Revenir à une étape précédente** (client, oct. 2026 : « réajouter revenir
+  à une étape précédente » — le geste avait disparu avec l'ancienne modale
+  d'étape) : « ↩ Étape précédente » à gauche de « Valider l'étape » (un cran),
+  et, en consultant une étape déjà franchie sur le rail, « ↩ Ramener le dossier
+  à cette étape » dans le bandeau de consultation. `ramenerEtape(k)`
+  (`App.tsx`) : confirmation qui dit quelles étapes redeviennent à faire,
+  `stageIdx = k`, dates de validation des étapes ≥ k retirées de `stageDates`
+  (rail, grille, délais), cases cochées GARDÉES (des faits), note « Retour à
+  l'étape n » au fil (étiquette « Retour d'étape », qui et d'où). **Rien n'est
+  envoyé au candidat.** Dossier arrêté : rouvrir d'abord.
 - **Une seule fenêtre d'arrêt** (`ouvrirArret('stop' | 'abouti')` →
   `confirmClosure`) : motif, note, puis « Prévenir le candidat » (e-mail
   facultatif). Rendue **au-dessus** de la fiche (z-index 250 > 240) — à 130
