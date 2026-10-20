@@ -7228,6 +7228,7 @@ function ensure_crm_marketing_schema(): void
     crm_etape1_formulaire_2026_10();
     crm_sms_nl_2026_10();
     crm_dossier_trad_2026_10();
+    crm_modeles_trad_2026_10();
     msgs_canal_sms();
 
     // Colonnes candidat — ajout guardé (compatible MySQL 8 et MariaDB, qui
@@ -8736,6 +8737,121 @@ function crm_dossier_trad_2026_10(): void
         if ($n) audit_log('dossier_trad_2026_10', 'settings', "$n traductions du dossier d'implantation", null);
         setting_put('dossier_trad_2026_10', '1');
     } catch (Throwable $e) { error_log('dossier_trad_2026_10: ' . $e->getMessage()); }
+}
+
+/**
+ * Messages d'étape en néerlandais et en anglais SANS dépendre de l'IA
+ * (client, oct. 2026 : « problème de traductions et néerlandais — fix it and
+ * translate the template »). Crédit Anthropic épuisé : 24 dossiers ouverts
+ * lisent le néerlandais, et seuls l'objet et l'e-mail de l'étape 1 avaient une
+ * version NL — les e-mails des étapes 2 à 14 restaient bloqués (« pas de
+ * français en silence ») ou partaient en français après réécriture à la main.
+ *
+ * Voici leur traduction, fournie une fois : noms des étapes, objets et corps
+ * d'e-mail relevés en production le 20 oct. 2026 (diag-modeles-textes.php),
+ * plus l'anglais du SMS de l'étape 1. Mêmes {variables}, intactes. Origine
+ * « ia » (à relire dans Paramètres → Étapes du parcours → 2. Envois →
+ * 🌐 Traductions) ; on n'écrit QUE là où rien n'existe, et seulement si le
+ * texte français en base dit encore la même chose (comparaison à espaces,
+ * apostrophes et casse près — la clé du cache est le texte EXACT de la base).
+ * Un texte corrigé ensuite repassera par l'IA.
+ */
+const MODELES_TRAD_2026_10 = [
+    // Noms des étapes ({etape}, espace candidat)
+    'Dossier reçu' => ['Dossier ontvangen', 'Application received'],
+    'Premier contact' => ['Eerste contact', 'First contact'],
+    'Entretien découverte' => ['Kennismakingsgesprek', 'Discovery interview'],
+    "Prise de contact pour la d'une journée d'immersion" => ['Contact voor de datum van een inleefdag', 'Contact to set the date of an immersion day'],
+    'Immersion en boutique' => ['Inleefdag in de winkel', 'In-store immersion'],
+    'Analyse & validation du dossier' => ['Analyse & goedkeuring van het dossier', 'File review & approval'],
+    'DIP' => ['DIP', 'DIP'],
+    'Bail' => ['Huurovereenkomst', 'Lease'],
+    'Signature du contract' => ['Ondertekening van het contract', 'Contract signing'],
+    'Montage financier' => ['Financieringsplan', 'Financing plan'],
+    'Formation aux 3 métiers' => ['Opleiding in de 3 vakken', 'Training in the 3 trades'],
+    'Journée Test & Examen Finaux' => ['Testdag & eindexamens', 'Test day & final exams'],
+    'Soft Opening' => ['Soft opening', 'Soft opening'],
+    'Ouverture de la boutique' => ['Opening van de winkel', 'Shop opening'],
+    // Objets
+    'Confirmons notre entretien téléphonique' => ['Bevestiging van ons telefoongesprek', 'Confirming our telephone conversation'],
+    'Confirmation de votre entretien découverte' => ['Bevestiging van uw kennismakingsgesprek', 'Confirmation of your discovery interview'],
+    "Confirmation de votre journée d'immersion en boutique" => ['Bevestiging van uw inleefdag in de winkel', 'Confirmation of your in-store immersion day'],
+    "Votre programme d'immersion" => ['Uw inleefprogramma', 'Your immersion programme'],
+    'Votre dossier est validé' => ['Uw dossier is goedgekeurd', 'Your application has been approved'],
+    'Remise du DIP et du contrat de franchise' => ['Overhandiging van het DIP en het franchisecontract', 'Delivery of the DIP and the franchise agreement'],
+    'Validation de votre montage financier' => ['Goedkeuring van uw financieringsplan', 'Approval of your financing plan'],
+    'Votre planning de formation' => ['Uw opleidingsplanning', 'Your training schedule'],
+    "Félicitations — préparons l'ouverture" => ['Proficiat — laten we de opening voorbereiden', "Congratulations — let's prepare the opening"],
+    // Corps des e-mails
+    "Bonjour {prenom},\n\nnous vous confirmons notre entretien téléphonique et nous aimerions vous rencontrer au siège pilote à {rdv_lieu}, le {rdv_date} à {rdv_heure}.\n\nÀ très vite,\n{representant}" => [
+        "Hallo {prenom},\n\nWe bevestigen ons telefoongesprek en zouden u graag ontmoeten op onze pilootvestiging in {rdv_lieu}, op {rdv_date} om {rdv_heure}.\n\nTot heel binnenkort,\n{representant}",
+        "Hello {prenom},\n\nWe are confirming our telephone conversation and would like to meet you at our pilot site in {rdv_lieu}, on {rdv_date} at {rdv_heure}.\n\nSee you very soon,\n{representant}"],
+    "Bonjour {prenom},\n\nComme convenu lors de notre entretien à Corbais, nous vous confirmons votre journée d'immersion sur notre site de Corbais.\n\nVous serez accueilli(e) par {responsable_site}. Nous vous invitons à le/la contacter au {tel_responsable_site} ou par e-mail à {email_responsable_site} afin de convenir ensemble de la date et de l'heure de votre journée d'immersion.\n\nCordialement,\n\n{representant}" => [
+        "Hallo {prenom},\n\nZoals afgesproken tijdens ons gesprek in Corbais, bevestigen we uw inleefdag op onze vestiging in Corbais.\n\nU wordt er ontvangen door {responsable_site}. Neem gerust contact met hem/haar op via {tel_responsable_site} of per e-mail via {email_responsable_site} om samen de datum en het uur van uw inleefdag af te spreken.\n\nMet vriendelijke groeten,\n\n{representant}",
+        "Hello {prenom},\n\nAs agreed during our meeting in Corbais, we are confirming your immersion day at our Corbais site.\n\nYou will be welcomed by {responsable_site}. Please contact him/her on {tel_responsable_site} or by e-mail at {email_responsable_site} to agree together on the date and time of your immersion day.\n\nKind regards,\n\n{representant}"],
+    "Bonjour {prenom},\n\nNous vous confirmons votre journée d'immersion.\n\nDate : {rdv_date}\nHeure : {rdv_heure}\nLieu : {rdv_lieu}\n\nVotre rendez-vous est fixé avec {responsable_site}, qui vous accueillera à votre arrivée.\n\nVous trouverez ci-joint le programme de votre immersion en boutique. Nous vous remercions de bien vouloir nous retourner la convention d'immersion signée avant votre premier jour.\n\nNous nous réjouissons de vous accueillir et vous souhaitons une excellente journée d'immersion.\n\nÀ bientôt,\n\nL'équipe L'Atelier By\n{representant}" => [
+        "Hallo {prenom},\n\nWe bevestigen uw inleefdag.\n\nDatum:   {rdv_date}\nUur:       {rdv_heure}\nPlaats:   {rdv_lieu}\n\nUw afspraak is met {responsable_site}, die u bij uw aankomst zal ontvangen.\n\nIn bijlage vindt u het programma van uw inleefdag in de winkel. We vragen u vriendelijk om ons de ondertekende inleefovereenkomst terug te bezorgen vóór uw eerste dag.\n\nWe kijken ernaar uit u te verwelkomen en wensen u een uitstekende inleefdag.\n\nTot binnenkort,\n\nHet team van L'Atelier By\n{representant}",
+        "Hello {prenom},\n\nWe are confirming your immersion day.\n\nDate:    {rdv_date}\nTime:    {rdv_heure}\nPlace:   {rdv_lieu}\n\nYour appointment is with {responsable_site}, who will welcome you on arrival.\n\nPlease find attached the programme for your in-store immersion. We kindly ask you to return the signed immersion agreement to us before your first day.\n\nWe look forward to welcoming you and wish you an excellent immersion day.\n\nSee you soon,\n\nThe L'Atelier By team\n{representant}"],
+    "Bonjour {prenom},\n\nMerci pour votre journée d'immersion.\n\nPourriez-vous me contacter afin que nous puissions faire un débriefing ? Je reste bien entendu à votre disposition.\n\nÀ bientôt,\n\n{representant}" => [
+        "Hallo {prenom},\n\nBedankt voor uw inleefdag.\n\nKunt u contact met mij opnemen, zodat we samen een evaluatiegesprek kunnen houden? Ik blijf uiteraard tot uw beschikking.\n\nTot binnenkort,\n\n{representant}",
+        "Hello {prenom},\n\nThank you for your immersion day.\n\nCould you get in touch with me so that we can hold a debriefing? I remain, of course, at your disposal.\n\nSee you soon,\n\n{representant}"],
+    "Bonjour {prenom},\n\nBonne nouvelle : votre dossier est validé ! Nous aimerions vous rencontrer. Répondez à cet e-mail pour convenir d'un créneau d'entretien.\n\nPierre Boseret — L'Atelier By" => [
+        "Hallo {prenom},\n\nGoed nieuws: uw dossier is goedgekeurd! We zouden u graag ontmoeten. Antwoord op deze e-mail om een moment voor een gesprek af te spreken.\n\nPierre Boseret — L'Atelier By",
+        "Hello {prenom},\n\nGood news: your application has been approved! We would like to meet you. Reply to this e-mail to arrange a time for a meeting.\n\nPierre Boseret — L'Atelier By"],
+    "Bonjour {prenom},\n\nVeuillez trouver le Document d'Information Précontractuelle (DIP). Le délai légal de réflexion est de 1 mois avant la signature.\n\nL'équipe L'Atelier By" => [
+        "Hallo {prenom},\n\nHierbij vindt u het precontractuele informatiedocument (DIP). De wettelijke bedenktermijn bedraagt 1 maand vóór de ondertekening.\n\nHet team van L'Atelier By",
+        "Hello {prenom},\n\nPlease find enclosed the Pre-contractual Information Document (DIP). The legal reflection period is 1 month before signing.\n\nThe L'Atelier By team"],
+    'Bonjour {prenom}, les annotiona dans le bails' => ['Hallo {prenom}, de opmerkingen in de huurovereenkomst', 'Hello {prenom}, the notes in the lease'],
+    'Bonjour {prenom},' => ['Hallo {prenom},', 'Hello {prenom},'],
+    "Bonjour {prenom},\n\nFélicitations, votre montage financier est validé. Nous pouvons avancer vers la signature du bail et la préparation de l'ouverture.\n\nL'équipe L'Atelier By" => [
+        "Hallo {prenom},\n\nProficiat, uw financieringsplan is goedgekeurd. We kunnen nu verder naar de ondertekening van de huurovereenkomst en de voorbereiding van de opening.\n\nHet team van L'Atelier By",
+        "Hello {prenom},\n\nCongratulations, your financing plan has been approved. We can now move on to signing the lease and preparing the opening.\n\nThe L'Atelier By team"],
+    "Bonjour {prenom},\n\nVotre formation aux 3 métiers démarre bientôt. Vous trouverez le planning détaillé en pièce jointe.\n\nL'équipe formation" => [
+        "Hallo {prenom},\n\nUw opleiding in de 3 vakken start binnenkort. In bijlage vindt u de gedetailleerde planning.\n\nHet opleidingsteam",
+        "Hello {prenom},\n\nYour training in the 3 trades starts soon. Please find the detailed schedule attached.\n\nThe training team"],
+    "Bonjour {prenom},\n\nLe grand jour approche ! Voici la checklist finale avant l'ouverture de votre boutique ({zone}).\n\nToute l'équipe L'Atelier By" => [
+        "Hallo {prenom},\n\nDe grote dag komt eraan! Hier is de laatste checklist vóór de opening van uw winkel ({zone}).\n\nHet hele team van L'Atelier By",
+        "Hello {prenom},\n\nThe big day is approaching! Here is the final checklist before the opening of your shop ({zone}).\n\nThe whole L'Atelier By team"],
+    // SMS de l'étape 1 : le NL existe déjà (crm_sms_nl_2026_10), voici l'anglais.
+    "Bonjour {prenom}, votre candidature nous intéresse ! Indiquez-nous quand vous appeler : {formulaire} — Pierre & Loïc de l'Atelier by" => [
+        null,
+        "Hello {prenom}, your application interests us! Let us know when to call you: {formulaire} — Pierre & Loïc from L'Atelier by"],
+];
+
+function crm_modeles_trad_2026_10(): void
+{
+    try {
+        if (setting('modeles_trad_2026_10') === '1') return;
+        // Comparaison à espaces, apostrophes et casse près : la base dit
+        // « d’immersion » (apostrophe typographique) ou garde des espaces
+        // d'alignement (« Date :    {rdv_date} ») ; la clé du cache, elle,
+        // reste le texte EXACT de la base.
+        $plat = fn (string $t): string => mb_strtolower((string) preg_replace('/\s+/u', ' ', str_replace(["\u{00A0}", "\u{202F}", '’'], [' ', ' ', "'"], trim($t))));
+        // Comme le navigateur (String.trim) : les blancs Unicode autour aussi.
+        $rogne = fn (string $t): string => (string) preg_replace('/^[\s\x{00A0}\x{202F}\x{FEFF}]+|[\s\x{00A0}\x{202F}\x{FEFF}]+$/u', '', $t);
+        $par = [];
+        foreach (MODELES_TRAD_2026_10 as $fr => $tr) $par[$plat($fr)] = $tr;
+        $pdo = db();
+        $n = 0;
+        $rows = $pdo->query('SELECT * FROM crm_stages')->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as $r) {
+            // Le nom tel quel (l'aperçu l'envoie sans le rogner) ; les textes
+            // rognés, comme l'envoi les traduit.
+            $textes = [(string) ($r['name'] ?? '')];
+            foreach (['email_subject', 'email_body', 'sms_body', 'remind_subject', 'remind_body'] as $col) $textes[] = $rogne((string) ($r[$col] ?? ''));
+            foreach ($textes as $fr) {
+                if (trim($fr) === '' || !isset($par[$plat($fr)])) continue;
+                [$nl, $en] = $par[$plat($fr)];
+                foreach (['nl' => $nl, 'en' => $en] as $l => $txt) {
+                    if ($txt === null || tr_lookup($pdo, $fr, $l)) continue;
+                    tr_store($pdo, $fr, $l, $txt, 'ia', 'traduction fournie (oct. 2026)');
+                    $n++;
+                }
+            }
+        }
+        if ($n) audit_log('modeles_trad_2026_10', 'settings', "$n traductions des messages d'étape", null);
+        setting_put('modeles_trad_2026_10', '1');
+    } catch (Throwable $e) { error_log('modeles_trad_2026_10: ' . $e->getMessage()); }
 }
 
 /**

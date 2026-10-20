@@ -1130,6 +1130,17 @@
   tout l'e-mail « non traduit ». Diagnostic des données →
   `tools/diag-modeles-textes.php` : chaque nom, objet, e-mail, SMS et relance
   d'étape avec ses versions NL / EN (lecture seule).
+- **Messages d'étape traduits sans l'IA** (même relevé, 20 oct. 2026 : 24
+  dossiers ouverts en néerlandais, seuls l'objet et l'e-mail de l'étape 1
+  avaient une version NL) : `crm_modeles_trad_2026_10()` (drapeau
+  `modeles_trad_2026_10`, liste `MODELES_TRAD_2026_10`, appelée par
+  `ensure_crm_marketing_schema`) pose UNE fois NL + EN des noms d'étapes, des
+  objets et des corps d'e-mail des étapes 1 à 14 (+ l'anglais du SMS de
+  l'étape 1) — origine « ia », à relire dans « 🌐 Traductions » ; seulement si
+  le français en base dit encore la même chose (comparaison à espaces,
+  apostrophes et casse près ; la clé du cache reste le texte EXACT de la
+  base, rogné comme l'envoi le rogne) ; jamais par-dessus une traduction
+  existante. Un texte corrigé ensuite repasse par l'IA.
 - Relire/corriger : Paramètres → Étapes du parcours → 2. Envois → DEUX blocs
   « 🌐 Traductions » (NL et EN), chacun sous son texte : sous le **SMS**
   (le SMS + le nom de l'étape s'il cite `{etape}` ; compteur caractères/SMS
