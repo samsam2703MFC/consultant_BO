@@ -87,6 +87,23 @@ export const JALON_TYPES: { type: JalonType; label: string; aide: string; auto?:
  *  au code couleur, sinon note libre classique. */
 export type Note = { text: string; private: boolean; author: string; date: string; stageIdx?: number | null; starred?: boolean; type?: string | null; subType?: string | null }
 export type DocState = Record<string, { received: boolean; file: string }>
+/**
+ * Les trois façons d'ouvrir une boutique (document d'entretien « Devenir
+ * franchisé : choisir sa formule », oct. 2026). Client : « seulement le choix
+ * de formule avec une explication, c'est tout, pas plus de chiffres » — les
+ * montants restent dans le document d'entretien, pas dans le CRM.
+ */
+export type Formule = 1 | 2 | 3
+export const FORMULES: { n: Formule; nom: string; titre: string; explication: string; couleur: string; fond: string }[] = [
+  { n: 1, nom: 'Référence', titre: "J'ai l'apport et le crédit", couleur: '#1A6629', fond: '#E7F2EA',
+    explication: "Il apporte lui-même sa part ; la banque prête le reste, à son nom. Le magasin est à lui dès l'ouverture. Pour qui a des économies et l'accord de sa banque." },
+  { n: 2, nom: '', titre: "Pas d'apport, mais je prends le crédit", couleur: '#2E5E8C', fond: '#E8F0F8',
+    explication: "La marque lui prête l'apport ; la banque prête le reste, à son nom. Le magasin est à lui dès l'ouverture. Pour qui n'a pas d'économies mais obtient le crédit." },
+  { n: 3, nom: 'Locataire-gérant', titre: "Je n'ai rien", couleur: '#8A5A12', fond: '#FBF1DE',
+    explication: "La marque finance tout. Il exploite la boutique en locataire-gérant, se constitue une tirelire et en devient propriétaire au bout de cinq ans, avec billets à ordre et tirelire bloquée en garantie. Pour un vrai profil de patron, sans économies ni crédit." },
+]
+export const formuleDe = (n?: number | null) => FORMULES.find((f) => f.n === n) ?? null
+
 /** Données saisies par le candidat dans le portail (lecture seule côté CRM). */
 export type PortalProfile = {
   parcours?: string | null; expBoul?: string | null; dispo?: string | null; zone?: string | null
@@ -114,6 +131,9 @@ export type Candidate = {
    *  la province, elle, se déduit du code (cpBelgique.ts). Absente = le
    *  serveur conserve celle qu'il a. */
   localite?: string
+  /** Formule pour devenir franchisé (1 · 2 · 3, `FORMULES`) ; null = pas encore
+   *  choisie, absente = le serveur conserve la sienne. */
+  formule?: Formule | null
   leadStatus?: string; source?: string; campaignId?: number | null
   manual?: boolean; notesText?: string; createdBy?: string; createdAt?: string
   // Badges de fraîcheur : date de la dernière validation d'étape (absente = jamais).

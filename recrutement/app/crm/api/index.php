@@ -7341,6 +7341,10 @@ function ensure_crm_marketing_schema(): void
         'nouveau_retire' => 'ADD COLUMN nouveau_retire DATETIME NULL',
         'stage_dates' => 'ADD COLUMN stage_dates TEXT NULL',
         'jalons_etat' => 'ADD COLUMN jalons_etat MEDIUMTEXT NULL',
+        // Formule choisie pour devenir franchisé (client, oct. 2026) : 1 « J'ai
+        // l'apport et le crédit » · 2 « Pas d'apport, mais je prends le crédit »
+        // · 3 « Je n'ai rien » (locataire-gérant). NULL = pas encore choisie.
+        'formule'     => 'ADD COLUMN formule TINYINT UNSIGNED NULL',
     ];
     foreach ($cols as $name => $ddl) {
         try {
@@ -14621,6 +14625,7 @@ function read_state(): array
             // la main (la feuille du parcours) — toujours des objets.
             'stageDates'     => crm_json_objet($c['stage_dates'] ?? null),
             'jalons'         => crm_json_objet($c['jalons_etat'] ?? null),
+            'formule'        => isset($c['formule']) && in_array((int) $c['formule'], [1, 2, 3], true) ? (int) $c['formule'] : null,
             // Profil : sexe + tranche d'âge (badges de la fiche).
             'gender'     => (string) ($c['gender'] ?? ''),
             'ageBracket' => (string) ($c['age_bracket'] ?? ''),
@@ -14709,7 +14714,7 @@ function write_state(array $st): int
         }
         $bascIdx = crm_bascule_idx();
         $statusBefore = [];   // clé d'identité (e-mail sinon nom) → ligne d'avant
-        foreach ($pdo->query('SELECT email,name,stage_idx,person_status,converted_at,converted_by,opp_id,lang,localite,stage_dates,jalons_etat FROM crm_candidates')->fetchAll() as $r) {
+        foreach ($pdo->query('SELECT email,name,stage_idx,person_status,converted_at,converted_by,opp_id,lang,localite,stage_dates,jalons_etat,formule FROM crm_candidates')->fetchAll() as $r) {
             $statusBefore[crm_person_key($r['email'] ?? '', $r['name'] ?? '')] = $r;
         }
 
@@ -14802,7 +14807,7 @@ function write_state(array $st): int
         // compteur « nouveaux candidats » de la PWA propriétaire.
         // Colonnes des fiches, dans l'ordre : sert à la fois à insérer, à
         // mettre à jour, et à comparer l'entrant à l'existant.
-        $CC = ['position','name','email','zone','opp_id','stage_idx','waiting','updated_label','closed','closure_note','closure_reason','closed_date','first_name','last_name','phone','postal_code','lead_status','source','campaign_id','is_manual','notes_text','created_by','closed_stage_idx','closed_by','created_at','stage_changed_at','gender','age_bracket','priority','last_activity_at','auto_archived','person_status','converted_at','converted_by','lang','localite','stage_dates','jalons_etat'];
+        $CC = ['position','name','email','zone','opp_id','stage_idx','waiting','updated_label','closed','closure_note','closure_reason','closed_date','first_name','last_name','phone','postal_code','lead_status','source','campaign_id','is_manual','notes_text','created_by','closed_stage_idx','closed_by','created_at','stage_changed_at','gender','age_bracket','priority','last_activity_at','auto_archived','person_status','converted_at','converted_by','lang','localite','stage_dates','jalons_etat','formule'];
         $insCand = $pdo->prepare('INSERT INTO crm_candidates (' . implode(',', $CC) . ') VALUES (' . implode(',', array_fill(0, count($CC), '?')) . ')');
         $updCand = $pdo->prepare('UPDATE crm_candidates SET ' . implode(', ', array_map(fn ($c) => $c . ' = ?', $CC)) . ' WHERE id = ?');
         // NULL et '' se ressemblent trop pour être comparés tels quels : on
@@ -14901,6 +14906,10 @@ function write_state(array $st): int
                 // l'existant (un onglet d'avant la feuille du parcours).
                 array_key_exists('stageDates', $c) ? crm_json_etapes(crm_cand_stage_dates($c['stageDates'])) : ($prev['stage_dates'] ?? null),
                 array_key_exists('jalons', $c) ? crm_json_etapes(crm_cand_jalons($c['jalons'])) : ($prev['jalons_etat'] ?? null),
+                // Formule : clé absente = celle d'avant ; null = pas encore choisie.
+                array_key_exists('formule', $c)
+                    ? (in_array((int) ($c['formule'] ?? 0), [1, 2, 3], true) ? (int) $c['formule'] : null)
+                    : (isset($prev['formule']) && $prev['formule'] !== null ? (int) $prev['formule'] : null),
             ];
 
             // Les annotations et documents entrants, mis en forme une fois :
