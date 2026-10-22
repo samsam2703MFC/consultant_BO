@@ -42,10 +42,11 @@ export default function Consultants({ settings, user }: { settings: AiSettings; 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Distinction adresse marque ↔ consultant connecté */}
-      <div style={{ ...card, background: '#F9F8F5', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+      <div style={{ ...card, background: '#F9F8F5', display: 'flex', gap: 12, alignItems: 'center' }}>
         <span style={{ flex: '0 0 auto', fontSize: 20 }}>📮</span>
-        <div style={{ fontSize: '12.5px', lineHeight: 1.55, color: '#5C5950' }}>
-          Les e-mails partent tous de l'adresse générique de la marque <b style={{ color: '#232220' }}>{brandFrom}</b>, mais chaque action est <b>tracée au nom du consultant réellement connecté</b>. Vous êtes connecté en tant que <b style={{ color: ACCENT }}>{user?.name || '—'}</b>{user?.role === 'admin' ? ' (administrateur)' : ''} — toutes vos actions apparaissent dans le journal ci-dessous.
+        <div style={{ fontSize: '12.5px', lineHeight: 1.55, color: '#5C5950' }}
+          title="Chaque action est tracée au nom du consultant connecté (journal ci-dessous).">
+          Expéditeur : <b style={{ color: '#232220' }}>{brandFrom}</b> · connecté : <b style={{ color: ACCENT }}>{user?.name || '—'}</b>{user?.role === 'admin' ? ' (administrateur)' : ''}
         </div>
       </div>
 
@@ -166,7 +167,6 @@ function AuditBlock({ audit, users, auditUser, setAuditUser, onRefresh, loading 
           <button style={btn} onClick={onRefresh}>↻ Actualiser</button>
         </div>
       </div>
-      <p style={{ fontSize: '11.5px', color: '#8A847C', margin: '0 0 12px', lineHeight: 1.5 }}>Chaque action (e-mail, note, rendez-vous, document, modification, connexion…) est enregistrée avec son auteur, la date/heure et la session. Cette table est aussi la fondation de la traçabilité des futurs modules.</p>
       {loading ? <p style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Chargement…</p> : audit.length === 0 ? (
         <p style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '8px 0' }}>Aucune action enregistrée pour l'instant.</p>
       ) : (

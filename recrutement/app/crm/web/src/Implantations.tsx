@@ -19,7 +19,6 @@ const ACCENT = '#8D1D2C'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '20px 24px', marginBottom: 14, scrollMarginTop: 14 }
 const mono: React.CSSProperties = { fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', fontSize: '10.5px', color: '#B08A8F', fontWeight: 400 }
-const introS: React.CSSProperties = { fontSize: '12px', color: '#8A847C', lineHeight: 1.55, margin: '6px 0 14px', maxWidth: '92ch' }
 const inpS: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13.5px', fontWeight: 600, color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 9, padding: '9px 11px' }
 const th: React.CSSProperties = { fontSize: '9.5px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, textAlign: 'left', padding: '0 8px 7px 0', borderBottom: '1px solid #EFEAE2' }
 const td: React.CSSProperties = { padding: '8px 8px 8px 0', borderBottom: '1px solid #F5F1EA', fontSize: '12.5px', verticalAlign: 'middle' }
@@ -332,7 +331,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
               <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px' }}>
                 <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ color: '#8A847C', display: 'inline-flex' }}><Ic d={IC_USERS} /></span>Candidats rattachés ({linked.length})</div>
                 {linked.length === 0
-                  ? <div style={{ fontSize: '12px', color: '#B8B2A8', lineHeight: 1.5 }}>Aucun candidat n'a choisi cette localisation pour l'instant (d'après « Localisation souhaitée »).</div>
+                  ? <div style={{ fontSize: '12px', color: '#B8B2A8', lineHeight: 1.5 }}>Aucun candidat n'a choisi cette localisation.</div>
                   : (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {linked.map((cd) => (
@@ -347,9 +346,9 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
               </div>
             )
           })()}
-          <button onClick={() => setTab('reseau')} style={{ display: 'flex', alignItems: 'center', gap: 9, color: '#8A847C', cursor: 'pointer', background: 'none', border: 'none', textAlign: 'left', fontFamily: 'inherit', padding: '2px 6px' }}>
+          <button onClick={() => setTab('reseau')} title="Fixe pour toutes les implantations — réglé une fois" style={{ display: 'flex', alignItems: 'center', gap: 9, color: '#8A847C', cursor: 'pointer', background: 'none', border: 'none', textAlign: 'left', fontFamily: 'inherit', padding: '2px 6px' }}>
             <span style={{ width: 32, height: 32, borderRadius: 9, background: '#F1ECE4', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8A847C', flex: '0 0 auto' }}><Ic d={IC_GEAR} /></span>
-            <span style={{ fontSize: '11px', lineHeight: 1.35 }}><b style={{ display: 'block', color: '#5C5950', fontSize: '12px' }}>Référentiel réseau (verrouillé)</b>fixe pour toutes les implantations — réglé une fois</span>
+            <span style={{ fontSize: '11px', lineHeight: 1.35 }}><b style={{ display: 'block', color: '#5C5950', fontSize: '12px' }}>Référentiel réseau (verrouillé)</b></span>
           </button>
         </div>
 
@@ -363,10 +362,9 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
               <div style={card}>
                 <h3 style={{ fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10, margin: 0, flexWrap: 'wrap' }}>
                   Photos pour le dossier <span style={mono}>crm_loc_files · photo</span>
-                  <span style={{ marginLeft: 'auto', fontSize: '11.5px', color: '#8A847C', fontWeight: 400 }}>{photos.length} / 6 — une page « Photos » dans le dossier complet</span>
+                  <span style={{ marginLeft: 'auto', fontSize: '11.5px', color: '#8A847C', fontWeight: 400 }}>{photos.length} / 6</span>
                 </h3>
-                <div style={introS}>Façade, intérieur, rue, plan : deux ou trois photos suffisent. Elles s'impriment en page 3 du dossier complet, avec leur légende. JPEG, PNG ou WebP, 8 Mo max.</div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 12 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 12, marginTop: 14 }}>
                   {photos.map((f) => (
                     <div key={f.id} style={{ border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, overflow: 'hidden', background: '#F9F8F5' }}>
                       <a href={f.url} target="_blank" rel="noreferrer" title="Ouvrir la photo" style={{ display: 'block', height: 118, background: `#EFEAE2 center/cover no-repeat url("${f.url}")` }} />
@@ -379,7 +377,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                     </div>
                   ))}
                   {photos.length < 6 && (
-                    <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 160, border: `1.5px dashed ${ACCENT}`, borderRadius: 12, color: ACCENT, fontSize: '12.5px', fontWeight: 600, cursor: upKey ? 'wait' : 'pointer', background: '#fff', opacity: upKey ? 0.6 : 1, textAlign: 'center', padding: 10 }}>
+                    <label title="JPEG, PNG ou WebP, 8 Mo max." style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 160, border: `1.5px dashed ${ACCENT}`, borderRadius: 12, color: ACCENT, fontSize: '12.5px', fontWeight: 600, cursor: upKey ? 'wait' : 'pointer', background: '#fff', opacity: upKey ? 0.6 : 1, textAlign: 'center', padding: 10 }}>
                       {upKey === 'photo' ? 'Envoi…' : '+ Ajouter une photo'}
                       <input type="file" accept="image/jpeg,image/png,image/webp" disabled={!!upKey} style={{ display: 'none' }}
                         onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ''; void joindre('photo', f) }} />
@@ -417,7 +415,6 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                 )}
                 {open && (
                   <div style={{ padding: '0 18px 18px 42px', borderTop: '1px solid #F5F1EA', paddingTop: 14 }}>
-                    <div style={introS}>{s.intro}</div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '14px 22px' }}>{s.champs.map(field)}</div>
                   </div>
                 )}
@@ -435,7 +432,6 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
       {tab === 'invest' && d && c && (
         <>
         <div style={card}>
-          <div style={introS}>Estimation recalculée en direct depuis le compteur de surfaces et le plan de CA du dossier (formules de la documentation §6). L'apport du candidat se saisit ici, les devis et factures ligne à ligne ci-dessous ; « Publier le scénario » fige les montants affinés — c'est ce que lisent l'espace candidat et le simulateur.</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '14px 22px' }}>
             {([['investissement_total', 'Investissement total', fmtE(c.budget)],
               ['credit_montant', 'Crédit bancaire', fmtE(c.credit)],
@@ -449,7 +445,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                 <input readOnly value={val} style={{ ...inpS, background: '#F4F6F4', borderStyle: 'dashed', color: c.endet > plafond && colName === 'taux_endettement' ? '#9B2C2C' : '#1A6629' }} />
               </div>
             ))}
-            {field(['apport_candidat', 'Apport du candidat', 'money', '€', 'Seul champ saisissable de cet onglet.'])}
+            {field(['apport_candidat', 'Apport du candidat', 'money', '€', ''])}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, flexWrap: 'wrap', borderTop: '1px solid #F5F1EA', paddingTop: 14 }}>
             <span style={{ fontSize: '12px', color: d.sim.scenario_publie_at ? '#1A6629' : '#8A847C' }}>
@@ -481,12 +477,11 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
               Modifier dans le Catalogue des postes →
             </button>
           </h3>
-          <div style={introS}>Le référentiel donne l'estimation (somme des lignes du catalogue). Dès qu'un devis ou une facture arrive, saisissez-le dans « Réel du projet » et dites d'où il vient : le budget, l'apport exigé et l'endettement se recalculent sur l'affiné. Case vide = référentiel.</div>
           {(() => {
             const finLbl: Record<string, string> = { credit: 'Crédit', leasing: 'Leasing', garantie: 'Garantie locative', ligne_credit: 'Ligne de crédit', pret_marque: 'Prêt de la marque' }
             const ecart = (x: number) => x === 0 ? <span style={{ color: '#B8B2A8' }}>0 €</span> : <span style={{ color: x < 0 ? '#1A6629' : '#9B2C2C', fontWeight: 700 }}>{x < 0 ? '− ' : '+ '}{fmtE(Math.abs(x))}</span>
             return (
-              <div>
+              <div style={{ marginTop: 14 }}>
                 {/* En-tête de colonnes — largeurs FIXES, alignées ligne à ligne. */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 2px 6px', borderBottom: '1px solid #EFEAE2' }}>
                   <span style={{ flex: 1, ...th, padding: 0, border: 'none' }}>Poste</span>
@@ -505,7 +500,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 2px', borderBottom: '1px solid #F5F1EA', opacity: exclu ? 0.45 : 1 }}>
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <b style={{ fontSize: '12.5px', color: '#232220', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.libelle}{p.module ? <span style={{ marginLeft: 8, fontSize: '10px', fontWeight: 600, background: '#F1ECE4', color: '#8A847C', borderRadius: 999, padding: '2px 9px' }}>module</span> : null}</b>
-                        <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>{isProv ? `provision_pct du référentiel (${eff('provision_pct')} %) — se recalcule sur l'affiné` : `${p.lignes.length} ligne${p.lignes.length > 1 ? 's' : ''} au catalogue`}{exclu ? ' — module non activé' : ''}</span>
+                        <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>{isProv ? `provision_pct du référentiel (${eff('provision_pct')} %)` : `${p.lignes.length} ligne${p.lignes.length > 1 ? 's' : ''} au catalogue`}{exclu ? ' — module non activé' : ''}</span>
                       </span>
                       <span style={{ width: 118, flex: '0 0 auto', textAlign: 'center' }}>
                         <span style={{ fontSize: '10.5px', fontWeight: 600, background: p.financement === 'leasing' ? '#EAF0F9' : '#F9EEF0', color: p.financement === 'leasing' ? '#2E5FA6' : ACCENT, borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>{finLbl[p.financement] ?? p.financement}</span>
@@ -562,7 +557,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                   <div style={{ background: '#F9F8F5', borderRadius: 11, padding: '11px 14px' }}>
                     <div style={{ fontSize: '9.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 700 }}>Budget référentiel</div>
                     <div style={{ fontSize: '18px', fontWeight: 700, color: '#8A847C', marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>{fmtE(c.budgetRef)}</div>
-                    <div style={{ fontSize: '11px', color: '#B8B2A8' }}>tel que le réseau l'estime, provision incluse</div>
+                    <div style={{ fontSize: '11px', color: '#B8B2A8' }}>provision incluse</div>
                   </div>
                   <div style={{ background: '#F9EEF0', borderRadius: 11, padding: '11px 14px' }}>
                     <div style={{ fontSize: '9.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: ACCENT, fontWeight: 700 }}>Budget affiné — celui qui compte</div>
@@ -580,7 +575,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                   return (
                     <div style={{ marginTop: 14, borderTop: '1px solid #EFEAE2', paddingTop: 12, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                       <span style={{ fontSize: '12px', color: '#5C5950', flex: '0 0 auto' }}>
-                        <b>📎 Annexes</b> — {total === 0 ? 'aucune pièce jointe' : `${total} pièce${total > 1 ? 's' : ''} jointe${total > 1 ? 's' : ''}`}, imprimée{total > 1 ? 's' : ''} à la suite du dossier complet.
+                        <b>📎 Annexes</b> — {total === 0 ? 'aucune pièce jointe' : `${total} pièce${total > 1 ? 's' : ''} jointe${total > 1 ? 's' : ''}`}
                       </span>
                       {libres.map((f) => (
                         <span key={f.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', background: '#fff', border: '1px solid rgba(35,34,32,.14)', borderRadius: 999, padding: '4px 6px 4px 11px', maxWidth: 260 }}>
@@ -644,18 +639,17 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
         return (
           <div style={card}>
             <h3 style={{ fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10, margin: 0, flexWrap: 'wrap' }}>
-              Compte d'exploitation prévisionnel <span style={mono}>référentiel réseau × plan de CA, affiné par le projet</span>
+              Compte d'exploitation prévisionnel
               <button onClick={() => setTab('reseau')} style={{ marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(35,34,32,.18)', background: 'none', color: '#5C5950', borderRadius: 999, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                 Régler la structure dans le Référentiel →
               </button>
             </h3>
-            <div style={introS}>Chaque poste part du % du référentiel réseau appliqué au CA annuel plan ({fmtE(caA)}). Un contrat signé, un devis d'énergie, un effectif se saisit dans « réel » — en € par an ou en % du CA — et remplace le % réseau pour ce dossier. Le loyer et les charges se saisissent sur leur ligne, par mois (c'est le bail, pas un %) ; la charge financière vient du plan de financement affiné. Les sous-totaux se recalculent sur l'affiné.</div>
             {caA <= 0 ? (
-              <div style={{ fontSize: '13px', color: '#8A6215', background: '#FBF6EC', border: '1px solid #EAD9B8', borderRadius: 11, padding: '12px 15px' }}>
-                Renseignez le <b>CA annuel plan</b> (section « Plan de CA » du dossier) pour projeter le compte d'exploitation.
+              <div style={{ fontSize: '13px', color: '#8A6215', background: '#FBF6EC', border: '1px solid #EAD9B8', borderRadius: 11, padding: '12px 15px', marginTop: 14 }}>
+                ⚠ <b>CA annuel plan</b> non renseigné (section « Plan de CA » du dossier).
               </div>
             ) : (
-              <div>
+              <div style={{ marginTop: 14 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 2px 6px', borderBottom: '1px solid #EFEAE2' }}>
                   <span style={{ flex: 1, ...th, padding: 0, border: 'none' }}>Ligne</span>
                   <span style={{ width: 52, flex: '0 0 auto', ...th, padding: 0, border: 'none' }}>PCMN</span>
@@ -671,7 +665,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                   <div key={it.key}>
                     {row(it.libelle, '', pctOf(it.retenuAn), -it.retenuAn, { neg: true, bold: true, bg: '#FCFBF9', key: 'r:' + it.key })}
                     {it.lignes.map((x) => x.poste.special === 'loyer'
-                      ? row(x.lib, x.duBail ? 'bail du dossier — loyer + charges par mois, hors TVA (mêmes champs que l’onglet Implantation)' : `bail non renseigné — estimation au % réseau (${x.refPct} %) en attendant`, pctOf(x.retenuAn), -x.retenuAn, { neg: true, indent: true, pcmn: x.poste.pcmn, key: 'l:' + x.k, ctrl: (
+                      ? row(x.lib, x.duBail ? 'bail du dossier — loyer + charges par mois, hors TVA' : `bail non renseigné — estimation au % réseau (${x.refPct} %) en attendant`, pctOf(x.retenuAn), -x.retenuAn, { neg: true, indent: true, pcmn: x.poste.pcmn, key: 'l:' + x.k, ctrl: (
                           <span style={{ display: 'flex', gap: 5, alignItems: 'flex-end' }}>
                             {/* Deux cases côte à côte sans nom, c'est « c'est quoi ça ? » garanti :
                                 chacune porte son libellé, même quand elle contient un chiffre. */}
@@ -738,7 +732,6 @@ function ReseauTab({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (r: ImplR
   ]
   return (
     <div>
-      <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 14px', maxWidth: '92ch' }}>Fixe pour toutes les implantations — réglé une fois. Chaque dossier en hérite automatiquement. Les postes du budget et leurs lignes vivent dans l'onglet « Catalogue des postes ».</div>
       {/* Le compte de résultat (structure de l'exploitation) : pleine largeur,
           au-dessus des conditions de financement — c'est ce qu'on vient régler. */}
       <div style={card}><PnlEditor pnl={reseau.pnl} onSaved={onSaved} /></div>
@@ -768,7 +761,6 @@ function ReseauTab({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (r: ImplR
               ))}
             </tbody>
           </table>
-          <div style={{ fontSize: '11px', color: '#8A847C', marginTop: 8 }}>Les fournisseurs imposés du réseau — les lignes du catalogue des postes s'y réfèrent.</div>
         </div>
       </div>
       <div style={{ background: '#FBF6EC', border: '1px solid rgba(158,113,35,.25)', borderRadius: 10, padding: '10px 13px', fontSize: '11px', color: '#8A6215', lineHeight: 1.5, margin: '2px 0 12px' }}>⚠️ Modifier le référentiel change les valeurs de <b>toutes</b> les implantations.</div>
@@ -801,10 +793,6 @@ function CatalogueTab({ reseau, onReseau }: { reseau: ImplReseau; onReseau: (r: 
   const cellIn: React.CSSProperties = { fontFamily: FONT, fontSize: '12.5px', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 8, padding: '5px 9px', width: '100%', boxSizing: 'border-box' }
   return (
     <div>
-      <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 14px', maxWidth: '96ch' }}>
-        La base de l'investissement : les {reseau.postes.length} postes du budget et leurs lignes de catalogue <span style={mono}>crm_loc_ref_postes · crm_loc_ref_lignes</span>.
-        Le montant d'un poste est la somme de ses lignes ; le tag Crédit / Leasing choisit son mode de financement d'un clic. Les modules ne comptent que si le compteur de surfaces du dossier les active.
-      </div>
       <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
         {([['Postes', String(reseau.postes.length)], ['Lignes au catalogue', String(nLignes)], ['Total budget', fmtE(totBrut)]] as const).map(([l, v]) => (
           <div key={l} style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '10px 16px' }}>
@@ -879,7 +867,7 @@ function CatalogueTab({ reseau, onReseau }: { reseau: ImplReseau; onReseau: (r: 
                   </table>
                   </div>
                 )}
-                {p.lignes.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8', padding: '6px 0' }}>{p.code === 'provision' ? 'Poste calculé (provision_pct du référentiel) — pas de ligne de catalogue.' : 'Aucune ligne au catalogue pour ce poste.'}</div>}
+                {p.lignes.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8', padding: '6px 0' }}>{p.code === 'provision' ? 'Poste calculé (provision_pct du référentiel).' : 'Aucune ligne au catalogue pour ce poste.'}</div>}
                 {isAdmin && p.code !== 'provision' && (
                   <div style={{ marginTop: 12 }}>
                     <button onClick={() => void run(addImplLigne(p.code, { produit: 'Nouvelle ligne', qty: 1, prixNet: 0 }))} disabled={busy} style={{ border: '1px dashed rgba(35,34,32,.25)', background: 'none', color: '#5C5950', borderRadius: 999, padding: '6px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Ajouter une ligne</button>

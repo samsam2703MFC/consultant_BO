@@ -551,7 +551,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           <span style={{ display: 'block', color: '#B8B2A8', fontSize: '11px' }}>n° {f.id}{arch ? ` · ${f.status === 'DELETED' ? 'supprimé' : 'archivé'} chez Meta` : ''}</span>
           {/* Langue laissée à Meta alors que Meta dit « anglais » : le cas des
               formulaires français déclarés en_US. */}
-          {st === 'langue' && <span style={{ display: 'block', color: '#B4690E', fontSize: '11.5px', lineHeight: 1.4 }}>Déclaré en anglais chez Meta — vérifiez la langue (choisissez « English » s'il l'est vraiment).</span>}
+          {st === 'langue' && <span style={{ display: 'block', color: '#B4690E', fontSize: '11.5px', lineHeight: 1.4 }}>Déclaré en anglais chez Meta — langue à choisir.</span>}
           {perdu[f.id] && c.oppId === null && (
             <span style={{ display: 'block', color: '#9B2C2C', fontSize: '11.5px', lineHeight: 1.4 }}>« {perdu[f.id]} » n'est plus actif (archivé ou attribué) : ses leads n'y vont plus — choisissez un autre emplacement.</span>
           )}
@@ -586,7 +586,6 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
    */
   const detailLead = (l: MetaLeadLog, c: Candidate | null) => {
     const notes = c ? notesDuLead(c) : []
-    const petit: React.CSSProperties = { fontSize: '11.5px', lineHeight: 1.5, marginTop: 8 }
     let corps: React.ReactNode
     if (l.reponses && l.reponses.length) {
       // Ses réponses telles qu'elle les a données, une par ligne ; la note
@@ -617,10 +616,10 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
         </div>
       ))
     } else {
-      const pourquoi = c ? "Aucune réponse sur la fiche (formulaire sans question, ou note retirée du fil)."
+      const pourquoi = c ? 'Aucune réponse sur la fiche.'
         : l.fiche ? <>Sa fiche n'est pas encore chargée dans cet onglet — <button type="button" style={lien} onClick={() => { rechargerJournal(); onFichesChangees() }}>Actualiser</button>.</>
-        : l.status === 'sans_email' ? "Pas de fiche : sans adresse e-mail, ce lead se rappelle au téléphone. Ses réponses : « ↻ Récupérer e-mails et réponses » au-dessus de la liste, ou « Créer le candidat »."
-        : l.status === 'erreur' || l.status === 'recu' || l.status === 'encours' ? "Pas encore de fiche : le lead sera relu au prochain rattrapage (« ↻ Rafraîchir »)."
+        : l.status === 'sans_email' ? 'Pas de fiche : sans adresse e-mail.'
+        : l.status === 'erreur' || l.status === 'recu' || l.status === 'encours' ? 'Pas encore de fiche : relu au prochain rattrapage.'
         : 'Aucune fiche pour cette adresse.'
       corps = <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.5 }}>{pourquoi}</div>
     }
@@ -646,10 +645,10 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           {ligne('🏷', (c.postalCode || '').trim() ? lieuDeVieTexte(tableCp, c.postalCode, c.localite) : '', 'code postal manquant')}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
             <button type="button" style={{ ...primary, padding: '8px 16px', fontSize: '12.5px' }}
+              title="Le formulaire « Nouveau candidat », prérempli avec ses réponses ; sa fiche s'ouvre ensuite."
               onClick={() => onFormulaire(l, c, notes, suggestions(l, notes, lieux).map((o) => o.label))}>Compléter la fiche →</button>
             <button type="button" style={mini} onClick={() => onOuvrirFiche(l.email)}>Ouvrir la fiche</button>
           </div>
-          <div style={{ ...petit, color: '#8A847C' }}>Le formulaire « Nouveau candidat », prérempli avec ses réponses : vérifiez l'e-mail, le téléphone et l'emplacement, puis sa fiche s'ouvre.</div>
         </div>
       )
     } else if (l.status === 'sans_email' && !l.fiche) {
@@ -659,9 +658,9 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           {ligne('📞', l.phone || '', 'pas de téléphone')}
           <div style={{ marginTop: 12 }}>
             <button type="button" style={{ ...primary, padding: '8px 16px', fontSize: '12.5px' }}
+              title="Le formulaire « Nouveau candidat », prérempli avec ses réponses — l'e-mail se demande au téléphone."
               onClick={() => onFormulaire(l, null, [], [])}>Créer le candidat →</button>
           </div>
-          <div style={{ ...petit, color: '#8A847C' }}>Appelez{l.phone ? ` le ${l.phone}` : ''}, demandez son adresse e-mail, puis créez sa fiche : le formulaire « Nouveau candidat » est prérempli avec ses réponses.</div>
         </div>
       )
     }
@@ -688,9 +687,6 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
         <div>
           <p style={eyebrow}>Prospection</p>
           <h1 style={h1}>Leads Facebook / Instagram</h1>
-          <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: '8px 0 0', maxWidth: '62ch' }}>
-            Chaque formulaire rempli sur une publicité Meta devient une fiche, avec la langue et l'emplacement de son formulaire.
-          </p>
         </div>
       </div>
       {/* Sonde Meta : l'état de l'accès, sa cause, depuis quand (serveur). */}
@@ -703,12 +699,12 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
         )}
         {configure && !rattrapageOuvert && (
           <div style={{ color: '#B4690E' }}>
-            Rattrapage automatique pas encore démarré : il démarre après l'import de l'historique (« Récupérer tous mes leads chez Meta » ci-dessous){cronOuvreLe ? <> ou le {cronOuvreLe}, trois jours après la première connexion</> : null} — d'ici là, aucun e-mail ne part à un lead récupéré.
+            Rattrapage automatique pas encore démarré : après l'import de l'historique (« Récupérer tous mes leads chez Meta »){cronOuvreLe ? <> ou le {cronOuvreLe}</> : null} — d'ici là, aucun e-mail ne part à un lead récupéré.
           </div>
         )}
         {cronArrete && (
           <div style={{ color: '#9B2C2C' }}>
-            ⚠ Le cron du serveur ne tourne pas (dernier passage : {cronDernier ? `le ${quand(cronDernier)}` : 'jamais'}) — le rattrapage automatique des leads perdus est arrêté ; « ↻ Rafraîchir » de « Récupérer tous mes leads chez Meta » le fait à la main. Adresse à appeler toutes les 5 minutes : <button type="button" style={lien} onClick={() => onReglages('general')}>Paramètres généraux → Notifications</button>.
+            ⚠ Le cron du serveur ne tourne pas (dernier passage : {cronDernier ? `le ${quand(cronDernier)}` : 'jamais'}) — rattrapage automatique arrêté ; « ↻ Rafraîchir » le fait à la main. Adresse à appeler toutes les 5 minutes : <button type="button" style={lien} onClick={() => onReglages('general')}>Paramètres généraux → Notifications</button>.
           </div>
         )}
         {cronEchec && (
@@ -727,6 +723,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
       {configure && (
         <div style={card}>
           <button type="button" aria-expanded={formsOuverts} onClick={() => setFormsOuverts((o) => !o)}
+            title="Chaque lead prend la langue et l'emplacement de son formulaire ; sa réponse à « Quel emplacement ? » l'emporte toujours. Rien n'est retenu avant « Valider »."
             style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
             <span aria-hidden style={{ flex: '0 0 auto', width: 14, color: '#8A847C', fontSize: '12px', transform: formsOuverts ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }}>▸</span>
             <h2 style={{ ...titre, flex: '1 1 auto', minWidth: 0 }}>Formulaires à valider</h2>
@@ -740,10 +737,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             })()}
           </button>
           {formsOuverts && (<>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginTop: 10 }}>
-            <div style={{ flex: '1 1 320px', minWidth: 0 }}>
-              <p style={{ ...sousTitre, margin: 0 }}>Chaque lead prend la langue et l'emplacement de son formulaire. Une réponse du candidat à la question « Quel emplacement ? » l'emporte toujours. Rien n'est retenu avant « Valider ».</p>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', gap: 12, flexWrap: 'wrap', marginTop: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '0 0 auto' }}>
               <button type="button" style={mini} disabled={lecture || valide} onClick={() => void chargerFormulaires()}>{lecture ? 'Lecture chez Meta…' : 'Actualiser la liste'}</button>
               {aEnvoyer.length > 0 && (
@@ -757,7 +751,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           {!data && !erreurForms && <div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 10 }}>Lecture des formulaires chez Meta…</div>}
           {langueAChoisir > 0 && (
             <div style={{ fontSize: '12px', color: '#B4690E', lineHeight: 1.5, marginTop: 10 }}>
-              {langueAChoisir} {pl(langueAChoisir, 'formulaire déclaré', 'formulaires déclarés')} en anglais chez Meta {pl(langueAChoisir, 'attend', 'attendent')} votre choix de langue sur {pl(langueAChoisir, 'sa ligne', 'leur ligne')} — « Tout valider » ne le fait pas à votre place.
+              {langueAChoisir} {pl(langueAChoisir, 'formulaire déclaré', 'formulaires déclarés')} en anglais chez Meta : langue à choisir sur {pl(langueAChoisir, 'sa ligne', 'leur ligne')} (hors « Tout valider »).
             </div>
           )}
           {msgForms && <div style={{ fontSize: '12.5px', fontWeight: 500, color: msgForms.ok ? '#1A6629' : '#9B2C2C', marginTop: 10 }}>{msgForms.ok ? '✓ ' : '⚠ '}{msgForms.text}</div>}
@@ -784,7 +778,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
                 <details>
                   <summary style={{ ...groupe, cursor: 'pointer', marginBottom: 6 }}>
                     Archivés ou supprimés chez Meta · {lignes.archives.length}
-                    {(() => { const n = lignes.archives.filter(aValiderEnregistre).length; return n ? <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}> — {n} à valider, hors « Tout valider » : ils ne reçoivent plus de leads</span> : null })()}
+                    {(() => { const n = lignes.archives.filter(aValiderEnregistre).length; return n ? <span title="Ils ne reçoivent plus de leads." style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}> — {n} à valider, hors « Tout valider »</span> : null })()}
                   </summary>
                   <div style={{ border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, overflow: 'hidden' }}>{lignes.archives.map(ligneFormulaire)}</div>
                 </details>
@@ -820,20 +814,14 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             </button>
           </div>
           {recupOuvert && (<>
-          <p style={{ ...sousTitre, marginTop: 10 }}>
-            Tous les formulaires (actifs et archivés), tous les leads que Meta garde — environ 90 jours —, avec toutes leurs réponses : e-mail, téléphone, code postal et chaque question.
-            Un lead déjà reçu n'est jamais recréé. Validez d'abord les formulaires ci-dessus : chaque fiche prend leur langue et leur emplacement.
-          </p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: '12.5px', color: '#5C5950' }}>
+            <label title={prevenir
+              ? "Chaque nouvelle fiche reçoit l'accusé de réception et l'équipe est prévenue, comme pour un lead en direct."
+              : "Décoché : aucun e-mail (ni accusé au candidat, ni alerte à l'équipe) ; fiches datées du jour où la personne a rempli le formulaire."}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: '12.5px', color: '#5C5950' }}>
               <input type="checkbox" checked={prevenir} onChange={(e) => setPrevenir(e.target.checked)} />
               Envoyer l'accusé et prévenir l'équipe
             </label>
-          </div>
-          <div style={{ fontSize: '11.5px', color: '#8A847C', margin: '6px 0 0', lineHeight: 1.5 }}>
-            {prevenir
-              ? "Chaque nouvelle fiche reçoit l'accusé de réception et l'équipe est prévenue, comme pour un lead en direct."
-              : "Silencieux : aucun e-mail (ni accusé au candidat, ni alerte à l'équipe) ; fiches datées du jour où la personne a rempli le formulaire, avec une note qui le dit."}
           </div>
           {importe && <div style={{ marginTop: 10, fontSize: '12.5px', color: '#5C5950' }}>{importe}</div>}
           {bilanImport && !importe && (
@@ -846,12 +834,11 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           {/* Au-delà de 90 jours, Meta ne rend plus les leads par son API :
               seul un fichier téléchargé chez Meta (à l'époque) les contient. */}
           <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid rgba(35,34,32,.08)' }}>
-            <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220' }}>Leads de plus de 90 jours</div>
-            <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, marginTop: 3 }}>
-              Meta ne les rend plus par son API. Si vous avez un fichier de leads téléchargé chez Meta (Gestionnaire de publicités → formulaire → Télécharger, ou Espace Prospects → Télécharger, format CSV), déposez-le ici : chaque lead devient une fiche avec toutes ses réponses, comme ci-dessus.
-            </div>
+            <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220' }}>Leads de plus de 90 jours <span style={{ fontWeight: 400, color: '#8A847C', fontSize: '12px' }}>· fichier CSV téléchargé chez Meta</span></div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
-              <input type="file" accept=".csv,.tsv,.txt,text/csv" onChange={(e) => void choisirFichier(e.target.files?.[0] ?? null)} style={{ fontSize: '12.5px', fontFamily: FONT }} />
+              <input type="file" accept=".csv,.tsv,.txt,text/csv"
+                title="Meta ne les rend plus par son API. Gestionnaire de publicités → formulaire → Télécharger, ou Espace Prospects → Télécharger (CSV)."
+                onChange={(e) => void choisirFichier(e.target.files?.[0] ?? null)} style={{ fontSize: '12.5px', fontFamily: FONT }} />
               {fichier && (
                 <button style={{ ...btn, opacity: enCoursFichier ? 0.6 : 1 }} disabled={!!enCoursFichier} onClick={() => void importerFichier()}>
                   {enCoursFichier ?? `Importer les ${fichier.lignes.length} lead${fichier.lignes.length > 1 ? 's' : ''} du fichier`}
@@ -877,7 +864,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>
           <div style={{ flex: '1 1 320px', minWidth: 0 }}>
             <h2 style={titre}>Derniers leads reçus</h2>
-            <p style={sousTitre}>Les 200 plus récents. Un clic sur une ligne montre ce que la personne a répondu ; « Compléter la fiche » ouvre le formulaire « Nouveau candidat », prérempli (e-mail, téléphone, emplacement), puis sa fiche pour commencer le parcours.</p>
+            <p style={sousTitre}>Les 200 plus récents.</p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
             <button type="button" style={{ ...mini, opacity: affiches.length ? 1 : 0.5 }} disabled={!affiches.length}
@@ -928,13 +915,13 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             {sansReponses > 0 && !relit && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <span style={{ flex: '1 1 260px', color: '#9A5B00' }}>
-                  <b>{sansReponses} {pl(sansReponses, 'lead', 'leads')} à relire chez Meta</b> : e-mail pas encore trouvé ou réponses pas encore gardées. (Le serveur le fait aussi seul, une fois par heure.)
+                  <b>{sansReponses} {pl(sansReponses, 'lead', 'leads')} à relire chez Meta</b> : e-mail pas encore trouvé ou réponses pas encore gardées.
                 </span>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: '#5C5950', fontSize: '12px' }}>
                   <input type="checkbox" checked={accuseRelu} onChange={(e) => setAccuseRelu(e.target.checked)} />
                   Envoyer l'accusé aux fiches créées
                 </label>
-                <button type="button" style={{ ...primary, padding: '7px 15px', fontSize: '12.5px' }} onClick={() => void recuperer()}>↻ Récupérer e-mails et réponses</button>
+                <button type="button" style={{ ...primary, padding: '7px 15px', fontSize: '12.5px' }} title="Le serveur le fait aussi seul, une fois par heure." onClick={() => void recuperer()}>↻ Récupérer e-mails et réponses</button>
               </div>
             )}
             {relit && <div style={{ color: '#5C5950' }}>{relit}</div>}

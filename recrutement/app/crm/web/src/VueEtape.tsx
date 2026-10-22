@@ -71,7 +71,7 @@ export function VueEtape(p: {
           {d.c.name}{d.delai ? <span style={{ color: '#B4690E', fontWeight: 700 }}> · {d.delai}</span> : null}
         </button>
       ))}
-      {l.length > max && <span style={{ fontSize: '12px', color: MUT, alignSelf: 'center' }}>+ {l.length - max} autres (liste à gauche)</span>}
+      {l.length > max && <span style={{ fontSize: '12px', color: MUT, alignSelf: 'center' }}>+ {l.length - max} autres</span>}
     </div>
   )
   const bouton = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${ACCENT}`, background: plein ? ACCENT : '#fff', color: plein ? '#fff' : ACCENT, borderRadius: 999, padding: '6px 13px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', marginRight: 6 })
@@ -79,20 +79,16 @@ export function VueEtape(p: {
   return (
     <div style={{ padding: '20px 24px 40px' }}>
       <button type="button" onClick={p.onRetour} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 10 }}>‹ Vue d'ensemble</button>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
         <span style={{ fontSize: '12px', fontWeight: 800, background: col, color: phaseInk(col), borderRadius: 6, padding: '3px 9px' }}>{p.i + 1}/{p.N}</span>
         <h2 style={{ margin: 0, fontSize: 21 }}>{p.stage.name}</h2>
         <span style={{ fontSize: '13px', color: MUT }}>{n} dossier{n > 1 ? 's' : ''} en cours</span>
       </div>
-      <p style={{ margin: '6px 0 16px', fontSize: '12.5px', color: MUT, maxWidth: '80ch' }}>
-        Les paliers sont les cases « À cocher » de l'étape, dans leur ordre. Sous chacune : qui y est bloqué, et le geste qui les fait avancer.
-        La validation de l'étape se fait dans la fiche (e-mail relu, pièces, délai).
-      </p>
 
       {n === 0 && <div style={{ ...carte, fontSize: '13px', color: MUT }}>Aucun dossier en cours à cette étape.</div>}
       {n > 0 && J === 0 && (
         <div style={carte}>
-          <div style={{ fontSize: '13px', lineHeight: 1.5 }}>Cette étape n'a <b>pas de cases à cocher</b> : l'entonnoir ne peut pas dire où chacun en est. <button type="button" onClick={p.onReglages} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px' }}>Les régler →</button></div>
+          <div style={{ fontSize: '13px', lineHeight: 1.5 }}>Cette étape n'a <b>pas de cases à cocher</b>. <button type="button" onClick={p.onReglages} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px' }}>Les régler →</button></div>
           {noms(p.dossiers, 30)}
         </div>
       )}
@@ -131,7 +127,6 @@ export function VueEtape(p: {
               })}
               <div style={{ ...carte, borderColor: 'rgba(26,102,41,.35)' }}>
                 <div style={{ fontSize: '13px', fontWeight: 800, color: VERT }}>{prets.length ? `${prets.length} prêt${prets.length > 1 ? 's' : ''} à valider` : 'Personne n’est encore prêt à valider'}</div>
-                <div style={{ fontSize: '11.5px', color: MUT, marginTop: 2 }}>{prets.length ? 'Tout est coché : ouvrez la fiche pour valider l’étape (l’e-mail suivant est relu avant de partir).' : 'Les cases ci-contre se cochent d’elles-mêmes (e-mail, rendez-vous, questionnaire) ou dans la fiche.'}</div>
                 {prets.length > 0 && noms(prets, 12)}
               </div>
             </div>

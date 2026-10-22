@@ -95,15 +95,11 @@ export default function PnlEditor({ pnl, onSaved }: { pnl: ImplPnl; onSaved: (r:
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
         <h3 style={{ fontSize: '14px', fontWeight: 600, margin: 0 }}>Compte de résultat réseau <span style={{ fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', fontSize: '10.5px', color: '#B08A8F', fontWeight: 400 }}>crm_settings · impl_pnl</span></h3>
         <span style={{ flex: 1 }} />
         <span style={{ fontSize: '11px', color: '#8A847C' }}>CA de lecture</span>
-        <input type="number" step="1000" value={ca} onChange={(e) => setCa(Number(e.target.value) || 0)} style={{ ...inp, width: 110, textAlign: 'right' }} />
-        <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>sert à lire les € — chaque dossier applique les % à son plan de CA</span>
-      </div>
-      <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 12px', maxWidth: '100ch' }}>
-        Rubriques, postes et sous-totaux, dans l'ordre où les dossiers, le PDF et l'espace candidat les affichent. Un poste = un % du CA théorique, son PCMN, sa description et son mode de gestion. Un sous-total se définit par une formule : une ligne moins une rubrique. La clé d'un poste ne change jamais : renommer ne perd aucun réel saisi sur les dossiers.
+        <input type="number" step="1000" value={ca} onChange={(e) => setCa(Number(e.target.value) || 0)} title="Sert à lire les € — chaque dossier applique les % à son plan de CA" style={{ ...inp, width: 110, textAlign: 'right' }} />
       </div>
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 940 }}>
@@ -154,7 +150,7 @@ export default function PnlEditor({ pnl, onSaved }: { pnl: ImplPnl; onSaved: (r:
             <tr>
               <td style={{ ...td, borderTop: '2px solid #232220', borderBottom: 'none' }}></td>
               <td style={{ ...td, borderTop: '2px solid #232220', borderBottom: 'none', fontWeight: 700 }}>Total charges d'exploitation</td>
-              <td style={{ ...td, borderTop: '2px solid #232220', borderBottom: 'none', color: '#B8B2A8', fontSize: '11px' }} colSpan={3}>toutes les rubriques — le loyer réel du bail remplace son % sur chaque dossier ; la charge financière vient du plan de financement</td>
+              <td style={{ ...td, borderTop: '2px solid #232220', borderBottom: 'none', color: '#B8B2A8', fontSize: '11px' }} colSpan={3} title="Le loyer réel du bail remplace son % sur chaque dossier ; la charge financière vient du plan de financement">toutes les rubriques</td>
               <td style={{ ...td, borderTop: '2px solid #232220', borderBottom: 'none', textAlign: 'right', fontWeight: 700 }}>{pct1(calc.tot)}</td>
               <td style={{ ...td, borderTop: '2px solid #232220', borderBottom: 'none', textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{eur(calc.tot)}</td>
               <td style={{ ...td, borderTop: '2px solid #232220', borderBottom: 'none' }}></td>
@@ -206,7 +202,7 @@ function RubriqueRows({ it, i, n, tot, eur, posteRow, onName, onMove, onAddPoste
         </td>
       </tr>
       {it.postes.map((p, pi) => posteRow(i, pi, p, it.postes.length))}
-      {it.postes.length === 0 && <tr><td style={td}></td><td style={{ ...td, color: '#B8B2A8', fontSize: '11.5px' }} colSpan={7}>Aucun poste — « + poste » pour en ajouter un.</td></tr>}
+      {it.postes.length === 0 && <tr><td style={td}></td><td style={{ ...td, color: '#B8B2A8', fontSize: '11.5px' }} colSpan={7}>Aucun poste.</td></tr>}
     </>
   )
 }

@@ -194,10 +194,9 @@ export default function Fichiers(p: {
     <div style={{ animation: 'crmUp .3s ease' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700 }}>📁 Fichiers</h1>
-        <span style={{ fontSize: '12.5px', color: MUT }}>Par projet : business plans, plans d'implantation, études, devis, photos. Tout s'ouvre ici, rien n'a d'adresse publique.</span>
       </div>
       {comptes?.stockage === 'aucun' && (
-        <div style={bandeau('#FBEEEF', 'rgba(155,44,44,.3)', ROUGE)}><b>Le serveur ne peut pas ranger de fichiers</b> (dossier non inscriptible) : les dépôts échoueront. Les fichiers des implantations et des emplacements restent lisibles.</div>
+        <div style={bandeau('#FBEEEF', 'rgba(155,44,44,.3)', ROUGE)}><b>Le serveur ne peut pas ranger de fichiers</b> (dossier non inscriptible) : les dépôts échoueront.</div>
       )}
       <div className="crm-fich">
         {/* ---- Les projets ---- */}
@@ -231,7 +230,7 @@ export default function Fichiers(p: {
             {opp > 0 && <span style={{ fontSize: '11.5px', fontWeight: 700, background: '#F1ECE4', color: '#5C5950', borderRadius: 5, padding: '2px 8px' }}>{ouverts.length} candidat{ouverts.length > 1 ? 's' : ''} sur ce lieu{ouverts.length ? ` · ${signes} signé${signes > 1 ? 's' : ''}` : ''}</span>}
             <span style={{ marginLeft: 'auto' }} />
             <input ref={inputRef} type="file" multiple hidden onChange={(e) => { deposer(Array.from(e.target.files ?? [])); e.target.value = '' }} />
-            <button type="button" onClick={() => inputRef.current?.click()} style={bouton(false)}>＋ Déposer</button>
+            <button type="button" onClick={() => inputRef.current?.click()} style={bouton(false)} title="Ou glissez des fichiers sur la page (PDF, Excel, Word, PowerPoint, images, DWG…)">＋ Déposer</button>
             {opp > 0 && (
               <button type="button" onClick={envoyer} disabled={!coches.size || !candidats.length} style={{ ...bouton(true), opacity: !coches.size || !candidats.length ? 0.45 : 1, cursor: !coches.size || !candidats.length ? 'default' : 'pointer' }}
                 title={!candidats.length ? 'Aucun candidat sur ce lieu' : !coches.size ? 'Cochez les fichiers à envoyer' : 'Envoyer les fichiers cochés aux candidats de ce lieu'}>
@@ -259,23 +258,20 @@ export default function Fichiers(p: {
           {dossier === 'plans' && opp > 0 && (
             <div style={bandeau('#FBF7F7', 'rgba(155,44,44,.25)', '#5C3A3A')}>
               🔒 <b>Rien de ce dossier ne part à un candidat avant sa signature</b> — ni par e-mail, ni dans son espace.
-              {etapeSig != null
-                ? <> Une fois l'étape « {comptes?.signature.nom} » validée, les fichiers réglés « Après signature » apparaissent d'eux-mêmes dans son espace candidat.</>
-                : <> <b style={{ color: ROUGE }}>Aucune étape « Signature » dans le parcours</b> : les plans restent fermés à tous les candidats.</>}
+              {etapeSig == null && <> <b style={{ color: ROUGE }}>Aucune étape « Signature » dans le parcours</b> : les plans restent fermés à tous les candidats.</>}
             </div>
           )}
           {dossier === 'bp' && opp > 0 && (
             <div style={{ ...bandeau('#fff', LIGNE, '#3A3833'), display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 18 }}>🖨</span>
-              <span style={{ flex: '1 1 320px', minWidth: 0 }}>
-                <b>Business plan à jour du CRM</b> — ouvrez le dossier d'implantation, « Enregistrer en PDF », puis glissez le PDF ici : il devient « ★ Dernier ».
-                <span style={{ display: 'block', fontSize: '11.5px', color: MUT }}>Pour un candidat, préférez « 1 page » : le dossier complet reprend toutes les annexes de l'implantation — vérifiez qu'aucun plan n'y figure.</span>
+              <span style={{ flex: '1 1 320px', minWidth: 0 }} title="« Enregistrer en PDF », puis déposer le PDF ici : il devient « ★ Dernier ».">
+                <b>Business plan à jour du CRM</b>
               </span>
               {impl ? (
                 <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <ChoixLangueDossier lang={langDos} onChange={setLangDos} />
-                  <button type="button" disabled={printBusy} onClick={() => ouvrirDossier('synthese')} style={bouton(false)}>1 page</button>
-                  <button type="button" disabled={printBusy} onClick={() => ouvrirDossier('complet')} style={bouton(false)}>Dossier complet</button>
+                  <button type="button" disabled={printBusy} onClick={() => ouvrirDossier('synthese')} style={bouton(false)} title="Conseillé pour un candidat">1 page</button>
+                  <button type="button" disabled={printBusy} onClick={() => ouvrirDossier('complet')} style={bouton(false)} title="Reprend toutes les annexes de l'implantation — pour un candidat, préférez « 1 page » (vérifiez qu'aucun plan n'y figure)">Dossier complet</button>
                 </span>
               ) : <span style={{ fontSize: '12px', color: MUT }}>Pas de dossier d'implantation pour ce lieu.</span>}
             </div>
@@ -308,7 +304,7 @@ export default function Fichiers(p: {
               <div style={{ padding: 16, fontSize: '12.5px', color: ROUGE }}>Les fichiers n'ont pas pu être lus. <button type="button" onClick={() => { setFichiers(null); listFichiersProjet(opp).then((f) => setFichiers(f ?? 'erreur')) }} style={{ ...bouton(false), padding: '3px 10px', marginLeft: 6 }}>Réessayer</button></div>
             )}
             {Array.isArray(fichiers) && lignes.length === 0 && (
-              <div style={{ padding: '18px 16px', fontSize: '12.5px', color: MUT }}>Aucun fichier dans « {DOSSIERS.find((d) => d.k === dossier)?.label} ». Glissez-en un dans cette page, ou « ＋ Déposer ».</div>
+              <div style={{ padding: '18px 16px', fontSize: '12.5px', color: MUT }}>Aucun fichier dans « {DOSSIERS.find((d) => d.k === dossier)?.label} ».</div>
             )}
             {lignes.map((f) => {
               const on = coches.has(f.ref)
@@ -343,9 +339,6 @@ export default function Fichiers(p: {
                 </div>
               )
             })}
-          </div>
-          <div style={{ border: '1.5px dashed rgba(35,34,32,.2)', borderRadius: 10, padding: '9px 12px', fontSize: '12px', color: MUT, textAlign: 'center', marginTop: 10 }}>
-            ⤓ Glissez des fichiers ici (PDF, Excel, Word, PowerPoint, images, DWG…) — ils rejoignent « {DOSSIERS.find((d) => d.k === dossier)?.label} » de {nomProjet}
           </div>
         </div>
 

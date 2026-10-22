@@ -22,7 +22,7 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
   textes: { label: string; fr: string; lignes?: number; sms?: boolean }[]
   langInitiale?: Exclude<Lang, 'fr'>
   ouvertInitial?: boolean
-  /** Remplace la phrase d'aide sous le titre (le dossier n'est pas un e-mail). */
+  /** Courte précision à côté du titre (facultative, rien par défaut). */
   intro?: string
   /** Libellés courts nombreux (questionnaire) : « Traduire les manquants » part
    *  par lots de 40 en UN appel IA chacun, avec le contexte de la page lue par
@@ -89,14 +89,11 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
       <button type="button" onClick={() => setOuvert((v) => !v)} aria-expanded={ouvert}
         style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', padding: '11px 14px', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
         <span style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: BLEU, fontWeight: 700 }}>🌐 Traductions</span>
-        <span style={{ flex: 1, fontSize: '11.5px', color: '#8A847C' }}>{intro ?? 'Néerlandais et anglais — pour les candidats qui lisent ces langues.'}</span>
+        <span style={{ flex: 1, fontSize: '11.5px', color: '#8A847C' }}>{intro ?? 'NL · EN'}</span>
         <span style={{ color: '#B8B2A8', transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>
       </button>
       {ouvert && (
         <div style={{ padding: '0 14px 14px' }}>
-          <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.55, marginBottom: 10 }}>
-            Rédigez en français : la version {lang === 'nl' ? 'néerlandaise' : 'anglaise'} est produite automatiquement au premier envoi. Relisez-la ici et corrigez-la si besoin — une traduction <b>relue</b> l'emporte toujours. Elle suit le français <b>enregistré</b> : modifier le français demande une nouvelle traduction. Gardez les {'{variables}'} et les liens tels quels.
-          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
             <div role="tablist" style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 999, padding: 3 }}>
               {(['nl', 'en'] as const).map((l) => (
@@ -127,6 +124,7 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
                 </div>
                 <div style={{ fontSize: '11.5px', color: '#8A847C', whiteSpace: 'pre-wrap', maxHeight: 70, overflow: 'hidden', marginBottom: 6, borderLeft: '2px solid #EFEAE2', paddingLeft: 8 }}>{t.fr}</div>
                 <textarea className="crm-in" rows={t.lignes ?? 2} value={val} placeholder={l?.origine === 'aucune' ? 'Pas encore traduit — « ✨ Traduire », ou écrivez la traduction vous-même.' : ''}
+                  title="Gardez les {variables} et les liens tels quels"
                   onChange={(e) => setBrouillons((b) => ({ ...b, [i]: e.target.value }))}
                   style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.16)', borderRadius: 9, padding: '8px 10px', fontSize: '13px', lineHeight: 1.5, fontFamily: 'inherit', resize: 'vertical', background: '#fff' }} />
                 {/* SMS : ce que coûte la traduction, comme sous le français. */}

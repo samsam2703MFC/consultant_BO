@@ -136,18 +136,18 @@ export function ComposeurSms({ cand, onFlash, onSent, retour, onAnnuler, compact
               style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#8A847C', borderRadius: 10, width: compact ? 34 : 40, height: compact ? 34 : 40, cursor: 'pointer', fontFamily: FONT }}>🗑</button>
           )}
         </div>
-        {!compact && modelesSms.length === 0 && <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginTop: 5 }}>Aucun modèle encore : le premier SMS que vous écrivez ici en deviendra un.</div>}
+        {!compact && modelesSms.length === 0 && <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginTop: 5 }}>Aucun modèle encore.</div>}
       </div>
       <div style={{ marginBottom: 6 }}>
         {!compact && <label style={lbl}>Message</label>}
         <textarea autoFocus rows={compact ? 2 : 5} value={sms} onChange={(e) => setSms(e.target.value)}
+          title={compact ? undefined : "Variables d'un modèle : {prenom} {nom} {ville} {lieu}"}
           onKeyDown={(e) => { if (compact && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void envoyer() } }}
           placeholder={compact ? `Votre réponse à ${cand.name.split(' ')[0]}…` : `Bonjour ${cand.name.split(' ')[0]}, …`}
           style={{ ...input, lineHeight: 1.55, resize: 'vertical', ...(compact ? { padding: '8px 10px', fontSize: '13px' } : {}) }} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: '11.5px', color: cout.parts > 1 ? '#8A6215' : '#8A847C', marginBottom: compact ? 8 : 12 }}>
         <span>{sms.length} caractère{sms.length > 1 ? 's' : ''} · {cout.parts} SMS{cout.unicode ? ` (accents : ${cout.limite} caractères par SMS)` : ''}</span>
-        {!compact && <span style={{ color: '#B8B2A8' }}>Variables d'un modèle : {'{prenom}'} {'{nom}'} {'{ville}'} {'{lieu}'}</span>}
       </div>
       {nouveau && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: '#F4F0EA', borderRadius: 10, padding: compact ? '6px 9px' : '9px 11px', marginBottom: compact ? 8 : 14, fontSize: '12.5px' }}>

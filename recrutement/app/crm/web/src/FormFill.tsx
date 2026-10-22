@@ -69,15 +69,9 @@ export default function FormFillModal({ form, candName, email, onClose, onSaved 
       <div style={{ position: 'relative', width: '100%', maxWidth: 560, maxHeight: '90vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, padding: '28px 28px 22px', boxShadow: '0 40px 90px -30px rgba(0,0,0,.5)' }}>
         <button onClick={onClose} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, width: 34, height: 34, borderRadius: '50%', border: 'none', background: 'transparent', color: MUT, fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
 
-        <p style={{ fontSize: 10.5, letterSpacing: '.2em', textTransform: 'uppercase', color: MUT, fontWeight: 600, margin: '0 0 10px' }}>Saisie par le consultant · {candName}</p>
+        <p title="Les réponses seront enregistrées comme les siennes et valideront le micro-module."
+          style={{ fontSize: 10.5, letterSpacing: '.2em', textTransform: 'uppercase', color: MUT, fontWeight: 600, margin: '0 0 10px' }}>📞 Saisie par le consultant · {candName}</p>
         <h3 style={{ fontWeight: 400, fontSize: 23, letterSpacing: '-.02em', lineHeight: 1.2, margin: 0 }}>{form.name}</h3>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 9, marginTop: 14, background: '#F4EFE8', border: '1px solid rgba(107,68,32,.18)', borderRadius: 10, padding: '10px 13px' }}>
-          <span style={{ flex: '0 0 auto', fontSize: 14, lineHeight: '19px' }}>📞</span>
-          <span style={{ fontSize: 12.5, color: '#6b4420', lineHeight: 1.5 }}>
-            Vous remplissez ce questionnaire <b>à la place du candidat</b> (par exemple lors d'un entretien téléphonique).
-            Les réponses seront enregistrées comme les siennes et valideront le micro-module.
-          </span>
-        </div>
 
         {form.fields.length === 0 && (
           <p style={{ fontSize: 13.5, color: MUT, lineHeight: 1.6, marginTop: 18 }}>Ce questionnaire ne contient encore aucune question.</p>

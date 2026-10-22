@@ -47,11 +47,8 @@ export function ReconcileBlock({ onFixed }: { onFixed: () => void }) {
         </span>
         <div style={{ flex: 1, minWidth: 220 }}>
           <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Vérifier la répartition contacts / candidats</div>
-          <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, lineHeight: 1.5 }}>
-            Déplacer l'étape de bascule ne reclasse pas les fiches déjà en cours. Ce contrôle les compare au drapeau actuel.
-          </div>
         </div>
-        <button onClick={verifier} disabled={busy} style={{
+        <button onClick={verifier} disabled={busy} title="Compare les fiches en cours à l'étape de bascule actuelle" style={{
           flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950',
           borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600,
           cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit',

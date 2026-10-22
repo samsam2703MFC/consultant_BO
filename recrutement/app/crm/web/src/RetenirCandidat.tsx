@@ -120,8 +120,9 @@ export default function RetenirCandidat({ candidat, opp, autres, reasons, user, 
         </div>
         <div style={{ padding: '4px 24px 18px' }}>
           {h("1 · L'emplacement")}
-          <div style={{ fontSize: '12.5px', lineHeight: 1.5 }}>
-            <b>Fermé aux autres candidats</b> — retiré de l'espace candidat et des propositions, badge « Attribué à {candidat.name} » dans Emplacements. {candidat.name} continue seul(e) les étapes suivantes ; le dossier d'implantation reste ouvert.
+          <div title={`Retiré de l'espace candidat et des propositions, badge « Attribué à ${candidat.name} » dans Emplacements. ${candidat.name} continue seul(e) les étapes suivantes ; le dossier d'implantation reste ouvert.`}
+            style={{ fontSize: '12.5px', lineHeight: 1.5 }}>
+            <b>Fermé aux autres candidats</b>
           </div>
 
           {vivants.length > 0 && (
@@ -158,7 +159,7 @@ export default function RetenirCandidat({ candidat, opp, autres, reasons, user, 
                   </select>
                 </div>
               )}
-              {sansMail.length > 0 && <div style={{ fontSize: '11.5px', color: '#8A6215', background: '#FBF6EC', borderRadius: 9, padding: '7px 11px', marginTop: 10 }}>Sans e-mail, donc pas prévenu(s) par ce message : <b>{sansMail.map((c) => c.name).join(', ')}</b>. Un appel ou un SMS depuis la fiche.</div>}
+              {sansMail.length > 0 && <div style={{ fontSize: '11.5px', color: '#8A6215', background: '#FBF6EC', borderRadius: 9, padding: '7px 11px', marginTop: 10 }}>Sans e-mail, donc pas prévenu(s) par ce message : <b>{sansMail.map((c) => c.name).join(', ')}</b>.</div>}
 
               {aPrevenir.length > 0 && (
                 <>
@@ -169,11 +170,9 @@ export default function RetenirCandidat({ candidat, opp, autres, reasons, user, 
                       <option value="defaut">Emplacement attribué — on reste en contact (proposé)</option>
                       {modeles.map((m) => <option key={m.id} value={String(m.id)}>{m.name}</option>)}
                     </select>
-                    <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>variables : {'{prenom}'} {'{lieu}'} {'{consultant}'}</span>
                   </div>
                   <input value={sujet} onChange={(e) => setSujet(e.target.value)} placeholder="Objet" style={{ ...champ, fontWeight: 600, marginBottom: 6 }} />
-                  <textarea value={corps} onChange={(e) => setCorps(e.target.value)} rows={7} style={{ ...champ, resize: 'vertical', lineHeight: 1.5 }} />
-                  <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 4 }}>Chaque envoi laisse une trace dans le fil du candidat. Vous pouvez enregistrer ce texte comme modèle depuis « Écrire aux candidats ».</div>
+                  <textarea value={corps} onChange={(e) => setCorps(e.target.value)} rows={7} title="Variables : {prenom} {lieu} {consultant}" style={{ ...champ, resize: 'vertical', lineHeight: 1.5 }} />
                 </>
               )}
             </>

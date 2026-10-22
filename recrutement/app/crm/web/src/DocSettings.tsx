@@ -122,12 +122,7 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
 
   return (
     <div style={{ ...card, padding: '22px 24px' }}>
-      <div style={{ fontSize: '16px', fontWeight: 600, marginBottom: 4 }}>📄 Modèles de documents</div>
-      <p style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.55, margin: '0 0 16px', maxWidth: '78ch' }}>
-        Des documents HTML avec des variables <code style={{ background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>{'{{…}}'}</code> remplies
-        avec les données du candidat. Reliés à une ou plusieurs étapes, ils apparaissent dans le panneau d'étape de la fiche candidat
-        (lecture PDF intégrée, impression, envoi par e-mail).
-      </p>
+      <div style={{ fontSize: '16px', fontWeight: 600, marginBottom: 14 }}>📄 Modèles de documents</div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Rechercher un modèle…" style={{ ...input, maxWidth: 260, padding: '8px 12px', fontSize: '13px' }} />
@@ -171,7 +166,7 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
           <span style={{ width: 78, flex: '0 0 auto' }}>Mis à jour</span>
           <span style={{ width: 140, flex: '0 0 auto' }} />
         </div>
-        {filtered.length === 0 && <div style={{ padding: '24px 18px', textAlign: 'center', color: '#B8B2A8', fontSize: '13px' }}>Aucun modèle{q || stageF ? ' ne correspond à la recherche' : ''}. « ＋ Nouveau modèle » ou « ⬆ Importer un HTML… » pour commencer.</div>}
+        {filtered.length === 0 && <div style={{ padding: '24px 18px', textAlign: 'center', color: '#B8B2A8', fontSize: '13px' }}>Aucun modèle{q || stageF ? ' ne correspond à la recherche' : ''}.</div>}
         {filtered.map((t, i) => {
           const links = tplStageLinks(t)
           const archived = t.active === false
@@ -310,7 +305,7 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
         </div>
         <div style={{ marginTop: 10 }}><label style={label}>Description</label><input style={input} value={t.description ?? ''} onChange={(e) => set({ description: e.target.value })} placeholder="ex. Présentation du concept remise au candidat lors de l'entretien découverte." /></div>
         <div style={{ marginTop: 12 }}>
-          <label style={label}>Étapes reliées (le document apparaît dans le panneau de ces étapes)</label>
+          <label style={label} title="Le document apparaît dans le panneau de ces étapes">Étapes reliées</label>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             {links.map((l, i) => (
               <span key={i} style={{ ...badge('#F1ECE4', '#5C5950', { padding: '5px 11px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: 6 }) }}>
@@ -349,10 +344,6 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
                 <button onClick={() => importRef.current?.click()} style={{ border: 'none', background: 'none', color: '#B8B2A8', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>⬆ Importer un .html</button>
               </>
             } />
-          <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 8, lineHeight: 1.5 }}>
-            Aperçu rendu dans une iframe <i>sandbox</i> avec les valeurs du candidat sélectionné (ou des exemples).
-            Les <code>&lt;script&gt;</code> et attributs <code>on*</code> sont retirés au rendu. Les variables détectées se mettent à jour en direct — pas besoin de ré-analyser.
-          </div>
         </div>
 
         {/* 3 · Variables */}
@@ -382,7 +373,7 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
                 <button onClick={() => cleanup(v.key)} style={mini}>Nettoyer</button>
               </div>
             ))}
-            {unknown.length > 0 && <div style={{ fontSize: '10.5px', color: ACCENT, marginTop: 8 }}>⚠ L'enregistrement avertit tant que des variables inconnues ne sont pas déclarées.</div>}
+            {unknown.length > 0 && <div style={{ fontSize: '10.5px', color: ACCENT, marginTop: 8 }}>⚠ Non déclarées : vides à la génération.</div>}
           </div>
 
           <div style={{ ...card, padding: '14px 16px', marginBottom: 12 }}>
@@ -403,7 +394,7 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
 
           <div style={{ ...card, padding: '14px 16px' }}>
             <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: 6 }}>Variables personnalisées du document</div>
-            {declared.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8', marginBottom: 6 }}>Aucune — « Déclarer » une variable inconnue, ou ajoutez-en une.</div>}
+            {declared.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8', marginBottom: 6 }}>Aucune.</div>}
             {declared.map((v, i) => (
               <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto auto', gap: 6, alignItems: 'center', marginBottom: 6 }}>
                 <input value={v.key} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, key: e.target.value.trim() } : x))} placeholder="clé" style={{ ...input, padding: '6px 9px', fontSize: '11.5px', fontFamily: 'ui-monospace,monospace' }} />
@@ -415,8 +406,7 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
                 <button onClick={() => cleanup(v.key)} title="Retirer" style={{ ...mini, color: ACCENT }}>✕</button>
               </div>
             ))}
-            <div style={{ fontSize: '10.5px', color: '#B8B2A8', margin: '4px 0 8px', lineHeight: 1.5 }}>C'est ici qu'on <b>encode la valeur</b> d'une variable personnalisée (colonne « valeur par défaut ») : appliquée à tous les documents générés, ajustable par candidat dans le panneau d'étape. Vide = à saisir à la génération. Les clés du registre système se remplissent toutes seules depuis la fiche.</div>
-            <button onClick={() => setVars([...declared, { key: '', label: '', source: 'manual', required: false }])} style={mini}>＋ Ajouter une variable</button>
+            <button onClick={() => setVars([...declared, { key: '', label: '', source: 'manual', required: false }])} style={{ ...mini, marginTop: 4 }}>＋ Ajouter une variable</button>
           </div>
         </div>
       </div>

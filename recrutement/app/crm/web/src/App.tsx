@@ -7,7 +7,7 @@ import {
   normalizePhases, DEFAULT_PHASES, lireCreneau, reponseLisible, STATUTS_GARDER, GARDER_AUCUN, bouge,
   motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, ilYa, estNouveauDossier, arriveeDossier, quandMs, NOUVEAU_DOSSIER_JOURS, type MotifATraiter,
   rienRecu, mailRevenu, importeEnSilence, groupeNouveau, GROUPES_NOUVEAU,
-  remapEtapes, delaiEtape, jjmm, enDb, JALON_TYPES, type Jalon, type JalonEtat } from './data'
+  remapEtapes, delaiEtape, jjmm, enDb, JALON_TYPES, formuleDe, type Jalon, type JalonEtat, type Formule } from './data'
 import { dueLabel } from './Priority'
 import { ComposeurSms } from './ComposeurSms'
 import { ChoixLangue, LANGS, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
@@ -1784,6 +1784,22 @@ export default function App() {
     showFlash(true, `${c.name} est revenu(e) à l'étape ${k + 1} · ${s.stages[k].name} — rien n'a été envoyé.`)
   }
 
+  /** La formule franchisé (1 · 2 · 3, ou retirée) : enregistrée sur la fiche,
+   *  et une ligne au fil dit qui l'a choisie et d'où elle venait. */
+  const choisirFormule = (f: Formule | null) => {
+    if (!cd) return
+    const c = cd
+    const avant = formuleDe(c.formule)
+    const apres = formuleDe(f)
+    patchCand((x) => { x.formule = f })
+    void sendMessage({
+      prospect: c.name, direction: 'sortant', channel: 'note',
+      subject: apres ? `Formule ${apres.n} · « ${apres.titre} »` : 'Formule retirée',
+      body: `${avant ? `Avant : formule ${avant.n} · « ${avant.titre} ».` : 'Première formule choisie.'}${user?.name ? ` Par ${user.name}.` : ''}`,
+      tags: ['Formule'],
+    }).then(() => rafraichirFil(c.name))
+  }
+
   /**
    * SMS et/ou WhatsApp de l'étape — un seul texte pour les deux canaux.
    *
@@ -2583,9 +2599,8 @@ export default function App() {
                           ce qui part vers le candidat — e-mails, SMS, rendez-vous,
                           espace candidat. */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '11px 14px', marginBottom: 16 }}>
-                        <span style={{ fontSize: '12px', color: '#5C5950', fontWeight: 600 }}>Langue du candidat</span>
+                        <span style={{ fontSize: '12px', color: '#5C5950', fontWeight: 600 }} title="E-mails, SMS, rendez-vous et espace candidat partent dans cette langue.">Langue du candidat</span>
                         <ChoixLangue value={w.lang} onChange={(l) => { patchCand((c) => { c.lang = l }); showFlash(true, `${w.name} : tout lui sera désormais envoyé en ${nomLangue(l)}.`) }} />
-                        <span style={{ fontSize: '11.5px', color: '#8A847C', flex: '1 1 220px' }}>E-mails, SMS, rendez-vous et espace candidat partent dans cette langue.</span>
                       </div>
                       {/* Identité éditable : le renommage re-pointe côté serveur les
                           rendez-vous, rappels, messages et documents rattachés au nom. */}
@@ -2711,11 +2726,10 @@ export default function App() {
                     const o = v === PENDING_ZONE ? null
                       : actives.find((x) => oppName(x) === v) ?? actives.find((x) => zoneKey(oppName(x)) === zoneKey(v)) ?? null
                     patchCand((c) => { c.zone = v; c.oppId = o ? o.id : null })
-                  }} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>
+                  }} title={`« ${PENDING_ZONE} » tant que le candidat n'a pas d'emplacement attribué.`} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, cursor: 'pointer', marginBottom: 22 }}>
                     <option value={PENDING_ZONE}>{PENDING_ZONE}</option>
                     {zoneOptions.map((n) => <option key={n} value={n}>{n}</option>)}
                   </select>
-                  <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 22, lineHeight: 1.45 }}>« {PENDING_ZONE} » tant que le candidat n'a pas d'emplacement attribué — c'est le cas des demandes venues du formulaire de la page franchise.</div>
                   <button className="crm-add" onClick={() => void doPrintSuivi()} title="Imprimer le document de suivi (étapes, annotations, e-mails + annexes PDF)"
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginTop: 4 }}>
                     <Printer sm />Imprimer le document de suivi
@@ -2724,9 +2738,9 @@ export default function App() {
                       irréversible, il ne doit pas se trouver sur le chemin. */}
                   {user?.role === 'admin' && (
                     <div style={{ marginTop: 26, paddingTop: 14, borderTop: '1px solid rgba(155,44,44,.18)' }}>
-                      <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#9B2C2C', fontWeight: 700, marginBottom: 6 }}>Zone sensible</div>
-                      <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.45, marginBottom: 8 }}>À la demande de la personne (RGPD) : efface définitivement sa fiche, son fil, ses rendez-vous, son espace candidat et ses demandes reçues.</div>
+                      <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#9B2C2C', fontWeight: 700, marginBottom: 8 }}>Zone sensible</div>
                       <button onClick={() => setEffacer({ nom: w.name, email: (w.email || '').trim().toLowerCase() })}
+                        title="À la demande de la personne (RGPD) : efface définitivement sa fiche, son fil, ses rendez-vous, son espace candidat et ses demandes reçues."
                         style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 999, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                         🗑 Effacer ce candidat (RGPD)
                       </button>
@@ -2837,6 +2851,7 @@ export default function App() {
                  laissait réapparaître l'ancien tiroir resté ouvert dessous. */
               onEncore={() => { void advanceStage() }}
               onRamener={ramenerEtape}
+              onFormule={choisirFormule}
               onStop={() => ouvrirArret('stop')}
               onCloturer={() => ouvrirArret('abouti')}
               bloque={[blockedByReq ? `${missingReq + missingReqMods} élément${missingReq + missingReqMods > 1 ? 's' : ''} requis manquant${missingReq + missingReqMods > 1 ? 's' : ''} à cette étape (documents ou questionnaire).` : '', bloqueFeuille].filter(Boolean).join(' ')}
@@ -3124,9 +3139,6 @@ export default function App() {
                 <div>
                   <p style={eyebrow}>Candidats</p>
                   <h1 style={h1}>{lignes.length} {portee === 'nouveaux' ? (lignes.length > 1 ? 'nouveaux sans 1er e-mail' : 'nouveau sans 1er e-mail') : portee === 'atraiter' ? (lignes.length > 1 ? 'dossiers à traiter' : 'dossier à traiter') : portee === 'dormants' ? (lignes.length > 1 ? 'dossiers dormants' : 'dossier dormant') : portee === 'arretes' ? (lignes.length > 1 ? 'dossiers arrêtés' : 'dossier arrêté') : portee === 'tous' ? 'parcours' : 'parcours en cours'}</h1>
-                  <p style={{ fontSize: '13px', color: '#8A847C', margin: '6px 0 0', lineHeight: 1.6, maxWidth: '58ch' }}>
-                    Une ligne = un parcours, rangés par {rangement === 'etape' ? 'étape, tous emplacements confondus' : 'emplacement'}. Cliquez une ligne pour ouvrir la fiche.
-                  </p>
                   {/* Le périmètre AVANT le tri : sur dix contacts, huit ne
                       donnent jamais suite. Les garder dans la même liste que
                       les dossiers qu'on travaille vidait la liste de son sens. */}
@@ -3146,7 +3158,7 @@ export default function App() {
                         {([
                           // En tête : ce qui attend un geste du consultant,
                           // et seulement ça.
-                          ['atraiter', 'À traiter', aTraiter, 'Les nouveaux leads à appeler, les réponses SMS, les premiers e-mails revenus ou jamais partis, les rappels échus ou du jour, les dossiers bloqués sur une étape et les fiches sans e-mail — chacun en sort par le geste qu’il attend, pas par une croix.'],
+                          ['atraiter', 'À traiter', aTraiter, 'Les nouveaux leads à appeler, les réponses SMS, les premiers e-mails revenus ou jamais partis, les rappels échus ou du jour, les dossiers bloqués sur une étape et les fiches sans e-mail — chacun en sort par le geste qu’il attend, pas par une croix. Ordre fixe : nouveaux leads (le plus ancien d’abord), réponses SMS, e-mails revenus, premiers e-mails jamais partis, rappels (le plus en retard d’abord), blocages, e-mails manquants.'],
                           ['vivants', 'En cours', vivants, "Un rappel posé, un mouvement récent, ou une étape franchie."],
                           ['dormants', 'Dormants', dormants, `Aucun rappel, aucun mouvement depuis ${JOURS_DORMANT} jours, jamais sortis de la 1re étape.`],
                           ['tous', 'Tous', vivants + dormants, 'Tous les dossiers ouverts.'],
@@ -3173,16 +3185,6 @@ export default function App() {
                       </span>
                     </div>
                   )}
-                  {portee === 'atraiter' && (
-                    <p style={{ fontSize: '12px', color: '#8A847C', margin: '9px 0 0', lineHeight: 1.55, maxWidth: '62ch' }}>
-                      Ce qui attend un geste de votre part. Pas de croix pour écarter un dossier : il sort d'ici par ce qu'il attend — appel consigné, note, e-mail, étape validée, rappel posé ou arrêt du parcours.
-                    </p>
-                  )}
-                  {portee === 'dormants' && (
-                    <p style={{ fontSize: '12px', color: '#8A847C', margin: '9px 0 0', lineHeight: 1.55, maxWidth: '62ch' }}>
-                      Ces dossiers n'ont aucun rappel, n'ont pas bougé depuis {JOURS_DORMANT} jours et ne sont jamais sortis de la première étape. Poser un rappel sur l'un d'eux le ramène aussitôt dans « En cours ».
-                    </p>
-                  )}
                   {/* Le tri : par immobilité (ce qui dort) ou par rappel (ce
                       qui est prévu). Les rappels vivaient dans l'écran
                       Rendez-vous, loin des dossiers qu'ils concernent. */}
@@ -3190,9 +3192,10 @@ export default function App() {
                     <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Chercher : nom, e-mail, téléphone, note…" aria-label="Chercher dans la liste"
                       style={{ border: '1px solid rgba(35,34,32,.16)', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontFamily: 'inherit', width: 240, background: '#fff', marginRight: 8 }} />
                     {/* « À traiter » a son ordre fixe : des boutons de tri
-                        qui ne trient rien seraient un piège. On dit l'ordre. */}
+                        qui ne trient rien seraient un piège. L'ordre est dit
+                        dans l'info-bulle du filtre « À traiter ». */}
                     {portee === 'atraiter'
-                      ? <span style={{ fontSize: '11.5px', color: '#8A847C' }}>Ordre : nouveaux leads (le plus ancien d'abord), réponses SMS, e-mails revenus, premiers e-mails jamais partis, rappels (le plus en retard d'abord), blocages, e-mails manquants.</span>
+                      ? null
                       : <>
                         <span style={{ fontSize: '11.5px', color: '#8A847C', fontWeight: 600 }}>Trier par</span>
                         {([
@@ -3354,8 +3357,7 @@ export default function App() {
               <VuesLieux vue="locations" onVue={(v) => set({ view: v, openIdx: null, openCand: null })} />
               <div style={{ marginBottom: 20 }}>
                 <p style={eyebrow}>Répartition géographique</p>
-                <h1 style={{ ...h1, marginBottom: 10 }}>Carte des emplacements</h1>
-                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '62ch' }}>Où sont les lieux, et combien de parcours y sont en cours. Les candidats d'un lieu se suivent dans le Parcours (badge du lieu) ; les lieux eux-mêmes se gèrent dans « Gérer les emplacements ».</p>
+                <h1 style={h1}>Carte des emplacements</h1>
               </div>
               {(() => {
                 // UNE seule liste de candidats dans le CRM, le Parcours
@@ -3419,8 +3421,7 @@ export default function App() {
             <div style={{ animation: 'crmUp .3s ease' }}>
               <div style={{ marginBottom: 20 }}>
                 <p style={eyebrow}>Paramètres</p>
-                <h1 style={{ ...h1, marginBottom: 10 }}>Paramètres</h1>
-                <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: 0, maxWidth: '60ch' }}>Toutes les intégrations et réglages de L'Atelier By, regroupés par thème.</p>
+                <h1 style={h1}>Paramètres</h1>
               </div>
               {/* Recherche d'un réglage + état de la configuration : les deux
                   questions qui portent sur l'ensemble des onglets, donc au-dessus. */}
@@ -3443,7 +3444,6 @@ export default function App() {
 
               {settingsTab === 'etapes' ? (
                 <div>
-                  <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '0 0 16px', maxWidth: '60ch' }}>Un modèle d'e-mail, les documents à fournir et le caractère bloquant — configurés une fois, appliqués à tous les candidats. Cliquez sur l'engrenage d'une étape.</p>
                   {/* Correction appliquée côté serveur : on relit l'état, sinon
                       les deux écrans continueraient d'afficher l'ancien partage. */}
                   {user?.role === 'admin' && <ReconcileBlock onFixed={() => { void getState().then(applyIfChanged) }} />}
@@ -3461,8 +3461,7 @@ export default function App() {
                     )
                     return (
                       <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '16px 18px', marginBottom: 14 }}>
-                        <div style={{ fontSize: '14.5px', fontWeight: 700, marginBottom: 4 }}>👤 Qui fait quoi</div>
-                        <div style={{ fontSize: '12px', color: '#8A847C', marginBottom: 12 }}>Chaque étape se confie à un ou plusieurs consultants : engrenage de l'étape → « Qui s'en occupe ». La fiche du candidat dit qui fait l'étape où il se trouve.</div>
+                        <div style={{ fontSize: '14.5px', fontWeight: 700, marginBottom: 12 }} title="Chaque étape se confie à un ou plusieurs consultants : engrenage de l'étape → « Qui s'en occupe ».">👤 Qui fait quoi</div>
                         {parMembre.map(({ m, etapes }) => (
                           <div key={m.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px 0', borderTop: '1px solid rgba(35,34,32,.07)' }}>
                             <span style={{ flex: '0 0 auto', width: 170, fontSize: '13px', fontWeight: 700, paddingTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: m.active ? '#232220' : '#8A847C' }}>{m.name}{m.active ? '' : ' (inactif)'}</span>
@@ -3568,8 +3567,7 @@ export default function App() {
             {/* Qui fait cette étape : un ou plusieurs consultants (par id). Lu
                 par la fiche du candidat et par « Qui fait quoi ». */}
             <section style={{ marginBottom: 24 }}>
-              <label style={drawerLabel}>Qui s'en occupe</label>
-              <div style={{ fontSize: '11.5px', color: '#8A847C', margin: '-2px 0 9px', lineHeight: 1.5 }}>Le ou les consultants qui font cette étape — affiché sur la fiche du candidat et dans « Qui fait quoi ». Re-cliquer retire.</div>
+              <label style={drawerLabel} title="Le ou les consultants qui font cette étape — affiché sur la fiche du candidat et dans « Qui fait quoi ». Re-cliquer retire.">Qui s'en occupe</label>
               {(() => {
                 const ids = cur.ownerIds ?? []
                 const proposes = equipe.filter((m) => m.active || ids.includes(m.id))
@@ -3598,8 +3596,7 @@ export default function App() {
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8a6d3b" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></svg>
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Durée prévue de l'étape</div>
-                  <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>Rétro-agenda affiché au candidat sur son parcours. Laisser vide pour ne rien annoncer.</div>
+                  <div style={{ fontSize: '13.5px', fontWeight: 600 }} title="Rétro-agenda affiché au candidat sur son parcours. Vide = rien d'annoncé.">Durée prévue de l'étape</div>
                 </div>
                 <input className="crm-in" type="number" min={1} max={365} placeholder="—"
                   value={cur.durationDays ?? ''}
@@ -3611,7 +3608,7 @@ export default function App() {
             <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 26 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px' }}>
                 <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#F9EEF0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><LockSm big /></span>
-                <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: '14.5px', fontWeight: 600 }}>Étape bloquante</div><div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Le candidat ne peut pas avancer tant que cette étape n'est pas validée.</div></div>
+                <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: '14.5px', fontWeight: 600 }} title="Le candidat ne peut pas avancer tant que cette étape n'est pas validée.">Étape bloquante</div></div>
                 <button onClick={() => patchCur((c) => ({ blocking: !c.blocking }))} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: cur.blocking ? ACCENT : '#DDD8CF', position: 'relative', transition: 'background .2s' }}><span style={{ position: 'absolute', top: 3, left: cur.blocking ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
               </div>
               {/* Rôle de l'étape dans le parcours. Ces trois réglages sont des
@@ -3631,8 +3628,7 @@ export default function App() {
                   return (
                     <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 0', borderTop: k === 0 ? undefined : '1px solid rgba(35,34,32,.07)' }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: '13.5px', fontWeight: 600 }}>{titre}</div>
-                        <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>{aide}</div>
+                        <div style={{ fontSize: '13.5px', fontWeight: 600 }} title={aide}>{titre}</div>
                       </div>
                       <button
                         onClick={() => {
@@ -3663,15 +3659,12 @@ export default function App() {
                 {STAGE_CANAUX.map((c) => {
                   const on = c.key === 'notifyEmail' ? cur.notifyEmail !== false : !!cur[c.key]
                   return (
-                    <label key={c.key}
+                    <label key={c.key} title={c.aide}
                       style={{ display: 'flex', gap: 11, alignItems: 'flex-start', cursor: 'pointer', background: on ? '#F9F8F5' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.22)' : 'rgba(35,34,32,.12)'), borderRadius: 12, padding: '12px 14px' }}>
                       <input type="checkbox" checked={on} onChange={() => patchCur((x) => ({ [c.key]: c.key === 'notifyEmail' ? x.notifyEmail === false : !x[c.key] }) as Partial<Stage>)}
                         style={{ width: 16, height: 16, accentColor: ACCENT, marginTop: 2, flex: '0 0 auto' }} />
                       <span style={{ minWidth: 0 }}>
                         <span style={{ fontSize: '13.5px', fontWeight: 600 }}>{c.icone} {c.nom}</span>
-                        <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, marginTop: 2 }}>
-                          {c.aide}
-                        </span>
                       </span>
                     </label>
                   )
@@ -3695,7 +3688,7 @@ export default function App() {
                     const k = coutSms((cur.smsBody ?? '').trim())
                     return (
                       <div style={{ fontSize: '11px', color: k.parts > 1 ? '#8A6215' : '#B8B2A8', marginTop: 6 }}>
-                        {(cur.smsBody ?? '').trim().length}/{k.limite} caractères{k.unicode ? ' (caractère accentué : 70 par SMS)' : ''}{k.parts > 1 ? ` — ${k.parts} SMS facturés` : " — au-delà, l'opérateur découpe en plusieurs SMS facturés"}.
+                        {(cur.smsBody ?? '').trim().length}/{k.limite} caractères{k.unicode ? ' (caractère accentué : 70 par SMS)' : ''}{k.parts > 1 ? ` — ${k.parts} SMS facturés` : ''}.
                       </div>
                     )
                   })()}
@@ -3711,7 +3704,7 @@ export default function App() {
                   {/* Versions NL / EN du SMS, comme pour l'e-mail : à relire ici.
                       Le nom de l'étape n'y figure que si le SMS le cite. */}
                   <TraductionsModele genre="sms"
-                    intro="Néerlandais et anglais — le SMS part dans la langue du candidat, ou ne part pas."
+                    intro="Néerlandais et anglais"
                     textes={[
                       { label: 'Message court (SMS)', fr: (cur.smsBody ?? '').trim(), lignes: 3, sms: true },
                       ...(varsUsed(cur.smsBody ?? '').has('etape') ? [{ label: "Nom de l'étape ({etape})", fr: cur.name ?? '' }] : []),
@@ -3726,9 +3719,9 @@ export default function App() {
               {s.openIdx === 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#F4EFE8', border: '1px solid rgba(107,68,32,.18)', borderRadius: 10, padding: '10px 13px', marginBottom: 14 }}>
                   <span style={{ flex: '1 1 260px', fontSize: '12.5px', color: '#6b4420', lineHeight: 1.5 }}>
-                    Ce message part <b>tout seul</b> à chaque nouvelle demande (page franchise, Facebook / Instagram). Voyez exactement ce que reçoit le candidat, dans sa langue, annexes comprises.
+                    Part <b>tout seul</b> à chaque nouvelle demande (page franchise, Facebook / Instagram).
                   </span>
-                  <button onClick={() => setApercuAccuseOuvert(true)}
+                  <button onClick={() => setApercuAccuseOuvert(true)} title="Ce que reçoit le candidat, dans sa langue, annexes comprises"
                     style={{ flex: '0 0 auto', border: '1px solid ' + ACCENT, background: '#fff', color: ACCENT, borderRadius: 999, padding: '8px 16px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
                     👁 Voir l'e-mail automatique
                   </button>
@@ -3739,7 +3732,7 @@ export default function App() {
                   simplement qu'il ne part plus tout seul. */}
               {cur.notifyEmail === false && (
                 <div style={{ fontSize: '12.5px', color: '#5C5950', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '10px 12px', marginBottom: 14, lineHeight: 1.5 }}>
-                  Canal e-mail décoché : ce modèle <b>ne part plus automatiquement</b> à la validation. Il reste disponible depuis la fiche du candidat (« Renvoyer l'e-mail d'étape »).
+                  Canal e-mail décoché : ce modèle <b>ne part plus automatiquement</b> à la validation.
                 </div>
               )}
               <label style={{ display: 'block', fontSize: '12px', color: '#8A847C', marginBottom: 6 }}>Objet</label>
@@ -3759,16 +3752,13 @@ export default function App() {
                 )
               })()}
               <div style={{ marginTop: 10 }}>
-                <div style={{ fontSize: '11px', color: '#B8B2A8', marginBottom: 6 }}>Variables disponibles (remplacées à l'envoi) — cliquez pour insérer :</div>
+                <div style={{ fontSize: '11px', color: '#B8B2A8', marginBottom: 6 }}>Variables disponibles</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   {STAGE_VARS.map((v) => (
                     <button key={v.key} type="button" title={v.desc}
                       onClick={() => patchCur((c) => ({ body: (c.body ?? '') + `{${v.key}}` }))}
                       style={{ fontSize: '11px', background: '#F4EFE8', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontFamily: 'ui-monospace,Menlo,monospace' }}>{`{${v.key}}`}</button>
                   ))}
-                </div>
-                <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 7, lineHeight: 1.5 }}>
-                  Les e-mails « recruteur » et « représentant de la marque » se règlent dans <b>Paramètres → Contacts</b>. L'e-mail du candidat se saisit dans sa fiche.
                 </div>
                 {/* Versions NL / EN du modèle, à relire. Le français reste la
                     seule source ; la traduction suit le texte ENREGISTRÉ —
@@ -3784,25 +3774,24 @@ export default function App() {
                     emplacement de la variable) vivaient ici et noyaient le
                     choix — elles sont passées en info-bulle. */}
                 <div style={{ marginTop: 14 }}>
-                  <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 8 }}>Liens joints au message</div>
                   {/* Ces deux cases sont la SEULE façon d'ajouter un lien
-                      automatiquement. Rien d'autre ne s'invite dans l'e-mail. */}
-                  <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.55, marginBottom: 9 }}>
-                    Ces deux cases sont les seuls liens ajoutés automatiquement. Tout le reste doit être écrit dans le modèle ({'{portail}'}, {'{formulaire}'}, {'{lien_direct}'}…).
-                  </div>
+                      automatiquement. Rien d'autre ne s'invite dans l'e-mail
+                      (dit dans l'info-bulle du titre). */}
+                  <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 8 }}
+                    title="Ces deux cases sont les seuls liens ajoutés automatiquement. Tout le reste doit être écrit dans le modèle ({portail}, {formulaire}, {lien_direct}…).">Liens joints au message</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <label title="Le lien mène à la page publique du questionnaire : ni compte ni mot de passe. Placez {formulaire} dans le corps pour choisir son emplacement, sinon il est ajouté en pied de message."
+                    <label title="Le lien mène à la page publique du questionnaire : ni compte ni mot de passe. Placez {formulaire} dans le corps pour choisir son emplacement, sinon il est ajouté en pied de message. Sans effet si l'étape ne porte pas de questionnaire (halte 3)."
                       style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '11px 13px', cursor: 'pointer' }}>
                       <input type="checkbox" checked={cur.formButton !== false} onChange={(e) => patchCur({ formButton: e.target.checked })} style={{ marginTop: 2, accentColor: ACCENT }} />
                       <span style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }}>
-                        <b>Lien vers le questionnaire</b> — sans effet si l'étape n'en porte pas (halte 3).
+                        <b>Lien vers le questionnaire</b>
                       </span>
                     </label>
-                    <label title="Valable 14 jours, propre à ce candidat, et sans réinitialiser son mot de passe existant. Placez {lien_direct} dans le corps pour choisir son emplacement, sinon il est ajouté en pied de message."
+                    <label title="Entrée en un clic, sans mot de passe à retenir. Valable 14 jours, propre à ce candidat, et sans réinitialiser son mot de passe existant. Placez {lien_direct} dans le corps pour choisir son emplacement, sinon il est ajouté en pied de message."
                       style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '11px 13px', cursor: 'pointer' }}>
                       <input type="checkbox" checked={!!cur.directLink} onChange={(e) => patchCur({ directLink: e.target.checked })} style={{ marginTop: 2, accentColor: ACCENT }} />
                       <span style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }}>
-                        <b>Lien vers l'espace candidat</b> — entrée en un clic, sans mot de passe à retenir.
+                        <b>Lien vers l'espace candidat</b>
                       </span>
                     </label>
                   </div>
@@ -3811,10 +3800,8 @@ export default function App() {
                     ne les commande ni ne les montre. Même règle que les liens
                     — ce qui part est coché ici, et nulle part ailleurs. */}
                 <div style={{ marginTop: 14 }}>
-                  <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 8 }}>Pièces jointes</div>
-                  <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.55, marginBottom: 9 }}>
-                    Trois sources se cumulent. L'aperçu de l'e-mail liste celles qui partiront vraiment, avec leur poids.
-                  </div>
+                  <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 8 }}
+                    title="Trois sources se cumulent. L'aperçu de l'e-mail liste celles qui partiront vraiment, avec leur poids.">Pièces jointes</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {([
                       ['attachCandidateDocs', 'Documents du candidat', "ceux générés pour lui et rangés sur cette étape — DIP, contrat, convention…"],
@@ -3825,7 +3812,7 @@ export default function App() {
                         style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '11px 13px', cursor: 'pointer' }}>
                         <input type="checkbox" checked={cur[cle] !== false} onChange={(e) => patchCur({ [cle]: e.target.checked })} style={{ marginTop: 2, accentColor: ACCENT }} />
                         <span style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }}>
-                          <b>{titre}</b> — {aide}
+                          <b>{titre}</b>
                         </span>
                       </label>
                     ))}
@@ -3866,7 +3853,7 @@ export default function App() {
                 <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#EEF2FA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3F5B7A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
                 </span>
-                <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: '14.5px', fontWeight: 600 }}>Nécessite un rendez-vous</div><div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Cette étape déclenche la prise d'un rendez-vous avec le prospect (entretien, visite…).</div></div>
+                <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: '14.5px', fontWeight: 600 }} title="Cette étape déclenche la prise d'un rendez-vous avec le prospect (entretien, visite…).">Nécessite un rendez-vous</div></div>
                 <button onClick={() => patchCur((c) => ({ needsAppointment: !c.needsAppointment }))} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: cur.needsAppointment ? ACCENT : '#DDD8CF', position: 'relative', transition: 'background .2s' }}><span style={{ position: 'absolute', top: 3, left: cur.needsAppointment ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
               </div>
               {cur.needsAppointment && (
@@ -3905,12 +3892,10 @@ export default function App() {
               const prev = s.openIdx != null && s.openIdx > 0 ? s.stages[s.openIdx - 1]?.name ?? '' : ''
               return (<>
                 <section style={{ marginBottom: 26 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}
+                    title="Ce qu'il faut avoir fait à cette étape — affiché sur la fiche du candidat, dans « À cocher ». Les cases auto se cochent toutes seules (e-mail parti, rendez-vous posé, questionnaire rempli…) ; les autres se cochent à la main, avec la date et le nom. Une case requise grise « Valider l'étape » tant qu'elle ne l'est pas.">
                     <SectionHead icon={<><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>} noMargin>Cases à cocher sur la fiche</SectionHead>
                     <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{cases.length ? `${cases.length} case${cases.length > 1 ? 's' : ''}` : 'aucune'}</span>
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.5, marginBottom: 12 }}>
-                    Ce qu'il faut avoir fait à cette étape — affiché sur la fiche du candidat, dans « À cocher ». Les cases <b>auto</b> se cochent toutes seules (e-mail parti, rendez-vous posé, questionnaire rempli…) ; les autres se cochent à la main, avec la date et le nom. Une case <b>requise</b> grise « Valider l'étape » tant qu'elle ne l'est pas.
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {cases.map((x, n) => (
@@ -3935,7 +3920,7 @@ export default function App() {
                           style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#F9F8F5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash /></button>
                       </div>
                     ))}
-                    {cases.length === 0 && <div style={{ textAlign: 'center', padding: 14, fontSize: '13px', color: '#B8B2A8', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 12 }}>Aucune case : la fiche n'affiche rien à cocher pour cette étape.</div>}
+                    {cases.length === 0 && <div style={{ textAlign: 'center', padding: 14, fontSize: '13px', color: '#B8B2A8', border: '1px dashed rgba(35,34,32,.14)', borderRadius: 12 }}>Aucune case pour cette étape.</div>}
                     <button className="crm-add" onClick={() => majCases((l) => { l.push({ k: nouvelleCle(), label: 'Nouvelle case', type: 'case', requis: false }); return l })}
                       style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: 12, fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}><Plus />Ajouter une case</button>
                   </div>
@@ -3944,10 +3929,8 @@ export default function App() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 14, padding: '16px 18px', flexWrap: 'wrap' }}>
                     <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#FBF1DE', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>⏳</span>
                     <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-                      <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Délai minimum avant de valider</div>
-                      <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>
-                        Compté depuis la validation de l'étape choisie dessous ({cur.delaiDepuis != null && s.openIdx != null && cur.delaiDepuis < s.openIdx ? `« ${s.stages[cur.delaiDepuis]?.name ?? ''} »` : prev ? `« ${prev} »` : "l'arrivée du dossier"}). « Valider l'étape » reste grisé jusqu'à la date — ex. un mois entre la remise du DIP et la signature (délai légal). Vide = aucun.
-                      </div>
+                      <div style={{ fontSize: '13.5px', fontWeight: 600 }}
+                        title={`Compté depuis la validation de ${cur.delaiDepuis != null && s.openIdx != null && cur.delaiDepuis < s.openIdx ? `« ${s.stages[cur.delaiDepuis]?.name ?? ''} »` : prev ? `« ${prev} »` : "l'arrivée du dossier"}. « Valider l'étape » reste grisé jusqu'à la date — ex. un mois entre la remise du DIP et la signature (délai légal). Vide = aucun.`}>Délai minimum avant de valider</div>
                     </div>
                     <input className="crm-in" type="number" min={1} max={365} placeholder="—" value={cur.delaiMin ?? ''}
                       onChange={(e) => { const v = parseInt(e.target.value, 10); patchCur({ delaiMin: isFinite(v) && v > 0 ? Math.min(365, v) : null }) }}
@@ -3982,14 +3965,13 @@ export default function App() {
                 <button className="crm-gear" onClick={() => setStageTab(stageTab - 1)}
                   style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '14px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>‹ Retour</button>
               )}
-              <button className="crm-cta"
+              <button className="crm-cta" title="Les modifications sont enregistrées automatiquement."
                 onClick={() => { if (stageTab < STAGE_TABS.length - 1) setStageTab(stageTab + 1); else set({ openIdx: null }) }}
                 style={{ flex: 1, background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s' }}>
                 {stageTab < STAGE_TABS.length - 1 ? `Suivant · ${STAGE_TABS[stageTab + 1].t} ›` : 'Terminé'}
               </button>
             </div>
-            {N > 1 && <button className="crm-trash" onClick={deleteStage} style={{ width: '100%', marginTop: 10, background: s.openIdx != null && deleteArm === s.openIdx ? '#9B2C2C' : 'none', border: 'none', color: s.openIdx != null && deleteArm === s.openIdx ? '#fff' : '#8A847C', borderRadius: 999, padding: 10, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, transition: 'background .2s' }}><Trash />{s.openIdx != null && deleteArm === s.openIdx ? 'Cliquez à nouveau pour confirmer la suppression' : 'Supprimer cette étape'}</button>}
-            <p style={{ textAlign: 'center', fontSize: '11.5px', color: '#B8B2A8', margin: '12px 0 0' }}>Les modifications sont enregistrées automatiquement.</p>
+            {N > 1 && <button className="crm-trash" onClick={deleteStage} style={{ width: '100%', marginTop: 10, background: s.openIdx != null && deleteArm === s.openIdx ? '#9B2C2C' : 'none', border: 'none', color: s.openIdx != null && deleteArm === s.openIdx ? '#fff' : '#8A847C', borderRadius: 999, padding: 10, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, transition: 'background .2s' }}><Trash />{s.openIdx != null && deleteArm === s.openIdx ? 'Confirmer la suppression ?' : 'Supprimer cette étape'}</button>}
           </Drawer>
         )}
 
@@ -4100,8 +4082,8 @@ export default function App() {
                 <b style={{ flex: '0 0 auto', color: stagePreview.trad?.ok === false ? ACCENT : '#2E5E8C' }}>{stagePreview.lang.toUpperCase()}</b>
                 <span>
                   {stagePreview.trad?.ok === false
-                    ? <>Ce candidat lit le <b>{nomLangue(stagePreview.lang)}</b>, mais la traduction de ce modèle n'a pas pu être produite (IA non configurée ou indisponible) : <b>le message est resté en français</b>. Traduisez le modèle dans Paramètres → Étapes du parcours → « Traductions », puis renvoyez.</>
-                    : <>Envoyé en <b>{nomLangue(stagePreview.lang)}</b>, la langue du candidat. Le modèle est rédigé en français et traduit {stagePreview.trad?.ia ? <><b>automatiquement à l'instant</b> — relisez-le ici, et corrigez la traduction dans Paramètres → Étapes du parcours si besoin.</> : <>depuis la version enregistrée (relue ou automatique — voir Paramètres → Étapes du parcours → « Traductions »).</>}</>}
+                    ? <>Ce candidat lit le <b>{nomLangue(stagePreview.lang)}</b>, mais la traduction n'a pas pu être produite : <b>le message est resté en français</b>. Traduisez le modèle (Paramètres → Étapes du parcours → « Traductions »), puis renvoyez.</>
+                    : <>Envoyé en <b>{nomLangue(stagePreview.lang)}</b> — {stagePreview.trad?.ia ? <>traduit <b>automatiquement à l'instant</b>, à relire.</> : <>traduction enregistrée.</>}</>}
                 </span>
               </div>
             )}
@@ -4119,7 +4101,7 @@ export default function App() {
                   <div style={{ fontSize: '12.5px', fontWeight: 700, color: ACCENT, marginBottom: 7 }}>⚠ Cet e-mail part avec des trous</div>
                   <ul style={{ margin: 0, paddingLeft: 18, fontSize: '12.5px', lineHeight: 1.65, color: '#3A3833' }}>
                     {rdv.length > 0 && (
-                      <li><b>Aucun rendez-vous planifié</b> pour {firstName(stagePreview.c.name)} : {rdv.map(nom).join(', ').toLowerCase()} {rdv.length > 1 ? 'partiront vides' : 'partira vide'}. Fermez cette fenêtre, posez le rendez-vous dans sa fiche, puis renvoyez l'e-mail (↻).</li>
+                      <li><b>Aucun rendez-vous planifié</b> pour {firstName(stagePreview.c.name)} : {rdv.map(nom).join(', ').toLowerCase()} {rdv.length > 1 ? 'partiront vides' : 'partira vide'}.</li>
                     )}
                     {autres.length > 0 && (
                       <li><b>Sans valeur</b> : {autres.map((k) => `${nom(k)} {${k}}`).join(' · ')}. À compléter dans la fiche du candidat ou dans Paramètres.</li>
@@ -4137,7 +4119,7 @@ export default function App() {
                       <li><b>Le rendez-vous cité est passé</b> ({m.rdvPasse}) : l'e-mail convoquerait le candidat à une date révolue.</li>
                     )}
                     {m.questionnaireAbsent && (
-                      <li><b>Le lien du questionnaire n'est pas dans le message</b> — le candidat n'a aucun moyen d'y accéder. Placez {'{formulaire}'} dans le modèle, ou recochez « Bouton vers le questionnaire » sur l'étape (Paramètres → Étapes du parcours).</li>
+                      <li><b>Le lien du questionnaire n'est pas dans le message</b> — le candidat n'a aucun moyen d'y accéder. Placez {'{formulaire}'} dans le modèle, ou recochez « Lien vers le questionnaire » sur l'étape (Paramètres → Étapes du parcours).</li>
                     )}
                   </ul>
                 </div>
@@ -4176,7 +4158,7 @@ export default function App() {
                       part décochée : c'est cet e-mail-ci qui l'annoncera. */}
                   {rdvManquant && (
                     <div style={{ marginBottom: 11, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                      <span style={{ flex: '1 1 220px', fontSize: '11.5px', color: '#5C5950' }}>L'e-mail annonce un rendez-vous qui n'est pas encore à l'agenda : saisissez son <b>lieu</b>, sa <b>date</b> et son <b>heure</b> — il est mis à l'agenda et l'e-mail est recomposé avec.</span>
+                      <span style={{ flex: '1 1 220px', fontSize: '11.5px', color: '#5C5950' }}>Rendez-vous annoncé, pas encore à l'agenda.</span>
                       <button onClick={() => {
                         const base = rdvPourEtape(p.c, p.stageIdx)
                         // L'e-mail cite un lieu : c'est une visite, pas un appel.
@@ -4197,9 +4179,9 @@ export default function App() {
                   )}
                   {champs.map(({ k, r }) => (
                     <div key={k} style={{ marginBottom: 9 }}>
-                      <label style={{ display: 'block', fontSize: '11.5px', color: '#5C5950', marginBottom: 4 }}>
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#5C5950', marginBottom: 4 }}
+                        title={r.ou === 'candidat' ? 'Enregistré sur la fiche du candidat' : 'Enregistré dans Paramètres → Contacts'}>
                         {r.label} <span style={{ color: '#B8B2A8', fontFamily: 'ui-monospace,monospace' }}>{`{${k}}`}</span>
-                        <span style={{ color: '#8A847C' }}> — {r.ou === 'candidat' ? 'enregistré sur la fiche du candidat' : 'enregistré dans Paramètres → Contacts'}</span>
                       </label>
                       <input type={r.type ?? 'text'} value={v(k)} onChange={(e) => maj(k, e.target.value)}
                         style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '8px 10px' }} />
@@ -4259,7 +4241,7 @@ export default function App() {
                     return (
                       <div style={{ borderTop: champs.length || rdvManquant ? '1px solid rgba(26,102,41,.18)' : 'none', paddingTop: champs.length || rdvManquant ? 10 : 0, marginBottom: 9 }}>
                         <div style={{ fontSize: '11.5px', color: '#5C5950', marginBottom: 6, lineHeight: 1.5 }}>
-                          <b>Site du rendez-vous</b> <span style={{ color: '#B8B2A8', fontFamily: 'ui-monospace,monospace' }}>{parLieu.map((k) => `{${k}}`).join(' ')}</span> — choisissez-le : son responsable, son téléphone et son e-mail partent dans le message.
+                          <b>Site du rendez-vous</b> <span style={{ color: '#B8B2A8', fontFamily: 'ui-monospace,monospace' }}>{parLieu.map((k) => `{${k}}`).join(' ')}</span>
                           {appt && lieuRdv && siteDuRdv(settings, appt) < 0 && <> Le lieu du rendez-vous (« {lieuRdv} ») ne correspond à aucun site de Paramètres → Lieux.</>}
                         </div>
                         <select value={siteSel} onChange={(e) => {
@@ -4279,11 +4261,11 @@ export default function App() {
                               {champSite('managerPhone', 'Téléphone', 'tel')}
                               {champSite('managerEmail', 'E-mail', 'email')}
                             </div>
-                            <div style={{ fontSize: '11px', color: '#8A847C', marginTop: 5 }}>Enregistré sur ce site dans Paramètres → Lieux : la prochaine fois, il se remplit tout seul.</div>
                             {appt && rdvAutreLieu && (
-                              <label style={{ display: 'flex', gap: 7, alignItems: 'flex-start', fontSize: '11.5px', color: '#3A3833', marginTop: 8, cursor: 'pointer', lineHeight: 1.45 }}>
+                              <label title="Le candidat n'en est pas prévenu à part : c'est cet e-mail qui l'annonce."
+                                style={{ display: 'flex', gap: 7, alignItems: 'flex-start', fontSize: '11.5px', color: '#3A3833', marginTop: 8, cursor: 'pointer', lineHeight: 1.45 }}>
                                 <input type="checkbox" checked={siteSurRdv} onChange={(e) => setSiteSurRdv(e.target.checked)} style={{ marginTop: 2, accentColor: '#1A6629' }} />
-                                <span>Mettre ce site sur le rendez-vous du {jourRdv}{lieuRdv ? <> (lieu actuel : « {lieuRdv} »)</> : ''} — le candidat n'en est pas prévenu à part, c'est cet e-mail qui l'annonce.</span>
+                                <span>Mettre ce site sur le rendez-vous du {jourRdv}{lieuRdv ? <> (lieu actuel : « {lieuRdv} »)</> : ''}</span>
                               </label>
                             )}
                             {!appt && <div style={{ fontSize: '11.5px', color: '#8A6215', marginTop: 8 }}>Aucun rendez-vous à l'agenda : le site vaut pour cet e-mail seulement.</div>}
@@ -4291,7 +4273,7 @@ export default function App() {
                         )}
                         <button type="button" disabled={!pret || completBusy} onClick={() => { void appliquerSite() }}
                           style={{ marginTop: 10, border: 'none', background: !pret || completBusy ? '#C7C1B6' : '#1A6629', color: '#fff', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 700, cursor: !pret || completBusy ? 'default' : 'pointer', fontFamily: 'inherit' }}
-                          title={!choisi ? 'Choisissez le site' : !pret ? 'Le nom du responsable est nécessaire' : undefined}>
+                          title={!choisi ? 'Choisissez le site' : !pret ? 'Le nom du responsable est nécessaire' : 'Enregistré sur ce site dans Paramètres → Lieux : la prochaine fois, il se remplit tout seul.'}>
                           {completBusy ? 'Enregistrement…' : 'Appliquer et compléter l’e-mail'}
                         </button>
                       </div>
@@ -4356,13 +4338,13 @@ export default function App() {
                             adresse écrite dans le modèle. C'est la question
                             qu'on se pose en voyant un lien qu'on n'a pas
                             demandé. */}
-                        <span style={{ fontSize: '10.5px', fontWeight: 600, color: l.origine === 'écrit dans le modèle' ? '#8A6215' : l.origine === 'PAS dans le message' ? ACCENT : '#5C5950', background: l.origine === 'écrit dans le modèle' ? '#FBF3E3' : l.origine === 'PAS dans le message' ? '#FBF1F2' : '#F1ECE4', borderRadius: 999, padding: '2px 8px' }}>{l.origine}</span>
+                        <span title={l.origine === 'écrit dans le modèle' ? 'Adresse tapée dans le corps du message : elle devient un bouton, et aucune case de l’étape ne la commande.' : undefined}
+                          style={{ fontSize: '10.5px', fontWeight: 600, color: l.origine === 'écrit dans le modèle' ? '#8A6215' : l.origine === 'PAS dans le message' ? ACCENT : '#5C5950', background: l.origine === 'écrit dans le modèle' ? '#FBF3E3' : l.origine === 'PAS dans le message' ? '#FBF1F2' : '#F1ECE4', borderRadius: 999, padding: '2px 8px' }}>{l.origine}</span>
                       </div>
-                      <a href={l.url} target="_blank" rel="noreferrer" style={{ fontSize: '11.5px', color: ACCENT, wordBreak: 'break-all', lineHeight: 1.45, fontFamily: 'ui-monospace,Menlo,monospace' }}>{l.url}</a>
+                      <a href={l.url} target="_blank" rel="noreferrer" title="L'adresse exacte que le candidat recevra" style={{ fontSize: '11.5px', color: ACCENT, wordBreak: 'break-all', lineHeight: 1.45, fontFamily: 'ui-monospace,Menlo,monospace' }}>{l.url}</a>
                     </div>
                   ))}
                 </div>
-                <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 8, lineHeight: 1.5 }}>Cliquez pour l'ouvrir — c'est exactement l'adresse que le candidat recevra. « Écrit dans le modèle » = une adresse tapée dans le corps du message : elle devient un bouton, et aucune case de l'étape ne la commande.</div>
               </div>
             )}
             {/* Ce que l'e-mail emporte vraiment. Le pied l'annonçait en une
@@ -4387,7 +4369,7 @@ export default function App() {
                   </div>
                   {!a && <div style={{ fontSize: '12px', color: '#B8B2A8' }}>Calcul en cours…</div>}
                   {a && a.items.length === 0 && annexesAjout.length === 0 && (
-                    <div style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }}>Aucune pièce automatique. Réglez ce qui doit partir dans <b>Paramètres → Étapes du parcours → Pièces jointes</b>, ou ajoutez un document ci-dessous.</div>
+                    <div style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }} title="Réglage : Paramètres → Étapes du parcours → Pièces jointes">Aucune pièce automatique.</div>
                   )}
                   {/* Chaque pièce automatique a sa case : décochée, elle ne part
                       pas — c'est le serveur qui applique la sélection, par clé. */}
@@ -4439,13 +4421,12 @@ export default function App() {
                   )}
                   {a && total > a.limit && (
                     <div style={{ fontSize: '12px', color: ACCENT, fontWeight: 600, lineHeight: 1.5, marginTop: 8 }}>
-                      ⚠ {ko(total)} au total, au-delà de la limite de {ko(a.limit)} : les pièces en trop seront écartées à l'envoi, sans avertissement du serveur de messagerie. Décochez-en.
+                      ⚠ {ko(total)} au total, au-delà de la limite de {ko(a.limit)} : les pièces en trop seront écartées à l'envoi. Décochez-en.
                     </div>
                   )}
                 </div>
               )
             })()}
-            <div style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 2px 0' }}>Les pièces cochées partent avec l'e-mail ; décochez-en une pour ne pas l'envoyer cette fois (le réglage de l'étape ne change pas). {stagePreview.origine === 'encodage' ? "Le dossier est créé : fermer cette fenêtre ne le supprime pas, cela renonce seulement à l'e-mail." : "L'étape est déjà validée : fermer cette fenêtre ne l'annule pas, cela renonce seulement à l'e-mail."}</div>
             </div>
             <div style={{ flex: '1 1 420px', minWidth: 0, maxWidth: '100%', position: 'sticky', top: 0 }}>
               <Visionneuse pieces={piecesPv} formId={stagePreview.formId ?? 0} lang={langOf(stagePreview.lang)} prenom={firstName(stagePreview.c.name)}
@@ -4457,7 +4438,9 @@ export default function App() {
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
               {/* L'étape a déjà été validée : « Annuler » laissait croire au contraire. */}
-              <button onClick={dismissStagePreview} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Passer sans e-mail</button>
+              <button onClick={dismissStagePreview}
+                title={stagePreview.origine === 'encodage' ? "Le dossier est créé : fermer cette fenêtre ne le supprime pas, cela renonce seulement à l'e-mail." : "L'étape est déjà validée : fermer cette fenêtre ne l'annule pas, cela renonce seulement à l'e-mail."}
+                style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Passer sans e-mail</button>
               {/* Un trou RÉPARABLE ICI bloque l'envoi : le bloc « Compléter »
                   est juste au-dessus, il n'y a aucune raison d'envoyer troué.
                   Les autres — faute de frappe dans le modèle, option non
@@ -4691,8 +4674,8 @@ export default function App() {
               <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 6 }}>{closureStep === 'mail' ? 'Prévenir le candidat' : closureKind === 'abouti' ? 'Clôturer — parcours abouti' : arretMode === 'garder' ? 'Le garder autrement' : 'Arrêter le parcours'}</div>
               <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#8A847C', marginBottom: 18 }}>
                 {closureKind === 'stop' && arretMode === 'garder'
-                  ? <>Le parcours de <b style={{ color: '#232220', fontWeight: 600 }}>{cd.name}</b> reste ouvert à l'étape « {mStage!.name} », sans avancer. Dites ce qu'on en fait et, si besoin, quand reprendre contact.</>
-                  : <>Le parcours de <b style={{ color: '#232220', fontWeight: 600 }}>{cd.name}</b> sera {closureKind === 'abouti' ? 'clôturé' : 'arrêté'} à l'étape « {mStage!.name} ». Indiquez le motif et, si besoin, une note : ils rejoignent le fil, avec la date et votre nom.</>}
+                  ? <>Le parcours de <b style={{ color: '#232220', fontWeight: 600 }}>{cd.name}</b> reste ouvert à l'étape « {mStage!.name} », sans avancer.</>
+                  : <>Le parcours de <b style={{ color: '#232220', fontWeight: 600 }}>{cd.name}</b> sera {closureKind === 'abouti' ? 'clôturé' : 'arrêté'} à l'étape « {mStage!.name} ».</>}
               </div>
               <div style={{ display: closureStep === 'why' ? undefined : 'none' }}>
               {(closureKind === 'abouti' || arretMode === 'arreter') ? (
@@ -4710,11 +4693,10 @@ export default function App() {
                     {[...STATUTS_GARDER, ...(cd.leadStatus ? [{ value: GARDER_AUCUN, hint: `Retire « ${cd.leadStatus} » : le parcours continue normalement.` }] : [])].map((r) => {
                       const on = garderStatut === r.value
                       return (
-                        <label key={r.value} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer', background: on ? '#F9F8F5' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.28)' : 'rgba(35,34,32,.12)'), borderRadius: 11, padding: '9px 12px' }}>
+                        <label key={r.value} title={r.hint} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer', background: on ? '#F9F8F5' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.28)' : 'rgba(35,34,32,.12)'), borderRadius: 11, padding: '9px 12px' }}>
                           <input type="radio" name="garder-statut" checked={on} onChange={() => setGarderStatut(r.value)} style={{ marginTop: 3, accentColor: ACCENT }} />
                           <span style={{ minWidth: 0 }}>
                             <span style={{ fontSize: '13px', fontWeight: 600, color: '#232220' }}>{r.value === GARDER_AUCUN ? 'Aucun statut' : r.value}{r.value === cd.leadStatus ? <span style={{ fontWeight: 500, color: '#8A847C' }}> · actuel</span> : null}</span>
-                            <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', lineHeight: 1.45, marginTop: 1 }}>{r.hint}</span>
                           </span>
                         </label>
                       )
@@ -4748,23 +4730,23 @@ export default function App() {
               {cd.email && closureKind === 'stop' && arretMode === 'arreter' && (
                 <div style={{ display: closureStep === 'mail' ? undefined : 'none' }}>
                   <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.55, marginBottom: 12 }}>
-                    Motif retenu : <b style={{ color: '#232220' }}>{s.closureReason || '—'}</b>. Un candidat qu'on arrête sans le prévenir revient tôt ou tard demander où en est son dossier.
+                    Motif retenu : <b style={{ color: '#232220' }}>{s.closureReason || '—'}</b>
                   </div>
                   {/* Ce bandeau dit la langue RÉELLE du texte ci-dessous — il disait
                       « traduit » même quand la traduction avait échoué. */}
                   {langOf(cd.lang) !== 'fr' && (stopTrad === 'echec' && stopMail ? (
                     <div role="alert" style={{ fontSize: '12px', lineHeight: 1.5, color: '#9B2C2C', background: '#FBEEEF', border: '1px solid rgba(155,44,44,.3)', borderRadius: 10, padding: '8px 11px', marginBottom: 12 }}>
-                      ⚠ Langue du candidat : <b>{nomLangue(cd.lang)}</b>. Ce modèle n'a pas de version en {nomLangue(cd.lang)} et la traduction automatique n'a pas pu être faite : <b>le texte ci-dessous est en français.</b>{' '}
-                      {stopEnFrancais ? <>Réécrivez-le en {nomLangue(cd.lang)} avant l'envoi (il ne partira pas tel quel), ou décochez l'e-mail.{' '}
+                      ⚠ Langue du candidat : <b>{nomLangue(cd.lang)}</b>. Pas de version ni de traduction automatique : <b>le texte ci-dessous est en français.</b>{' '}
+                      {stopEnFrancais ? <>Réécrivez-le en {nomLangue(cd.lang)} (il ne partira pas tel quel), ou décochez l'e-mail.{' '}
                         <button type="button" onClick={() => setStopFr(null)} style={{ border: 'none', background: 'none', padding: 0, color: '#9B2C2C', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px' }}>Il lit le français : l'envoyer tel quel</button></>
                         : <>Vérifiez qu'il est bien dans sa langue avant l'envoi.</>}
                     </div>
                   ) : (
                     <div style={{ fontSize: '12px', color: '#2E5E8C', background: '#EEF3FA', border: '1px solid rgba(46,94,140,.22)', borderRadius: 10, padding: '8px 11px', marginBottom: 12 }}>
                       Langue du candidat : <b>{nomLangue(cd.lang)}</b> — {stopTrad === 'encours' ? `traduction du modèle en ${nomLangue(cd.lang)}…`
-                        : stopTrad === 'fixe' ? `le modèle est proposé dans sa version en ${nomLangue(cd.lang)} ; relisez-le avant l'envoi.`
-                          : stopTrad === 'ia' ? `le modèle a été traduit automatiquement en ${nomLangue(cd.lang)} ; relisez-le avant l'envoi.`
-                            : `écrivez-lui en ${nomLangue(cd.lang)} ; un modèle choisi ci-dessous est proposé dans sa langue.`}
+                        : stopTrad === 'fixe' ? `modèle dans sa version en ${nomLangue(cd.lang)}.`
+                          : stopTrad === 'ia' ? 'traduit automatiquement, à relire.'
+                            : `écrivez-lui en ${nomLangue(cd.lang)}.`}
                     </div>
                   ))}
                   <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '13px', color: '#232220', fontWeight: 500, cursor: 'pointer' }}>
@@ -4879,7 +4861,7 @@ export default function App() {
             <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 6 }}>Contact → Candidat</div>
             <div style={{ fontSize: '20px', fontWeight: 600, letterSpacing: '-.01em', marginBottom: 8 }}>{bascule.name} devient candidat</div>
             <p style={{ fontSize: '13px', color: '#5C5950', lineHeight: 1.6, margin: '0 0 18px' }}>
-              L'appel est validé. {bascule.name.split(' ')[0]} quitte la liste des contacts et entre dans le <b>parcours guidé</b> — documents, e-mails d'étape et rendez-vous s'enchaînent désormais étape par étape, à partir de « {bascule.stage} ».
+              Parcours guidé à partir de « {bascule.stage} ».
             </p>
             <div style={{ display: 'flex', gap: 10 }}>
               <button onClick={() => setBascule(null)} style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Rester ici</button>
@@ -4900,7 +4882,7 @@ export default function App() {
            continuer à saisir des modifications qui ne partaient plus. */
         <div style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 280, maxWidth: 'min(420px, 92vw)', background: '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 16px', fontSize: '13px', lineHeight: 1.55, boxShadow: '0 12px 32px rgba(20,19,18,.28)' }}>
           <div style={{ fontWeight: 700, marginBottom: 4 }}>⚠ Un autre consultant a enregistré</div>
-          <div style={{ opacity: .88 }}>Pour ne pas effacer son travail, l'enregistrement automatique est suspendu. Rechargez l'état du serveur — vos modifications non enregistrées seront perdues.</div>
+          <div style={{ opacity: .88 }}>Enregistrement automatique suspendu. Recharger fera perdre vos modifications non enregistrées.</div>
           <button onClick={reloadAfterConflict} style={{ marginTop: 10, background: '#fff', color: '#3A1417', border: 0, borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>Recharger l'état du serveur</button>
         </div>
       ) : saveErr && (
@@ -5387,7 +5369,7 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
             </div>
           </div>
           <div>
-            <label style={lbl}>Candidat (facultatif — la note sera reliée à sa fiche)</label>
+            <label style={lbl}>Candidat (facultatif)</label>
             <SearchPicker value={prospect} onChange={setProspect} style={inp}
               placeholder="Taper un nom, un e-mail, une localisation…"
               emptyLabel="Aucun candidat ne correspond"
@@ -5414,8 +5396,7 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
             <label style={lbl}>Note</label>
             <textarea autoFocus rows={4} style={{ ...inp, resize: 'vertical', lineHeight: 1.5 }} value={body} onChange={(e) => setBody(e.target.value)} placeholder="ex. Appel avec le candidat : très motivé, relancer la banque avant vendredi…" />
           </div>
-          <button onClick={save} disabled={busy || !body.trim()} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '14px 0', fontSize: '14.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: (busy || !body.trim()) ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer la note'}</button>
-          <div style={{ fontSize: '11.5px', color: '#B8B2A8', textAlign: 'center' }}>La note est consignée dans la Messagerie (étiquette « Note ») et dans le fil d'activité du candidat.</div>
+          <button onClick={save} disabled={busy || !body.trim()} title="Consignée dans la Messagerie (étiquette « Note ») et dans le fil d'activité du candidat." style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '14px 0', fontSize: '14.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: (busy || !body.trim()) ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer la note'}</button>
         </div>
       </div>
     </div>
@@ -5629,9 +5610,8 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
             <div style={{ flex: 1, minWidth: 150 }}><label style={lbl}>Province</label><ChampProvince cp={postalCode} province={lieuDeVie(tableCp, postalCode, localite).province} style={field} /></div>
           </div>
           <div style={{ display: step === 0 ? 'block' : 'none' }}>
-            <label style={lbl}>Langue du candidat</label>
+            <label style={lbl} title="E-mails, SMS, rendez-vous et espace candidat partiront dans cette langue.">Langue du candidat</label>
             <ChoixLangue value={lang} onChange={setLang} />
-            <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', marginTop: 5 }}>E-mails, SMS, rendez-vous et espace candidat partiront dans cette langue.</span>
           </div>
           {/* Profil : mêmes badges que la fiche candidat (re-cliquer désélectionne). */}
           {(() => {
@@ -5660,43 +5640,19 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
               </div>
             )
           })()}
-          {/* Dernier écran : ce qui va se passer, en clair. Plus de priorité —
-              elle datait un rappel automatique dont personne ne voulait, et
-              obligeait à classer quelqu'un qu'on n'a pas encore appelé. Les
-              rappels se posent à la main, quand on sait quoi en faire. */}
+          {/* Dernier écran : le récapitulatif et la décision (les boutons
+              disent ce qui part). Plus de priorité — elle datait un rappel
+              automatique dont personne ne voulait, et obligeait à classer
+              quelqu'un qu'on n'a pas encore appelé. Les rappels se posent à
+              la main, quand on sait quoi en faire. */}
           <div style={{ display: step === 2 ? undefined : 'none' }}>
             <div style={{ fontSize: '15px', fontWeight: 600, marginBottom: 3 }}>Et maintenant ?</div>
-            <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55, marginBottom: 12 }}>
-              {[firstName, lastName].filter(Boolean).join(' ') || 'Ce candidat'}{email ? ` · ${email}` : ''} · {zone || 'localisation en attente'}
+            <div style={{ fontSize: '12px', color: '#8A847C', lineHeight: 1.55 }}>
+              {[firstName, lastName].filter(Boolean).join(' ') || 'Ce candidat'}{email ? ` · ${email}` : ''} · {zone || 'localisation en attente'}{completer ? '' : ` · étape 1 « ${firstStage} »`}
             </div>
-            <div style={{ background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 15px' }}>
-              <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: 5 }}>Ce qui va se passer</div>
-              {completer ? (
-                <>
-                  <div style={{ display: 'flex', gap: 11, padding: '5px 0', fontSize: '12.5px', color: '#5C5950', lineHeight: 1.55 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: ACCENT, marginTop: 6, flex: '0 0 auto' }} />
-                    <div>Sa fiche, déjà dans le <b>Parcours</b>, est mise à jour — aucune seconde fiche n'est créée.</div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 11, padding: '5px 0', fontSize: '12.5px', color: '#5C5950', lineHeight: 1.55 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#B8B2A8', marginTop: 6, flex: '0 0 auto' }} />
-                    <div>Elle s'ouvre aussitôt : appelez, puis <b>validez l'étape</b>. Aucun e-mail ne part d'ici.</div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div style={{ display: 'flex', gap: 11, padding: '5px 0', fontSize: '12.5px', color: '#5C5950', lineHeight: 1.55 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: ACCENT, marginTop: 6, flex: '0 0 auto' }} />
-                    <div>Sa ligne démarre à l'étape 1 <b>« {firstStage} »</b> — visible dans <b>Parcours</b>.</div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 11, padding: '5px 0', fontSize: '12.5px', color: '#5C5950', lineHeight: 1.55 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#B8B2A8', marginTop: 6, flex: '0 0 auto' }} />
-                    <div>{email
-                      ? <>L'e-mail de cette étape vous est <b>proposé à la relecture</b> — rien ne part sans vous.</>
-                      : <>Sans e-mail, aucun message ne peut partir. Vous pourrez l'ajouter depuis sa ligne.</>}</div>
-                  </div>
-                </>
-              )}
-            </div>
+            {!completer && !email && (
+              <div style={{ fontSize: '12px', color: '#9A5B00', marginTop: 8 }}>Sans e-mail, aucun message ne peut partir.</div>
+            )}
           </div>
           <div style={{ display: step === 1 ? 'flex' : 'none', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 150 }}>
@@ -5998,11 +5954,11 @@ function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: 
   }
   return (
     <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}
+        title="Joints automatiquement à l'e-mail de cette étape. Ceux de l'étape suivante partent aussi, en « préparation ».">
         <SectionHead icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 15h6M9 18h4" /></>} noMargin>Annexes PDF de l'étape</SectionHead>
         <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{files.length} fichier{files.length > 1 ? 's' : ''}</span>
       </div>
-      <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 12, lineHeight: 1.5 }}>Ces fichiers sont joints automatiquement à l'e-mail de cette étape. Ceux de l'étape suivante partent aussi, en « préparation ».</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {files.map((f) => (
           // Sur téléphone, la langue et la corbeille passent sous le nom (wrap) :
@@ -6024,17 +5980,14 @@ function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: 
           <input className="crm-in" value={docLabel} onChange={(e) => setDocLabel(e.target.value)} placeholder="Nom du document (ex. Étude de marché)"
             style={{ flex: '1 1 220px', minWidth: 0, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', color: '#232220', background: '#fff', border: '1px solid rgba(35,34,32,.16)', borderRadius: 12, padding: '11px 13px' }} />
           <select aria-label="Langue du document à ajouter" value={docLang} onChange={(e) => setDocLang(e.target.value)} disabled={busy}
+            title="« Toutes les langues » part à chaque candidat ; une annexe réservée (ex. la présentation en néerlandais) ne part qu'aux candidats de cette langue — e-mails d'étape, accusé automatique et espace candidat. Sans version dans sa langue, le candidat reçoit la version française, et l'aperçu de l'e-mail le dit."
             style={{ flex: '0 0 auto', width: 170, fontFamily: 'inherit', fontSize: '13px', color: '#232220', background: '#fff', border: '1px solid rgba(35,34,32,.16)', borderRadius: 12, padding: '0 10px' }}>
             {LANGUES_ANNEXE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
-          <label className="crm-add" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
+          <label className="crm-add" title="Sans nom, le nom du fichier est utilisé. PDF/JPG/PNG/DOCX, 25 Mo max." style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(35,34,32,.2)', background: '#F9F8F5', color: '#8A847C', borderRadius: 12, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
             <Plus />{busy ? 'Envoi…' : 'Upload PDF'}
             <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx" onChange={onPick} disabled={busy} style={{ display: 'none' }} />
           </label>
-        </div>
-        <div style={{ fontSize: '11px', color: '#B8B2A8' }}>Donnez un nom au document, choisissez sa langue, puis le fichier. Sans nom, le nom du fichier est utilisé. PDF/JPG/PNG/DOCX, 25 Mo max.</div>
-        <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5 }}>
-          <b>Langue</b> : « Toutes les langues » part à chaque candidat ; une annexe réservée (ex. la présentation en néerlandais) ne part qu'aux candidats de cette langue — e-mails d'étape, accusé automatique et espace candidat. Sans version dans sa langue, le candidat reçoit la version française, et l'aperçu de l'e-mail le dit.
         </div>
         {manques.length > 0 && <div style={{ fontSize: '11.5px', color: '#B4690E', lineHeight: 1.5 }}>{manques.join(' · ')}.</div>}
         {err && <div style={{ fontSize: '12px', color: '#9B2C2C', fontWeight: 500 }}>{err}</div>}
@@ -6094,10 +6047,6 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
 
   return (
     <section style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 24, marginBottom: 28 }}>
-      <p style={{ fontSize: '12px', color: '#8A847C', margin: '0 0 14px', lineHeight: 1.5 }}>
-        Le questionnaire de cette étape : il apparaît dans l'espace candidat <b>dès que l'étape est atteinte</b>.
-      </p>
-
       <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
         {/* Un seul type proposé : le questionnaire. « Documents » faisait
             double emploi avec la liste juste au-dessus, et les autres ne
@@ -6111,13 +6060,13 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
           const hasPanel = on && !!m
           const row = (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: on ? '#F9EEF0' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.25)' : 'rgba(35,34,32,.12)'), borderBottom: hasPanel ? 'none' : undefined, borderRadius: hasPanel ? '12px 12px 0 0' : 12, padding: '11px 13px', transition: 'background .15s,border-color .15s' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, cursor: loading ? 'default' : 'pointer' }}>
+              <label title={k.value === 'questionnaire' ? `${k.hint} — visible dans l'espace candidat dès que l'étape est atteinte.` : k.hint}
+                style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, cursor: loading ? 'default' : 'pointer' }}>
                 <input type="checkbox" checked={on} disabled={loading} onChange={() => toggle(k.value)}
                   style={{ width: 17, height: 17, flex: '0 0 auto', accentColor: ACCENT, cursor: loading ? 'default' : 'pointer' }} />
                 <span style={{ fontSize: 18, flex: '0 0 auto' }}>{k.icon}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: on ? '#232220' : '#5C5950' }}>{k.label}</span>
-                  <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>{k.hint}</span>
                 </span>
               </label>
               {on && m && (
@@ -6146,12 +6095,7 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
                     {!picked && (
                       <div style={{ fontSize: '11.5px', color: '#9B2C2C', lineHeight: 1.5, marginTop: 7 }}>
                         Tant qu'aucun formulaire n'est choisi, le candidat voit une carte vide.
-                        {forms.length === 0 && <> Composez vos questions dans <b>Paramètres → Formulaires</b>, puis revenez le choisir ici.</>}
-                      </div>
-                    )}
-                    {!!picked && (
-                      <div style={{ fontSize: '11.5px', color: '#1A6629', fontWeight: 600, marginTop: 7 }}>
-                        ✓ Le candidat répond à ce formulaire dès qu'il atteint l'étape.
+                        {forms.length === 0 && <> Aucun formulaire : composez-le dans <b>Paramètres → Formulaires</b>.</>}
                       </div>
                     )}
                   </div>

@@ -99,13 +99,10 @@ export default function LoginGate({ onDone }: { onDone: (user: CrmUser) => void 
 
         {mode === 'ask' && (
           <form onSubmit={submitAsk} style={card}>
-            <p style={{ fontSize: '13px', lineHeight: 1.55, color: '#5C5950', margin: '0 0 18px' }}>
-              Indiquez l'adresse de votre compte consultant. Nous vous y envoyons un code à usage unique, valable 30 minutes.
-            </p>
             <label htmlFor="crm-remail" style={label}>E-mail du compte</label>
             <input id="crm-remail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus autoComplete="username" placeholder="vous@latelierby.be" style={{ ...input, marginBottom: err ? 10 : 20 }} />
             {err && errLine}
-            <button type="submit" disabled={busy} style={cta}>{busy ? 'Envoi…' : 'Recevoir un code'}</button>
+            <button type="submit" disabled={busy} style={cta} title="Code à usage unique, valable 30 minutes">{busy ? 'Envoi…' : 'Recevoir un code'}</button>
             <div style={{ textAlign: 'center', marginTop: 16 }}>
               <button type="button" onClick={() => switchMode('login')} style={linkBtn}>← Retour à la connexion</button>
             </div>
@@ -129,10 +126,6 @@ export default function LoginGate({ onDone }: { onDone: (user: CrmUser) => void 
             </div>
           </form>
         )}
-
-        <p style={{ textAlign: 'center', fontSize: '11.5px', color: '#B8B2A8', margin: '18px auto 0', maxWidth: '36ch', lineHeight: 1.5 }}>
-          Espace réservé à l'équipe. Votre compte consultant est créé par un administrateur.
-        </p>
       </div>
     </div>
   )

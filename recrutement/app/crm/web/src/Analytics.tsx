@@ -166,7 +166,6 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
       <div style={{ marginBottom: 22 }}>
         <p style={eyebrow}>En détail</p>
         <h2 style={{ ...h1, fontSize: '24px' }}>Volumes, étapes et motifs</h2>
-        <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: '8px 0 0', maxWidth: '60ch' }}>Vue d'ensemble du recrutement : volume par emplacement, progression et clôtures par étape, motifs d'abandon et coûts.</p>
       </div>
 
       {/* KPIs */}
@@ -229,7 +228,7 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
               </>
             )
           })()}
-          <Cols data={m.byAge} height={130} empty="Renseignez la tranche d'âge dans les fiches candidats." />
+          <Cols data={m.byAge} height={130} empty="Aucune tranche d'âge renseignée." />
           {(() => {
             const hot = m.byAge.filter((a) => !a.gray).reduce<{ label: string; value: number } | null>((b, s) => (s.value > 0 && (!b || s.value > b.value) ? s : b), null)
             return hot && m.total > 0 ? (
@@ -257,7 +256,6 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
       <div style={{ marginTop: 26, marginBottom: 14 }}>
         <p style={eyebrow}>Funnel candidat</p>
         <h2 style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', margin: '4px 0 0' }}>Analyse des abandons</h2>
-        <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '6px 0 0', maxWidth: '60ch' }}>Où les candidats arrêtent leur parcours — de quoi repérer l'étape qui fait le plus perdre (motifs et évolution ci-dessus).</p>
       </div>
 
       <div style={card}>
@@ -282,19 +280,16 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
             ...camps.map((c) => ({ label: `Campagne · ${c.name}${c.platform ? ` — ${c.platform}` : ''}`, value: Number.isFinite(c.spend) ? c.spend : 0 })),
             { label: camps.length ? 'Publicité (hors campagnes)' : 'Publicité', value: costs.ads },
             { label: 'Foires & salons', value: costs.fairs },
-          ]} money empty="Renseignez les coûts ci-dessus." />
+          ]} money empty="Aucun coût renseigné." />
         </div>
       </div>
 
       {/* Coût des campagnes par emplacement (Paramètres généraux → Campagnes) */}
       {camps.length > 0 && (
         <div style={{ ...card, marginTop: 16 }}>
-          <h3 style={cardTitle}>Campagnes par emplacement</h3>
-          <p style={{ fontSize: '12px', color: '#8A847C', margin: '0 0 14px', lineHeight: 1.5 }}>
-            Le coût de chaque campagne est réparti à parts égales entre ses magasins, puis rapproché des candidats de chaque emplacement.
-          </p>
+          <h3 style={cardTitle} title="Coût de chaque campagne réparti à parts égales entre ses magasins, rapporté aux candidats de chaque emplacement">Campagnes par emplacement</h3>
           {adByZone.rows.length === 0 ? (
-            <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }}>Aucune campagne n'a de magasin — ajoutez-les dans Paramètres → Paramètres généraux → Campagnes.</div>
+            <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }} title="Paramètres → Paramètres généraux → Campagnes">Aucune campagne n'a de magasin.</div>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto', gap: '8px 18px', alignItems: 'baseline' }}>
               <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }}>Emplacement</span>
@@ -312,7 +307,7 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
             </div>
           )}
           {adByZone.untargeted > 0 && (
-            <p style={{ fontSize: '11.5px', color: '#8A847C', margin: '12px 0 0' }}>+ {eur(adByZone.untargeted)} de campagnes sans magasin (comptés dans le coût total, sans répartition).</p>
+            <p style={{ fontSize: '11.5px', color: '#8A847C', margin: '12px 0 0' }}>+ {eur(adByZone.untargeted)} de campagnes sans magasin (non répartis).</p>
           )}
         </div>
       )}
@@ -321,7 +316,6 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
       <div style={{ marginTop: 26, marginBottom: 14 }}>
         <p style={eyebrow}>Marketing</p>
         <h2 style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', margin: '4px 0 0' }}>Campagnes & provenance des candidats</h2>
-        <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: '#8A847C', margin: '6px 0 0', maxWidth: '60ch' }}>Leads par campagne, coût par lead, taux de conversion et répartition manuel / automatique. Les candidats saisis à la main et reliés à une campagne (Paramètres → Paramètres généraux → Campagnes) alimentent ces indicateurs.</p>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 16 }}>
@@ -345,9 +339,9 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
 
       {/* Performance par campagne */}
       <div style={{ ...card, marginTop: 16 }}>
-        <h3 style={cardTitle}>Performance par campagne</h3>
+        <h3 style={cardTitle} title="Coût / lead = dépense de la campagne ÷ candidats rattachés. Conversion = candidats aboutis (boutique ouverte) ou marqués « Converti ».">Performance par campagne</h3>
         {mk.perCampaign.length === 0 ? (
-          <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }}>Aucune campagne. Créez-en dans Paramètres → Paramètres généraux → Campagnes, puis reliez-y vos candidats.</div>
+          <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }} title="Paramètres → Paramètres généraux → Campagnes">Aucune campagne.</div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto auto', gap: '8px 16px', alignItems: 'baseline' }}>
             <span style={hcell}>Campagne</span>
@@ -366,7 +360,6 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
             ))}
           </div>
         )}
-        <p style={{ fontSize: '11.5px', color: '#8A847C', margin: '14px 0 0', lineHeight: 1.5 }}>Le coût par lead rapporte la dépense de la campagne au nombre de candidats qui y sont rattachés. La conversion compte les candidats aboutis (boutique ouverte) ou marqués « Converti ».</p>
       </div>
 
       {/* Ce qu'une ouverture a réellement coûté : le direct, le tunnel
@@ -523,7 +516,7 @@ function CostEditor({ settings, onSettings }: { settings: AiSettings; onSettings
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
         {field('Coût fixe', 'Salaires, outils, structure', fixed, setFixed)}
         {field('Prime à la signature', 'Par signature de franchise', sign, setSign)}
-        {field('Publicité', 'Hors campagnes (Paramètres généraux → Campagnes)', ads, setAds)}
+        {field('Publicité', 'Hors campagnes', ads, setAds)}
         {field('Foires & salons', 'Stands, déplacements', fairs, setFairs)}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginTop: 12 }}>

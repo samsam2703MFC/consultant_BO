@@ -172,7 +172,7 @@ export function BandeauLangue({ lang, nom, textes, onTraduit, genre }: {
   }
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#EEF3FA', border: '1px solid rgba(46,94,140,.22)', borderRadius: 10, padding: '8px 12px', margin: '0 0 12px', fontSize: '12.5px', color: '#2E5E8C', lineHeight: 1.5 }}>
-      <span style={{ flex: '1 1 240px' }}><b>{nom.split(' ')[0]}</b> lit le <b>{nomLangue(l)}</b> : écrivez-lui dans sa langue, ou rédigez en français puis traduisez.</span>
+      <span title="Écrivez-lui dans sa langue, ou rédigez en français puis traduisez." style={{ flex: '1 1 240px' }}><b>{nom.split(' ')[0]}</b> lit le <b>{nomLangue(l)}</b>.</span>
       <button type="button" onClick={() => void go()} disabled={busy || textes.every((t) => !t.trim())}
         style={{ flex: '0 0 auto', border: '1px solid rgba(46,94,140,.35)', background: '#fff', color: '#2E5E8C', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 700, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: textes.every((t) => !t.trim()) ? 0.5 : 1 }}>
         ✨ {busy ? 'Traduction…' : `Traduire en ${nomLangue(l)}`}

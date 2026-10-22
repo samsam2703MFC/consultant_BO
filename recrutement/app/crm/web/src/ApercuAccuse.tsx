@@ -54,9 +54,9 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
         <button onClick={onClose} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'transparent', color: MUT, fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
         <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 4 }}>Aperçu · e-mail automatique « Dossier reçu »</div>
         <div style={{ fontSize: '18px', fontWeight: 600, marginBottom: 4 }}>Ce que reçoit un nouveau candidat</div>
-        <div style={{ fontSize: '12px', color: MUT, lineHeight: 1.5, marginBottom: 12 }}>
-          Il part tout seul à chaque nouvelle demande (page franchise, Facebook / Instagram), dans la langue du candidat.
-          Exemple : <b style={{ color: '#5C5950' }}>{d?.exemple?.nom ?? 'Marie Dupont'}</b> — rien n'est envoyé. C'est le modèle <b style={{ color: '#5C5950' }}>enregistré</b> : une modification de l'instant met quelques secondes à s'y voir.
+        <div title="Part tout seul à chaque nouvelle demande (page franchise, Facebook / Instagram), dans la langue du candidat. Modèle enregistré : une modification de l'instant met quelques secondes à s'y voir."
+          style={{ fontSize: '12px', color: MUT, lineHeight: 1.5, marginBottom: 12 }}>
+          Exemple : <b style={{ color: '#5C5950' }}>{d?.exemple?.nom ?? 'Marie Dupont'}</b> — rien n'est envoyé.
         </div>
 
         {/* La langue du candidat : chacune se relit à part. */}
@@ -74,11 +74,12 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
         {d?.ok && (
           <>
             {d.etape === false && alerte(<>L'étape 1 n'a <b>pas de modèle d'e-mail</b> : c'est l'ancien accusé générique qui part, sans annexe.</>)}
-            {d.traduit === false && alerte(<>Traduction en {nomLangue} incomplète : l'objet ou le texte partirait <b>en français</b>. Ajoutez-la juste en dessous du modèle, « 🌐 Traductions ».</>, true)}
+            {d.traduit === false && alerte(<>Traduction en {nomLangue} incomplète : l'objet ou le texte partirait <b>en français</b>. À ajouter sous le modèle : « 🌐 Traductions ».</>, true)}
             {d.smtp === false && alerte(<>L'e-mail n'est pas connecté (Paramètres → Intégrations → E-mail) : <b>rien ne part</b> tant qu'il ne l'est pas.</>, true)}
             {(d.manque ?? []).length > 0 && alerte(<>Ne partirai{(d.manque ?? []).length > 1 ? 'en' : ''}t pas : {(d.manque ?? []).join(', ')}.</>, true)}
 
-            <div style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, overflow: 'hidden', background: '#fff' }}>
+            <div title="Lien du questionnaire montré en exemple : le vrai, personnel, est créé pour chaque candidat à l'envoi."
+              style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, overflow: 'hidden', background: '#fff' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderBottom: '1px solid rgba(35,34,32,.1)', background: '#FBF9F5' }}>
                 <span style={{ fontSize: '11px', color: MUT, flex: '0 0 auto' }}>Objet</span>
                 <span style={{ fontSize: '13.5px', fontWeight: 700, flex: 1, minWidth: 0 }}>{d.subject || <span style={{ color: '#B8B2A8' }}>(sans objet)</span>}</span>
@@ -93,7 +94,6 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
                 ? <iframe title="aperçu-accusé" srcDoc={d.html} sandbox="" style={{ width: '100%', height: '48vh', border: 'none', display: 'block', background: '#fff' }} />
                 : <pre style={{ margin: 0, padding: '14px 16px', whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '13px', lineHeight: 1.6, maxHeight: '48vh', overflowY: 'auto' }}>{d.text}</pre>}
             </div>
-            <div style={{ fontSize: '11.5px', color: MUT, marginTop: 6 }}>Le lien du questionnaire est un exemple : le vrai, personnel, est créé pour chaque candidat à l'envoi.</div>
 
             {/* Les pièces qui partent, chacune ouvrable : c'est la question
                 qu'on se pose avant qu'un e-mail parte tout seul. */}
@@ -102,7 +102,7 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
                 Pièces jointes ({(d.annexes ?? []).length})
               </div>
               {(d.annexes ?? []).length === 0 && (
-                <div style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }}>Aucune annexe. Elles se déposent dans l'onglet <b>Attendus</b> de cette étape (« Annexes PDF de l'étape »).</div>
+                <div title="Onglet Attendus de cette étape → « Annexes PDF de l'étape »." style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }}>Aucune annexe.</div>
               )}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {(d.annexes ?? []).map((a, i) => (

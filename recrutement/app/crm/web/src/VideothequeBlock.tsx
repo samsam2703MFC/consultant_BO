@@ -40,14 +40,10 @@ export default function VideothequeBlock() {
 
   return (
     <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '20px 22px' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 20 }}>🎬</span>
         <div style={{ flex: 1, minWidth: 220 }}>
           <div style={{ fontSize: '15.5px', fontWeight: 600, color: '#232220' }}>Vidéothèque de l'espace candidat</div>
-          <div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 3, lineHeight: 1.5 }}>
-            Les vidéos « Comment ça marche » présentées au candidat. Collez le lien (YouTube, Vimeo ou fichier .mp4) :
-            il s'ouvre au clic sur la vignette. Sans lien, le candidat coche simplement la vidéo comme vue.
-          </div>
         </div>
         <button style={primary} onClick={create}>+ Ajouter une vidéo</button>
       </div>
@@ -58,7 +54,7 @@ export default function VideothequeBlock() {
         {loading && <div style={{ fontSize: '13px', color: '#8A847C' }}>Chargement…</div>}
         {!loading && videos.length === 0 && (
           <div style={{ fontSize: '13px', color: '#8A847C', background: '#F9F8F5', border: '1px dashed rgba(35,34,32,.16)', borderRadius: 12, padding: '18px 16px', lineHeight: 1.55 }}>
-            Aucune vidéo. La section Vidéothèque de l'espace candidat restera vide tant qu'il n'y en a pas.
+            Aucune vidéo.
           </div>
         )}
         {videos.map((v, i) => (
@@ -100,9 +96,9 @@ function VideoRow({ video, first, last, onPatch, onDelete }: {
           <button style={{ ...btn, color: ACCENT }} title="Supprimer" onClick={onDelete}>✕</button>
         </div>
       </div>
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: '12.5px', color: '#5C5950', cursor: 'pointer' }}>
+      <label title="Verrouillée tant que le candidat n'est pas au Niveau 2" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: '12.5px', color: '#5C5950', cursor: 'pointer' }}>
         <input type="checkbox" checked={video.requiresN2} onChange={(e) => onPatch({ requiresN2: e.target.checked })} style={{ width: 15, height: 15, accentColor: ACCENT }} />
-        Réservée au Niveau 2 (verrouillée tant que le candidat n'y est pas)
+        Réservée au Niveau 2
       </label>
     </div>
   )

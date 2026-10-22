@@ -71,7 +71,7 @@ export default function SondeMeta() {
 
   if (ok) return (
     <div style={{ marginBottom: 14, fontSize: '12px', color: '#1A6629' }}>
-      ✓ Accès Meta vérifié le {date(s.at)} — clé, application, jeton, Page et formulaires répondent.
+      <span title="Clé, application, jeton, Page et formulaires répondent.">✓ Accès Meta vérifié le {date(s.at)}</span>
       {' '}<button type="button" onClick={() => setDetail((d) => !d)} style={lienBtn}>{detail ? 'masquer le détail' : 'détail'}</button>
       {' · '}<button type="button" disabled={busy} onClick={() => void sonder()} style={lienBtn}>{busy ? 'vérification…' : 'vérifier maintenant'}</button>
       {tableau}
@@ -89,10 +89,9 @@ export default function SondeMeta() {
       )}
       {s.conseil && <div style={{ fontSize: '12.5px', color: '#232220', marginTop: 8, lineHeight: 1.6, background: '#fff', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px' }}><b>Que faire : </b>{avecLiens(s.conseil)}</div>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' }}>
-        <button type="button" disabled={busy} onClick={() => void sonder()} style={btn(true)}>{busy ? 'Vérification…' : '↻ Sonder maintenant'}</button>
+        <button type="button" disabled={busy} onClick={() => void sonder()} title="Vérifiée chaque heure ; l'équipe reçoit un e-mail à chaque changement d'état." style={btn(true)}>{busy ? 'Vérification…' : '↻ Sonder maintenant'}</button>
         {s.lien && <a href={s.lien} target="_blank" rel="noreferrer" style={{ ...btn(false), textDecoration: 'none' }}>Ouvrir l'application chez Meta ↗</a>}
         <button type="button" onClick={() => setDetail((d) => !d)} style={btn(false)}>{detail ? 'Masquer le détail' : 'Détail par maillon et historique'}</button>
-        <span style={{ fontSize: '11px', color: '#B8B2A8' }}>Vérifiée chaque heure ; l'équipe reçoit un e-mail à chaque changement d'état.</span>
       </div>
       {tableau}
     </div>

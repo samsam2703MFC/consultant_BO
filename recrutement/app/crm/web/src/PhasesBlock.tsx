@@ -103,15 +103,7 @@ export function PhasesBlock({ stages, settings, onSaved }: {
 
   return (
     <div className="crm-card" style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '20px 22px', marginBottom: 18 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-        <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>🎨 Phases du parcours</h3>
-        <span style={{ fontSize: '12.5px', color: '#8A847C' }}>Regroupez les étapes en tranches nommées et colorées.</span>
-      </div>
-      <p style={{ fontSize: '12.5px', lineHeight: 1.6, color: '#8A847C', margin: '10px 0 16px', maxWidth: '72ch' }}>
-        Une phase ne se règle que par son <b>début</b> : elle court jusqu'au début de la suivante. C'est ce qui garantit
-        qu'il n'y ait jamais ni trou ni chevauchement, même après avoir déplacé ou supprimé des étapes. La bande
-        colorée coiffe ensuite la ligne de chaque candidat ; la phase où il se trouve est la seule en couleur pleine.
-      </p>
+      <h3 style={{ margin: '0 0 16px', fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>🎨 Phases du parcours</h3>
 
       {/* L'aperçu AVANT les réglages : on voit ce qu'on fabrique pendant qu'on
           le fabrique, plutôt qu'après avoir enregistré. */}
@@ -137,7 +129,7 @@ export function PhasesBlock({ stages, settings, onSaved }: {
 
       {rows.length === 0 && (
         <p style={{ fontSize: '12.5px', color: '#B8B2A8', margin: '0 0 12px' }}>
-          Aucune phase — les lignes de candidats s'affichent sans bande. Ajoutez-en une ou reprenez le découpage proposé.
+          Aucune phase.
         </p>
       )}
 
@@ -164,7 +156,7 @@ export function PhasesBlock({ stages, settings, onSaved }: {
               Débute à
               <select style={{ ...input, padding: '8px 10px', cursor: i === 0 ? 'not-allowed' : 'pointer', maxWidth: 230 }}
                 value={i === 0 ? 0 : r.start} disabled={i === 0}
-                title={i === 0 ? 'La première phase commence toujours à la première étape.' : undefined}
+                title={i === 0 ? 'La première phase commence toujours à la première étape.' : "Elle court jusqu'au début de la phase suivante."}
                 onChange={(e) => patch(i, { start: Number(e.target.value) })}>
                 {stages.map((st, k) => <option key={k} value={k}>{k + 1}. {st.name}</option>)}
               </select>
@@ -177,7 +169,7 @@ export function PhasesBlock({ stages, settings, onSaved }: {
       {bloque && (
         <p style={{ fontSize: '12.5px', color: '#8D1D2C', margin: '12px 0 0', fontWeight: 600 }}>
           {perdues.collision.length
-            ? `⚠ « ${perdues.collision[0]} » débute à la même étape qu'une autre phase. Deux phases ne peuvent pas partir du même endroit — changez son départ.`
+            ? `⚠ « ${perdues.collision[0]} » débute à la même étape qu'une autre phase — changez son départ.`
             : '⚠ Une phase est sans nom. Nommez-la ou retirez-la.'}
         </p>
       )}

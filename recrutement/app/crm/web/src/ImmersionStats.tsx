@@ -83,10 +83,6 @@ export default function ImmersionSection() {
       <div style={{ marginTop: 26, marginBottom: 14 }}>
         <p style={eyebrow}>Immersion</p>
         <h2 style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', margin: '4px 0 0' }}>Journées en boutique : lecture du score et calibrage</h2>
-        <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: MUT, margin: '6px 0 0', maxWidth: '64ch' }}>
-          Le score sert à comparer les candidats entre eux et à repérer les accompagnants qui notent nettement plus haut ou plus bas que les autres.
-          Il ne remplace jamais la décision écrite : c'est l'accompagnant qui tranche et qui l'assume.
-        </p>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 16 }}>
@@ -99,7 +95,6 @@ export default function ImmersionSection() {
       {rendues.length === 0 ? (
         <div style={{ ...card, color: MUT, fontSize: '13px', lineHeight: 1.6 }}>
           {days.length} journée{days.length > 1 ? 's' : ''} organisée{days.length > 1 ? 's' : ''}, aucune évaluation rendue pour l'instant.
-          Les accompagnants sont relancés à J+1, puis le responsable recrutement à J+3.
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 16 }}>
@@ -125,25 +120,17 @@ export default function ImmersionSection() {
                 })}
               </tbody>
             </table>
-            <p style={{ fontSize: '11.5px', color: MUT, margin: '13px 0 0', lineHeight: 1.5 }}>
-              Un GO sous 30 ou un NO GO au-dessus de 40 n'est pas une erreur — c'est un écart entre le barème et le
-              terrain, et la justification écrite est là pour l'expliquer.
-            </p>
           </div>
 
           <div style={card}>
-            <h3 style={{ ...cardTitle, marginBottom: 4 }}>Calibrage des accompagnants</h3>
-            <p style={{ fontSize: '12px', color: MUT, margin: '0 0 14px', lineHeight: 1.5 }}>
-              Score moyen donné par chacun, comparé à la moyenne générale ({moyenne.toFixed(1)}/50).
-              Un écart n'est pas une faute — c'est une conversation à avoir.
-            </p>
+            <h3 style={cardTitle}>Calibrage des accompagnants</h3>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
                   <th style={th}>Accompagnant</th>
                   <th style={{ ...th, width: 90 }}>Rendues</th>
                   <th style={{ ...th, width: 90 }}>Moyenne</th>
-                  <th style={th}>Écart à la moyenne générale</th>
+                  <th style={th} title={`Moyenne générale : ${moyenne.toFixed(1)}/50 — écart affiché à partir de ${MINI_CALIBRAGE} évaluations rendues`}>Écart à la moyenne générale</th>
                   <th style={{ ...th, width: 80 }}>GO</th>
                 </tr>
               </thead>
@@ -183,10 +170,6 @@ export default function ImmersionSection() {
                 })}
               </tbody>
             </table>
-            <p style={{ fontSize: '11.5px', color: MUT, margin: '13px 0 0', lineHeight: 1.5 }}>
-              Sous {MINI_CALIBRAGE} évaluations rendues, l'écart n'est pas affiché : il ne voudrait rien dire, et se
-              lirait quand même comme un jugement.
-            </p>
           </div>
 
           {days.some((d) => d.decision === 'divergent') && (
@@ -196,7 +179,7 @@ export default function ImmersionSection() {
                 <div key={d.id} style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.6, marginBottom: 6 }}>
                   <b style={{ color: '#232220' }}>{d.candidate}</b> — {d.date}
                   {d.spot ? ` · ${d.spot}` : ''} : {d.evals.filter((e) => e.decision === 'GO').length} GO ·{' '}
-                  {d.evals.filter((e) => e.decision === 'NOGO').length} NO GO. Rien n'a été décidé automatiquement.
+                  {d.evals.filter((e) => e.decision === 'NOGO').length} NO GO.
                 </div>
               ))}
             </div>

@@ -127,7 +127,6 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
             <button onClick={() => setModHelp((v) => !v)} title="Comment marche ce module ?" aria-label="Aide"
               style={{ width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (modHelp ? ACCENT : 'rgba(35,34,32,.28)'), background: modHelp ? ACCENT : '#fff', color: modHelp ? '#fff' : '#8A847C', cursor: 'pointer', fontSize: '12px', fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
           </div>
-          <p style={{ fontSize: '14px', color: '#8A847C', margin: '8px 0 0', maxWidth: '64ch', lineHeight: 1.5 }}>Générez les documents d'un candidat depuis un modèle, et retrouvez tout classé par type dans le Lexique. Les modèles se créent dans Paramètres → Documents & mise en page.</p>
           {modHelp && (
             <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 12, padding: '13px 16px', margin: '12px 0 0', maxWidth: '68ch', fontSize: '12.5px', lineHeight: 1.6, color: '#4A4458' }}>
               <p style={{ margin: '0 0 6px' }}><b>Modèles</b> : les documents types réutilisables (contrat, attestation…) avec des variables remplies automatiquement. On les <b>génère</b> ici ; on les crée et les modifie dans Paramètres → Documents & mise en page.</p>
@@ -165,7 +164,7 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
 
       {sub === 'modeles' && (
         <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
-          {templates.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun modèle. Créez-en dans Paramètres → Documents & mise en page.</div>}
+          {templates.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun modèle.</div>}
           {templates.map((t, i) => (
             <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -194,7 +193,7 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
             <input value={filter.prospect} onChange={(e) => setFilter((f) => ({ ...f, prospect: e.target.value }))} placeholder="Filtrer par prospect (nom exact)" style={{ ...input, width: 'auto', minWidth: 220, flex: 1 }} />
           </div>
           <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
-            {docs.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun document. Générez-en un depuis un modèle (onglet « Modèles »).</div>}
+            {docs.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun document.</div>}
             {docs.map((d, i) => (
               <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -263,12 +262,7 @@ function UploadModal({ types, candidates, stages, onClose, onDone }: { types: Do
       </div>
       <div style={{ display: 'grid', gap: 12 }}>
         <div><label style={label}>Fichier (PDF, image ou .txt — 25 Mo max)</label>
-          <input type="file" accept=".pdf,image/*,.txt" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !name) setName(f.name) }} style={{ fontSize: '13px' }} />
-          <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 6, lineHeight: 1.5 }}>
-            Une brochure ou une plaquette s'importe telle quelle — aucun modèle à créer.
-            Laissez le <b>prospect vide</b> pour en faire un <b>document générique</b>, seul type proposé
-            comme pièce jointe des relances.
-          </div></div>
+          <input type="file" accept=".pdf,image/*,.txt" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !name) setName(f.name) }} style={{ fontSize: '13px' }} /></div>
         <Field label="Nom du document"><input style={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="ex. Bail — Nivelles" /></Field>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <Field label="Type (Lexique)">
@@ -278,7 +272,7 @@ function UploadModal({ types, candidates, stages, onClose, onDone }: { types: Do
             </select>
           </Field>
           <Field label="Prospect">
-            <select style={{ ...input, appearance: 'auto' }} value={prospect} onChange={(e) => setProspect(e.target.value)}>
+            <select style={{ ...input, appearance: 'auto' }} value={prospect} onChange={(e) => setProspect(e.target.value)} title="Sans prospect : document générique, seul type proposé comme pièce jointe des relances">
               <option value="">— Aucun (document générique) —</option>
               {candidates.map((c, i) => <option key={i} value={c.name}>{c.name}</option>)}
             </select>

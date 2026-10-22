@@ -162,11 +162,6 @@ export default function Appointments({ candidates, onReglages, onFlash }: {
               <p style={{ margin: 0 }}>Basculez <b>Liste / 🗓 Agenda</b> pour voir l'agenda intégré (Semaine/Mois). Les <b>lieux</b> réutilisables se gèrent dans Paramètres.</p>
             </div>
           )}
-          <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: '8px 0 0', maxWidth: '60ch' }}>
-            Tous les entretiens et visites planifiés. {gcalConfigured
-              ? 'Chaque rendez-vous est synchronisé avec Google Agenda.'
-              : 'Connectez Google Agenda pour synchroniser automatiquement les créneaux.'}
-          </p>
         </div>
         <div style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, color: gcalConfigured ? '#1A6629' : '#B8B2A8' }}>
@@ -204,16 +199,13 @@ export default function Appointments({ candidates, onReglages, onFlash }: {
       )}
       {tab === 'cal' ? (
         embedSrc ? (
-          <div>
+          <div title="Agenda « Atelier by - Recrutement » : les événements n'apparaissent que connecté au compte Google qui le possède (ou s'il est public).">
             <iframe title="Google Agenda" src={embedSrc} style={{ width: '100%', height: '72vh', minHeight: 460, border: '1px solid rgba(35,34,32,.12)', borderRadius: 14, background: '#fff' }} />
-            <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginTop: 8, lineHeight: 1.5 }}>
-              Vue intégrée de l'agenda « Atelier by - Recrutement ». Les événements n'apparaissent que si vous êtes connecté au compte Google qui possède cet agenda (ou s'il est rendu public).
-            </div>
           </div>
         ) : (
           <div style={{ border: '1px dashed rgba(35,34,32,.18)', borderRadius: 14, padding: '40px 20px', textAlign: 'center', color: '#8A847C' }}>
             <div style={{ fontSize: '15px', fontWeight: 500, color: '#5C5950' }}>Google Agenda non connecté</div>
-            <div style={{ fontSize: '13.5px', marginTop: 6 }}>Renseignez l'ID de l'agenda dans « ⚙ Google Agenda » pour afficher la vue intégrée.</div>
+            <div style={{ fontSize: '13.5px', marginTop: 6 }}>ID de l'agenda à renseigner : « ⚙ Google Agenda ».</div>
           </div>
         )
       ) : loading ? (
@@ -221,7 +213,6 @@ export default function Appointments({ candidates, onReglages, onFlash }: {
       ) : items.length === 0 ? (
         <div style={{ border: '1px dashed rgba(35,34,32,.18)', borderRadius: 14, padding: '40px 20px', textAlign: 'center', color: '#8A847C' }}>
           <div style={{ fontSize: '15px', fontWeight: 500, color: '#5C5950' }}>Aucun rendez-vous</div>
-          <div style={{ fontSize: '13.5px', marginTop: 6 }}>Ouvrez la fiche d'un candidat et cliquez « 📅 Rendez-vous ».</div>
         </div>
       ) : (
         <>
@@ -412,6 +403,7 @@ function ApptRow({ a, onEdit, onDelete, onStatut, zone }: {
           <input value={mail} onChange={(e) => { setErr(''); setMail(e.target.value) }} placeholder="adresse@exemple.be" type="email"
             style={{ flex: '1 1 200px', border: '1px solid rgba(35,34,32,.16)', borderRadius: 9, padding: '8px 11px', fontSize: '12.5px', fontFamily: FONT }} />
           <button style={{ ...btn(), background: '#4B3F7A', borderColor: '#4B3F7A', color: '#fff', opacity: busy ? 0.6 : 1 }} disabled={busy}
+            title="L'invité reçoit la date, l'heure, le type et le lieu. Le candidat n'est pas prévenu de cette invitation."
             onClick={async () => {
               setErr(''); setInfo(''); setBusy(true)
               const r = await inviteToAppointment(a.id, { name: nom.trim(), email: mail.trim() })
@@ -422,9 +414,6 @@ function ApptRow({ a, onEdit, onDelete, onStatut, zone }: {
               setInfo(`Invitation envoyée à ${envoye}.`)
             }}>{busy ? '…' : "✉ Inviter"}</button>
         </div>
-        <p style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, margin: '9px 0 0' }}>
-          L'invité reçoit la date, l'heure, le type et le lieu. <b>Le candidat n'est pas prévenu de cette invitation.</b>
-        </p>
         {err && <p style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 600, margin: '8px 0 0' }}>⚠ {err}</p>}
         {info && !err && <p style={{ fontSize: '12.5px', color: '#1A6629', fontWeight: 600, margin: '8px 0 0' }}>✓ {info}</p>}
       </div>

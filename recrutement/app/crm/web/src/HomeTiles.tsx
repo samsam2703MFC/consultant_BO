@@ -5,8 +5,8 @@ import GeoSection from './GeoAnalysis'
 
 /**
  * Analyse — 6 tuiles analytiques (2 par ligne), chacune ouvrant une vue
- * détaillée : définition de l'indicateur, chiffres par segment, évolution,
- * tableau sous-jacent et lecture recommandée. Le « Retour » est double :
+ * détaillée : chiffres par segment, évolution et tableau sous-jacent (la
+ * définition de l'indicateur en info-bulle du titre). Le « Retour » est double :
  * bouton visible en haut à gauche ET bouton retour du navigateur (routage
  * par hash #analyse/<tuile>, les filtres restant en mémoire du parent).
  */
@@ -266,12 +266,12 @@ function tileSummaries(m: HomeStats, periodDays: number | null) {
     vitesse: {
       title: 'Vitesse du parcours', icon: '⏱', iconBg: '#F7EFE6', tone: '#6b4420',
       value: m.convDur.length ? `${Math.round(median(m.convDur))} j` : '—', delta: null, deltaInvert: true,
-      spark: undefined as MonthPoint[] | undefined, context: m.convDur.length ? `Durée médiane d'un parcours abouti (création → ouverture), sur ${m.convDur.length} dossier${m.convDur.length > 1 ? 's' : ''}.` : `Aucun parcours abouti sur ${pLabel} — la médiane apparaîtra dès la première conversion.`,
+      spark: undefined as MonthPoint[] | undefined, context: m.convDur.length ? `Durée médiane d'un parcours abouti (création → ouverture), sur ${m.convDur.length} dossier${m.convDur.length > 1 ? 's' : ''}.` : `Aucun parcours abouti sur ${pLabel}.`,
     },
     campagnes: {
       title: 'Campagnes & coût par lead', icon: '📣', iconBg: '#EFEDF6', tone: undefined,
       value: m.costPerLead == null ? '—' : eur(m.costPerLead), delta: null, deltaInvert: true,
-      spark: undefined, context: m.perCampaign.length === 0 ? 'Aucune campagne reliée à des candidats — reliez-les à l\'encodage.' : `${eur(m.totalSpend)} investis · ${m.perCampaign.reduce((n, r) => n + r.count, 0)} candidat(s) rattaché(s) sur ${pLabel}.`,
+      spark: undefined, context: m.perCampaign.length === 0 ? 'Aucune campagne reliée à des candidats.' : `${eur(m.totalSpend)} investis · ${m.perCampaign.reduce((n, r) => n + r.count, 0)} candidat(s) rattaché(s) sur ${pLabel}.`,
     },
     geo: {
       title: 'Couverture géographique', icon: '📍', iconBg: '#F9EEF0', tone: ACCENT,
@@ -292,17 +292,16 @@ export function TileDetail({ tile, stats, periodDays, onBack, onOpenCandidate, c
 
   const section: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '18px 20px', boxShadow: '0 1px 2px rgba(28,59,46,.04)' }
   const h3: React.CSSProperties = { fontSize: '13.5px', fontWeight: 700, color: '#232220', margin: '0 0 12px' }
-  const defBox: React.CSSProperties = { ...section, background: '#F9F8F5', fontSize: '13px', lineHeight: 1.6, color: '#5C5950' }
   const th: React.CSSProperties = { textAlign: 'left', fontSize: '11px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 700, padding: '6px 10px', borderBottom: '1px solid rgba(35,34,32,.1)' }
   const td: React.CSSProperties = { fontSize: '12.5px', color: '#3A3833', padding: '7px 10px', borderBottom: '1px solid rgba(35,34,32,.06)' }
 
-  const DEFS: Record<TileKey, { def: string; calc: string; reco?: string }> = {
-    pipeline: { def: 'Nombre de candidats dont le parcours est en cours (non clôturés), avec le rythme des arrivées.', calc: 'Actifs = candidats non clôturés (filtres localisation/campagne appliqués). Arrivées = candidats créés dans la période, comparés à la période précédente de même durée.', reco: 'Un pipeline qui se vide sans arrivées neuves annonce un creux de conversions dans 2-3 mois : relancez les campagnes avant que le funnel ne se tarisse.' },
-    conversion: { def: 'Part des dossiers clôturés qui aboutissent à une ouverture de boutique.', calc: 'Taux = parcours aboutis ÷ dossiers clôturés dans la période (un dossier encore actif ne compte pas). L\'évolution mensuelle suit la date de clôture.', reco: 'Comparez le taux par campagne ci-dessous : une source qui amène du volume mais ne convertit pas coûte deux fois (budget + temps consultant).' },
-    abandons: { def: 'Dossiers arrêtés (hors aboutissements), leurs motifs et l\'étape où ils s\'arrêtent.', calc: 'Un abandon est compté à sa date d\'arrêt. L\'étape critique est celle qui cumule le plus d\'arrêts sur la période.', reco: 'Si une étape concentre les arrêts, examinez son e-mail, son délai et ses prérequis — c\'est le maillon à retravailler en priorité.' },
-    vitesse: { def: 'Temps qu\'il faut à un candidat pour aller de la candidature à l\'ouverture.', calc: 'Durée = date de clôture − date de création, pour les parcours aboutis clôturés dans la période. La médiane résiste mieux aux cas extrêmes que la moyenne.', reco: 'Suivez la répartition : si la tranche « 90 j + » grossit, le parcours s\'enlise — regardez la tuile Abandons pour trouver l\'étape qui traîne.' },
-    campagnes: { def: 'Ce que coûte l\'acquisition d\'un candidat, campagne par campagne.', calc: 'Coût par lead = budget total de la campagne ÷ candidats rattachés arrivés dans la période. Le budget étant global, le coût est surestimé sur les périodes courtes.', reco: 'Croisez coût par lead ET conversions : la campagne la moins chère au lead n\'est pas forcément celle qui ouvre des boutiques.' },
-    geo: { def: 'Où se positionnent les candidats : emplacements couverts et répartition.', calc: 'Chaque candidat compte pour l\'emplacement choisi sur sa fiche (« Non positionnés » sinon), sur les arrivées de la période.', reco: 'Un emplacement disponible sans aucun candidat mérite une campagne locale ciblée — l\'analyse carte/distances arrive dans la section Analyse.' },
+  const DEFS: Record<TileKey, { def: string; calc: string }> = {
+    pipeline: { def: 'Nombre de candidats dont le parcours est en cours (non clôturés), avec le rythme des arrivées.', calc: 'Actifs = candidats non clôturés (filtres localisation/campagne appliqués). Arrivées = candidats créés dans la période, comparés à la période précédente de même durée.' },
+    conversion: { def: 'Part des dossiers clôturés qui aboutissent à une ouverture de boutique.', calc: 'Taux = parcours aboutis ÷ dossiers clôturés dans la période (un dossier encore actif ne compte pas). L\'évolution mensuelle suit la date de clôture.' },
+    abandons: { def: 'Dossiers arrêtés (hors aboutissements), leurs motifs et l\'étape où ils s\'arrêtent.', calc: 'Un abandon est compté à sa date d\'arrêt. L\'étape critique est celle qui cumule le plus d\'arrêts sur la période.' },
+    vitesse: { def: 'Temps qu\'il faut à un candidat pour aller de la candidature à l\'ouverture.', calc: 'Durée = date de clôture − date de création, pour les parcours aboutis clôturés dans la période. La médiane résiste mieux aux cas extrêmes que la moyenne.' },
+    campagnes: { def: 'Ce que coûte l\'acquisition d\'un candidat, campagne par campagne.', calc: 'Coût par lead = budget total de la campagne ÷ candidats rattachés arrivés dans la période. Le budget étant global, le coût est surestimé sur les périodes courtes.' },
+    geo: { def: 'Où se positionnent les candidats : emplacements couverts et répartition.', calc: 'Chaque candidat compte pour l\'emplacement choisi sur sa fiche (« Non positionnés » sinon), sur les arrivées de la période.' },
   }
   const d = DEFS[tile]
 
@@ -317,18 +316,13 @@ export function TileDetail({ tile, stats, periodDays, onBack, onOpenCandidate, c
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 4 }}>
         <span style={{ width: 38, height: 38, borderRadius: 11, background: head.iconBg, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 19 }}>{head.icon}</span>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 400, letterSpacing: '-.02em', margin: 0 }}>{head.title}</h1>
+          <h1 title={`${d.def}\n${d.calc}`} style={{ fontSize: '24px', fontWeight: 400, letterSpacing: '-.02em', margin: 0 }}>{head.title}</h1>
           <div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 2 }}>{head.context}</div>
         </div>
         <div style={{ marginLeft: 'auto', fontSize: '30px', fontWeight: 600, letterSpacing: '-.02em', color: head.tone ?? '#232220' }}>{head.value}</div>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 16 }}>
-        <div style={defBox}>
-          <b style={{ color: '#232220' }}>Définition.</b> {d.def}<br />
-          <b style={{ color: '#232220' }}>Calcul.</b> {d.calc}
-        </div>
-
         {tile === 'pipeline' && (<>
           <div style={section}><h3 style={h3}>Actifs par étape</h3>{m.active.length === 0 ? <EmptyNote /> : <Bars data={m.funnel} color="#3F5B4C" labelWidth={190} />}</div>
           <div style={section}><h3 style={h3}>Arrivées par mois (12 derniers mois)</h3><MonthCols data={m.arrivalsByMonth} /></div>
@@ -410,13 +404,6 @@ export function TileDetail({ tile, stats, periodDays, onBack, onOpenCandidate, c
               vit ICI, dans la tuile — même composant que l'onglet Analyse. */}
           <GeoSection campaigns={campaigns} />
         </>)}
-
-        {d.reco && (
-          <div style={{ ...section, borderColor: 'rgba(141,29,44,.22)', background: '#FDF9F6' }}>
-            <h3 style={{ ...h3, color: ACCENT }}>💡 Lecture recommandée</h3>
-            <div style={{ fontSize: '13px', lineHeight: 1.6, color: '#5C5950' }}>{d.reco}</div>
-          </div>
-        )}
       </div>
     </div>
   )

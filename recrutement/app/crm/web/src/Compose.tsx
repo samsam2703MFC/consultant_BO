@@ -115,13 +115,13 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
     onClose()
   }
 
-  const Choice = ({ icon, bg, title, sub, badge, on, dim }: { icon: string; bg?: string; title: string; sub: React.ReactNode; badge?: React.ReactNode; on: () => void; dim?: boolean }) => (
+  const Choice = ({ icon, bg, title, sub, badge, on, dim }: { icon: string; bg?: string; title: string; sub?: React.ReactNode; badge?: React.ReactNode; on: () => void; dim?: boolean }) => (
     <button onClick={dim ? undefined : on} disabled={dim} className={dim ? undefined : 'crm-card'}
       style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', gap: 11, alignItems: 'flex-start', background: '#fff', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: '12px 13px', marginBottom: 8, cursor: dim ? 'default' : 'pointer', fontFamily: FONT, opacity: dim ? .55 : 1, transition: 'border-color .2s,box-shadow .25s' }}>
       <span style={{ width: 32, height: 32, flex: '0 0 auto', borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', background: bg ?? '#F4EFE8' }}>{icon}</span>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: '13px', fontWeight: 600 }}>{title}</span>
-        <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, marginTop: 2 }}>{sub}</span>
+        {sub && <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, marginTop: 2 }}>{sub}</span>}
       </span>
       {badge}
     </button>
@@ -181,17 +181,14 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
               )}
 
               <Choice icon="📍" bg="#EEF3FA" title={`E-mail de l'étape ${sidx + 1} — ${stage?.name ?? ''}`}
-                sub="Variables résolues (rendez-vous, espace candidat) et annexes de l'étape."
                 on={() => onPick({ kind: 'stage', candidate: cand.name })} />
               <Choice icon="📄" title="Un document de la bibliothèque"
-                sub="Généré avec les données du candidat, puis joint à l'e-mail."
                 on={() => onPick({ kind: 'document', candidate: cand.name, documentId: 0 })} />
               <Choice icon="✍" title="Message libre"
-                sub="Page blanche, avec pièce jointe facultative."
                 on={() => { setMode('email'); setStep(2) }} />
               <Choice icon="💬" bg="#E7F2EA" title="Envoyer un SMS"
                 sub={!smsPret ? 'Le SMS n’est pas connecté (Paramètres → Intégrations).'
-                  : (cand.phone ?? '').trim() ? <>Sur son mobile ({cand.phone}) — vos modèles en un clic, un texte nouveau s'y ajoute en partant.</>
+                  : (cand.phone ?? '').trim() ? <>Sur son mobile ({cand.phone})</>
                   : <span style={{ color: '#9B2C2C' }}>Pas de numéro de mobile : renseignez-le dans sa fiche.</span>}
                 dim={!smsPret || !(cand.phone ?? '').trim()}
                 on={ouvrirSms} />
@@ -217,7 +214,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
                 <textarea rows={12} value={body} onChange={(e) => setBody(e.target.value)} placeholder={`Bonjour ${cand.name.split(' ')[0]},\n\n…`} style={{ ...input, lineHeight: 1.55, resize: 'vertical' }} />
               </div>
               <div style={{ marginBottom: 14 }}>
-                <label style={lbl}>Pièces jointes{docIds.length ? ` (${docIds.length})` : ''} <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400, color: '#B8B2A8' }}>— documents de {cand.name.split(' ')[0]} et documents génériques</span></label>
+                <label style={lbl}>Pièces jointes{docIds.length ? ` (${docIds.length})` : ''}</label>
                 {joignables.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Aucun document disponible.</div>}
                 {/* Cochées = jointes. Les documents du candidat d'abord, les génériques ensuite. */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 180, overflowY: 'auto' }}>

@@ -39,15 +39,10 @@ export default function PortalDocsBlock() {
 
   return (
     <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '20px 22px' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 20 }}>📄</span>
         <div style={{ flex: 1, minWidth: 220 }}>
           <div style={{ fontSize: '15.5px', fontWeight: 600, color: '#232220' }}>« Mes documents » de l'espace candidat</div>
-          <div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 3, lineHeight: 1.5 }}>
-            La liste des documents montrée au candidat dans son dossier (brochure, FAQ, DIP, contrat…).
-            Le sous-titre décrit le document (« PDF · 3,2 Mo »). Un document « Niveau 2 » reste verrouillé
-            tant que le dossier du candidat n'est pas validé.
-          </div>
         </div>
         <button style={primary} onClick={create}>+ Ajouter un document</button>
       </div>
@@ -58,7 +53,7 @@ export default function PortalDocsBlock() {
         {loading && <div style={{ fontSize: '13px', color: '#8A847C' }}>Chargement…</div>}
         {!loading && docs.length === 0 && (
           <div style={{ fontSize: '13px', color: '#8A847C', background: '#F9F8F5', border: '1px dashed rgba(35,34,32,.16)', borderRadius: 12, padding: '18px 16px', lineHeight: 1.55 }}>
-            Aucun document. La rubrique « Mes documents » de l'espace candidat restera vide tant qu'il n'y en a pas.
+            Aucun document.
           </div>
         )}
         {docs.map((d, i) => (
@@ -100,9 +95,9 @@ function DocRow({ doc, first, last, onPatch, onDelete }: {
         <input key={'l' + doc.id + doc.legalNote} style={input} defaultValue={doc.legalNote}
           onBlur={(e) => { const l = e.target.value.trim(); if (l !== doc.legalNote) onPatch({ legalNote: l }) }} />
       </div>
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: '12.5px', color: '#5C5950', cursor: 'pointer' }}>
+      <label title="Verrouillé tant que le dossier n'est pas validé" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: '12.5px', color: '#5C5950', cursor: 'pointer' }}>
         <input type="checkbox" checked={doc.requiresN2} onChange={(e) => onPatch({ requiresN2: e.target.checked })} style={{ width: 15, height: 15, accentColor: ACCENT }} />
-        Réservé au Niveau 2 (verrouillé tant que le dossier n'est pas validé)
+        Réservé au Niveau 2
       </label>
     </div>
   )

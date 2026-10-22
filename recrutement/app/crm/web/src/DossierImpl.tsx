@@ -407,7 +407,7 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
             </button>
           ))}
         </span>
-        <button onClick={enregistrer} disabled={imprime || !ax.pret || !traductionPrete} title={!ax.pret ? 'Les annexes se préparent — un instant' : !traductionPrete ? 'La traduction se prépare — un instant' : undefined} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', color: ACCENT, border: 'none', borderRadius: 999, padding: '9px 20px', fontSize: '12.5px', fontWeight: 700, fontFamily: FONT, cursor: 'pointer', opacity: imprime || !traductionPrete ? 0.6 : 1 }}>
+        <button onClick={enregistrer} disabled={imprime || !ax.pret || !traductionPrete} title={!ax.pret ? 'Les annexes se préparent — un instant' : !traductionPrete ? 'La traduction se prépare — un instant' : 'Destination : « Enregistrer au format PDF » (ou « Microsoft Print to PDF »)'} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', color: ACCENT, border: 'none', borderRadius: 999, padding: '9px 20px', fontSize: '12.5px', fontWeight: 700, fontFamily: FONT, cursor: 'pointer', opacity: imprime || !traductionPrete ? 0.6 : 1 }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
           {imprime ? 'Préparation…' : !traductionPrete ? 'Traduction…' : ax.pret ? 'Enregistrer en PDF' : 'Annexes en préparation…'}
         </button>
@@ -417,11 +417,11 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
         <div className="dos-tr">
           <span style={{ flex: 1, minWidth: 0 }}>
             {!etatTrad?.fini
-              ? <>Traduction des libellés saisis dans le CRM — {etatTrad?.faits ?? 0} / {etatTrad?.total ?? aTraduire.length}…</>
+              ? <>Traduction des libellés saisis — {etatTrad?.faits ?? 0} / {etatTrad?.total ?? aTraduire.length}…</>
               : etatTrad.manquants > 0
-                ? <b style={{ color: '#FFD9A8' }}>⚠ {etatTrad.manquants} libellé{etatTrad.manquants > 1 ? 's' : ''} saisi{etatTrad.manquants > 1 ? 's' : ''} n'{etatTrad.manquants > 1 ? 'ont' : 'a'} pas pu être traduit{etatTrad.manquants > 1 ? 's' : ''} (IA non configurée ou indisponible) : il{etatTrad.manquants > 1 ? 's restent' : ' reste'} en français. Traduisez-le{etatTrad.manquants > 1 ? 's' : ''} dans « Relire les traductions ».</b>
-                : <>Dossier en {LANGS.find((l) => l.v === lang)!.nom.toLowerCase()} — textes du document relus ; {aTraduire.length} libellé{aTraduire.length > 1 ? 's' : ''} saisi{aTraduire.length > 1 ? 's' : ''} traduit{aTraduire.length > 1 ? 's' : ''} (traduction relue ou automatique, à relire avant envoi).</>}
-            {nbManques > 0 && <b style={{ color: '#FFD9A8' }}> ⚠ {nbManques} texte{nbManques > 1 ? 's' : ''} fixe{nbManques > 1 ? 's' : ''} du document sans traduction — à ajouter à dossierLangue.ts.</b>}
+                ? <b style={{ color: '#FFD9A8' }}>⚠ {etatTrad.manquants} libellé{etatTrad.manquants > 1 ? 's' : ''} saisi{etatTrad.manquants > 1 ? 's' : ''} n'{etatTrad.manquants > 1 ? 'ont' : 'a'} pas pu être traduit{etatTrad.manquants > 1 ? 's' : ''} (IA non configurée ou indisponible) : il{etatTrad.manquants > 1 ? 's restent' : ' reste'} en français.</b>
+                : <>Dossier en {LANGS.find((l) => l.v === lang)!.nom.toLowerCase()} — {aTraduire.length} libellé{aTraduire.length > 1 ? 's' : ''} saisi{aTraduire.length > 1 ? 's' : ''} traduit{aTraduire.length > 1 ? 's' : ''}, à relire avant envoi.</>}
+            {nbManques > 0 && <b style={{ color: '#FFD9A8' }}> ⚠ {nbManques} texte{nbManques > 1 ? 's' : ''} fixe{nbManques > 1 ? 's' : ''} du document sans traduction.</b>}
           </span>
           {aTraduire.length > 0 && etatTrad?.fini && (
             <button onClick={() => { if (relire) setRelance((x) => x + 1); setRelire((x) => !x) }}
@@ -434,12 +434,10 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
       {relire && lang !== 'fr' && (
         <div className="dos-relire">
           <TraductionsModele key={lang} langInitiale={lang} ouvertInitial
-            intro="Les libellés saisis dans le CRM (postes, catalogue, compte de résultat). Une traduction corrigée ici est « relue » et sert à tous les dossiers."
+            intro="Libellés saisis dans le CRM"
             textes={aTraduire.map((fr) => ({ label: fr.length > 60 ? fr.slice(0, 60) + '…' : fr, fr, lignes: 1 }))} />
         </div>
       )}
-      <div className="dos-hint">Dans la boîte d'impression, choisissez la destination <b>« Enregistrer au format PDF »</b> (ou « Microsoft Print to PDF »).</div>
-
       <div className="dos-doc" lang={lang} style={{ fontFamily: FONT, color: INK }}>
 
         {/* ————— 1 · Page de couverture (dossier complet) : le logo, la photo de

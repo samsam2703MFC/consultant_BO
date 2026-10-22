@@ -223,8 +223,7 @@ export function VueEnsemble({ stages, phases, parEtape, lieux, onEtape, onLieu, 
   const kick: React.CSSProperties = { fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 700, margin: '0 0 10px' }
   return (
     <div className="crm-ens" style={{ padding: '22px 24px 40px' }}>
-      <h2 style={{ margin: 0, fontSize: 20 }}>Vue d'ensemble</h2>
-      <p style={{ margin: '4px 0 18px', fontSize: '12.5px', color: MUT }}>Commencez par ce qui attend un geste ; ou choisissez une étape, un lieu, un candidat.</p>
+      <h2 style={{ margin: '0 0 18px', fontSize: 20 }}>Vue d'ensemble</h2>
       {/* Commencer ici : le premier geste de la journée, sans chercher. */}
       <div className="crm-ens-grille">
       <div className="crm-ens-urg" style={{ ...carte, borderColor: totalUrgents ? 'rgba(155,44,44,.3)' : 'rgba(26,102,41,.3)' }}>

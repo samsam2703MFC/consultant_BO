@@ -102,7 +102,9 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
         sub: [c.zone, `étape ${clamp(c.stageIdx, stages.length) + 1}/${stages.length}`, isAbandoned(c) ? 'hors course' : d ? 'rappel échu' : ''].filter(Boolean).join(' · '),
       })
     })
-    GOTO.filter((g) => !n || norm(g.label).includes(n)).forEach((g) => out.push({ group: 'Aller à', cmd: g, sub: g.hint }))
+    // La description d'une destination (hint) n'est plus écrite sous le
+    // libellé, qui se suffit : elle reste en info-bulle.
+    GOTO.filter((g) => !n || norm(g.label).includes(n)).forEach((g) => out.push({ group: 'Aller à', cmd: g }))
     return out
   }, [cand, hits, q, GOTO, stages, due])
 
@@ -152,7 +154,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
         <div ref={listRef} style={{ maxHeight: '52vh', overflowY: 'auto', padding: '4px 0 8px' }}>
           {rows.length === 0 && (
             <div style={{ padding: '22px 18px', fontSize: '13px', color: '#B8B2A8', textAlign: 'center' }}>
-              {q.trim() ? `Rien pour « ${q.trim()} ».` : 'Tapez un nom de candidat, une localisation, ou le nom d’un écran.'}
+              {q.trim() ? `Rien pour « ${q.trim()} ».` : 'Aucun résultat.'}
             </div>
           )}
           {rows.map((r, i) => {
@@ -162,7 +164,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
             return (
               <div key={r.cmd.kind + (r.cmd.candidate ?? '') + i}>
                 {head && <div style={{ fontSize: '10px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 700, padding: '10px 18px 5px' }}>{head}</div>}
-                <button data-sel={on ? '1' : undefined} onMouseEnter={() => setSel(i)} onClick={() => run(r.cmd)}
+                <button data-sel={on ? '1' : undefined} onMouseEnter={() => setSel(i)} onClick={() => run(r.cmd)} title={r.cmd.hint}
                   style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 11, border: 'none', background: on ? '#F9EEF0' : 'none', padding: '9px 18px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', color: '#232220' }}>
                   {r.badge ?? <span style={{ width: 18, flex: '0 0 auto', textAlign: 'center' }}>{r.cmd.icon}</span>}
                   <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: r.group === 'Candidats' ? 600 : 400 }}>{r.cmd.label}</span>

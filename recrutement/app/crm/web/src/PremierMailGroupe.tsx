@@ -121,7 +121,6 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
   const d = vue ? apercus[vue] : undefined
   // L'onglet demandé, ou le premier qui existe pour CE candidat.
   const annexes = d?.ok ? (d.annexes ?? []).filter((a) => a.key) : []
-  const aQuestionnaire = !!(d?.ok && d.formId)
   const ongletVu = ongletValide(onglet, annexes, d?.ok ? d.formId ?? 0 : 0)
   const choisis = liste.filter((c) => coches.has(cle(c)) && !sansTraduction(c))
   const smtpKo = Object.values(langues).some((l) => l !== 'charge' && l.ok && l.smtp === false)
@@ -162,16 +161,12 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
       <div style={{ position: 'relative', width: 'min(1500px, 97vw)', maxHeight: '94vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, padding: '20px 22px 18px', boxShadow: '0 24px 60px rgba(28,59,46,.28)', boxSizing: 'border-box' }}>
         <button onClick={() => { if (!enCours.current) onClose() }} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'transparent', color: MUT, fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
         <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 4 }}>Premier e-mail de contact · aperçu avant l'envoi</div>
-        <div style={{ fontSize: '18px', fontWeight: 600, marginBottom: 4, paddingRight: 30 }}>Envoyer le 1er e-mail à {liste.length} candidat{liste.length > 1 ? 's' : ''} qui n'ont rien reçu</div>
-        <div style={{ fontSize: '12px', color: MUT, lineHeight: 1.5, marginBottom: 12, maxWidth: '86ch' }}>
-          Le même e-mail « Dossier reçu » que reçoit automatiquement un nouveau candidat : dans <b style={{ color: '#5C5950' }}>sa langue</b>, avec les annexes de l'étape et le lien de <b style={{ color: '#5C5950' }}>son</b> questionnaire.
-          Cliquez un nom pour lire son e-mail. Chaque envoi rejoint le fil du candidat, à votre nom ; le dossier quitte alors « Rien reçu ».
-        </div>
+        <div style={{ fontSize: '18px', fontWeight: 600, marginBottom: 12, paddingRight: 30 }}>Envoyer le 1er e-mail à {liste.length} candidat{liste.length > 1 ? 's' : ''} qui n'ont rien reçu</div>
 
         {smtpKo && alerte(<>L'e-mail n'est pas connecté (Paramètres → Intégrations → E-mail) : <b>rien ne peut partir</b> tant qu'il ne l'est pas.</>, true)}
         {nonTraduits.length > 0 && alerte(<>
-          Pas de traduction en {[...new Set(nonTraduits.map((c) => NOM_LANGUE[langDe(c)] ?? langDe(c)))].join(' et ')} : <b>{nonTraduits.map((c) => c.name).join(', ')}</b> ne recevr{nonTraduits.length > 1 ? 'ont' : 'a'} rien
-          (pas de français en silence). Ajoutez-la sous le modèle de l'étape 1, « 🌐 Traductions », puis rouvrez cette fenêtre.
+          Pas de traduction en {[...new Set(nonTraduits.map((c) => NOM_LANGUE[langDe(c)] ?? langDe(c)))].join(' et ')} : <b>{nonTraduits.map((c) => c.name).join(', ')}</b> ne recevr{nonTraduits.length > 1 ? 'ont' : 'a'} rien.
+          À ajouter : étape 1 → « 🌐 Traductions », puis rouvrir cette fenêtre.
         </>)}
         {erreur && alerte(erreur, true)}
         {termine && (
@@ -237,7 +232,7 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
             {d && !d.ok && alerte(<>L'aperçu n'a pas pu être composé : {d.error || 'erreur inconnue'}.</>, true)}
             {d?.ok && (
               <>
-                <div style={{ fontSize: '11.5px', color: MUT, marginBottom: 6 }}>
+                <div title="Lien du questionnaire montré en exemple : le sien, personnel, est créé à l'envoi." style={{ fontSize: '11.5px', color: MUT, marginBottom: 6 }}>
                   E-mail de <b style={{ color: '#5C5950' }}>{d.exemple?.nom}</b> — en {NOM_LANGUE[d.lang ?? 'fr'] ?? d.lang}
                   {d.traduit === false && d.lang !== 'fr' && <span style={{ color: '#9B2C2C', fontWeight: 600 }}> · traduction manquante, il ne partira pas</span>}
                 </div>
@@ -258,7 +253,6 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
                     ? <iframe title="aperçu-premier-mail" srcDoc={d.html} sandbox="" style={{ width: '100%', height: '42vh', border: 'none', display: 'block', background: '#fff' }} />
                     : <pre style={{ margin: 0, padding: '12px 14px', whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '12.5px', lineHeight: 1.6, maxHeight: '42vh', overflowY: 'auto' }}>{d.text}</pre>}
                 </div>
-                <div style={{ fontSize: '11px', color: MUT, marginTop: 5 }}>Le lien du questionnaire est montré en exemple : le sien, personnel, est créé à l'envoi.{aQuestionnaire ? ' Le questionnaire lui-même : à droite, « 📝 Questionnaire ».' : ''}</div>
                 <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 5 }}>
                   {(d.annexes ?? []).length === 0 && <span style={{ fontSize: '12px', color: '#5C5950' }}>Aucune pièce jointe.</span>}
                   {(d.annexes ?? []).map((a, i) => (

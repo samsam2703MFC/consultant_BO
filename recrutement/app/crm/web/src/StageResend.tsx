@@ -49,8 +49,8 @@ export function StageResendModal({
   const [avecForm, setAvecForm] = useState(true)
 
   const LIGNES: { k: ResendChannel; icone: string; nom: string; aide: string }[] = [
-    { k: 'email', icone: '✉', nom: 'E-mail', aide: "Le modèle de l'étape, variables résolues, avec ses annexes. Aperçu avant départ." },
-    { k: 'sms', icone: '💬', nom: 'SMS', aide: hasShortText ? "Le texte court de l'étape, au numéro de la fiche." : "Aucun texte court sur cette étape — rédigez-le dans Paramètres → Étapes." },
+    { k: 'email', icone: '✉', nom: 'E-mail', aide: '' },
+    { k: 'sms', icone: '💬', nom: 'SMS', aide: hasShortText ? '' : "Aucun texte court sur cette étape — rédigez-le dans Paramètres → Étapes." },
   ]
 
   const choisis = (Object.keys(coche) as ResendChannel[]).filter((k) => coche[k] && dispo(k))
@@ -84,9 +84,11 @@ export function StageResendModal({
                     style={{ width: 16, height: 16, accentColor: ACCENT, marginTop: 2, flex: '0 0 auto' }} />
                   <span style={{ minWidth: 0 }}>
                     <span style={{ fontSize: '13.5px', fontWeight: 600 }}>{l.icone} {l.nom}</span>
-                    <span style={{ display: 'block', fontSize: '11.5px', color: bloque ? '#9B2C2C' : '#8A847C', lineHeight: 1.5, marginTop: 2 }}>
-                      {bloque ? caps[l.k].raison : l.aide}
-                    </span>
+                    {(bloque || l.aide) && (
+                      <span style={{ display: 'block', fontSize: '11.5px', color: bloque ? '#9B2C2C' : '#8A847C', lineHeight: 1.5, marginTop: 2 }}>
+                        {bloque ? caps[l.k].raison : l.aide}
+                      </span>
+                    )}
                   </span>
                 </label>
               )
@@ -96,10 +98,10 @@ export function StageResendModal({
           {/* Le questionnaire ne se rejoint pas toujours : relancer quelqu'un
               qui a déjà répondu avec « remplissez le questionnaire » agace. */}
           {hasForm && (
-            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 9, marginTop: 14, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '11px 13px', cursor: 'pointer' }}>
+            <label title="Décoché : un simple rappel, sans redemander de remplir le questionnaire." style={{ display: 'flex', alignItems: 'flex-start', gap: 9, marginTop: 14, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.09)', borderRadius: 10, padding: '11px 13px', cursor: 'pointer' }}>
               <input type="checkbox" checked={avecForm} onChange={(e) => setAvecForm(e.target.checked)} style={{ marginTop: 2, accentColor: ACCENT }} />
               <span style={{ fontSize: '12.5px', color: '#5C5950', lineHeight: 1.5 }}>
-                <b>Joindre le lien du questionnaire</b> — décochez pour un simple rappel, sans redemander de le remplir.
+                <b>Joindre le lien du questionnaire</b>
               </span>
             </label>
           )}
@@ -117,9 +119,6 @@ export function StageResendModal({
               Envoyer{choisis.length > 1 ? ` (${choisis.length} canaux)` : ''}
             </button>
           </div>
-          <p style={{ fontSize: '11.5px', color: '#B8B2A8', textAlign: 'center', margin: '12px 0 0', lineHeight: 1.5 }}>
-            Chaque envoi est journalisé sous cette étape dans le suivi.
-          </p>
         </div>
       </div>
     </div>

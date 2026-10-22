@@ -210,7 +210,8 @@ export function RendezVousForm({ cible, email, lang = 'fr', lieux, prevenirParDe
           {/* Le candidat : une case, visible chaque fois qu'un e-mail peut lui partir. */}
           {candidat && changeVisible && (
             <div style={sep}>
-              <label style={{ display: 'flex', gap: 9, alignItems: 'flex-start', cursor: mailPossible ? 'pointer' : 'default', opacity: mailPossible ? 1 : 0.55 }}>
+              <label title={mailPossible ? "Date, heure et lieu, avec l'invitation calendrier." : undefined}
+                style={{ display: 'flex', gap: 9, alignItems: 'flex-start', cursor: mailPossible ? 'pointer' : 'default', opacity: mailPossible ? 1 : 0.55 }}>
                 <input type="checkbox" checked={prevenir && mailPossible} disabled={!mailPossible}
                   onChange={(e) => setPrevenir(e.target.checked)}
                   style={{ width: 16, height: 16, accentColor: ACCENT, marginTop: 1, flex: '0 0 auto' }} />
@@ -218,7 +219,7 @@ export function RendezVousForm({ cible, email, lang = 'fr', lieux, prevenirParDe
                   {libCase}
                   <span style={{ display: 'block', fontSize: '11.5px', color: '#8A847C', fontWeight: 400, lineHeight: 1.5, marginTop: 2 }}>
                     {mailPossible
-                      ? <>Date, heure et lieu, avec l'invitation calendrier, à <b>{email}</b>{lang !== 'fr' ? <> — en <b>{nomLangue(lang)}</b>, sa langue</> : null}.</>
+                      ? <>À <b>{email}</b>{lang !== 'fr' ? <> — en <b>{nomLangue(lang)}</b></> : null}</>
                       : <>Aucune adresse e-mail sur sa fiche — rien ne peut partir.</>}
                   </span>
                 </span>
@@ -250,7 +251,7 @@ export function RendezVousForm({ cible, email, lang = 'fr', lieux, prevenirParDe
           )}
 
           <div style={sep}>
-            <div style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: 10 }}>Personne d'accueil <span style={{ fontWeight: 400, color: '#8A847C' }}>— côté équipe, pas le candidat</span></div>
+            <div title="Côté équipe, pas le candidat" style={{ fontSize: '12.5px', fontWeight: 700, marginBottom: 10 }}>Personne d'accueil</div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>Nom</label><input className="crm-in" style={fld} value={hote} onChange={(e) => setHote(e.target.value)} placeholder="Qui accueille" /></div>
               <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>E-mail de l'accueil (interne)</label><input type="email" className="crm-in" style={fld} value={hoteMail} onChange={(e) => setHoteMail(e.target.value)} placeholder="reçoit « Rendez-vous à assurer »" /></div>

@@ -140,7 +140,6 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
         <div>
           <p style={eyebrow}>Développement du réseau</p>
           <h1 style={h1}>Emplacements & opportunités</h1>
-          <p style={{ fontSize: '14px', color: '#8A847C', margin: '8px 0 0', maxWidth: '60ch', lineHeight: 1.5 }}>Les emplacements libres ou en voie de l'être, affichés aux candidats. Ajoutez, éditez, archivez et illustrez-les d'une photo.</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           <ChoixLangueDossier lang={langDos} onChange={setLangDos} />
@@ -154,17 +153,17 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
       <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
         {items.some((o) => o.ready === false) && (
           <div style={{ background: '#F9EEF0', borderBottom: '1px solid rgba(141,29,44,.16)', padding: '12px 18px', fontSize: '12.5px', lineHeight: 1.5, color: '#5C5950' }}>
-            <b style={{ color: ACCENT, fontWeight: 600 }}>Migration à passer.</b> Importez <code style={{ fontSize: '11.5px', background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>app/db/landing-zones.sql</code> dans phpMyAdmin pour proposer des emplacements sur la page franchise.
+            <b style={{ color: ACCENT, fontWeight: 600 }}>Migration à passer.</b> Importez <code style={{ fontSize: '11.5px', background: '#F4EFE8', borderRadius: 4, padding: '1px 5px' }}>app/db/landing-zones.sql</code> dans phpMyAdmin (emplacements de la page franchise).
           </div>
         )}
         {lectureKo && (
           <div style={{ padding: '18px 22px', textAlign: 'center', color: '#9B2C2C', fontSize: '13.5px' }}>
-            Les emplacements n'ont pas pu être lus (le serveur n'a pas répondu correctement) — rien n'est perdu.{' '}
+            Les emplacements n'ont pas pu être lus — rien n'est perdu.{' '}
             <button type="button" onClick={() => void load()} style={{ border: 'none', background: 'none', padding: 0, color: '#8D1D2C', fontWeight: 600, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit' }}>Réessayer</button>
           </div>
         )}
         {!lu && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#8A847C', fontSize: '13.5px' }}>Lecture des emplacements…</div>}
-        {lu && !lectureKo && visible.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun emplacement. Cliquez sur « Ajouter un emplacement ».</div>}
+        {lu && !lectureKo && visible.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun emplacement.</div>}
         {visible.map((o, i) => (
           <div key={o.id} className="crm-emp-row" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none', opacity: o.archived && !o.assignedCandidateId ? 0.55 : 1 }}>
             <span className="crm-emp-photo" style={{ width: 52, height: 52, flex: '0 0 auto', borderRadius: 10, background: o.photo ? `center/cover no-repeat url("${o.photo}")` : '#F1ECE4', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#B8B2A8', fontSize: '10px' }}>{o.photo ? '' : 'photo'}</span>
@@ -235,7 +234,7 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
               <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
                 <label style={label}>Photo</label>
                 <input ref={fileRef} type="file" accept="image/*" onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)} style={{ fontSize: '12.5px' }} />
-                <span style={{ fontSize: '11px', color: '#B8B2A8' }}>JPG/PNG/WebP, 5 Mo max. Enregistrée à la sauvegarde.</span>
+                <span style={{ fontSize: '11px', color: '#B8B2A8' }}>JPG/PNG/WebP, 5 Mo max.</span>
               </div>
             </div>
 
@@ -266,7 +265,6 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
                       <Field label="Échéance / fin travaux"><input style={input} value={editing.completion ?? ''} onChange={(e) => set({ completion: e.target.value })} placeholder="ex. T4 2026" /></Field>
                       <Field label="CA prévu (an 2)"><input style={input} value={editing.revenue ?? ''} onChange={(e) => set({ revenue: e.target.value })} placeholder="ex. 640 k€" /></Field>
                       <Field label="Investissement"><input style={input} value={editing.investment ?? ''} onChange={(e) => set({ investment: e.target.value })} placeholder="ex. 220 k€" /></Field>
-                      {editing.id != null && <p style={{ gridColumn: '1 / -1', fontSize: '11px', color: '#B8B2A8', margin: 0, lineHeight: 1.5 }}>Pas encore de dossier d'implantation relié : enregistrez, il sera créé — ces quatre champs seront alors gérés dans l'écran Implantations.</p>}
                     </>
                   )
                 }
@@ -296,9 +294,6 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
                         </div>
                       ))}
                     </div>
-                    <div style={{ fontSize: '10.5px', color: '#B8B2A8', marginTop: 9, lineHeight: 1.5 }}>
-                      Gérés dans le dossier d'implantation — la page franchise est resynchronisée à chaque sauvegarde/publication du dossier. Plus de double saisie ici.
-                    </div>
                   </div>
                 )
               })()}
@@ -314,19 +309,16 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
                   setLocBusy(false)
                   if (!p) { setLocMsg({ ok: false, t: 'Introuvable : vérifiez le code postal (ou la ville).' }); return }
                   setEditing((e) => e && { ...e, lat: p.lat, lng: p.lng })
-                  setLocMsg({ ok: true, t: `Situé : ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)} — enregistrez pour le garder.` })
+                  setLocMsg({ ok: true, t: `Situé : ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)} — à enregistrer.` })
                 }}
                 style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: locBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: locBusy ? 0.6 : 1 }}>
                 {locBusy ? 'Localisation…' : '📍 Localiser par le code postal'}
               </button>
               {locMsg && <span style={{ fontSize: '12px', fontWeight: 500, color: locMsg.ok ? '#1A6629' : '#9B2C2C' }}>{locMsg.t}</span>}
-            </div>
-            <p style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 0 0', lineHeight: 1.5 }}>
-              « 📍 Localiser par le code postal » remplit la latitude et la longitude (sans clé Google) ; la recherche d'adresse Google ci-dessus le fait aussi quand une clé est configurée. L'emplacement apparaît alors sur la « Carte des emplacements » et sur celle de la page franchise. Vous pouvez aussi les saisir à la main.
               {editing.lat != null && editing.lng != null && (
-                <> <a href={`https://www.google.com/maps/search/?api=1&query=${editing.lat},${editing.lng}`} target="_blank" rel="noreferrer" style={{ color: ACCENT, fontWeight: 600 }}>Voir sur Google Maps ↗</a></>
+                <a href={`https://www.google.com/maps/search/?api=1&query=${editing.lat},${editing.lng}`} target="_blank" rel="noreferrer" style={{ fontSize: '12px', color: ACCENT, fontWeight: 600 }}>Voir sur Google Maps ↗</a>
               )}
-            </p>
+            </div>
 
             {/* Études de marché (PDF) attachées à l'emplacement */}
             <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', margin: '18px 0 0', paddingTop: 16 }}>
@@ -335,7 +327,6 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
                 <MarketFile title="Pré-étude de marché" url={editing.marketPre} pending={preFile} onPick={setPreFile} onClear={() => clearMarket('pre')} />
                 <MarketFile title="Étude de marché complète" url={editing.marketFull} pending={fullFile} onPick={setFullFile} onClear={() => clearMarket('full')} />
               </div>
-              {!editing.id && (preFile || fullFile) && <p style={{ fontSize: '11px', color: '#B8B2A8', margin: '8px 0 0' }}>Les études seront jointes à l'enregistrement de l'emplacement.</p>}
             </div>
 
             <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>

@@ -148,7 +148,7 @@ export default function ApercuQuestionnaire({ formId, lang, prenom }: { formId: 
   return (
     <div>
       <div style={{ fontSize: '11.5px', color: MUT, marginBottom: 6, lineHeight: 1.5 }}>
-        Questionnaire <b style={{ color: '#5C5950' }}>« {form.name} »</b> — tel qu'il s'ouvre depuis le lien de l'e-mail, en <b style={{ color: '#5C5950' }}>{NOM_LANGUE[lang]}</b>
+        Questionnaire <b style={{ color: '#5C5950' }}>« {form.name} »</b> — en <b style={{ color: '#5C5950' }}>{NOM_LANGUE[lang]}</b>
         {lang !== 'fr' && (manquants.length === 0
           ? <span style={{ color: '#1A6629', fontWeight: 600 }}> · ✓ tout est traduit</span>
           : <span style={{ color: '#8A5A12', fontWeight: 600 }}> · {manquants.length} texte{manquants.length > 1 ? 's' : ''} encore en français (surligné{manquants.length > 1 ? 's' : ''})</span>)}

@@ -18,7 +18,8 @@
  * même chose par trois chemins différents, et l'arrêt s'y perdait.
  */
 import { useEffect, useState } from 'react'
-import type { Candidate, Stage, Phase, JalonType } from './data'
+import type { Candidate, Stage, Phase, JalonType, Formule } from './data'
+import ChoixFormule from './ChoixFormule'
 import { bouge, clamp, isSuccessClosure, dateEtape, jjmm } from './data'
 import { ParcoursLigne } from './ParcoursLigne'
 
@@ -89,7 +90,7 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
-  onEncore, onRamener, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
+  onEncore, onRamener, onFormule, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
   retenir = null, qui, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false,
 }: {
   /** Rendue dans le volet de droite de l'écran Candidats (refonte « visuel 3 »)
@@ -121,6 +122,8 @@ export function FicheCandidat({
   onEncore: () => void
   /** Ramener le dossier à une étape antérieure (index) — confirmation et note au fil côté parent. */
   onRamener?: (idx: number) => void
+  /** La formule franchisé choisie (1 · 2 · 3) ou retirée (null) — enregistrée et notée au fil côté parent. */
+  onFormule?: (f: Formule | null) => void
   /** Arrêter le parcours : ouvre LA fenêtre d'arrêt (motif, note, e-mail au candidat). */
   onStop: () => void
   /** Dernière étape franchie : clôturer le dossier comme abouti. */
@@ -309,6 +312,8 @@ export function FicheCandidat({
                 style={{ flex: '0 1 auto', minWidth: 0, maxWidth: 340, fontSize: '11.5px', fontWeight: 700, color: c.zone ? ACCENT : '#8A847C', background: c.zone ? '#F9EEF0' : '#F4F1EC', border: '1px solid ' + (c.zone ? 'rgba(141,29,44,.22)' : 'rgba(35,34,32,.12)'), borderRadius: 6, padding: '3px 9px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 📍 Lieu souhaité : {c.zone || 'à définir'}
               </span>
+              {/* La formule pour devenir franchisé : le choix et son explication (pas de chiffres). */}
+              <span style={{ flex: '0 0 auto' }}><ChoixFormule valeur={c.formule} onChange={(f) => onFormule?.(f)} desactive={!onFormule} /></span>
               {c.leadStatus && !clos && (
                 <span title="Statut du dossier — se change par « Arrêter le parcours » → « Le garder autrement »."
                   style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 700, color: AMBRE, background: '#FBF6EC', border: '1px solid rgba(138,98,21,.22)', borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>
@@ -330,14 +335,9 @@ export function FicheCandidat({
           <div style={{ flex: 1, minWidth: 0 }}>
             <ParcoursLigne c={c} stages={stages} phases={phases} nomsPhases="toutes" onEtape={onVue ? (i) => onVue(i === ici ? null : i) : undefined} actif={vue}
               dates={(i) => (i < ici || (clos && abouti)) ? jjmm(dateEtape(c, i)) : (i === ici && !clos ? 'en cours' : '')} />
-            {/* Les étapes franchies étaient cliquables depuis toujours, mais
-                rien ne le disait : l'info-bulle ne se découvre qu'en passant
-                dessus, donc jamais. On l'écrit. */}
-            {onVue && !consultation && !clos && (
-              <p style={{ margin: '7px 0 0', fontSize: '11px', color: '#8A847C' }}>
-                Cliquez une étape pour la consulter : ses pièces, ses questionnaires, et son e-mail à (r)envoyer.
-              </p>
-            )}
+            {/* Chaque étape est cliquable (info-bulle « Voir l'étape n ») : la
+                phrase d'aide qui le disait sous le rail a été retirée (client,
+                oct. 2026 : affiner l'UX). */}
           </div>
           <div style={{ flex: '0 0 auto', fontSize: '12.5px', maxWidth: 300, textAlign: 'right' }}>
             {clos
@@ -402,8 +402,7 @@ export function FicheCandidat({
                 </>
               ) : (
                 <>
-              <b style={{ fontWeight: 600 }}>Rien de prévu</b>
-              <div style={{ color: '#8A847C', marginTop: 3, lineHeight: 1.5 }}>Ce dossier ne reviendra pas de lui-même.</div>
+              <b style={{ fontWeight: 600 }} title="Sans rappel, ce dossier ne reviendra pas de lui-même.">Rien de prévu</b>
               {panneauAppel}
               {/* Poser un rappel fermait la fiche pour ouvrir l'ancienne
                   modale. Deux champs suffisent : quand, et pourquoi. */}
@@ -615,9 +614,6 @@ export function FicheCandidat({
                             )}
                         </div>
                       ))}
-                      <div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 12, lineHeight: 1.6 }}>
-                        Documents attendus à l'étape {ici + 1} « {etape?.name ?? ''} ». Les étapes suivantes en demanderont d'autres.
-                      </div>
                       <BlocModeles modeles={modeles} onGenerer={onGenerer} busy={busy} />
                     </>
                   )
@@ -756,7 +752,7 @@ export function FicheCandidat({
                   {bloque
                     || (manquants > 0
                       ? `${manquants} document${manquants > 1 ? 's' : ''} encore attendu${manquants > 1 ? 's' : ''}.`
-                      : suivante ? "L'e-mail de l'étape suivante vous sera proposé à la relecture." : '')}
+                      : '')}
                 </span>
                 {/* Arrêter : toujours présent, toujours à droite, jamais caché
                     derrière un autre écran. */}
@@ -850,7 +846,7 @@ function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, 
         <div style={{ padding: '10px 12px', borderBottom: cases.length ? '1px solid ' + BD : undefined, background: delai.restant != null && delai.restant <= 0 ? '#F4FAF5' : '#FFF8EC' }}>
           <div style={{ fontSize: '12px', fontWeight: 700, color: '#232220' }}>⏳ {delai.regle}</div>
           {delai.restant == null ? (
-            <div style={{ fontSize: '11.5px', color: '#9B2C2C', marginTop: 4, lineHeight: 1.45 }}>Date de départ inconnue (dossier d'avant) : saisissez-la pour pouvoir valider.</div>
+            <div style={{ fontSize: '11.5px', color: '#9B2C2C', marginTop: 4, lineHeight: 1.45 }}>Date de départ inconnue : à saisir pour valider.</div>
           ) : (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '11.5px', marginTop: 4 }}>
@@ -927,7 +923,7 @@ function BlocModeles({ modeles, onGenerer, busy }: { modeles: ModeleDoc[]; onGen
             <span>📄</span>
             <span style={{ flex: 1, minWidth: 120 }}>
               <span style={{ fontWeight: 600, fontSize: '13px' }}>{m.nom}</span>
-              {m.auto && <span style={{ display: 'block', fontSize: '11.5px', color: VERT, marginTop: 2 }}>Généré et joint automatiquement à la validation de l'étape.</span>}
+              {m.auto && <span style={{ display: 'block', fontSize: '11.5px', color: VERT, marginTop: 2 }}>Joint automatiquement à la validation</span>}
             </span>
             <button disabled={busy} onClick={() => onGenerer(m.id, false)}
               style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>Générer</button>

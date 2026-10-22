@@ -222,7 +222,6 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
         </div>
         <div style={{ fontSize: '12px', color: '#8A847C', marginBottom: 14, lineHeight: 1.6 }}>
           <b>{avecMail.length}</b> ont une adresse e-mail · <b>{avecTel.length}</b> ont un mobile.
-          Chaque envoi est personnalisé et tracé dans le fil du candidat.
         </div>
 
         <div style={{ display: 'inline-flex', gap: 4, background: '#F1ECE4', borderRadius: 11, padding: 3, marginBottom: 4 }}>
@@ -264,7 +263,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
                   const on = coches.has(cleDest(c))
                   const joignable = !!contact(c)
                   return (
-                    <label key={cleDest(c)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', cursor: 'pointer', opacity: on ? 1 : 0.55 }}>
+                    <label key={cleDest(c)} title={c.closed ? 'Dossier arrêté : décoché d’office' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', cursor: 'pointer', opacity: on ? 1 : 0.55 }}>
                       <input type="checkbox" checked={on} onChange={() => basculer(c)} style={{ flex: '0 0 auto', width: 16, height: 16, margin: 0, accentColor: ACCENT }} />
                       <span style={{ flex: '1 1 0', minWidth: 0, fontSize: '13px', fontWeight: 600, color: '#232220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
                       <span title={contact(c) || undefined} style={{ ...col, width: 200, fontSize: '12px', color: joignable ? '#5C5950' : '#B8B2A8' }}>{contact(c) || (canal === 'email' ? 'pas d’adresse e-mail' : 'pas de mobile')}</span>
@@ -277,9 +276,6 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
                 })}
                 {montres.length === 0 && <div style={{ padding: '10px 12px', fontSize: '12px', color: '#B8B2A8' }}>Personne ne correspond à « {chercheDest} ».</div>}
               </div>
-              {liste.some((c) => c.closed) && (
-                <div style={{ padding: '7px 12px', borderTop: '1px solid rgba(35,34,32,.07)', fontSize: '11px', color: '#B8B2A8' }}>Les dossiers arrêtés sont décochés d’office — cochez-les pour les inclure.</div>
-              )}
             </div>
           )
         })()}
@@ -301,7 +297,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
           const nl = autres.filter((c) => c.lang === 'nl').length, en = autres.filter((c) => c.lang === 'en').length
           return (
             <div style={{ fontSize: '11.5px', color: '#2E5E8C', background: '#EEF3FA', border: '1px solid rgba(46,94,140,.22)', borderRadius: 10, padding: '8px 12px', marginTop: 8, lineHeight: 1.5 }}>
-              Écrivez en français : {[nl ? `${nl} destinataire${nl > 1 ? 's' : ''} le recevr${nl > 1 ? 'ont' : 'a'} en néerlandais` : '', en ? `${en} en anglais` : ''].filter(Boolean).join(', ')} — traduit automatiquement, une fois par langue, variables {'{prenom}'} {'{lieu}'} conservées.
+              {[nl ? `${nl} destinataire${nl > 1 ? 's' : ''} le recevr${nl > 1 ? 'ont' : 'a'} en néerlandais` : '', en ? `${en} en anglais` : ''].filter(Boolean).join(', ')} — traduit automatiquement depuis le français.
             </div>
           )
         })()}
@@ -319,7 +315,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
           )}
         </div>
         {modelesDuCanal.length === 0 && (
-          <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6 }}>Aucun modèle {canal === 'email' ? 'd’e-mail' : 'de SMS'} enregistré — écrivez le vôtre et gardez-le avec « ☆ Enregistrer comme modèle ».</div>
+          <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6 }}>Aucun modèle {canal === 'email' ? 'd’e-mail' : 'de SMS'} enregistré.</div>
         )}
 
         {canal === 'email' ? (
@@ -328,11 +324,9 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
             <input value={sujet} onChange={(e) => setSujet(e.target.value)} style={{ ...champ, fontWeight: 600 }} placeholder="Une nouvelle boutique ouvre près de chez vous" />
             <label style={lbl}>Message</label>
             <textarea ref={corpsRef} value={corps} onChange={(e) => setCorps(e.target.value)} rows={9}
+              title="Le message part dans l’habillage HTML de la marque. Une ligne qui n’est qu’une adresse devient un bouton."
               style={{ ...champ, lineHeight: 1.6, resize: 'vertical' }}
               placeholder={"Bonjour {prenom},\n\nNous ouvrons un Atelier By à {lieu}…\n\nL'équipe L'Atelier By"} />
-            <div style={{ fontSize: '11px', color: '#B8B2A8', margin: '7px 2px 0', lineHeight: 1.5 }}>
-              Le message part dans l’habillage HTML de la marque. Une ligne qui n’est qu’une adresse devient un bouton.
-            </div>
           </>
         ) : (
           <>
@@ -346,7 +340,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
             </div>
             {sms.unicode && (
               <div style={{ borderLeft: '3px solid #E38A3C', background: '#FBF8F3', padding: '9px 13px', fontSize: '11.5px', lineHeight: 1.55, color: '#5C5950', marginTop: 8 }}>
-                <b>Un accent a été détecté.</b> La limite passe de 160 à {sms.limite} caractères par SMS — le coût double souvent. Écrire « seance d’info a Namur » sans accent tient en un seul message.
+                <b>Un accent a été détecté.</b> La limite passe de 160 à {sms.limite} caractères par SMS — le coût double souvent.
               </div>
             )}
           </>
@@ -354,7 +348,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
 
         {/* Variables : cliquables, insérées au curseur. */}
         <div style={{ marginTop: 10 }}>
-          <div style={{ fontSize: '11px', color: '#B8B2A8', marginBottom: 6 }}>Variables — cliquez pour insérer au curseur :</div>
+          <div title="Insérée au curseur" style={{ fontSize: '11px', color: '#B8B2A8', marginBottom: 6 }}>Variables</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {(canal === 'email'
               ? [['prenom', 'Prénom du candidat'], ['nom', 'Nom complet'], ['email', 'Son adresse e-mail'], ['lieu', 'Emplacement visé, tel qu’il est sur sa fiche'], ['ville', 'Ville de l’emplacement (« Hannut »)'], ['formulaire', 'Lien vers le questionnaire choisi ci-dessous — propre à chaque destinataire']]
@@ -368,7 +362,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
 
         {pieces && canal === 'sms' && (
           <div style={{ fontSize: '11.5px', color: '#8A6215', background: '#FBF6EC', border: '1px solid #EAD9B8', borderRadius: 10, padding: '8px 12px', marginTop: 12, lineHeight: 1.5 }}>
-            Les fichiers ne partent pas par SMS — repassez sur l’onglet E-mail pour les joindre.
+            Les fichiers ne partent pas par SMS.
           </div>
         )}
         {pieces && canal === 'email' && (
@@ -395,12 +389,12 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
             </div>
             {piecesJointes.some(verrouille) && (
               <div style={{ fontSize: '11.5px', color: '#5C5950', marginTop: 6, lineHeight: 1.5 }}>
-                🔒 Un plan (ou un fichier « après signature ») ne part qu’aux candidats dont l’étape « Signature » est validée ; les autres reçoivent le message sans lui.
+                🔒 Plans et fichiers « après signature » : seulement aux candidats qui ont signé ; les autres reçoivent le message sans eux.
               </div>
             )}
             {tropLourd && (
               <div style={{ fontSize: '11.5px', color: '#9B2C2C', background: '#FBEEEF', border: '1px solid rgba(155,44,44,.25)', borderRadius: 10, padding: '8px 12px', marginTop: 8, lineHeight: 1.5 }}>
-                <b>{(poidsPj / 1048576).toFixed(1).replace('.', ',')} Mo de pièces jointes</b> : la limite d’un e-mail est de 18 Mo. Décochez un fichier lourd et rendez-le plutôt visible dans l’espace candidat (« Visible par » dans Fichiers).
+                <b>{(poidsPj / 1048576).toFixed(1).replace('.', ',')} Mo de pièces jointes</b> : limite de 18 Mo par e-mail. Décochez un fichier lourd (à rendre visible dans l’espace candidat : « Visible par » dans Fichiers).
               </div>
             )}
           </>
@@ -411,15 +405,12 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
                 unique partagé enregistrerait toutes les réponses sur la même
                 personne. */}
             <label style={lbl}>Joindre un questionnaire</label>
-            <select value={formId} onChange={(e) => setFormId(e.target.value === '' ? '' : Number(e.target.value))} style={{ ...champ, appearance: 'auto', cursor: 'pointer' }}>
+            <select value={formId} onChange={(e) => setFormId(e.target.value === '' ? '' : Number(e.target.value))}
+              title="Chaque candidat reçoit son propre lien, valable 60 jours. {formulaire} dans le message choisit où il apparaît — sinon il est ajouté en bouton, en pied."
+              style={{ ...champ, appearance: 'auto', cursor: 'pointer' }}>
               <option value="">— aucun —</option>
               {forms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
             </select>
-            {formId !== '' && (
-              <div style={{ fontSize: '11.5px', color: '#5C5950', marginTop: 6, lineHeight: 1.5 }}>
-                Chaque candidat reçoit <b>son propre lien</b>, valable 60 jours. Placez <code style={{ fontFamily: 'ui-monospace,monospace' }}>{'{formulaire}'}</code> dans le message pour choisir où il apparaît — sinon il est ajouté en bouton, en pied.
-              </div>
-            )}
 
             <label style={lbl}>
               Joindre un document {docsChoisis.length > 0 && <span style={{ color: ACCENT, fontWeight: 600 }}>· {docsChoisis.length} sur 5</span>}

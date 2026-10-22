@@ -8,6 +8,20 @@
   jamais accolé à un texte de longueur variable — les badges doivent rester alignés
   verticalement d'une ligne à l'autre. Voir les colonnes existantes (badge de
   fraîcheur, pastilles micro-modules, badge d'étape x/y) dans `app/crm/web/src/App.tsx`.
+- **Pas de textes d'aide à l'écran** (client, oct. 2026 : « Cliquez une étape
+  pour la consulter : ses pièces… — retirer tous ces genres de textes pour
+  affiner l'UX, dans tout le CRM ») : plus de phrases « mode d'emploi »
+  (« Cliquez… », « Choisissez… », « Chaque envoi est journalisé… »), ni de
+  paragraphes gris d'introduction sous les titres d'écran, de bloc ou de
+  modale, ni de longs sous-titres sous les options. Une explication utile va
+  dans un `title=` (info-bulle) sur le titre, le libellé ou le bouton concerné.
+  RESTENT à l'écran : les alertes et erreurs qui disent un état réel avec leur
+  remède (⚠, e-mail non connecté, traduction manquante, raison d'un bouton
+  grisé, plans réservés aux signés), les données, les états vides courts, les
+  pas à pas chez un fournisseur externe (Meta, SMSAPI, cron), les panneaux
+  d'aide ouverts À LA DEMANDE (« ? », « i ») et l'écran Aide. Le contenu
+  imprimé ou envoyé (dossier d'implantation, e-mails, questionnaires) n'est pas
+  concerné. Ne pas en remettre.
 
 ## Badges de fraîcheur (pipeline + localisation)
 
@@ -105,6 +119,24 @@
 - Aller-retour : `oppId` dans `read_state`/`write_state`. **Clé absente =
   rattachement conservé** (un navigateur qui ignore le champ ne doit rien
   effacer) ; `null` explicite = effacement volontaire.
+
+## Formule franchisé (1 · 2 · 3) sur la fiche
+
+- Document d'entretien du client (oct. 2026, « Devenir franchisé : choisir sa
+  formule », FR/NL) ; quatre maquettes, choix client : « seulement le choix de
+  formule avec une explication, c'est tout, pas plus de chiffres ». Les montants
+  restent dans le document d'entretien, JAMAIS dans le CRM.
+- `crm_candidates.formule` (TINYINT NULL, auto-migration) : 1 « J'ai l'apport
+  et le crédit » (référence) · 2 « Pas d'apport, mais je prends le crédit » ·
+  3 « Je n'ai rien » (locataire-gérant) ; NULL = pas encore choisie.
+  Aller-retour `formule` dans `read_state`/`write_state` : **clé absente =
+  conservée**.
+- Textes : `FORMULES` (`data.ts` : titre, nom, explication sans montant,
+  couleur). Écran : `ChoixFormule.tsx`, pastille à la couleur de la formule
+  dans l'en-tête de la fiche, à côté du lieu souhaité (« Formule ? » sinon) ;
+  un clic ouvre les trois formules avec leur explication, « Retirer la
+  formule ». `choisirFormule` (`App.tsx`) l'enregistre et pose une note au fil
+  (étiquette « Formule » : la nouvelle, l'ancienne, qui).
 
 ## Une seule surface pour le parcours : la fiche candidat
 
@@ -496,8 +528,7 @@
   📝 / 💬, même « ✉ Écrire aux N »), tous emplacements confondus — le lieu
   reste en sous-titre de chaque ligne ; le filtre Lieu et le tri valent
   toujours. Prop `rangement` de `ListeParcours`, choix retenu sur le poste
-  (`localStorage` `atelierby.crm.parcoursRangement`) ; la phrase sous le titre
-  le dit.
+  (`localStorage` `atelierby.crm.parcoursRangement`).
   **« À traiter » n'a pas de sections** : c'est une file, l'ordre des motifs
   passe avant le lieu. Le Parcours est plus large que les autres écrans
   (`LARGEUR_PARCOURS` = 1240 px, en-tête compris) depuis la colonne « 1er

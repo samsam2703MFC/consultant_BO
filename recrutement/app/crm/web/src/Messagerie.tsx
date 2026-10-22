@@ -251,11 +251,6 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
         <div>
           <p style={eyebrow}>Communication</p>
           <h1 style={h1}>Messagerie</h1>
-          <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#8A847C', margin: '8px 0 0', maxWidth: '58ch' }}>
-            L'historique des échanges avec chaque prospect. {smtpConfigured
-              ? 'Les e-mails sont envoyés directement depuis le CRM.'
-              : 'Connectez votre e-mail pour envoyer directement depuis le CRM.'}
-          </p>
         </div>
         <div className="crm-msg-actions" style={{ display: 'flex', gap: 9, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, color: smtpConfigured ? '#1A6629' : '#B8B2A8' }}>
@@ -340,7 +335,6 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
                 ) : rows.length === 0 ? (
                   <div style={{ textAlign: 'center', color: '#8A847C', padding: '46px 10px' }}>
                     <div style={{ fontSize: '15px', fontWeight: 500, color: '#5C5950' }}>{search ? 'Aucun résultat' : 'Aucun message dans ce dossier'}</div>
-                    <div style={{ fontSize: '13px', marginTop: 6 }}>{search ? 'Essayez un autre terme.' : '« Nouveau message » pour écrire, ou choisissez un autre dossier.'}</div>
                   </div>
                 ) : (
                   rows.map((m) => (
@@ -377,7 +371,7 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
           <div className="crm-mail-thread-scroll" style={{ maxHeight: 520, overflowY: 'auto', padding: '12px 12px 8px', display: 'flex', flexDirection: 'column', gap: 8 }}>
             {ctxProspect === null ? (
               <div style={{ fontSize: '12.5px', color: '#B8B2A8', textAlign: 'center', padding: '34px 8px', lineHeight: 1.6 }}>
-                Ouvrez un message ou choisissez un prospect :<br />sa conversation complète s'affiche ici.
+                Aucune conversation ouverte.
               </div>
             ) : threadMsgs.length === 0 ? (
               <div style={{ fontSize: '12.5px', color: '#B8B2A8', textAlign: 'center', padding: '34px 8px' }}>Aucun échange pour l'instant.</div>
@@ -614,7 +608,7 @@ function InlineComposer({ prefill, candidates, smtpConfigured, onClose, onSent }
       </div>
       {!smtpConfigured && (
         <div style={{ fontSize: '11.5px', color: '#8A847C', background: '#F9F8F5', borderTop: '1px solid rgba(35,34,32,.08)', padding: '8px 16px' }}>
-          E-mail non connecté : enregistré comme brouillon. Configurez l'envoi dans Paramètres → Intégrations → E-mail.
+          E-mail non connecté : enregistré comme brouillon (Paramètres → Intégrations → E-mail).
         </div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderTop: '1px solid rgba(35,34,32,.08)' }}>
@@ -697,7 +691,7 @@ function ComposeWin({ prefill, candidates, smtpConfigured, onClose, onSent }: {
           <textarea ref={bodyRef} style={{ ...bare, minHeight: 150, resize: 'vertical', borderBottom: 'none' }} value={body} onChange={(e) => setBody(e.target.value)} placeholder={channel === 'note' ? 'Note interne (non envoyée)…' : 'Votre message…'} />
           {channel === 'email' && direction === 'sortant' && !smtpConfigured && (
             <div style={{ fontSize: '11.5px', color: '#8A847C', background: '#F9F8F5', borderTop: '1px solid rgba(35,34,32,.08)', padding: '8px 14px' }}>
-              E-mail non connecté : enregistré comme brouillon. Configurez l'envoi dans Paramètres → Intégrations → E-mail.
+              E-mail non connecté : enregistré comme brouillon (Paramètres → Intégrations → E-mail).
             </div>
           )}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderTop: '1px solid rgba(35,34,32,.08)' }}>

@@ -76,10 +76,6 @@ export default function SlotsBlock({ settings, onSaved }: { settings: AiSettings
   return (
     <div style={{ background: '#FCFBF8', border: '1px solid rgba(35,34,32,.08)', borderRadius: 14, padding: '18px 20px', marginBottom: 18, fontFamily: FONT }}>
       <div style={{ fontSize: '15px', fontWeight: 600, color: '#232220' }}>Créneaux de rendez-vous</div>
-      <div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 3, lineHeight: 1.55, maxWidth: '68ch' }}>
-        Les heures qu'un candidat peut retenir depuis une question de type <b>Rendez-vous</b>.
-        Un créneau se bloque dès qu'il est pris : deux candidats ne peuvent pas réserver la même heure.
-      </div>
 
       {/* ---- Générateur ---- */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginTop: 16 }}>
@@ -136,7 +132,7 @@ export default function SlotsBlock({ settings, onSaved }: { settings: AiSettings
         </div>
         {slots.length === 0 && (
           <div style={{ fontSize: '12.5px', color: '#8A847C' }}>
-            Aucun créneau ouvert — une question « Rendez-vous » n'aurait rien à proposer.
+            Aucun créneau ouvert.
           </div>
         )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 320, overflowY: 'auto' }}>
@@ -216,11 +212,11 @@ function ConfirmChannels({ settings, onSaved }: { settings: AiSettings; onSaved:
     <div style={{ marginTop: 20, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 16 }}>
       <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220' }}>Confirmation au candidat</div>
       <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 3, marginBottom: 12, lineHeight: 1.5 }}>
-        Envoyée dès qu'un créneau est retenu. Variables : <b>{'{prenom}'}</b>, <b>{'{nom}'}</b>, <b>{'{date}'}</b>, <b>{'{lieu}'}</b>.
+        Variables : <b>{'{prenom}'}</b>, <b>{'{nom}'}</b>, <b>{'{date}'}</b>, <b>{'{lieu}'}</b>.
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {check(mail, setMail, 'E-mail', "Avec le rendez-vous en pièce jointe (.ics) : un clic et il est dans son agenda.")}
-        {check(sms, setSms, 'SMS', 'Par SMSAPI, au numéro de la fiche candidat.')}
+        {check(mail, setMail, 'E-mail (+ invitation .ics)')}
+        {check(sms, setSms, 'SMS')}
       </div>
 
       {mail && (

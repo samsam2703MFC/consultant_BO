@@ -83,7 +83,6 @@ export function VueLieux(p: {
           </div>
           <input value={p.cherche} onChange={(e) => p.onCherche(e.target.value)} placeholder="🔍 Un lieu, un candidat…" aria-label="Chercher un lieu"
             style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.16)', borderRadius: 9, padding: '6px 9px', fontSize: '12.5px', fontFamily: 'inherit', background: '#FAF8F5' }} />
-          <div style={{ fontSize: '11px', color: MUT, marginTop: 8 }}>Classées par leur candidat le plus avancé.</div>
         </div>
         <div className="crm-vliste-corps">
           {liste.length === 0 && <div style={{ padding: 18, fontSize: '12.5px', color: MUT }}>Aucun lieu ne correspond.</div>}
@@ -112,7 +111,7 @@ export function VueLieux(p: {
         </div>
       </section>
       <section className="crm-vdetail">
-        {L ? <DetailLieu L={L} p={p} /> : <div style={{ padding: 24, fontSize: '13px', color: MUT }}>Choisissez un lieu dans la liste.</div>}
+        {L ? <DetailLieu L={L} p={p} /> : <div style={{ padding: 24, fontSize: '13px', color: MUT }}>Aucun lieu sélectionné.</div>}
       </section>
     </div>
   )
@@ -138,7 +137,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
     gestes.push({ texte: <>Faire passer <b>{best.c.name}</b>, le plus avancé, à l'étape {bestI + 2} « {p.stages[bestI + 1]?.name} »</>, bouton: 'Ouvrir', onClick: () => p.onOuvrirCandidat(best.idx), urgent: false })
   }
   if (dormants.length) {
-    gestes.push({ texte: <>Relancer les <b>{dormants.length} dossier{dormants.length > 1 ? 's' : ''} dormant{dormants.length > 1 ? 's' : ''}</b> (aucun mouvement depuis 30 jours)</>, bouton: `✉ ${dormants.length}`, onClick: () => p.onEcrire(`${L.label} — dormants`, dormants.map((d) => d.c)), urgent: false })
+    gestes.push({ texte: <>Relancer les <b>{dormants.length} dossier{dormants.length > 1 ? 's' : ''} dormant{dormants.length > 1 ? 's' : ''}</b></>, bouton: `✉ ${dormants.length}`, onClick: () => p.onEcrire(`${L.label} — dormants`, dormants.map((d) => d.c)), urgent: false })
   }
   if (!L.sansLieu && !L.ouverts.length && !o?.assignedCandidateId) {
     gestes.push({ texte: <>Aucun candidat en cours : lancer ou relier une <b>campagne Facebook</b> à ce lieu</>, bouton: 'Campagnes', onClick: p.onCampagnes, urgent: false })
@@ -146,11 +145,11 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
   if (o && !o.archived) {
     if (!o.marketPre) gestes.push({ texte: <>Déposer la <b>pré-étude de marché</b></>, bouton: 'Gérer', onClick: p.onGerer, urgent: false })
     // L'étude complète part avec le DIP : à préparer dès qu'un candidat approche du contrat.
-    if (!o.marketFull && bestI >= 4) gestes.push({ texte: <><b>Étude de marché complète</b> à préparer : elle part avec le DIP</>, bouton: 'Gérer', onClick: p.onGerer, urgent: true })
-    if (!L.implantation && bestI >= 5) gestes.push({ texte: <>Ouvrir le <b>dossier d'implantation</b> (budget, plan de financement)</>, bouton: 'Implantations', onClick: () => p.onImplantation(''), urgent: false })
+    if (!o.marketFull && bestI >= 4) gestes.push({ texte: <><b>Étude de marché complète</b> à préparer</>, bouton: 'Gérer', onClick: p.onGerer, urgent: true })
+    if (!L.implantation && bestI >= 5) gestes.push({ texte: <>Ouvrir le <b>dossier d'implantation</b></>, bouton: 'Implantations', onClick: () => p.onImplantation(''), urgent: false })
     if (!campActives.length && L.ouverts.length < 3) gestes.push({ texte: <>Peu de candidats et <b>aucune campagne active</b> sur ce lieu</>, bouton: 'Campagnes', onClick: p.onCampagnes, urgent: false })
   }
-  if (!o && !L.sansLieu) gestes.push({ texte: <>« {L.label} » n'est pas un emplacement du CRM : le <b>créer</b> pour le suivre (carte, études, page franchise)</>, bouton: 'Gérer', onClick: p.onGerer, urgent: false })
+  if (!o && !L.sansLieu) gestes.push({ texte: <>« {L.label} » n'est pas un emplacement du CRM : le <b>créer</b></>, bouton: 'Gérer', onClick: p.onGerer, urgent: false })
 
   const carte: React.CSSProperties = { background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 14, padding: '14px 16px' }
   const kick: React.CSSProperties = { fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 700, margin: '0 0 8px' }
@@ -169,7 +168,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
           <h2 style={{ margin: 0, fontSize: 22 }}>{L.label}</h2>
           <div style={{ fontSize: '12.5px', color: MUT, marginTop: 3 }}>
             {o ? [STATUT[o.kind] ?? o.kind, o.postalCode, o.assignedName ? `★ attribué à ${o.assignedName}` : '', campActives.length ? `campagne ${campActives.map((c) => `« ${c.name} »`).join(', ')}` : ''].filter(Boolean).join(' · ')
-              : L.sansLieu ? "Dossiers dont l'emplacement n'est pas encore choisi" : 'Lieu saisi sur les fiches'}
+              : L.sansLieu ? 'Emplacement pas encore choisi' : 'Lieu saisi sur les fiches'}
           </div>
         </div>
         {L.ouverts.length > 0 && <button type="button" onClick={() => p.onEcrire(L.label, L.ouverts.map((l) => l.c))} style={bouton}>✉ Écrire aux {L.ouverts.length}</button>}
@@ -195,7 +194,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
               <button type="button" onClick={g.onClick} style={{ flex: '0 0 auto', border: g.urgent ? 'none' : `1px solid ${ACCENT}`, background: g.urgent ? ACCENT : '#fff', color: g.urgent ? '#fff' : ACCENT, borderRadius: 999, padding: '4px 11px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{g.bouton}</button>
             </div>
           ))}
-          {gestes.length > 12 && <div style={{ fontSize: '11.5px', color: MUT, marginTop: 6 }}>+ {gestes.length - 12} autres — voir les candidats à côté.</div>}
+          {gestes.length > 12 && <div style={{ fontSize: '11.5px', color: MUT, marginTop: 6 }}>+ {gestes.length - 12} autres</div>}
         </div>
 
         <div className="crm-lieu-droite">
@@ -217,7 +216,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
                 </button>
               )
             })}
-            {L.ouverts.length > 15 && <div style={{ fontSize: '11.5px', color: MUT, marginTop: 6 }}>+ {L.ouverts.length - 15} autres à l'étape 1 ou 2.</div>}
+            {L.ouverts.length > 15 && <div style={{ fontSize: '11.5px', color: MUT, marginTop: 6 }}>+ {L.ouverts.length - 15} autres</div>}
           </div>
 
           {o && (

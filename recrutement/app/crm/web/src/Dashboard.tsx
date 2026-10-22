@@ -55,7 +55,6 @@ export function Indicateurs({ candidates, stages, campaigns = [], ready = true, 
           <div>
             <p style={{ fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, margin: '0 0 10px' }}>Pilotage</p>
             <h1 style={{ fontWeight: 400, fontSize: '32px', lineHeight: 1.1, letterSpacing: '-.02em', margin: 0 }}>Analyse</h1>
-            <p style={{ fontSize: '14px', color: '#8A847C', margin: '8px 0 0' }}>Les six indicateurs du recrutement — cliquez une tuile pour le détail.</p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <select value={period} onChange={(e) => setPeriod(e.target.value)} style={fsel} title="Période">{PERIODS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select>

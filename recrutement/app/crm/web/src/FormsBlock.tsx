@@ -41,7 +41,6 @@ function NotifyBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
     <div style={{ marginTop: 20, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 18 }}>
       <div style={{ fontSize: '13px', fontWeight: 600, color: '#232220' }}>Notification au consultant</div>
       <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 3, lineHeight: 1.5 }}>
-        Envoyée à l'adresse de l'équipe (Paramètres → Formulaire franchise) dès qu'un candidat remplit un questionnaire pour la première fois — jamais au candidat.
         Variables : <b>{'{nom}'}</b>, <b>{'{zone}'}</b>, <b>{'{formulaire}'}</b>, <b>{'{email}'}</b>.
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 10, marginTop: 12 }} className="crm-contacts-grid">
@@ -88,14 +87,10 @@ export default function FormsBlock({ settings, onSaved }: { settings: AiSettings
 
   return (
     <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, padding: '20px 22px' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 20 }}>📝</span>
         <div style={{ flex: 1, minWidth: 220 }}>
           <div style={{ fontSize: '15.5px', fontWeight: 600, color: '#232220' }}>Formulaires du parcours</div>
-          <div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 3, lineHeight: 1.5 }}>
-            Les questions posées au candidat dans son espace. Rattachez un formulaire à une étape depuis
-            <b> Étapes du parcours → micro-module « Questionnaire »</b>.
-          </div>
         </div>
         <button style={primary} onClick={create}>+ Nouveau formulaire</button>
       </div>
@@ -108,7 +103,7 @@ export default function FormsBlock({ settings, onSaved }: { settings: AiSettings
         {loading && <div style={{ fontSize: '13px', color: '#8A847C' }}>Chargement…</div>}
         {!loading && forms.length === 0 && (
           <div style={{ fontSize: '13px', color: '#8A847C', background: '#F9F8F5', border: '1px dashed rgba(35,34,32,.16)', borderRadius: 12, padding: '18px 16px', lineHeight: 1.55 }}>
-            Aucun formulaire. Créez-en un, ajoutez-y vos questions, puis rattachez-le à l'étape de votre choix.
+            Aucun formulaire.
           </div>
         )}
         {forms.map((f) => (
@@ -194,11 +189,8 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ flex: '1 1 260px', minWidth: 0 }}>
                 <div style={{ fontSize: '12.5px', fontWeight: 700 }}>Voir la page du candidat</div>
-                <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, marginTop: 2 }}>
-                  Le lien est nominatif : indiquez l'adresse pour laquelle l'émettre — la vôtre, de préférence.
-                </div>
               </div>
-              <input style={{ ...input, flex: '0 1 240px', background: '#fff' }} type="email" value={testTo}
+              <input style={{ ...input, flex: '0 1 240px', background: '#fff' }} type="email" value={testTo} title="Lien nominatif, émis pour cette adresse"
                 onChange={(e) => setTestTo(e.target.value)} placeholder="votre.adresse@atelierby.be" autoComplete="off" />
               <button style={btn} onClick={async () => {
                 const mail = testTo.trim()
@@ -211,8 +203,7 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
             {testLink && (
               <div style={{ marginTop: 11, borderTop: '1px solid rgba(35,34,32,.1)', paddingTop: 11 }}>
                 <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.5, marginBottom: 8 }}>
-                  Valable 7 jours. Ouvrez-le en <b>fenêtre privée</b> pour voir la page sans votre session.
-                  Les réponses envoyées seront enregistrées pour cette adresse.
+                  Valable 7 jours · les réponses envoyées sont enregistrées pour cette adresse.
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                   <input readOnly value={testLink} onFocus={(e) => e.currentTarget.select()}
@@ -257,7 +248,7 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
                 </div>
                 {hasOptions(f.ftype) && (
                   <div style={{ marginTop: 10 }}>
-                    <label style={label}>{f.ftype === 'dispo' ? 'Moments proposés pour chaque jour' : 'Réponses proposées'} <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(une par ligne{f.ftype === 'dispo' ? ' — l’heure entre parenthèses fixe celle du rappel : « Matin (9 h – 12 h) »' : ''})</span></label>
+                    <label style={label}>{f.ftype === 'dispo' ? 'Moments proposés pour chaque jour' : 'Réponses proposées'} <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(une par ligne{f.ftype === 'dispo' ? ' ; « Matin (9 h – 12 h) » : l’heure fixe le rappel' : ''})</span></label>
                     <textarea style={{ ...input, background: '#fff', minHeight: 74, resize: 'vertical', lineHeight: 1.5 }}
                       value={f.options.join('\n')}
                       onChange={(e) => patch(i, { options: e.target.value.split('\n').map((o) => o.replace(/\r/g, '')) })}
@@ -271,15 +262,9 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
                     croire que la pondération n'existait pas, alors qu'elle
                     attendait simplement un type de réponse fermé. */}
                 {!scorable(f.ftype) && f.ftype !== 'section' && f.ftype !== 'dispo' && (
-                  <div style={{ marginTop: 10, fontSize: '12px', color: '#8A847C', lineHeight: 1.55 }}>
-                    Pas de points sur ce type de réponse. Pour pondérer cette question, choisissez
-                    <b> Choix unique</b>, <b>Choix multiple</b> ou <b>Oui / Non</b> — le texte libre
-                    devrait être interprété pour être noté.
-                  </div>
-                )}
-                {scorable(f.ftype) && scoreOpts(f).length === 0 && (
-                  <div style={{ marginTop: 10, fontSize: '12px', color: '#8A847C', lineHeight: 1.55 }}>
-                    Écrivez d'abord les réponses proposées ci-dessus : les points s'attribuent réponse par réponse.
+                  <div style={{ marginTop: 10, fontSize: '12px', color: '#8A847C', lineHeight: 1.55 }}
+                    title="Pour pondérer : Choix unique, Choix multiple ou Oui / Non">
+                    Pas de points sur ce type de réponse.
                   </div>
                 )}
                 {scorable(f.ftype) && scoreOpts(f).length > 0 && (
@@ -312,27 +297,26 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
               // Choix multiple : toutes les réponses positives peuvent se cumuler.
               return acc + (f.ftype === 'multi' ? vals.filter((v) => v > 0).reduce((a, b) => a + b, 0) : Math.max(...vals))
             }, 0)
-            // Total nul : le panneau reste, mais explique quoi faire. Le masquer
+            // Total nul : le panneau reste (quoi faire : au survol). Le masquer
             // rendait la pondération invisible exactement là où elle manquait.
             if (max === 0) {
               return (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 11, background: '#F9F8F5', border: '1px dashed rgba(35,34,32,.18)', borderRadius: 12, padding: '12px 14px', marginTop: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 11, background: '#F9F8F5', border: '1px dashed rgba(35,34,32,.18)', borderRadius: 12, padding: '12px 14px', marginTop: 12 }}
+                  title="Pour l'activer : une question en Choix unique, Choix multiple ou Oui / Non, avec des points sur ses réponses">
                   <span style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.02em', color: '#B8B2A8' }}>0</span>
                   <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.55 }}>
                     <b style={{ color: '#232220', fontSize: '12.5px' }}>Ce formulaire ne rapporte aucun point</b><br />
-                    Il n'entrera donc pas dans le classement automatique des candidats. Pour l'activer,
-                    passez une question en <b>Choix unique</b>, <b>Choix multiple</b> ou <b>Oui / Non</b>,
-                    puis donnez des points à ses réponses.
+                    Hors classement automatique des candidats.
                   </div>
                 </div>
               )
             }
             return (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 11, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: '12px 14px', marginTop: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 11, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, padding: '12px 14px', marginTop: 12 }}
+                title="Un total plus bas que le seuil A ne produira jamais de candidat A.">
                 <span style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.02em' }}>{max}</span>
                 <div style={{ fontSize: '11.5px', color: '#8A847C', lineHeight: 1.55 }}>
-                  <b style={{ color: '#232220', fontSize: '12.5px' }}>Total maximum de ce formulaire</b><br />
-                  un total plus bas que le seuil A ne produira jamais de candidat A.
+                  <b style={{ color: '#232220', fontSize: '12.5px' }}>Total maximum de ce formulaire</b>
                 </div>
               </div>
             )
@@ -345,7 +329,6 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
               candidat, et la traduction est indexée sur son français. Les
               valeurs restent françaises — seul l'affichage est traduit. */}
           <TraductionsModele contexte="questionnaire"
-            intro="Le candidat lit ce questionnaire dans sa langue (bascule FR · NL · EN). Relisez chaque question, aide et choix — après avoir enregistré le français."
             textes={[
               { label: 'Nom du formulaire', fr: form.name },
               { label: 'Introduction', fr: form.intro, lignes: 2 },

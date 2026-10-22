@@ -364,9 +364,8 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
     return (
       <section style={{ marginTop: 28 }}>
         <SectionTitle />
-        <div style={{ ...panel, fontSize: '13px', color: '#8A847C', lineHeight: 1.6 }}>
-          Aucune campagne n'est rattachée à un magasin. Reliez une campagne à son emplacement dans
-          <b> Paramètres → Paramètres généraux → Campagnes → « Magasins »</b>, et l'analyse géographique apparaîtra ici.
+        <div style={{ ...panel, fontSize: '13px', color: '#8A847C', lineHeight: 1.6 }} title="Paramètres → Paramètres généraux → Campagnes → « Magasins »">
+          Aucune campagne n'est rattachée à un magasin.
         </div>
       </section>
     )
@@ -392,12 +391,12 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
       {data && (<>
         {data.stores.every((st) => st.lat == null) && (
           <div style={{ ...panel, marginBottom: 14, borderColor: 'rgba(155,44,44,.25)', color: RUBY, fontSize: '12.5px' }}>
-            Aucun magasin localisable pour cette campagne — vérifiez les emplacements (adresse, code postal) dans l'onglet Emplacements.
+            Aucun magasin localisable pour cette campagne (adresse ou code postal manquant).
           </div>
         )}
         {data.pending > 0 && (
           <div style={{ ...panel, marginBottom: 14, color: '#6b4420', fontSize: '12.5px' }}>
-            Géocodage en cours… {data.pending} adresse{data.pending > 1 ? 's' : ''} restante{data.pending > 1 ? 's' : ''} — la carte se complète automatiquement.
+            Géocodage en cours… {data.pending} adresse{data.pending > 1 ? 's' : ''} restante{data.pending > 1 ? 's' : ''}.
           </div>
         )}
 
@@ -412,7 +411,7 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
         {/* Carte principale */}
         <div style={{ ...panel, marginBottom: 14 }}>
           {cands.length === 0
-            ? <div style={{ textAlign: 'center', color: '#8A847C', fontSize: '13px', padding: '30px 0' }}>Aucun candidat rattaché à cette campagne — la carte apparaîtra dès le premier candidat relié.</div>
+            ? <div style={{ textAlign: 'center', color: '#8A847C', fontSize: '13px', padding: '30px 0' }}>Aucun candidat rattaché à cette campagne.</div>
             : <CampaignMap stores={data.stores} candidates={filtered} onSelect={setSel} />}
         </div>
 

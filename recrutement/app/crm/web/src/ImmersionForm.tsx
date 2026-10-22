@@ -159,8 +159,7 @@ export function ImmersionForm({ token }: { token: string }) {
       </p>
 
       <div style={{ background: '#EFEDF6', border: '1px solid rgba(75,63,122,.2)', borderRadius: 12, padding: '12px 15px', marginBottom: 16, fontSize: '12.5px', color: '#4B3F7A', lineHeight: 1.55 }}>
-        <b>Ce document reste interne.</b> Il part au responsable recrutement à l'enregistrement — jamais au candidat.
-        Notez ce que vous avez vu aujourd'hui, pas ce que le candidat promet.
+        <b>Document interne</b> — jamais transmis au candidat. Notez ce que vous avez vu aujourd'hui, pas ce que le candidat promet.
       </div>
 
       <div style={carte}>
@@ -176,7 +175,7 @@ export function ImmersionForm({ token }: { token: string }) {
         </div>
         {duree && (
           <p style={{ fontSize: '12px', color: MUT, margin: '9px 0 0' }}>
-            <b style={{ color: INK }}>{duree}</b> sur place — c'est le contrôle de la première question.
+            <b style={{ color: INK }}>{duree}</b> sur place
           </p>
         )}
       </div>
@@ -249,7 +248,7 @@ export function ImmersionForm({ token }: { token: string }) {
           })}
         </div>
         <p style={{ fontSize: '11.5px', color: MUT, lineHeight: 1.5, margin: '9px 0 0' }}>
-          Pas de valeur intermédiaire. <b>Un score n'est pas une décision</b> — c'est vous qui tranchez, et vous l'assumez par écrit.
+          <b>Un score n'est pas une décision</b> — c'est vous qui tranchez.
         </p>
 
         <div style={{ marginTop: 16 }}>
@@ -257,11 +256,11 @@ export function ImmersionForm({ token }: { token: string }) {
           <textarea value={justification} onChange={(e) => corrige(setJustification)(e.target.value)} rows={4}
             placeholder="Ce que vous avez observé, concrètement."
             style={{ ...champ, resize: 'vertical', lineHeight: 1.6 }} />
-          <p style={{ fontSize: '11.5px', color: justification.trim().length >= 60 ? MUT : AMBRE, margin: '6px 0 0' }}>
-            {justification.trim().length >= 60
-              ? 'Obligatoire, y compris pour un NO GO : le motif reste consultable dans le dossier du candidat.'
-              : `Encore ${60 - justification.trim().length} caractères — la justification est obligatoire, y compris pour un NO GO.`}
-          </p>
+          {justification.trim().length < 60 && (
+            <p style={{ fontSize: '11.5px', color: AMBRE, margin: '6px 0 0' }}>
+              {`Encore ${60 - justification.trim().length} caractères — obligatoire, y compris pour un NO GO.`}
+            </p>
+          )}
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginTop: 16 }}>

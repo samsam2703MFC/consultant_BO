@@ -24,9 +24,10 @@ function Dot({ on }: { on: boolean }) {
   </span>
 }
 
-/** Un bloc pliable pour une intégration. `help` = explication ⓘ du paramètre. */
-function Section({ icon, title, subtitle, status, children, defaultOpen, help }: {
-  icon: string; title: string; subtitle: string; status?: React.ReactNode; children: React.ReactNode; defaultOpen?: boolean; help?: React.ReactNode
+/** Un bloc pliable pour une intégration. `help` = explication ⓘ du paramètre
+ *  (à la demande : plus de sous-titre explicatif sous le titre). */
+function Section({ icon, title, status, children, defaultOpen, help }: {
+  icon: string; title: string; status?: React.ReactNode; children: React.ReactNode; defaultOpen?: boolean; help?: React.ReactNode
 }) {
   const [open, setOpen] = useState(!!defaultOpen)
   const [showHelp, setShowHelp] = useState(false)
@@ -44,7 +45,6 @@ function Section({ icon, title, subtitle, status, children, defaultOpen, help }:
             )}
             {status}
           </span>
-          <span style={{ display: 'block', fontSize: '12.5px', color: '#8A847C', marginTop: 2 }}>{subtitle}</span>
         </span>
         <span style={{ fontSize: 14, color: '#8A847C', flex: '0 0 auto', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>
       </div>
@@ -183,7 +183,7 @@ const LC_TEAM: LandingTeamGroup[] = [
     { avatar: 'net', name: 'Collectif Marketing', role: 'Réseaux sociaux', roleNl: 'Sociale media' },
   ] },
 ]
-const lcHead: React.CSSProperties = { fontSize: '12.5px', fontWeight: 700, color: '#232220', margin: '18px 0 4px', paddingTop: 14, borderTop: '1px solid rgba(35,34,32,.08)' }
+const lcHead: React.CSSProperties = { fontSize: '12.5px', fontWeight: 700, color: '#232220', margin: '18px 0 10px', paddingTop: 14, borderTop: '1px solid rgba(35,34,32,.08)' }
 const lcLabel: React.CSSProperties = { display: 'block', fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, marginBottom: 5 }
 const lcHint: React.CSSProperties = { fontSize: '11.5px', color: '#8A847C', margin: '0 0 10px', lineHeight: 1.5 }
 const lcRow: React.CSSProperties = { border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: 10, background: '#fff', display: 'flex', flexDirection: 'column', gap: 6 }
@@ -223,11 +223,10 @@ function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSa
     else setMsg({ ok: false, text: r.error || 'Échec du téléversement.' })
   }
   return (
-    <Section icon="🖋️" title="Contenus de la landing (offre, chiffres, équipe)" subtitle="Les cartes « Ce que nous offrons », les chiffres clés et l'équipe de la page franchise — tout est éditable ici." status={<Dot on={configured} />}
+    <Section icon="🖋️" title="Contenus de la landing (offre, chiffres, équipe)" status={<Dot on={configured} />}
       help={<>Ces trois sections de la <b>page franchise</b> se gèrent ici, en FR et NL — aucun code, aucune migration. « Rétablir » recharge le contenu d'origine du site (il faut ensuite <b>Enregistrer</b>). Vider une liste masque la section correspondante sur la page. La carte <b>mise en avant</b> (rubis, sur 2 colonnes) est celle cochée « accent » ; le <b>dernier</b> chiffre clé est affiché en rubis ; l'avatar est le texte du rond (2-3 lettres — « net » affiche l'icône réseau).</>}>
 
       <div style={lcHead}>Ce que nous offrons <span style={{ color: '#B8B2A8', fontWeight: 400 }}>{offer.length}/9</span></div>
-      <p style={lcHint}>Titre + texte par carte. Cochez « accent » pour la grande carte rubis (étiquette au-dessus du titre).</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {offer.map((c, i) => (
           <div key={i} style={lcRow}>
@@ -235,7 +234,7 @@ function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSa
               <span style={{ fontSize: '11px', color: '#B8B2A8', width: 16, textAlign: 'right' }}>{i + 1}</span>
               <input style={{ ...input, flex: 1 }} value={c.t} onChange={(e) => patchOffer(i, { t: e.target.value })} placeholder="Titre (FR)" />
               <input style={{ ...input, flex: 1 }} value={c.tNl ?? ''} onChange={(e) => patchOffer(i, { tNl: e.target.value })} placeholder="Titel (NL)" />
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              <label title="Grande carte rubis, étiquette au-dessus du titre" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
                 <input type="checkbox" checked={!!c.accent} onChange={(e) => patchOffer(i, { accent: e.target.checked })} style={{ width: 14, height: 14, accentColor: ACCENT }} />accent
               </label>
               <button style={lcMini} disabled={i === 0} onClick={() => setOffer((l) => move(l, i, -1))} aria-label="Monter">↑</button>
@@ -261,7 +260,6 @@ function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSa
       </div>
 
       <div style={lcHead}>Chiffres clés <span style={{ color: '#B8B2A8', fontWeight: 400 }}>{nums.items.length}/6</span></div>
-      <p style={lcHint}>Valeur numérique + suffixe (%, €, ans…) + libellé. Le dernier chiffre est mis en avant en rubis.</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {nums.items.map((n, i) => (
           <div key={i} style={{ ...lcRow, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -285,7 +283,6 @@ function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSa
       </div>
 
       <div style={lcHead}>Notre équipe <span style={{ color: '#B8B2A8', fontWeight: 400 }}>{team.length} groupe{team.length > 1 ? 's' : ''}/3</span></div>
-      <p style={lcHint}>Des groupes (ex. « Notre équipe », « Les consultants ») et leurs membres : avatar (2-3 lettres), nom, spécialité FR/NL.</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {team.map((g, gi) => (
           <div key={gi} style={{ ...lcRow, background: '#FBFAF7' }}>
@@ -361,7 +358,7 @@ function PortalBlock({ settings, onSaved, stageNames }: { settings: AiSettings; 
   }
   const offCount = PORTAL_SECTIONS.filter((s) => !secs[s.key]).length
   return (
-    <Section icon="🧑‍🍳" title="Espace candidat (sections & contact)" subtitle="Activez ou masquez chaque section du portail, et réglez le contact du tableau de bord." status={<Dot on={offCount === 0} />}
+    <Section icon="🧑‍🍳" title="Espace candidat (sections & contact)" status={<Dot on={offCount === 0} />}
       help={<>Chaque interrupteur montre ou masque la section correspondante de l'<b>espace candidat</b> (menu, cartes du tableau de bord et accès direct — l'API refuse aussi les actions d'une section masquée). Le <b>contact</b> alimente le bouton « Envoyer un message » (e-mail, sinon celui du recruteur) et le bouton <b>WhatsApp</b> (masqué si aucun numéro).</>}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12 }} className="crm-contacts-grid">
         {PORTAL_SECTIONS.map((s) => (
@@ -376,12 +373,10 @@ function PortalBlock({ settings, onSaved, stageNames }: { settings: AiSettings; 
       </div>
       <div style={{ marginTop: 14 }}>
         <label style={label}>Niveau 2 ouvert à partir de l'étape</label>
-        <select style={input} value={n2} onChange={(e) => setN2(Number(e.target.value))}>
+        <select style={input} value={n2} onChange={(e) => setN2(Number(e.target.value))}
+          title="Avant cette étape, Niveau 1 : ni emplacements, ni montage financier, ni investisseurs.">
           {stageNames.map((n, i) => (i === 0 ? null : <option key={i} value={i}>{i + 1}. {n}</option>))}
         </select>
-        <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 5 }}>
-          Tant que le candidat n'a pas atteint cette étape, son espace reste au Niveau 1 : ni emplacements, ni montage financier, ni investisseurs.
-        </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 14 }} className="crm-contacts-grid">
         <div>
@@ -465,7 +460,6 @@ function LeadSilenceBlock({ settings, onSaved }: { settings: AiSettings; onSaved
 
   return (
     <Section icon="⏳" title="Leads sans réponse"
-      subtitle="Une relance, puis une clôture — pour les leads restés à la première étape."
       status={<Dot on={on} />}
       help={<>Un lead qui n'a <b>jamais</b> donné signe de vie reçoit une relance (le <b>même</b> e-mail que le
         premier), puis son dossier se clôture. Les délais courent depuis <b>l'envoi du premier e-mail</b>, pas depuis
@@ -474,18 +468,18 @@ function LeadSilenceBlock({ settings, onSaved }: { settings: AiSettings; onSaved
 
       <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '13.5px', color: '#232220', cursor: 'pointer', marginBottom: 14 }}>
         <input type="checkbox" checked={on} onChange={(e) => { setMsg(null); setOn(e.target.checked) }} style={{ width: 16, height: 16, accentColor: ACCENT }} />
-        <b>Activer</b> — sans cette case, rien ne part et rien ne se clôture.
+        <b>Activer</b>
       </label>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, opacity: on ? 1 : 0.5 }}>
         <div>
-          <label style={lcLabel}>Relancer après</label>
-          <input inputMode="numeric" value={relance} disabled={!on}
+          <label style={lcLabel}>Relancer après (jours)</label>
+          <input inputMode="numeric" value={relance} disabled={!on} title="Jours depuis le premier e-mail"
             onChange={(e) => { setMsg(null); setRelance(e.target.value.replace(/\D/g, '')) }} style={input} />
         </div>
         <div>
-          <label style={lcLabel}>Clôturer après</label>
-          <input inputMode="numeric" value={cloture} disabled={!on}
+          <label style={lcLabel}>Clôturer après (jours)</label>
+          <input inputMode="numeric" value={cloture} disabled={!on} title="Jours depuis le premier e-mail — toujours après la relance"
             onChange={(e) => { setMsg(null); setCloture(e.target.value.replace(/\D/g, '')) }} style={input} />
         </div>
         <div>
@@ -495,10 +489,6 @@ function LeadSilenceBlock({ settings, onSaved }: { settings: AiSettings; onSaved
           </select>
         </div>
       </div>
-      <p style={lcHint}>
-        En jours, depuis le premier e-mail. La clôture est forcément après la relance — sinon un dossier partirait
-        sans avoir jamais été relancé.
-      </p>
 
       <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '13px', color: '#5C5950', cursor: 'pointer', marginTop: 12, opacity: on ? 1 : 0.5 }}>
         <input type="checkbox" checked={notify} disabled={!on} onChange={(e) => setNotify(e.target.checked)} style={{ width: 15, height: 15, accentColor: ACCENT }} />
@@ -506,7 +496,7 @@ function LeadSilenceBlock({ settings, onSaved }: { settings: AiSettings; onSaved
       </label>
 
       <div style={{ marginTop: 16, paddingTop: 13, borderTop: '1px solid rgba(35,34,32,.08)' }}>
-        <button style={btn} disabled={chargeApercu}
+        <button style={btn} disabled={chargeApercu} title="Simulation : n'envoie rien, ne clôture rien"
           onClick={async () => { setChargeApercu(true); setApercu(await apercuLeadsSansReponse()); setChargeApercu(false) }}>
           {chargeApercu ? '…' : "Voir qui serait touché"}
         </button>
@@ -528,7 +518,6 @@ function LeadSilenceBlock({ settings, onSaved }: { settings: AiSettings; onSaved
               )}
           </div>
         )}
-        <p style={lcHint}>Simulation seule : ce bouton n'envoie rien et ne clôture rien.</p>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.08)' }}>
@@ -554,9 +543,9 @@ function ClosureReasonsBlock({ settings, onSaved }: { settings: AiSettings; onSa
     else setMsg({ ok: false, text: "Échec de l'enregistrement." })
   }
   return (
-    <Section icon="🛑" title="Motifs d'arrêt du parcours" subtitle="La liste déroulante proposée quand un candidat arrête son parcours — personnalisez-la." status={<Dot on={rows.length > 0} />}
+    <Section icon="🛑" title="Motifs d'arrêt du parcours" status={<Dot on={rows.length > 0} />}
       help={<>Ces motifs alimentent la <b>liste déroulante</b> de la modale « Arrêter le parcours candidat » (fiche candidat). Ajoutez, modifiez ou retirez des motifs : ils sont repris tels quels dans la fiche, les rapports imprimés et l'Analyse (motifs d'abandon). Sans personnalisation, la liste par défaut de L'Atelier By s'applique.</>}>
-      {rows.length === 0 && <p style={lcHint}>Aucun motif — ajoutez-en un ou réinitialisez la liste par défaut.</p>}
+      {rows.length === 0 && <p style={lcHint}>Aucun motif.</p>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {rows.map((r, i) => (
           <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -676,10 +665,10 @@ function CampaignsBlock() {
     return { text: `${actifs.length} magasins : la réponse ou la ville tranche`, bg: '#F1ECE4', fg: '#5C5950', title: 'Plusieurs magasins : un lead ne rejoint un emplacement que si sa réponse (ou sa ville) en désigne un seul.' }
   }
   return (
-    <Section icon="🎯" title="Campagnes" subtitle="Toutes les campagnes de recrutement : coût, plateforme, dates, magasins — l'Analyse en tire le coût par lead et le total des coûts." status={<Dot on={rows.length > 0} />}
+    <Section icon="🎯" title="Campagnes" status={<Dot on={rows.length > 0} />}
       help={<>Chaque ligne est une <b>campagne marketing</b> à part entière : <b>nom</b>, <b>type</b> (acquisition, notoriété, retargeting…), <b>plateforme/source</b> (Facebook, Google, Instagram, référence, site web, événement…), <b>dates</b> de début et de fin et <b>coût publicitaire</b>. À l'encodage d'un candidat (« + Nouveau candidat » dans le Parcours), vous pouvez le <b>rattacher à une campagne</b>. La page <b>Analyse</b> en tire les <b>leads par campagne</b>, le <b>coût par lead</b>, le <b>taux de conversion</b>, le <b>total des coûts de recrutement</b> et la répartition du coût <b>par magasin</b> (à parts égales entre les magasins de la campagne). C'est la seule liste de campagnes : l'ancienne liste « Publicité » y a été reprise.</>}>
       {!loaded && <p style={lcHint}>Chargement…</p>}
-      {loaded && rows.length === 0 && <p style={lcHint}>Aucune campagne pour l'instant — ajoutez la première ci-dessous.</p>}
+      {loaded && rows.length === 0 && <p style={lcHint}>Aucune campagne.</p>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {rows.map((c, i) => (
           <div key={c.id || 'new' + i} style={lcRow}>
@@ -723,7 +712,7 @@ function CampaignsBlock() {
             {/* Campagne Facebook / Instagram : son ID relie ses leads à CETTE
                 campagne, donc à son emplacement. */}
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <label style={{ fontSize: '11px', color: '#8A847C', fontWeight: 600 }} title="Ads Manager → colonne « ID de la campagne »">ID campagne Facebook</label>
+              <label style={{ fontSize: '11px', color: '#8A847C', fontWeight: 600 }} title="Ads Manager → colonne « ID de la campagne ». Rempli tout seul par le premier lead reçu.">ID campagne Facebook</label>
               <input style={{ ...input, width: 210, fontVariantNumeric: 'tabular-nums' }} inputMode="numeric" value={c.metaCampaignId ?? ''}
                 onChange={(e) => patch(i, { metaCampaignId: e.target.value })} placeholder="ex. 120210000000000000" />
               {/* Destination des leads dans SA colonne de largeur fixe (règle d'interface). */}
@@ -734,7 +723,6 @@ function CampaignsBlock() {
                 })()}
               </span>
             </div>
-            <p style={{ ...lcHint, margin: 0 }}>Ads Manager → colonne « ID de la campagne ». Rempli tout seul par le premier lead reçu.</p>
             {c._note && (
               <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap', fontSize: '12px', fontWeight: 500, color: c._note.ok ? '#1A6629' : '#9B2C2C' }}>
                 <span style={{ flex: '1 1 320px' }}>{c._note.ok ? '✓ ' : '⚠ '}{c._note.text}</span>
@@ -801,7 +789,7 @@ function SitePhotosBlock() {
   }
   const thumb = (src: string) => (/^(https?:)?\//.test(src) ? src : '/franchise-landing/' + src)
   return (
-    <Section icon="🖼️" title="Carrousel photos (page franchise)" subtitle="Les diapositives « En images » de la landing : photos, légendes FR/NL, ordre." status={<Dot on={ready && rows.some((r) => r.active)} />}
+    <Section icon="🖼️" title="Carrousel photos (page franchise)" status={<Dot on={ready && rows.some((r) => r.active)} />}
       help={<>Chaque ligne est une diapositive du carrousel de la page franchise, stockée en base (<code>fl_photos</code>) — rien n'est codé en dur. <b>Téléversez une photo</b> pour un plein cadre, ou gardez un visuel détouré (src <code>img/…</code> + fond + largeur). Décochez pour retirer du site sans supprimer ; les flèches changent l'ordre d'affichage.</>}>
       {!ready && (
         <div style={{ marginTop: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5C5950' }}>
@@ -895,7 +883,7 @@ function SiteVideosBlock() {
     if (res.ok) load(); else setMsg({ ok: false, text: res.error || 'Échec.' })
   }
   return (
-    <Section icon="🎬" title="Carrousel vidéos (page franchise)" subtitle="Les vidéos « En vidéo » de la landing : lien, légendes FR/NL, ordre — entre 1 et 5." status={<Dot on={ready && rows.some((r) => r.active)} />}
+    <Section icon="🎬" title="Carrousel vidéos (page franchise)" status={<Dot on={ready && rows.some((r) => r.active)} />}
       help={<>Chaque ligne est une vidéo du carrousel de la page franchise, stockée en base (<code>fl_videos</code>). Collez un lien <b>YouTube</b> (toutes formes : watch, youtu.be, Shorts, live…), <b>Vimeo</b>, <b>Google Drive</b>, <b>Dailymotion</b>, <b>Dropbox</b> ou un fichier <b>.mp4</b> — la vidéo se lit dans un <b>lecteur intégré</b> à la page, au clic (l'habillage interne dépend du fournisseur ; YouTube donne le rendu le plus propre). Cochez <b>« Format portrait (9:16) »</b> pour une vidéo verticale. Un champ vide affiche la carte « Bientôt ». Le carrousel garde toujours <b>entre 1 et 5</b> vidéos.</>}>
       {!ready && (
         <div style={{ marginTop: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5C5950' }}>
@@ -934,7 +922,7 @@ function SiteVideosBlock() {
                 Format portrait (9:16)
               </label>
               <span style={{ flex: 1 }} />
-              <button style={{ ...btn, color: ACCENT, opacity: rows.length <= 1 ? 0.5 : 1 }} disabled={rows.length <= 1} onClick={() => remove(r)}>Supprimer</button>
+              <button style={{ ...btn, color: ACCENT, opacity: rows.length <= 1 ? 0.5 : 1 }} disabled={rows.length <= 1} title={rows.length <= 1 ? 'Le carrousel garde au moins une vidéo' : undefined} onClick={() => remove(r)}>Supprimer</button>
               <button style={{ ...primary, opacity: busy === r.id ? 0.6 : 1 }} disabled={busy === r.id} onClick={() => save(r)}>{busy === r.id ? '…' : 'Enregistrer'}</button>
             </div>
           </div>
@@ -966,7 +954,7 @@ function ContactsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
   }
   const ok = !!(settings.recruiterEmail || settings.brandRepEmail)
   return (
-    <Section icon="👤" title="Contacts" subtitle="Recruteur et représentant de la marque — utilisés comme variables dans les e-mails." status={<Dot on={ok} />} defaultOpen
+    <Section icon="👤" title="Contacts" status={<Dot on={ok} />} defaultOpen
       help={<>Ces adresses/noms alimentent les <b>variables</b> des e-mails d'étape (ex. <code>{'{email_recruteur}'}</code>, <code>{'{representant}'}</code>). Renseignez-les une fois : elles seront insérées automatiquement dans chaque e-mail envoyé aux candidats.</>}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 10 }} className="crm-contacts-grid">
         <div><label style={label}>E-mail du recruteur</label><input style={input} type="email" value={rec} onChange={(e) => setRec(e.target.value)} placeholder="franchise@atelierby.be" /></div>
@@ -1042,7 +1030,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
   }
 
   return (
-    <Section icon="📱" title="SMS (SMSAPI)" subtitle="Un SMS accompagne l'envoi du dossier au candidat."
+    <Section icon="📱" title="SMS (SMSAPI)"
       status={<Dot on={!!settings.smsConfigured} />}
       help={<>Le <b>jeton</b> se crée dans SMSAPI, sous <b>Paramètres → Autorisation API → jetons OAuth</b>. L'<b>expéditeur</b> est un <b>nom</b> de 11 caractères maximum (ex. <code>AtelierBy</code>), qui doit être <b>validé chez SMSAPI</b> avant de servir — un nom non validé fait refuser l'envoi. Le jeton n'est jamais réaffiché : laissez le champ vide pour conserver celui qui est enregistré. Variables du modèle : {'{prenom} {nom}'}.</>}>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
@@ -1052,8 +1040,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
           {/* La confusion la plus fréquente, et elle donne le même message
               qu'un jeton absent : « Authorization failed (101) ». */}
           <div style={lcHint}>
-            Un jeton <b>OAuth</b>, pas le mot de passe API — ils ne sont pas interchangeables.
-            Il doit porter la permission <b>sms</b>.
+            Jeton <b>OAuth</b> (pas le mot de passe API), avec la permission <b>sms</b>.
           </div>
         </div>
         <div style={{ flex: '1 1 200px', minWidth: 180 }}>
@@ -1073,18 +1060,18 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
           « authorization failed » — la configuration paraît bonne et rien ne
           part jamais. C'est la première chose à vérifier si le test échoue. */}
       <div style={{ ...lcHint, marginTop: -6, marginBottom: 12 }}>
-        Selon l'adresse où votre compte a été créé. Un jeton de <b>smsapi.pl</b> ne fonctionne pas sur
-        <b> smsapi.com</b> et inversement : l'envoi échoue alors sur « authorization failed ».
+        Celle où le compte a été créé : un jeton <b>smsapi.pl</b> échoue sur <b>smsapi.com</b> (et inversement) — « authorization failed ».
       </div>
       <div style={{ marginBottom: 12 }}>
         <label style={label}>Message envoyé avec le dossier</label>
         <textarea style={{ ...input, lineHeight: 1.55, resize: 'vertical' }} rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
-        <div style={lcHint}>{body.length} caractère{body.length > 1 ? 's' : ''} — au-delà de 160, l'opérateur facture plusieurs SMS.</div>
+        <div style={lcHint}>{body.length} caractère{body.length > 1 ? 's' : ''} · au-delà de 160 : plusieurs SMS</div>
       </div>
       <div style={{ marginBottom: 12 }}>
         <label style={label}>Copie de chaque SMS <span style={{ fontWeight: 400, color: '#B8B2A8' }}>— supervision</span></label>
-        <input style={input} value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="+32470000000" autoComplete="off" />
-        <div style={lcHint}>Chaque SMS envoyé à un candidat est répété à ce numéro, précédé du nom et du numéro du destinataire. <b>Videz le champ</b> pour ne plus recevoir de copie. Attention : la copie est facturée comme un second SMS.</div>
+        <input style={input} value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="+32470000000" autoComplete="off"
+          title="Chaque SMS envoyé à un candidat est répété à ce numéro, précédé du nom et du numéro du destinataire." />
+        <div style={lcHint}>Facturée comme un second SMS · vide = aucune copie.</div>
       </div>
       {/* Réponses des candidats : un NOM d'expéditeur ne peut pas recevoir de
           réponse — il faut un numéro « 2-way » activé par SMSAPI, puis
@@ -1095,8 +1082,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
           💬 Recevoir les réponses des candidats
         </label>
         <div style={{ ...lcHint, marginTop: 0, marginBottom: 10 }}>
-          SMSAPI ne permet pas de répondre à un nom (« {from || 'AtelierBy'} ») : demandez-leur un <b>numéro 2-way</b>. Case cochée, les SMS partent de ce numéro ;
-          chaque réponse arrive dans le Fil du candidat, le met dans « À traiter » (💬 Réponse SMS) et prévient l'équipe (adresses de « Prévenir à chaque nouveau lead »).
+          Un nom (« {from || 'AtelierBy'} ») ne reçoit pas de réponse : demandez à SMSAPI un <b>numéro 2-way</b>.
         </div>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div style={{ flex: '1 1 200px', minWidth: 180 }}>
@@ -1111,7 +1097,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
                   <button type="button" onClick={() => { void navigator.clipboard?.writeText(settings.smsReponseUrl ?? '').then(() => { setCopie(true); setTimeout(() => setCopie(false), 1800) }) }}
                     style={{ ...btn, flex: '0 0 auto' }}>{copie ? '✓ Copiée' : 'Copier'}</button>
                 </div>
-              : <div style={{ ...lcHint, marginTop: 0 }}>Ouvrez le CRM par son adresse https (pas en local) : il apprend alors son adresse publique et l'affiche ici.</div>}
+              : <div style={{ ...lcHint, marginTop: 0 }}>Pas encore connue : ouvrez le CRM par son adresse https (pas en local).</div>}
           </div>
         </div>
         <div style={{ fontSize: '12px', fontWeight: 600, marginTop: 10, color: settings.smsReponseDernier ? '#1A6629' : '#8A847C' }}>
@@ -1194,7 +1180,7 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
   }
 
   return (
-    <Section icon="✉️" title="E-mail (envoi & réception)" subtitle="Serveur SMTP pour envoyer, IMAP pour recevoir les réponses des candidats." status={<Dot on={!!settings.smtpConfigured} />}
+    <Section icon="✉️" title="E-mail (envoi & réception)" status={<Dot on={!!settings.smtpConfigured} />}
       help={<>Connecte votre boîte e-mail au CRM. <b>SMTP</b> = envoi (e-mails d'étape, invitations RDV, rappels) ; <b>IMAP</b> = réception (les réponses des candidats remontent dans la Messagerie). <b>Port/Sécurité</b> : 587=STARTTLS, 465=SSL (réglé automatiquement). Le mot de passe est stocké côté serveur et jamais réaffiché. Utilisez « Envoyer un test » pour valider.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
@@ -1231,11 +1217,8 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
                 </label>
               )
             })()}
-            <input style={input} value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="franchise@atelierby.be" />
-            <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 4, lineHeight: 1.5 }}>
-              Reçoit une copie de <b>chaque</b> e-mail — étapes, relances, mots de passe, rendez-vous, candidatures.
-              En copie cachée : le destinataire ne la voit pas. Plusieurs adresses possibles, séparées par des virgules ; vider le champ la désactive.
-            </div>
+            <input style={input} value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="franchise@atelierby.be"
+              title="Plusieurs adresses séparées par des virgules ; vide = désactivée" />
           </div>
         </div>
 
@@ -1243,7 +1226,7 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Recevoir les réponses (IMAP)</div>
-              <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>{settings.imapAvailable === false ? 'Indisponible : extension IMAP absente du serveur.' : 'Relève la boîte et affiche les e-mails reçus. Réutilise les identifiants ci-dessus.'}</div>
+              {settings.imapAvailable === false && <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2 }}>Indisponible : extension IMAP absente du serveur.</div>}
             </div>
             <button onClick={() => setImapEnabled((v) => !v)} disabled={settings.imapAvailable === false} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: settings.imapAvailable === false ? 'not-allowed' : 'pointer', background: imapEnabled ? ACCENT : '#DDD8CF', position: 'relative', opacity: settings.imapAvailable === false ? 0.5 : 1 }}><span style={{ position: 'absolute', top: 3, left: imapEnabled ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
           </div>
@@ -1268,7 +1251,6 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
           <Saved msg={msg} />
           <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
         </div>
-        <div style={{ fontSize: '11px', color: '#B8B2A8' }}>Le mot de passe est stocké côté serveur et n'est jamais réaffiché.</div>
       </div>
     </Section>
   )
@@ -1299,18 +1281,17 @@ function NotificationsBlock({ settings }: { settings: AiSettings }) {
   }
   const test = async () => { setBusy(true); const r = await testWebPush(); setBusy(false); setMsg(r.ok ? { ok: true, text: `Push de test envoyé à ${r.sent ?? 0} appareil(s).` } : { ok: false, text: 'Échec du push de test.' }) }
   return (
-    <Section icon="🔔" title="Notifications" subtitle="Alerte à l'arrivée d'un e-mail — en page et push (app fermée)." status={<Dot on={on} />}
+    <Section icon="🔔" title="Notifications" status={<Dot on={on} />}
       help={<>Reçoit une alerte du navigateur quand un candidat répond. Fonctionne <b>CRM ouvert</b>, et <b>même fermé</b> (Web Push) si le <b>cron</b> ci-dessous est programmé. ⚠️ Nécessite que le CRM soit ouvert en <b>HTTPS</b> — sinon le navigateur bloque.</>}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#232220' }}>Notifications à l'arrivée d'un e-mail</div>
-          <div style={{ fontSize: '11.5px', color: '#8A847C', marginTop: 2, lineHeight: 1.45 }}>Notification du navigateur quand un nouvel e-mail est reçu — CRM ouvert, et même fermé via Web Push (service worker) sur cet appareil.</div>
         </div>
         <button onClick={toggle} disabled={busy || !secure} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: (busy || !secure) ? 'not-allowed' : 'pointer', background: on ? ACCENT : '#DDD8CF', position: 'relative', opacity: (busy || !secure) ? 0.5 : 1 }}><span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
       </div>
       {!secure && (
         <div style={{ marginTop: 12 }}>
-          <InfoNote>Les notifications et le push exigent <b>HTTPS</b>. Le CRM est actuellement ouvert en <b>http://</b> (adresse IP) : le navigateur les bloque. Publiez le CRM sur une adresse <b>https://</b> (domaine + certificat SSL) pour les activer.</InfoNote>
+          <InfoNote>CRM ouvert en <b>http://</b> : le navigateur bloque notifications et push. Publiez-le en <b>https://</b> (domaine + certificat SSL) pour les activer.</InfoNote>
         </div>
       )}
       {on && (
@@ -1322,7 +1303,7 @@ function NotificationsBlock({ settings }: { settings: AiSettings }) {
         <div style={{ marginTop: 12 }}>
           <CodeNote
             label="Cron « push app fermée »"
-            hint={<>Sur l'hébergement (OVH → Tâches planifiées / cron), programmez un appel <b>toutes les 5 min</b> à cette commande : elle relève la boîte e-mail et notifie les appareils abonnés — et fait aussi tourner les « leads sans réponse » et le rattrapage horaire des leads Facebook / Instagram.</>}
+            hint={<>Hébergement (OVH → Tâches planifiées / cron) : appeler cette commande <b>toutes les 5 min</b>.</>}
             value={`curl -s "${cronUrl}"`}
           />
         </div>
@@ -1367,7 +1348,7 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
     setMsg({ ok: false, text: parts.join(' · ') || (t.error === 'gcal_not_configured' ? 'Renseignez le compte de service et l’ID d’agenda avant de tester.' : t.error) || 'Échec du test.' })
   }
   return (
-    <Section icon="📅" title="Google — Agenda & adresses" subtitle="Tout ce qui touche Google : agenda (rendez-vous) et clé Maps (autocomplétion d'adresses)." status={<Dot on={!!settings.gcalConfigured} />}
+    <Section icon="📅" title="Google — Agenda & adresses" status={<Dot on={!!settings.gcalConfigured} />}
       help={<><b>Agenda</b> : le CRM crée vos RDV dans Google Agenda via un <b>compte de service</b> (JSON) ; collez-le, indiquez l'<b>ID de l'agenda</b> et <b>partagez cet agenda</b> avec l'adresse du compte de service. Le <b>2ᵉ agenda</b> est une copie facultative. <b>Adresses</b> : une <b>clé Google Maps</b> active la saisie assistée d'adresses (Places) dans les Lieux et les RDV. Tous les réglages Google sont regroupés ici.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div>
@@ -1376,7 +1357,7 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
         </div>
         <div><label style={label}>ID de l'agenda (recruteur)</label><input style={input} value={cal} onChange={(e) => setCal(e.target.value)} placeholder="agenda@group.calendar.google.com" /></div>
         <div><label style={label}>2ᵉ agenda — copie (facultatif)</label><input style={input} value={cal2} onChange={(e) => setCal2(e.target.value)} placeholder="agenda-equipe@group.calendar.google.com" /></div>
-        <InfoNote>Créez un compte de service dans Google Cloud, activez l'API Calendar, puis partagez chaque agenda avec l'adresse du compte de service (droit « Apporter des modifications »). Chaque candidat reçoit une couleur constante, et une invitation .ics par e-mail (si son adresse est renseignée et l'e-mail configuré).</InfoNote>
+        <InfoNote>Google Cloud : compte de service + API Calendar activée ; partagez chaque agenda avec son adresse (droit « Apporter des modifications »).</InfoNote>
         {settings.gcalServiceEmail && (
           <CodeNote
             label="Adresse à partager sur vos agendas"
@@ -1387,7 +1368,7 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
         <div style={{ borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 12 }}>
           <label style={label}>Clé Google Maps — autocomplétion d'adresses (Places)</label>
           <input style={input} value={mapsKey} onChange={(e) => setMapsKey(e.target.value)} placeholder="AIza…" autoComplete="off" />
-          <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6, lineHeight: 1.5 }}>Clé « navigateur » (activez <b>Places API</b> + <b>Maps JavaScript API</b> + la facturation). Elle active la saisie assistée d'adresse dans les <b>Lieux</b> et le champ <b>Lieu</b> d'un RDV. Sécurisez-la par référent dans Google Cloud (ce n'est pas un secret comme le compte de service).</div>
+          <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6, lineHeight: 1.5 }}>Clé « navigateur » : activez <b>Places API</b> + <b>Maps JavaScript API</b> + la facturation ; restreignez-la par référent.</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <Saved msg={msg} />
@@ -1399,7 +1380,7 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
         {accessible !== null && (
           accessible.length > 0 ? (
             <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 10, padding: '10px 12px' }}>
-              <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#5A3C78', marginBottom: 7 }}>Agendas accessibles au compte de service — cliquez pour utiliser l'ID :</div>
+              <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#5A3C78', marginBottom: 7 }}>Agendas accessibles au compte de service</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {accessible.map((c) => (
                   <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1411,10 +1392,10 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
                   </div>
                 ))}
               </div>
-              <div style={{ fontSize: '11px', color: '#7A7488', marginTop: 8 }}>Choisissez-en un, puis <b>Enregistrer</b> et re-testez. (Droit « writer » ou « owner » requis pour créer des RDV.)</div>
+              <div style={{ fontSize: '11px', color: '#7A7488', marginTop: 8 }}>Droit « writer » ou « owner » requis pour créer des RDV.</div>
             </div>
           ) : (
-            <InfoNote>Google ne liste pas automatiquement les agendas partagés avec un compte de service (c'est normal). Fiez-vous au message ci-dessus : <b>« Agenda introuvable »</b> = mauvais ID ou agenda non partagé ; <b>« Accès refusé »</b> = agenda partagé mais en lecture seule → repassez le partage en <b>« Apporter des modifications aux événements »</b>.</InfoNote>
+            <InfoNote><b>« Agenda introuvable »</b> = mauvais ID ou agenda non partagé ; <b>« Accès refusé »</b> = partagé en lecture seule → passez le partage en <b>« Apporter des modifications aux événements »</b>.</InfoNote>
           )
         )}
       </div>
@@ -1453,7 +1434,7 @@ function LocationsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
   const existingLabels = list.map((l) => l.label)
   const mgrInput: React.CSSProperties = { ...input, fontSize: '12.5px', padding: '8px 10px' }
   return (
-    <Section icon="📍" title="Lieux de rendez-vous & responsables de site" subtitle="Nom + adresse réutilisables pour les RDV, et le responsable de chaque site (variables d'e-mail)." status={<Dot on={list.length > 0} />}
+    <Section icon="📍" title="Lieux de rendez-vous & responsables de site" status={<Dot on={list.length > 0} />}
       help={<>Chaque lieu = un <b>nom</b> (ex. « Centrale ») et son <b>adresse</b> réelle. L'adresse est utilisée par Google Agenda (carte) et dans l'invitation du candidat ; le nom sert juste à le reconnaître. Ces lieux sont ensuite <b>proposés en autocomplétion</b> dans le champ « Lieu » d'un RDV et d'une étape. Le <b>responsable du site</b> (nom, téléphone, e-mail) alimente les variables <b>{'{responsable_site}'}</b>, <b>{'{tel_responsable_site}'}</b> et <b>{'{email_responsable_site}'}</b> des e-mails d'étape — résolues d'après le lieu du prochain rendez-vous du candidat.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -1533,7 +1514,6 @@ function LienEmplacementsBlock() {
 
   return (
     <Section icon="📍" title="Rattacher les fiches à leur emplacement"
-      subtitle="Remplace la localisation écrite à la main par un vrai lien vers l'emplacement — la base peut alors répondre à « qui travaille sur Tubize ? »."
       status={<Dot on={rap !== null && aFaire === 0 && rap.deja > 0} />}
       help={<>La localisation d'une fiche est du <b>texte libre</b> : « Tubize », « Tubize — » et « tubize » sont trois endroits différents pour la base. Ce bouton établit le <b>vrai lien</b>. Trois règles, de la plus sûre à la plus large : <b>libellé exact</b>, <b>code postal</b>, puis <b>ville seule</b>. Dès qu'une fiche peut correspondre à <b>plusieurs</b> emplacements, elle est déclarée <b>ambiguë</b> et laissée telle quelle — c'est à vous de trancher, depuis la fiche. <b>Voir ce qui serait fait</b> n'écrit rien.</>}>
       <div style={{ padding: '4px 20px 18px', display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -1623,11 +1603,11 @@ function DocLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
     if (r) { onSaved(r); setMsg({ ok: true, text: 'Mise en page enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
   }
   return (
-    <Section icon="🎨" title="Mise en page des documents" subtitle="Le « papier à en-tête » (HTML/CSS) commun à tous les documents générés." status={<Dot on={!!settings.docLayout} />}
+    <Section icon="🎨" title="Mise en page des documents" status={<Dot on={!!settings.docLayout} />}
       help={<>Séparez le <b>design</b> du <b>contenu</b> : l'habillage (logo, polices, marges, en-tête/pied) se règle ici <b>une seule fois</b>. Placez <code>{'{{contenu}}'}</code> là où le texte de vos modèles doit s'insérer. Vos modèles ne contiennent alors que le <b>texte + les variables</b> ; l'aperçu et le PDF appliquent automatiquement cette mise en page. Champ vide = mise en page par défaut L'Atelier By.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div>
-          <label style={label}>Gabarit HTML/CSS — utilisez <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{{contenu}}'}</code> pour l'emplacement du texte</label>
+          <label style={label}>Gabarit HTML/CSS — <code style={{ background: '#F1ECE4', borderRadius: 4, padding: '1px 5px' }}>{'{{contenu}}'}</code> pour le texte</label>
           <textarea style={{ ...input, minHeight: 190, fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px', lineHeight: 1.5, resize: 'vertical' }} value={html} onChange={(e) => setHtml(e.target.value)} placeholder={DEFAULT_DOC_LAYOUT} />
         </div>
         <div>
@@ -1635,8 +1615,7 @@ function DocLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
           <iframe title="aperçu-mise-en-page" srcDoc={preview} sandbox="" style={{ width: '100%', height: 300, border: '1px solid rgba(35,34,32,.14)', borderRadius: 10, background: '#fff' }} />
         </div>
         <div style={{ background: '#F9F6F1', border: '1px solid rgba(35,34,32,.1)', borderRadius: 12, padding: '13px 15px' }}>
-          <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 3 }}>Sauts de page automatiques</div>
-          <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 10 }}>Pour les longs documents : commencer chaque chapitre / sous-chapitre sur une nouvelle page. <b>S'applique au PDF / à l'impression.</b></div>
+          <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#232220', marginBottom: 10 }} title="S'applique au PDF / à l'impression">Sauts de page automatiques</div>
           <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', marginBottom: 8 }}>
             <input type="checkbox" checked={brkCh} onChange={(e) => setBrkCh(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT }} />
             <span style={{ fontSize: '13px' }}>Saut de page avant chaque <b>chapitre</b> <span style={{ color: '#8A847C' }}>(titre de niveau 2 — H2)</span></span>
@@ -1673,7 +1652,7 @@ function MailLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved:
     if (r) { onSaved(r); setMsg({ ok: true, text: 'Mise en page e-mail enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
   }
   return (
-    <Section icon="✉️" title="Mise en page des e-mails" subtitle="L'habillage de charte (logo, couleurs) appliqué aux e-mails envoyés aux candidats." status={<Dot on={htmlOn} />}
+    <Section icon="✉️" title="Mise en page des e-mails" status={<Dot on={htmlOn} />}
       help={<>Vos e-mails d'étape et invitations RDV partent habillés de la charte L'Atelier By. <b>Attention :</b> les messageries (Gmail, Outlook, Apple Mail) ne comprennent <b>pas</b> le même CSS que les documents PDF — d'où une mise en page e-mail <b>dédiée</b> (tableaux HTML, styles en ligne). Placez <code>{'{{contenu}}'}</code> à l'endroit du texte et <code>{'{{logo}}'}</code> pour le logo. Le texte que vous tapez reste en clair ; il est converti en paragraphes puis inséré ici. Champ vide = habillage par défaut. Vous pouvez aussi tout désactiver pour repasser en texte brut.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
@@ -1721,7 +1700,7 @@ function AiBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiS
     if (r) { setKey(''); onSaved(r); setMsg({ ok: true, text: 'Intelligence artificielle enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
   }
   return (
-    <Section icon="🤖" title="Intelligence artificielle" subtitle="Clé Anthropic pour la lecture et l'interprétation des documents." status={<Dot on={!!settings.aiConfigured} />}
+    <Section icon="🤖" title="Intelligence artificielle" status={<Dot on={!!settings.aiConfigured} />}
       help={<>Clé <b>Anthropic</b> (Claude) qui permet au CRM de <b>lire et résumer</b> les documents téléversés (extraction d'infos, points d'attention). Sans clé, le reste du CRM fonctionne normalement — seule l'analyse IA des documents est désactivée. La clé est stockée côté serveur et jamais réaffichée.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
@@ -1729,16 +1708,14 @@ function AiBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiS
           <div><label style={label}>Modèle</label><input style={input} value={model} onChange={(e) => setModel(e.target.value)} placeholder="claude-opus-5" /></div>
         </div>
         <div>
-          <label style={label}>Prompt du bouton « ✨ Corriger » des annotations</label>
+          <label style={label}>Prompt du bouton « ✨ Corriger » des annotations <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(vide = prompt par défaut)</span></label>
           <textarea style={{ ...input, minHeight: 96, resize: 'vertical', lineHeight: 1.5 }} value={polish} onChange={(e) => setPolish(e.target.value)}
             placeholder="Corrige l'orthographe et met en forme…" />
-          <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 4 }}>Consigne envoyée à l'IA quand un consultant clique « ✨ Corriger » sur une annotation — l'annotation est ajoutée à la suite. Videz le champ puis enregistrez pour revenir au prompt par défaut (corrige l'orthographe et met en forme, sans changer le sens).</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Saved msg={msg} />
           <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
         </div>
-        <div style={{ fontSize: '11px', color: '#B8B2A8' }}>La clé est stockée côté serveur et n'est jamais réaffichée.</div>
       </div>
     </Section>
   )
@@ -1763,7 +1740,7 @@ function DocusignBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
     if (r) { setKey(''); onSaved(r); setMsg({ ok: true, text: 'DocuSign enregistré.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
   }
   return (
-    <Section icon="✍️" title="Signature électronique (DocuSign)" subtitle="Envoi des documents à signer depuis une fiche ou une étape." status={<Dot on={!!settings.dsConfigured} />}
+    <Section icon="✍️" title="Signature électronique (DocuSign)" status={<Dot on={!!settings.dsConfigured} />}
       help={<>Permet d'envoyer un document <b>à signer</b> en 1 clic (bouton « ✍ Envoyer à signer »). On relie votre compte DocuSign via une app <b>JWT</b> : Integration Key, User ID, Account ID, Base API, et la clé privée RSA. <b>Démo</b> pour tester, <b>Production</b> pour le réel. Après enregistrement, cliquez « Autoriser l'accès » une fois (consentement).</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
@@ -1782,18 +1759,18 @@ function DocusignBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
           <label style={label}>Clé privée RSA {settings.dsConfigured ? '— laisser vide pour conserver' : ''}</label>
           <textarea style={{ ...input, minHeight: 90, resize: 'vertical', fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px' }} value={key} onChange={(e) => setKey(e.target.value)} placeholder="-----BEGIN RSA PRIVATE KEY-----&#10;…" />
         </div>
-        <InfoNote>Créez une application « JWT » dans DocuSign, générez une paire de clés RSA (collez ici la clé privée), déclarez l'URL de redirection ci-dessous, puis autorisez l'accès une première fois. La clé est stockée côté serveur et jamais réaffichée.</InfoNote>
+        <InfoNote>DocuSign : application « JWT », paire de clés RSA (clé privée ci-dessus), URL de redirection ci-dessous, puis autoriser l'accès une fois.</InfoNote>
         {settings.dsRedirectUri && (
           <CodeNote
             label="URL de redirection à déclarer dans DocuSign"
-            hint={<>Dans votre app DocuSign → <b>Redirect URIs</b>, ajoutez exactement cette adresse (obligatoire pour le consentement).</>}
+            hint={<>App DocuSign → <b>Redirect URIs</b> : ajoutez exactement cette adresse.</>}
             value={settings.dsRedirectUri}
           />
         )}
         {settings.dsConfigured && settings.dsConsentUrl && (
           <CodeNote
             label="Autorisation d'accès (à faire une seule fois)"
-            hint="Après avoir enregistré la configuration, cliquez pour autoriser l'app à envoyer en votre nom. À refaire uniquement si vous changez de clé d'intégration."
+            hint="À refaire seulement si la clé d'intégration change."
             href={settings.dsConsentUrl}
             action="Autoriser l'accès DocuSign"
           />
@@ -1918,29 +1895,28 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
   const fait = <span style={{ color: '#1A6629', fontWeight: 600 }}> — enregistré</span>
 
   return (
-    <Section icon="📣" title="Formulaires Facebook / Instagram" subtitle="La connexion à Meta : chaque formulaire de prospects rempli sur une publicité devient une fiche, comme une demande du site."
+    <Section icon="📣" title="Formulaires Facebook / Instagram"
       status={<Dot on={!!settings.metaConfigured} />}
       help={<>Le lead arrive en quelques secondes : fiche CRM à l'étape 1, compte espace candidat, accusé de réception <b>dans la langue de son formulaire</b>, notification à l'équipe, rattachement à l'<b>emplacement de son formulaire</b> (validé dans l'onglet <b>Leads</b>) et à sa <b>campagne</b> (créée dans « Campagnes » si elle n'existe pas — renseignez-y son coût pour le coût par lead). Les réponses aux questions du formulaire rejoignent le fil de la fiche. Un lead n'est jamais créé deux fois ; un candidat déjà suivi reçoit une note, pas une seconde fiche. Ici, la connexion seulement ; les leads reçus, les formulaires à valider et l'import de l'historique sont dans l'onglet Leads.</>}>
       <details style={{ background: '#FBF8F3', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '10px 13px', marginBottom: 14 }}>
         <summary style={{ cursor: 'pointer', fontSize: '12.5px', fontWeight: 700, color: '#232220' }}>À faire une fois, chez Meta</summary>
         <ol style={{ fontSize: '12px', color: '#5C5950', lineHeight: 1.65, margin: '8px 0 0', paddingLeft: 20 }}>
-          <li><b>Business Suite</b> : la Page Facebook et le compte publicitaire sont dans le même portefeuille business, dont vous avez le <b>contrôle total</b>. (Les leads Instagram passent par la Page Facebook liée.)</li>
-          <li><b>developers.facebook.com</b> → Créer une app → cas d'usage <b>« Capturer et gérer les prospects publicitaires »</b> (Capture &amp; manage ad leads with Marketing API), rattachée à ce portefeuille. Dans le cas d'usage → Personnaliser → ajoutez <code>pages_manage_metadata</code> (facultative chez Meta, indispensable ici). Paramètres de l'app → Général : notez l'<b>ID</b> et la <b>clé secrète</b> ; renseignez l'URL de politique de confidentialité, la catégorie et l'icône ; puis <b>Publier</b> l'app. En mode développement, seuls les leads des administrateurs de l'app arrivent.</li>
+          <li><b>Business Suite</b> : Page Facebook et compte publicitaire dans le même portefeuille business, en <b>contrôle total</b> (Instagram passe par la Page liée).</li>
+          <li><b>developers.facebook.com</b> → Créer une app → cas d'usage <b>« Capturer et gérer les prospects publicitaires »</b> (Capture &amp; manage ad leads with Marketing API), rattachée à ce portefeuille. Cas d'usage → Personnaliser → ajoutez <code>pages_manage_metadata</code>. Paramètres de l'app → Général : <b>ID</b> et <b>clé secrète</b> ; URL de politique de confidentialité, catégorie, icône ; puis <b>Publier</b> l'app (en mode développement, seuls les leads des administrateurs arrivent).</li>
           <li>Business Suite → Paramètres → <b>Utilisateurs système</b> : un utilisateur système (rôle Employé), à qui vous attribuez l'app, la Page et le compte publicitaire ; puis « Générer un jeton » : votre app, expiration <b>Jamais</b>, permissions <code>leads_retrieval</code>, <code>pages_manage_metadata</code>, <code>pages_manage_ads</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>ads_management</code>. Collez ce jeton ici : le CRM en tire lui-même le jeton de la Page.</li>
           <li>Paramètres → Intégrations → <b>Accès aux prospects</b> : si l'accès a été personnalisé, ajoutez l'app (onglet CRM) et l'utilisateur système (Personnes). Sinon, rien à faire.</li>
-          <li>Ici : <b>Enregistrer</b>, puis <b>Connecter et tester</b>. Allez ensuite dans l'onglet <b>Leads</b> (barre du haut) : <b>validez</b> l'emplacement et la langue de chaque formulaire, puis <b>importez les leads passés</b> (« Importer l'historique », en bas : import silencieux, aucun e-mail ne part ; au moins 3 jours — le rattrapage automatique ne démarre qu'après, pour ne pas traiter cet historique comme des leads en direct). Ensuite un lead d'essai avec l'outil de test de Meta (<b>Lead Ads Testing Tool</b>), puis le vrai test : un formulaire rempli sur une vraie publicité par quelqu'un qui n'a <b>aucun rôle</b> sur l'app.</li>
+          <li>Ici : <b>Enregistrer</b>, puis <b>Connecter et tester</b> ; dans <b>Leads</b>, validez chaque formulaire, puis « Récupérer tous mes leads chez Meta ». Test : <b>Lead Ads Testing Tool</b>, puis un vrai formulaire rempli par quelqu'un <b>sans rôle</b> sur l'app.</li>
         </ol>
       </details>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
         {champ("ID de l'application", <input style={input} value={appId} onChange={(e) => setAppId(e.target.value)} placeholder="ex. 1234567890123456" inputMode="numeric" autoComplete="off" />)}
         {champ(<>Clé secrète de l'application {settings.metaAppSecretSet && fait}</>,
-          <input style={input} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder={settings.metaAppSecretSet ? 'Laisser vide pour conserver' : 'Clé secrète'} autoComplete="new-password" />,
-          'Elle authentifie chaque envoi de Meta : un appel sans la bonne signature est refusé.')}
+          <input style={input} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder={settings.metaAppSecretSet ? 'Laisser vide pour conserver' : 'Clé secrète'} autoComplete="new-password" />)}
         {champ('ID de la Page Facebook', <input style={input} value={pageId} onChange={(e) => setPageId(e.target.value)} placeholder="ex. 102345678901234" inputMode="numeric" autoComplete="off" />,
           'Page → À propos → Transparence de la Page, ou Business Manager → Pages.')}
         {champ(<>Jeton {settings.metaPageTokenSet && fait}</>,
           <input style={input} type="password" value={jeton} onChange={(e) => setJeton(e.target.value)} placeholder={settings.metaPageTokenSet ? 'Laisser vide pour conserver' : 'EAAG…'} autoComplete="new-password" />,
-          'Jeton de l’utilisateur système (ou un jeton de Page). Jamais réaffiché ; « Connecter et tester » en tire le jeton de la Page et vérifie qu’il appartient bien à votre app.')}
+          'Jeton de l’utilisateur système (ou un jeton de Page).')}
       </div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
         {champ('Adresse de rappel (webhook)',
@@ -1952,21 +1928,22 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
           // une connexion réussie. Le serveur ne distingue pas les deux ; seule
           // une adresse figée sert au rattrapage.
           settings.metaCallbackFrozen
-            ? 'Vérifiée par Meta et retenue lors de la connexion (ou saisie à la main) : c’est la seule que le rattrapage utilise. Videz le champ pour revenir à l’adresse détectée.'
+            ? 'Figée (vérifiée par Meta ou saisie) · vide = adresse détectée.'
             : settings.metaCallbackAuto
-              ? (settings.metaCallbackUrl ? 'Détectée depuis la page franchise — ne la changez que si elle est servie ailleurs.' : 'Pas encore détectée : ouvrez une fois la page franchise, ou saisissez l’adresse de son API suivie de /meta/leads.')
-              : 'Saisie à la main — videz le champ pour revenir à l’adresse détectée.')}
+              ? (settings.metaCallbackUrl ? 'Détectée depuis la page franchise.' : 'Pas encore détectée : ouvrez une fois la page franchise, ou saisissez l’adresse de son API suivie de /meta/leads.')
+              : 'Saisie à la main · vide = adresse détectée.')}
         {champ('Jeton de vérification',
           <div style={{ display: 'flex', gap: 6 }}>
             <input style={{ ...input, color: '#8A847C' }} value={settings.metaVerifyToken ?? ''} readOnly />
             <button type="button" style={btn} onClick={() => copier(settings.metaVerifyToken ?? '')}>Copier</button>
           </div>,
-          '« Connecter et tester » le donne à Meta pour vous. À recopier seulement si vous réglez le webhook à la main.')}
+          'À recopier seulement pour un webhook réglé à la main.')}
       </div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
         {champ('Prévenir à chaque nouveau lead',
-          <input style={input} value={avertir} onChange={(e) => setAvertir(e.target.value)} placeholder="franchise@atelierby.be" autoComplete="off" />,
-          'Page franchise, Facebook et Instagram : un e-mail avec le lien direct vers la fiche. Plusieurs adresses séparées par des virgules. Les mêmes reçoivent les alertes de l’espace candidat (chatbox, micro-module validé).')}
+          <input style={input} value={avertir} onChange={(e) => setAvertir(e.target.value)} placeholder="franchise@atelierby.be" autoComplete="off"
+            title="Page franchise, Facebook et Instagram : un e-mail avec le lien direct vers la fiche. Les mêmes adresses reçoivent les alertes de l’espace candidat (chatbox, micro-module validé)." />,
+          'Plusieurs adresses séparées par des virgules.')}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.08)' }}>
         <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={() => void save()}>{saving ? '…' : 'Enregistrer'}</button>
@@ -1991,8 +1968,8 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
         <div style={{ marginTop: 12, fontSize: '13px', fontWeight: 600, color: '#1A6629' }}>
           ✓ Connecté.{' '}
           {onVoirLeads
-            ? <button type="button" onClick={onVoirLeads} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit', textDecoration: 'underline' }}>Prochaine étape : validez vos formulaires dans l'onglet Leads →</button>
-            : <>Prochaine étape : validez vos formulaires dans l'onglet Leads.</>}
+            ? <button type="button" onClick={onVoirLeads} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit', textDecoration: 'underline' }}>Valider les formulaires dans Leads →</button>
+            : <>Formulaires à valider dans Leads.</>}
         </div>
       )}
     </Section>

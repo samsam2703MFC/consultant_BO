@@ -88,11 +88,6 @@ export default function CoutOuverture({ candidates, settings, campaigns }: {
       <div style={{ marginTop: 26, marginBottom: 14 }}>
         <p style={eyebrow}>Rentabilité</p>
         <h2 style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', margin: '4px 0 0' }}>Coût d'ouverture d'une boutique</h2>
-        <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: MUT, margin: '6px 0 0', maxWidth: '68ch' }}>
-          Ce qu'une ouverture a coûté <b>en direct</b> — sa campagne, sa signature — et ce qu'elle a coûté
-          <b> tout compris</b>, en comptant l'argent dépensé sur les dossiers qui n'ont jamais signé.
-          L'écart entre les deux est l'information.
-        </p>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginBottom: 16 }}>
@@ -101,33 +96,32 @@ export default function CoutOuverture({ candidates, settings, campaigns }: {
         <Stat label="taux de pénétration des leads"
           value={ouvertures.length ? penetration.toFixed(1) + ' %' : '—'}
           accent={ACCENT}
-          aide="Part des leads encodés qui aboutissent à une ouverture." />
+          aide="Part des leads encodés qui aboutissent à une ouverture — y compris les leads récents qui n'ont pas encore eu le temps d'aboutir." />
         <Stat label={ouvertures.length ? `soit 1 ouverture pour ${Math.round(leads / ouvertures.length)} leads` : 'aucune ouverture pour l’instant'}
           value={ouvertures.length ? `1 / ${Math.round(leads / ouvertures.length)}` : '—'} />
       </div>
 
       {ouvertures.length === 0 ? (
         <div style={{ ...card, color: MUT, fontSize: '13px', lineHeight: 1.6 }}>
-          Aucun parcours abouti pour l'instant. Le coût d'ouverture apparaîtra dès qu'un dossier sera clôturé
-          en « boutique ouverte » — c'est ce qui fait passer un candidat du coût au résultat.
+          Aucun parcours abouti pour l'instant.
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 16 }}>
           <div style={card}>
-            <h3 style={cardTitle}>Les deux lectures</h3>
+            <h3 style={cardTitle} title={"Le coût direct ne compte que ce qui est rattachable à un dossier précis : il sous-estime toujours.\nLe tunnel complet est le vrai coût, identique pour toutes les ouvertures.\nLes frais sont pris en totalité, sans découpage par période : sur un historique court, le coût par ouverture est surestimé."}>Les deux lectures</h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
               <div style={{ border: '1px solid ' + BD, borderRadius: 12, padding: '14px 16px' }}>
                 <div style={{ fontSize: '11px', letterSpacing: '.1em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 7 }}>Coût direct moyen</div>
                 <div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em' }}>{eur(directMoyen)}</div>
                 <div style={{ fontSize: '11.5px', color: MUT, marginTop: 6, lineHeight: 1.5 }}>
-                  Sa part de campagne{parSignature > 0 ? ` + ${eur(parSignature)} de signature` : ''}. Traçable — et très en dessous du vrai coût.
+                  Sa part de campagne{parSignature > 0 ? ` + ${eur(parSignature)} de signature` : ''}.
                 </div>
               </div>
               <div style={{ border: '1px solid rgba(141,29,44,.28)', borderRadius: 12, padding: '14px 16px', background: '#FDFBFA' }}>
                 <div style={{ fontSize: '11px', letterSpacing: '.1em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 7 }}>Coût réel — tunnel complet</div>
                 <div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em', color: ACCENT }}>{eur(partTunnel)}</div>
                 <div style={{ fontSize: '11.5px', color: MUT, marginTop: 6, lineHeight: 1.5 }}>
-                  {eur(total)} de frais ÷ {ouvertures.length} ouverture{ouvertures.length > 1 ? 's' : ''}. C'est ce qu'une ouverture coûte vraiment.
+                  {eur(total)} de frais ÷ {ouvertures.length} ouverture{ouvertures.length > 1 ? 's' : ''}.
                 </div>
               </div>
               <div style={{ border: '1px solid rgba(138,98,21,.28)', borderRadius: 12, padding: '14px 16px', background: '#FDFBF6' }}>
@@ -166,17 +160,13 @@ export default function CoutOuverture({ candidates, settings, campaigns }: {
             </table>
             {total === 0 && (
               <p style={{ fontSize: '11.5px', color: AMBRE, margin: '12px 0 0', lineHeight: 1.5 }}>
-                ⚠ Aucun frais renseigné — les coûts affichés seront nuls tant que Paramètres → Coûts de recrutement
-                et les budgets de campagne restent vides.
+                ⚠ Aucun frais renseigné : les coûts affichés sont nuls.
               </p>
             )}
           </div>
 
           <div style={card}>
-            <h3 style={{ ...cardTitle, marginBottom: 4 }}>Ouverture par ouverture</h3>
-            <p style={{ fontSize: '12px', color: MUT, margin: '0 0 14px', lineHeight: 1.5 }}>
-              Le coût direct varie d'un dossier à l'autre — pas la part du tunnel, qui est la même pour tous par construction.
-            </p>
+            <h3 style={cardTitle}>Ouverture par ouverture</h3>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
@@ -207,22 +197,10 @@ export default function CoutOuverture({ candidates, settings, campaigns }: {
               return (
                 <p style={{ fontSize: '11.5px', color: AMBRE, margin: '13px 0 0', lineHeight: 1.5 }}>
                   ⚠ {n} ouverture{pl ? 's ne sont' : " n’est"} rattachée{pl ? 's' : ''} à aucune campagne :
-                  {pl ? ' leur' : ' son'} coût direct ne compte que la signature. Rattachez
-                  {pl ? ' ces candidats à leur campagne' : ' ce candidat à sa campagne'} à l'encodage pour que ce
-                  chiffre veuille dire quelque chose.
+                  {pl ? ' leur' : ' son'} coût direct ne compte que la signature.
                 </p>
               )
             })()}
-          </div>
-
-          <div style={{ ...card, background: '#F9F8F5' }}>
-            <h3 style={{ ...cardTitle, marginBottom: 8 }}>Comment lire ces chiffres</h3>
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: '12.5px', color: '#5C5950', lineHeight: 1.7 }}>
-              <li><b>Le coût direct sous-estime</b>, toujours. Il ne compte que ce qui est rattachable à un dossier précis.</li>
-              <li><b>Le tunnel complet est le vrai coût</b>, mais il est identique pour tous : il ne distingue pas une ouverture facile d'une ouverture difficile.</li>
-              <li><b>Les frais sont pris en totalité</b>, sans découpage par période — ils sont saisis comme des montants globaux. Sur un historique court, le coût par ouverture est donc surestimé.</li>
-              <li><b>Le taux de pénétration</b> rapporte les ouvertures à tous les leads encodés, y compris ceux d'hier qui n'ont pas encore eu le temps d'aboutir.</li>
-            </ul>
           </div>
         </div>
       )}

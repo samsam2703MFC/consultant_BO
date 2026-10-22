@@ -47,29 +47,26 @@ export function VueNouveaux(p: {
           <button type="button" onClick={() => p.onOuvrir(d.idx)} style={{ flex: '0 0 auto', width: 64, border: `1px solid ${LIGNE}`, background: '#FBF9F5', borderRadius: 999, padding: '3px 0', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', color: '#232220' }}>Ouvrir</button>
         </div>
       ))}
-      {l.length > MAX && <div style={{ fontSize: '12px', color: MUT, paddingTop: 4 }}>+ {l.length - MAX} autres dans la liste à gauche</div>}
+      {l.length > MAX && <div style={{ fontSize: '12px', color: MUT, paddingTop: 4 }}>+ {l.length - MAX} autres</div>}
     </div>
   )
   const arrive = (c: Candidate) => { const t = arriveeDossier(c); return t ? `arrivé ${ilYa(t, p.horloge)}` : '' }
 
   return (
     <div style={{ padding: '20px 24px 40px', maxWidth: 1560 }}>
-      <h2 style={{ margin: 0, fontSize: 21, color: OR }}>✦ Nouveaux</h2>
-      <p style={{ margin: '6px 0 16px', fontSize: '12.5px', color: MUT, maxWidth: '86ch', lineHeight: 1.5 }}>
-        Les dossiers de la 1re étape que le premier e-mail (« {p.etape} ») n'a pas encore atteints. C'est le même e-mail que l'accusé
-        automatique : dans la langue de chacun, avec les annexes de l'étape et le lien de son questionnaire. Un dossier quitte cette
-        liste dès que l'e-mail part — d'ici ou de sa fiche.
-      </p>
+      <h2 style={{ margin: '0 0 16px', fontSize: 21, color: OR }}>✦ Nouveaux</h2>
       {p.dossiers.length === 0 && (
         <div style={{ ...carte('rgba(26,102,41,.35)'), fontSize: '13px', fontWeight: 700, color: '#1A6629' }}>✓ Le premier e-mail est parti à tous les nouveaux.</div>
       )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 14, alignItems: 'start' }}>
         {envoyer.length > 0 && (
           <div style={carte('rgba(184,134,43,.45)')}>
-            <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#7A5A1C' }}>{envoyer.length} à qui envoyer le 1er e-mail</div>
-            <div style={{ fontSize: '11.5px', color: MUT, marginTop: 2 }}>
-              Rien n'est encore parti{silence ? ` — dont ${silence} importé${silence > 1 ? 's' : ''} de Facebook sans accusé` : ''}. Vous verrez l'e-mail de chacun avant l'envoi.
-            </div>
+            <div title={`1er e-mail : « ${p.etape} »`} style={{ fontSize: '13.5px', fontWeight: 800, color: '#7A5A1C' }}>{envoyer.length} à qui envoyer le 1er e-mail</div>
+            {silence > 0 && (
+              <div style={{ fontSize: '11.5px', color: MUT, marginTop: 2 }}>
+                dont {silence} importé{silence > 1 ? 's' : ''} de Facebook sans accusé
+              </div>
+            )}
             {lignes(envoyer, (c) => [arrive(c), c.premierMail?.statut === 'echec' ? 'envoi échoué' : ''].filter(Boolean).join(' · '))}
             <button type="button" onClick={() => p.onEnvoyer(envoyer.map((d) => d.c))} style={bouton(true, OR)}>✉ Envoyer le 1er e-mail ({envoyer.length})</button>
           </div>
@@ -77,7 +74,6 @@ export function VueNouveaux(p: {
         {revenus.length > 0 && (
           <div style={carte('rgba(155,44,44,.3)')}>
             <div style={{ fontSize: '13.5px', fontWeight: 800, color: ROUGE }}>{revenus.length} e-mail{revenus.length > 1 ? 's' : ''} revenu{revenus.length > 1 ? 's' : ''} · adresse à corriger</div>
-            <div style={{ fontSize: '11.5px', color: MUT, marginTop: 2 }}>L'adresse a été refusée. Corrigez-la dans la fiche (onglet Profil), puis renvoyez l'e-mail.</div>
             {lignes(revenus, (c) => [c.email, c.premierMail?.revenuAt ? `revenu le ${jjmm(c.premierMail.revenuAt)}` : '', c.premierMail?.motif ?? ''].filter(Boolean).join(' · '))}
             <button type="button" onClick={() => p.onOuvrir(revenus[0].idx)} style={bouton(false)}>Ouvrir le premier</button>
           </div>
@@ -85,7 +81,6 @@ export function VueNouveaux(p: {
         {sansAdresse.length > 0 && (
           <div style={carte(LIGNE)}>
             <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#3A3833' }}>{sansAdresse.length} sans adresse e-mail</div>
-            <div style={{ fontSize: '11.5px', color: MUT, marginTop: 2 }}>Appelez pour la demander ; une fois saisie dans la fiche, le dossier passe dans « à envoyer ».</div>
             {lignes(sansAdresse, (c) => [c.phone ? `📞 ${c.phone}` : 'pas de téléphone non plus', arrive(c)].filter(Boolean).join(' · '))}
             <button type="button" onClick={() => p.onOuvrir(sansAdresse[0].idx)} style={bouton(false)}>Ouvrir le premier</button>
           </div>

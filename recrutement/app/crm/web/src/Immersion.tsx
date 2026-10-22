@@ -189,7 +189,7 @@ export function ImmersionTab({ candidate, days, emplacements, onDays, onFlash }:
             </div>
           </div>
 
-          <div style={lb}>Accompagnants — chacun reçoit son propre lien</div>
+          <div style={lb}>Accompagnants</div>
           {hosts.map((h, i) => (
             <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
               <input value={h.name} onChange={(e) => patch(i, { name: e.target.value })} placeholder="Nom" style={{ ...champ, flex: '1 1 150px' }} />
@@ -204,27 +204,16 @@ export function ImmersionTab({ candidate, days, emplacements, onDays, onFlash }:
             + Ajouter un accompagnant
           </button>
 
-          <p style={{ fontSize: '11.5px', color: MUT, lineHeight: 1.55, margin: '12px 0 0' }}>
-            Chaque accompagnant reçoit un lien personnel pour remplir sa fiche <b>le jour même</b>, sans compte CRM.
-            Rien ne se décide tant qu'ils n'ont pas tous rendu. <b>Aucun message ne part au candidat.</b>
-          </p>
-
           {err && <p style={{ fontSize: '12.5px', color: ACCENT, fontWeight: 600, margin: '10px 0 0' }}>⚠ {err}</p>}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
             <button style={btn} onClick={() => { setOuvrir(false); setErr('') }}>Annuler</button>
-            <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={creer}>
+            <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={creer}
+              title="Un lien personnel par accompagnant, sans compte CRM. Aucun message ne part au candidat.">
               {busy ? '…' : 'Créer et envoyer les liens'}
             </button>
           </div>
         </div>
-      )}
-
-      {days.length === 0 && !ouvrir && (
-        <p style={{ fontSize: '12.5px', color: '#B8B2A8', lineHeight: 1.6, margin: 0 }}>
-          Aucune journée d'immersion pour ce candidat. Organisez-en une : chaque accompagnant recevra un lien
-          pour évaluer la journée, et le responsable recrutement recevra le score et la décision.
-        </p>
       )}
 
       {days.map((d) => (
@@ -250,8 +239,8 @@ export function ImmersionTab({ candidate, days, emplacements, onDays, onFlash }:
 
           {d.decision === 'divergent' && (
             <div style={{ background: '#EFEDF6', border: '1px solid rgba(75,63,122,.2)', borderRadius: 10, padding: '10px 13px', marginBottom: 10, fontSize: '12.5px', color: VIOLET, lineHeight: 1.55 }}>
-              <b>Les accompagnants ne sont pas d'accord.</b> Rien n'a été décidé automatiquement : ni statut, ni clôture.
-              L'arbitrage vous revient — un rappel a été posé et le responsable recrutement prévenu.
+              <b>Les accompagnants ne sont pas d'accord.</b> Rien n'a été décidé automatiquement — un rappel a été posé
+              et le responsable recrutement prévenu.
             </div>
           )}
 
