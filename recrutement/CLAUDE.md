@@ -1101,6 +1101,23 @@
   l'envoi échoue. Un envoi fait avancer `state_seen` ; le CRM met la colonne
   à jour tout de suite puis relit (`marquerMailParti` en fait autant pour un
   e-mail envoyé depuis la fiche, « Revenu » compris).
+- **Volet de droite de l'envoi groupé** (client, oct. 2026 : « rajouter à
+  droite un visualiseur de pièces jointes et un visualiseur de questionnaire,
+  dans la bonne langue ») : fenêtre élargie à 1500 px, trois colonnes
+  (destinataires · e-mail · ce que le candidat OUVRIRA). Onglets : une pièce
+  jointe par onglet (« 📄 nom », iframe `urlPiece(key)` — les annexes de SA
+  langue, déjà choisies par `tr_annexes_langue` ; « ✓ version NL, sa langue »,
+  « même fichier pour toutes les langues » ou, en ambre, « version française —
+  pas de version en … ») et « 📝 Questionnaire » = `ApercuQuestionnaire.tsx` :
+  le questionnaire dont l'e-mail porte le lien (`formId` rendu par
+  `fl_accuse_composer` → `/accuse/apercu`, 0 = pas de lien), dans la langue du
+  candidat — textes de la base lus dans le cache (`/translations/lire`, même
+  clé que `tx_lot` de l'espace candidat), textes fixes de la page recopiés de
+  `app/web/src/lib/i18n.ts` (relus, jamais d'IA). Rien n'est traduit à
+  l'ouverture : un texte sans traduction reste en français, SURLIGNÉ et compté,
+  avec « ✨ Traduire les N » (`traduireLot`, contexte questionnaire). Les
+  boutons « 👁 Voir » sous l'e-mail affichent la pièce dans ce volet ;
+  « ↗ Ouvrir dans un onglet » reste.
 - Diagnostic des données : rebonds rangés / rattachés, liens ouverts.
 - **Onglet doré « ✦ Nouveaux »** du menu (client, oct. 2026 : « un onglet gold
   avec les nouveaux — ceux à qui on doit envoyer le premier mail »), juste

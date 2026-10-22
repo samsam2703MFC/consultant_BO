@@ -272,6 +272,9 @@ function fl_accuse_composer(PDO $pdo, array &$v, string $prospect, bool $apercu 
         'annexes' => $annexes, 'manque' => $manque, 'repli' => $repli,
         'etape' => (bool) $stage0, 'lang' => $lang,
         'traduit' => $lang === 'fr' || (tr_available($pdo, $sujetFr, $lang) && tr_available($pdo, $corpsFr, $lang)),
+        // Le questionnaire dont l'e-mail porte le lien (0 = aucun lien) : le CRM
+        // le montre dans la langue du candidat à côté de l'aperçu.
+        'formId' => ($v['formulaire'] ?? '') !== '' ? form_de_etape($pdo, 0) : 0,
     ];
 }
 
@@ -2226,6 +2229,7 @@ if ($method === 'POST' && $path === '/accuse/apercu') {
         'annexes' => array_map(fn ($a) => ['name' => (string) $a['filename'], 'size' => strlen((string) $a['data']),
             'key' => (string) ($a['key'] ?? ''), 'lang' => (string) ($a['lang'] ?? ''), 'repli' => (string) ($a['repli'] ?? '')], $c['annexes']),
         'manque' => $c['manque'], 'traduit' => $c['traduit'], 'etape' => $c['etape'], 'smtp' => smtp_configured(),
+        'formId' => (int) ($c['formId'] ?? 0),
         'exemple' => $exemple,
     ]);
 }

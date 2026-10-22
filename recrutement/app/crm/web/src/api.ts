@@ -1682,6 +1682,8 @@ export type ApercuAccuse = {
   /** false : l'étape 1 n'a pas de modèle, l'ancien accusé générique part. */
   etape?: boolean
   smtp?: boolean
+  /** Le questionnaire dont l'e-mail porte le lien (0 = aucun lien). */
+  formId?: number
   /** `reel` : l'e-mail d'un candidat réel (envoi groupé), pas l'exemple. */
   exemple?: { nom: string; email: string; reel?: boolean }
 }
