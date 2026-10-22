@@ -619,8 +619,10 @@
   emplacement ») : **admin seulement** — ce sont des outils, pas des réglages.
 - WhatsApp n'existe pas chez SMSAPI : plus proposé nulle part.
 - Une seule mesure d'inactivité textuelle : `bouge()` (`data.ts`, la plus
-  récente des trois dates), lue par la ligne du Parcours, le filtre Dormants
-  et la fiche. Le badge de fraîcheur garde sa propre règle (client).
+  récente des trois dates), lue par la vue Tableau (colonne « immobile ») et
+  le filtre Dormants. La fiche ne l'affiche plus (client, oct. 2026 : « retire
+  aussi le « 5 jours sans mouvement » de la fiche »), la liste des volets non
+  plus (voir « Encore plus simple »). Le badge de fraîcheur garde sa propre règle (client).
 - Parcours : deux tris seulement (Immobilité, Prochain rappel), chacun dans
   son sens naturel ; le filtre Lieu remplace l'ancien tri par lieu. « À
   traiter » n'a pas de tri : son ordre est celui des motifs.

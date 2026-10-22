@@ -20,7 +20,7 @@
 import { useEffect, useState } from 'react'
 import type { Candidate, Stage, Phase, JalonType, Formule } from './data'
 import ChoixFormule from './ChoixFormule'
-import { bouge, clamp, isSuccessClosure, dateEtape, jjmm } from './data'
+import { clamp, isSuccessClosure, dateEtape, jjmm } from './data'
 import { ParcoursLigne } from './ParcoursLigne'
 
 const ACCENT = '#8D1D2C'
@@ -342,7 +342,7 @@ export function FicheCandidat({
           <div style={{ flex: '0 0 auto', fontSize: '12.5px', maxWidth: 300, textAlign: 'right' }}>
             {clos
               ? <b style={{ color: abouti ? VERT : ACCENT }}>{abouti ? 'Parcours abouti' : (c.closureReason || 'Parcours arrêté')}</b>
-              : <><b style={{ fontWeight: 600 }}>{etape?.name ?? ''}</b>{immobile(c) ? <> · <span style={{ color: ACCENT, fontWeight: 600 }}>{immobile(c)}</span></> : null}</>}
+              : <><b style={{ fontWeight: 600 }}>{etape?.name ?? ''}</b></>}
             {/* Qui fait cette étape — réglé dans Paramètres → Étapes du parcours. */}
             {!clos && qui && (
               <div title="Qui s'occupe de cette étape — Paramètres → Étapes du parcours → l'étape → « Qui s'en occupe »"
@@ -940,16 +940,6 @@ function Vide({ texte }: { texte: string }) {
   return <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.6 }}>{texte}</div>
 }
 
-/** « 15 jours sans mouvement » — vide si le dossier a bougé récemment. */
-function immobile(c: Candidate): string {
-  // Même mesure que la ligne du Parcours (bouge, data.ts) : la fiche lisait
-  // la première date renseignée, la liste la plus récente — deux chiffres
-  // différents pour le même dossier.
-  const t = bouge(c)
-  if (!t) return ''
-  const j = Math.floor((Date.now() - t) / 86400000)
-  return j >= 2 ? `${j} jours sans mouvement` : ''
-}
 
 /** Date courte, à la française. */
 function jour(brut: string): string {
