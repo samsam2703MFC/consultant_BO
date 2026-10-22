@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { apercuAccuse, envoyerPremierMail, urlPiece, type ApercuAccuse as Apercu, type PremierMailEnvoi } from './api'
+import { apercuAccuse, envoyerPremierMail, type ApercuAccuse as Apercu, type PremierMailEnvoi } from './api'
 import { importeEnSilence, type Candidate } from './data'
-import ApercuQuestionnaire from './ApercuQuestionnaire'
+import Visionneuse, { ongletValide } from './Visionneuse'
 import type { Lang } from './langue'
 
 /**
@@ -57,8 +57,8 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
   const [vue, setVue] = useState<string>(() => (liste[0] ? cle(liste[0]) : ''))
   const [apercus, setApercus] = useState<Record<string, Apercu>>({})
   const [rendu, setRendu] = useState(true)
-  // Volet de droite : `pj:<n>` (la n-ième pièce jointe) ou `q` (le questionnaire).
-  const [onglet, setOnglet] = useState('pj:0')
+  // Volet de droite : `pj:<clé>` (une pièce jointe) ou `q` (le questionnaire).
+  const [onglet, setOnglet] = useState('')
   // Par langue : la traduction existe-t-elle ? (aperçu du premier candidat de cette langue)
   const [langues, setLangues] = useState<Record<string, Apercu | 'charge'>>({})
   const [envoi, setEnvoi] = useState<{ fait: number; total: number } | null>(null)
@@ -120,10 +120,9 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
 
   const d = vue ? apercus[vue] : undefined
   // L'onglet demandé, ou le premier qui existe pour CE candidat.
-  const annexes = d?.ok ? d.annexes ?? [] : []
+  const annexes = d?.ok ? (d.annexes ?? []).filter((a) => a.key) : []
   const aQuestionnaire = !!(d?.ok && d.formId)
-  const ongletVu = (onglet === 'q' && aQuestionnaire) || (onglet.startsWith('pj:') && +onglet.slice(3) < annexes.length)
-    ? onglet : annexes.length ? 'pj:0' : aQuestionnaire ? 'q' : ''
+  const ongletVu = ongletValide(onglet, annexes, d?.ok ? d.formId ?? 0 : 0)
   const choisis = liste.filter((c) => coches.has(cle(c)) && !sansTraduction(c))
   const smtpKo = Object.values(langues).some((l) => l !== 'charge' && l.ok && l.smtp === false)
   const termine = Object.keys(resultats).length > 0 && !envoi
@@ -151,10 +150,6 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
     onTermine(tous)
   }
 
-  const onglets = (k: string, label: string) => (
-    <button key={k} type="button" role="tab" aria-selected={ongletVu === k} onClick={() => setOnglet(k)} title={label}
-      style={{ maxWidth: 230, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', border: '1px solid ' + (ongletVu === k ? ACCENT : 'rgba(35,34,32,.16)'), background: ongletVu === k ? ACCENT : '#fff', color: ongletVu === k ? '#fff' : '#3A3833', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>{label}</button>
-  )
   const n = (s: PremierMailEnvoi['statut']) => Object.values(resultats).filter((r) => r.statut === s).length
   const alerte = (txt: React.ReactNode, rouge = false) => (
     <div style={{ fontSize: '12.5px', lineHeight: 1.5, borderRadius: 10, padding: '9px 12px', marginBottom: 10,
@@ -269,7 +264,7 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
                   {(d.annexes ?? []).map((a, i) => (
                     <div key={a.key || i} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       {a.key
-                        ? <button type="button" onClick={() => setOnglet('pj:' + i)} title="L'afficher à droite" style={{ width: 82, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', border: '1px solid rgba(141,29,44,.3)', color: ongletVu === 'pj:' + i ? '#fff' : ACCENT, background: ongletVu === 'pj:' + i ? ACCENT : '#fff', borderRadius: 6, padding: '3px 0', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>👁 Voir</button>
+                        ? <button type="button" onClick={() => setOnglet('pj:' + a.key)} title="L'afficher à droite" style={{ width: 82, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', border: '1px solid rgba(141,29,44,.3)', color: ongletVu === 'pj:' + a.key ? '#fff' : ACCENT, background: ongletVu === 'pj:' + a.key ? ACCENT : '#fff', borderRadius: 6, padding: '3px 0', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>👁 Voir</button>
                         : <span style={{ width: 82, flex: '0 0 auto' }} />}
                       <span style={{ fontSize: '12.5px', fontWeight: 600, wordBreak: 'break-word' }}>📄 {a.name}</span>
                       <span style={{ fontSize: '11px', color: MUT }}>{ko(a.size)}</span>
@@ -284,35 +279,8 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
           {/* Ce que le candidat OUVRIRA : ses pièces jointes et son questionnaire, dans sa langue. */}
           <div style={{ flex: '1 1 400px', minWidth: 0, maxWidth: '100%' }}>
             {d?.ok && (
-              <>
-                <div role="tablist" aria-label="Pièces jointes et questionnaire" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-                  {annexes.map((a, i) => onglets('pj:' + i, '📄 ' + a.name))}
-                  {aQuestionnaire && onglets('q', '📝 Questionnaire')}
-                </div>
-                {!ongletVu && <div style={{ fontSize: '12.5px', color: MUT, padding: '12px 0' }}>Ni pièce jointe ni lien de questionnaire dans cet e-mail.</div>}
-                {ongletVu.startsWith('pj:') && (() => {
-                  const a = annexes[+ongletVu.slice(3)]
-                  if (!a) return null
-                  const nom = NOM_LANGUE[d.lang ?? 'fr'] ?? d.lang
-                  return (
-                    <>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: '11.5px', color: MUT, marginBottom: 6 }}>
-                        <span>{ko(a.size)}</span>
-                        {a.repli ? <span style={{ fontWeight: 600, color: '#B4690E' }}>version française — pas de version en {nom}</span>
-                          : a.lang ? <span style={{ fontWeight: 600, color: '#1A6629' }}>✓ version {a.lang.toUpperCase()}, sa langue</span>
-                          : <span>même fichier pour toutes les langues</span>}
-                        {a.key && <a href={urlPiece(a.key)} target="_blank" rel="noreferrer" style={{ marginLeft: 'auto', color: ACCENT, fontWeight: 700, textDecoration: 'none' }}>↗ Ouvrir dans un onglet</a>}
-                      </div>
-                      {a.key
-                        ? <iframe key={a.key} title={'pièce jointe ' + a.name} src={urlPiece(a.key) + '#view=FitH'} style={{ width: '100%', height: '58vh', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, display: 'block', background: '#fff' }} />
-                        : <div style={{ fontSize: '12.5px', color: MUT }}>Cette pièce ne s'affiche pas ici.</div>}
-                    </>
-                  )
-                })()}
-                {ongletVu === 'q' && d.formId && (
-                  <ApercuQuestionnaire formId={d.formId} lang={(d.lang ?? 'fr') as Lang} prenom={(d.exemple?.nom ?? '').trim().split(/\s+/)[0] ?? ''} />
-                )}
-              </>
+              <Visionneuse pieces={annexes} formId={d.formId ?? 0} lang={(d.lang ?? 'fr') as Lang}
+                prenom={(d.exemple?.nom ?? '').trim().split(/\s+/)[0] ?? ''} onglet={onglet} onOnglet={setOnglet} />
             )}
           </div>
         </div>

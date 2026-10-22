@@ -210,9 +210,11 @@
 - « Message libre » (`Compose.tsx`) : plusieurs pièces (dix au plus, limite
   serveur), documents du candidat ET génériques.
 - **Chaque pièce s'OUVRE avant l'envoi** (client, oct. 2026 : « avant l'envoi,
-  donner la possibilité de visualiser le mail et les annexes ») : « 👁 Ouvrir »
-  dans sa colonne fixe de 82 px (`OuvrirPiece`, `App.tsx`) sur les pièces
-  automatiques ET ajoutées → `GET /pieces/voir?key=` (`piece_par_cle` : `sf:`
+  donner la possibilité de visualiser le mail et les annexes ») : « 👁 Voir »
+  dans sa colonne fixe de 82 px (`VoirPiece`, `App.tsx`) sur les pièces
+  automatiques ET ajoutées l'affiche dans le VOLET DE DROITE de l'aperçu
+  (`Visionneuse.tsx`, voir « Volet de droite » sous « Premier e-mail de
+  contact » ; « ↗ Ouvrir dans un onglet » au-dessus) → `GET /pieces/voir?key=` (`piece_par_cle` : `sf:`
   annexe d'étape, `tf:` annexe de modèle, `doc:` document — les MÊMES lecteurs
   que l'envoi ; session exigée ; HTML servi en `Content-Security-Policy:
   sandbox`). Nouvel onglet, `inline`.
@@ -1101,10 +1103,17 @@
   l'envoi échoue. Un envoi fait avancer `state_seen` ; le CRM met la colonne
   à jour tout de suite puis relit (`marquerMailParti` en fait autant pour un
   e-mail envoyé depuis la fiche, « Revenu » compris).
-- **Volet de droite de l'envoi groupé** (client, oct. 2026 : « rajouter à
-  droite un visualiseur de pièces jointes et un visualiseur de questionnaire,
-  dans la bonne langue ») : fenêtre élargie à 1500 px, trois colonnes
-  (destinataires · e-mail · ce que le candidat OUVRIRA). Onglets : une pièce
+- **Volet de droite de l'envoi groupé ET de l'aperçu d'e-mail d'étape**
+  (client, oct. 2026 : « rajouter à droite un visualiseur de pièces jointes et
+  un visualiseur de questionnaire, dans la bonne langue », puis « faire pareil
+  dans l'aperçu de l'e-mail d'étape ») : UN composant, **`Visionneuse.tsx`**
+  (onglet piloté par l'appelant, `ongletValide`). Envoi groupé : fenêtre de
+  1500 px, trois colonnes (destinataires · e-mail · ce que le candidat
+  OUVRIRA). Aperçu d'étape (`stagePreview`) : 1440 px, deux colonnes, le volet
+  collant (`sticky`) ; pièces = automatiques (décochées montrées barrées, « ne
+  partira pas ») + ajoutées ; `formId` = le questionnaire relié à l'étape dont
+  le lien est composé (avertissement si le lien n'est pas dans le message).
+  Onglets : une pièce
   jointe par onglet (« 📄 nom », iframe `urlPiece(key)` — les annexes de SA
   langue, déjà choisies par `tr_annexes_langue` ; « ✓ version NL, sa langue »,
   « même fichier pour toutes les langues » ou, en ambre, « version française —

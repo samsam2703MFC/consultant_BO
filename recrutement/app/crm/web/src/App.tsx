@@ -25,7 +25,7 @@ import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, urlPiece, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -42,6 +42,7 @@ import SettingsGuide from './SettingsGuide'
 import FormFillModal from './FormFill'
 import ApercuAccuse from './ApercuAccuse'
 import PremierMailGroupe from './PremierMailGroupe'
+import Visionneuse, { ongletValide, type PieceVue } from './Visionneuse'
 import { NavLaterale, type EntreeNav } from './Navigation'
 import { VueCandidats, VueEnsemble, type LigneCand, type Portee, type ResumeLieu } from './VueCandidats'
 import { VueLieux, type LieuVue } from './VueLieux'
@@ -579,8 +580,12 @@ export default function App() {
   }
   const [stagePreview, setStagePreview] = useState<{ c: Candidate; stage: Stage; stageIdx: number; subject: string; body: string; secret?: string; origine?: 'encodage'; manques?: { vides: string[]; brutes: string[]; rdvPasse: string; questionnaireAbsent?: boolean }; liens?: { label: string; url: string; origine: string }[]; lang?: Lang; trad?: { ok: boolean; ia: boolean }
     /** Le rendez-vous dont l'e-mail tire ses {rdv_*} et {responsable_site}. */
-    appt?: Appointment | null }| null>(null)
+    appt?: Appointment | null
+    /** Le questionnaire dont l'e-mail porte le lien (0 = aucun) : montré à droite, dans sa langue. */
+    formId?: number }| null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
+  /** Volet de droite de l'aperçu : `pj:<clé>` (une pièce jointe) ou `q` (le questionnaire). */
+  const [pvOnglet, setPvOnglet] = useState('')
   /** Pièces jointes réelles de l'aperçu en cours (calculées par le serveur). */
   const [previewAnnexes, setPreviewAnnexes] = useState<{ items: MailAttachment[]; total: number; limit: number } | null>(null)
   // « 👁 Voir l'e-mail automatique » (étape 1) : l'accusé tel qu'il part.
@@ -1626,9 +1631,18 @@ export default function App() {
     const nextIdx = Math.min(N - 1, stageIdx + 1)
     void stageAttachments({ prospect: c.name, stage: stage.name, stageIdx, nextIdx: nextIdx > stageIdx ? nextIdx : undefined, lang: langOf(c.lang) })
       .then((r) => setPreviewAnnexes({ items: r.attachments, total: r.total, limit: r.limit }))
-    setStagePreview({ c, stage, stageIdx, subject, body, secret, origine: msg?.origine, manques: { vides, brutes, rdvPasse, questionnaireAbsent }, liens, lang, trad, appt: apptVu })   // aperçu avant envoi
+    setPvOnglet('')
+    setStagePreview({ c, stage, stageIdx, subject, body, secret, origine: msg?.origine, manques: { vides, brutes, rdvPasse, questionnaireAbsent }, liens, lang, trad, appt: apptVu,
+      formId: stageForm && vars.formulaire ? Number((stageForm.config as { formId?: number }).formId) : 0 })   // aperçu avant envoi
     return true
   }
+  /** Ce que le volet de droite de l'aperçu montre : les pièces automatiques
+   *  (décochées comprises, marquées) puis les documents ajoutés à la main. */
+  const piecesPv: PieceVue[] = stagePreview ? [
+    ...(previewAnnexes?.items ?? []).filter((a) => a.key).map((a) => ({ key: a.key, name: a.name, size: a.size, lang: a.lang, repli: a.repli, exclue: annexesExclues.has(a.key) })),
+    ...annexesAjout.map((d) => ({ key: 'doc:' + d.id, name: d.name })),
+  ] : []
+  const ongletPv = ongletValide(pvOnglet, piecesPv, stagePreview?.formId ?? 0)
   /** Envoi effectif de l'e-mail d'étape, après l'aperçu. */
   const confirmSendStageEmail = async () => {
     const p = stagePreview; if (!p) return
@@ -4061,7 +4075,12 @@ export default function App() {
            — validation d'étape, encodage — et passait derrière, invisible. */
         <div style={{ position: 'fixed', inset: 0, zIndex: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div onClick={dismissStagePreview} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
-          <div style={{ position: 'relative', width: 'min(640px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '24px 24px 20px', boxShadow: '0 20px 60px rgba(20,19,18,.3)' }}>
+          <div style={{ position: 'relative', width: 'min(1440px, 97vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '24px 24px 20px', boxShadow: '0 20px 60px rgba(20,19,18,.3)', boxSizing: 'border-box' }}>
+            {/* Deux colonnes : l'e-mail et ce qu'il emporte à gauche ; à droite
+                ce que le candidat OUVRIRA — pièces jointes et questionnaire,
+                dans sa langue (`Visionneuse`, la même que l'envoi groupé). */}
+            <div style={{ display: 'flex', gap: 22, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 560px', minWidth: 0, maxWidth: '100%' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
               <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>Aperçu · e-mail de l'étape « {stagePreview.stage.name} »</div>
               {settings?.mailHtml !== false && (
@@ -4380,7 +4399,7 @@ export default function App() {
                           <label key={f.key || i} style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', cursor: f.key ? 'pointer' : 'default', opacity: ok ? 1 : 0.55 }}>
                             <input type="checkbox" checked={ok} disabled={!f.key} onChange={() => f.key && basculer(f.key)} style={{ accentColor: ACCENT, alignSelf: 'center' }} />
                             {/* Lire la pièce AVANT qu'elle parte (client, oct. 2026). */}
-                            {f.key ? <OuvrirPiece cle={f.key} /> : <span style={{ width: 82, flex: '0 0 auto' }} />}
+                            {f.key ? <VoirPiece on={ongletPv === 'pj:' + f.key} onClick={() => setPvOnglet('pj:' + f.key)} /> : <span style={{ width: 82, flex: '0 0 auto' }} />}
                             <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', wordBreak: 'break-word', textDecoration: ok ? 'none' : 'line-through' }}>📄 {f.name}</span>
                             <span style={{ fontSize: '11px', color: '#8A847C' }}>{ko(f.size)}</span>
                             <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#5C5950', background: '#F1ECE4', borderRadius: 999, padding: '2px 8px' }}>{source(f.origine)}</span>
@@ -4401,7 +4420,7 @@ export default function App() {
                       {annexesAjout.map((d) => (
                         <div key={d.id} style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                           <button onClick={() => setAnnexesAjout((prev) => prev.filter((x) => x.id !== d.id))} title="Retirer cette pièce" aria-label="Retirer" style={{ border: 'none', background: 'none', color: ACCENT, cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', padding: 0, alignSelf: 'center' }}>✕</button>
-                          <OuvrirPiece cle={'doc:' + d.id} />
+                          <VoirPiece on={ongletPv === 'pj:doc:' + d.id} onClick={() => setPvOnglet('pj:doc:' + d.id)} />
                           <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#232220', wordBreak: 'break-word' }}>📎 {d.name}</span>
                           <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '2px 8px' }}>{d.prospect ? 'document du candidat' : 'bibliothèque'} · ajouté</span>
                         </div>
@@ -4427,6 +4446,15 @@ export default function App() {
               )
             })()}
             <div style={{ fontSize: '11.5px', color: '#B8B2A8', margin: '10px 2px 0' }}>Les pièces cochées partent avec l'e-mail ; décochez-en une pour ne pas l'envoyer cette fois (le réglage de l'étape ne change pas). {stagePreview.origine === 'encodage' ? "Le dossier est créé : fermer cette fenêtre ne le supprime pas, cela renonce seulement à l'e-mail." : "L'étape est déjà validée : fermer cette fenêtre ne l'annule pas, cela renonce seulement à l'e-mail."}</div>
+            </div>
+            <div style={{ flex: '1 1 420px', minWidth: 0, maxWidth: '100%', position: 'sticky', top: 0 }}>
+              <Visionneuse pieces={piecesPv} formId={stagePreview.formId ?? 0} lang={langOf(stagePreview.lang)} prenom={firstName(stagePreview.c.name)}
+                onglet={pvOnglet} onOnglet={setPvOnglet}
+                noteQuestionnaire={stagePreview.manques?.questionnaireAbsent
+                  ? <div style={{ fontSize: '12px', fontWeight: 600, color: ACCENT, marginBottom: 6 }}>⚠ Le lien de ce questionnaire n'est pas dans le message : le candidat ne pourra pas l'ouvrir.</div>
+                  : undefined} />
+            </div>
+            </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
               {/* L'étape a déjà été validée : « Annuler » laissait croire au contraire. */}
               <button onClick={dismissStagePreview} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Passer sans e-mail</button>
@@ -5803,12 +5831,13 @@ function CandidateFormAnswers({ email }: { email: string }) {
 }
 /** « 👁 Ouvrir » une pièce jointe par sa clé, dans un nouvel onglet — colonne
  *  fixe de 82 px, pour que les noms restent alignés d'une ligne à l'autre. */
-function OuvrirPiece({ cle }: { cle: string }) {
+/** « 👁 Voir » : affiche la pièce dans le volet de droite de l'aperçu (colonne fixe de 82 px). */
+function VoirPiece({ on, onClick }: { on: boolean; onClick: () => void }) {
   return (
-    <a href={urlPiece(cle)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title="Ouvrir la pièce telle qu'elle partira"
-      style={{ width: 82, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', textDecoration: 'none', border: '1px solid rgba(141,29,44,.3)', color: ACCENT, background: '#fff', borderRadius: 6, padding: '2px 0', fontSize: '11.5px', fontWeight: 700, alignSelf: 'center' }}>
-      👁 Ouvrir
-    </a>
+    <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onClick() }} title="L'afficher à droite, telle qu'elle partira"
+      style={{ width: 82, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', border: '1px solid rgba(141,29,44,.3)', color: on ? '#fff' : ACCENT, background: on ? ACCENT : '#fff', borderRadius: 6, padding: '2px 0', fontSize: '11.5px', fontWeight: 700, alignSelf: 'center', cursor: 'pointer', fontFamily: 'inherit' }}>
+      👁 Voir
+    </button>
   )
 }
 const frDateTime = (v: string) => {
