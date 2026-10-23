@@ -14,7 +14,7 @@
 
 const NL_BLOCS = ['titre', 'texte', 'photo', 'video', 'chiffres', 'commande', 'temoignage', 'emplacements', 'bouton', 'separateur'];
 const NL_PUBLICS = ['lieu', 'en_cours', 'dormants', 'newsletter', 'signes', 'tous'];
-const NL_INDICATEURS = ['ca', 'evol', 'tickets', 'panier', 'marge'];
+const NL_INDICATEURS = ['ca', 'evol', 'tickets', 'panier', 'marge', 'b2b'];
 const NL_PERIODES = ['mois', '6mois', '12mois'];
 const NL_COCKPIT_DEFAUT = 'http://185.180.206.46/consulant_bo/api/cockpit';
 const NL_LOT_ENVOI = 40;
@@ -85,10 +85,12 @@ function nl_schema(): void
             setting_put('nl_types_seed', date('c'));
             // Une base semée avec le bloc d'office n'a pas besoin de la reprise.
             setting_put('nl_commande_2026_10', date('c'));
+            setting_put('nl_b2b_2026_10', date('c'));
         } catch (Throwable $e) { error_log('newsletters seed : ' . $e->getMessage()); }
     }
     nl_commande_2026_10($pdo);
     nl_trad_2026_10($pdo);
+    nl_b2b_2026_10($pdo);
 }
 
 /** Les trois types de la demande client (maquette B). */
@@ -117,7 +119,7 @@ function nl_types_defaut(): array
                 ['type' => 'titre', 'texte' => "L'Atelier By {ville} a ouvert ses portes"],
                 ['type' => 'photo', 'url' => '', 'legende' => ''],
                 ['type' => 'texte', 'texte' => "Bonjour {prenom},\n\nUne nouvelle boulangerie L'Atelier By accueille ses clients à {ville}. Voici comment se passent ses premiers mois."],
-                ['type' => 'chiffres', 'storeId' => '', 'periode' => '6mois', 'indicateurs' => ['ca', 'evol', 'panier']],
+                ['type' => 'chiffres', 'storeId' => '', 'periode' => '6mois', 'indicateurs' => ['ca', 'evol', 'panier', 'b2b']],
                 ['type' => 'video', 'url' => '', 'titre' => 'Le franchisé raconte ses premiers mois'],
                 ['type' => 'bouton', 'texte' => 'Devenir franchisé', 'url' => $site],
             ],
@@ -130,7 +132,7 @@ function nl_types_defaut(): array
             'blocs' => [
                 ['type' => 'titre', 'texte' => 'Quoi de neuf chez nos franchisés ?'],
                 ['type' => 'texte', 'texte' => "Bonjour {prenom},\n\nVoici les nouvelles du réseau L'Atelier By sur les six derniers mois."],
-                ['type' => 'chiffres', 'storeId' => '', 'periode' => '6mois', 'indicateurs' => ['ca', 'evol']],
+                ['type' => 'chiffres', 'storeId' => '', 'periode' => '6mois', 'indicateurs' => ['ca', 'evol', 'b2b']],
                 nl_bloc_cougnous(),
                 ['type' => 'temoignage', 'nom' => '', 'lieu' => '', 'probleme' => '', 'solution' => ''],
                 ['type' => 'video', 'url' => '', 'titre' => ''],
@@ -154,6 +156,35 @@ function nl_bloc_cougnous(): array
  * rejoint la structure du type « Quoi de neuf… » et ses éditions ENCORE EN
  * BROUILLON qui n'en ont pas — avant le bouton final. Rien d'envoyé n'est touché.
  */
+/**
+ * Reprise UNIQUE (drapeau `nl_b2b_2026_10`, client : « rajouter le % de B2B
+ * dans l'augmentation ») : la part du B2B rejoint les blocs de chiffres des
+ * types et des éditions ENCORE EN BROUILLON. Rien d'envoyé n'est touché.
+ */
+function nl_b2b_2026_10(PDO $pdo): void
+{
+    if (setting('nl_b2b_2026_10') !== null) return;
+    try {
+        $ajouter = static function (array $blocs): ?array {
+            $chg = false;
+            foreach ($blocs as &$b) {
+                if (($b['type'] ?? '') === 'chiffres' && !in_array('b2b', $b['indicateurs'] ?? [], true)) { $b['indicateurs'][] = 'b2b'; $chg = true; }
+            }
+            unset($b);
+            return $chg ? $blocs : null;
+        };
+        foreach ($pdo->query('SELECT id, blocs FROM crm_nl_types')->fetchAll() as $t) {
+            $n = $ajouter(nl_blocs_propres($t['blocs']));
+            if ($n !== null) $pdo->prepare('UPDATE crm_nl_types SET blocs = ?, updated_at = NOW() WHERE id = ?')->execute([json_encode(nl_blocs_propres($n), JSON_UNESCAPED_UNICODE), (int) $t['id']]);
+        }
+        foreach ($pdo->query("SELECT id, blocs FROM crm_nl_editions WHERE statut = 'brouillon' AND envoyes = 0")->fetchAll() as $ed) {
+            $n = $ajouter(nl_blocs_propres($ed['blocs']));
+            if ($n !== null) $pdo->prepare('UPDATE crm_nl_editions SET blocs = ?, updated_at = NOW() WHERE id = ?')->execute([json_encode(nl_blocs_propres($n), JSON_UNESCAPED_UNICODE), (int) $ed['id']]);
+        }
+        setting_put('nl_b2b_2026_10', date('c'));
+    } catch (Throwable $e) { error_log('nl_b2b_2026_10 : ' . $e->getMessage()); }
+}
+
 function nl_commande_2026_10(PDO $pdo): void
 {
     if (setting('nl_commande_2026_10') !== null) return;
@@ -577,7 +608,7 @@ function nl_cockpit_get(string $chemin, ?string &$err = null, bool $frais = fals
     } catch (Throwable $e) { /* sans cache */ }
     // Les chiffres sont un instantané MENSUEL (et /stores/perf répond en ~12 s) :
     // un jour de cache (« ↻ » dans l'éditeur relit) ; les magasins, trente minutes.
-    $ttl = strpos($chemin, '/perf') !== false ? 86400 : 1800;
+    $ttl = strpos($chemin, '/perf') !== false ? 86400 : (strpos($chemin, '/exploitation/pro') !== false ? 21600 : 1800);
     if ($cache && !$frais && strtotime((string) $cache['at']) > time() - $ttl) {
         $d = json_decode((string) $cache['data'], true);
         if (is_array($d)) return $d;
@@ -661,6 +692,19 @@ function nl_http_get(string $url, int $delai, bool $local, int &$code, ?string &
     $code = 200;
     foreach ($http_response_header ?? [] as $h) { if (preg_match('#^HTTP/\S+\s+(\d{3})#', $h, $m)) $code = (int) $m[1]; }
     return $raw;
+}
+
+/**
+ * Part du B2B (clients pro à TVA) d'une boutique sur les 30 DERNIERS JOURS :
+ * le Cockpit ne la mesure que par tranches de 30 jours, et seulement depuis
+ * août 2026 (pas d'année de comparaison). [caPro, ca] ou null.
+ */
+function nl_b2b(string $storeId): ?array
+{
+    $d = nl_cockpit_get('/exploitation/pro?shop=' . rawurlencode($storeId), $err, false, 40);
+    $m = is_array($d) ? ($d['mois'] ?? null) : null;
+    if (!is_array($m) || (int) ($m['jours'] ?? 0) === 0 || (float) ($m['ca'] ?? 0) <= 0) return null;
+    return ['caPro' => (float) ($m['caPro'] ?? 0), 'ca' => (float) $m['ca']];
 }
 
 /** Magasin du Cockpit dont la zone est cette ville (« Corbais »), ou null. */
@@ -764,6 +808,11 @@ function nl_fixe(string $k, string $lang): string
         'evol_ca'   => ['fr' => "Évolution du chiffre d'affaires", 'nl' => 'Evolutie van de omzet', 'en' => 'Revenue growth'],
         'evol_tickets' => ['fr' => 'Évolution des clients servis', 'nl' => 'Evolutie van het aantal klanten', 'en' => 'Growth in customers served'],
         'evol_panier' => ['fr' => 'Évolution du panier moyen', 'nl' => 'Evolutie van het gemiddeld bedrag per klant', 'en' => 'Average basket growth'],
+        'b2b'       => ['fr' => 'Part du B2B', 'nl' => 'Aandeel B2B', 'en' => 'B2B share'],
+        'b2b_sous'  => ['fr' => "du chiffre d'affaires · 30 derniers jours", 'nl' => 'van de omzet · laatste 30 dagen', 'en' => 'of revenue · last 30 days'],
+        'col_evol'  => ['fr' => 'Évolution', 'nl' => 'Evolutie', 'en' => 'Growth'],
+        'col_b2b'   => ['fr' => 'Part B2B', 'nl' => 'Aandeel B2B', 'en' => 'B2B share'],
+        'note_b2b'  => ['fr' => 'Part B2B : clients professionnels, 30 derniers jours', 'nl' => 'Aandeel B2B: zakelijke klanten, laatste 30 dagen', 'en' => 'B2B share: business customers, last 30 days'],
         'evol_boutiques' => ['fr' => "Évolution du chiffre d'affaires, boutique par boutique", 'nl' => 'Evolutie van de omzet, per winkel', 'en' => 'Revenue growth, shop by shop'],
         'evol_an'   => ['fr' => 'vs même période l’an dernier', 'nl' => 't.o.v. dezelfde periode vorig jaar', 'en' => 'vs same period last year'],
         'evol_prec' => ['fr' => 'vs période précédente', 'nl' => 't.o.v. de vorige periode', 'en' => 'vs previous period'],
@@ -996,6 +1045,7 @@ function nl_rendre(array $ed, string $lang, array $dest, array &$manques, bool $
                         if ($ind === 'tickets' && $c['evolTickets'] !== null) $cases[] = [nl_pct($c['evolTickets'], $lang, true), nl_fixe('evol_tickets', $lang), $base, $vert($c['evolTickets'])];
                         if ($ind === 'panier' && $c['evolPanier'] !== null) $cases[] = [nl_pct($c['evolPanier'], $lang, true), nl_fixe('evol_panier', $lang), $base, $vert($c['evolPanier'])];
                         if ($ind === 'marge' && $c['marge'] !== null) $cases[] = [nl_pct($c['marge'], $lang), nl_fixe('marge', $lang), ''];
+                        if ($ind === 'b2b' && ($bb = nl_b2b($sid))) $cases[] = [nl_pct($bb['caPro'] / $bb['ca'] * 100, $lang), nl_fixe('b2b', $lang), nl_fixe('b2b_sous', $lang)];
                     }
                     if (!$cases) { $absents = true; $html .= $alerte('📊 Pas encore de pourcentage à montrer pour ce magasin (aucune période de comparaison)'); break; }
                     [$bloc, $lt] = $tuiles($tete, $cases);
@@ -1038,22 +1088,43 @@ function nl_rendre(array $ed, string $lang, array $dest, array &$manques, bool $
                         if ($ind === 'panier' && $tot['tickets'] > 0) $cases[] = [nl_eur2($tot['ca'] / $tot['tickets'], $lang), nl_fixe('panier', $lang), $evolP !== null ? nl_pct($evolP, $lang, true) . ' ' . $an : ''];
                         if ($ind === 'marge' && $tot['margeCa'] > 0) $cases[] = [nl_pct($tot['marge'] / $tot['margeCa'] * 100, $lang), nl_fixe('marge', $lang), ''];
                     }
+                    // Part du B2B : réseau = somme des ventes pro ÷ somme des ventes (30 derniers jours).
+                    $avecB2b = in_array('b2b', $b['indicateurs'], true);
+                    $b2b = []; $pro = 0.0; $tout = 0.0;
+                    if ($avecB2b) {
+                        foreach ($lignes as [$s]) {
+                            $bb = nl_b2b((string) $s['id']);
+                            if ($bb) { $b2b[(string) $s['id']] = $bb['caPro'] / $bb['ca'] * 100; $pro += $bb['caPro']; $tout += $bb['ca']; }
+                        }
+                        if ($tout > 0) $cases[] = [nl_pct($pro / $tout * 100, $lang), nl_fixe('b2b', $lang), nl_fixe('b2b_sous', $lang)];
+                    }
                     $lt = [];
                     if ($cases) { [$bloc, $lt] = $tuiles($tete, $cases); $html .= $bloc; }
                     // Boutique par boutique : le pourcentage SEUL, jamais un montant.
-                    if (in_array('evol', $b['indicateurs'], true) && count($lignes) > 1) {
+                    $avecEvol = in_array('evol', $b['indicateurs'], true);
+                    $colB2b = $avecB2b && $b2b;
+                    if (($avecEvol || $colB2b) && count($lignes) > 1) {
+                        $th = static fn(string $t): string => '<td align="right" width="96" style="padding:0 0 4px;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:#8A847C;font-weight:600;white-space:nowrap;">' . $t . '</td>';
                         $html .= '<div style="margin:' . ($cases ? '-8px' : '6px') . ' 0 20px;">'
-                            . '<div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#8A847C;margin:0 0 6px;font-weight:600;">' . $h(nl_fixe('evol_boutiques', $lang)) . '</div>'
-                            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;' . $police . '">';
+                            . '<div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#8A847C;margin:0 0 6px;font-weight:600;">' . $h(nl_fixe($avecEvol ? 'evol_boutiques' : 'b2b', $lang)) . '</div>'
+                            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;' . $police . '">'
+                            . ($avecEvol && $colB2b ? '<tr><td></td>' . $th($h(nl_fixe('col_evol', $lang))) . $th($h(nl_fixe('col_b2b', $lang))) . '</tr>' : '');
                         foreach ($lignes as [$s, $c]) {
                             $ok = $c['evol'] !== null && $c['base'] === 'an';
                             $nom = (string) ($s['zone'] ?: $s['nom']);
+                            $pb = $b2b[(string) $s['id']] ?? null;
+                            $td = 'align="right" width="96" style="padding:8px 0;border-top:1px solid #ECE6DD;white-space:nowrap;font-weight:700;color:';
                             $html .= '<tr><td style="padding:8px 0;border-top:1px solid #ECE6DD;">' . $h($nom) . '</td>'
-                                . '<td align="right" width="90" style="padding:8px 0;border-top:1px solid #ECE6DD;white-space:nowrap;font-weight:700;color:' . ($ok ? $vert($c['evol']) : '#B8B2A8') . ';">'
-                                . ($ok ? $h(nl_pct($c['evol'], $lang, true)) : '—') . '</td></tr>';
-                            $lt[] = $nom . ' : ' . ($ok ? nl_pct($c['evol'], $lang, true) : '—');
+                                . ($avecEvol ? '<td ' . $td . ($ok ? $vert($c['evol']) : '#B8B2A8') . ';">' . ($ok ? $h(nl_pct($c['evol'], $lang, true)) : '—') . '</td>' : '')
+                                . ($colB2b ? '<td ' . $td . ($pb !== null ? '#2E5E8C' : '#B8B2A8') . ';">' . ($pb !== null ? $h(nl_pct($pb, $lang)) : '—') . '</td>' : '')
+                                . '</tr>';
+                            $lt[] = $nom . ' : ' . implode(' · ', array_filter([
+                                $avecEvol ? ($ok ? nl_pct($c['evol'], $lang, true) : '—') : '',
+                                $colB2b ? nl_fixe('col_b2b', $lang) . ' ' . ($pb !== null ? nl_pct($pb, $lang) : '—') : '',
+                            ]));
                         }
-                        $html .= '</table><div style="font-size:11px;color:#8A847C;margin-top:4px;">' . $h(nl_fixe('evol', $lang) . ' ' . $an) . '</div></div>';
+                        $notes = array_filter([$avecEvol ? nl_fixe('evol', $lang) . ' ' . $an : '', $colB2b ? nl_fixe('note_b2b', $lang) : '']);
+                        $html .= '</table><div style="font-size:11px;color:#8A847C;margin-top:4px;">' . $h(implode(' · ', $notes)) . '</div></div>';
                     }
                     if (!$cases && !$lt) break;
                     $txt[] = $tete . "\n" . implode("\n", $lt);

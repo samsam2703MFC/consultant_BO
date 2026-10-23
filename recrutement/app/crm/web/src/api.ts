@@ -2325,7 +2325,7 @@ export async function supprimerFichierProjet(opp: number, ref: string): Promise<
 
 /* ---- Newsletters (types, calendrier déduit, éditions en blocs, Cockpit) ---- */
 export type NlBlocType = 'titre' | 'texte' | 'photo' | 'video' | 'chiffres' | 'commande' | 'temoignage' | 'emplacements' | 'bouton' | 'separateur'
-export type NlIndicateur = 'ca' | 'evol' | 'tickets' | 'panier' | 'marge'
+export type NlIndicateur = 'ca' | 'evol' | 'tickets' | 'panier' | 'marge' | 'b2b'
 export type NlBloc = {
   id: string; type: NlBlocType
   texte?: string; url?: string; legende?: string; titre?: string; image?: string

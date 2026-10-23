@@ -57,6 +57,8 @@ const INDICATEURS: { k: NlIndicateur; reseau: string; boutique: string | null }[
   { k: 'tickets', reseau: 'Clients servis', boutique: 'Évolution des clients servis' },
   { k: 'panier', reseau: 'Panier moyen', boutique: 'Évolution du panier moyen' },
   { k: 'marge', reseau: 'Marge nette (%)', boutique: 'Marge nette (%)' },
+  // Le Cockpit ne mesure le B2B que sur les 30 derniers jours (depuis août 2026).
+  { k: 'b2b', reseau: 'Part du B2B (30 derniers jours, réseau et par boutique)', boutique: 'Part du B2B (30 derniers jours)' },
 ]
 const LANGUES: Record<string, string> = { fr: 'français', nl: 'néerlandais', en: 'anglais' }
 

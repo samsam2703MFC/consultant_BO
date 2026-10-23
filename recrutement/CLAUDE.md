@@ -1906,7 +1906,17 @@
   comparaison) ; bloc d'UNE boutique = évolution du CA, des clients, du panier,
   marge % — jamais son CA, son panier ni ses clients en valeur (`ca` grisé dans
   l'éditeur). Évolutions du réseau à **périmètre constant** (une boutique sans
-  année de comparaison ne gonfle pas la croissance). Chiffres absents : le bloc ne
+  année de comparaison ne gonfle pas la croissance).
+  **Part du B2B** (indicateur `b2b`, client : « rajouter le % de B2B dans
+  l'augmentation ») : `GET /exploitation/pro?shop=` du Cockpit (`nl_b2b`,
+  cache 6 h) = ventes aux clients pro à TVA ÷ ventes, sur les **30 DERNIERS
+  JOURS** — le Cockpit ne la mesure que par tranches de 30 jours et depuis août
+  2026 (`SV_DEBUT`) : pas d'année de comparaison, donc pas de « part de la
+  hausse due au B2B » ; c'est dit sous la tuile et sous le tableau. Réseau =
+  Σ ventes pro ÷ Σ ventes (tuile) + colonne « Part B2B » à côté de
+  « Évolution » boutique par boutique ; une boutique = sa tuile (un % : permis).
+  Ajoutée UNE fois aux blocs de chiffres des types et des brouillons
+  (`nl_b2b_2026_10`). Chiffres absents : le bloc ne
   part pas, l'aperçu et l'envoi le disent. Textes fixes (libellés, mois,
   désinscription) : `nl_fixe`, relus, jamais d'IA.
 - **Envoi** : destinataires calculés dans le navigateur selon le public
