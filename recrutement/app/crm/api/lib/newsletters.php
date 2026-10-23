@@ -483,19 +483,17 @@ function nl_cockpit_get(string $chemin, ?string &$err = null, bool $frais = fals
         if (is_array($d)) return $d;
     }
     $url = nl_cockpit_base() . $chemin;
-    $raw = false; $code = 0;
-    if (function_exists('curl_init')) {
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $delai, CURLOPT_CONNECTTIMEOUT => min(5, $delai),
-            CURLOPT_FOLLOWLOCATION => false, CURLOPT_HTTPHEADER => ['Accept: application/json']]);
-        $raw = curl_exec($ch);
-        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        if ($raw === false) $err = 'Cockpit injoignable (' . curl_error($ch) . ')';
-        curl_close($ch);
-    } else {
-        $raw = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => $delai, 'ignore_errors' => true]]));
-        $code = $raw === false ? 0 : 200;
-        if ($raw === false) $err = 'Cockpit injoignable';
+    // Le CRM et le Cockpit vivent sur le MÊME serveur (185.180.206.46) : s'y
+    // appeler par son adresse publique échoue souvent (« injoignable ») — on
+    // retente alors par le serveur lui-même (127.0.0.1, même nom d'hôte), et la
+    // route qui a marché est retenue pour la fois suivante.
+    $localDabord = setting('cockpit_local') === '1';
+    $code = 0; $e1 = $e2 = null;
+    $raw = nl_http_get($url, $delai, $localDabord, $code, $e1);
+    if ($raw === false) {
+        $raw = nl_http_get($url, $delai, !$localDabord, $code, $e2);
+        if ($raw !== false) { try { setting_put('cockpit_local', $localDabord ? '0' : '1'); } catch (Throwable $e) { /* retenu la prochaine fois */ } }
+        else $err = 'Cockpit injoignable — ' . ($localDabord ? "par le serveur lui-même : $e1 ; par l'adresse publique : $e2" : "par l'adresse publique : $e1 ; par le serveur lui-même : $e2");
     }
     $d = is_string($raw) ? json_decode($raw, true) : null;
     if ($raw !== false && ($code < 200 || $code >= 300)) { $err = 'Cockpit : HTTP ' . $code . ($code === 401 || $code === 403 || $code === 302 ? ' (accès refusé — l\'API demande une connexion)' : ''); $d = null; }
@@ -512,6 +510,55 @@ function nl_cockpit_get(string $chemin, ?string &$err = null, bool $frais = fals
         if (is_array($old)) { $err .= ' — chiffres du ' . date('d/m H:i', strtotime((string) $cache['at'])); return $old; }
     }
     return null;
+}
+
+/**
+ * GET d'une adresse du Cockpit. $local : le serveur s'appelle lui-même
+ * (127.0.0.1) au lieu de passer par son adresse publique — même chemin, même
+ * hôte annoncé. Rend le corps, ou false (et $err) si la connexion échoue.
+ */
+function nl_http_get(string $url, int $delai, bool $local, int &$code, ?string &$err)
+{
+    $code = 0; $err = null;
+    $p = parse_url($url);
+    $schema = (string) ($p['scheme'] ?? 'http');
+    $hote = (string) ($p['host'] ?? '');
+    $port = (int) ($p['port'] ?? ($schema === 'https' ? 443 : 80));
+    if ($local && ($hote === '' || $hote === '127.0.0.1' || $hote === 'localhost')) { $err = 'déjà local'; return false; }
+    $cible = $url;
+    $entetes = ['Accept: application/json'];
+    $resoudre = null;
+    if ($local) {
+        if ($schema === 'https') {
+            // https : même nom (certificat vérifié), résolu en local. Une adresse
+            // IP en https n'a pas de route locale possible.
+            if (filter_var($hote, FILTER_VALIDATE_IP)) { $err = 'adresse IP en https'; return false; }
+            $resoudre = [$hote . ':' . $port . ':127.0.0.1'];
+        } else {
+            // http : la résolution forcée ne s'applique pas à une adresse IP —
+            // on vise 127.0.0.1 en gardant l'hôte d'origine dans l'en-tête Host.
+            $cible = preg_replace('#^http://[^/]+#', 'http://127.0.0.1:' . $port, $url);
+            $entetes[] = 'Host: ' . $hote . (isset($p['port']) ? ':' . $port : '');
+        }
+    }
+    if (function_exists('curl_init')) {
+        $ch = curl_init($cible);
+        $o = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $delai, CURLOPT_CONNECTTIMEOUT => min(5, $delai),
+              CURLOPT_FOLLOWLOCATION => false, CURLOPT_HTTPHEADER => $entetes];
+        if ($resoudre) $o[CURLOPT_RESOLVE] = $resoudre;
+        curl_setopt_array($ch, $o);
+        $raw = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if ($raw === false) $err = curl_error($ch) ?: 'échec';
+        curl_close($ch);
+        return $raw;
+    }
+    if ($resoudre) { $err = 'sans cURL'; return false; }
+    $raw = @file_get_contents($cible, false, stream_context_create(['http' => ['timeout' => $delai, 'ignore_errors' => true, 'header' => implode("\r\n", $entetes) . "\r\n"]]));
+    if ($raw === false) { $err = 'connexion impossible'; return false; }
+    $code = 200;
+    foreach ($http_response_header ?? [] as $h) { if (preg_match('#^HTTP/\S+\s+(\d{3})#', $h, $m)) $code = (int) $m[1]; }
+    return $raw;
 }
 
 /** Magasin du Cockpit dont la zone est cette ville (« Corbais »), ou null. */

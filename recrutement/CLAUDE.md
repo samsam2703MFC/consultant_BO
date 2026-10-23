@@ -1878,6 +1878,12 @@
   boutiques », défaut `NL_COCKPIT_DEFAUT`, `COCKPIT_BASE` pour les essais),
   cache `crm_nl_cache` (magasins 30 min, chiffres 24 h — `/stores/perf`
   répond en ~12 s ; « ↻ » relit ; Cockpit muet = dernière lecture, dite).
+  Le CRM et le Cockpit sont sur le MÊME serveur (185.180.206.46) : l'appel par
+  l'adresse publique y échouait (« injoignable ») ; `nl_http_get` retente par
+  le serveur lui-même (127.0.0.1, en-tête Host d'origine ; en https par nom :
+  résolution forcée, certificat vérifié) et retient la route qui marche
+  (`cockpit_local`). L'erreur affichée nomme les deux essais. Le diagnostic des
+  données teste les deux routes depuis le serveur.
   `nl_chiffres` : le **mois en cours est exclu** (incomplet), période = dernier
   mois / 6 / 12 derniers mois encodés, évolution face à la même période un an
   plus tôt (sinon la période précédente) ; tableau « toutes les boutiques
