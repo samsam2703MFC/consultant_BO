@@ -1897,9 +1897,16 @@
   données teste les deux routes depuis le serveur.
   `nl_chiffres` : le **mois en cours est exclu** (incomplet), période = dernier
   mois / 6 / 12 derniers mois encodés, évolution face à la même période un an
-  plus tôt (sinon la période précédente) ; tableau « toutes les boutiques
-  ouvertes » avec le **Réseau à périmètre constant** (une boutique sans année
-  de comparaison ne gonfle pas la croissance). Chiffres absents : le bloc ne
+  plus tôt (sinon la période précédente). **Montants = le RÉSEAU seulement ;
+  une boutique = des POURCENTAGES seulement** (client, oct. 2026 : « les
+  chiffres doivent être globaux, et si ce sont les magasins, laisser seulement
+  les pourcentages ») : bloc « Toutes les boutiques ouvertes » = tuiles
+  globales (CA du réseau, évolution, clients servis, panier moyen, marge %) puis
+  « Évolution du CA, boutique par boutique » en % seul (« — » sans année de
+  comparaison) ; bloc d'UNE boutique = évolution du CA, des clients, du panier,
+  marge % — jamais son CA, son panier ni ses clients en valeur (`ca` grisé dans
+  l'éditeur). Évolutions du réseau à **périmètre constant** (une boutique sans
+  année de comparaison ne gonfle pas la croissance). Chiffres absents : le bloc ne
   part pas, l'aperçu et l'envoi le disent. Textes fixes (libellés, mois,
   désinscription) : `nl_fixe`, relus, jamais d'IA.
 - **Envoi** : destinataires calculés dans le navigateur selon le public

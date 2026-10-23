@@ -49,12 +49,14 @@ const PALETTE: { t: NlBlocType; icone: string; label: string }[] = [
   { t: 'bouton', icone: '⬭', label: 'Bouton' },
   { t: 'separateur', icone: '—', label: 'Séparateur' },
 ]
-const INDICATEURS: { k: NlIndicateur; label: string; tous: boolean }[] = [
-  { k: 'ca', label: 'Chiffre d’affaires', tous: true },
-  { k: 'evol', label: 'Évolution vs l’an dernier', tous: true },
-  { k: 'tickets', label: 'Clients servis (tickets)', tous: false },
-  { k: 'panier', label: 'Panier moyen', tous: false },
-  { k: 'marge', label: 'Marge nette', tous: false },
+/** Réseau : des chiffres GLOBAUX ; une boutique : des POURCENTAGES seulement
+ *  (client, oct. 2026) — jamais le chiffre d'affaires d'un franchisé en euros. */
+const INDICATEURS: { k: NlIndicateur; reseau: string; boutique: string | null }[] = [
+  { k: 'ca', reseau: 'Chiffre d’affaires du réseau', boutique: null },
+  { k: 'evol', reseau: 'Évolution du CA (réseau et par boutique)', boutique: 'Évolution du chiffre d’affaires' },
+  { k: 'tickets', reseau: 'Clients servis', boutique: 'Évolution des clients servis' },
+  { k: 'panier', reseau: 'Panier moyen', boutique: 'Évolution du panier moyen' },
+  { k: 'marge', reseau: 'Marge nette (%)', boutique: 'Marge nette (%)' },
 ]
 const LANGUES: Record<string, string> = { fr: 'français', nl: 'néerlandais', en: 'anglais' }
 
@@ -488,13 +490,13 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
         <label style={lab}>Indicateurs</label>
         {INDICATEURS.map((x) => {
           const on = (b.indicateurs ?? []).includes(x.k)
-          const inactif = !b.storeId && !x.tous
+          const inactif = !!b.storeId && x.boutique === null
           return (
-            <label key={x.k} title={inactif ? 'Pour toutes les boutiques : chiffre d’affaires et évolution seulement' : undefined}
+            <label key={x.k} title={inactif ? 'Pour une boutique : des pourcentages seulement, jamais de montant' : undefined}
               style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '3px 0', opacity: inactif ? 0.45 : 1, cursor: inactif ? 'default' : 'pointer' }}>
-              <input type="checkbox" checked={on} disabled={inactif} style={{ accentColor: '#232220', margin: 0 }}
+              <input type="checkbox" checked={on && !inactif} disabled={inactif} style={{ accentColor: '#232220', margin: 0 }}
                 onChange={() => maj({ indicateurs: on ? (b.indicateurs ?? []).filter((k) => k !== x.k) : INDICATEURS.map((y) => y.k).filter((k) => k === x.k || (b.indicateurs ?? []).includes(k)) })} />
-              {x.label}
+              {b.storeId ? (x.boutique ?? x.reseau) : x.reseau}
             </label>
           )
         })}

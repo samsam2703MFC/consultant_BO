@@ -710,19 +710,22 @@ function nl_chiffres(array $perf, string $storeId, string $periode, ?int $fin = 
     };
     $cur = $somme($L - $n + 1, $L);
     if (!$cur) return null;
-    $evol = null; $base = null; $ref = null;
+    $evol = null; $base = null; $ref = null; $refT = null;
     $an = $somme($L - $n + 1 - 12, $L - 12);
-    if ($an && $an['mois'] === $cur['mois'] && $an['ca'] > 0) { $ref = $an['ca']; $base = 'an'; }
+    if ($an && $an['mois'] === $cur['mois'] && $an['ca'] > 0) { $ref = $an['ca']; $refT = $an['tickets']; $base = 'an'; }
     else {
         $prec = $somme($L - 2 * $n + 1, $L - $n);
-        if ($prec && $prec['mois'] === $cur['mois'] && $prec['ca'] > 0) { $ref = $prec['ca']; $base = 'prec'; }
+        if ($prec && $prec['mois'] === $cur['mois'] && $prec['ca'] > 0) { $ref = $prec['ca']; $refT = $prec['tickets']; $base = 'prec'; }
     }
     if ($ref) $evol = ($cur['ca'] / $ref - 1) * 100;
+    $evolT = ($refT && $cur['tickets'] > 0) ? ($cur['tickets'] / $refT - 1) * 100 : null;
+    $evolP = ($refT && $cur['tickets'] > 0) ? (($cur['ca'] / $cur['tickets']) / ($ref / $refT) - 1) * 100 : null;
     return [
         'ca' => $cur['ca'], 'tickets' => $cur['tickets'],
         'panier' => $cur['tickets'] > 0 ? $cur['ca'] / $cur['tickets'] : null,
         'marge' => $cur['margeCa'] > 0 ? $cur['marge'] / $cur['margeCa'] * 100 : null,
-        'evol' => $evol, 'base' => $base, 'caRef' => $ref, 'de' => $L - $n + 1, 'a' => $L, 'complet' => $cur['mois'] === $n,
+        'evol' => $evol, 'base' => $base, 'caRef' => $ref, 'ticketsRef' => $refT ?: null,
+        'evolTickets' => $evolT, 'evolPanier' => $evolP, 'margeEur' => $cur['marge'], 'margeCa' => $cur['margeCa'], 'de' => $L - $n + 1, 'a' => $L, 'complet' => $cur['mois'] === $n,
     ];
 }
 
@@ -757,6 +760,11 @@ function nl_fixe(string $k, string $lang): string
         'tickets'   => ['fr' => 'Clients servis', 'nl' => 'Klanten', 'en' => 'Customers served'],
         'panier'    => ['fr' => 'Panier moyen', 'nl' => 'Gemiddeld bedrag per klant', 'en' => 'Average basket'],
         'marge'     => ['fr' => 'Marge nette', 'nl' => 'Nettomarge', 'en' => 'Net margin'],
+        'ca_reseau' => ['fr' => "Chiffre d'affaires du réseau", 'nl' => 'Omzet van het netwerk', 'en' => 'Network revenue'],
+        'evol_ca'   => ['fr' => "Évolution du chiffre d'affaires", 'nl' => 'Evolutie van de omzet', 'en' => 'Revenue growth'],
+        'evol_tickets' => ['fr' => 'Évolution des clients servis', 'nl' => 'Evolutie van het aantal klanten', 'en' => 'Growth in customers served'],
+        'evol_panier' => ['fr' => 'Évolution du panier moyen', 'nl' => 'Evolutie van het gemiddeld bedrag per klant', 'en' => 'Average basket growth'],
+        'evol_boutiques' => ['fr' => "Évolution du chiffre d'affaires, boutique par boutique", 'nl' => 'Evolutie van de omzet, per winkel', 'en' => 'Revenue growth, shop by shop'],
         'evol_an'   => ['fr' => 'vs même période l’an dernier', 'nl' => 't.o.v. dezelfde periode vorig jaar', 'en' => 'vs same period last year'],
         'evol_prec' => ['fr' => 'vs période précédente', 'nl' => 't.o.v. de vorige periode', 'en' => 'vs previous period'],
         'magasin'   => ['fr' => 'Boutique', 'nl' => 'Winkel', 'en' => 'Shop'],
@@ -955,34 +963,47 @@ function nl_rendre(array $ed, string $lang, array $dest, array &$manques, bool $
                 $ti = $V($T($b['titre']));
                 $nomMag = [];
                 foreach ($stores as $s) if (is_array($s) && isset($s['id'])) $nomMag[(string) $s['id']] = $s;
+                // Tuiles (trois par rangée : un e-mail fait 600 px de large).
+                $tuiles = static function (string $tete, array $cases) use ($h, $police): array {
+                    $html = '<div style="margin:6px 0 20px;"><div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#8A847C;margin:0 0 8px;font-weight:600;">' . $h($tete) . '</div>';
+                    $lt = [];
+                    foreach (array_chunk($cases, 3) as $rang) {
+                        $w = (int) floor(100 / count($rang));
+                        $html .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:6px 6px;margin:-6px -6px 0;"><tr>';
+                        foreach ($rang as $k) {
+                            $html .= '<td width="' . $w . '%" valign="top" style="background:#F9F6F1;border-radius:10px;padding:12px 10px;' . $police . '">'
+                                . '<div style="font-size:19px;font-weight:700;color:' . ($k[3] ?? '#232220') . ';white-space:nowrap;">' . $h($k[0]) . '</div>'
+                                . '<div style="font-size:12px;color:#5C574F;margin-top:2px;">' . $h($k[1]) . '</div>'
+                                . ($k[2] !== '' ? '<div style="font-size:11px;color:#8A847C;margin-top:2px;">' . $h($k[2]) . '</div>' : '') . '</td>';
+                            $lt[] = $k[1] . ' : ' . $k[0] . ($k[2] !== '' ? ' (' . $k[2] . ')' : '');
+                        }
+                        $html .= '</tr></table>';
+                    }
+                    return [$html . '</div>', $lt];
+                };
+                $vert = static fn(?float $v): string => $v !== null && $v < 0 ? '#A33A2B' : '#1A6629';
                 if ($sid !== '') {
+                    // UNE boutique : des POURCENTAGES seulement (client, oct. 2026 : « si ce
+                    // sont les magasins, laisser seulement les pourcentages ») — jamais son
+                    // chiffre d'affaires, son panier ni ses clients en valeur.
                     $c = nl_chiffres($perf, $sid, $b['periode']);
                     if (!$c) { $absents = true; $html .= $alerte('📊 Pas de chiffres du Cockpit pour ce magasin' . ($perfErr ? ' — ' . $h($perfErr) : '')); break; }
                     $tete = ($ti !== '' ? $ti : (string) ($nomMag[$sid]['nom'] ?? nl_fixe('magasin', $lang))) . ' · ' . nl_periode_label($c['de'], $c['a'], $lang);
+                    $base = nl_fixe($c['base'] === 'an' ? 'evol_an' : 'evol_prec', $lang);
                     $cases = [];
                     foreach ($b['indicateurs'] as $ind) {
-                        if ($ind === 'ca') $cases[] = [nl_eur($c['ca'], $lang), nl_fixe('ca', $lang), ''];
-                        if ($ind === 'evol' && $c['evol'] !== null) $cases[] = [nl_pct($c['evol'], $lang, true), nl_fixe('evol', $lang), nl_fixe($c['base'] === 'an' ? 'evol_an' : 'evol_prec', $lang), $c['evol'] >= 0 ? '#1A6629' : '#A33A2B'];
-                        if ($ind === 'tickets') $cases[] = [nl_nombre((int) $c['tickets'], $lang), nl_fixe('tickets', $lang), ''];
-                        if ($ind === 'panier' && $c['panier'] !== null) $cases[] = [nl_eur2($c['panier'], $lang), nl_fixe('panier', $lang), ''];
+                        if ($ind === 'evol' && $c['evol'] !== null) $cases[] = [nl_pct($c['evol'], $lang, true), nl_fixe('evol_ca', $lang), $base, $vert($c['evol'])];
+                        if ($ind === 'tickets' && $c['evolTickets'] !== null) $cases[] = [nl_pct($c['evolTickets'], $lang, true), nl_fixe('evol_tickets', $lang), $base, $vert($c['evolTickets'])];
+                        if ($ind === 'panier' && $c['evolPanier'] !== null) $cases[] = [nl_pct($c['evolPanier'], $lang, true), nl_fixe('evol_panier', $lang), $base, $vert($c['evolPanier'])];
                         if ($ind === 'marge' && $c['marge'] !== null) $cases[] = [nl_pct($c['marge'], $lang), nl_fixe('marge', $lang), ''];
                     }
-                    if (!$cases) break;
-                    $w = (int) floor(100 / count($cases));
-                    $lt = [];
-                    $html .= '<div style="margin:6px 0 20px;"><div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#8A847C;margin:0 0 8px;font-weight:600;">' . $h($tete) . '</div>'
-                        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:6px 0;margin:0 -6px;"><tr>';
-                    foreach ($cases as $k) {
-                        $html .= '<td width="' . $w . '%" valign="top" style="background:#F9F6F1;border-radius:10px;padding:12px 10px;' . $police . '">'
-                            . '<div style="font-size:19px;font-weight:700;color:' . ($k[3] ?? '#232220') . ';white-space:nowrap;">' . $h($k[0]) . '</div>'
-                            . '<div style="font-size:12px;color:#5C574F;margin-top:2px;">' . $h($k[1]) . '</div>'
-                            . ($k[2] !== '' ? '<div style="font-size:11px;color:#8A847C;margin-top:2px;">' . $h($k[2]) . '</div>' : '') . '</td>';
-                        $lt[] = $k[1] . ' : ' . $k[0] . ($k[2] !== '' ? ' (' . $k[2] . ')' : '');
-                    }
-                    $html .= '</tr></table></div>';
+                    if (!$cases) { $absents = true; $html .= $alerte('📊 Pas encore de pourcentage à montrer pour ce magasin (aucune période de comparaison)'); break; }
+                    [$bloc, $lt] = $tuiles($tete, $cases);
+                    $html .= $bloc;
                     $txt[] = $tete . "\n" . implode("\n", $lt);
                 } else {
-                    // Tous les magasins ouverts : une ligne par boutique, puis le réseau.
+                    // Le RÉSEAU : des chiffres GLOBAUX (toutes les boutiques ouvertes) ;
+                    // boutique par boutique, seulement l'évolution en %.
                     $lignes = [];
                     foreach ($nomMag as $id => $s) {
                         if (($s['status'] ?? '') !== 'Ouvert') continue;
@@ -991,35 +1012,50 @@ function nl_rendre(array $ed, string $lang, array $dest, array &$manques, bool $
                     }
                     if (!$lignes) { $absents = true; $html .= $alerte('📊 Pas de chiffres du Cockpit' . ($perfErr ? ' — ' . $h($perfErr) : '')); break; }
                     $fin = max(array_map(static fn($l) => $l[1]['a'], $lignes));
-                    // Réseau : le CA de toutes les boutiques, mais l'évolution à
-                    // périmètre constant (seulement celles qui ont de quoi comparer) —
-                    // une boutique jeune gonflerait sinon la « croissance ».
-                    $res = ['ca' => 0.0, 'evol' => null, 'base' => 'an'];
-                    $cmp = 0.0; $ref = 0.0;
+                    // Totaux de toutes les boutiques ; évolutions à PÉRIMÈTRE CONSTANT
+                    // (seulement celles qui ont une année de comparaison) — une boutique
+                    // jeune gonflerait sinon la « croissance ».
+                    $tot = ['ca' => 0.0, 'tickets' => 0, 'marge' => 0.0, 'margeCa' => 0.0];
+                    $cmp = ['ca' => 0.0, 'tickets' => 0]; $ref = ['ca' => 0.0, 'tickets' => 0];
                     foreach ($lignes as [, $c]) {
-                        $res['ca'] += $c['ca'];
-                        if ($c['caRef'] && $c['base'] === 'an') { $cmp += $c['ca']; $ref += $c['caRef']; }
+                        $tot['ca'] += $c['ca']; $tot['tickets'] += $c['tickets'];
+                        $tot['marge'] += $c['margeEur']; $tot['margeCa'] += $c['margeCa'];
+                        if ($c['caRef'] && $c['base'] === 'an') {
+                            $cmp['ca'] += $c['ca']; $ref['ca'] += $c['caRef'];
+                            if ($c['ticketsRef']) { $cmp['tickets'] += $c['tickets']; $ref['tickets'] += $c['ticketsRef']; }
+                        }
                     }
-                    if ($ref > 0) $res['evol'] = ($cmp / $ref - 1) * 100;
+                    $evol = $ref['ca'] > 0 ? ($cmp['ca'] / $ref['ca'] - 1) * 100 : null;
+                    $evolT = $ref['tickets'] > 0 ? ($cmp['tickets'] / $ref['tickets'] - 1) * 100 : null;
+                    $evolP = ($ref['tickets'] > 0 && $cmp['tickets'] > 0 && $ref['ca'] > 0) ? (($cmp['ca'] / $cmp['tickets']) / ($ref['ca'] / $ref['tickets']) - 1) * 100 : null;
                     $tete = ($ti !== '' ? $ti : nl_fixe('reseau', $lang)) . ' · ' . nl_periode_label($fin - ($b['periode'] === 'mois' ? 0 : ($b['periode'] === '12mois' ? 11 : 5)), $fin, $lang);
-                    $avecEvol = in_array('evol', $b['indicateurs'], true);
-                    $html .= '<div style="margin:6px 0 20px;"><div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#8A847C;margin:0 0 8px;font-weight:600;">' . $h($tete) . '</div>'
-                        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;' . $police . '">';
-                    $ligne = static function (string $nom, array $c, bool $gras) use ($h, $lang, $avecEvol, $b): string {
-                        // Une seule base dans le tableau : face à l'an dernier.
-                        $ev = $avecEvol && $c['evol'] !== null && $c['base'] === 'an' ? '<span style="color:' . ($c['evol'] >= 0 ? '#1A6629' : '#A33A2B') . ';font-weight:700;">' . $h(nl_pct($c['evol'], $lang, true)) . '</span>' : '';
-                        $val = in_array('ca', $b['indicateurs'], true) ? $h(nl_eur($c['ca'], $lang)) : '';
-                        return '<tr><td style="padding:9px 0;border-top:1px solid #ECE6DD;' . ($gras ? 'font-weight:700;' : '') . '">' . $h($nom) . '</td>'
-                            . '<td align="right" style="padding:9px 0;border-top:1px solid #ECE6DD;white-space:nowrap;' . ($gras ? 'font-weight:700;' : '') . '">' . $val . '</td>'
-                            . '<td align="right" width="80" style="padding:9px 0;border-top:1px solid #ECE6DD;white-space:nowrap;">' . $ev . '</td></tr>';
-                    };
-                    $lt = [];
-                    foreach ($lignes as [$s, $c]) {
-                        $html .= $ligne((string) ($s['zone'] ?: $s['nom']), $c, false);
-                        $lt[] = ($s['zone'] ?: $s['nom']) . ' : ' . nl_eur($c['ca'], $lang) . ($c['evol'] !== null && $c['base'] === 'an' && $avecEvol ? ' (' . nl_pct($c['evol'], $lang, true) . ')' : '');
+                    $an = nl_fixe('evol_an', $lang);
+                    $cases = [];
+                    foreach ($b['indicateurs'] as $ind) {
+                        if ($ind === 'ca') $cases[] = [nl_eur($tot['ca'], $lang), nl_fixe('ca_reseau', $lang), ''];
+                        if ($ind === 'evol' && $evol !== null) $cases[] = [nl_pct($evol, $lang, true), nl_fixe('evol_ca', $lang), $an, $vert($evol)];
+                        if ($ind === 'tickets') $cases[] = [nl_nombre((int) $tot['tickets'], $lang), nl_fixe('tickets', $lang), $evolT !== null ? nl_pct($evolT, $lang, true) . ' ' . $an : ''];
+                        if ($ind === 'panier' && $tot['tickets'] > 0) $cases[] = [nl_eur2($tot['ca'] / $tot['tickets'], $lang), nl_fixe('panier', $lang), $evolP !== null ? nl_pct($evolP, $lang, true) . ' ' . $an : ''];
+                        if ($ind === 'marge' && $tot['margeCa'] > 0) $cases[] = [nl_pct($tot['marge'] / $tot['margeCa'] * 100, $lang), nl_fixe('marge', $lang), ''];
                     }
-                    if (count($lignes) > 1) $html .= $ligne(nl_fixe('reseau', $lang), $res, true);
-                    $html .= '</table>' . ($avecEvol ? '<div style="font-size:11px;color:#8A847C;margin-top:4px;">' . $h(nl_fixe('evol', $lang) . ' ' . nl_fixe('evol_an', $lang)) . '</div>' : '') . '</div>';
+                    $lt = [];
+                    if ($cases) { [$bloc, $lt] = $tuiles($tete, $cases); $html .= $bloc; }
+                    // Boutique par boutique : le pourcentage SEUL, jamais un montant.
+                    if (in_array('evol', $b['indicateurs'], true) && count($lignes) > 1) {
+                        $html .= '<div style="margin:' . ($cases ? '-8px' : '6px') . ' 0 20px;">'
+                            . '<div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#8A847C;margin:0 0 6px;font-weight:600;">' . $h(nl_fixe('evol_boutiques', $lang)) . '</div>'
+                            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;' . $police . '">';
+                        foreach ($lignes as [$s, $c]) {
+                            $ok = $c['evol'] !== null && $c['base'] === 'an';
+                            $nom = (string) ($s['zone'] ?: $s['nom']);
+                            $html .= '<tr><td style="padding:8px 0;border-top:1px solid #ECE6DD;">' . $h($nom) . '</td>'
+                                . '<td align="right" width="90" style="padding:8px 0;border-top:1px solid #ECE6DD;white-space:nowrap;font-weight:700;color:' . ($ok ? $vert($c['evol']) : '#B8B2A8') . ';">'
+                                . ($ok ? $h(nl_pct($c['evol'], $lang, true)) : '—') . '</td></tr>';
+                            $lt[] = $nom . ' : ' . ($ok ? nl_pct($c['evol'], $lang, true) : '—');
+                        }
+                        $html .= '</table><div style="font-size:11px;color:#8A847C;margin-top:4px;">' . $h(nl_fixe('evol', $lang) . ' ' . $an) . '</div></div>';
+                    }
+                    if (!$cases && !$lt) break;
                     $txt[] = $tete . "\n" . implode("\n", $lt);
                 }
                 break;
