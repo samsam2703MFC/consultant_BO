@@ -2322,3 +2322,73 @@ export async function majFichierProjet(opp: number, p: { ref: string; nom?: stri
 export async function supprimerFichierProjet(opp: number, ref: string): Promise<FichierProjet[] | null> {
   try { const r = await apiFetch(`/projets/${opp}/fichiers?ref=${encodeURIComponent(ref)}`, { method: 'DELETE' }); const d = await r.json().catch(() => null); return r.ok && d?.fichiers ? d.fichiers : null } catch { return null }
 }
+
+/* ---- Newsletters (types, calendrier déduit, éditions en blocs, Cockpit) ---- */
+export type NlBlocType = 'titre' | 'texte' | 'photo' | 'video' | 'chiffres' | 'temoignage' | 'emplacements' | 'bouton' | 'separateur'
+export type NlIndicateur = 'ca' | 'evol' | 'tickets' | 'panier' | 'marge'
+export type NlBloc = {
+  id: string; type: NlBlocType
+  texte?: string; url?: string; legende?: string; titre?: string; image?: string
+  storeId?: string; periode?: 'mois' | '6mois' | '12mois'; indicateurs?: NlIndicateur[]
+  nom?: string; lieu?: string; probleme?: string; solution?: string; photo?: string
+}
+export type NlRecurrence =
+  | { mode: 'une'; date: string }
+  | { mode: 'periode'; tous: number; mois: number; jour: number }
+  | { mode: 'event'; event: 'signature' | 'ouverture'; apres: number[] }
+export type NlPublic = 'lieu' | 'en_cours' | 'dormants' | 'newsletter' | 'signes' | 'tous'
+export type NlType = {
+  id: number; nom: string; icone: string; recurrence: NlRecurrence; pour: NlPublic[]; objet: string; blocs: NlBloc[]
+  position: number; actif: boolean; creeLe: string; editions: number; envoyees: number; derniere: string
+}
+export type NlContexte = { lieu?: string; ville?: string; candidat?: string; candidatId?: number; oppId?: number; storeId?: string; mois?: number; event?: string }
+export type NlStatut = 'envoyee' | 'brouillon' | 'a_preparer' | 'prevue' | 'manquee'
+export type NlEdition = {
+  id: number; typeId: number; cle: string; titre: string; objet: string; date: string; statut: 'brouillon' | 'envoyee'
+  blocs: NlBloc[]; contexte: NlContexte; envoyeeLe: string; envoyes: number; echecs: number; destinataires: number; par: string; majLe: string
+}
+export type NlOccurrence = { typeId: number; cle: string; date: string; titre: string; contexte: NlContexte; statut: NlStatut; editionId: number | null; envoyes: number; envoyeeLe: string }
+export type NlMagasin = { id: string; nom: string; zone: string; franchise: string; statut: string; ouvert: string; dernierMois: string; ca6: number | null; evol6: number | null }
+export type NlMagasins = { ok: boolean; base: string; magasins: NlMagasin[]; erreur: string | null; perf: number }
+export type NlApercu = { objet: string; html: string; blocsHtml: Record<string, string>; manques: string[]; chiffresAbsents: boolean; textes: { label: string; fr: string }[] }
+export type NlEnvoi = { ok: boolean; sent: number; failed: number; errors: { email: string; error: string }[]; untranslated: string[]; unsubscribed: string[]; deja: number; edition?: NlEdition; message?: string }
+
+const nlJson = async <T,>(path: string, method = 'GET', body?: unknown): Promise<{ ok: boolean; d: T | null; message?: string }> => {
+  try {
+    const r = await apiFetch(path, body === undefined ? { method } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const d = await r.json().catch(() => null)
+    return { ok: r.ok, d: r.ok ? d : null, message: d?.message || d?.error || (r.ok ? undefined : `HTTP ${r.status}`) }
+  } catch { return { ok: false, d: null, message: 'connexion impossible' } }
+}
+export async function listNlTypes(): Promise<{ types: NlType[]; aPreparer: number; reglages: { cockpitApi: string; cockpitDefaut: string } } | null> {
+  return (await nlJson<any>('/nl/types')).d
+}
+export async function creerNlType(t: Partial<NlType>) { return nlJson<{ type: NlType }>('/nl/types', 'POST', t) }
+export async function majNlType(id: number, p: Partial<NlType>) { return nlJson<{ type: NlType }>(`/nl/types/${id}`, 'PUT', p) }
+export async function supprimerNlType(id: number) { return nlJson<{ archive: boolean }>(`/nl/types/${id}`, 'DELETE') }
+export async function ordreNlTypes(ids: number[]) { return nlJson(`/nl/types/ordre`, 'POST', { ids }) }
+export async function calendrierNl(annee: number): Promise<{ annee: number; occurrences: NlOccurrence[]; aPreparer: number } | null> {
+  return (await nlJson<any>(`/nl/calendrier?annee=${annee}`)).d
+}
+export async function listNlEditions(): Promise<NlEdition[] | null> { return (await nlJson<{ editions: NlEdition[] }>('/nl/editions')).d?.editions ?? null }
+export async function creerNlEdition(o: { typeId: number; cle: string; date?: string; titre?: string; contexte?: NlContexte }) { return nlJson<{ edition: NlEdition }>('/nl/editions', 'POST', o) }
+export async function getNlEdition(id: number): Promise<NlEdition | null> { return (await nlJson<{ edition: NlEdition }>(`/nl/editions/${id}`)).d?.edition ?? null }
+export async function majNlEdition(id: number, p: Partial<Pick<NlEdition, 'titre' | 'objet' | 'blocs' | 'date'>>) { return nlJson<{ edition: NlEdition }>(`/nl/editions/${id}`, 'PUT', p) }
+export async function supprimerNlEdition(id: number) { return nlJson(`/nl/editions/${id}`, 'DELETE') }
+export async function apercuNl(p: { blocs: NlBloc[]; objet: string; contexte?: NlContexte; lang: string }): Promise<NlApercu | null> {
+  return (await nlJson<NlApercu>('/nl/apercu', 'POST', p)).d
+}
+export async function testNl(id: number, p: { lang: string; blocs: NlBloc[]; objet: string }) {
+  return nlJson<{ to: string; manques: string[] }>(`/nl/editions/${id}/test`, 'POST', p)
+}
+export async function envoyerNl(id: number, to: string[], fin: boolean): Promise<NlEnvoi> {
+  const r = await nlJson<NlEnvoi>(`/nl/editions/${id}/envoyer`, 'POST', { to, fin })
+  return r.d ?? { ok: false, sent: 0, failed: 0, errors: [], untranslated: [], unsubscribed: [], deja: 0, message: r.message }
+}
+export async function envoyerImageNl(file: File): Promise<{ ok: boolean; url?: string; message?: string }> {
+  const fd = new FormData(); fd.append('file', file)
+  try { const r = await apiFetch('/nl/images', { method: 'POST', body: fd }); const d = await r.json().catch(() => null); return d?.ok ? { ok: true, url: d.url } : { ok: false, message: d?.message || `HTTP ${r.status}` } }
+  catch { return { ok: false, message: 'connexion impossible' } }
+}
+export async function magasinsCockpit(frais = false): Promise<NlMagasins | null> { return (await nlJson<NlMagasins>(`/cockpit/magasins${frais ? '?frais=1' : ''}`)).d }
+export async function reglagesNl(p: { cockpitApi: string }) { return nlJson<NlMagasins & { cockpitApi: string }>('/nl/reglages', 'PUT', p) }

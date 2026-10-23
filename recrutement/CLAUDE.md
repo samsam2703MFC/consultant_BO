@@ -420,7 +420,7 @@
 ## Écrans (après la simplification d'octobre 2026)
 
 - **Menu latéral** (refonte « visuel 3 », voir la section suivante) :
-  **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Documents ·
+  **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
   Analyse** ; en bas : Emplacements, Implantations, Paramètres, Aide, puis le
   compte et la déconnexion. (Avant : une barre d'onglets en haut et un menu du
   compte.) **Candidats (vue `parcours`, l'ancien Parcours) est l'écran
@@ -1820,6 +1820,86 @@
   d'implantation · 1 document — disponibles après la signature de votre
   contrat ») ; rien pour un dossier arrêté. `GET /mes-fichiers/voir?ref=` sert
   seulement ce que la liste montre. FR · NL · EN (`proj*` dans `i18n.ts`).
+
+## Newsletters (types, calendrier déduit, éditeur glisser-déposer, Cockpit)
+
+- Demande client (oct. 2026) : « un module avec les types de newsletter — un
+  signé, merci à tous, il y en aura d'autres · un magasin ouvert, avec la vidéo
+  des 6 mois du franchisé · tous les 6 mois « Quoi de neuf chez nos franchisés
+  ? » (augmentations de résultat, problèmes et solutions) ». Maquette B retenue,
+  puis « plus minimaliste » : trois écrans validés — **Types · Calendrier ·
+  Éditeur** (`maquette-newsletter2`). « Tous les chiffres sont accessibles via
+  les API du bo_consultant » : jamais un chiffre saisi dans le CRM.
+- Menu « Newsletters » (après Messagerie, pastille = éditions **à préparer**),
+  vue `newsletters`, barre de commande « Newsletters ». `Newsletters.tsx`
+  (onglets) + `NewsletterEditeur.tsx` (éditeur, envoi) ; serveur
+  `app/crm/api/lib/newsletters.php` (`nl_*`).
+- **Type** (`crm_nl_types`) : nom, icône, **récurrence** (JSON :
+  `une` date · `periode` tous N mois depuis un mois, le jour J — « Chaque
+  année » = 12 · `event` `signature` | `ouverture` + mois après, ex. [0, 6]),
+  **public** (`lieu` autres candidats du lieu de l'événement, arrêtés compris ·
+  `en_cours` · `dormants` · `newsletter` statut « Newsletter » · `signes`
+  franchisés · `tous` dossiers ouverts), objet et **structure** (les blocs de
+  départ de chaque édition). Trois types semés une fois (drapeau
+  `nl_types_seed`). Réordonnés en glissant ; un type qui a des éditions est
+  ARCHIVÉ, pas supprimé.
+- **Calendrier DÉDUIT, jamais saisi** (`nl_occurrences`) : dates fixes des
+  récurrences ; **signature** = date de validation de l'étape « Signature »
+  (`stage_dates`, `proj_etape_signature`) ; **ouverture** = clôture « parcours
+  abouti » (`closed_date`, texte « 15 avril 2026 » lu par `nl_date_libre`), ou
+  `opened` d'un magasin du Cockpit sans dossier. Statuts : `envoyee` ·
+  `brouillon` (une édition existe) · `a_preparer` (dans les 14 jours ou passée
+  depuis < 30 j) · `prevue` · `manquee`. Une occurrence antérieure à la création
+  du type (− 30 j) n'est pas listée. « ＋ Ajouter une édition ponctuelle » =
+  clé `libre:<horodatage>`.
+- **Édition** (`crm_nl_editions`, unique par type + clé) : titre, objet, date,
+  blocs, contexte (lieu, ville, `oppId`, `storeId`, candidat de l'événement —
+  jamais cité dans l'e-mail), destinataires déjà servis. Créée au premier clic
+  sur l'occurrence (blocs copiés du type ; le magasin de l'événement posé sur
+  les blocs de chiffres). Enregistrement automatique ; figée une fois envoyée
+  (409). « ⤓ En faire la structure du type ».
+- **Blocs** (`NL_BLOCS`) : titre · texte (paragraphes, « 👉 Libellé : URL » =
+  bouton, `text_to_email_html`) · photo · vidéo (miniature YouTube d'office,
+  sinon image choisie) · **chiffres d'une boutique** · témoignage franchisé (le
+  défi / ce qui a été fait) · emplacements libres (publiés, ni archivés ni
+  attribués, sauf celui de l'événement) · bouton · séparateur. Variables
+  `{prenom}` `{nom}` `{lieu}` `{ville}` (lieu/ville = ceux de l'événement s'il
+  y en a un). Images EN BASE (`crm_nl_images`, 5 Mo, JPEG/PNG/GIF/WebP lus à
+  la signature) servies par la route PUBLIQUE `GET /nl/img/<clé>`.
+- **L'éditeur montre l'e-mail exact** : le serveur rend chaque bloc
+  (`nl_rendre` → `parBloc`, `POST /nl/apercu` → `blocsHtml`), le canevas les
+  affiche ; glisser depuis la palette (ou cliquer), glisser pour réordonner,
+  ↑ ↓ ⧉ ✕. Un bloc vide s'y montre en alerte pointillée (aperçu seulement :
+  il ne part pas). FR · NL · EN = l'e-mail complet dans cette langue
+  (iframe) + `TraductionsModele` sur les textes (`nl_textes`, la clé de l'envoi).
+- **Chiffres = le Cockpit** (consultant_BO) : `GET /stores` et
+  `/stores/perf` (CA, tickets, panier, marge par mois), adresse
+  `cockpit_api` (Paramètres → Intégrations → « Cockpit — chiffres des
+  boutiques », défaut `NL_COCKPIT_DEFAUT`, `COCKPIT_BASE` pour les essais),
+  cache `crm_nl_cache` (magasins 30 min, chiffres 24 h — `/stores/perf`
+  répond en ~12 s ; « ↻ » relit ; Cockpit muet = dernière lecture, dite).
+  `nl_chiffres` : le **mois en cours est exclu** (incomplet), période = dernier
+  mois / 6 / 12 derniers mois encodés, évolution face à la même période un an
+  plus tôt (sinon la période précédente) ; tableau « toutes les boutiques
+  ouvertes » avec le **Réseau à périmètre constant** (une boutique sans année
+  de comparaison ne gonfle pas la croissance). Chiffres absents : le bloc ne
+  part pas, l'aperçu et l'envoi le disent. Textes fixes (libellés, mois,
+  désinscription) : `nl_fixe`, relus, jamais d'IA.
+- **Envoi** : destinataires calculés dans le navigateur selon le public
+  (modifiable à l'envoi), cases cochées d'office, colonnes fixes (case · nom ·
+  e-mail · langue · état). `POST /nl/editions/{id}/envoyer` par lots de 40
+  (`NL_LOT_ENVOI`, `fin` au dernier) : chacun dans SA langue (IA tentée UNE
+  fois par texte), **non traduit = rien ne part, nommé** ; désinscrit écarté et
+  nommé ; une adresse déjà servie ne reçoit pas deux fois (`deja`) ; trace dans
+  le fil (`crm_messages`, étiquettes « Newsletter,<type> »). « M'envoyer un
+  test » : à l'adresse du compte, dans la langue affichée. Envoi manuel (pas
+  d'envoi programmé : la liste se vérifie au moment d'envoyer).
+- **Désinscription** : pied de chaque newsletter → route PUBLIQUE
+  `GET /nl/stop?e=&t=&l=` (HMAC de l'adresse, clé `nl_cle`) →
+  `crm_candidates.nl_stop` (serveur seul, hors `write_state`, lu en `nlStop`),
+  note « Désinscrit des newsletters » au fil, `state_seen` avancé. Les messages
+  du dossier continuent. Effacement RGPD : l'adresse quitte aussi les listes
+  des éditions (`nl_effacer_adresse`).
 
 ## Déploiement
 

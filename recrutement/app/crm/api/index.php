@@ -20,6 +20,7 @@ require_once __DIR__ . '/lib/traduction.php';
 require_once __DIR__ . '/lib/meta_graph.php';
 require_once __DIR__ . '/lib/formulaires.php';
 require_once __DIR__ . '/lib/projets.php';
+require_once __DIR__ . '/lib/newsletters.php';
 $config = require __DIR__ . '/config.php';
 
 // Dedicated session name so the consultant login never collides with the
@@ -7345,6 +7346,9 @@ function ensure_crm_marketing_schema(): void
         // l'apport et le crédit » · 2 « Pas d'apport, mais je prends le crédit »
         // · 3 « Je n'ai rien » (locataire-gérant). NULL = pas encore choisie.
         'formule'     => 'ADD COLUMN formule TINYINT UNSIGNED NULL',
+        // Désinscrit des newsletters (lien du pied de chaque lettre) : serveur
+        // seul, jamais dans write_state ; l'envoi d'une newsletter l'écarte.
+        'nl_stop'     => 'ADD COLUMN nl_stop DATETIME NULL',
     ];
     foreach ($cols as $name => $ddl) {
         try {
@@ -7691,6 +7695,8 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
     }
     foreach ($evenements as [$eid, $cal]) { try { gcal_delete($eid, $cal); } catch (Throwable $e) { /* best-effort */ } }
     foreach ($fichiers as $f) { if (is_file($f)) @unlink($f); }
+    // Les listes d'envoi des newsletters gardaient son adresse.
+    foreach ($emails as $e) nl_effacer_adresse($pdo, (string) $e);
     // Les événements « ⏰ rappels » du jour listaient son nom : on les réécrit.
     if (!empty($resume['Rappels'])) { try { reminders_gcal_sync(); } catch (Throwable $e) { /* best-effort */ } }
     // Trace sans donnée personnelle.
@@ -10481,6 +10487,43 @@ try {
         }
         header('Content-Type: text/plain; charset=utf-8');
         echo 'OK';
+        exit;
+    }
+
+    /* --- Newsletters : désinscription (lien du pied de chaque lettre) et
+     * images (balises <img> lues par les messageries). Publiques : ni l'une ni
+     * l'autre n'a de session. La désinscription est signée (HMAC de l'adresse). */
+    if ($method === 'GET' && $path === '/nl/stop') {
+        nl_schema();
+        $e = strtolower(trim((string) ($_GET['e'] ?? '')));
+        $ok = $e !== '' && filter_var($e, FILTER_VALIDATE_EMAIL) && hash_equals(nl_jeton_stop($e), (string) ($_GET['t'] ?? ''));
+        if ($ok) {
+            try {
+                $st = db()->prepare('SELECT id, name FROM crm_candidates WHERE LOWER(TRIM(email)) = ? AND nl_stop IS NULL');
+                $st->execute([$e]);
+                $fiches = $st->fetchAll();
+                if ($fiches) {
+                    db()->prepare('UPDATE crm_candidates SET nl_stop = NOW() WHERE LOWER(TRIM(email)) = ? AND nl_stop IS NULL')->execute([$e]);
+                    foreach ($fiches as $f) {
+                        db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, subject, body, status, tags, created_by) VALUES (?,?,?,?,?,?,?,?)')
+                            ->execute([(string) $f['name'], 'sortant', 'note', 'Désinscrit des newsletters', 'Le candidat a cliqué « Se désinscrire » au pied d’une newsletter. Les messages de son dossier continuent.', 'envoye', 'Newsletter', 'Candidat']);
+                    }
+                    db()->exec("INSERT INTO crm_settings (skey, svalue) VALUES ('state_seen', '1') ON DUPLICATE KEY UPDATE svalue = CAST(svalue AS UNSIGNED) + 1");
+                }
+            } catch (Throwable $ex) { error_log('nl stop : ' . $ex->getMessage()); }
+        }
+        nl_page_stop((string) ($_GET['l'] ?? 'fr'), $ok);
+    }
+    if ($method === 'GET' && preg_match('#^/nl/img/([a-f0-9]{24})$#', $path, $m)) {
+        nl_schema();
+        $st = db()->prepare('SELECT mime, data FROM crm_nl_images WHERE cle = ?');
+        $st->execute([$m[1]]);
+        $img = $st->fetch();
+        if (!$img) { http_response_code(404); header('Content-Type: text/plain'); echo 'not found'; exit; }
+        header('Content-Type: ' . $img['mime']);
+        header('Cache-Control: public, max-age=31536000, immutable');
+        header('Content-Length: ' . strlen((string) $img['data']));
+        echo $img['data'];
         exit;
     }
 
@@ -13626,6 +13669,243 @@ try {
              'untranslated' => array_slice($nonTraduits, 0, 50)]);
     }
 
+    /* ==================== NEWSLETTERS (lib/newsletters.php) ====================
+     * Types (récurrence, public, structure) · calendrier déduit · éditions
+     * (blocs) · aperçu dans la langue · test · envoi par lots · Cockpit. */
+    if (strpos($path, '/nl/') === 0 || $path === '/cockpit/magasins') nl_schema();
+    if ($method === 'GET' && $path === '/nl/types') {
+        $types = array_map('nl_type_json', db()->query('SELECT * FROM crm_nl_types ORDER BY actif DESC, position, id')->fetchAll());
+        $nb = [];
+        foreach (db()->query("SELECT type_id, COUNT(*) n, SUM(statut = 'envoyee') e, MAX(envoyee_le) d FROM crm_nl_editions GROUP BY type_id")->fetchAll() as $r) {
+            $nb[(int) $r['type_id']] = ['editions' => (int) $r['n'], 'envoyees' => (int) $r['e'], 'derniere' => (string) ($r['d'] ?? '')];
+        }
+        foreach ($types as &$t) $t += $nb[$t['id']] ?? ['editions' => 0, 'envoyees' => 0, 'derniere' => ''];
+        unset($t);
+        out(['types' => $types, 'aPreparer' => nl_a_preparer(),
+             'reglages' => ['cockpitApi' => (string) setting('cockpit_api'), 'cockpitDefaut' => NL_COCKPIT_DEFAUT]]);
+    }
+    if ($method === 'POST' && $path === '/nl/types') {
+        $b = body();
+        $nom = mb_substr(trim((string) ($b['nom'] ?? '')), 0, 160);
+        if ($nom === '') out(['error' => 'nom', 'message' => 'Donnez un nom au type.'], 422);
+        $pos = (int) db()->query('SELECT COALESCE(MAX(position), -1) + 1 FROM crm_nl_types')->fetchColumn();
+        $blocs = isset($b['blocs']) ? nl_blocs_propres($b['blocs'])
+            : nl_blocs_propres([['type' => 'titre', 'texte' => $nom], ['type' => 'texte', 'texte' => "Bonjour {prenom},\n\n"]]);
+        db()->prepare('INSERT INTO crm_nl_types (nom, icone, recurrence, pour, objet, blocs, position) VALUES (?,?,?,?,?,?,?)')
+            ->execute([$nom, mb_substr(trim((string) ($b['icone'] ?? '✉️')), 0, 8), json_encode(nl_recurrence_propre($b['recurrence'] ?? null)),
+                json_encode(nl_pour_propre($b['pour'] ?? null)), mb_substr(trim((string) ($b['objet'] ?? $nom)), 0, 255),
+                json_encode($blocs, JSON_UNESCAPED_UNICODE), $pos]);
+        $st = db()->prepare('SELECT * FROM crm_nl_types WHERE id = ?');
+        $st->execute([(int) db()->lastInsertId()]);
+        audit_log('newsletter_type_create', 'newsletter', $nom);
+        out(['ok' => true, 'type' => nl_type_json($st->fetch())]);
+    }
+    if ($method === 'POST' && $path === '/nl/types/ordre') {
+        $ids = array_values(array_filter(array_map('intval', (array) (body()['ids'] ?? [])), static fn($i) => $i > 0));
+        foreach ($ids as $i => $id) db()->prepare('UPDATE crm_nl_types SET position = ? WHERE id = ?')->execute([$i, $id]);
+        out(['ok' => true]);
+    }
+    if (($method === 'PUT' || $method === 'DELETE') && preg_match('#^/nl/types/(\d+)$#', $path, $m)) {
+        $st = db()->prepare('SELECT * FROM crm_nl_types WHERE id = ?');
+        $st->execute([(int) $m[1]]);
+        $t = $st->fetch();
+        if (!$t) out(['error' => 'not_found'], 404);
+        if ($method === 'DELETE') {
+            // Un type qui a des éditions est ARCHIVÉ (elles restent lisibles), sinon supprimé.
+            $n = db()->prepare('SELECT COUNT(*) FROM crm_nl_editions WHERE type_id = ?');
+            $n->execute([(int) $t['id']]);
+            if ((int) $n->fetchColumn() > 0) {
+                db()->prepare('UPDATE crm_nl_types SET actif = 0, updated_at = NOW() WHERE id = ?')->execute([(int) $t['id']]);
+                audit_log('newsletter_type_archive', 'newsletter', (string) $t['nom']);
+                out(['ok' => true, 'archive' => true]);
+            }
+            db()->prepare('DELETE FROM crm_nl_types WHERE id = ?')->execute([(int) $t['id']]);
+            audit_log('newsletter_type_delete', 'newsletter', (string) $t['nom']);
+            out(['ok' => true, 'archive' => false]);
+        }
+        $b = body();
+        $set = []; $val = [];
+        if (array_key_exists('nom', $b)) {
+            $nom = mb_substr(trim((string) $b['nom']), 0, 160);
+            if ($nom === '') out(['error' => 'nom', 'message' => 'Donnez un nom au type.'], 422);
+            $set[] = 'nom = ?'; $val[] = $nom;
+        }
+        if (array_key_exists('icone', $b)) { $set[] = 'icone = ?'; $val[] = mb_substr(trim((string) $b['icone']), 0, 8); }
+        if (array_key_exists('recurrence', $b)) { $set[] = 'recurrence = ?'; $val[] = json_encode(nl_recurrence_propre($b['recurrence'])); }
+        if (array_key_exists('pour', $b)) { $set[] = 'pour = ?'; $val[] = json_encode(nl_pour_propre($b['pour'])); }
+        if (array_key_exists('objet', $b)) { $set[] = 'objet = ?'; $val[] = mb_substr(trim((string) $b['objet']), 0, 255); }
+        if (array_key_exists('blocs', $b)) { $set[] = 'blocs = ?'; $val[] = json_encode(nl_blocs_propres($b['blocs']), JSON_UNESCAPED_UNICODE); }
+        if (array_key_exists('actif', $b)) { $set[] = 'actif = ?'; $val[] = !empty($b['actif']) ? 1 : 0; }
+        if ($set) {
+            $val[] = (int) $t['id'];
+            db()->prepare('UPDATE crm_nl_types SET ' . implode(', ', $set) . ', updated_at = NOW() WHERE id = ?')->execute($val);
+        }
+        $st->execute([(int) $t['id']]);
+        out(['ok' => true, 'type' => nl_type_json($st->fetch())]);
+    }
+    if ($method === 'GET' && $path === '/nl/calendrier') {
+        $annee = max(2020, min(2100, (int) ($_GET['annee'] ?? date('Y'))));
+        out(['annee' => $annee, 'occurrences' => nl_occurrences($annee), 'aPreparer' => nl_a_preparer()]);
+    }
+    if ($method === 'GET' && $path === '/nl/editions') {
+        $rows = db()->query('SELECT * FROM crm_nl_editions ORDER BY COALESCE(envoyee_le, date_prevue) DESC, id DESC LIMIT 300')->fetchAll();
+        out(['editions' => array_map('nl_edition_json', $rows)]);
+    }
+    if ($method === 'POST' && $path === '/nl/editions') {
+        $b = body();
+        $st = db()->prepare('SELECT * FROM crm_nl_types WHERE id = ?');
+        $st->execute([(int) ($b['typeId'] ?? 0)]);
+        $t = $st->fetch();
+        if (!$t) out(['error' => 'not_found', 'message' => 'Type de newsletter introuvable.'], 404);
+        $cle = trim((string) ($b['cle'] ?? ''));
+        if ($cle === '' || $cle === 'libre') $cle = 'libre:' . date('YmdHis');
+        if (!preg_match('/^[A-Za-z0-9:_-]{1,80}$/', $cle)) out(['error' => 'cle'], 422);
+        $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($b['date'] ?? '')) ? (string) $b['date'] : date('Y-m-d');
+        $ctx = nl_contexte_propre($b['contexte'] ?? []);
+        $titre = mb_substr(trim((string) ($b['titre'] ?? '')), 0, 190);
+        if ($titre === '') $titre = (string) $t['nom'] . (str_starts_with($cle, 'libre:') ? ' — ' . date('d/m/Y', strtotime($date)) : '');
+        // Le magasin de l'événement se pose sur les blocs de chiffres encore
+        // sans magasin (il reste modifiable : « tous les magasins » compris).
+        $blocs = nl_blocs_propres($t['blocs']);
+        foreach ($blocs as &$x) { if ($x['type'] === 'chiffres' && $x['storeId'] === '' && !empty($ctx['storeId'])) $x['storeId'] = $ctx['storeId']; }
+        unset($x);
+        db()->prepare('INSERT IGNORE INTO crm_nl_editions (type_id, cle, titre, objet, date_prevue, blocs, contexte, created_by, updated_at) VALUES (?,?,?,?,?,?,?,?,NOW())')
+            ->execute([(int) $t['id'], $cle, $titre, (string) $t['objet'], $date, json_encode($blocs, JSON_UNESCAPED_UNICODE),
+                json_encode((object) $ctx, JSON_UNESCAPED_UNICODE), (string) (crm_current_user()['name'] ?? '')]);
+        $st = db()->prepare('SELECT * FROM crm_nl_editions WHERE type_id = ? AND cle = ?');
+        $st->execute([(int) $t['id'], $cle]);
+        out(['ok' => true, 'edition' => nl_edition_json($st->fetch())]);
+    }
+    if (preg_match('#^/nl/editions/(\d+)(?:/(test|envoyer))?$#', $path, $m)) {
+        $st = db()->prepare('SELECT * FROM crm_nl_editions WHERE id = ?');
+        $st->execute([(int) $m[1]]);
+        $ed = $st->fetch();
+        if (!$ed) out(['error' => 'not_found', 'message' => 'Édition introuvable.'], 404);
+        $act = $m[2] ?? '';
+        if ($method === 'GET' && $act === '') out(['edition' => nl_edition_json($ed)]);
+        if ($method === 'PUT' && $act === '') {
+            if ($ed['statut'] === 'envoyee') out(['error' => 'envoyee', 'message' => 'Cette édition est déjà partie : elle ne se modifie plus.'], 409);
+            $b = body();
+            $set = []; $val = [];
+            if (array_key_exists('titre', $b)) { $set[] = 'titre = ?'; $val[] = mb_substr(trim((string) $b['titre']), 0, 190); }
+            if (array_key_exists('objet', $b)) { $set[] = 'objet = ?'; $val[] = mb_substr(trim((string) $b['objet']), 0, 255); }
+            if (array_key_exists('blocs', $b)) { $set[] = 'blocs = ?'; $val[] = json_encode(nl_blocs_propres($b['blocs']), JSON_UNESCAPED_UNICODE); }
+            if (array_key_exists('date', $b) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $b['date'])) { $set[] = 'date_prevue = ?'; $val[] = (string) $b['date']; }
+            if ($set) {
+                $val[] = (int) $ed['id'];
+                db()->prepare('UPDATE crm_nl_editions SET ' . implode(', ', $set) . ', updated_at = NOW() WHERE id = ?')->execute($val);
+            }
+            $st->execute([(int) $ed['id']]);
+            out(['ok' => true, 'edition' => nl_edition_json($st->fetch())]);
+        }
+        if ($method === 'DELETE' && $act === '') {
+            if ((int) $ed['envoyes'] > 0) out(['error' => 'envoyee', 'message' => 'Des destinataires l’ont déjà reçue : elle reste dans l’historique.'], 409);
+            db()->prepare('DELETE FROM crm_nl_editions WHERE id = ?')->execute([(int) $ed['id']]);
+            out(['ok' => true]);
+        }
+        if ($method === 'POST' && $act === 'test') {
+            if (!smtp_configured()) out(['error' => 'no_smtp', 'message' => "Connectez l'e-mail (Paramètres → Intégrations) avant d'envoyer."], 400);
+            $u = crm_current_user();
+            $to = strtolower(trim((string) ($u['email'] ?? '')));
+            if (!filter_var($to, FILTER_VALIDATE_EMAIL)) out(['error' => 'email', 'message' => 'Votre compte n’a pas d’adresse e-mail.'], 422);
+            $b = body();
+            $x = ['objet' => array_key_exists('objet', $b) ? (string) $b['objet'] : (string) $ed['objet'],
+                  'blocs' => array_key_exists('blocs', $b) ? $b['blocs'] : $ed['blocs'], 'contexte' => $ed['contexte']];
+            $manques = [];
+            $r = nl_rendre($x, (string) ($b['lang'] ?? 'fr'), ['email' => $to, 'nom' => (string) ($u['name'] ?? ''), 'lieu' => ''], $manques, false, false);
+            $err = null;
+            $ok = smtp_send($to, '[Test] ' . $r['objet'], $r['texte'], $err, [], $r['html']);
+            out(['ok' => $ok, 'to' => $to, 'error' => $ok ? null : ($err ?: 'échec SMTP'), 'manques' => array_keys($manques)], $ok ? 200 : 502);
+        }
+        if ($method === 'POST' && $act === 'envoyer') {
+            if (!smtp_configured()) out(['error' => 'no_smtp', 'message' => "Connectez l'e-mail (Paramètres → Intégrations) avant d'envoyer."], 400);
+            $b = body();
+            $to = [];
+            foreach ((array) ($b['to'] ?? []) as $a) {
+                $a = strtolower(trim((string) $a));
+                if ($a !== '' && filter_var($a, FILTER_VALIDATE_EMAIL)) $to[$a] = true;
+            }
+            $to = array_keys($to);
+            if (count($to) > NL_LOT_ENVOI) out(['error' => 'lot', 'message' => 'Au plus ' . NL_LOT_ENVOI . ' adresses par lot.'], 422);
+            $fin = !empty($b['fin']);
+            $deja = [];
+            foreach ((array) json_decode((string) ($ed['destinataires'] ?? ''), true) as $a) $deja[strtolower((string) $a)] = true;
+            $fiches = [];
+            if ($to) {
+                $q = db()->prepare('SELECT name, email, zone, lang, nl_stop FROM crm_candidates WHERE LOWER(TRIM(email)) IN (' . implode(',', array_fill(0, count($to), '?')) . ') ORDER BY closed ASC, last_activity_at DESC');
+                $q->execute($to);
+                foreach ($q->fetchAll() as $c) { $k = strtolower(trim((string) $c['email'])); if (!isset($fiches[$k])) $fiches[$k] = $c; }
+            }
+            $tt = db()->prepare('SELECT nom FROM crm_nl_types WHERE id = ?');
+            $tt->execute([(int) $ed['type_id']]);
+            $tags = 'Newsletter,' . trim(str_replace(',', ' ', (string) ($tt->fetchColumn() ?: '')));
+            $par = (string) (crm_current_user()['name'] ?? '');
+            $res = ['sent' => 0, 'failed' => 0, 'errors' => [], 'untranslated' => [], 'unsubscribed' => [], 'deja' => 0];
+            foreach ($to as $a) {
+                if (isset($deja[$a])) { $res['deja']++; continue; }
+                $c = $fiches[$a] ?? null;
+                $qui = $c ? (string) $c['name'] : $a;
+                if ($c && !empty($c['nl_stop'])) { $res['unsubscribed'][] = $qui; continue; }
+                $manques = [];
+                $r = nl_rendre($ed, tr_lang($c['lang'] ?? 'fr'), ['email' => $a, 'nom' => (string) ($c['name'] ?? ''), 'lieu' => (string) ($c['zone'] ?? '')], $manques, true, false);
+                // Pas de français en silence : sans traduction, rien ne part et le candidat est nommé.
+                if ($manques) { $res['untranslated'][] = $qui; continue; }
+                $err = null;
+                $ok = smtp_send($a, $r['objet'], $r['texte'], $err, [], $r['html']);
+                if ($ok) { $res['sent']++; $deja[$a] = true; }
+                else { $res['failed']++; $res['errors'][] = ['email' => $a, 'error' => $err ?: 'échec SMTP']; }
+                try {
+                    db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+                        ->execute([$c ? (string) $c['name'] : null, 'sortant', 'email', $a, setting('smtp_from'), $r['objet'], $r['texte'],
+                            $ok ? 'envoye' : 'echec', $ok ? null : ($err ?: 'échec SMTP'), $tags, $par]);
+                } catch (Throwable $e) { /* la trace ne doit pas interrompre l'envoi */ }
+            }
+            $total = (int) $ed['envoyes'] + $res['sent'];
+            db()->prepare('UPDATE crm_nl_editions SET destinataires = ?, envoyes = envoyes + ?, echecs = echecs + ?, updated_at = NOW()'
+                . ($fin && $total > 0 ? ", statut = 'envoyee', envoyee_le = COALESCE(envoyee_le, NOW())" : '') . ' WHERE id = ?')
+                ->execute([json_encode(array_keys($deja)), $res['sent'], $res['failed'], (int) $ed['id']]);
+            if ($fin && $total > 0) audit_log('newsletter_edition_sent', 'newsletter', (string) $ed['titre'], ['envoyes' => $total, 'echecs' => (int) $ed['echecs'] + $res['failed']]);
+            $st->execute([(int) $ed['id']]);
+            out(['ok' => true] + $res + ['edition' => nl_edition_json($st->fetch())]);
+        }
+        out(['error' => 'method'], 405);
+    }
+    if ($method === 'POST' && $path === '/nl/apercu') {
+        $b = body();
+        $u = crm_current_user();
+        $ctx = nl_contexte_propre($b['contexte'] ?? []);
+        $manques = [];
+        $x = ['objet' => (string) ($b['objet'] ?? ''), 'blocs' => $b['blocs'] ?? [], 'contexte' => $ctx];
+        $r = nl_rendre($x, (string) ($b['lang'] ?? 'fr'), ['email' => (string) ($u['email'] ?? 'exemple@atelierby.be'), 'nom' => 'Marie Dupont', 'lieu' => (string) ($ctx['lieu'] ?? 'Namur')], $manques, false, true);
+        out(['objet' => $r['objet'], 'html' => $r['html'], 'blocsHtml' => (object) $r['parBloc'], 'manques' => array_keys($manques), 'chiffresAbsents' => $r['chiffresAbsents'],
+             'textes' => nl_textes(nl_blocs_propres($x['blocs']), $x['objet'])]);
+    }
+    if ($method === 'POST' && $path === '/nl/images') {
+        $f = $_FILES['file'] ?? null;
+        if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $f['tmp_name'])) out(['error' => 'upload', 'message' => 'Fichier non reçu.'], 422);
+        if ((int) $f['size'] > 5 * 1024 * 1024) out(['error' => 'trop_lourd', 'message' => 'Image trop lourde (5 Mo au plus).'], 422);
+        $data = (string) file_get_contents((string) $f['tmp_name']);
+        $mime = str_starts_with($data, "\xFF\xD8\xFF") ? 'image/jpeg' : (str_starts_with($data, "\x89PNG") ? 'image/png'
+            : (str_starts_with($data, 'GIF8') ? 'image/gif' : ((substr($data, 0, 4) === 'RIFF' && substr($data, 8, 4) === 'WEBP') ? 'image/webp' : '')));
+        if ($mime === '') out(['error' => 'type', 'message' => 'Image JPEG, PNG, GIF ou WebP seulement.'], 422);
+        $cle = bin2hex(random_bytes(12));
+        db()->prepare('INSERT INTO crm_nl_images (cle, mime, data) VALUES (?,?,?)')->execute([$cle, $mime, $data]);
+        out(['ok' => true, 'url' => nl_base_publique() . '/api/nl/img/' . $cle]);
+    }
+    if ($method === 'GET' && $path === '/cockpit/magasins') {
+        out(nl_magasins(!empty($_GET['frais'])));
+    }
+    if ($method === 'PUT' && $path === '/nl/reglages') {
+        $b = body();
+        if (array_key_exists('cockpitApi', $b)) {
+            $u = rtrim(trim((string) $b['cockpitApi']), '/');
+            if ($u !== '' && !preg_match('#^https?://[^\s<>"\']+$#i', $u)) out(['error' => 'url', 'message' => 'Adresse invalide (http:// ou https://).'], 422);
+            setting_put('cockpit_api', $u === NL_COCKPIT_DEFAUT ? '' : $u);
+            db()->exec("DELETE FROM crm_nl_cache WHERE cle LIKE 'cockpit:%'");
+        }
+        out(['ok' => true, 'cockpitApi' => (string) setting('cockpit_api')] + nl_magasins(true));
+    }
+
     if ($method === 'POST' && $path === '/newsletter') {
         $b = body();
         $subject = trim((string) ($b['subject'] ?? ''));
@@ -14641,6 +14921,7 @@ function read_state(): array
             'premierMail'    => $premierMail[(string) $c['name']]['etat'] ?? null,
             // Badge « Nouveau » retiré d'un bloc à cette date (vide = jamais) — lu, jamais écrit.
             'nouveauRetire'  => (string) ($c['nouveau_retire'] ?? ''),
+            'nlStop'         => !empty($c['nl_stop']),
             // Réponses SMS pas encore lues (null = aucune) — lu, jamais écrit.
             'smsNonLu'       => $smsNonLu[(string) $c['name']] ?? null,
             'autoArchived'   => (int) ($c['auto_archived'] ?? 0) === 1,

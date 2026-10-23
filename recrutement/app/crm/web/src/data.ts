@@ -134,6 +134,8 @@ export type Candidate = {
   /** Formule pour devenir franchisé (1 · 2 · 3, `FORMULES`) ; null = pas encore
    *  choisie, absente = le serveur conserve la sienne. */
   formule?: Formule | null
+  /** Désinscrit des newsletters (lien du pied) — posé par le serveur seul. */
+  nlStop?: boolean
   leadStatus?: string; source?: string; campaignId?: number | null
   manual?: boolean; notesText?: string; createdBy?: string; createdAt?: string
   // Badges de fraîcheur : date de la dernière validation d'étape (absente = jamais).

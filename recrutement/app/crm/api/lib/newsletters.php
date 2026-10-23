@@ -1,0 +1,969 @@
+<?php
+/*
+ * NEWSLETTERS (client, oct. 2026 — maquette B retenue, « plus minimaliste ») :
+ *
+ *  - des TYPES : nom, récurrence, public, structure en blocs (glisser-déposer) ;
+ *  - le CALENDRIER de l'année se DÉDUIT des récurrences : dates fixes (tous les
+ *    N mois à partir d'un mois), date unique, ou événements du parcours
+ *    (contrat signé, magasin ouvert) + N mois — jamais saisi ;
+ *  - une ÉDITION = une occurrence préparée (ses blocs), envoyée dans la langue
+ *    de chacun (pas de français en silence), avec un lien de désinscription ;
+ *  - les chiffres des magasins viennent du Cockpit (consultant_BO,
+ *    GET /stores et /stores/perf), jamais saisis dans le CRM.
+ */
+
+const NL_BLOCS = ['titre', 'texte', 'photo', 'video', 'chiffres', 'temoignage', 'emplacements', 'bouton', 'separateur'];
+const NL_PUBLICS = ['lieu', 'en_cours', 'dormants', 'newsletter', 'signes', 'tous'];
+const NL_INDICATEURS = ['ca', 'evol', 'tickets', 'panier', 'marge'];
+const NL_PERIODES = ['mois', '6mois', '12mois'];
+const NL_COCKPIT_DEFAUT = 'http://185.180.206.46/consulant_bo/api/cockpit';
+const NL_LOT_ENVOI = 40;
+
+function nl_schema(): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $fait = true;
+    $pdo = db();
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_nl_types (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        nom VARCHAR(160) NOT NULL,
+        icone VARCHAR(16) NOT NULL DEFAULT '',
+        recurrence TEXT NULL,
+        pour TEXT NULL,
+        objet VARCHAR(255) NOT NULL DEFAULT '',
+        blocs MEDIUMTEXT NULL,
+        position INT NOT NULL DEFAULT 0,
+        actif TINYINT(1) NOT NULL DEFAULT 1,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_nl_editions (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        type_id INT NOT NULL,
+        cle VARCHAR(80) NOT NULL,
+        titre VARCHAR(190) NOT NULL DEFAULT '',
+        objet VARCHAR(255) NOT NULL DEFAULT '',
+        date_prevue DATE NULL,
+        statut VARCHAR(16) NOT NULL DEFAULT 'brouillon',
+        blocs MEDIUMTEXT NULL,
+        contexte TEXT NULL,
+        destinataires MEDIUMTEXT NULL,
+        envoyee_le DATETIME NULL,
+        envoyes INT NOT NULL DEFAULT 0,
+        echecs INT NOT NULL DEFAULT 0,
+        created_by VARCHAR(120) NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NULL,
+        UNIQUE KEY uq_nl_type_cle (type_id, cle)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    // Images des newsletters EN BASE, servies par une route publique : une
+    // image d'e-mail doit avoir une adresse absolue qui ne casse jamais
+    // (le disque du serveur n'est pas toujours inscriptible).
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_nl_images (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        cle CHAR(24) NOT NULL,
+        mime VARCHAR(40) NOT NULL,
+        data MEDIUMBLOB NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_nl_img (cle)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_nl_cache (
+        cle VARCHAR(80) PRIMARY KEY,
+        data MEDIUMTEXT NULL,
+        at DATETIME NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    ensure_crm_marketing_schema();   // crm_candidates.nl_stop
+    if (setting('nl_types_seed') === null) {
+        try {
+            if ((int) $pdo->query('SELECT COUNT(*) FROM crm_nl_types')->fetchColumn() === 0) {
+                foreach (nl_types_defaut() as $i => $t) {
+                    $pdo->prepare('INSERT INTO crm_nl_types (nom, icone, recurrence, pour, objet, blocs, position) VALUES (?,?,?,?,?,?,?)')
+                        ->execute([$t['nom'], $t['icone'], json_encode($t['recurrence']), json_encode($t['pour']), $t['objet'], json_encode(nl_blocs_propres($t['blocs']), JSON_UNESCAPED_UNICODE), $i]);
+                }
+            }
+            setting_put('nl_types_seed', date('c'));
+        } catch (Throwable $e) { error_log('newsletters seed : ' . $e->getMessage()); }
+    }
+}
+
+/** Les trois types de la demande client (maquette B). */
+function nl_types_defaut(): array
+{
+    $site = 'https://franchise.atelierby.be/';
+    return [
+        [
+            'nom' => 'Contrat signé', 'icone' => '✍️',
+            'recurrence' => ['mode' => 'event', 'event' => 'signature', 'apres' => [0]],
+            'pour' => ['lieu'],
+            'objet' => "L'Atelier By {ville} : le contrat est signé",
+            'blocs' => [
+                ['type' => 'titre', 'texte' => "L'Atelier By {ville} a trouvé son franchisé"],
+                ['type' => 'texte', 'texte' => "Bonjour {prenom},\n\nLe contrat de l'emplacement de {ville} vient d'être signé. Merci sincèrement pour l'intérêt que vous avez porté à ce projet.\n\nD'autres emplacements s'ouvrent : votre projet a toute sa place dans le réseau, et nous serons heureux d'en reparler avec vous."],
+                ['type' => 'emplacements', 'titre' => ''],
+                ['type' => 'bouton', 'texte' => 'Découvrir les emplacements', 'url' => $site],
+            ],
+        ],
+        [
+            'nom' => 'Magasin ouvert', 'icone' => '🥖',
+            'recurrence' => ['mode' => 'event', 'event' => 'ouverture', 'apres' => [0, 6]],
+            'pour' => ['en_cours'],
+            'objet' => "L'Atelier By {ville} a ouvert ses portes",
+            'blocs' => [
+                ['type' => 'titre', 'texte' => "L'Atelier By {ville} a ouvert ses portes"],
+                ['type' => 'photo', 'url' => '', 'legende' => ''],
+                ['type' => 'texte', 'texte' => "Bonjour {prenom},\n\nUne nouvelle boulangerie L'Atelier By accueille ses clients à {ville}. Voici comment se passent ses premiers mois."],
+                ['type' => 'chiffres', 'storeId' => '', 'periode' => '6mois', 'indicateurs' => ['ca', 'evol', 'panier']],
+                ['type' => 'video', 'url' => '', 'titre' => 'Le franchisé raconte ses premiers mois'],
+                ['type' => 'bouton', 'texte' => 'Devenir franchisé', 'url' => $site],
+            ],
+        ],
+        [
+            'nom' => 'Quoi de neuf chez nos franchisés ?', 'icone' => '📈',
+            'recurrence' => ['mode' => 'periode', 'tous' => 6, 'mois' => 4, 'jour' => 15],
+            'pour' => ['en_cours', 'newsletter'],
+            'objet' => 'Quoi de neuf chez nos franchisés ?',
+            'blocs' => [
+                ['type' => 'titre', 'texte' => 'Quoi de neuf chez nos franchisés ?'],
+                ['type' => 'texte', 'texte' => "Bonjour {prenom},\n\nVoici les nouvelles du réseau L'Atelier By sur les six derniers mois."],
+                ['type' => 'chiffres', 'storeId' => '', 'periode' => '6mois', 'indicateurs' => ['ca', 'evol']],
+                ['type' => 'temoignage', 'nom' => '', 'lieu' => '', 'probleme' => '', 'solution' => ''],
+                ['type' => 'video', 'url' => '', 'titre' => ''],
+                ['type' => 'bouton', 'texte' => 'Devenir franchisé', 'url' => $site],
+            ],
+        ],
+    ];
+}
+
+function nl_url($u): string
+{
+    $u = trim((string) $u);
+    return (strlen($u) <= 600 && preg_match('#^https?://[^\s<>"\']+$#i', $u)) ? $u : '';
+}
+
+/** Récurrence propre : une · periode (tous N mois depuis un mois) · event (+ N mois). */
+function nl_recurrence_propre($v): array
+{
+    if (is_string($v)) $v = json_decode($v, true);
+    if (!is_array($v)) $v = [];
+    $mode = in_array($v['mode'] ?? '', ['une', 'periode', 'event'], true) ? $v['mode'] : 'periode';
+    if ($mode === 'une') {
+        $d = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($v['date'] ?? '')) ? (string) $v['date'] : date('Y-m-d');
+        return ['mode' => 'une', 'date' => $d];
+    }
+    if ($mode === 'event') {
+        $ev = in_array($v['event'] ?? '', ['signature', 'ouverture'], true) ? $v['event'] : 'signature';
+        $apres = [];
+        foreach ((array) ($v['apres'] ?? [0]) as $a) {
+            $n = (int) $a;
+            if ($n >= 0 && $n <= 36 && !in_array($n, $apres, true)) $apres[] = $n;
+        }
+        sort($apres);
+        return ['mode' => 'event', 'event' => $ev, 'apres' => array_slice($apres ?: [0], 0, 6)];
+    }
+    $tous = in_array((int) ($v['tous'] ?? 6), [1, 2, 3, 4, 6, 12], true) ? (int) $v['tous'] : 6;
+    $mois = max(1, min(12, (int) ($v['mois'] ?? 1)));
+    $jour = max(1, min(28, (int) ($v['jour'] ?? 15)));
+    return ['mode' => 'periode', 'tous' => $tous, 'mois' => $mois, 'jour' => $jour];
+}
+
+function nl_pour_propre($v): array
+{
+    if (is_string($v)) $v = json_decode($v, true);
+    $out = array_values(array_intersect(NL_PUBLICS, is_array($v) ? array_map('strval', $v) : []));
+    return $out ?: ['en_cours'];
+}
+
+/** Blocs propres : types connus, champs bornés, chaque bloc garde son id. */
+function nl_blocs_propres($v): array
+{
+    if (is_string($v)) $v = json_decode($v, true);
+    if (!is_array($v)) return [];
+    $out = [];
+    foreach (array_slice(array_values($v), 0, 40) as $b) {
+        if (!is_array($b) || !in_array($b['type'] ?? '', NL_BLOCS, true)) continue;
+        $t = (string) $b['type'];
+        $id = preg_match('/^[A-Za-z0-9_-]{1,24}$/', (string) ($b['id'] ?? '')) ? (string) $b['id'] : 'b' . bin2hex(random_bytes(4));
+        $s = static fn(string $k, int $max): string => mb_substr(trim((string) ($b[$k] ?? '')), 0, $max);
+        $x = ['id' => $id, 'type' => $t];
+        switch ($t) {
+            case 'titre': $x['texte'] = $s('texte', 200); break;
+            case 'texte': $x['texte'] = mb_substr(trim((string) ($b['texte'] ?? '')), 0, 6000); break;
+            case 'photo': $x['url'] = nl_url($b['url'] ?? ''); $x['legende'] = $s('legende', 300); break;
+            case 'video': $x['url'] = nl_url($b['url'] ?? ''); $x['titre'] = $s('titre', 200); $x['image'] = nl_url($b['image'] ?? ''); break;
+            case 'chiffres':
+                $x['storeId'] = mb_substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($b['storeId'] ?? '')), 0, 20);
+                $x['periode'] = in_array($b['periode'] ?? '', NL_PERIODES, true) ? $b['periode'] : '6mois';
+                $ind = array_values(array_intersect(NL_INDICATEURS, is_array($b['indicateurs'] ?? null) ? $b['indicateurs'] : []));
+                $x['indicateurs'] = $ind ?: ['ca', 'evol'];
+                $x['titre'] = $s('titre', 200);
+                break;
+            case 'temoignage':
+                $x['nom'] = $s('nom', 120); $x['lieu'] = $s('lieu', 120);
+                $x['probleme'] = $s('probleme', 2000); $x['solution'] = $s('solution', 2000);
+                $x['photo'] = nl_url($b['photo'] ?? '');
+                break;
+            case 'emplacements': $x['titre'] = $s('titre', 200); break;
+            case 'bouton': $x['texte'] = $s('texte', 80); $x['url'] = nl_url($b['url'] ?? ''); break;
+        }
+        $out[] = $x;
+    }
+    return $out;
+}
+
+/** Contexte d'une édition (le lieu de l'événement…) : champs connus, bornés. */
+function nl_contexte_propre($v): array
+{
+    if (is_string($v)) $v = json_decode($v, true);
+    if (!is_array($v)) return [];
+    $o = [];
+    foreach (['lieu' => 190, 'ville' => 120, 'candidat' => 190, 'event' => 20] as $k => $max) {
+        if (isset($v[$k]) && trim((string) $v[$k]) !== '') $o[$k] = mb_substr(trim((string) $v[$k]), 0, $max);
+    }
+    if (!empty($v['oppId']) && (int) $v['oppId'] > 0) $o['oppId'] = (int) $v['oppId'];
+    if (!empty($v['candidatId']) && (int) $v['candidatId'] > 0) $o['candidatId'] = (int) $v['candidatId'];
+    if (isset($v['storeId']) && preg_match('/^[A-Za-z0-9_-]{1,20}$/', (string) $v['storeId'])) $o['storeId'] = (string) $v['storeId'];
+    if (isset($v['mois'])) $o['mois'] = max(0, min(36, (int) $v['mois']));
+    return $o;
+}
+
+function nl_type_json(array $r): array
+{
+    return [
+        'id' => (int) $r['id'], 'nom' => (string) $r['nom'], 'icone' => (string) $r['icone'],
+        'recurrence' => nl_recurrence_propre($r['recurrence'] ?? null), 'pour' => nl_pour_propre($r['pour'] ?? null),
+        'objet' => (string) $r['objet'], 'blocs' => nl_blocs_propres($r['blocs'] ?? null),
+        'position' => (int) $r['position'], 'actif' => (int) $r['actif'] === 1,
+        'creeLe' => (string) $r['created_at'],
+    ];
+}
+
+function nl_edition_json(array $r): array
+{
+    $dest = json_decode((string) ($r['destinataires'] ?? ''), true);
+    return [
+        'id' => (int) $r['id'], 'typeId' => (int) $r['type_id'], 'cle' => (string) $r['cle'],
+        'titre' => (string) $r['titre'], 'objet' => (string) $r['objet'],
+        'date' => (string) ($r['date_prevue'] ?? ''), 'statut' => (string) $r['statut'],
+        'blocs' => nl_blocs_propres($r['blocs'] ?? null), 'contexte' => (object) nl_contexte_propre($r['contexte'] ?? null),
+        'envoyeeLe' => (string) ($r['envoyee_le'] ?? ''), 'envoyes' => (int) $r['envoyes'], 'echecs' => (int) $r['echecs'],
+        'destinataires' => is_array($dest) ? count($dest) : 0,
+        'par' => (string) ($r['created_by'] ?? ''), 'majLe' => (string) ($r['updated_at'] ?? ''),
+    ];
+}
+
+/* ---------------------------------------------------------------- dates */
+
+/** Une date telle que le CRM l'écrit (« 22 octobre 2026 », 22/10/2026, ISO) → Y-m-d. */
+function nl_date_libre(?string $s): ?string
+{
+    $s = mb_strtolower(trim((string) $s));
+    if ($s === '') return null;
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $s, $m)) return "$m[1]-$m[2]-$m[3]";
+    if (preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})#', $s, $m)) return sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
+    $mois = ['janvier' => 1, 'février' => 2, 'fevrier' => 2, 'mars' => 3, 'avril' => 4, 'mai' => 5, 'juin' => 6, 'juillet' => 7,
+             'août' => 8, 'aout' => 8, 'septembre' => 9, 'octobre' => 10, 'novembre' => 11, 'décembre' => 12, 'decembre' => 12];
+    if (preg_match('/^(\d{1,2})(?:er)?\s+(\p{L}+)\s+(\d{4})/u', $s, $m) && isset($mois[$m[2]])) return sprintf('%04d-%02d-%02d', $m[3], $mois[$m[2]], $m[1]);
+    return null;
+}
+
+/** Y-m-d + N mois, jour ramené au dernier du mois (31 janvier + 1 mois = 28/29 février). */
+function nl_plus_mois(string $d, int $n): string
+{
+    [$y, $m, $j] = array_map('intval', explode('-', substr($d, 0, 10)));
+    $t = $y * 12 + ($m - 1) + $n;
+    $y2 = intdiv($t, 12); $m2 = $t % 12 + 1;
+    $max = (int) date('t', mktime(0, 0, 0, $m2, 1, $y2));
+    return sprintf('%04d-%02d-%02d', $y2, $m2, min($j, $max));
+}
+
+function nl_mois_nom(int $m, string $lang): string
+{
+    static $n = [
+        'fr' => ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+        'nl' => ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'],
+        'en' => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    ];
+    return $n[tr_lang($lang)][max(1, min(12, $m)) - 1];
+}
+
+/* ------------------------------------------------------------- calendrier */
+
+/** Lieu affiché d'une fiche : son emplacement (« Ville — adresse »), sinon le libellé saisi. */
+function nl_lieu_fiche(array $c, array $opps): array
+{
+    $o = $opps[(int) ($c['opp_id'] ?? 0)] ?? null;
+    if ($o) {
+        $lieu = trim((string) $o['city']) . (trim((string) $o['spot']) !== '' ? ' — ' . trim((string) $o['spot']) : '');
+        return ['lieu' => $lieu, 'ville' => trim((string) $o['city']), 'oppId' => (int) $o['id']];
+    }
+    $z = trim((string) ($c['zone'] ?? ''));
+    return ['lieu' => $z, 'ville' => lieu_ville($z)];
+}
+
+/**
+ * Les événements du parcours d'où naissent les éditions « événement » :
+ * signature = la date de validation de l'étape « Signature » (feuille du
+ * parcours) ; ouverture = la clôture « parcours abouti » d'un dossier, ou la
+ * date d'ouverture d'un magasin du Cockpit qui n'est relié à aucun dossier.
+ */
+function nl_evenements(string $event): array
+{
+    static $memo = [];
+    if (isset($memo[$event])) return $memo[$event];
+    $pdo = db();
+    $opps = [];
+    try {
+        foreach ($pdo->query('SELECT id, city, spot FROM cd_opportunities')->fetchAll() as $o) $opps[(int) $o['id']] = $o;
+    } catch (Throwable $e) { /* sans emplacements : le libellé saisi */ }
+    $out = [];
+    $cands = $pdo->query('SELECT id, name, zone, opp_id, stage_idx, stage_dates, stage_changed_at, closed, closed_date, closure_reason FROM crm_candidates')->fetchAll();
+    if ($event === 'signature') {
+        $sig = proj_etape_signature($pdo);
+        if ($sig !== null) {
+            foreach ($cands as $c) {
+                if ((int) $c['stage_idx'] <= $sig && !((int) $c['closed'] === 1 && preg_match('/abouti|ouverte/i', (string) $c['closure_reason']))) continue;
+                $dates = json_decode((string) ($c['stage_dates'] ?? ''), true);
+                $d = is_array($dates) ? nl_date_libre($dates[(string) $sig] ?? null) : null;
+                if (!$d && (int) $c['stage_idx'] === $sig + 1) $d = nl_date_libre($c['stage_changed_at'] ?? null);
+                if (!$d) continue;
+                $out[] = ['cle' => 'sig:' . (int) $c['id'], 'date' => $d, 'ctx' => nl_lieu_fiche($c, $opps) + ['candidat' => (string) $c['name'], 'candidatId' => (int) $c['id'], 'event' => 'signature']];
+            }
+        }
+    } else {
+        $villes = [];
+        foreach ($cands as $c) {
+            if ((int) $c['closed'] !== 1 || !preg_match('/abouti|ouverte/i', (string) $c['closure_reason'])) continue;
+            $d = nl_date_libre($c['closed_date'] ?? null);
+            if (!$d) continue;
+            $ctx = nl_lieu_fiche($c, $opps) + ['candidat' => (string) $c['name'], 'candidatId' => (int) $c['id'], 'event' => 'ouverture'];
+            $mag = nl_magasin_de_ville($ctx['ville']);
+            if ($mag) $ctx['storeId'] = (string) $mag['id'];
+            $villes[mb_strtolower($ctx['ville'])] = true;
+            $out[] = ['cle' => 'ouv:' . (int) $c['id'], 'date' => $d, 'ctx' => $ctx];
+        }
+        // Magasins du Cockpit ouverts avant le CRM (ou sans dossier) : leur date d'ouverture.
+        foreach (nl_cockpit_get('/stores', $err, false, 4) ?: [] as $s) {
+            if (!is_array($s) || empty($s['opened']) || ($s['status'] ?? '') === 'Fermé') continue;
+            if (!preg_match('/^(\d{4})-(\d{2})/', (string) $s['opened'], $m)) continue;
+            if (isset($villes[mb_strtolower(trim((string) ($s['zone'] ?? '')))])) continue;
+            $out[] = ['cle' => 'ouvc:' . preg_replace('/[^A-Za-z0-9_-]/', '', (string) $s['id']), 'date' => "$m[1]-$m[2]-01",
+                      'ctx' => ['lieu' => (string) ($s['nom'] ?? ''), 'ville' => (string) ($s['zone'] ?? ''), 'storeId' => (string) $s['id'], 'event' => 'ouverture']];
+        }
+    }
+    return $memo[$event] = $out;
+}
+
+/**
+ * Occurrences de l'année : chaque type actif selon sa récurrence, avec
+ * l'édition qui lui correspond s'il y en a une. Statut : envoyee · brouillon
+ * (édition) ; sinon a_preparer (dans les 14 jours, ou passée depuis moins de
+ * 30) · prevue · manquee. Une occurrence antérieure à la création du type
+ * (moins 30 jours) n'est pas listée : le calendrier ne reproche pas ce que
+ * l'outil ne permettait pas encore.
+ */
+function nl_occurrences(int $annee): array
+{
+    nl_schema();
+    $pdo = db();
+    $types = [];
+    foreach ($pdo->query('SELECT * FROM crm_nl_types ORDER BY position, id')->fetchAll() as $r) $types[(int) $r['id']] = $r;
+    $eds = [];
+    foreach ($pdo->query('SELECT id, type_id, cle, titre, date_prevue, statut, envoyes, envoyee_le FROM crm_nl_editions')->fetchAll() as $e) {
+        $eds[(int) $e['type_id'] . '|' . $e['cle']] = $e;
+    }
+    $auj = date('Y-m-d');
+    $tot = static fn(int $j): string => date('Y-m-d', strtotime(($j >= 0 ? '+' : '') . $j . ' days'));
+    $out = [];
+    $vus = [];
+    $ajouter = static function (array $t, string $cle, string $date, string $titre, array $ctx) use (&$out, &$vus, $eds, $auj, $tot) {
+        $k = (int) $t['id'] . '|' . $cle;
+        $e = $eds[$k] ?? null;
+        if (!$e) {
+            if ((int) $t['actif'] !== 1) return;
+            $depuis = date('Y-m-d', strtotime((string) $t['created_at'] . ' -30 days'));
+            if ($date < $depuis) return;
+        }
+        $vus[$k] = true;
+        $statut = $e ? (string) $e['statut'] : ($date < $tot(-30) ? 'manquee' : ($date <= $tot(14) ? 'a_preparer' : 'prevue'));
+        $out[] = [
+            'typeId' => (int) $t['id'], 'cle' => $cle, 'date' => $e && $e['date_prevue'] ? (string) $e['date_prevue'] : $date,
+            'titre' => $e ? (string) $e['titre'] : $titre, 'contexte' => (object) nl_contexte_propre($ctx),
+            'statut' => $statut, 'editionId' => $e ? (int) $e['id'] : null,
+            'envoyes' => $e ? (int) $e['envoyes'] : 0, 'envoyeeLe' => $e ? (string) ($e['envoyee_le'] ?? '') : '',
+        ];
+    };
+    foreach ($types as $t) {
+        $rec = nl_recurrence_propre($t['recurrence']);
+        $nom = (string) $t['nom'];
+        if ($rec['mode'] === 'une') {
+            if ((int) substr($rec['date'], 0, 4) === $annee) $ajouter($t, 'une', $rec['date'], $nom, []);
+        } elseif ($rec['mode'] === 'periode') {
+            $mois = [];
+            for ($k = 0; $k < intdiv(12, $rec['tous']); $k++) $mois[] = (($rec['mois'] - 1 + $k * $rec['tous']) % 12) + 1;
+            sort($mois);
+            foreach ($mois as $m) {
+                $max = (int) date('t', mktime(0, 0, 0, $m, 1, $annee));
+                $ajouter($t, sprintf('%04d-%02d', $annee, $m), sprintf('%04d-%02d-%02d', $annee, $m, min($rec['jour'], $max)),
+                    $nom . ' — ' . nl_mois_nom($m, 'fr') . ' ' . $annee, []);
+            }
+        } else {
+            foreach (nl_evenements($rec['event']) as $ev) {
+                foreach ($rec['apres'] as $a) {
+                    $d = nl_plus_mois($ev['date'], $a);
+                    if ((int) substr($d, 0, 4) !== $annee) continue;
+                    $ou = $ev['ctx']['ville'] !== '' ? $ev['ctx']['ville'] : ($ev['ctx']['lieu'] ?? '');
+                    $ajouter($t, $ev['cle'] . ':' . $a, $d, $nom . ($ou !== '' ? ' — ' . $ou : '') . ($a > 0 ? ' · ' . $a . ' mois' : ''), $ev['ctx'] + ['mois' => $a]);
+                }
+            }
+        }
+    }
+    // Éditions hors calendrier (« ＋ Édition » sur un type) ou dont l'occurrence
+    // a disparu (récurrence changée) : elles restent visibles à leur date.
+    foreach ($eds as $k => $e) {
+        if (isset($vus[$k]) || !isset($types[(int) $e['type_id']])) continue;
+        $d = (string) ($e['date_prevue'] ?? '');
+        if ((int) substr($d, 0, 4) !== $annee) continue;
+        $full = $pdo->prepare('SELECT contexte FROM crm_nl_editions WHERE id = ?');
+        $full->execute([(int) $e['id']]);
+        $out[] = [
+            'typeId' => (int) $e['type_id'], 'cle' => (string) $e['cle'], 'date' => $d, 'titre' => (string) $e['titre'],
+            'contexte' => (object) nl_contexte_propre($full->fetchColumn() ?: null), 'statut' => (string) $e['statut'],
+            'editionId' => (int) $e['id'], 'envoyes' => (int) $e['envoyes'], 'envoyeeLe' => (string) ($e['envoyee_le'] ?? ''),
+        ];
+    }
+    usort($out, static fn($a, $b) => strcmp($a['date'], $b['date']) ?: ($a['typeId'] <=> $b['typeId']));
+    return $out;
+}
+
+/** Nombre d'éditions à préparer maintenant (pastille du menu). */
+function nl_a_preparer(): int
+{
+    $n = 0;
+    $y = (int) date('Y');
+    $annees = [$y];
+    if ((int) date('n') === 12) $annees[] = $y + 1;
+    if ((int) date('n') === 1) $annees[] = $y - 1;
+    foreach ($annees as $a) {
+        foreach (nl_occurrences($a) as $o) if ($o['statut'] === 'a_preparer') $n++;
+    }
+    return $n;
+}
+
+/* ---------------------------------------------------------------- Cockpit */
+
+function nl_cockpit_base(): string
+{
+    $env = getenv('COCKPIT_BASE');
+    if (is_string($env) && trim($env) !== '') return rtrim(trim($env), '/');
+    $s = trim((string) setting('cockpit_api'));
+    return rtrim($s !== '' ? $s : NL_COCKPIT_DEFAUT, '/');
+}
+
+/**
+ * Lecture du Cockpit, gardée en cache. Cockpit muet : la dernière lecture
+ * réussie sert (et $err dit pourquoi elle n'est pas fraîche).
+ */
+function nl_cockpit_get(string $chemin, ?string &$err = null, bool $frais = false, int $delai = 30)
+{
+    $err = null;
+    nl_schema();
+    $cle = 'cockpit:' . $chemin;
+    $cache = null;
+    try {
+        $st = db()->prepare('SELECT data, at FROM crm_nl_cache WHERE cle = ?');
+        $st->execute([$cle]);
+        $cache = $st->fetch() ?: null;
+    } catch (Throwable $e) { /* sans cache */ }
+    // Les chiffres sont un instantané MENSUEL (et /stores/perf répond en ~12 s) :
+    // un jour de cache (« ↻ » dans l'éditeur relit) ; les magasins, trente minutes.
+    $ttl = strpos($chemin, '/perf') !== false ? 86400 : 1800;
+    if ($cache && !$frais && strtotime((string) $cache['at']) > time() - $ttl) {
+        $d = json_decode((string) $cache['data'], true);
+        if (is_array($d)) return $d;
+    }
+    $url = nl_cockpit_base() . $chemin;
+    $raw = false; $code = 0;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $delai, CURLOPT_CONNECTTIMEOUT => min(5, $delai),
+            CURLOPT_FOLLOWLOCATION => false, CURLOPT_HTTPHEADER => ['Accept: application/json']]);
+        $raw = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if ($raw === false) $err = 'Cockpit injoignable (' . curl_error($ch) . ')';
+        curl_close($ch);
+    } else {
+        $raw = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => $delai, 'ignore_errors' => true]]));
+        $code = $raw === false ? 0 : 200;
+        if ($raw === false) $err = 'Cockpit injoignable';
+    }
+    $d = is_string($raw) ? json_decode($raw, true) : null;
+    if ($raw !== false && ($code < 200 || $code >= 300)) { $err = 'Cockpit : HTTP ' . $code . ($code === 401 || $code === 403 || $code === 302 ? ' (accès refusé — l\'API demande une connexion)' : ''); $d = null; }
+    elseif ($raw !== false && !is_array($d)) { $err = 'Cockpit : réponse illisible'; }
+    if (is_array($d)) {
+        try {
+            db()->prepare('INSERT INTO crm_nl_cache (cle, data, at) VALUES (?,?,NOW()) ON DUPLICATE KEY UPDATE data = VALUES(data), at = NOW()')
+                ->execute([$cle, json_encode($d, JSON_UNESCAPED_UNICODE)]);
+        } catch (Throwable $e) { /* cache best-effort */ }
+        return $d;
+    }
+    if ($cache) {
+        $old = json_decode((string) $cache['data'], true);
+        if (is_array($old)) { $err .= ' — chiffres du ' . date('d/m H:i', strtotime((string) $cache['at'])); return $old; }
+    }
+    return null;
+}
+
+/** Magasin du Cockpit dont la zone est cette ville (« Corbais »), ou null. */
+function nl_magasin_de_ville(string $ville): ?array
+{
+    $v = mb_strtolower(trim($ville));
+    if ($v === '') return null;
+    foreach (nl_cockpit_get('/stores', $err, false, 4) ?: [] as $s) {
+        if (is_array($s) && mb_strtolower(trim((string) ($s['zone'] ?? ''))) === $v) return $s;
+    }
+    return null;
+}
+
+/**
+ * Chiffres d'un magasin ('' = tous les magasins) sur une période qui finit au
+ * dernier mois connu : CA, tickets, panier, marge nette (%) et l'évolution du
+ * CA — face à la même période un an plus tôt quand elle est complète, sinon
+ * face à la période qui précède.
+ */
+function nl_chiffres(array $perf, string $storeId, string $periode, ?int $fin = null): ?array
+{
+    $n = $periode === 'mois' ? 1 : ($periode === '12mois' ? 12 : 6);
+    // Le mois en cours n'est pas fini : il ferait croire à une chute du CA.
+    $enCours = (int) date('Y') * 12 + (int) date('n') - 1;
+    $parMois = [];
+    foreach ($perf as $r) {
+        if (!is_array($r) || ($storeId !== '' && (string) ($r['storeId'] ?? '') !== $storeId)) continue;
+        if (!isset($r['annee'], $r['mois']) || (float) ($r['ca'] ?? 0) <= 0) continue;
+        $k = (int) $r['annee'] * 12 + (int) $r['mois'] - 1;
+        if ($k >= $enCours) continue;
+        $p = $parMois[$k] ?? ['ca' => 0.0, 'tickets' => 0, 'marge' => 0.0, 'margeCa' => 0.0];
+        $p['ca'] += (float) $r['ca'];
+        $p['tickets'] += (int) ($r['tickets'] ?? 0);
+        if (isset($r['margeNette']) && $r['margeNette'] !== null) { $p['marge'] += (float) $r['margeNette']; $p['margeCa'] += (float) $r['ca']; }
+        $parMois[$k] = $p;
+    }
+    if (!$parMois) return null;
+    $L = $fin ?? max(array_keys($parMois));
+    $somme = static function (int $de, int $a) use ($parMois): ?array {
+        $s = ['ca' => 0.0, 'tickets' => 0, 'marge' => 0.0, 'margeCa' => 0.0, 'mois' => 0];
+        for ($k = $de; $k <= $a; $k++) {
+            if (!isset($parMois[$k])) continue;
+            foreach (['ca', 'tickets', 'marge', 'margeCa'] as $f) $s[$f] += $parMois[$k][$f];
+            $s['mois']++;
+        }
+        return $s['mois'] > 0 ? $s : null;
+    };
+    $cur = $somme($L - $n + 1, $L);
+    if (!$cur) return null;
+    $evol = null; $base = null; $ref = null;
+    $an = $somme($L - $n + 1 - 12, $L - 12);
+    if ($an && $an['mois'] === $cur['mois'] && $an['ca'] > 0) { $ref = $an['ca']; $base = 'an'; }
+    else {
+        $prec = $somme($L - 2 * $n + 1, $L - $n);
+        if ($prec && $prec['mois'] === $cur['mois'] && $prec['ca'] > 0) { $ref = $prec['ca']; $base = 'prec'; }
+    }
+    if ($ref) $evol = ($cur['ca'] / $ref - 1) * 100;
+    return [
+        'ca' => $cur['ca'], 'tickets' => $cur['tickets'],
+        'panier' => $cur['tickets'] > 0 ? $cur['ca'] / $cur['tickets'] : null,
+        'marge' => $cur['margeCa'] > 0 ? $cur['marge'] / $cur['margeCa'] * 100 : null,
+        'evol' => $evol, 'base' => $base, 'caRef' => $ref, 'de' => $L - $n + 1, 'a' => $L, 'complet' => $cur['mois'] === $n,
+    ];
+}
+
+/** Les magasins du Cockpit avec leurs derniers chiffres (sélecteur de l'éditeur, Paramètres). */
+function nl_magasins(bool $frais = false): array
+{
+    $e1 = $e2 = null;
+    $stores = nl_cockpit_get('/stores', $e1, $frais);
+    $perf = nl_cockpit_get('/stores/perf', $e2, $frais);
+    $out = [];
+    foreach (is_array($stores) ? $stores : [] as $s) {
+        if (!is_array($s) || !isset($s['id'])) continue;
+        $c = is_array($perf) ? nl_chiffres($perf, (string) $s['id'], '6mois') : null;
+        $out[] = [
+            'id' => (string) $s['id'], 'nom' => (string) ($s['nom'] ?? ''), 'zone' => (string) ($s['zone'] ?? ''),
+            'franchise' => (string) ($s['fr'] ?? ''), 'statut' => (string) ($s['status'] ?? ''), 'ouvert' => (string) ($s['opened'] ?? ''),
+            'dernierMois' => $c ? sprintf('%04d-%02d', intdiv($c['a'], 12), $c['a'] % 12 + 1) : '',
+            'ca6' => $c ? round($c['ca']) : null, 'evol6' => $c && $c['evol'] !== null ? round($c['evol'], 1) : null,
+        ];
+    }
+    return ['ok' => is_array($stores), 'base' => nl_cockpit_base(), 'magasins' => $out, 'erreur' => $e1 ?: $e2,
+            'perf' => is_array($perf) ? count($perf) : 0];
+}
+
+/* ------------------------------------------------------------------ rendu */
+
+function nl_fixe(string $k, string $lang): string
+{
+    static $d = [
+        'ca'        => ['fr' => "Chiffre d'affaires", 'nl' => 'Omzet', 'en' => 'Revenue'],
+        'evol'      => ['fr' => 'Évolution', 'nl' => 'Evolutie', 'en' => 'Growth'],
+        'tickets'   => ['fr' => 'Clients servis', 'nl' => 'Klanten', 'en' => 'Customers served'],
+        'panier'    => ['fr' => 'Panier moyen', 'nl' => 'Gemiddeld bedrag per klant', 'en' => 'Average basket'],
+        'marge'     => ['fr' => 'Marge nette', 'nl' => 'Nettomarge', 'en' => 'Net margin'],
+        'evol_an'   => ['fr' => 'vs même période l’an dernier', 'nl' => 't.o.v. dezelfde periode vorig jaar', 'en' => 'vs same period last year'],
+        'evol_prec' => ['fr' => 'vs période précédente', 'nl' => 't.o.v. de vorige periode', 'en' => 'vs previous period'],
+        'magasin'   => ['fr' => 'Boutique', 'nl' => 'Winkel', 'en' => 'Shop'],
+        'reseau'    => ['fr' => 'Réseau', 'nl' => 'Netwerk', 'en' => 'Network'],
+        'defi'      => ['fr' => 'Le défi', 'nl' => 'De uitdaging', 'en' => 'The challenge'],
+        'solution'  => ['fr' => 'Ce qui a été fait', 'nl' => 'Wat er gedaan werd', 'en' => 'What was done'],
+        'emplacements' => ['fr' => 'Emplacements disponibles', 'nl' => 'Beschikbare locaties', 'en' => 'Available locations'],
+        'video'     => ['fr' => '▶ Voir la vidéo', 'nl' => '▶ Bekijk de video', 'en' => '▶ Watch the video'],
+        'pourquoi'  => ['fr' => 'Vous recevez cette lettre parce que vous vous êtes intéressé(e) à une franchise L’Atelier By.', 'nl' => 'U ontvangt deze nieuwsbrief omdat u interesse toonde in een franchise van L’Atelier By.', 'en' => 'You are receiving this newsletter because you showed interest in an L’Atelier By franchise.'],
+        'stop'      => ['fr' => 'Se désinscrire', 'nl' => 'Uitschrijven', 'en' => 'Unsubscribe'],
+        'stop_titre' => ['fr' => 'C’est noté.', 'nl' => 'Genoteerd.', 'en' => 'Done.'],
+        'stop_ok'   => ['fr' => 'Vous ne recevrez plus nos newsletters. Les messages qui concernent votre dossier continuent normalement.', 'nl' => 'U ontvangt onze nieuwsbrieven niet meer. Berichten over uw dossier lopen gewoon verder.', 'en' => 'You will no longer receive our newsletters. Messages about your application continue as usual.'],
+        'stop_ko'   => ['fr' => 'Ce lien de désinscription n’est pas valable.', 'nl' => 'Deze uitschrijflink is niet geldig.', 'en' => 'This unsubscribe link is not valid.'],
+    ];
+    $lang = tr_lang($lang);
+    return $d[$k][$lang] ?? $d[$k]['fr'] ?? $k;
+}
+
+function nl_eur(float $v, string $lang): string
+{
+    $v = round($v);
+    $lang = tr_lang($lang);
+    if ($lang === 'nl') return '€ ' . number_format($v, 0, ',', '.');
+    if ($lang === 'en') return '€' . number_format($v, 0, '.', ',');
+    return number_format($v, 0, ',', "\u{202F}") . "\u{00A0}€";
+}
+
+function nl_eur2(float $v, string $lang): string
+{
+    $lang = tr_lang($lang);
+    if ($lang === 'nl') return '€ ' . number_format($v, 2, ',', '.');
+    if ($lang === 'en') return '€' . number_format($v, 2, '.', ',');
+    return number_format($v, 2, ',', "\u{202F}") . "\u{00A0}€";
+}
+
+function nl_pct(float $v, string $lang, bool $signe = false): string
+{
+    $lang = tr_lang($lang);
+    $s = number_format(abs($v), 1, $lang === 'en' ? '.' : ',', '');
+    $pre = $signe ? ($v > 0.05 ? '+' : ($v < -0.05 ? '−' : '')) : ($v < 0 ? '−' : '');
+    return $pre . $s . ($lang === 'fr' ? "\u{00A0}%" : '%');
+}
+
+function nl_nombre(int $v, string $lang): string
+{
+    $lang = tr_lang($lang);
+    return number_format($v, 0, $lang === 'en' ? '.' : ',', $lang === 'nl' ? '.' : ($lang === 'en' ? ',' : "\u{202F}"));
+}
+
+/** « avril – septembre 2026 » : la période d'un bloc de chiffres. */
+function nl_periode_label(int $de, int $a, string $lang): string
+{
+    $md = $de % 12 + 1; $yd = intdiv($de, 12);
+    $ma = $a % 12 + 1; $ya = intdiv($a, 12);
+    if ($de === $a) return ucfirst(nl_mois_nom($ma, $lang)) . ' ' . $ya;
+    return ucfirst(nl_mois_nom($md, $lang)) . ($yd !== $ya ? ' ' . $yd : '') . ' – ' . nl_mois_nom($ma, $lang) . ' ' . $ya;
+}
+
+function nl_cle(): string
+{
+    $k = (string) setting('nl_cle');
+    if (strlen($k) < 32) {
+        $k = bin2hex(random_bytes(24));
+        try { setting_put('nl_cle', $k); } catch (Throwable $e) { /* reste stable pendant la requête */ }
+    }
+    return $k;
+}
+
+/** Racine publique du CRM (« https://…/crm ») pour les liens et images des e-mails. */
+function nl_base_publique(): string
+{
+    $u = rtrim(trim((string) setting('crm_public_url')), '/');
+    return $u !== '' ? $u : mail_base_url() . '/crm';
+}
+
+function nl_jeton_stop(string $email): string
+{
+    return substr(hash_hmac('sha256', 'nl-stop|' . strtolower(trim($email)), nl_cle()), 0, 32);
+}
+
+function nl_url_stop(string $email, string $lang): string
+{
+    return nl_base_publique() . '/api/nl/stop?e=' . rawurlencode(strtolower(trim($email))) . '&t=' . nl_jeton_stop($email) . '&l=' . tr_lang($lang);
+}
+
+function nl_youtube(string $url): ?string
+{
+    return preg_match('#(?:youtu\.be/|youtube\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/|live/))([A-Za-z0-9_-]{11})#', $url, $m) ? $m[1] : null;
+}
+
+/**
+ * Textes à traduire d'une édition (objet + champs de blocs), tels que l'envoi
+ * les traduit (rognés) : la liste du bloc « 🌐 Traductions » de l'éditeur.
+ */
+function nl_textes(array $blocs, string $objet): array
+{
+    $t = [];
+    $add = static function (string $label, string $fr) use (&$t) { $fr = trim($fr); if ($fr !== '') $t[] = ['label' => $label, 'fr' => $fr]; };
+    $add('Objet', $objet);
+    foreach ($blocs as $i => $b) {
+        $n = 'Bloc ' . ($i + 1);
+        switch ($b['type']) {
+            case 'titre': $add("$n · titre", $b['texte'] ?? ''); break;
+            case 'texte': $add("$n · texte", $b['texte'] ?? ''); break;
+            case 'photo': $add("$n · légende", $b['legende'] ?? ''); break;
+            case 'video': $add("$n · vidéo", $b['titre'] ?? ''); break;
+            case 'chiffres': $add("$n · chiffres", $b['titre'] ?? ''); break;
+            case 'temoignage': $add("$n · le défi", $b['probleme'] ?? ''); $add("$n · ce qui a été fait", $b['solution'] ?? ''); break;
+            case 'emplacements': $add("$n · emplacements", $b['titre'] ?? ''); break;
+            case 'bouton': $add("$n · bouton", $b['texte'] ?? ''); break;
+        }
+    }
+    return $t;
+}
+
+/**
+ * Rend une édition pour UN destinataire, dans SA langue.
+ *
+ * $dest : ['email', 'nom', 'lieu'] ; $ia : demander à l'IA les traductions
+ * manquantes (envoi) ou seulement lire le cache (aperçu) ; $apercu : les
+ * blocs encore vides et les chiffres absents s'affichent en alerte au lieu
+ * de disparaître. $manques reçoit les textes français sans traduction.
+ *
+ * @return array{objet:string,html:string,texte:string,chiffresAbsents:bool,parBloc:array}
+ */
+function nl_rendre(array $ed, string $lang, array $dest, array &$manques, bool $ia = false, bool $apercu = false): array
+{
+    $lang = tr_lang($lang);
+    $pdo = db();
+    // L'IA n'est sollicitée qu'UNE fois par texte et par langue dans la
+    // requête : un envoi à 40 personnes ne la relance pas 40 fois en échec.
+    static $tente = [];
+    $T = static function (string $fr) use ($pdo, $lang, $ia, &$manques, &$tente): string {
+        $fr = trim($fr);
+        if ($fr === '' || $lang === 'fr') return $fr;
+        $k = $lang . '|' . $fr;
+        $tx = tr_text($pdo, $fr, $lang, $ia && !isset($tente[$k]));
+        $tente[$k] = true;
+        if (!tr_available($pdo, $fr, $lang)) { $manques[$fr] = true; return $fr; }
+        return $tx;
+    };
+    $ctx = nl_contexte_propre($ed['contexte'] ?? null);
+    $nom = trim((string) ($dest['nom'] ?? ''));
+    $lieuDest = trim((string) ($dest['lieu'] ?? ''));
+    $lieu = $ctx['lieu'] ?? $lieuDest;
+    $ville = $ctx['ville'] ?? lieu_ville($lieu);
+    $vars = ['{prenom}' => $nom !== '' ? (preg_split('/\s+/', $nom)[0] ?? '') : '', '{nom}' => $nom, '{lieu}' => $lieu, '{ville}' => $ville];
+    // Un « Bonjour {prenom}, » sans prénom ne laisse pas « Bonjour , ».
+    $V = static fn(string $s): string => preg_replace('/\s+([,.])/u', '$1', strtr($s, $vars));
+    $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $alerte = static fn(string $s): string => $apercu ? '<div style="margin:0 0 16px;padding:12px 14px;border:1px dashed #C9A35A;border-radius:10px;background:#FBF4E6;color:#8A5A12;font-size:13px;">' . $s . '</div>' : '';
+    $police = "font-family:'Gotham',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
+
+    static $perf = null, $perfErr = null, $stores = null;
+    $html = ''; $txt = []; $absents = false;
+    $parBloc = [];
+    foreach (nl_blocs_propres($ed['blocs'] ?? []) as $b) {
+        $avant = strlen($html);
+        switch ($b['type']) {
+            case 'titre':
+                $s = $V($T($b['texte']));
+                if ($s === '') break;
+                $html .= '<h1 style="margin:0 0 14px;font-size:24px;line-height:1.25;color:#232220;font-weight:700;' . $police . '">' . $h($s) . '</h1>';
+                $txt[] = mb_strtoupper($s);
+                break;
+            case 'texte':
+                $s = $V($T($b['texte']));
+                if ($s === '') break;
+                $html .= text_to_email_html($s, $lang);
+                $txt[] = $s;
+                break;
+            case 'photo':
+                if ($b['url'] === '') { $html .= $alerte('📷 Photo à ajouter'); break; }
+                $leg = $V($T($b['legende']));
+                $html .= '<div style="margin:4px 0 18px;"><img src="' . $h($b['url']) . '" alt="' . $h($leg) . '" width="536" style="display:block;width:100%;max-width:536px;height:auto;border:0;border-radius:10px;">'
+                    . ($leg !== '' ? '<div style="margin-top:6px;font-size:12px;color:#8A847C;">' . $h($leg) . '</div>' : '') . '</div>';
+                if ($leg !== '') $txt[] = $leg;
+                break;
+            case 'video':
+                if ($b['url'] === '') { $html .= $alerte('🎬 Lien de la vidéo à ajouter'); break; }
+                $ti = $V($T($b['titre']));
+                $yt = nl_youtube($b['url']);
+                $img = $b['image'] !== '' ? $b['image'] : ($yt ? 'https://img.youtube.com/vi/' . $yt . '/hqdefault.jpg' : '');
+                $html .= '<div style="margin:4px 0 18px;">' . ($ti !== '' ? '<div style="font-weight:700;font-size:16px;margin:0 0 8px;color:#232220;">' . $h($ti) . '</div>' : '')
+                    . ($img !== '' ? '<a href="' . $h($b['url']) . '" style="text-decoration:none;"><img src="' . $h($img) . '" alt="' . $h($ti) . '" width="536" style="display:block;width:100%;max-width:536px;height:auto;border:0;border-radius:10px;"></a>' : '')
+                    . mail_bouton($h($b['url']), $h(nl_fixe('video', $lang))) . '</div>';
+                $txt[] = ($ti !== '' ? $ti . ' — ' : '') . $b['url'];
+                break;
+            case 'chiffres':
+                if ($perf === null) { $perf = nl_cockpit_get('/stores/perf', $perfErr) ?: []; $stores = nl_cockpit_get('/stores', $e2) ?: []; }
+                $sid = $b['storeId'];
+                $ti = $V($T($b['titre']));
+                $nomMag = [];
+                foreach ($stores as $s) if (is_array($s) && isset($s['id'])) $nomMag[(string) $s['id']] = $s;
+                if ($sid !== '') {
+                    $c = nl_chiffres($perf, $sid, $b['periode']);
+                    if (!$c) { $absents = true; $html .= $alerte('📊 Pas de chiffres du Cockpit pour ce magasin' . ($perfErr ? ' — ' . $h($perfErr) : '')); break; }
+                    $tete = ($ti !== '' ? $ti : (string) ($nomMag[$sid]['nom'] ?? nl_fixe('magasin', $lang))) . ' · ' . nl_periode_label($c['de'], $c['a'], $lang);
+                    $cases = [];
+                    foreach ($b['indicateurs'] as $ind) {
+                        if ($ind === 'ca') $cases[] = [nl_eur($c['ca'], $lang), nl_fixe('ca', $lang), ''];
+                        if ($ind === 'evol' && $c['evol'] !== null) $cases[] = [nl_pct($c['evol'], $lang, true), nl_fixe('evol', $lang), nl_fixe($c['base'] === 'an' ? 'evol_an' : 'evol_prec', $lang), $c['evol'] >= 0 ? '#1A6629' : '#A33A2B'];
+                        if ($ind === 'tickets') $cases[] = [nl_nombre((int) $c['tickets'], $lang), nl_fixe('tickets', $lang), ''];
+                        if ($ind === 'panier' && $c['panier'] !== null) $cases[] = [nl_eur2($c['panier'], $lang), nl_fixe('panier', $lang), ''];
+                        if ($ind === 'marge' && $c['marge'] !== null) $cases[] = [nl_pct($c['marge'], $lang), nl_fixe('marge', $lang), ''];
+                    }
+                    if (!$cases) break;
+                    $w = (int) floor(100 / count($cases));
+                    $lt = [];
+                    $html .= '<div style="margin:6px 0 20px;"><div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#8A847C;margin:0 0 8px;font-weight:600;">' . $h($tete) . '</div>'
+                        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:6px 0;margin:0 -6px;"><tr>';
+                    foreach ($cases as $k) {
+                        $html .= '<td width="' . $w . '%" valign="top" style="background:#F9F6F1;border-radius:10px;padding:12px 10px;' . $police . '">'
+                            . '<div style="font-size:19px;font-weight:700;color:' . ($k[3] ?? '#232220') . ';white-space:nowrap;">' . $h($k[0]) . '</div>'
+                            . '<div style="font-size:12px;color:#5C574F;margin-top:2px;">' . $h($k[1]) . '</div>'
+                            . ($k[2] !== '' ? '<div style="font-size:11px;color:#8A847C;margin-top:2px;">' . $h($k[2]) . '</div>' : '') . '</td>';
+                        $lt[] = $k[1] . ' : ' . $k[0] . ($k[2] !== '' ? ' (' . $k[2] . ')' : '');
+                    }
+                    $html .= '</tr></table></div>';
+                    $txt[] = $tete . "\n" . implode("\n", $lt);
+                } else {
+                    // Tous les magasins ouverts : une ligne par boutique, puis le réseau.
+                    $lignes = [];
+                    foreach ($nomMag as $id => $s) {
+                        if (($s['status'] ?? '') !== 'Ouvert') continue;
+                        $c = nl_chiffres($perf, (string) $id, $b['periode']);
+                        if ($c) $lignes[] = [$s, $c];
+                    }
+                    if (!$lignes) { $absents = true; $html .= $alerte('📊 Pas de chiffres du Cockpit' . ($perfErr ? ' — ' . $h($perfErr) : '')); break; }
+                    $fin = max(array_map(static fn($l) => $l[1]['a'], $lignes));
+                    // Réseau : le CA de toutes les boutiques, mais l'évolution à
+                    // périmètre constant (seulement celles qui ont de quoi comparer) —
+                    // une boutique jeune gonflerait sinon la « croissance ».
+                    $res = ['ca' => 0.0, 'evol' => null, 'base' => 'an'];
+                    $cmp = 0.0; $ref = 0.0;
+                    foreach ($lignes as [, $c]) {
+                        $res['ca'] += $c['ca'];
+                        if ($c['caRef'] && $c['base'] === 'an') { $cmp += $c['ca']; $ref += $c['caRef']; }
+                    }
+                    if ($ref > 0) $res['evol'] = ($cmp / $ref - 1) * 100;
+                    $tete = ($ti !== '' ? $ti : nl_fixe('reseau', $lang)) . ' · ' . nl_periode_label($fin - ($b['periode'] === 'mois' ? 0 : ($b['periode'] === '12mois' ? 11 : 5)), $fin, $lang);
+                    $avecEvol = in_array('evol', $b['indicateurs'], true);
+                    $html .= '<div style="margin:6px 0 20px;"><div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#8A847C;margin:0 0 8px;font-weight:600;">' . $h($tete) . '</div>'
+                        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;' . $police . '">';
+                    $ligne = static function (string $nom, array $c, bool $gras) use ($h, $lang, $avecEvol, $b): string {
+                        // Une seule base dans le tableau : face à l'an dernier.
+                        $ev = $avecEvol && $c['evol'] !== null && $c['base'] === 'an' ? '<span style="color:' . ($c['evol'] >= 0 ? '#1A6629' : '#A33A2B') . ';font-weight:700;">' . $h(nl_pct($c['evol'], $lang, true)) . '</span>' : '';
+                        $val = in_array('ca', $b['indicateurs'], true) ? $h(nl_eur($c['ca'], $lang)) : '';
+                        return '<tr><td style="padding:9px 0;border-top:1px solid #ECE6DD;' . ($gras ? 'font-weight:700;' : '') . '">' . $h($nom) . '</td>'
+                            . '<td align="right" style="padding:9px 0;border-top:1px solid #ECE6DD;white-space:nowrap;' . ($gras ? 'font-weight:700;' : '') . '">' . $val . '</td>'
+                            . '<td align="right" width="80" style="padding:9px 0;border-top:1px solid #ECE6DD;white-space:nowrap;">' . $ev . '</td></tr>';
+                    };
+                    $lt = [];
+                    foreach ($lignes as [$s, $c]) {
+                        $html .= $ligne((string) ($s['zone'] ?: $s['nom']), $c, false);
+                        $lt[] = ($s['zone'] ?: $s['nom']) . ' : ' . nl_eur($c['ca'], $lang) . ($c['evol'] !== null && $c['base'] === 'an' && $avecEvol ? ' (' . nl_pct($c['evol'], $lang, true) . ')' : '');
+                    }
+                    if (count($lignes) > 1) $html .= $ligne(nl_fixe('reseau', $lang), $res, true);
+                    $html .= '</table>' . ($avecEvol ? '<div style="font-size:11px;color:#8A847C;margin-top:4px;">' . $h(nl_fixe('evol', $lang) . ' ' . nl_fixe('evol_an', $lang)) . '</div>' : '') . '</div>';
+                    $txt[] = $tete . "\n" . implode("\n", $lt);
+                }
+                break;
+            case 'temoignage':
+                $pb = $V($T($b['probleme'])); $so = $V($T($b['solution']));
+                if ($pb === '' && $so === '') { $html .= $alerte('💬 Témoignage à écrire (le défi, ce qui a été fait)'); break; }
+                $qui = trim($b['nom'] . ($b['lieu'] !== '' ? ' · ' . $b['lieu'] : ''));
+                $html .= '<div style="margin:6px 0 20px;padding:16px 18px;background:#FBF1DE;border-radius:12px;border-left:4px solid #E38A3C;">'
+                    . ($b['photo'] !== '' ? '<img src="' . $h($b['photo']) . '" alt="" width="56" height="56" style="float:right;width:56px;height:56px;border-radius:50%;object-fit:cover;margin:0 0 6px 10px;">' : '')
+                    . ($qui !== '' ? '<div style="font-weight:700;font-size:15px;color:#232220;margin:0 0 8px;">' . $h($qui) . '</div>' : '')
+                    . ($pb !== '' ? '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#8A5A12;font-weight:700;">' . $h(nl_fixe('defi', $lang)) . '</div><div style="margin:2px 0 10px;">' . nl2br($h($pb)) . '</div>' : '')
+                    . ($so !== '' ? '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#1A6629;font-weight:700;">' . $h(nl_fixe('solution', $lang)) . '</div><div style="margin:2px 0 0;">' . nl2br($h($so)) . '</div>' : '')
+                    . '</div>';
+                $txt[] = ($qui !== '' ? $qui . "\n" : '') . ($pb !== '' ? nl_fixe('defi', $lang) . ' : ' . $pb . "\n" : '') . ($so !== '' ? nl_fixe('solution', $lang) . ' : ' . $so : '');
+                break;
+            case 'emplacements':
+                $libres = [];
+                try {
+                    $libres = $pdo->query('SELECT id, city, spot FROM cd_opportunities WHERE archived = 0 AND assigned_candidate_id IS NULL AND on_landing = 1 ORDER BY position, id LIMIT 12')->fetchAll();
+                } catch (Throwable $e) { $libres = []; }
+                if (!empty($ctx['oppId'])) $libres = array_values(array_filter($libres, static fn($o) => (int) $o['id'] !== (int) $ctx['oppId']));
+                if (!$libres) { $html .= $alerte('📍 Aucun emplacement publié sur la page franchise'); break; }
+                $ti = $V($T($b['titre']));
+                $html .= '<div style="margin:6px 0 18px;"><div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#8A847C;margin:0 0 8px;font-weight:600;">' . $h($ti !== '' ? $ti : nl_fixe('emplacements', $lang)) . '</div>'
+                    . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:0 6px;">';
+                foreach (array_chunk($libres, 2) as $paire) {
+                    $html .= '<tr>';
+                    foreach ($paire as $o) {
+                        $html .= '<td width="50%" valign="top" style="padding:0 6px 0 0;"><div style="border:1px solid #ECE6DD;border-radius:10px;padding:10px 12px;">'
+                            . '<div style="font-weight:700;color:#8D1D2C;">📍 ' . $h(trim((string) $o['city'])) . '</div>'
+                            . (trim((string) $o['spot']) !== '' ? '<div style="font-size:12px;color:#8A847C;">' . $h(trim((string) $o['spot'])) . '</div>' : '') . '</div></td>';
+                    }
+                    if (count($paire) === 1) $html .= '<td width="50%"></td>';
+                    $html .= '</tr>';
+                }
+                $html .= '</table></div>';
+                $txt[] = ($ti !== '' ? $ti : nl_fixe('emplacements', $lang)) . ' : ' . implode(', ', array_map(static fn($o) => trim((string) $o['city']), $libres));
+                break;
+            case 'bouton':
+                $lb = $V($T($b['texte']));
+                if ($b['url'] === '' || $lb === '') { $html .= $alerte('🔗 Bouton : texte et adresse à compléter'); break; }
+                $html .= mail_bouton($h($b['url']), $h($lb));
+                $txt[] = $lb . ' : ' . $b['url'];
+                break;
+            case 'separateur':
+                $html .= '<hr style="border:0;border-top:1px solid #ECE6DD;margin:22px 0;">';
+                $txt[] = '—';
+                break;
+        }
+        $parBloc[$b['id']] = substr($html, $avant);
+    }
+    $email = trim((string) ($dest['email'] ?? ''));
+    $stop = $email !== '' ? nl_url_stop($email, $lang) : '#';
+    $html .= '<p style="margin:26px 0 0;padding-top:12px;border-top:1px solid #ECE6DD;font-size:12px;line-height:1.5;color:#8A847C;">'
+        . $h(nl_fixe('pourquoi', $lang)) . ' <a href="' . $h($stop) . '" style="color:#8A847C;">' . $h(nl_fixe('stop', $lang)) . '</a></p>';
+    $txt[] = nl_fixe('pourquoi', $lang) . "\n" . nl_fixe('stop', $lang) . ' : ' . $stop;
+    $layout = trim((string) setting('mail_layout')) !== '' ? (string) setting('mail_layout') : default_mail_layout();
+    return [
+        'objet' => $V($T((string) ($ed['objet'] ?? ''))),
+        'html' => apply_mail_layout(mail_layout_lang($layout, $lang), $html),
+        'texte' => implode("\n\n", $txt),
+        'chiffresAbsents' => $absents,
+        'parBloc' => $parBloc,
+    ];
+}
+
+/** Page de désinscription (lien du pied de chaque newsletter). */
+function nl_page_stop(string $lang, bool $ok): void
+{
+    $lang = tr_lang($lang);
+    header('Content-Type: text/html; charset=utf-8');
+    $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+    echo '<!doctype html><html lang="' . $lang . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>L\'Atelier By</title></head>'
+        . '<body style="margin:0;background:#F4EFE8;font-family:-apple-system,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;color:#232220;">'
+        . '<div style="max-width:480px;margin:12vh auto;background:#fff;border-radius:14px;border-top:4px solid #8D1D2C;padding:28px 30px;">'
+        . '<div style="font-weight:700;font-size:20px;margin-bottom:10px;">' . $h($ok ? nl_fixe('stop_titre', $lang) : 'L\'Atelier By') . '</div>'
+        . '<div style="font-size:15px;line-height:1.6;">' . $h(nl_fixe($ok ? 'stop_ok' : 'stop_ko', $lang)) . '</div></div></body></html>';
+    exit;
+}
+
+/** Une adresse effacée (RGPD) disparaît aussi des listes d'envoi des éditions. */
+function nl_effacer_adresse(PDO $pdo, string $email): int
+{
+    $email = strtolower(trim($email));
+    if ($email === '') return 0;
+    $n = 0;
+    try {
+        $st = $pdo->prepare('SELECT id, destinataires FROM crm_nl_editions WHERE destinataires LIKE ?');
+        $st->execute(['%' . str_replace(['%', '_'], ['\%', '\_'], $email) . '%']);
+        foreach ($st->fetchAll() as $r) {
+            $l = json_decode((string) $r['destinataires'], true);
+            if (!is_array($l)) continue;
+            $l2 = array_values(array_filter($l, static fn($a) => strtolower((string) $a) !== $email));
+            if (count($l2) === count($l)) continue;
+            $pdo->prepare('UPDATE crm_nl_editions SET destinataires = ? WHERE id = ?')->execute([json_encode($l2), (int) $r['id']]);
+            $n++;
+        }
+    } catch (Throwable $e) { /* table absente : rien à effacer */ }
+    return $n;
+}

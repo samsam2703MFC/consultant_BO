@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { metaConnect, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse } from './api'
+import { metaConnect, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse, listNlTypes, reglagesNl, magasinsCockpit } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
@@ -143,6 +143,7 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
             leads eux-mêmes ont leur onglet (Leads). */}
         <MetaLeadsBlock settings={settings} onSaved={onSaved} onVoirLeads={onVoirLeads} />
         <GoogleBlock settings={settings} onSaved={onSaved} />
+        <CockpitBlock />
         <AiBlock settings={settings} onSaved={onSaved} />
         <DocusignBlock settings={settings} onSaved={onSaved} />
       </>)}
@@ -1309,6 +1310,45 @@ function NotificationsBlock({ settings }: { settings: AiSettings }) {
         </div>
       )}
       {msg && <div style={{ fontSize: '12px', fontWeight: 500, marginTop: 8, color: msg.ok ? '#1A6629' : '#9B2C2C' }}>{msg.ok ? '✓ ' : '⚠ '}{msg.text}</div>}
+    </Section>
+  )
+}
+
+/* ---------------- Cockpit (consultant_BO) : chiffres des boutiques des newsletters ---------------- */
+function CockpitBlock() {
+  const [url, setUrl] = useState('')
+  const [defaut, setDefaut] = useState('')
+  const [etat, setEtat] = useState<{ ok: boolean; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { listNlTypes().then((d) => { if (d) { setUrl(d.reglages.cockpitApi); setDefaut(d.reglages.cockpitDefaut) } }) }, [])
+  const dire = (m: { ok: boolean; magasins: { statut: string; dernierMois: string }[]; erreur: string | null } | null) => {
+    if (!m || !m.ok) { setEtat({ ok: false, text: m?.erreur || 'Cockpit injoignable.' }); return }
+    const ouverts = m.magasins.filter((x) => x.statut === 'Ouvert').length
+    const dernier = m.magasins.map((x) => x.dernierMois).filter(Boolean).sort().pop()
+    const mois = dernier ? new Date(Number(dernier.slice(0, 4)), Number(dernier.slice(5, 7)) - 1, 15).toLocaleDateString('fr-BE', { month: 'long', year: 'numeric' }) : ''
+    setEtat({ ok: !m.erreur, text: `${m.magasins.length} boutique${m.magasins.length > 1 ? 's' : ''} (${ouverts} ouverte${ouverts > 1 ? 's' : ''})${mois ? ` · chiffres jusqu’à ${mois}` : ' · aucun chiffre'}${m.erreur ? ` — ${m.erreur}` : ''}` })
+  }
+  const tester = async () => {
+    setBusy(true); setEtat(null)
+    const r = await reglagesNl({ cockpitApi: url.trim() })
+    if (!r.ok) { setBusy(false); setEtat({ ok: false, text: r.message || 'Adresse refusée.' }); return }
+    setUrl(r.d?.cockpitApi ?? url.trim())
+    dire(r.d ?? (await magasinsCockpit(true)))
+    setBusy(false)
+  }
+  return (
+    <Section icon="📊" title="Cockpit — chiffres des boutiques" status={etat ? <Dot on={etat.ok} /> : undefined}
+      help={<>Les <b>newsletters</b> lisent les chiffres des boutiques (chiffre d’affaires, tickets, panier moyen, marge) dans le <b>Cockpit</b> du back-office consultant : <code>/stores</code> et <code>/stores/perf</code>, en lecture seule, de serveur à serveur. Laissez vide pour l’adresse par défaut.</>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <div>
+          <label style={label}>Adresse de l’API du Cockpit</label>
+          <input style={input} value={url} onChange={(e) => setUrl(e.target.value)} placeholder={defaut} autoComplete="off" />
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <Saved msg={etat} />
+          <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={tester}>{busy ? 'Lecture du Cockpit…' : 'Enregistrer et tester'}</button>
+        </div>
+      </div>
     </Section>
   )
 }

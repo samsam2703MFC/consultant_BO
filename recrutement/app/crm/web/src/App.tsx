@@ -25,7 +25,7 @@ import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -53,6 +53,7 @@ import Consultants from './Consultants'
 import Implantations from './Implantations'
 import EcrireGroupe, { coutSms } from './EcrireGroupe'
 import Fichiers from './Fichiers'
+import Newsletters from './Newsletters'
 import EffacerCandidat from './EffacerCandidat'
 import { ChampLocalite, ChampProvince } from './ChampLocalite'
 import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } from './cpBelgique'
@@ -78,7 +79,7 @@ type SourcesCases = {
   forms: { formName: string; submittedAt: string }[]
   immersions: ImmersionDay[]
 }
-type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations'
+type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
@@ -494,6 +495,8 @@ export default function App() {
   const [groupe, setGroupe] = useState<{ titre: string; fiches: Candidate[]; pieces?: { opp: number; fichiers: FichierProjet[]; etapeSig: number | null } } | null>(null)
   /** « 📁 Fichiers » : le projet ouvert (id d'emplacement, 0 = Réseau) ; `fichiersTick` fait relire après un envoi. */
   const [projetSel, setProjetSel] = useState<number | null>(null)
+  /** Éditions de newsletter à préparer maintenant (pastille du menu). */
+  const [nlAPreparer, setNlAPreparer] = useState(0)
   const [fichiersTick, setFichiersTick] = useState(0)
   /* Envoi groupé du 1er e-mail aux dossiers qui n'ont rien reçu (bandeau du
      Parcours) : la liste, figée à l'ouverture. */
@@ -826,6 +829,7 @@ export default function App() {
     reloadStageModules()
     listAnsweredForms().then(setAnsweredForms)
     listTemplates().then(setTemplates)
+    listNlTypes().then((d) => { if (d) setNlAPreparer(d.aPreparer) })
   }, [auth])
   const doLogout = async () => { await logout(); loaded.current = false; setUser(null); setAuth('out') }
 
@@ -2509,6 +2513,11 @@ export default function App() {
   /** Les écrans en trois volets (menu · liste · détail) prennent toute la hauteur. */
   const volets = (s.view === 'parcours' && !vueTableau) || s.view === 'lieux'
   const aller = (v: View) => set({ view: v, openIdx: null, openCand: null })
+  /** Position de l'étape « Signature » (même règle que `proj_etape_signature`, lib/projets.php). */
+  const etapeSignature = useMemo(() => {
+    const i = s.stages.findIndex((st) => /\bsignature\b/.test(st.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()))
+    return i >= 0 ? i : null
+  }, [s.stages])
   /** Tous lieux confondus, comme la pastille de Candidats. */
   const nouveauxTotal = useMemo(() => s.candidates.filter((c) => groupeNouveau(c) != null).length, [s.candidates])
   const allerNouveaux = () => { setPortee('nouveaux'); setEtapeFiltre(null); setCherche(''); aller('parcours') }
@@ -2530,6 +2539,9 @@ export default function App() {
     { k: 'rendezvous', label: 'Rendez-vous', actif: s.view === 'rendezvous', onClick: () => aller('rendezvous'), icone: <><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></> },
     { k: 'messagerie', label: 'Messagerie', actif: s.view === 'messagerie', onClick: () => { setMsgFocus(null); aller('messagerie') }, badge: unread,
       icone: <><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m22 6-10 7L2 6" /></> },
+    { k: 'newsletters', label: 'Newsletters', actif: s.view === 'newsletters', onClick: () => aller('newsletters'), badge: nlAPreparer,
+      titre: 'Les newsletters : leurs types, le calendrier de l’année, l’éditeur — la pastille compte les éditions à préparer',
+      icone: <><path d="M4 4h16v16H4z" /><path d="M8 8h8M8 12h8M8 16h5" /></> },
     { k: 'documents', label: 'Documents', actif: s.view === 'documents', onClick: () => aller('documents'), icone: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></> },
     { k: 'analyse', label: 'Analyse', actif: s.view === 'analyse', onClick: () => aller('analyse'), icone: <><path d="M3 3v18h18" /><rect x="7" y="12" width="3" height="5" /><rect x="12" y="8" width="3" height="9" /><rect x="17" y="5" width="3" height="12" /></> },
   ]
@@ -3072,6 +3084,18 @@ export default function App() {
               onEnvoyer={(titre, fiches, fichiers, etapeSig, opp) => setGroupe({ titre, fiches, pieces: { opp, fichiers, etapeSig } })}
               onFlash={showFlash}
               tick={fichiersTick}
+            />
+          )}
+          {/* ---- NEWSLETTERS : types, calendrier déduit, éditeur glisser-déposer ---- */}
+          {s.view === 'newsletters' && (
+            <Newsletters
+              candidats={s.candidates}
+              lieuCle={(c) => lieuDe(c).k}
+              vivant={(c) => estVivant(c, prochainRappel.has(c.name))}
+              etapeSig={etapeSignature}
+              onFlash={showFlash}
+              onAPreparer={setNlAPreparer}
+              onReglages={() => allerReglages('integrations')}
             />
           )}
           {/* ---- LOCALISATIONS : chaque lieu et ce qu'il faut faire pour le développer ---- */}
@@ -4599,6 +4623,7 @@ export default function App() {
             case 'goto-nouveaux': allerNouveaux(); break
             case 'goto-parcours': set({ view: 'parcours', openIdx: null, openCand: null }); break
             case 'goto-fichiers': set({ view: 'fichiers', openIdx: null, openCand: null }); break
+            case 'goto-newsletters': set({ view: 'newsletters', openIdx: null, openCand: null }); break
             case 'goto-leads': allerLeads(); break
             case 'goto-rendezvous': set({ view: 'rendezvous', openIdx: null, openCand: null }); break
             case 'goto-messagerie': set({ view: 'messagerie', openIdx: null, openCand: null }); break
@@ -6178,6 +6203,7 @@ const LARGEUR_VUE: Partial<Record<View, number>> = {
   parcours: LARGEUR_PARCOURS,
   leads: 1680,
   fichiers: 1640,
+  newsletters: 1480,
   messagerie: 1680,
   rendezvous: 1440,
   documents: 1440,

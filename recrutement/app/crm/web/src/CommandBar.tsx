@@ -19,7 +19,7 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 
 export type CommandKind =
   | 'fiche' | 'etape' | 'mail' | 'compose' | 'rendezvous' | 'reminderDone' | 'stop'
-  | 'goto-atraiter' | 'goto-nouveaux' | 'goto-parcours' | 'goto-fichiers' | 'goto-leads' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse'
+  | 'goto-atraiter' | 'goto-nouveaux' | 'goto-parcours' | 'goto-fichiers' | 'goto-newsletters' | 'goto-leads' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse'
 
 export type Command = { kind: CommandKind; candidate?: string; label: string; icon: string; hint?: string }
 
@@ -71,6 +71,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
     { kind: 'goto-nouveaux', label: 'Nouveaux', icon: '✦', hint: 'Les nouveaux dossiers à qui envoyer le premier e-mail' },
     { kind: 'goto-parcours', label: 'Parcours des candidats', icon: '👥' },
     { kind: 'goto-fichiers', label: 'Fichiers', icon: '📁', hint: 'Business plans, plans d’implantation, études, devis, photos — par lieu' },
+    { kind: 'goto-newsletters', label: 'Newsletters', icon: '📰', hint: 'Types, calendrier de l’année, éditions à préparer' },
     { kind: 'goto-leads', label: 'Leads', icon: '📣', hint: 'Facebook / Instagram : rafraîchir, formulaires à valider, derniers leads' },
     { kind: 'goto-rendezvous', label: 'Rendez-vous', icon: '📅' },
     { kind: 'goto-messagerie', label: 'Messagerie', icon: '✉' },
