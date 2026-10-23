@@ -47,7 +47,10 @@ jobs:
           $SSH 'U=/consulant_bo/api/cockpit/stores
             curl -sS -m 20 -o /dev/null -w "  par l adresse publique : HTTP %{http_code} en %{time_total} s\n" "http://185.180.206.46$U" 2>&1 | tail -1
             curl -sS -m 20 -o /dev/null -H "Host: 185.180.206.46" -w "  par le serveur lui-meme (127.0.0.1) : HTTP %{http_code} en %{time_total} s\n" "http://127.0.0.1$U" 2>&1 | tail -1
-            php -r "echo function_exists(\"curl_init\") ? \"  cURL dans PHP : oui\n\" : \"  cURL dans PHP : NON\n\";"' \
+            curl -sS -m 60 -o /dev/null -w "  /stores/perf (publique) : HTTP %{http_code} en %{time_total} s, %{size_download} octets\n" "http://185.180.206.46$U/perf" 2>&1 | tail -1
+            sudo -n -u www-data curl -sS -m 60 -o /dev/null -w "  /stores/perf en tant que www-data : HTTP %{http_code} en %{time_total} s\n" "http://185.180.206.46$U/perf" 2>&1 | tail -1 || echo "  (www-data : sudo impossible)"
+            php -r "echo function_exists(\"curl_init\") ? \"  cURL dans PHP : oui\n\" : \"  cURL dans PHP : NON\n\";"
+            grep -h "nl_\|Cockpit\|newsletters.php" /var/log/apache2/*error*.log 2>/dev/null | tail -5' \
             || echo "  (test impossible)"
           echo
           echo "— Dossier d'implantation : textes saisis et leurs traductions (NL / EN) —"
