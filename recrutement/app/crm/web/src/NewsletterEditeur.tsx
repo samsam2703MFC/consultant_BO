@@ -43,6 +43,7 @@ const PALETTE: { t: NlBlocType; icone: string; label: string }[] = [
   { t: 'photo', icone: '▣', label: 'Photo' },
   { t: 'video', icone: '▶', label: 'Vidéo' },
   { t: 'chiffres', icone: '📈', label: 'Chiffres d’une boutique' },
+  { t: 'commande', icone: '📦', label: 'Grosse commande B2B' },
   { t: 'temoignage', icone: '👤', label: 'Franchisé · le défi, la solution' },
   { t: 'emplacements', icone: '📍', label: 'Emplacements libres' },
   { t: 'bouton', icone: '⬭', label: 'Bouton' },
@@ -66,6 +67,7 @@ function nouveauBloc(t: NlBlocType, storeId = ''): NlBloc {
     case 'photo': return { id, type: t, url: '', legende: '' }
     case 'video': return { id, type: t, url: '', titre: '', image: '' }
     case 'chiffres': return { id, type: t, storeId, periode: '6mois', indicateurs: ['ca', 'evol', 'panier'], titre: '' }
+    case 'commande': return { id, type: t, chiffre: '', unite: '', titre: 'Les grosses commandes B2B', texte: '', accroche: '', photo: '' }
     case 'temoignage': return { id, type: t, nom: '', lieu: '', probleme: '', solution: '', photo: '' }
     case 'emplacements': return { id, type: t, titre: '' }
     case 'bouton': return { id, type: t, texte: 'Devenir franchisé', url: SITE }
@@ -509,6 +511,25 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
         <textarea value={b.probleme ?? ''} onChange={(e) => maj({ probleme: e.target.value })} rows={4} style={{ ...champ, lineHeight: 1.5, resize: 'vertical' }} />
         <label style={lab}>Ce qui a été fait</label>
         <textarea value={b.solution ?? ''} onChange={(e) => maj({ solution: e.target.value })} rows={4} style={{ ...champ, lineHeight: 1.5, resize: 'vertical' }} />
+        <label style={lab}>Photo</label>
+        {choixImage('photo', b.photo ? 'Remplacer la photo' : '📷 Choisir une photo')}
+        {b.photo && <button type="button" onClick={() => maj({ photo: '' })} style={{ marginLeft: 8, border: 'none', background: 'none', color: ROUGE, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>retirer</button>}
+      </>}
+
+      {b.type === 'commande' && <>
+        <label style={lab}>Chiffre</label>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input value={b.chiffre ?? ''} onChange={(e) => maj({ chiffre: e.target.value })} placeholder="110 000"
+            title="Saisi : le Cockpit ne connaît que les ventes en boutique, pas les commandes B2B. Écrit à la façon de chaque langue (110.000 en NL)."
+            style={{ ...champ, width: 110, flex: '0 0 auto', fontWeight: 800, color: ACCENT }} />
+          <input value={b.unite ?? ''} onChange={(e) => maj({ unite: e.target.value })} placeholder="cougnous cette année" style={{ ...champ, flex: 1, minWidth: 0 }} />
+        </div>
+        <label style={lab}>Titre</label>
+        <input value={b.titre ?? ''} onChange={(e) => maj({ titre: e.target.value })} placeholder="Les grosses commandes B2B" style={champ} />
+        <label style={lab}>Texte</label>
+        <textarea value={b.texte ?? ''} onChange={(e) => maj({ texte: e.target.value })} rows={4} style={{ ...champ, lineHeight: 1.5, resize: 'vertical' }} />
+        <label style={lab}>Accroche</label>
+        <input value={b.accroche ?? ''} onChange={(e) => maj({ accroche: e.target.value })} placeholder="Vendez les vôtres l’année prochaine." style={{ ...champ, fontWeight: 700 }} />
         <label style={lab}>Photo</label>
         {choixImage('photo', b.photo ? 'Remplacer la photo' : '📷 Choisir une photo')}
         {b.photo && <button type="button" onClick={() => maj({ photo: '' })} style={{ marginLeft: 8, border: 'none', background: 'none', color: ROUGE, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>retirer</button>}

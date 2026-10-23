@@ -12,7 +12,7 @@
  *    GET /stores et /stores/perf), jamais saisis dans le CRM.
  */
 
-const NL_BLOCS = ['titre', 'texte', 'photo', 'video', 'chiffres', 'temoignage', 'emplacements', 'bouton', 'separateur'];
+const NL_BLOCS = ['titre', 'texte', 'photo', 'video', 'chiffres', 'commande', 'temoignage', 'emplacements', 'bouton', 'separateur'];
 const NL_PUBLICS = ['lieu', 'en_cours', 'dormants', 'newsletter', 'signes', 'tous'];
 const NL_INDICATEURS = ['ca', 'evol', 'tickets', 'panier', 'marge'];
 const NL_PERIODES = ['mois', '6mois', '12mois'];
@@ -83,8 +83,12 @@ function nl_schema(): void
                 }
             }
             setting_put('nl_types_seed', date('c'));
+            // Une base semée avec le bloc d'office n'a pas besoin de la reprise.
+            setting_put('nl_commande_2026_10', date('c'));
         } catch (Throwable $e) { error_log('newsletters seed : ' . $e->getMessage()); }
     }
+    nl_commande_2026_10($pdo);
+    nl_trad_2026_10($pdo);
 }
 
 /** Les trois types de la demande client (maquette B). */
@@ -127,12 +131,104 @@ function nl_types_defaut(): array
                 ['type' => 'titre', 'texte' => 'Quoi de neuf chez nos franchisés ?'],
                 ['type' => 'texte', 'texte' => "Bonjour {prenom},\n\nVoici les nouvelles du réseau L'Atelier By sur les six derniers mois."],
                 ['type' => 'chiffres', 'storeId' => '', 'periode' => '6mois', 'indicateurs' => ['ca', 'evol']],
+                nl_bloc_cougnous(),
                 ['type' => 'temoignage', 'nom' => '', 'lieu' => '', 'probleme' => '', 'solution' => ''],
                 ['type' => 'video', 'url' => '', 'titre' => ''],
                 ['type' => 'bouton', 'texte' => 'Devenir franchisé', 'url' => $site],
             ],
         ],
     ];
+}
+
+/** Le bloc « grosse commande » de la demande client (oct. 2026) : la saison des cougnous. */
+function nl_bloc_cougnous(): array
+{
+    return ['type' => 'commande', 'chiffre' => '110 000', 'unite' => 'cougnous cette année',
+        'titre' => 'Les grosses commandes B2B',
+        'texte' => "Entreprises, écoles, clubs et comités : pour la Saint-Nicolas et les fêtes, les commandes de cougnous font la saison de nos boutiques.",
+        'accroche' => "Vendez les vôtres l'année prochaine.", 'photo' => ''];
+}
+
+/**
+ * Reprise UNIQUE (drapeau `nl_commande_2026_10`) : le bloc « grosse commande »
+ * rejoint la structure du type « Quoi de neuf… » et ses éditions ENCORE EN
+ * BROUILLON qui n'en ont pas — avant le bouton final. Rien d'envoyé n'est touché.
+ */
+function nl_commande_2026_10(PDO $pdo): void
+{
+    if (setting('nl_commande_2026_10') !== null) return;
+    try {
+        $inserer = static function (array $blocs): ?array {
+            foreach ($blocs as $b) if (($b['type'] ?? '') === 'commande') return null;
+            // Après les chiffres du réseau (comme dans la structure semée), à défaut avant le bouton final.
+            $at = count($blocs); $apres = null;
+            foreach ($blocs as $i => $b) {
+                if (($b['type'] ?? '') === 'bouton') $at = $i;
+                if (($b['type'] ?? '') === 'chiffres') $apres = $i + 1;
+            }
+            if ($apres !== null) $at = $apres;
+            array_splice($blocs, $at, 0, [nl_bloc_cougnous() + ['id' => 'b' . bin2hex(random_bytes(4))]]);
+            return nl_blocs_propres($blocs);
+        };
+        $st = $pdo->query("SELECT id, blocs FROM crm_nl_types WHERE nom LIKE 'Quoi de neuf%'");
+        foreach ($st->fetchAll() as $t) {
+            $n = $inserer(nl_blocs_propres($t['blocs']));
+            if ($n !== null) $pdo->prepare('UPDATE crm_nl_types SET blocs = ?, updated_at = NOW() WHERE id = ?')->execute([json_encode($n, JSON_UNESCAPED_UNICODE), (int) $t['id']]);
+            $e = $pdo->prepare("SELECT id, blocs FROM crm_nl_editions WHERE type_id = ? AND statut = 'brouillon' AND envoyes = 0");
+            $e->execute([(int) $t['id']]);
+            foreach ($e->fetchAll() as $ed) {
+                $n = $inserer(nl_blocs_propres($ed['blocs']));
+                if ($n !== null) $pdo->prepare('UPDATE crm_nl_editions SET blocs = ?, updated_at = NOW() WHERE id = ?')->execute([json_encode($n, JSON_UNESCAPED_UNICODE), (int) $ed['id']]);
+            }
+        }
+        setting_put('nl_commande_2026_10', date('c'));
+    } catch (Throwable $e) { error_log('nl_commande_2026_10 : ' . $e->getMessage()); }
+}
+
+/**
+ * NL et EN FOURNIS des textes par défaut des newsletters (crédit IA épuisé en
+ * production : sans eux, aucun néerlandophone ne recevait rien). Posés UNE
+ * fois (drapeau `nl_trad_2026_10`), origine « ia » à relire dans
+ * « 🌐 Traductions », jamais par-dessus une traduction existante. Clé = le
+ * français EXACT des blocs semés.
+ */
+const NL_TRAD_2026_10 = [
+    ["L'Atelier By {ville} : le contrat est signé", "L'Atelier By {ville}: het contract is getekend", "L'Atelier By {ville}: the contract is signed"],
+    ["L'Atelier By {ville} a trouvé son franchisé", "L'Atelier By {ville} heeft zijn franchisenemer gevonden", "L'Atelier By {ville} has found its franchisee"],
+    ["Bonjour {prenom},\n\nLe contrat de l'emplacement de {ville} vient d'être signé. Merci sincèrement pour l'intérêt que vous avez porté à ce projet.\n\nD'autres emplacements s'ouvrent : votre projet a toute sa place dans le réseau, et nous serons heureux d'en reparler avec vous.",
+     "Beste {prenom},\n\nHet contract voor de locatie in {ville} is zopas getekend. Hartelijk dank voor de interesse die u in dit project hebt getoond.\n\nEr komen nog andere locaties vrij: uw project heeft zeker een plaats in het netwerk, en we bespreken het graag opnieuw met u.",
+     "Dear {prenom},\n\nThe contract for the {ville} location has just been signed. Thank you sincerely for the interest you showed in this project.\n\nOther locations are opening up: your project has its place in the network, and we would be glad to talk about it with you again."],
+    ['Découvrir les emplacements', 'Ontdek de locaties', 'Discover the locations'],
+    ["L'Atelier By {ville} a ouvert ses portes", "L'Atelier By {ville} heeft zijn deuren geopend", "L'Atelier By {ville} has opened its doors"],
+    ["Bonjour {prenom},\n\nUne nouvelle boulangerie L'Atelier By accueille ses clients à {ville}. Voici comment se passent ses premiers mois.",
+     "Beste {prenom},\n\nEen nieuwe bakkerij van L'Atelier By verwelkomt haar klanten in {ville}. Zo verlopen haar eerste maanden.",
+     "Dear {prenom},\n\nA new L'Atelier By bakery is welcoming its customers in {ville}. Here is how its first months are going."],
+    ['Le franchisé raconte ses premiers mois', 'De franchisenemer vertelt over zijn eerste maanden', 'The franchisee talks about the first months'],
+    ['Devenir franchisé', 'Franchisenemer worden', 'Become a franchisee'],
+    ['Quoi de neuf chez nos franchisés ?', 'Wat is er nieuw bij onze franchisenemers?', "What's new with our franchisees?"],
+    ["Bonjour {prenom},\n\nVoici les nouvelles du réseau L'Atelier By sur les six derniers mois.",
+     "Beste {prenom},\n\nHier is het nieuws uit het netwerk van L'Atelier By van de voorbije zes maanden.",
+     "Dear {prenom},\n\nHere is the news from the L'Atelier By network over the past six months."],
+    ['Les grosses commandes B2B', 'De grote B2B-bestellingen', 'Large B2B orders'],
+    ['cougnous cette année', 'cougnous (kerstbroden) dit jaar', 'cougnous (Christmas loaves) this year'],
+    ['Entreprises, écoles, clubs et comités : pour la Saint-Nicolas et les fêtes, les commandes de cougnous font la saison de nos boutiques.',
+     'Bedrijven, scholen, clubs en comités: voor Sinterklaas en de feestdagen maken de bestellingen van cougnous het seizoen van onze winkels.',
+     'Companies, schools, clubs and committees: for Saint Nicholas and the holidays, cougnou orders make the season for our shops.'],
+    ["Vendez les vôtres l'année prochaine.", 'Verkoop de uwe volgend jaar.', 'Sell yours next year.'],
+];
+
+function nl_trad_2026_10(PDO $pdo): void
+{
+    if (setting('nl_trad_2026_10') !== null) return;
+    try {
+        foreach (NL_TRAD_2026_10 as [$fr, $nl, $en]) {
+            foreach (['nl' => $nl, 'en' => $en] as $l => $txt) {
+                if (tr_lookup($pdo, $fr, $l)) continue;
+                tr_store($pdo, $fr, $l, $txt, 'ia', 'traduction fournie (oct. 2026)');
+            }
+        }
+        setting_put('nl_trad_2026_10', date('c'));
+    } catch (Throwable $e) { error_log('nl_trad_2026_10 : ' . $e->getMessage()); }
 }
 
 function nl_url($u): string
@@ -202,6 +298,10 @@ function nl_blocs_propres($v): array
                 $x['nom'] = $s('nom', 120); $x['lieu'] = $s('lieu', 120);
                 $x['probleme'] = $s('probleme', 2000); $x['solution'] = $s('solution', 2000);
                 $x['photo'] = nl_url($b['photo'] ?? '');
+                break;
+            case 'commande':
+                $x['chiffre'] = $s('chiffre', 30); $x['unite'] = $s('unite', 80); $x['titre'] = $s('titre', 200);
+                $x['texte'] = $s('texte', 2000); $x['accroche'] = $s('accroche', 200); $x['photo'] = nl_url($b['photo'] ?? '');
                 break;
             case 'emplacements': $x['titre'] = $s('titre', 200); break;
             case 'bouton': $x['texte'] = $s('texte', 80); $x['url'] = nl_url($b['url'] ?? ''); break;
@@ -765,6 +865,10 @@ function nl_textes(array $blocs, string $objet): array
             case 'video': $add("$n · vidéo", $b['titre'] ?? ''); break;
             case 'chiffres': $add("$n · chiffres", $b['titre'] ?? ''); break;
             case 'temoignage': $add("$n · le défi", $b['probleme'] ?? ''); $add("$n · ce qui a été fait", $b['solution'] ?? ''); break;
+            case 'commande':
+                $add("$n · commande (unité)", $b['unite'] ?? ''); $add("$n · commande (titre)", $b['titre'] ?? '');
+                $add("$n · commande (texte)", $b['texte'] ?? ''); $add("$n · commande (accroche)", $b['accroche'] ?? '');
+                break;
             case 'emplacements': $add("$n · emplacements", $b['titre'] ?? ''); break;
             case 'bouton': $add("$n · bouton", $b['texte'] ?? ''); break;
         }
@@ -930,6 +1034,29 @@ function nl_rendre(array $ed, string $lang, array $dest, array &$manques, bool $
                     . ($so !== '' ? '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#1A6629;font-weight:700;">' . $h(nl_fixe('solution', $lang)) . '</div><div style="margin:2px 0 0;">' . nl2br($h($so)) . '</div>' : '')
                     . '</div>';
                 $txt[] = ($qui !== '' ? $qui . "\n" : '') . ($pb !== '' ? nl_fixe('defi', $lang) . ' : ' . $pb . "\n" : '') . ($so !== '' ? nl_fixe('solution', $lang) . ' : ' . $so : '');
+                break;
+            case 'commande':
+                // Une grosse commande B2B (client, oct. 2026 : « les gros B2B, les
+                // grosses commandes — 110 000 cougnous cette année — vendez les
+                // vôtres l'année prochaine ») : un chiffre SAISI (le Cockpit ne
+                // connaît que les ventes en boutique), son unité, le récit, l'accroche.
+                $ch = trim($b['chiffre']);
+                $un = $V($T($b['unite'])); $ti = $V($T($b['titre'])); $tx = $V($T($b['texte'])); $ac = $V($T($b['accroche']));
+                if ($ch === '' && $ti === '' && $tx === '') { $html .= $alerte('📦 Grosse commande : chiffre et texte à saisir'); break; }
+                // « 110 000 » s'écrit à la façon de la langue (110.000 en NL, 110,000 en EN).
+                if (preg_match('/^[\d\s\x{202F}\x{00A0}.,]+$/u', $ch) && preg_match('/\d/', $ch) && !preg_match('/[.,]\d{1,2}$/', $ch)) {
+                    $ch = nl_nombre((int) preg_replace('/\D/', '', $ch), $lang);
+                }
+                $html .= '<div style="margin:6px 0 20px;border:1px solid #ECE6DD;border-radius:12px;overflow:hidden;">'
+                    . ($b['photo'] !== '' ? '<img src="' . $h($b['photo']) . '" alt="' . $h($ti) . '" width="536" style="display:block;width:100%;max-width:536px;height:auto;border:0;">' : '')
+                    . '<div style="padding:16px 18px;">'
+                    . ($ti !== '' ? '<div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#8A847C;font-weight:600;margin:0 0 6px;">' . $h($ti) . '</div>' : '')
+                    . ($ch !== '' ? '<div style="line-height:1.1;margin:0 0 8px;"><span style="font-size:38px;font-weight:800;color:#8D1D2C;white-space:nowrap;">' . $h($ch) . '</span>'
+                        . ($un !== '' ? ' <span style="font-size:17px;font-weight:700;color:#232220;">' . $h($un) . '</span>' : '') . '</div>' : '')
+                    . ($tx !== '' ? '<div style="margin:0 0 10px;">' . nl2br($h($tx)) . '</div>' : '')
+                    . ($ac !== '' ? '<div style="font-weight:700;color:#8D1D2C;">' . $h($ac) . '</div>' : '')
+                    . '</div></div>';
+                $txt[] = trim(($ti !== '' ? $ti . "\n" : '') . ($ch !== '' ? $ch . ' ' . $un . "\n" : '') . ($tx !== '' ? $tx . "\n" : '') . $ac);
                 break;
             case 'emplacements':
                 $libres = [];

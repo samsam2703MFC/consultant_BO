@@ -1861,8 +1861,19 @@
 - **Blocs** (`NL_BLOCS`) : titre · texte (paragraphes, « 👉 Libellé : URL » =
   bouton, `text_to_email_html`) · photo · vidéo (miniature YouTube d'office,
   sinon image choisie) · **chiffres d'une boutique** · témoignage franchisé (le
-  défi / ce qui a été fait) · emplacements libres (publiés, ni archivés ni
-  attribués, sauf celui de l'événement) · bouton · séparateur. Variables
+  défi / ce qui a été fait) · **grosse commande B2B** (`commande`, client :
+  « les gros B2B, les grosses commandes — 110 000 cougnous cette année —
+  vendez les vôtres l'année prochaine » : chiffre SAISI, car le Cockpit ne
+  connaît que les ventes en boutique — ~14 300 cougnous sur 12 mois dans trois
+  boutiques, sans les commandes B2B —, unité, titre, texte, accroche, photo ;
+  « 110 000 » s'écrit à la façon de chaque langue : 110.000 NL, 110,000 EN) ·
+  emplacements libres (publiés, ni archivés ni attribués, sauf celui de
+  l'événement) · bouton · séparateur. Le bloc cougnous a rejoint UNE fois
+  (`nl_commande_2026_10`) la structure de « Quoi de neuf… » et ses brouillons
+  qui n'en avaient pas, après les chiffres du réseau. NL/EN des textes par
+  défaut des newsletters FOURNIS une fois (`NL_TRAD_2026_10`, drapeau
+  `nl_trad_2026_10`, origine « ia » à relire, jamais par-dessus une
+  traduction) : crédit IA épuisé, sans eux aucun néerlandophone ne recevait rien. Variables
   `{prenom}` `{nom}` `{lieu}` `{ville}` (lieu/ville = ceux de l'événement s'il
   y en a un). Images EN BASE (`crm_nl_images`, 5 Mo, JPEG/PNG/GIF/WebP lus à
   la signature) servies par la route PUBLIQUE `GET /nl/img/<clé>`.

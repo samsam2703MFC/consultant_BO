@@ -2324,13 +2324,15 @@ export async function supprimerFichierProjet(opp: number, ref: string): Promise<
 }
 
 /* ---- Newsletters (types, calendrier déduit, éditions en blocs, Cockpit) ---- */
-export type NlBlocType = 'titre' | 'texte' | 'photo' | 'video' | 'chiffres' | 'temoignage' | 'emplacements' | 'bouton' | 'separateur'
+export type NlBlocType = 'titre' | 'texte' | 'photo' | 'video' | 'chiffres' | 'commande' | 'temoignage' | 'emplacements' | 'bouton' | 'separateur'
 export type NlIndicateur = 'ca' | 'evol' | 'tickets' | 'panier' | 'marge'
 export type NlBloc = {
   id: string; type: NlBlocType
   texte?: string; url?: string; legende?: string; titre?: string; image?: string
   storeId?: string; periode?: 'mois' | '6mois' | '12mois'; indicateurs?: NlIndicateur[]
   nom?: string; lieu?: string; probleme?: string; solution?: string; photo?: string
+  /** Grosse commande B2B : le chiffre SAISI, son unité, l'accroche. */
+  chiffre?: string; unite?: string; accroche?: string
 }
 export type NlRecurrence =
   | { mode: 'une'; date: string }
