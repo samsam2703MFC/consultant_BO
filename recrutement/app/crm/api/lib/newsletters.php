@@ -497,7 +497,9 @@ function nl_cockpit_get(string $chemin, ?string &$err = null, bool $frais = fals
     }
     $d = is_string($raw) ? json_decode($raw, true) : null;
     if ($raw !== false && ($code < 200 || $code >= 300)) { $err = 'Cockpit : HTTP ' . $code . ($code === 401 || $code === 403 || $code === 302 ? ' (accès refusé — l\'API demande une connexion)' : ''); $d = null; }
-    elseif ($raw !== false && !is_array($d)) { $err = 'Cockpit : réponse illisible'; }
+    elseif ($raw !== false && !is_array($d)) { $err = 'Cockpit : réponse illisible' . (str_starts_with(ltrim((string) $raw), '<') ? ' (page HTML — une page de connexion ?)' : ''); }
+    // Le motif exact, au journal (« crm api: », montré par le diagnostic des données).
+    if ($err) error_log('crm api: cockpit ' . $chemin . ' — ' . $err . ($raw !== false && !is_array($d) ? ' — début : ' . mb_substr(trim((string) $raw), 0, 120) : ''));
     if (is_array($d)) {
         try {
             db()->prepare('INSERT INTO crm_nl_cache (cle, data, at) VALUES (?,?,NOW()) ON DUPLICATE KEY UPDATE data = VALUES(data), at = NOW()')
