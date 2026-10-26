@@ -2781,6 +2781,42 @@ function meta_a_relire(): int
         try { return (int) db()->query("SELECT COUNT(*) FROM fl_meta_leads WHERE $base")->fetchColumn(); } catch (Throwable $e2) { return 0; }
     }
 }
+/**
+ * Leads EN ATTENTE au journal (formulaire non validé : pas de fiche), par
+ * formulaire : {formId: {n, nom}}. Table absente : [].
+ *
+ * @return array<string, array{n: int, nom: string}>
+ */
+function meta_en_attente(): array
+{
+    try {
+        if (!db()->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) return [];
+        $out = [];
+        foreach (db()->query("SELECT form_id, COUNT(*) AS n, MAX(form_name) AS nom FROM fl_meta_leads
+                               WHERE status = 'attente' AND form_id IS NOT NULL AND form_id <> '' GROUP BY form_id")->fetchAll() as $r) {
+            $out[(string) $r['form_id']] = ['n' => (int) $r['n'], 'nom' => (string) ($r['nom'] ?? '')];
+        }
+        return $out;
+    } catch (Throwable $e) { return []; }
+}
+/** Leads en attente dont le formulaire est validé depuis : à transformer en fiches (fl_meta_attente). */
+function meta_attente_validee(): int
+{
+    $cfg = meta_forms_cfg();
+    $n = 0;
+    foreach (meta_en_attente() as $id => $a) if (isset($cfg[(string) $id])) $n += $a['n'];
+    return $n;
+}
+/**
+ * Fait de ces leads des fiches (API franchise, fl_meta_attente). Accusé et
+ * alerte à l'équipe pour un lead rempli il y a moins de trois jours — la
+ * fenêtre du rattrapage horaire — une fois celui-ci démarré
+ * (meta_cron_ouvert) ; sinon silencieux, comme l'import de l'historique.
+ */
+function meta_traiter_attente(): array
+{
+    return meta_appel_franchise('/meta/attente', ['jours' => meta_cron_ouvert() !== null ? 3 : 0]);
+}
 function meta_configured(): bool
 {
     return trim((string) setting('meta_page_id')) !== '' && trim((string) setting('meta_page_token')) !== ''
@@ -2983,7 +3019,7 @@ function meta_rattrapage(int $jours, bool $silencieux = false): array
     // import de 90 jours coupé à mi-chemin passait pour complet — et le cron
     // ne remonte que trois jours.
     if ($d['ok'] && isset($d['vus'])) {
-        $d['restants'] = max(0, (int) $d['vus'] - array_sum(array_map(fn ($k) => (int) ($d[$k] ?? 0), ['crees', 'existants', 'deja', 'sansEmail', 'erreurs'])));
+        $d['restants'] = max(0, (int) $d['vus'] - array_sum(array_map(fn ($k) => (int) ($d[$k] ?? 0), ['crees', 'existants', 'deja', 'sansEmail', 'enAttente', 'erreurs'])));
     }
     return $d;
 }
@@ -3323,9 +3359,33 @@ function meta_forms_liste(): array
         if ($next === '') break;
         $r = meta_graph('GET', $next);
     }
-    if (!$r['ok']) return ['ok' => false, 'error' => (string) $r['error']];
-
     $cfg = meta_forms_cfg();
+    $attente = meta_en_attente();
+    $avertissement = null;
+    if (!$r['ok']) {
+        // Meta ne répond pas (application bloquée, jeton expiré…) : les
+        // formulaires connus par les leads reçus, et ceux déjà réglés, restent
+        // validables — sinon un lead en attente ne deviendrait jamais une fiche.
+        $connus = [];
+        try {
+            if (db()->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) {
+                foreach (db()->query("SELECT form_id, MAX(form_name) AS nom FROM fl_meta_leads WHERE form_id IS NOT NULL AND form_id <> '' GROUP BY form_id")->fetchAll() as $x) {
+                    $connus[(string) $x['form_id']] = (string) ($x['nom'] ?? '');
+                }
+            }
+        } catch (Throwable $e) { /* journal illisible */ }
+        foreach (array_keys($cfg) as $id) if (!isset($connus[(string) $id])) $connus[(string) $id] = '';
+        if (!$connus) return ['ok' => false, 'error' => (string) $r['error']];
+        $liste = [];
+        foreach ($connus as $id => $nom) $liste[] = ['id' => (string) $id, 'name' => $nom, 'status' => '', 'locale' => ''];
+        $avertissement = 'Meta ne répond pas : formulaires tirés des leads déjà reçus (sans leur langue déclarée chez Meta) — ' . mb_substr((string) $r['error'], 0, 200);
+    } else {
+        // Formulaire qui a des leads en attente mais que Meta ne liste plus
+        // (supprimé ; leads venus d'un fichier) : il reste validable.
+        $vus = array_flip(array_map(fn ($f) => (string) preg_replace('/[^0-9]/', '', (string) $f['id']), $liste));
+        foreach ($attente as $id => $a) if (!isset($vus[(string) $id])) $liste[] = ['id' => (string) $id, 'name' => $a['nom'], 'status' => 'DELETED', 'locale' => ''];
+    }
+
     $emplacements = meta_forms_emplacements();
     $actifs = array_column($emplacements, 'label', 'id');
     $forms = [];
@@ -3357,9 +3417,11 @@ function meta_forms_liste(): array
             'saved' => $reg !== null,
             'oppPerdu' => $perdu,
             'suggestion' => meta_forms_suggestion((string) ($f['name'] ?? ''), $emplacements),
+            // Leads arrivés pendant qu'il n'était pas validé : sans fiche.
+            'attente' => $attente[$id]['n'] ?? 0,
         ];
     }
-    return ['ok' => true, 'forms' => $forms, 'emplacements' => $emplacements];
+    return ['ok' => true, 'forms' => $forms, 'emplacements' => $emplacements, 'avertissement' => $avertissement];
 }
 
 /** Jeton du endpoint cron de relève (généré une fois). */
@@ -7582,7 +7644,8 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
         $ajoute('Demandes de la page franchise', 'fl_leads', "LOWER(TRIM(email)) IN ($eIn)", $emails);
         $ajoute('Journal des leads Facebook (gardé contre la réimportation)', 'fl_meta_leads', "LOWER(TRIM(email)) IN ($eIn) AND status <> 'efface'", $emails, 'redact',
             "status = 'efface', name = NULL, email = NULL, error = NULL" . ($aCol('fl_meta_leads', 'phone') ? ', phone = NULL' : '')
-            . ($aCol('fl_meta_leads', 'reponses') ? ', reponses = NULL' : ''));
+            . ($aCol('fl_meta_leads', 'reponses') ? ', reponses = NULL' : '')
+            . ($aCol('fl_meta_leads', 'brut') ? ', brut = NULL' : ''));
     }
     if ($pids) {
         $pIn = $in($pids);
@@ -10295,6 +10358,11 @@ try {
                 setting_put('meta_relire_last', date('Y-m-d H:i:s'));
                 meta_appel_franchise('/meta/relire', ['silencieux' => true]);
             }
+        } catch (Throwable $e) { /* jamais bloquant */ }
+        // Leads en attente d'un formulaire validé depuis (écran Leads fermé
+        // avant la fin, validation d'un autre poste) : repris ici.
+        try {
+            if (meta_attente_validee() > 0) meta_traiter_attente();
         } catch (Throwable $e) { /* jamais bloquant */ }
         if (!imap_configured()) out(['ok' => true, 'reminders' => $reminders, 'followup' => $followup, 'immersion' => $immersion, 'leads' => $leads, 'imap' => 'not_configured']);
         $r = imap_fetch();
@@ -13184,11 +13252,11 @@ try {
         $lignes = array_values(array_filter((array) ($b['lignes'] ?? []), 'is_array'));
         if (!$lignes) out(['ok' => false, 'error' => 'Aucune ligne reçue.'], 400);
         @set_time_limit(300);
-        $total = ['ok' => true, 'lus' => 0, 'crees' => 0, 'existants' => 0, 'sansEmail' => 0, 'deja' => 0, 'erreurs' => 0, 'sansId' => 0, 'error' => null];
+        $total = ['ok' => true, 'lus' => 0, 'crees' => 0, 'existants' => 0, 'sansEmail' => 0, 'enAttente' => 0, 'deja' => 0, 'erreurs' => 0, 'sansId' => 0, 'error' => null];
         foreach (array_chunk(array_slice($lignes, 0, 500), 100) as $lot) {
             $d = meta_appel_franchise('/meta/fichier', ['lignes' => $lot, 'silencieux' => !array_key_exists('silencieux', $b) || !empty($b['silencieux'])]);
             if (empty($d['ok'])) { $total['ok'] = $total['lus'] > 0; $total['error'] = (string) ($d['error'] ?? 'échec'); break; }
-            foreach (['lus', 'crees', 'existants', 'sansEmail', 'deja', 'erreurs', 'sansId'] as $k) $total[$k] += (int) ($d[$k] ?? 0);
+            foreach (['lus', 'crees', 'existants', 'sansEmail', 'enAttente', 'deja', 'erreurs', 'sansId'] as $k) $total[$k] += (int) ($d[$k] ?? 0);
         }
         if ($total['crees'] > 0) audit_log('meta_fichier', 'lead', 'fichier Meta', ['crees' => $total['crees'], 'lus' => $total['lus']]);
         out($total);
@@ -13208,6 +13276,14 @@ try {
         $silencieux = !array_key_exists('silencieux', $b) || !empty($b['silencieux']);
         try { $r = meta_appel_franchise('/meta/relire', ['silencieux' => $silencieux]); } catch (Throwable $e) { $r = ['ok' => false, 'error' => $e->getMessage()]; }
         out($r);
+    }
+    // Leads en attente d'un formulaire tout juste validé (écran Leads, après
+    // « Valider ») : un passage = 40 leads ; l'écran enchaîne (`restants`).
+    if ($method === 'POST' && $path === '/meta/attente') {
+        @set_time_limit(260);
+        try { $r = meta_traiter_attente(); } catch (Throwable $e) { $r = ['ok' => false, 'error' => $e->getMessage()]; }
+        if (!empty($r['ok']) && (int) ($r['crees'] ?? 0) > 0) audit_log('meta_attente', 'lead', 'formulaire validé', ['crees' => (int) $r['crees']]);
+        out($r + ['accuse' => meta_cron_ouvert() !== null]);
     }
     // Formulaires de la Page (lus chez Meta) avec leur langue et leur
     // emplacement (écran Leads) : ouvert à tout compte connecté.

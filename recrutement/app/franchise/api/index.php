@@ -1391,8 +1391,12 @@ function fl_meta_ensure(PDO $pdo): void
     //    meta_lead_reponses) — l'écran Leads les montre pour chaque lead, même
     //    sans fiche, et les exporte. NULL = pas encore lues (lead d'avant) ;
     //  · lecteur_v : version de meta_lead_coord qui a lu le lead — un « sans
-    //    e-mail » lu par une version plus ancienne est relu (META_LECTEUR_V).
-    foreach (['phone' => 'VARCHAR(40) NULL', 'locked_at' => 'DATETIME NULL', 'reponses' => 'MEDIUMTEXT NULL', 'lecteur_v' => 'TINYINT UNSIGNED NULL'] as $col => $def) {
+    //    e-mail » lu par une version plus ancienne est relu (META_LECTEUR_V) ;
+    //  · brut : le lead tel que Meta (ou le fichier) l'a rendu, gardé le temps
+    //    que son formulaire soit validé (statut « attente ») — il devient une
+    //    fiche sans relire Meta (plus de 90 jours, application bloquée…).
+    //    Vidé dès qu'il est traité.
+    foreach (['phone' => 'VARCHAR(40) NULL', 'locked_at' => 'DATETIME NULL', 'reponses' => 'MEDIUMTEXT NULL', 'lecteur_v' => 'TINYINT UNSIGNED NULL', 'brut' => 'MEDIUMTEXT NULL'] as $col => $def) {
         try {
             if (!$pdo->query("SHOW COLUMNS FROM fl_meta_leads LIKE '$col'")->fetch()) {
                 $pdo->exec("ALTER TABLE fl_meta_leads ADD COLUMN $col $def");
@@ -1563,6 +1567,35 @@ function fl_meta_alerte_sans_email(array $d): string
 }
 
 /**
+ * Premier lead d'un formulaire NON VALIDÉ dans le CRM : l'équipe le sait une
+ * fois par formulaire (pas une alerte par lead — un formulaire qui ne recrute
+ * pas de franchisés, laissé exprès sans validation, ne doit pas inonder la
+ * boîte). Rien n'est parti au candidat.
+ *
+ * @return string adresses effectivement prévenues ('' = personne)
+ */
+function fl_meta_alerte_formulaire(array $d): string
+{
+    if (setting('lead_mail_enabled') === '0' || !smtp_configured()) return '';
+    $nomForm = $d['form'] !== '' ? "« {$d['form']} »" : "n° {$d['formId']}";
+    $sujet = "Formulaire {$d['plateforme']} $nomForm à valider — ses leads attendent";
+    $corps = "Un lead vient d'arriver par le formulaire {$d['plateforme']} $nomForm, qui n'est pas validé dans le CRM : "
+        . "aucune fiche n'a été créée et aucun e-mail n'est parti au candidat.\n\n"
+        . '· Nom : ' . ($d['nom'] !== '' ? $d['nom'] : '—') . "\n"
+        . ($d['campagne'] !== '' ? '· Campagne : ' . $d['campagne'] . "\n" : '')
+        . "\nS'il recrute des candidats franchisés : CRM → Leads → « Formulaires à valider » → choisissez sa langue et son emplacement, puis « Valider ». "
+        . "Ses leads en attente deviennent alors des fiches.\n"
+        . "Sinon, laissez-le : ses leads restent au journal de l'écran Leads, sans fiche (vous ne recevrez pas d'autre message pour ce formulaire).";
+    $ok = [];
+    foreach (array_filter(array_map('trim', explode(',', setting('lead_mail_to') ?: 'franchise@atelierby.be'))) as $addr) {
+        $err = null;
+        if (smtp_send($addr, $sujet, $corps, $err, [], mail_html_for($corps))) $ok[] = $addr;
+        else error_log("meta formulaire non validé → $addr : " . ($err ?: 'échec SMTP'));
+    }
+    return implode(', ', $ok);
+}
+
+/**
  * Lit un lead chez Meta et en fait une candidature. Idempotent : un lead déjà
  * traité (« ok », « existant », « sans_email ») n'est jamais repris ; un lead
  * en erreur est retenté au passage suivant.
@@ -1575,7 +1608,12 @@ function fl_meta_alerte_sans_email(array $d): string
  * de message du tout. Un lead en erreur repris par un import silencieux est
  * traité en silence, lui aussi : c'est l'appel qui décide, pas le lead.
  *
- * @return string ok | existant | sans_email | deja | erreur
+ * Formulaire NON VALIDÉ dans le CRM (écran Leads → « Formulaires à valider »,
+ * réglage meta_forms) : pas de fiche — le lead attend au journal (statut
+ * « attente », réponses et lead brut gardés) ; fl_meta_attente() le traite
+ * une fois le formulaire validé.
+ *
+ * @return string ok | existant | sans_email | attente | deja | erreur
  */
 function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux = false, ?array $fourni = null): string
 {
@@ -1611,7 +1649,7 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
             // Colonne « reponses » refusée (droits) : le statut passe quand
             // même — un lead resté « encours » serait repris en double.
             error_log('meta journal: ' . $e->getMessage());
-            unset($cols['reponses'], $cols['lecteur_v']);
+            unset($cols['reponses'], $cols['lecteur_v'], $cols['brut']);
             try { $ecrire($cols); } catch (Throwable $e2) { error_log('meta journal: ' . $e2->getMessage()); }
         }
         return $status;
@@ -1624,7 +1662,9 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
     // suite ne fait aucune différence. Champs publicitaires réputés lus.
     if ($fourni !== null) {
         $lead = (array) ($fourni['lead'] ?? []);
-        $pub = ',fichier';
+        // Lead gardé en attente de validation : ce qu'avait rendu sa lecture
+        // chez Meta (champs publicitaires lus ou non). Fichier : réputés lus.
+        $pub = (string) ($fourni['pub'] ?? ',fichier');
     } else {
     if ($jeton === '') return $fin('erreur', ['error' => "Jeton de la Page absent (CRM → Paramètres → Intégrations → Facebook)."]);
 
@@ -1660,7 +1700,8 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
     // plusieurs formulaires en français y sont en en_US, et leurs candidats
     // recevaient leurs e-mails en anglais. '' = suivre Meta.
     $langForm = (string) ($reglage['lang'] ?? '');
-    $lang = in_array($langForm, ['fr', 'nl', 'en'], true) ? $langForm : meta_lang($form['ok'] ? (string) ($form['data']['locale'] ?? '') : '');
+    $localeForm = $form['ok'] ? (string) ($form['data']['locale'] ?? '') : (string) ($fourni['form_locale'] ?? '');
+    $lang = in_array($langForm, ['fr', 'nl', 'en'], true) ? $langForm : meta_lang($localeForm);
     // L'emplacement du formulaire, relu en base : il doit encore exister et
     // accueillir (non archivé — un emplacement attribué l'est aussi). Libellé
     // de la même fabrique que la liste publiée (fl_opp_nom). Sinon il est
@@ -1742,6 +1783,33 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
     // fichier) ne la recrée pas — la ligne devient une pierre tombale.
     if ($silencieux && $email !== '' && fl_efface($pdo, $email)) {
         return $fin('efface', ['name' => null, 'email' => null, 'phone' => null, 'error' => null]);
+    }
+    // Formulaire NON VALIDÉ dans le CRM (client, oct. 2026 : « si le
+    // formulaire de Meta n'est pas coché, ne pas l'introduire en tant que
+    // candidat ») : pas de fiche, pas d'accusé, pas d'alerte « sans e-mail ».
+    // Le lead attend au journal avec ses réponses et le lead tel que lu
+    // (`brut`) : valider le formulaire le fait passer par ici à nouveau
+    // (fl_meta_attente), sans relire Meta. Lead sans n° de formulaire (fichier
+    // incomplet) : il ne pourra jamais être validé — traité comme avant.
+    $valide = $formId === '' || (is_array($reglages) && is_array($reglages[$formId] ?? null));
+    if (!$valide) {
+        $premier = true;
+        try {
+            $st = $pdo->prepare("SELECT COUNT(*) FROM fl_meta_leads WHERE form_id = ? AND status = 'attente' AND leadgen_id <> ?");
+            $st->execute([$formId, $leadId]);
+            $premier = (int) $st->fetchColumn() === 0;
+        } catch (Throwable $e) { /* compté comme premier : au pire une alerte de plus */ }
+        $brut = json_encode(['lead' => $lead, 'form_name' => $formName, 'form_locale' => $localeForm, 'pub' => $pub], JSON_UNESCAPED_UNICODE);
+        $texte = "Formulaire $nomForm non validé dans le CRM (Leads → Formulaires à valider) : pas de fiche, aucun e-mail parti. "
+            . "Validez-le s'il recrute des candidats franchisés : ce lead deviendra alors une fiche.";
+        $fin('attente', $journal + ['error' => $texte, 'brut' => $brut !== false ? $brut : null]);
+        // Une alerte par FORMULAIRE, au premier lead qui l'attend — jamais
+        // pendant un import silencieux.
+        if (!$silencieux && $premier) {
+            $prevenus = fl_meta_alerte_formulaire(['plateforme' => $plateforme, 'form' => $formName, 'formId' => $formId, 'nom' => $nom, 'campagne' => $campagne]);
+            if ($prevenus !== '') $fin('attente', ['error' => $texte . " Équipe prévenue ($prevenus)."]);
+        }
+        return 'attente';
     }
     if ($email === '') {
         // Statut TERMINAL, pas « erreur » : le relire ne fera pas apparaître
@@ -1935,7 +2003,7 @@ function fl_meta_rattrapage(PDO $pdo, int $jours, bool $silencieux = false): arr
     $page = preg_replace('/[^0-9]/', '', (string) setting('meta_page_id'));
     if ($jeton === '' || $page === '') return ['ok' => false, 'error' => "ID de la Page ou jeton absent (CRM → Paramètres → Intégrations → Facebook)."];
     $depuis = time() - max(1, min(90, $jours)) * 86400;
-    $bilan = ['ok' => true, 'silencieux' => $silencieux, 'formulaires' => 0, 'vus' => 0, 'crees' => 0, 'existants' => 0, 'sansEmail' => 0, 'deja' => 0, 'erreurs' => 0, 'error' => null];
+    $bilan = ['ok' => true, 'silencieux' => $silencieux, 'formulaires' => 0, 'vus' => 0, 'crees' => 0, 'existants' => 0, 'sansEmail' => 0, 'enAttente' => 0, 'deja' => 0, 'erreurs' => 0, 'error' => null];
     $forms = [];
     $r = meta_graph('GET', "$page/leadgen_forms", ['fields' => 'id,name', 'limit' => 100], $jeton);
     for ($n = 0; $r['ok'] && $n < 5; $n++) {
@@ -1965,7 +2033,7 @@ function fl_meta_rattrapage(PDO $pdo, int $jours, bool $silencieux = false): arr
                 // le plafond : un lead sans e-mail (terminal, traité une fois)
                 // ne doit pas priver de leur tour les leads qui suivent.
                 if (in_array($res, ['ok', 'existant', 'erreur'], true)) $faits++;
-                $bilan[['ok' => 'crees', 'existant' => 'existants', 'sans_email' => 'sansEmail', 'deja' => 'deja', 'efface' => 'deja', 'erreur' => 'erreurs'][$res] ?? 'erreurs']++;
+                $bilan[['ok' => 'crees', 'existant' => 'existants', 'sans_email' => 'sansEmail', 'attente' => 'enAttente', 'deja' => 'deja', 'efface' => 'deja', 'erreur' => 'erreurs'][$res] ?? 'erreurs']++;
             }
             $next = (string) ($q['data']['paging']['next'] ?? '');
             if ($next === '') break;
@@ -2013,7 +2081,7 @@ function fl_meta_relire(PDO $pdo, bool $silencieux = true, int $max = 40): array
 {
     fl_meta_ensure($pdo);
     $jeton = (string) setting('meta_page_token');
-    $bilan = ['ok' => true, 'relus' => 0, 'reponses' => 0, 'crees' => 0, 'existants' => 0, 'sansEmail' => 0, 'illisibles' => 0, 'restants' => 0, 'error' => null];
+    $bilan = ['ok' => true, 'relus' => 0, 'reponses' => 0, 'crees' => 0, 'existants' => 0, 'sansEmail' => 0, 'enAttente' => 0, 'illisibles' => 0, 'restants' => 0, 'error' => null];
     if ($jeton === '') return ['ok' => false, 'error' => 'Jeton de la Page absent (CRM → Paramètres → Intégrations → Facebook).'] + $bilan;
     $ou = fl_meta_a_relire($pdo);
     try {
@@ -2043,7 +2111,7 @@ function fl_meta_relire(PDO $pdo, bool $silencieux = true, int $max = 40): array
             try { $pdo->prepare("UPDATE fl_meta_leads SET status = 'recu', error = NULL WHERE leadgen_id = ? AND status = 'sans_email'")->execute([$id]); }
             catch (Throwable $e) { $bilan['illisibles']++; continue; }
             $res = fl_meta_traiter($pdo, $id, 'relecture', $silencieux);
-            $bilan[['ok' => 'crees', 'existant' => 'existants', 'sans_email' => 'sansEmail'][$res] ?? 'illisibles']++;
+            $bilan[['ok' => 'crees', 'existant' => 'existants', 'sans_email' => 'sansEmail', 'attente' => 'enAttente'][$res] ?? 'illisibles']++;
             continue;
         }
         // Toujours sans adresse : la raison est redite avec ce que la personne
@@ -2094,7 +2162,7 @@ function fl_efface(PDO $pdo, string $email): bool
  */
 function fl_meta_fichier(PDO $pdo, array $lignes, bool $silencieux = true): array
 {
-    $bilan = ['ok' => true, 'lus' => 0, 'crees' => 0, 'existants' => 0, 'sansEmail' => 0, 'deja' => 0, 'erreurs' => 0, 'sansId' => 0];
+    $bilan = ['ok' => true, 'lus' => 0, 'crees' => 0, 'existants' => 0, 'sansEmail' => 0, 'enAttente' => 0, 'deja' => 0, 'erreurs' => 0, 'sansId' => 0];
     // Colonnes qui décrivent le lead (pas des réponses de la personne).
     $techniques = ['id', 'created_time', 'ad_id', 'ad_name', 'adset_id', 'adset_name', 'campaign_id', 'campaign_name', 'form_id', 'form_name',
         'is_organic', 'platform', 'lead_status', 'retailer_item_id', 'inbox_url', 'vehicle', 'home_listing'];
@@ -2121,8 +2189,67 @@ function fl_meta_fichier(PDO $pdo, array $lignes, bool $silencieux = true): arra
             'is_organic' => in_array(strtolower($c['is_organic'] ?? ''), ['true', '1', 'yes', 'oui'], true),
         ];
         $res = fl_meta_traiter($pdo, $id, 'fichier', $silencieux, ['lead' => $lead, 'form_name' => $c['form_name'] ?? '']);
-        $bilan[['ok' => 'crees', 'existant' => 'existants', 'sans_email' => 'sansEmail', 'deja' => 'deja', 'efface' => 'deja'][$res] ?? 'erreurs']++;
+        $bilan[['ok' => 'crees', 'existant' => 'existants', 'sans_email' => 'sansEmail', 'attente' => 'enAttente', 'deja' => 'deja', 'efface' => 'deja'][$res] ?? 'erreurs']++;
     }
+    return $bilan;
+}
+
+/**
+ * Leads EN ATTENTE d'un formulaire désormais validé (écran Leads → « Valider »,
+ * ou le cron) : chacun repasse par fl_meta_traiter avec le lead gardé à son
+ * arrivée (`brut`) — même lecture, même emplacement, même fiche, même journal
+ * (via « validation ») ; sans `brut`, il est relu chez Meta. Accusé et alerte
+ * à l'équipe seulement pour un lead rempli il y a moins de `$joursAccuse`
+ * jours (la fenêtre du rattrapage horaire) ; plus ancien, ou 0 : silencieux,
+ * comme l'import de l'historique. `$max` par passage ; `restants` dit ce qui
+ * attend le suivant.
+ */
+function fl_meta_attente(PDO $pdo, int $joursAccuse = 0, int $max = 40): array
+{
+    fl_meta_ensure($pdo);
+    $bilan = ['ok' => true, 'traites' => 0, 'crees' => 0, 'existants' => 0, 'sansEmail' => 0, 'erreurs' => 0, 'restants' => 0, 'error' => null];
+    $reglages = json_decode((string) setting('meta_forms'), true);
+    $valides = array_values(array_filter(array_map('strval', array_keys(is_array($reglages) ? $reglages : [])), fn ($id) => preg_match('/^\d{1,40}$/', $id) === 1));
+    if (!$valides) return $bilan;
+    $in = implode(',', array_fill(0, count($valides), '?'));
+    try {
+        $st = $pdo->prepare("SELECT leadgen_id, brut, COALESCE(created_time, received_at) AS quand FROM fl_meta_leads
+                              WHERE status = 'attente' AND form_id IN ($in) ORDER BY COALESCE(created_time, received_at) ASC LIMIT " . max(1, min(100, $max)));
+        $st->execute($valides);
+        $rows = $st->fetchAll();
+    } catch (Throwable $e) { return ['ok' => false, 'error' => 'Journal illisible : ' . $e->getMessage()] + $bilan; }
+    $limite = $joursAccuse > 0 ? time() - $joursAccuse * 86400 : PHP_INT_MAX;
+    foreach ($rows as $row) {
+        $id = (string) $row['leadgen_id'];
+        // Repris une seule fois : le verrou de fl_meta_traiter ne prend que « recu »/« erreur ».
+        try {
+            $up = $pdo->prepare("UPDATE fl_meta_leads SET status = 'recu', error = NULL WHERE leadgen_id = ? AND status = 'attente'");
+            $up->execute([$id]);
+            if ($up->rowCount() === 0) continue;
+        } catch (Throwable $e) { $bilan['erreurs']++; continue; }
+        $brut = json_decode((string) ($row['brut'] ?? ''), true);
+        $fourni = is_array($brut) && is_array($brut['lead'] ?? null) ? $brut : null;
+        $quand = strtotime((string) ($row['quand'] ?? '')) ?: 0;
+        $res = fl_meta_traiter($pdo, $id, 'validation', !($quand >= $limite && $joursAccuse > 0), $fourni);
+        $bilan['traites']++;
+        $bilan[['ok' => 'crees', 'existant' => 'existants', 'sans_email' => 'sansEmail'][$res] ?? 'erreurs']++;
+        if ($res === 'erreur' && $bilan['error'] === null) {
+            try {
+                $e = $pdo->prepare('SELECT error FROM fl_meta_leads WHERE leadgen_id = ?');
+                $e->execute([$id]);
+                $bilan['error'] = mb_substr((string) $e->fetchColumn(), 0, 300);
+            } catch (Throwable $e2) { /* compté */ }
+        }
+        // Traité : le lead brut n'a plus de raison d'être gardé.
+        if ($res !== 'attente') {
+            try { $pdo->prepare("UPDATE fl_meta_leads SET brut = NULL WHERE leadgen_id = ? AND status <> 'attente'")->execute([$id]); } catch (Throwable $e) { /* colonne absente */ }
+        }
+    }
+    try {
+        $st = $pdo->prepare("SELECT COUNT(*) FROM fl_meta_leads WHERE status = 'attente' AND form_id IN ($in)");
+        $st->execute($valides);
+        $bilan['restants'] = (int) $st->fetchColumn();
+    } catch (Throwable $e) { /* 0 */ }
     return $bilan;
 }
 
@@ -2265,6 +2392,18 @@ if ($method === 'POST' && $path === '/meta/relire') {
     // Silencieux par défaut : ces leads ont attendu, un accusé ne part que
     // si l'équipe le demande (case de l'écran Leads).
     out(fl_meta_relire(db(), !array_key_exists('silencieux', $b) || filter_var($b['silencieux'], FILTER_VALIDATE_BOOLEAN)));
+}
+
+// Leads en attente d'un formulaire tout juste validé (écran Leads, cron du
+// CRM) : même garde que le rattrapage, le jeton du cron.
+if ($method === 'POST' && $path === '/meta/attente') {
+    $jeton = (string) ($_SERVER['HTTP_X_SYNC_TOKEN'] ?? '');
+    $attendu = (string) setting('cron_token');
+    if ($attendu === '' || !hash_equals($attendu, $jeton)) out(['error' => 'forbidden'], 403);
+    @set_time_limit(240);
+    $b = json_decode(file_get_contents('php://input') ?: '[]', true);
+    if (!is_array($b)) $b = [];
+    out(fl_meta_attente(db(), max(0, min(90, (int) ($b['jours'] ?? 0)))));
 }
 
 // Lignes d'un fichier de leads exporté de Meta, lues par le CRM : même garde

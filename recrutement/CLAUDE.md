@@ -164,7 +164,12 @@
   envoyé au candidat.** Dossier arrêté : rouvrir d'abord.
 - **Une seule fenêtre d'arrêt** (`ouvrirArret('stop' | 'abouti')` →
   `confirmClosure`) : motif, note, puis « Prévenir le candidat » (e-mail
-  facultatif). Rendue **au-dessus** de la fiche (z-index 250 > 240) — à 130
+  facultatif). **Deux issues dès le premier écran** (client, oct. 2026 :
+  « la possibilité d'arrêter le parcours en n'envoyant pas de mail ») :
+  « Arrêter sans e-mail » (`confirmClosure({ sansMail: true })` — rien ne
+  part, quoi que dise la case, aucun blocage de traduction) et « E-mail au
+  candidat → » (l'écran du message, dont la case décochée dit aussi
+  « Arrêter sans e-mail »). Rendue **au-dessus** de la fiche (z-index 250 > 240) — à 130
   elle s'ouvrait dessous, invisible. Elle pose une note « Arrêt parcours »
   dans le fil. La fiche reste ouverte et propose « Rouvrir le parcours ».
 - **« Le garder autrement »** vit DANS cette fenêtre (onglet à côté de
@@ -866,6 +871,41 @@
   « Langue de Meta ». Emplacement inactif refusé par le serveur
   (`metaFormsRefus`). Ordre de rattachement : réponse du candidat > formulaire >
   campagne > ville.
+  · **Formulaire non validé = pas de candidat** (client, oct. 2026 : « si le
+  formulaire de Meta n'est pas coché, ne pas l'introduire en tant que
+  candidat ») : « validé » = une entrée dans `meta_forms` (même « Langue de
+  Meta, aucun »). `fl_meta_traiter` (API franchise), APRÈS la lecture du lead
+  et le contrôle RGPD, AVANT tout le reste : formulaire absent de
+  `meta_forms` → statut **`attente`** au journal (`fl_meta_leads`, réponses
+  gardées + **`brut`** = le lead tel que lu, `form_name`, `form_locale`,
+  `pub`) — pas de fiche, pas d'accusé, pas d'alerte « sans e-mail », pas de
+  note sur une fiche déjà suivie. Tous les chemins y passent (webhook,
+  rattrapage, « Récupérer », fichier, relecture). Lead sans n° de formulaire :
+  traité comme avant (il ne pourrait jamais être validé). L'équipe (« Prévenir
+  à chaque nouveau lead ») reçoit UN e-mail par formulaire, au premier lead
+  qui l'attend (`fl_meta_alerte_formulaire`), jamais pendant un import
+  silencieux — un formulaire laissé exprès sans validation (recrutement de
+  vendeurs…) n'inonde pas la boîte. Valider le formulaire (« Valider » /
+  « Tout valider ») → l'écran appelle `POST /meta/attente` (CRM) →
+  `POST /meta/attente` (API franchise, `X-Sync-Token`) → **`fl_meta_attente`**
+  : chaque lead en attente d'un formulaire désormais validé repasse par
+  `fl_meta_traiter` avec `$fourni` = `brut` (sans relire Meta : marche aussi
+  application bloquée ou lead de fichier), `via = 'validation'`, 40 par
+  passage (`restants`) ; accusé + alerte pour un lead rempli il y a moins de
+  3 jours une fois le rattrapage horaire démarré (`meta_cron_ouvert`),
+  silencieux sinon ; `brut` vidé une fois traité (et par l'effacement RGPD).
+  Le cron (`/cron/fetch`) reprend ce qui reste (`meta_attente_validee`).
+  Écran : pastille « ⏸ N leads en attente » sur l'en-tête de la section,
+  colonne fixe de 96 px « ⏸ N en attente » par formulaire, statut « en
+  attente » et filtre « En attente — formulaire non validé » (affiché quand il
+  n'est pas vide) au journal, ligne dépliée avec la raison et « Formulaires à
+  valider ↑ », bilan après validation. `GET /meta/forms` rend `attente` par
+  formulaire, ajoute ceux que Meta ne liste plus mais qui ont des leads en
+  attente (« supprimé chez Meta »), et, **Meta muet** (application bloquée),
+  se replie sur les formulaires connus par le journal et ceux déjà réglés
+  (`avertissement`, en ambre) : sans ce repli, un lead en attente ne pourrait
+  jamais devenir une fiche. Bilans : clé `enAttente` (rattrapage — comptée
+  dans `restants`, sinon « Rafraîchir » bouclait —, fichier, relecture).
   · **Derniers leads reçus** (`GET /meta/journal`, 200, plus récents d'abord,
   avec la fiche trouvée par e-mail : nom, emplacement, close) ; filtres Tous ·
   **À rattacher** · À rappeler (sans e-mail) · Erreurs. **Présenté comme le

@@ -1886,7 +1886,8 @@ export default function App() {
     }
     void listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))
   }
-  const confirmClosure = async () => {
+  /** `sansMail` : « Arrêter sans e-mail » du premier écran — rien ne part, quoi que dise la case. */
+  const confirmClosure = async (opts?: { sansMail?: boolean }) => {
     const reason = s.closureReason.trim()
     if (!reason) return                       // motif requis
     const note = s.closureNote.trim()
@@ -1896,7 +1897,7 @@ export default function App() {
     // « abouti » n'affiche ni la case ni le modèle. Sans ce garde-fou, un
     // `stopMail` coché d'office (e-mail connu + SMTP branché) bloquait la
     // clôture sur « choisissez un modèle » — sans case à décocher.
-    const mailPossible = closureKind === 'stop' && !!c?.email
+    const mailPossible = closureKind === 'stop' && !!c?.email && !opts?.sansMail
     // « Prévenir le candidat » coché mais aucun modèle choisi : l'envoi était
     // abandonné en silence et le consultant croyait le message parti. On
     // contrôle AVANT d'arrêter le parcours, pour qu'il puisse corriger.
@@ -1927,7 +1928,7 @@ export default function App() {
     }).then(() => rafraichirFil(c.name))
     if (!send && c) showFlash(true, isSuccessClosure(reason)
       ? `Dossier de ${c.name} clôturé — parcours abouti.`
-      : `Parcours de ${c.name} arrêté — ${reason}. Il reste consultable (et réouvrable) depuis le Répertoire.`)
+      : `Parcours de ${c.name} arrêté — ${reason}. Aucun e-mail envoyé ; le dossier rejoint les « Arrêtés » (réouvrable).`)
     // Envoi automatique de l'e-mail d'information au candidat (template d'arrêt).
     if (send && c) {
       const res = await sendMessage({ prospect: c.name, direction: 'sortant', channel: 'email', to: c.email, subject: stopSubject, body: stopBody, tags: ['Arrêt parcours'], lang: langOf(c.lang) })
@@ -4792,15 +4793,22 @@ export default function App() {
                 </div>
               )}
             </div>
-            <div style={{ display: 'flex', gap: 10, padding: '18px 24px 22px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, padding: '18px 24px 22px' }}>
               <button onClick={() => closureStep === 'mail' ? setClosureStep('why') : set({ showClosure: false })} style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer' }}>{closureStep === 'mail' ? '‹ Retour' : 'Annuler'}</button>
               {/* Sans e-mail connu, il n'y a rien à préparer : on confirme
                   directement depuis le premier écran. */}
               {closureKind === 'stop' && arretMode === 'garder'
                 ? <button className="crm-cta" onClick={() => void confirmGarder()} disabled={!garderStatut} style={{ flex: 1, background: garderStatut ? ACCENT : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: garderStatut ? 'pointer' : 'default' }}>{garderQuand ? 'Enregistrer et poser le rappel' : 'Enregistrer'}</button>
                 : closureStep === 'why' && cd.email && closureKind === 'stop'
-                ? <button className="crm-cta" onClick={() => { suggestStopTemplate(s.closureReason); setClosureStep('mail') }} disabled={!s.closureReason.trim()} style={{ flex: 1, background: s.closureReason.trim() ? '#232220' : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default' }}>Continuer →</button>
-                : (() => { const bloque = !s.closureReason.trim() || (closureKind === 'stop' && stopMail && !!cd.email && (stopEnFrancais || stopTrad === 'encours')); return <button className="crm-cta" onClick={confirmClosure} disabled={bloque} title={stopEnFrancais ? `Le texte est encore en français : réécrivez-le en ${nomLangue(cd.lang)}` : undefined} style={{ flex: 1, background: !bloque ? (closureKind === 'abouti' ? '#1A6629' : '#9B2C2C') : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: !bloque ? 'pointer' : 'default', transition: 'filter .2s' }}>{closureKind === 'abouti' ? 'Clôturer le dossier' : stopMail && cd.email ? "Arrêter & envoyer l'e-mail" : "Arrêter sans prévenir"}</button> })()}
+                // Deux issues dès le premier écran (client, oct. 2026 : « la
+                // possibilité d'arrêter le parcours en n'envoyant pas de
+                // mail ») : arrêter tout de suite, sans rien envoyer, ou
+                // préparer l'e-mail au candidat.
+                ? <>
+                    <button onClick={() => void confirmClosure({ sansMail: true })} disabled={!s.closureReason.trim()} title="Le dossier est arrêté avec son motif et sa note ; le candidat ne reçoit rien." style={{ flex: '1 1 auto', border: '1px solid ' + (s.closureReason.trim() ? 'rgba(155,44,44,.45)' : 'rgba(35,34,32,.14)'), background: '#fff', color: s.closureReason.trim() ? '#9B2C2C' : '#B8B2A8', borderRadius: 999, padding: '12px 16px', fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', whiteSpace: 'nowrap' }}>Arrêter sans e-mail</button>
+                    <button className="crm-cta" onClick={() => { suggestStopTemplate(s.closureReason); setClosureStep('mail') }} disabled={!s.closureReason.trim()} style={{ flex: '1 1 auto', background: s.closureReason.trim() ? '#232220' : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: '12px 16px', fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', whiteSpace: 'nowrap' }}>E-mail au candidat →</button>
+                  </>
+                : (() => { const bloque = !s.closureReason.trim() || (closureKind === 'stop' && stopMail && !!cd.email && (stopEnFrancais || stopTrad === 'encours')); return <button className="crm-cta" onClick={() => void confirmClosure()} disabled={bloque} title={stopEnFrancais ? `Le texte est encore en français : réécrivez-le en ${nomLangue(cd.lang)}` : undefined} style={{ flex: 1, background: !bloque ? (closureKind === 'abouti' ? '#1A6629' : '#9B2C2C') : '#C7C1B6', color: '#fff', border: 'none', borderRadius: 999, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: !bloque ? 'pointer' : 'default', transition: 'filter .2s' }}>{closureKind === 'abouti' ? 'Clôturer le dossier' : stopMail && cd.email ? "Arrêter & envoyer l'e-mail" : "Arrêter sans e-mail"}</button> })()}
             </div>
           </div>
         </div>

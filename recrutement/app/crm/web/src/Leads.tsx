@@ -30,7 +30,7 @@
  * Paramètres → Intégrations : un réglage, un seul endroit.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { metaSync, metaJournalComplet, metaRelire, metaForms, metaFichier, metaDiagnostic, type MetaDiagnostic, lireFichierLeads, type MetaFichierBilan, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement, type MetaRelecture } from './api'
+import { metaSync, metaJournalComplet, metaRelire, metaAttente, type MetaAttenteBilan, metaForms, metaFichier, metaDiagnostic, type MetaDiagnostic, lireFichierLeads, type MetaFichierBilan, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement, type MetaRelecture } from './api'
 import { PENDING_ZONE, type Candidate } from './data'
 import { useTableCp, lieuDeVie, lieuDeVieTexte } from './cpBelgique'
 import SondeMeta from './SondeMeta'
@@ -68,6 +68,9 @@ const META_STATUT: Record<string, [string, string, string]> = {
   // Effacé à la demande de la personne (RGPD) : la ligne reste, vidée, pour
   // que le rattrapage ne la réimporte pas.
   efface: ['effacé (RGPD)', '#F1ECE4', '#8A847C'],
+  // Formulaire non validé (« Formulaires à valider ») : pas de fiche ; le lead
+  // attend, réponses gardées, et devient une fiche à la validation.
+  attente: ['en attente', '#FFF4E0', '#9A5B00'],
   recu: ['en cours', '#EEF3FA', '#2E5E8C'],
   encours: ['en cours', '#EEF3FA', '#2E5E8C'],
 }
@@ -156,7 +159,7 @@ const COL = { tel: 132, mail: 200, cp: 150, lieu: 140 }
 type Statut = 'langue' | 'nouveau' | 'perdu' | 'modifie' | 'valide'
 const STATUT_PILL: Record<Statut, [string, string, string, string]> = {
   langue: ['à valider', '#FFF4E0', '#9A5B00', 'Déclaré en anglais chez Meta : choisissez la langue sur la ligne.'],
-  nouveau: ['à valider', '#FFF4E0', '#9A5B00', "Rien d'enregistré : ses leads suivent la langue de Meta, sans emplacement."],
+  nouveau: ['à valider', '#FFF4E0', '#9A5B00', "Pas validé : ses leads ne deviennent pas des candidats — ils attendent au journal (« en attente ») jusqu'à sa validation."],
   perdu: ['à valider', '#FFF4E0', '#9A5B00', "Son emplacement n'est plus actif : choisissez-en un autre (ou « aucun ») puis validez."],
   modifie: ['modifié', '#F1ECE4', '#5C5950', 'Retouché depuis la dernière validation : pas encore enregistré.'],
   valide: ['✓ validé', '#E7F2EA', '#1A6629', 'Enregistré : ses prochains leads prennent ce réglage.'],
@@ -193,7 +196,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   /** Leads du journal (tous, pas seulement les 200 affichés) sans réponses gardées. */
   const [sansReponses, setSansReponses] = useState(0)
   /** null = pas encore choisi : « À rattacher » s'il n'est pas vide, sinon « Tous ». */
-  const [filtreChoisi, setFiltre] = useState<'tous' | 'rattacher' | 'rappeler' | 'erreurs' | null>(null)
+  const [filtreChoisi, setFiltre] = useState<'tous' | 'rattacher' | 'rappeler' | 'attente' | 'erreurs' | null>(null)
   /** Ligne dépliée (réponses + fiche). */
   const [deplie, setDeplie] = useState<string | null>(null)
   const rechargerJournal = () => { void metaJournalComplet().then((d) => { setJournal(d.leads); setSansReponses(d.sansReponses) }) }
@@ -217,14 +220,14 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   const recuperer = async () => {
     if (relit) return
     setBilanRelu(null)
-    const total: MetaRelecture = { ok: true, relus: 0, reponses: 0, crees: 0, existants: 0, sansEmail: 0, illisibles: 0, restants: 0, error: null }
+    const total: MetaRelecture = { ok: true, relus: 0, reponses: 0, crees: 0, existants: 0, sansEmail: 0, enAttente: 0, illisibles: 0, restants: 0, error: null }
     let avant = Infinity
     // Passages de 40 leads, enchaînés tant qu'il en reste et que ça avance.
     for (let tour = 0; tour < 25; tour++) {
       setRelit(`Lecture chez Meta… ${total.relus} lead${(total.relus ?? 0) > 1 ? 's' : ''} relu${(total.relus ?? 0) > 1 ? 's' : ''}`)
       const r = await metaRelire(!accuseRelu)
       if (!r.ok) { total.ok = false; total.error = r.error ?? 'échec'; break }
-      for (const k of ['relus', 'reponses', 'crees', 'existants', 'sansEmail', 'illisibles'] as const) total[k] = (total[k] ?? 0) + (r[k] ?? 0)
+      for (const k of ['relus', 'reponses', 'crees', 'existants', 'sansEmail', 'enAttente', 'illisibles'] as const) total[k] = (total[k] ?? 0) + (r[k] ?? 0)
       if (r.error && !total.error) total.error = r.error
       total.restants = r.restants ?? 0
       if (!total.restants || (r.relus ?? 0) === 0 || total.restants >= avant) break
@@ -243,6 +246,8 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   const [data, setData] = useState<{ forms: MetaForm[]; emplacements: MetaEmplacement[] } | null>(null)
   const [lecture, setLecture] = useState(false)
   const [erreurForms, setErreurForms] = useState<string | null>(null)
+  /** Meta muet : liste tirée du journal des leads (dit en ambre). */
+  const [avisForms, setAvisForms] = useState<string | null>(null)
   /** Réglage ENREGISTRÉ de chaque formulaire (null = jamais validé). */
   const [ref, setRef] = useState<Record<string, MetaFormCfg | null>>({})
   /** Ce que l'écran montre (suggestion comprise) — ce que « Valider » enverra. */
@@ -260,6 +265,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   // Section repliée d'office (demande client) : son en-tête dit seul s'il
   // reste des formulaires à valider ; le tableau des leads remonte d'autant.
   const [formsOuverts, setFormsOuverts] = useState(false)
+  const formsRef = useRef<HTMLDivElement>(null)
   const choixRef = useRef(choix); choixRef.current = choix
   const toucheRef = useRef(touche); toucheRef.current = touche
 
@@ -268,6 +274,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
     const r = await metaForms()
     setLecture(false)
     if (!r.ok) { setErreurForms(r.error); return }
+    setAvisForms(r.avertissement ?? null)
     const nRef: Record<string, MetaFormCfg | null> = {}
     const nChoix: Record<string, MetaFormCfg> = {}
     const nPerdu: Record<string, string | null> = {}
@@ -309,6 +316,35 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
     setChoix((c) => ({ ...c, [id]: { ...(c[id] ?? { lang: '', oppId: null }), ...p } }))
     setTouche((t) => new Set(t).add(id))
     setMsgForms(null)
+  }
+
+  /* ---------- Leads en attente d'un formulaire validé ---------- */
+  const [transforme, setTransforme] = useState<string | null>(null)
+  const [bilanAttente, setBilanAttente] = useState<MetaAttenteBilan | null>(null)
+  /** Les leads en attente des formulaires validés deviennent des fiches (passages de 40). */
+  const traiterAttente = async (ids: string[]) => {
+    if (transforme) return
+    setBilanAttente(null)
+    const total: MetaAttenteBilan = { ok: true, traites: 0, crees: 0, existants: 0, sansEmail: 0, erreurs: 0, restants: 0, error: null }
+    let avant = Infinity
+    for (let tour = 0; tour < 25; tour++) {
+      setTransforme(`Création des fiches des leads en attente… ${total.traites} traité${(total.traites ?? 0) > 1 ? 's' : ''}`)
+      const r = await metaAttente()
+      if (!r.ok) { total.ok = (total.traites ?? 0) > 0; total.error = r.error ?? 'échec'; break }
+      for (const k of ['traites', 'crees', 'existants', 'sansEmail', 'erreurs'] as const) total[k] = (total[k] ?? 0) + (r[k] ?? 0)
+      if (r.error && !total.error) total.error = r.error
+      total.accuse = r.accuse
+      total.restants = r.restants ?? 0
+      if (!total.restants || (r.traites ?? 0) === 0 || total.restants >= avant) break
+      avant = total.restants
+    }
+    setTransforme(null); setBilanAttente(total)
+    // Plus rien n'attend sur les formulaires validés : leurs compteurs tombent à 0.
+    if (total.ok && !total.restants) {
+      setData((d) => d && { ...d, forms: d.forms.map((f) => (ids.includes(f.id) || ref[f.id] ? { ...f, attente: 0 } : f)) })
+    }
+    rechargerJournal()
+    if ((total.crees ?? 0) + (total.existants ?? 0) > 0) onFichesChangees()
   }
 
   const valider = async (ids: string[]) => {
@@ -353,6 +389,9 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
         + (faits.length ? ` ${faits.length} autre${faits.length > 1 ? 's' : ''} formulaire${faits.length > 1 ? 's' : ''} validé${faits.length > 1 ? 's' : ''}.` : '') })
     } else if (warning) setMsgForms({ ok: false, text: warning })
     else setMsgForms({ ok: true, text: ids.length > 1 ? `${ids.length} formulaires validés — leurs prochains leads prennent ces réglages.` : `${nom(ids[0])} validé — ses prochains leads prennent ce réglage.` })
+    // Ses leads arrivés avant la validation attendent au journal : ils
+    // deviennent des fiches maintenant.
+    if (faits.some((id) => (data.forms.find((f) => f.id === id)?.attente ?? 0) > 0)) void traiterAttente(faits)
   }
 
   const lignes = useMemo(() => {
@@ -380,7 +419,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   // plus rien, ils n'entrent pas dans le compte.
   const actifsNonValides = data ? data.forms.filter((f) => !archive(f) && statuts[f.id] !== 'valide').length : 0
   const avertirNonValides = (geste: string) => actifsNonValides === 0 || window.confirm(
-    `${actifsNonValides} ${pl(actifsNonValides, 'formulaire actif n’est pas validé', 'formulaires actifs ne sont pas validés')} : les leads ${geste} maintenant prendront la langue déclarée chez Meta et n'auront pas l'emplacement de leur formulaire.\n\nContinuer quand même ?`)
+    `${actifsNonValides} ${pl(actifsNonValides, 'formulaire actif n’est pas validé', 'formulaires actifs ne sont pas validés')} : ${pl(actifsNonValides, 'ses', 'leurs')} leads ${geste} maintenant ne deviendront pas des candidats — ils resteront « en attente » au journal jusqu'à la validation.\n\nContinuer quand même ?`)
 
   /* ---------- Récupérer tous mes leads chez Meta ---------- */
   // Silencieux par défaut (décision client) : des leads vieux de plusieurs
@@ -394,7 +433,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   // quand un passage rapporte du NOUVEAU (fiches, sans e-mail, erreurs) ou
   // qu'il reste quelque chose à voir — « rien de nouveau » la laisse fermée.
   const [recupOuvert, setRecupOuvert] = useState(false)
-  const nouveauxImport = (b: MetaBilan | null) => b ? (b.crees ?? 0) + (b.existants ?? 0) + (b.sansEmail ?? 0) + (b.erreurs ?? 0) : 0
+  const nouveauxImport = (b: MetaBilan | null) => b ? (b.crees ?? 0) + (b.existants ?? 0) + (b.sansEmail ?? 0) + (b.enAttente ?? 0) + (b.erreurs ?? 0) : 0
   /**
    * Tout ce que Meta garde (90 jours), de tous les formulaires, en
    * enchaînant les passages (150 fiches chacun) jusqu'à ce qu'il ne reste
@@ -404,7 +443,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   const toutRecuperer = async () => {
     if (importe || !avertirNonValides('importés')) return
     setBilanImport(null)
-    const total: MetaBilan = { ok: true, formulaires: 0, vus: 0, crees: 0, existants: 0, sansEmail: 0, deja: 0, erreurs: 0, restants: 0, error: null, silencieux: !prevenir }
+    const total: MetaBilan = { ok: true, formulaires: 0, vus: 0, crees: 0, existants: 0, sansEmail: 0, enAttente: 0, deja: 0, erreurs: 0, restants: 0, error: null, silencieux: !prevenir }
     let avant = Infinity
     for (let tour = 0; tour < 15; tour++) {
       setImporte(`Lecture chez Meta… ${total.crees} fiche${(total.crees ?? 0) > 1 ? 's' : ''} créée${(total.crees ?? 0) > 1 ? 's' : ''} jusqu'ici`)
@@ -412,7 +451,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
       if (r.settings && r.settings.metaVerifyToken !== undefined) onSettings(r.settings)
       if (!r.ok) { total.ok = total.crees! > 0; total.error = r.error ?? 'échec'; break }
       total.formulaires = r.formulaires; total.vus = r.vus
-      for (const k of ['crees', 'existants', 'sansEmail', 'erreurs'] as const) total[k] = (total[k] ?? 0) + (r[k] ?? 0)
+      for (const k of ['crees', 'existants', 'sansEmail', 'enAttente', 'erreurs'] as const) total[k] = (total[k] ?? 0) + (r[k] ?? 0)
       if (r.error && !total.error) total.error = r.error
       total.restants = r.restants ?? 0
       // `deja` : au dernier passage, tout ce qui était déjà là.
@@ -447,12 +486,12 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   }
   const importerFichier = async () => {
     if (!fichier || enCoursFichier) return
-    const total: MetaFichierBilan = { ok: true, lus: 0, crees: 0, existants: 0, sansEmail: 0, deja: 0, erreurs: 0, sansId: 0, error: null }
+    const total: MetaFichierBilan = { ok: true, lus: 0, crees: 0, existants: 0, sansEmail: 0, enAttente: 0, deja: 0, erreurs: 0, sansId: 0, error: null }
     for (let i = 0; i < fichier.lignes.length; i += 100) {
       setEnCoursFichier(`Import… ${i} / ${fichier.lignes.length}`)
       const r = await metaFichier(fichier.lignes.slice(i, i + 100), !prevenir)
       if (!r.ok) { total.ok = (total.lus ?? 0) > 0; total.error = r.error ?? 'échec'; break }
-      for (const k of ['lus', 'crees', 'existants', 'sansEmail', 'deja', 'erreurs', 'sansId'] as const) total[k] = (total[k] ?? 0) + (r[k] ?? 0)
+      for (const k of ['lus', 'crees', 'existants', 'sansEmail', 'enAttente', 'deja', 'erreurs', 'sansId'] as const) total[k] = (total[k] ?? 0) + (r[k] ?? 0)
     }
     setEnCoursFichier(null); setBilanFichier(total)
     rechargerJournal(); onFichesChangees()
@@ -494,8 +533,10 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   const nRattacher = tous.filter(aRattacher).length
   const nRappeler = tous.filter((l) => l.status === 'sans_email').length
   const nErreurs = tous.filter((l) => l.status === 'erreur').length
+  const nAttente = tous.filter((l) => l.status === 'attente').length
   const filtre = filtreChoisi ?? (nRattacher > 0 ? 'rattacher' : 'tous')
-  const affiches = filtre === 'rattacher' ? tous.filter(aRattacher) : filtre === 'rappeler' ? tous.filter((l) => l.status === 'sans_email') : filtre === 'erreurs' ? tous.filter((l) => l.status === 'erreur') : tous
+  const affiches = filtre === 'rattacher' ? tous.filter(aRattacher) : filtre === 'rappeler' ? tous.filter((l) => l.status === 'sans_email')
+    : filtre === 'attente' ? tous.filter((l) => l.status === 'attente') : filtre === 'erreurs' ? tous.filter((l) => l.status === 'erreur') : tous
   const lieuDe = (id: number | null | undefined) => (id == null ? null : lieux.find((o) => o.id === id) ?? null)
   /** Les leads affichés, par campagne (à défaut par formulaire), comme le
    *  tableau monday.com du client ; les groupes dans l'ordre de leur lead le
@@ -567,6 +608,9 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           <option value="">— aucun —</option>
           {data!.emplacements.map((o) => <option key={o.id} value={o.id} disabled={inactifs.has(o.id)}>{o.label}{inactifs.has(o.id) ? ' (plus actif)' : ''}</option>)}
         </select>
+        {(f.attente ?? 0) > 0
+          ? <span title={`${f.attente} ${pl(f.attente!, 'lead arrivé', 'leads arrivés')} sans être ${pl(f.attente!, 'devenu candidat', 'devenus candidats')} : ${ref[f.id] ? 'création des fiches en cours' : 'ils le deviennent à la validation'}`} style={pill(96, '#FFF4E0', '#9A5B00')}>⏸ {f.attente} en attente</span>
+          : <span style={vide(96)} />}
         <span title={aide} style={pill(92, bg, fg)}>{txt}</span>
         <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right' }}>
           {st !== 'valide' && (
@@ -620,6 +664,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
         : l.fiche ? <>Sa fiche n'est pas encore chargée dans cet onglet — <button type="button" style={lien} onClick={() => { rechargerJournal(); onFichesChangees() }}>Actualiser</button>.</>
         : l.status === 'sans_email' ? 'Pas de fiche : sans adresse e-mail.'
         : l.status === 'erreur' || l.status === 'recu' || l.status === 'encours' ? 'Pas encore de fiche : relu au prochain rattrapage.'
+        : l.status === 'attente' ? 'Pas de fiche : son formulaire n’est pas validé.'
         : 'Aucune fiche pour cette adresse.'
       corps = <div style={{ fontSize: '12.5px', color: '#8A847C', lineHeight: 1.5 }}>{pourquoi}</div>
     }
@@ -672,6 +717,12 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           {(l.status === 'erreur' || l.status === 'sans_email') && l.error && (
             <div style={{ fontSize: '12px', color: '#9B2C2C', lineHeight: 1.5, marginBottom: 10 }}>{l.error}</div>
           )}
+          {l.status === 'attente' && (
+            <div style={{ fontSize: '12px', color: '#9A5B00', lineHeight: 1.5, marginBottom: 10 }}>
+              {l.error || 'Formulaire non validé : pas de fiche.'}{' '}
+              <button type="button" style={{ ...lien, color: '#9A5B00' }} onClick={() => { setFormsOuverts(true); formsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>Formulaires à valider ↑</button>
+            </div>
+          )}
           <div style={{ ...groupe, marginBottom: 6 }}>Ses réponses</div>
           {corps}
         </div>
@@ -721,7 +772,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
 
       {/* ---------- Formulaires à valider ---------- */}
       {configure && (
-        <div style={card}>
+        <div ref={formsRef} style={card}>
           <button type="button" aria-expanded={formsOuverts} onClick={() => setFormsOuverts((o) => !o)}
             title="Chaque lead prend la langue et l'emplacement de son formulaire ; sa réponse à « Quel emplacement ? » l'emporte toujours. Rien n'est retenu avant « Valider »."
             style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
@@ -734,6 +785,11 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
               return n > 0
                 ? <span style={pill(120, STATUT_PILL.nouveau[1], STATUT_PILL.nouveau[2])}>{n} à valider</span>
                 : <span style={pill(120, STATUT_PILL.valide[1], STATUT_PILL.valide[2])}>✓ {data.forms.length ? 'tous validés' : 'aucun'}</span>
+            })()}
+            {/* Leads qui attendent la validation de leur formulaire — lisible section fermée. */}
+            {(() => {
+              const n = (data?.forms ?? []).reduce((t, f) => t + (f.attente ?? 0), 0)
+              return n > 0 ? <span title="Arrivés par un formulaire non validé : pas de fiche tant qu'il ne l'est pas." style={pill(150, '#FFF4E0', '#9A5B00')}>⏸ {n} {pl(n, 'lead en attente', 'leads en attente')}</span> : null
             })()}
           </button>
           {formsOuverts && (<>
@@ -748,6 +804,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             </div>
           </div>
           {erreurForms && <div style={{ fontSize: '12.5px', color: '#9B2C2C', lineHeight: 1.5, marginTop: 10 }}>Lecture impossible : {erreurForms}</div>}
+          {avisForms && !erreurForms && <div style={{ fontSize: '12px', color: '#B4690E', lineHeight: 1.5, marginTop: 10 }}>⚠ {avisForms}</div>}
           {!data && !erreurForms && <div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 10 }}>Lecture des formulaires chez Meta…</div>}
           {langueAChoisir > 0 && (
             <div style={{ fontSize: '12px', color: '#B4690E', lineHeight: 1.5, marginTop: 10 }}>
@@ -755,6 +812,14 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             </div>
           )}
           {msgForms && <div style={{ fontSize: '12.5px', fontWeight: 500, color: msgForms.ok ? '#1A6629' : '#9B2C2C', marginTop: 10 }}>{msgForms.ok ? '✓ ' : '⚠ '}{msgForms.text}</div>}
+          {transforme && <div style={{ fontSize: '12.5px', color: '#5C5950', marginTop: 6 }}>{transforme}</div>}
+          {bilanAttente && !transforme && (
+            <div style={{ fontSize: '12.5px', color: bilanAttente.ok && !bilanAttente.error ? (bilanAttente.restants ? '#B4690E' : '#1A6629') : '#9B2C2C', lineHeight: 1.55, marginTop: 6 }}>
+              {bilanAttente.ok
+                ? <>✓ Leads en attente : <b>{bilanAttente.crees} {pl(bilanAttente.crees ?? 0, 'fiche créée', 'fiches créées')}</b>{bilanAttente.existants ? <>, {bilanAttente.existants} déjà {pl(bilanAttente.existants, 'suivi', 'suivis')} (note ajoutée)</> : null}{bilanAttente.sansEmail ? <>, <b>{bilanAttente.sansEmail} sans e-mail</b> (filtre « À rappeler »)</> : null}{bilanAttente.erreurs ? <>, <b>{bilanAttente.erreurs} en erreur</b>{bilanAttente.error ? ` (${bilanAttente.error})` : ''}</> : null}{bilanAttente.restants ? <>, {bilanAttente.restants} restent — repris par le serveur dans les 5 minutes</> : null}{bilanAttente.accuse ? <> — accusé envoyé à ceux de moins de 3 jours</> : <> — aucun e-mail n'est parti</>}.</>
+                : <>Fiches non créées : {bilanAttente.error} — le serveur réessaie toutes les 5 minutes.</>}
+            </div>
+          )}
           {data && lignes && (data.forms.length === 0 ? <div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 10 }}>Aucun formulaire sur la Page pour l'instant.</div> : (
             <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
               {lignes.aValider.length > 0 && (
@@ -827,7 +892,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           {bilanImport && !importe && (
             <div style={{ marginTop: 10, fontSize: '12.5px', color: bilanImport.ok && !bilanImport.error ? (bilanImport.restants ? '#B4690E' : '#1A6629') : '#9B2C2C', lineHeight: 1.55 }}>
               {bilanImport.ok
-                ? <>✓ {bilanImport.formulaires} formulaire{(bilanImport.formulaires ?? 0) > 1 ? 's' : ''} lu{(bilanImport.formulaires ?? 0) > 1 ? 's' : ''}, {bilanImport.vus} lead{(bilanImport.vus ?? 0) > 1 ? 's' : ''} chez Meta : <b>{bilanImport.crees} fiche{(bilanImport.crees ?? 0) > 1 ? 's' : ''} créée{(bilanImport.crees ?? 0) > 1 ? 's' : ''}</b>{bilanImport.existants ? <>, {bilanImport.existants} déjà suivi{bilanImport.existants > 1 ? 's' : ''} (note ajoutée)</> : null}{bilanImport.deja ? <>, {bilanImport.deja} déjà dans le CRM</> : null}{bilanImport.sansEmail ? <>, <b>{bilanImport.sansEmail} sans e-mail</b> (filtre « À rappeler »)</> : null}{bilanImport.erreurs ? <>, <b>{bilanImport.erreurs} en erreur</b> (filtre « Erreurs »)</> : null}{bilanImport.restants ? <>, <b>{bilanImport.restants} pas encore traité{bilanImport.restants > 1 ? 's' : ''}</b> — relancez</> : null}{bilanImport.silencieux ? <> — aucun e-mail n'est parti</> : null}.{bilanImport.error ? <> — {bilanImport.error}</> : null}</>
+                ? <>✓ {bilanImport.formulaires} formulaire{(bilanImport.formulaires ?? 0) > 1 ? 's' : ''} lu{(bilanImport.formulaires ?? 0) > 1 ? 's' : ''}, {bilanImport.vus} lead{(bilanImport.vus ?? 0) > 1 ? 's' : ''} chez Meta : <b>{bilanImport.crees} fiche{(bilanImport.crees ?? 0) > 1 ? 's' : ''} créée{(bilanImport.crees ?? 0) > 1 ? 's' : ''}</b>{bilanImport.existants ? <>, {bilanImport.existants} déjà suivi{bilanImport.existants > 1 ? 's' : ''} (note ajoutée)</> : null}{bilanImport.deja ? <>, {bilanImport.deja} déjà dans le CRM</> : null}{bilanImport.sansEmail ? <>, <b>{bilanImport.sansEmail} sans e-mail</b> (filtre « À rappeler »)</> : null}{bilanImport.enAttente ? <>, <b>{bilanImport.enAttente} en attente</b> (formulaire non validé, filtre « En attente »)</> : null}{bilanImport.erreurs ? <>, <b>{bilanImport.erreurs} en erreur</b> (filtre « Erreurs »)</> : null}{bilanImport.restants ? <>, <b>{bilanImport.restants} pas encore traité{bilanImport.restants > 1 ? 's' : ''}</b> — relancez</> : null}{bilanImport.silencieux ? <> — aucun e-mail n'est parti</> : null}.{bilanImport.error ? <> — {bilanImport.error}</> : null}</>
                 : <>Récupération impossible : {bilanImport.error}</>}
             </div>
           )}
@@ -850,7 +915,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             {bilanFichier && (
               <div style={{ marginTop: 8, fontSize: '12.5px', color: bilanFichier.ok ? '#1A6629' : '#9B2C2C', lineHeight: 1.55 }}>
                 {bilanFichier.ok
-                  ? <>✓ {bilanFichier.lus} lead{(bilanFichier.lus ?? 0) > 1 ? 's' : ''} lu{(bilanFichier.lus ?? 0) > 1 ? 's' : ''} : <b>{bilanFichier.crees} fiche{(bilanFichier.crees ?? 0) > 1 ? 's' : ''} créée{(bilanFichier.crees ?? 0) > 1 ? 's' : ''}</b>{bilanFichier.existants ? <>, {bilanFichier.existants} déjà suivi{bilanFichier.existants > 1 ? 's' : ''}</> : null}{bilanFichier.deja ? <>, {bilanFichier.deja} déjà dans le CRM</> : null}{bilanFichier.sansEmail ? <>, <b>{bilanFichier.sansEmail} sans e-mail</b></> : null}{bilanFichier.erreurs ? <>, <b>{bilanFichier.erreurs} en erreur</b></> : null}{bilanFichier.sansId ? <>, {bilanFichier.sansId} ligne{bilanFichier.sansId > 1 ? 's' : ''} sans n° de lead (ignorée{bilanFichier.sansId > 1 ? 's' : ''})</> : null}{prevenir ? null : <> — aucun e-mail n'est parti</>}.{bilanFichier.error ? <> — interrompu : {bilanFichier.error}</> : null}</>
+                  ? <>✓ {bilanFichier.lus} lead{(bilanFichier.lus ?? 0) > 1 ? 's' : ''} lu{(bilanFichier.lus ?? 0) > 1 ? 's' : ''} : <b>{bilanFichier.crees} fiche{(bilanFichier.crees ?? 0) > 1 ? 's' : ''} créée{(bilanFichier.crees ?? 0) > 1 ? 's' : ''}</b>{bilanFichier.existants ? <>, {bilanFichier.existants} déjà suivi{bilanFichier.existants > 1 ? 's' : ''}</> : null}{bilanFichier.deja ? <>, {bilanFichier.deja} déjà dans le CRM</> : null}{bilanFichier.sansEmail ? <>, <b>{bilanFichier.sansEmail} sans e-mail</b></> : null}{bilanFichier.enAttente ? <>, <b>{bilanFichier.enAttente} en attente</b> (formulaire non validé)</> : null}{bilanFichier.erreurs ? <>, <b>{bilanFichier.erreurs} en erreur</b></> : null}{bilanFichier.sansId ? <>, {bilanFichier.sansId} ligne{bilanFichier.sansId > 1 ? 's' : ''} sans n° de lead (ignorée{bilanFichier.sansId > 1 ? 's' : ''})</> : null}{prevenir ? null : <> — aucun e-mail n'est parti</>}.{bilanFichier.error ? <> — interrompu : {bilanFichier.error}</> : null}</>
                   : <>Import impossible : {bilanFichier.error}</>}
               </div>
             )}
@@ -932,6 +997,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
                   {bilanRelu.crees ? <> · <b>{bilanRelu.crees} {pl(bilanRelu.crees, 'fiche créée', 'fiches créées')}</b> (e-mail retrouvé{accuseRelu ? '' : ', aucun e-mail envoyé'})</> : null}
                   {bilanRelu.existants ? <> · {bilanRelu.existants} déjà {pl(bilanRelu.existants, 'suivi', 'suivis')} (note ajoutée)</> : null}
                   {bilanRelu.sansEmail ? <> · {bilanRelu.sansEmail} toujours sans e-mail (à rappeler)</> : null}
+                  {bilanRelu.enAttente ? <> · {bilanRelu.enAttente} en attente (formulaire non validé)</> : null}
                   {bilanRelu.illisibles ? <span style={{ color: '#B4690E' }}> · {bilanRelu.illisibles} illisible{bilanRelu.illisibles > 1 ? 's' : ''} chez Meta{bilanRelu.error ? ` (${bilanRelu.error})` : ''}</span> : null}
                   {!bilanRelu.fini ? <span style={{ color: '#B4690E' }}> · {bilanRelu.restants} restent : relancez</span> : null}
                 </> : <>Récupération impossible : {bilanRelu.error}</>}
@@ -944,12 +1010,13 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             ['tous', 'Tous', tous.length, 'Tous les leads du journal.'],
             ['rattacher', 'À rattacher', nRattacher, "Fiches ouvertes sans emplacement : dépliez la ligne, puis « Compléter la fiche » — le formulaire est prérempli avec ses réponses."],
             ['rappeler', 'À rappeler — sans e-mail', nRappeler, "Pas d'adresse valide, donc pas de fiche : le téléphone est le seul moyen de les joindre."],
+            ['attente', 'En attente — formulaire non validé', nAttente, "Arrivés par un formulaire non validé : pas de fiche. Validez le formulaire (« Formulaires à valider ») pour qu'ils deviennent des candidats."],
             ['erreurs', 'Erreurs', nErreurs, 'Retentés au prochain rattrapage ; la raison est sur la ligne.'],
-          ] as const).map(([k, lbl, n, aide]) => (
+          ] as const).filter(([k, , n]) => k !== 'attente' || n > 0 || filtre === 'attente').map(([k, lbl, n, aide]) => (
             <button key={k} onClick={() => setFiltre(k)} title={aide}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (filtre === k ? ACCENT : 'rgba(35,34,32,.16)'), background: filtre === k ? ACCENT : '#fff', color: filtre === k ? '#fff' : '#5C5950', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
               {lbl}
-              <span style={{ fontSize: '11px', fontWeight: 700, background: filtre === k ? 'rgba(255,255,255,.22)' : k === 'rattacher' && n > 0 ? '#FFF4E0' : k !== 'tous' && n > 0 ? '#FBEEEF' : '#F1ECE4', color: filtre === k ? '#fff' : k === 'rattacher' && n > 0 ? '#9A5B00' : k !== 'tous' && n > 0 ? '#9B2C2C' : '#8A847C', borderRadius: 999, padding: '1px 7px' }}>{n}</span>
+              <span style={{ fontSize: '11px', fontWeight: 700, background: filtre === k ? 'rgba(255,255,255,.22)' : (k === 'rattacher' || k === 'attente') && n > 0 ? '#FFF4E0' : k !== 'tous' && n > 0 ? '#FBEEEF' : '#F1ECE4', color: filtre === k ? '#fff' : (k === 'rattacher' || k === 'attente') && n > 0 ? '#9A5B00' : k !== 'tous' && n > 0 ? '#9B2C2C' : '#8A847C', borderRadius: 999, padding: '1px 7px' }}>{n}</span>
             </button>
           ))}
         </div>

@@ -339,3 +339,25 @@ try {
             $r['action'], mb_substr((string) $r['entity_ref'], 0, 30));
     }
 } catch (Throwable $e) { echo '  (journal indisponible : ' . $e->getMessage() . ")\n"; }
+
+echo "\n— Leads Meta : formulaires validés et leads en attente (sans donnée personnelle) —\n";
+try {
+    $s = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
+    $s->execute(['meta_forms']);
+    $forms = json_decode((string) $s->fetchColumn(), true);
+    $forms = is_array($forms) ? $forms : [];
+    printf("  formulaires validés (meta_forms) : %d\n", count($forms));
+    if ($pdo->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) {
+        foreach ($pdo->query("SELECT status, COUNT(*) AS n FROM fl_meta_leads GROUP BY status ORDER BY n DESC") as $r) {
+            printf("  journal — %-12s : %d\n", $r['status'], $r['n']);
+        }
+        // Par formulaire : validé ou non, leads reçus, en attente, dernier lead.
+        foreach ($pdo->query("SELECT form_id, MAX(form_name) AS nom, COUNT(*) AS n, SUM(status = 'attente') AS att,
+                                     MAX(COALESCE(created_time, received_at)) AS der
+                                FROM fl_meta_leads WHERE form_id IS NOT NULL AND form_id <> ''
+                               GROUP BY form_id ORDER BY der DESC LIMIT 30") as $r) {
+            printf("  %-18s %-10s %4d lead(s), %3d en attente, dernier %s — %s\n", $r['form_id'],
+                isset($forms[(string) $r['form_id']]) ? 'validé' : 'NON validé', $r['n'], (int) $r['att'], $r['der'], mb_substr((string) $r['nom'], 0, 50));
+        }
+    } else echo "  (journal des leads absent)\n";
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }

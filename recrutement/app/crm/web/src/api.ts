@@ -2065,6 +2065,8 @@ export async function metaConnect(): Promise<{ ok: boolean; etapes: MetaEtape[];
 }
 export type MetaBilan = {
   ok: boolean; error?: string | null; formulaires?: number; vus?: number; crees?: number; existants?: number; deja?: number; erreurs?: number; sansEmail?: number
+  /** Leads d'un formulaire non validé : gardés au journal, sans fiche. */
+  enAttente?: number
   /** Import silencieux : fiches créées sans accusé au candidat ni alerte à l'équipe. */
   silencieux?: boolean
   /** Leads vus mais pas examinés (plafond de 150 fiches par passage) : à relancer. */
@@ -2129,21 +2131,23 @@ export type MetaForm = {
   oppPerdu?: string | null
   /** Emplacement que le nom du formulaire désigne (ville en mot entier), s'il n'y en a qu'un. */
   suggestion: { oppId: number; label: string } | null
+  /** Leads arrivés pendant qu'il n'était pas validé : au journal, sans fiche. */
+  attente?: number
 }
 /** Emplacement proposable à un formulaire (non archivé), libellé « Ville — lieu ». */
 export type MetaEmplacement = { id: number; label: string; city: string; status: string; kind: string; onLanding: boolean }
 /** Formulaires de la Page lus chez Meta + emplacements proposables, en un appel. */
-export async function metaForms(): Promise<{ ok: true; forms: MetaForm[]; emplacements: MetaEmplacement[] } | { ok: false; error: string }> {
+export async function metaForms(): Promise<{ ok: true; forms: MetaForm[]; emplacements: MetaEmplacement[]; avertissement?: string | null } | { ok: false; error: string }> {
   try {
     const r = await apiFetch('/meta/forms')
     const d = await r.json().catch(() => null)
-    if (d?.ok === true && Array.isArray(d.forms)) return { ok: true, forms: d.forms, emplacements: Array.isArray(d.emplacements) ? d.emplacements : [] }
+    if (d?.ok === true && Array.isArray(d.forms)) return { ok: true, forms: d.forms, emplacements: Array.isArray(d.emplacements) ? d.emplacements : [], avertissement: d.avertissement ?? null }
     return { ok: false, error: String(d?.error || 'Réponse inattendue du serveur.') }
   } catch { return { ok: false, error: 'Serveur injoignable.' } }
 }
 export type MetaLeadLog = {
   /** `sans_email` : terminal — pas d'adresse valide, jamais de fiche ni de nouvel essai. */
-  id: string; status: 'recu' | 'encours' | 'ok' | 'existant' | 'erreur' | 'sans_email' | string; via: string
+  id: string; status: 'recu' | 'encours' | 'ok' | 'existant' | 'erreur' | 'sans_email' | 'attente' | string; via: string
   form: string; campaign: string; ad: string; platform: string; name: string; email: string; error: string
   /** Téléphone lu sur le lead : le seul moyen de joindre un lead sans e-mail. */
   phone?: string
@@ -2172,7 +2176,7 @@ export async function metaJournalComplet(): Promise<{ leads: MetaLeadLog[]; sans
 /** Bilan d'un passage de « Récupérer e-mails et réponses » (40 leads au plus). */
 export type MetaRelecture = {
   ok: boolean; error?: string | null
-  relus?: number; reponses?: number; crees?: number; existants?: number; sansEmail?: number; illisibles?: number; restants?: number
+  relus?: number; reponses?: number; crees?: number; existants?: number; sansEmail?: number; enAttente?: number; illisibles?: number; restants?: number
 }
 export async function metaRelire(silencieux: boolean): Promise<MetaRelecture> {
   try {
@@ -2211,7 +2215,21 @@ export async function metaLierLead(leadId: string, email: string): Promise<boole
 /* --- Fichier de leads exporté de Meta (plus de 90 jours) ------------------- */
 export type MetaFichierBilan = {
   ok: boolean; error?: string | null
-  lus?: number; crees?: number; existants?: number; sansEmail?: number; deja?: number; erreurs?: number; sansId?: number
+  lus?: number; crees?: number; existants?: number; sansEmail?: number; enAttente?: number; deja?: number; erreurs?: number; sansId?: number
+}
+/** Leads en attente des formulaires validés, transformés en fiches (40 par passage). */
+export type MetaAttenteBilan = {
+  ok: boolean; error?: string | null
+  traites?: number; crees?: number; existants?: number; sansEmail?: number; erreurs?: number; restants?: number
+  /** Accusé envoyé aux leads de moins de trois jours (rattrapage horaire démarré). */
+  accuse?: boolean
+}
+export async function metaAttente(): Promise<MetaAttenteBilan> {
+  try {
+    const r = await apiFetch('/meta/attente', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    const d = await r.json().catch(() => null)
+    return d && typeof d.ok === 'boolean' ? d : { ok: false, error: `Réponse illisible (HTTP ${r.status}).` }
+  } catch { return { ok: false, error: 'Connexion impossible.' } }
 }
 /** Lignes du fichier (en-tête → valeur), 500 au plus par appel. */
 export async function metaFichier(lignes: Record<string, string>[], silencieux: boolean): Promise<MetaFichierBilan> {
