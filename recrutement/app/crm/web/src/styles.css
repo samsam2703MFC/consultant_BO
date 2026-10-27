@@ -393,6 +393,8 @@ button, input, select, textarea { font-family: inherit; }
 .crm-vit:hover { background: #FBF9F5; }
 .crm-vit-on, .crm-vit-on:hover { background: #F6EEEE; box-shadow: inset 3px 0 0 #8D1D2C; }
 .crm-vsep { padding: 6px 14px; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #8A847C; background: #F6F3EE; border-bottom: 1px solid rgba(35,34,32,.07); display: flex; gap: 8px; align-items: center; }
+.crm-vsep-btn { width: 100%; border: none; border-bottom: 1px solid rgba(35,34,32,.07); font-family: inherit; cursor: pointer; text-align: left; }
+.crm-vsep-btn:hover { color: #8D1D2C; background: #F1ECE4; }
 .crm-vretour { display: none; }
 /* Sous 1000 px : le menu redevient une barre en haut (entrées sur une ligne
    qui défile), la liste prend toute la largeur ; la fiche s'ouvre en modale

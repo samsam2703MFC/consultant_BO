@@ -45,7 +45,7 @@ import ApercuAccuse from './ApercuAccuse'
 import PremierMailGroupe from './PremierMailGroupe'
 import Visionneuse, { ongletValide, type PieceVue } from './Visionneuse'
 import { NavLaterale, type EntreeNav } from './Navigation'
-import { VueCandidats, VueEnsemble, type FormsLieu, type LigneCand, type Portee, type ResumeLieu } from './VueCandidats'
+import { VueCandidats, VueEnsemble, type FormsLieu, type LigneCand, type Portee } from './VueCandidats'
 import { VueLieux, type LieuVue } from './VueLieux'
 import { VueEtape, type DossierEtape } from './VueEtape'
 import { VueNouveaux } from './VueNouveaux'
@@ -2276,18 +2276,6 @@ export default function App() {
     return [...m.values()].sort((a, b) => Number(a.k === SANS_LIEU) - Number(b.k === SANS_LIEU) || a.label.localeCompare(b.label, 'fr'))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.candidates, s.opportunities, motifs, portee, filtreMail, prochainRappel, lieuFiltre])
-  /** L'entonnoir : dossiers OUVERTS par étape, et combien attendent un geste. */
-  const parEtape = useMemo(() => {
-    const t = s.stages.map(() => ({ n: 0, aFaire: 0 }))
-    s.candidates.forEach((c, i) => {
-      if (c.closed || c.autoArchived) return
-      const e = t[clamp(c.stageIdx, s.stages.length)]
-      if (!e) return
-      e.n++
-      if (motifs[i] != null) e.aFaire++
-    })
-    return t
-  }, [s.candidates, s.stages, motifs])
   /** Les lieux : chaque emplacement actif (même sans candidat — il est à
    *  développer), chaque libellé saisi, « Sans lieu », puis les attribués.
    *  Même clé que partout (`lieuDe`). Classés par leur candidat le plus avancé. */
@@ -3063,10 +3051,6 @@ export default function App() {
             const dansLeLieu = (c: Candidate) => !lieuFiltre || lieuDe(c).k === lieuFiltre
             const rien = s.candidates.filter((c) => dansLeLieu(c) && rienRecu(c))
             const revenus = s.candidates.filter((c) => dansLeLieu(c) && mailRevenu(c)).length
-            // « Commencer ici » : toute la file « À traiter », dans son ordre, tous lieux confondus.
-            const urgents = s.candidates.map((c, idx) => ({ c, idx, motif: motifs[idx] ?? null })).filter((l) => l.motif != null).sort(ordreUrgence)
-            const resume: ResumeLieu[] = lieuxVue.filter((l) => !l.opp?.archived && (l.ouverts.length || l.opp))
-              .map((l) => ({ k: l.k, label: l.label, n: l.ouverts.length, meilleur: l.ouverts.length ? clamp(l.ouverts[0].c.stageIdx, s.stages.length) : null, aFaire: l.aFaire }))
             // Qui a rempli un questionnaire, par lieu (dossiers ouverts, même clé `lieuDe`).
             const formsLieux: FormsLieu[] = lieuxVue.filter((l) => l.ouverts.length).map((l) => ({
               k: l.k, label: l.label,
@@ -3137,16 +3121,9 @@ export default function App() {
                       onReglages={() => allerReglages('etapes')} />
                   )
                 })() : (
-                  <VueEnsemble stages={s.stages} phases={phases} parEtape={parEtape} lieux={resume}
+                  <VueEnsemble stages={s.stages} phases={phases}
                     formsLieux={formsLieux} onFiltrerLieu={(k) => { setEtapeFiltre(null); setLieuFiltre(k) }}
-                    onReponses={(i, fid) => { const c = s.candidates[i]; if (!c) return; ouvrirParcours(i); void openAnswers(c.name, c.email ?? '', fid) }}
-                    urgents={urgents.slice(0, 5).map((l) => ({ idx: l.idx, nom: l.c.name, lieu: lieuCourt(l.c) }))}
-                    totalUrgents={urgents.length}
-                    onOuvrir={(i) => ouvrirParcours(i)}
-                    onVoirUrgents={() => setPortee('atraiter')}
-                    onEtape={(i) => { setPortee('tous'); setEtapeFiltre(i) }}
-                    onLieu={(k) => { setLieuSel(k); setLieuDetailMobile(true); aller('lieux') }}
-                    onTousLieux={() => aller('lieux')} />
+                    onReponses={(i, fid) => { const c = s.candidates[i]; if (!c) return; ouvrirParcours(i); void openAnswers(c.name, c.email ?? '', fid) }} />
                 )}
               />
             )

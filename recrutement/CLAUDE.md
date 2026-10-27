@@ -427,7 +427,12 @@
   `#candidat=…&form=` ; questionnaire choisi, sinon le dernier rempli), le nom
   du lieu filtre la liste. `openAnswers` ne reprend les réponses déjà chargées
   que si elles sont celles de CE candidat (même formulaire, autre fiche). Les lieux à 0 % tiennent sur une
-  ligne dessous. « Commencer ici », l'entonnoir et les localisations suivent.
+  ligne dessous. **C'est tout le contenu de la vue d'ensemble** (client, oct.
+  2026 : « retire Commencer ici, Où en sont les N dossiers ouverts et
+  Localisations · le plus avancé d'abord ») — ne pas les remettre : « À
+  traiter » est la file, Localisations a son écran. L'entonnoir d'une étape
+  (`VueEtape`) s'ouvre en cliquant le SÉPARATEUR d'étape de la liste du milieu
+  (`.crm-vsep-btn`, « ÉTAPE 3 · … »).
 - **« ⊞ Tableau »** : l'ancienne liste du Parcours (`ListeParcours`, colonnes,
   grille du lieu, sections, « Ranger par ») reste à un clic — une autre
   présentation de la MÊME liste, pas une seconde liste ; « ◧ Vue en volets »
@@ -453,7 +458,7 @@
   depuis Localisations (« 🗺 Carte », « ✎ Gérer ») ; Implantations, Paramètres,
   Aide et Déconnexion dans le menu (plus de menu du compte).
 - **L'entonnoir DANS une étape** (client : « l'entonnoir dans chaque étape ») :
-  cliquer une étape de la vue d'ensemble filtre la liste ET ouvre à droite
+  cliquer le séparateur d'une étape dans la liste filtre la liste ET ouvre à droite
   `VueEtape.tsx` — les paliers sont les **cases « À cocher » de l'étape**
   (`stage.jalons`, dans leur ordre) en chevrons : « à l'étape » → chaque case
   (combien l'ont franchie, cumulé) → « prêts à valider ». Modèle séquentiel :
