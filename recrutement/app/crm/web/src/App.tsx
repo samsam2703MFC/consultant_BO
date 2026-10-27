@@ -4211,7 +4211,37 @@ export default function App() {
                       <li><b>Variables inconnues</b> : {m.brutes.filter((k) => !STAGE_VARS.some((v) => v.key === k)).map((k) => `{${k}}`).join(' ')} — sans doute une faute de frappe ; elles partiront accolades comprises. Corrigez le modèle dans Paramètres → Étapes du parcours.</li>
                     )}
                     {m.rdvPasse && (
-                      <li><b>Le rendez-vous cité est passé</b> ({m.rdvPasse}) : l'e-mail convoquerait le candidat à une date révolue.</li>
+                      <li>{pvModifie
+                        // Texte retouché : la date a pu y être corrigée à la main,
+                        // mais l'agenda et le lien « Ajouter à mon calendrier » de
+                        // l'e-mail gardent l'ancienne.
+                        ? <><b>Le rendez-vous enregistré est passé</b> ({m.rdvPasse}) : l'agenda et le lien « Ajouter à mon calendrier » de l'e-mail gardent cette date.</>
+                        : <><b>Le rendez-vous cité est passé</b> ({m.rdvPasse}) : l'e-mail convoquerait le candidat à une date révolue.</>}
+                        {/* Réparable ici (client, oct. 2026 : « je dois pouvoir
+                            adapter la date avec le date picker, régénérer le mail
+                            avec les bonnes dates ») : LE formulaire de rendez-vous
+                            sur CE rendez-vous, case « prévenir » décochée — c'est
+                            cet e-mail qui annonce la nouvelle date —, puis l'e-mail
+                            est recomposé avec elle. */}
+                        {stagePreview.appt && (
+                          <button type="button" onClick={() => {
+                            const p = stagePreview
+                            if (!p.appt || !garderRetouches()) return
+                            setRdvForm({
+                              candidat: p.c.name, cible: { kind: 'modifier', appt: p.appt }, prevenir: false,
+                              avertissement: `Rendez-vous du ${m.rdvPasse}, déjà passé : choisissez la nouvelle date — l'e-mail sera recomposé avec elle.`,
+                              apres: () => {
+                                setStagePreview(null)
+                                const cFrais = s.candidates.find((x) => x.name === p.c.name) ?? p.c
+                                setTimeout(() => { void sendStageEmail(cFrais, p.stage, p.stageIdx, { origine: p.origine }) }, 350)
+                              },
+                            })
+                          }}
+                            style={{ display: 'block', marginTop: 7, border: 'none', background: '#1A6629', color: '#fff', borderRadius: 999, padding: '7px 15px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                            📅 Changer la date et recomposer l'e-mail
+                          </button>
+                        )}
+                      </li>
                     )}
                     {m.questionnaireAbsent && (
                       <li><b>Le lien du questionnaire n'est pas dans le message</b> — le candidat n'a aucun moyen d'y accéder. Placez {'{formulaire}'} dans le modèle, ou recochez « Lien vers le questionnaire » sur l'étape (Paramètres → Étapes du parcours).</li>

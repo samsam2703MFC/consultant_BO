@@ -267,6 +267,15 @@
   restent dites mais ne bloquent plus (« Envoyer l'e-mail modifié »).
   Recomposer (« Compléter maintenant ») ou fermer l'aperçu demande d'abord
   confirmation (`garderRetouches`) ; Échap dans un champ quitte le champ.
+- **Rendez-vous cité déjà passé** (client, oct. 2026 : « je dois pouvoir
+  adapter la date avec le date picker, régénérer le mail avec les bonnes
+  dates ») : la ligne « Le rendez-vous cité est passé » porte « 📅 Changer la
+  date et recomposer l'e-mail » → LE formulaire de rendez-vous
+  (`RendezVousForm`, `kind: 'modifier'` sur `stagePreview.appt`, case
+  « prévenir » décochée : c'est l'e-mail d'étape qui annonce la nouvelle date)
+  → l'e-mail est recomposé (`sendStageEmail`) : date, heure ET lien « Ajouter à
+  mon calendrier ». Texte retouché à la main : la ligne dit que l'agenda et le
+  lien gardent l'ancienne date (corriger le texte ne change pas le rendez-vous).
 - **« ＋ Importer un fichier »** (client, oct. 2026 : « s'il n'est pas là,
   l'importer avec le petit wizard, nom en français et néerlandais, dans la
   médiathèque des documents à envoyer ; ensuite demander s'il doit être dans
