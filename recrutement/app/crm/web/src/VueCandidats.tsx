@@ -24,6 +24,11 @@ const LIGNE = 'rgba(35,34,32,.1)'
 export type LigneCand = { c: Candidate; idx: number; motif: MotifATraiter | null }
 export type Portee = 'atraiter' | 'nouveaux' | 'vivants' | 'dormants' | 'tous' | 'arretes'
 export type ResumeLieu = { k: string; label: string; n: number; meilleur: number | null; aFaire: number }
+/** Questionnaires par lieu : chaque dossier OUVERT du lieu et ce qu'il a rempli. */
+export type FormsLieu = {
+  k: string; label: string
+  fiches: { idx: number; nom: string; etape: number; nouveau: boolean; reponses: { formId: number; nom: string; ms: number }[] }[]
+}
 
 const phaseDe = (i: number, phases: Phase[]): Phase | null => {
   let p: Phase | null = null
@@ -202,8 +207,11 @@ export function VueCandidats(p: {
  * localisations classées par leur candidat le plus avancé (un clic ouvre le
  * lieu).
  */
-export function VueEnsemble({ stages, phases, parEtape, lieux, onEtape, onLieu, onTousLieux, urgents, totalUrgents, onOuvrir, onVoirUrgents }: {
+export function VueEnsemble({ stages, phases, parEtape, lieux, onEtape, onLieu, onTousLieux, urgents, totalUrgents, onOuvrir, onVoirUrgents, formsLieux, onFiltrerLieu }: {
   stages: Stage[]; phases: Phase[]
+  /** En tête (client, oct. 2026) : qui a rempli le questionnaire, par lieu, et le % du lieu. */
+  formsLieux: FormsLieu[]
+  onFiltrerLieu: (k: string) => void
   /** « Commencer ici » : les premiers dossiers de « À traiter », dans son ordre. */
   urgents: { idx: number; nom: string; lieu: string }[]
   totalUrgents: number
@@ -224,6 +232,7 @@ export function VueEnsemble({ stages, phases, parEtape, lieux, onEtape, onLieu, 
   return (
     <div className="crm-ens" style={{ padding: '22px 24px 40px' }}>
       <h2 style={{ margin: '0 0 18px', fontSize: 20 }}>Vue d'ensemble</h2>
+      <QuestionnairesParLieu lieux={formsLieux} N={N} phases={phases} onOuvrir={onOuvrir} onFiltrerLieu={onFiltrerLieu} />
       {/* Commencer ici : le premier geste de la journée, sans chercher. */}
       <div className="crm-ens-grille">
       <div className="crm-ens-urg" style={{ ...carte, borderColor: totalUrgents ? 'rgba(155,44,44,.3)' : 'rgba(26,102,41,.3)' }}>
@@ -279,6 +288,121 @@ export function VueEnsemble({ stages, phases, parEtape, lieux, onEtape, onLieu, 
           <button type="button" onClick={onTousLieux} style={{ ...lien, marginTop: 8 }}>Toutes les localisations →</button>
         </div>
       </div>
+    </div>
+  )
+}
+
+const jjmmMs = (ms: number) => { const d = new Date(ms); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}` }
+const pctDe = (a: number, b: number) => b ? Math.round((a / b) * 100) : 0
+
+/**
+ * « Le plus important » de la vue d'ensemble (client, oct. 2026 : « la liste
+ * de personnes qui ont rempli le formulaire par localisation et le % de
+ * remplissage par total candidat ; le reste des données n'est pas grave »).
+ * Une carte par lieu où quelqu'un a rempli : % et « x/y » en colonnes fixes,
+ * puis les personnes (étape · nom · date). Les lieux où personne n'a rempli
+ * tiennent sur une ligne en dessous. Total = dossiers OUVERTS du lieu ;
+ * « rempli » = une réponse à son adresse (au questionnaire choisi, ou à l'un
+ * d'eux) — la même lecture que le badge « Formulaire » du Parcours.
+ */
+function QuestionnairesParLieu({ lieux, N, phases, onOuvrir, onFiltrerLieu }: {
+  lieux: FormsLieu[]; N: number; phases: Phase[]
+  onOuvrir: (idx: number) => void
+  onFiltrerLieu: (k: string) => void
+}) {
+  const [formSel, setFormSel] = useState(0)
+  // Les questionnaires remplis par au moins un dossier ouvert, le plus rempli d'abord.
+  const parForm = new Map<number, { nom: string; n: number }>()
+  for (const l of lieux) for (const f of l.fiches) for (const r of f.reponses) {
+    const e = parForm.get(r.formId) ?? { nom: r.nom || `Questionnaire n° ${r.formId}`, n: 0 }
+    e.n++; parForm.set(r.formId, e)
+  }
+  const forms = [...parForm.entries()].sort((a, b) => b[1].n - a[1].n)
+  const sel = formSel && parForm.has(formSel) ? formSel : 0
+  const retenue = (rs: FormsLieu['fiches'][number]['reponses']) => {
+    const l = sel ? rs.filter((r) => r.formId === sel) : rs
+    return l.length ? l.reduce((a, b) => (b.ms > a.ms ? b : a)) : null
+  }
+  const lignes = lieux.map((l) => {
+    const remplis = l.fiches.map((f) => ({ f, r: retenue(f.reponses) }))
+      .filter((x): x is { f: typeof x.f; r: NonNullable<typeof x.r> } => x.r != null)
+      .sort((a, b) => b.f.etape - a.f.etape || b.r.ms - a.r.ms)
+    return { ...l, total: l.fiches.length, remplis }
+  })
+  const total = lignes.reduce((a, l) => a + l.total, 0)
+  const faits = lignes.reduce((a, l) => a + l.remplis.length, 0)
+  const avec = lignes.filter((l) => l.remplis.length).sort((a, b) => b.remplis.length - a.remplis.length || pctDe(b.remplis.length, b.total) - pctDe(a.remplis.length, a.total) || a.label.localeCompare(b.label, 'fr'))
+  const sans = lignes.filter((l) => !l.remplis.length && l.total).sort((a, b) => b.total - a.total || a.label.localeCompare(b.label, 'fr'))
+  const couleurPct = (p: number) => p >= 50 ? '#1A6629' : p >= 20 ? '#9A5B00' : '#9B2C2C'
+  const fondPct = (p: number) => p >= 50 ? '#E3F1E5' : p >= 20 ? '#FFF4E0' : '#F8E5E5'
+  const pctBadge = (p: number): React.CSSProperties => ({ width: 48, flex: '0 0 auto', textAlign: 'center', fontSize: '11.5px', fontWeight: 800, background: fondPct(p), color: couleurPct(p), borderRadius: 5, padding: '2px 0' })
+  const ratio: React.CSSProperties = { width: 52, flex: '0 0 auto', textAlign: 'right', fontSize: '12px', fontWeight: 700, color: '#5C5950' }
+  const pTot = pctDe(faits, total)
+  return (
+    <div className="crm-ens-forms" style={{ background: '#fff', border: '1px solid rgba(26,102,41,.3)', borderRadius: 14, padding: '14px 16px', marginBottom: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+        <span style={{ fontSize: 15, fontWeight: 800, color: '#1A6629' }}
+          title="Par localisation : les candidats (dossiers ouverts) qui ont rempli le questionnaire, et leur part dans le total du lieu. Un candidat sans e-mail sur sa fiche ne peut pas être rattaché à ses réponses.">
+          📝 Questionnaires remplis
+        </span>
+        <span style={pctBadge(pTot)}>{pTot} %</span>
+        <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#5C5950' }}>{faits} / {total} candidats</span>
+        {forms.length > 1 && (
+          <select value={sel} onChange={(e) => setFormSel(Number(e.target.value))} aria-label="Questionnaire"
+            style={{ ...champ, marginLeft: 'auto', maxWidth: 300 }}>
+            <option value={0}>Tous les questionnaires</option>
+            {forms.map(([id, f]) => <option key={id} value={id}>{f.nom} ({f.n})</option>)}
+          </select>
+        )}
+      </div>
+      {total === 0 ? <div style={{ fontSize: '12.5px', color: MUT }}>Aucun dossier ouvert.</div> : !avec.length ? (
+        <div style={{ fontSize: '12.5px', color: MUT }}>Personne n'a encore rempli{sel ? ' ce questionnaire' : ' de questionnaire'}.</div>
+      ) : (
+        <div className="crm-ens-forms-grille" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 12 }}>
+          {avec.map((l) => {
+            const p = pctDe(l.remplis.length, l.total)
+            return (
+              <div key={l.k} style={{ border: `1px solid ${LIGNE}`, borderRadius: 11, padding: '9px 11px 6px', background: '#FCFBF8' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <button type="button" onClick={() => onFiltrerLieu(l.k)} title={`Afficher les candidats de ${l.label} dans la liste`}
+                    style={{ flex: '1 1 auto', minWidth: 0, border: 'none', background: 'none', padding: 0, textAlign: 'left', fontFamily: 'inherit', fontSize: '13px', fontWeight: 800, color: '#232220', cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {l.label}
+                  </button>
+                  <span style={ratio}>{l.remplis.length}/{l.total}</span>
+                  <span style={pctBadge(p)}>{p} %</span>
+                </div>
+                <div style={{ height: 4, borderRadius: 2, background: 'rgba(35,34,32,.08)', margin: '6px 0 4px', overflow: 'hidden' }}>
+                  <div style={{ height: '100%', width: `${p}%`, background: couleurPct(p) }} />
+                </div>
+                {l.remplis.map(({ f, r }) => (
+                  <button key={f.idx} type="button" onClick={() => onOuvrir(f.idx)}
+                    title={`${f.nom} — « ${r.nom || `Questionnaire n° ${r.formId}`} » rempli le ${new Date(r.ms).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}${f.nouveau ? ' · nouveau : rien n’a bougé sur le dossier depuis' : ''}`}
+                    style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', border: 'none', borderTop: `1px solid ${LIGNE}`, background: 'none', padding: '5px 0', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: '#232220' }}>
+                    <BadgeEtape i={f.etape} N={N} phases={phases} />
+                    <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: '12.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.nom}</span>
+                    <span style={{ width: 62, flex: '0 0 auto', textAlign: 'center' }}>{f.nouveau && <span style={{ display: 'inline-block', width: 62, fontSize: '10px', fontWeight: 800, background: '#1A6629', color: '#fff', borderRadius: 5, padding: '2px 0' }}>Nouveau</span>}</span>
+                    <span style={{ width: 40, flex: '0 0 auto', textAlign: 'right', fontSize: '11.5px', color: MUT }}>{jjmmMs(r.ms)}</span>
+                  </button>
+                ))}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {avec.length > 0 && sans.length > 0 && (
+        <div style={{ marginTop: 10, fontSize: '12px', color: MUT, lineHeight: 1.9 }}>
+          <span style={{ fontWeight: 700, color: '#9B2C2C', marginRight: 6 }}>0 % :</span>
+          {sans.map((l, k) => (
+            <span key={l.k}>
+              {k > 0 && ' · '}
+              <button type="button" onClick={() => onFiltrerLieu(l.k)} title={`Afficher les candidats de ${l.label} dans la liste`}
+                style={{ border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: '12px', color: '#5C5950', cursor: 'pointer' }}>
+                {l.label} <b>0/{l.total}</b>
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

@@ -410,6 +410,20 @@
   · vue d'ensemble : carte **« Commencer ici »** en tête — les 5 premiers
   dossiers de « À traiter » (même ordre, `ordreUrgence`, tous lieux), leur
   lieu et « Ouvrir » ; « ✓ Rien en attente » quand la file est vide.
+- **« 📝 Questionnaires remplis » EN TÊTE de la vue d'ensemble** (client,
+  oct. 2026 : « le plus important est la liste de personnes qui ont rempli le
+  formulaire par localisation et le % de remplissage par total candidat ; le
+  reste des données n'est pas grave ») : `QuestionnairesParLieu`
+  (`VueCandidats.tsx`, données `formsLieux` d'`App.tsx`). Total = dossiers
+  OUVERTS du lieu (`lieuxVue`, clé `lieuDe`) ; « rempli » = une réponse à son
+  adresse (`formulairesDe`, la lecture du badge « Formulaire ») — sans e-mail,
+  pas de rattachement. En-tête : % et « x / y candidats » de tout le réseau,
+  liste « Tous les questionnaires » ou l'un d'eux. Une carte par lieu où
+  quelqu'un a rempli (classées par nombre) : « x/y » et % en colonnes fixes
+  (vert ≥ 50 %, ambre ≥ 20 %, rouge dessous), barre, puis les personnes —
+  badge d'étape · nom · « Nouveau » (colonne de 62 px) · date ; un clic ouvre
+  la fiche, le nom du lieu filtre la liste. Les lieux à 0 % tiennent sur une
+  ligne dessous. « Commencer ici », l'entonnoir et les localisations suivent.
 - **« ⊞ Tableau »** : l'ancienne liste du Parcours (`ListeParcours`, colonnes,
   grille du lieu, sections, « Ranger par ») reste à un clic — une autre
   présentation de la MÊME liste, pas une seconde liste ; « ◧ Vue en volets »

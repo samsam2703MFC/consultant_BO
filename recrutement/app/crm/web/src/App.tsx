@@ -45,7 +45,7 @@ import ApercuAccuse from './ApercuAccuse'
 import PremierMailGroupe from './PremierMailGroupe'
 import Visionneuse, { ongletValide, type PieceVue } from './Visionneuse'
 import { NavLaterale, type EntreeNav } from './Navigation'
-import { VueCandidats, VueEnsemble, type LigneCand, type Portee, type ResumeLieu } from './VueCandidats'
+import { VueCandidats, VueEnsemble, type FormsLieu, type LigneCand, type Portee, type ResumeLieu } from './VueCandidats'
 import { VueLieux, type LieuVue } from './VueLieux'
 import { VueEtape, type DossierEtape } from './VueEtape'
 import { VueNouveaux } from './VueNouveaux'
@@ -3066,6 +3066,15 @@ export default function App() {
             const urgents = s.candidates.map((c, idx) => ({ c, idx, motif: motifs[idx] ?? null })).filter((l) => l.motif != null).sort(ordreUrgence)
             const resume: ResumeLieu[] = lieuxVue.filter((l) => !l.opp?.archived && (l.ouverts.length || l.opp))
               .map((l) => ({ k: l.k, label: l.label, n: l.ouverts.length, meilleur: l.ouverts.length ? clamp(l.ouverts[0].c.stageIdx, s.stages.length) : null, aFaire: l.aFaire }))
+            // Qui a rempli un questionnaire, par lieu (dossiers ouverts, même clé `lieuDe`).
+            const formsLieux: FormsLieu[] = lieuxVue.filter((l) => l.ouverts.length).map((l) => ({
+              k: l.k, label: l.label,
+              fiches: l.ouverts.map(({ c, idx }) => ({
+                idx, nom: c.name, etape: clamp(c.stageIdx, s.stages.length),
+                nouveau: formulaireBadge(c)?.etat === 'nouveau',
+                reponses: (formulairesDe.get((c.email ?? '').trim().toLowerCase()) ?? []).map((r) => ({ formId: r.formId, nom: r.nom, ms: quandMs(r.at) })).filter((r) => Number.isFinite(r.ms)),
+              })),
+            }))
             return (
               <VueCandidats
                 lignes={lignesClassees}
@@ -3128,6 +3137,7 @@ export default function App() {
                   )
                 })() : (
                   <VueEnsemble stages={s.stages} phases={phases} parEtape={parEtape} lieux={resume}
+                    formsLieux={formsLieux} onFiltrerLieu={(k) => { setEtapeFiltre(null); setLieuFiltre(k) }}
                     urgents={urgents.slice(0, 5).map((l) => ({ idx: l.idx, nom: l.c.name, lieu: lieuCourt(l.c) }))}
                     totalUrgents={urgents.length}
                     onOuvrir={(i) => ouvrirParcours(i)}
