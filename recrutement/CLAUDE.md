@@ -606,6 +606,22 @@
 - **Emplacements** = un onglet, deux vues (`VuesLieux`) : « Carte des
   emplacements » (vue `locations`, ex-« Candidats par emplacement ») et « Gérer
   les emplacements » (vue `emplacements`).
+- **Noms des emplacements bien écrits** (client, oct. 2026 : « retravaille
+  l'orthographe et la mise en forme des noms de localisation, en minuscule
+  avec une majuscule ») : `opp_nom_propre()` (`app/crm/api/index.php`) sur la
+  ville ET l'adresse, à chaque enregistrement (`opp_save`) — un nom tout en
+  capitales ou tout en minuscules prend une majuscule par mot sauf les petits
+  mots (« Province d'Anvers », « Braine-l'Alleud », « Mont-sur-Marchienne ») ;
+  un nom qui mêle les deux est gardé (première lettre relevée) ; orthographe
+  des provinces (« Vlaams-Brabant », « Oost-Vlaanderen », « West-Vlaanderen »,
+  « Brabant wallon »…) et de Louvain-la-Neuve. Reprise UNE fois des noms
+  existants : `crm_opp_noms_2026_10()` (drapeau `opp_noms_2026_10`, appelée par
+  `GET /opportunities`, `read_state` et le contrôle « inchangé » de
+  `GET /state`) — le libellé `zone` des fiches qui portaient l'ancien nom (même
+  clé que `zoneKey`, sinon le lieu se dédoublait) et la fiche d'implantation
+  née de l'emplacement (`crm_loc_ville`, « L'Atelier By — <ville> ») suivent ;
+  `state_rev` avancé sous le verrou de `write_state` ; bilan dans
+  `opp_noms_2026_10_bilan` (diagnostic des données).
 - **Une lecture ratée n'est jamais une liste vide** (client : « Aucun
   emplacement… ne vois pas les emplacements dans la liste ») : « Gérer les
   emplacements » lit par `lireOpportunites` (null = échec) et dit « n'ont pas

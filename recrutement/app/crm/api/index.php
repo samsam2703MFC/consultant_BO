@@ -1596,6 +1596,108 @@ function opp_has_map_columns(): bool
     return $has;
 }
 
+/**
+ * Nom d'un emplacement (ville ou adresse) bien écrit — client, oct. 2026 :
+ * « retravaille l'orthographe et la mise en forme des noms de localisation,
+ * en minuscule avec une majuscule ». Un nom saisi TOUT EN CAPITALES
+ * (« VLAAMS BRABANT », « PROVINCE D'ANVERS ») passe en minuscules avec une
+ * majuscule à chaque mot, sauf les petits mots qui ne la prennent pas
+ * (« Province d'Anvers », « Braine-l'Alleud », « Mont-sur-Marchienne ») ; de
+ * même un nom tout en minuscules (« tubize »). Un nom qui mêle les deux a été
+ * écrit avec soin : seule sa première lettre est relevée. Puis l'orthographe des provinces (« Vlaams-Brabant »,
+ * « Oost-Vlaanderen », « Brabant wallon »…) et de Louvain-la-Neuve.
+ */
+function opp_nom_propre(string $s): string
+{
+    $s = trim((string) preg_replace('/\s+/u', ' ', $s));
+    if ($s === '') return '';
+    // Tout en capitales OU tout en minuscules : remis en forme. Un mélange =
+    // écrit avec soin, seule la première lettre est relevée.
+    if (!(preg_match('/\p{Ll}/u', $s) && preg_match('/\p{Lu}/u', $s))) {
+        $petits = ['de', 'du', 'des', 'la', 'le', 'les', 'd', 'l', 'et', 'en', 'sur', 'sous', 'aux', 'au', 'à', 'lez', 'lès',
+                   'van', 'der', 'den', 'het', 'op', 'aan', 'bij', 'ter', 'ten'];
+        $morceaux = preg_split('/(\p{L}+)/u', mb_strtolower($s, 'UTF-8'), -1, PREG_SPLIT_DELIM_CAPTURE);
+        $premier = true;
+        foreach ($morceaux as $i => $m) {
+            if ($i % 2 === 0) continue;                       // séparateurs : espaces, tirets, apostrophes
+            if ($premier || !in_array($m, $petits, true)) $morceaux[$i] = mb_strtoupper(mb_substr($m, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($m, 1, null, 'UTF-8');
+            $premier = false;
+        }
+        $s = implode('', $morceaux);
+    } else {
+        $s = mb_strtoupper(mb_substr($s, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($s, 1, null, 'UTF-8');
+    }
+    $ortho = [
+        '/\bvlaams[\s-]+brabant\b/iu' => 'Vlaams-Brabant', '/\bwaals[\s-]+brabant\b/iu' => 'Waals-Brabant',
+        '/\boost[\s-]+vlaanderen\b/iu' => 'Oost-Vlaanderen', '/\bwest[\s-]+vlaanderen\b/iu' => 'West-Vlaanderen',
+        '/\bflandre[\s-]+orientale\b/iu' => 'Flandre-Orientale', '/\bflandre[\s-]+occidentale\b/iu' => 'Flandre-Occidentale',
+        '/\bbrabant[\s-]+wallon\b/iu' => 'Brabant wallon', '/\bbrabant[\s-]+flamand\b/iu' => 'Brabant flamand',
+        '/\blouvain[\s-]+la[\s-]+neuve\b/iu' => 'Louvain-la-Neuve',
+    ];
+    return (string) preg_replace(array_keys($ortho), array_values($ortho), $s);
+}
+
+/**
+ * Reprise UNE fois des noms existants (drapeau `opp_noms_2026_10`) : chaque
+ * emplacement passe par `opp_nom_propre` (ville et adresse). Ce qui portait
+ * l'ancien nom suit, sinon le lieu se dédoublait (la clé `lieuDe` d'une fiche
+ * sans `opp_id` est son libellé) : le libellé des fiches (`zone`, comparé comme
+ * `zoneKey`) et la fiche d'implantation née de l'emplacement (`crm_loc_ville`,
+ * « L'Atelier By — <ville> »). Révision avancée sous le verrou de
+ * `write_state` : un onglet ouvert recharge au lieu de réécrire les anciens
+ * libellés.
+ */
+function crm_opp_noms_2026_10(): void
+{
+    try {
+        if (setting('opp_noms_2026_10') === '1') return;
+        $pdo = db();
+        $cle = fn (string $z): string => mb_strtolower((string) preg_replace('/\s*[—–-]\s*$/u', '', trim($z)), 'UTF-8');
+        $nom = fn (string $c, string $sp): string => trim($sp) !== '' ? trim($c) . ' — ' . trim($sp) : trim($c);
+        $renomme = [];
+        foreach ($pdo->query('SELECT id, city, spot FROM cd_opportunities')->fetchAll() as $o) {
+            $c = (string) $o['city']; $sp = (string) ($o['spot'] ?? '');
+            $c2 = opp_nom_propre($c); $sp2 = opp_nom_propre($sp);
+            if ($c2 === trim($c) && $sp2 === trim($sp)) continue;
+            $renomme[] = ['id' => (int) $o['id'], 'c' => trim($c), 'sp' => trim($sp), 'c2' => $c2, 'sp2' => $sp2];
+        }
+        $fiches = 0;
+        if ($renomme) {
+            $pdo->beginTransaction();
+            try {
+                $lock = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ? FOR UPDATE');
+                $lock->execute(['state_rev']);
+                $majOpp = $pdo->prepare('UPDATE cd_opportunities SET city = ?, spot = ? WHERE id = ?');
+                $zones = $pdo->query("SELECT id, zone FROM crm_candidates WHERE zone IS NOT NULL AND zone <> ''")->fetchAll();
+                $majZone = $pdo->prepare('UPDATE crm_candidates SET zone = ? WHERE id = ?');
+                foreach ($renomme as $r) {
+                    $majOpp->execute([$r['c2'], $r['sp2'], $r['id']]);
+                    // Libellé complet, ou la ville seule (fiches anciennes) : chacun vers sa nouvelle forme.
+                    $vers = [$cle($nom($r['c'], $r['sp'])) => $nom($r['c2'], $r['sp2'])];
+                    if ($r['sp'] !== '') $vers[$cle($r['c'])] = $r['c2'];
+                    foreach ($zones as $k => $z) {
+                        $n = $vers[$cle((string) $z['zone'])] ?? null;
+                        if ($n === null || $n === (string) $z['zone']) continue;
+                        $majZone->execute([$n, (int) $z['id']]);
+                        $zones[$k]['zone'] = $n;
+                        $fiches++;
+                    }
+                    try {
+                        $pdo->prepare('UPDATE crm_loc SET crm_loc_ville = ? WHERE crm_loc_opp_id = ? AND crm_loc_ville = ?')->execute([$r['c2'], $r['id'], $r['c']]);
+                        $pdo->prepare('UPDATE crm_loc SET crm_loc_nom = ? WHERE crm_loc_opp_id = ? AND crm_loc_nom = ?')->execute(["L'Atelier By — " . $r['c2'], $r['id'], "L'Atelier By — " . $r['c']]);
+                    } catch (Throwable $e) { /* pas d'implantation : rien à suivre */ }
+                }
+                $pdo->exec("UPDATE crm_settings SET svalue = CAST(svalue AS UNSIGNED) + 1 WHERE skey = 'state_rev'");
+                $pdo->commit();
+            } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+        }
+        $bilan = ['emplacements' => array_map(fn ($r) => $nom($r['c'], $r['sp']) . ' → ' . $nom($r['c2'], $r['sp2']), $renomme), 'fiches' => $fiches, 'at' => date('Y-m-d H:i:s')];
+        setting_put('opp_noms_2026_10_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
+        if ($renomme) audit_log('opp_noms_2026_10', 'opportunity', count($renomme) . ' emplacement(s) renommé(s)', $bilan);
+        setting_put('opp_noms_2026_10', '1');
+    } catch (Throwable $e) { error_log('opp_noms_2026_10: ' . $e->getMessage()); }
+}
+
 /** Insert (id null) or update an opportunity; returns its id. */
 function opp_save(?int $id, array $b): int
 {
@@ -1603,8 +1705,8 @@ function opp_save(?int $id, array $b): int
     $kinds = ['avail', 'signed', 'works', 'prospect'];
     $f = [
         'position'   => (int) ($b['position'] ?? 0),
-        'city'       => mb_substr(trim((string) ($b['city'] ?? '')), 0, 80),
-        'spot'       => mb_substr(trim((string) ($b['spot'] ?? '')), 0, 120),
+        'city'       => mb_substr(opp_nom_propre((string) ($b['city'] ?? '')), 0, 80),
+        'spot'       => mb_substr(opp_nom_propre((string) ($b['spot'] ?? '')), 0, 120),
         'postal_code' => mb_substr(trim((string) ($b['postalCode'] ?? '')), 0, 12),
         'surface'    => mb_substr(trim((string) ($b['surface'] ?? '')), 0, 20),
         'revenue'    => mb_substr(trim((string) ($b['revenue'] ?? '')), 0, 20),
@@ -11428,6 +11530,7 @@ try {
         // L'arrêt groupé B2B Halle passe aussi ici : un onglet resté ouvert
         // n'appelle que ce contrôle, la reprise attendrait sinon un rechargement.
         crm_arret_b2b_halle_2026_10();
+        crm_opp_noms_2026_10();
         if (isset($_GET['rev']) && $_GET['rev'] !== '') {
             $ici = (int) (setting('state_rev') ?? 0);
             $vu = (int) (setting('state_seen') ?? 0);
@@ -12931,6 +13034,7 @@ try {
         out(['ok' => true, 'lat' => round($pos['lat'], 6), 'lng' => round($pos['lng'], 6)]);
     }
     if ($method === 'GET' && $path === '/opportunities') {
+        crm_opp_noms_2026_10();
         out(['opportunities' => opps_all()]);
     }
     if ($method === 'POST' && $path === '/opportunities') {
@@ -15026,6 +15130,7 @@ function read_state(): array
     crm_jalons_correctif_2026_10();
     crm_nouveau_raz_2026_10();
     crm_arret_b2b_halle_2026_10();
+    crm_opp_noms_2026_10();
     // Rebonds pas encore lus (relevés avant que la règle existe, ou par un
     // autre chemin) : rattachés AVANT la lecture des compteurs, la réponse
     // porte donc déjà leur effet.

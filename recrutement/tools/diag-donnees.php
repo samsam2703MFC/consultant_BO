@@ -231,6 +231,10 @@ try {
             $r['photo'] ? 'oui' : 'non', $r['market_pre_file'] ? 'oui' : 'non', $r['market_full_file'] ? 'oui' : 'non');
     }
 } catch (Throwable $e) { echo '  ERREUR (la requête de l’API échouerait aussi) : ' . $e->getMessage() . "\n"; }
+try {
+    $b = (string) $pdo->query("SELECT svalue FROM crm_settings WHERE skey = 'opp_noms_2026_10_bilan'")->fetchColumn();
+    echo '  noms remis en forme : ' . ($b !== '' ? $b : 'pas encore passé (au prochain chargement du CRM)') . "\n";
+} catch (Throwable $e) {}
 foreach (['assigned_candidate_id', 'assigned_at', 'market_pre_file', 'postal_code', 'on_landing', 'lat'] as $col) {
     try { $ok = (bool) $pdo->query("SHOW COLUMNS FROM cd_opportunities LIKE " . $pdo->quote($col))->fetch(); printf("  colonne %-22s : %s\n", $col, $ok ? 'présente' : 'MANQUANTE'); } catch (Throwable $e) {}
 }
