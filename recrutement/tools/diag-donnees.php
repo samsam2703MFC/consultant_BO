@@ -375,3 +375,48 @@ try {
         printf("  fiches B2B Halle : %d ouverte(s) (dont %d avancée(s)), %d arrêtée(s)\n", $r['ouverts'], $r['avances'], $r['arretes']);
     }
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+
+// Questions des formulaires et RÉPARTITION des réponses — pour trier les leads
+// (formule 1·2·3, à recontacter). Comptes seulement : un texte libre n'est
+// jamais montré ; une valeur n'est citée que si au moins 3 personnes l'ont donnée.
+echo "\n— Questions des formulaires et répartition des réponses (comptes seulement) —\n";
+try {
+    $ouverts = (int) $pdo->query('SELECT COUNT(*) FROM crm_candidates WHERE closed = 0')->fetchColumn();
+    printf("  fiches ouvertes : %d · dont avec e-mail : %d\n", $ouverts, (int) $pdo->query("SELECT COUNT(*) FROM crm_candidates WHERE closed = 0 AND email <> ''")->fetchColumn());
+    if ($pdo->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) {
+        $parForm = [];
+        foreach ($pdo->query("SELECT form_name, reponses FROM fl_meta_leads WHERE reponses IS NOT NULL AND reponses <> '[]' AND status <> 'efface'") as $r) {
+            $f = mb_substr((string) $r['form_name'], 0, 50);
+            $parForm[$f]['n'] = ($parForm[$f]['n'] ?? 0) + 1;
+            foreach ((array) json_decode((string) $r['reponses'], true) as $q) {
+                $l = mb_substr(trim((string) ($q['label'] ?? '')), 0, 90);
+                if ($l === '') continue;
+                $v = mb_substr(trim((string) ($q['valeur'] ?? '')), 0, 40);
+                $parForm[$f]['q'][$l][$v] = ($parForm[$f]['q'][$l][$v] ?? 0) + 1;
+            }
+        }
+        foreach ($parForm as $f => $d) {
+            printf("  Meta « %s » : %d lead(s) avec réponses\n", $f, $d['n']);
+            foreach ($d['q'] ?? [] as $l => $vals) {
+                if (preg_match('/e-?mail|mail|t[ée]l[ée]phone|phone|gsm|nom|name|pr[ée]nom/iu', $l)) { printf("    · %s (%d) — coordonnées, non détaillées\n", $l, array_sum($vals)); continue; }
+                arsort($vals);
+                $frequents = array_filter($vals, fn ($n) => $n >= 3);
+                $txt = $frequents ? implode(' | ', array_map(fn ($v, $n) => "$v ($n)", array_keys($frequents), $frequents)) : 'réponses libres';
+                printf("    · %s (%d) : %s\n", $l, array_sum($vals), mb_substr($txt, 0, 400));
+            }
+        }
+    }
+    // Questionnaire du CRM : choix seulement.
+    foreach ($pdo->query("SELECT id, name FROM crm_forms ORDER BY id") as $fm) {
+        $n = (int) $pdo->query('SELECT COUNT(DISTINCT email) FROM crm_form_answers WHERE form_id = ' . (int) $fm['id'])->fetchColumn();
+        if (!$n) continue;
+        printf("  Questionnaire CRM « %s » : %d personne(s)\n", mb_substr((string) $fm['name'], 0, 60), $n);
+        $champs = $pdo->query("SELECT id, label, ftype FROM crm_form_fields WHERE form_id = " . (int) $fm['id'] . " AND ftype IN ('choice','select','radio','multi','checkbox') ORDER BY position, id")->fetchAll();
+        foreach ($champs as $ch) {
+            $vals = [];
+            foreach ($pdo->query('SELECT value FROM crm_form_answers WHERE field_id = ' . (int) $ch['id']) as $a) { $v = mb_substr(trim((string) $a['value']), 0, 40); $vals[$v] = ($vals[$v] ?? 0) + 1; }
+            arsort($vals);
+            printf("    · %s : %s\n", mb_substr((string) $ch['label'], 0, 70), implode(' | ', array_map(fn ($v, $k) => "$v ($k)", array_keys($vals), $vals)));
+        }
+    }
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
