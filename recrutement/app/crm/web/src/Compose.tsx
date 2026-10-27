@@ -20,6 +20,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { listDocuments, sendMessage, type DocItem, type Reminder } from './api'
 import { ComposeurSms } from './ComposeurSms'
+import ImporterPiece from './ImporterPiece'
 import { BandeauLangue, langOf } from './langue'
 import { clamp, isAbandoned, type Candidate, type Stage } from './data'
 
@@ -39,8 +40,10 @@ const input: React.CSSProperties = {
 }
 const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 700, marginBottom: 5 }
 
-export default function Compose({ open, candidates, stages, reminders, initial, onClose, onPick, onFlash, onSent, smsPret = true }: {
+export default function Compose({ open, candidates, stages, reminders, initial, onClose, onPick, onFlash, onSent, smsPret = true, onActiverAnnexes }: {
   open: boolean
+  /** Réactive « Annexes de l'étape » de l'étape `idx` (assistant d'import). */
+  onActiverAnnexes?: (idx: number) => void
   /** Le SMS est-il connecté (Paramètres → Intégrations) ? */
   smsPret?: boolean
   candidates: Candidate[]
@@ -68,12 +71,14 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
   const [busy, setBusy] = useState(false)
   // Étape 3 : e-mail libre ou SMS.
   const [mode, setMode] = useState<'email' | 'sms'>('email')
+  // « ＋ Importer un fichier » : la pièce n'est pas encore dans la bibliothèque.
+  const [importer, setImporter] = useState(false)
 
   useEffect(() => {
     if (!open) return
     setWho(initial ?? ''); setStep(initial ? 1 : 0); setQ('')
     setDocIds([]); setSubject(''); setBody(''); setBusy(false)
-    setMode('email')
+    setMode('email'); setImporter(false)
     // Documents GÉNÉRIQUES et ceux DU candidat choisi : joindre le document
     // personnalisé d'un autre candidat serait une fuite de données.
     void listDocuments().then(setDocs)
@@ -231,7 +236,27 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
                   })}
                 </div>
                 {docIds.length >= 10 && <div style={{ fontSize: '11.5px', color: '#8A6215', marginTop: 6 }}>Dix pièces au plus par e-mail.</div>}
+                {docIds.length < 10 && (
+                  <button type="button" onClick={() => setImporter(true)}
+                    title="Le fichier n'est pas dans la liste : il entre dans la bibliothèque des documents (nom en français et en néerlandais), puis il est joint à ce message."
+                    style={{ marginTop: 8, border: '1px dashed rgba(35,34,32,.24)', background: '#fff', color: '#5C5950', borderRadius: 10, padding: '7px 12px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>＋ Importer un fichier</button>
+                )}
               </div>
+              {importer && (
+                <ImporterPiece langue={langOf(cand.lang)}
+                  etape={stage ? { idx: sidx, nom: stage.name, annexesActives: stage.attachStageFiles !== false } : null}
+                  onActiverAnnexes={() => onActiverAnnexes?.(sidx)}
+                  onClose={() => setImporter(false)}
+                  onTermine={(r) => {
+                    setImporter(false)
+                    // La version de SA langue part avec ce message ; la liste se relit.
+                    setDocIds((prev) => prev.includes(r.pourEnvoi.id) || prev.length >= 10 ? prev : [...prev, r.pourEnvoi.id])
+                    void listDocuments().then(setDocs)
+                    onFlash(true, r.etape
+                      ? `« ${r.fr.name} » ajouté à la bibliothèque et aux annexes de l'étape « ${stage?.name ?? ''} » — joint à ce message.`
+                      : `« ${r.pourEnvoi.name} » ajouté à la bibliothèque — joint à ce message.`)
+                  }} />
+              )}
             </>
           )}
 

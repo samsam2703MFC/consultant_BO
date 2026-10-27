@@ -1042,6 +1042,21 @@ export async function uploadDocument(file: File, meta: { name?: string; typeId?:
   } catch { return null }
 }
 
+/** Importe un fichier dans la bibliothèque des documents (générique) ; l'erreur du serveur est rendue en clair. */
+export async function importerDocument(file: File, nom: string): Promise<{ id: number | null; error?: string }> {
+  try {
+    const fd = new FormData()
+    fd.append('file', file)
+    fd.append('name', nom)
+    const r = await apiFetch('/documents/upload', { method: 'POST', body: fd })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d?.id) return { id: Number(d.id) }
+    const e = String(d?.error ?? '')
+    return { id: null, error: e === 'bad_type' ? 'Type de fichier non accepté (PDF, JPG, PNG, WEBP).' : e === 'too_large' || r.status === 413 ? 'Fichier trop volumineux (25 Mo au plus).'
+      : e === 'no_file' ? "Le fichier n'est pas arrivé au serveur (trop lourd ?)." : `Échec de l'import (${e || 'HTTP ' + r.status}).` }
+  } catch { return { id: null, error: 'Connexion impossible.' } }
+}
+
 /** Corrige & met en forme une annotation via l'IA. Renvoie {text} ou {error}. */
 // ---- Relances & inactivité (config par étape, héritée des défauts globaux) ----
 export type FollowupCfg = {
@@ -1768,6 +1783,22 @@ export async function setStageFileLang(id: number, lang: string): Promise<boolea
 }
 export async function deleteStageFile(id: number): Promise<boolean> {
   try { const r = await apiFetch(`/stage-files/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+/** Un document de la bibliothèque devient une annexe de l'étape (`lang` : '' = toutes les langues). */
+export async function annexeDepuisDocument(documentId: number, stageIdx: number, lang: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const r = await apiFetch('/stage-files/depuis-document', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ documentId, stageIdx, lang }) })
+    const d = await r.json().catch(() => null)
+    return d && typeof d.ok === 'boolean' ? d : { ok: false, error: `Réponse illisible (HTTP ${r.status}).` }
+  } catch { return { ok: false, error: 'Connexion impossible.' } }
+}
+/** Retire une annexe de son étape ; le fichier reste (ou entre) dans la bibliothèque (`bibliotheque` : 'deja' | 'copie'). */
+export async function retirerAnnexeEtape(id: number): Promise<{ ok: boolean; error?: string; bibliotheque?: 'deja' | 'copie' }> {
+  try {
+    const r = await apiFetch(`/stage-files/${id}/retirer`, { method: 'POST' })
+    const d = await r.json().catch(() => null)
+    return d && typeof d.ok === 'boolean' ? d : { ok: false, error: `Réponse illisible (HTTP ${r.status}).` }
+  } catch { return { ok: false, error: 'Connexion impossible.' } }
 }
 
 // Annexes attachées à un modèle de document (ex. annexes d'un DIP).

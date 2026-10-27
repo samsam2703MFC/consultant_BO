@@ -255,6 +255,39 @@
   annexe d'étape, `tf:` annexe de modèle, `doc:` document — les MÊMES lecteurs
   que l'envoi ; session exigée ; HTML servi en `Content-Security-Policy:
   sandbox`). Nouvel onglet, `inline`.
+- **Modifier l'e-mail avant l'envoi** (client, oct. 2026 : « pouvoir éditer
+  un mail venant d'un template avant de l'envoyer ») : « ✎ Modifier » dans
+  l'en-tête de l'aperçu (`pvEdit`) → objet et texte éditables (le texte DÉJÀ
+  composé pour ce candidat, dans sa langue ; « 👉 Libellé : URL » = bouton),
+  « ✓ Aperçu » pour relire le rendu. Pour CET envoi seulement : le modèle de
+  l'étape ne change pas (`orig` garde le texte composé, « ↺ Revenir au texte
+  du modèle », pastille « ✎ Texte modifié »). Sur le texte retouché, les
+  variables restées entre accolades et le lien du questionnaire effacé sont
+  relus (`manquesPv`, `liensPv`, `formUrl`) ; les données vides du modèle
+  restent dites mais ne bloquent plus (« Envoyer l'e-mail modifié »).
+  Recomposer (« Compléter maintenant ») ou fermer l'aperçu demande d'abord
+  confirmation (`garderRetouches`) ; Échap dans un champ quitte le champ.
+- **« ＋ Importer un fichier »** (client, oct. 2026 : « s'il n'est pas là,
+  l'importer avec le petit wizard, nom en français et néerlandais, dans la
+  médiathèque des documents à envoyer ; ensuite demander s'il doit être dans
+  tous les mails ») : sous les pièces jointes de l'aperçu d'étape ET de
+  « Écrire → Message libre ». `ImporterPiece.tsx` (z-index 270, Échap = lui
+  seul) : fichier (PDF, JPG, PNG, WEBP), nom FR, nom NL et fichier NL
+  facultatifs → document(s) GÉNÉRIQUE(S) de la bibliothèque (`/documents/upload`,
+  la version NL = un second document, nommé en néerlandais ; sans fichier NL,
+  le même fichier) ; puis « Le joindre à tous les e-mails de l'étape « X » ? »
+  — Oui = annexe(s) de l'étape (`POST /stage-files/depuis-document`, copie du
+  fichier de la bibliothèque, `lang` fr/nl quand une version NL existe, sinon
+  toutes langues ; « Annexes de l'étape » réactivées si elles étaient
+  éteintes) ; Non = jointe à ce message seulement (la version de SA langue).
+- **✕ sur une annexe d'étape** de l'aperçu (colonne fixe de 18 px, `sf:`
+  seulement ; client : « une petite croix — l'enlever de l'étape ? oui,
+  confirmer ») : confirmation, puis `POST /stage-files/{id}/retirer` — elle
+  ne part plus avec les e-mails de son étape (l'étape suivante pour une pièce
+  « étape suivante »), pour personne. Le fichier n'est JAMAIS perdu : un
+  document générique de même nom et même taille est déjà dans la
+  bibliothèque, sinon il y est copié (`doc_depuis_contenu`) ; copie
+  impossible = rien n'est retiré. La case, elle, ne vaut que pour cet envoi.
 - **« 👁 Voir l'e-mail automatique »** (Paramètres → Étapes du parcours →
   étape 1 → 2. Envois, au-dessus du modèle) : l'accusé d'une nouvelle demande
   part TOUT SEUL, personne ne le relisait. `ApercuAccuse.tsx` (z-index 270,

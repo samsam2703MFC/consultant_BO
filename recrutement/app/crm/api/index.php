@@ -7273,6 +7273,67 @@ function stage_file_upload(array $b): int
     return $id;
 }
 
+/** Types qu'une annexe d'étape accepte (ceux de stage_file_upload). */
+const ANNEXE_ETAPE_TYPES = ['pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp',
+    'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+
+/**
+ * Une annexe d'étape à partir d'un contenu déjà sur le serveur (document de la
+ * bibliothèque) : rangée comme un téléversement — sur le disque si possible,
+ * en base sinon. Renvoie son id, ou un message d'erreur.
+ *
+ * @return array{id:int}|array{error:string}
+ */
+function annexe_etape_depuis_contenu(int $stageIdx, string $nom, string $ext, string $data, string $lang): array
+{
+    ensure_upload_fallback_schema();
+    $ext = strtolower($ext);
+    if (!isset(ANNEXE_ETAPE_TYPES[$ext])) return ['error' => "Type « $ext » non accepté comme annexe d'étape (PDF, JPG, PNG, WEBP, DOCX)."];
+    if ($data === '') return ['error' => 'Fichier vide ou introuvable sur le serveur.'];
+    $chemin = '';
+    $dir = __DIR__ . '/../uploads/stage-files';
+    if (!is_dir($dir)) @mkdir($dir, 0775, true);
+    if (is_dir($dir) && is_writable($dir)) {
+        $f = bin2hex(random_bytes(6)) . '.' . $ext;
+        if (@file_put_contents("$dir/$f", $data) !== false) $chemin = '/crm/uploads/stage-files/' . $f;
+    }
+    if ($chemin === '' && !upload_data_col('crm_stage_files')) return ['error' => "Ni le dossier d'upload ni la base ne peuvent recevoir le fichier."];
+    $label = mb_substr(trim($nom), 0, 200) ?: 'Annexe';
+    if ($chemin === '' && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $label)) $label .= '.' . $ext;
+    $lg = stage_file_lang_clean($lang);
+    try {
+        if ($chemin === '') {
+            db()->prepare('INSERT INTO crm_stage_files (stage_idx, name, file_path, mime, data) VALUES (?,?,?,?,?)')
+                ->execute([$stageIdx, $label, '', ANNEXE_ETAPE_TYPES[$ext], $data]);
+        } else {
+            db()->prepare('INSERT INTO crm_stage_files (stage_idx, name, file_path, mime) VALUES (?,?,?,?)')
+                ->execute([$stageIdx, $label, $chemin, ANNEXE_ETAPE_TYPES[$ext]]);
+        }
+        $id = (int) db()->lastInsertId();
+        if ($lg !== '' && stage_files_lang_col()) db()->prepare('UPDATE crm_stage_files SET lang = ? WHERE id = ?')->execute([$lg, $id]);
+    } catch (Throwable $e) {
+        return ['error' => 'Enregistrement en base refusé : ' . $e->getMessage()];
+    }
+    return ['id' => $id];
+}
+
+/**
+ * Un document de la bibliothèque (générique, téléversé) à partir d'un contenu :
+ * le fichier d'une annexe d'étape qu'on retire de l'étape y est gardé.
+ * Renvoie son id, ou null si le dossier des documents refuse l'écriture.
+ */
+function doc_depuis_contenu(string $nom, string $ext, string $mime, string $data, ?string $user): ?int
+{
+    $dir = __DIR__ . '/../uploads/documents';
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) return null;
+    $f = bin2hex(random_bytes(6)) . '.' . strtolower($ext);
+    if (@file_put_contents("$dir/$f", $data) === false) return null;
+    $label = mb_substr(trim((string) preg_replace('/\.' . preg_quote($ext, '/') . '$/i', '', $nom)), 0, 200) ?: 'Document';
+    db()->prepare('INSERT INTO crm_documents (type_id, name, prospect, stage_label, status, body, file_path, mime, source_kind, created_by) VALUES (NULL,?,NULL,NULL,\'genere\',\'\',?,?,\'televerse\',?)')
+        ->execute([$label, '/crm/uploads/documents/' . $f, $mime, $user !== null ? mb_substr($user, 0, 160) : null]);
+    return (int) db()->lastInsertId();
+}
+
 /* ---- Annexes attachées à un modèle de document (ex. annexes d'un DIP) ---- */
 
 /** Crée la table des annexes de modèle si elle manque (auto-migration idempotente). */
@@ -12841,6 +12902,62 @@ try {
         $lg = stage_file_lang_clean(body()['lang'] ?? '');
         db()->prepare('UPDATE crm_stage_files SET lang = ? WHERE id = ?')->execute([$lg !== '' ? $lg : null, (int) $m[1]]);
         out(['ok' => true, 'lang' => $lg]);
+    }
+    // Un document de la bibliothèque devient une annexe de l'étape : il part
+    // avec chaque e-mail de cette étape (aperçu d'étape, « Écrire », assistant
+    // « Importer un fichier »). `lang` : la langue qu'elle sert ('' = toutes).
+    if ($method === 'POST' && $path === '/stage-files/depuis-document') {
+        $b = body();
+        $docId = (int) ($b['documentId'] ?? 0);
+        $stageIdx = (int) ($b['stageIdx'] ?? -1);
+        if ($docId <= 0 || $stageIdx < 0) out(['ok' => false, 'error' => 'Document ou étape manquant.'], 400);
+        $st = db()->prepare('SELECT name, file_path FROM crm_documents WHERE id = ?');
+        $st->execute([$docId]);
+        $d = $st->fetch();
+        if (!$d || empty($d['file_path'])) out(['ok' => false, 'error' => "Seul un fichier téléversé (PDF, image) peut devenir une annexe d'étape."], 422);
+        $ext = strtolower(pathinfo((string) $d['file_path'], PATHINFO_EXTENSION));
+        $fichier = __DIR__ . '/../uploads/documents/' . basename((string) $d['file_path']);
+        $r = annexe_etape_depuis_contenu($stageIdx, (string) $d['name'], $ext, is_file($fichier) ? (string) @file_get_contents($fichier) : '', (string) ($b['lang'] ?? ''));
+        if (isset($r['error'])) out(['ok' => false, 'error' => $r['error']], 422);
+        audit_log('stage_file_from_doc', 'stage', (string) $stageIdx, ['document' => $docId, 'annexe' => $r['id']]);
+        out(['ok' => true, 'id' => $r['id']]);
+    }
+    // Retirer une annexe de l'étape (✕ de l'aperçu d'e-mail, après
+    // confirmation) : elle ne part plus avec les e-mails de l'étape, mais le
+    // fichier n'est jamais perdu — il reste (ou entre) dans la bibliothèque
+    // des documents. Un document générique de même nom et de même taille y
+    // est déjà : pas de doublon. Copie impossible : rien n'est retiré.
+    if ($method === 'POST' && preg_match('#^/stage-files/(\d+)/retirer$#', $path, $m)) {
+        ensure_upload_fallback_schema();
+        $st = db()->prepare('SELECT * FROM crm_stage_files WHERE id = ?');
+        $st->execute([(int) $m[1]]);
+        $r = $st->fetch();
+        if (!$r) out(['ok' => false, 'error' => 'Annexe introuvable (déjà retirée ?).'], 404);
+        $data = contenu_annexe($r, 'stage-files');
+        $nom = trim((string) ($r['name'] ?? '')) ?: 'annexe';
+        $ext = strtolower(pathinfo((string) (($r['file_path'] ?? '') ?: $nom), PATHINFO_EXTENSION)) ?: 'pdf';
+        $sansExt = (string) preg_replace('/\.' . preg_quote($ext, '/') . '$/i', '', $nom);
+        $biblio = 'deja';
+        if ($data !== '') {
+            $deja = false;
+            $q = db()->prepare("SELECT file_path FROM crm_documents WHERE prospect IS NULL AND file_path IS NOT NULL AND file_path <> '' AND (name = ? OR name = ?)");
+            $q->execute([$nom, $sansExt]);
+            foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $fp) {
+                $f = __DIR__ . '/../uploads/documents/' . basename((string) $fp);
+                if (is_file($f) && filesize($f) === strlen($data)) { $deja = true; break; }
+            }
+            if (!$deja) {
+                $u = crm_current_user();
+                if (doc_depuis_contenu($nom, $ext, (string) ($r['mime'] ?: 'application/octet-stream'), $data, $u['name'] ?? null) === null) {
+                    out(['ok' => false, 'error' => "Le fichier n'a pas pu être copié dans la bibliothèque (dossier des documents non inscriptible) : l'annexe reste sur l'étape."], 500);
+                }
+                $biblio = 'copie';
+            }
+        }
+        if (!empty($r['file_path'])) @unlink(__DIR__ . '/../uploads/stage-files/' . basename((string) $r['file_path']));
+        db()->prepare('DELETE FROM crm_stage_files WHERE id = ?')->execute([(int) $m[1]]);
+        audit_log('stage_file_removed', 'stage', (string) $r['stage_idx'], ['annexe' => $nom, 'bibliotheque' => $biblio]);
+        out(['ok' => true, 'bibliotheque' => $biblio]);
     }
     if ($method === 'DELETE' && preg_match('#^/stage-files/(\d+)$#', $path, $m)) {
         $row = db()->prepare('SELECT file_path FROM crm_stage_files WHERE id = ?');
