@@ -9706,6 +9706,95 @@ function crm_nouveau_raz_2026_10(): void
     } catch (Throwable $e) { error_log('nouveau_raz_2026_10: ' . $e->getMessage()); }
 }
 
+/**
+ * Arrêt UNE fois, sans e-mail, des fiches nées des formulaires Meta
+ * « RECRUTEMENT B2B HALLE » (FR et NL) — client, 27 oct. 2026 : « oui » à
+ * « faut-il arrêter sans e-mail les 13 candidats venus de ces formulaires ? ».
+ * Ces formulaires ne sont pas validés (Leads → « Formulaires à valider ») : ce
+ * ne sont pas des candidats franchisés, mais ils étaient devenus des fiches
+ * avant la règle « formulaire non validé = pas de candidat ».
+ *
+ * Prudence : seulement les fiches OUVERTES trouvées par l'e-mail d'un lead de
+ * ces formulaires, et encore NON validés. Une fiche est laissée (et comptée) si
+ * elle est arrivée aussi par un autre chemin (page franchise, autre formulaire
+ * Meta VALIDÉ), si un consultant l'a fait avancer (étape > 1) ou si elle est
+ * retenue pour un emplacement. Pour chaque arrêtée : motif, note, date, auteur
+ * « Arrêt groupé » et la note « Arrêt parcours » au fil, comme le geste de la
+ * fiche « Arrêter sans e-mail ». Rien n'est envoyé. Révision avancée sous le
+ * même verrou que `write_state` : un onglet ouvert recharge au lieu de rouvrir
+ * ces dossiers. Bilan (sans nom) dans `arret_b2b_halle_2026_10_bilan`.
+ */
+const ARRET_B2B_HALLE_MOTIF = 'Formulaire « Recrutement B2B Halle » (hors franchise)';
+function crm_arret_b2b_halle_2026_10(): void
+{
+    try {
+        if (setting('arret_b2b_halle_2026_10') === '1') return;
+        $pdo = db();
+        if (!$pdo->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) { setting_put('arret_b2b_halle_2026_10', '1'); return; }
+        $valides = json_decode((string) (setting('meta_forms') ?? ''), true);
+        $valides = is_array($valides) ? $valides : [];
+        $leads = $pdo->query("SELECT form_id, form_name, LOWER(TRIM(email)) AS em FROM fl_meta_leads
+                               WHERE UPPER(form_name) LIKE 'RECRUTEMENT B2B HALLE%' AND email IS NOT NULL AND TRIM(email) <> ''")->fetchAll();
+        $emails = [];
+        $formsVises = [];
+        foreach ($leads as $l) {
+            $fid = (string) $l['form_id'];
+            $formsVises[$fid] = (string) $l['form_name'];
+            if ($fid !== '' && isset($valides[$fid])) continue;   // validé entre-temps : ce sont des candidats voulus
+            $emails[(string) $l['em']] = (string) $l['form_name'];
+        }
+        $bilan = ['formulaires' => count($formsVises), 'leads' => count($leads), 'adresses' => count($emails),
+                  'arretes' => 0, 'deja_arretes' => 0, 'sans_fiche' => 0, 'autre_chemin' => 0, 'avances' => 0, 'retenus' => 0];
+        $motif = ARRET_B2B_HALLE_MOTIF;
+        $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+        $date = (int) date('j') . ' ' . $mois[(int) date('n') - 1] . ' ' . date('Y');
+        if ($emails) {
+            // Autre chemin = la page franchise, ou un AUTRE formulaire Meta validé
+            // (ou sans n° : traité avant la règle). Un second formulaire de
+            // recrutement, non validé lui non plus, n'en fait pas un candidat.
+            $autresMeta = $pdo->prepare("SELECT COALESCE(form_id, '') FROM fl_meta_leads WHERE LOWER(TRIM(email)) = ? AND UPPER(COALESCE(form_name, '')) NOT LIKE 'RECRUTEMENT B2B HALLE%' AND status <> 'efface'");
+            $page = $pdo->prepare("SELECT COUNT(*) FROM fl_leads WHERE LOWER(TRIM(email)) = ? AND source = 'franchise-landing'");
+            $fiches = $pdo->prepare('SELECT id, name, stage_idx, closed, auto_archived FROM crm_candidates WHERE LOWER(TRIM(email)) = ?');
+            $retenu = $pdo->prepare('SELECT COUNT(*) FROM cd_opportunities WHERE assigned_candidate_id = ?');
+            $pdo->beginTransaction();
+            try {
+                $lock = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ? FOR UPDATE');
+                $lock->execute(['state_rev']);
+                $maj = $pdo->prepare('UPDATE crm_candidates SET closed = 1, closure_reason = ?, closure_note = ?, closed_date = ?,
+                                             closed_stage_idx = stage_idx, closed_by = ?, waiting = 0 WHERE id = ? AND closed = 0');
+                $note = $pdo->prepare("INSERT INTO crm_messages (prospect, direction, channel, subject, body, status, tags, created_by)
+                                       VALUES (?, 'sortant', 'note', ?, ?, 'envoye', 'Arrêt parcours', 'Arrêt groupé')");
+                foreach ($emails as $em => $formName) {
+                    $fiches->execute([$em]);
+                    $rows = $fiches->fetchAll();
+                    if (!$rows) { $bilan['sans_fiche']++; continue; }
+                    $page->execute([$em]);
+                    $ailleurs = (int) $page->fetchColumn() > 0;
+                    $autresMeta->execute([$em]);
+                    foreach ($autresMeta->fetchAll(PDO::FETCH_COLUMN) as $fid) if ($fid === '' || isset($valides[(string) $fid])) $ailleurs = true;
+                    foreach ($rows as $c) {
+                        if ((int) $c['closed'] === 1) { $bilan['deja_arretes']++; continue; }
+                        if ($ailleurs) { $bilan['autre_chemin']++; continue; }
+                        if ((int) $c['stage_idx'] > 0) { $bilan['avances']++; continue; }
+                        try { $retenu->execute([(int) $c['id']]); if ((int) $retenu->fetchColumn() > 0) { $bilan['retenus']++; continue; } } catch (Throwable $e) { /* pas de table : personne n'est retenu */ }
+                        $texte = "Lead du formulaire Meta « $formName », non validé (pas un candidat franchisé). Arrêté sans e-mail, en groupe, à la demande du client (27/10/2026). Réouvrable depuis la fiche.";
+                        $maj->execute([$motif, $texte, $date, 'Arrêt groupé', (int) $c['id']]);
+                        if ($maj->rowCount()) {
+                            $note->execute([(string) $c['name'], "Parcours arrêté — $motif", $texte]);
+                            $bilan['arretes']++;
+                        }
+                    }
+                }
+                if ($bilan['arretes']) $pdo->exec("UPDATE crm_settings SET svalue = CAST(svalue AS UNSIGNED) + 1 WHERE skey = 'state_rev'");
+                $pdo->commit();
+            } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+        }
+        setting_put('arret_b2b_halle_2026_10_bilan', json_encode($bilan + ['at' => date('Y-m-d H:i:s')], JSON_UNESCAPED_UNICODE));
+        audit_log('arret_b2b_halle_2026_10', 'candidate', "{$bilan['arretes']} dossier(s) arrêté(s) sans e-mail", $bilan);
+        setting_put('arret_b2b_halle_2026_10', '1');
+    } catch (Throwable $e) { error_log('arret_b2b_halle_2026_10: ' . $e->getMessage()); }
+}
+
 /** Province belge d'après le code postal (déterministe, aucune API). */
 function be_province(string $zip): string
 {
@@ -11336,6 +11425,9 @@ try {
         // ouvert. Mais elle doit s'afficher : « rien de neuf » exige donc les
         // deux compteurs. Navigateur qui n'envoie pas `seen` = ancien
         // comportement (révision seule).
+        // L'arrêt groupé B2B Halle passe aussi ici : un onglet resté ouvert
+        // n'appelle que ce contrôle, la reprise attendrait sinon un rechargement.
+        crm_arret_b2b_halle_2026_10();
         if (isset($_GET['rev']) && $_GET['rev'] !== '') {
             $ici = (int) (setting('state_rev') ?? 0);
             $vu = (int) (setting('state_seen') ?? 0);
@@ -14933,6 +15025,7 @@ function read_state(): array
     crm_jalons_feuille_2026_10();
     crm_jalons_correctif_2026_10();
     crm_nouveau_raz_2026_10();
+    crm_arret_b2b_halle_2026_10();
     // Rebonds pas encore lus (relevés avant que la règle existe, ou par un
     // autre chemin) : rattachés AVANT la lecture des compteurs, la réponse
     // porte donc déjà leur effet.

@@ -962,6 +962,18 @@
   (`avertissement`, en ambre) : sans ce repli, un lead en attente ne pourrait
   jamais devenir une fiche. Bilans : clé `enAttente` (rattrapage — comptée
   dans `restants`, sinon « Rafraîchir » bouclait —, fichier, relecture).
+  · **Fiches nées AVANT la règle** : celles des formulaires « RECRUTEMENT
+  B2B HALLE » (FR + NL, 13 en production) ont été arrêtées UNE fois, sans
+  e-mail (client, 27 oct. 2026 : « oui ») — `crm_arret_b2b_halle_2026_10()`
+  (drapeau `arret_b2b_halle_2026_10`, appelée par `read_state` ET par le
+  contrôle « inchangé » de `GET /state`, sinon un onglet ouvert l'attendait),
+  motif `ARRET_B2B_HALLE_MOTIF`, auteur « Arrêt groupé », note « Arrêt
+  parcours » au fil, `state_rev` avancé sous le verrou de `write_state`.
+  Laissées ouvertes (comptées) : formulaire validé entre-temps, fiche arrivée
+  aussi par la page franchise ou un autre formulaire Meta VALIDÉ, fiche
+  avancée au-delà de l'étape 1, candidat retenu. Bilan sans nom dans
+  `arret_b2b_halle_2026_10_bilan` (diagnostic des données). Réouvrables
+  depuis la fiche.
   · **Derniers leads reçus** (`GET /meta/journal`, 200, plus récents d'abord,
   avec la fiche trouvée par e-mail : nom, emplacement, close) ; filtres Tous ·
   **À rattacher** · À rappeler (sans e-mail) · Erreurs. **Présenté comme le

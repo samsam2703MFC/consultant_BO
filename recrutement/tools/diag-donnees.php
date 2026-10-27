@@ -360,4 +360,14 @@ try {
                 isset($forms[(string) $r['form_id']]) ? 'validé' : 'NON validé', $r['n'], (int) $r['att'], $r['der'], mb_substr((string) $r['nom'], 0, 50));
         }
     } else echo "  (journal des leads absent)\n";
+    // Arrêt groupé des fiches « RECRUTEMENT B2B HALLE » (crm_arret_b2b_halle_2026_10).
+    $s->execute(['arret_b2b_halle_2026_10_bilan']);
+    $b = (string) $s->fetchColumn();
+    echo '  arrêt B2B Halle : ' . ($b !== '' ? $b : 'pas encore passé (au prochain chargement du CRM)') . "\n";
+    if ($pdo->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) {
+        $r = $pdo->query("SELECT SUM(c.closed = 0) AS ouverts, SUM(c.closed = 1) AS arretes, SUM(c.closed = 0 AND c.stage_idx > 0) AS avances
+                            FROM crm_candidates c
+                           WHERE LOWER(TRIM(c.email)) IN (SELECT LOWER(TRIM(email)) FROM fl_meta_leads WHERE UPPER(form_name) LIKE 'RECRUTEMENT B2B HALLE%' AND email IS NOT NULL)")->fetch();
+        printf("  fiches B2B Halle : %d ouverte(s) (dont %d avancée(s)), %d arrêtée(s)\n", $r['ouverts'], $r['avances'], $r['arretes']);
+    }
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
