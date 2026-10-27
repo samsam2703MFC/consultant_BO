@@ -13,7 +13,7 @@
  */
 
 const NL_BLOCS = ['titre', 'texte', 'photo', 'video', 'chiffres', 'commande', 'temoignage', 'emplacements', 'bouton', 'separateur'];
-const NL_PUBLICS = ['lieu', 'en_cours', 'dormants', 'newsletter', 'signes', 'tous'];
+const NL_PUBLICS = ['lieu', 'en_cours', 'dormants', 'newsletter', 'signes', 'tous', 'leads'];
 const NL_INDICATEURS = ['ca', 'evol', 'tickets', 'panier', 'marge', 'b2b'];
 const NL_PERIODES = ['mois', '6mois', '12mois'];
 const NL_COCKPIT_DEFAUT = 'http://185.180.206.46/consulant_bo/api/cockpit';

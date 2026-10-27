@@ -9,6 +9,7 @@
  *    `nl_occurrences`) — dates fixes, et événements du parcours (contrat
  *    signé, magasin ouvert + N mois). Un clic prépare l'édition.
  *  - Envoyées : l'historique.
+ *  - Destinataires : la liste de diffusion en tableau (`NlListe.tsx`).
  *
  * L'éditeur et l'envoi vivent dans `NewsletterEditeur.tsx`.
  */
@@ -19,6 +20,7 @@ import {
 } from './api'
 import type { Candidate } from './data'
 import NewsletterEditeur, { PUBLICS } from './NewsletterEditeur'
+import NlListe, { type NlChoix } from './NlListe'
 
 const ACCENT = '#8D1D2C'
 const MUT = '#8A847C'
@@ -67,13 +69,17 @@ type Cible = { kind: 'edition'; edition: NlEdition } | { kind: 'type'; type: NlT
 export default function Newsletters(p: {
   candidats: Candidate[]
   lieuCle: (c: Candidate) => string
+  lieuLabel: (c: Candidate) => string
+  nEtapes: number
+  /** Liste de diffusion : enregistre le choix, met les fiches à jour ; false = échec. */
+  onChoixListe: (emails: string[], choix: NlChoix) => Promise<boolean>
   vivant: (c: Candidate) => boolean
   etapeSig: number | null
   onFlash: (ok: boolean, msg: string) => void
   onAPreparer: (n: number) => void
   onReglages: () => void
 }) {
-  const [onglet, setOnglet] = useState<'types' | 'calendrier' | 'envoyees'>('calendrier')
+  const [onglet, setOnglet] = useState<'types' | 'calendrier' | 'envoyees' | 'liste'>('calendrier')
   const [types, setTypes] = useState<NlType[] | null | 'erreur'>(null)
   const [annee, setAnnee] = useState(new Date().getFullYear())
   const [occ, setOcc] = useState<NlOccurrence[] | null | 'erreur'>(null)
@@ -147,13 +153,13 @@ export default function Newsletters(p: {
 
   const btn = (plein: boolean): React.CSSProperties => ({
     border: plein ? 'none' : '1px solid rgba(35,34,32,.16)', background: plein ? ACCENT : '#fff', color: plein ? '#fff' : '#3A3833',
-    borderRadius: 999, padding: '7px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto',
+    borderRadius: 8, padding: '7px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto',
   })
   const ongletBtn = (k: typeof onglet, label: string, n?: number) => (
     <button type="button" key={k} onClick={() => setOnglet(k)}
       style={{ border: 'none', background: 'none', padding: '0 0 10px', fontSize: '13.5px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
         color: onglet === k ? '#232220' : MUT, boxShadow: onglet === k ? `inset 0 -2px 0 ${ACCENT}` : 'none' }}>
-      {label}{n ? <span style={{ marginLeft: 6, fontSize: '10.5px', fontWeight: 800, background: ACCENT, color: '#fff', borderRadius: 999, padding: '1px 7px' }}>{n}</span> : null}
+      {label}{n ? <span style={{ marginLeft: 6, fontSize: '10.5px', fontWeight: 800, background: ACCENT, color: '#fff', borderRadius: 5, padding: '1px 7px' }}>{n}</span> : null}
     </button>
   )
   const aPreparerAnnee = occAnnee.filter((o) => o.statut === 'a_preparer').length
@@ -177,7 +183,10 @@ export default function Newsletters(p: {
         {ongletBtn('types', 'Types')}
         {ongletBtn('calendrier', 'Calendrier', aPreparerAnnee)}
         {ongletBtn('envoyees', 'Envoyées')}
+        {ongletBtn('liste', 'Destinataires')}
       </div>
+
+      {onglet === 'liste' && <NlListe candidats={p.candidats} lieuLabel={p.lieuLabel} N={p.nEtapes} onChoix={p.onChoixListe} />}
 
       {onglet === 'types' && (
         types === null ? <div style={{ color: MUT, fontSize: 13 }}>Lecture des types…</div>
@@ -410,7 +419,7 @@ function FormType({ type, onFerme, onEnregistre, onSupprime, onFlash, onStructur
   }
   const champ: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 13, background: '#fff', color: '#3A3833', fontFamily: 'inherit' }
   const seg = (on: boolean): React.CSSProperties => ({ border: 'none', borderRight: '1px solid rgba(35,34,32,.12)', background: on ? '#232220' : '#fff', color: on ? '#fff' : '#5C5950', padding: '6px 12px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' })
-  const puce = (on: boolean): React.CSSProperties => ({ border: `1px solid ${on ? '#232220' : 'rgba(35,34,32,.16)'}`, background: on ? '#232220' : '#fff', color: on ? '#fff' : '#5C5950', borderRadius: 999, padding: '5px 11px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' })
+  const puce = (on: boolean): React.CSSProperties => ({ border: `1px solid ${on ? '#232220' : 'rgba(35,34,32,.16)'}`, background: on ? '#232220' : '#fff', color: on ? '#fff' : '#5C5950', borderRadius: 8, padding: '5px 11px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' })
   const lab: React.CSSProperties = { width: 86, flex: '0 0 auto', fontSize: 12, color: MUT }
   const ligne: React.CSSProperties = { display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', padding: '6px 0' }
   return (
@@ -471,11 +480,11 @@ function FormType({ type, onFerme, onEnregistre, onSupprime, onFlash, onStructur
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
         {type && <button type="button" onClick={supprimer} style={{ border: 'none', background: 'none', color: '#9B2C2C', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: '7px 4px' }}>{type.editions ? 'Archiver' : 'Supprimer'}</button>}
         {type && <button type="button" onClick={() => onStructure(type)} title="Les blocs de départ de chaque nouvelle édition de ce type"
-          style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '7px 14px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>✎ Structure ({type.blocs.length} blocs)</button>}
+          style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 8, padding: '7px 14px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>✎ Structure ({type.blocs.length} blocs)</button>}
         <span style={{ marginLeft: 'auto' }} />
         <button type="button" onClick={onFerme} style={{ border: 'none', background: 'none', color: ACCENT, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: '7px 4px' }}>Annuler</button>
         <button type="button" onClick={enregistrer} disabled={busy}
-          style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '8px 16px', fontSize: 12.5, fontWeight: 700, cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit' }}>
+          style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '8px 16px', fontSize: 12.5, fontWeight: 700, cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit' }}>
           {type ? 'Enregistrer' : 'Ajouter le type'}</button>
       </div>
     </div>

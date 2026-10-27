@@ -7574,6 +7574,11 @@ function ensure_crm_marketing_schema(): void
         // Désinscrit des newsletters (lien du pied de chaque lettre) : serveur
         // seul, jamais dans write_state ; l'envoi d'une newsletter l'écarte.
         'nl_stop'     => 'ADD COLUMN nl_stop DATETIME NULL',
+        // Liste de diffusion des newsletters (client, oct. 2026 : « un toggle
+        // envoyer / ne pas envoyer, ou carrément effacer de la liste ») : NULL =
+        // reçoit, 'non' = ne reçoit pas, 'retire' = retiré de la liste. Choix de
+        // l'équipe (le désabonnement, lui, est `nl_stop`) — serveur seul.
+        'nl_choix'    => 'ADD COLUMN nl_choix VARCHAR(10) NULL',
     ];
     foreach ($cols as $name => $ddl) {
         try {
@@ -14136,6 +14141,29 @@ try {
         $annee = max(2020, min(2100, (int) ($_GET['annee'] ?? date('Y'))));
         out(['annee' => $annee, 'occurrences' => nl_occurrences($annee), 'aPreparer' => nl_a_preparer()]);
     }
+    /* Liste de diffusion : le choix de l'équipe pour une ou plusieurs adresses
+     * (toutes les fiches qui portent l'adresse). '' = reçoit, 'non' = ne
+     * reçoit pas, 'retire' = retiré de la liste. Un désabonné reste désabonné. */
+    if ($method === 'POST' && $path === '/nl/liste') {
+        ensure_crm_marketing_schema();
+        $b = body();
+        $choix = (string) ($b['choix'] ?? '');
+        if (!in_array($choix, ['', 'non', 'retire'], true)) out(['error' => 'choix'], 422);
+        $adrs = [];
+        foreach ((array) ($b['emails'] ?? []) as $a) { $a = strtolower(trim((string) $a)); if ($a !== '' && filter_var($a, FILTER_VALIDATE_EMAIL)) $adrs[$a] = true; }
+        $adrs = array_slice(array_keys($adrs), 0, 2000);
+        if (!$adrs) out(['ok' => true, 'n' => 0]);
+        $n = 0;
+        foreach (array_chunk($adrs, 300) as $lot) {
+            $st = db()->prepare('UPDATE crm_candidates SET nl_choix = ? WHERE LOWER(TRIM(email)) IN (' . implode(',', array_fill(0, count($lot), '?')) . ')');
+            $st->execute([$choix === '' ? null : $choix, ...$lot]);
+            $n += $st->rowCount();
+        }
+        // Colonne serveur seule : un onglet ouvert ne peut pas l'écraser, il doit seulement la relire.
+        if ($n) db()->exec("INSERT INTO crm_settings (skey, svalue) VALUES ('state_seen', '1') ON DUPLICATE KEY UPDATE svalue = CAST(svalue AS UNSIGNED) + 1");
+        audit_log('nl_liste', 'candidate', count($adrs) . ' adresse(s) → ' . ($choix === '' ? 'reçoit' : ($choix === 'non' ? 'ne reçoit pas' : 'retiré de la liste')), null);
+        out(['ok' => true, 'n' => $n]);
+    }
     if ($method === 'GET' && $path === '/nl/editions') {
         $rows = db()->query('SELECT * FROM crm_nl_editions ORDER BY COALESCE(envoyee_le, date_prevue) DESC, id DESC LIMIT 300')->fetchAll();
         out(['editions' => array_map('nl_edition_json', $rows)]);
@@ -14221,7 +14249,7 @@ try {
             foreach ((array) json_decode((string) ($ed['destinataires'] ?? ''), true) as $a) $deja[strtolower((string) $a)] = true;
             $fiches = [];
             if ($to) {
-                $q = db()->prepare('SELECT name, email, zone, lang, nl_stop FROM crm_candidates WHERE LOWER(TRIM(email)) IN (' . implode(',', array_fill(0, count($to), '?')) . ') ORDER BY closed ASC, last_activity_at DESC');
+                $q = db()->prepare('SELECT name, email, zone, lang, nl_stop, nl_choix FROM crm_candidates WHERE LOWER(TRIM(email)) IN (' . implode(',', array_fill(0, count($to), '?')) . ') ORDER BY closed ASC, last_activity_at DESC');
                 $q->execute($to);
                 foreach ($q->fetchAll() as $c) { $k = strtolower(trim((string) $c['email'])); if (!isset($fiches[$k])) $fiches[$k] = $c; }
             }
@@ -14229,12 +14257,14 @@ try {
             $tt->execute([(int) $ed['type_id']]);
             $tags = 'Newsletter,' . trim(str_replace(',', ' ', (string) ($tt->fetchColumn() ?: '')));
             $par = (string) (crm_current_user()['name'] ?? '');
-            $res = ['sent' => 0, 'failed' => 0, 'errors' => [], 'untranslated' => [], 'unsubscribed' => [], 'deja' => 0];
+            $res = ['sent' => 0, 'failed' => 0, 'errors' => [], 'untranslated' => [], 'unsubscribed' => [], 'exclus' => [], 'deja' => 0];
             foreach ($to as $a) {
                 if (isset($deja[$a])) { $res['deja']++; continue; }
                 $c = $fiches[$a] ?? null;
                 $qui = $c ? (string) $c['name'] : $a;
                 if ($c && !empty($c['nl_stop'])) { $res['unsubscribed'][] = $qui; continue; }
+                // « Ne pas envoyer » / « Retiré de la liste » (liste de diffusion) : écarté et nommé.
+                if ($c && in_array($c['nl_choix'] ?? '', ['non', 'retire'], true)) { $res['exclus'][] = $qui; continue; }
                 $manques = [];
                 $r = nl_rendre($ed, tr_lang($c['lang'] ?? 'fr'), ['email' => $a, 'nom' => (string) ($c['name'] ?? ''), 'lieu' => (string) ($c['zone'] ?? '')], $manques, true, false);
                 // Pas de français en silence : sans traduction, rien ne part et le candidat est nommé.
@@ -15313,6 +15343,9 @@ function read_state(): array
             // Badge « Nouveau » retiré d'un bloc à cette date (vide = jamais) — lu, jamais écrit.
             'nouveauRetire'  => (string) ($c['nouveau_retire'] ?? ''),
             'nlStop'         => !empty($c['nl_stop']),
+            'nlStopAt'       => (string) ($c['nl_stop'] ?? ''),
+            // Liste de diffusion : '' reçoit · 'non' · 'retire' — lu, jamais écrit (POST /nl/liste).
+            'nlChoix'        => in_array($c['nl_choix'] ?? '', ['non', 'retire'], true) ? (string) $c['nl_choix'] : '',
             // Réponses SMS pas encore lues (null = aucune) — lu, jamais écrit.
             'smsNonLu'       => $smsNonLu[(string) $c['name']] ?? null,
             'autoArchived'   => (int) ($c['auto_archived'] ?? 0) === 1,

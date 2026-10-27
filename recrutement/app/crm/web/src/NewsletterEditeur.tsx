@@ -36,6 +36,7 @@ export const PUBLICS: { k: NlPublic; label: string; titre: string }[] = [
   { k: 'newsletter', label: 'Statut « Newsletter »', titre: 'Les candidats gardés en « Newsletter » (« Le garder autrement »)' },
   { k: 'signes', label: 'Franchisés', titre: 'Ceux qui ont signé (étape « Signature » validée) ou ouvert leur boutique' },
   { k: 'tous', label: 'Tous les dossiers ouverts', titre: 'Tous les dossiers ouverts, vivants ou dormants' },
+  { k: 'leads', label: 'Tous les leads reçus', titre: 'Chaque lead reçu, dossiers arrêtés compris — sauf ceux que la liste de diffusion écarte (onglet Destinataires)' },
 ]
 const PALETTE: { t: NlBlocType; icone: string; label: string }[] = [
   { t: 'titre', icone: 'T', label: 'Titre' },
@@ -203,7 +204,7 @@ export default function NewsletterEditeur(p: {
 
   const btn = (plein: boolean): React.CSSProperties => ({
     border: plein ? 'none' : '1px solid rgba(35,34,32,.16)', background: plein ? ACCENT : '#fff', color: plein ? '#fff' : '#3A3833',
-    borderRadius: 999, padding: '8px 15px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto',
+    borderRadius: 8, padding: '8px 15px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto',
   })
   const seg = (on: boolean, dernier = false): React.CSSProperties => ({ border: 'none', borderRight: dernier ? 'none' : '1px solid rgba(35,34,32,.12)', background: on ? '#232220' : '#fff', color: on ? '#fff' : '#5C5950', padding: '7px 12px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 })
   const htmlDe = (b: NlBloc) => (apercu?.lang === 'fr' ? apercu.blocsHtml[b.id] : undefined)
@@ -376,7 +377,7 @@ function ReglagesEdition({ titre, setTitre, date, setDate, ctx, type, onGarder, 
       </>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 20, alignItems: 'flex-start' }}>
         {type && <button type="button" onClick={onGarder} title="Les prochaines éditions de ce type partiront de ces blocs et de cet objet"
-          style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', borderRadius: 999, padding: '7px 13px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', color: '#3A3833' }}>⤓ En faire la structure du type</button>}
+          style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', borderRadius: 8, padding: '7px 13px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', color: '#3A3833' }}>⤓ En faire la structure du type</button>}
         {onSupprimer && <button type="button" onClick={onSupprimer} style={{ border: 'none', background: 'none', color: ROUGE, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: '4px 0' }}>Supprimer ce brouillon</button>}
       </div>
     </div>
@@ -409,7 +410,7 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
   }
   const petit: React.CSSProperties = { border: `1px solid ${LIGNE}`, background: '#fff', borderRadius: 8, width: 30, height: 28, cursor: 'pointer', fontSize: 13, fontFamily: 'inherit', color: '#3A3833' }
   const choixImage = (cle: 'url' | 'image' | 'photo', label: string) => (
-    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(35,34,32,.16)', borderRadius: 999, padding: '6px 12px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', background: '#fff' }}>
+    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '6px 12px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', background: '#fff' }}>
       {envoiImg === cle ? 'Envoi…' : label}
       <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" style={{ display: 'none' }} onChange={(e) => { void image(e.target.files?.[0], cle); e.target.value = '' }} />
     </label>
@@ -438,7 +439,7 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
         <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
           {['{prenom}', '{ville}', '{lieu}'].map((v) => (
             <button type="button" key={v} onClick={() => variable(v)} title="Insérer à la place du curseur"
-              style={{ border: `1px solid ${LIGNE}`, background: '#F9F8F5', borderRadius: 999, padding: '3px 9px', fontSize: 11.5, cursor: 'pointer', fontFamily: 'inherit', color: '#5C5950' }}>{v}</button>
+              style={{ border: `1px solid ${LIGNE}`, background: '#F9F8F5', borderRadius: 5, padding: '3px 9px', fontSize: 11.5, cursor: 'pointer', fontFamily: 'inherit', color: '#5C5950' }}>{v}</button>
           ))}
         </div>
       </>}
@@ -574,6 +575,7 @@ function EnvoiNl(p: {
       case 'newsletter': return (c.leadStatus ?? '').trim().toLowerCase() === 'newsletter'
       case 'signes': return aSigne(c, p.etapeSig)
       case 'tous': return !c.closed
+      case 'leads': return true
     }
   }
   const adr = (c: Candidate) => (c.email ?? '').trim().toLowerCase()
@@ -581,6 +583,8 @@ function EnvoiNl(p: {
     const vus = new Set<string>()
     const out: Candidate[] = []
     for (const c of p.candidats) {
+      // Retiré de la liste de diffusion : n'apparaît plus nulle part.
+      if (c.nlChoix === 'retire') continue
       if (!pour.some((k) => dans(k, c))) continue
       const k = adr(c) || 'nom:' + c.name
       if (vus.has(k)) continue
@@ -588,12 +592,14 @@ function EnvoiNl(p: {
     }
     return out.sort((a, b) => a.name.localeCompare(b.name, 'fr'))
   }, [p.candidats, pour.join()])
-  const envoyable = (c: Candidate) => !!adr(c) && !c.nlStop
+  // « Ne pas envoyer » (liste de diffusion) vaut pour toutes les newsletters : visible, pas cochable.
+  const envoyable = (c: Candidate) => !!adr(c) && !c.nlStop && c.nlChoix !== 'non'
   const [coches, setCoches] = useState<Set<string>>(new Set())
   useEffect(() => { setCoches(new Set(liste.filter(envoyable).map(adr))) }, [liste])
   const vises = liste.filter((c) => envoyable(c) && coches.has(adr(c)))
   const sansMail = liste.filter((c) => !adr(c))
   const desinscrits = liste.filter((c) => adr(c) && c.nlStop)
+  const exclusListe = liste.filter((c) => adr(c) && !c.nlStop && c.nlChoix === 'non')
   const [cherche, setCherche] = useState('')
   const langues = Array.from(new Set(vises.map((c) => c.lang || 'fr'))).filter((l) => l !== 'fr') as ('nl' | 'en')[]
   const [manques, setManques] = useState<Record<string, number | null>>({})
@@ -621,7 +627,7 @@ function EnvoiNl(p: {
     const adrs = vises.map(adr)
     if (!adrs.length || etat) return
     if (!window.confirm(`Envoyer « ${p.edition.titre} » à ${adrs.length} destinataire${adrs.length > 1 ? 's' : ''} ?`)) return
-    const tot: NlEnvoi = { ok: true, sent: 0, failed: 0, errors: [], untranslated: [], unsubscribed: [], deja: 0 }
+    const tot: NlEnvoi = { ok: true, sent: 0, failed: 0, errors: [], untranslated: [], unsubscribed: [], exclus: [], deja: 0 }
     setEtat({ fait: 0, total: adrs.length })
     let derniere: NlEdition | undefined
     for (let i = 0; i < adrs.length; i += 40) {
@@ -629,7 +635,7 @@ function EnvoiNl(p: {
       const r = await envoyerNl(p.edition.id, lot, i + 40 >= adrs.length)
       if (!r.ok) { tot.ok = false; tot.message = r.message; break }
       tot.sent += r.sent; tot.failed += r.failed; tot.deja += r.deja
-      tot.errors.push(...r.errors); tot.untranslated.push(...r.untranslated); tot.unsubscribed.push(...r.unsubscribed)
+      tot.errors.push(...r.errors); tot.untranslated.push(...r.untranslated); tot.unsubscribed.push(...r.unsubscribed); tot.exclus?.push(...(r.exclus ?? []))
       if (r.edition) derniere = r.edition
       setEtat({ fait: Math.min(adrs.length, i + 40), total: adrs.length })
     }
@@ -638,8 +644,8 @@ function EnvoiNl(p: {
   }
 
   const col: React.CSSProperties = { flex: '0 0 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
-  const pastille = (t: string, fond: string, fg: string) => <span style={{ ...col, width: 92, textAlign: 'center', fontSize: '10.5px', fontWeight: 700, background: fond, color: fg, borderRadius: 999, padding: '2px 0' }}>{t}</span>
-  const puce = (on: boolean, inactif = false): React.CSSProperties => ({ border: `1px solid ${on ? '#232220' : 'rgba(35,34,32,.16)'}`, background: on ? '#232220' : '#fff', color: on ? '#fff' : '#5C5950', borderRadius: 999, padding: '5px 11px', fontSize: 12.5, cursor: inactif ? 'not-allowed' : 'pointer', fontFamily: 'inherit', opacity: inactif ? 0.45 : 1 })
+  const pastille = (t: string, fond: string, fg: string) => <span style={{ ...col, width: 92, textAlign: 'center', fontSize: '10.5px', fontWeight: 700, background: fond, color: fg, borderRadius: 5, padding: '2px 0' }}>{t}</span>
+  const puce = (on: boolean, inactif = false): React.CSSProperties => ({ border: `1px solid ${on ? '#232220' : 'rgba(35,34,32,.16)'}`, background: on ? '#232220' : '#fff', color: on ? '#fff' : '#5C5950', borderRadius: 8, padding: '5px 11px', fontSize: 12.5, cursor: inactif ? 'not-allowed' : 'pointer', fontFamily: 'inherit', opacity: inactif ? 0.45 : 1 })
   const q = cherche.trim().toLowerCase()
   const montres = q ? liste.filter((c) => [c.name, c.email].some((v) => (v ?? '').toLowerCase().includes(q))) : liste
   const noms = (xs: string[]) => xs.slice(0, 8).join(', ') + (xs.length > 8 ? `, +${xs.length - 8}` : '')
@@ -660,9 +666,10 @@ function EnvoiNl(p: {
             {bilan.failed > 0 && <div style={{ color: ROUGE }}>{bilan.failed} échec{bilan.failed > 1 ? 's' : ''} : {bilan.errors.slice(0, 6).map((e) => `${e.email} (${e.error})`).join(' · ')}</div>}
             {bilan.untranslated.length > 0 && <div style={{ color: ROUGE }}>Non envoyée faute de traduction : {noms(bilan.untranslated)}.</div>}
             {bilan.unsubscribed.length > 0 && <div style={{ color: MUT }}>Désinscrits, écartés : {noms(bilan.unsubscribed)}.</div>}
+            {(bilan.exclus?.length ?? 0) > 0 && <div style={{ color: MUT }}>« Ne pas envoyer » dans la liste de diffusion, écartés : {noms(bilan.exclus ?? [])}.</div>}
             {bilan.deja > 0 && <div style={{ color: MUT }}>{bilan.deja} l’avaient déjà reçue.</div>}
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
-              <button type="button" onClick={p.onFerme} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '9px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
+              <button type="button" onClick={p.onFerme} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
             </div>
           </div>
         ) : <>
@@ -705,7 +712,7 @@ function EnvoiNl(p: {
                     <span style={{ flex: '1 1 0', minWidth: 0, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
                     <span style={{ ...col, width: 220, fontSize: 12, color: adr(c) ? '#5C5950' : PALE }}>{c.email || 'pas d’adresse e-mail'}</span>
                     <span style={{ ...col, width: 26, fontSize: '10.5px', fontWeight: 700, color: '#2E5E8C' }}>{c.lang && c.lang !== 'fr' ? c.lang.toUpperCase() : ''}</span>
-                    {c.nlStop ? pastille('désinscrit', '#F1ECE4', MUT) : !adr(c) ? pastille('sans e-mail', '#FBF6EC', '#8A6215') : c.closed ? pastille('arrêté', '#F1ECE4', MUT) : <span style={{ ...col, width: 92 }} />}
+                    {c.nlStop ? pastille('désinscrit', '#F1ECE4', MUT) : !adr(c) ? pastille('sans e-mail', '#FBF6EC', '#8A6215') : c.nlChoix === 'non' ? pastille('ne reçoit pas', '#FFF4E0', '#9A5B00') : c.closed ? pastille('arrêté', '#F1ECE4', MUT) : <span style={{ ...col, width: 92 }} />}
                   </label>
                 )
               })}
@@ -721,6 +728,11 @@ function EnvoiNl(p: {
           {desinscrits.length > 0 && (
             <div style={{ fontSize: '11.5px', color: MUT, background: '#F6F4F0', borderRadius: 10, padding: '8px 12px', marginTop: 8, lineHeight: 1.5 }}>
               <b>{desinscrits.length}</b> désinscrit{desinscrits.length > 1 ? 's' : ''} des newsletters : {noms(desinscrits.map((c) => c.name))}.
+            </div>
+          )}
+          {exclusListe.length > 0 && (
+            <div style={{ fontSize: '11.5px', color: '#9A5B00', background: '#FFF8EC', borderRadius: 10, padding: '8px 12px', marginTop: 8, lineHeight: 1.5 }}>
+              <b>{exclusListe.length}</b> sur « Ne pas envoyer » dans la liste de diffusion : {noms(exclusListe.map((c) => c.name))}.
             </div>
           )}
           {langues.map((l) => {
@@ -754,7 +766,7 @@ function EnvoiNl(p: {
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
             {!etat && <button type="button" onClick={p.onFerme} style={{ border: 'none', background: 'none', color: ACCENT, fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>}
             <button type="button" onClick={envoyer} disabled={!vises.length || !!etat}
-              style={{ border: 'none', background: vises.length && !etat ? ACCENT : '#D9D3CA', color: '#fff', borderRadius: 999, padding: '9px 18px', fontSize: 13, fontWeight: 700, cursor: vises.length && !etat ? 'pointer' : 'not-allowed', fontFamily: 'inherit' }}>
+              style={{ border: 'none', background: vises.length && !etat ? ACCENT : '#D9D3CA', color: '#fff', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 700, cursor: vises.length && !etat ? 'pointer' : 'not-allowed', fontFamily: 'inherit' }}>
               {etat ? 'Envoi…' : `Envoyer à ${vises.length}`}</button>
           </div>
         </>}

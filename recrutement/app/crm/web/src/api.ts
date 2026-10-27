@@ -2387,7 +2387,7 @@ export type NlRecurrence =
   | { mode: 'une'; date: string }
   | { mode: 'periode'; tous: number; mois: number; jour: number }
   | { mode: 'event'; event: 'signature' | 'ouverture'; apres: number[] }
-export type NlPublic = 'lieu' | 'en_cours' | 'dormants' | 'newsletter' | 'signes' | 'tous'
+export type NlPublic = 'lieu' | 'en_cours' | 'dormants' | 'newsletter' | 'signes' | 'tous' | 'leads'
 export type NlType = {
   id: number; nom: string; icone: string; recurrence: NlRecurrence; pour: NlPublic[]; objet: string; blocs: NlBloc[]
   position: number; actif: boolean; creeLe: string; editions: number; envoyees: number; derniere: string
@@ -2402,7 +2402,7 @@ export type NlOccurrence = { typeId: number; cle: string; date: string; titre: s
 export type NlMagasin = { id: string; nom: string; zone: string; franchise: string; statut: string; ouvert: string; dernierMois: string; ca6: number | null; evol6: number | null }
 export type NlMagasins = { ok: boolean; base: string; magasins: NlMagasin[]; erreur: string | null; perf: number }
 export type NlApercu = { objet: string; html: string; blocsHtml: Record<string, string>; manques: string[]; chiffresAbsents: boolean; textes: { label: string; fr: string }[] }
-export type NlEnvoi = { ok: boolean; sent: number; failed: number; errors: { email: string; error: string }[]; untranslated: string[]; unsubscribed: string[]; deja: number; edition?: NlEdition; message?: string }
+export type NlEnvoi = { ok: boolean; sent: number; failed: number; errors: { email: string; error: string }[]; untranslated: string[]; unsubscribed: string[]; exclus?: string[]; deja: number; edition?: NlEdition; message?: string }
 
 const nlJson = async <T,>(path: string, method = 'GET', body?: unknown): Promise<{ ok: boolean; d: T | null; message?: string }> => {
   try {
@@ -2435,6 +2435,11 @@ export async function testNl(id: number, p: { lang: string; blocs: NlBloc[]; obj
 export async function envoyerNl(id: number, to: string[], fin: boolean): Promise<NlEnvoi> {
   const r = await nlJson<NlEnvoi>(`/nl/editions/${id}/envoyer`, 'POST', { to, fin })
   return r.d ?? { ok: false, sent: 0, failed: 0, errors: [], untranslated: [], unsubscribed: [], deja: 0, message: r.message }
+}
+/** Liste de diffusion : le choix de l'équipe pour ces adresses ('' reçoit · 'non' · 'retire'). */
+export async function choixListeNl(emails: string[], choix: '' | 'non' | 'retire'): Promise<{ ok: boolean; n?: number; message?: string }> {
+  const r = await nlJson<{ ok: boolean; n: number }>('/nl/liste', 'POST', { emails, choix })
+  return r.d?.ok ? { ok: true, n: r.d.n } : { ok: false, message: r.message }
 }
 export async function envoyerImageNl(file: File): Promise<{ ok: boolean; url?: string; message?: string }> {
   const fd = new FormData(); fd.append('file', file)

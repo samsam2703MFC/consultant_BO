@@ -136,6 +136,10 @@ export type Candidate = {
   formule?: Formule | null
   /** Désinscrit des newsletters (lien du pied) — posé par le serveur seul. */
   nlStop?: boolean
+  /** Date du désabonnement (vide = abonné) — lu, jamais écrit. */
+  nlStopAt?: string
+  /** Liste de diffusion des newsletters : '' reçoit · 'non' · 'retire' — lu, jamais écrit (POST /nl/liste). */
+  nlChoix?: '' | 'non' | 'retire'
   leadStatus?: string; source?: string; campaignId?: number | null
   manual?: boolean; notesText?: string; createdBy?: string; createdAt?: string
   // Badges de fraîcheur : date de la dernière validation d'étape (absente = jamais).

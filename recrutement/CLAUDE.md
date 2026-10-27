@@ -2061,6 +2061,27 @@
   le fil (`crm_messages`, étiquettes « Newsletter,<type> »). « M'envoyer un
   test » : à l'adresse du compte, dans la langue affichée. Envoi manuel (pas
   d'envoi programmé : la liste se vérifie au moment d'envoyer).
+- **Liste de diffusion — onglet « Destinataires »** (client, oct. 2026 : « je
+  dois pouvoir choisir l'entièreté des leads reçus, avec un toggle envoyer / ne
+  pas envoyer ou carrément effacer de la liste, avec aussi une vue avec les
+  candidats désabonnés — sous forme de tableau ») : `NlListe.tsx`, une ligne
+  par ADRESSE (fiche ouverte d'abord), tous les leads reçus, arrêtés compris,
+  le plus récent d'abord ; colonnes FIXES case · nom · e-mail · lieu · étape ·
+  langue · arrivé · état (Reçoit · Ne reçoit pas · Retiré · Désabonné le … ·
+  Sans e-mail) · bascule « Envoyer | Ne pas envoyer » · 🗑 « Retirer de la
+  liste ». Vues : Tous (sans les retirés) · Reçoivent · Ne reçoivent pas ·
+  Désabonnés · Retirés de la liste (« ↺ Remettre ») ; lieu, recherche, cases +
+  actions groupées (« choisir l'entièreté »). Choix de l'ÉQUIPE =
+  `crm_candidates.nl_choix` (NULL reçoit · `non` · `retire`, serveur seul, hors
+  `write_state`, lu en `nlChoix`), `POST /nl/liste` {emails, choix} (toutes les
+  fiches de l'adresse, `state_seen` avancé). Il vaut pour TOUTES les
+  newsletters : l'envoi écarte `non`/`retire` et les nomme (`exclus`) ;
+  l'écran d'envoi ne montre pas un retiré, montre un « ne reçoit pas » non
+  cochable avec son bandeau. Un désabonné (`nl_stop`, `nlStopAt`) a décidé
+  seul : montré, jamais réinscrit par l'équipe. Public **« Tous les leads
+  reçus »** (`leads`, `NL_PUBLICS`) : chaque fiche, arrêtée ou non. Les
+  pilules des Newsletters sont des rectangles aux coins arrondis (8 px, 5 px
+  pour les pastilles).
 - **Désinscription** : pied de chaque newsletter → route PUBLIQUE
   `GET /nl/stop?e=&t=&l=` (HMAC de l'adresse, clé `nl_cle`) →
   `crm_candidates.nl_stop` (serveur seul, hors `write_state`, lu en `nlStop`),
