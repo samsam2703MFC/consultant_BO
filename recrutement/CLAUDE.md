@@ -422,7 +422,11 @@
   quelqu'un a rempli (classées par nombre) : « x/y » et % en colonnes fixes
   (vert ≥ 50 %, ambre ≥ 20 %, rouge dessous), barre, puis les personnes —
   badge d'étape · nom · « Nouveau » (colonne de 62 px) · date ; un clic ouvre
-  la fiche, le nom du lieu filtre la liste. Les lieux à 0 % tiennent sur une
+  sa fiche ET ses réponses (client : « arriver directement là où ils ont
+  rempli le questionnaire » — `openAnswers`, la modale du lien
+  `#candidat=…&form=` ; questionnaire choisi, sinon le dernier rempli), le nom
+  du lieu filtre la liste. `openAnswers` ne reprend les réponses déjà chargées
+  que si elles sont celles de CE candidat (même formulaire, autre fiche). Les lieux à 0 % tiennent sur une
   ligne dessous. « Commencer ici », l'entonnoir et les localisations suivent.
 - **« ⊞ Tableau »** : l'ancienne liste du Parcours (`ListeParcours`, colonnes,
   grille du lieu, sections, « Ranger par ») reste à un clic — une autre

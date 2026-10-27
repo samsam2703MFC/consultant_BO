@@ -207,11 +207,13 @@ export function VueCandidats(p: {
  * localisations classées par leur candidat le plus avancé (un clic ouvre le
  * lieu).
  */
-export function VueEnsemble({ stages, phases, parEtape, lieux, onEtape, onLieu, onTousLieux, urgents, totalUrgents, onOuvrir, onVoirUrgents, formsLieux, onFiltrerLieu }: {
+export function VueEnsemble({ stages, phases, parEtape, lieux, onEtape, onLieu, onTousLieux, urgents, totalUrgents, onOuvrir, onVoirUrgents, formsLieux, onFiltrerLieu, onReponses }: {
   stages: Stage[]; phases: Phase[]
   /** En tête (client, oct. 2026) : qui a rempli le questionnaire, par lieu, et le % du lieu. */
   formsLieux: FormsLieu[]
   onFiltrerLieu: (k: string) => void
+  /** Un clic sur une personne : sa fiche ET ses réponses à ce questionnaire. */
+  onReponses: (idx: number, formId: number) => void
   /** « Commencer ici » : les premiers dossiers de « À traiter », dans son ordre. */
   urgents: { idx: number; nom: string; lieu: string }[]
   totalUrgents: number
@@ -232,7 +234,7 @@ export function VueEnsemble({ stages, phases, parEtape, lieux, onEtape, onLieu, 
   return (
     <div className="crm-ens" style={{ padding: '22px 24px 40px' }}>
       <h2 style={{ margin: '0 0 18px', fontSize: 20 }}>Vue d'ensemble</h2>
-      <QuestionnairesParLieu lieux={formsLieux} N={N} phases={phases} onOuvrir={onOuvrir} onFiltrerLieu={onFiltrerLieu} />
+      <QuestionnairesParLieu lieux={formsLieux} N={N} phases={phases} onReponses={onReponses} onFiltrerLieu={onFiltrerLieu} />
       {/* Commencer ici : le premier geste de la journée, sans chercher. */}
       <div className="crm-ens-grille">
       <div className="crm-ens-urg" style={{ ...carte, borderColor: totalUrgents ? 'rgba(155,44,44,.3)' : 'rgba(26,102,41,.3)' }}>
@@ -300,14 +302,15 @@ const pctDe = (a: number, b: number) => b ? Math.round((a / b) * 100) : 0
  * de personnes qui ont rempli le formulaire par localisation et le % de
  * remplissage par total candidat ; le reste des données n'est pas grave »).
  * Une carte par lieu où quelqu'un a rempli : % et « x/y » en colonnes fixes,
- * puis les personnes (étape · nom · date). Les lieux où personne n'a rempli
+ * puis les personnes (étape · nom · date ; un clic ouvre sa fiche ET ses
+ * réponses, au questionnaire choisi ou au dernier rempli). Les lieux où personne n'a rempli
  * tiennent sur une ligne en dessous. Total = dossiers OUVERTS du lieu ;
  * « rempli » = une réponse à son adresse (au questionnaire choisi, ou à l'un
  * d'eux) — la même lecture que le badge « Formulaire » du Parcours.
  */
-function QuestionnairesParLieu({ lieux, N, phases, onOuvrir, onFiltrerLieu }: {
+function QuestionnairesParLieu({ lieux, N, phases, onReponses, onFiltrerLieu }: {
   lieux: FormsLieu[]; N: number; phases: Phase[]
-  onOuvrir: (idx: number) => void
+  onReponses: (idx: number, formId: number) => void
   onFiltrerLieu: (k: string) => void
 }) {
   const [formSel, setFormSel] = useState(0)
@@ -375,8 +378,8 @@ function QuestionnairesParLieu({ lieux, N, phases, onOuvrir, onFiltrerLieu }: {
                   <div style={{ height: '100%', width: `${p}%`, background: couleurPct(p) }} />
                 </div>
                 {l.remplis.map(({ f, r }) => (
-                  <button key={f.idx} type="button" onClick={() => onOuvrir(f.idx)}
-                    title={`${f.nom} — « ${r.nom || `Questionnaire n° ${r.formId}`} » rempli le ${new Date(r.ms).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}${f.nouveau ? ' · nouveau : rien n’a bougé sur le dossier depuis' : ''}`}
+                  <button key={f.idx} type="button" onClick={() => onReponses(f.idx, r.formId)}
+                    title={`Voir les réponses de ${f.nom} — « ${r.nom || `Questionnaire n° ${r.formId}`} » rempli le ${new Date(r.ms).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}${f.nouveau ? ' · nouveau : rien n’a bougé sur le dossier depuis' : ''}`}
                     style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', border: 'none', borderTop: `1px solid ${LIGNE}`, background: 'none', padding: '5px 0', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: '#232220' }}>
                     <BadgeEtape i={f.etape} N={N} phases={phases} />
                     <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: '12.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.nom}</span>

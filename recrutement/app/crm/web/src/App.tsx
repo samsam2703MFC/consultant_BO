@@ -550,7 +550,8 @@ export default function App() {
   const [answersView, setAnswersView] = useState<{ cand: string; set: FormAnswerSet } | null>(null)
   const openAnswers = async (candName: string, email: string, formId: number) => {
     // Fiche ouverte : les réponses sont déjà chargées ; sinon on va les chercher.
-    let set = candFormAnswers.find((a) => a.formId === formId)
+    // Celles d'une AUTRE fiche ouverte ne valent pas : même formulaire, autre personne.
+    let set = cd?.name === candName ? candFormAnswers.find((a) => a.formId === formId) : undefined
     if (!set && email) set = (await listFormAnswers(email)).find((a) => a.formId === formId)
     if (set) setAnswersView({ cand: candName, set })
   }
@@ -3138,6 +3139,7 @@ export default function App() {
                 })() : (
                   <VueEnsemble stages={s.stages} phases={phases} parEtape={parEtape} lieux={resume}
                     formsLieux={formsLieux} onFiltrerLieu={(k) => { setEtapeFiltre(null); setLieuFiltre(k) }}
+                    onReponses={(i, fid) => { const c = s.candidates[i]; if (!c) return; ouvrirParcours(i); void openAnswers(c.name, c.email ?? '', fid) }}
                     urgents={urgents.slice(0, 5).map((l) => ({ idx: l.idx, nom: l.c.name, lieu: lieuCourt(l.c) }))}
                     totalUrgents={urgents.length}
                     onOuvrir={(i) => ouvrirParcours(i)}
