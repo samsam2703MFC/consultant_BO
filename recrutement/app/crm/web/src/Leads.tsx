@@ -31,7 +31,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { metaSync, metaJournalComplet, metaRelire, metaAttente, type MetaAttenteBilan, metaForms, metaFichier, metaDiagnostic, type MetaDiagnostic, lireFichierLeads, type MetaFichierBilan, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement, type MetaRelecture } from './api'
-import { PENDING_ZONE, type Candidate } from './data'
+import { celluleCsv, PENDING_ZONE, type Candidate } from './data'
+import ReponsesTri from './ReponsesTri'
 import { useTableCp, lieuDeVie, lieuDeVieTexte } from './cpBelgique'
 import SondeMeta from './SondeMeta'
 
@@ -125,19 +126,6 @@ const suggestions = (l: MetaLeadLog, notes: { text: string }[], lieux: LieuActif
 /** Notes posées par l'arrivée du lead (réponses, emplacement souhaité). */
 const notesDuLead = (c: Candidate) => c.notes.filter((n) => /^Formulaire (Facebook|Instagram)$/i.test((n.author || '').trim()))
 
-/**
- * Cellule d'export CSV (Excel). Un numéro (« +32 470… », « 0470… ») est écrit
- * ="…" : sinon Excel le prend pour un nombre (le 0 et le + disparaissent) ou
- * une formule. Toute autre valeur qui commencerait par = + - @ est neutralisée
- * par une apostrophe : ce sont des réponses venues de l'extérieur, une
- * « formule » glissée dans un formulaire ne doit rien exécuter.
- */
-const cellule = (v: string) => {
-  const t = (v ?? '').replace(/\r?\n/g, ' ').trim()
-  if (/^[+0][\d\s().\/-]{6,}$/.test(t)) return `"=""${t}"""`
-  const sur = /^[=+\-@\t]/.test(t) ? `'${t}` : t
-  return `"${sur.replace(/"/g, '""')}"`
-}
 /** Champs déjà en colonnes fixes dans l'export : pas une seconde fois. */
 const COORD_EXPORT = new Set(['Nom complet', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Code postal'])
 /** Code postal d'après ses réponses (« Code postal », « Postcode », « Zip »…). */
@@ -165,7 +153,7 @@ const STATUT_PILL: Record<Statut, [string, string, string, string]> = {
   valide: ['✓ validé', '#E7F2EA', '#1A6629', 'Enregistré : ses prochains leads prennent ce réglage.'],
 }
 
-export default function Leads({ settings, onSettings, candidates, lieux, onFormulaire, onOuvrirFiche, onReglages, onFichesChangees, version }: {
+export default function Leads({ settings, onSettings, candidates, lieux, onFormulaire, onOuvrirFiche, onReglages, onFichesChangees, version, tri }: {
   settings: AiSettings
   onSettings: (s: AiSettings) => void
   /** Les fiches chargées : emplacement et réponses se lisent ici, à jour dès
@@ -185,7 +173,10 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   /** Change quand une fiche a été créée ou son adresse corrigée ailleurs :
    *  le journal se relit (la ligne retrouve sa fiche). */
   version?: number
+  /** Onglet « Réponses & tri » : le tableau des réponses et ses gestes de groupe. */
+  tri: Omit<React.ComponentProps<typeof ReponsesTri>, 'candidates'>
 }) {
+  const [onglet, setOnglet] = useState<'journal' | 'tri'>('journal')
   // Code postal → localité et province (liste bpost, chargée à la demande).
   const tableCp = useTableCp()
   const configure = !!settings.metaConfigured
@@ -568,7 +559,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
         (META_STATUT[l.status] ?? [l.status])[0], c?.name ?? l.fiche?.name ?? '', lieu,
         ...questions.map((q) => rep.get(q) ?? '')]
     })
-    const csv = [tete, ...lignes].map((r) => r.map((v) => cellule(String(v ?? ''))).join(';')).join('\r\n')
+    const csv = [tete, ...lignes].map((r) => r.map((v) => celluleCsv(String(v ?? ''))).join(';')).join('\r\n')
     // BOM : sans lui, Excel lit l'UTF-8 en Windows-1252 (« RÃ©ponse »).
     const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }))
     const a = document.createElement('a')
@@ -740,6 +731,14 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           <h1 style={h1}>Leads Facebook / Instagram</h1>
         </div>
       </div>
+      <div style={{ display: 'flex', gap: 26, borderBottom: '1px solid rgba(35,34,32,.09)', margin: '0 0 18px' }}>
+        {([['journal', 'Leads reçus'], ['tri', 'Réponses & tri']] as const).map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setOnglet(k)}
+            style={{ border: 'none', background: 'none', padding: '0 0 10px', fontSize: '13.5px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+              color: onglet === k ? '#232220' : '#8A847C', boxShadow: onglet === k ? `inset 0 -2px 0 ${ACCENT}` : 'none' }}>{label}</button>
+        ))}
+      </div>
+      {onglet === 'tri' ? <ReponsesTri candidates={candidates} {...tri} /> : <>
       {/* Sonde Meta : l'état de l'accès, sa cause, depuis quand (serveur). */}
       {configure && <SondeMeta />}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginBottom: 20, fontSize: '12.5px', lineHeight: 1.55 }}>
@@ -1123,6 +1122,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           )}
       </div>
 
+      </>}
     </div>
   )
 }

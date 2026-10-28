@@ -1855,18 +1855,54 @@ export default function App() {
 
   /** La formule franchisé (1 · 2 · 3, ou retirée) : enregistrée sur la fiche,
    *  et une ligne au fil dit qui l'a choisie et d'où elle venait. */
-  const choisirFormule = (f: Formule | null) => {
-    if (!cd) return
-    const c = cd
-    const avant = formuleDe(c.formule)
+  /** La formule posée sur une ou plusieurs fiches (la fiche ouverte, ou le tri
+   *  des réponses de l'écran Leads) : une note « Formule » au fil de chacune. */
+  const poserFormule = (fiches: Candidate[], f: Formule | null, origine = ''): number => {
+    const noms = new Set(fiches.filter((c) => (c.formule ?? null) !== f).map((c) => c.name))
+    if (!noms.size) return 0
     const apres = formuleDe(f)
-    patchCand((x) => { x.formule = f })
-    void sendMessage({
-      prospect: c.name, direction: 'sortant', channel: 'note',
-      subject: apres ? `Formule ${apres.n} · « ${apres.titre} »` : 'Formule retirée',
-      body: `${avant ? `Avant : formule ${avant.n} · « ${avant.titre} ».` : 'Première formule choisie.'}${user?.name ? ` Par ${user.name}.` : ''}`,
-      tags: ['Formule'],
-    }).then(() => rafraichirFil(c.name))
+    set((st) => ({ candidates: st.candidates.map((x) => (noms.has(x.name) ? { ...x, formule: f } : x)) }))
+    for (const c of fiches) {
+      if (!noms.has(c.name)) continue
+      const avant = formuleDe(c.formule)
+      void sendMessage({
+        prospect: c.name, direction: 'sortant', channel: 'note',
+        subject: apres ? `Formule ${apres.n} · « ${apres.titre} »` : 'Formule retirée',
+        body: `${avant ? `Avant : formule ${avant.n} · « ${avant.titre} ».` : 'Première formule choisie.'}${origine}${user?.name ? ` Par ${user.name}.` : ''}`,
+        tags: ['Formule'],
+      }).then(() => rafraichirFil(c.name))
+    }
+    return noms.size
+  }
+  const choisirFormule = (f: Formule | null) => { if (cd) poserFormule([cd], f) }
+  /** Leads → « Réponses & tri » : « Le garder autrement » sur plusieurs fiches —
+   *  le même effet que la fenêtre d'arrêt (statut, note « Requalification »,
+   *  rappel facultatif dans N mois, qui ramène le dossier dans « En cours »). */
+  const garderGroupe = async (fiches: Candidate[], statut: string, rappelMois: number | null) => {
+    if (!fiches.length) return
+    if (fiches.length > 1 && !window.confirm(`Statut « ${statut} »${rappelMois ? ` et un rappel dans ${rappelMois} mois` : ''} sur ${fiches.length} fiches ?`)) return
+    const noms = new Set(fiches.map((c) => c.name))
+    set((st) => ({ candidates: st.candidates.map((x) => (noms.has(x.name) ? { ...x, leadStatus: statut, lastActivityAt: nowDb() } : x)) }))
+    const d = new Date(); d.setMonth(d.getMonth() + (rappelMois ?? 0))
+    const p2 = (x: number) => String(x).padStart(2, '0')
+    const due = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} 10:00:00`
+    let rest: Reminder[] | null = null
+    const rates: string[] = []
+    for (const c of fiches) {
+      const avant = (c.leadStatus ?? '').trim()
+      void sendMessage({
+        prospect: c.name, direction: 'sortant', channel: 'note',
+        subject: `Gardé autrement — ${statut}`,
+        body: `Tri des réponses (écran Leads)${avant && avant !== statut ? ` — avant : ${avant}` : ''}.`, tags: ['Requalification'],
+      }).then(() => rafraichirFil(c.name))
+      if (rappelMois) {
+        const r = await createReminder(c.name, due, `${statut} — reprendre contact`)
+        if (r) rest = r; else rates.push(c.name)
+      }
+    }
+    if (rest) setReminders(rest)
+    if (rates.length) showFlash(false, `Statut posé, mais le rappel n'a pas pu être posé pour ${rates.slice(0, 5).join(', ')}${rates.length > 5 ? '…' : ''}.`)
+    else showFlash(true, `« ${statut} » sur ${fiches.length} fiche${fiches.length > 1 ? 's' : ''}${rappelMois ? ` · rappel le ${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()}` : ''}.`)
   }
 
   /**
@@ -3494,7 +3530,18 @@ export default function App() {
               onFormulaire={ouvrirFormulaireLead}
               onOuvrirFiche={(email) => { void ouvrirFicheParEmail(email) }}
               onReglages={(t) => allerReglages(t)}
-              onFichesChangees={rafraichirATraiter} />
+              onFichesChangees={rafraichirATraiter}
+              tri={{
+                N: s.stages.length,
+                lieuLabel: (c) => (lieuDe(c).k === SANS_LIEU ? 'Sans lieu' : lieuDe(c).label),
+                onOuvrir: (i) => ouvrirParcours(i),
+                onFormule: (fiches, f) => {
+                  const n = poserFormule(fiches, f, ' Tri des réponses (écran Leads).')
+                  showFlash(true, n ? `Formule ${f} posée sur ${n} fiche${n > 1 ? 's' : ''}.` : `Ces fiches portaient déjà la formule ${f}.`)
+                },
+                onStatut: garderGroupe,
+                onEcrire: (fiches) => setGroupe({ titre: 'la sélection', fiches }),
+              }} />
           )}
 
 

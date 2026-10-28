@@ -396,6 +396,25 @@ export async function fillFormAnswers(formId: number, email: string, answers: Re
 
 /** Couples (email, formulaire) déjà remplis — pastilles du Suivi candidats. */
 /** Un formulaire rempli : quand (dernière réponse) et lequel. Clé de la table : « email|formId ». */
+/** Leads → « Réponses & tri » : par adresse, les trois réponses Facebook en codes
+ *  (d démarche · i investir · m motivation, `lead_reponses_norm`) et ce que le
+ *  questionnaire du CRM dit de ses moyens. `brut` = [question, réponse] lisibles. */
+export type LeadReponses = {
+  email: string; form?: string; at?: string; cp?: string
+  d: '' | 'bientot' | 'echanger' | 'reflexion' | 'rien'
+  i: '' | 'pret' | 'cond' | 'tard' | 'non'
+  m: '' | 'creer' | 'local' | 'concept' | 'decouvrir'
+  brut: Partial<Record<'d' | 'i' | 'm', [string, string]>>
+  fonds?: string; proprio?: string; echeance?: string; activite?: string; questAt?: string
+}
+export async function listLeadsReponses(): Promise<LeadReponses[] | null> {
+  try {
+    const r = await apiFetch('/leads/reponses')
+    if (!r.ok) return null
+    const d = await r.json()
+    return Array.isArray(d?.leads) ? d.leads.map((l: LeadReponses) => ({ ...l, brut: l.brut && !Array.isArray(l.brut) ? l.brut : {} })) : null
+  } catch { return null }
+}
 export type ReponseForm = { formId: number; at: string; nom: string }
 export async function listAnsweredForms(): Promise<Map<string, ReponseForm>> {
   try {

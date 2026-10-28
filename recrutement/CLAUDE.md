@@ -1079,6 +1079,36 @@
   fiche sans qu'on clique. Le CRM crée lui-même les colonnes `reponses` /
   `lecteur_v` (`meta_journal_colonnes`) : sans elles le compteur restait à 0 et
   la relecture qui les crée ne partait jamais.
+  · **Onglet « Réponses & tri »** (client, oct. 2026 : « un tableau avec tous
+  les leads et les réponses aux questions du form, pour les classer en
+  prospect formule 3 ou à recontacter » — maquette A retenue parmi quatre :
+  tableau complet, piles, matrice, tri à valider) : `ReponsesTri.tsx`, onglets
+  « Leads reçus · Réponses & tri » en tête de l'écran Leads. Les formulaires
+  franchise (FR comme NL) posent les TROIS mêmes questions ; `GET
+  /leads/reponses` (`leads_reponses()`, `lead_reponses_norm()`) les ramène à des
+  codes par adresse — démarche `bientot·echanger·reflexion·rien`, investir
+  `pret·cond·tard·non`, motivation `creer·local·concept·decouvrir` (la plus
+  récente l'emporte, question par question ; un formulaire de recrutement ne
+  donne rien) — plus les réponses du questionnaire du CRM qui comptent pour la
+  formule (fonds propres, propriétaire, échéance, activité principale ; champs
+  reconnus à leur libellé). Une ligne par fiche (ouvertes ; « Avec les dossiers
+  arrêtés »), colonnes FIXES : case · nom (clic = fiche) · lieu · étape · arrivé ·
+  démarche · prêt à investir · motivation · fonds · proprio · **tri proposé** ·
+  formule (posée = pleine, suggérée = pointillés « F3? ») · statut. **Tri
+  proposé = `triDe`, DÉDUIT, jamais saisi** : à qualifier (aucune réponse) →
+  formule 3 probable (veut échanger / démarre mais « pas tout de suite » /
+  « non », ou 0–10 k€ sans être propriétaire) → à appeler (questionnaire rempli,
+  ou motivé, prêt / oui sous conditions, pas seulement « découvrir ») → à
+  recontacter (en réflexion) → newsletter (pas de projet, « découvrir », non).
+  Formule suggérée (`formuleSuggeree`) : ≥ 40 k€ → 1 · 10–40 k€ ou propriétaire →
+  2 · 0–10 k€ → 3 — jamais de montant de formule à l'écran. Puces par tri avec
+  compteurs, lieu, recherche, clic sur une réponse = filtre (puce « Démarche :
+  … ✕ »), clic sur un titre = tri, « ? » = la règle, export CSV de la liste
+  affichée. Gestes de groupe = ceux qui EXISTENT : formule 1·2·3
+  (`poserFormule`, la même que la fiche, note « Formule » au fil) · « À
+  recontacter » + rappel dans 3 mois et « Newsletter » (`garderGroupe` = « Le
+  garder autrement » en groupe : statut, note « Requalification », rappel) ·
+  « ✉ Écrire aux N » (`EcrireGroupe`). Rien n'est posé sans clic.
   · **« ⬇ Exporter (N) »** : la liste AFFICHÉE (filtre compris) en CSV pour
   Excel (`;`, BOM UTF-8) — dates, plateforme, formulaire, campagne, nom,
   e-mail, téléphone, statut, fiche, emplacement, puis une colonne par

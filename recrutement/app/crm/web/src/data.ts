@@ -791,3 +791,17 @@ export function motifATraiter(c: Candidate, stages: Stage[], rappel: { dueAt: st
   if (!(c.email ?? '').trim()) return 'sans_email'
   return null
 }
+
+/**
+ * Cellule d'export CSV (Excel). Un numéro (« +32 470… », « 0470… ») est écrit
+ * ="…" : sinon Excel le prend pour un nombre (le 0 et le + disparaissent) ou
+ * une formule. Toute autre valeur qui commencerait par = + - @ est neutralisée
+ * par une apostrophe : ce sont des réponses venues de l'extérieur, une
+ * « formule » glissée dans un formulaire ne doit rien exécuter.
+ */
+export const celluleCsv = (v: string) => {
+  const t = (v ?? '').replace(/\r?\n/g, ' ').trim()
+  if (/^[+0][\d\s().\/-]{6,}$/.test(t)) return `"=""${t}"""`
+  const sur = /^[=+\-@\t]/.test(t) ? `'${t}` : t
+  return `"${sur.replace(/"/g, '""')}"`
+}

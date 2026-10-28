@@ -2856,6 +2856,106 @@ function crm_retenir_url_publique(): void
  * relecture ne voyait rien à faire — et ne se lançait donc jamais pour les
  * créer. Table absente (Meta jamais branché) : rien.
  */
+/**
+ * Leads → « Réponses & tri » (client, oct. 2026, maquette A : « un tableau avec
+ * tous les leads et les réponses aux questions du form, pour les classer en
+ * prospect formule 3 ou à recontacter »). Chaque formulaire Facebook franchise
+ * (FR comme NL) pose les trois MÊMES questions ; leurs réponses arrivent en
+ * clés Meta (« je_souhaite_d’abord_échanger_avec_l’équipe… »). On les ramène à
+ * des codes communs :
+ *   d (démarche)  : bientot · echanger · reflexion · rien
+ *   i (investir)  : pret · cond · tard · non
+ *   m (motivation): creer · local · concept · decouvrir
+ * Un formulaire qui ne pose aucune des trois (recrutement B2B…) ne donne rien.
+ */
+function lead_reponses_norm(array $reps): array
+{
+    $n = ['d' => '', 'i' => '', 'm' => '', 'cp' => '', 'brut' => []];
+    foreach ($reps as $q) {
+        $lab = trim((string) ($q['label'] ?? ''));
+        $val = trim(str_replace('_', ' ', (string) ($q['valeur'] ?? '')));
+        if ($lab === '' || $val === '') continue;
+        $l = mb_strtolower($lab, 'UTF-8');
+        $v = mb_strtolower($val, 'UTF-8');
+        $k = '';
+        if (preg_match('/démarche|entrepreneuri|ondernemers|waar sta je|où en êtes/u', $l)) {
+            $k = 'd';
+            $c = preg_match('/pas encore|geen concreet|nog geen|no concrete|not yet/u', $v) ? 'rien'
+               : (preg_match('/démarrer|starten|prochains mois|komende maanden|coming months/u', $v) ? 'bientot'
+               : (preg_match('/échanger|kennismaken|team|équipe/u', $v) ? 'echanger'
+               : (preg_match('/réflexion|ontwikkeling|reflect|objectifs/u', $v) ? 'reflexion' : '')));
+        } elseif (preg_match('/investir|investeren|invest/u', $l)) {
+            $k = 'i';
+            $c = preg_match('/^(non|nee|no)\b/u', $v) ? 'non'
+               : (preg_match('/pas dans l|pas tout de suite|niet onmiddellijk|not immediately|pas maintenant/u', $v) ? 'tard'
+               : (preg_match('/conditions|voorwaarden/u', $v) ? 'cond'
+               : (preg_match('/prêt|klaar|ready|concrè|concreet/u', $v) ? 'pret'
+               : (preg_match('/^(oui|ja|yes)\b/u', $v) ? 'cond' : ''))));
+        } elseif (preg_match('/motiv/u', $l)) {
+            $k = 'm';
+            $c = preg_match('/découvrir|ontdekken|discover/u', $v) ? 'decouvrir'
+               : (preg_match('/créer|eigen onderneming|own business|propre entreprise/u', $v) ? 'creer'
+               : (preg_match('/local|lokale|région|regio/u', $v) ? 'local'
+               : (preg_match('/concept|rejoindre|aansluiten|bestaand/u', $v) ? 'concept' : '')));
+        } elseif (preg_match('/code postal|postcode|zip|postal/u', $l)) {
+            if ($n['cp'] === '') $n['cp'] = mb_substr($val, 0, 12);
+            continue;
+        } else continue;
+        if ($c !== '' && $n[$k] === '') { $n[$k] = $c; $n['brut'][$k] = [$lab, mb_strtoupper(mb_substr($val, 0, 1)) . mb_substr($val, 1)]; }
+    }
+    return $n;
+}
+
+/** Par adresse : les réponses Facebook (la plus récente l'emporte, question par
+ *  question) et celles du questionnaire du CRM qui comptent pour la formule. */
+function leads_reponses(): array
+{
+    $out = [];
+    try {
+        if (db()->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) {
+            meta_journal_colonnes();
+            $st = db()->query("SELECT LOWER(TRIM(email)) AS e, form_name, COALESCE(created_time, received_at) AS at, reponses
+                                 FROM fl_meta_leads
+                                WHERE email IS NOT NULL AND email <> '' AND reponses IS NOT NULL AND reponses <> '[]' AND status <> 'efface'
+                                ORDER BY COALESCE(created_time, received_at) ASC");
+            foreach ($st as $r) {
+                $n = lead_reponses_norm((array) json_decode((string) $r['reponses'], true));
+                if ($n['d'] === '' && $n['i'] === '' && $n['m'] === '') continue;
+                $e = (string) $r['e'];
+                $p = $out[$e] ?? ['email' => $e, 'd' => '', 'i' => '', 'm' => '', 'cp' => '', 'brut' => []];
+                foreach (['d', 'i', 'm', 'cp'] as $k) if ($n[$k] !== '') $p[$k] = $n[$k];
+                $p['brut'] = array_merge($p['brut'], $n['brut']);
+                $p['form'] = (string) $r['form_name'];
+                $p['at'] = (string) $r['at'];
+                $out[$e] = $p;
+            }
+        }
+    } catch (Throwable $e) { error_log('leads_reponses meta: ' . $e->getMessage()); }
+    try {
+        ensure_forms_schema();
+        $cles = [];
+        foreach (db()->query("SELECT id, label FROM crm_form_fields") as $f) {
+            $l = mb_strtolower((string) $f['label'], 'UTF-8');
+            $k = str_contains($l, 'fonds propres') ? 'fonds' : (str_contains($l, 'propriétaire de votre logement') ? 'proprio'
+               : (str_contains($l, 'quelle échéance') ? 'echeance' : (str_contains($l, 'activité principale') ? 'activite' : '')));
+            if ($k !== '') $cles[(int) $f['id']] = $k;
+        }
+        if ($cles) {
+            $st = db()->query('SELECT LOWER(TRIM(email)) AS e, field_id, value, submitted_at FROM crm_form_answers
+                                WHERE field_id IN (' . implode(',', array_keys($cles)) . ') ORDER BY submitted_at ASC');
+            foreach ($st as $a) {
+                $e = (string) $a['e'];
+                if ($e === '') continue;
+                $p = $out[$e] ?? ['email' => $e, 'd' => '', 'i' => '', 'm' => '', 'cp' => '', 'brut' => []];
+                $v = trim((string) $a['value']);
+                if ($v !== '') { $p[$cles[(int) $a['field_id']]] = mb_substr($v, 0, 60); $p['questAt'] = (string) $a['submitted_at']; }
+                $out[$e] = $p;
+            }
+        }
+    } catch (Throwable $e) { error_log('leads_reponses questionnaire: ' . $e->getMessage()); }
+    return array_values($out);
+}
+
 function meta_journal_colonnes(): void
 {
     static $fait = false;
@@ -13612,6 +13712,9 @@ try {
     // de l'écran Leads. Les 200 plus récents à la date AFFICHÉE (rempli le,
     // sinon reçu le) : trié à la réception, un import de 90 jours poussait
     // les leads d'hier hors de la fenêtre.
+    if ($method === 'GET' && $path === '/leads/reponses') {
+        out(['leads' => leads_reponses()]);
+    }
     if ($method === 'GET' && $path === '/meta/journal') {
         // SELECT * : « phone » et « reponses » sont venues après coup (l'API
         // franchise les ajoute d'elle-même) — une base plus ancienne
