@@ -547,8 +547,13 @@
 
 - **Menu latéral** (refonte « visuel 3 », voir la section suivante) :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
-  Analyse** ; en bas : Emplacements, Implantations, Paramètres, Aide, puis le
-  compte et la déconnexion. (Avant : une barre d'onglets en haut et un menu du
+  Analyse** ; en bas : Emplacements, Implantations, **Pilotage de marque ↗**,
+  Paramètres, Aide, puis le compte et la déconnexion. « Pilotage de marque »
+  (client, oct. 2026 : « rajouter dans le rail un lien vers le back office de
+  pilotage de marque ») ouvre `PILOTAGE_MARQUE_URL` (`App.tsx`,
+  https://185.180.206.46/consulant_bo/ — le consultant_BO, celui du Cockpit
+  des newsletters ; « consulant » est bien l'orthographe du serveur) dans un
+  NOUVEL onglet ; au téléphone, dans « Plus ». (Avant : une barre d'onglets en haut et un menu du
   compte.) **Candidats (vue `parcours`, l'ancien Parcours) est l'écran
   d'arrivée** (état initial, après connexion ; `#analyse/<tuile>` ouvre
   l'Analyse).

@@ -62,6 +62,8 @@ import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } fro
 import RetenirCandidat from './RetenirCandidat'
 
 const ACCENT = '#8D1D2C'
+/** Back office de pilotage de marque (consultant_BO) — entrée « Pilotage de marque ↗ » du menu. */
+const PILOTAGE_MARQUE_URL = 'https://185.180.206.46/consulant_bo/'
 const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
   candidat: { label: 'Candidat', color: '#8D1D2C', bg: '#F9EEF0' },
   mail: { label: 'Mail', color: '#2E5FA6', bg: '#EAF0F9' },
@@ -2645,6 +2647,11 @@ export default function App() {
     { k: 'emplacements', label: 'Emplacements', actif: s.view === 'locations' || s.view === 'emplacements', onClick: () => aller('emplacements'),
       titre: 'Gérer les emplacements et leur carte', icone: <path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /> },
     { k: 'implantations', label: 'Implantations', actif: s.view === 'implantations', onClick: () => aller('implantations'), icone: <><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></> },
+    // Le back office de pilotage de marque (consultant_BO, le Cockpit des boutiques) :
+    // un autre outil, il s'ouvre dans un nouvel onglet (client, oct. 2026).
+    { k: 'pilotage', label: 'Pilotage de marque ↗', actif: false, onClick: () => { window.open(PILOTAGE_MARQUE_URL, '_blank', 'noopener') },
+      titre: 'Back office de pilotage de marque — s’ouvre dans un nouvel onglet',
+      icone: <><path d="M12 14l4-4" /><path d="M3.3 19a9 9 0 1 1 17.4 0" /><circle cx="12" cy="14" r="1.2" /></> },
     { k: 'settings', label: 'Paramètres', actif: s.view === 'settings', onClick: () => aller('settings'),
       icone: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></> },
     { k: 'aide', label: 'Aide', actif: false, onClick: () => setGuideOpen(true), icone: <><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></> },
