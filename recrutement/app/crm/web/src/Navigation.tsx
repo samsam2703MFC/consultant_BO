@@ -3,8 +3,14 @@
  * gauche, liste au milieu, détail à droite). Il remplace la barre du haut
  * (logo, recherche, onglets, menu du compte) : tout y est, sans menu caché.
  * Sous 1000 px il redevient une barre en haut, ses entrées sur une ligne qui
- * défile (`.crm-nav*`, styles.css).
+ * défile (`.crm-nav*`, styles.css). Sur TÉLÉPHONE (≤ 760 px, client, oct.
+ * 2026 : « retravailler toutes les vues mobiles ») : en haut le logo et la
+ * recherche seulement, les écrans dans une barre d'onglets EN BAS, comme une
+ * application (`.crm-tabbar`) — les plus utilisés (`onglets`), le reste et le
+ * compte dans « Plus » (`.crm-plus`).
  */
+import { useEffect, useState } from 'react'
+
 const ACCENT = '#8D1D2C'
 
 export type EntreeNav = {
@@ -36,7 +42,7 @@ function Entree({ e }: { e: EntreeNav }) {
   )
 }
 
-export function NavLaterale({ entrees, bas, recherche, utilisateur, onDeconnexion }: {
+export function NavLaterale({ entrees, bas, recherche, utilisateur, onDeconnexion, onglets = ['parcours', 'nouveaux', 'leads', 'messagerie'] }: {
   entrees: EntreeNav[]
   /** Entrées de second rang, en bas : implantations, réglages, aide. */
   bas: EntreeNav[]
@@ -44,8 +50,23 @@ export function NavLaterale({ entrees, bas, recherche, utilisateur, onDeconnexio
   recherche: React.ReactNode
   utilisateur: { nom: string; email?: string; initiales: string }
   onDeconnexion: () => void
+  /** Téléphone : les entrées de la barre du bas (clés), le reste va dans « Plus ». */
+  onglets?: string[]
 }) {
+  const [plus, setPlus] = useState(false)
+  const tous = [...entrees, ...bas]
+  const enBas = onglets.map((k) => tous.find((e) => e.k === k)).filter((e): e is EntreeNav => !!e)
+  const autres = tous.filter((e) => !onglets.includes(e.k))
+  const plusActif = autres.some((e) => e.actif)
+  const plusBadge = autres.reduce((n, e) => n + (e.badge || 0), 0)
+  useEffect(() => {
+    if (!plus) return
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setPlus(false) } }
+    window.addEventListener('keydown', f, true)
+    return () => window.removeEventListener('keydown', f, true)
+  }, [plus])
   return (
+    <>
     <aside className="crm-nav" aria-label="Menu principal">
       <div className="crm-nav-tete">
         <div className="crm-nav-marque">
@@ -71,5 +92,43 @@ export function NavLaterale({ entrees, bas, recherche, utilisateur, onDeconnexio
         </button>
       </div>
     </aside>
+    {/* Téléphone : la barre d'onglets du bas (masquée au-delà de 760 px). */}
+    <nav className="crm-tabbar" aria-label="Écrans">
+      {enBas.map((e) => (
+        <button key={e.k} type="button" onClick={() => { setPlus(false); e.onClick() }} aria-current={e.actif && !plus ? 'page' : undefined}
+          className={'crm-ong' + (e.or ? ' crm-ong-or' : '') + (e.actif && !plus ? ' crm-ong-on' : '')}>
+          <span className="crm-ong-ic"><Icone>{e.icone}</Icone>{!!e.badge && e.badge > 0 && <span className="crm-ong-badge">{e.badge > 99 ? '99+' : e.badge}</span>}</span>
+          <span className="crm-ong-lbl">{e.label}</span>
+        </button>
+      ))}
+      <button type="button" onClick={() => setPlus((v) => !v)} aria-expanded={plus}
+        className={'crm-ong' + (plusActif || plus ? ' crm-ong-on' : '')}>
+        <span className="crm-ong-ic"><Icone><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></Icone>{plusBadge > 0 && <span className="crm-ong-badge">{plusBadge > 99 ? '99+' : plusBadge}</span>}</span>
+        <span className="crm-ong-lbl">{plusActif && !plus ? autres.find((e) => e.actif)?.label : 'Plus'}</span>
+      </button>
+    </nav>
+    {plus && (
+      <div className="crm-plus" onClick={() => setPlus(false)}>
+        <div className="crm-plus-feuille" onClick={(ev) => ev.stopPropagation()} role="dialog" aria-label="Tous les écrans">
+          <div className="crm-plus-grille">
+            {autres.map((e) => (
+              <button key={e.k} type="button" onClick={() => { setPlus(false); e.onClick() }} className={'crm-plus-it' + (e.actif ? ' crm-plus-on' : '')}>
+                <span className="crm-ong-ic"><Icone>{e.icone}</Icone>{!!e.badge && e.badge > 0 && <span className="crm-ong-badge">{e.badge > 99 ? '99+' : e.badge}</span>}</span>
+                <span>{e.label}</span>
+              </button>
+            ))}
+          </div>
+          <div className="crm-plus-pied">
+            <span style={{ width: 32, height: 32, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, flex: '0 0 auto' }}>{utilisateur.initiales}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.nom}</span>
+              {utilisateur.email && <span style={{ display: 'block', fontSize: 11.5, color: '#8A847C', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.email}</span>}
+            </span>
+            <button type="button" onClick={() => { setPlus(false); onDeconnexion() }} className="crm-plus-sortir">Déconnexion</button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   )
 }

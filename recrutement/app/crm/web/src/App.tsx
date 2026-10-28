@@ -27,7 +27,7 @@ import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
 import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
-import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
+import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 import Documents from './Documents'
@@ -4191,7 +4191,7 @@ export default function App() {
       {stagePreview && (
         /* Au-dessus de la fiche candidat (240) : l'aperçu s'ouvre depuis elle
            — validation d'étape, encodage — et passait derrière, invisible. */
-        <div style={{ position: 'fixed', inset: 0, zIndex: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+        <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div onClick={dismissStagePreview} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
           <div style={{ position: 'relative', width: 'min(1440px, 97vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '24px 24px 20px', boxShadow: '0 20px 60px rgba(20,19,18,.3)', boxSizing: 'border-box' }}>
             {/* Deux colonnes : l'e-mail et ce qu'il emporte à gauche ; à droite
@@ -4309,7 +4309,7 @@ export default function App() {
             <div style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, overflow: 'hidden' }}>
               <div style={{ padding: '11px 14px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.1)', fontSize: '14px', fontWeight: 600, color: '#232220' }}>{stagePreview.subject || <span style={{ color: '#B8B2A8' }}>(sans objet)</span>}</div>
               {settings?.mailHtml !== false && stagePreviewMode === 'render'
-                ? <iframe title="aperçu-email" srcDoc={applyMailLayout(settings?.mailLayout, textToEmailHtml(stagePreview.body, stagePreview.lang), stagePreview.lang)} sandbox="" style={{ width: '100%', height: '46vh', border: 'none', background: '#fff', display: 'block' }} />
+                ? <iframe title="aperçu-email" srcDoc={apercuEtroit(applyMailLayout(settings?.mailLayout, textToEmailHtml(stagePreview.body, stagePreview.lang), stagePreview.lang))} sandbox="" style={{ width: '100%', height: '46vh', border: 'none', background: '#fff', display: 'block' }} />
                 : <div style={{ padding: '14px', fontSize: '13.5px', lineHeight: 1.6, color: '#3A3833', whiteSpace: 'pre-wrap', maxHeight: '46vh', overflowY: 'auto' }}>{stagePreview.body}</div>}
             </div>
             )}
@@ -4709,7 +4709,7 @@ export default function App() {
           #candidat=…&form=… des e-mails « micro-module validé ». */}
       {apercuAccuseOuvert && <ApercuAccuse onClose={() => setApercuAccuseOuvert(false)} />}
       {answersView && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 255, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+        <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 255, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div onClick={() => setAnswersView(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
           {/* Rendue hors du conteneur .crm-app : la police et la couleur doivent
               être redéclarées ici, comme sur les autres modales flottantes. */}
@@ -5113,7 +5113,7 @@ export default function App() {
         </div>
       )}
       {flash && (
-        <div onClick={() => setFlash(null)} style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 300, maxWidth: 'min(560px, 92vw)', background: flash.ok ? '#12321F' : '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 18px', fontSize: '13.5px', fontWeight: 500, lineHeight: 1.5, boxShadow: '0 12px 32px rgba(20,19,18,.28)', cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, animation: 'crmUp .2s ease' }}>
+        <div onClick={() => setFlash(null)} className="crm-flash" style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 300, maxWidth: 'min(560px, 92vw)', background: flash.ok ? '#12321F' : '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 18px', fontSize: '13.5px', fontWeight: 500, lineHeight: 1.5, boxShadow: '0 12px 32px rgba(20,19,18,.28)', cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, animation: 'crmUp .2s ease' }}>
           <span style={{ flex: '0 0 auto', marginTop: 1 }}>{flash.ok ? '✓' : '⚠'}</span>
           <span>{flash.msg}</span>
         </div>
@@ -5122,13 +5122,13 @@ export default function App() {
         /* 280 : la fiche (240) et ses fenêtres (250-260) sont l'endroit où l'on
            travaille ; un conflit d'enregistrement caché dessous laissait
            continuer à saisir des modifications qui ne partaient plus. */
-        <div style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 280, maxWidth: 'min(420px, 92vw)', background: '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 16px', fontSize: '13px', lineHeight: 1.55, boxShadow: '0 12px 32px rgba(20,19,18,.28)' }}>
+        <div className="crm-flash" style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 280, maxWidth: 'min(420px, 92vw)', background: '#3A1417', color: '#fff', borderRadius: 12, padding: '13px 16px', fontSize: '13px', lineHeight: 1.55, boxShadow: '0 12px 32px rgba(20,19,18,.28)' }}>
           <div style={{ fontWeight: 700, marginBottom: 4 }}>⚠ Un autre consultant a enregistré</div>
           <div style={{ opacity: .88 }}>Enregistrement automatique suspendu. Recharger fera perdre vos modifications non enregistrées.</div>
           <button onClick={reloadAfterConflict} style={{ marginTop: 10, background: '#fff', color: '#3A1417', border: 0, borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>Recharger l'état du serveur</button>
         </div>
       ) : saveErr && (
-        <div title="Vérifiez votre connexion — vos dernières modifications ne sont pas sauvegardées." style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 280, display: 'inline-flex', alignItems: 'center', gap: 8, background: '#3A1417', color: '#fff', borderRadius: 999, padding: '9px 15px', fontSize: '12.5px', fontWeight: 600, boxShadow: '0 8px 24px rgba(20,19,18,.28)' }}>
+        <div title="Vérifiez votre connexion — vos dernières modifications ne sont pas sauvegardées." className="crm-flash" style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 280, display: 'inline-flex', alignItems: 'center', gap: 8, background: '#3A1417', color: '#fff', borderRadius: 999, padding: '9px 15px', fontSize: '12.5px', fontWeight: 600, boxShadow: '0 8px 24px rgba(20,19,18,.28)' }}>
           <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#E38A3C', flex: '0 0 auto' }} />
           Non enregistré
         </div>
@@ -5790,7 +5790,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
     if (c) onCreated(c, envoyerMail && !!email.trim()); else setErr("Échec de l'enregistrement. Vérifiez votre connexion et réessayez.")
   }
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />
       <div style={{ position: 'relative', width: 'min(600px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, padding: '22px 22px 24px', boxShadow: '0 24px 60px rgba(28,25,22,.34)', animation: 'crmUp .22s ease', fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', WebkitFontSmoothing: 'antialiased' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>

@@ -419,6 +419,8 @@ button, input, select, textarea { font-family: inherit; }
   .crm-vdetail-large { display: none; }
   .crm-volets-detail .crm-vliste { display: none; }
   .crm-volets-detail .crm-vdetail { display: block; }
+  /* Sans lieu choisi, le détail du premier lieu ne s'ajoute pas sous la liste. */
+  .crm-volets:not(.crm-volets-detail) > .crm-vdetail { display: none; }
   .crm-vretour { display: inline-flex; }
 }
 
@@ -515,4 +517,143 @@ button, input, select, textarea { font-family: inherit; }
   .crm-nl-quand { display: none; }
   .crm-nl-tete { display: none !important; }
   .crm-nl-type { flex-wrap: wrap; row-gap: 2px; padding: 8px 0; }
+}
+
+/* ===================================================================
+   Téléphone (≤ 760 px ; client, oct. 2026 : « retravailler toutes les vues
+   mobiles si je veux l'utiliser sur mon téléphone »). Le CRM se tient comme
+   une application : en haut le logo et la recherche, les écrans dans une
+   barre d'onglets EN BAS (`NavLaterale`, `.crm-ong*`), le reste dans « Plus ».
+   Installable sur l'écran d'accueil (manifest.webmanifest).
+   =================================================================== */
+.crm-tabbar, .crm-plus { display: none; }
+@media (max-width: 760px) {
+  .crm-nav { flex-wrap: nowrap; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+  .crm-nav-tete { flex: 1 1 auto; min-width: 0; }
+  .crm-nav-liste, .crm-nav-pied { display: none; }
+  .crm-nav-marque span:first-child { font-size: 12px !important; letter-spacing: .16em !important; }
+  .crm-nav-cherche input { font-size: 16px; padding: 7px 10px; }
+  .crm-corps { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .crm-tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 161; background: #fff; border-top: 1px solid rgba(35,34,32,.12); box-shadow: 0 -4px 18px rgba(28,26,24,.06); padding: 4px 4px env(safe-area-inset-bottom); }
+  .crm-ong { flex: 1 1 0; min-width: 0; border: none; background: transparent; font: inherit; color: #8A847C; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 5px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .crm-ong-on { color: #8D1D2C; }
+  .crm-ong-or { color: #B8862B; }
+  .crm-ong-or.crm-ong-on { color: #8A5F12; }
+  .crm-ong-ic { position: relative; display: inline-flex; }
+  .crm-ong-ic svg { width: 22px; height: 22px; }
+  .crm-ong-lbl { font-size: 10.5px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crm-ong-badge { position: absolute; top: -5px; left: 14px; min-width: 17px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #C2414F; color: #fff; font-size: 9.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #fff; }
+  .crm-ong-or .crm-ong-badge { background: #D9A441; color: #1F1D1B; }
+  .crm-plus { display: block; position: fixed; inset: 0; z-index: 160; background: rgba(28,26,24,.32); }
+  .crm-plus-feuille { position: absolute; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); background: #fff; border-radius: 16px 16px 0 0; padding: 14px 12px 10px; box-shadow: 0 -10px 30px rgba(28,26,24,.16); animation: crmUp .18s ease; max-height: calc(100vh - 140px); overflow-y: auto; }
+  .crm-plus-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .crm-plus-it { border: 1px solid rgba(35,34,32,.08); background: #FAF8F5; border-radius: 12px; font: inherit; font-size: 12px; font-weight: 700; color: #3A3835; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px 10px; cursor: pointer; text-align: center; }
+  .crm-plus-it .crm-ong-ic svg { width: 22px; height: 22px; color: #8D1D2C; }
+  .crm-plus-on { background: #F7E9EB; border-color: rgba(141,29,44,.3); color: #8D1D2C; }
+  .crm-plus-pied { display: flex; align-items: center; gap: 10px; border-top: 1px solid rgba(35,34,32,.08); margin-top: 12px; padding: 10px 4px 2px; }
+  .crm-plus-sortir { flex: 0 0 auto; border: 1px solid rgba(35,34,32,.16); background: #fff; border-radius: 9px; font: inherit; font-size: 12.5px; font-weight: 700; color: #8D1D2C; padding: 8px 12px; cursor: pointer; }
+  /* Le bouton flottant « Note rapide » et les messages passent au-dessus de la barre. */
+  .crm-fab { bottom: calc(76px + env(safe-area-inset-bottom)) !important; right: 14px !important; width: 50px !important; height: 50px !important; }
+  .crm-flash { bottom: calc(76px + env(safe-area-inset-bottom)) !important; left: 12px !important; right: 12px !important; transform: none !important; max-width: none !important; }
+  /* Champs : 16 px, sinon iOS zoome à chaque saisie. */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: 16px !important; }
+}
+
+/* Libellés courts au téléphone (« ⛔ Arrêter » au lieu de « ⛔ Arrêter le parcours »). */
+.crm-m-court { display: none; }
+/* La fiche candidat au téléphone : plein écran, une seule colonne qui défile
+   (coordonnées, « À cocher », prochaine étape, puis les onglets collés en haut),
+   « Valider l'étape » sur toute la largeur, les autres gestes en une ligne. */
+@media (max-width: 760px) {
+  .crm-m-long { display: none !important; }
+  .crm-m-court { display: inline !important; }
+  .crm-fiche-fond { padding: 0 !important; }
+  .crm-fiche-carte { width: 100vw !important; height: 100% !important; border-radius: 0 !important; }
+  .crm-fiche-tete { flex-wrap: wrap; padding: calc(10px + env(safe-area-inset-top)) 14px 10px !important; gap: 8px 10px !important; }
+  .crm-fiche-av { width: 34px !important; height: 34px !important; font-size: 12px !important; }
+  .crm-fiche-qui { flex: 1 1 calc(100% - 100px) !important; }
+  .crm-fiche-nomligne { flex-wrap: wrap; row-gap: 5px !important; gap: 6px !important; }
+  .crm-fiche-nom { flex: 1 1 100%; font-size: 17px !important; }
+  .crm-fiche-lieu { max-width: 100% !important; }
+  .crm-fiche-sous { display: none; }
+  .crm-fiche-x { order: 2; }
+  .crm-fiche-act { order: 3; flex: 1 1 40%; justify-content: center; height: 38px !important; }
+  .crm-fiche-rail { flex-direction: column; align-items: stretch !important; gap: 6px !important; padding: 10px 14px !important; }
+  .crm-fiche-etape { text-align: left !important; max-width: none !important; }
+  .crm-rail-date { display: none !important; }
+  .crm-fiche-cols { display: block !important; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .crm-fiche-gauche { border-right: none !important; border-bottom: 1px solid rgba(35,34,32,.1); padding: 14px !important; overflow: visible !important; }
+  .crm-fiche-droite { display: block !important; }
+  .crm-fiche-onglets { position: sticky; top: 0; z-index: 2; overflow-x: auto; padding: 0 6px !important; scrollbar-width: none; }
+  .crm-fiche-onglets::-webkit-scrollbar { height: 0; }
+  .crm-fiche-contenu { overflow: visible !important; padding: 14px !important; }
+  .crm-fiche-bas { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) !important; gap: 8px !important; }
+  .crm-fb-msg { order: -1; flex: 1 1 100% !important; }
+  .crm-fb-msg:empty { display: none; }
+  .crm-fb-valider { flex: 1 1 100%; padding: 13px 14px !important; }
+  .crm-fb-sec { order: 1; flex: 1 1 0 !important; min-width: 0; padding: 10px 8px !important; font-size: 12.5px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: 0 !important; }
+}
+/* Leads → Réponses & tri au téléphone : chaque ligne devient une carte —
+   case · nom · tri proposé · formule, puis lieu, étape, arrivée, statut, puis
+   les réponses en badges ; les cases vides ne prennent pas de place. */
+@media (max-width: 760px) {
+  .crm-rt-table { min-width: 0 !important; }
+  .crm-rt-tete > .crm-rt-x { display: none; }
+  .crm-rt-ligne { flex-wrap: wrap; gap: 6px 8px !important; padding: 10px 4px !important; }
+  .crm-rt-ligne > * { order: 7; }
+  .crm-rt-ligne > :first-child { order: 1; }
+  .crm-rt-nom { order: 2 !important; flex: 1 1 calc(100% - 230px) !important; min-width: 0 !important; }
+  .crm-rt-tri { order: 3 !important; }
+  .crm-rt-form { order: 4 !important; }
+  .crm-rt-lieu { order: 5 !important; width: auto !important; flex: 0 1 auto !important; max-width: 180px; }
+  .crm-rt-info { order: 6 !important; }
+  .crm-rt-vide { display: none !important; }
+}
+/* Newsletters → Destinataires au téléphone : une carte par adresse — case,
+   nom, 🗑 ; l'e-mail ; lieu · étape · langue · arrivée ; l'état et la bascule. */
+@media (max-width: 760px) {
+  .crm-nll-table { min-width: 0 !important; }
+  .crm-nll-tete > .crm-nll-x { display: none; }
+  .crm-nll-ligne { flex-wrap: wrap; gap: 5px 10px !important; padding: 10px 4px !important; }
+  .crm-nll-ligne > :first-child { order: 1; }
+  .crm-nll-nom { order: 2; flex: 1 1 calc(100% - 90px) !important; min-width: 0 !important; }
+  .crm-nll-sup { order: 3; }
+  .crm-nll-mail { order: 4; flex: 1 1 100% !important; width: auto !important; }
+  .crm-nll-info { order: 5; width: auto !important; }
+  .crm-nll-lieu { max-width: 170px; }
+  .crm-nll-etat { order: 6; width: auto !important; }
+  .crm-nll-bascule { order: 7; width: auto !important; margin-left: auto; }
+}
+/* Newsletters → Types au téléphone : le nom en entier, récurrence et public dessous. */
+@media (max-width: 760px) {
+  .crm-nl-type { gap: 2px 10px !important; padding: 10px 0 !important; }
+  .crm-nl-t-nom { order: 1; flex: 1 1 calc(100% - 170px) !important; white-space: normal !important; }
+  .crm-nl-t-n { order: 2; }
+  .crm-nl-t-info { order: 3; flex: 1 1 100% !important; padding-left: 50px; white-space: normal !important; font-size: 12.5px; }
+}
+/* Rendez-vous au téléphone : l'heure et le titre en haut, le lieu et les
+   gestes sur la ligne du dessous (ils écrasaient le titre mot par mot). */
+@media (max-width: 760px) {
+  .crm-rdv-ligne { flex-wrap: wrap; gap: 8px 12px !important; }
+  .crm-rdv-h { min-width: 54px !important; padding-right: 10px !important; }
+  .crm-rdv-info { flex: 1 1 calc(100% - 90px) !important; }
+  .crm-rdv-sous { white-space: normal !important; }
+  .crm-rdv-lieu { order: 3; width: auto !important; flex: 1 1 auto !important; text-align: left !important; min-width: 0; }
+  .crm-rdv-act { order: 4; margin-left: auto; }
+}
+/* Documents au téléphone : le nom en entier, pastilles et gestes dessous. */
+@media (max-width: 760px) {
+  .crm-doc-ligne { flex-wrap: wrap; gap: 8px !important; padding: 12px 14px !important; }
+  .crm-doc-nom { flex: 1 1 100% !important; }
+  .crm-doc-act { margin-left: auto; }
+}
+@media (max-width: 760px) {
+  .crm-sonde:not(.crm-sonde-ouvert) .crm-sonde-long { display: none; }
+}
+/* Grandes fenêtres au téléphone (aperçu d'e-mail d'étape, Écrire, envoi
+   groupé, rendez-vous, réponses, nouveau candidat…) : en plein écran, comme
+   une page d'application — la carte est le dernier enfant du fond. */
+@media (max-width: 760px) {
+  .crm-plein-fond { padding: 0 !important; align-items: stretch !important; }
+  .crm-plein-fond > :last-child { width: 100% !important; max-width: 100% !important; height: 100% !important; max-height: 100% !important; border-radius: 0 !important; box-sizing: border-box; overflow-y: auto; padding-top: calc(16px + env(safe-area-inset-top)) !important; padding-bottom: calc(16px + env(safe-area-inset-bottom)) !important; }
 }

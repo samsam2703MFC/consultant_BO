@@ -324,12 +324,12 @@ function ApptRow({ a, onEdit, onDelete, onStatut, zone }: {
   const [info, setInfo] = useState('')
   return (
     <div style={{ background: a.status === 'annule' ? '#FBF6F6' : '#fff', border: '1px solid rgba(35,34,32,.09)', borderRadius: 12, padding: '13px 16px' }}>
-    <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-      <div style={{ flex: '0 0 auto', textAlign: 'center', minWidth: 66, paddingRight: 14, borderRight: '1px solid rgba(35,34,32,.09)' }}>
+    <div className="crm-rdv-ligne" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+      <div className="crm-rdv-h" style={{ flex: '0 0 auto', textAlign: 'center', minWidth: 66, paddingRight: 14, borderRight: '1px solid rgba(35,34,32,.09)' }}>
         <div style={{ fontSize: '16px', fontWeight: 600, color: a.status === 'annule' ? '#B8B2A8' : ACCENT, textDecoration: a.status === 'annule' ? 'line-through' : undefined }}>{fmtTime(start)}</div>
         {end && <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginTop: 2 }}>→ {fmtTime(end)}</div>}
       </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div className="crm-rdv-info" style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span style={{ fontSize: '14.5px', fontWeight: 600, color: a.status === 'annule' ? '#8A847C' : '#232220', textDecoration: a.status === 'annule' ? 'line-through' : undefined }}>{a.title}</span>
           <span style={apptTypeChip(a.apptType)}>{APPT_TYPES.find((t) => t.value === a.apptType)?.icon} {apptTypeLabel(a.apptType)}</span>
@@ -346,7 +346,7 @@ function ApptRow({ a, onEdit, onDelete, onStatut, zone }: {
               : <span title="Synchronisé avec Google Agenda" style={{ fontSize: '11px', fontWeight: 600, color: '#1A6629' }}>🗓 Agenda</span>
           )}
         </div>
-        <div style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div className="crm-rdv-sous" style={{ fontSize: '12.5px', color: '#8A847C', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {a.prospect && <span style={{ fontWeight: 600, color: '#5C5950' }}>{a.prospect}</span>}
           {a.prospect && a.location ? ' · ' : ''}
           {a.location}
@@ -357,13 +357,13 @@ function ApptRow({ a, onEdit, onDelete, onStatut, zone }: {
       </div>
       {/* Colonne FIXE (règle client) : l'emplacement reste aligné d'une ligne à
           l'autre, quelle que soit la longueur du titre ou du lieu de rencontre. */}
-      <div style={{ flex: '0 0 auto', width: 152, textAlign: 'right', paddingRight: 4 }}>
+      <div className="crm-rdv-lieu" style={{ flex: '0 0 auto', width: 152, textAlign: 'right', paddingRight: 4 }}>
         {zone
           ? <span title={`Emplacement visé par le candidat : ${zone}`}
               style={{ display: 'inline-block', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'middle', background: '#F4EFE7', color: '#5C5950', border: '1px solid rgba(35,34,32,.08)', borderRadius: 999, padding: '3px 10px', fontSize: '11.5px', fontWeight: 600 }}>{zone}</span>
           : <span title="Aucun emplacement choisi sur la fiche du candidat" style={{ fontSize: '11.5px', color: '#D2CCC2' }}>—</span>}
       </div>
-      <div style={{ flex: '0 0 auto', display: 'flex', gap: 7 }}>
+      <div className="crm-rdv-act" style={{ flex: '0 0 auto', display: 'flex', gap: 7 }}>
         {/* Inviter quelqu'un d'autre : le conjoint, un franchisé, un collègue.
             Une icône et non un mot — la rangée d'actions est déjà chargée. */}
         <button style={{ ...btn(), ...(ouvert || invites.length ? { color: '#4B3F7A', borderColor: 'rgba(75,63,122,.35)' } : {}) }}

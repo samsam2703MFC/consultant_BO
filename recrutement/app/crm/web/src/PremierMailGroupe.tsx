@@ -4,6 +4,7 @@ import { apercuAccuse, envoyerPremierMail, type ApercuAccuse as Apercu, type Pre
 import { importeEnSilence, type Candidate } from './data'
 import Visionneuse, { ongletValide } from './Visionneuse'
 import type { Lang } from './langue'
+import { apercuEtroit } from './docmerge'
 
 /**
  * Envoi groupé du PREMIER e-mail (« Dossier reçu ») aux dossiers qui n'ont
@@ -156,7 +157,7 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
   )
 
   return createPortal(
-    <div style={{ position: 'fixed', inset: 0, zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', WebkitFontSmoothing: 'antialiased' }}>
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', WebkitFontSmoothing: 'antialiased' }}>
       <div onClick={() => { if (!enCours.current) onClose() }} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
       <div style={{ position: 'relative', width: 'min(1500px, 97vw)', maxHeight: '94vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, padding: '20px 22px 18px', boxShadow: '0 24px 60px rgba(28,59,46,.28)', boxSizing: 'border-box' }}>
         <button onClick={() => { if (!enCours.current) onClose() }} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'transparent', color: MUT, fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
@@ -250,7 +251,7 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
                     </span>
                   </div>
                   {rendu && d.html
-                    ? <iframe title="aperçu-premier-mail" srcDoc={d.html} sandbox="" style={{ width: '100%', height: '42vh', border: 'none', display: 'block', background: '#fff' }} />
+                    ? <iframe title="aperçu-premier-mail" srcDoc={apercuEtroit(d.html)} sandbox="" style={{ width: '100%', height: '42vh', border: 'none', display: 'block', background: '#fff' }} />
                     : <pre style={{ margin: 0, padding: '12px 14px', whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '12.5px', lineHeight: 1.6, maxHeight: '42vh', overflowY: 'auto' }}>{d.text}</pre>}
                 </div>
                 <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 5 }}>

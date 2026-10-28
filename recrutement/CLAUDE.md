@@ -375,7 +375,8 @@
   recherche globale (mêmes résultats qu'avant, liste élargie), entrées avec
   pastilles (Candidats = dossiers « À traiter », Messagerie = non lus), entrées
   du bas, compte. Sous 1000 px : une barre en haut, entrées sur une ligne qui
-  défile (`.crm-nav*`, `styles.css`). Classes `.crm-shell` / `.crm-corps`.
+  défile (`.crm-nav*`, `styles.css`) ; au téléphone (≤ 760 px) une barre
+  d'onglets en bas (voir « Téléphone »). Classes `.crm-shell` / `.crm-corps`.
 - **Candidats** (`VueCandidats.tsx`, vue `parcours`) : au milieu la liste
   CLASSÉE (étape la plus haute d'abord, séparateurs par étape ; « À traiter »
   garde l'ordre de ses motifs), avec recherche, « Afficher » (À traiter · En
@@ -486,6 +487,61 @@
   des volets à 420 px, vue d'ensemble en trois colonnes (Commencer ici ·
   étapes · lieux, `.crm-ens-grille`), détail d'un lieu en trois colonnes
   (`.crm-lieu-grille`, `.crm-lieu-droite` en `display: contents`).
+
+## Téléphone (≤ 760 px) : le CRM comme une application (oct. 2026)
+
+- Client : « retravailler toutes les vues mobiles si je veux l'utiliser sur
+  mon téléphone ». Tout passe par des classes et `@media (max-width: 760px)`
+  (`styles.css`, bloc « Téléphone ») : **rien ne change au-delà de 760 px**
+  (tablette 761-1000 : la barre du haut d'avant ; bureau : le menu latéral).
+- **Menu** (`NavLaterale`, `Navigation.tsx`) : en haut le logo et la recherche
+  seulement ; les écrans dans une **barre d'onglets en bas** (`.crm-tabbar`,
+  `.crm-ong*`) — Candidats · ✦ Nouveaux (doré) · Leads · Messagerie (prop
+  `onglets`, pastilles comprises) · « ••• Plus » = une feuille (`.crm-plus`)
+  avec tous les autres écrans en grille, le compte et la déconnexion ; « Plus »
+  prend le nom de l'écran ouvert quand c'en est un (« Analyse »). Échap ferme
+  la feuille. Le bouton « Note rapide » (`.crm-fab`) et les messages
+  (`.crm-flash`, pleine largeur) passent au-dessus de la barre.
+- **Fiche candidat** (`FicheCandidat.tsx`, `.crm-fiche-*`) : plein écran ; en
+  tête nom, badges (langue, lieu souhaité, formule, statut) puis « 📞 Appeler »
+  (lien `tel:`) et « ✉️ Écrire » sur toute la largeur ; le rail sans les dates
+  (`.crm-rail-date`), l'étape et « qui » dessous ; UNE colonne qui défile
+  (coordonnées, À cocher, Arrivée, Prochaine étape, puis les onglets Fil ·
+  Documents… collés en haut) ; barre du bas : **Valider l'étape** sur toute la
+  largeur, puis « ↩ Précédente · ★ Retenir · ⛔ Arrêter » sur une ligne
+  (`.crm-fb-*`, libellés courts `.crm-m-court` / `.crm-m-long`), la raison
+  d'un blocage au-dessus. Mêmes gestes qu'au bureau : la règle « une seule
+  surface » tient.
+- **Tableaux → cartes** (cellules vides masquées, en-têtes réduits à la case
+  « tout sélectionner » et aux tris utiles) : Leads → Réponses & tri
+  (`.crm-rt-*` : case · nom · tri proposé · formule, puis lieu/étape/arrivée/
+  statut, puis les réponses en badges) · Newsletters → Destinataires
+  (`.crm-nll-*`) et Types (`.crm-nl-t-*`) · Rendez-vous (`.crm-rdv-*` : le
+  titre ne s'écrase plus mot par mot) · Documents (`.crm-doc-*`). Au bureau,
+  les colonnes FIXES restent (règle des badges alignés).
+- **Grandes fenêtres en plein écran** (`.crm-plein-fond` sur le fond ; la
+  carte est son DERNIER enfant) : aperçu d'e-mail d'étape, réponses au
+  questionnaire, Nouveau candidat, Écrire, Informer un groupe, envoi groupé du
+  1er e-mail, rendez-vous, importer une pièce, e-mail automatique, éditeur de
+  newsletter (envoi), saisie d'un questionnaire. Les petites confirmations
+  restent centrées. Une nouvelle grande fenêtre prend la même classe.
+- **Aperçus d'e-mail** : `apercuEtroit()` (`docmerge.ts`) resserre le gabarit
+  de 600 px à la largeur du cadre — APERÇU seulement, l'e-mail envoyé ne
+  change pas (au-delà de 600 px, rien ne bouge).
+- Leads : la raison et le remède de la **Sonde Meta** se déplient avec
+  « Pourquoi · que faire » (`.crm-sonde-long`) — le bandeau occupait tout le
+  premier écran ; le titre rouge (l'état) reste visible.
+- Localisations : sans lieu choisi, le détail du premier lieu ne s'ajoute plus
+  sous la liste (sous 1000 px, le détail REMPLACE la liste).
+- Champs à 16 px au téléphone : sinon iOS zoome à chaque saisie.
+- **Installable sur l'écran d'accueil** : `public/manifest.webmanifest`
+  (« Atelier CRM », plein écran `standalone`), icônes `public/img/icone-*.png`
+  et `apple-touch-icon.png` (le « A » blanc sur bordeaux de l'onglet),
+  `viewport-fit=cover` + marges `env(safe-area-inset-*)` (encoche, barre
+  d'accueil de l'iPhone). Installé, l'iPhone accepte les notifications Web
+  Push du CRM (`sw.js`).
+- Vérifier une page au téléphone : Playwright 360 × 800 et 390 × 844 (`isMobile`),
+  `document.documentElement.scrollWidth` = largeur de l'écran.
 
 ## Écrans (après la simplification d'octobre 2026)
 

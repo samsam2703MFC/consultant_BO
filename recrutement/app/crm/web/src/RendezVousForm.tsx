@@ -140,7 +140,7 @@ export function RendezVousForm({ cible, email, lang = 'fr', lieux, prevenirParDe
        chacun. À 258 elle s'ouvrait SOUS l'aperçu : « Planifier le
        rendez-vous » semblait ne rien faire (client, oct. 2026 : « je dois
        pouvoir insérer là le lieu, la date et l'heure »). */
-    <div style={{ position: 'fixed', inset: 0, zIndex: 265, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 265, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />
       <div role="dialog" aria-label={nouveau ? 'Nouveau rendez-vous' : 'Modifier le rendez-vous'}
         style={{ position: 'relative', width: 'min(560px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 18, padding: '22px 22px 24px', boxShadow: '0 24px 60px rgba(28,25,22,.34)', animation: 'crmUp .22s ease', fontFamily: FONT, color: '#232220' }}>

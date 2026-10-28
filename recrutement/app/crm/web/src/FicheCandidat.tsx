@@ -285,18 +285,18 @@ export function FicheCandidat({
   )
 
   return (
-    <div style={inline ? { position: 'relative', height: '100%', display: 'flex' } : { position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+    <div className={inline ? undefined : 'crm-fiche-fond'} style={inline ? { position: 'relative', height: '100%', display: 'flex' } : { position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       {!inline && <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.5)', backdropFilter: 'blur(2px)' }} />}
-      <div style={{ position: 'relative', width: inline ? '100%' : 'min(1080px, 97vw)', height: inline ? '100%' : 'min(760px, 94vh)', display: 'flex', flexDirection: 'column', background: '#FCFBF8', borderRadius: inline ? 0 : 16, overflow: 'hidden', boxShadow: inline ? 'none' : '0 24px 60px rgba(28,25,22,.34)', animation: inline ? undefined : 'crmUp .22s ease', fontFamily: FONT, color: '#232220', WebkitFontSmoothing: 'antialiased' }}>
+      <div className={inline ? undefined : 'crm-fiche-carte'} style={{ position: 'relative', width: inline ? '100%' : 'min(1080px, 97vw)', height: inline ? '100%' : 'min(760px, 94vh)', display: 'flex', flexDirection: 'column', background: '#FCFBF8', borderRadius: inline ? 0 : 16, overflow: 'hidden', boxShadow: inline ? 'none' : '0 24px 60px rgba(28,25,22,.34)', animation: inline ? undefined : 'crmUp .22s ease', fontFamily: FONT, color: '#232220', WebkitFontSmoothing: 'antialiased' }}>
 
         {/* ---- Barre de titre : qui, et les deux gestes de contact ---- */}
-        <div style={{ background: '#fff', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 14, flex: '0 0 auto' }}>
+        <div className="crm-fiche-tete" style={{ background: '#fff', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 14, flex: '0 0 auto' }}>
           {/* Une seule sortie, le ✕ à droite : « ‹ Parcours » mentait quand la
               fiche s'ouvrait depuis un emplacement, la recherche ou un lien. */}
-          <span style={{ width: 40, height: 40, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 700, flex: '0 0 auto' }}>{initiales}</span>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
-              <span style={{ fontSize: '18px', fontWeight: 700, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{c.name}</span>
+          <span className="crm-fiche-av" style={{ width: 40, height: 40, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 700, flex: '0 0 auto' }}>{initiales}</span>
+          <div className="crm-fiche-qui" style={{ flex: 1, minWidth: 0 }}>
+            <div className="crm-fiche-nomligne" style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+              <span className="crm-fiche-nom" style={{ fontSize: '18px', fontWeight: 700, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{c.name}</span>
               {/* Statut du dossier (« gardé autrement », immersion GO…) : il
                   était enregistré mais plus affiché nulle part. */}
               {/* Langue : visible d'emblée, avant d'écrire ou d'appeler. */}
@@ -308,7 +308,7 @@ export function FicheCandidat({
               )}
               {/* Le lieu souhaité à côté du nom (la carte « Candidat X — Lieu
                   souhaité » de la feuille du client) : on le lit avant d'appeler. */}
-              <span title={`Lieu souhaité : ${c.zone || 'à définir'} — se change dans Profil → Emplacement visé`}
+              <span title={`Lieu souhaité : ${c.zone || 'à définir'} — se change dans Profil → Emplacement visé`} className="crm-fiche-lieu"
                 style={{ flex: '0 1 auto', minWidth: 0, maxWidth: 340, fontSize: '11.5px', fontWeight: 700, color: c.zone ? ACCENT : '#8A847C', background: c.zone ? '#F9EEF0' : '#F4F1EC', border: '1px solid ' + (c.zone ? 'rgba(141,29,44,.22)' : 'rgba(35,34,32,.12)'), borderRadius: 6, padding: '3px 9px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 📍 Lieu souhaité : {c.zone || 'à définir'}
               </span>
@@ -321,17 +321,17 @@ export function FicheCandidat({
                 </span>
               )}
             </div>
-            <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div className="crm-fiche-sous" style={{ fontSize: '12px', color: '#8A847C', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {[c.createdAt ? `Dossier ouvert le ${jour(c.createdAt)}` : '', (c.source || '').trim()].filter(Boolean).join(' · ') || ' '}
             </div>
           </div>
-          {c.phone ? <a href={`tel:${c.phone}`} style={{ ...ic, textDecoration: 'none' }}>📞 Appeler</a> : null}
-          <button onClick={onEcrire} style={ic}>✉️ Écrire</button>
-          <button onClick={onClose} aria-label="Fermer" style={{ ...ic, padding: '0 11px' }}>✕</button>
+          {c.phone ? <a href={`tel:${c.phone}`} className="crm-fiche-act" style={{ ...ic, textDecoration: 'none' }}>📞 Appeler</a> : null}
+          <button onClick={onEcrire} className="crm-fiche-act" style={ic}>✉️ Écrire</button>
+          <button onClick={onClose} aria-label="Fermer" className="crm-fiche-x" style={{ ...ic, padding: '0 11px' }}>✕</button>
         </div>
 
         {/* ---- La ligne, toujours visible : « où en est-on » ne se cherche pas ---- */}
-        <div style={{ background: '#FBFAF7', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 18, flex: '0 0 auto' }}>
+        <div className="crm-fiche-rail" style={{ background: '#FBFAF7', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 18, flex: '0 0 auto' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <ParcoursLigne c={c} stages={stages} phases={phases} nomsPhases="toutes" onEtape={onVue ? (i) => onVue(i === ici ? null : i) : undefined} actif={vue}
               dates={(i) => (i < ici || (clos && abouti)) ? jjmm(dateEtape(c, i)) : (i === ici && !clos ? 'en cours' : '')} />
@@ -339,7 +339,7 @@ export function FicheCandidat({
                 phrase d'aide qui le disait sous le rail a été retirée (client,
                 oct. 2026 : affiner l'UX). */}
           </div>
-          <div style={{ flex: '0 0 auto', fontSize: '12.5px', maxWidth: 300, textAlign: 'right' }}>
+          <div className="crm-fiche-etape" style={{ flex: '0 0 auto', fontSize: '12.5px', maxWidth: 300, textAlign: 'right' }}>
             {clos
               ? <b style={{ color: abouti ? VERT : ACCENT }}>{abouti ? 'Parcours abouti' : (c.closureReason || 'Parcours arrêté')}</b>
               : <><b style={{ fontWeight: 600 }}>{etape?.name ?? ''}</b></>}
@@ -354,8 +354,8 @@ export function FicheCandidat({
         </div>
 
         {/* ---- Deux colonnes : le permanent à gauche, le travail à droite ---- */}
-        <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-          <div style={{ flex: '0 0 292px', borderRight: '1px solid ' + BD, background: '#FBFAF7', padding: '18px 20px', overflowY: 'auto' }}>
+        <div className="crm-fiche-cols" style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+          <div className="crm-fiche-gauche" style={{ flex: '0 0 292px', borderRight: '1px solid ' + BD, background: '#FBFAF7', padding: '18px 20px', overflowY: 'auto' }}>
             <p style={lb}>Coordonnées</p>
             <Ligne icone="📞" texte={c.phone || '—'} />
             <Ligne icone="✉️" texte={c.email || '—'} />
@@ -431,8 +431,8 @@ export function FicheCandidat({
             </div>
           </div>
 
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', gap: 2, padding: '0 20px', borderBottom: '1px solid ' + BD, background: '#fff', flex: '0 0 auto' }}>
+          <div className="crm-fiche-droite" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <div className="crm-fiche-onglets" style={{ display: 'flex', gap: 2, padding: '0 20px', borderBottom: '1px solid ' + BD, background: '#fff', flex: '0 0 auto' }}>
               {tab('fil', 'Fil', fil.length || undefined)}
               {tab('docs', 'Documents', docs.length ? `${docs.filter((d) => d.recu).length}/${docs.length}` : undefined)}
               {tab('forms', 'Questionnaires', forms.length || undefined)}
@@ -442,7 +442,7 @@ export function FicheCandidat({
               {profil ? tab('profil', 'Profil') : null}
             </div>
 
-            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 20px' }}>
+            <div className="crm-fiche-contenu" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 20px' }}>
               {/* On consulte une étape passée : le dire, sinon on croit agir
                   sur l'étape en cours. */}
               {consultation && (
@@ -679,7 +679,7 @@ export function FicheCandidat({
         </div>
 
         {/* ---- La décision, toujours au même endroit ---- */}
-        <div style={{ borderTop: '1px solid ' + BD, background: '#fff', padding: '13px 20px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: '0 0 auto' }}>
+        <div className="crm-fiche-bas" style={{ borderTop: '1px solid ' + BD, background: '#fff', padding: '13px 20px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: '0 0 auto' }}>
           {clos
             ? (
               <>
@@ -687,7 +687,7 @@ export function FicheCandidat({
                     réponses est un dossier qu'on ne sait plus expliquer. Les
                     clôtures anciennes (et celles de « Retenir ») n'ont leur
                     note QUE sur la fiche, pas dans le fil. */}
-                <span style={{ flex: '1 1 0', minWidth: 0, fontSize: '12.5px', color: '#8A847C', lineHeight: 1.45 }}>
+                <span className="crm-fb-msg" style={{ flex: '1 1 0', minWidth: 0, fontSize: '12.5px', color: '#8A847C', lineHeight: 1.45 }}>
                   <b style={{ color: abouti ? VERT : ACCENT, fontWeight: 700 }}>{abouti ? 'Dossier clôturé' : 'Parcours arrêté'}</b>
                   {c.closedDate ? ` le ${c.closedDate}` : ''}{c.closureReason ? ` — ${c.closureReason}` : ''}
                   {etapeArret ? <> · à l'étape « {etapeArret} »</> : null}
@@ -697,7 +697,7 @@ export function FicheCandidat({
                     : null}
                 </span>
                 {onImprimerDossier && (
-                  <button onClick={onImprimerDossier} title="Imprimer le dossier complet (étapes, documents, motif et note de clôture)"
+                  <button onClick={onImprimerDossier} title="Imprimer le dossier complet (étapes, documents, motif et note de clôture)" className="crm-fb-sec"
                     style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 10, padding: '10px 14px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: FONT }}>
                     🖨 Imprimer le dossier
                   </button>
@@ -705,7 +705,7 @@ export function FicheCandidat({
                 {/* Rouvrir se faisait dans l'ancienne fiche détaillée : c'était
                     la dernière raison d'en sortir. */}
                 {onRouvrir && (
-                  <button onClick={onRouvrir} disabled={busy}
+                  <button onClick={onRouvrir} disabled={busy} className="crm-fb-sec"
                     style={{ flex: '0 0 auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 10, padding: '10px 16px', fontSize: '13px', fontWeight: 700, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                     ↺ Rouvrir le parcours
                   </button>
@@ -720,19 +720,19 @@ export function FicheCandidat({
                 {onRamener && ici > 0 && (
                   <button onClick={() => onRamener(ici - 1)} disabled={busy}
                     title={`Ramener le dossier à l'étape ${ici} · ${stages[ici - 1]?.name ?? ''} — rien n'est envoyé au candidat. Plus loin en arrière : cliquez l'étape sur le rail.`}
-                    style={{ flex: '0 0 auto', borderRadius: 10, padding: '12px 14px', fontSize: '13px', fontWeight: 700, background: '#fff', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
-                    ↩ Étape précédente
+                    className="crm-fb-sec" style={{ flex: '0 0 auto', borderRadius: 10, padding: '12px 14px', fontSize: '13px', fontWeight: 700, background: '#fff', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                    ↩ <span className="crm-m-long">Étape précédente</span><span className="crm-m-court">Précédente</span>
                   </button>
                 )}
                 {/* Le geste du jour : valider l'étape, ou — à la dernière —
                     clôturer le dossier. Un seul bouton plein, toujours à gauche. */}
                 {suivante ? (
-                  <button onClick={onEncore} disabled={busy || !!bloque} title={bloque || undefined}
+                  <button onClick={onEncore} disabled={busy || !!bloque} title={bloque || undefined} className="crm-fb-valider"
                     style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 700, background: bloque ? '#C7C1B6' : ACCENT, color: '#fff', cursor: busy || bloque ? 'default' : 'pointer', fontFamily: FONT }}>
                     ✓ Valider l'étape {ici + 1} → {suivante.name}
                   </button>
                 ) : (
-                  <button onClick={onCloturer} disabled={busy || !onCloturer || !!bloque} title={bloque || undefined}
+                  <button onClick={onCloturer} disabled={busy || !onCloturer || !!bloque} title={bloque || undefined} className="crm-fb-valider"
                     style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 700, background: bloque ? '#C7C1B6' : VERT, color: '#fff', cursor: busy || bloque ? 'default' : 'pointer', fontFamily: FONT }}>
                     🏁 Clôturer — parcours abouti
                   </button>
@@ -741,14 +741,14 @@ export function FicheCandidat({
                     aux autres et les prévient. Quand c'est fait, on le dit. */}
                 {retenir && !retenir.deja && (
                   <button onClick={retenir.onRetenir} disabled={busy} title={`Retenir ${c.name} pour ${retenir.lieu} : l'emplacement est fermé aux autres candidats, qui sont prévenus.`}
-                    style={{ borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 700, background: '#fff', border: '1px solid rgba(26,102,41,.35)', color: '#1A6629', cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
-                    ★ Retenir pour {retenir.lieu}
+                    className="crm-fb-sec" style={{ borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 700, background: '#fff', border: '1px solid rgba(26,102,41,.35)', color: '#1A6629', cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                    ★ Retenir<span className="crm-m-long"> pour {retenir.lieu}</span>
                   </button>
                 )}
                 {retenir && retenir.deja && (
                   <span style={{ fontSize: '12px', fontWeight: 700, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '6px 12px' }}>★ Retenu(e) pour {retenir.lieu}</span>
                 )}
-                <span style={{ flex: '1 1 160px', minWidth: 0, fontSize: '12px', lineHeight: 1.4, color: bloque || manquants > 0 ? AMBRE : '#8A847C' }}>
+                <span className="crm-fb-msg" style={{ flex: '1 1 160px', minWidth: 0, fontSize: '12px', lineHeight: 1.4, color: bloque || manquants > 0 ? AMBRE : '#8A847C' }}>
                   {bloque
                     || (manquants > 0
                       ? `${manquants} document${manquants > 1 ? 's' : ''} encore attendu${manquants > 1 ? 's' : ''}.`
@@ -756,9 +756,9 @@ export function FicheCandidat({
                 </span>
                 {/* Arrêter : toujours présent, toujours à droite, jamais caché
                     derrière un autre écran. */}
-                <button onClick={onStop} disabled={busy}
+                <button onClick={onStop} disabled={busy} className="crm-fb-sec"
                   style={{ marginLeft: 'auto', flex: '0 0 auto', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 700, background: '#fff', border: '1px solid rgba(141,29,44,.32)', color: ACCENT, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
-                  ⛔ Arrêter le parcours
+                  ⛔ Arrêter<span className="crm-m-long"> le parcours</span>
                 </button>
               </>
             )}

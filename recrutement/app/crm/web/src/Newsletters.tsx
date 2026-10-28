@@ -362,11 +362,11 @@ function ListeTypes(p: {
                 opacity: t.actif ? (glisse === t.id ? 0.4 : 1) : 0.5, boxShadow: cible === t.id && glisse !== t.id ? `inset 0 2px 0 ${ACCENT}` : 'none' }}>
               <span title="Glisser pour réordonner" style={{ width: 14, flex: '0 0 auto', color: '#C9C3BA', fontSize: 15, cursor: 'grab', letterSpacing: -2 }}>⠿</span>
               <span style={{ width: 26, flex: '0 0 auto', textAlign: 'center', fontSize: 17 }}>{t.icone || '✉️'}</span>
-              <span style={col('1.3 1 0', { fontWeight: 600 })}>{t.nom}{!t.actif && <span style={{ fontWeight: 500, color: MUT }}> · archivé</span>}</span>
-              <span style={col('1.2 1 0', { color: MUT })}>{recurrenceLabel(t.recurrence)}</span>
-              <span style={col('1 1 0', { color: MUT })}>{publicLabel(t.pour)}</span>
-              <span style={col(90, { textAlign: 'right', color: MUT })}>{n} en {p.annee}</span>
-              <span style={{ width: 16, flex: '0 0 auto', color: PALE, transform: ouvert ? 'rotate(90deg)' : 'none' }}>›</span>
+              <span className="crm-nl-t-nom" style={col('1.3 1 0', { fontWeight: 600 })}>{t.nom}{!t.actif && <span style={{ fontWeight: 500, color: MUT }}> · archivé</span>}</span>
+              <span className="crm-nl-t-info" style={col('1.2 1 0', { color: MUT })}>{recurrenceLabel(t.recurrence)}</span>
+              <span className="crm-nl-t-info" style={col('1 1 0', { color: MUT })}>{publicLabel(t.pour)}</span>
+              <span className="crm-nl-t-n" style={col(90, { textAlign: 'right', color: MUT })}>{n} en {p.annee}</span>
+              <span className="crm-nl-t-n" style={{ width: 16, flex: '0 0 auto', color: PALE, transform: ouvert ? 'rotate(90deg)' : 'none' }}>›</span>
             </div>
             {ouvert && <FormType type={t} onFerme={() => p.setEdite(null)} onFlash={p.onFlash} onStructure={p.onStructure}
               onEnregistre={(nt) => { p.onTypes(p.types.map((x) => (x.id === nt.id ? nt : x))); p.setEdite(null); p.relire() }}

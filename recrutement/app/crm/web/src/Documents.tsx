@@ -195,15 +195,15 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
           <div style={{ background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(28,59,46,.04),0 6px 22px rgba(28,59,46,.04)' }}>
             {docs.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun document.</div>}
             {docs.map((d, i) => (
-              <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none' }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
+              <div key={d.id} className="crm-doc-ligne" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none' }}>
+                <div className="crm-doc-nom" style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: '14.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</div>
                   <div style={{ fontSize: '12px', color: '#8A847C', marginTop: 2 }}>{[d.typeLabel, d.prospect, d.stageLabel].filter(Boolean).join(' · ') || '—'}</div>
                 </div>
                 {d.sourceKind === 'televerse' && <span style={{ ...statusStyle('x'), background: '#EEF3FA', color: '#3A5A8A' }}>Fichier</span>}
                 {d.analyzed && <span style={{ ...statusStyle('x'), background: '#E7F2EA', color: '#1A6629' }}>IA ✓</span>}
                 <span style={statusStyle(d.status)}>{statusLabel(d.status)}</span>
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div className="crm-doc-act" style={{ display: 'flex', gap: 6 }}>
                   <button onClick={async () => { const full = await getDocument(d.id); if (full) setViewing(full) }} style={btn()}>Voir</button>
                   <button onClick={async () => { if (window.confirm(`Supprimer « ${d.name} » ?`)) { await deleteDocument(d.id); loadDocs() } }} title="Supprimer" style={{ ...btn(), color: ACCENT }}>✕</button>
                 </div>

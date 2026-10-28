@@ -113,7 +113,7 @@ export default function ImporterPiece({ etape, langue, onClose, onTermine, onAct
   const fantome: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 270, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 270, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       <div onClick={() => terminer(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.4)', backdropFilter: 'blur(2px)' }} />
       <div role="dialog" aria-label="Importer un fichier" style={{ position: 'relative', width: 'min(480px,96vw)', maxHeight: '88vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, boxShadow: '0 24px 60px rgba(28,59,46,.28)', padding: '20px 22px', fontFamily: FONT, color: '#232220', boxSizing: 'border-box' }}>
         {!importe ? (

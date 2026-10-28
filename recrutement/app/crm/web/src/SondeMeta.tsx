@@ -78,20 +78,21 @@ export default function SondeMeta() {
     </div>
   )
   return (
-    <div style={{ marginBottom: 18, border: '1px solid rgba(155,44,44,.35)', background: '#FDF6F6', borderRadius: 14, padding: '14px 16px' }}>
+    // Au téléphone, la raison et le remède se déplient avec le détail (`.crm-sonde-long`) : le bandeau occupait tout le premier écran.
+    <div className={'crm-sonde' + (detail ? ' crm-sonde-ouvert' : '')} style={{ marginBottom: 18, border: '1px solid rgba(155,44,44,.35)', background: '#FDF6F6', borderRadius: 14, padding: '14px 16px' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
         <span style={{ fontSize: '14.5px', fontWeight: 700, color: '#9B2C2C' }}>⛔ Sonde Meta : {LIBELLE[s.etat] ?? s.etat}</span>
         <span style={{ fontSize: '12px', color: '#8A847C' }}>depuis le {date(s.depuis)} · dernière vérification le {date(s.at)}</span>
       </div>
-      <div style={{ fontSize: '13px', color: '#232220', marginTop: 8, lineHeight: 1.55 }}>{s.raison}</div>
+      <div className="crm-sonde-long" style={{ fontSize: '13px', color: '#232220', marginTop: 8, lineHeight: 1.55 }}>{s.raison}</div>
       {(s.meta ?? []).length > 0 && (
-        <div style={{ fontSize: '12.5px', color: '#5C5950', marginTop: 6, lineHeight: 1.55 }}>Ce que Meta répond, mot pour mot : <b>« {(s.meta ?? []).join(' » · « ')} »</b> — sans autre motif : Meta ne le donne que sur son tableau de bord.</div>
+        <div className="crm-sonde-long" style={{ fontSize: '12.5px', color: '#5C5950', marginTop: 6, lineHeight: 1.55 }}>Ce que Meta répond, mot pour mot : <b>« {(s.meta ?? []).join(' » · « ')} »</b> — sans autre motif : Meta ne le donne que sur son tableau de bord.</div>
       )}
-      {s.conseil && <div style={{ fontSize: '12.5px', color: '#232220', marginTop: 8, lineHeight: 1.6, background: '#fff', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px' }}><b>Que faire : </b>{avecLiens(s.conseil)}</div>}
+      {s.conseil && <div className="crm-sonde-long" style={{ fontSize: '12.5px', color: '#232220', marginTop: 8, lineHeight: 1.6, background: '#fff', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '9px 12px' }}><b>Que faire : </b>{avecLiens(s.conseil)}</div>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' }}>
         <button type="button" disabled={busy} onClick={() => void sonder()} title="Vérifiée chaque heure ; l'équipe reçoit un e-mail à chaque changement d'état." style={btn(true)}>{busy ? 'Vérification…' : '↻ Sonder maintenant'}</button>
         {s.lien && <a href={s.lien} target="_blank" rel="noreferrer" style={{ ...btn(false), textDecoration: 'none' }}>Ouvrir l'application chez Meta ↗</a>}
-        <button type="button" onClick={() => setDetail((d) => !d)} style={btn(false)}>{detail ? 'Masquer le détail' : 'Détail par maillon et historique'}</button>
+        <button type="button" onClick={() => setDetail((d) => !d)} style={btn(false)}>{detail ? 'Masquer le détail' : <><span className="crm-m-long">Détail par maillon et historique</span><span className="crm-m-court">Pourquoi · que faire</span></>}</button>
       </div>
       {tableau}
     </div>

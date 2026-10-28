@@ -488,3 +488,14 @@ export const slugify = (s: string): string =>
 /** Nom de fichier normalisé d'un document généré : {code}_{candidat}_{date}.pdf */
 export const docFileName = (tpl: { code?: string; name: string }, candName: string): string =>
   `${tpl.code || slugify(tpl.name) || 'document'}_${slugify(candName) || 'candidat'}_${new Date().toISOString().slice(0, 10)}.pdf`
+
+/**
+ * Aperçu d'un e-mail dans un cadre plus étroit que 600 px (téléphone) : le
+ * gabarit de 600 px se resserre à la largeur du cadre au lieu d'être coupé à
+ * droite. Pour l'APERÇU seulement — l'e-mail envoyé ne change pas. Au-delà de
+ * 600 px, `max-width: 600px` du gabarit garde la même largeur qu'avant.
+ */
+export const apercuEtroit = (html: string): string => {
+  const st = '<style>table[width="600"]{width:100%!important}img{max-width:100%;height:auto}</style>'
+  return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + st) : st + html
+}

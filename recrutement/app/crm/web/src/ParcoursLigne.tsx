@@ -98,7 +98,7 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
               boxShadow: consulte ? '0 0 0 4px rgba(35,34,32,.22)' : e === 'ici' ? '0 0 0 4px rgba(141,29,44,.14)' : undefined,
             }}>{e === 'fait' ? '✓' : i + 1}</span>
             {dates && !libelles && (
-              <div style={{ fontSize: '9.5px', fontWeight: 700, marginTop: 3, height: 12, lineHeight: '12px', whiteSpace: 'nowrap', color: e === 'fait' ? VERT : e === 'ici' ? ACCENT : '#B8B2A8' }}>{dates(i)}</div>
+              <div className="crm-rail-date" style={{ fontSize: '9.5px', fontWeight: 700, marginTop: 3, height: 12, lineHeight: '12px', whiteSpace: 'nowrap', color: e === 'fait' ? VERT : e === 'ici' ? ACCENT : '#B8B2A8' }}>{dates(i)}</div>
             )}
             {libelles && (
               <div style={{

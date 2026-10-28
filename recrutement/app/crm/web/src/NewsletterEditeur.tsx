@@ -651,7 +651,7 @@ function EnvoiNl(p: {
   const noms = (xs: string[]) => xs.slice(0, 8).join(', ') + (xs.length > 8 ? `, +${xs.length - 8}` : '')
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(28,26,24,.45)', zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, background: 'rgba(28,26,24,.45)', zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
       onClick={(e) => { if (e.target === e.currentTarget && !etat) p.onFerme() }}>
       <div role="dialog" aria-modal="true" style={{ background: '#fff', borderRadius: 16, width: 'min(860px, 96vw)', maxHeight: '92vh', overflowY: 'auto', padding: '22px 26px', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>

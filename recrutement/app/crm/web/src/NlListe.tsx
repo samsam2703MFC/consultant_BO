@@ -135,21 +135,21 @@ export default function NlListe({ candidats, lieuLabel, N, onChoix }: {
       )}
 
       <div style={{ overflowX: 'auto' }}>
-        <div style={{ minWidth: 1130 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 8px 8px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: PALE }}>
+        <div className="crm-nll-table" style={{ minWidth: 1130 }}>
+          <div className="crm-nll-tete" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 8px 8px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: PALE }}>
             <span style={col(22)}>
               <input type="checkbox" checked={tout} disabled={!cochables.length} aria-label="Tout sélectionner"
                 onChange={() => setSel(tout ? new Set() : new Set(cochables.map((l) => l.cle)))} />
             </span>
             <span style={{ flex: '1 1 auto', minWidth: 140 }}>Nom</span>
-            <span style={col(230)}>E-mail</span>
-            <span style={col(170)}>Lieu</span>
-            <span style={col(58)}>Étape</span>
-            <span style={col(58)}>Langue</span>
-            <span style={col(70)}>Arrivé</span>
-            <span style={col(150)}>État</span>
-            <span style={{ ...col(192), textAlign: 'center' }}>Newsletters</span>
-            <span style={col(30)} />
+            <span className="crm-nll-x" style={col(230)}>E-mail</span>
+            <span className="crm-nll-x" style={col(170)}>Lieu</span>
+            <span className="crm-nll-x" style={col(58)}>Étape</span>
+            <span className="crm-nll-x" style={col(58)}>Langue</span>
+            <span className="crm-nll-x" style={col(70)}>Arrivé</span>
+            <span className="crm-nll-x" style={col(150)}>État</span>
+            <span className="crm-nll-x" style={{ ...col(192), textAlign: 'center' }}>Newsletters</span>
+            <span className="crm-nll-x" style={col(30)} />
           </div>
           {affichees.length === 0 && <div style={{ padding: '18px 8px', fontSize: 13, color: PALE }}>{q || lieu ? 'Personne ne correspond.' : vue === 'desabonne' ? 'Personne ne s’est désabonné.' : vue === 'retire' ? 'Personne n’a été retiré de la liste.' : 'Personne ici.'}</div>}
           {affichees.map((l) => {
@@ -157,26 +157,26 @@ export default function NlListe({ candidats, lieuLabel, N, onChoix }: {
             const arrete = !!l.c.closed
             const libre = choisissable(l)
             return (
-              <div key={l.cle} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 8px', borderBottom: `1px solid ${LIGNE}`, fontSize: 13, background: sel.has(l.cle) ? '#FBF8F3' : 'transparent' }}>
+              <div key={l.cle} className="crm-nll-ligne" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 8px', borderBottom: `1px solid ${LIGNE}`, fontSize: 13, background: sel.has(l.cle) ? '#FBF8F3' : 'transparent' }}>
                 <span style={col(22)}>
                   {libre && <input type="checkbox" checked={sel.has(l.cle)} aria-label={`Sélectionner ${l.c.name}`}
                     onChange={() => setSel((s) => { const n = new Set(s); if (n.has(l.cle)) n.delete(l.cle); else n.add(l.cle); return n })} />}
                 </span>
-                <span style={{ flex: '1 1 auto', minWidth: 140, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: l.etat === 'retire' ? MUT : '#232220' }}>{l.c.name}</span>
-                <span style={{ ...col(230), fontSize: 12.5, color: l.email ? '#3A3833' : PALE }} title={l.email}>{l.email || '—'}</span>
-                <span style={{ ...col(170), fontSize: 12.5, color: '#5C5950' }} title={lieuLabel(l.c)}>{lieuLabel(l.c)}</span>
-                <span style={{ ...col(58), fontSize: 11.5, fontWeight: 700, color: arrete ? PALE : '#5C5950' }} title={arrete ? `Dossier arrêté${l.c.closureReason ? ` — ${l.c.closureReason}` : ''}` : undefined}>
+                <span className="crm-nll-nom" style={{ flex: '1 1 auto', minWidth: 140, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: l.etat === 'retire' ? MUT : '#232220' }}>{l.c.name}</span>
+                <span className="crm-nll-mail" style={{ ...col(230), fontSize: 12.5, color: l.email ? '#3A3833' : PALE }} title={l.email}>{l.email || '—'}</span>
+                <span className="crm-nll-info crm-nll-lieu" style={{ ...col(170), fontSize: 12.5, color: '#5C5950' }} title={lieuLabel(l.c)}>{lieuLabel(l.c)}</span>
+                <span className="crm-nll-info" style={{ ...col(58), fontSize: 11.5, fontWeight: 700, color: arrete ? PALE : '#5C5950' }} title={arrete ? `Dossier arrêté${l.c.closureReason ? ` — ${l.c.closureReason}` : ''}` : undefined}>
                   {arrete ? 'arrêté' : `${clamp(l.c.stageIdx, N) + 1}/${N}`}
                 </span>
-                <span style={{ ...col(58), fontSize: 11, fontWeight: 700, color: MUT }}>{(l.c.lang || 'fr').toUpperCase()}</span>
-                <span style={{ ...col(70), fontSize: 12, color: MUT }}>{jjmmaa(l.arrivee)}</span>
-                <span style={col(150)}>
+                <span className="crm-nll-info" style={{ ...col(58), fontSize: 11, fontWeight: 700, color: MUT }}>{(l.c.lang || 'fr').toUpperCase()}</span>
+                <span className="crm-nll-info" style={{ ...col(70), fontSize: 12, color: MUT }}>{jjmmaa(l.arrivee)}</span>
+                <span className="crm-nll-etat" style={col(150)}>
                   <span style={{ display: 'inline-block', width: 140, textAlign: 'center', fontSize: 11, fontWeight: 700, background: e.fond, color: e.fg, borderRadius: 5, padding: '3px 0' }}
                     title={l.etat === 'desabonne' ? 'S’est désabonné lui-même (lien au pied d’une newsletter) : on ne le réinscrit pas.' : undefined}>
                     {l.etat === 'desabonne' && l.c.nlStopAt ? `Désabonné le ${jjmmaa(new Date(l.c.nlStopAt.replace(' ', 'T')).getTime())}` : e.label}
                   </span>
                 </span>
-                <span style={{ ...col(192), textAlign: 'center' }}>
+                <span className="crm-nll-bascule" style={{ ...col(192), textAlign: 'center' }}>
                   {libre && l.etat !== 'retire' && (
                     <span style={{ display: 'inline-flex', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, overflow: 'hidden' }}>
                       <button type="button" disabled={busy} onClick={() => l.etat !== 'recoit' && void appliquer([l.email], '')} style={seg(l.etat === 'recoit', VERT)}>Envoyer</button>
@@ -187,7 +187,7 @@ export default function NlListe({ candidats, lieuLabel, N, onChoix }: {
                     <button type="button" disabled={busy} onClick={() => void appliquer([l.email], '')} style={action(VERT, false)}>↺ Remettre</button>
                   )}
                 </span>
-                <span style={{ ...col(30), textAlign: 'center' }}>
+                <span className="crm-nll-sup" style={{ ...col(30), textAlign: 'center' }}>
                   {libre && l.etat !== 'retire' && (
                     <button type="button" disabled={busy} onClick={() => void appliquer([l.email], 'retire')} aria-label={`Retirer ${l.c.name} de la liste`} title="Retirer de la liste : ne reçoit plus aucune newsletter (vue « Retirés de la liste » pour le remettre)"
                       style={{ border: 'none', background: 'none', color: '#9B2C2C', fontSize: 14, cursor: 'pointer', padding: 0 }}>🗑</button>

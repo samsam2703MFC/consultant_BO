@@ -5,7 +5,7 @@ import {
   urlFichierProjet,
   type AiSettings, type DocItem, type CrmForm, type MsgTemplate, type FichierProjet,
 } from './api'
-import { applyMailLayout, textToEmailHtml } from './docmerge'
+import { applyMailLayout, apercuEtroit, textToEmailHtml } from './docmerge'
 import { aSigne, type Candidate } from './data'
 
 /**
@@ -212,7 +212,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
   const pret = canal === 'email' ? !!sujet.trim() && !!corps.trim() && !tropLourd : !!texteSms.trim()
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div onClick={() => !envoi && onClose()} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
       <div style={{ position: 'relative', width: 'min(680px, 96vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '22px 24px 20px', boxShadow: '0 20px 60px rgba(20,19,18,.3)', fontFamily: FONT, color: '#232220' }}>
 
@@ -450,7 +450,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
               <div style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, overflow: 'hidden', marginTop: 12 }}>
                 <div style={{ padding: '11px 14px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.1)', fontSize: '14px', fontWeight: 600 }}>{sujet.trim() || <span style={{ color: '#B8B2A8' }}>(sans objet)</span>}</div>
                 <iframe title="aperçu-lettre" sandbox=""
-                  srcDoc={applyMailLayout(settings?.mailLayout, textToEmailHtml(corps.replace(/\{prenom\}/g, 'Marie').replace(/\{nom\}/g, 'Marie Dupont').replace(/\{lieu\}/g, titre).replace(/\{ville\}/g, titre.split(/\s+[—–-]\s+/)[0])))}
+                  srcDoc={apercuEtroit(applyMailLayout(settings?.mailLayout, textToEmailHtml(corps.replace(/\{prenom\}/g, 'Marie').replace(/\{nom\}/g, 'Marie Dupont').replace(/\{lieu\}/g, titre).replace(/\{ville\}/g, titre.split(/\s+[—–-]\s+/)[0]))))}
                   style={{ width: '100%', height: '38vh', border: 'none', background: '#fff', display: 'block' }} />
               </div>
             )}

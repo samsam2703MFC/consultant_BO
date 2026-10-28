@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { apercuAccuse, urlPiece, type ApercuAccuse as Apercu } from './api'
+import { apercuEtroit } from './docmerge'
 
 /**
  * « 👁 Voir l'e-mail automatique » (Paramètres → Étapes du parcours →
@@ -48,7 +49,7 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
   )
 
   return createPortal(
-    <div style={{ position: 'fixed', inset: 0, zIndex: 270, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', WebkitFontSmoothing: 'antialiased' }}>
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 270, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', WebkitFontSmoothing: 'antialiased' }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
       <div style={{ position: 'relative', width: 'min(720px, 96vw)', maxHeight: '92vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, padding: '20px 22px 18px', boxShadow: '0 24px 60px rgba(28,59,46,.28)' }}>
         <button onClick={onClose} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'transparent', color: MUT, fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
@@ -91,7 +92,7 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
                 </span>
               </div>
               {rendu && d.html
-                ? <iframe title="aperçu-accusé" srcDoc={d.html} sandbox="" style={{ width: '100%', height: '48vh', border: 'none', display: 'block', background: '#fff' }} />
+                ? <iframe title="aperçu-accusé" srcDoc={apercuEtroit(d.html)} sandbox="" style={{ width: '100%', height: '48vh', border: 'none', display: 'block', background: '#fff' }} />
                 : <pre style={{ margin: 0, padding: '14px 16px', whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '13px', lineHeight: 1.6, maxHeight: '48vh', overflowY: 'auto' }}>{d.text}</pre>}
             </div>
 
